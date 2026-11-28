@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
+<title>Floor editor · Proof Factory</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header class="bar">
+  <span class="brand">Proof Factory · Floor editor</span>
+  <nav id="floors" aria-label="Floors"></nav>
+  <label class="field">Name <input id="name" size="10" autocomplete="off"></label>
+  <button id="new-floor">New floor</button>
+  <button id="rename-floor">Rename</button>
+  <button id="delete-floor">Delete floor</button>
+  <span class="spacer"></span>
+  <button id="download">Download JSON</button>
+  <label class="button">Load JSON<input id="load" type="file" accept=".json,application/json" hidden></label>
+  <button id="example">Load example</button>
+  <button id="clear">Clear workspace</button>
+</header>
+<div class="layout">
+  <aside id="palette" aria-label="Palette"></aside>
+  <main>
+    <div class="bar tools">
+      <span class="levels" role="group" aria-label="Focused level">
+        <button id="level-down" title="Focus one level lower">▼</button>
+        <span id="level-name" class="level"></span>
+        <button id="level-up" title="Focus one level higher">▲</button>
+      </span>
+      <button id="add-dock" title="Add a dock to the selected floor, blueprint or λ zone">Add dock</button>
+      <button id="blueprint" title="Wrap the selected block in a blueprint; its unwired sockets on this level become docks">Blueprint</button>
+      <button id="build" title="Place the selected function-valued outlet back on the floor as a block">Build</button>
+      <button id="delete" title="Delete the selection (Delete key)">Delete</button>
+      <span id="hint" class="hint"></span>
+    </div>
+    <div id="board" class="board"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  </main>
+  <aside class="side">
+    <section><h2>Problems</h2><ul id="problems" class="problems"></ul></section>
+    <section><h2>To Lean</h2><pre id="lean"><code></code></pre></section>
+  </aside>
+</div>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

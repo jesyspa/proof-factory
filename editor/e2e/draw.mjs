@@ -1,0 +1,275 @@
+// Draws add and addZero in the editor from an empty workspace, using only
+// mouse and keyboard input, then runs Lean on the editor's To Lean output.
+//
+//   node editor/e2e/draw.mjs [output-dir]
+//
+// Uses Playwright from the project or the global npm root, and the system
+// Chromium (override with CHROMIUM). The output directory receives
+// screenshots and the drawn workspace as JSON.
+import { execSync, spawnSync } from 'node:child_process';
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const out = process.argv[2];
+if (out) mkdirSync(out, { recursive: true });
+
+async function playwright() {
+  try {
+    return await import('playwright');
+  } catch {
+    const global = execSync('npm root -g', { encoding: 'utf8' }).trim();
+    return createRequire(join(global, '/'))('playwright');
+  }
+}
+
+function serve() {
+  const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+  const server = createServer((req, res) => {
+    const path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
+    const file = path.endsWith('/') ? join(path, 'index.html') : path;
+    if (!file.startsWith(root) || !existsSync(file)) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
+    createReadStream(file).pipe(res);
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+const server = await serve();
+const { chromium } = await playwright();
+const executablePath = process.env.CHROMIUM ?? ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
+const browser = await chromium.launch({ executablePath });
+const page = await browser.newPage({ viewport: { width: 1900, height: 1250 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('dialog', (d) => d.accept());
+await page.goto(`http://127.0.0.1:${server.address().port}/editor/`);
+
+const state = (f, arg) => page.evaluate(f, arg);
+const selected = () => state(() => window.proofFactory.selection);
+let level = 0;
+
+async function setLevel(target) {
+  while (level < target) { await page.click('#level-up'); level++; }
+  while (level > target) { await page.click('#level-down'); level--; }
+}
+
+async function canvasPoint(x, y) {
+  const box = await page.locator('#canvas').boundingBox();
+  return [box.x + x, box.y + y];
+}
+
+async function place(key, x, y) {
+  await page.click(`[data-palette="${key}"]`);
+  await page.mouse.click(...await canvasPoint(x, y));
+  return (await selected()).node;
+}
+
+async function center(selector) {
+  const box = await page.locator(selector).boundingBox();
+  if (!box) throw new Error(`Not visible: ${selector}`);
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+
+async function drag(from, to) {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(...to, { steps: 6 });
+  await page.mouse.up();
+}
+
+async function wire(from, to) {
+  const before = await state(() => window.proofFactory.workspace.floors.reduce((n, f) => n + f.wires.length, 0));
+  await drag(await center(`[data-out="${from}"]`), await center(`[data-in="${to}"]`));
+  const after = await state(() => window.proofFactory.workspace.floors.reduce((n, f) => n + f.wires.length, 0));
+  if (after <= before && !(await state(([t]) => {
+    const [node, port] = t.split('|');
+    return window.proofFactory.workspace.floors.some((f) => f.wires.some((w) => w.to.node === node && w.to.port === port));
+  }, [to]))) {
+    await shoot('failure');
+    throw new Error(`Wire ${from} → ${to} was not drawn`);
+  }
+}
+
+const nodeOf = (id) => state((i) => window.proofFactory.workspace.floors.at(-1).nodes.find((n) => n.id === i), id);
+const nodeExists = async (id) => !!(await nodeOf(id));
+
+async function resize(id, dx, dy) {
+  const [x, y] = await center(`[data-resize="${id}"]`);
+  await drag([x, y], [x + dx, y + dy]);
+}
+
+async function select(id) {
+  await page.click(`[data-select="${id}"] >> nth=0`, { position: { x: 6, y: 6 } });
+}
+
+async function newFloor(name, docks) {
+  await page.fill('#name', name);
+  await page.click('#new-floor');
+  const floor = (await selected()).node;
+  const ids = [];
+  for (const dock of docks) {
+    await select(floor);
+    await page.fill('#name', dock);
+    await page.click('#add-dock');
+    ids.push((await selected()).dock);
+  }
+  return [floor, ids];
+}
+
+async function addDock(zone, name) {
+  await select(zone);
+  await page.fill('#name', name);
+  await page.click('#add-dock');
+  return (await selected()).dock;
+}
+
+const arms = (match) => state(([m]) => {
+  const f = window.proofFactory.workspace.floors.at(-1);
+  return Object.fromEntries(f.nodes.filter((n) => n.match === m).map((n) => [n.ctor, { id: n.id, docks: n.docks.map((d) => d.id) }]));
+}, [match]);
+
+async function shoot(name) {
+  if (out) await page.screenshot({ path: join(out, `${name}.png`) });
+}
+
+// ---------- add ----------
+await page.click('#clear');
+{
+  const [F, [m, n]] = await newFloor('add', ['m', 'n']);
+  await setLevel(1);
+  const nat = await place('const:Nat', 60, 90);
+  for (const port of [`type:${m}`, `type:${n}`, 'resultType']) await wire(`${nat}|out`, `${F}|${port}`);
+  const motive = await place('blueprint', 700, 70);
+  const x = await addDock(motive, 'x');
+  await wire(`${nat}|out`, `${motive}|type:${x}`);
+  await wire(`${nat}|out`, `${motive}|result`);
+  await setLevel(0);
+  const match = await place('match:Nat', 60, 270);
+  await resize(match, 300, 60);
+  const { 'Nat.zero': zero, 'Nat.succ': succ } = await arms(match);
+  await resize(succ.id, 280, 60);
+  await wire(`${F}|dock:${n}`, `${match}|scrutinee`);
+  await wire(`${F}|dock:${m}`, `${zero.id}|result`);
+  const self = await place('self', 420, 420);
+  await wire(`${F}|dock:${m}`, `${self}|arg:0`);
+  await wire(`${succ.id}|dock:${succ.docks[0]}`, `${self}|arg:1`);
+  const step = await place('const:Nat.succ', 440, 510);
+  await wire(`${self}|out`, `${step}|arg:0`);
+  await wire(`${step}|out`, `${succ.id}|result`);
+  await wire(`${match}|out`, `${F}|result`);
+  await setLevel(1);
+  await wire(`${motive}|out`, `${match}|motive`);
+  await shoot('add-scaffolding');
+  await setLevel(0);
+  await shoot('add-floor');
+}
+
+// ---------- addZero ----------
+{
+  const [F, [n]] = await newFloor('addZero', ['n']);
+  await resize(F, 0, 220);
+  await setLevel(1);
+  const nat = await place('const:Nat', 60, 90);
+  await wire(`${nat}|out`, `${F}|type:${n}`);
+  // Statement: add 0 n = n.
+  const z1 = await place('const:Nat.zero', 60, 170);
+  const add1 = await place('const:add', 200, 170);
+  const eq1 = await place('const:Eq', 160, 260);
+  await wire(`${z1}|out`, `${add1}|arg:0`);
+  await wire(`${F}|dock:${n}`, `${add1}|arg:1`);
+  await wire(`${nat}|out`, `${eq1}|arg:0`);
+  await wire(`${add1}|out`, `${eq1}|arg:1`);
+  await wire(`${F}|dock:${n}`, `${eq1}|arg:2`);
+  await wire(`${eq1}|out`, `${F}|resultType`);
+  // Motive: fun j => add 0 j = j.
+  const motive = await place('blueprint', 600, 70);
+  await resize(motive, 120, 140);
+  const j = await addDock(motive, 'j');
+  await wire(`${nat}|out`, `${motive}|type:${j}`);
+  const z2 = await place('const:Nat.zero', 620, 120);
+  const add2 = await place('const:add', 640, 200);
+  const eq2 = await place('const:Eq', 680, 280);
+  await wire(`${z2}|out`, `${add2}|arg:0`);
+  await wire(`${motive}|dock:${j}`, `${add2}|arg:1`);
+  await wire(`${nat}|out`, `${eq2}|arg:0`);
+  await wire(`${add2}|out`, `${eq2}|arg:1`);
+  await wire(`${motive}|dock:${j}`, `${eq2}|arg:2`);
+  await wire(`${eq2}|out`, `${motive}|result`);
+  await setLevel(0);
+  const match = await place('match:Nat', 40, 420);
+  await resize(match, 380, 160);
+  const { 'Nat.zero': zero, 'Nat.succ': succ } = await arms(match);
+  await resize(succ.id, 360, 140);
+  await wire(`${F}|dock:${n}`, `${match}|scrutinee`);
+  await wire(`${match}|out`, `${F}|result`);
+  // Nat.zero arm: Eq.refl 0.
+  const z3 = await place('const:Nat.zero', 100, 560);
+  const refl = await place('const:Eq.refl', 100, 640);
+  await wire(`${z3}|out`, `${refl}|arg:1`);
+  await wire(`${refl}|out`, `${zero.id}|result`);
+  // Nat.succ arm: congrArg (fun x => Nat.succ x) (Self k).
+  const k = `${succ.id}|dock:${succ.docks[0]}`;
+  const z4 = await place('const:Nat.zero', 340, 560);
+  const add3 = await place('const:add', 340, 640);
+  await wire(`${z4}|out`, `${add3}|arg:0`);
+  await wire(k, `${add3}|arg:1`);
+  await place('const:Nat.succ', 600, 620);
+  await page.click('#blueprint');
+  const lifted = (await selected()).node;
+  // Exercise deletion and moving: place a stray block, delete it, and
+  // place Self off to one side before dragging it into the arm.
+  const stray = await place('const:Nat', 820, 700);
+  await page.keyboard.press('Delete');
+  if (await nodeExists(stray)) throw new Error('Delete did not remove the block');
+  const self = await place('self', 1000, 330);
+  await drag(await center(`[data-node="${self}"] .plate`), await canvasPoint(850, 620));
+  if ((await nodeOf(self)).zone !== succ.id) throw new Error('Self did not move into the Nat.succ arm');
+  await wire(k, `${self}|arg:0`);
+  const congr = await place('const:congrArg', 380, 780);
+  await wire(`${add3}|out`, `${congr}|arg:2`);
+  await wire(k, `${congr}|arg:3`);
+  await wire(`${lifted}|out`, `${congr}|arg:4`);
+  await wire(`${self}|out`, `${congr}|arg:5`);
+  await wire(`${congr}|out`, `${succ.id}|result`);
+  await setLevel(1);
+  await wire(`${motive}|out`, `${match}|motive`);
+  await wire(`${nat}|out`, `${refl}|arg:0`);
+  await wire(`${nat}|out`, `${congr}|arg:0`);
+  await wire(`${nat}|out`, `${congr}|arg:1`);
+  await shoot('addZero-scaffolding');
+  await setLevel(0);
+  await shoot('addZero-floor');
+  // Build puts the blueprint's function back on the floor as a block.
+  await select(lifted);
+  await page.click('#build');
+  const built = (await selected()).node;
+  const sockets = await state((id) => window.proofFactory.analysis.floors.at(-1).sockets[id], built);
+  if (sockets['arg:0']?.label !== 'Nat') throw new Error(`Build block sockets: ${JSON.stringify(sockets)}`);
+  await page.keyboard.press('Delete');
+}
+
+// Save: download the JSON, then reload and rely on localStorage.
+const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+const saved = JSON.parse(readFileSync(await download.path(), 'utf8'));
+if (saved.floors.length !== 2) throw new Error('Downloaded workspace lacks the floors');
+const before = await page.textContent('#lean');
+await page.reload();
+if ((await page.textContent('#lean')) !== before) throw new Error('Reload lost the workspace');
+
+const problems = await page.textContent('#problems');
+const lean = await page.textContent('#lean');
+const workspace = await state(() => window.proofFactory.workspace);
+if (out) writeFileSync(join(out, 'workspace.json'), `${JSON.stringify(workspace, null, 1)}\n`);
+await browser.close();
+server.close();
+
+if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
+if (!/^def add /.test(lean) || !/theorem addZero /.test(lean)) throw new Error(`Missing Lean output. Problems: ${problems}\n${lean}`);
+const result = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: lean, encoding: 'utf8' });
+if (result.error) throw result.error;
+if (result.status !== 0 || result.stdout + result.stderr) throw new Error(`Lean rejected the output:\n${result.stdout}${result.stderr}\n${lean}`);
+console.log('Drew add and addZero; Lean 4.33 accepts the To Lean output.');
