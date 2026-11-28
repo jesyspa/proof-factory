@@ -192,7 +192,11 @@ function blueprint() {
     const inputs = node.kind === 'lambda' ? node.docks.map((d) => `gap:${d.id}`)
       : Object.keys(analysis.floors[current].sockets[node.id] ?? {}).filter((p) => abstractable(node, p)).sort(portOrder);
     node.blueprint = { abstract: {} };
-    for (const port of inputs) if (!isWired(node.id, port)) node.blueprint.abstract[port] = abstractName(node, port);
+    // Inputs the checker fills in stay open.
+    const sockets = analysis.floors[current].sockets[node.id] ?? {};
+    for (const port of inputs) {
+      if (!isWired(node.id, port) && !sockets[port]?.forced) node.blueprint.abstract[port] = abstractName(node, port);
+    }
   }
   selection = { node: node.id };
   changed();
@@ -268,15 +272,25 @@ function socketShape(nodeId, port, x, y, record, opts = {}) {
   const kind = (wire && f.wireKinds[wire.id]) || (level >= 1 ? 'type' : 'belt');
   ports.set(`${nodeId}|${port}`, { x, y: y - 8, dir: 'in' });
   const capped = record?.capped;
-  const cls = ['port', kind, record?.missing ? 'hole' : '', record?.error ? 'bad' : '', capped ? 'capped' : ''].join(' ');
+  const forced = record?.forced;
+  const cls = ['port', kind, record?.missing ? 'hole' : '', record?.error ? 'bad' : '', capped ? 'capped' : '', forced ? 'forced' : ''].join(' ');
   const rx = kind === 'pipe' ? 8 : 2;
   const title = record?.error ?? (capped ? `Abstracted by the blueprint: ${label}. Click to wire it instead` :
-    record?.missing ? `Unwired: ${label}` : label);
+    forced ? `Filled in automatically: ${label} : ${record.type}` : record?.missing ? `Unwired: ${label}` : label);
   // A capped input is closed off by a lid on top.
   const lid = capped ? `<rect class="lid" x="${x - w / 2 - 3}" y="${y - 12}" width="${w + 6}" height="6" rx="2"/>` : '';
   return `<g class="${kind} ${vis === 'ghost' ? 'ghost' : ''}"><rect class="${cls}" data-in="${nodeId}|${port}" x="${x - w / 2}" y="${y - 8}" width="${w}" height="16" rx="${rx}">` +
     `<title>${esc(title)}</title></rect>` +
-    `<text x="${x}" y="${y + 4}" text-anchor="middle" class="porttext">${esc(label)}</text>${lid}</g>`;
+    `<text x="${x}" y="${y + 4}" text-anchor="middle" class="porttext">${esc(label)}</text>${lid}` +
+    (forced ? autoMark(x - w / 2, y - 8) : '') + '</g>';
+}
+
+// The automation marker: an amber ✱, with the count of filled inputs on a block.
+function autoMark(x, y, count, id) {
+  const mark = `<g class="auto" transform="translate(${x} ${y})"><circle r="5.5"/><path d="M-3.2 0H3.2M-1.6 -2.8L1.6 2.8M1.6 -2.8L-1.6 2.8"/></g>`;
+  if (count === undefined) return mark;
+  return `<g data-auto="${id}">${mark}<text x="${x + 9}" y="${y + 4}" class="autocount">${count}</text>` +
+    `<title>${count} input${count > 1 ? 's' : ''} filled in automatically</title></g>`;
 }
 
 function outletShape(nodeId, port, x, y, record, vis) {
@@ -326,7 +340,8 @@ function renderBlock(n, f) {
   const label = blockLabel(n);
   const outlet = f.outlets[n.id]?.out;
   const total = widths.reduce((a, b) => a + b + 8, 8);
-  const w = Math.max(textW(label, 13) + 44, total, textW(outlet?.label ?? '') + 40, 80);
+  const auto = f.automation[n.id];
+  const w = Math.max(textW(label, 13) + 44 + (auto ? 44 : 0), total, textW(outlet?.label ?? '') + 40, 80);
   const lanes = Object.keys(f.deps[n.id] ?? {}).sort(portOrder);
   const h = 40 + lanes.length * 5;
   const bp = n.blueprint;
@@ -353,7 +368,8 @@ function renderBlock(n, f) {
       `<rect class="plate" data-select="${n.id}" data-move="${n.id}" x="${n.x}" y="${n.y}" width="${w}" height="${h}" rx="3"/>` +
       `<rect class="inset" x="${n.x + 6}" y="${n.y + 6}" width="${w - 12}" height="${h - 12}" rx="3"/>` +
       [[7, 7], [7, h - 7], [w - 7, 7], [w - 7, h - 7]].map(([dx, dy]) => `<circle class="rivet" cx="${n.x + dx}" cy="${n.y + dy}" r="2.3"/>`).join('') +
-      `<text x="${n.x + w / 2}" y="${n.y + h - 16}" text-anchor="middle">${esc(label)}</text>`;
+      `<text x="${n.x + w / 2}" y="${n.y + h - 16}" text-anchor="middle">${esc(label)}</text>` +
+      (auto ? autoMark(n.x + w - 28, n.y + h - 20, auto, n.id) : '');
     if (f.nodeErrors[n.id]) s += `<text class="nodeerr" x="${n.x}" y="${box.y + box.h + 30}">${esc(f.nodeErrors[n.id])}</text>`;
     s += '</g>';
   }
@@ -493,7 +509,8 @@ function renderMatch(n, f, nodes) {
   body += '</g>';
   const sockets = f.sockets[n.id] ?? {};
   let top = `<g class="${g}"><rect class="gate" x="${cx - 40}" y="${n.y + 26}" width="80" height="20" rx="6"/><text class="porttext" x="${cx}" y="${n.y + 40}" text-anchor="middle">dispatch</text>` +
-    `<rect class="gate" x="${cx - 40}" y="${n.y + n.h - 44}" width="80" height="20" rx="6"/><text class="porttext" x="${cx}" y="${n.y + n.h - 30}" text-anchor="middle">collect</text></g>`;
+    `<rect class="gate" x="${cx - 40}" y="${n.y + n.h - 44}" width="80" height="20" rx="6"/><text class="porttext" x="${cx}" y="${n.y + n.h - 30}" text-anchor="middle">collect</text>` +
+    (f.automation[n.id] ? autoMark(cx + 54, n.y + 36, f.automation[n.id], n.id) : '') + '</g>';
   top += socketShape(n.id, 'scrutinee', cx, n.y, sockets.scrutinee);
   const sw = Math.max(24, textW(sockets.scrutinee?.label ?? '') + 14);
   let mx = cx + sw / 2 + 20;

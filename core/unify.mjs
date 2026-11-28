@@ -1,0 +1,269 @@
+// Unification with holes, as Lean infers implicit arguments. Holes are
+// variables with no binder; a solution may mention any local variable.
+import { app, instantiate, lam, spine, substitute, variable } from './terms.mjs';
+
+export const OK = 'ok';
+export const FAIL = 'fail';
+export const STUCK = 'stuck';
+
+const occurs = (v, t) => anyVar(t, (x) => x === v);
+
+function anyVar(t, test) {
+  switch (t.tag) {
+    case 'var': return test(t);
+    case 'pi': case 'lam': return anyVar(t.domain, test) || anyVar(t.body, test);
+    case 'app': return anyVar(t.fn, test) || t.args.some((a) => anyVar(a, test));
+    case 'self': return t.args.some((a) => anyVar(a, test));
+    case 'match': return [t.scrutinee, t.motive, ...t.indices, ...t.arms.map((a) => a.body)].some((a) => anyVar(a, test));
+    default: return false;
+  }
+}
+
+// Syntactic equality up to renaming of bound variables.
+export function alphaEqual(a, b, renaming = new Map()) {
+  if (a === b) return true;
+  if (a.tag !== b.tag) return false;
+  switch (a.tag) {
+    case 'var': return renaming.get(a) === b;
+    case 'sort': return a.level === b.level;
+    case 'const': return a.name === b.name;
+    case 'pi': case 'lam':
+      return alphaEqual(a.domain, b.domain, renaming) && alphaEqual(a.body, b.body, new Map(renaming).set(a.v, b.v));
+    case 'app': return a.args.length === b.args.length && alphaEqual(a.fn, b.fn, renaming) &&
+      a.args.every((x, i) => alphaEqual(x, b.args[i], renaming));
+    case 'self': return a.args.length === b.args.length && a.args.every((x, i) => alphaEqual(x, b.args[i], renaming));
+    default: return false;
+  }
+}
+
+// Replaces every occurrence of each target by its variable.
+function abstractOver(t, targets) {
+  const hit = targets.find(([target]) => alphaEqual(t, target));
+  if (hit) return hit[1];
+  const go = (x) => abstractOver(x, targets);
+  switch (t.tag) {
+    case 'pi': case 'lam': return { ...t, domain: go(t.domain), body: go(t.body) };
+    case 'app': return app(go(t.fn), ...t.args.map(go));
+    case 'self': return { ...t, args: t.args.map(go) };
+    default: return t;
+  }
+}
+
+const combine = (results) => results.includes(FAIL) ? FAIL : results.includes(STUCK) ? STUCK : OK;
+
+export class Unifier {
+  holes = new Set();
+  solutions = new Map();
+  // Holes standing for a match motive, solved by abstracting the discriminants
+  // out of the type the match must have.
+  #motives = new Map();
+
+  constructor(core, typeOf = () => undefined) {
+    this.core = core;
+    this.typeOf = typeOf;
+  }
+
+  hole(hint = '?') {
+    const h = variable(hint);
+    this.holes.add(h);
+    return h;
+  }
+
+  // binders: [{ v, type }] for the indices and then the scrutinee; a later
+  // binder's type may mention earlier ones.
+  motiveHole(binders, discriminants) {
+    const h = this.hole('motive');
+    this.#motives.set(h, { binders, discriminants });
+    return h;
+  }
+
+  // A delayed hole stands for another hole with a substitution applied, as
+  // the substitution can only be carried out once that hole is solved.
+  #delayed = new Map();
+
+  // Holes that unification may assign.
+  isHole = (t) => t.tag === 'var' && this.holes.has(t) && !this.solutions.has(t) && !this.#delayed.has(t);
+  // Holes, assignable or delayed, whose value is not known yet.
+  #unknown = (t) => t.tag === 'var' && this.holes.has(t) && !this.solutions.has(t) &&
+    (!this.#delayed.has(t) || this.#unknown(this.zonk(this.#delayed.get(t).hole)));
+  hasHole = (t) => anyVar(this.zonk(t), this.#unknown);
+
+  // Substitutes values for variables without freshening binders. Variables are
+  // identities, so nothing is captured, and a hole that is not solved yet
+  // becomes a delayed hole, so its eventual solution is substituted too.
+  // Only local variables, those with a type from typeOf, can occur in a
+  // solution; substituting for a signature's own binders delays nothing.
+  substitute(t, values, delay = [...values.keys()].some((v) => this.typeOf(v) !== undefined)) {
+    const go = (x) => this.substitute(x, values, delay);
+    t = this.zonk(t);
+    switch (t.tag) {
+      case 'var':
+        if (values.has(t)) return values.get(t);
+        if (!delay || !this.holes.has(t)) return t;
+        {
+          const d = this.hole(t.hint);
+          this.#delayed.set(d, { hole: t, values });
+          return d;
+        }
+      case 'pi': case 'lam': return { ...t, domain: go(t.domain), body: go(t.body) };
+      case 'app': return app(go(t.fn), ...t.args.map(go));
+      case 'self': return { ...t, args: t.args.map(go) };
+      case 'match': return { ...t, scrutinee: go(t.scrutinee), indices: t.indices.map(go), motive: go(t.motive),
+        arms: t.arms.map((a) => ({ ...a, body: go(a.body) })) };
+      default: return t;
+    }
+  }
+
+  instantiate(binder, value) {
+    return this.substitute(binder.body, new Map([[binder.v, value]]));
+  }
+
+  // Fills in solved holes. Binders are kept, not freshened: a solution may
+  // mention variables bound around the hole, and variables are identities.
+  zonk(t) {
+    const go = (x) => this.zonk(x);
+    switch (t.tag) {
+      case 'var': {
+        if (this.solutions.has(t)) return go(this.solutions.get(t));
+        const d = this.#delayed.get(t);
+        if (!d) return t;
+        const value = go(d.hole);
+        if (this.#unknown(value)) return t;
+        this.solutions.set(t, this.substitute(value, d.values));
+        return go(t);
+      }
+      case 'pi': case 'lam': {
+        const domain = go(t.domain), body = go(t.body);
+        return domain === t.domain && body === t.body ? t : { ...t, domain, body };
+      }
+      case 'app': {
+        const fn = go(t.fn), args = t.args.map(go);
+        return fn === t.fn && args.every((a, i) => a === t.args[i]) ? t : app(fn, ...args);
+      }
+      case 'self': return { ...t, args: t.args.map(go) };
+      case 'match': return { ...t, scrutinee: go(t.scrutinee), indices: t.indices.map(go), motive: go(t.motive),
+        arms: t.arms.map((a) => ({ ...a, body: go(a.body) })) };
+      default: return t;
+    }
+  }
+
+  // Unifies a with b. On failure no solutions are kept; when stuck, the
+  // solutions found so far are sound and stay.
+  unify(a, b) {
+    const before = this.solutions;
+    this.solutions = new Map(before);
+    const result = this.#unify(this.zonk(a), this.zonk(b));
+    if (result === FAIL) this.solutions = before;
+    return result;
+  }
+
+  // Replaces a solution with a convertible term, such as the term a player wired.
+  replace(h, term) {
+    this.solutions.set(h, term);
+  }
+
+  #whnf(t) {
+    try { return this.core.whnf(t); } catch { return t; }
+  }
+
+  #injective(head) {
+    if (head.tag === 'var') return true;
+    if (head.tag !== 'const') return false;
+    try { return this.core.declaration(head.name).kind !== 'definition'; } catch { return false; }
+  }
+
+  #assign(h, t) {
+    if (t === h) return OK;
+    if (occurs(h, t)) return STUCK;
+    this.solutions.set(h, t);
+    return OK;
+  }
+
+  #flex(head, args, t) {
+    if (!args.length) return this.#assign(head, t);
+    // Abstracting over t is only sound once its own holes are filled in:
+    // a later solution could mention the variables abstracted away.
+    if (this.hasHole(t)) return STUCK;
+    const motive = this.#motives.get(head);
+    if (motive && args.length === motive.discriminants.length &&
+      args.every((a, i) => alphaEqual(a, this.zonk(motive.discriminants[i])))) {
+      // Name each binder after the discriminant it abstracts, when that is a variable.
+      const vs = args.map((a, i) => variable(a.tag === 'var' ? a.hint : motive.binders[i].v.hint));
+      const rename = new Map(motive.binders.map(({ v }, i) => [v, vs[i]]));
+      const body = abstractOver(t, args.map((a, i) => [a, vs[i]]));
+      return this.#assign(head, motive.binders.reduceRight((b, { type }, i) =>
+        lam(vs[i], substitute(this.zonk(type), rename), b), body));
+    }
+    // Miller pattern: a hole applied to distinct local variables.
+    const types = args.map((a) => a.tag === 'var' && !this.holes.has(a) ? this.typeOf(a) : undefined);
+    if (types.every(Boolean) && new Set(args).size === args.length) {
+      const fresh = args.map((a) => variable(a.hint));
+      const body = substitute(t, new Map(args.map((a, i) => [a, fresh[i]])));
+      return this.#assign(head, fresh.reduceRight((b, v, i) => lam(v, types[i], b), body));
+    }
+    return STUCK;
+  }
+
+  #unify(a, b) {
+    a = this.zonk(a);
+    b = this.zonk(b);
+    if (a === b) return OK;
+    const [ha, xa] = spine(a);
+    const [hb, xb] = spine(b);
+    if (this.isHole(ha)) {
+      const r = this.#flex(ha, xa, b);
+      if (r !== STUCK || !this.isHole(hb)) return r;
+    }
+    if (this.isHole(hb)) return this.#flex(hb, xb, a);
+    if (!this.hasHole(a) && !this.hasHole(b)) {
+      try { return this.core.convertible(a, b) ? OK : FAIL; } catch { return FAIL; }
+    }
+    if (a.tag === b.tag) {
+      switch (a.tag) {
+        case 'sort': return a.level === b.level ? OK : FAIL;
+        case 'pi': case 'lam': {
+          const domain = this.#unify(a.domain, b.domain);
+          if (domain === FAIL) return FAIL;
+          // Open both bodies with the binder of a side whose body has holes, so
+          // that solutions mention a variable that is bound there.
+          const holesA = this.hasHole(a.body), holesB = this.hasHole(b.body);
+          if (holesA && holesB && a.v !== b.v && (occurs(a.v, a.body) || occurs(b.v, b.body))) return STUCK;
+          const [v, type] = holesB ? [b.v, b.domain] : [a.v, a.domain];
+          const open = (t) => (t.v === v ? t.body : instantiate(t, v));
+          const typeOf = this.typeOf;
+          this.typeOf = (x) => (x === v ? type : typeOf(x));
+          try {
+            return combine([domain, this.#unify(open(a), open(b))]);
+          } finally {
+            this.typeOf = typeOf;
+          }
+        }
+        case 'app': {
+          const sameHead = xa.length === xb.length && ((ha.tag === 'const' && hb.tag === 'const' && ha.name === hb.name) ||
+            (ha.tag === 'var' && ha === hb));
+          if (!sameHead) break;
+          const snapshot = new Map(this.solutions);
+          const r = combine(xa.map((x, i) => this.#unify(x, xb[i])));
+          if (r === OK || this.#injective(ha)) return r;
+          this.solutions = snapshot;
+          break;
+        }
+        default: break;
+      }
+    }
+    // Unfold whichever side reduces, but not into a body with holes: a later
+    // solution could mention the variable that reduction substitutes away.
+    const blocked = (h, xs) => (h.tag === 'lam' && xs.length && this.hasHole(h.body)) ||
+      (h.tag === 'match' && this.hasHole(h));
+    if (blocked(ha, xa) || blocked(hb, xb)) return STUCK;
+    const wa = this.#whnf(a);
+    const wb = this.#whnf(b);
+    if (spine(wa)[0] !== ha || spine(wb)[0] !== hb) return this.#unify(wa, wb);
+    const rigid = (h) => h.tag !== 'match' && (h.tag !== 'const' || this.#injective(h));
+    if (rigid(ha) && rigid(hb) && !(this.#unknown(ha) || this.#unknown(hb))) {
+      if (a.tag !== b.tag || ha.tag !== hb.tag || (ha.tag === 'const' && ha.name !== hb.name) ||
+        (ha.tag === 'var' && ha !== hb) || xa.length !== xb.length) return FAIL;
+    }
+    return STUCK;
+  }
+}

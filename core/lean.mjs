@@ -149,11 +149,12 @@ export function printDefinition(core, name) {
           const text = `nomatch ${rendered[0]}`;
           return at(expected ? text : ascribe(text), 0);
         }
-        // The expected type gives Lean a motive for an unindexed local match
-        // only if abstracting the scrutinee gives the motive the core checked.
-        const v = variable();
-        const inferMotive = expected && !indices.length && scrutinee.tag === 'var' &&
-          core.convertible(substitute(expected, new Map([[scrutinee, v]])), applyMotive(term.motive, [v]));
+        // The expected type gives Lean a motive for a match on distinct local
+        // variables only if abstracting them gives the motive the core checked.
+        const vs = discriminants.map(() => variable());
+        const inferMotive = expected && discriminants.every((t) => t.tag === 'var') &&
+          new Set(discriminants).size === discriminants.length &&
+          core.convertible(substitute(expected, new Map(discriminants.map((t, i) => [t, vs[i]]))), applyMotive(term.motive, vs));
         const annotation = inferMotive ? '' : `(motive := ${motive(term.motive, discriminants.length, scope, indent)}) `;
         const pad = ' '.repeat(indent);
         const lines = arms.map(({ ctor, fields, body }) => {

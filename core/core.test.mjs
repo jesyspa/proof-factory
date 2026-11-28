@@ -163,3 +163,25 @@ test('keeps structural reduction when Lean has too many recursion candidates to 
 example (n : Nat) : wide (Nat.succ n)${zeros} = wide n${zeros} := rfl
 `);
 });
+
+test('unification solves holes first-order, by patterns, and through delayed substitution', async () => {
+  const { OK, STUCK, FAIL, Unifier } = await import('./unify.mjs');
+  const core = leanCore();
+  const n = variable('n'), k = variable('k');
+  const types = new Map([[n, nat], [k, nat]]);
+  const U = new Unifier(core, (v) => types.get(v));
+  const [A, a, b] = [U.hole(), U.hole(), U.hole()];
+  assert.equal(U.unify(eq(A, a, b), eq(nat, succ(n), n)), OK);
+  assert.deepEqual([A, a, b].map((h) => U.zonk(h)), [nat, succ(n), n]);
+  assert.equal(U.unify(succ(n), zero), FAIL);
+  // A hole applied to a local variable is solved by abstracting it.
+  const P = U.hole();
+  assert.equal(U.unify(app(P, n), eq(nat, n, zero)), OK);
+  assert.ok(core.convertible(U.zonk(app(P, k)), eq(nat, k, zero)));
+  // Substituting for n in a type whose hole may later mention n is delayed.
+  const later = U.hole();
+  const opened = U.substitute(eq(nat, later, n), new Map([[n, k]]));
+  assert.equal(U.unify(opened, eq(nat, k, k)), STUCK);
+  assert.equal(U.unify(later, succ(n)), OK);
+  assert.ok(core.convertible(U.zonk(opened), eq(nat, succ(k), k)));
+});

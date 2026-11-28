@@ -2,11 +2,17 @@
 
 A browser editor for drawing definitions as floors. Each floor is converted to a `core/` term, checked, and printed as Lean. Serve the repository root (`python3 -m http.server 8000`) and open <http://localhost:8000/editor/>. Press "Load example" for `add` and `addZero`.
 
-- `analyze.mjs` converts a workspace to core definitions. It labels each socket with its expected type and puts errors on the wire or socket at fault.
+- `analyze.mjs` converts a workspace to core definitions. It labels each socket with its expected type, fills in forced inputs, and puts errors on the wire or socket at fault.
 - `app.mjs` is the interface. It saves to localStorage on every edit.
-- `examples/induction.json` holds `add` and `addZero`, drawn through the interface by the end-to-end script.
+- `examples/induction.json` holds `add` and `addZero`, drawn through the interface by the end-to-end script. Their scaffolding level holds only the statements; everything else on it is filled in.
 - `editor.test.mjs` runs under `node --test`. It checks the example and runs Lean 4.33 on the printed output.
 - `e2e/draw.mjs` drives the interface in headless Chromium. It draws both floors from an empty workspace and runs Lean on the To Lean output. Run it with `node editor/e2e/draw.mjs [output-dir]`. The script needs Playwright, installed in the project or globally, and the system Chromium. Set `CHROMIUM` to use a different browser binary. If you give an output directory, it receives screenshots and the drawn JSON.
+
+## Forced connections
+
+An input is forced when the other wired inputs, or the socket the block's output feeds, determine its value, as Lean infers implicit arguments by unification (`core/unify.mjs`). A forced input needs no wire. Its socket shows the filled-in value with the amber ✱ marker, and each block shows ✱ with the count of its filled inputs. Every `arg:<i>` of a constant, Self or Build block can be forced. So can a Match's indices, which its scrutinee's type determines, and an unwired motive, which is the expected result type with the indices and scrutinee abstracted out. A wire into a forced input must agree with the inferred value; otherwise the error is on that wire. An input that is neither wired nor inferred shows as a hole with an error. Blueprint does not cap forced inputs.
+
+The analysis reports `sockets[node][port]` as `{ label, level, missing?, error?, capped?, forced?, type? }`. A forced socket's `label` is the filled-in value and its `type` is the value's type. `automation[node]` counts a block's filled inputs.
 
 ## Workspace JSON
 
