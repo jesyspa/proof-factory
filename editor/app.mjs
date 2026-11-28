@@ -1,5 +1,5 @@
 import { leanCore } from '../core/prelude.mjs';
-import { analyzeWorkspace, isZone, parentZone } from './analyze.mjs';
+import { abstractable, abstracted, analyzeWorkspace, canBlueprint, isZone, upgrade } from './analyze.mjs';
 
 const STORAGE = 'proof-factory-workspace';
 const PRELUDE = ['Nat', 'Nat.zero', 'Nat.succ', 'Eq', 'Eq.refl', 'congrArg', 'And', 'And.intro', 'And.left', 'And.right',
@@ -26,9 +26,9 @@ let boxes = new Map();
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE));
-    if (saved?.floors) return saved;
+    if (saved?.floors) return upgrade(saved);
   } catch { /* fall through to an empty workspace */ }
-  return { version: 1, floors: [] };
+  return { version: 2, floors: [] };
 }
 
 const floor = () => workspace.floors[current];
@@ -88,7 +88,7 @@ function place(template, x, y) {
   const base = { id, kind: template.kind, zone: zoneAt(x, y), level: focus, x: Math.round(x), y: Math.round(y) };
   if (template.kind === 'const') base.name = template.name;
   if (template.kind === 'sort') base.sort = template.sort;
-  if (template.kind === 'blueprint' || template.kind === 'lambda') Object.assign(base, { w: 220, h: 150, docks: [], resultX: 110 });
+  if (template.kind === 'lambda') Object.assign(base, { w: 220, h: 150, docks: [], resultX: 110 });
   f.nodes.push(base);
   if (template.kind === 'match') {
     const family = meta.declaration(template.family);
@@ -132,6 +132,7 @@ function deleteSelection() {
     if (zone.kind === 'arm') return hint('Arm docks are the constructor fields and cannot be removed');
     const d = selection.dock;
     zone.docks = zone.docks.filter((x) => x.id !== d);
+    if (zone.blueprint) delete zone.blueprint.abstract[`gap:${d}`];
     const ports = new Set([`dock:${d}`, `type:${d}`, `gap:${d}`]);
     f.wires = f.wires.filter((w) => !(w.from.node === zone.id && ports.has(w.from.port)) && !(w.to.node === zone.id && ports.has(w.to.port)));
   } else {
@@ -149,45 +150,63 @@ function deleteSelection() {
 
 function addDock() {
   const zone = selection && floor()?.nodes.find((n) => n.id === selection.node);
-  if (!zone || !['floor', 'blueprint', 'lambda'].includes(zone.kind)) return hint('Select a floor, blueprint or λ zone first');
+  if (!zone || !['floor', 'lambda'].includes(zone.kind)) return hint('Select a floor or λ zone first');
   const used = new Set(zone.docks.map((d) => d.name));
   const name = $('name').value.trim() || letters(used);
   const last = zone.docks.at(-1);
-  const x = last ? last.x + Math.max(110, textW(`${name} : Nat`, 13) + 40) : zone.w / 2;
+  const x = last ? last.x + Math.max(130, textW(`${name} : Nat`, 13) + 80) : zone.w / 2;
   const d = { id: fresh('d'), name, x: Math.round(Math.min(x, zone.w - 40)) };
   zone.docks.push(d);
+  // A blueprinted zone abstracts a new, unwired input by default.
+  if (zone.blueprint) zone.blueprint.abstract[`gap:${d.id}`] = name;
   $('name').value = '';
   selection = { node: zone.id, dock: d.id };
   changed();
 }
 
-function blueprint() {
-  const node = selection && floor()?.nodes.find((n) => n.id === selection.node);
-  if (!node || selection.dock || node.kind === 'floor' || node.kind === 'arm') return hint('Select a block to blueprint');
-  const box = boxes.get(node.id);
-  const f = floor();
-  const id = fresh('b');
-  const zone = { id, kind: 'blueprint', zone: node.zone, level: node.level ?? focus, x: box.x - 30, y: box.y - 60, w: box.w + 60,
-    h: box.h + 110, docks: [], resultX: box.w / 2 + 30 };
-  f.nodes.push(zone);
-  node.zone = id;
-  const sockets = analysis.floors[current].sockets[node.id] ?? {};
+// Binder names already in use on this floor, so a new one shadows nothing.
+function usedNames() {
   const used = new Set();
-  for (const [port, s] of Object.entries(sockets)) {
-    const wired = f.wires.some((w) => w.to.node === node.id && w.to.port === port);
-    const p = ports.get(`${node.id}|${port}`);
-    if (wired || s.level !== focus || !p) continue;
-    const name = letters(used);
-    used.add(name);
-    const d = { id: fresh('d'), name, x: Math.round(p.x - zone.x) };
-    // Over a single block, a dock caps the socket and its type is the block's.
-    if (!isZone(node) && node.kind !== 'match') d.cap = { node: node.id, port };
-    zone.docks.push(d);
-    addWire({ node: id, port: `dock:${d.id}` }, { node: node.id, port });
+  for (const n of floor().nodes) {
+    for (const d of n.docks ?? []) used.add(d.name);
+    for (const name of Object.values(n.blueprint?.abstract ?? {})) used.add(name);
   }
-  addWire({ node: node.id, port: 'out' }, { node: id, port: 'result' });
+  return used;
+}
+
+const isWired = (node, port) => floor().wires.some((w) => w.to.node === node && w.to.port === port);
+
+function abstractName(node, port) {
+  if (node.kind === 'lambda') return node.docks.find((d) => `gap:${d.id}` === port)?.name ?? 'x';
+  return letters(usedNames());
+}
+
+// Blueprint toggles on the selected block or λ zone. Turning it on abstracts
+// every unwired input; clicking a socket afterwards toggles that input.
+function blueprint() {
+  const node = selection?.node && floor()?.nodes.find((n) => n.id === selection.node);
+  if (!node || selection.wire || !canBlueprint(node)) return hint('Select a block or λ zone to blueprint');
+  if (node.blueprint) {
+    delete node.blueprint;
+  } else {
+    const inputs = node.kind === 'lambda' ? node.docks.map((d) => `gap:${d.id}`)
+      : Object.keys(analysis.floors[current].sockets[node.id] ?? {}).filter((p) => abstractable(node, p)).sort(portOrder);
+    node.blueprint = { abstract: {} };
+    for (const port of inputs) if (!isWired(node.id, port)) node.blueprint.abstract[port] = abstractName(node, port);
+  }
+  selection = { node: node.id };
+  changed();
+}
+
+function toggleAbstract(id, port) {
+  const node = floor().nodes.find((n) => n.id === id);
+  if (!node?.blueprint || !abstractable(node, port)) return false;
+  const abs = node.blueprint.abstract;
+  if (Object.hasOwn(abs, port)) delete abs[port];
+  else abs[port] = abstractName(node, port);
   selection = { node: id };
   changed();
+  return true;
 }
 
 function build() {
@@ -243,25 +262,31 @@ function socketShape(nodeId, port, x, y, record, opts = {}) {
   const vis = visibility(level);
   if (vis === 'hidden') return '';
   const label = opts.label ?? record?.label ?? '';
-  const w = Math.max(24, textW(label) + 14);
+  const w = opts.width ?? Math.max(24, textW(label) + 14);
   const f = analysis.floors[current];
   const wire = floor().wires.find((q) => q.to.node === nodeId && q.to.port === port);
   const kind = (wire && f.wireKinds[wire.id]) || (level >= 1 ? 'type' : 'belt');
   ports.set(`${nodeId}|${port}`, { x, y: y - 8, dir: 'in' });
-  const cls = ['port', kind, record?.missing ? 'hole' : '', record?.error ? 'bad' : ''].join(' ');
+  const capped = record?.capped;
+  const cls = ['port', kind, record?.missing ? 'hole' : '', record?.error ? 'bad' : '', capped ? 'capped' : ''].join(' ');
   const rx = kind === 'pipe' ? 8 : 2;
+  const title = record?.error ?? (capped ? `Abstracted by the blueprint: ${label}. Click to wire it instead` :
+    record?.missing ? `Unwired: ${label}` : label);
+  // A capped input is closed off by a lid on top.
+  const lid = capped ? `<rect class="lid" x="${x - w / 2 - 3}" y="${y - 12}" width="${w + 6}" height="6" rx="2"/>` : '';
   return `<g class="${kind} ${vis === 'ghost' ? 'ghost' : ''}"><rect class="${cls}" data-in="${nodeId}|${port}" x="${x - w / 2}" y="${y - 8}" width="${w}" height="16" rx="${rx}">` +
-    `<title>${esc(record?.error ?? (record?.missing ? `Unwired: ${label}` : label))}</title></rect>` +
-    `<text x="${x}" y="${y + 4}" text-anchor="middle" class="porttext">${esc(label)}</text></g>`;
+    `<title>${esc(title)}</title></rect>` +
+    `<text x="${x}" y="${y + 4}" text-anchor="middle" class="porttext">${esc(label)}</text>${lid}</g>`;
 }
 
-function outletShape(nodeId, port, x, y, record, vis, extraClass = '') {
+function outletShape(nodeId, port, x, y, record, vis) {
   if (vis === 'hidden') return '';
   const label = record?.label ?? '';
   const kind = record?.kind ?? 'belt';
   const w = Math.max(24, textW(label) + 14);
   ports.set(`${nodeId}|${port}`, { x, y: y + 8, dir: 'out' });
-  return `<g class="${kind} ${vis === 'ghost' ? 'ghost' : ''} ${extraClass}"><rect class="port ${kind}" data-out="${nodeId}|${port}" x="${x - w / 2}" y="${y - 8}" width="${w}" height="16" rx="${kind === 'pipe' ? 8 : 2}"><title>${esc(label)}</title></rect>` +
+  // Outlets on the faint level below stay grabbable, so values can rise to this level.
+  return `<g class="${kind} ${vis === 'ghost' ? 'ghost reach' : ''}"><rect class="port ${kind}" data-out="${nodeId}|${port}" x="${x - w / 2}" y="${y - 8}" width="${w}" height="16" rx="${kind === 'pipe' ? 8 : 2}"><title>${esc(label)}</title></rect>` +
     `<text x="${x}" y="${y + 4}" text-anchor="middle" class="porttext">${esc(label)}</text></g>`;
 }
 
@@ -273,6 +298,26 @@ function blockLabel(n) {
   return n.kind;
 }
 
+// Internal wiring from earlier inputs to the sockets whose types mention them.
+// It is type information, so it sits a level above the socket it feeds.
+function internalWiring(n, f, at, top, lanes) {
+  const sockets = f.sockets[n.id] ?? {};
+  let s = '';
+  lanes.forEach((port, lane) => {
+    const i = at.get(port);
+    if (i === undefined) return;
+    const y = top + 13 + lane * 5;
+    for (const dep of f.deps[n.id][port]) {
+      const j = at.get(dep);
+      if (j === undefined) continue;
+      const vis = visibility(Math.max(sockets[dep].level, sockets[port].level + 1));
+      if (vis === 'hidden') continue;
+      s += `<path class="internal ${vis === 'ghost' ? 'ghost' : ''}" d="M${j} ${top + 8} V${y} H${i} V${top + 8}"/>`;
+    }
+  });
+  return s;
+}
+
 function renderBlock(n, f) {
   const vis = visibility(n.level ?? 0);
   const sockets = f.sockets[n.id] ?? {};
@@ -282,59 +327,125 @@ function renderBlock(n, f) {
   const outlet = f.outlets[n.id]?.out;
   const total = widths.reduce((a, b) => a + b + 8, 8);
   const w = Math.max(textW(label, 13) + 44, total, textW(outlet?.label ?? '') + 40, 80);
-  const h = 40;
-  boxes.set(n.id, { x: n.x, y: n.y, w, h });
-  if (vis === 'hidden') return '';
-  const sel = selection?.node === n.id && !selection.dock ? 'selected' : '';
-  let s = `<g class="${vis === 'ghost' ? 'ghost' : ''} ${sel}" data-node="${n.id}">` +
-    `<rect class="plate" data-move="${n.id}" x="${n.x}" y="${n.y}" width="${w}" height="${h}" rx="3"/>` +
-    `<rect class="inset" x="${n.x + 6}" y="${n.y + 6}" width="${w - 12}" height="${h - 12}" rx="3"/>` +
-    [[7, 7], [7, h - 7], [w - 7, 7], [w - 7, h - 7]].map(([dx, dy]) => `<circle class="rivet" cx="${n.x + dx}" cy="${n.y + dy}" r="2.3"/>`).join('') +
-    `<text x="${n.x + w / 2}" y="${n.y + 24}" text-anchor="middle">${esc(label)}</text>`;
-  if (f.nodeErrors[n.id]) s += `<text class="nodeerr" x="${n.x}" y="${n.y + h + 30}">${esc(f.nodeErrors[n.id])}</text>`;
-  s += '</g>';
+  const lanes = Object.keys(f.deps[n.id] ?? {}).sort(portOrder);
+  const h = 40 + lanes.length * 5;
+  const bp = n.blueprint;
+  // A blueprinted block sits in a tight box; only its function outlet leaves.
+  const box = bp ? { x: n.x - 8, y: n.y - 12, w: w + 16, h: h + 20 } : { x: n.x, y: n.y, w, h };
+  boxes.set(n.id, box);
+  const at = new Map();
   let x = n.x + (w - total) / 2 + 8;
-  visible.forEach((p, i) => {
-    s += socketShape(n.id, p, x + widths[i] / 2, n.y, sockets[p]);
-    x += widths[i] + 8;
-  });
-  s += outletShape(n.id, 'out', n.x + w / 2, n.y + h, outlet, vis);
+  visible.forEach((p, i) => { at.set(p, x + widths[i] / 2); x += widths[i] + 8; });
+  let s = '';
+  const sel = selection?.node === n.id && !selection.dock ? 'selected' : '';
+  if (bp && vis !== 'hidden') {
+    // Inputs that stay open pass through gaps in the box's top wall.
+    const gaps = visible.map((p, i) => [p, widths[i]]).filter(([p]) => !abstracted(n, p))
+      .map(([p, pw]) => [at.get(p) - pw / 2 - 3, at.get(p) + pw / 2 + 3]);
+    let top = `M${box.x} ${box.y}`;
+    for (const [g0, g1] of gaps) top += ` H${g0} M${g1} ${box.y}`;
+    top += ` H${box.x + box.w}`;
+    s += `<g class="${vis === 'ghost' ? 'ghost' : ''} ${sel}"><rect class="bpbox" data-select="${n.id}" data-move="${n.id}" x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="4"/>` +
+      `<path class="bpwall" d="${top} M${box.x} ${box.y} V${box.y + box.h} H${box.x + box.w} V${box.y}"/></g>`;
+  }
+  if (vis !== 'hidden') {
+    s += `<g class="${vis === 'ghost' ? 'ghost' : ''} ${sel}" data-node="${n.id}">` +
+      `<rect class="plate" data-select="${n.id}" data-move="${n.id}" x="${n.x}" y="${n.y}" width="${w}" height="${h}" rx="3"/>` +
+      `<rect class="inset" x="${n.x + 6}" y="${n.y + 6}" width="${w - 12}" height="${h - 12}" rx="3"/>` +
+      [[7, 7], [7, h - 7], [w - 7, 7], [w - 7, h - 7]].map(([dx, dy]) => `<circle class="rivet" cx="${n.x + dx}" cy="${n.y + dy}" r="2.3"/>`).join('') +
+      `<text x="${n.x + w / 2}" y="${n.y + h - 16}" text-anchor="middle">${esc(label)}</text>`;
+    if (f.nodeErrors[n.id]) s += `<text class="nodeerr" x="${n.x}" y="${box.y + box.h + 30}">${esc(f.nodeErrors[n.id])}</text>`;
+    s += '</g>';
+  }
+  s += internalWiring(n, f, at, n.y, lanes);
+  for (const p of visible) s += socketShape(n.id, p, at.get(p), n.y, sockets[p]);
+  if (bp) {
+    const cx = n.x + w / 2;
+    const bottom = box.y + box.h;
+    if (vis !== 'hidden') {
+      s += `<g class="${vis === 'ghost' ? 'ghost' : ''}"><rect class="gate blueprint" x="${cx - 18}" y="${bottom - 8}" width="36" height="16" rx="5"/>` +
+        `<text class="porttext" x="${cx}" y="${bottom + 4}" text-anchor="middle">λ</text></g>`;
+    }
+    s += outletShape(n.id, 'out', cx, bottom + 18, outlet, vis);
+  } else {
+    s += outletShape(n.id, 'out', n.x + w / 2, n.y + h, outlet, vis);
+  }
   return s;
 }
 
 function zoneTitle(n) {
-  return { floor: n.name ?? floor().name, blueprint: 'Blueprint', lambda: 'λ zone', arm: n.ctor }[n.kind];
+  if (n.kind === 'lambda' && n.blueprint) return 'Blueprint';
+  return { floor: n.name ?? floor().name, lambda: 'λ zone', arm: n.ctor }[n.kind];
 }
+
+// The outer wall of a blueprinted zone: it caps the parameters above and the result below.
+const OUTER = { side: 18, top: 36, bottom: 30 };
+const outerRect = (n) => ({ x: n.x - OUTER.side, y: n.y - OUTER.top, w: n.w + 2 * OUTER.side, h: n.h + OUTER.top + OUTER.bottom });
 
 function renderZoneBody(n, vis) {
   const sel = selection?.node === n.id && !selection.dock ? 'selected' : '';
   const title = n.kind === 'floor' ? floor().name : zoneTitle(n);
   const tw = textW(title, 12) + 18;
   const movable = n.kind === 'floor' ? '' : `data-move="${n.id}"`;
-  return `<g class="${vis === 'ghost' ? 'ghost' : ''}" data-node="${n.id}">` +
-    `<rect class="zone ${n.kind} ${sel}" data-select="${n.id}" ${movable} x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="3"/>` +
-    `<rect class="tab ${n.kind}" data-select="${n.id}" ${movable} x="${n.x}" y="${n.y + 16}" width="${tw}" height="22" rx="3"/>` +
-    `<text class="tabtext" x="${n.x + 8}" y="${n.y + 32}">${esc(title)}</text>` +
+  const tab = n.blueprint ? 'blueprint' : n.kind;
+  let outer = '';
+  if (n.blueprint) {
+    const o = outerRect(n);
+    outer = `<rect class="outerwall ${sel}" data-select="${n.id}" ${movable} x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="6"/>`;
+  }
+  return `<g class="${vis === 'ghost' ? 'ghost' : ''}" data-node="${n.id}">${outer}` +
+    `<rect class="zone ${n.kind} ${n.blueprint ? '' : sel}" data-select="${n.id}" ${movable} x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="3"/>` +
+    `<rect class="tab ${tab}" data-select="${n.id}" ${movable} x="${n.x}" y="${n.y + 22}" width="${tw}" height="22" rx="3"/>` +
+    `<text class="tabtext" x="${n.x + 8}" y="${n.y + 38}">${esc(title)}</text>` +
     `<rect class="resize" data-resize="${n.id}" x="${n.x + n.w - 10}" y="${n.y + n.h - 10}" width="10" height="10"/></g>`;
+}
+
+// A dock shows its name and a type slot. When the player supplies the type,
+// the type input sits on the dock and wires internally into the slot.
+function renderDock(n, d, f, zoneVis) {
+  const sockets = f.sockets[n.id] ?? {};
+  const out = f.outlets[n.id]?.[`dock:${d.id}`];
+  const vis = zoneVis === 'hidden' ? 'hidden' : visibility(out?.level ?? 0);
+  const typeIn = sockets[`type:${d.id}`];
+  const name = `${d.name} :`;
+  const type = out?.label || '?';
+  const nw = textW(name, 13);
+  const tw = textW(type) + 14;
+  const w = nw + tw + 28 + (typeIn ? 26 : 0);
+  const cx = n.x + d.x;
+  const left = cx - w / 2;
+  const slotX = left + nw + 16;
+  let s = '';
+  if (vis !== 'hidden') {
+    const sel = selection?.node === n.id && selection.dock === d.id ? 'selected' : '';
+    s += `<g class="${vis === 'ghost' ? 'ghost' : ''}"><rect class="dock ${sel}" data-dock="${n.id}|${d.id}" x="${left}" y="${n.y - 15}" width="${w}" height="30" rx="3"/>` +
+      `<text x="${left + 10}" y="${n.y + 5}">${esc(name)}</text>` +
+      `<rect class="slot ${out?.kind ?? ''}" x="${slotX}" y="${n.y - 9}" width="${tw}" height="18" rx="2"/>` +
+      `<text class="porttext" x="${slotX + tw / 2}" y="${n.y + 4}" text-anchor="middle">${esc(type)}</text></g>`;
+  }
+  if (typeIn) {
+    const px = slotX + tw + 14;
+    const tvis = visibility(typeIn.level);
+    if (tvis !== 'hidden') s += `<path class="internal ${tvis === 'ghost' ? 'ghost' : ''}" d="M${px} ${n.y - 7} V${n.y} H${slotX + tw}"/>`;
+    s += socketShape(n.id, `type:${d.id}`, px, n.y - 15, typeIn, { label: '', width: 18 });
+  }
+  s += outletShape(n.id, `dock:${d.id}`, cx, n.y + 23, { ...out, label: '' }, vis);
+  if (n.kind === 'lambda') {
+    // The gap that feeds the dock; a blueprint's outer wall caps it or lets it through.
+    const gx = left + nw / 2 + 8;
+    const gy = n.blueprint ? n.y - OUTER.top : n.y - 25;
+    const gvis = visibility(sockets[`gap:${d.id}`]?.level ?? 0);
+    if (gvis !== 'hidden' && !abstracted(n, `gap:${d.id}`)) s += `<path class="route ${gvis === 'ghost' ? 'ghost' : ''}" d="M${gx} ${gy + 8} V${n.y - 15}"/>`;
+    s += socketShape(n.id, `gap:${d.id}`, gx, gy, sockets[`gap:${d.id}`], { label: '' });
+  }
+  return s;
 }
 
 function renderZoneWall(n, f, vis) {
   if (vis === 'hidden') return '';
   let s = '';
   const sockets = f.sockets[n.id] ?? {};
-  for (const d of n.docks ?? []) {
-    const out = f.outlets[n.id]?.[`dock:${d.id}`];
-    const label = `${d.name} : ${out?.label ?? '?'}`;
-    const w = textW(label, 13) + 22;
-    const cx = n.x + d.x;
-    const sel = selection?.node === n.id && selection.dock === d.id ? 'selected' : '';
-    // Docks stay vivid: their values feed every level above the zone too.
-    s += `<g><rect class="dock ${sel}" data-dock="${n.id}|${d.id}" x="${cx - w / 2}" y="${n.y - 15}" width="${w}" height="30" rx="3"/>` +
-      `<text x="${cx}" y="${n.y + 5}" text-anchor="middle">${esc(label)}</text></g>`;
-    s += outletShape(n.id, `dock:${d.id}`, cx, n.y + 22, { ...out, label: '' }, 'vivid');
-    if (n.kind === 'lambda') s += socketShape(n.id, `gap:${d.id}`, cx, n.y - 22, sockets[`gap:${d.id}`], { label: '' });
-    else if (n.kind !== 'arm' && !d.cap) s += socketShape(n.id, `type:${d.id}`, cx + w / 2 + 24, n.y, sockets[`type:${d.id}`]);
-  }
+  for (const d of n.docks ?? []) s += renderDock(n, d, f, vis);
   const cx = n.x + n.resultX;
   const bottom = n.y + n.h;
   s += socketShape(n.id, 'result', cx, bottom, sockets.result);
@@ -342,11 +453,20 @@ function renderZoneWall(n, f, vis) {
     const rw = Math.max(24, textW(sockets.result?.label ?? '') + 14);
     s += socketShape(n.id, 'resultType', cx + rw / 2 + 50, bottom, sockets.resultType);
   }
-  if (n.kind === 'blueprint' || n.kind === 'lambda') {
-    const gate = n.kind === 'blueprint' ? 'λ ↗' : 'in place';
-    s += `<g class="${vis === 'ghost' ? 'ghost' : ''}"><rect class="gate blueprint" x="${cx - 36}" y="${bottom + 10}" width="72" height="20" rx="6"/>` +
-      `<text class="porttext" x="${cx}" y="${bottom + 24}" text-anchor="middle">${gate}</text></g>`;
-    s += outletShape(n.id, 'out', cx, bottom + 40, f.outlets[n.id]?.out, vis);
+  if (n.kind === 'lambda') {
+    const g = vis === 'ghost' ? 'ghost' : '';
+    if (n.blueprint) {
+      // The result is capped by the outer wall; only the function leaves.
+      const wall = bottom + OUTER.bottom;
+      s += `<g class="${g}"><path class="route" d="M${cx} ${bottom + 8} V${wall - 10}"/>` +
+        `<rect class="gate blueprint" x="${cx - 30}" y="${wall - 10}" width="60" height="20" rx="6"/>` +
+        `<text class="porttext" x="${cx}" y="${wall + 4}" text-anchor="middle">λ</text></g>`;
+      s += outletShape(n.id, 'out', cx, wall + 26, f.outlets[n.id]?.out, vis);
+    } else {
+      s += `<g class="${g}"><rect class="gate" x="${cx - 36}" y="${bottom + 10}" width="72" height="20" rx="6"/>` +
+        `<text class="porttext" x="${cx}" y="${bottom + 24}" text-anchor="middle">in place</text></g>`;
+      s += outletShape(n.id, 'out', cx, bottom + 40, f.outlets[n.id]?.out, vis);
+    }
   }
   if (f.nodeErrors[n.id]) s += `<text class="nodeerr" x="${n.x + 8}" y="${bottom - 14}">${esc(f.nodeErrors[n.id])}</text>`;
   return s;
@@ -395,6 +515,68 @@ function wirePath(a, b) {
   return `M${a.x} ${a.y} C${a.x} ${a.y + dy} ${b.x} ${b.y - dy} ${b.x} ${b.y}`;
 }
 
+// Targets close together share one wire that splits near them.
+function clusters(items, reach = 240) {
+  const groups = items.map((it) => [it]);
+  const near = (g, h) => g.some((p) => h.some((q) => Math.hypot(p.b.x - q.b.x, p.b.y - q.b.y) < reach));
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < groups.length && !merged; i++) {
+      for (let j = i + 1; j < groups.length && !merged; j++) {
+        if (near(groups[i], groups[j])) { groups[i].push(...groups.splice(j, 1)[0]); merged = true; }
+      }
+    }
+  }
+  return groups;
+}
+
+function junction(a, group) {
+  const x = group.reduce((t, it) => t + it.b.x, 0) / group.length;
+  const top = Math.min(...group.map((it) => it.b.y));
+  const y = top - 40 > a.y + 30 ? top - 40 : (a.y + top) / 2;
+  return { x, y };
+}
+
+function renderWires(f0, f) {
+  const bundles = new Map();
+  const items = [];
+  for (const w of f0.wires) {
+    const a = ports.get(`${w.from.node}|${w.from.port}`);
+    const b = ports.get(`${w.to.node}|${w.to.port}`);
+    const level = f.wireLevels[w.id] ?? socketLevel(w.to.node, w.to.port) ?? 0;
+    const vis = visibility(level);
+    if (!a || !b || vis === 'hidden') continue;
+    const item = { w, a, b, vis, kind: f.wireKinds[w.id] ?? (level >= 1 ? 'type' : 'belt'), err: f.wireErrors[w.id] };
+    // A faulty wire runs on its own so the fault is plain to see.
+    const key = item.err ? w.id : `${w.from.node}|${w.from.port}|${vis}|${item.kind}`;
+    if (!bundles.has(key)) bundles.set(key, []);
+    bundles.get(key).push(item);
+  }
+  const stroke = (kind, d) => `<path class="wire rail" d="${d}"/>${kind === 'type' ? '' : `<path class="wire inner" d="${d}"/>`}`;
+  let s = '';
+  for (const bundle of bundles.values()) {
+    for (const group of clusters(bundle)) {
+      const { a, vis, kind } = group[0];
+      const cls = `${kind} ${vis === 'ghost' ? 'ghost' : ''}`;
+      let shared = '';
+      let split = null;
+      if (group.length > 1) {
+        split = junction(a, group);
+        shared = wirePath(a, split);
+        s += `<g class="${cls}">${stroke(kind, shared)}<circle class="junction" cx="${split.x}" cy="${split.y}" r="4"/></g>`;
+      }
+      for (const { w, b, err } of group) {
+        const d = split ? wirePath(split, b) : wirePath(a, b);
+        const sel = selection?.wire === w.id ? 'selected' : '';
+        s += `<g class="${cls} ${err ? 'bad' : ''} ${sel}">${stroke(kind, d)}` +
+          `<path class="hit" data-wire="${w.id}" d="${shared} ${d}"><title>${esc(err ?? '')}</title></path>` +
+          (err ? `<text class="errtext" x="${(a.x + b.x) / 2 + 6}" y="${(a.y + b.y) / 2}">${esc(err)}</text>` : '') + '</g>';
+      }
+    }
+  }
+  return s;
+}
+
 function depth(n, nodes) {
   let d = 0;
   for (let z = n.kind === 'arm' ? n.match : n.zone; z; z = nodes.get(z)?.kind === 'arm' ? nodes.get(z).match : nodes.get(z)?.zone) d++;
@@ -426,29 +608,14 @@ function render() {
     } else if (isZone(n)) {
       const level = n.kind === 'arm' ? nodes.get(n.match)?.level ?? 0 : n.level ?? 0;
       const vis = visibility(level);
-      boxes.set(n.id, zoneRect(n));
+      boxes.set(n.id, n.blueprint ? outerRect(n) : zoneRect(n));
       if (vis !== 'hidden') bodies += renderZoneBody(n, vis);
       walls += renderZoneWall(n, f, vis);
     } else {
       blocks += renderBlock(n, f);
     }
   }
-  let wires = '';
-  for (const w of f0.wires) {
-    const a = ports.get(`${w.from.node}|${w.from.port}`);
-    const b = ports.get(`${w.to.node}|${w.to.port}`);
-    const level = f.wireLevels[w.id] ?? socketLevel(w.to.node, w.to.port) ?? 0;
-    const vis = visibility(level);
-    if (!a || !b || vis === 'hidden') continue;
-    const kind = f.wireKinds[w.id] ?? (level >= 1 ? 'type' : 'belt');
-    const err = f.wireErrors[w.id];
-    const d = wirePath(a, b);
-    const sel = selection?.wire === w.id ? 'selected' : '';
-    wires += `<g class="${kind} ${err ? 'bad' : ''} ${vis === 'ghost' ? 'ghost' : ''} ${sel}">` +
-      `<path class="wire rail" d="${d}"/>${kind === 'type' ? '' : `<path class="wire inner" d="${d}"/>`}` +
-      `<path class="hit" data-wire="${w.id}" d="${d}"><title>${esc(err ?? '')}</title></path>` +
-      (err ? `<text class="errtext" x="${(a.x + b.x) / 2 + 6}" y="${(a.y + b.y) / 2}">${esc(err)}</text>` : '') + '</g>';
-  }
+  const wires = renderWires(f0, f);
   let maxX = 1000, maxY = 800;
   for (const n of nodes.values()) {
     const box = boxes.get(n.id) ?? { x: n.x, y: n.y, w: n.w ?? 100, h: n.h ?? 40 };
@@ -476,7 +643,7 @@ function renderChrome() {
     section('Sorts', [['sort:0', 'Prop'], ['sort:1', 'Type']]),
     section('Match', FAMILIES.map((n) => [`match:${n}`, `Match ${n}`])),
     section('Recursion', [['self', 'Self']]),
-    section('Functions', [['built', 'Build'], ['blueprint', 'Blueprint zone'], ['lambda', 'λ zone']]),
+    section('Functions', [['built', 'Build'], ['lambda', 'λ zone']]),
   ].join('') : '';
   $('board').classList.toggle('placing', !!placing);
   const problems = [];
@@ -589,6 +756,11 @@ window.addEventListener('mouseup', (e) => {
   drag = null;
   if (d.type === 'wire') {
     const t = document.elementFromPoint(e.clientX, e.clientY);
+    const p = point(e);
+    if (d.into && Math.hypot(p.x - d.x, p.y - d.y) < 4) {
+      const [node, port] = d.into.split('|');
+      if (toggleAbstract(node, port)) return;
+    }
     const out = d.out ?? t?.closest?.('[data-out]')?.dataset.out;
     const into = d.into ?? t?.closest?.('[data-in]')?.dataset.in;
     if (out && into && (d.out ? !d.into : true) && out !== d.into) {
@@ -671,7 +843,7 @@ $('load').onchange = async (e) => {
   try {
     const loaded = JSON.parse(await file.text());
     if (!Array.isArray(loaded.floors)) throw new Error('No floors in file');
-    workspace = loaded;
+    workspace = upgrade(loaded);
     current = 0;
     selection = null;
     changed();
@@ -681,14 +853,14 @@ $('load').onchange = async (e) => {
   e.target.value = '';
 };
 $('example').onclick = async () => {
-  workspace = await (await fetch('examples/induction.json')).json();
+  workspace = upgrade(await (await fetch('examples/induction.json')).json());
   current = 0;
   selection = null;
   changed();
 };
 $('clear').onclick = () => {
   if (workspace.floors.length && !confirm('Clear the whole workspace?')) return;
-  workspace = { version: 1, floors: [] };
+  workspace = { version: 2, floors: [] };
   current = 0;
   selection = null;
   changed();

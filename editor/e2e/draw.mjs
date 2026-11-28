@@ -132,6 +132,25 @@ const arms = (match) => state(([m]) => {
   return Object.fromEntries(f.nodes.filter((n) => n.match === m).map((n) => [n.ctor, { id: n.id, docks: n.docks.map((d) => d.id) }]));
 }, [match]);
 
+// Toggles blueprint on a block or zone and returns its abstracted inputs.
+async function toggleBlueprint(id) {
+  await select(id);
+  await page.click('#blueprint');
+  return (await nodeOf(id)).blueprint?.abstract;
+}
+
+async function blueprintZone(x, y, docks, [dw, dh] = [0, 0]) {
+  const zone = await place('lambda', x, y);
+  if (dw || dh) await resize(zone, dw, dh);
+  const ids = [];
+  for (const name of docks) ids.push(await addDock(zone, name));
+  const abs = await toggleBlueprint(zone);
+  if (Object.keys(abs ?? {}).sort().join() !== ids.map((d) => `gap:${d}`).sort().join()) {
+    throw new Error(`Blueprint did not abstract the zone's unwired inputs: ${JSON.stringify(abs)}`);
+  }
+  return [zone, ids];
+}
+
 async function shoot(name) {
   if (out) await page.screenshot({ path: join(out, `${name}.png`) });
 }
@@ -140,24 +159,24 @@ async function shoot(name) {
 await page.click('#clear');
 {
   const [F, [m, n]] = await newFloor('add', ['m', 'n']);
+  await resize(F, 0, 100);
   await setLevel(1);
   const nat = await place('const:Nat', 60, 90);
   for (const port of [`type:${m}`, `type:${n}`, 'resultType']) await wire(`${nat}|out`, `${F}|${port}`);
-  const motive = await place('blueprint', 700, 70);
-  const x = await addDock(motive, 'x');
+  const [motive, [x]] = await blueprintZone(700, 110, ['x']);
   await wire(`${nat}|out`, `${motive}|type:${x}`);
   await wire(`${nat}|out`, `${motive}|result`);
   await setLevel(0);
-  const match = await place('match:Nat', 60, 270);
+  const match = await place('match:Nat', 60, 340);
   await resize(match, 300, 60);
   const { 'Nat.zero': zero, 'Nat.succ': succ } = await arms(match);
   await resize(succ.id, 280, 60);
   await wire(`${F}|dock:${n}`, `${match}|scrutinee`);
   await wire(`${F}|dock:${m}`, `${zero.id}|result`);
-  const self = await place('self', 420, 420);
+  const self = await place('self', 420, 490);
   await wire(`${F}|dock:${m}`, `${self}|arg:0`);
   await wire(`${succ.id}|dock:${succ.docks[0]}`, `${self}|arg:1`);
-  const step = await place('const:Nat.succ', 440, 510);
+  const step = await place('const:Nat.succ', 440, 580);
   await wire(`${self}|out`, `${step}|arg:0`);
   await wire(`${step}|out`, `${succ.id}|result`);
   await wire(`${match}|out`, `${F}|result`);
@@ -171,7 +190,7 @@ await page.click('#clear');
 // ---------- addZero ----------
 {
   const [F, [n]] = await newFloor('addZero', ['n']);
-  await resize(F, 0, 220);
+  await resize(F, 0, 300);
   await setLevel(1);
   const nat = await place('const:Nat', 60, 90);
   await wire(`${nat}|out`, `${F}|type:${n}`);
@@ -186,13 +205,11 @@ await page.click('#clear');
   await wire(`${F}|dock:${n}`, `${eq1}|arg:2`);
   await wire(`${eq1}|out`, `${F}|resultType`);
   // Motive: fun j => add 0 j = j.
-  const motive = await place('blueprint', 600, 70);
-  await resize(motive, 120, 140);
-  const j = await addDock(motive, 'j');
+  const [motive, [j]] = await blueprintZone(600, 110, ['j'], [120, 140]);
   await wire(`${nat}|out`, `${motive}|type:${j}`);
-  const z2 = await place('const:Nat.zero', 620, 120);
-  const add2 = await place('const:add', 640, 200);
-  const eq2 = await place('const:Eq', 680, 280);
+  const z2 = await place('const:Nat.zero', 620, 160);
+  const add2 = await place('const:add', 640, 240);
+  const eq2 = await place('const:Eq', 680, 320);
   await wire(`${z2}|out`, `${add2}|arg:0`);
   await wire(`${motive}|dock:${j}`, `${add2}|arg:1`);
   await wire(`${nat}|out`, `${eq2}|arg:0`);
@@ -200,36 +217,50 @@ await page.click('#clear');
   await wire(`${motive}|dock:${j}`, `${eq2}|arg:2`);
   await wire(`${eq2}|out`, `${motive}|result`);
   await setLevel(0);
-  const match = await place('match:Nat', 40, 420);
+  // Each thing shows on its own level: j is faint one level up.
+  await setLevel(2);
+  if (!(await page.locator(`[data-dock="${motive}|${j}"]`).evaluate((e) => e.closest('.ghost') !== null))) {
+    throw new Error('Dock j is not faint on level 2');
+  }
+  await setLevel(0);
+  const match = await place('match:Nat', 40, 480);
   await resize(match, 380, 160);
   const { 'Nat.zero': zero, 'Nat.succ': succ } = await arms(match);
   await resize(succ.id, 360, 140);
   await wire(`${F}|dock:${n}`, `${match}|scrutinee`);
   await wire(`${match}|out`, `${F}|result`);
   // Nat.zero arm: Eq.refl 0.
-  const z3 = await place('const:Nat.zero', 100, 560);
-  const refl = await place('const:Eq.refl', 100, 640);
+  const z3 = await place('const:Nat.zero', 100, 620);
+  const refl = await place('const:Eq.refl', 100, 700);
   await wire(`${z3}|out`, `${refl}|arg:1`);
   await wire(`${refl}|out`, `${zero.id}|result`);
   // Nat.succ arm: congrArg (fun x => Nat.succ x) (Self k).
   const k = `${succ.id}|dock:${succ.docks[0]}`;
-  const z4 = await place('const:Nat.zero', 340, 560);
-  const add3 = await place('const:add', 340, 640);
+  const z4 = await place('const:Nat.zero', 340, 620);
+  const add3 = await place('const:add', 340, 700);
   await wire(`${z4}|out`, `${add3}|arg:0`);
   await wire(k, `${add3}|arg:1`);
-  await place('const:Nat.succ', 600, 620);
-  await page.click('#blueprint');
-  const lifted = (await selected()).node;
+  // Blueprint toggles on the block itself and abstracts its unwired input;
+  // clicking a socket of the blueprinted block toggles that input.
+  const lifted = await place('const:Nat.succ', 600, 680);
+  if (JSON.stringify(await toggleBlueprint(lifted)) !== '{"arg:0":"x"}') throw new Error('Blueprint did not abstract arg:0');
+  if (await toggleBlueprint(lifted)) throw new Error('Blueprint did not toggle off');
+  await toggleBlueprint(lifted);
+  const abstractedNow = async () => Object.keys((await nodeOf(lifted)).blueprint.abstract);
+  await page.click(`[data-in="${lifted}|arg:0"]`);
+  if ((await abstractedNow()).length) throw new Error('Clicking the capped socket did not reopen it');
+  await page.click(`[data-in="${lifted}|arg:0"]`);
+  if ((await abstractedNow()).join() !== 'arg:0') throw new Error('Clicking the open socket did not cap it');
   // Exercise deletion and moving: place a stray block, delete it, and
   // place Self off to one side before dragging it into the arm.
   const stray = await place('const:Nat', 820, 700);
   await page.keyboard.press('Delete');
   if (await nodeExists(stray)) throw new Error('Delete did not remove the block');
   const self = await place('self', 1000, 330);
-  await drag(await center(`[data-node="${self}"] .plate`), await canvasPoint(850, 620));
+  await drag(await center(`[data-node="${self}"] .plate`), await canvasPoint(850, 680));
   if ((await nodeOf(self)).zone !== succ.id) throw new Error('Self did not move into the Nat.succ arm');
   await wire(k, `${self}|arg:0`);
-  const congr = await place('const:congrArg', 380, 780);
+  const congr = await place('const:congrArg', 380, 820);
   await wire(`${add3}|out`, `${congr}|arg:2`);
   await wire(k, `${congr}|arg:3`);
   await wire(`${lifted}|out`, `${congr}|arg:4`);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { analyzeWorkspace } from './analyze.mjs';
+import { analyzeWorkspace, upgrade } from './analyze.mjs';
 
 const example = () => JSON.parse(readFileSync(new URL('examples/induction.json', import.meta.url), 'utf8'));
 
@@ -74,4 +74,67 @@ test('a wire leaving its zone is rejected', () => {
   const result = floor.wires.find((w) => w.to.node === root.id && w.to.port === 'result');
   result.from = { node: succArm.id, port: `dock:${succArm.docks[0].id}` };
   assert.match(analyzeWorkspace(ws).floors[0].wireErrors[result.id], /stay in its zone/);
+});
+
+test('a blueprinted block abstracts its capped inputs, and a wire into a cap is a fault', () => {
+  const ws = example();
+  const floor = ws.floors[1];
+  const lifted = floor.nodes.find((n) => n.name === 'Nat.succ' && n.blueprint);
+  assert.deepEqual(lifted.blueprint.abstract, { 'arg:0': 'x' });
+  const result = analyzeWorkspace(ws).floors[1];
+  assert.equal(result.outlets[lifted.id].out.label, 'Nat → Nat');
+  assert.equal(result.outlets[lifted.id].out.kind, 'belt');
+  assert.equal(result.sockets[lifted.id]['arg:0'].capped, true);
+  const k = floor.nodes.find((n) => n.ctor === 'Nat.succ');
+  floor.wires.push({ id: 'wx', from: { node: k.id, port: `dock:${k.docks[0].id}` }, to: { node: lifted.id, port: 'arg:0' } });
+  assert.equal(analyzeWorkspace(ws).floors[1].wireErrors.wx, 'The blueprint caps this input');
+  delete lifted.blueprint;
+  assert.match(analyzeWorkspace(ws).floors[1].wireErrors[floor.wires.find((w) => w.from.node === lifted.id).id], /^Expected Nat → Nat/);
+});
+
+test('a blueprinted zone applies the inputs it does not abstract', () => {
+  const ws = example();
+  const floor = ws.floors[1];
+  const motive = floor.nodes.find((n) => n.kind === 'lambda');
+  const j = motive.docks[0];
+  assert.deepEqual(motive.blueprint.abstract, { [`gap:${j.id}`]: 'j' });
+  // Reopen j's gap and feed it n: the zone now outputs the statement itself.
+  motive.blueprint.abstract = {};
+  const root = floor.nodes.find((n) => n.kind === 'floor');
+  floor.wires.push({ id: 'wg', from: { node: root.id, port: `dock:${root.docks[0].id}` }, to: { node: motive.id, port: `gap:${j.id}` } });
+  const result = analyzeWorkspace(ws).floors[1];
+  assert.equal(result.outlets[motive.id].out.label, 'Prop');
+  assert.ok(result.wireErrors[floor.wires.find((w) => w.from.node === motive.id && w.from.port === 'out').id]);
+});
+
+test('the dependencies of socket types are read off the signature', () => {
+  const ws = example();
+  const floor = ws.floors[1];
+  const congr = floor.nodes.find((n) => n.name === 'congrArg');
+  assert.deepEqual(analyzeWorkspace(ws).floors[1].deps[congr.id],
+    { 'arg:2': ['arg:0'], 'arg:3': ['arg:0'], 'arg:4': ['arg:0', 'arg:1'], 'arg:5': ['arg:0', 'arg:2', 'arg:3'] });
+});
+
+test('version 1 blueprint zones upgrade to blueprinted blocks and zones', () => {
+  const ws = example();
+  const { lean } = analyzeWorkspace(ws);
+  // Rebuild the version 1 form: a zone around the lifted block whose dock caps its socket.
+  const floor = ws.floors[1];
+  const lifted = floor.nodes.find((n) => n.name === 'Nat.succ' && n.blueprint);
+  const zone = { id: 'old', kind: 'blueprint', zone: lifted.zone, level: 0, x: 0, y: 0, w: 100, h: 100, resultX: 50,
+    docks: [{ id: 'dold', name: 'x', x: 50, cap: { node: lifted.id, port: 'arg:0' } }] };
+  delete lifted.blueprint;
+  lifted.zone = 'old';
+  for (const w of floor.wires) if (w.from.node === lifted.id) w.from = { node: 'old', port: 'out' };
+  floor.wires.push({ id: 'w1', from: { node: 'old', port: 'dock:dold' }, to: { node: lifted.id, port: 'arg:0' } },
+    { id: 'w2', from: { node: lifted.id, port: 'out' }, to: { node: 'old', port: 'result' } });
+  floor.nodes.push(zone);
+  for (const f of ws.floors) {
+    for (const n of f.nodes) if (n.kind === 'lambda' && n.blueprint) { n.kind = 'blueprint'; delete n.blueprint; }
+  }
+  ws.version = 1;
+  const upgraded = upgrade(ws);
+  assert.equal(upgraded.version, 2);
+  assert.ok(!upgraded.floors.some((f) => f.nodes.some((n) => n.kind === 'blueprint')));
+  assert.equal(analyzeWorkspace(upgraded).lean, lean);
 });

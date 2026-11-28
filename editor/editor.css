@@ -76,3 +76,15 @@ svg .selected .hit { stroke:rgba(242,203,145,.45) }
 svg .nodeerr { fill:var(--bad); font-size:11px }
 svg .resize { fill:var(--edge); cursor:nwse-resize }
 svg .drag { stroke:var(--note); stroke-width:2; stroke-dasharray:4 3; fill:none; pointer-events:none }
+svg .outerwall { fill:#2f2a3d; fill-opacity:.75; stroke:#c4b7e4; stroke-width:6 }
+svg .selected.outerwall { stroke:var(--note) }
+svg .bpbox { fill:#3a3450; fill-opacity:.6; stroke:none; cursor:move }
+svg .bpwall { fill:none; stroke:#c4b7e4; stroke-width:3.5; pointer-events:none }
+svg .selected .bpwall { stroke:var(--note) }
+svg .lid { fill:#c4b7e4; stroke:#1a271f; stroke-width:1; pointer-events:none }
+svg .port.capped { fill:#3a3450 }
+svg .slot { fill:#1d2a26; stroke:currentColor; stroke-width:1.2; stroke-dasharray:3 2; pointer-events:none }
+svg .slot.type { color:var(--type) }
+svg .internal { fill:none; stroke:var(--type); stroke-width:1.4; stroke-dasharray:3 3; pointer-events:none }
+svg .junction { fill:currentColor; pointer-events:none }
+svg .ghost.reach .port { pointer-events:auto }
