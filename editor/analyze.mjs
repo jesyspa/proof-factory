@@ -7,8 +7,39 @@ import { app, constant, instantiate, lam, match, pi, self, spine, substitute, va
 // Display-only placeholder for "some sort"; never reaches the core.
 const SORT = Object.freeze({ tag: 'sortAny' });
 
-const ZONE_KINDS = new Set(['floor', 'blueprint', 'lambda', 'arm']);
+const ZONE_KINDS = new Set(['floor', 'lambda', 'arm']);
 export const isZone = (node) => ZONE_KINDS.has(node.kind);
+
+// Blueprint is a toggle on a block or λ zone. These are the inputs it can abstract.
+export const canBlueprint = (node) => !['floor', 'arm', 'sort'].includes(node.kind);
+export const abstractable = (node, port) => node.kind === 'lambda' ? port.startsWith('gap:') :
+  port === 'fn' || port === 'scrutinee' || port === 'motive' || /^(arg|index):/.test(port);
+export const abstracted = (node, port) => !!node.blueprint && Object.hasOwn(node.blueprint.abstract ?? {}, port);
+
+// Version 1 blueprints were zones; a zone around a single block with capped docks
+// becomes that block blueprinted, and any other becomes a blueprinted λ zone.
+export function upgrade(workspace) {
+  if ((workspace.version ?? 1) >= 2) return workspace;
+  for (const floor of workspace.floors ?? []) {
+    for (const zone of floor.nodes.filter((n) => n.kind === 'blueprint')) {
+      const inside = floor.nodes.filter((n) => n.zone === zone.id);
+      const block = inside.length === 1 && !isZone(inside[0]) ? inside[0] : null;
+      if (block && zone.docks.every((d) => d.cap?.node === block.id)) {
+        block.blueprint = { abstract: Object.fromEntries(zone.docks.map((d) => [d.cap.port, d.name])) };
+        block.zone = zone.zone;
+        floor.wires = floor.wires.filter((w) => !(w.from.node === zone.id && w.from.port.startsWith('dock:')) && w.to.node !== zone.id);
+        for (const w of floor.wires) if (w.from.node === zone.id && w.from.port === 'out') w.from = { node: block.id, port: 'out' };
+        floor.nodes = floor.nodes.filter((n) => n !== zone);
+      } else {
+        zone.kind = 'lambda';
+        zone.blueprint = { abstract: Object.fromEntries(zone.docks.map((d) => [`gap:${d.id}`, d.name])) };
+        for (const d of zone.docks) delete d.cap;
+      }
+    }
+  }
+  workspace.version = 2;
+  return workspace;
+}
 
 export function parentZone(nodes, node) {
   if (node.kind === 'arm') return nodes.get(node.match)?.zone ?? null;
@@ -39,6 +70,15 @@ function occurs(v, t) {
     case 'self': return t.args.some((a) => occurs(v, a));
     case 'match': return occurs(v, t.scrutinee) || occurs(v, t.motive) || t.indices.some((a) => occurs(v, a)) ||
       t.arms.some((a) => occurs(v, a.body));
+    default: return false;
+  }
+}
+
+function hasSortAny(t) {
+  switch (t.tag) {
+    case 'sortAny': return true;
+    case 'pi': case 'lam': return hasSortAny(t.domain) || hasSortAny(t.body);
+    case 'app': return hasSortAny(t.fn) || t.args.some(hasSortAny);
     default: return false;
   }
 }
@@ -112,14 +152,15 @@ class Abort extends Error {}
 
 function analyzeFloor(core, floor) {
   const nodes = new Map(floor.nodes.map((n) => [n.id, n]));
-  const result = { name: floor.name, sockets: {}, outlets: {}, nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [] };
+  const result = { name: floor.name, sockets: {}, outlets: {}, deps: {}, nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [] };
   const holes = new Set();
   const hole = () => { const h = variable('?'); holes.add(h); return h; };
   const hasHole = (t) => anyVar(t, (v) => holes.has(v));
+  const determined = (t) => !hasHole(t) && !hasSortAny(t);
   const show = (t) => pretty(t, { holes, selfName: floor.name });
   const vars = new Map();
   const varTypes = new Map();
-  const capTypes = new Map();
+  const binders = new Map();
   const memo = new Map();
   const wiresTo = new Map();
   for (const w of floor.wires) {
@@ -203,6 +244,19 @@ function analyzeFloor(core, floor) {
       socketRecord(nodeId, port, record);
       const missing = () => ({ term: hole(), type: spec.label ?? hole() });
       const w = wiresTo.get(`${nodeId}/${port}`);
+      const node = nodes.get(nodeId);
+      if (node.kind !== 'lambda' && abstracted(node, port)) {
+        // A blueprint caps this socket: it becomes a binder of the socket's type.
+        record.capped = true;
+        if (w) result.wireErrors[w.id] = 'The blueprint caps this input';
+        if (!spec.label || !determined(spec.label)) {
+          throw new Error(`Wire the inputs that ${node.name ?? node.kind}'s ${port} depends on before abstracting it`);
+        }
+        const v = variable(node.blueprint.abstract[port] || 'x');
+        varTypes.set(v, spec.label);
+        (binders.get(nodeId) ?? binders.set(nodeId, []).get(nodeId)).push({ port, v, type: spec.label });
+        return { term: v, type: spec.label };
+      }
       if (!w) { record.missing = true; return missing(); }
       result.wireLevels[w.id] = sockLevel;
       const from = nodes.get(w.from.node);
@@ -211,14 +265,6 @@ function analyzeFloor(core, floor) {
         result.wireErrors[w.id] = 'A wire must stay in its zone or enter a zone nested inside it';
         record.missing = true;
         return missing();
-      }
-      // A dock that caps this socket takes its type from the socket.
-      const capped = w.from.port.startsWith('dock:') &&
-        from.docks?.find((d) => d.id === w.from.port.slice(5) && d.cap?.node === nodeId && d.cap?.port === port);
-      if (capped) {
-        capTypes.set(capped.id, spec.label ?? hole());
-        result.wireKinds[w.id] = wireKind(spec.label ?? hole());
-        return { term: dockVar(capped), type: capTypes.get(capped.id) };
       }
       let v;
       try {
@@ -246,11 +292,7 @@ function analyzeFloor(core, floor) {
   function dockType(zone, dock) {
     return memoize(`dock:${zone.id}/${dock.id}`, () => {
       let type;
-      if (dock.cap) {
-        try { valueOf({ node: dock.cap.node, port: 'out' }); } catch { /* reported on that block */ }
-        if (!capTypes.has(dock.id)) throw new Error(`Dock ${dock.name} no longer caps its socket`);
-        type = capTypes.get(dock.id);
-      } else if (zone.kind === 'floor' || zone.kind === 'blueprint') {
+      if (zone.kind === 'floor' || (zone.kind === 'lambda' && abstracted(zone, `gap:${dock.id}`))) {
         type = input(zone.id, `type:${dock.id}`, anySort, zone.level ?? 0).term;
       } else if (zone.kind === 'lambda') {
         type = input(zone.id, `gap:${dock.id}`, anything, zone.level ?? 0).type;
@@ -284,7 +326,23 @@ function analyzeFloor(core, floor) {
     });
   }
 
+  // Which earlier sockets each socket's type mentions, read off the signature.
+  function socketDeps(node, type, ports) {
+    const deps = {};
+    const seen = [];
+    for (const port of ports) {
+      const b = whnf(type);
+      if (b.tag !== 'pi') break;
+      const on = seen.filter(([v]) => occurs(v, b.domain)).map(([, p]) => p);
+      if (on.length) deps[port] = on;
+      seen.push([b.v, port]);
+      type = b.body;
+    }
+    if (Object.keys(deps).length) result.deps[node.id] = deps;
+  }
+
   function applySockets(node, type, first = 0) {
+    socketDeps(node, type, Array.from({ length: 64 }, (_, i) => `arg:${first + i}`));
     const args = [];
     for (let i = first; ; i++) {
       const b = whnf(type);
@@ -305,6 +363,16 @@ function analyzeFloor(core, floor) {
   }
 
   function nodeValue(node) {
+    const value = innerValue(node);
+    if (!node.blueprint || node.kind === 'lambda') return value;
+    const bs = binders.get(node.id) ?? [];
+    return {
+      term: bs.reduceRight((t, b) => lam(b.v, b.type, t), value.term),
+      type: bs.reduceRight((t, b) => pi(b.v, b.type, t), value.type),
+    };
+  }
+
+  function innerValue(node) {
     switch (node.kind) {
       case 'const': {
         const { type } = core.declaration(node.name);
@@ -317,6 +385,7 @@ function analyzeFloor(core, floor) {
         let type = floorType();
         const args = [];
         const root = floor.nodes.find((n) => n.kind === 'floor');
+        socketDeps(node, type, root.docks.map((_, i) => `arg:${i}`));
         for (let i = 0; i < root.docks.length; i++) {
           const b = whnf(type);
           const v = input(node.id, `arg:${i}`, exact(b.domain), node.level ?? 0);
@@ -332,23 +401,23 @@ function analyzeFloor(core, floor) {
         return { term: app(f.term, ...r.args), type: r.type };
       }
       case 'match': return matchValue(node);
-      case 'blueprint': {
-        const body = input(node.id, 'result', anything, node.level ?? 0);
-        const docks = node.docks.map((d) => [dockVar(d), dockType(node, d)]);
-        return {
-          term: docks.reduceRight((t, [v, T]) => lam(v, T, t), body.term),
-          type: docks.reduceRight((t, [v, T]) => pi(v, T, t), body.type),
-        };
-      }
       case 'lambda': {
-        const args = node.docks.map((d) => input(node.id, `gap:${d.id}`, anything, node.level ?? 0));
-        const docks = node.docks.map((d) => [dockVar(d), dockType(node, d)]);
+        // Abstracted docks become binders; the others take their gap's value.
+        const docks = node.docks.map((d) => {
+          const open = abstracted(node, `gap:${d.id}`);
+          const arg = open ? null : input(node.id, `gap:${d.id}`, anything, node.level ?? 0);
+          if (open) {
+            socketRecord(node.id, `gap:${d.id}`, { label: '', level: node.level ?? 0, capped: true });
+            const w = wiresTo.get(`${node.id}/gap:${d.id}`);
+            if (w) result.wireErrors[w.id] = 'The blueprint caps this input';
+          }
+          return { v: dockVar(d), type: dockType(node, d), arg };
+        });
         const body = input(node.id, 'result', anything, node.level ?? 0);
-        const fn = docks.reduceRight((t, [v, T]) => lam(v, T, t), body.term);
-        return {
-          term: app(fn, ...args.map((a) => a.term)),
-          type: substitute(body.type, new Map(docks.map(([v], i) => [v, args[i].term]))),
-        };
+        const term = docks.reduceRight((t, d) => (d.arg ? app(lam(d.v, d.type, t), d.arg.term) : lam(d.v, d.type, t)), body.term);
+        const applied = new Map(docks.filter((d) => d.arg).map((d) => [d.v, d.arg.term]));
+        const type = docks.reduceRight((t, d) => (d.arg ? t : pi(d.v, d.type, t)), body.type);
+        return { term, type: substitute(type, applied) };
       }
       default: throw new Error(`No value for ${node.kind}`);
     }
@@ -495,7 +564,7 @@ export function analyzeWorkspace(workspace) {
     try {
       a = analyzeFloor(core, floor);
     } catch (error) {
-      a = { name: floor.name, sockets: {}, outlets: {}, nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [error.message] };
+      a = { name: floor.name, sockets: {}, outlets: {}, deps: {}, nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [error.message] };
     }
     if (!IDENT.test(floor.name ?? '')) a.errors.unshift(`"${floor.name}" is not a valid name`);
     else if (a.definition) {

@@ -10,15 +10,14 @@ A browser editor for drawing definitions as floors. Each floor is converted to a
 
 ## Workspace JSON
 
-`{ version: 1, floors: [{ name, nextId, nodes, wires }] }`. Every floor is one definition, and later floors can use earlier ones as constants. Positions are absolute canvas coordinates set by the player.
+`{ version: 2, floors: [{ name, nextId, nodes, wires }] }`. Every floor is one definition, and later floors can use earlier ones as constants. Positions are absolute canvas coordinates set by the player.
 
 Each node has an `id` and a `kind`:
 
 | kind | fields | notes |
 | --- | --- | --- |
 | `floor` | `x y w h docks resultX` | Its docks are the parameters. Sockets: `type:<dock>`, `resultType`, `result`. |
-| `blueprint` | `zone level x y w h docks resultX` | λ over its docks; its `out` outlet carries the function. A dock with `cap: {node, port}` seals that socket and takes its type from it. Other docks have a `type:<dock>` socket. |
-| `lambda` | same as blueprint | Used in place. `gap:<dock>` sockets in the wall take the arguments, and `out` is the result. |
+| `lambda` | `zone level x y w h docks resultX` | Used in place. `gap:<dock>` sockets in the wall take the arguments, and `out` is the result. |
 | `arm` | `match ctor x y w h docks resultX` | Its docks are the constructor's fields. |
 | `match` | `zone level family x y w h` | Sockets: `scrutinee`, `index:<i>`, `motive`. Arms are separate `arm` nodes. |
 | `const` | `zone level name x y` | Sockets `arg:<i>`, one per Π binder. |
@@ -26,6 +25,8 @@ Each node has an `id` and a `kind`:
 | `self` | `zone level x y` | The recursive call, with one `arg:<i>` per floor dock. |
 | `built` | `zone level x y` | Applies the wire in `fn` to `arg:<i>`. |
 
+Any block or λ zone may carry `blueprint: { abstract: { <port>: <binder name> } }`. Blueprint is λ-abstraction over the listed inputs: each one is capped and becomes a binder, and `out` carries the function. A capped block socket takes its type from the socket. A capped λ gap gets a `type:<dock>` socket that the player wires. Uncapped gaps are still applied in place. The Blueprint button toggles the flag and abstracts every unwired input. Clicking a socket of a blueprinted thing toggles that input. Version 1 workspaces with `blueprint` zones are upgraded on load.
+
 A wire is `{ id, from: { node, port }, to: { node, port } }`. Outlets are `out` and `dock:<dock>`. A wire may enter zones nested inside its source's zone, but it may not leave its zone.
 
-`level` is the level a block is drawn on: 0 for the floor and 1 for scaffolding. A socket shows at the higher of its block's level and the rank of what it expects, which is 0 for data and proofs and 1 for types and type families.
+`level` is the level a block is drawn on: 0 for the floor and 1 for scaffolding. A socket shows at the higher of its block's level and the rank of what it expects, which is 0 for data and proofs and 1 for types and type families. A dock shows at the level of its value, so a level-1 dock is faint on level 2. Outlets on the faint level below can still start a wire. When a socket's type mentions earlier inputs, internal wiring runs from those inputs to it, one level above the socket.
