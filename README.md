@@ -10,6 +10,6 @@ python3 -m http.server 8000
 
 Open <http://localhost:8000/concept-art/>. The rendered studies are static snapshots, not a proof checker.
 
-The [floor mockup](floor-mockup/) shows how floors look under the new logic core, with the Lean each one exports.
+The logic core lives in [core/](core/); run its tests with `node --test core/`. Mockups in `concept-art/` are design snapshots and are not kept up to date.
 
 See [LICENSE](LICENSE) for licensing.
