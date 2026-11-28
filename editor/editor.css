@@ -88,3 +88,8 @@ svg .slot.type { color:var(--type) }
 svg .internal { fill:none; stroke:var(--type); stroke-width:1.4; stroke-dasharray:3 3; pointer-events:none }
 svg .junction { fill:currentColor; pointer-events:none }
 svg .ghost.reach .port { pointer-events:auto }
+svg .auto circle { fill:var(--note); stroke:#292016; stroke-width:1 }
+svg .auto path { stroke:#292016; stroke-width:1.4; stroke-linecap:round }
+svg .auto { pointer-events:none }
+svg .autocount { fill:var(--note); font:800 11px system-ui,sans-serif }
+svg .port.forced { stroke-dasharray:1 2 }
