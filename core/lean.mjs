@@ -1,116 +1,207 @@
-import { instantiate, spine } from './terms.mjs';
+import { app, instantiate, spine, substitute, variable } from './terms.mjs';
 
-const qualified = (name) => `_root_.${name}`;
+// The core makes all arguments explicit, including these Lean prelude binders.
+// Drop a prefix only on a full application. Some arguments need to be named
+// because the remaining arguments don't determine them (e.g. Or.inl's RHS).
+const implicit = new Map([
+  ['Eq', { arity: 3, skip: 1 }],
+  ['Eq.refl', { arity: 2, skip: 1 }],
+  ['congrArg', { arity: 6, skip: 4 }],
+  ['And.intro', { arity: 4, skip: 2 }],
+  ['And.left', { arity: 3, skip: 2 }],
+  ['And.right', { arity: 3, skip: 2 }],
+  ['Or.inl', { arity: 3, skip: 2, named: [[1, 'b']], result: 'Or' }],
+  ['Or.inr', { arity: 3, skip: 2, named: [[0, 'a']], result: 'Or' }],
+  ['Exists', { arity: 2, skip: 1 }],
+  ['Exists.intro', { arity: 4, skip: 2, named: [[1, 'p']], result: 'Exists' }],
+  ['Exists.elim', { arity: 5, skip: 3 }],
+]);
+
+const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'And', 'Or', 'True', 'True.intro', 'False']);
+const keywords = new Set(('_ abbrev axiom by class coe decreasing_by def deriving do else end example ' +
+  'for forall from fun have if import in include inductive instance let macro match mutual namespace nomatch ' +
+  'opaque open partial prelude private protected public return section show Sort structure syntax termination_by ' +
+  'then theorem Type universe variable where with Prop').split(' '));
+const ident = (s) => /^[A-Za-z_][A-Za-z0-9_']*$/.test(s) && !keywords.has(s) ? s : `«${s}»`;
+const global = (name) => name.split('.').map(ident).join('.');
+
+function some(term, test) {
+  if (test(term)) return true;
+  switch (term.tag) {
+    case 'pi': case 'lam': return some(term.domain, test) || some(term.body, test);
+    case 'app': return some(term.fn, test) || term.args.some((t) => some(t, test));
+    case 'self': return term.args.some((t) => some(t, test));
+    case 'match': return some(term.scrutinee, test) || term.indices.some((t) => some(t, test)) ||
+      some(term.motive, test) || term.arms.some((a) => some(a.body, test));
+    default: return false;
+  }
+}
+
+// Expose literal motive binders without unfolding declarations in the output.
+function applyMotive(term, args) {
+  let i = 0;
+  while (term.tag === 'lam' && i < args.length) term = instantiate(term, args[i++]);
+  return app(term, ...args.slice(i));
+}
 
 export function printDefinition(core, name) {
   const d = core.declaration(name);
   if (d.kind !== 'definition') throw new Error(`Not a definition: ${name}`);
   const ownName = name.split('.').at(-1);
-  let next = 0;
-  const fresh = (hint) => {
-    const stem = `_${hint.replace(/[^a-zA-Z0-9_]/g, '') || 'x'}`;
-    const candidate = `${stem}${++next}`;
-    return candidate === ownName ? `${stem}${++next}` : candidate;
-  };
+  const reserved = new Set([ownName]);
+  const reserve = (n) => reserved.add(n.split('.')[0]);
+  for (const term of [d.type, d.body]) some(term, (t) => {
+    if (t.tag === 'const') reserve(t.name);
+    if (t.tag === 'match') for (const { ctor } of t.arms) reserve(ctor);
+    return false;
+  });
+  function fresh(hint, scope, used = true) {
+    let stem = hint.replace(/[^a-zA-Z0-9_']/g, '_');
+    if (!stem || stem === '_') stem = 'x';
+    if (!used && !stem.startsWith('_')) stem = `_${stem}`;
+    const usedNames = new Set(scope.values());
+    let candidate = stem;
+    for (let i = 1; reserved.has(candidate) || usedNames.has(ident(candidate)); i++) candidate = `${stem}${i}`;
+    return ident(candidate);
+  }
   const extend = (scope, v, printed) => new Map(scope).set(v, printed);
-  const global = (n) => `@${qualified(n)}`;
+  const occurs = (v, term) => some(term, (t) => t === v);
 
-  function application(term, extra, scope, indent) {
+  const atom = 1024, call = 1023, equality = 50, arrow = 25;
+  function application(term, scope, indent, min, expected) {
     const [head, args] = spine(term);
-    const all = [...args.map((arg) => render(arg, scope, indent)), ...extra];
-    if (head.tag === 'const') return `(${[global(head.name), ...all].join(' ')})`;
-    if (head.tag === 'var') return `(@${scope.get(head)} ${all.join(' ')})`;
-    if (head.tag === 'self') {
-      const ownArgs = head.args.map((arg) => render(arg, scope, indent));
-      return `(${[`@${ownName}`, ...ownArgs, ...all].join(' ')})`;
+    const arg = (t) => render(t, scope, indent, atom);
+    let fn, prefix = [], explicitArgs = args;
+    if (head.tag === 'const') {
+      fn = global(head.name);
+      const info = implicit.get(head.name);
+      if (info && args.length >= info.arity) {
+        if (head.name === 'Eq' && args.length === 3) {
+          const side = (t) => render(t, scope, indent, equality + 1);
+          const text = `${side(args[1])} = ${side(args[2])}`;
+          return min > equality ? `(${text})` : text;
+        }
+        explicitArgs = args.slice(info.skip);
+        if (info.named && !(expected && spine(core.whnf(expected))[0].name === info.result)) {
+          prefix = info.named.map(([i, n]) => `(${n} := ${render(args[i], scope, indent)})`);
+        }
+      } else if (info || (!explicit.has(head.name) && core.declaration(head.name).kind !== 'definition' &&
+        core.whnf(core.declaration(head.name).type).tag === 'pi')) {
+        fn = `@${fn}`;
+      }
+    } else if (head.tag === 'self') {
+      fn = ident(ownName);
+      explicitArgs = [...head.args, ...args];
+    } else {
+      fn = render(head, scope, indent, call);
     }
-    // Lean's @ syntax requires an identifier in function position.
-    const f = fresh('fn');
-    return `(let ${f} := ${render(head, scope, indent)}; @${f} ${all.join(' ')})`;
+    const text = [fn, ...prefix, ...explicitArgs.map(arg)].join(' ');
+    return min > call && (prefix.length || explicitArgs.length) ? `(${text})` : text;
   }
 
   function motive(term, arity, scope, indent) {
     const binders = [];
     while (arity && term.tag === 'lam') {
-      const v = fresh(term.v.hint);
-      binders.push(`(${v} : ${render(term.domain, scope, indent)})`);
+      const v = fresh(term.v.hint, scope);
+      binders.push(occurs(term.v, term.body) ? `(${v} : ${render(term.domain, scope, indent)})` :
+        render(term.domain, scope, indent, arrow + 1));
       scope = extend(scope, term.v, v);
       term = term.body;
       arity--;
     }
-    // A motive can also be passed as a value. Eta-expand it into the telescope
-    // that Lean's match parser expects; its application determines the domains.
-    const extra = Array.from({ length: arity }, () => fresh('index'));
-    binders.push(...extra.map((v) => `(${v} : _)`));
-    const result = arity ? application(term, extra, scope, indent) : render(term, scope, indent);
-    return [...binders, result].join(' → ');
+    // A motive supplied as a value must be eta-expanded into match's telescope.
+    const extra = [];
+    while (arity--) {
+      const v = variable('index');
+      const printed = fresh(v.hint, scope);
+      scope = extend(scope, v, printed);
+      binders.push(`(${printed} : _)`);
+      extra.push(v);
+    }
+    return [...binders, render(app(term, ...extra), scope, indent, arrow)].join(' → ');
   }
 
-  function render(term, scope, indent) {
+  function render(term, scope, indent, min = 0, expected) {
+    const at = (text, precedence) => min > precedence ? `(${text})` : text;
     switch (term.tag) {
-      case 'sort': return ['Prop', 'Type', 'Type 1'][term.level];
+      case 'sort': return at(['Prop', 'Type', 'Type 1'][term.level], term.level === 2 ? call : atom);
       case 'var': return scope.get(term);
-      case 'const': return `(${global(term.name)})`;
-      case 'pi':
-      case 'lam': {
-        const v = fresh(term.v.hint);
-        const domain = render(term.domain, scope, indent);
-        const body = render(term.body, extend(scope, term.v, v), indent);
-        return term.tag === 'pi' ? `((${v} : ${domain}) → ${body})` : `(fun (${v} : ${domain}) => ${body})`;
+      case 'const': case 'app': case 'self': return application(term, scope, indent, min, expected);
+      case 'pi': case 'lam': {
+        const used = occurs(term.v, term.body);
+        const v = fresh(term.v.hint, scope, used);
+        const inner = extend(scope, term.v, v);
+        if (term.tag === 'pi') {
+          const domain = used ? `(${v} : ${render(term.domain, scope, indent)})` : render(term.domain, scope, indent, arrow + 1);
+          return at(`${domain} → ${render(term.body, inner, indent, arrow)}`, arrow);
+        }
+        const type = expected && core.whnf(expected);
+        const bodyType = type?.tag === 'pi' ? instantiate(type, term.v) : undefined;
+        return at(`fun (${v} : ${render(term.domain, scope, indent)}) => ${render(term.body, inner, indent, 0, bodyType)}`, 0);
       }
-      case 'app':
-      case 'self': return application(term, [], scope, indent);
       case 'match': {
-        const discriminants = [...term.indices, term.scrutinee].map((t) => render(t, scope, indent));
-        const result = motive(term.motive, discriminants.length, scope, indent);
+        const { indices, scrutinee, arms } = term;
+        const discriminants = [...indices, scrutinee];
+        const rendered = discriminants.map((t) => render(t, scope, indent, arrow));
+        const type = applyMotive(term.motive, discriminants);
+        const ascribe = (text) => `show ${render(type, scope, indent)} from ${text}`;
+        if (!arms.length && !indices.length) {
+          const text = `nomatch ${rendered[0]}`;
+          return at(expected ? text : ascribe(text), 0);
+        }
+        // The expected type gives Lean a motive for an unindexed local match
+        // only if abstracting the scrutinee gives the motive the core checked.
+        const v = variable();
+        const inferMotive = expected && !indices.length && scrutinee.tag === 'var' &&
+          core.convertible(substitute(expected, new Map([[scrutinee, v]])), applyMotive(term.motive, [v]));
+        const annotation = inferMotive ? '' : `(motive := ${motive(term.motive, discriminants.length, scope, indent)}) `;
         const pad = ' '.repeat(indent);
-        const arms = term.arms.map(({ ctor, fields, body }) => {
+        const lines = arms.map(({ ctor, fields, body }) => {
           const params = core.declaration(ctor).family.parameters;
-          const constructor = [global(ctor), ...Array(params).fill('_')];
+          const pattern = implicit.has(ctor) ? [global(ctor), ...(ctor === 'Eq.refl' ? ['_'] : [])] :
+            [params ? `@${global(ctor)}` : global(ctor), ...Array(params).fill('_')];
           let branch = scope;
           for (const field of fields) {
-            const v = fresh(field.hint);
-            constructor.push(v);
-            branch = extend(branch, field, v);
+            const used = occurs(field, body);
+            const n = used ? fresh(field.hint, branch) : '_';
+            pattern.push(n);
+            branch = extend(branch, field, n);
           }
-          const patterns = [...term.indices.map(() => '_'), constructor.join(' ')];
-          return `${pad}| ${patterns.join(', ')} => ${render(body, branch, indent + 2)}`;
+          return `${pad}| ${[...indices.map(() => '_'), pattern.join(' ')].join(', ')} => ${render(body, branch, indent + 2)}`;
         });
         if (!arms.length) {
-          // Lean's match syntax requires at least one arm, even for False.
-          const v = fresh('impossible');
-          arms.push(`${pad}| ${[...term.indices.map(() => '_'), v].join(', ')} => nomatch ${v}`);
+          const n = fresh('impossible', scope);
+          lines.push(`${pad}| ${[...indices.map(() => '_'), n].join(', ')} => nomatch ${n}`);
         }
-        const expression = `(match (motive := ${result}) ${discriminants.join(', ')} with\n${arms.join('\n')})`;
-        // Keep Lean's surrounding expected type from constraining the match
-        // before the explicitly supplied motive has been elaborated.
-        const type = application(term.motive, discriminants, scope, indent);
-        return `(show ${type} from ${expression})`;
+        return at(`match ${annotation}${rendered.join(', ')} with\n${lines.join('\n')}`, 0);
       }
       default: throw new Error(`Cannot print ${term.tag}`);
     }
   }
 
   const keyword = d.theorem ? 'theorem' : 'def';
-  let body = d.body;
-  let type = d.type;
+  let { body, type } = d;
   let scope = new Map();
   const parameters = [];
-  const names = [];
-  if (d.decreasing !== undefined) {
-    // Named declaration parameters let termination_by select the very same
-    // structural argument that the core checked.
-    while (body.tag === 'lam') {
-      type = core.whnf(type);
-      const v = fresh(body.v.hint);
-      parameters.push(` (${v} : ${render(type.domain, scope, 2)})`);
-      names.push(v);
-      scope = extend(scope, body.v, v);
-      type = instantiate(type, body.v);
-      body = body.body;
-    }
+  const binders = [];
+  while (body.tag === 'lam') {
+    type = core.whnf(type);
+    const v = fresh(body.v.hint, scope, occurs(body.v, body.body) || occurs(type.v, type.body));
+    parameters.push(` (${v} : ${render(type.domain, scope, 2)})`);
+    binders.push({ v: body.v, domain: type.domain });
+    scope = extend(scope, body.v, v);
+    type = instantiate(type, body.v);
+    body = body.body;
   }
-  const signature = `${keyword} ${name}${parameters.join('')} : ${render(type, scope, 2)}`;
-  const termination = d.decreasing === undefined ? '' : `\ntermination_by structural ${names[d.decreasing]}`;
-  return `${signature} :=\n  ${render(body, scope, 2)}${termination}\n`;
+  // Lean tries structural recursion first, but caps its candidate search at
+  // ten per inductive group. Pin the checked argument if that search may be cut off.
+  let termination = '';
+  if (binders.length > 10 && d.decreasing !== undefined) {
+    const { v, domain } = binders[d.decreasing];
+    const isNat = core.whnf(domain).name === 'Nat';
+    const candidates = binders.filter((binder, i) => (!isNat || core.whnf(binder.domain).name === 'Nat') &&
+      some(body, (t) => t.tag === 'self' && t.args[i] !== binder.v));
+    if (candidates.length > 10) termination = `\ntermination_by structural ${scope.get(v)}`;
+  }
+  return `${keyword} ${global(name)}${parameters.join('')} : ${render(type, scope, 2)} :=\n  ${render(body, scope, 2, 0, type)}${termination}\n`;
 }

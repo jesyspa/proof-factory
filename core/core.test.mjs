@@ -129,3 +129,37 @@ test('prints higher sorts, non-literal motives, and empty matches', () => {
     app(lam(f, arrow(falsehood, Type), match(h, [], f, [])), lam(t, falsehood, nat))) });
   leanAccepts(['sortAlias', 'absurdNat'].map((n) => printDefinition(core, n)).join('\n'));
 });
+
+test('prints necessary implicit arguments and preserves a match motive that captures the scrutinee', () => {
+  const core = leanCore();
+  const n = variable('Nat'), j = variable('match'), k = variable('Nat');
+  const goal = eq(nat, n, n);
+  const examples = [
+    definition('NatAlias', [], Type, nat),
+    definition('aliasZero', [], C('NatAlias'), zero),
+    definition('natEq', [], arrow(nat, arrow(nat, Prop)), C('Eq', nat)),
+    definition('fixedMotive', [[n, C('NatAlias')]], goal, match(n, [], lam(j, nat, goal), [
+      arm('Nat.zero', [], refl(nat, n)),
+      arm('Nat.succ', [k], refl(nat, n)),
+    ])),
+  ];
+  leanAccepts(examples.map((d) => {
+    core.addDefinition(d);
+    return printDefinition(core, d.name);
+  }).join('\n'));
+});
+
+test('keeps structural reduction when Lean has too many recursion candidates to infer it', () => {
+  const core = leanCore();
+  const n = variable('n'), k = variable('k');
+  const others = Array.from({ length: 10 }, (_, i) => variable(`n${i}`));
+  core.addDefinition(definition('wide', [n, ...others].map((v) => [v, nat]), nat,
+    match(n, [], lam(variable(), nat, nat), [
+      arm('Nat.zero', [], zero),
+      arm('Nat.succ', [k], self(k, ...others.map(() => zero))),
+    ])));
+  const zeros = ' Nat.zero'.repeat(others.length);
+  leanAccepts(`${printDefinition(core, 'wide')}
+example (n : Nat) : wide (Nat.succ n)${zeros} = wide n${zeros} := rfl
+`);
+});
