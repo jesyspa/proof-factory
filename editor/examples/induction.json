@@ -1,0 +1,851 @@
+{
+ "version": 1,
+ "floors": [
+  {
+   "name": "add",
+   "nodes": [
+    {
+     "id": "f3",
+     "kind": "floor",
+     "x": 20,
+     "y": 40,
+     "w": 960,
+     "h": 700,
+     "docks": [
+      {
+       "id": "d1",
+       "name": "m",
+       "x": 300
+      },
+      {
+       "id": "d2",
+       "name": "n",
+       "x": 560
+      }
+     ],
+     "resultX": 480
+    },
+    {
+     "id": "c4",
+     "kind": "const",
+     "name": "Nat",
+     "zone": "f3",
+     "level": 1,
+     "x": 60,
+     "y": 90
+    },
+    {
+     "id": "b5",
+     "kind": "blueprint",
+     "zone": "f3",
+     "level": 1,
+     "x": 660,
+     "y": 70,
+     "w": 220,
+     "h": 110,
+     "docks": [
+      {
+       "id": "d6",
+       "name": "x",
+       "x": 110
+      }
+     ],
+     "resultX": 110
+    },
+    {
+     "id": "m7",
+     "kind": "match",
+     "family": "Nat",
+     "zone": "f3",
+     "level": 0,
+     "x": 60,
+     "y": 200,
+     "w": 880,
+     "h": 470
+    },
+    {
+     "id": "a8",
+     "kind": "arm",
+     "match": "m7",
+     "ctor": "Nat.zero",
+     "x": 80,
+     "y": 290,
+     "w": 240,
+     "h": 300,
+     "docks": [],
+     "resultX": 120
+    },
+    {
+     "id": "a10",
+     "kind": "arm",
+     "match": "m7",
+     "ctor": "Nat.succ",
+     "x": 350,
+     "y": 290,
+     "w": 570,
+     "h": 300,
+     "docks": [
+      {
+       "id": "d9",
+       "name": "k",
+       "x": 140
+      }
+     ],
+     "resultX": 285
+    },
+    {
+     "id": "s11",
+     "kind": "self",
+     "zone": "a10",
+     "level": 0,
+     "x": 520,
+     "y": 370
+    },
+    {
+     "id": "c12",
+     "kind": "const",
+     "name": "Nat.succ",
+     "zone": "a10",
+     "level": 0,
+     "x": 540,
+     "y": 470
+    }
+   ],
+   "wires": [
+    {
+     "id": "w13",
+     "from": {
+      "node": "c4",
+      "port": "out"
+     },
+     "to": {
+      "node": "f3",
+      "port": "type:d1"
+     }
+    },
+    {
+     "id": "w14",
+     "from": {
+      "node": "c4",
+      "port": "out"
+     },
+     "to": {
+      "node": "f3",
+      "port": "type:d2"
+     }
+    },
+    {
+     "id": "w15",
+     "from": {
+      "node": "c4",
+      "port": "out"
+     },
+     "to": {
+      "node": "f3",
+      "port": "resultType"
+     }
+    },
+    {
+     "id": "w16",
+     "from": {
+      "node": "c4",
+      "port": "out"
+     },
+     "to": {
+      "node": "b5",
+      "port": "type:d6"
+     }
+    },
+    {
+     "id": "w17",
+     "from": {
+      "node": "c4",
+      "port": "out"
+     },
+     "to": {
+      "node": "b5",
+      "port": "result"
+     }
+    },
+    {
+     "id": "w18",
+     "from": {
+      "node": "f3",
+      "port": "dock:d2"
+     },
+     "to": {
+      "node": "m7",
+      "port": "scrutinee"
+     }
+    },
+    {
+     "id": "w19",
+     "from": {
+      "node": "b5",
+      "port": "out"
+     },
+     "to": {
+      "node": "m7",
+      "port": "motive"
+     }
+    },
+    {
+     "id": "w20",
+     "from": {
+      "node": "f3",
+      "port": "dock:d1"
+     },
+     "to": {
+      "node": "a8",
+      "port": "result"
+     }
+    },
+    {
+     "id": "w21",
+     "from": {
+      "node": "f3",
+      "port": "dock:d1"
+     },
+     "to": {
+      "node": "s11",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w22",
+     "from": {
+      "node": "a10",
+      "port": "dock:d9"
+     },
+     "to": {
+      "node": "s11",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w23",
+     "from": {
+      "node": "s11",
+      "port": "out"
+     },
+     "to": {
+      "node": "c12",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w24",
+     "from": {
+      "node": "c12",
+      "port": "out"
+     },
+     "to": {
+      "node": "a10",
+      "port": "result"
+     }
+    },
+    {
+     "id": "w25",
+     "from": {
+      "node": "m7",
+      "port": "out"
+     },
+     "to": {
+      "node": "f3",
+      "port": "result"
+     }
+    }
+   ],
+   "nextId": 26
+  },
+  {
+   "name": "addZero",
+   "nodes": [
+    {
+     "id": "f2",
+     "kind": "floor",
+     "x": 20,
+     "y": 40,
+     "w": 960,
+     "h": 760,
+     "docks": [
+      {
+       "id": "d1",
+       "name": "n",
+       "x": 480
+      }
+     ],
+     "resultX": 480
+    },
+    {
+     "id": "c3",
+     "kind": "const",
+     "name": "Nat",
+     "zone": "f2",
+     "level": 1,
+     "x": 60,
+     "y": 90
+    },
+    {
+     "id": "c4",
+     "kind": "const",
+     "name": "Nat.zero",
+     "zone": "f2",
+     "level": 1,
+     "x": 220,
+     "y": 90
+    },
+    {
+     "id": "c5",
+     "kind": "const",
+     "name": "add",
+     "zone": "f2",
+     "level": 1,
+     "x": 200,
+     "y": 160
+    },
+    {
+     "id": "c6",
+     "kind": "const",
+     "name": "Eq",
+     "zone": "f2",
+     "level": 1,
+     "x": 200,
+     "y": 680
+    },
+    {
+     "id": "b15",
+     "kind": "blueprint",
+     "zone": "f2",
+     "level": 1,
+     "x": 640,
+     "y": 60,
+     "w": 300,
+     "h": 200,
+     "docks": [
+      {
+       "id": "d14",
+       "name": "j",
+       "x": 130
+      }
+     ],
+     "resultX": 150
+    },
+    {
+     "id": "c16",
+     "kind": "const",
+     "name": "Nat.zero",
+     "zone": "b15",
+     "level": 1,
+     "x": 660,
+     "y": 120
+    },
+    {
+     "id": "c17",
+     "kind": "const",
+     "name": "add",
+     "zone": "b15",
+     "level": 1,
+     "x": 660,
+     "y": 150
+    },
+    {
+     "id": "c18",
+     "kind": "const",
+     "name": "Eq",
+     "zone": "b15",
+     "level": 1,
+     "x": 680,
+     "y": 200
+    },
+    {
+     "id": "m26",
+     "kind": "match",
+     "family": "Nat",
+     "zone": "f2",
+     "level": 0,
+     "x": 40,
+     "y": 230,
+     "w": 920,
+     "h": 520
+    },
+    {
+     "id": "a29",
+     "kind": "arm",
+     "match": "m26",
+     "ctor": "Nat.zero",
+     "x": 60,
+     "y": 320,
+     "w": 220,
+     "h": 340,
+     "docks": [],
+     "resultX": 110
+    },
+    {
+     "id": "c30",
+     "kind": "const",
+     "name": "Nat.zero",
+     "zone": "a29",
+     "level": 0,
+     "x": 110,
+     "y": 380
+    },
+    {
+     "id": "c31",
+     "kind": "const",
+     "name": "Eq.refl",
+     "zone": "a29",
+     "level": 0,
+     "x": 110,
+     "y": 470
+    },
+    {
+     "id": "a36",
+     "kind": "arm",
+     "match": "m26",
+     "ctor": "Nat.succ",
+     "x": 300,
+     "y": 320,
+     "w": 640,
+     "h": 340,
+     "docks": [
+      {
+       "id": "d35",
+       "name": "k",
+       "x": 250
+      }
+     ],
+     "resultX": 320
+    },
+    {
+     "id": "c37",
+     "kind": "const",
+     "name": "Nat.zero",
+     "zone": "a36",
+     "level": 0,
+     "x": 320,
+     "y": 370
+    },
+    {
+     "id": "c38",
+     "kind": "const",
+     "name": "add",
+     "zone": "a36",
+     "level": 0,
+     "x": 320,
+     "y": 440
+    },
+    {
+     "id": "s39",
+     "kind": "self",
+     "zone": "a36",
+     "level": 0,
+     "x": 800,
+     "y": 440
+    },
+    {
+     "id": "b41",
+     "kind": "blueprint",
+     "zone": "a36",
+     "level": 0,
+     "x": 560,
+     "y": 380,
+     "w": 140,
+     "h": 140,
+     "docks": [
+      {
+       "id": "d40",
+       "name": "n",
+       "x": 70
+      }
+     ],
+     "resultX": 70
+    },
+    {
+     "id": "c42",
+     "kind": "const",
+     "name": "Nat.succ",
+     "zone": "b41",
+     "level": 0,
+     "x": 580,
+     "y": 440
+    },
+    {
+     "id": "c43",
+     "kind": "const",
+     "name": "congrArg",
+     "zone": "a36",
+     "level": 0,
+     "x": 400,
+     "y": 570
+    }
+   ],
+   "wires": [
+    {
+     "id": "w7",
+     "from": {
+      "node": "c3",
+      "port": "out"
+     },
+     "to": {
+      "node": "f2",
+      "port": "type:d1"
+     }
+    },
+    {
+     "id": "w8",
+     "from": {
+      "node": "c4",
+      "port": "out"
+     },
+     "to": {
+      "node": "c5",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w9",
+     "from": {
+      "node": "f2",
+      "port": "dock:d1"
+     },
+     "to": {
+      "node": "c5",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w10",
+     "from": {
+      "node": "c3",
+      "port": "out"
+     },
+     "to": {
+      "node": "c6",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w11",
+     "from": {
+      "node": "c5",
+      "port": "out"
+     },
+     "to": {
+      "node": "c6",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w12",
+     "from": {
+      "node": "f2",
+      "port": "dock:d1"
+     },
+     "to": {
+      "node": "c6",
+      "port": "arg:2"
+     }
+    },
+    {
+     "id": "w13",
+     "from": {
+      "node": "c6",
+      "port": "out"
+     },
+     "to": {
+      "node": "f2",
+      "port": "resultType"
+     }
+    },
+    {
+     "id": "w19",
+     "from": {
+      "node": "c3",
+      "port": "out"
+     },
+     "to": {
+      "node": "b15",
+      "port": "type:d14"
+     }
+    },
+    {
+     "id": "w20",
+     "from": {
+      "node": "c16",
+      "port": "out"
+     },
+     "to": {
+      "node": "c17",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w21",
+     "from": {
+      "node": "b15",
+      "port": "dock:d14"
+     },
+     "to": {
+      "node": "c17",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w22",
+     "from": {
+      "node": "c3",
+      "port": "out"
+     },
+     "to": {
+      "node": "c18",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w23",
+     "from": {
+      "node": "c17",
+      "port": "out"
+     },
+     "to": {
+      "node": "c18",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w24",
+     "from": {
+      "node": "b15",
+      "port": "dock:d14"
+     },
+     "to": {
+      "node": "c18",
+      "port": "arg:2"
+     }
+    },
+    {
+     "id": "w25",
+     "from": {
+      "node": "c18",
+      "port": "out"
+     },
+     "to": {
+      "node": "b15",
+      "port": "result"
+     }
+    },
+    {
+     "id": "w27",
+     "from": {
+      "node": "f2",
+      "port": "dock:d1"
+     },
+     "to": {
+      "node": "m26",
+      "port": "scrutinee"
+     }
+    },
+    {
+     "id": "w28",
+     "from": {
+      "node": "b15",
+      "port": "out"
+     },
+     "to": {
+      "node": "m26",
+      "port": "motive"
+     }
+    },
+    {
+     "id": "w32",
+     "from": {
+      "node": "c3",
+      "port": "out"
+     },
+     "to": {
+      "node": "c31",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w33",
+     "from": {
+      "node": "c30",
+      "port": "out"
+     },
+     "to": {
+      "node": "c31",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w34",
+     "from": {
+      "node": "c31",
+      "port": "out"
+     },
+     "to": {
+      "node": "a29",
+      "port": "result"
+     }
+    },
+    {
+     "id": "w44",
+     "from": {
+      "node": "c37",
+      "port": "out"
+     },
+     "to": {
+      "node": "c38",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w45",
+     "from": {
+      "node": "a36",
+      "port": "dock:d35"
+     },
+     "to": {
+      "node": "c38",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w46",
+     "from": {
+      "node": "a36",
+      "port": "dock:d35"
+     },
+     "to": {
+      "node": "s39",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w47",
+     "from": {
+      "node": "c3",
+      "port": "out"
+     },
+     "to": {
+      "node": "b41",
+      "port": "type:d40"
+     }
+    },
+    {
+     "id": "w48",
+     "from": {
+      "node": "b41",
+      "port": "dock:d40"
+     },
+     "to": {
+      "node": "c42",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w49",
+     "from": {
+      "node": "c42",
+      "port": "out"
+     },
+     "to": {
+      "node": "b41",
+      "port": "result"
+     }
+    },
+    {
+     "id": "w50",
+     "from": {
+      "node": "c3",
+      "port": "out"
+     },
+     "to": {
+      "node": "c43",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w51",
+     "from": {
+      "node": "c3",
+      "port": "out"
+     },
+     "to": {
+      "node": "c43",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w52",
+     "from": {
+      "node": "c38",
+      "port": "out"
+     },
+     "to": {
+      "node": "c43",
+      "port": "arg:2"
+     }
+    },
+    {
+     "id": "w53",
+     "from": {
+      "node": "a36",
+      "port": "dock:d35"
+     },
+     "to": {
+      "node": "c43",
+      "port": "arg:3"
+     }
+    },
+    {
+     "id": "w54",
+     "from": {
+      "node": "b41",
+      "port": "out"
+     },
+     "to": {
+      "node": "c43",
+      "port": "arg:4"
+     }
+    },
+    {
+     "id": "w55",
+     "from": {
+      "node": "s39",
+      "port": "out"
+     },
+     "to": {
+      "node": "c43",
+      "port": "arg:5"
+     }
+    },
+    {
+     "id": "w56",
+     "from": {
+      "node": "c43",
+      "port": "out"
+     },
+     "to": {
+      "node": "a36",
+      "port": "result"
+     }
+    },
+    {
+     "id": "w57",
+     "from": {
+      "node": "m26",
+      "port": "out"
+     },
+     "to": {
+      "node": "f2",
+      "port": "result"
+     }
+    }
+   ],
+   "nextId": 58
+  }
+ ]
+}
