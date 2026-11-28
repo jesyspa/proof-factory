@@ -1,0 +1,60 @@
+export const Prop = Object.freeze({ tag: 'sort', level: 0 });
+export const Type = Object.freeze({ tag: 'sort', level: 1 });
+export const Type1 = Object.freeze({ tag: 'sort', level: 2 });
+
+// Variables are identities, not names; hints are only for the printer.
+export const variable = (hint = 'x') => Object.freeze({ tag: 'var', hint });
+export const constant = (name) => ({ tag: 'const', name });
+export const pi = (v, domain, body) => ({ tag: 'pi', v, domain, body });
+export const lam = (v, domain, body) => ({ tag: 'lam', v, domain, body });
+export const app = (fn, ...args) => args.length ? { tag: 'app', fn, args } : fn;
+export const match = (scrutinee, indices, motive, arms) => ({ tag: 'match', scrutinee, indices, motive, arms });
+export const arm = (ctor, fields, body) => ({ ctor, fields, body });
+export const self = (...args) => ({ tag: 'self', args });
+
+// Substitution also freshens binding sites: unfolding can insert a term from
+// another invocation of the very same binder.
+function rewrite(term, values, owner) {
+  function bind(v, scope) {
+    const fresh = variable(v.hint);
+    scope.set(v, fresh);
+    return fresh;
+  }
+  switch (term.tag) {
+    case 'var': return values.get(term) ?? term;
+    case 'pi':
+    case 'lam': {
+      const scope = new Map(values);
+      const v = bind(term.v, scope);
+      return { ...term, v, domain: rewrite(term.domain, values, owner), body: rewrite(term.body, scope, owner) };
+    }
+    case 'app': return app(rewrite(term.fn, values, owner), ...term.args.map((a) => rewrite(a, values, owner)));
+    case 'self': {
+      const args = term.args.map((a) => rewrite(a, values, owner));
+      return owner === undefined ? self(...args) : app(constant(owner), ...args);
+    }
+    case 'match': return match(
+      rewrite(term.scrutinee, values, owner),
+      term.indices.map((i) => rewrite(i, values, owner)),
+      rewrite(term.motive, values, owner),
+      term.arms.map(({ ctor, fields, body }) => {
+        const scope = new Map(values);
+        return arm(ctor, fields.map((v) => bind(v, scope)), rewrite(body, scope, owner));
+      }),
+    );
+    default: return term;
+  }
+}
+
+export const substitute = (term, values) => rewrite(term, values);
+export const instantiate = (binder, value) => substitute(binder.body, new Map([[binder.v, value]]));
+export const resolveSelf = (term, owner) => rewrite(term, new Map(), owner);
+
+export function spine(term) {
+  const chunks = [];
+  while (term.tag === 'app') {
+    chunks.push(term.args);
+    term = term.fn;
+  }
+  return [term, chunks.reverse().flat()];
+}

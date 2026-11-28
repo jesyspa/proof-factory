@@ -1,0 +1,278 @@
+import { app, constant, instantiate, pi, resolveSelf, spine, substitute, variable } from './terms.mjs';
+
+export class CheckError extends Error {
+  name = 'CheckError';
+}
+
+function requireTerm(ok, message) {
+  if (!ok) throw new CheckError(message);
+}
+
+function bind(scope, v, type) {
+  requireTerm(v.tag === 'var' && !scope.has(v), 'Expected a fresh binder variable');
+  return new Map(scope).set(v, type);
+}
+
+export class Core {
+  #declarations = new Map();
+
+  declaration(name) {
+    const entry = this.#declarations.get(name);
+    requireTerm(entry, `Unknown constant: ${name}`);
+    return entry;
+  }
+
+  #insert(entry) {
+    requireTerm(!this.#declarations.has(entry.name), `Duplicate constant: ${entry.name}`);
+    this.#declarations.set(entry.name, entry);
+  }
+
+  // These signatures describe existing Lean inductives; the kernel does not
+  // introduce new inductives or check positivity/universe-polymorphic schemas.
+  addInductive({ name, type, parameters, elimination = 'any', constructors }) {
+    this.#sort(this.infer(type));
+    const arity = this.#arity(type);
+    requireTerm(Number.isInteger(parameters) && parameters >= 0 && parameters <= arity, `Invalid parameters of ${name}`);
+    requireTerm(elimination === 'prop' || elimination === 'any', `Invalid elimination of ${name}`);
+    const family = { kind: 'inductive', name, type, parameters, arity, elimination, constructors: new Map() };
+    this.#insert(family);
+    try {
+      for (const { name: ctor, type: signature } of constructors) {
+        this.#sort(this.infer(signature));
+        const fields = this.#arity(signature) - parameters;
+        requireTerm(fields >= 0, `Missing parameters of ${ctor}`);
+        const entry = { kind: 'constructor', name: ctor, family, type: signature, fields };
+        this.#insert(entry);
+        family.constructors.set(ctor, entry);
+      }
+    } catch (error) {
+      for (const ctor of family.constructors.keys()) this.#declarations.delete(ctor);
+      this.#declarations.delete(name);
+      throw error;
+    }
+  }
+
+  addDefinition({ name, type, body }) {
+    requireTerm(!this.#declarations.has(name), `Duplicate constant: ${name}`);
+    const theorem = this.#sort(this.infer(type)) === 0;
+    const parameters = new Map();
+    for (let t = body; t.tag === 'lam'; t = t.body) parameters.set(t.v, parameters.size);
+    const recursion = { type, parameters, candidates: undefined };
+    this.#expect(this.#infer(body, new Map(), recursion, new Map()), type, `Body of ${name}`);
+    const decreasing = recursion.candidates?.[0];
+    const value = decreasing === undefined ? body : resolveSelf(body, name);
+    this.#insert({ kind: 'definition', name, type, body, value, theorem, decreasing });
+  }
+
+  infer(term) {
+    return this.#infer(term, new Map(), undefined, new Map());
+  }
+
+  check(term, type) {
+    this.#sort(this.infer(type));
+    this.#expect(this.infer(term), type, 'Term');
+  }
+
+  // Weak-head reduction leaves arguments and binders alone until demanded.
+  whnf(term) {
+    let [head, args] = spine(term);
+    while (true) {
+      if (head.tag === 'const') {
+        const d = this.declaration(head.name);
+        if (d.kind !== 'definition') break;
+        if (d.decreasing !== undefined) {
+          const arg = args[d.decreasing];
+          if (!arg || !this.#asConstructor(this.whnf(arg))) break;
+        }
+        head = d.value;
+      } else if (head.tag === 'lam' && args.length) {
+        head = instantiate(head, args[0]);
+        args = args.slice(1);
+      } else if (head.tag === 'match') {
+        const ctor = this.#asConstructor(this.whnf(head.scrutinee));
+        if (!ctor) break;
+        const branch = head.arms.find((a) => a.ctor === ctor.entry.name);
+        if (!branch) break;
+        const fields = ctor.args.slice(ctor.entry.family.parameters);
+        head = substitute(branch.body, new Map(branch.fields.map((v, i) => [v, fields[i]])));
+      } else {
+        break;
+      }
+      const [next, extra] = spine(head);
+      head = next;
+      args = [...extra, ...args];
+    }
+    return app(head, ...args);
+  }
+
+  convertible(a, b) {
+    if (a === b) return true;
+    a = this.whnf(a);
+    b = this.whnf(b);
+    if (a === b) return true;
+    if (a.tag !== b.tag) return false;
+    const eq = (x, y) => this.convertible(x, y);
+    const eqList = (xs, ys) => xs.length === ys.length && xs.every((x, i) => eq(x, ys[i]));
+    switch (a.tag) {
+      case 'sort': return a.level === b.level;
+      case 'var': return false;
+      case 'const': return a.name === b.name;
+      case 'pi':
+      case 'lam': {
+        const v = variable();
+        return eq(a.domain, b.domain) && eq(instantiate(a, v), instantiate(b, v));
+      }
+      case 'app': return eq(a.fn, b.fn) && eqList(a.args, b.args);
+      case 'self': return eqList(a.args, b.args);
+      case 'match': return eq(a.scrutinee, b.scrutinee) && eqList(a.indices, b.indices) && eq(a.motive, b.motive) &&
+        a.arms.length === b.arms.length && a.arms.every(({ ctor, fields, body }) => {
+          const other = b.arms.find((arm) => arm.ctor === ctor);
+          if (!other || fields.length !== other.fields.length) return false;
+          const vs = fields.map(() => variable());
+          const rename = (xs, t) => substitute(t, new Map(xs.map((v, i) => [v, vs[i]])));
+          return eq(rename(fields, body), rename(other.fields, other.body));
+        });
+      default: return false;
+    }
+  }
+
+  #arity(term) {
+    let n = 0;
+    for (let t = this.whnf(term); t.tag === 'pi'; t = this.whnf(t.body)) n++;
+    return n;
+  }
+
+  #asConstructor(term) {
+    const [head, args] = spine(term);
+    const entry = head.tag === 'const' && this.declaration(head.name);
+    return entry?.kind === 'constructor' && args.length === entry.family.parameters + entry.fields
+      ? { entry, args } : undefined;
+  }
+
+  #sort(type) {
+    const t = this.whnf(type);
+    requireTerm(t.tag === 'sort', 'Expected a type (a term of sort Prop, Type, or Type 1)');
+    return t.level;
+  }
+
+  #expect(actual, expected, description) {
+    requireTerm(this.convertible(actual, expected), `${description}: type mismatch`);
+  }
+
+  #apply(type, arg, description) {
+    const binder = this.whnf(type);
+    requireTerm(binder.tag === 'pi', `${description}: expected a function type`);
+    return instantiate(binder, arg);
+  }
+
+  #infer(term, scope, recursion, smaller) {
+    const infer = (t, s = scope) => this.#infer(t, s, recursion, smaller);
+    switch (term.tag) {
+      case 'sort':
+        requireTerm([0, 1, 2].includes(term.level), 'Unsupported sort');
+        return { tag: 'sort', level: term.level + 1 };
+      case 'var': {
+        const type = scope.get(term);
+        requireTerm(type, `Unbound variable: ${term.hint}`);
+        return type;
+      }
+      case 'pi':
+      case 'lam': {
+        const domain = this.#sort(infer(term.domain));
+        const body = infer(term.body, bind(scope, term.v, term.domain));
+        if (term.tag === 'lam') return pi(term.v, term.domain, body);
+        const codomain = this.#sort(body);
+        return { tag: 'sort', level: codomain === 0 ? 0 : Math.max(domain, codomain) };
+      }
+      case 'const': return this.declaration(term.name).type;
+      case 'app':
+      case 'self': {
+        let type;
+        if (term.tag === 'self') {
+          requireTerm(recursion, 'Self is only allowed in a definition body');
+          requireTerm(term.args.length >= recursion.parameters.size, 'Self must supply the definition parameters');
+          // A field may only justify the same position as its original scrutinee.
+          const positions = term.args.flatMap((a, i) => smaller.get(a) === i ? [i] : []);
+          requireTerm(positions.length, 'Self needs a smaller constructor field in the matched argument position');
+          recursion.candidates = positions.filter((i) => recursion.candidates?.includes(i) ?? true);
+          requireTerm(recursion.candidates.length, 'Self calls must decrease the same parameter');
+          type = recursion.type;
+        } else {
+          type = infer(term.fn);
+        }
+        for (const [i, arg] of term.args.entries()) {
+          const binder = this.whnf(type);
+          requireTerm(binder.tag === 'pi', `Argument ${i + 1}: expected a function type`);
+          this.#expect(infer(arg), binder.domain, `Argument ${i + 1}`);
+          type = instantiate(binder, arg);
+        }
+        return type;
+      }
+      case 'match': return this.#inferMatch(term, scope, recursion, smaller);
+      default: throw new CheckError(`Unknown term form: ${term.tag}`);
+    }
+  }
+
+  #inferMatch(term, scope, recursion, smaller) {
+    const { scrutinee, indices, motive, arms } = term;
+    const infer = (t) => this.#infer(t, scope, recursion, smaller);
+    const [head, args] = spine(this.whnf(infer(scrutinee)));
+    const family = head.tag === 'const' && this.declaration(head.name);
+    requireTerm(family?.kind === 'inductive' && args.length === family.arity, 'Match needs an inductive scrutinee');
+    const params = args.slice(0, family.parameters);
+    const actualIndices = args.slice(family.parameters);
+    requireTerm(indices.length === actualIndices.length && indices.every((i, j) => {
+      infer(i);
+      return this.convertible(i, actualIndices[j]);
+    }), 'Match indices do not agree with the scrutinee type');
+
+    let indexType = params.reduce((t, p) => this.#apply(t, p, 'Inductive parameter'), family.type);
+    let motiveType = infer(motive);
+    const abstractIndices = [];
+    for (const _ of indices) {
+      const expected = this.whnf(indexType);
+      const binder = this.whnf(motiveType);
+      requireTerm(expected.tag === 'pi' && binder.tag === 'pi', 'Motive must accept every index');
+      this.#expect(binder.domain, expected.domain, 'Motive index');
+      const v = variable('index');
+      abstractIndices.push(v);
+      indexType = instantiate(expected, v);
+      motiveType = instantiate(binder, v);
+    }
+    const major = this.whnf(motiveType);
+    requireTerm(major.tag === 'pi', 'Motive must accept the scrutinee');
+    this.#expect(major.domain, app(head, ...params, ...abstractIndices), 'Motive scrutinee');
+    const level = this.#sort(major.body);
+    requireTerm(family.elimination === 'any' || level === 0, `${family.name} can only eliminate into Prop`);
+
+    requireTerm(arms.length === family.constructors.size, `Match needs one arm per constructor of ${family.name}`);
+    const seen = new Set();
+    const root = smaller.get(scrutinee) ?? recursion?.parameters.get(scrutinee);
+    for (const { ctor, fields, body } of arms) {
+      const entry = family.constructors.get(ctor);
+      requireTerm(entry && !seen.has(ctor), `Unexpected or duplicate constructor arm: ${ctor}`);
+      seen.add(ctor);
+      requireTerm(fields.length === entry.fields, `Wrong number of fields for ${ctor}`);
+      let type = params.reduce((t, p) => this.#apply(t, p, 'Constructor parameter'), entry.type);
+      let branchScope = scope;
+      const branchSmaller = new Map(smaller);
+      for (const field of fields) {
+        const binder = this.whnf(type);
+        branchScope = bind(branchScope, field, binder.domain);
+        const [fieldHead, fieldArgs] = spine(this.whnf(binder.domain));
+        if (root !== undefined && fieldHead.tag === 'const' && fieldHead.name === head.name &&
+          fieldArgs.length === family.arity && params.every((p, i) => this.convertible(p, fieldArgs[i]))) {
+          branchSmaller.set(field, root);
+        }
+        type = instantiate(binder, field);
+      }
+      const [result, ctorArgs] = spine(this.whnf(type));
+      requireTerm(result.tag === 'const' && result.name === head.name && ctorArgs.length === family.arity &&
+        params.every((p, i) => this.convertible(p, ctorArgs[i])), `Invalid constructor result for ${ctor}`);
+      const ctorTerm = app(constant(ctor), ...params, ...fields);
+      const expected = app(motive, ...ctorArgs.slice(family.parameters), ctorTerm);
+      this.#expect(this.#infer(body, branchScope, recursion, branchSmaller), expected, `Arm ${ctor}`);
+    }
+    return app(motive, ...indices, scrutinee);
+  }
+}

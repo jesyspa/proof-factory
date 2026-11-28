@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+import { CheckError } from './checker.mjs';
+import { printDefinition } from './lean.mjs';
+import { leanCore } from './prelude.mjs';
+import { Prop, Type, Type1, app, arm, constant, lam, match, pi, self, variable } from './terms.mjs';
+
+const C = (name, ...args) => app(constant(name), ...args);
+const nat = C('Nat');
+const zero = C('Nat.zero');
+const succ = (n) => C('Nat.succ', n);
+const eq = (A, a, b) => C('Eq', A, a, b);
+const refl = (A, a) => C('Eq.refl', A, a);
+const and = (p, q) => C('And', p, q);
+const arrow = (a, b) => pi(variable(), a, b);
+const definition = (name, params, result, body) => ({
+  name,
+  type: params.reduceRight((output, [v, type]) => pi(v, type, output), result),
+  body: params.reduceRight((output, [v, type]) => lam(v, type, output), body),
+});
+
+function reflexive() {
+  const A = variable('A'), a = variable('a');
+  return definition('reflexive', [[A, Type], [a, A]], eq(A, a, a), refl(A, a));
+}
+
+function symmetric() {
+  const a = variable('a'), b = variable('b'), h = variable('h');
+  const k = variable('k'), e = variable('e');
+  const motive = lam(k, nat, lam(e, eq(nat, a, k), eq(nat, k, a)));
+  return definition('symmetric', [[a, nat], [b, nat], [h, eq(nat, a, b)]], eq(nat, b, a),
+    match(h, [b], motive, [arm('Eq.refl', [], refl(nat, a))]));
+}
+
+function unpack() {
+  const P = variable('P'), Q = variable('Q'), h = variable('hex'), use = variable('use');
+  const n = variable('n'), hn = variable('hn');
+  return definition('unpack', [[P, arrow(nat, Prop)], [Q, Prop], [h, C('Exists', nat, P)],
+    [use, pi(n, nat, arrow(app(P, n), Q))]], Q,
+    C('Exists.elim', nat, P, Q, h, lam(n, nat, lam(hn, app(P, n), app(use, n, hn)))));
+}
+
+function swapAnd() {
+  const p = variable('p'), q = variable('q'), h = variable('h');
+  return definition('swapAnd', [[p, Prop], [q, Prop], [h, and(p, q)]], and(q, p),
+    C('And.intro', q, p, C('And.right', p, q, h), C('And.left', p, q, h)));
+}
+
+function add(step = (m, _n, k) => succ(self(m, k)), motive = lam(variable(), nat, nat)) {
+  const m = variable('m'), n = variable('n'), k = variable('k');
+  return definition('add', [[m, nat], [n, nat]], nat, match(n, [], motive, [
+    arm('Nat.zero', [], m),
+    arm('Nat.succ', [k], step(m, n, k)),
+  ]));
+}
+
+function addZero(base = refl(nat, zero)) {
+  const n = variable('n'), j = variable('j'), k = variable('k'), x = variable('x');
+  const goal = (t) => eq(nat, C('add', zero, t), t);
+  return definition('addZero', [[n, nat]], goal(n), match(n, [], lam(j, nat, goal(j)), [
+    arm('Nat.zero', [], base),
+    arm('Nat.succ', [k], C('congrArg', nat, nat, C('add', zero, k), k, lam(x, nat, succ(x)), self(k))),
+  ]));
+}
+
+function leanAccepts(source) {
+  const lean = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: source, encoding: 'utf8' });
+  assert.ifError(lean.error);
+  assert.equal(lean.status, 0, `${lean.stdout}${lean.stderr}\n${source}`);
+  assert.equal(lean.stdout + lean.stderr, '');
+}
+
+test('A–F type-check and compile together in Lean 4.33', () => {
+  const core = leanCore();
+  const examples = [reflexive(), symmetric(), unpack(), swapAnd(), add(), addZero()];
+  const source = examples.map((example) => {
+    core.addDefinition(example);
+    return printDefinition(core, example.name);
+  });
+  assert.match(source[4], /^def add /);
+  assert.match(source[5], /^theorem addZero /);
+  leanAccepts(source.join('\n'));
+});
+
+test('rejects a motive for the wrong scrutinee type', () => {
+  assert.throws(() => leanCore().addDefinition(add(undefined, lam(variable(), Prop, nat))),
+    { name: CheckError.name, message: /Motive scrutinee: type mismatch/ });
+});
+
+test('rejects Self on the original parameter or an expression instead of a field', () => {
+  for (const step of [(m, n) => self(m, n), (m, _n, k) => self(m, succ(k)), (m, _n, k) => self(k, m)]) {
+    assert.throws(() => leanCore().addDefinition(add(step)),
+      { name: CheckError.name, message: /Self needs a smaller constructor field/ });
+  }
+});
+
+test('unfolds several recursive steps with an open non-decreasing argument', () => {
+  const core = leanCore();
+  core.addDefinition(add());
+  const x = variable('x');
+  const twice = (t) => succ(succ(t));
+  core.check(lam(x, nat, refl(nat, twice(x))), pi(x, nat, eq(nat, C('add', x, twice(zero)), twice(x))));
+});
+
+test('checks Prop elimination restrictions independently of arm bodies', () => {
+  const core = leanCore();
+  const truth = C('True');
+  const disjunction = C('Or', truth, truth);
+  const h = variable('h');
+  const arms = ['Or.inl', 'Or.inr'].map((ctor) => arm(ctor, [variable()], zero));
+  assert.throws(() => core.infer(lam(h, disjunction, match(h, [], lam(variable(), disjunction, nat), arms))),
+    { name: CheckError.name, message: /Or can only eliminate into Prop/ });
+});
+
+test('rejects a proof of the wrong equation after reduction', () => {
+  const core = leanCore();
+  core.addDefinition(add());
+  assert.throws(() => core.addDefinition(addZero(refl(nat, succ(zero)))),
+    { name: CheckError.name, message: /Arm Nat.zero: type mismatch/ });
+});
+
+test('prints higher sorts, non-literal motives, and empty matches', () => {
+  const core = leanCore();
+  const h = variable('h'), f = variable('motive'), t = variable('ignore');
+  core.addDefinition({ name: 'sortAlias', type: Type1, body: Type });
+  const falsehood = C('False');
+  core.addDefinition({ name: 'absurdNat', type: arrow(falsehood, nat), body: lam(h, falsehood,
+    app(lam(f, arrow(falsehood, Type), match(h, [], f, [])), lam(t, falsehood, nat))) });
+  leanAccepts(['sortAlias', 'absurdNat'].map((n) => printDefinition(core, n)).join('\n'));
+});
