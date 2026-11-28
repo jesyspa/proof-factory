@@ -19,8 +19,16 @@ test('saved add and addZero floors convert, check, print, and pass Lean 4.33', (
     assert.deepEqual([floor.errors, floor.nodeErrors, floor.wireErrors], [[], {}, {}], floor.name);
     assert.ok(floor.lean, floor.name);
   }
-  assert.match(result.floors[0].lean, /^def add /);
-  assert.match(result.floors[1].lean, /^theorem addZero /);
+  assert.equal(result.lean, `def add (m : Nat) (n : Nat) : Nat :=
+  match n with
+  | Nat.zero => m
+  | Nat.succ k => Nat.succ (add m k)
+
+theorem addZero (n : Nat) : add Nat.zero n = n :=
+  match n with
+  | Nat.zero => Eq.refl Nat.zero
+  | Nat.succ k => congrArg (fun (x : Nat) => Nat.succ x) (addZero k)
+`);
   leanAccepts(result.lean);
 });
 
