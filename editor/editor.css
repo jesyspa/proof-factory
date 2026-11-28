@@ -1,0 +1,78 @@
+:root {
+  color-scheme: dark;
+  --page:#171e19; --panel:#212c25; --plate:#33453b; --edge:#a2beab;
+  --text:#e9f1e7; --muted:#baccc0; --belt:#a3d9bd; --pipe:#a9d1ef;
+  --type:#b2d4ec; --note:#f2cb91; --grid:#50675a; --bad:#ff8f7a;
+  font: 14px/1.45 system-ui, sans-serif;
+  background:var(--page); color:var(--text);
+}
+* { box-sizing:border-box }
+body { margin:0; height:100vh; display:flex; flex-direction:column }
+.bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 10px; background:var(--panel); border-bottom:1px solid #647d6c }
+.brand { font-weight:800; margin-right:8px }
+.spacer { flex:1 }
+button, .button { font:inherit; color:var(--text); background:#2c3b32; border:1px solid #6f8a78; border-radius:5px; padding:3px 9px; cursor:pointer }
+button:hover, .button:hover { border-color:var(--edge) }
+button:disabled { opacity:.45; cursor:default }
+button.active { background:var(--edge); color:var(--page) }
+input { font:inherit; color:var(--text); background:#18211b; border:1px solid #6f8a78; border-radius:4px; padding:2px 5px }
+.field { display:inline-flex; gap:5px; align-items:center; color:var(--muted) }
+nav { display:flex; gap:4px }
+.levels { display:inline-flex; gap:4px; align-items:center; margin-right:10px }
+.level { display:inline-block; min-width:9.5em; text-align:center; border:1px solid #91a999; border-radius:5px; padding:2px 8px }
+.hint { color:var(--note); font-size:.85rem }
+.layout { flex:1; display:grid; grid-template-columns:180px minmax(0,1fr) 420px; min-height:0 }
+#palette { overflow:auto; padding:8px; border-right:1px solid #647d6c; background:var(--panel) }
+#palette h3 { font-size:.8rem; color:var(--muted); margin:10px 0 4px; text-transform:uppercase; letter-spacing:.05em }
+#palette button { display:block; width:100%; text-align:left; margin:2px 0; font:600 12px ui-monospace,monospace }
+main { display:flex; flex-direction:column; min-width:0; min-height:0 }
+.board { flex:1; overflow:auto; background:#232d26 }
+.board svg { display:block; color:var(--text); user-select:none }
+.board.placing svg { cursor:crosshair }
+.side { overflow:auto; padding:8px 10px; border-left:1px solid #647d6c }
+.side h2 { font-size:.95rem; margin:6px 0 }
+pre { margin:0; padding:10px; border:1px solid #647d6c; border-radius:6px; background:var(--panel); overflow:auto; font-size:.75rem; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere }
+.problems { margin:0; padding-left:18px; font-size:.85rem; color:var(--bad) }
+.problems li.ok { color:var(--belt); list-style:none; margin-left:-18px }
+
+svg text { fill:currentColor; font:600 13px ui-monospace,monospace; pointer-events:none }
+svg .gridline { stroke:var(--grid); opacity:.6; fill:none }
+svg .zone { fill:#293c32; fill-opacity:.68; stroke:var(--edge); stroke-width:2.5 }
+svg .zone.floor { fill:#25352c; stroke-width:3.5 }
+svg .zone.match { fill:#293930; fill-opacity:.79 }
+svg .zone.arm { fill:#343b2d; stroke:#c4c49b }
+svg .zone.blueprint { fill:#343142; stroke:#c4b7e4 }
+svg .zone.lambda { fill:#2b3a40; stroke:#9fc3cf; stroke-dasharray:10 5 }
+svg .tab { fill:var(--edge); cursor:move }
+svg .tab.arm { fill:#c4c49b }
+svg .tab.blueprint { fill:#c4b7e4 }
+svg .tab.lambda { fill:#9fc3cf }
+svg .tabtext { fill:#1a271f; font:750 12px system-ui,sans-serif }
+svg .route { fill:none; stroke:#a7b2a0; stroke-width:2; stroke-linecap:round; pointer-events:none }
+svg .gate { fill:#3c473b; stroke:#a7b2a0; stroke-width:1.5 }
+svg .gate.blueprint { fill:#493b59; stroke:#c4b7e4; stroke-width:2 }
+svg .plate, svg .dock { fill:var(--plate); stroke:var(--edge); stroke-width:2; cursor:move }
+svg .inset { fill:none; stroke:#8da999; stroke-width:1; pointer-events:none }
+svg .rivet { fill:var(--page); stroke:var(--edge); stroke-width:1; pointer-events:none }
+svg .port { fill:#23372c; stroke:currentColor; stroke-width:1.7; cursor:crosshair }
+svg .port.hole { stroke-dasharray:3 2; fill:#2b2a22 }
+svg .port.bad { stroke:var(--bad) }
+svg .belt { color:var(--belt) }
+svg .pipe { color:var(--pipe) }
+svg .type { color:var(--type) }
+svg .wire { fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; pointer-events:none }
+svg .belt .rail, svg .pipe .rail { stroke-width:6 }
+svg .belt .inner { stroke:#2b5040; stroke-width:2.4; stroke-dasharray:1 6 }
+svg .pipe .inner { stroke:#223c46; stroke-width:2.7 }
+svg .type .rail { stroke-width:2; stroke-dasharray:5 4 }
+svg .bad .rail { stroke:var(--bad) }
+svg .hit { fill:none; stroke:transparent; stroke-width:12; cursor:pointer }
+svg .porttext { font-size:11px }
+svg .errtext { fill:var(--bad); font-size:11px; paint-order:stroke; stroke:#1d241f; stroke-width:4px }
+svg .ghost { opacity:.28; pointer-events:none }
+svg .ghost * { pointer-events:none }
+svg .selected .plate, svg .selected.zone, svg .selected.dock, svg .selected .hit { stroke:var(--note); stroke-width:3 }
+svg .selected .hit { stroke:rgba(242,203,145,.45) }
+svg .nodeerr { fill:var(--bad); font-size:11px }
+svg .resize { fill:var(--edge); cursor:nwse-resize }
+svg .drag { stroke:var(--note); stroke-width:2; stroke-dasharray:4 3; fill:none; pointer-events:none }

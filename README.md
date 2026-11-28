@@ -10,6 +10,6 @@ python3 -m http.server 8000
 
 Open <http://localhost:8000/concept-art/>. The rendered studies are static snapshots, not a proof checker.
 
-The logic core lives in [core/](core/); run its tests with `node --test core/`. Mockups in `concept-art/` are design snapshots and are not kept up to date.
+The logic core lives in [core/](core/), and the floor editor in [editor/](editor/). Run all tests with `node --test`. Mockups in `concept-art/` are design snapshots and are not kept up to date.
 
 See [LICENSE](LICENSE) for licensing.

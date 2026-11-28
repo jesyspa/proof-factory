@@ -119,6 +119,7 @@ function analyzeFloor(core, floor) {
   const show = (t) => pretty(t, { holes, selfName: floor.name });
   const vars = new Map();
   const varTypes = new Map();
+  const capTypes = new Map();
   const memo = new Map();
   const wiresTo = new Map();
   for (const w of floor.wires) {
@@ -211,6 +212,14 @@ function analyzeFloor(core, floor) {
         record.missing = true;
         return missing();
       }
+      // A dock that caps this socket takes its type from the socket.
+      const capped = w.from.port.startsWith('dock:') &&
+        from.docks?.find((d) => d.id === w.from.port.slice(5) && d.cap?.node === nodeId && d.cap?.port === port);
+      if (capped) {
+        capTypes.set(capped.id, spec.label ?? hole());
+        result.wireKinds[w.id] = wireKind(spec.label ?? hole());
+        return { term: dockVar(capped), type: capTypes.get(capped.id) };
+      }
       let v;
       try {
         v = valueOf(w.from);
@@ -237,7 +246,11 @@ function analyzeFloor(core, floor) {
   function dockType(zone, dock) {
     return memoize(`dock:${zone.id}/${dock.id}`, () => {
       let type;
-      if (zone.kind === 'floor' || zone.kind === 'blueprint') {
+      if (dock.cap) {
+        try { valueOf({ node: dock.cap.node, port: 'out' }); } catch { /* reported on that block */ }
+        if (!capTypes.has(dock.id)) throw new Error(`Dock ${dock.name} no longer caps its socket`);
+        type = capTypes.get(dock.id);
+      } else if (zone.kind === 'floor' || zone.kind === 'blueprint') {
         type = input(zone.id, `type:${dock.id}`, anySort, zone.level ?? 0).term;
       } else if (zone.kind === 'lambda') {
         type = input(zone.id, `gap:${dock.id}`, anything, zone.level ?? 0).type;
