@@ -1,32 +1,32 @@
 # Campaign
 
-A campaign that teaches the basics of Lean on factory floors. It is plain JSON and does not depend on the editor.
+A campaign that teaches the basics of Lean on factory machines. It is plain JSON and does not depend on the editor.
 
-- `campaign.json` names the campaign and lists its chapter files in order.
-- Each chapter file has an `id`, a `title`, an `intro`, optionally its own `types`, and its `levels`. The chapters are implication, which builds and uses functions with `→` alone, propositional logic with its classical levels, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, types the chapter declares (an enumeration, binary trees and an inductive predicate), and records: structures for points and for a counter that holds a function.
+- `campaign.json` names the campaign and lists its shift files in order.
+- Each shift file has an `id`, a `title`, an `intro`, optionally its own `types`, and its `levels`. The shifts are implication, which builds and uses functions with `→` alone, propositional logic with its classical jobs, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, types the shift declares (an enumeration, binary trees and an inductive predicate), and records: structures for points and for a counter that holds a function.
 - `solution.mjs` parses the Lean subset that solutions use and lists the editor features and constants a solution needs.
-- `elaborate.mjs` declares a chapter's types in the core and turns a level's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as floors.
-- `campaign.test.mjs` checks every level against its allowed features and runs Lean 4.33 on each chapter.
+- `elaborate.mjs` declares a shift's types in the core and turns a job's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as machines.
+- `campaign.test.mjs` checks every job against its allowed features and runs Lean 4.33 on each shift.
 
-## Levels
+## Jobs
 
 | field | meaning |
 | --- | --- |
-| `id` | The Lean name of the definition. It is unique within its chapter. Later levels of the same chapter can use it as a constant. |
-| `title` | The level's title. |
-| `intro` | One to three sentences introducing the level's one new idea: what a new machine, connective or tool means, not how to wire the solution. Name an interface control only where the level first needs it. |
+| `id` | The Lean name of the definition. It is unique within its shift. Later jobs of the same shift can use it as a constant. |
+| `title` | The job's title. |
+| `intro` | One to three sentences introducing the job's one new idea: what a new machine, connective or tool means, not how to wire the solution. Name an interface control only where the job first needs it. |
 | `kind` | `theorem` or `def`. |
-| `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders, and only they, are the floor's docks: an arrow, `∀` or `¬` in the type stays in the output's type. |
-| `allows` | The editor features the level enables, listed below. |
-| `noInfer` | Optional. Inputs the level teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. |
+| `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders, and only they, are the machine's docks: an arrow, `∀` or `¬` in the type stays in the output's type. |
+| `allows` | The editor features the job enables, listed below. |
+| `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
-| `outro` | Up to four sentences shown after the level is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last level's outro closes the chapter. |
+| `outro` | Up to four sentences shown after the job is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last job's outro closes the shift. |
 
-Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, and a ` ```lean ` fence on its own line for a displayed formula or multi-line example. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the canvas layer names, reserving plain “level” for a campaign puzzle.
+Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, and a ` ```lean ` fence on its own line for a displayed formula or multi-line example. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the canvas floor names (ground floor, floor 1, …), reserving “job” for a campaign puzzle.
 
 `allows` has these fields:
 
-- `constants`: the palette. Each entry is a `core/prelude.mjs` constant or an earlier level of the same chapter. Docks are always available. If the statement or reference solution uses conjunction, include `And.intro`, `And.left`, and `And.right`; otherwise omit all three. If it uses disjunction (including the output of `Classical.em`), include `Or.inl` and `Or.inr`; otherwise omit both. Match handles disjunction elimination.
+- `constants`: the palette. Each entry is a `core/prelude.mjs` constant or an earlier job of the same shift. Docks are always available. If the statement or reference solution uses conjunction, include `And.intro`, `And.left`, and `And.right`; otherwise omit all three. If it uses disjunction (including the output of `Classical.em`), include `Or.inl` and `Or.inr`; otherwise omit both. Match handles disjunction elimination.
 - `match`: Match, including a Match with no arms (`nomatch`).
 - `self`: Self, the recursive call.
 - `build`: Build, which applies a function-valued wire.
@@ -34,11 +34,11 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `blueprint`: the Blueprint button.
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
-The λ zone shows only with `lambda`, and the player places it in place; turning it into a function takes the Blueprint button. A level with `blueprint` and without `lambda` blueprints machines only. The editor shows docks to the player as inputs, so titles and prose say input.
+The λ zone shows only with `lambda`, and the player places it in place; turning it into a function takes the Blueprint button. A job with `blueprint` and without `lambda` blueprints machines only. The editor shows docks to the player as inputs, so titles and prose say input.
 
 ## Types
 
-A chapter's `types` lists inductive types it declares, in order; later types and every level of the chapter can use them. Each entry has these fields:
+A shift's `types` lists inductive types it declares, in order; later types and every job of the shift can use them. Each entry has these fields:
 
 | field | meaning |
 | --- | --- |
@@ -59,11 +59,11 @@ A structure gives `fields` instead of `constructors`: an object from each field'
 { "name": "Point", "signature": ": Type", "fields": { "x": "Nat", "y": "Nat" } }
 ```
 
-This is `structure Point : Type where x : Nat y : Nat`, one field per line. Its constructor is `Point.mk`, taking the fields in order, and each field has a projection, `Point.x` and `Point.y`, taking the parameters implicitly and the structure explicitly. A later field's type may name an earlier field, which the projection sees as that field of its input. On the floor the constructor and the projections are machines, and a Match on a structure has one arm. Solutions write `Point.x p`; the editor's labels and To Lean show it as `p.x`.
+This is `structure Point : Type where x : Nat y : Nat`, one field per line. Its constructor is `Point.mk`, taking the fields in order, and each field has a projection, `Point.x` and `Point.y`, taking the parameters implicitly and the structure explicitly. A later field's type may name an earlier field, which the projection sees as that field of its input. On the machine the constructor and the projections are machines, and a Match on a structure has one arm. Solutions write `Point.x p`; the editor's labels and To Lean show it as `p.x`.
 
 ## Solutions
 
-A solution uses only what a floor can express:
+A solution uses only what a machine can express:
 
 - names of docks, of the binders of λ zones and Match arms, and of palette constants;
 - applications of constants, of Self and of local functions;
@@ -71,6 +71,6 @@ A solution uses only what a floor can express:
 - `_` for an input the checker fills in, like the editor's forced connections;
 - numerals, which need `numerals`, and `+`, `*`, `≤` and `<` on `Nat`, which are the constants `Nat.add`, `Nat.mul`, `Nat.le` and `Nat.lt` and need them in the palette.
 
-A constant or Self gets at least its explicit arguments, because a floor cannot leave a machine unapplied. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A `fun` never adds docks to the floor. A `fun` applied to arguments, `(fun x => …) a`, is a λ zone used in place and needs `lambda`. Any other `fun`, including one that is the whole solution, is a function on a wire and needs `blueprint`: a blueprinted machine when its body is one constant or Self whose explicit arguments include each binder once, used nowhere else (`fun x => Nat.succ x`), and otherwise a blueprinted λ zone, which needs `lambda` too.
+A constant or Self gets at least its explicit arguments, because the editor cannot leave a machine unapplied. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A `fun` never adds docks to the machine. A `fun` applied to arguments, `(fun x => …) a`, is a λ zone used in place and needs `lambda`. Any other `fun`, including one that is the whole solution, is a function on a wire and needs `blueprint`: a blueprinted machine when its body is one constant or Self whose explicit arguments include each binder once, used nowhere else (`fun x => Nat.succ x`), and otherwise a blueprinted λ zone, which needs `lambda` too.
 
-The test wraps each chapter, its types first, in a namespace named by its `id` and disables the unused-variable linter, because a level may offer docks its solution does not need.
+The test wraps each shift, its types first, in a namespace named by its `id` and disables the unused-variable linter, because a job may offer docks its solution does not need.
