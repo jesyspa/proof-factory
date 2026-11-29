@@ -133,7 +133,7 @@ await expectSolved('Assembly', 'both');
 await page.click('#dialog-buttons button:has-text("Levels")');
 
 // Modus ponens from the menu: Build applies the dock h to hp.
-await startFromMenu(0, 8, 'Build');
+await startFromMenu(0, 7, 'Build');
 const h = (await floor()).nodes.find((n) => n.kind === 'floor').docks.find((d) => d.name === 'h');
 await page.click(`[data-dock="${(await floor()).nodes[0].id}|${h.id}"]`);
 await page.click('#build');
@@ -217,8 +217,57 @@ if ((await state(() => window.provingWithPipes.view.focus)) !== 1) throw new Err
 if (!(await page.locator(`.socket-highlight`).count())) throw new Error('The missing socket is not marked');
 await wire(`${succ}|out`, `${congr}|arg:4`);
 await expectSolved('Blueprint a machine', 'succ_congr');
+await page.click('#dialog-buttons button:has-text("Levels")');
+
+// λ zone: a zone used in place, its inputs fed from outside.
+const node = async (id) => (await floor()).nodes.find((n) => n.id === id);
+async function inside(id, fx, fy) {
+  const box = await page.locator(`[data-select="${id}"] >> nth=0`).boundingBox();
+  const c = await page.locator('#canvas').boundingBox();
+  return [box.x - c.x + box.width * fx, box.y - c.y + box.height * fy];
+}
+async function addInput(zone) {
+  await page.click(`[data-select="${zone}"] >> nth=0`, { position: { x: 20, y: 8 }, force: true });
+  await page.click('#add-dock');
+  return (await node(zone)).docks.at(-1).id;
+}
+await startFromMenu(0, 9, 'λ zone');
+if (await page.locator('#blueprint').isVisible()) throw new Error('λ zone offers Blueprint');
+if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
+const left = await place('const:And.left', 250, 300);
+const right = await place('const:And.right', 520, 300);
+const zone = await place('lambda', 300, 420);
+if ((await node(zone)).blueprint) throw new Error('A level placed a blueprinted λ zone');
+const [d1, d2] = [await addInput(zone), await addInput(zone)];
+const pair = await place('const:And.intro', ...await inside(zone, 0.5, 0.55));
+if ((await node(pair)).zone !== zone) throw new Error('And.intro did not land in the λ zone');
+await wire(await dock('h'), `${left}|arg:2`);
+await wire(await dock('h'), `${right}|arg:2`);
+await wire(`${left}|out`, `${zone}|gap:${d1}`);
+await wire(`${right}|out`, `${zone}|gap:${d2}`);
+await wire(`${zone}|dock:${d2}`, `${pair}|arg:2`);
+await wire(`${zone}|dock:${d1}`, `${pair}|arg:3`);
+await wire(`${pair}|out`, `${zone}|result`);
+await wire(`${zone}|out`, await result());
+await expectSolved('λ zone', 'swap_named');
+
+// Blueprint: the same zone with its input left open is a function.
+await page.click('#dialog-buttons button:has-text("Next level")');
+await expectDialog('Blueprint');
+await page.click('#dialog-buttons button:has-text("Start")');
+const both = await place('const:And.intro', 450, 520);
+await wire(`${both}|out`, await result());
+for (const [x, from, port] of [[200, 'hq', 'arg:2'], [560, 'hp', 'arg:3']]) {
+  const z = await place('lambda', x, 330);
+  await addInput(z);
+  await page.click('#blueprint');
+  if (Object.keys((await node(z)).blueprint?.abstract ?? {}).length !== 1) throw new Error('Blueprint did not open the zone input');
+  await wire(await dock(from), `${z}|result`);
+  await wire(`${z}|out`, `${both}|${port}`);
+}
+await expectSolved('Blueprint', 'both_ways');
 
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved Delivery, Free sample, Assembly, Build and Blueprint a machine; checked ${levels.length} floor layouts at 1440×900.`);
+console.log(`Solved Delivery, Free sample, Assembly, Build, Blueprint a machine, λ zone and Blueprint; checked ${levels.length} floor layouts at 1440×900.`);
