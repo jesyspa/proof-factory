@@ -1,0 +1,760 @@
+// Elaborates a machine into a core definition. Every unknown is a
+// metavariable of one store (metas.ts); every equation is a constraint that
+// waits until it can be decided; work that needs a type first (a Build needs
+// its function's type, a Match its scrutinee's family, an arm its
+// refinement) is a task that waits the same way.
+//
+// An inferable socket (a constant's argument, a Match index, an unwired
+// parameter type or motive) stands for a metavariable. A wire into one does
+// not feed inference: it is checked against the inferred value once
+// inference is stuck, and a disagreement is an error on that wire. Only
+// when inference leaves the metavariable open does the wire supply it.
+import type { Core, Definition } from '../core/checker.mjs';
+import { app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, refinement, self as mkSelf, spine, variable } from '../core/terms.mjs';
+import type { Arm, Term, Var } from '../core/terms.mjs';
+import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, rootOf, socketScope, typedDock, zonesBetween } from './graph.ts';
+import type { ArmZone, BuildNode, End, Machine, MatchNode, Node, NodeId, Outlet, Port, Socket, Wire, WireId, Zone } from './graph.ts';
+import { FAIL, Metas, OK, STUCK } from './metas.ts';
+import type { Outcome } from './metas.ts';
+import { show } from './show.ts';
+
+export interface Val { term: Term; type: Term }
+
+export type At =
+  | { kind: 'wire'; wire: WireId }
+  | { kind: 'socket'; node: NodeId; socket: Socket }
+  | { kind: 'node'; node: NodeId }
+  | { kind: 'machine' };
+
+export interface ElabError { at: At; message: string }
+
+export interface SocketInfo {
+  socket: Socket;
+  expected?: Term; // the type the socket expects
+  wire?: WireId;
+  filled?: Term; // an unwired inferable socket's inferred value
+  inferable: boolean;
+  capped?: boolean;
+  missing?: boolean; // unwired and not inferred
+}
+
+export interface OutletInfo { outlet: Outlet; type?: Term }
+
+// `port`'s type mentions the values of the ports in `on`, all of one node.
+export interface Mention { node: NodeId; port: Port; on: Port[] }
+
+export interface Elaboration {
+  name: string;
+  sockets: Map<NodeId, SocketInfo[]>;
+  outlets: Map<NodeId, OutletInfo[]>;
+  errors: ElabError[];
+  mentions: Mention[];
+  // Nodes left unelaborated: inside an arm whose Match never got its family.
+  waiting: NodeId[];
+  // The machine as a core definition when it has no errors and no unknowns,
+  // with the values the player wired.
+  definition?: Definition;
+  // A complete machine that has errors, with the values the player wired, so
+  // its export can be compared with Lean's verdict.
+  candidate?: Definition;
+  metas: Metas;
+}
+
+class Fault extends Error {
+  at: At;
+  constructor(at: At, message: string) {
+    super(message);
+    this.at = at;
+  }
+}
+
+interface UnifyConstraint {
+  kind: 'unify';
+  a: Term; b: Term;
+  at?: At;
+  // A wire's value checked against an inferable socket's metavariable.
+  check?: { meta: Var; rank: number };
+  done?: boolean;
+}
+interface Task {
+  kind: 'task';
+  step: () => 'done' | 'stuck';
+  at: At;
+  waiting: string;
+  done?: boolean;
+}
+type Constraint = UnifyConstraint | Task;
+
+const piCount = (t: Term) => {
+  let n = 0;
+  for (; t.tag === 'pi'; t = t.body) n++;
+  return n;
+};
+
+export function elaborateMachine(core: Core, machine: Machine): Elaboration {
+  const M = new Metas(core);
+  const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
+  const errors: ElabError[] = [];
+  const sockets = new Map<NodeId, SocketInfo[]>();
+  const outletInfo = new Map<NodeId, OutletInfo[]>();
+  const constraints: Constraint[] = [];
+  const fmt = (t: Term) => show(M.instantiate(t), M.isUnsolved);
+  const fail = (at: At, message: string) => errors.push({ at, message });
+
+  const wiresTo = new Map<string, Wire>();
+  for (const w of machine.wires) {
+    const key = endKey(w.to);
+    if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Socket already wired');
+    else wiresTo.set(key, w);
+  }
+  const noInfer = new Set((machine.noInfer ?? []).map((e) => `${e.block} ${e.index}`));
+  const root = rootOf(machine);
+  const rank = dataflowRank(machine);
+
+  // ---------- scopes ----------
+
+  const dockVars = new Map<string, Var>();
+  const dockVar = (zone: NodeId, dock: string, name: string) => {
+    const key = `${zone}/${dock}`;
+    if (!dockVars.has(key)) dockVars.set(key, variable(name || 'x'));
+    return dockVars.get(key)!;
+  };
+  const ctxMemo = new Map<NodeId, Var[]>();
+  function zoneCtx(id: NodeId | undefined): Var[] {
+    if (id === undefined) return [];
+    const memo = ctxMemo.get(id);
+    if (memo) return memo;
+    const z = nodes.get(id) as Zone | undefined;
+    if (!z) return [];
+    const ctx = [...zoneCtx(parentZone(nodes, z)), ...z.docks.map((d) => dockVar(z.id, d.id, d.name))];
+    ctxMemo.set(id, ctx);
+    return ctx;
+  }
+  // Blueprint binders of each node, in the order its sockets were elaborated.
+  const caps = new Map<NodeId, Var[]>();
+  // A parameter's type sees only the parameters before it.
+  const nodeCtx = (n: Node, s: Socket) => {
+    let ctx = zoneCtx(socketScope(n, s));
+    if (s.kind === 'type' && isZone(n)) {
+      const i = n.docks.findIndex((d) => d.id === s.dock);
+      ctx = ctx.slice(0, ctx.length - n.docks.length + Math.max(0, i));
+    }
+    return [...ctx, ...(caps.get(n.id) ?? [])];
+  };
+
+  // ---------- constraints ----------
+
+  const unify = (a: Term, b: Term, at?: At) => constraints.push({ kind: 'unify', a, b, at });
+  const task = (at: At, waiting: string, step: () => 'done' | 'stuck') => {
+    const t: Task = { kind: 'task', step, at, waiting };
+    constraints.push(t);
+    return t;
+  };
+
+  function mismatch(c: UnifyConstraint) {
+    if (!c.at) return;
+    if (c.check) fail(c.at, `Inferred ${fmt(c.check.meta)}, but the wire carries ${fmt(c.b)}`);
+    else fail(c.at, `Expected ${fmt(c.b)}, got ${fmt(c.a)}`);
+  }
+
+  function attempt(c: Constraint): boolean {
+    const before = M.assignments;
+    if (c.kind === 'task') {
+      try {
+        if (c.step() === 'done') c.done = true;
+      } catch (e) {
+        c.done = true;
+        report(e, c.at);
+      }
+      return c.done === true || M.assignments !== before;
+    }
+    const r: Outcome = M.unify(c.a, c.b);
+    if (r === STUCK) return M.assignments !== before;
+    c.done = true;
+    if (r === FAIL) mismatch(c);
+    return true;
+  }
+
+  // Inference first, to a fixpoint. When it is stuck, check one wire against
+  // its inferable socket, upstream first, and infer again. When that is stuck
+  // too, try a constant approximation.
+  function solve() {
+    for (;;) {
+      for (let progress = true; progress;) {
+        progress = false;
+        for (let i = 0; i < constraints.length; i++) {
+          const c = constraints[i];
+          if (!c.done && !(c.kind === 'unify' && c.check)) progress = attempt(c) || progress;
+        }
+      }
+      const checks = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && !!c.check && !c.done)
+        .sort((a, b) => a.check!.rank - b.check!.rank);
+      if (checks.some((c) => attempt(c))) continue;
+      const stuck = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && !c.done && !c.check);
+      if (stuck.some((c) => M.constantApproximation(c.a, c.b))) continue;
+      return;
+    }
+  }
+
+  function report(e: unknown, at: At) {
+    if (e instanceof Fault) fail(e.at, e.message);
+    else fail(at, e instanceof Error ? e.message : String(e));
+  }
+
+  // ---------- sockets ----------
+
+  function record(n: Node, s: Socket, info: Omit<SocketInfo, 'socket'>): SocketInfo {
+    const list = sockets.get(n.id) ?? [];
+    sockets.set(n.id, list);
+    const r: SocketInfo = { socket: s, ...info };
+    list.push(r);
+    return r;
+  }
+
+  // Overrides for export: each wired inferable socket's metavariable stands
+  // for the wired value.
+  const wiredValues = new Map<Var, Term>();
+  const brokenWires = new Set<WireId>();
+  const socketMetas: { node: Node; info: SocketInfo; meta: Var }[] = [];
+
+  type Kind = 'inferable' | 'plain';
+  // expected: the socket's type, if known; 'sort' when it takes some type.
+  function socket(n: Node, s: Socket, expected: Term | 'sort' | undefined, kind: Kind): Val {
+    const ctx = nodeCtx(n, s);
+    const inferable = kind === 'inferable';
+    const info = record(n, s, { inferable, ...(expected && expected !== 'sort' ? { expected } : {}) });
+    const w = wiresTo.get(endKey({ node: n.id, port: s }));
+    if (w) info.wire = w.id;
+    const exp = expected === 'sort' || expected === undefined ? undefined : expected;
+    if (n.kind !== 'lambda' && isAbstracted(n, s)) {
+      info.capped = true;
+      if (w) fail({ kind: 'wire', wire: w.id }, 'The blueprint caps this input');
+      if (!exp) throw new Fault({ kind: 'node', node: n.id }, 'Wire the inputs this input’s type depends on before abstracting it');
+      const v = M.local(abstractedName(n, s) || 'x', exp);
+      caps.set(n.id, [...(caps.get(n.id) ?? []), v]);
+      return { term: v, type: exp };
+    }
+    const placeholder = (missing: boolean): Val => {
+      const m = M.fresh(ctx, 'value');
+      if (missing) info.missing = true;
+      else socketMetas.push({ node: n, info, meta: m });
+      return { term: m, type: exp ?? M.fresh(ctx, 'type') };
+    };
+    if (!w) return placeholder(!inferable);
+    const value = wired(n, s, w);
+    if (!value) return placeholder(false);
+    if (expected === 'sort') sortCheck(value, { kind: 'wire', wire: w.id });
+    if (exp) unify(value.type, exp, { kind: 'wire', wire: w.id });
+    if (!inferable) return value;
+    const m = M.fresh(ctx, 'value');
+    socketMetas.push({ node: n, info, meta: m });
+    wiredValues.set(m, value.term);
+    constraints.push({ kind: 'unify', a: m, b: value.term, at: { kind: 'wire', wire: w.id }, check: { meta: m, rank: rank(n.id) } });
+    return { term: m, type: exp ?? value.type };
+  }
+
+  // The value a wire brings, seen through the refinement of every arm it enters.
+  function wired(n: Node, s: Socket, w: Wire): Val | undefined {
+    const from = nodes.get(w.from.node);
+    const at: At = { kind: 'wire', wire: w.id };
+    if (!from) { fail(at, 'Source block is gone'); brokenWires.add(w.id); return undefined; }
+    const path = zonesBetween(nodes, socketScope(n, s), outletScope(nodes, from, w.from.port));
+    if (!path) { fail(at, 'The source is not visible here'); brokenWires.add(w.id); return undefined; }
+    let v: Val;
+    try {
+      v = value(w.from);
+    } catch {
+      brokenWires.add(w.id);
+      return undefined;
+    }
+    for (const id of path) {
+      const z = nodes.get(id)!;
+      if (z.kind !== 'arm') continue;
+      const sigma = refinements.get(id);
+      if (sigma?.size) v = { term: M.substitute(v.term, sigma), type: M.substitute(v.type, sigma) };
+    }
+    return v;
+  }
+
+  // A wired type must be a type: its own type must be a sort.
+  function sortCheck(v: Val, at: At) {
+    task(at, 'a type', () => {
+      const t = M.whnf(v.type);
+      const [h] = spine(t);
+      if (M.isUnsolved(h)) return 'stuck';
+      if (t.tag !== 'sort') throw new Fault(at, `Expected a type, got ${fmt(v.term)} : ${fmt(v.type)}`);
+      return 'done';
+    });
+  }
+
+  const inferableArg = (n: Node, i: number) => {
+    const block = n.kind === 'const' ? n.name : n.kind === 'self' ? 'Self' : n.kind === 'build' ? 'Build' : undefined;
+    return block && noInfer.has(`${block} ${i}`) ? 'plain' : 'inferable';
+  };
+
+  // Applies sockets arg:0… to a signature.
+  function applySignature(n: Node, type: Term, count: number) {
+    const args: Term[] = [];
+    for (let i = 0; i < count; i++) {
+      const b = M.whnf(type);
+      if (b.tag !== 'pi') throw new Fault({ kind: 'node', node: n.id }, `Too many inputs`);
+      const v = socket(n, { kind: 'arg', index: i }, b.domain, inferableArg(n, i));
+      args.push(v.term);
+      type = M.instantiateBinder(b, v.term);
+    }
+    return { args, type };
+  }
+
+  // A blueprint abstracts its node's capped sockets.
+  function wrap(n: Node, v: Val): Val {
+    const vs = caps.get(n.id) ?? [];
+    return vs.length ? { term: M.lams(vs, v.term), type: M.pis(vs, v.type) } : v;
+  }
+
+  // ---------- values ----------
+
+  const memo = new Map<string, { value?: Val; error?: unknown } | 'busy'>();
+  function value(end: End<Outlet>): Val {
+    const key = endKey(end);
+    const m = memo.get(key);
+    if (m === 'busy') throw new Fault({ kind: 'node', node: end.node }, 'Wiring cycle');
+    if (m) {
+      if (m.error) throw m.error;
+      return m.value!;
+    }
+    memo.set(key, 'busy');
+    try {
+      const n = nodes.get(end.node)!;
+      const v = end.port.kind === 'dock' ? dockValue(n as Zone, end.port.dock) : nodeValue(n);
+      memo.set(key, { value: v });
+      (outletInfo.get(n.id) ?? outletInfo.set(n.id, []).get(n.id)!).push({ outlet: end.port, type: v.type });
+      return v;
+    } catch (error) {
+      memo.set(key, { error });
+      report(error, { kind: 'node', node: end.node });
+      throw error;
+    }
+  }
+
+  const dockTypes = new Map<string, Term>();
+  const gapValues = new Map<string, Term>();
+  function dockValue(z: Zone, dock: string): Val {
+    const d = z.docks.find((x) => x.id === dock);
+    if (!d) throw new Fault({ kind: 'node', node: z.id }, 'Missing input');
+    const v = dockVar(z.id, d.id, d.name);
+    const key = `${z.id}/${dock}`;
+    let type = dockTypes.get(key);
+    if (!type) {
+      if (z.kind === 'arm') throw new Fault({ kind: 'node', node: z.id }, 'The arm’s fields are not known yet');
+      if (typedDock(z, dock)) type = socket(z, { kind: 'type', dock }, 'sort', wiresTo.has(endKey({ node: z.id, port: { kind: 'type', dock } })) ? 'plain' : 'inferable').term;
+      else {
+        const gap = socket(z, { kind: 'gap', dock }, undefined, 'plain');
+        gapValues.set(key, gap.term);
+        type = gap.type;
+      }
+      M.prune(new Set(z.docks.slice(z.docks.indexOf(d)).map((x) => dockVar(z.id, x.id, x.name))), type);
+      dockTypes.set(key, type);
+      M.types.set(v, type);
+    }
+    return { term: v, type };
+  }
+
+  let machineTypeMemo: Term | undefined;
+  function machineType(): Term {
+    if (machineTypeMemo) return machineTypeMemo;
+    if (!root) throw new Fault({ kind: 'machine' }, 'The machine zone is missing');
+    const vars = root.docks.map((d) => dockValue(root, d.id).term as Var);
+    const resultType = socket(root, { kind: 'resultType' }, 'sort', 'plain').term;
+    machineTypeMemo = M.pis(vars, resultType);
+    resultTypeTerm = resultType;
+    return machineTypeMemo;
+  }
+  let resultTypeTerm: Term | undefined;
+
+  // Postponed values: a Build or Match gives a metavariable at once and
+  // defines it when its task runs.
+  function postponed(n: Node): { out: Var; type: Var; ctx: Var[] } {
+    const ctx = zoneCtx('zone' in n ? n.zone : undefined);
+    return { out: M.fresh(ctx, 'out'), type: M.fresh(ctx, 'type'), ctx };
+  }
+
+  function nodeValue(n: Node): Val {
+    switch (n.kind) {
+      case 'const': {
+        const { type } = core.declaration(n.name);
+        const r = applySignature(n, type, piCount(type));
+        return wrap(n, { term: app(constant(n.name), ...r.args), type: r.type });
+      }
+      case 'sort': return { term: { tag: 'sort', level: n.level }, type: { tag: 'sort', level: n.level + 1 } };
+      case 'arrow': {
+        const domain = socket(n, { kind: 'domain' }, 'sort', 'plain');
+        const codomain = socket(n, { kind: 'codomain' }, 'sort', 'plain');
+        return wrap(n, { term: rawPi(variable('unused'), domain.term, codomain.term), type: codomain.type });
+      }
+      case 'self': {
+        const r = applySignature(n, machineType(), root!.docks.length);
+        return wrap(n, { term: mkSelf(...r.args), type: r.type });
+      }
+      case 'build': return buildValue(n);
+      case 'match': return matchValue(n);
+      case 'lambda': {
+        const docks = n.docks.map((d) => {
+          const open = isAbstracted(n, { kind: 'gap', dock: d.id });
+          const v = dockValue(n, d.id);
+          const arg = open ? undefined : gapValue(n, d.id);
+          return { v: v.term as Var, type: v.type, arg };
+        });
+        const body = socket(n, { kind: 'result' }, undefined, 'plain');
+        let term = body.term, type = body.type;
+        for (const d of [...docks].reverse()) {
+          if (d.arg) {
+            term = app(M.lam(d.v, d.type, term), d.arg);
+            type = M.substitute(type, new Map([[d.v, d.arg]]));
+          } else {
+            term = M.lam(d.v, d.type, term);
+            type = M.pi(d.v, d.type, type);
+          }
+        }
+        return { term, type };
+      }
+      case 'pi': {
+        const vars = n.docks.map((d) => dockValue(n, d.id).term as Var);
+        const body = socket(n, { kind: 'result' }, 'sort', 'plain');
+        return { term: M.pis(vars, body.term), type: body.type };
+      }
+      default: throw new Fault({ kind: 'node', node: n.id }, `No value for ${n.kind}`);
+    }
+  }
+
+  // A λ gap's value, elaborated along with its dock's type.
+  function gapValue(n: Zone, dock: string): Term {
+    dockValue(n, dock);
+    return gapValues.get(`${n.id}/${dock}`)!;
+  }
+
+  function buildValue(n: BuildNode): Val {
+    const fn = socket(n, { kind: 'fn' }, undefined, 'plain');
+    const p = postponed(n);
+    const args: Term[] = [];
+    let type = fn.type;
+    const at: At = { kind: 'node', node: n.id };
+    task(at, 'the function’s type', () => {
+      for (;;) {
+        if (n.applyCount !== undefined && args.length >= n.applyCount) break;
+        const b = M.whnf(type);
+        if (b.tag === 'pi') {
+          const v = socket(n, { kind: 'arg', index: args.length }, b.domain, inferableArg(n, args.length));
+          args.push(v.term);
+          type = M.instantiateBinder(b, v.term);
+          continue;
+        }
+        if (M.isUnsolved(spine(b)[0])) return 'stuck';
+        if (!args.length) throw new Fault(at, `Build needs a function, got ${fmt(fn.type)}`);
+        break;
+      }
+      // Apply a blueprinted Self in place, so the recursion check sees the
+      // decreasing argument at the call.
+      let f = M.instantiate(fn.term);
+      const rest = [...args];
+      let body = f;
+      while (body.tag === 'lam') body = body.body;
+      if (body.tag === 'self') while (f.tag === 'lam' && rest.length) f = M.instantiateBinder(f, rest.shift()!);
+      const v = wrap(n, { term: app(f, ...rest), type });
+      unify(p.out, v.term, at);
+      unify(p.type, v.type, at);
+      return 'done';
+    });
+    return { term: p.out, type: p.type };
+  }
+
+  // ---------- Match ----------
+
+  const refinements = new Map<NodeId, Map<Var, Term>>();
+  const openedArms = new Set<NodeId>();
+
+  function matchValue(m: MatchNode): Val {
+    const scrutinee = socket(m, { kind: 'scrutinee' }, undefined, 'plain');
+    const p = postponed(m);
+    const at: At = { kind: 'node', node: m.id };
+    const arms = machine.nodes.filter((a): a is ArmZone => a.kind === 'arm' && a.match === m.id);
+    task(at, 'the scrutinee’s type', () => {
+      const t = M.whnf(scrutinee.type);
+      const [head, actual] = spine(t);
+      if (M.isUnsolved(head)) return 'stuck';
+      let family;
+      try { family = head.tag === 'const' ? core.declaration(head.name) : undefined; } catch { /* not a constant */ }
+      if (family?.kind !== 'inductive' || actual.length !== family.arity) {
+        const w = wiresTo.get(endKey({ node: m.id, port: { kind: 'scrutinee' } }));
+        if (!w) throw new Fault(at, 'Wire a value into the Match’s scrutinee: its type decides the arms');
+        throw new Fault({ kind: 'wire', wire: w.id }, `Match has no arms: “${fmt(t)}” is not an inductive type`);
+      }
+      const P = family.parameters;
+      const params = actual.slice(0, P);
+      const actualIndices = actual.slice(P);
+      // Index sockets and the motive.
+      let indexType = M.whnf(params.reduce((ty: Term, x) => M.instantiateBinder(M.whnf(ty) as Term & { tag: 'pi' }, x), family.type));
+      const indices: Term[] = [];
+      const ivars: Var[] = [];
+      for (let j = 0; j < actualIndices.length; j++) {
+        const b = M.whnf(indexType);
+        if (b.tag !== 'pi') throw new Fault(at, 'Malformed family');
+        const v = socket(m, { kind: 'index', index: j }, b.domain, 'inferable');
+        unify(v.term, actualIndices[j], { kind: 'socket', node: m.id, socket: { kind: 'index', index: j } });
+        indices.push(v.term);
+        const iv = M.local(b.v.hint === 'unused' ? 'i' : b.v.hint, b.domain);
+        ivars.push(iv);
+        indexType = M.instantiateBinder(b, iv);
+      }
+      const major = app(constant(family.name), ...params, ...ivars);
+      const x = M.local('x', major);
+      const motiveSocket: Socket = { kind: 'motive' };
+      const motiveWire = wiresTo.get(endKey({ node: m.id, port: motiveSocket }));
+      let motive: Term;
+      if (motiveWire || isAbstracted(m, motiveSocket)) {
+        motive = socket(m, motiveSocket, undefined, 'plain').term;
+        motiveCheck(m, motive, ivars, x, family.elimination);
+      } else {
+        const info = record(m, motiveSocket, { inferable: true });
+        motive = M.fresh(nodeCtx(m, motiveSocket), 'motive', {
+          motive: { binders: [...ivars, x].map((v) => ({ v, type: M.types.get(v)! })), discriminants: [...indices, scrutinee.term] },
+        });
+        socketMetas.push({ node: m, info, meta: motive as Var });
+      }
+      const ctors = [...family.constructors.values()];
+      for (const c of ctors) if (!arms.some((a) => a.ctor === c.name)) throw new Fault(at, `Missing arm for ${c.name}`);
+      const typeOf = wrap(m, { term: scrutinee.term, type: app(motive, ...indices, scrutinee.term) });
+      unify(p.type, typeOf.type, at);
+      const built = new Map<NodeId, Arm>();
+      const finish = () => {
+        if (built.size < arms.length) return;
+        const term = mkMatch(scrutinee.term, indices, motive, arms.map((a) => built.get(a.id)!));
+        unify(p.out, wrap(m, { term, type: typeOf.type }).term, at);
+      };
+      for (const a of arms) {
+        const ctor = family.constructors.get(a.ctor);
+        if (!ctor) { fail({ kind: 'node', node: a.id }, `${a.ctor} is not a constructor of ${family.name}`); continue; }
+        task({ kind: 'node', node: a.id }, 'the scrutinee’s indices', () => {
+          if (actualIndices.length && [...params, ...actualIndices].some((t) => M.hasMeta(t))) return 'stuck';
+          let type = params.reduce((ty: Term, x) => M.instantiateBinder(M.whnf(ty) as Term & { tag: 'pi' }, x), ctor.type);
+          if (a.docks.length !== ctor.fields) throw new Fault({ kind: 'node', node: a.id }, `${a.ctor} needs ${ctor.fields} inputs`);
+          const fields = a.docks.map((d) => {
+            const b = M.whnf(type) as Term & { tag: 'pi' };
+            const v = dockVar(a.id, d.id, d.name);
+            M.types.set(v, b.domain);
+            dockTypes.set(`${a.id}/${d.id}`, b.domain);
+            type = M.instantiateBinder(b, v);
+            return v;
+          });
+          const [, ctorArgs] = spine(M.whnf(type));
+          const ctorIndices = ctorArgs.slice(P);
+          refinements.set(a.id, refinement(actualIndices.map((t) => M.instantiate(t)), params.map((t) => M.instantiate(t)), ctorIndices));
+          openedArms.add(a.id);
+          const expected = app(motive, ...ctorIndices, app(constant(ctor.name), ...params, ...fields));
+          armExpected.set(a.id, { expected, fields });
+          const body = socket(a, { kind: 'result' }, expected, 'plain');
+          built.set(a.id, mkArm(ctor.name, fields, M.elimDeps(new Set(fields), body.term)));
+          sweep();
+          finish();
+          return 'done';
+        });
+      }
+      finish();
+      matchInfo.set(m.id, { motive, discriminants: [...indices.map((_, j): Port => ({ kind: 'index', index: j })), { kind: 'scrutinee' }] });
+      return 'done';
+    });
+    return { term: p.out, type: p.type };
+  }
+  const armExpected = new Map<NodeId, { expected: Term; fields: Var[] }>();
+  const matchInfo = new Map<NodeId, { motive: Term; discriminants: Port[] }>();
+
+  // A wired motive takes the indices and the scrutinee to a sort, Prop for a
+  // family that eliminates only into Prop.
+  function motiveCheck(m: MatchNode, motive: Term, ivars: Var[], x: Var, elimination: string) {
+    const at: At = { kind: 'socket', node: m.id, socket: { kind: 'motive' } };
+    task(at, 'the motive', () => {
+      const applied = M.whnf(app(motive, ...ivars, x));
+      if (M.hasMeta(applied)) return 'stuck';
+      let t: Term;
+      try { t = M.whnf(core.infer(applied, M.scope(applied))); } catch { throw new Fault(at, `The motive does not fit the scrutinee`); }
+      if (t.tag !== 'sort') throw new Fault(at, `The motive must give a type`);
+      if (elimination === 'prop' && t.level !== 0) throw new Fault(at, 'This family only matches into Prop');
+      return 'done';
+    });
+  }
+
+  // ---------- the machine ----------
+
+  // A node is ready once every arm around it is open.
+  function ready(n: Node): boolean {
+    for (let z = parentZone(nodes, n); z !== undefined;) {
+      const zone = nodes.get(z);
+      if (!zone) return true;
+      if (zone.kind === 'arm' && !openedArms.has(z)) return false;
+      z = parentZone(nodes, zone);
+    }
+    return true;
+  }
+
+  // Elaborate what nothing reads yet, so every socket gets its type.
+  const swept = new Set<NodeId>();
+  function sweep() {
+    for (const n of machine.nodes) {
+      if (swept.has(n.id) || !ready(n) || n.kind === 'machine') continue;
+      swept.add(n.id);
+      try {
+        if (isZone(n)) for (const d of n.docks) { if (n.kind !== 'arm' || openedArms.has(n.id)) value({ node: n.id, port: { kind: 'dock', dock: d.id } }); }
+        if (n.kind !== 'arm') value({ node: n.id, port: { kind: 'out' } });
+      } catch { /* reported where it arose */ }
+    }
+  }
+
+  let body: Term | undefined;
+  let type: Term | undefined;
+  if (!root) fail({ kind: 'machine' }, 'The machine zone is missing');
+  else {
+    try {
+      type = machineType();
+      const result = socket(root, { kind: 'result' }, resultTypeTerm!, 'plain');
+      const vars = root.docks.map((d) => dockVar(root.id, d.id, d.name));
+      body = M.lams(vars, result.term);
+    } catch (e) {
+      report(e, { kind: 'machine' });
+    }
+  }
+  sweep();
+  solve();
+
+  // ---------- results ----------
+
+  for (const c of constraints) {
+    if (c.done) continue;
+    if (c.kind === 'unify' && c.at && !M.hasMeta(c.a) && !M.hasMeta(c.b)) mismatch(c);
+  }
+  const blamed = new Set(errors.map((e) => (e.at.kind === 'node' || e.at.kind === 'socket' ? e.at.node : '')));
+  for (const c of constraints) {
+    if (c.done || c.kind !== 'task') continue;
+    const node = c.at.kind === 'node' || c.at.kind === 'socket' ? c.at.node : undefined;
+    if (!node || !blamed.has(node)) fail(c.at, `Waiting for ${c.waiting}`);
+  }
+  for (const { info, meta } of socketMetas) {
+    const v = M.instantiate(meta);
+    if (info.wire) continue;
+    if (M.hasMeta(v)) info.missing = true;
+    else info.filled = v;
+  }
+  for (const [id, list] of sockets) {
+    const n = nodes.get(id)!;
+    for (const info of list) {
+      if (info.expected) info.expected = M.instantiate(info.expected);
+      if (info.missing && !(info.wire && brokenWires.has(info.wire))) {
+        fail({ kind: 'socket', node: n.id, socket: info.socket }, info.inferable ? 'Cannot be inferred: wire it' : 'Wire this input');
+      }
+    }
+  }
+  for (const list of outletInfo.values()) for (const o of list) if (o.type) o.type = M.instantiate(o.type);
+
+  const result: Elaboration = {
+    name: machine.name, sockets, outlets: outletInfo, errors, metas: M,
+    mentions: mentions(),
+    waiting: machine.nodes.filter((n) => !ready(n)).map((n) => n.id),
+  };
+  if (body && type) {
+    const def = { name: machine.name, type: M.instantiate(type, wiredValues), body: M.instantiate(body, wiredValues) };
+    const complete = !M.hasMeta(def.type) && !M.hasMeta(def.body);
+    if (complete && !errors.length) result.definition = def;
+    else if (complete) result.candidate = def;
+  }
+  return result;
+
+  // ---------- mentions ----------
+
+  function mentions(): Mention[] {
+    const out: Mention[] = [];
+    const add = (node: NodeId, port: Port, on: Port[]) => { if (on.length) out.push({ node, port, on }); };
+    const telescope = (node: NodeId, t: Term, ports: Port[], resultPort: Port) => {
+      const seen: [Var, Port][] = [];
+      for (const port of ports) {
+        const b = M.whnf(t);
+        if (b.tag !== 'pi') return;
+        add(node, port, seen.filter(([v]) => occurs(v, b.domain)).map(([, p]) => p));
+        seen.push([b.v, port]);
+        t = b.body;
+      }
+      add(node, resultPort, seen.filter(([v]) => occurs(v, M.instantiate(t))).map(([, p]) => p));
+    };
+    const args = (n: number): Port[] => Array.from({ length: n }, (_, i) => ({ kind: 'arg', index: i }));
+    const out_: Port = { kind: 'out' };
+    for (const n of machine.nodes) {
+      const count = (sockets.get(n.id) ?? []).filter((s) => s.socket.kind === 'arg').length;
+      try {
+        if (n.kind === 'const') telescope(n.id, core.declaration(n.name).type, args(count), out_);
+        else if (n.kind === 'self' && machineTypeMemo) telescope(n.id, M.instantiate(machineTypeMemo), args(count), out_);
+        else if (n.kind === 'build') {
+          const w = wiresTo.get(endKey({ node: n.id, port: { kind: 'fn' } }));
+          const source = w && memo.get(endKey(w.from));
+          if (source && source !== 'busy' && source.value) telescope(n.id, M.instantiate(source.value.type), args(count), out_);
+        } else if (n.kind === 'match') {
+          const info = matchInfo.get(n.id);
+          if (!info) continue;
+          let body = M.instantiate(info.motive);
+          const on: Port[] = [{ kind: 'motive' }];
+          if (!M.hasMeta(body)) {
+            for (const port of info.discriminants) {
+              if (body.tag !== 'lam') break;
+              if (occurs(body.v, body.body)) on.push(port);
+              body = body.body;
+            }
+          }
+          add(n.id, out_, on);
+        } else if (n.kind === 'arm') {
+          const info = armExpected.get(n.id);
+          if (!info) continue;
+          const docks: Port[] = n.docks.map((d) => ({ kind: 'dock', dock: d.id }));
+          info.fields.forEach((_, i) => {
+            const t = M.instantiate(M.types.get(info.fields[i])!);
+            add(n.id, docks[i], info.fields.slice(0, i).flatMap((v, j) => (occurs(v, t) ? [docks[j]] : [])));
+          });
+          const expected = M.instantiate(info.expected);
+          if (!M.hasMeta(expected)) add(n.id, { kind: 'result' }, info.fields.flatMap((v, j) => (occurs(v, expected) ? [docks[j]] : [])));
+        }
+        if (isZone(n) && n.kind !== 'arm') {
+          const vars = n.docks.map((d) => dockVar(n.id, d.id, d.name));
+          const docks: Port[] = n.docks.map((d) => ({ kind: 'dock', dock: d.id }));
+          n.docks.forEach((d, i) => {
+            const t = dockTypes.get(`${n.id}/${d.id}`);
+            if (t) add(n.id, docks[i], vars.slice(0, i).flatMap((v, j) => (occurs(v, M.instantiate(t)) ? [docks[j]] : [])));
+          });
+          if (n.kind === 'machine' && resultTypeTerm) {
+            const t = M.instantiate(resultTypeTerm);
+            add(n.id, { kind: 'result' }, vars.flatMap((v, j) => (occurs(v, t) ? [docks[j]] : [])));
+          }
+        }
+      } catch { /* no signature to read */ }
+    }
+    return out;
+  }
+}
+
+// How far downstream each node is: one more than the furthest node wired
+// into it. Parameters are sources; Self comes after the statement.
+function dataflowRank(machine: Machine) {
+  const into = new Map<NodeId, NodeId[]>();
+  const edge = (to: NodeId, from: NodeId) => (into.get(to) ?? into.set(to, []).get(to)!).push(from);
+  const root = rootOf(machine);
+  for (const w of machine.wires) {
+    if (w.from.port.kind === 'dock') continue;
+    if (w.to.node === root?.id && w.to.port.kind === 'result') continue;
+    edge(w.to.node, w.from.node);
+  }
+  for (const n of machine.nodes) if (n.kind === 'self' && root) edge(n.id, root.id);
+  const ranks = new Map<NodeId, number | null>();
+  const rank = (id: NodeId): number => {
+    if (ranks.has(id)) return ranks.get(id) ?? 0;
+    ranks.set(id, null);
+    const r = 1 + Math.max(-1, ...(into.get(id) ?? []).map(rank));
+    ranks.set(id, r);
+    return r;
+  };
+  return rank;
+}
+
