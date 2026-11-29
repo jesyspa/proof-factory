@@ -7,8 +7,16 @@
 // arity(name) is a constant's number of Π binders. With `locked`, every
 // node and wire of the statement (the docks' types and the result type)
 // is marked locked, so a level can fix it.
-import { metrics as M } from './theme.mjs';
 import { SIZES } from './model.mjs';
+
+// The room the layout leaves for blocks and walls. Positions are model data,
+// independent of the theme; a theme that draws larger grows zones to fit.
+const M = {
+  textW: (s, size = 11) => String(s).length * size * 0.62,
+  block: { h: 38, minW: 72, labelSize: 13 },
+  zone: { header: 40, bottom: 28 },
+  outer: { side: 14, top: 30, bottom: 30 },
+};
 
 const GAP = { x: 40, y: 70, pad: 30 };
 
