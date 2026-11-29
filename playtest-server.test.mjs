@@ -30,7 +30,7 @@ async function fixture(t, prefix = join(tmpdir(), 'pf-playtest-'), { seed, ...op
   const post = (body, headers) => fetch(endpoint, {
     method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
   });
-  return { dataDir, url, endpoint, post };
+  return { server, dataDir, url, endpoint, post };
 }
 
 test('stores only event data and writes the screenshot separately with private permissions', async (t) => {
@@ -117,6 +117,59 @@ test('startup retention preserves recent rows and reclaims old records and scree
   assert.deepEqual(JSON.parse(appended), { timestamp: JSON.parse(appended).timestamp, ...vote });
   assert.equal((await stat(path)).mode & 0o777, 0o600);
   assert.deepEqual((await readdir(dataDir)).sort(), [keptImage, 'events.jsonl'].sort());
+});
+
+test('repairs malformed log rows and unterminated tails before appending', async (t) => {
+  const clock = Date.now();
+  const recent = JSON.stringify({ timestamp: new Date(clock).toISOString(), ...solved });
+  const expired = JSON.stringify({ timestamp: new Date(clock - 91 * 86_400_000).toISOString(), ...solved });
+  for (const [name, existing] of [
+    ['truncated row', `${expired}\n${recent}\n{"timestamp":null}\n{"timestamp":`],
+    ['missing final newline', recent],
+  ]) {
+    await t.test(name, async (t) => {
+      const { dataDir, post } = await fixture(t, undefined, {
+        now: () => clock,
+        async seed(dir) {
+          await writeFile(join(dir, 'events.jsonl'), existing, { mode: 0o600 });
+        },
+      });
+      const response = await post(solved);
+      assert.equal(response.status, 200, await response.text());
+      const log = await readFile(join(dataDir, 'events.jsonl'), 'utf8');
+      const lines = log.split('\n');
+      assert.equal(lines.pop(), '');
+      const appended = JSON.parse(lines.pop());
+      assert.deepEqual(lines, [recent]);
+      assert.deepEqual(appended, { timestamp: appended.timestamp, ...solved });
+    });
+  }
+});
+
+test('rejects an upload while all submission slots are occupied and accepts one after release', async (t) => {
+  const { server, endpoint, post } = await fixture(t, undefined, { maxActiveSubmissions: 1 });
+  const body = JSON.stringify(solved);
+  const started = once(server, 'request');
+  const upload = request(endpoint, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) },
+  });
+  t.after(() => upload.destroy());
+  const result = once(upload, 'response');
+  upload.flushHeaders();
+  try {
+    await started;
+    const busy = await post(solved);
+    assert.equal(busy.status, 503);
+    assert.equal(busy.headers.get('retry-after'), '1');
+    await busy.text();
+    upload.end(body);
+    const [response] = await result;
+    response.resume();
+    assert.equal(response.statusCode, 200);
+    assert.equal((await post(solved)).status, 200);
+  } finally {
+    upload.destroy();
+  }
 });
 
 test('rejects invalid, cross-origin, and oversized requests without writing files', async (t) => {

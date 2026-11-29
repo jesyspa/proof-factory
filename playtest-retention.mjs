@@ -18,42 +18,58 @@ async function* lines(path) {
     for await (const chunk of input.createReadStream({ encoding: 'utf8', autoClose: false })) {
       const segments = (partial + chunk).split('\n');
       partial = segments.pop();
-      yield* segments;
+      for (const text of segments) yield { text, terminated: true };
     }
-    if (partial) yield partial;
+    if (partial) yield { text: partial, terminated: false };
   } finally {
     await input.close();
   }
 }
 
-function entry(line, cutoff) {
-  const record = JSON.parse(line);
-  const time = Date.parse(record.timestamp);
-  if (!Number.isFinite(time)) throw new Error('Invalid timestamp in playtest log');
-  return { expired: time < cutoff, image: imageName.test(record.screenshotFile) ? record.screenshotFile : null };
+function entry(text, cutoff) {
+  let record;
+  try {
+    record = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const time = typeof record?.timestamp === 'string' ? Date.parse(record.timestamp) : NaN;
+  if (!Number.isFinite(time)) return null;
+  const image = record.screenshotFile;
+  return { expired: time < cutoff, image: typeof image === 'string' && imageName.test(image) ? image : null };
 }
 
 // Run on the same queue as appends. Publish the replacement before removing its images.
 export async function prunePlaytest(dataDir, events, now) {
   const cutoff = now - retentionMs;
   const keptImages = new Set(), expiredImages = new Set();
-  let expiredAny = false;
-  for await (const line of lines(events)) {
-    if (!line.trim()) continue;
-    const { expired, image } = entry(line, cutoff);
-    if (expired) expiredAny = true;
+  let rewrite = false, invalid = 0;
+  for await (const { text, terminated } of lines(events)) {
+    // Normalize an unterminated tail before the next append, even if it parses.
+    if (!terminated) rewrite = true;
+    if (!text.trim()) continue;
+    const row = entry(text, cutoff);
+    if (!row) {
+      invalid++;
+      rewrite = true;
+      continue;
+    }
+    const { expired, image } = row;
+    if (expired) rewrite = true;
     if (image) (expired ? expiredImages : keptImages).add(image);
   }
-  if (expiredAny) {
+  if (rewrite) {
     const temp = join(dataDir, `.retention-${randomUUID()}.jsonl`);
     async function* kept() {
-      for await (const line of lines(events)) {
-        if (line.trim() && !entry(line, cutoff).expired) yield `${line}\n`;
+      for await (const { text } of lines(events)) {
+        const row = text.trim() && entry(text, cutoff);
+        if (row && !row.expired) yield `${text}\n`;
       }
     }
     try {
       await pipeline(kept(), createWriteStream(temp, { flags: 'wx', mode: 0o600 }));
       await rename(temp, events);
+      if (invalid) console.warn(`Playtest retention discarded ${invalid} malformed log row(s)`);
     } finally {
       await rm(temp, { force: true });
     }
