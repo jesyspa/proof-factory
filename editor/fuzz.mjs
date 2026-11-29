@@ -1,7 +1,7 @@
 // Applies random edit sequences through model.mjs to the example and to every
 // campaign level (its statement and its reference solution), and checks after
 // each edit that the model stays consistent, that the analysis and every
-// theme's drawing do not crash, that a save and load round trip analyses the
+// theme's drawing do not crash, that a save and load round trip analyzes the
 // same, and that a level's statement stays as it was. Every distinct Lean
 // output of a floor that checks is collected and run through Lean 4.33.
 //
@@ -164,7 +164,7 @@ function edit(r, floor, a) {
   }
 }
 
-function analyse(workspace, current) {
+function analyzeSynced(workspace, current) {
   let a = analyzeWorkspace(workspace);
   if (model.syncArms(workspace.floors[current], a.floors[current].matches)) a = analyzeWorkspace(workspace);
   return a;
@@ -184,7 +184,7 @@ export function fuzz({ runs = 200, steps = 30, seed = 1, keep = 0.9, lean = true
     const floor = workspace.floors[current];
     const statement = statementOf(floor);
     const history = [];
-    let a = analyse(workspace, current);
+    let a = analyzeSynced(workspace, current);
     for (let step = 0; step < steps; step++) {
       const where = `${start.name} seed ${seed} run ${run} step ${step}`;
       const report = (message) => problems.push({ where, message, history: [...history] });
@@ -192,7 +192,7 @@ export function fuzz({ runs = 200, steps = 30, seed = 1, keep = 0.9, lean = true
         const before = { a, nodes: structuredClone(floor.nodes), wires: structuredClone(floor.wires), nextId: floor.nextId };
         const done = edit(r, floor, a.floors[current]);
         if (done) history.push(done[0]);
-        a = analyse(workspace, current);
+        a = analyzeSynced(workspace, current);
         // Mostly stay among floors that check, where a wrong Lean output hides.
         if (before.a.floors[current].lean && !a.floors[current].lean && r.next() < keep) {
           Object.assign(floor, { nodes: before.nodes, wires: before.wires, nextId: before.nextId });

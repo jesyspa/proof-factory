@@ -6,7 +6,7 @@
 // css is the theme's stylesheet, relative to editor/. metrics sizes the
 // layout (see workshop.mjs for every field scene.mjs reads). drawers has one
 // function per scene item type returning an SVG string. The interface and
-// the end-to-end script rely on these attributes, which drawers must keep:
+// the end-to-end scripts rely on these attributes, which drawers must keep:
 //   data-select, data-move, data-resize  on zones and blocks
 //   data-node                            on the group of a zone or block
 //   data-dock, data-in, data-out         on docks, sockets and outlets
