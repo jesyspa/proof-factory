@@ -33,8 +33,9 @@ function serve() {
 
 // Opens the editor in a fresh page. Page errors collect in `errors`, and
 // confirmation dialogs are accepted.
-export async function openEditor() {
-  const server = await serve();
+export async function openEditor({ server = null, initScript } = {}) {
+  const ownsServer = !server;
+  server ??= await serve();
   const { chromium } = await playwright();
   const executablePath = process.env.CHROMIUM ?? ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
   const browser = await chromium.launch({ executablePath });
@@ -42,10 +43,16 @@ export async function openEditor() {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => d.accept());
-  await page.goto(`http://127.0.0.1:${server.address().port}/editor/`);
   const close = async () => {
     await browser.close();
-    server.close();
+    if (ownsServer) server.close();
   };
+  try {
+    if (initScript) await page.addInitScript(initScript);
+    await page.goto(`http://127.0.0.1:${server.address().port}/editor/`);
+  } catch (error) {
+    await close();
+    throw error;
+  }
   return { page, errors, close };
 }
