@@ -4,7 +4,7 @@
 import { printDefinition } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { app, constant, instantiate, lam, match, pi, self, spine, variable } from '../core/terms.mjs';
-import { FAIL, STUCK, Unifier } from '../core/unify.mjs';
+import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
 import { abstracted, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope } from './model.mjs';
 
 // Display-only placeholder for "some sort"; never reaches the core.
@@ -97,6 +97,17 @@ function analyzeFloor(core, floor) {
   const show = (t) => pretty(zonk(t), { holes: U.holes, selfName: floor.name });
   const binders = new Map();
   const memo = new Map();
+  // Forcible inputs wait for solving before they take their wired value. Where
+  // a term is needed sooner, as a Match's scrutinee type is, it takes them early.
+  const wiredHoles = new Map();
+  const provisional = (t) => {
+    for (let i = 0; i < 20; i++) {
+      const next = U.substitute(zonk(t), wiredHoles, false);
+      if (next === t || alphaEqual(next, t)) return next;
+      t = next;
+    }
+    return t;
+  };
   const wiresTo = new Map();
   // Inputs, outlets, and type constraints are recorded while the term is
   // built, and labelled once the constraints are solved.
@@ -225,6 +236,7 @@ function analyzeFloor(core, floor) {
       entry.value = v;
       if (spec.exact) constrain(1, v.type, spec.label, { wire: w, record });
       if (!forcible) return v;
+      wiredHoles.set(entry.hole, v.term);
       constrain(2, entry.hole, v.term, { wire: w, record, agree: entry.hole, nodeId });
       return { term: entry.hole, type: spec.label };
     });
@@ -239,7 +251,9 @@ function analyzeFloor(core, floor) {
     return memoize(`dock:${zone.id}/${dock.id}`, () => {
       let type;
       if (typedDocks(zone, dock.id)) {
-        type = input(zone.id, `type:${dock.id}`, anySort()).term;
+        // As in Lean, a parameter's type may be left to inference.
+        const port = `type:${dock.id}`;
+        type = input(zone.id, port, anySort(), { forcible: !wiresTo.has(`${zone.id}/${port}`) }).term;
       } else if (zone.kind === 'lambda') {
         type = input(zone.id, `gap:${dock.id}`, anything()).type;
       } else {
@@ -387,7 +401,7 @@ function analyzeFloor(core, floor) {
       const spec = { label: null };
       const scrutinee = input(m.id, 'scrutinee', spec);
       spec.label = scrutinee.type;
-      const [head, actual] = spine(whnf(zonk(scrutinee.type)));
+      const [head, actual] = spine(whnf(provisional(scrutinee.type)));
       let family;
       try { family = head.tag === 'const' ? core.declaration(head.name) : undefined; } catch { /* not a constant */ }
       if (family?.kind !== 'inductive' || actual.length !== family.arity) {
@@ -801,5 +815,5 @@ export function analyzeWorkspace(workspace) {
     }
     floors.push(a);
   }
-  return { floors, lean: floors.map((f) => f.lean).filter(Boolean).join('\n') };
+  return { floors, core, lean: floors.map((f) => f.lean).filter(Boolean).join('\n') };
 }

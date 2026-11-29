@@ -161,6 +161,8 @@ export function placeNode(floor, template, x, y, level = 0) {
     Object.assign(node, { ...SIZES[template.kind], docks: [], resultX: SIZES[template.kind].w / 2 });
   }
   if (template.kind === 'match') Object.assign(node, { w: SIZES.match.w, h: SIZES.match.h });
+  // A λ zone placed as a blueprint is a function: new parameters are abstracted.
+  if (template.kind === 'lambda' && template.blueprint) node.blueprint = { abstract: {} };
   floor.nodes.push(node);
   return node;
 }
@@ -193,7 +195,19 @@ export function syncArms(floor, matches) {
   return changed;
 }
 
+// A level fixes its statement: locked nodes and wires cannot change, and a
+// locked node takes no new wires, except the floor's result.
+export function wireRefusal(floor, to) {
+  const node = floor.nodes.find((n) => n.id === to.node);
+  if (floor.wires.some((w) => w.locked && w.to.node === to.node && w.to.port === to.port)) return 'This wire is part of the statement';
+  if (node?.locked && !(node.kind === 'floor' && to.port === 'result')) return 'The statement is fixed';
+  return undefined;
+}
+
+// Returns the new wire, or a reason when the edit is refused.
 export function addWire(floor, from, to) {
+  const refused = wireRefusal(floor, to);
+  if (refused) return refused;
   floor.wires = floor.wires.filter((w) => !(w.to.node === to.node && w.to.port === to.port));
   const wire = { id: fresh(floor, 'w'), from, to };
   floor.wires.push(wire);
@@ -201,13 +215,16 @@ export function addWire(floor, from, to) {
 }
 
 export function deleteWire(floor, id) {
+  if (floor.wires.some((w) => w.id === id && w.locked)) return 'This wire is part of the statement';
   floor.wires = floor.wires.filter((w) => w.id !== id);
+  return undefined;
 }
 
 // Returns a reason when the edit is refused.
 export function deleteDock(floor, zoneId, dockId) {
   const zone = floor.nodes.find((n) => n.id === zoneId);
   if (!zone) return 'No such zone';
+  if (zone.locked) return 'The statement is fixed';
   if (zone.kind === 'arm') return 'Arm docks are the constructor fields and cannot be removed';
   zone.docks = zone.docks.filter((x) => x.id !== dockId);
   if (zone.blueprint) delete zone.blueprint.abstract[`gap:${dockId}`];
@@ -221,6 +238,7 @@ export function deleteDock(floor, zoneId, dockId) {
 export function deleteNode(floor, id, matches = {}) {
   const node = floor.nodes.find((n) => n.id === id);
   if (!node) return 'No such block';
+  if (node.locked) return 'The statement is fixed';
   if (node.kind === 'floor') return 'Use “Delete floor” to remove the whole floor';
   if (node.kind === 'arm' && matches[node.match]?.ctors.some((c) => c.name === node.ctor)) return 'Delete the Match to remove its arms';
   const ids = subtree(floor, id);
@@ -231,7 +249,7 @@ export function deleteNode(floor, id, matches = {}) {
 
 export function addDock(floor, zoneId, name, x) {
   const zone = floor.nodes.find((n) => n.id === zoneId);
-  if (!zone || !['floor', 'lambda', 'pi'].includes(zone.kind)) return undefined;
+  if (!zone || zone.locked || !['floor', 'lambda', 'pi'].includes(zone.kind)) return undefined;
   const d = { id: fresh(floor, 'd'), name: name || letters(new Set(zone.docks.map((q) => q.name))), x: Math.round(Math.min(x, zone.w - 40)) };
   zone.docks.push(d);
   // A blueprinted zone abstracts a new, unwired input by default.
@@ -251,7 +269,7 @@ function abstractName(floor, node, port) {
 // record of the node's sockets.
 export function toggleBlueprint(floor, id, sockets = {}) {
   const node = floor.nodes.find((n) => n.id === id);
-  if (!node || !canBlueprint(node)) return false;
+  if (!node || node.locked || !canBlueprint(node)) return false;
   if (node.blueprint) {
     delete node.blueprint;
     return true;
@@ -267,7 +285,7 @@ export function toggleBlueprint(floor, id, sockets = {}) {
 
 export function toggleAbstract(floor, id, port) {
   const node = floor.nodes.find((n) => n.id === id);
-  if (!node?.blueprint || !abstractable(node, port)) return false;
+  if (!node?.blueprint || node.locked || !abstractable(node, port)) return false;
   const abs = node.blueprint.abstract;
   if (Object.hasOwn(abs, port)) delete abs[port];
   else abs[port] = abstractName(floor, node, port);
@@ -296,7 +314,7 @@ export function moveBy(floor, id, dx, dy) {
 // Reparents a moved node into the zone under the given point.
 export function settle(floor, id, x, y) {
   const node = floor.nodes.find((n) => n.id === id);
-  if (node && node.kind !== 'arm' && node.kind !== 'floor') node.zone = zoneAt(floor, x, y, subtree(floor, id));
+  if (node && !node.locked && node.kind !== 'arm' && node.kind !== 'floor') node.zone = zoneAt(floor, x, y, subtree(floor, id));
 }
 
 export function portOrder(a, b) {

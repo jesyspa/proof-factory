@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { analyzeWorkspace } from './analyze.mjs';
+import { Chapter } from './level.mjs';
+import * as model from './model.mjs';
+
+const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, import.meta.url), 'utf8'));
+const chapters = load('campaign.json').chapters.map((file) => new Chapter(load(file)));
+
+for (const chapter of chapters) {
+  const { id, levels } = chapter.chapter;
+
+  test(`${id}: every reference solution, imported as a floor, solves its level`, () => {
+    levels.forEach((level, i) => {
+      const analysis = analyzeWorkspace(chapter.workspace(i, { solution: true }));
+      for (const f of analysis.floors) {
+        assert.deepEqual([...f.errors, ...Object.values(f.nodeErrors), ...Object.values(f.wireErrors)], [], `${level.id}: floor ${f.name}`);
+      }
+      assert.ok(chapter.solved(i, analysis), level.id);
+    });
+  });
+
+  test(`${id}: a level starts with its statement fixed and unsolved`, () => {
+    levels.forEach((level, i) => {
+      const workspace = chapter.workspace(i);
+      const floor = workspace.floors.at(-1);
+      assert.ok(workspace.floors.slice(0, -1).every((f) => f.hidden), level.id);
+      assert.equal(floor.name, level.id);
+      assert.ok(floor.nodes.every((n) => n.locked) && floor.wires.every((w) => w.locked), level.id);
+      assert.ok(!chapter.solved(i, analyzeWorkspace(workspace)), level.id);
+    });
+  });
+
+  test(`${id}: Lean 4.33 accepts the editor's output for the imported solutions`, () => {
+    const lean = levels.map((level, i) => analyzeWorkspace(chapter.workspace(i, { solution: true })).floors.at(-1).lean);
+    const source = `set_option linter.unusedVariables false\n\nnamespace ${id}\n\n${lean.join('\n')}\nend ${id}\n`;
+    const run = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: source, encoding: 'utf8' });
+    assert.ifError(run.error);
+    assert.equal(run.status, 0, `${run.stdout}${run.stderr}\n${source}`);
+  });
+}
+
+test('the statement of a level cannot be edited', () => {
+  const chapter = chapters[0];
+  const i = chapter.index.get('both');
+  const floor = chapter.workspace(i).floors.at(-1);
+  const root = model.rootOf(floor);
+  const typed = floor.wires[0];
+  assert.equal(model.deleteNode(floor, floor.nodes.find((n) => n.kind === 'const').id), 'The statement is fixed');
+  assert.equal(model.deleteWire(floor, typed.id), 'This wire is part of the statement');
+  assert.equal(model.deleteDock(floor, root.id, root.docks[0].id), 'The statement is fixed');
+  assert.equal(model.addDock(floor, root.id, 'x', 10), undefined);
+  assert.equal(typeof model.addWire(floor, typed.from, typed.to), 'string');
+  // The player wires the result: And.intro hp hq.
+  const and = model.placeNode(floor, { kind: 'const', name: 'And.intro' }, root.x + 300, root.y + 300);
+  const dock = (name) => ({ node: root.id, port: `dock:${root.docks.find((d) => d.name === name).id}` });
+  assert.equal(typeof model.addWire(floor, dock('hp'), { node: and.id, port: 'arg:2' }), 'object');
+  model.addWire(floor, dock('hq'), { node: and.id, port: 'arg:3' });
+  model.addWire(floor, { node: and.id, port: 'out' }, { node: root.id, port: 'result' });
+  const workspace = { version: model.VERSION, floors: [floor] };
+  assert.ok(chapter.solved(i, analyzeWorkspace(workspace)));
+  // Swapping the inputs proves q ∧ p, not the statement.
+  model.addWire(floor, dock('hq'), { node: and.id, port: 'arg:2' });
+  model.addWire(floor, dock('hp'), { node: and.id, port: 'arg:3' });
+  assert.ok(!chapter.solved(i, analyzeWorkspace(workspace)));
+});

@@ -173,10 +173,21 @@ export class Unifier {
   }
 
   #assign(h, t) {
+    t = this.zonk(t);
     if (t === h) return OK;
-    if (occurs(h, t)) return STUCK;
+    if (this.#dependsOn(t, h)) return STUCK;
     this.solutions.set(h, t);
     return OK;
+  }
+
+  // Whether t mentions hole h, directly or through a delayed hole over it.
+  #dependsOn(t, h) {
+    return anyVar(t, (x) => {
+      for (let d = x; ; d = this.zonk(this.#delayed.get(d).hole)) {
+        if (d === h) return true;
+        if (!this.#delayed.has(d)) return false;
+      }
+    });
   }
 
   #flex(head, args, t) {
