@@ -20,6 +20,7 @@ const PROGRESS_KEY = 'proving-with-pipes-campaign';
 const THEME_KEY = 'proving-with-pipes-theme';
 // How many missing sockets Problems lists, each with a button to show it.
 const MISSING_SHOWN = 6;
+const HISTORY_LIMIT = 60;
 // Group constants by the head of their result type after peeling off inputs.
 const PRELUDE = (() => {
   const core = leanCore();
@@ -76,9 +77,11 @@ let paletteKeys = [];
 let floorTabsMarkup;
 let renameTarget;
 let activeFloorTab;
+const past = [], future = [];
+let committed;
 let listedProblems = [];
 // The campaign once loaded: { title, chapters: [Chapter] }. In level mode,
-// level = { c, i, won } names the chapter and level being played.
+// level = { c, i, solved, won }; won remembers whether this visit earned the outro.
 let campaign = null;
 let level = null;
 let progress = loadProgress();
@@ -104,8 +107,32 @@ const floor = () => workspace.floors[current];
 const floorAnalysis = () => analysis?.floors[current];
 const nodeById = (id) => floor()?.nodes.find((n) => n.id === id);
 
+// Commit completed edits, including automatic Match arms. Workspace snapshots
+// also cover floor renames that update references on later floors.
+function commitWorkspace(reset) {
+  const json = JSON.stringify(workspace);
+  if (reset) past.length = future.length = 0;
+  else if (committed && committed.json !== json) {
+    past.push(committed);
+    if (past.length > HISTORY_LIMIT) past.shift();
+    future.length = 0;
+  }
+  committed = { json, current };
+}
+
+function restoreWorkspace(from, to) {
+  if (drag || !from.length) return;
+  to.push(committed);
+  committed = from.pop();
+  workspace = JSON.parse(committed.json);
+  current = committed.current;
+  selection = placing = null;
+  hint('');
+  changed();
+}
+
 // Re-checks after every edit. A Match gets its arms once its scrutinee's type is known.
-function changed({ fitWidth = false, placed } = {}) {
+function changed({ fitWidth = false, placed, resetHistory = false } = {}) {
   if (shownFloor !== floor()) {
     shownFloor = floor();
     pendingWire = drag = null;
@@ -139,7 +166,9 @@ function changed({ fitWidth = false, placed } = {}) {
     view.open.add(placed.id);
     view.reserved.set(placed.id, null);
   }
-  if (!level) localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspace));
+  commitWorkspace(resetHistory);
+  if (level) level.solved = chapterOf(level.c).solved(level.i, analysis);
+  else localStorage.setItem(WORKSPACE_KEY, committed.json);
   render({ fitWidth });
   if (level) levelChanged();
 }
@@ -167,7 +196,7 @@ async function loadCampaign() {
 function levelChanged() {
   const key = levelKey(level.c, level.i);
   progress.floors[key] = floor();
-  const solved = !level.won && chapterOf(level.c).solved(level.i, analysis);
+  const solved = !level.won && level.solved;
   if (playtest && !level.won) {
     const f = floorAnalysis();
     playtest.edit(f, { solved, lean: f.definition ? analysis.lean : analysis.rejectedLean });
@@ -215,7 +244,7 @@ function startLevel(c, i, { restart = false } = {}) {
   progress.current = key;
   analysis = analyzeWorkspace(workspace);
   level.won = chapterOf(c).solved(i, analysis);
-  changed({ fitWidth: true });
+  changed({ fitWidth: true, resetHistory: true });
   if (!level.won) playtest?.start();
   $('board').scrollTo(0, 0);
   const chapter = chapterOf(c).chapter;
@@ -232,7 +261,7 @@ function leaveCampaign() {
   current = 0;
   selection = null;
   placing = null;
-  changed();
+  changed({ resetHistory: true });
 }
 
 async function openMenu() {
@@ -510,6 +539,8 @@ function renderChrome() {
   // A level offers only the features it allows.
   $('campaign').hidden = !!level;
   $('level-tools').hidden = !level;
+  $('undo').disabled = !past.length;
+  $('redo').disabled = !future.length;
   $('level-next').hidden = !level?.won || !nextLevel(level.c, level.i);
   $('level-title').hidden = !level;
   $('level-info').hidden = !level;
@@ -519,7 +550,7 @@ function renderChrome() {
   $('fit-zone').hidden = !!level && !allows().lambda && !allows().match;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
-    $('level-title').textContent = `${chapter.title} · ${level.i + 1}. ${levelData().title}${level.won ? ' ✓' : ''}`;
+    $('level-title').textContent = `${chapter.title} · ${level.i + 1}. ${levelData().title}${level.solved ? ' ✓' : ''}`;
     $('level-heading').textContent = levelData().title;
     $('level-intro').innerHTML = campaignHTML(levelData().intro);
     $('level-statement').innerHTML = leanHTML(`${levelData().kind} ${levelData().id} ${levelData().statement}`);
@@ -577,7 +608,7 @@ function renderChrome() {
     });
   }
   if (floor() && !problems.length) {
-    if (level && !level.won) problem('statement-not-proved', '✓ Floor checks, but does not prove the statement', 'ok');
+    if (level && !level.solved) problem('statement-not-proved', '✓ Floor checks, but does not prove the statement', 'ok');
     else problems.push(row(level ? '✓ Level solved' : '✓ Floor checks', 'ok'));
   }
   $('problems').innerHTML = problems.join('');
@@ -695,8 +726,9 @@ svg.addEventListener('mousedown', (e) => {
   }
   const { resize, dock, wire, move } = t.dataset;
   if (resize) {
-    const { w, h } = scene.sizes.get(resize);
     const zone = nodeById(resize);
+    if (zone.locked) return;
+    const { w, h } = scene.sizes.get(resize);
     drag = { type: 'resize', id: resize, start: p, w, h, last: p, initialW: zone.w, initialH: zone.h };
     return;
   }
@@ -726,7 +758,7 @@ svg.addEventListener('mousedown', (e) => {
   }
   if (sel) {
     selection = { node: sel };
-    if (move) {
+    if (move && !block.locked) {
       drag = { type: 'move', id: move, last: p, moved: false, excluded: model.subtree(floor(), move) };
       if (block.kind !== 'arm' && block.zone) {
         const zones = model.zonesBetween(model.nodeMap(floor()), block.zone, model.rootOf(floor()).id) ?? [];
@@ -825,11 +857,19 @@ window.addEventListener('mouseup', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+  if (e.defaultPrevented || e.isComposing || e.altKey ||
       document.querySelector('dialog[open]') || !$('dialog').hidden ||
       e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
   if (!$('menu').hidden) {
     if (e.key === 'Escape') $('menu').hidden = true;
+    return;
+  }
+  if (e.ctrlKey || e.metaKey) {
+    const key = e.key.toLowerCase();
+    if (key === 'z' || (key === 'y' && !e.shiftKey)) {
+      e.preventDefault();
+      if (!drag) $(key === 'y' || e.shiftKey ? 'redo' : 'undo').click();
+    }
     return;
   }
   if (e.key === 'Escape') {
@@ -1043,6 +1083,8 @@ $('fit-zone').onclick = fitZone;
 $('blueprint').onclick = () => blueprint();
 $('build').onclick = build;
 $('delete').onclick = deleteSelection;
+$('undo').onclick = () => restoreWorkspace(past, future);
+$('redo').onclick = () => restoreWorkspace(future, past);
 function closeFileActions(restoreFocus = false) {
   if ($('file-actions').hidden) return;
   $('file-actions').hidden = true;
@@ -1082,6 +1124,7 @@ $('load').onchange = async (e) => {
   if (!file) return;
   try {
     const loaded = JSON.parse(await file.text());
+    if (level) return;
     if (!Array.isArray(loaded.floors)) throw new Error('No floors in file');
     workspace = model.upgrade(loaded);
     current = 0;
@@ -1093,7 +1136,9 @@ $('load').onchange = async (e) => {
   e.target.value = '';
 };
 $('example').onclick = async () => {
-  workspace = model.upgrade(await (await fetch('examples/induction.json')).json());
+  const example = await (await fetch('examples/induction.json')).json();
+  if (level) return;
+  workspace = model.upgrade(example);
   current = 0;
   selection = null;
   changed();
