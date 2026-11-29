@@ -3,7 +3,7 @@
 // floor may use come first, built from their reference solutions and hidden.
 import { elaborateChapter } from '../campaign/elaborate.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { app, constant, instantiate, lam, variable } from '../core/terms.mjs';
+import { anyTerm, app, constant, instantiate, lam, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { VERSION, repair } from './model.mjs';
@@ -16,12 +16,7 @@ const piArity = (type) => {
 
 // The constants a term mentions.
 function constants(term, into = new Set()) {
-  if (!term || typeof term !== 'object') return into;
-  if (term.tag === 'const') into.add(term.name);
-  for (const value of Object.values(term)) {
-    if (Array.isArray(value)) value.forEach((x) => constants(x, into));
-    else if (value && typeof value === 'object' && value.tag !== 'var') constants(value, into);
-  }
+  if (term) anyTerm(term, (t) => { if (t.tag === 'const') into.add(t.name); return false; });
   return into;
 }
 

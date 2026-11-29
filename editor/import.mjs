@@ -7,6 +7,7 @@
 // arity(name) is a constant's number of Π binders. With `locked`, every
 // node and wire of the statement (the docks' types and the result type)
 // is marked locked, so a level can fix it.
+import { spine } from '../core/terms.mjs';
 import { SIZES } from './model.mjs';
 
 // The room the layout leaves for blocks and walls. Positions are model data,
@@ -21,15 +22,6 @@ const M = {
 const GAP = { x: 40, y: 70, pad: 30 };
 
 const isHole = (t) => t.tag === 'hole';
-
-function spine(term) {
-  const args = [];
-  while (term.tag === 'app') {
-    args.unshift(...term.args);
-    term = term.fn;
-  }
-  return [term, args];
-}
 
 export function importFloor(def, { arity, locked = false }) {
   const nodes = [];

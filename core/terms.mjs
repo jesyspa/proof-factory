@@ -50,6 +50,20 @@ export const substitute = (term, values) => rewrite(term, values);
 export const instantiate = (binder, value) => substitute(binder.body, new Map([[binder.v, value]]));
 export const resolveSelf = (term, owner) => rewrite(term, new Map(), owner);
 
+// A term's immediate subterms: binder domains and bodies, functions and
+// arguments, and a match's parts and arm bodies.
+export function children(t) {
+  switch (t.tag) {
+    case 'pi': case 'lam': return [t.domain, t.body];
+    case 'app': return [t.fn, ...t.args];
+    case 'self': return t.args;
+    case 'match': return [t.scrutinee, t.motive, ...t.indices, ...t.arms.map((a) => a.body)];
+    default: return [];
+  }
+}
+export const anyTerm = (t, test) => test(t) || children(t).some((c) => anyTerm(c, test));
+export const occurs = (v, t) => anyTerm(t, (x) => x === v);
+
 export function spine(term) {
   const chunks = [];
   while (term.tag === 'app') {

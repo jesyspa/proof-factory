@@ -1,23 +1,12 @@
 // Unification with holes, as Lean infers implicit arguments. Holes are
 // variables with no binder; a solution may mention any local variable.
-import { app, instantiate, lam, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, instantiate, lam, occurs, spine, substitute, variable } from './terms.mjs';
 
 export const OK = 'ok';
 export const FAIL = 'fail';
 export const STUCK = 'stuck';
 
-const occurs = (v, t) => anyVar(t, (x) => x === v);
-
-function anyVar(t, test) {
-  switch (t.tag) {
-    case 'var': return test(t);
-    case 'pi': case 'lam': return anyVar(t.domain, test) || anyVar(t.body, test);
-    case 'app': return anyVar(t.fn, test) || t.args.some((a) => anyVar(a, test));
-    case 'self': return t.args.some((a) => anyVar(a, test));
-    case 'match': return [t.scrutinee, t.motive, ...t.indices, ...t.arms.map((a) => a.body)].some((a) => anyVar(a, test));
-    default: return false;
-  }
-}
+const anyVar = (t, test) => anyTerm(t, (x) => x.tag === 'var' && test(x));
 
 // Syntactic equality up to renaming of bound variables.
 export function alphaEqual(a, b, renaming = new Map()) {
