@@ -449,8 +449,9 @@ test('zones and Matches grow to hold opened blocks in every theme', () => {
       const host = byId.get(n.kind === 'arm' ? n.match : n.zone);
       if (!host) continue;
       const box = scene.boxes.get(n.id) ?? rect(n);
-      const r = rect(host);
-      const bottom = host.kind === 'match' ? M.match.bottom : M.zone.bottom;
+      // Where the host is drawn: a Match's arms hang just below its band.
+      const r = scene.boxes.get(host.id) ?? rect(host);
+      const bottom = host.kind === 'match' ? M.match.band : M.zone.bottom;
       assert.ok(r.y + r.h - bottom >= box.y + box.h, `${theme.id}: ${n.id} ends above the bottom wall of ${host.id}`);
       assert.ok(r.x + r.w >= box.x + box.w, `${theme.id}: ${n.id} stays inside ${host.id}`);
       assert.ok(r.h >= host.h && r.w >= host.w, `${theme.id}: ${host.id} is not drawn smaller than the player made it`);

@@ -22,7 +22,8 @@ export const metrics = {
   zone: { header: 48, bottom: 32, result: 16, pad: 16, titleSize: 14 },
   outer: { side: 14, top: 32, bottom: 32 },
   bpBlock: { side: 8, top: 14, bottom: 16 },
-  match: { top: 56, bottom: 48 },
+  // top and bottom: a Match without arms; band: the thin bands of one with arms.
+  match: { top: 56, bottom: 48, band: 8 },
   dock: { h: 28, size: 14 },
   levels: { dx: 32, dy: -32 },
   lane: 12,
