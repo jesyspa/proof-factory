@@ -9,6 +9,8 @@ import { endKey, portKey } from './graph.ts';
 import type { Machine, Node, Socket } from './graph.ts';
 import { importMachine } from './import.ts';
 import { show } from './show.ts';
+import { campaignWorkspaces } from './campaign.ts';
+import { elaborateWorkspace } from './workspace.ts';
 
 const core = leanCore();
 const arity = (name: string) => {
@@ -81,4 +83,43 @@ test('a Match on a value that is not of an inductive type blames the scrutinee w
   const w = wireInto(m, match, { kind: 'scrutinee' });
   const e = elaborateMachine(core, m);
   assert.deepEqual(e.errors.map((x) => x.at), [{ kind: 'wire', wire: w.id }]);
+});
+
+// A campaign machine after edits, elaborated after the machines before it.
+function campaignMachine(name: string, change: (m: Machine) => void) {
+  const { workspace } = campaignWorkspaces().find(({ workspace }) => workspace.machines.some((m) => m.name === name))!;
+  const i = workspace.machines.findIndex((m) => m.name === name);
+  const machine = structuredClone(workspace.machines[i]);
+  change(machine);
+  const result = elaborateWorkspace({ ...workspace, machines: [...workspace.machines.slice(0, i), machine] });
+  return { machine, elaboration: result.machines.at(-1)!.elaboration };
+}
+const rewire = (m: Machine, wire: string, from: { node: string; port: { kind: 'out' } }) => { m.wires.find((w) => w.id === wire)!.from = from; };
+
+test('an arm sees a scrutinee that is a local variable replaced by its constructor term', () => {
+  // swap_swap's arm proves swap β α (swap α β (Prod.mk a b)) = Prod.mk a b;
+  // swap β α (swap α β x) from outside the arm fits there, as in Lean.
+  const { elaboration } = campaignMachine('swap_swap', (m) => rewire(m, 'w34', { node: 'n14', port: { kind: 'out' } }));
+  assert.deepEqual(elaboration.errors, []);
+  assert.ok(elaboration.definition);
+});
+
+test('a block the definition does not use takes the blame for a conflict with one it uses', () => {
+  // single := Tree.leaf α, with the same Tree.leaf also wired into an unused
+  // Tree.node that wants a Tree Type.
+  const { elaboration } = campaignMachine('single', (m) => {
+    rewire(m, 'w16', { node: 'n11', port: { kind: 'out' } });
+    rewire(m, 'w13', { node: 'n7', port: { kind: 'out' } });
+    rewire(m, 'w15', { node: 'n11', port: { kind: 'out' } });
+  });
+  const unused = new Set(elaboration.unused);
+  assert.ok(elaboration.errors.length);
+  for (const { at } of elaboration.errors) assert.ok(at.kind === 'wire' ? ['w13', 'w15', 'w12'].includes(at.wire) : at.kind !== 'machine' && unused.has(at.node), JSON.stringify(at));
+});
+
+test('Self wired as a parameter type is an error on the wire, not endless unfolding', () => {
+  const { elaboration } = campaignMachine('add_comm', (m) => {
+    m.wires.push({ id: 'bad', from: { node: 'n36', port: { kind: 'out' } }, to: { node: 'n31', port: { kind: 'type', dock: 'd30' } } });
+  });
+  assert.ok(elaboration.errors.some((e) => e.at.kind === 'wire' && e.at.wire === 'bad'), JSON.stringify(elaboration.errors));
 });

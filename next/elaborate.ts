@@ -76,6 +76,7 @@ interface UnifyConstraint {
   at?: At;
   // A wire's value checked against an inferable socket's metavariable.
   check?: { meta: Var; rank: number };
+  demanded: boolean;
   done?: boolean;
 }
 interface Task {
@@ -83,6 +84,7 @@ interface Task {
   step: () => 'done' | 'stuck';
   at: At;
   waiting: string;
+  demanded: boolean;
   done?: boolean;
 }
 type Constraint = UnifyConstraint | Task;
@@ -94,18 +96,6 @@ const piCount = (t: Term) => {
 };
 
 export function elaborateMachine(core: Core, machine: Machine): Elaboration {
-  try {
-    return elaborate(core, machine);
-  } catch (error) {
-    // Known gap: some ill-typed wirings make reduction or instantiation
-    // recurse without bound (next/README.md § Known gaps).
-    if (!(error instanceof RangeError)) throw error;
-    return { name: machine.name, sockets: new Map(), outlets: new Map(), mentions: [], waiting: [], unused: [],
-      errors: [{ at: { kind: 'machine' }, message: 'Elaboration did not terminate' }], metas: new Metas(core) };
-  }
-}
-
-function elaborate(core: Core, machine: Machine): Elaboration {
   const M = new Metas(core);
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const errors: ElabError[] = [];
@@ -158,7 +148,7 @@ function elaborate(core: Core, machine: Machine): Elaboration {
 
   // ---------- constraints ----------
 
-  const unify = (a: Term, b: Term, at?: At) => constraints.push({ kind: 'unify', a, b, at });
+  const unify = (a: Term, b: Term, at?: At) => constraints.push({ kind: 'unify', a, b, at, demanded: demand });
   // Whether the value being elaborated is part of the definition; a task
   // keeps the demand of the elaboration that made it.
   let demand = true;
@@ -170,7 +160,7 @@ function elaborate(core: Core, machine: Machine): Elaboration {
       demand = d;
       try { return run(); } finally { demand = outer; }
     };
-    const t: Task = { kind: 'task', step, at, waiting };
+    const t: Task = { kind: 'task', step, at, waiting, demanded: d };
     constraints.push(t);
     return t;
   };
@@ -201,20 +191,27 @@ function elaborate(core: Core, machine: Machine): Elaboration {
 
   // Inference first, to a fixpoint. When it is stuck, check one wire against
   // its inferable socket, upstream first, and infer again. When that is stuck
-  // too, try a constant approximation.
+  // too, try a constant approximation. The constraints of the values the
+  // definition uses go first, so a block it does not use cannot move the
+  // blame for a conflict onto one it does.
   function solve() {
+    run(true);
+    run(false);
+  }
+  function run(demandedOnly: boolean) {
+    const open = (c: Constraint) => !c.done && (c.demanded || !demandedOnly);
     for (;;) {
       for (let progress = true; progress;) {
         progress = false;
         for (let i = 0; i < constraints.length; i++) {
           const c = constraints[i];
-          if (!c.done && !(c.kind === 'unify' && c.check)) progress = attempt(c) || progress;
+          if (open(c) && !(c.kind === 'unify' && c.check)) progress = attempt(c) || progress;
         }
       }
-      const checks = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && !!c.check && !c.done)
+      const checks = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && !!c.check && open(c))
         .sort((a, b) => a.check!.rank - b.check!.rank);
       if (checks.some((c) => attempt(c))) continue;
-      const stuck = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && !c.done && !c.check);
+      const stuck = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && open(c) && !c.check);
       if (stuck.some((c) => M.constantApproximation(c.a, c.b))) continue;
       return;
     }
@@ -273,7 +270,7 @@ function elaborate(core: Core, machine: Machine): Elaboration {
     const m = M.fresh(ctx, 'value');
     socketMetas.push({ node: n, info, meta: m });
     wiredValues.set(m, value.term);
-    constraints.push({ kind: 'unify', a: m, b: value.term, at: { kind: 'wire', wire: w.id }, check: { meta: m, rank: rank(n.id) } });
+    constraints.push({ kind: 'unify', a: m, b: value.term, at: { kind: 'wire', wire: w.id }, check: { meta: m, rank: rank(n.id) }, demanded: demand });
     return { term: m, type: exp ?? value.type };
   }
 
@@ -587,7 +584,12 @@ function elaborate(core: Core, machine: Machine): Elaboration {
           });
           const [, ctorArgs] = spine(M.whnf(type));
           const ctorIndices = ctorArgs.slice(P);
-          refinements.set(a.id, refinement(actualIndices.map((t) => M.instantiate(t)), params.map((t) => M.instantiate(t)), ctorIndices));
+          const sigma = refinement(actualIndices.map((t) => M.instantiate(t)), params.map((t) => M.instantiate(t)), ctorIndices);
+          const s = M.instantiate(scrutinee.term);
+          if (replacesScrutinee(s, sigma, actualIndices.length, motive, zoneCtx(m.zone))) {
+            sigma.set(s as Var, app(constant(ctor.name), ...params, ...fields));
+          }
+          refinements.set(a.id, sigma);
           openedArms.add(a.id);
           const expected = app(motive, ...ctorIndices, app(constant(ctor.name), ...params, ...fields));
           armExpected.set(a.id, { expected, fields });
@@ -605,6 +607,18 @@ function elaborate(core: Core, machine: Machine): Elaboration {
     return { term: p.out, type: p.type };
   }
   const armExpected = new Map<NodeId, { expected: Term; fields: Var[] }>();
+
+  // Lean replaces a scrutinee that is a local variable by the arm's
+  // constructor term. The Lean printer does the same (core/lean.mjs, `refine`)
+  // when every discriminant is a distinct local variable, the index
+  // variables are all refined, and neither the motive nor a local's type
+  // mentions a discriminant.
+  function replacesScrutinee(s: Term, sigma: ReadonlyMap<Var, Term>, indexCount: number, motive: Term, scope: readonly Var[]) {
+    if (!M.isLocal(s) || sigma.has(s) || sigma.size !== indexCount) return false;
+    const discriminants = [...sigma.keys(), s];
+    const mentions = (t: Term) => discriminants.some((d) => occurs(d, M.instantiate(t)));
+    return !mentions(motive) && !scope.some((v) => { const t = M.types.get(v); return t !== undefined && mentions(t); });
+  }
   const matchInfo = new Map<NodeId, { motive: Term; discriminants: Port[] }>();
 
   // A wired motive takes the indices and the scrutinee to a sort, Prop for a
