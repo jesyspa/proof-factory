@@ -29,8 +29,8 @@ function leanSource(chapter) {
   return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${levels.join('\n')}\nend ${chapter.id}\n`;
 }
 
-test('campaign has three chapters of 10–20 levels with unique ids', () => {
-  assert.equal(chapters.length, 3);
+test('campaign has four chapters of 10–20 levels with unique ids', () => {
+  assert.equal(chapters.length, 4);
   for (const chapter of chapters) {
     assert.ok(chapter.levels.length >= 10 && chapter.levels.length <= 20, `${chapter.id}: ${chapter.levels.length} levels`);
     const ids = chapter.levels.map((l) => l.id);

@@ -3,7 +3,7 @@
 A campaign that teaches the basics of Lean on factory floors. It is plain JSON and does not depend on the editor.
 
 - `campaign.json` names the campaign and lists its chapter files in order.
-- Each chapter file has an `id`, a `title`, an `intro` and its `levels`. The chapters are propositional logic, predicate logic, and functions on the naturals with proofs about them.
+- Each chapter file has an `id`, a `title`, an `intro` and its `levels`. The chapters are propositional logic, predicate logic, functions on the naturals with proofs about them, and lists.
 - `solution.mjs` parses the Lean subset that solutions use and lists the editor features and constants a solution needs.
 - `campaign.test.mjs` checks every level against its allowed features and runs Lean 4.33 on each chapter.
 

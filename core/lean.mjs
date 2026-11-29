@@ -15,6 +15,8 @@ export const implicitArguments = new Map([
   ['Exists', { arity: 2, skip: 1 }],
   ['Exists.intro', { arity: 4, skip: 2, named: [[1, 'p']], result: 'Exists' }],
   ['Exists.elim', { arity: 5, skip: 3 }],
+  ['List.nil', { arity: 1, skip: 1 }],
+  ['List.cons', { arity: 3, skip: 1 }],
   ['Or.elim', { arity: 6, skip: 3 }],
   ['Iff.intro', { arity: 4, skip: 2 }],
   ['Iff.mp', { arity: 3, skip: 2 }],
@@ -24,7 +26,7 @@ export const implicitArguments = new Map([
 ]);
 const implicit = implicitArguments;
 
-const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'And', 'Or', 'Iff', 'True', 'True.intro', 'False']);
+const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'List', 'And', 'Or', 'Iff', 'True', 'True.intro', 'False']);
 const keywords = new Set(('_ abbrev axiom by class coe decreasing_by def deriving do else end example ' +
   'for forall from fun have if import in include inductive instance let macro match mutual namespace nomatch ' +
   'opaque open partial prelude private protected public return section show Sort structure syntax termination_by ' +

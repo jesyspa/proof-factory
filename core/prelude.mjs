@@ -26,6 +26,11 @@ export function leanCore() {
   const def = (name, type, body) => core.addDefinition({ name, type, body });
 
   inductive('Nat', Type, 0, { 'Nat.zero': Nat, 'Nat.succ': arrow(Nat, Nat) });
+  const list = (A) => call('List', A);
+  inductive('List', arrow(Type, Type), 1, {
+    'List.nil': all('A', Type, (A) => list(A)),
+    'List.cons': all('A', Type, (A) => arrow(A, arrow(list(A), list(A)))),
+  });
   inductive('Eq', eqParams(all, (A) => arrow(A, Prop)), 2, { 'Eq.refl': eqParams(all, (A, a) => eq(A, a, a)) });
   inductive('Exists', existsParams(all, () => Prop), 2, {
     'Exists.intro': existsParams(all, (A, P) => all('w', A, (w) => arrow(app(P, w), call('Exists', A, P)))),
