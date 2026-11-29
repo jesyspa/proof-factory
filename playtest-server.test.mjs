@@ -41,12 +41,13 @@ test('stores only event data and writes the screenshot separately with private p
     { ...common, type: 'floor-error', errors: ['a wire has the wrong type'] },
     { ...common, type: 'runtime-error', level: null, floor: null, message: 'render failed' },
     { ...common, type: 'feedback', level: null, floor: null, text: 'Hard to see the wire', contact: 'tester@example.net' },
+    { ...common, type: 'feedback', text: 'Text only' },
   ];
   for (const event of events) {
     const response = await post({
       ...event,
       level: event.level && { ...event.level, extra: 'discard' },
-      screenshot: `data:image/png;base64,${png}`,
+      ...(event.text !== 'Text only' ? { screenshot: `data:image/png;base64,${png}` } : {}),
       ua: 'untrusted', timestamp: 'untrusted', screenshotFile: '../untrusted.png',
     }, { origin: url, 'user-agent': 'secret', cookie: 'secret', referer: `${url}/secret` });
     assert.equal(response.status, 200, await response.text());
@@ -57,7 +58,7 @@ test('stores only event data and writes the screenshot separately with private p
   let screenshotFile;
   for (const [i, { timestamp, ...record }] of rows.entries()) {
     assert.equal(new Date(timestamp).toISOString(), timestamp);
-    if (record.type === 'feedback') {
+    if (record.text === 'Hard to see the wire') {
       ({ screenshotFile } = record);
       assert.match(screenshotFile, /^[a-f0-9-]{36}\.png$/);
       delete record.screenshotFile;
@@ -65,6 +66,7 @@ test('stores only event data and writes the screenshot separately with private p
     assert.deepEqual(record, events[i]);
   }
   const image = join(dataDir, screenshotFile);
+  assert.deepEqual((await readdir(dataDir)).sort(), [screenshotFile, 'events.jsonl'].sort());
   assert.deepEqual(await readFile(image), Buffer.from(png, 'base64'));
   assert.equal((await stat(dataDir)).mode & 0o777, 0o700);
   for (const path of [image, log]) assert.equal((await stat(path)).mode & 0o777, 0o600);

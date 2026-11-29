@@ -17,9 +17,14 @@ function checkTab(track, handle) {
   if (!surface && !verifiesTab) throw new Error('This browser could not verify a tab capture.');
 }
 
+// Tab capture can be verified in browsers exposing the Capture Handle API.
+// getDisplayMedia alone may only offer screens or windows.
+function tabCaptureAvailable() {
+  return Boolean(navigator.mediaDevices?.getDisplayMedia && navigator.mediaDevices.setCaptureHandleConfig);
+}
+
 async function captureTab() {
   const devices = navigator.mediaDevices;
-  if (!devices?.getDisplayMedia) throw new Error('Tab capture is unavailable in this browser.');
   let handle;
   if (devices.setCaptureHandleConfig) {
     handle = crypto.randomUUID();
@@ -58,6 +63,46 @@ async function captureTab() {
     if (video) video.srcObject = null;
     if (handle) devices.setCaptureHandleConfig({ handle: '', permittedOrigins: [] });
   }
+}
+
+function boardImage() {
+  const board = document.querySelector('#board > svg');
+  const width = Number(board.getAttribute('width'));
+  const height = Number(board.getAttribute('height'));
+  if (!(width > 0 && height > 0)) throw new Error('No board dimensions');
+  const theme = document.querySelector('link[data-theme-css][media="all"]')?.sheet;
+  if (!theme) throw new Error('No board theme');
+
+  const clone = board.cloneNode(true);
+  const scale = Math.min(1, 1280 / Math.max(width, height));
+  clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  clone.setAttribute('width', Math.max(1, Math.round(width * scale)));
+  clone.setAttribute('height', Math.max(1, Math.round(height * scale)));
+  const visual = getComputedStyle(board);
+  clone.style.color = visual.color;
+  clone.style.font = visual.font;
+  clone.style.shapeRendering = visual.shapeRendering;
+  const background = getComputedStyle(board.parentElement).backgroundColor;
+  // An SVG loaded as an image cannot fetch linked stylesheets.
+  const style = document.createElementNS(board.namespaceURI, 'style');
+  style.textContent = Array.from(theme.cssRules, (rule) => rule.cssText).join('\n');
+  clone.prepend(style);
+
+  return async () => {
+    const image = new Image();
+    image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+    await image.decode();
+    const frame = document.createElement('canvas');
+    frame.width = image.naturalWidth;
+    frame.height = image.naturalHeight;
+    const ctx = frame.getContext('2d');
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, frame.width, frame.height);
+    ctx.drawImage(image, 0, 0);
+    // A non-exportable preview cannot be attached.
+    ctx.getImageData(0, 0, 1, 1);
+    return frame;
+  };
 }
 
 export function installFeedback({ snapshot, send }) {
@@ -126,7 +171,7 @@ export function installFeedback({ snapshot, send }) {
     undo.disabled = clear.disabled = sending || !strokes.length;
     capture.disabled = cancel.disabled = text.disabled = contact.disabled = sending;
     capture.textContent = frame ? 'Retake screenshot' : 'Retry capture';
-    submit.disabled = sending || !frame || !text.value.trim();
+    submit.disabled = sending || !text.value.trim();
     submit.textContent = sending ? 'Sending…' : 'Send';
   }
 
@@ -149,22 +194,31 @@ export function installFeedback({ snapshot, send }) {
     open.disabled = true;
     status.textContent = '';
     try {
-      const image = await captureTab();
+      let renderBoard;
+      try { renderBoard = boardImage(); } catch { /* The board or its theme is unavailable. */ }
+      let image;
+      if (tabCaptureAvailable()) {
+        try { image = await captureTab(); } catch { /* A refused tab capture still allows board capture. */ }
+      }
+      if (!image) {
+        image = await renderBoard?.();
+        if (!image) throw new Error('No board image');
+        status.textContent = 'Board screenshot';
+      }
       active = undefined;
       strokes.length = 0;
       frame = image;
       canvas.width = frame.width;
       canvas.height = frame.height;
       ctx.drawImage(frame, 0, 0);
-    } catch (error) {
-      status.textContent = error.name === 'NotAllowedError' || error.name === 'AbortError'
-        ? 'Screenshot capture canceled or denied.' : error.message || 'Screenshot capture failed.';
+    } catch {
+      status.textContent = frame ? 'Retake unavailable' : 'Screenshot unavailable';
     } finally {
       capturing = false;
       open.disabled = false;
       update();
       dialog.showModal();
-      if (!frame || !first) capture.focus();
+      if (!first) capture.focus();
     }
   }
 
@@ -257,7 +311,7 @@ export function installFeedback({ snapshot, send }) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (sending || !frame || !text.value.trim()) return;
+    if (sending || !text.value.trim()) return;
     active = undefined;
     sending = true;
     status.textContent = 'Sending feedback…';
@@ -267,7 +321,8 @@ export function installFeedback({ snapshot, send }) {
     try {
       const { level, floor } = context;
       await send({ type: 'feedback', level, floor, text: message,
-        ...(address ? { contact: address } : {}), screenshot: canvas.toDataURL('image/png') });
+        ...(address ? { contact: address } : {}),
+        ...(frame ? { screenshot: canvas.toDataURL('image/png') } : {}) });
       sending = false;
       close();
       sent.textContent = 'Feedback sent.';

@@ -95,8 +95,10 @@ function eventFrom(body) {
         requireField(typeof body.contact === 'string' && body.contact.length <= 512, 'contact');
         record.contact = body.contact;
       }
-      png = screenshot(body.screenshot);
-      record.screenshotFile = `${randomUUID()}.png`;
+      if (body.screenshot !== undefined) {
+        png = screenshot(body.screenshot);
+        record.screenshotFile = `${randomUUID()}.png`;
+      }
       break;
     default:
       throw new RequestError(400, 'Invalid type');
