@@ -455,18 +455,18 @@ function analyzeFloor(core, floor) {
     if (Object.keys(deps).length) result.deps[node.id] = deps;
   }
 
-  function applySockets(node, type, ports) {
+  function applySockets(node, type, ports, readType = (t) => whnf(zonk(t))) {
     signatures.push([node, type, ports]);
     const args = [];
     for (const [i, port] of ports.entries()) {
-      const b = whnf(zonk(type));
+      const b = readType(type);
       if (b.tag !== 'pi') break;
       const v = input(node.id, port, exact(b.domain), { forcible: inferable(node, port) });
       args.push(v.term);
       if (ports.slice(i).every((p) => abstracted(node, p))) trailingCaps.add(v.term);
-      // A trailing cap is introduced after all the holes in this signature.
-      // Those holes cannot mention it, so keep them assignable across a Build.
-      type = trailingCaps.has(b.v) ? U.substitute(b.body, new Map([[b.v, v.term]]), false) : U.instantiate(b, v.term);
+      // Holes created before a trailing cap stay assignable across a Build.
+      // A pending substitution, however, can introduce the capped variable.
+      type = U.instantiate(b, v.term, trailingCaps.has(b.v) ? 'existing' : undefined);
     }
     return { args, type };
   }
@@ -490,9 +490,9 @@ function analyzeFloor(core, floor) {
     };
   }
 
-  function arity(type) {
+  function arity(type, readType = whnf) {
     let n = 0;
-    for (let t = whnf(type); t.tag === 'pi'; t = whnf(t.body)) n++;
+    for (let t = readType(type); t.tag === 'pi'; t = readType(t.body)) n++;
     return n;
   }
 
@@ -529,11 +529,16 @@ function analyzeFloor(core, floor) {
         // The function's type may wait on implicit inputs (And.left h) and on
         // the wired types those are inferred from, as a Match's scrutinee may.
         solver.infer();
-        const fnType = whnf(provisional(f.type));
-        if (fnType.tag !== 'pi' || U.isHole(f.term)) return { term: f.term, type: hole() };
-        const total = arity(fnType);
+        // Read provisional wires only to expose a Π that inference cannot
+        // yet see. In a known Π, keep its holes shared with the source.
+        const readType = (t) => {
+          const known = whnf(zonk(t));
+          return known.tag === 'pi' ? known : whnf(provisional(t));
+        };
+        const total = arity(f.type, readType);
+        if (!total || U.isHole(f.term)) return { term: f.term, type: hole() };
         const count = Number.isInteger(node.applyCount) ? Math.max(1, Math.min(node.applyCount, total)) : total;
-        const r = applySockets(node, fnType, argPorts(count));
+        const r = applySockets(node, f.type, argPorts(count), readType);
         result.applications[node.id] = { count, total };
         let term = f.term;
         const args = [...r.args];
