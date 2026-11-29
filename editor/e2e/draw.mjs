@@ -5,9 +5,9 @@
 //
 // Uses the browser setup in browser.mjs. The output directory receives
 // screenshots and the drawn workspace as JSON.
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runLean } from '../../core/run-lean.mjs';
 import { openEditor } from './browser.mjs';
 
 const out = process.argv[2];
@@ -387,7 +387,7 @@ await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
 if (!/^def add /m.test(lean) || !/theorem addZero /.test(lean)) throw new Error(`Missing Lean output. Problems: ${problems}\n${lean}`);
-const result = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: lean, encoding: 'utf8' });
+const result = runLean(lean);
 if (result.error) throw result.error;
 if (result.status !== 0 || result.stdout + result.stderr) throw new Error(`Lean rejected the output:\n${result.stdout}${result.stderr}\n${lean}`);
 console.log('Drew add and addZero; Lean 4.33 accepts the To Lean output.');
