@@ -12,6 +12,7 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 | [notes/](notes/) | Dated working notes: the Lean features the machine does not cover yet, and a campaign playtest report. |
 | [concept-art/](concept-art/) | Design explorations and mockups. Snapshots, not kept up to date. |
 | [shared/](shared/) | Stylesheets and a theme switch used by the concept-art pages. |
+| [next/](next/) | The rewrite's non-visual base in TypeScript: the machine graph and the elaborator, decoupled from layout and drawing. |
 
 The agreed machine rules and the design direction are in [design-notes.md](design-notes.md).
 
