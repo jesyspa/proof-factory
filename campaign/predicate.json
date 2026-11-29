@@ -195,7 +195,7 @@
       "intro": "Two machines now do the work of the equality Matches. `Eq.symm` flips an equation, and `Eq.trans` chains two equations when the right side of the first matches the left side of the second.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
-      "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.trans hab (Eq.symm hcb)",
       "outro": "`Eq.trans hab (Eq.symm hcb)` chains `a = b` with `b = c`. The proofs in this chapter work for values of any type. Next you'll build specific numbers, write functions on them, and prove equations about those functions."
     }
