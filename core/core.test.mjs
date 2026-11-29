@@ -150,6 +150,16 @@ test('prints higher sorts, non-literal motives, and empty matches', () => {
   leanAccepts(['sortAlias', 'absurdNat'].map((n) => printDefinition(core, n)).join('\n'));
 });
 
+test('keeps Greek binder names, which Lean accepts, and replaces λ', () => {
+  const core = leanCore();
+  const a = variable('α'), l = variable('λ'), x = variable('x');
+  core.addDefinition(definition('greek', [[a, Type], [l, Type]], arrow(a, a), lam(x, a, x)));
+  const source = printDefinition(core, 'greek');
+  assert.match(source, /\(α : Type\)/);
+  assert.doesNotMatch(source, /\(λ/);
+  leanAccepts(source);
+});
+
 test('prints necessary implicit arguments and preserves a match motive that captures the scrutinee', () => {
   const core = leanCore();
   const n = variable('Nat'), j = variable('match'), k = variable('Nat');
