@@ -369,7 +369,8 @@ if ((await page.locator(`[data-out="${n}"]`).count()) !== 1) throw new Error('Th
 if (out) await page.screenshot({ path: join(out, 'induction-level-1.png') });
 
 // Final inspection: two implication proofs side by side at laptop size.
-await startFromMenu(1, 18, 'Final inspection');
+const propositional = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/propositional.json', import.meta.url), 'utf8')));
+await startFromMenu(1, propositional.index.get('and_comm_iff'), 'Final inspection');
 const iff = await place('const:Iff.intro', 380, 540);
 await wire(`${iff}|out`, await result());
 await page.click('#zoom-out');

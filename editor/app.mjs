@@ -3,6 +3,7 @@
 // and drawing through the chosen theme (themes/).
 import { leanCore } from '../core/prelude.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
+import { campaignHTML, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { setupPlaytest } from './playtest.mjs';
@@ -27,8 +28,7 @@ const PRELUDE = (() => {
 
 const $ = (id) => document.getElementById(id);
 const svg = $('canvas');
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-// Campaign text: `code` spans show as code.
+// Short problem labels use inline code without paragraph formatting.
 const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 
 let theme = themeById(new URLSearchParams(location.search).get('theme') ?? localStorage.getItem(THEME_KEY));
@@ -203,7 +203,7 @@ async function openMenu() {
       const isNext = next && next[0] === c && next[1] === i;
       return `<li><button data-level="${c}/${i}" class="${solved ? 'solved' : ''} ${isNext ? 'next' : ''}" title="${esc(l.title)}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${i + 1}. ${esc(l.title)}</button></li>`;
     }).join('');
-    return `<h3>${c + 1}. ${esc(ch.chapter.title)}</h3><p class="chapter-intro">${rich(ch.chapter.intro)}</p><ol>${levels}</ol>`;
+    return `<h3>${c + 1}. ${esc(ch.chapter.title)}</h3><div class="chapter-intro campaign-copy">${campaignHTML(ch.chapter.intro)}</div><ol>${levels}</ol>`;
   }).join('');
   // The one obvious way in: the first unsolved level.
   const start = $('menu-start');
@@ -220,7 +220,7 @@ async function openMenu() {
 // buttons: [[label, action or null to just close]].
 function showDialog(title, text, buttons) {
   $('dialog-title').textContent = title;
-  $('dialog-text').innerHTML = rich(text);
+  $('dialog-text').innerHTML = campaignHTML(text);
   $('dialog-buttons').innerHTML = buttons.map(([label], k) => `<button data-choice="${k}">${esc(label)}</button>`).join('');
   $('dialog').hidden = false;
   $('dialog').onclick = (e) => {
@@ -404,15 +404,15 @@ function renderChrome() {
     const chapter = chapterOf(level.c).chapter;
     $('level-title').textContent = `${chapter.title} · ${level.i + 1}. ${levelData().title}${level.won ? ' ✓' : ''}`;
     $('level-heading').textContent = levelData().title;
-    $('level-intro').innerHTML = rich(levelData().intro);
-    $('level-statement').textContent = `${levelData().kind} ${levelData().id} ${levelData().statement}`;
+    $('level-intro').innerHTML = campaignHTML(levelData().intro);
+    $('level-statement').innerHTML = leanHTML(`${levelData().kind} ${levelData().id} ${levelData().statement}`);
   }
   const top = scene?.maxLevel ?? floorAnalysis()?.maxLevel ?? 1;
-  $('level-name').textContent = view.focus === 0 ? 'Floor · 0' : `Level ${view.focus}`;
+  $('level-name').textContent = view.focus === 0 ? 'Floor · 0' : `${canvasLevel[0].toUpperCase()}${canvasLevel.slice(1)} ${view.focus}`;
   $('level-down').disabled = view.focus === 0;
   $('level-up').disabled = view.focus > top;
   $('expand').classList.toggle('active', view.expanded);
-  $('expand').textContent = view.expanded ? 'One level' : 'All levels';
+  $('expand').textContent = view.expanded ? `One ${canvasLevel}` : `All ${canvasLevels}`;
   $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
   const earlier = workspace.floors.slice(0, current).map((f) => f.name);
   const section = (title, items) => `<h3>${title}</h3>` + items.map(([key, label]) =>
@@ -469,8 +469,8 @@ function renderChrome() {
   const ok = level?.won ? '✓ Level solved' : level ? '✓ Floor checks, but does not prove the statement' : '✓ Floor checks';
   $('problems').innerHTML = floor() ? (problems.length ? problems.join('') : problem(ok, 'ok')) : '';
   // Don't show only the hidden earlier floors when the current level has no export.
-  $('lean').firstChild.textContent = level && f && !f.lean
-    ? (f.status === 'unfinished' ? '-- Floor unfinished' : '-- Floor does not check') : analysis?.lean || '';
+  $('lean').firstChild.innerHTML = leanHTML(level && f && !f.lean
+    ? (f.status === 'unfinished' ? '-- Floor unfinished' : '-- Floor does not check') : analysis?.lean || '');
 }
 
 // ---------- interaction ----------
