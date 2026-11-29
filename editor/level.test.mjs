@@ -309,9 +309,36 @@ test("a Match whose output is wired points to the scrutinee's missing inputs, no
   model.addWire(floor, { node: em.id, port: 'out' }, { node: m.id, port: 'scrutinee' });
   model.syncArms(floor, analyzeWorkspace(workspace).floors.at(-1).matches);
   model.addWire(floor, { node: m.id, port: 'out' }, { node: root.id, port: 'result' });
-  const { errors } = analyzeWorkspace(workspace).floors.at(-1);
+  const { errors, sockets } = analyzeWorkspace(workspace).floors.at(-1);
   assert.match(errors[0], /^Classical\.em .*: wire input 1 \(`Prop`\)$/);
   assert.ok(!errors.some((e) => e.includes('output first')), errors.join('; '));
+  // `q` cannot mention `Classical.em ?p`, whatever ?p is, so each arm already knows it delivers `q`.
+  const arms = floor.nodes.filter((n) => n.kind === 'arm');
+  assert.equal(arms.length, 2);
+  for (const arm of arms) assert.deepEqual([sockets[arm.id].result.label, sockets[arm.id].result.kind], ['q', 'pipe'], arm.ctor);
+});
+
+test("a Match's arms take the type its output is wired to, through constructors and λ zones", () => {
+  // Each partial solution leaves the arms unwired; every arm must show the type in the comment.
+  const cases = [
+    ['excluded_middle', 'hp (match Classical.em p with | Or.inl h => _ | Or.inr h => _)', 'p'],
+    ['de_morgan', 'Or.inl (match Classical.em p with | Or.inl hp => _ | Or.inr hnp => _)', '¬p'],
+    ['de_morgan', 'match Classical.em p with | Or.inl hp => (match Classical.em q with | Or.inl hq => _ | Or.inr hnq => _) | Or.inr hnp => _', '¬p ∨ ¬q'],
+    ['de_morgan', 'match Classical.em p with | Or.inl hp => Or.inr (fun hq => match Classical.em q with | Or.inl a => _ | Or.inr b => _) | Or.inr hnp => Or.inl hnp', 'False'],
+    // A λ zone used in place substitutes its input out of its result's type.
+    ['excluded_middle', '(fun z => match Classical.em p with | Or.inl h => _ | Or.inr h => _) hp', 'q'],
+  ];
+  for (const [id, solution, want] of cases) {
+    const json = structuredClone(propositional.chapter);
+    json.levels.find((l) => l.id === id).solution = solution;
+    const workspace = new Chapter(json).workspace(propositional.index.get(id), { solution: true });
+    const floor = workspace.floors.at(-1);
+    const a = analyzeWorkspace(workspace).floors.at(-1);
+    const unwired = floor.nodes.filter((n) => n.kind === 'arm' && !floor.wires.some((w) => w.to.node === n.id && w.to.port === 'result'));
+    assert.ok(unwired.length >= 2, solution);
+    for (const arm of unwired) assert.equal(a.sockets[arm.id].result.label, want, `${solution}: ${arm.ctor}`);
+    assert.deepEqual([Object.values(a.nodeErrors), Object.values(a.wireErrors)], [[], []], solution);
+  }
 });
 
 test("a level can require Classical.em's proposition and wire it from the raised stage", () => {

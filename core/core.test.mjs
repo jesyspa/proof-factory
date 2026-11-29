@@ -313,6 +313,25 @@ test('unification does not share unresolved bodies across different binders', as
   assert.equal(U.zonk(right), y);
 });
 
+test('a match motive is solved before its discriminants when they cannot occur in the type', async () => {
+  const { OK, STUCK, Unifier } = await import('./unify.mjs');
+  const core = leanCore();
+  const P = variable('P'), Q = variable('Q'), x = variable('x');
+  const types = new Map([[P, Prop], [Q, Prop]]);
+  const U = new Unifier(core, (v) => types.get(v));
+  const or = (a) => C('Or', a, C('Not', a));
+  const motive = (p) => U.motiveHole([{ v: x, type: or(p) }], [C('Classical.em', p)]);
+  // Q never mentions Classical.em, so `Classical.em ?p` cannot occur in it.
+  const p = U.hole(), m = motive(p);
+  assert.equal(U.unify(app(m, C('Classical.em', p)), Q), OK);
+  assert.ok(core.convertible(U.zonk(app(m, C('Or.inl', P, C('Not', P), variable('h')))), Q));
+  // `Classical.em ?p` may become `Classical.em P`, which this type mentions.
+  const stuck = U.hole(), m2 = motive(stuck);
+  const dependent = C('Eq', or(P), C('Classical.em', P), C('Classical.em', P));
+  assert.equal(U.unify(app(m2, C('Classical.em', stuck)), dependent), STUCK);
+  assert.equal(U.zonk(m2), m2);
+});
+
 test('escapes binder names Lean parses as keywords', () => {
   const core = leanCore();
   const names = ['at', 'sorry', 'where', 'calc', 'deriving'];

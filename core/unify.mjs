@@ -196,22 +196,33 @@ export class Unifier {
     });
   }
 
+  // Whether no solution of a's holes can make a occur in t: a's head is a
+  // constant or a local variable that t does not mention.
+  #absent(a, t) {
+    const [h] = spine(a);
+    if (h.tag === 'const') return !anyTerm(t, (x) => x.tag === 'const' && x.name === h.name);
+    return h.tag === 'var' && !this.holes.has(h) && !anyVar(t, (x) => x === h);
+  }
+
   #flex(head, args, t) {
     if (!args.length) return this.#assign(head, t);
     // Abstracting over t is only sound once its own holes are filled in:
     // a later solution could mention the variables abstracted away. The same
-    // goes for the arguments, which are what gets abstracted.
-    if (this.hasHole(t) || args.some(this.hasHole)) return STUCK;
+    // goes for the arguments, which are what gets abstracted, except that a
+    // discriminant whose head t never mentions cannot occur in t whatever
+    // its holes become, so abstracting it leaves t as it is.
+    if (this.hasHole(t)) return STUCK;
     const motive = this.#motives.get(head);
     if (motive && args.length === motive.discriminants.length &&
-      args.every((a, i) => alphaEqual(a, this.zonk(motive.discriminants[i])))) {
+      args.every((a, i) => alphaEqual(a, this.zonk(motive.discriminants[i])) && (!this.hasHole(a) || this.#absent(a, t)))) {
       // Name each binder after the discriminant it abstracts, when that is a variable.
       const vs = args.map((a, i) => variable(a.tag === 'var' ? a.hint : motive.binders[i].v.hint));
       const rename = new Map(motive.binders.map(({ v }, i) => [v, vs[i]]));
-      const body = abstractOver(t, args.map((a, i) => [a, vs[i]]));
+      const body = abstractOver(t, args.flatMap((a, i) => (this.hasHole(a) ? [] : [[a, vs[i]]])));
       return this.#assign(head, motive.binders.reduceRight((b, { type }, i) =>
         lam(vs[i], substitute(this.zonk(type), rename), b), body));
     }
+    if (args.some(this.hasHole)) return STUCK;
     // Miller pattern: a hole applied to distinct local variables.
     const types = args.map((a) => a.tag === 'var' && !this.holes.has(a) ? this.typeOf(a) : undefined);
     if (types.every(Boolean) && new Set(args).size === args.length) {
