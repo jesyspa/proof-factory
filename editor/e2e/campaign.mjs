@@ -367,6 +367,11 @@ await page.click('#level-up');
 await page.locator(`.lv1 [data-out="${n}"]`).waitFor();
 if ((await page.locator(`[data-out="${n}"]`).count()) !== 1) throw new Error('The raised stage repeats the focused dock');
 if (out) await page.screenshot({ path: join(out, 'induction-level-1.png') });
+const topFloor = await state(() => window.proofFactory.analysis.floors.at(-1).maxLevel);
+for (let l = 1; l < topFloor; l++) await page.click('#level-up');
+assert.ok(await page.locator('#level-up').isDisabled(), 'The up arrow must stop at the highest floor');
+await page.keyboard.press(']');
+assert.equal(await state(() => window.proofFactory.view.focus), topFloor, 'The shortcut must stop at the highest floor');
 
 // Final inspection: two implication proofs side by side at laptop size.
 const propositional = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/propositional.json', import.meta.url), 'utf8')));
