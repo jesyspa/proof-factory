@@ -21,7 +21,7 @@ import { routeNets } from './route.mjs';
 
 // The margin the board keeps around the floor's walls.
 const EDGE = 4;
-const LAYER = { floor: -1, zone: 0, route: 1, wire: 2, fault: 2.5, block: 3, port: 4, mark: 5 };
+const LAYER = { floor: -1, zone: 0, route: 1, wire: 2, fault: 2.5, blockEcho: 2.9, block: 3, port: 4, mark: 5 };
 
 // The inputs of a level's statement floor that may feed a socket from a
 // raised stage: a Self's argument only from its own input, and not from the
@@ -80,6 +80,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const isSelected = (id) => selection?.node === id && !selection.dock && !selection.socket && !selection.outlet;
   const levelOf = (id) => A.levels[id] ?? nodes.get(id)?.level ?? 0;
   const detailed = (id) => view.open.has(id);
+  const selectFromSocket = (n, home, socketLevels) =>
+    !view.expanded && !n.locked && home < view.focus && socketLevels.includes(view.focus);
   // A closed block has a short label on its left and flow lines on its right.
   const S = M.small;
   const isSmall = (id) => !!S && !detailed(id);
@@ -143,6 +145,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       fullLabel: label && label.endsWith('…') ? rec.valueLabel ?? rec.label : undefined,
       flags: { missing: rec.missing, error: !!fault || (!!rec.error && !rec.missing), capped: rec.capped, forced: rec.forced },
     });
+    return level;
   }
 
   function outlet(nodeId, port, x, y, rec = {}, host, label = rec.label ?? '') {
@@ -772,7 +775,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       // Only nested zones become echoes above their own level. The floor
       // has the same frame on every level, including in the expanded view.
       emit(layer, l, root ? { ...item, stages: stagesAt?.(l), resizable: false }
-        : { ...item, echo: true, resizable: false, outer: null, title: '' });
+        : { ...item, echo: true, selectOnly: item.selectOn === l, resizable: false, outer: null, title: '' });
     }
   }
 
@@ -941,16 +944,18 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     boxes.set(m.id, r);
     const info = A.matches[m.id];
     const empty = compactMatch(m);
-    frames(m, level, { type: 'zone', id: m.id, role: 'match', rect: r, header: matchTop(m), bottom: matchBottom(m),
-      title: empty ? info?.family ?? 'Match' : '', thin: !empty, selected: isSelected(m.id), movable: true, resizable: !empty });
     const recs = A.sockets[m.id] ?? {};
     const full = detailed(m.id);
     const { ports, widths: reservedWidths } = matchPorts(m, recs);
     const { xs, widths } = row(ports, reservedWidths, r.x, r.w);
+    const socketLevels = [];
     for (const p of ports) if (shown(m.id, p, full)) {
       const label = cut(labelFor(recs[p], full, p), widths.get(p));
-      socket(m.id, p, xs.get(p), r.y, recs[p], level, { label, w: label ? widths.get(p) : nubW });
+      socketLevels.push(socket(m.id, p, xs.get(p), r.y, recs[p], level, { label, w: label ? widths.get(p) : nubW }));
     }
+    frames(m, level, { type: 'zone', id: m.id, role: 'match', rect: r, header: matchTop(m), bottom: matchBottom(m),
+      title: empty ? info?.family ?? 'Match' : '', thin: !empty, selected: isSelected(m.id), movable: true, resizable: !empty,
+      selectOn: selectFromSocket(m, level, socketLevels) ? view.focus : undefined });
     const cx = lane(r.x + r.w / 2);
     const dx = xs.get('scrutinee') ?? cx;
     // The fork and the join run along the bands' centres.
@@ -971,14 +976,21 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const { full, small, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp, adjustable, number, flow, controls } = layouts.get(n.id);
     boxes.set(n.id, bp?.box ?? r);
     const labelX = lanes.length || adjustable || small ? r.x + labelW / 2 : r.x + w / 2;
-    emit(LAYER.block, L, {
+    const plate = {
       type: 'block', id: n.id, role, rect: r, label, labelX, labelY: lanes.length ? n.y + h - 10 : n.y + h / 2 + (small ? 4 : 5),
       selected: isSelected(n.id), bp, small, flow,
-    });
+    };
+    const socketLevels = [];
     for (const p of ports) if (shown(n.id, p, full)) {
       const label = cut(labelFor(recs[p], full, p), widths.get(p));
-      socket(n.id, p, xs.get(p), small ? n.y - S.hang : n.y, recs[p], L, { label, w: label ? widths.get(p) : small ? S.nub : nubW });
+      socketLevels.push(socket(n.id, p, xs.get(p), small ? n.y - S.hang : n.y, recs[p], L, { label, w: label ? widths.get(p) : small ? S.nub : nubW }));
     }
+    // Build's function plugs into a slot on its left side.
+    if (n.kind === 'built') socketLevels.push(socket(n.id, 'fn', (bp?.box ?? r).x, n.y + h / 2, recs.fn, L, { label: '', w: M.block.slot, edge: 'left' }));
+    // A focused socket gives access to its block, even when the plate is on a lower floor.
+    const selectOnly = selectFromSocket(n, L, socketLevels);
+    emit(LAYER.block, L, { ...plate, selectOnly });
+    if (selectOnly && visibility(L) === 'hidden') emit(LAYER.blockEcho, view.focus, { ...plate, type: 'blockEcho', selectOnly });
     if (small && controls && visibility(L) === 'vivid') {
       const { count, total } = A.applications?.[n.id] ?? {};
       emit(LAYER.mark, L, { type: 'machineControls', id: n.id, rect: controls, small: true, controls: number ? [
@@ -1002,8 +1014,6 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         { action: 'apply-more', label: 'Apply one more input', text: '+', disabled: !canSetBuildArity(floor, n, count + 1, total) },
       ] });
     }
-    // Build's function plugs into a slot on its left side.
-    if (n.kind === 'built') socket(n.id, 'fn', (bp?.box ?? r).x, n.y + h / 2, recs.fn, L, { label: '', w: M.block.slot, edge: 'left' });
     if (bp) {
       // The block's own output ends at a seal inside the wall; the function
       // leaves through the outlet at the wall's corner.

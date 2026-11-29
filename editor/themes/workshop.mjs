@@ -54,7 +54,12 @@ const drawers = {
     const { rect: r, role, outer, header, bottom } = it;
     const sel = it.selected ? 'selected' : '';
     const hit = it.echo ? {} : { 'data-select': it.id, 'data-move': it.movable ? it.id : undefined };
-    if (it.echo) return rect(r, { class: cls('zone echo', role), rx: 3 });
+    if (it.echo) {
+      const outline = rect(r, { class: cls('zone echo', role), rx: 3 });
+      if (!it.selectOnly) return outline;
+      const band = rect({ ...r, h: header }, { class: cls('band', role, sel), rx: 3, 'data-select': it.id });
+      return outline + `<g class="select-only block-echo">${band}</g>`;
+    }
     let s = '';
     if (outer) s += rect(outer, { class: cls('outerwall', role, sel), rx: 6, ...hit });
     s += rect(r, { class: cls('zone', role, !outer && sel), rx: 3, ...hit });
@@ -80,6 +85,7 @@ const drawers = {
   block(it) {
     const { rect: r, role, bp } = it;
     const sel = it.selected ? 'selected' : '';
+    const hit = { 'data-select': it.id, 'data-move': it.selectOnly ? undefined : it.id };
     let s = '';
     if (bp) {
       // A blueprinted block sits in a tight box; open inputs pass through gaps in its top wall.
@@ -87,11 +93,11 @@ const drawers = {
       let top = `M${b.x} ${b.y}`;
       for (const [g0, g1] of bp.gaps) top += ` H${g0} M${g1} ${b.y}`;
       top += ` H${b.x + b.w}`;
-      s += rect(b, { class: 'bpbox', rx: 4, 'data-select': it.id, 'data-move': it.id }) +
+      s += rect(b, { class: 'bpbox', rx: 4, ...hit }) +
         `<path class="bpwall" d="${top} M${b.x} ${b.y} V${b.y + b.h} H${b.x + b.w} V${b.y}"/>`;
     }
     const shape = role === 'ctor' ? { rx: Math.min(r.h / 2, 19) } : role === 'build' ? { rx: 10 } : { rx: 3 };
-    s += rect(r, { class: cls('plate', role), 'data-select': it.id, 'data-move': it.id, ...shape });
+    s += rect(r, { class: cls('plate', role), ...hit, ...shape });
     if (it.small) s += `<path class="flow" d="${flowPath(it.flow)}"/>`;
     else if (role === 'const' || role === 'type') {
       s += rect({ x: r.x + 5, y: r.y + 5, w: r.w - 10, h: r.h - 10 }, { class: 'inset', rx: 2 });
@@ -106,8 +112,9 @@ const drawers = {
         rect({ ...m, y: m.y + m.h - 5, h: 5 }, { class: 'miniband', rx: 2 });
     }
     s += text(it.labelX ?? r.x + r.w / 2, it.labelY ?? r.y + r.h / 2 + 5, it.label, { 'text-anchor': 'middle', class: cls('blocklabel', role, it.small && 'small') });
-    return `<g${attr({ class: sel, 'data-node': it.id })}>${s}</g>`;
+    return `<g${attr({ class: cls(sel, it.selectOnly && 'select-only', it.type === 'blockEcho' && 'block-echo'), 'data-node': it.id })}>${s}</g>`;
   },
+  blockEcho(it) { return drawers.block(it); },
   dock(it) {
     const r = it.rect;
     return `<g>${title(it.title)}${rect(r, { class: cls('dock', it.selected && 'selected'), rx: 3, 'data-dock': it.key })}` +
