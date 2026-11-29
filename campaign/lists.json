@@ -6,7 +6,7 @@
     {
       "id": "nums",
       "title": "A list",
-      "intro": "A list is List.nil, the empty list, or List.cons of a first element and the rest of the list. The element type is a socket the factory fills in from the goal.",
+      "intro": "A list is List.nil, the empty list, or List.cons of a first element and the rest of the list. Make the list [0, 1]: List.cons of 0 and the list [1]. The element type is a socket the factory fills in from the goal.",
       "kind": "def",
       "statement": ": List Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },

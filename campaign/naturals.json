@@ -16,7 +16,7 @@
     {
       "id": "plusTwo",
       "title": "A function",
-      "intro": "A floor with a number dock defines a function. Earlier floors join the palette as machines.",
+      "intro": "A floor with a number dock defines a function. Make plusTwo add two to its input n. Earlier floors join the palette as machines.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "two"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -36,7 +36,7 @@
     {
       "id": "pred",
       "title": "Looking inside",
-      "intro": "Match on a number has an arm for Nat.zero and an arm for Nat.succ, whose dock holds the number one smaller.",
+      "intro": "pred n is the number one smaller than n, and pred of Nat.zero is Nat.zero. Match on a number has an arm for Nat.zero and an arm for Nat.succ, whose dock holds the number one smaller.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -56,7 +56,7 @@
     {
       "id": "double",
       "title": "Self",
-      "intro": "Self is the floor itself as a machine. In the Nat.succ arm, feed it the smaller number from the arm's dock.",
+      "intro": "double n is n twice over: two Nat.succ for every one in n. Self is the floor itself as a machine; in the Nat.succ arm, feed it the smaller number from the arm's dock.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -96,7 +96,7 @@
     {
       "id": "zero_add",
       "title": "Induction",
-      "intro": "add 0 n = n does not hold by computation, because add recurses on n. Match on n: in the Nat.succ arm, Self proves the statement for the smaller number.",
+      "intro": "add 0 n = n does not hold by computation, because add recurses on n. Match on n: in the Nat.succ arm, Self proves the statement for the smaller number. The statement mentions n, so n and the arm's number sit on the level above: press ▲ to wire them.",
       "kind": "theorem",
       "statement": "(n : Nat) : add Nat.zero n = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
