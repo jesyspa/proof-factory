@@ -1,0 +1,169 @@
+{
+  "id": "Predicate",
+  "title": "Predicate logic",
+  "intro": "Now the statements talk about things: values of some type α and predicates P on them. Values ride belts on the level above the proofs that mention them.",
+  "levels": [
+    {
+      "id": "specialize",
+      "title": "For all",
+      "intro": "A proof of ∀ x, P x is a function from values to proofs. Build it with a and you get a proof of P a.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P : α → Prop) (h : ∀ x, P x) (a : α) : P a",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "h a"
+    },
+    {
+      "id": "specialize_imp",
+      "title": "Two inputs",
+      "intro": "A Build has one socket per input of the function, value and proof alike.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (a : α) (hp : P a) : Q a",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "h a hp"
+    },
+    {
+      "id": "generalize",
+      "title": "Any value",
+      "intro": "To prove ∀ x, Q x, take an arbitrary x at a new dock and prove Q x. The x dock carries a value, so it sits on the level above.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "fun x => And.right (h x)"
+    },
+    {
+      "id": "forall_and",
+      "title": "Merge",
+      "intro": "One value dock can feed several Builds.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P Q : α → Prop) (hp : ∀ x, P x) (hq : ∀ x, Q x) : ∀ x, P x ∧ Q x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "fun x => And.intro (hp x) (hq x)"
+    },
+    {
+      "id": "forall_chain",
+      "title": "Pipeline",
+      "intro": "Chain two general implications into one.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P Q R : α → Prop) (hpq : ∀ x, P x → Q x) (hqr : ∀ x, Q x → R x) : ∀ x, P x → R x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "fun x hp => hqr x (hpq x hp)"
+    },
+    {
+      "id": "forall_split",
+      "title": "Value zones",
+      "intro": "A λ zone can take a value through its header, just as the floor can.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : (∀ x, P x) ∧ (∀ x, Q x)",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "And.intro (fun x => And.left (h x)) (fun x => And.right (h x))"
+    },
+    {
+      "id": "witness",
+      "title": "There exists",
+      "intro": "To prove ∃ x, P x, show a witness and a proof that it works. Exists.intro takes both; the factory reads P off the goal.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "Exists.intro a h"
+    },
+    {
+      "id": "witness_both",
+      "title": "Fitting witness",
+      "intro": "The proof part must be about the witness you chose.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P Q : α → Prop) (a : α) (hp : P a) (hq : Q a) : ∃ x, P x ∧ Q x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "Exists.intro a (And.intro hp hq)"
+    },
+    {
+      "id": "exists_use",
+      "title": "Somewhere",
+      "intro": "Exists.elim uses a proof of ∃ x, P x: if Q follows from P w for every w, then Q holds.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P : α → Prop) (Q : Prop) (h : ∃ x, P x) (hq : ∀ x, P x → Q) : Q",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "Exists.elim h hq"
+    },
+    {
+      "id": "exists_weaken",
+      "title": "Blueprint",
+      "intro": "Wire up what you would do with a witness w and its proof, leaving those inputs open. Blueprint turns the wiring into a function over the open inputs, ready for Exists.elim.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, Q x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": false },
+      "solution": "Exists.elim h (fun w hw => Exists.intro w (And.right hw))"
+    },
+    {
+      "id": "match_exists",
+      "title": "Unpacking",
+      "intro": "Match works on ∃ too. Its single arm has a dock for the witness and a dock for its proof.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match h with\n  | Exists.intro w hw => Exists.intro w (And.left hw)"
+    },
+    {
+      "id": "not_exists",
+      "title": "Nowhere",
+      "intro": "If nothing satisfies P, then nothing exists that satisfies P.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw"
+    },
+    {
+      "id": "reflexive",
+      "title": "Equality",
+      "intro": "a = a is a proposition like any other. Eq.refl proves it from a.",
+      "kind": "theorem",
+      "statement": "(α : Type) (a : α) : a = a",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "Eq.refl a"
+    },
+    {
+      "id": "symmetric",
+      "title": "Turn around",
+      "intro": "A proof of a = b can only be Eq.refl, so a Match on it has one arm. Inside the arm b is a, and the goal b = a becomes a = a.",
+      "kind": "theorem",
+      "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match h with\n  | Eq.refl _ => Eq.refl a"
+    },
+    {
+      "id": "transitive",
+      "title": "Relay",
+      "intro": "Match on the second equation, and the first one already proves the goal.",
+      "kind": "theorem",
+      "statement": "(α : Type) (a b c : α) (hab : a = b) (hbc : b = c) : a = c",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match hbc with\n  | Eq.refl _ => hab"
+    },
+    {
+      "id": "substitute",
+      "title": "Substitution",
+      "intro": "Equal things share every property. The same one-armed Match turns P a into P b.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match h with\n  | Eq.refl _ => ha"
+    },
+    {
+      "id": "congruence",
+      "title": "Same in, same out",
+      "intro": "congrArg passes an equation through a function: from a = b it makes f a = f b.",
+      "kind": "theorem",
+      "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
+      "allows": { "constants": ["Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "congrArg f h"
+    },
+    {
+      "id": "equation_chain",
+      "title": "Tooling",
+      "intro": "You have proved symmetry and transitivity, so the factory now stocks them as Eq.symm and Eq.trans.",
+      "kind": "theorem",
+      "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
+      "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "Eq.trans hab (Eq.symm hcb)"
+    }
+  ]
+}

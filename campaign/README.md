@@ -1,0 +1,42 @@
+# Campaign
+
+A campaign that teaches the basics of Lean on factory floors. It is plain JSON and does not depend on the editor.
+
+- `campaign.json` names the campaign and lists its chapter files in order.
+- Each chapter file has an `id`, a `title`, an `intro` and its `levels`. The chapters are propositional logic, predicate logic, and functions on the naturals with proofs about them.
+- `solution.mjs` parses the Lean subset that solutions use and lists the editor features and constants a solution needs.
+- `campaign.test.mjs` checks every level against its allowed features and runs Lean 4.33 on each chapter.
+
+## Levels
+
+| field | meaning |
+| --- | --- |
+| `id` | The Lean name of the definition. It is unique within its chapter. Later levels of the same chapter can use it as a constant. |
+| `title` | The level's title. |
+| `intro` | One to three sentences introducing the level's one new idea. |
+| `kind` | `theorem` or `def`. |
+| `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders are the floor's docks. |
+| `allows` | The editor features the level enables, listed below. |
+| `solution` | The reference solution: a term-mode Lean term, without tactics. |
+
+`allows` has these fields:
+
+- `constants`: the palette. Each entry is a `core/prelude.mjs` constant or an earlier level of the same chapter. Docks are always available.
+- `match`: Match, including a Match with no arms (`nomatch`).
+- `self`: Self, the recursive call.
+- `build`: Build, which applies a function-valued wire.
+- `lambda`: the λ zone.
+- `blueprint`: the blueprint toggle.
+
+## Solutions
+
+A solution uses only what a floor can express:
+
+- names of docks, of the binders of λ zones and Match arms, and of palette constants;
+- applications of constants, of Self and of local functions;
+- `fun`, `match` on a single scrutinee with one arm per constructor, and `nomatch`;
+- `_` for an input the checker fills in, like the editor's forced connections.
+
+A constant or Self gets at least its explicit arguments, because a floor cannot leave a machine unapplied. A function on a wire comes from a λ zone or a blueprint. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A leading `fun` adds docks to the floor rather than a λ zone. In Lean an inner `fun` can be either a λ zone or a blueprint, so the test accepts either feature for it.
+
+The test wraps each chapter in a namespace named by its `id` and disables the unused-variable linter, because a level may offer docks its solution does not need.

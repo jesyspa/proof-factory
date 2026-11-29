@@ -3,7 +3,7 @@ import { app, instantiate, spine, substitute, variable } from './terms.mjs';
 // The core makes all arguments explicit, including these Lean prelude binders.
 // Drop a prefix only on a full application. Some arguments need to be named
 // because the remaining arguments don't determine them (e.g. Or.inl's RHS).
-const implicit = new Map([
+export const implicitArguments = new Map([
   ['Eq', { arity: 3, skip: 1 }],
   ['Eq.refl', { arity: 2, skip: 1 }],
   ['congrArg', { arity: 6, skip: 4 }],
@@ -15,9 +15,16 @@ const implicit = new Map([
   ['Exists', { arity: 2, skip: 1 }],
   ['Exists.intro', { arity: 4, skip: 2, named: [[1, 'p']], result: 'Exists' }],
   ['Exists.elim', { arity: 5, skip: 3 }],
+  ['Or.elim', { arity: 6, skip: 3 }],
+  ['Iff.intro', { arity: 4, skip: 2 }],
+  ['Iff.mp', { arity: 3, skip: 2 }],
+  ['Iff.mpr', { arity: 3, skip: 2 }],
+  ['Eq.symm', { arity: 4, skip: 3 }],
+  ['Eq.trans', { arity: 6, skip: 4 }],
 ]);
+const implicit = implicitArguments;
 
-const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'And', 'Or', 'True', 'True.intro', 'False']);
+const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'And', 'Or', 'Iff', 'True', 'True.intro', 'False']);
 const keywords = new Set(('_ abbrev axiom by class coe decreasing_by def deriving do else end example ' +
   'for forall from fun have if import in include inductive instance let macro match mutual namespace nomatch ' +
   'opaque open partial prelude private protected public return section show Sort structure syntax termination_by ' +

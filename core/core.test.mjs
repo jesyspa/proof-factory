@@ -83,6 +83,26 @@ test('A–F type-check and compile together in Lean 4.33', () => {
   leanAccepts(source.join('\n'));
 });
 
+test('prints the logic constants Lean declares with implicit arguments', () => {
+  const core = leanCore();
+  const p = variable('p'), q = variable('q'), h = variable('h'), hp = variable('hp'), hn = variable('hn');
+  const a = variable('a'), b = variable('b'), e = variable('e');
+  const or = C('Or', p, q), back = C('Or', q, p);
+  const examples = [
+    definition('orSwap', [[p, Prop], [q, Prop], [h, or]], back, C('Or.elim', p, q, back, h,
+      lam(hp, p, C('Or.inr', q, p, hp)), lam(hp, q, C('Or.inl', q, p, hp)))),
+    definition('iffSelf', [[p, Prop], [q, C('Iff', p, p)], [hp, p]], p, C('Iff.mpr', p, p, q, C('Iff.mp', p, p, q, hp))),
+    definition('iffRefl', [[p, Prop]], C('Iff', p, p), C('Iff.intro', p, p, lam(h, p, h), lam(h, p, h))),
+    definition('notNot', [[p, Prop], [hp, p]], C('Not', C('Not', p)), lam(hn, C('Not', p), app(hn, hp))),
+    definition('loop', [[a, nat], [b, nat], [e, eq(nat, a, b)]], eq(nat, a, a),
+      C('Eq.trans', nat, a, b, a, e, C('Eq.symm', nat, a, b, e))),
+  ];
+  leanAccepts(examples.map((d) => {
+    core.addDefinition(d);
+    return printDefinition(core, d.name);
+  }).join('\n'));
+});
+
 test('rejects a motive for the wrong scrutinee type', () => {
   assert.throws(() => leanCore().addDefinition(add(undefined, lam(variable(), Prop, nat))),
     { name: CheckError.name, message: /Motive scrutinee: type mismatch/ });
