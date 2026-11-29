@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { constants, lstatSync, mkdirSync, readdirSync } from 'node:fs';
-import { open, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
+import { chmod, lstat, open, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
@@ -302,21 +303,44 @@ export function createPlaytestServer({
   return server;
 }
 
+// Listens on a Unix socket that the reverse proxy's group can use (mode 0660,
+// group inherited from the setgid directory). A socket left by an earlier run
+// is replaced; any other file at the path is an error.
+export async function listenOnSocket(server, path) {
+  const existing = await lstat(path).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (existing) {
+    if (!existing.isSocket()) throw new Error(`${path} exists and is not a socket`);
+    await unlink(path);
+  }
+  server.listen(path);
+  await once(server, 'listening');
+  await chmod(path, 0o660);
+}
+
 if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
   const {
-    HOST = '127.0.0.1', PORT = '8000', DATA_DIR = defaultDataDir, ORIGIN, TRUST_PROXY, MAX_STORAGE_MIB = '1024',
+    HOST = '127.0.0.1', PORT = '8000', SOCKET, DATA_DIR = defaultDataDir, ORIGIN, TRUST_PROXY, MAX_STORAGE_MIB = '1024',
   } = process.env;
   if (!/^\d+$/.test(PORT) || Number(PORT) > 65535) throw new Error('PORT must be an integer from 0 to 65535');
   if (!/^\d+$/.test(MAX_STORAGE_MIB)) throw new Error('MAX_STORAGE_MIB must be a whole number of MiB');
   if (![undefined, '0', '1'].includes(TRUST_PROXY)) throw new Error('TRUST_PROXY must be 0 or 1');
-  if (ORIGIN === undefined && !['127.0.0.1', '::1', 'localhost'].includes(HOST)) {
-    throw new Error('Set ORIGIN when listening beyond localhost; the Host header is not trusted');
+  if (SOCKET !== undefined && !SOCKET.startsWith('/')) throw new Error('SOCKET must be an absolute path');
+  if (ORIGIN === undefined && (SOCKET !== undefined || !['127.0.0.1', '::1', 'localhost'].includes(HOST))) {
+    throw new Error('Set ORIGIN when listening on a socket or beyond localhost; the Host header is not trusted');
   }
   const server = createPlaytestServer({
     dataDir: DATA_DIR, origin: ORIGIN, trustProxy: TRUST_PROXY === '1', maxStorage: Number(MAX_STORAGE_MIB) * MiB,
   });
-  server.listen(Number(PORT), HOST, () => {
-    const { address, port, family } = server.address();
-    console.log(`Playtest server: http://${family === 'IPv6' ? `[${address}]` : address}:${port}/editor/`);
-  });
+  if (SOCKET !== undefined) {
+    await listenOnSocket(server, SOCKET);
+    console.log(`Playtest server: ${ORIGIN}/editor/ on ${SOCKET}`);
+  } else {
+    server.listen(Number(PORT), HOST, () => {
+      const { address, port, family } = server.address();
+      console.log(`Playtest server: http://${family === 'IPv6' ? `[${address}]` : address}:${port}/editor/`);
+    });
+  }
 }
