@@ -120,3 +120,80 @@ test('serves editor assets but not storage even under the editor directory', asy
     assert.equal((await fetch(`${url}${path}`)).status, 404, path);
   }
 });
+
+test('sends security headers and a script-blocking policy for pages', async (t) => {
+  const { url, endpoint } = await fixture(t);
+  for (const path of ['/editor/', '/editor/app.mjs', '/nowhere']) {
+    const response = await fetch(`${url}${path}`);
+    assert.equal(response.headers.get('x-frame-options'), 'DENY', path);
+    assert.equal(response.headers.get('referrer-policy'), 'no-referrer', path);
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff', path);
+  }
+  const policy = (await fetch(`${url}/editor/`)).headers.get('content-security-policy');
+  assert.match(policy, /script-src 'self';/);
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.equal((await fetch(endpoint)).headers.get('content-security-policy'), null);
+});
+
+test('limits submissions per client and in total, keying on the proxy address only when trusted', async (t) => {
+  let clock = 0;
+  const limits = {
+    clientEvents: { burst: 2, perSecond: 1 },
+    clientBytes: { burst: 1e6, perSecond: 1e6 },
+    totalBytes: { burst: 1e6, perSecond: 1e6 },
+  };
+  const trusted = await fixture(t, undefined, { limits, trustProxy: true, now: () => clock });
+  const from = (ip) => ({ 'x-forwarded-for': `203.0.113.9, ${ip}` });
+  assert.equal((await trusted.post(solved, from('198.51.100.1'))).status, 200);
+  assert.equal((await trusted.post(solved, from('198.51.100.1'))).status, 200);
+  assert.equal((await trusted.post(solved, from('198.51.100.1'))).status, 429);
+  assert.equal((await trusted.post(solved, from('198.51.100.2'))).status, 200);
+  clock += 1000;
+  assert.equal((await trusted.post(solved, from('198.51.100.1'))).status, 200);
+
+  const direct = await fixture(t, undefined, { limits, now: () => clock });
+  for (const [i, ip] of ['198.51.100.1', '198.51.100.2', '198.51.100.3'].entries()) {
+    assert.equal((await direct.post(solved, from(ip))).status, i < 2 ? 200 : 429);
+  }
+
+  const size = Buffer.byteLength(JSON.stringify(solved));
+  const total = await fixture(t, undefined, {
+    trustProxy: true, now: () => clock,
+    limits: { ...limits, clientEvents: { burst: 10, perSecond: 1 }, totalBytes: { burst: size * 2, perSecond: 0 } },
+  });
+  for (const [i, ip] of ['198.51.100.1', '198.51.100.2', '198.51.100.3'].entries()) {
+    assert.equal((await total.post(solved, from(ip))).status, i < 2 ? 200 : 503);
+  }
+  const rows = (await readFile(join(total.dataDir, 'events.jsonl'), 'utf8')).trimEnd().split('\n');
+  assert.equal(rows.length, 2);
+  assert.doesNotMatch(rows.join('\n'), /198\.51|203\.0/);
+});
+
+test('refuses events once the data directory reaches its storage cap', async (t) => {
+  const size = Buffer.byteLength(JSON.stringify({ timestamp: new Date().toISOString(), ...solved }));
+  const { dataDir, post } = await fixture(t, undefined, { maxStorage: size * 2 + 10 });
+  assert.equal((await post(solved)).status, 200);
+  assert.equal((await post(solved)).status, 200);
+  const before = await readFile(join(dataDir, 'events.jsonl'));
+  const full = await post({ ...common, type: 'feedback', text: 'hi', screenshot: `data:image/png;base64,${png}` });
+  assert.equal(full.status, 507);
+  assert.deepEqual(await readFile(join(dataDir, 'events.jsonl')), before);
+  assert.deepEqual(await readdir(dataDir), ['events.jsonl']);
+});
+
+test('escapes terminal and bidi control characters in the log', async (t) => {
+  const { dataDir, post } = await fixture(t);
+  const text = 'a\u001b[2Jb\u009b31mc\u202ed\u2028e';
+  assert.equal((await post({ ...common, type: 'feedback', text, contact: '<script>x</script>' })).status, 200);
+  const line = await readFile(join(dataDir, 'events.jsonl'), 'utf8');
+  assert.doesNotMatch(line, /[\u001b\u009b\u202e\u2028]/);
+  assert.equal(JSON.parse(line).text, text);
+});
+
+test('bounds slow requests', async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'pf-playtest-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const server = createPlaytestServer({ dataDir });
+  assert.ok(server.headersTimeout <= 10_000 && server.requestTimeout <= 30_000);
+  assert.ok(server.maxConnections > 0 && server.maxHeadersCount > 0);
+});

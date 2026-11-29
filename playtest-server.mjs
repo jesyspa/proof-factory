@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { constants, lstatSync, mkdirSync } from 'node:fs';
+import { constants, lstatSync, mkdirSync, readdirSync } from 'node:fs';
 import { open, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer } from 'node:http';
@@ -18,13 +18,63 @@ function servable(asset) {
 const media = {
   '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.json': 'application/json',
 };
-const maxBody = 4 * 1024 * 1024;
+const MiB = 1024 * 1024;
+const maxBody = 4 * MiB;
 const maxPng = 2 * 1024 * 1024;
 const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
 const pngEnd = Buffer.from('0000000049454e44ae426082', 'hex');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const string = (value, max) => typeof value === 'string' && value.length <= max && value.trim() !== '';
+
+// Every response; pages also get a CSP so markup injected from a stored floor cannot run script.
+const securityHeaders = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), display-capture=(self)',
+};
+const pagePolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+  + "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+// JSON escapes C0 controls but not C1 controls, line separators or bidi overrides,
+// which could mislead someone reading the log in a terminal.
+const unsafeLogChars = /[\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
+const escapeLog = (line) => line.replace(unsafeLogChars, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
+// Token buckets: `burst` units available at once, refilled at `perSecond`.
+export const defaultLimits = {
+  clientEvents: { burst: 60, perSecond: 1 / 2 },
+  clientBytes: { burst: 16 * MiB, perSecond: 16 * MiB / 3600 },
+  totalBytes: { burst: 64 * MiB, perSecond: 256 * MiB / 86400 },
+};
+function buckets({ burst, perSecond }, now = () => Date.now()) {
+  const state = new Map();
+  const level = (key) => {
+    const entry = state.get(key);
+    if (!entry) return burst;
+    return Math.min(burst, entry.level + (now() - entry.at) / 1000 * perSecond);
+  };
+  return {
+    has: (key, amount) => level(key) >= amount,
+    take(key, amount) {
+      state.set(key, { level: level(key) - amount, at: now() });
+    },
+    // Forget keys whose buckets have refilled; their state equals a fresh bucket.
+    prune() {
+      for (const key of state.keys()) if (level(key) >= burst) state.delete(key);
+    },
+  };
+}
+
+function storageUsed(dataDir) {
+  let used = 0;
+  for (const entry of readdirSync(dataDir, { withFileTypes: true })) {
+    if (entry.isFile()) used += lstatSync(join(dataDir, entry.name)).size;
+  }
+  return used;
+}
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -111,7 +161,7 @@ async function readBody(req) {
     chunks.push(chunk);
   }
   try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, size)));
+    return { size, value: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, size))) };
   } catch {
     throw new RequestError(400, 'Invalid JSON');
   }
@@ -122,7 +172,9 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-export function createPlaytestServer({ dataDir = defaultDataDir, origin } = {}) {
+export function createPlaytestServer({
+  dataDir = defaultDataDir, origin, maxStorage = 1024 * MiB, trustProxy = false, limits = defaultLimits, now,
+} = {}) {
   if (origin !== undefined) {
     const url = new URL(origin);
     if (!['http:', 'https:'].includes(url.protocol) || url.href !== `${url.origin}/`) {
@@ -137,15 +189,31 @@ export function createPlaytestServer({ dataDir = defaultDataDir, origin } = {}) 
     throw new Error('DATA_DIR must be a private directory (mode 0700)');
   }
   const events = join(dataDir, 'events.jsonl');
+  let used = storageUsed(dataDir);
+  const clientEvents = buckets(limits.clientEvents, now);
+  const clientBytes = buckets(limits.clientBytes, now);
+  const totalBytes = buckets(limits.totalBytes, now);
+  // Behind a proxy every connection comes from the proxy, which appends the client's address.
+  // Addresses only key the in-memory limits and are never stored.
+  const clientOf = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim())
+    || req.socket.remoteAddress;
+  function admit(client, bytes) {
+    if (!clientEvents.has(client, 1) || !clientBytes.has(client, bytes)) {
+      throw new RequestError(429, 'Too many submissions; try again later');
+    }
+    if (!totalBytes.has('all', bytes)) throw new RequestError(503, 'Submissions are paused; try again later');
+  }
   // Append whole records in sequence so concurrent submissions cannot interleave.
   let pending = Promise.resolve();
   async function append({ record, png }) {
     let line;
     try {
-      line = JSON.stringify(record) + '\n';
+      line = escapeLog(JSON.stringify(record)) + '\n';
     } catch {
       throw new RequestError(400, 'Event is too deeply nested');
     }
+    const size = Buffer.byteLength(line) + (png?.length ?? 0);
+    if (used + size > maxStorage) throw new RequestError(507, 'Playtest storage is full');
     const output = await open(events,
       constants.O_APPEND | constants.O_CREAT | constants.O_WRONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
     try {
@@ -153,9 +221,12 @@ export function createPlaytestServer({ dataDir = defaultDataDir, origin } = {}) 
       if (!info.isFile() || (info.mode & 0o077) !== 0) throw new Error('events.jsonl must be a private regular file');
       const image = png && join(dataDir, record.screenshotFile);
       if (image) await writeFile(image, png, { flag: 'wx', mode: 0o600 });
+      used += png?.length ?? 0;
       try {
         await output.appendFile(line);
+        used += Buffer.byteLength(line);
       } catch (error) {
+        used -= png?.length ?? 0;
         if (image) await unlink(image).catch(() => {});
         throw error;
       }
@@ -163,10 +234,12 @@ export function createPlaytestServer({ dataDir = defaultDataDir, origin } = {}) 
       await output.close();
     }
   }
-  return createServer(async (req, res) => {
+  const server = createServer({
+    headersTimeout: 10_000, requestTimeout: 30_000, keepAliveTimeout: 5_000, maxHeaderSize: 16 * 1024,
+  }, async (req, res) => {
     const path = req.url.split('?', 1)[0];
     const method = req.method;
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value);
     try {
       if (path === '/__playtest') {
         if (method === 'GET') return json(res, 200, { enabled: true });
@@ -178,7 +251,14 @@ export function createPlaytestServer({ dataDir = defaultDataDir, origin } = {}) 
         if (req.headers.origin !== undefined && req.headers.origin !== (origin ?? `http://${req.headers.host}`)) {
           throw new RequestError(403, 'Origin not allowed');
         }
-        const event = eventFrom(await readBody(req));
+        const client = clientOf(req);
+        admit(client, Number(req.headers['content-length']) || 0);
+        const body = await readBody(req);
+        admit(client, body.size);
+        clientEvents.take(client, 1);
+        clientBytes.take(client, body.size);
+        totalBytes.take('all', body.size);
+        const event = eventFrom(body.value);
         const saved = pending.then(() => append(event));
         pending = saved.catch(() => {});
         await saved;
@@ -202,6 +282,7 @@ export function createPlaytestServer({ dataDir = defaultDataDir, origin } = {}) 
         'Content-Type': `${media[extname(file)]}; charset=utf-8`,
         'Content-Length': data.length,
         'Cache-Control': 'no-cache',
+        ...(extname(file) === '.html' ? { 'Content-Security-Policy': pagePolicy } : {}),
       });
       res.end(method === 'HEAD' ? undefined : data);
     } catch (error) {
@@ -212,12 +293,28 @@ export function createPlaytestServer({ dataDir = defaultDataDir, origin } = {}) 
       json(res, 500, { error: 'Internal server error' });
     }
   });
+  server.maxHeadersCount = 64;
+  server.maxConnections = 512;
+  const sweep = setInterval(() => {
+    for (const limit of [clientEvents, clientBytes, totalBytes]) limit.prune();
+  }, 60_000).unref();
+  server.on('close', () => clearInterval(sweep));
+  return server;
 }
 
 if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
-  const { HOST = '127.0.0.1', PORT = '8000', DATA_DIR = defaultDataDir, ORIGIN } = process.env;
+  const {
+    HOST = '127.0.0.1', PORT = '8000', DATA_DIR = defaultDataDir, ORIGIN, TRUST_PROXY, MAX_STORAGE_MIB = '1024',
+  } = process.env;
   if (!/^\d+$/.test(PORT) || Number(PORT) > 65535) throw new Error('PORT must be an integer from 0 to 65535');
-  const server = createPlaytestServer({ dataDir: DATA_DIR, origin: ORIGIN });
+  if (!/^\d+$/.test(MAX_STORAGE_MIB)) throw new Error('MAX_STORAGE_MIB must be a whole number of MiB');
+  if (![undefined, '0', '1'].includes(TRUST_PROXY)) throw new Error('TRUST_PROXY must be 0 or 1');
+  if (ORIGIN === undefined && !['127.0.0.1', '::1', 'localhost'].includes(HOST)) {
+    throw new Error('Set ORIGIN when listening beyond localhost; the Host header is not trusted');
+  }
+  const server = createPlaytestServer({
+    dataDir: DATA_DIR, origin: ORIGIN, trustProxy: TRUST_PROXY === '1', maxStorage: Number(MAX_STORAGE_MIB) * MiB,
+  });
   server.listen(Number(PORT), HOST, () => {
     const { address, port, family } = server.address();
     console.log(`Playtest server: http://${family === 'IPv6' ? `[${address}]` : address}:${port}/editor/`);
