@@ -47,7 +47,7 @@ test('Tidy shrinks campaign solutions without moving the statement or breaking l
   for (const file of load('campaign.json').chapters) {
     const chapter = new Chapter(load(file));
     chapter.chapter.levels.forEach(({ id, allows }, i) => {
-      for (const locked of ['de_morgan', 'match_nested'].includes(id) ? [false, true] : [false]) {
+      for (const locked of ['de_morgan', 'match_nested', 'even_half'].includes(id) ? [false, true] : [false]) {
         const work = chapter.workspace(i, { solution: true });
         if (locked) Object.assign(work.floors.at(-1), importFloor(chapter.defs[i], { arity: chapter.arity, locked }));
         const floor = work.floors.at(-1);
@@ -69,6 +69,25 @@ test('Tidy shrinks campaign solutions without moving the statement or breaking l
         for (const [node, { size }] of tidy.zones) {
           const prev = old.zones.get(node).size;
           assert.ok(size.w <= prev.w && size.h <= prev.h, `${label}: ${node} grew`);
+        }
+        const arm = (ctor) => floor.nodes.find((n) => n.kind === 'arm' && n.ctor === ctor);
+        const body = (n) => floor.nodes.filter((c) => c.zone === n.id);
+        if (id === 'even_half' || id === 'de_morgan') {
+          const short = arm(id === 'even_half' ? 'Even.zero' : 'Or.inr');
+          const r = tidy.geometry.get(short.id);
+          const last = Math.max(...body(short).map((n) => {
+            const b = tidy.clearance.get(n.id);
+            return b.y + b.h;
+          }));
+          assert.ok(r.y + r.h - last <= metrics.zone.bottom + metrics.port.h + 24, `${label}: short arm stretched`);
+        }
+        if (id === 'even_half') {
+          const exists = arm('Exists.intro');
+          const rect = (name) => tidy.clearance.get(body(exists).find((n) => n.name === name).id);
+          const congr = rect('congrArg'), intro = rect('Exists.intro');
+          const gap = intro.y - congr.y - congr.h;
+          assert.ok(gap >= 18 && gap <= 24, `${label}: uneven proof chain gap ${gap}`);
+          assert.ok(congr.y - tidy.geometry.get(exists.id).y < 160, `${label}: type frame pushed the proof chain down`);
         }
         const parent = (n) => n.kind === 'arm' ? n.match : n.zone;
         for (const [j, a] of floor.nodes.entries()) for (const b of floor.nodes.slice(j + 1)) {
