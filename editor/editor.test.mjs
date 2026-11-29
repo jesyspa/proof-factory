@@ -26,7 +26,9 @@ test('saved add and addZero floors convert, check, print, and pass Lean 4.33', (
     assert.deepEqual([floor.errors, floor.nodeErrors, floor.wireErrors], [[], {}, {}], floor.name);
     assert.ok(floor.lean, floor.name);
   }
-  assert.equal(result.lean, `def add (m : Nat) (n : Nat) : Nat :=
+  assert.equal(result.lean, `namespace Floors
+
+def add (m : Nat) (n : Nat) : Nat :=
   match n with
   | Nat.zero => m
   | Nat.succ k => Nat.succ (add m k)
@@ -35,7 +37,20 @@ theorem addZero (n : Nat) : add Nat.zero n = n :=
   match n with
   | Nat.zero => Eq.refl Nat.zero
   | Nat.succ k => congrArg (fun (x : Nat) => Nat.succ x) (addZero k)
+
+end Floors
 `);
+  leanAccepts(result.lean);
+});
+
+test('floors named like Lean library constants export Lean that Lean accepts', () => {
+  const ws = example();
+  ws.floors[0].name = 'id';
+  for (const n of ws.floors[1].nodes) if (n.name === 'add') n.name = 'id';
+  ws.floors[1].name = 'rfl';
+  const result = analyzeWorkspace(ws);
+  assert.deepEqual(result.floors.map((f) => f.errors), [[], []]);
+  assert.match(result.lean, /^def id /m);
   leanAccepts(result.lean);
 });
 
@@ -300,9 +315,13 @@ test('an Eq match infers its index and motive, and Eq.refl infers both its input
   assert.equal(floor.sockets.m['index:0'].label, 'b');
   assert.equal(floor.sockets.m.motive.label, 'fun b => fun h => b = a');
   assert.equal(floor.sockets.refl['arg:1'].label, 'a');
-  assert.equal(result.lean, `theorem symm (a : Nat) (b : Nat) (h : a = b) : b = a :=
+  assert.equal(result.lean, `namespace Floors
+
+theorem symm (a : Nat) (b : Nat) (h : a = b) : b = a :=
   match h with
   | Eq.refl _ => Eq.refl a
+
+end Floors
 `);
   leanAccepts(result.lean);
 });

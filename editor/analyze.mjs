@@ -822,6 +822,7 @@ function solve(U, constraints, fail, upstream = () => 0) {
 }
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export const LEAN_NAMESPACE = 'Floors';
 
 export function analyzeWorkspace(workspace) {
   const core = leanCore();
@@ -847,5 +848,8 @@ export function analyzeWorkspace(workspace) {
     }
     floors.push(a);
   }
-  return { floors, core, lean: floors.map((f) => f.lean).filter(Boolean).join('\n') };
+  // Floors may take names Lean's own library declares (id, rfl, absurd), so
+  // the export opens a namespace of its own.
+  const defs = floors.map((f) => f.lean).filter(Boolean);
+  return { floors, core, lean: defs.length ? `namespace ${LEAN_NAMESPACE}\n\n${defs.join('\n')}\nend ${LEAN_NAMESPACE}\n` : '' };
 }
