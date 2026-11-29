@@ -83,8 +83,8 @@ function autoMark(x, y, scale) {
 function port(it, dataKey) {
   const { x, y, w, label, kind, flags = {} } = it;
   const h = metrics.port.h;
-  // Build's function slot is cut into the block's left side.
-  const r = box(it.edge === 'left' ? { x: x - h / 2, y: y - w / 2, w: h, h: w } : { x: x - w / 2, y: y - h / 2, w, h });
+  // A side socket (Build's function slot, a dock's type) is cut into that side.
+  const r = box(it.edge ? { x: x - h / 2, y: y - w / 2, w: h, h: w } : { x: x - w / 2, y: y - h / 2, w, h });
   const c = cls('port', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
   let s = rect(r, { class: c, [dataKey]: it.key, 'data-forced': flags.forced && '1' }).replace('/>', `>${title(it.title ?? label)}</rect>`);
   s += frame(r, cls('portedge', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced'));
