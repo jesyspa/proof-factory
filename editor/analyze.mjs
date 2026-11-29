@@ -254,7 +254,7 @@ function analyzeFloor(core, floor) {
       }
       let v;
       try {
-        v = valueOf(w.from);
+        v = valueOf(w.from, spec.exact ? spec.label : undefined);
       } catch (error) {
         result.wireErrors[w.id] = `Source has an error: ${error.message}`;
         return missing();
@@ -293,7 +293,7 @@ function analyzeFloor(core, floor) {
     });
   }
 
-  function valueOf({ node: id, port }) {
+  function valueOf({ node: id, port }, expected) {
     return memoize(`out:${id}/${port}`, () => {
       const node = nodes.get(id);
       if (!node) throw new Error('Missing block');
@@ -303,7 +303,7 @@ function analyzeFloor(core, floor) {
         if (!dock) throw new Error('Missing input');
         value = { term: dockVar(dock), type: dockType(node, dock) };
       } else if (port === 'out') {
-        value = nodeValue(node);
+        value = nodeValue(node, expected);
       } else {
         throw new Error(`Unknown outlet ${port}`);
       }
@@ -354,8 +354,8 @@ function analyzeFloor(core, floor) {
     });
   }
 
-  function nodeValue(node) {
-    const value = innerValue(node);
+  function nodeValue(node, expected) {
+    const value = innerValue(node, expected);
     if (!node.blueprint || node.kind === 'lambda') return value;
     const bs = binders.get(node.id) ?? [];
     return {
@@ -370,7 +370,7 @@ function analyzeFloor(core, floor) {
     return n;
   }
 
-  function innerValue(node) {
+  function innerValue(node, expected) {
     switch (node.kind) {
       case 'const': {
         const { type } = core.declaration(node.name);
@@ -407,6 +407,9 @@ function analyzeFloor(core, floor) {
       case 'match': return matchValue(node);
       case 'lambda': {
         // Abstracted docks become binders; the others take their gap's value.
+        // Read expected domains before building the body: Build needs to know
+        // whether a dock carries a function in order to create its sockets.
+        let remaining = expected && provisional(expected);
         const docks = node.docks.map((d) => {
           const open = abstracted(node, `gap:${d.id}`);
           const arg = open ? null : input(node.id, `gap:${d.id}`, anything());
@@ -415,7 +418,15 @@ function analyzeFloor(core, floor) {
             const w = wiresTo.get(`${node.id}/gap:${d.id}`);
             if (w) result.wireErrors[w.id] = 'The blueprint caps this input';
           }
-          return { v: dockVar(d), type: dockType(node, d), arg };
+          const v = dockVar(d), type = dockType(node, d);
+          if (open && remaining) {
+            const b = whnf(remaining);
+            if (b.tag === 'pi') {
+              if (U.isHole(type) && determined(b.domain)) U.replace(type, b.domain);
+              remaining = U.instantiate(b, v);
+            } else remaining = undefined;
+          }
+          return { v, type, arg };
         });
         const body = input(node.id, 'result', anything());
         const term = docks.reduceRight((t, d) => (d.arg ? app(lam(d.v, d.type, t), d.arg.term) : lam(d.v, d.type, t)), body.term);

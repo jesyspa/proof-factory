@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { leanAccepts, runLean } from '../core/run-lean.mjs';
+import { Prop, app, constant, lam, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
+import { importFloor } from './import.mjs';
 import { fuzz } from './fuzz.mjs';
 import * as model from './model.mjs';
 import { parentZone, syncArms, upgrade } from './model.mjs';
@@ -172,6 +174,20 @@ test('a blueprinted zone applies the inputs it does not abstract', () => {
   floor.nodes.at(-1).blueprint.abstract = {};
   floor.wires.push({ id: 'wg', from: { node: root.id, port: `dock:${root.docks[0].id}` }, to: { node: 'z', port: 'gap:j' } });
   assert.equal(analyzeWorkspace(ws).floors[1].outlets.z.out.label, 'Nat');
+});
+
+test('a blueprinted lambda infers its dock from a result type that unfolds to a function', () => {
+  const p = variable('p'), hp = variable('hp'), hnp = variable('hnp');
+  const not = (t) => app(constant('Not'), t);
+  const floor = importFloor({
+    name: 'doubleNegation', docks: [{ v: p, name: 'p', type: Prop }, { v: hp, name: 'hp', type: p }],
+    resultType: not(not(p)), body: lam(hnp, { tag: 'hole' }, app(hnp, hp)),
+  }, { arity: () => 1 });
+  const zone = kind(floor, 'lambda');
+  const result = analyzeWorkspace({ floors: [floor] }).floors[0];
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.status, 'complete');
+  assert.equal(result.outlets[zone.id][`dock:${zone.docks[0].id}`].label, '¬p');
 });
 
 test('the dependencies of socket types are read off the signature', () => {

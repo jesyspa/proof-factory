@@ -273,6 +273,21 @@ test('unification solves holes first-order, by patterns, and through delayed sub
   assert.equal(U.unify(h1, h2), OK);
 });
 
+test('unification does not share unresolved bodies across different binders', async () => {
+  const { OK, STUCK, Unifier } = await import('./unify.mjs');
+  const x = variable('x'), y = variable('x');
+  const U = new Unifier(leanCore());
+  const left = U.hole(), right = U.hole();
+  const a = pi(x, nat, eq(nat, left, zero)), b = pi(y, nat, eq(nat, right, zero));
+  assert.equal(U.unify(a, b), STUCK);
+  assert.equal(U.zonk(left), left);
+  assert.equal(U.zonk(right), right);
+  assert.equal(U.unify(right, y), OK);
+  assert.equal(U.unify(a, b), OK);
+  assert.equal(U.zonk(left), x);
+  assert.equal(U.zonk(right), y);
+});
+
 test('escapes binder names Lean parses as keywords', () => {
   const core = leanCore();
   const names = ['at', 'sorry', 'where', 'calc', 'deriving'];
