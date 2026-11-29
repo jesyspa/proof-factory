@@ -313,7 +313,7 @@ if (await previews.count()) throw new Error('The floor preview repeats the focus
 if (out) await page.screenshot({ path: join(out, 'induction-level-1.png') });
 
 // Final inspection: two implication proofs side by side at laptop size.
-await startFromMenu(1, 13, 'Final inspection');
+await startFromMenu(1, 18, 'Final inspection');
 const iff = await place('const:Iff.intro', 380, 540);
 await wire(`${iff}|out`, await result());
 const zones = [await place('lambda', 60, 195), await place('lambda', 430, 195)];
