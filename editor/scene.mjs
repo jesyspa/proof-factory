@@ -183,8 +183,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const outLabel = full ? cut(out?.label ?? '', outW) : '';
     const deps = roomy ? A.deps[n.id] ?? {} : {};
     const lanes = Object.keys(deps).sort((a, b) => (a === 'out') - (b === 'out') || portOrder(a, b));
-    // Self and Build are told apart by their shapes, not by text.
-    const label = { const: n.name, sort: ['Prop', 'Type', 'Type 1'][n.sort], arrow: '→', self: '', built: '' }[n.kind] ?? n.kind;
+    const label = { const: n.name, sort: ['Prop', 'Type', 'Type 1'][n.sort], arrow: '→', self: 'Self', built: '' }[n.kind] ?? n.kind;
     const labelW = label ? M.textW(label, M.block.labelSize) + 28 : 0;
     const probe = row(ports, reservedWidths, 0, 0);
     const w = Math.ceil(Math.max(labelW + (deps.out ? outW + 12 : 0), probe.total, outW + 30, M.block.minW) / pitch) * pitch;
