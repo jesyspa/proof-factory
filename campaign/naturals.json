@@ -56,7 +56,7 @@
     {
       "id": "double",
       "title": "Self",
-      "intro": "Self is the definition you are building, as a machine, so it can call itself on a smaller input. Double `n`.",
+      "intro": "Self is the same definition you're building, called on a smaller number. Double `n`: when `n` is one more than a smaller number, its double is two more than the smaller number's double.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -86,7 +86,7 @@
     {
       "id": "succ_congr",
       "title": "Blueprint a machine",
-      "intro": "Blueprint works on a single machine too: it caps the machine's open sockets, and the machine becomes a function. `congrArg` needs such a function.",
+      "intro": "Select a machine and press Blueprint to cap its open sockets and turn it into a function. `congrArg` takes that function on level 1: click its socket in Problems to jump there. If two inputs are equal, the same function gives equal outputs.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": false },
@@ -97,7 +97,7 @@
     {
       "id": "zero_add",
       "title": "Induction",
-      "intro": "`add Nat.zero n` does not compute, because `add` matches on `n`, which is unknown. In a theorem, Self is the theorem itself for a smaller input.",
+      "intro": "`add` checks its second input, so it cannot compute `add 0 n` until you check whether `n` is zero or a successor. In a theorem, Self gives you the same equation for a smaller input. Use ▲ to reach `n`, the successor arm's input, and Self's number socket on level 1.",
       "kind": "theorem",
       "statement": "(n : Nat) : add Nat.zero n = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
