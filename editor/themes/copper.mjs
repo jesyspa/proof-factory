@@ -4,7 +4,7 @@
 // wide gold for proofs, thin mint for data, dashed violet for types. Socket
 // types are printed inside the package next to their pin; an outlet's type
 // is printed beside its trace. See svg.mjs for what a theme is.
-import { attr, chevrons, cls, corners, dragLine, esc, poly, rect, stagesOf, text, title, wireFault } from './svg.mjs';
+import { attr, chevrons, cls, corners, dragLine, esc, poly, rect, stageLink, stagesOf, text, title, wireFault } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 10) => String(s).length * size * 0.6,
@@ -82,8 +82,9 @@ const drawers = {
     for (const st of stagesOf(it)) {
       const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
       if (st.up > 0) {
-        s += rect(b, { class: 'stage above' }) + `<path class="stagemark" d="${chevrons(st.markX, r.y + header - 8, st.up)}"/>`;
-        if (st.names) s += text(st.namesX, r.y + header - 7, st.names, { 'text-anchor': 'middle', class: 'stageinputs dockname' });
+        let g = rect(b, { class: 'stage above' }) + `<path class="stagemark" d="${chevrons(st.markX, r.y + header - 8, st.up)}"/>`;
+        if (st.names) g += text(st.namesX, r.y + header - 7, st.names, { 'text-anchor': 'middle', class: 'stageinputs dockname' });
+        s += stageLink(st, b, g);
       } else if (st.up < 0) s += rect(b, { class: 'stage below' });
       if (!st.first) s += `<path class="stagecut" d="M${st.x0} ${r.y + 2} V${r.y + header}"/>`;
     }

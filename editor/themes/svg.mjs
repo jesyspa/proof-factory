@@ -45,6 +45,10 @@ export const stagesOf = (it) => (it.stages ?? []).map((st, i, all) => {
   return { ...st, x1, first: i === 0, up: st.level - (it.level ?? 0),
     markX: st.names ? center - st.namesW / 2 - 3 : center, namesX: center + 9 };
 });
+// A raised stage as a control: activating it focuses the stage's level
+// (see app.mjs). The transparent hit rect lies over the decorations.
+export const stageLink = (st, b, inner) =>
+  `<g class="stagelink" data-stage="${st.level}" role="button" tabindex="0" aria-label="Go to level ${st.level}">${title(`Go to level ${st.level}`)}${inner}${rect(b, { class: 'stagehit' })}</g>`;
 export const poly = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
 
 // A routed wire: a right-angled polyline whose corners the theme styles.

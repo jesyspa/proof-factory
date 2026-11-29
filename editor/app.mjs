@@ -512,7 +512,10 @@ function finishWire(a, b) {
 
 const movedWire = (d, e) => Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4;
 
+// A raised stage takes the player to its level, as the level buttons do.
+const focusStage = (el) => { view.focus = Number(el.dataset.stage); render(); };
 svg.addEventListener('mousedown', (e) => {
+  if (e.target.closest?.('.stagelink')) { e.stopPropagation(); return; }
   if (e.button !== 0 || !floor()) return;
   const p = point(e);
   const t = e.target;
@@ -668,6 +671,15 @@ window.addEventListener('keydown', (e) => {
   } else if (!(e.target instanceof HTMLInputElement) && (e.key === 'Delete' || e.key === 'Backspace')) {
     deleteSelection();
   }
+});
+
+svg.addEventListener('click', (e) => {
+  const el = e.target.closest?.('.stagelink');
+  if (el) focusStage(el);
+});
+svg.addEventListener('keydown', (e) => {
+  const el = e.target.closest?.('.stagelink');
+  if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); focusStage(el); }
 });
 
 // Focus the wire's level for a mismatch, or the socket's level for a gap.

@@ -73,3 +73,9 @@ pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; b
 /* A level without palette entries gives the board the palette's column. */
 #palette:empty { display:none }
 .layout:has(> #palette:empty) { grid-template-columns:minmax(0,1fr) 420px }
+
+/* A raised stage in a zone's header: click or Enter/Space focuses its level. */
+svg .stagelink { cursor:pointer; outline:none }
+svg .stagehit { fill:transparent; pointer-events:all }
+svg .stagelink:hover .stage.above, svg .stagelink:focus-visible .stage.above { fill-opacity:.28 }
+svg .stagelink:focus-visible .stagehit { stroke:currentColor; stroke-width:2; stroke-dasharray:4 3 }
