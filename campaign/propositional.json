@@ -1,207 +1,207 @@
 {
   "id": "Propositional",
   "title": "Propositional logic",
-  "intro": "Proofs travel through pipes. Each level gives you some proofs at the docks and asks for a proof of the statement at the bottom of the floor.",
+  "intro": "Proofs travel through pipes. Each floor gives you assumptions as inputs at the top and asks for a proof of the goal at the bottom.",
   "levels": [
     {
       "id": "deliver",
       "title": "Delivery",
-      "intro": "The docks at the top of the floor hold what you may assume: here a proof of p and a proof of q. Drag a pipe from the dock whose type matches the goal to the result gap at the bottom.",
+      "intro": "Drag a pipe from the input that proves `p` to the result at the bottom.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "hp",
-      "outro": "A dock is a hypothesis, and wiring it to the result proves the goal. In Lean the docks are the parameters `(hp : p) (hq : q)`, and the proof is just the name `hp`. Next, a machine that makes a proof from nothing."
+      "outro": "In Lean, the floor's inputs are parameters like `(hp : p) (hq : q)`, and using one is just writing its name: `hp`."
     },
     {
       "id": "trivial_truth",
       "title": "Free sample",
-      "intro": "Some machines need no input. True.intro produces a proof of True from nothing. Pick it in the palette on the left, click the floor to place it, and pipe its output to the result.",
+      "intro": "`True` needs no assumptions. Pick `True.intro` from the palette on the left, click the floor to place it, and pipe its output to the result.",
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "True.intro",
-      "outro": "Constants are machines. In Lean you write a constant's name, here `True.intro`. Next, a machine with sockets."
+      "outro": "Machines in the palette are Lean constants; a machine with no sockets is just its name, `True.intro`."
     },
     {
       "id": "both",
       "title": "Assembly",
-      "intro": "A machine has one socket per input. And.intro takes a proof of p and a proof of q and produces a proof of p ∧ q. An empty socket shows the type it wants; zoom in with + or double-click a machine for more detail.",
+      "intro": "`And.intro` has two sockets: feed it a proof of `p` and a proof of `q` to produce a proof of `p ∧ q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
       "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "And.intro hp hq",
-      "outro": "Feeding a machine's sockets is applying it to arguments. In Lean that is `And.intro hp hq`: the name followed by its inputs, separated by spaces. Next, one proof feeds two sockets."
+      "outro": "In Lean, feeding a machine's sockets is writing the arguments after its name: `And.intro hp hq`."
     },
     {
       "id": "twice",
       "title": "Splitter",
-      "intro": "A proof can be used as often as you like. One pipe may feed several sockets.",
+      "intro": "Using a proof does not use it up, so one input can feed both sockets of `And.intro`.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p ∧ p",
       "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "And.intro hp hp",
-      "outro": "A wire can split, because a proof can be used any number of times. In Lean you write the same name twice: `And.intro hp hp`. Next, taking a pair apart."
+      "outro": "In Lean, splitting a pipe means writing the same name twice: `And.intro hp hp`."
     },
     {
       "id": "left_part",
       "title": "Disassembly",
-      "intro": "And.left takes a proof of p ∧ q apart and keeps the proof of p.",
+      "intro": "`And.intro` puts a pair together; `And.left` and `And.right` take one apart.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : p",
       "allows": { "constants": ["True.intro", "And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "And.left h",
-      "outro": "And.left and And.right take a proof of p ∧ q apart. In Lean `And.left h` proves p. Next, you chain machines together."
+      "outro": "`And.left h` extracts the left proof from `h`, and `And.right h` extracts the right."
     },
     {
       "id": "swap",
       "title": "Swap",
-      "intro": "The output of one machine can feed another. Take p ∧ q apart and put it back together the other way round.",
+      "intro": "One machine's output can feed another's socket. Take `p ∧ q` apart and put it back together as `q ∧ p`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["True.intro", "And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "And.intro (And.right h) (And.left h)",
-      "outro": "One machine's output can feed another's socket. In Lean the inner applications go in parentheses: `And.intro (And.right h) (And.left h)`. Next, proving an or."
+      "outro": "When one application feeds another, Lean puts the inner ones in parentheses: `And.intro (And.right h) (And.left h)`."
     },
     {
       "id": "either_left",
       "title": "One will do",
-      "intro": "A proof of p is enough for p ∨ q. Or.inl has a socket for q as well, but the goal already determines it, so the factory fills it in for you.",
+      "intro": "To prove `p ∨ q`, a proof of either side is enough: `Or.inl` proves it from `p`, and `Or.inr` from `q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Or.inl hp",
-      "outro": "The factory fills in sockets that the goal determines. Lean does the same with implicit arguments: you write `Or.inl hp` and Lean works out q. Next, the other side of an or."
+      "outro": "Once `Or.inl` is connected to `p ∨ q`, the factory works out `q` from the goal, just as Lean infers `q` when you write `Or.inl hp`."
     },
     {
       "id": "either_right",
       "title": "The other side",
-      "intro": "Or.inr proves p ∨ r from a proof of r. Find the r inside the pair first.",
+      "intro": "Now the side you can prove sits inside a pair.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : q ∧ r) : p ∨ r",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Or.inr (And.right h)",
-      "outro": "Or.inr proves the right side of an or. In Lean: `Or.inr (And.right h)`. Next, using an implication."
+      "outro": "`And.right` pulls `r` out of the pair so `Or.inr` can prove `p ∨ r`."
     },
     {
       "id": "modus_ponens",
       "title": "Build",
-      "intro": "A proof of p → q is a function that turns a proof of p into a proof of q. Build puts such a function on the floor as a block you can feed: select the dock h and press Build in the toolbar.",
+      "intro": "A proof of `p → q` is a function that turns a proof of `p` into a proof of `q`. Select the input `h`, press Build, and click the floor to place `h` as a block you can feed.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "h hp",
-      "outro": "A proof of p → q is a function, and Build applies it. In Lean applying a hypothesis looks like applying a constant: `h hp`. Next, arrows in the goal."
+      "outro": "In Lean, applying an input function looks just like applying a constant: `h hp`."
     },
     {
       "id": "assume",
       "title": "Arrows become docks",
-      "intro": "To prove p → q → p, assume p and q and prove p. Each premise of an arrow in the goal becomes another dock on the floor.",
+      "intro": "The statement on the right asks for `p → q → p`. Because proving an implication means assuming its premise, each arrow in the goal becomes an input at the top of the floor.",
       "kind": "theorem",
       "statement": "(p q : Prop) : p → q → p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "fun hp _ => hp",
-      "outro": "Each premise of an arrow in the goal becomes a dock. In Lean that is `fun hp _ => hp`: `fun` names the assumptions and `_` ignores one. Next, an implication that cannot become a dock."
+      "outro": "In Lean, `fun` names those inputs and `_` ignores one you do not use: `fun hp _ => hp`."
     },
     {
       "id": "both_ways",
       "title": "λ zone",
-      "intro": "Here the implications sit inside a pair, so they cannot become docks of the floor. A λ zone is a small floor of its own: its premise enters through a dock in its header and its result leaves through the gap at the bottom. Select a zone and press Add dock to give it a dock.",
+      "intro": "Here the arrows sit inside a pair, so they cannot become inputs of the main floor. Place a λ zone for each implication, select it, and press Add dock to give it an input.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : (p → q) ∧ (q → p)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "And.intro (fun _ => hq) (fun _ => hp)",
-      "outro": "A λ zone builds a function in place. In Lean a λ zone is a `fun` inside the term: `And.intro (fun _ => hq) (fun _ => hp)`. Next, using an or."
+      "outro": "A λ zone is a small floor that outputs a function, which Lean writes as an inner `fun`: `And.intro (fun _ => hq) (fun _ => hp)`."
     },
     {
       "id": "cases",
       "title": "Either way",
-      "intro": "Or.elim uses a proof of p ∨ q: give it a way to reach r from p and a way to reach r from q. Function-valued pipes can feed a machine directly.",
+      "intro": "To prove `r` from `p ∨ q`, you must handle both cases. `Or.elim` takes `p ∨ q` along with `p → r` and `q → r`, and function pipes plug straight into its sockets.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "Or.elim h hpr hqr",
-      "outro": "Or.elim turns p ∨ q into r if you can reach r from either side. Function-valued wires plug straight into machines; in Lean they are just arguments: `Or.elim h hpr hqr`. Next, you make those functions yourself."
+      "outro": "Functions can be passed to machines like any other proof, so in Lean they are ordinary arguments: `Or.elim h hpr hqr`."
     },
     {
       "id": "or_swap",
       "title": "Mirror",
-      "intro": "When no dock has the function Or.elim needs, make it in a λ zone.",
+      "intro": "This floor gives you `p ∨ q` without the two case functions, so build them in λ zones and feed them to `Or.elim`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "Or.elim h (fun hp => Or.inr hp) (fun hq => Or.inl hq)",
-      "outro": "λ zones can feed a machine's sockets. In Lean each zone is a `fun` argument: `Or.elim h (fun hp => Or.inr hp) (fun hq => Or.inl hq)`. Next, the same kind of job with Match."
+      "outro": "Each λ zone becomes a `fun` argument: `Or.elim h (fun hp => Or.inr hp) (fun hq => Or.inl hq)`."
     },
     {
       "id": "match_or",
       "title": "Match",
-      "intro": "Match splits a proof by how it was made. A proof of p ∨ q came from Or.inl or from Or.inr, so Match has one arm for each, and each arm's dock holds what that constructor was given. Wire the Match's output to the result first, so the arms know what to prove.",
+      "intro": "Instead of passing functions to `Or.elim`, you can split `h` directly with Match. Connect Match's output to the result first, then wire `h` into its top band to get one arm for `Or.inl` and one for `Or.inr`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ q ∨ p ∧ r) : p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "match h with\n  | Or.inl hpq => And.left hpq\n  | Or.inr hpr => And.left hpr",
-      "outro": "Match splits a proof by its constructor, with one arm per constructor. In Lean it reads `match h with | Or.inl hpq => … | Or.inr hpr => …`. Next, matching on a pair."
+      "outro": "Each arm's input holds what that constructor was given. In Lean this is pattern matching: `match h with | Or.inl hpq => … | Or.inr hpr => …`."
     },
     {
       "id": "match_and",
       "title": "One arm, two docks",
-      "intro": "A proof of p ∧ q can only come from And.intro, so its Match has a single arm with two docks. Matches can sit inside arms.",
+      "intro": "Because `And.intro` is the only constructor of `p ∧ q`, matching on a pair gives a single arm with two inputs. Place a second Match inside the arm to unpack `q ∧ r` as well.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ (q ∧ r)) : (p ∧ q) ∧ r",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "match h with\n  | And.intro hp hqr =>\n    match hqr with\n    | And.intro hq hr => And.intro (And.intro hp hq) hr",
-      "outro": "A pair has one constructor, so its Match has one arm, and Matches can nest. In Lean the arm `| And.intro hp hqr =>` names both halves. Next, a Match with no arms."
+      "outro": "One Match on a pair gives you both halves at once, without `And.left` or `And.right`."
     },
     {
       "id": "explosion",
       "title": "Empty crate",
-      "intro": "No constructor makes a proof of False, so a Match on it has no arms at all, and it delivers whatever the goal asks for.",
+      "intro": "`Or` had two constructors and `And` had one; `False` has none at all. Match on `h` to see how many cases you have to prove.",
       "kind": "theorem",
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "nomatch h",
-      "outro": "False has no constructors, so its Match has no arms and proves anything. In Lean that is `nomatch h`. Next, negation."
+      "outro": "With zero constructors there are zero arms to fill, so `False` proves anything. Lean writes an empty match as `nomatch h`."
     },
     {
       "id": "double_negation",
       "title": "Not",
-      "intro": "¬p means p → False, a function from proofs of p to the impossible. To prove ¬¬p, assume ¬p and reach False.",
+      "intro": "`¬p` means `p → False`. Because `¬¬p` unfolds to `¬p → False`, the floor gives you `¬p` as an input and asks for `False`.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "fun hnp => hnp hp",
-      "outro": "¬p is p → False, so it works like any other implication. In Lean `fun hnp => hnp hp` proves ¬¬p. Next, a contradiction."
+      "outro": "Since `¬p` is an implication into `False`, Build applies it like any other arrow: `fun hnp => hnp hp`."
     },
     {
       "id": "contradiction",
       "title": "Contradiction",
-      "intro": "A proof of p and a proof of ¬p together Build a proof of False. From there a Match reaches any goal.",
+      "intro": "Combine the last two floors: use `p` and `¬p` to prove `False`, then match on `False` to prove `q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "nomatch (hnp hp)",
-      "outro": "A proof of p and a proof of ¬p together give False, and False gives anything. In Lean: `nomatch (hnp hp)`. Next, if and only if."
+      "outro": "In Lean, `hnp hp` reaches `False` and `nomatch (hnp hp)` turns that contradiction into any goal."
     },
     {
       "id": "iff_use",
       "title": "If and only if",
-      "intro": "p ↔ q packs a function each way. Iff.intro packs them. Iff.mp takes the one from p to q back out and applies it, and Iff.mpr the one from q to p.",
+      "intro": "`p ↔ q` pairs an implication each way. `Iff.mp` uses the forward direction from `p` to `q`, and `Iff.mpr` uses the reverse direction from `q` to `p`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim", "Iff.intro", "Iff.mp", "Iff.mpr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "Iff.mpr h hq",
-      "outro": "p ↔ q is a pair of implications. In Lean `Iff.mpr h` turns a proof of q into a proof of p, and `Iff.mp h` goes the other way. Next, the final inspection."
+      "outro": "In Lean, `Iff.mpr h hq` steps backwards across `p ↔ q` from `q` to `p`."
     },
     {
       "id": "and_comm_iff",
       "title": "Final inspection",
-      "intro": "Prove that p ∧ q and q ∧ p say the same thing.",
+      "intro": "To prove `p ∧ q ↔ q ∧ p`, pack a proof of each direction into `Iff.intro`.",
       "kind": "theorem",
       "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim", "Iff.intro", "Iff.mp", "Iff.mpr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
       "solution": "Iff.intro\n  (fun h => And.intro (And.right h) (And.left h))\n  (fun h => And.intro (And.right h) (And.left h))",
-      "outro": "You can now prove any statement built from ∧, ∨, →, ¬ and ↔ that holds without classical logic. Next chapter: statements about values, with ∀, ∃ and =."
+      "outro": "The connectives `∧`, `∨`, `→`, `¬` and `↔` combine or split whole propositions. In the next chapter, propositions talk about individual values, using `∀`, `∃` and `=`."
     }
   ]
 }
