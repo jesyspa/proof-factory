@@ -104,7 +104,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const known = rec.label && rec.label !== '?';
     return stageCandidates(floor, nodeId, port).some((d) => {
       const out = A.outlets[fixedFloor.id]?.[`dock:${d.id}`];
-      return out && out.level > host && (known ? out.label === rec.label : out.kind === rec.kind);
+      return out && out.level > host && (known ? (out.typeKey ?? out.label) === (rec.typeKey ?? rec.label) : out.kind === rec.kind);
     });
   };
 

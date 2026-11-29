@@ -876,7 +876,7 @@ function raisedSources(f, m) {
   const known = rec.label && rec.label !== '?';
   return stageCandidates(floor(), m.node, m.port).filter((d) => {
     const out = f.outlets[root.id]?.[`dock:${d.id}`];
-    return out && out.level > host && (known ? out.label === rec.label : out.kind === rec.kind);
+    return out && out.level > host && (known ? (out.typeKey ?? out.label) === (rec.typeKey ?? rec.label) : out.kind === rec.kind);
   });
 }
 

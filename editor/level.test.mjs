@@ -76,6 +76,11 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   assert.match(general.lean, /: ∀ x, Q x :=\s*fun/);
   const [{ lean }] = analyze(predicate, 'exists_weaken', true);
   assert.match(lean, /\(hw : P w ∧ Q w\) => Exists\.intro w/);
+  const [option, optionRoot] = analyze(data, 'safe_pred_three');
+  const { result, resultType } = option.sockets[optionRoot];
+  assert.equal(result.label, 'safe_pred 3 = Option.some 2');
+  assert.equal(resultType.valueLabel, result.label);
+  assert.match(result.typeKey, /Option\.some Nat 2/);
 });
 
 test('Matches reserve space for their actual arms', () => {
