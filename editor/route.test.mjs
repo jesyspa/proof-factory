@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { analyzeWorkspace } from './analyze.mjs';
+import { importFloor } from './import.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { routeNets } from './route.mjs';
 import { buildScene } from './scene.mjs';
+import { tidyLayout } from './tidy.mjs';
 import workshop from './themes/workshop.mjs';
 
 const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, import.meta.url), 'utf8'));
@@ -36,6 +38,59 @@ for (const delta of [0, 8, -8]) test(`campaign wires keep off blocks at focus le
       }
     });
   }
+});
+
+test('Tidy shrinks campaign solutions without moving the statement or breaking layout and wires', () => {
+  const metrics = workshop.metrics;
+  const view = { focus: 0, expanded: false, scale: 1, open: new Set() };
+  const failures = [];
+  for (const file of load('campaign.json').chapters) {
+    const chapter = new Chapter(load(file));
+    chapter.chapter.levels.forEach(({ id, allows }, i) => {
+      for (const locked of ['de_morgan', 'match_nested'].includes(id) ? [false, true] : [false]) {
+        const work = chapter.workspace(i, { solution: true });
+        if (locked) Object.assign(work.floors.at(-1), importFloor(chapter.defs[i], { arity: chapter.arity, locked }));
+        const floor = work.floors.at(-1);
+        const before = analyzeWorkspace(work);
+        const A = before.floors.at(-1);
+        const fixed = structuredClone(floor.nodes.filter((n) => n.locked));
+        const options = { lambdaControls: { input: allows.lambda, blueprint: allows.blueprint } };
+        const label = locked ? `${id} (locked statement)` : id;
+        const measure = () => buildScene(floor, A, view, null, metrics, { ...options, measure: true });
+        const old = measure();
+        const layout = tidyLayout(floor, A, view, metrics, options);
+        assert.ok(layout && model.applyLayout(floor, layout), `${label}: did not tidy`);
+        const tidy = measure();
+        assert.deepEqual(floor.nodes.filter((n) => n.locked), fixed, label);
+        for (const n of fixed) if (n.kind !== 'floor') assert.deepEqual(tidy.geometry.get(n.id), old.geometry.get(n.id), label);
+        const after = analyzeWorkspace(work);
+        assert.equal(after.lean, before.lean, label);
+        assert.ok(chapter.solved(i, after), label);
+        for (const [node, { size }] of tidy.zones) {
+          const prev = old.zones.get(node).size;
+          assert.ok(size.w <= prev.w && size.h <= prev.h, `${label}: ${node} grew`);
+        }
+        const parent = (n) => n.kind === 'arm' ? n.match : n.zone;
+        for (const [j, a] of floor.nodes.entries()) for (const b of floor.nodes.slice(j + 1)) {
+          if (parent(a) !== parent(b) || Math.abs((A.levels[a.id] ?? 0) - (A.levels[b.id] ?? 0)) > 1) continue;
+          const r = tidy.geometry.get(a.id), s = tidy.geometry.get(b.id);
+          if (r.x < s.x + s.w && s.x < r.x + r.w && r.y < s.y + s.h && s.y < r.y + r.h) {
+            failures.push(`${label}: ${a.id} and ${b.id} overlap`);
+          }
+        }
+        for (let focus = 0; focus <= A.maxLevel; focus++) {
+          const scene = buildScene(floor, A, { ...view, focus }, null, metrics, options);
+          const failed = [...scene.routes.values()].flatMap((route) => route.failed);
+          if (failed.length) failures.push(`${label} level ${focus}: ${failed.join(', ')} unrouted`);
+          for (const wire of scene.items.filter((item) => item.type === 'wire')) {
+            const blocks = scene.items.filter((b) => b.type === 'block' && (wire.vis === 'vivid' || b.level === wire.level));
+            assertClear(wire.points, blocks.map((b) => b.bp?.box ?? b.rect), `${label} level ${focus}: ${wire.id ?? '(shared)'}`);
+          }
+        }
+      }
+    });
+  }
+  assert.deepEqual(failures, []);
 });
 
 function assertClear(points, blocks, where) {
