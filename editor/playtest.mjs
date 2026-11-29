@@ -47,11 +47,17 @@ export function setupPlaytest(snapshot) {
     notice.setAttribute('aria-label', 'Playtest privacy notice');
     notice.innerHTML = `<p>This playtest records your solves, floor diagnostics and JavaScript errors using a random browser ID. It also records any feedback you send.</p>
       <div><button type="button" id="privacy-details">Privacy details</button> <button type="button" id="privacy-dismiss">Got it</button></div>`;
-    document.body.append(notice);
+    document.body.prepend(notice);
+    const resize = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--privacy-notice-height', `${notice.offsetHeight}px`);
+    });
+    resize.observe(notice);
     notice.querySelector('#privacy-details').addEventListener('click', () => dialog.showModal());
     notice.querySelector('#privacy-dismiss').addEventListener('click', () => {
       acknowledged = true;
       try { localStorage.setItem(NOTICE_KEY, 'seen'); } catch { /* Show the notice again next time. */ }
+      resize.disconnect();
+      document.documentElement.style.removeProperty('--privacy-notice-height');
       notice.remove();
     });
   }

@@ -1,11 +1,13 @@
 #privacy-notice {
-  position:fixed; z-index:1000; bottom:20px; left:50%; transform:translateX(-50%);
-  width:min(560px, calc(100% - 40px)); box-sizing:border-box;
-  padding:16px 20px; border:1px solid var(--edge); border-radius:8px;
-  background:var(--panel); color:var(--text); box-shadow:0 8px 32px #0009;
+  position:relative; z-index:11; flex:none; display:flex; align-items:center;
+  justify-content:center; flex-wrap:wrap; gap:8px 20px;
+  padding:10px 20px; border-bottom:1px solid var(--edge);
+  background:var(--panel); color:var(--text);
 }
-#privacy-notice p { margin:0 0 12px; line-height:1.45 }
-#privacy-notice div { display:flex; justify-content:flex-end; gap:8px }
+#privacy-notice p { margin:0; max-width:650px; line-height:1.45 }
+#privacy-notice div { display:flex; gap:8px }
+body:has(#privacy-notice) .overlay { top:var(--privacy-notice-height, 0px) }
+body:has(#privacy-notice) .overlay .dialog { max-height:min(85vh, calc(100vh - var(--privacy-notice-height, 0px) - 20px)) }
 #privacy-dialog {
   width:min(520px, calc(100% - 48px)); box-sizing:border-box;
   padding:24px; border:1px solid var(--edge); border-radius:8px;
