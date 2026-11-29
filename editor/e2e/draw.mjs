@@ -181,7 +181,7 @@ async function deleteWireInto(node, port) {
   }
 }
 
-// The checker fills in count inputs of the block; zoomed out, they stay hidden.
+// The checker fills in count inputs of the block; while closed, they stay hidden.
 async function expectAutomation(id, count) {
   const filled = (await analysis()).automation[id] ?? 0;
   if (filled !== count) throw new Error(`Block ${id} has ${filled} automatic inputs, expected ${count}`);

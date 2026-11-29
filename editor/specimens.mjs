@@ -126,7 +126,7 @@ export const specimens = [
       wire(s, 'out', succ, 'result');
     }),
   },
-  ...[1, 1.25].map((scale) => {
+  ...[false, true].map((open) => {
     const workspace = floor('refl', { w: 340, h: 240, docks: [['n', 170]] }, ({ root, place, wire, d, t }) => {
       const eq = place('Eq', 60, -120, 1);
       wire(root, d(root), eq, 'arg:1');
@@ -136,13 +136,12 @@ export const specimens = [
       const r = place('Eq.refl', 110, 120);
       wire(r, 'out', root, 'result');
     });
-    const open = scale > 1;
     const refl = workspace.floors[0].nodes.find((n) => n.name === 'Eq.refl');
     return {
-      id: `forced-${scale}`,
+      id: `forced-${open ? 'open' : 'closed'}`,
       title: open ? 'Forced connections, block opened' : 'Forced connections, block closed',
       note: open ? 'An opened block shows the filled-in inputs and their values.' : 'Inputs the checker fills in are hidden.',
-      view: open ? { scale, focus: 1, open: new Set([refl.id]) } : {},
+      view: open ? { focus: 1, open: new Set([refl.id]) } : {},
       workspace,
     };
   }),

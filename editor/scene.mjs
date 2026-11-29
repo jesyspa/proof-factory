@@ -5,7 +5,7 @@
 // One level is in focus and the one below shows through as a ghost. Expanded,
 // every level shows, each shifted by the theme's level offset. A block shows
 // its internals (signature-fixed types and how its inputs determine them) when
-// zoomed in, or when it is opened on its own. A zone or Match is drawn at
+// opened. A zone or Match is drawn at
 // least as large as the player made it, and larger when its contents need it,
 // so an opened block stays inside its arm. Sizes come from the theme's metrics.
 // Wires are routed in corridors (route.mjs) on a grid of lanes M.lane apart;
@@ -80,10 +80,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const isSelected = (id) => selection?.node === id && !selection.dock && !selection.socket && !selection.outlet;
   const levelOf = (id) => A.levels[id] ?? nodes.get(id)?.level ?? 0;
   const detailed = (id) => view.open.has(id);
-  // Below the theme's namedScale on screen, a block not opened is small: a
-  // short label on its left, its flow as thin lines on its right.
+  // A closed block has a short label on its left and flow lines on its right.
   const S = M.small;
-  const isSmall = (id) => !!S && view.scale < S.below && !detailed(id);
+  const isSmall = (id) => !!S && !detailed(id);
 
   // A socket or outlet off its host's level rises to its own level, which
   // shows when several levels are shown at once.
@@ -179,7 +178,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     return `${label.slice(0, n - 1)}…`;
   };
   const short = (label) => (!label ? '?' : label.length > 24 ? `${label.slice(0, 23)}…` : label);
-  // Zoomed out, a forced input is hidden unless a wire runs into it.
+  // On a closed block, a forced input is hidden unless a wire runs into it.
   // A Match's index inputs are always read off the scrutinee's type, as Lean
   // never asks for them, so even a detailed Match shows them only when wired.
   const shown = (id, p, full) => (full && !p.startsWith('index:')) || !A.sockets[id][p].forced || wireInto.has(`${id}|${p}`);

@@ -36,9 +36,11 @@ try {
     await page.click('#fit-floor');
     await page.waitForTimeout(200);
     await page.screenshot({ path: join(out, `${name}-fit.png`) });
-    await page.evaluate(() => { window.proofFactory.view.scale = 1; dispatchEvent(new Event('resize')); });
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: join(out, `${name}-100.png`) });
+    for (const scale of [0.8, 1, 1.5]) {
+      await page.evaluate((scale) => { window.proofFactory.view.scale = scale; dispatchEvent(new Event('resize')); }, scale);
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: join(out, `${name}-${Math.round(scale * 100)}.png`) });
+    }
   }
   if (errors.length) throw new Error(errors.join('\n'));
 } finally {

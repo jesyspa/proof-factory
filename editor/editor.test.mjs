@@ -436,6 +436,19 @@ test('every theme draws the example at each zoom and level view, keeping the int
   }
 });
 
+test('zoom does not change block or zone geometry, including opened blocks', () => {
+  const ws = upgrade(example());
+  const a = analyzeWorkspace(ws);
+  for (const theme of themes) for (const [i, floor] of ws.floors.entries()) {
+    for (const open of [new Set(), new Set(floor.nodes.map((n) => n.id))]) {
+      const scene = (scale) => buildScene(floor, a.floors[i], { focus: 0, expanded: false, scale, open }, null, theme.metrics);
+      const low = scene(0.8), high = scene(1.5);
+      assert.deepEqual(low.sizes, high.sizes);
+      assert.deepEqual(low.boxes, high.boxes);
+    }
+  }
+});
+
 test('zones and Matches grow to hold opened blocks in every theme', () => {
   const ws = upgrade(example());
   const a = analyzeWorkspace(ws);
