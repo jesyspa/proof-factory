@@ -1,5 +1,5 @@
 import { numeral } from './notation.mjs';
-import { anyTerm, app, arm, constant, instantiate, lam, match, pi, resolveSelf, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, arm, constant, instantiate, lam, match, pi, refinement, resolveSelf, spine, substitute, variable } from './terms.mjs';
 
 export class CheckError extends Error {
   name = 'CheckError';
@@ -484,8 +484,16 @@ export class Core {
       requireTerm(result.tag === 'const' && result.name === head.name && ctorArgs.length === family.arity &&
         params.every((p, i) => this.convertible(p, ctorArgs[i], branchScope)), `Invalid constructor result for ${ctor}`);
       const ctorTerm = app(constant(ctor), ...params, ...fields);
-      const expected = app(motive, ...ctorArgs.slice(family.parameters), ctorTerm);
-      this.#expect(this.#infer(body, branchScope, recursion, branchSmaller), expected, `Arm ${ctor}`, branchScope);
+      let expected = app(motive, ...ctorArgs.slice(family.parameters), ctorTerm);
+      // As Lean generalizes them, the arm sees index variables replaced.
+      const values = refinement(indices, params, ctorArgs.slice(family.parameters));
+      let armBody = body;
+      if (values.size) {
+        branchScope = new Map([...branchScope].filter(([v]) => !values.has(v)).map(([v, t]) => [v, substitute(t, values)]));
+        armBody = substitute(body, values);
+        expected = substitute(expected, values);
+      }
+      this.#expect(this.#infer(armBody, branchScope, recursion, branchSmaller), expected, `Arm ${ctor}`, branchScope);
     }
     return app(motive, ...indices, scrutinee);
   }

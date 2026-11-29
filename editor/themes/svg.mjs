@@ -140,6 +140,14 @@ const shared = {
       `<path class="arm-stage-mark" d="${chevrons(r.x + 12, y + 3, it.rise)}"/>` +
       text(r.x + 22, y + 4, it.name, { class: 'arm-stage-name' }), `Show ${it.name} on canvas level ${it.target}`);
   },
+  // The rewritten type of a value where it enters a Match arm, just inside
+  // the arm's wall above the gate.
+  refined(it) {
+    const w = it.label.length * 6.5 + 10, h = 15;
+    const x = it.side === 'left' ? it.x + 6 : it.x - 6 - w;
+    return `<g class="refined-type ${it.kind}">${title(`In this arm: ${it.label}`)}` +
+      rect({ x, y: it.y - h - 5, w, h }, { rx: 3 }) + text(x + 5, it.y - 9, it.label) + '</g>';
+  },
   highlight: (it) => rect({ x: it.x - it.w / 2 - 5, y: it.y - it.h / 2 - 5, w: it.w + 10, h: it.h + 10 }, { class: 'socket-highlight', rx: 6 }),
 };
 export const landing = (r, id) => rect(r, { class: 'landing', 'data-landing': id, rx: 6 });

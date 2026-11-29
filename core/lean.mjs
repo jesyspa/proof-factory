@@ -1,6 +1,6 @@
 import { CheckError } from './checker.mjs';
 import { arrow, atom, call, equality, inferBinder, logicNotation, numeral } from './notation.mjs';
-import { anyTerm, app, constant, instantiate, occurs, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, constant, instantiate, lam, occurs, pi, refinement, spine, substitute, variable } from './terms.mjs';
 
 // The core makes all arguments explicit, including these Lean prelude binders.
 // Drop a prefix only on a full application. Some arguments need to be named
@@ -435,7 +435,11 @@ function printer(core, name, terms, explicitInputs = false) {
           const text = `nomatch ${render(scrutinee, scope, indent, arrow)}`;
           return at(expected ? text : ascribe(text), 0);
         }
-        const scrutineeType = scrutinee.tag === 'var' && typeOf.get(scrutinee);
+        const locals = () => new Map([...scope.keys()].filter((v) => typeOf.has(v)).map((v) => [v, typeOf.get(v)]));
+        let scrutineeType = scrutinee.tag === 'var' && typeOf.get(scrutinee);
+        if (!scrutineeType && indices.length) {
+          try { scrutineeType = core.infer(scrutinee, locals()); } catch (e) { if (!(e instanceof CheckError)) throw e; }
+        }
         const familyArgs = scrutineeType && spine(core.whnf(scrutineeType))[1];
         const familyParams = familyArgs && familyArgs.slice(0, familyArgs.length - indices.length);
         // The expected type gives Lean a motive for a match on distinct local
@@ -453,7 +457,6 @@ function printer(core, name, terms, explicitInputs = false) {
           core.convertible(expected, applyMotive(term.motive, vs)) && !mentionsScrutinee(expected) &&
           ![...scope.keys()].some((v) => mentionsScrutinee(typeOf.get(v)));
         const inferMotive = !explicitInputs && (localMotive || constantMotive);
-        const annotation = inferMotive ? '' : `(motive := ${motive(term.motive, discriminants.length, scope, indent)}) `;
         // Lean 4.33 replaces a variable discriminant in an explicit motive too,
         // and its structural recursion then builds an ill-typed term (a kernel
         // error) for a recursive call in the arms. Matching on `id x` stops
@@ -477,6 +480,42 @@ function printer(core, name, terms, explicitInputs = false) {
         const refine = familyArgs && discriminants.every((t) => t.tag === 'var') &&
           new Set(discriminants).size === discriminants.length && (inferMotive ||
             (!dependsOn(term.motive) && ![...scope.keys()].some((v) => typeOf.has(v) && dependsOn(typeOf.get(v)))));
+        // Each arm sees the index variables replaced (terms.mjs::refinement).
+        // Lean generalizes the hypotheses that depend on them only when it
+        // infers the motive; otherwise generalize those the arms use by hand:
+        // the motive takes them, each arm binds them, and the match gets them.
+        const refined = familyParams ? [...refinement(indices, familyParams, indices).keys()] : [];
+        let general = [];
+        if (refined.length && !inferMotive) {
+          const vars = [...scope.keys()].filter((v) => typeOf.has(v));
+          const dependent = [];
+          for (const v of vars) {
+            if ([...refined, ...dependent].some((d) => occurs(d, typeOf.get(v)))) dependent.push(v);
+          }
+          const needed = new Set(dependent.filter((v) => arms.some((a) => occurs(v, a.body))));
+          for (const v of [...dependent].reverse()) {
+            if ([...needed].some((u) => occurs(v, typeOf.get(u)))) needed.add(v);
+          }
+          general = dependent.filter((v) => needed.has(v));
+        }
+        let motiveTerm = term.motive;
+        if (general.length) {
+          const peeled = [];
+          let body = term.motive;
+          while (peeled.length < discriminants.length && body.tag === 'lam') {
+            peeled.push(body);
+            body = body.body;
+          }
+          if (peeled.length < discriminants.length) general = [];
+          else {
+            const rename = new Map(indices.map((t, j) => [t, peeled[j].v]).filter(([t]) => refined.includes(t)));
+            const fresh = general.map((g) => variable(g.hint));
+            body = general.reduceRight((acc, g, i) => pi(fresh[i], substitute(typeOf.get(g),
+              new Map([...rename, ...general.slice(0, i).map((u, k) => [u, fresh[k]])])), acc), body);
+            motiveTerm = peeled.reduceRight((acc, l) => lam(l.v, l.domain, acc), body);
+          }
+        }
+        const annotation = inferMotive ? '' : `(motive := ${motive(motiveTerm, discriminants.length, scope, indent)}) `;
         const pad = ' '.repeat(indent);
         const lines = arms.map(({ ctor, fields, body }) => {
           const entry = core.declaration(ctor);
@@ -494,6 +533,16 @@ function printer(core, name, terms, explicitInputs = false) {
             values = [...spine(core.whnf(t))[1].slice(params), ctorTerm];
             armType = applyMotive(term.motive, values);
             if (refine) body = substitute(body, new Map(discriminants.map((d, i) => [d, values[i]])));
+            const sigma = new Map(refined.map((d) => [d, values[indices.indexOf(d)]]));
+            if (sigma.size) body = substitute(body, sigma);
+            if (general.length) {
+              const fresh = general.map((g) => variable(g.hint));
+              const types = general.map((g, i) => substitute(typeOf.get(g),
+                new Map([...sigma, ...general.slice(0, i).map((u, k) => [u, fresh[k]])])));
+              const inner = substitute(body, new Map(general.map((g, i) => [g, fresh[i]])));
+              body = general.reduceRight((acc, g, i) => lam(fresh[i], types[i], acc), inner);
+              armType = general.reduceRight((acc, g, i) => pi(fresh[i], types[i], acc), armType);
+            }
           }
           // Lean refines the hypotheses too; later matches must see their refined types.
           const outerTypes = [];
@@ -517,7 +566,9 @@ function printer(core, name, terms, explicitInputs = false) {
           const n = fresh('impossible', scope);
           lines.push(`${pad}| ${[...indices.map(() => '_'), n].join(', ')} => nomatch ${n}`);
         }
-        return at(`match ${annotation}${rendered.join(', ')} with\n${lines.join('\n')}`, 0);
+        const text = `match ${annotation}${rendered.join(', ')} with\n${lines.join('\n')}`;
+        if (general.length) return at(`(${text}) ${general.map((g) => render(g, scope, indent, atom)).join(' ')}`, call);
+        return at(text, 0);
       }
       default: throw new Error(`Cannot print ${term.tag}`);
     }

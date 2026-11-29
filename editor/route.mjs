@@ -29,7 +29,7 @@
 // where a socket with edge 'left' takes its wire horizontally from the left,
 // and `fixed` is an earlier result to keep as it is (its lanes stay taken);
 // scene: the scene's items and ports so far. It returns, per net key,
-//   { chains: [{ points, start, end }], junctions, gates, ends: Map<wire, chain index>, failed: [wire] }
+//   { chains: [{ points, start, end }], junctions, gates: [{ x, y, zone, side }], ends: Map<wire, chain index>, failed: [wire] }
 // Chains run between branch points; start and end name tree nodes ('src',
 // a grid node, or `dst<i>` for target i), so a socket's path back to the
 // outlet follows the chains whose end is the previous chain's start.
@@ -510,7 +510,8 @@ function routeLevel(nets, level, scene, nodes, o) {
       if (oa === ob) continue;
       const inner = oa && ob ? (oa.depth > ob.depth ? oa : ob) : oa ?? ob;
       const p = pt(a);
-      gates.push({ x: Math.abs(p.x - inner.box.x) < Math.abs(p.x - inner.box.x - inner.box.w) ? inner.box.x : inner.box.x + inner.box.w, y: p.y });
+      const left = Math.abs(p.x - inner.box.x) < Math.abs(p.x - inner.box.x - inner.box.w);
+      gates.push({ x: left ? inner.box.x : inner.box.x + inner.box.w, y: p.y, zone: inner.id, side: left ? 'left' : 'right' });
     }
     // Near a cramped port, even a successful lane search can have a stub
     // or a long grid step that crosses a block between grid nodes.

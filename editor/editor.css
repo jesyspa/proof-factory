@@ -128,3 +128,8 @@ svg .stagelink { cursor:pointer; outline:none }
 svg .stagehit { fill:transparent; pointer-events:all }
 svg .stagelink:hover .stage.above, svg .stagelink:focus-visible .stage.above { fill-opacity:.28 }
 svg .stagelink:focus-visible .stagehit { stroke:currentColor; stroke-width:2; stroke-dasharray:4 3 }
+/* A value's type as rewritten inside a Match arm, at the gate it enters by. */
+.refined-type rect { fill:var(--panel); stroke:var(--belt); stroke-width:1.2 }
+.refined-type.pipe rect { stroke:var(--pipe) }
+.refined-type.type rect { stroke:var(--type); stroke-dasharray:4 2 }
+.refined-type text { fill:var(--text); font-size:11px; font-family:ui-monospace, monospace }
