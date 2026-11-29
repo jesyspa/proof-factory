@@ -56,7 +56,7 @@
     {
       "id": "append_nil",
       "title": "Nothing last",
-      "intro": "Here append cannot compute, because xs is unknown, so use induction on xs. For the function congrArg needs, wire the head of a List.cons block and press Blueprint: only the tail is left open. Both sockets sit on the level above (▲).",
+      "intro": "Match on `xs` so `append` can take its first step: use `Eq.refl` in the empty arm and Self on the tail in the other. Use `congrArg` to put the same head back on both sides of Self's equality. On level 1 (▲), place a `List.cons` in the nonempty arm, wire its head before pressing Blueprint, then connect it to the function socket of `congrArg`.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
@@ -67,7 +67,7 @@
     {
       "id": "plus",
       "title": "Recursion on the left",
-      "intro": "Define addition again, this time by recursion on the first number, so that it computes the way length and append do.",
+      "intro": "Build `m + n` by matching on `m`: if `m` is zero, return `n`. In the `Nat.succ` arm, Self takes the smaller number from the arm dock first and the unchanged `n` second. Add one to Self's result with `Nat.succ`.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -77,17 +77,17 @@
     {
       "id": "length_append",
       "title": "Lengths add up",
-      "intro": "The length of a joined list is the sum of the lengths. Induction on xs makes both sides compute.",
+      "intro": "Match on `xs` so both sides can compute: `Eq.refl` handles the empty arm. In the nonempty arm, use Self for the tail equality and `congrArg` with a `Nat.succ` blueprint to add one to both sides. Use ▲ to reach the function socket and Self's list inputs.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = plus (length α xs) (length α ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length", "append", "plus"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun n => Nat.succ n) (length_append α t ys)",
-      "outro": "Because length, append and plus all recurse on their first input, a single induction proves this. Next, associativity of append."
+      "outro": "Matching on `xs` lets `append` and `length` take a step. In the nonempty arm `plus` can take a step too, because it recurses on its first number. The two sides then differ only in the smaller equality proved by Self. Next, associativity of append."
     },
     {
       "id": "append_assoc",
       "title": "Regrouping lists",
-      "intro": "Joining three lists gives the same result however you group them.",
+      "intro": "Joining three lists gives the same result however you group them, so start by matching on the list both sides take apart first: `xs`. In the nonempty arm, use Self on the tail, keeping `ys` and `zs` unchanged. Put the head back on both sides with `congrArg` and the `List.cons` blueprint from Nothing last.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys zs : List α) : append α (append α xs ys) zs = append α xs (append α ys zs)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "append_nil"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -97,7 +97,7 @@
     {
       "id": "map",
       "title": "Map",
-      "intro": "Apply f to every element. f arrives at a dock, and Build applies it.",
+      "intro": "Match on `xs`: leave the empty list empty, and get the new head by wiring `f` and the old head into a Build from the palette. Get the new tail from Self, passing `f` through unchanged. If Self still needs a type after that, use ▲ to find its socket and All levels if the type docks overlap.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -107,17 +107,17 @@
     {
       "id": "length_map",
       "title": "Same length",
-      "intro": "map changes the elements but not how many there are.",
+      "intro": "`map` changes the elements but not how many there are. Match on `xs` and pass the same `f` to Self in the nonempty arm. As in Lengths add up, the two sides ignore the head, so use `congrArg` to add one to both lengths in Self's equality.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : length β (map α β f xs) = length α xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_map α β f t)",
-      "outro": "Proofs about map follow the same induction pattern as those about append. Next, map and append together."
+      "outro": "The heads can have different types. `length` only counts how many times it takes apart a `List.cons`, so Self's equality for the tails is enough. Next, map and append together."
     },
     {
       "id": "map_append",
       "title": "Map over a join",
-      "intro": "Mapping a joined list is joining the mapped lists.",
+      "intro": "Match on `xs`: in the nonempty arm, both sides start with the same new head. Use Build to apply `f` to the old head. On level 1, wire that new head into `List.cons` before pressing Blueprint, then use the blueprint and Self with `congrArg`.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -127,7 +127,7 @@
     {
       "id": "map_map",
       "title": "Two passes, one pass",
-      "intro": "Mapping g after f is mapping their composite once. The statement itself contains a λ.",
+      "intro": "The `fun` in the statement describes the combined pass; you don't need to build it. Match on `xs` just as in Map over a join. In the nonempty arm, run the head through two Builds, `f` then `g`, and use the new head in the same `List.cons` blueprint as before.",
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -137,7 +137,7 @@
     {
       "id": "reverse",
       "title": "Reverse",
-      "intro": "Reverse the tail and put the head at the end, using append.",
+      "intro": "Match on `xs` and return `List.nil` in the empty arm. In the nonempty arm, reverse the tail with Self and make a one-element list from the head. Join them with `append`: the reversed tail goes first.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -147,22 +147,22 @@
     {
       "id": "reverse_append",
       "title": "Reverse a join",
-      "intro": "Reversing a joined list joins the reversed lists in the other order. You will need append_nil and append_assoc.",
+      "intro": "Match on `xs` and use `append_nil` through `Eq.symm` in the empty arm: you need the equality in the opposite direction. In the nonempty arm use `Eq.trans` to chain two equalities: first lift Self's equality with `congrArg`, then regroup with `append_assoc`. For the `congrArg` blueprint, go up to level 1, wire the one-element head list into the second list socket of `append`, then press Blueprint.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : reverse α (append α xs ys) = append α (reverse α ys) (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "append_nil", "append_assoc"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.symm (append_nil α (reverse α ys))\n  | List.cons h t =>\n    Eq.trans (congrArg (fun r => append α r (List.cons h List.nil)) (reverse_append α t ys))\n      (append_assoc α (reverse α ys) (reverse α t) (List.cons h List.nil))",
-      "outro": "Larger proofs chain an induction hypothesis with earlier lemmas through Eq.trans. Next, the final inspection."
+      "outro": "Self swaps the two reversed parts of the smaller join. Adding the one-element list leaves a change of grouping, which `append_assoc` supplies. `Eq.trans` joins the equalities at their shared middle list. Next, use this result to reverse twice."
     },
     {
       "id": "reverse_reverse",
       "title": "Final inspection",
-      "intro": "Reversing twice gives back the list you started with.",
+      "intro": "Match on `xs`; the empty arm computes directly. In the nonempty arm, connect `Eq.trans` to the arm result, then wire `reverse_append` into its first proof socket to reverse the join. For the second proof, use `congrArg` and a `List.cons` blueprint to put the original head back on both sides of Self's equality.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (reverse_append α (reverse α t) (List.cons h List.nil))\n      (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
-      "outro": "You have defined the basic list functions and proved their laws by induction, in term-mode Lean. The same few blocks, Match, Self, Build and blueprint, cover most functional programming in Lean."
+      "outro": "Reversing the join puts the one-element list back first. That list reverses to itself and joins onto the twice-reversed tail, so all that's left is to use Self on the tail. You've built list functions and proved laws about them with the same tools: Match to split a list, Self for the smaller case, and ordinary blocks to put the results together."
     }
   ]
 }
