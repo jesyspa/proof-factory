@@ -378,32 +378,32 @@ function renderChrome() {
   $('board').classList.toggle('placing', !!placing);
   const problems = [];
   const f = floorAnalysis();
+  const problem = (text, style = '') => `<li${style ? ` class="${style}"` : ''}>${text}</li>`;
   if (f) {
-    // A missing socket's problem is a button that shows the socket.
-    const missing = new Map(f.missing.map((m) => [m.text, m]));
-    const shown = f.missing.slice(0, MISSING_SHOWN).map((m) => m.text);
-    for (const text of f.errors) {
-      const m = missing.get(text);
-      if (!m) problems.push(esc(text));
-      else if (shown.includes(text)) problems.push(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}" title="Show this socket">${esc(text)}</button>`);
+    if (f.status === 'unfinished') problems.push(problem('Floor unfinished', 'unfinished'));
+    const missingTexts = new Set(f.missing.map((m) => m.text));
+    for (const text of f.errors) if (!missingTexts.has(text)) problems.push(problem(esc(text)));
+    for (const m of f.missing.slice(0, MISSING_SHOWN)) {
+      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${esc(m.text)}</button>`, 'gap'));
     }
-    if (f.missing.length > MISSING_SHOWN) problems.push(esc(`${f.missing.length - MISSING_SHOWN} more sockets without a value`));
-    problems.push(...Object.values(f.nodeErrors).map(esc));
+    if (f.missing.length > MISSING_SHOWN) problems.push(problem(esc(`${f.missing.length - MISSING_SHOWN} more sockets without a value`), 'gap'));
+    problems.push(...Object.values(f.nodeErrors).map((text) => problem(esc(text))));
     for (const [id, text] of Object.entries(f.wireErrors)) {
       const wire = floor().wires.find((w) => w.id === id);
       const socket = wire && `${wire.to.node}|${wire.to.port}`;
-      problems.push(socket ? `<button class="goto" data-goto="${esc(socket)}" data-wire-error="${esc(id)}" data-level="${f.wireLevels[id] ?? f.sockets[wire.to.node]?.[wire.to.port]?.level ?? 0}">${esc(text)}</button>` : esc(text));
+      problems.push(problem(socket ? `<button class="goto" data-goto="${esc(socket)}" data-wire-error="${esc(id)}" data-level="${f.wireLevels[id] ?? f.sockets[wire.to.node]?.[wire.to.port]?.level ?? 0}">${esc(text)}</button>` : esc(text)));
     }
     analysis.floors.forEach((other, i) => {
-      if (other !== f && !workspace.floors[i].hidden && (other.errors.length || !other.lean)) problems.push(esc(`Floor ${other.name} does not check yet`));
+      if (other === f || workspace.floors[i].hidden) return;
+      if (other.status === 'unfinished') problems.push(problem(esc(`Floor ${other.name} unfinished`), 'gap'));
+      else if (other.errors.length || !other.lean) problems.push(problem(esc(`Floor ${other.name} does not check yet`)));
     });
   }
   const ok = level?.won ? '✓ Level solved' : level ? '✓ Floor checks, but does not prove the statement' : '✓ Floor checks';
-  $('problems').innerHTML = floor() ? (problems.length ? problems.map((p) => `<li>${p}</li>`).join('') : `<li class="ok">${ok}</li>`) : '';
-  // In a level, the export would show only the hidden earlier floors until
-  // this one checks; say so instead.
+  $('problems').innerHTML = floor() ? (problems.length ? problems.join('') : problem(ok, 'ok')) : '';
+  // Don't show only the hidden earlier floors when the current level has no export.
   $('lean').firstChild.textContent = level && f && !f.lean
-    ? '-- This floor does not check yet. Its Lean shows here once it does.' : analysis?.lean || '';
+    ? (f.status === 'unfinished' ? '-- Floor unfinished' : '-- Floor does not check') : analysis?.lean || '';
 }
 
 // ---------- interaction ----------

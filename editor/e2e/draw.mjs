@@ -185,6 +185,11 @@ await page.click('#clear');
   await setLevel(1);
   const nat = await place('const:Nat', 60, 120);
   for (const port of [`type:${m}`, `type:${n}`, 'resultType']) await wire(`${nat}|out`, `${F}|${port}`);
+  assert.equal(await page.locator('#problems .unfinished').textContent(), 'Floor unfinished');
+  const draft = runLean(await page.textContent('#lean'));
+  assert.ifError(draft.error);
+  assert.equal(draft.status, 0, draft.stdout + draft.stderr);
+  assert.match(draft.stdout + draft.stderr, /warning:.*sorry/);
   // A blueprinted zone abstracts its new dock; nothing needs it here, so delete it.
   const [spare] = await blueprintZone(700, 130, ['x']);
   await select(spare);
@@ -340,6 +345,7 @@ await page.click('#clear');
   const fault = page.locator('.wire-fault.selected');
   assert.equal(await fault.getAttribute('d'), await page.locator(`[data-wire="${badWire}"]`).getAttribute('d'));
   assert.notEqual(await fault.evaluate((path) => getComputedStyle(path).stroke), 'none');
+  assert.equal(await page.locator('#problems .unfinished').count(), 0);
   await shoot('failing-wire');
   await deleteWireInto(congr, 'arg:2');
   // The floor holds only proof wiring.
