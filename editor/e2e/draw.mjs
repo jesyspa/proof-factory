@@ -386,7 +386,7 @@ if (out) writeFileSync(join(out, 'workspace.json'), `${JSON.stringify(workspace,
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-if (!/^def add /.test(lean) || !/theorem addZero /.test(lean)) throw new Error(`Missing Lean output. Problems: ${problems}\n${lean}`);
+if (!/^def add /m.test(lean) || !/theorem addZero /.test(lean)) throw new Error(`Missing Lean output. Problems: ${problems}\n${lean}`);
 const result = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: lean, encoding: 'utf8' });
 if (result.error) throw result.error;
 if (result.status !== 0 || result.stdout + result.stderr) throw new Error(`Lean rejected the output:\n${result.stdout}${result.stderr}\n${lean}`);
