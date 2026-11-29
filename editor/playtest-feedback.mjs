@@ -1,0 +1,281 @@
+const captureOptions = {
+  audio: false,
+  video: { displaySurface: 'browser' },
+  preferCurrentTab: true,
+  selfBrowserSurface: 'include',
+  monitorTypeSurfaces: 'exclude',
+  surfaceSwitching: 'exclude',
+};
+
+function checkTab(track, handle) {
+  const surface = track.getSettings().displaySurface;
+  const verifiesTab = handle && typeof track.getCaptureHandle === 'function';
+  if ((surface && surface !== 'browser') ||
+      (verifiesTab && track.getCaptureHandle()?.handle !== handle)) {
+    throw new Error('Wrong capture source. Select this editor tab.');
+  }
+  if (!surface && !verifiesTab) throw new Error('This browser could not verify a tab capture.');
+}
+
+async function captureTab() {
+  const devices = navigator.mediaDevices;
+  if (!devices?.getDisplayMedia) throw new Error('Tab capture is unavailable in this browser.');
+  let handle;
+  if (devices.setCaptureHandleConfig) {
+    handle = crypto.randomUUID();
+    devices.setCaptureHandleConfig({ handle, permittedOrigins: [location.origin] });
+  }
+  let stream;
+  let video;
+  let timeout;
+  try {
+    stream = await devices.getDisplayMedia(captureOptions);
+    const [track] = stream.getVideoTracks();
+    if (!track) throw new Error('No video track was shared.');
+    checkTab(track, handle);
+    video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+    await Promise.race([
+      video.play(),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('No screenshot frame arrived.')), 4000);
+      }),
+    ]);
+    checkTab(track, handle);
+    if (track.readyState === 'ended' || !video.videoWidth || !video.videoHeight) {
+      throw new Error('No screenshot frame arrived.');
+    }
+    const frame = document.createElement('canvas');
+    frame.width = video.videoWidth;
+    frame.height = video.videoHeight;
+    frame.getContext('2d').drawImage(video, 0, 0);
+    return frame;
+  } finally {
+    clearTimeout(timeout);
+    stream?.getTracks().forEach((track) => track.stop());
+    if (video) video.srcObject = null;
+    if (handle) devices.setCaptureHandleConfig({ handle: '', permittedOrigins: [] });
+  }
+}
+
+export function installFeedback({ snapshot, send }) {
+  const stylesheet = document.createElement('link');
+  stylesheet.rel = 'stylesheet';
+  stylesheet.href = new URL('./playtest-feedback.css', import.meta.url);
+  document.head.append(stylesheet);
+
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.id = 'feedback-open';
+  open.textContent = 'Send feedback';
+  open.setAttribute('aria-haspopup', 'dialog');
+  document.querySelector('header.bar').append(open);
+
+  const sent = document.createElement('span');
+  sent.className = 'feedback-announcement';
+  sent.setAttribute('role', 'status');
+  open.after(sent);
+
+  const dialog = document.createElement('dialog');
+  dialog.id = 'feedback-dialog';
+  dialog.setAttribute('aria-labelledby', 'feedback-title');
+  dialog.innerHTML = `
+    <h2 id="feedback-title">Send feedback</h2>
+    <form>
+      <canvas id="feedback-canvas" role="img" aria-label="Screenshot preview" hidden></canvas>
+      <div class="feedback-actions" role="group" aria-label="Screenshot">
+        <button id="feedback-capture" type="button">Retry capture</button>
+        <button id="feedback-undo" type="button" disabled>Undo ink</button>
+        <button id="feedback-clear" type="button" disabled>Clear ink</button>
+      </div>
+      <label for="feedback-text">Feedback</label>
+      <textarea id="feedback-text" rows="3" required autofocus></textarea>
+      <label for="feedback-contact">Contact (optional)</label>
+      <input id="feedback-contact" type="text" autocomplete="email">
+      <p id="feedback-status" role="status"></p>
+      <div class="feedback-actions feedback-submit">
+        <button id="feedback-cancel" type="button">Cancel</button>
+        <button id="feedback-send" type="submit" disabled>Send</button>
+      </div>
+    </form>`;
+  document.body.append(dialog);
+
+  const byId = (id) => dialog.querySelector(`#feedback-${id}`);
+  const form = dialog.querySelector('form');
+  const canvas = byId('canvas');
+  const ctx = canvas.getContext('2d');
+  const capture = byId('capture');
+  const undo = byId('undo');
+  const clear = byId('clear');
+  const text = byId('text');
+  const contact = byId('contact');
+  const cancel = byId('cancel');
+  const submit = byId('send');
+  const status = byId('status');
+  const strokes = [];
+  let active;
+  let frame;
+  let context;
+  let sending = false;
+  let capturing = false;
+
+  function update() {
+    canvas.hidden = !frame;
+    undo.disabled = clear.disabled = sending || !strokes.length;
+    capture.disabled = cancel.disabled = text.disabled = contact.disabled = sending;
+    capture.textContent = frame ? 'Retake screenshot' : 'Retry capture';
+    submit.disabled = sending || !frame || !text.value.trim();
+    submit.textContent = sending ? 'Sending…' : 'Send';
+  }
+
+  function close() {
+    dialog.close();
+    active = frame = context = undefined;
+    strokes.length = 0;
+    canvas.width = canvas.height = 1;
+    form.reset();
+    status.textContent = '';
+    update();
+    open.focus();
+  }
+
+  async function takeScreenshot({ first }) {
+    if (capturing || sending) return;
+    capturing = true;
+    // The picker needs the click's user activation; the captured editor must not include this modal.
+    if (dialog.open) dialog.close();
+    open.disabled = true;
+    status.textContent = '';
+    try {
+      const image = await captureTab();
+      active = undefined;
+      strokes.length = 0;
+      frame = image;
+      canvas.width = frame.width;
+      canvas.height = frame.height;
+      ctx.drawImage(frame, 0, 0);
+    } catch (error) {
+      status.textContent = error.name === 'NotAllowedError' || error.name === 'AbortError'
+        ? 'Screenshot capture canceled or denied.' : error.message || 'Screenshot capture failed.';
+    } finally {
+      capturing = false;
+      open.disabled = false;
+      update();
+      dialog.showModal();
+      if (!frame || !first) capture.focus();
+    }
+  }
+
+  open.addEventListener('click', () => {
+    sent.textContent = '';
+    context = structuredClone(snapshot());
+    void takeScreenshot({ first: true });
+  });
+  capture.addEventListener('click', () => void takeScreenshot({ first: false }));
+  cancel.addEventListener('click', close);
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    if (!sending) close();
+  });
+  dialog.addEventListener('keydown', (event) => event.stopPropagation());
+  text.addEventListener('input', update);
+
+  function point(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) * canvas.width / rect.width,
+      y: (event.clientY - rect.top) * canvas.height / rect.height,
+    };
+  }
+
+  function paint(from, to) {
+    const width = Math.max(3, canvas.width / 350);
+    ctx.beginPath();
+    if (from.x === to.x && from.y === to.y) {
+      ctx.arc(to.x, to.y, width / 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff3030';
+      ctx.fill();
+    } else {
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#ff3030';
+      ctx.stroke();
+    }
+  }
+
+  function redraw() {
+    ctx.drawImage(frame, 0, 0);
+    for (const stroke of strokes) {
+      paint(stroke[0], stroke[0]);
+      for (let i = 1; i < stroke.length; i++) paint(stroke[i - 1], stroke[i]);
+    }
+    update();
+  }
+
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!frame || sending || active || event.button !== 0) return;
+    const at = point(event);
+    const stroke = [at];
+    active = { id: event.pointerId, stroke };
+    strokes.push(stroke);
+    canvas.setPointerCapture(event.pointerId);
+    paint(at, at);
+    update();
+  });
+  function addPoint(event) {
+    if (active?.id !== event.pointerId) return;
+    const at = point(event);
+    paint(active.stroke.at(-1), at);
+    active.stroke.push(at);
+  }
+  canvas.addEventListener('pointermove', addPoint);
+  canvas.addEventListener('pointerup', (event) => {
+    addPoint(event);
+    if (active?.id === event.pointerId) active = undefined;
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(type, (event) => {
+      if (active?.id === event.pointerId) active = undefined;
+    });
+  }
+  undo.addEventListener('click', () => {
+    active = undefined;
+    strokes.pop();
+    redraw();
+    if (undo.disabled) capture.focus();
+  });
+  clear.addEventListener('click', () => {
+    active = undefined;
+    strokes.length = 0;
+    redraw();
+    capture.focus();
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (sending || !frame || !text.value.trim()) return;
+    active = undefined;
+    sending = true;
+    status.textContent = 'Sending feedback…';
+    const message = text.value.trim();
+    const address = contact.value.trim();
+    update();
+    try {
+      const { level, floor } = context;
+      await send({ type: 'feedback', level, floor, text: message,
+        ...(address ? { contact: address } : {}), screenshot: canvas.toDataURL('image/png') });
+      sending = false;
+      close();
+      sent.textContent = 'Feedback sent.';
+    } catch {
+      sending = false;
+      status.textContent = 'Feedback could not be sent. Try again.';
+      update();
+      submit.focus();
+    }
+  });
+}
