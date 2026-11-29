@@ -399,7 +399,7 @@ function renderChrome() {
     for (const m of f.missing.slice(0, MISSING_SHOWN)) {
       problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${rich(m.text)}</button>`, 'gap'));
     }
-    if (f.missing.length > MISSING_SHOWN) problems.push(problem(esc(`${f.missing.length - MISSING_SHOWN} more sockets without a value`), 'gap'));
+    if (f.missing.length > MISSING_SHOWN) problems.push(problem(esc(`${f.missing.length - MISSING_SHOWN} more sockets to wire`), 'gap'));
     problems.push(...Object.values(f.nodeErrors).map((text) => problem(esc(text))));
     for (const [id, text] of Object.entries(f.wireErrors)) {
       // The Match already reports its missing scrutinee; keep the wire marked on the board.

@@ -73,7 +73,6 @@ svg .stagemark { fill:none; stroke:#e9e4d0; stroke-width:1.8; stroke-linecap:rou
 svg .stagecut { fill:none; stroke:var(--edge); stroke-width:2; stroke-dasharray:4 3; pointer-events:none }
 svg .gate { fill:#3c473b; stroke:#a7b2a0; stroke-width:1.5; pointer-events:none }
 svg .gate.band { fill:#5a4a33; stroke:#d9b98c; stroke-width:2 }
-svg .gate.blueprint { fill:#493b59; stroke:#c4b7e4 }
 svg .gate.capture { fill:#c9c3a6; stroke:#1a271f }
 svg .gate.seal { fill:#c4b7e4; stroke:#1a271f }
 

@@ -141,10 +141,7 @@ const drawers = {
     if (it.role === 'dispatch' || it.role === 'collect') return `<circle class="via ring" cx="${it.x}" cy="${it.y}" r="6" data-gate="${esc(it.role)}"/>`;
     // A blueprinted package's own output ends in a terminator inside the casing.
     if (it.role === 'seal') return rect({ x: it.x - 7, y: it.y - 2, w: 14, h: 4 }, { class: 'terminator', 'data-gate': 'seal' });
-    // The blueprint's value leaves through an edge connector in its casing.
-    let s = rect({ x: it.x - 10, y: it.y - 7, w: 20, h: 14 }, { class: 'sidepad', rx: 2, 'data-gate': it.role });
-    for (const dx of [-6, -2, 2, 6]) s += rect({ x: it.x + dx - 1.4, y: it.y - 6, w: 2.8, h: 12 }, { class: 'contact' });
-    return s;
+    return '';
   },
   // A trace that continues on a hidden level above: a stub to a via,
   // with a chevron per level above it.
