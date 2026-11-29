@@ -76,7 +76,7 @@ test('Problems starts with ordinary wiring and defers inferable inputs', () => {
   assert.equal(result.sockets[congr.id]['arg:2'].label, 'add 0 k');
   assert.deepEqual(['arg:0', 'arg:1'].map((p) => [result.sockets.lone[p].label, result.sockets.lone[p].missing]),
     [['Type', true], ['?', true]]);
-  assert.deepEqual(result.errors, ['congrArg (floor): wire its `add 0 k = k` socket']);
+  assert.deepEqual(result.errors, ['congrArg (floor): wire input 2 (`add 0 k = k`)']);
   assert.deepEqual(result.missing.map((m) => [m.node, m.port, m.level]), [[congr.id, 'arg:5', 0]]);
   assert.equal(result.status, 'unfinished');
   assert.equal(result.definition, undefined);
@@ -89,7 +89,7 @@ test('Problems starts with ordinary wiring and defers inferable inputs', () => {
 
   floor.wires.push(proof);
   const next = analyzeWorkspace(ws).floors[1];
-  assert.deepEqual(next.missing, [{ node: 'lone', port: 'arg:1', level: 1, text: 'Eq.refl (level 1): wire its socket' }]);
+  assert.deepEqual(next.missing, [{ node: 'lone', port: 'arg:1', level: 1, text: 'Eq.refl (level 1): wire input 1' }]);
   assert.equal(next.status, 'unfinished');
   assert.equal(next.definition, undefined);
 });
@@ -101,7 +101,7 @@ test('a missing statement is not replaced by a guessed declaration', () => {
   floor.wires = floor.wires.filter((w) => w.to.node !== root.id || w.to.port !== 'resultType');
   const { status, lean, missing } = analyzeWorkspace(ws).floors[0];
   assert.equal(status, 'unfinished');
-  assert.ok(missing.some((m) => m.node === root.id && m.port === 'resultType' && m.text.endsWith('wire its type socket')));
+  assert.ok(missing.some((m) => m.node === root.id && m.port === 'resultType' && m.text.endsWith('wire result type socket')));
   assert.equal(lean, undefined);
 });
 
@@ -143,7 +143,8 @@ test('a wire leaving its zone is rejected', () => {
   const root = kind(floor, 'floor');
   const result = floor.wires.find((w) => w.to.node === root.id && w.to.port === 'result');
   result.from = { node: succArm.id, port: `dock:${succArm.docks[0].id}` };
-  assert.match(analyzeWorkspace(ws).floors[0].wireErrors[result.id], /not out of one/);
+  assert.equal(analyzeWorkspace(ws).floors[0].wireErrors[result.id],
+    `${succArm.docks[0].name} in the Nat.succ arm is not visible in the floor.`);
 });
 
 test('a blueprinted block abstracts its capped inputs, and a wire into a cap is a fault', () => {

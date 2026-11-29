@@ -88,6 +88,52 @@ function blockName(node, port) {
   return node.name ?? { self: 'Self', built: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort', arrow: '→' }[node.kind] ?? node.kind;
 }
 
+function socketName(node, port) {
+  const [kind, id] = port.split(':');
+  if (kind === 'arg') {
+    if (node.kind === 'arrow') return id === '0' ? 'domain socket' : 'codomain socket';
+    const skip = node.kind === 'const' ? implicitArguments.get(node.name)?.skip ?? 0 : 0;
+    return Number(id) < skip ? `implicit input ${Number(id) + 1}` : `input ${Number(id) - skip + 1}`;
+  }
+  if (kind === 'type' || kind === 'gap') {
+    const dock = node.docks.find((d) => d.id === id);
+    const name = dock?.name || `input ${node.docks.indexOf(dock) + 1}`;
+    return kind === 'type' ? `type socket for ${name}` : `value socket for ${name}`;
+  }
+  if (kind === 'index') return `index socket ${Number(id) + 1}`;
+  return { fn: 'function socket', scrutinee: 'top socket', motive: 'motive socket',
+    result: 'result socket', resultType: 'result type socket' }[port] ?? port;
+}
+
+function zoneName(zone) {
+  if (!zone || zone.kind === 'floor') return 'the floor';
+  if (zone.kind === 'arm') return `the ${zone.ctor} arm`;
+  const inputs = zone.docks?.map((d) => d.name).filter(Boolean).join(', ');
+  return `the ${blockName(zone)}${inputs ? ` (${inputs})` : ''}`;
+}
+
+function scopeError(floor, nodes, wire, from, source, destination) {
+  const target = zoneName(nodes.get(destination));
+  const dock = wire.from.port.startsWith('dock:');
+  const name = dock ? from.docks.find((d) => `dock:${d.id}` === wire.from.port)?.name ?? 'This input' : blockName(from, wire.from.port);
+  // Only suggest moving an ordinary block if its other wires can stay in scope.
+  const movable = !dock && !from.locked && !isZone(from) && from.kind !== 'match' && !nodes.get(destination)?.locked &&
+    floor.wires.every((other) => {
+      if (other.to.node === from.id) {
+        const upstream = nodes.get(other.from.node);
+        return upstream && withinScope(nodes, destination, outletScope(upstream, other.from.port));
+      }
+      if (other.from.node === from.id) {
+        const downstream = nodes.get(other.to.node);
+        return downstream && withinScope(nodes, socketScope(downstream, other.to.port), destination);
+      }
+      return true;
+    });
+  const origin = zoneName(nodes.get(source));
+  return movable ? `Move ${name} from ${origin} to ${target}.`
+    : `${name} in ${origin} is not visible in ${target}.`;
+}
+
 class Abort extends Error {}
 
 class UnwiredScrutinee extends Error {
@@ -258,8 +304,11 @@ function analyzeFloor(core, floor) {
       entry.wire = w;
       const from = nodes.get(w.from.node);
       if (!from) { result.wireErrors[w.id] = 'Source block is gone'; return missing(); }
-      if (!withinScope(nodes, socketScope(node, port), outletScope(from, w.from.port))) {
-        result.wireErrors[w.id] = 'A wire can go into a zone but not out of one: move this block into the zone the wire comes from';
+      const source = outletScope(from, w.from.port);
+      const destination = socketScope(node, port);
+      if (!withinScope(nodes, destination, source)) {
+        result.wireErrors[w.id] = scopeError(floor, nodes, w, from, source, destination);
+        entry.scopeFault = true;
         return missing();
       }
       let v;
@@ -632,7 +681,7 @@ function analyzeFloor(core, floor) {
 
   // Keep all gaps for checker and export decisions, even those omitted from Problems.
   const gaps = [];
-  for (const { nodeId, port, spec, record, hole: h, wire, value, capped, gap } of entries) {
+  for (const { nodeId, port, spec, record, hole: h, wire, value, capped, gap, scopeFault } of entries) {
     const node = nodes.get(nodeId);
     // A socket that takes anything still shows the type solving found for it.
     const type = spec.label ? zonk(spec.label) : gap && !hasHole(zonk(gap.type)) ? zonk(gap.type) : null;
@@ -654,7 +703,7 @@ function analyzeFloor(core, floor) {
     if (h && !value) {
       if (hasHole(h)) {
         record.missing = true;
-        gaps.push({ nodeId, port, record, inferable: true, anyType: type?.tag === 'sortAny' });
+        gaps.push({ nodeId, port, record, inferable: true, scopeFault });
       } else {
         // The socket shows the value the checker filled in.
         record.forced = true;
@@ -663,7 +712,7 @@ function analyzeFloor(core, floor) {
         result.automation[nodeId] = (result.automation[nodeId] ?? 0) + 1;
       }
     }
-    if (record.missing && !h) gaps.push({ nodeId, port, record, anyType: type?.tag === 'sortAny' });
+    if (record.missing && !h) gaps.push({ nodeId, port, record, scopeFault });
   }
   for (const { id, port, value } of outlets) {
     (result.outlets[id] ??= {})[port] = {
@@ -721,13 +770,14 @@ function analyzeFloor(core, floor) {
     outputWired(node.match);
   const steps = [[], [], []];
   for (const gap of gaps) {
-    const { nodeId, port, record, inferable } = gap;
+    const { nodeId, port, record, inferable, scopeFault } = gap;
+    if (scopeFault) continue;
     const plumbing = record.implicit || port.startsWith('type:') ||
       (nodes.get(nodeId).kind === 'match' && (port === 'motive' || port.startsWith('index:')));
     const dependent = Object.values(result.deps[nodeId] ?? {}).some((on) => on.includes(port));
     steps[waiting(nodes.get(nodeId), port) ? 2 : !inferable ? 0 : plumbing ? 2 : dependent ? 1 : 0].push(gap);
   }
-  for (const { nodeId, port, record, anyType } of steps.find((step) => step.length) ?? []) {
+  for (const { nodeId, port, record } of steps.find((step) => step.length) ?? []) {
     const node = nodes.get(nodeId);
     const level = record.level ?? 0;
     if (node.kind === 'arm' && port === 'result' && pendingMatches.has(node.match)) {
@@ -742,9 +792,8 @@ function analyzeFloor(core, floor) {
       continue;
     }
     const where = `${blockName(node, port)} (${level ? `level ${level}` : 'floor'})`;
-    const type = anyType ? 'type ' : record.label && record.label !== '?' ? `\`${record.label}\` `
-      : port === 'result' && node.kind !== 'floor' ? 'result ' : '';
-    const text = `${where}: wire its ${type}socket`;
+    const type = record.label && record.label !== '?' && record.label !== 'type' ? ` (\`${record.label}\`)` : '';
+    const text = `${where}: wire ${socketName(node, port)}${type}`;
     result.missing.push({ node: nodeId, port, level, text });
     result.errors.push(text);
   }
