@@ -6,7 +6,7 @@
     {
       "id": "deliver",
       "title": "Delivery",
-      "intro": "Each input along the top carries a proof of the proposition on its tag, and the output at the bottom asks for a proof of `p`. Drag from an input to lay a pipe.",
+      "intro": "The output asks for `p`, so only an input tagged `p` can supply it. Drag from that input to lay a pipe to the output.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -120,8 +120,8 @@
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | And.intro hp hq => And.intro hq hp",
-      "outro": "In Lean this is pattern matching: `match h with | And.intro hp hq => And.intro hq hp`. One Match gives you both halves at once, without `And.left` or `And.right`."
+      "solution": "match h with\n  | And.intro k j => And.intro j k",
+      "outro": "In Lean, the pattern `And.intro k j` names the arm's two inputs in order. `match h with | And.intro k j => And.intro j k` puts them back together in reverse order."
     },
     {
       "id": "cases",
@@ -130,8 +130,8 @@
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | Or.inl hp => hpr hp\n  | Or.inr hq => hqr hq",
-      "outro": "Whichever case holds, its arm delivers `r`, and Match collects it: `match h with | Or.inl hp => hpr hp | Or.inr hq => hqr hq`."
+      "solution": "match h with\n  | Or.inl k => hpr k\n  | Or.inr j => hqr j",
+      "outro": "Whichever case holds, its arm delivers `r`, and Match collects it: `match h with | Or.inl k => hpr k | Or.inr j => hqr j`."
     },
     {
       "id": "match_nested",
@@ -141,7 +141,7 @@
       "statement": "(p q r : Prop) (h : p ∧ (q ∧ r)) : (p ∧ q) ∧ r",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match h with\n  | And.intro hp hqr =>\n    match hqr with\n    | And.intro hq hr => And.intro (And.intro hp hq) hr",
-      "outro": "Lean nests the second `match` inside the first arm, and its arm can use `hp` from the outer one."
+      "outro": "Lean nests the second `match` inside the first arm. The inner arm can still use the proof of `p` from the outer arm."
     },
     {
       "id": "explosion",

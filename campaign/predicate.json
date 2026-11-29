@@ -27,12 +27,13 @@
     {
       "id": "generalize",
       "title": "Any value",
-      "intro": "A `∀` in the output is proved by a function that works for any value: a blueprinted λ zone whose input carries a value.",
+      "intro": "A `∀` in the output needs a function that works for any value. The blueprinted λ zone supplies that value on level 1; wire it into the Build of `h`.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "noInfer": ["Build 0"],
       "solution": "fun x => And.right (h x)",
-      "outro": "Because `∀` and `→` are both functions in Lean, introducing `x` uses the same `fun`: `fun x => And.right (h x)`."
+      "outro": "Lean names the zone's value `x` in `fun x => And.right (h x)`. The value wire is the `x` passed to `h`."
     },
     {
       "id": "forall_and",
@@ -114,8 +115,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | Exists.intro w hw => Exists.intro w (And.left hw)",
-      "outro": "In Lean, `match h with | Exists.intro w hw => …` names the witness `w` and its proof `hw` directly."
+      "solution": "match h with\n  | Exists.intro w k => Exists.intro w (And.left k)",
+      "outro": "In Lean, `match h with | Exists.intro w k => …` names the witness `w` and its proof `k` directly."
     },
     {
       "id": "match_exists_build",
@@ -124,8 +125,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (he : ∃ x, P x) (h : ∀ x, P x → Q) : Q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "match he with\n  | Exists.intro w hw => h w hw",
-      "outro": "Floor inputs like `h` can reach into an arm, while the arm's own inputs stay inside it: `match he with | Exists.intro w hw => h w hw`."
+      "solution": "match he with\n  | Exists.intro w k => h w k",
+      "outro": "In `match he with | Exists.intro w k => h w k`, the floor input `h` is applied to the arm's witness `w` and proof `k`."
     },
     {
       "id": "not_exists",

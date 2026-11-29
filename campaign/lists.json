@@ -20,8 +20,8 @@
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ t => Nat.succ (length α t)",
-      "outro": "Because the floor takes a type input `α`, `length` works on lists of any type; in Lean the recursive call passes `α` along as `length α t`."
+      "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)",
+      "outro": "The recursive call `length α j` takes the tail `j` and passes along the element type `α`. That is why the same definition works on lists of any type."
     },
     {
       "id": "length_nums",
@@ -61,8 +61,8 @@
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_nil α t)",
-      "outro": "Blueprint abstracts only the sockets still left open, so wiring the head first builds `fun r => List.cons h r`."
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
+      "outro": "With the head `k` wired in, Blueprint leaves only the tail open: `fun r => List.cons k r`."
     },
     {
       "id": "plus",
@@ -121,8 +121,8 @@
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons (f h) r) (map_append α β f t ys)",
-      "outro": "In Lean, `fun r => List.cons (f h) r` puts the mapped head `f h` onto `r`."
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (f k) r) (map_append α β f j ys)",
+      "outro": "In Lean, `fun r => List.cons (f k) r` puts the mapped head `f k` onto `r`."
     },
     {
       "id": "map_map",
@@ -131,8 +131,8 @@
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons (g (f h)) r) (map_map α β γ f g t)",
-      "outro": "When the right-hand side steps on `List.cons`, it applies `fun x => g (f x)` to the head `h`, reducing straight to `g (f h)`."
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (g (f k)) r) (map_map α β γ f g j)",
+      "outro": "When the right-hand side steps on `List.cons`, it applies `fun x => g (f x)` to the head `k`, reducing straight to `g (f k)`."
     },
     {
       "id": "reverse",
@@ -141,8 +141,8 @@
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => append α (reverse α t) (List.cons h List.nil)",
-      "outro": "In Lean, attaching the head `h` after the reversed tail `t` reads `append α (reverse α t) (List.cons h List.nil)`."
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
+      "outro": "In Lean, attaching the head `k` after the reversed tail `j` reads `append α (reverse α j) (List.cons k List.nil)`."
     },
     {
       "id": "reverse_append",
