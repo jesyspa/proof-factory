@@ -4,6 +4,7 @@ import test from 'node:test';
 import { printInductive } from '../core/lean.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
+import { importFloor } from './import.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { buildScene } from './scene.mjs';
@@ -13,6 +14,64 @@ const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, im
 const chapters = load('campaign.json').chapters.map((file) => new Chapter(load(file)));
 const { Implication: implication, Propositional: propositional, Predicate: predicate, Naturals: naturals, Lists: lists, Data: data } =
   Object.fromEntries(chapters.map((c) => [c.chapter.id, c]));
+
+// Start from the reference's blocks and proof wires (implicit inputs in the
+// source are already unwired). Apply wired functions using the same Build
+// operation as the editor, including λ zones the importer applies in place.
+function rebuildWithBuilds(chapter, i, split) {
+  const floor = importFloor(chapter.defs[i], { arity: chapter.arity, locked: true });
+  const workspace = chapter.workspace(i, { saved: floor });
+  const reference = analyzeWorkspace(workspace).floors.at(-1);
+  function wire(from, to) {
+    const w = model.addWire(floor, from, to);
+    assert.equal(typeof w, 'object', String(w));
+  }
+  for (const n of [...floor.nodes].reverse()) {
+    if (n.locked || !['built', 'lambda', 'const', 'self'].includes(n.kind)) continue;
+    const into = new Map(floor.wires.filter((w) => w.to.node === n.id).map((w) => [w.to.port, w]));
+    const from = n.kind === 'built' ? into.get('fn').from : { node: n.id, port: 'out' };
+    let args;
+    if (n.kind === 'lambda') {
+      args = n.docks.map((d) => into.get(`gap:${d.id}`)).filter(Boolean);
+    } else if (n.kind === 'built') {
+      args = Array.from({ length: reference.applications[n.id].count }, (_, j) => into.get(`arg:${j}`));
+    } else {
+      const { allows, noInfer = [] } = chapter.chapter.levels[i];
+      if (!split || !allows.blueprint || !allows.build || n.blueprint || (n.kind !== 'self' && reference.roles[n.id] !== 'ctor')) continue;
+      const ports = Object.entries(reference.sockets[n.id] ?? {}).filter(([p, rec]) => p.startsWith('arg:') && !rec.implicit);
+      const last = ports.at(-1)?.[0];
+      if (!into.has(last) || noInfer.includes(`${n.name ?? 'Self'} ${last.slice(4)}`)) continue;
+      args = [into.get(last)];
+    }
+    if (!args.length) continue;
+    const consumers = floor.wires.filter((w) => w.from.node === n.id && w.from.port === 'out');
+    if (n.kind === 'built') {
+      assert.equal(model.deleteNode(floor, n.id), undefined);
+    } else {
+      for (const w of args) assert.equal(model.deleteWire(floor, w.id), undefined);
+      for (const w of consumers) assert.equal(model.deleteWire(floor, w.id), undefined);
+      if (n.blueprint) model.toggleBlueprint(floor, n.id);
+      const capped = n.kind === 'lambda' ? undefined : { [args[0].to.port]: {} };
+      assert.ok(model.toggleBlueprint(floor, n.id, capped));
+    }
+    let fn = from;
+    for (let j = 0; j < args.length;) {
+      const b = model.build(floor, fn.node, fn.port, n.x, n.y, n.level, n.zone);
+      assert.equal(typeof b, 'object', String(b));
+      const count = split ? 1 : args.length;
+      // The reference needs exactly this many applications, even if its
+      // result is itself a function.
+      b.applyCount = count;
+      for (let k = 0; k < count; k++) {
+        if (args[j + k]) wire(args[j + k].from, { node: b.id, port: `arg:${k}` });
+      }
+      j += count;
+      fn = { node: b.id, port: 'out' };
+    }
+    for (const w of consumers) wire(fn, w.to);
+  }
+  return workspace;
+}
 
 for (const chapter of chapters) {
   const { id, levels } = chapter.chapter;
@@ -24,6 +83,18 @@ for (const chapter of chapters) {
         assert.deepEqual([...f.errors, ...Object.values(f.nodeErrors), ...Object.values(f.wireErrors)], [], `${level.id}: floor ${f.name}`);
       }
       assert.ok(chapter.solved(i, analysis), level.id);
+    });
+  });
+
+  test(`${id}: every solution solves when rebuilt with wired Builds`, () => {
+    levels.forEach((level, i) => {
+      for (const split of [false, true]) {
+        const analysis = analyzeWorkspace(rebuildWithBuilds(chapter, i, split));
+        const a = analysis.floors.at(-1);
+        const label = `${level.id}${split ? ' (one input per Build)' : ''}`;
+        assert.deepEqual([a.errors, a.nodeErrors, a.wireErrors], [[], {}, {}], label);
+        assert.ok(chapter.solved(i, analysis), label);
+      }
     });
   });
 

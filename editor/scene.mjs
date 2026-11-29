@@ -79,7 +79,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const wiredFrom = new Set(floor.wires.map((w) => `${w.from.node}|${w.from.port}`));
   const isSelected = (id) => selection?.node === id && !selection.dock && !selection.socket && !selection.outlet;
   const levelOf = (id) => A.levels[id] ?? nodes.get(id)?.level ?? 0;
-  const detailed = (id) => view.scale >= M.detailScale || view.open.has(id);
+  const detailed = (id) => view.open.has(id);
   // Below the theme's namedScale on screen, a block not opened is small: a
   // short label on its left, its flow as thin lines on its right.
   const S = M.small;
@@ -296,7 +296,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const w = Math.ceil(Math.max(faceW, probe.total, outW + 30, M.block.minW) / pitch) * pitch;
     // Keep an inferred result label from widening a closed block or its zone.
     const outLabel = cut(out?.label ?? '', Math.min(formulaWidth, reserveOut ? outW : w - M.port.gap));
-    // Zoomed in with a dependent result type, the outlet moves right of the label.
+    // With a dependent result type, the outlet moves right of the label.
     const outX = deps.out ? Math.floor((x + w - Math.max(outW, portW(outLabel)) / 2 - 8) / pitch) * pitch : lane(x + w / 2);
     const h = lanes.length ? M.block.openH + lanes.length * M.block.lane : M.block.h;
     const { xs, widths } = row(ports, reservedWidths, x, w);
@@ -486,6 +486,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     if (z === fixedFloor) return { w: playWidth, h: SIZES.floor.h };
     if (z.kind === 'arm') {
       const w = Math.max(z.w, ...armDocks(z, levelOf(z.id)).map((d) => d.x + d.w / 2 + M.zone.pad));
+      return { w, h: z.h };
+    }
+    if (z.kind === 'lambda' || z.kind === 'pi') {
+      const w = Math.max(z.w, ...dockLayout(z, levelOf(z.id)).map(({ d, w }) =>
+        lane(z.x + d.x) - z.x + w / 2 + M.zone.pad));
       return { w, h: z.h };
     }
     if (z.kind !== 'match') return z;
@@ -1002,7 +1007,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       emit(LAYER.port, L, { type: 'gate', role: 'seal', id: n.id, x: outX, y: n.y + h + 3 });
       outlet(n.id, 'out', bpX, outY, out, L, outLabel);
     } else outlet(n.id, 'out', outX, outY, out, L, outLabel);
-    // Zoomed in: each type that depends on inputs sits in a slot a level
+    // In detail, each type that depends on inputs sits in a slot a level
     // above its port, with internal wiring from the inputs it depends on.
     if (full) lanes.forEach((p, i) => {
       const isOut = p === 'out';
