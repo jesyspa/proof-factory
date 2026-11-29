@@ -36,7 +36,17 @@ HOST=127.0.0.1 PORT=8000 ORIGIN=https://playtest.example.org \
 
 Set `ORIGIN` to the public HTTPS origin and point a reverse proxy at the Node server; the server refuses to listen beyond localhost without `ORIGIN`. To listen on a Unix socket instead of `HOST` and `PORT`, set `SOCKET` to its absolute path; the server replaces a socket left by an earlier run and makes it group-readable and writable (mode 0660), so put it in a directory whose group is the proxy's. Set `TRUST_PROXY=1` behind the proxy so rate limits key on the client address the proxy appends to `X-Forwarded-For` (only in memory; never stored). Each client may send about 60 events at once, then one every 2 seconds, and 16 MiB per hour; all clients together 64 MiB at once, then 256 MiB per day. The server stops accepting events once `DATA_DIR` holds `MAX_STORAGE_MIB` (default 1024). Pages carry a Content-Security-Policy that blocks inline script. [deploy/playtest-hardening.conf](deploy/playtest-hardening.conf) is a systemd drop-in that sandboxes the unit. Allow request bodies up to 4 MiB and send playtesters to `/editor/`. For local testing, omit `ORIGIN` and open `http://localhost:8000/editor/`; tab capture requires HTTPS or localhost. Where supported, select the Proof Factory tab to capture it. If tab sharing is unavailable or declined, feedback uses an image of the board instead. Review and annotate the image before sending, or send text only if no image could be captured.
 
-Let playtesters know that the server logs campaign solves (floor, elapsed time and edits since opening the level), debounced floor diagnostics and JavaScript errors, linked by a random ID stored in the browser. Feedback includes the current floor and any captured image; contact is optional. Events go to `DATA_DIR/events.jsonl`, with submitted screenshots saved alongside as PNG files. Keep this directory private and decide when to delete the files. The app does not log IP addresses; review your proxy's access logs separately. Plain static hosting shows no feedback button and sends no playtest data.
+The editor's Privacy notice lists the recorded fields. Events go to `DATA_DIR/events.jsonl`, with submitted screenshots saved alongside as PNG files. Keep this directory private and decide when to delete the files. The app does not log IP addresses; review your proxy's access logs separately. Plain static hosting shows no feedback button and sends no playtest data.
+
+### Comparing playtests with Lean
+
+On a Linux analysis machine with `bwrap` (Bubblewrap), `prlimit`, unprivileged user namespaces, and the Lean toolchain listed below, run:
+
+```sh
+node compare-playtest-lean.mjs /path/to/events.jsonl
+```
+
+The script replays each saved To Lean program in isolation and prints disagreements with their log line and level. Records without a complete program are skipped, and Lean’s `sorry` warning counts as an error. A level can also reject a program for a game rule that Lean does not check, such as a function computing the wrong answer. The exit status is 0 for agreement, 1 for disagreements, or 2 if any replay could not be checked. Run the script offline from the public server; submitted Lean text is untrusted code.
 
 ## Tests
 

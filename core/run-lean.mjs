@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 
-const LEAN_TOOLCHAIN = 'leanprover/lean4:v4.33.0';
+export const LEAN_TOOLCHAIN = 'leanprover/lean4:v4.33.0';
 
 export const runLean = (source) =>
   spawnSync('lean', [`+${LEAN_TOOLCHAIN}`, '--stdin'], { input: source, encoding: 'utf8', maxBuffer: 1 << 26 });

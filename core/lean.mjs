@@ -168,11 +168,20 @@ export function printDraft(core, draft, options) {
   return printChecked(core, core.checkDraft(draft), options);
 }
 
+// A rejected but complete floor has no checked declaration in the core.
+export function printCandidate(core, candidate, options) {
+  let theorem = false;
+  try { theorem = core.whnf(core.infer(candidate.type)).level === 0; } catch (error) {
+    if (!(error instanceof CheckError)) throw error;
+  }
+  return printChecked(core, { ...candidate, theorem }, options);
+}
+
 // `arity`, when given, is how many leading λs print as parameters; the
 // rest stay a `fun` and the type keeps its arrows and ∀s as written.
-function printChecked(core, d, { keepParameterNames = false, arity = Infinity } = {}) {
+function printChecked(core, d, { keepParameterNames = false, arity = Infinity, explicitInputs = false } = {}) {
   const { name } = d;
-  const { fresh, extend, typeOf, printed, chain, render } = printer(core, name, [d.type, d.body]);
+  const { fresh, extend, typeOf, printed, chain, render } = printer(core, name, [d.type, d.body], explicitInputs);
   const keyword = d.theorem ? 'theorem' : 'def';
   let { body, type } = d;
   let scope = new Map();
@@ -206,7 +215,7 @@ function printChecked(core, d, { keepParameterNames = false, arity = Infinity } 
 
 // The rendering state for one declaration: `name` is what Self prints as,
 // and `terms` are scanned for names a binder must not shadow.
-function printer(core, name, terms) {
+function printer(core, name, terms, explicitInputs = false) {
   const implicit = { get: (n) => implicitInfo(core, n), has: (n) => Boolean(implicitInfo(core, n)) };
   const ownName = name.split('.').at(-1);
   const reserved = new Set([ownName, 'id']);
@@ -259,10 +268,9 @@ function printer(core, name, terms) {
     if (eta) return render(app(eta, ...args), scope, indent, min, expected);
     let fn, prefix = [], explicitArgs = args, argTypes = [];
     if (head.tag === 'const') {
-      // If an implicit input contains a gap, make the application explicit
-      // rather than asking Lean to infer it or dropping it in notation.
+      // Preserve gaps and conflicting wired values even in implicit inputs.
       const skipped = implicit.get(head.name)?.skip ?? 0;
-      if (args.slice(0, skipped).some((arg) => anyTerm(arg, (t) => t.tag === 'sorry'))) {
+      if (skipped && (explicitInputs || args.slice(0, skipped).some((arg) => anyTerm(arg, (t) => t.tag === 'sorry')))) {
         return at([`@${global(head.name)}`, ...args.map((arg) => show(arg, atom))].join(' '), call);
       }
       // `=` takes its type from a side, so one side must determine it.
@@ -393,6 +401,7 @@ function printer(core, name, terms) {
       case 'sort': return at(['Prop', 'Type', 'Type 1'][term.level], term.level === 2 ? call : atom);
       case 'sorry': return `(sorry : ${render(term.type, scope, indent)})`;
       case 'var':
+        if (!scope.has(term)) throw new Error('Cannot print an unbound variable');
         printed.add(term);
         return scope.get(term);
       case 'const': case 'app': case 'self': return application(term, scope, indent, min, expected);
@@ -441,7 +450,7 @@ function printer(core, name, terms) {
         const constantMotive = expected && !indices.length && scrutinee.tag !== 'var' &&
           core.convertible(expected, applyMotive(term.motive, vs)) && !mentionsScrutinee(expected) &&
           ![...scope.keys()].some((v) => mentionsScrutinee(typeOf.get(v)));
-        const inferMotive = localMotive || constantMotive;
+        const inferMotive = !explicitInputs && (localMotive || constantMotive);
         const annotation = inferMotive ? '' : `(motive := ${motive(term.motive, discriminants.length, scope, indent)}) `;
         // Lean 4.33 replaces a variable discriminant in an explicit motive too,
         // and its structural recursion then builds an ill-typed term (a kernel

@@ -74,6 +74,7 @@ try {
   const currentFloor = await page.evaluate(() => window.proofFactory.workspace.floors.at(-1));
   assert.deepEqual(diagnostic.floor, currentFloor, 'Report the latest floor from an edit burst');
   assert.ok(diagnostic.errors.length > 0);
+  assert.equal(diagnostic.lean, undefined);
   assert.equal(diagnostic.floor.wires.filter((wire) => !wire.locked).length, 0);
   const { block, result } = await page.evaluate(() => {
     const floor = window.proofFactory.workspace.floors.at(-1);
@@ -85,6 +86,8 @@ try {
   await page.locator(`[data-in="${result}"]`).click();
   const solution = await report(await solved);
   assert.equal(solution.edits, 3);
+  assert.equal(solution.lean, await page.locator('#lean code').textContent());
+  assert.match(solution.lean, /theorem trivial_truth/);
   assert.ok(solution.elapsedMs > 0);
   assert.ok(solution.floor.wires.some((wire) => !wire.locked));
   assert.deepEqual(solution.level, { chapterId: 'Propositional', levelId: 'trivial_truth' });
@@ -174,6 +177,22 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem('proof-factory-playtest-id')), solution.browserId);
   await page.locator('#dialog-buttons button').first().click();
   await page.selectOption('#theme', 'workshop');
+  await page.locator('#level-list').click();
+  await page.locator('[data-level="1/1"]').click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  const { root, hp } = await page.evaluate(() => {
+    const floor = window.proofFactory.workspace.floors.at(-1);
+    const node = floor.nodes.find((n) => n.kind === 'floor');
+    return { root: node.id, hp: node.docks.find((d) => d.name === 'hp').id };
+  });
+  const rejected = posted('floor-error');
+  await page.locator(`[data-out="${root}|dock:${hp}"]`).click();
+  await page.locator(`[data-in="${root}|result"]`).click();
+  const failed = await report(await rejected);
+  assert.equal(failed.lean, await page.locator('#lean code').textContent());
+  assert.match(failed.lean, /theorem both .* :=\n  hp/);
+  const failedRecord = JSON.parse((await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').at(-1));
+  assert.equal(failedRecord.lean, failed.lean);
   await page.locator('#level-free').click();
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/sandbox.png` });
 } finally {
