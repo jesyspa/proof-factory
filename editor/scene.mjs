@@ -8,11 +8,17 @@
 // zoomed in, or when it is opened on its own. A zone or Match is drawn at
 // least as large as the player made it, and larger when its contents need it,
 // so an opened block stays inside its arm. Sizes come from the theme's metrics.
-import { SIZES, abstracted, depth, isZone, nodeMap, outletScope, portOrder, socketScope, typedDocks, zonesBetween } from './model.mjs';
+// Wires are routed in corridors (route.mjs) on a grid of lanes M.lane apart;
+// ports sit on that grid. options.previous, the routes of an earlier scene,
+// keeps every net whose ends have not moved as it was, so dragging a block
+// reroutes only its own wires; options.dragging names the block being
+// dragged, which gives way to the others (see spread).
+import { SIZES, abstracted, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
+import { routeNets } from './route.mjs';
 
 const LAYER = { zone: 0, route: 1, wire: 2, block: 3, port: 4, mark: 5 };
 
-export function buildScene(floor, analysis, view, selection, M) {
+export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const A = analysis;
   const nodes = nodeMap(floor);
   const maxLevel = Math.max(A.maxLevel ?? 1, view.focus);
@@ -37,6 +43,9 @@ export function buildScene(floor, analysis, view, selection, M) {
     items.push({ ...(raw ? item : shift(item, offset(level))), layer, level, vis });
   }
 
+  const pitch = M.lane ?? 12;
+  // A port's centre on the lane grid.
+  const lane = (v) => Math.round(v / pitch) * pitch;
   const portW = (label) => Math.max(M.port.min, M.textW(label) + M.port.pad);
   const wireInto = new Map(floor.wires.map((w) => [`${w.to.node}|${w.to.port}`, w]));
   const isSelected = (id) => selection?.node === id && !selection.dock && !selection.socket;
@@ -54,7 +63,7 @@ export function buildScene(floor, analysis, view, selection, M) {
     const key = `${nodeId}|${port}`;
     const h = M.port.h;
     // A socket on a side edge takes its wire from that side.
-    const end = opts.edge ? { x: x + (opts.edge === 'left' ? -h : h) / 2, y, dir: 'h', side: opts.edge } : { x, y: y - h / 2 };
+    const end = opts.edge ? { x: x + (opts.edge === 'left' ? -h : h) / 2, y, edge: opts.edge } : { x, y: y - h / 2 };
     ports.set(key, { ...at(end, level), level });
     const wire = wireInto.get(key);
     const kind = (wire && A.wireKinds[wire.id]) || rec.kind || 'belt';
@@ -115,15 +124,19 @@ export function buildScene(floor, analysis, view, selection, M) {
       const label = show(p) ? recs[p].label : labelFor(recs[p], false);
       return show(p) || label ? portW(label) : M.port.nub + 6;
     });
-    const total = widths.reduce((a, b) => a + b + M.port.gap, M.port.gap);
-    const xs = new Map();
-    let x = x0 + (width - total) / 2 + M.port.gap;
-    ports.forEach((p, i) => { xs.set(p, x + widths[i] / 2); x += widths[i] + M.port.gap; });
+    // Centres a whole number of lanes apart, the first on the grid.
+    const cs = [];
+    widths.forEach((w, i) => cs.push(i ? Math.ceil((cs[i - 1] + widths[i - 1] / 2 + M.port.gap + w / 2) / pitch) * pitch : 0));
+    const span = ports.length ? cs.at(-1) + widths[0] / 2 + widths.at(-1) / 2 : 0;
+    const total = span + 2 * M.port.gap;
+    const first = lane(x0 + (width - span) / 2 + (widths[0] ?? 0) / 2);
+    const xs = new Map(ports.map((p, i) => [p, first + cs[i]]));
     return { xs, widths: new Map(ports.map((p, i) => [p, widths[i]])), total };
   }
 
   // A block's size and the place of each of its parts.
   function blockLayout(n) {
+    const x = lane(n.x);
     const full = detailed(n.id);
     const recs = A.sockets[n.id] ?? {};
     const ports = Object.keys(recs).filter((p) => shown(n.id, p, full) && !(n.kind === 'built' && p === 'fn')).sort(portOrder);
@@ -136,23 +149,26 @@ export function buildScene(floor, analysis, view, selection, M) {
     const labelW = label ? M.textW(label, M.block.labelSize) + 28 : 0;
     const probe = row(n.id, ports, () => full, 0, 0);
     const outW = portW(outLabel);
-    const w = Math.max(labelW + (deps.out ? outW + 12 : 0), probe.total, outW + 30, M.block.minW);
+    const w = Math.ceil(Math.max(labelW + (deps.out ? outW + 12 : 0), probe.total, outW + 30, M.block.minW) / pitch) * pitch;
     // Zoomed in with a dependent result type, the outlet moves right of the label.
-    const outX = deps.out ? n.x + w - outW / 2 - 8 : n.x + w / 2;
+    const outX = deps.out ? Math.floor((x + w - outW / 2 - 8) / pitch) * pitch : lane(x + w / 2);
     const h = lanes.length ? M.block.openH + lanes.length * M.block.lane : M.block.h;
-    const { xs, widths } = row(n.id, ports, () => full, n.x, w);
-    const r = { x: n.x, y: n.y, w, h };
+    const { xs, widths } = row(n.id, ports, () => full, x, w);
+    const r = { x, y: n.y, w, h };
     let bp = null;
     if (n.blueprint) {
       const B = M.bpBlock;
-      const box = { x: n.x - B.side, y: n.y - B.top, w: w + 2 * B.side, h: h + B.top + B.bottom };
+      const box = { x: x - B.side, y: n.y - B.top, w: w + 2 * B.side, h: h + B.top + B.bottom };
       const gaps = ports.filter((p) => !abstracted(n, p)).map((p) => [xs.get(p) - widths.get(p) / 2 - 3, xs.get(p) + widths.get(p) / 2 + 3]);
       bp = { box, gaps };
     }
     const outY = bp ? bp.box.y + bp.box.h : n.y + h;
     return { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, w, h, xs, widths, r, bp, box: bp?.box ?? r };
   }
-  const layouts = new Map(floor.nodes.filter((n) => !isZone(n) && n.kind !== 'match').map((n) => [n.id, blockLayout(n)]));
+
+  const layouts = new Map();
+  const shifts = new Map();
+  const placed = new Map();
 
   function dockLayout(n, level) {
     return (n.docks ?? []).map((d) => {
@@ -207,7 +223,53 @@ export function buildScene(floor, analysis, view, selection, M) {
     }
     return { w, h };
   }
-  for (const z of containers) fitted.set(z.id, fitContents(z, z));
+
+  // Blocks keep free lanes for wires: below their zone's header, and between
+  // neighbours in the same zone, blocks or zones. A block placed closer is
+  // drawn pushed down or right, whichever is less; the block being dragged
+  // gives way to the others. Each zone's blocks are placed before the zone
+  // is fitted around them, and after the zones inside it are fitted.
+  // scene.shifts holds each push, for the interface to keep on drop.
+  const gap = { x: 3 * pitch, y: 5 * pitch };
+  const inside = (p, r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
+  function spread(zid) {
+    const z = zid == null ? null : nodes.get(zid);
+    const zones = floor.nodes.filter((n) => (parent(n.id) ?? null) === zid && (isZone(n) || n.kind === 'match') && n.kind !== 'arm').map((n) => footprint(n));
+    const blocks = floor.nodes.filter((n) => (parent(n.id) ?? null) === zid && !isZone(n) && n.kind !== 'match')
+      .sort((a, b) => (a.id === options.dragging) - (b.id === options.dragging) || a.y - b.y || a.x - b.x);
+    const placedBoxes = [];
+    for (const n of blocks) {
+      const L = blockLayout(n);
+      let x = n.x, y = n.y;
+      // Build's slot on the left takes its wire from the left.
+      const room = n.kind === 'built' ? pitch : 0;
+      const boxAt = () => ({ x: L.box.x + lane(x) - lane(n.x) - room, y: L.box.y + y - n.y, w: L.box.w + room, h: L.box.h });
+      // A block over a zone it is not in is on its way in: that zone does not push it.
+      const b0 = boxAt();
+      const done = [...zones.filter((r) => !inside({ x: b0.x + b0.w / 2, y: b0.y + Math.min(b0.h / 2, 20) }, r)), ...placedBoxes];
+      if (z) {
+        const top = z.y + M.zone.header + 3 * pitch;
+        if (boxAt().y < top) y += top - boxAt().y;
+      }
+      for (let guard = 0; guard < 50; guard++) {
+        const b = boxAt();
+        const hit = done.find((o) => b.x < o.x + o.w + gap.x && o.x < b.x + b.w + gap.x && b.y < o.y + o.h + gap.y && o.y < b.y + b.h + gap.y);
+        if (!hit) break;
+        const right = hit.x + hit.w + gap.x - b.x, down = hit.y + hit.h + gap.y - b.y;
+        if (right <= down) x += right; else y += down;
+      }
+      placedBoxes.push(boxAt());
+      const at = x === n.x && y === n.y ? n : { ...n, x, y };
+      if (at !== n) shifts.set(n.id, { dx: lane(x) - lane(n.x), dy: y - n.y });
+      placed.set(n.id, at);
+      layouts.set(n.id, at === n ? L : blockLayout(at));
+    }
+  }
+  for (const z of containers) {
+    spread(z.id);
+    fitted.set(z.id, fitContents(z, z));
+  }
+  spread(null);
 
   function frames(n, level, item, upperRect = item.rect) {
     emit(LAYER.zone, level, item);
@@ -242,7 +304,7 @@ export function buildScene(floor, analysis, view, selection, M) {
     const gaps = [];
     const H = M.zone.header;
     for (const { d, out, level: dl, nw, tw, w, x = d.x } of docks) {
-      const cx = r.x + x;
+      const cx = lane(r.x + x);
       const cy = r.y + H / 2 + 6;
       const typeLabel = out.label || '?';
       const dr = { x: cx - w / 2, y: cy - M.dock.h / 2, w, h: M.dock.h };
@@ -274,7 +336,7 @@ export function buildScene(floor, analysis, view, selection, M) {
       frames(n, level, { type: 'zone', id: n.id, role, rect: r, outer, header: H, bottom: M.zone.bottom, title, gaps,
         selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: !compact }, upper);
     }
-    const rx = r.x + resultX;
+    const rx = lane(r.x + resultX);
     const ry = r.y + r.h - M.zone.result;
     // The result's type stays inside its zone: cut at the zone's edges.
     const room = M.port.beside ? r.x + r.w - rx - 10 : 2 * Math.min(rx - r.x, r.x + r.w - rx) - 12;
@@ -284,7 +346,7 @@ export function buildScene(floor, analysis, view, selection, M) {
     if (n.kind === 'floor') {
       // The result's type plugs into the result's side, past a label printed beside it.
       const reach = M.port.beside && resultLabel ? 7 + M.textW(resultLabel) + 4 : resultW / 2;
-      socket(n.id, 'resultType', (compact ? upper.x + n.resultX : rx) + reach + M.port.h / 2,
+      socket(n.id, 'resultType', (compact ? lane(upper.x + n.resultX) : rx) + reach + M.port.h / 2,
         upper.y + upper.h - M.zone.result, sockets.resultType, level, { label: '', w: 18, edge: 'right' });
     }
     if (n.kind === 'lambda' && !n.blueprint) {
@@ -294,7 +356,7 @@ export function buildScene(floor, analysis, view, selection, M) {
     }
     if (outer) {
       // The whole inner zone is the value; only the function leaves.
-      const ox = outer.x + outer.w / 2;
+      const ox = lane(outer.x + outer.w / 2);
       emit(LAYER.port, level, { type: 'gate', role: 'value', x: ox, y: outer.y + outer.h - M.outer.bottom / 2 - 2 });
       emit(LAYER.route, level, { type: 'route', points: [{ x: ox, y: outer.y + outer.h - M.outer.bottom / 2 - 2 }, { x: ox, y: outer.y + outer.h - M.port.h / 2 }] });
       outlet(n.id, 'out', ox, outer.y + outer.h, A.outlets[n.id]?.out, level);
@@ -314,7 +376,7 @@ export function buildScene(floor, analysis, view, selection, M) {
     const ax = r.x + r.w / 2;
     const { dx, top, cx, bottom } = flow;
     emit(LAYER.route, level, { type: 'route', points: [{ x: dx, y: top }, { x: dx, y: top + 8 }, { x: ax, y: top + 8 }, { x: ax, y: r.y }] });
-    const rx = r.x + a.resultX;
+    const rx = lane(r.x + a.resultX);
     emit(LAYER.route, level, { type: 'route', points: [{ x: rx, y: r.y + r.h - M.zone.result + M.port.h / 2 }, { x: rx, y: bottom - 8 },
       { x: cx, y: bottom - 8 }, { x: cx, y: bottom }] });
   }
@@ -331,7 +393,7 @@ export function buildScene(floor, analysis, view, selection, M) {
     const ports = Object.keys(recs).filter((p) => shown(m.id, p, full)).sort(portOrder);
     const { xs, widths } = row(m.id, ports, () => full, r.x, r.w);
     for (const p of ports) socket(m.id, p, xs.get(p), r.y, recs[p], level, { label: labelFor(recs[p], full), w: widths.get(p) });
-    const cx = r.x + r.w / 2;
+    const cx = lane(r.x + r.w / 2);
     const dx = xs.get('scrutinee') ?? cx;
     const top = r.y + M.match.top;
     const bottom = r.y + r.h - M.match.bottom;
@@ -351,7 +413,7 @@ export function buildScene(floor, analysis, view, selection, M) {
     const role = A.roles[n.id] ?? 'const';
     const { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, w, h, xs, widths, r, bp } = layouts.get(n.id);
     boxes.set(n.id, bp?.box ?? r);
-    const labelX = lanes.length ? n.x + labelW / 2 : n.x + w / 2;
+    const labelX = lanes.length ? r.x + labelW / 2 : r.x + w / 2;
     emit(LAYER.block, L, {
       type: 'block', id: n.id, role, rect: r, label, labelX, labelY: lanes.length ? n.y + h - 10 : n.y + h / 2 + 5,
       selected: isSelected(n.id), bp,
@@ -378,7 +440,7 @@ export function buildScene(floor, analysis, view, selection, M) {
         emit(LAYER.route, slotLevel, { type: 'internal', points: [{ x: xs.get(d), y: n.y + 8 }, { x: xs.get(d), y: laneY }, { x: sx, y: laneY }, { x: sx, y: sy + (isOut ? -8 : 8) }] });
       }
     });
-    if (A.nodeErrors[n.id]) emit(LAYER.mark, L, { type: 'error', x: n.x, y: outY + 30, text: A.nodeErrors[n.id] });
+    if (A.nodeErrors[n.id]) emit(LAYER.mark, L, { type: 'error', x: r.x, y: outY + 30, text: A.nodeErrors[n.id] });
   }
 
   const ordered = [...floor.nodes].sort((a, b) => depth(nodes, a) - depth(nodes, b));
@@ -387,71 +449,71 @@ export function buildScene(floor, analysis, view, selection, M) {
     else if (n.kind === 'arm') continue;
     else if (isZone(n)) zone(n);
   }
-  for (const n of ordered) if (!isZone(n) && n.kind !== 'match') block(n);
-  wires();
+  for (const n of ordered) if (!isZone(n) && n.kind !== 'match') block(placed.get(n.id));
+  const routes = wires();
 
+  // Every outlet's wires on a shown level form one net, routed as a tree:
+  // shared chains end at junctions, and each wire's own chain ends at its
+  // socket, with the chains back to its outlet as its hit path. A captured
+  // value enters each zone through a gate in its side wall.
   function wires() {
-    // Captured values enter a zone through a gate in its side wall, one gate
-    // per value and zone, and split only inside it.
-    const captures = new Map();
-    const gate = (zoneId, srcKey, src, level) => {
-      const list = captures.get(zoneId) ?? captures.set(zoneId, []).get(zoneId);
-      if (!list.includes(srcKey)) list.push(srcKey);
-      const box = boxes.get(zoneId);
-      const z = nodes.get(zoneId);
-      const side = src.x < at({ x: box.x + box.w / 2, y: 0 }, level).x ? 'left' : 'right';
-      const top = box.y + ((z.kind === 'lambda' && z.blueprint) || z.kind === 'pi' ? M.outer.top : 0) + M.zone.header;
-      return { ...at({ x: side === 'left' ? box.x : box.x + box.w, y: top + M.capture.first + list.indexOf(srcKey) * M.capture.step }, level), dir: 'h', side, key: `${zoneId}|${srcKey}` };
-    };
-    const bundles = new Map();
+    const nets = new Map();
     for (const w of floor.wires) {
       const srcKey = `${w.from.node}|${w.from.port}`;
-      const dstKey = `${w.to.node}|${w.to.port}`;
       const a = ports.get(srcKey);
-      const b = ports.get(dstKey);
-      const src = nodes.get(w.from.node);
-      const dst = nodes.get(w.to.node);
-      if (!a || !b || !src || !dst) continue;
+      const b = ports.get(`${w.to.node}|${w.to.port}`);
+      if (!a || !b || !nodes.has(w.from.node) || !nodes.has(w.to.node)) continue;
       const level = A.wireLevels[w.id] ?? a.level;
       const kind = A.wireKinds[w.id] ?? A.sockets[w.to.node]?.[w.to.port]?.kind ?? 'belt';
-      const err = A.wireErrors[w.id];
       if (visibility(level) === 'hidden') {
         // The wire runs on a level that is not shown; mark where it comes down.
         if (visibility(b.level) === 'vivid') emit(LAYER.wire, b.level, { type: 'drop', x: b.x, y: b.y, kind, title: `Wired from level ${level}` }, { raw: true });
         continue;
       }
-      // A zone's own header sockets (its dock types) take their wires from above, not through a side wall.
-      const path = (zonesBetween(nodes, socketScope(dst, w.to.port), outletScope(src, w.from.port)) ?? [])
-        .filter((z) => !(z === dst.id && w.to.port.startsWith('type:')));
-      const gates = path.map((z) => gate(z, srcKey, a, level));
-      const key = err ? w.id : `${srcKey}|${gates.at(-1)?.key ?? ''}|${kind}`;
-      const item = { w, a: { ...a, dir: 'v' }, gates, b: { dir: 'v', ...b }, level, kind, err };
-      (bundles.get(key) ?? bundles.set(key, []).get(key)).push(item);
+      const net = nets.get(srcKey) ?? nets.set(srcKey, { key: srcKey, kind, level, vis: visibility(level), src: { x: a.x, y: a.y }, from: w.from, targets: [] }).get(srcKey);
+      net.targets.push({ wire: w.id, b: { x: b.x, y: b.y, edge: b.edge }, to: w.to, kind, err: A.wireErrors[w.id] });
     }
-    for (const bundle of bundles.values()) {
-      const { a, gates, level, kind } = bundle[0];
-      const prefix = gates.length ? [a, ...gates] : [];
-      if (prefix.length) {
-        emit(LAYER.wire, level, { type: 'wire', points: prefix, kind }, { raw: true });
-        for (const g of gates) emit(LAYER.port, level, { type: 'gate', role: 'capture', x: g.x, y: g.y }, { raw: true });
-      }
-      const start = gates.at(-1) ?? a;
-      for (const group of clusters(bundle)) {
-        let shared = [];
-        let from = start;
-        if (group.length > 1) {
-          const split = junction(start, group);
-          shared = [start, { ...split, dir: 'v' }];
-          emit(LAYER.wire, level, { type: 'wire', points: shared, kind }, { raw: true });
-          emit(LAYER.wire, level, { type: 'junction', x: split.x, y: split.y, kind }, { raw: true });
-          from = { ...split, dir: 'v' };
+    const sigOf = (net) => JSON.stringify([net.level, net.vis, net.src, net.targets.map((t) => [t.wire, t.b])]);
+    const list = [...nets.values()];
+    for (const net of list) {
+      net.sig = sigOf(net);
+      const before = options.previous?.get(net.key);
+      if (before?.sig === net.sig) net.fixed = before;
+    }
+    const routed = route(list, { items, ports }, nodes, { pitch, expanded: view.expanded });
+    const routes = new Map();
+    for (const net of list) {
+      const r = routed.get(net.key);
+      routes.set(net.key, { ...r, sig: net.sig, nodes: [net.from.node, ...net.targets.map((t) => t.to.node)] });
+      const { level, kind } = net;
+      r.chains.forEach((c, i) => {
+        if (![...r.ends.values()].includes(i)) emit(LAYER.wire, level, { type: 'wire', net: net.key, points: c.points, kind }, { raw: true });
+      });
+      for (const j of r.junctions) emit(LAYER.wire, level, { type: 'junction', x: j.x, y: j.y, kind }, { raw: true });
+      for (const g of r.gates) emit(LAYER.port, level, { type: 'gate', role: 'capture', x: g.x, y: g.y }, { raw: true });
+      for (const t of net.targets) {
+        const c = r.ends.get(t.wire);
+        let points, hit = null;
+        if (c === undefined) {
+          // Unrouted, which can happen where several levels' frames pack one
+          // place: a plain right-angled wire.
+          const a = net.src, b = t.b, my = (a.y + b.y) / 2, bx = b.x + (b.edge ? (b.edge === 'left' ? -pitch : pitch) : 0);
+          points = [a, { x: a.x, y: my }, { x: bx, y: my }, { x: bx, y: b.y }, ...(b.edge ? [b] : [])];
+        } else {
+          points = r.chains[c].points;
+          const path = [];
+          for (let s = r.chains[c].start; s !== 'src';) {
+            const up = r.chains.find((ch) => ch.end === s);
+            if (!up) break;
+            path.unshift(...(path.length ? up.points.slice(0, -1) : up.points));
+            s = up.start;
+          }
+          if (path.length) hit = path;
         }
-        for (const { w, b, err } of group) {
-          emit(LAYER.wire, level, { type: 'wire', id: w.id, points: [from, b], hit: [...prefix, ...shared].length ? [...prefix, ...shared] : null, kind, err,
-            selected: selection?.wire === w.id }, { raw: true });
-        }
+        emit(LAYER.wire, level, { type: 'wire', id: t.wire, net: net.key, points, hit, kind: t.kind, err: t.err, selected: selection?.wire === t.wire }, { raw: true });
       }
     }
+    return routes;
   }
 
   let maxX = 1000, maxY = 800;
@@ -461,7 +523,7 @@ export function buildScene(floor, analysis, view, selection, M) {
   }
 
   const top = offset(0);
-  return { items, ports, boxes, sizes: fitted, offset, maxLevel, size: { w: maxX + top.x + (view.expanded ? maxLevel * M.levels.dx : 0), h: maxY + top.y } };
+  return { items, ports, boxes, routes, shifts, sizes: fitted, offset, maxLevel, size: { w: maxX + top.x + (view.expanded ? maxLevel * M.levels.dx : 0), h: maxY + top.y } };
 }
 
 function shift(item, o) {
@@ -479,24 +541,47 @@ function shift(item, o) {
   return out;
 }
 
-// Targets close together share one wire that splits near them.
-function clusters(items, reach = 240) {
-  const groups = items.map((it) => [it]);
-  const near = (g, h) => g.some((p) => h.some((q) => Math.hypot(p.b.x - q.b.x, p.b.y - q.b.y) < reach));
-  for (let merged = true; merged;) {
-    merged = false;
-    for (let i = 0; i < groups.length && !merged; i++) {
-      for (let j = i + 1; j < groups.length && !merged; j++) {
-        if (near(groups[i], groups[j])) { groups[i].push(...groups.splice(j, 1)[0]); merged = true; }
-      }
-    }
-  }
-  return groups;
+// Routing a floor takes up to a few hundred milliseconds, and most redraws
+// (a selection, a hover) leave its geometry as it was: the last few routes
+// are kept, keyed on everything the router reads.
+const recent = new Map();
+function route(nets, scene, nodes, opts) {
+  if (nets.some((n) => n.fixed)) return routeNets(nets, scene, nodes, opts);
+  const frames = scene.items.filter((it) => it.type === 'zone' || it.type === 'block')
+    .map((it) => [it.type, it.id, it.level, it.echo, it.rect, it.outer, it.bp?.box, it.header, it.bottom]);
+  const key = JSON.stringify([opts, frames, nets.map((n) => [n.key, n.level, n.vis, n.src, n.from, n.targets.map((t) => [t.wire, t.b, t.to])])]);
+  if (recent.has(key)) return recent.get(key);
+  const routed = routeNets(nets, scene, nodes, opts);
+  recent.set(key, routed);
+  if (recent.size > 8) recent.delete(recent.keys().next().value);
+  return routed;
 }
 
-function junction(a, group) {
-  const x = group.reduce((t, it) => t + it.b.x, 0) / group.length;
-  const top = Math.min(...group.map((it) => it.b.y));
-  const y = top - 40 > a.y + 30 ? top - 40 : (a.y + top) / 2;
-  return { x, y };
+// Where a dropped block should go so that it does not sit in a channel of
+// other wires: the nearest offset, in whole lanes, at which the block and the
+// room for its ports keep clear of wires that are not its own and of its
+// neighbours, inside its zone below the header. Null when it is clear where
+// it is, or when nothing near is.
+export function freeSpot(scene, floor, id, M) {
+  const pitch = M.lane ?? 12;
+  const node = floor.nodes.find((n) => n.id === id);
+  const box = scene.boxes.get(id);
+  if (!node || !box || isZone(node) || node.kind === 'match') return null;
+  const zone = node.zone == null ? null : scene.boxes.get(node.zone);
+  const segs = scene.items.filter((it) => it.type === 'wire' && it.vis === 'vivid' && !scene.routes.get(it.net)?.nodes.includes(id))
+    .flatMap((it) => it.points.slice(1).map((q, i) => [it.points[i], q]));
+  const others = floor.nodes.filter((n) => n.id !== id && n.zone === node.zone && scene.boxes.has(n.id)).map((n) => scene.boxes.get(n.id));
+  const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const crosses = ([p, q], r) => Math.max(p.x, q.x) > r.x && Math.min(p.x, q.x) < r.x + r.w && Math.max(p.y, q.y) > r.y && Math.min(p.y, q.y) < r.y + r.h;
+  const clear = (dx, dy) => {
+    const r = { x: box.x + dx - pitch, y: box.y + dy - pitch, w: box.w + 2 * pitch, h: box.h + 2 * pitch };
+    if (zone && (r.x < zone.x || r.x + r.w > zone.x + zone.w || r.y < zone.y + M.zone.header)) return false;
+    return !segs.some((s) => crosses(s, r)) && !others.some((o) => meets(o, r));
+  };
+  if (clear(0, 0)) return null;
+  const moves = [];
+  for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) if (i || j) moves.push([i * pitch, j * pitch]);
+  moves.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  const best = moves.find(([dx, dy]) => clear(dx, dy));
+  return best ? { dx: best[0], dy: best[1] } : null;
 }

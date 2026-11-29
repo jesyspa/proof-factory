@@ -7,7 +7,7 @@
 // concept's hues: amber belts carry data, cyan pipes proofs, dashed violet
 // lines types. Higher levels cast a shadow, as catwalks above the floor.
 // See svg.mjs for what a theme is.
-import { attr, cls, esc, rect, title } from './svg.mjs';
+import { attr, cls, corners, esc, rect, title } from './svg.mjs';
 import { glyphHeight, spritePath, textPath, textWidth } from './pixelfont.mjs';
 
 const U = 2; // canvas units per art pixel
@@ -24,8 +24,8 @@ export const metrics = {
   bpBlock: { side: 8, top: 14, bottom: 16 },
   match: { top: 56, bottom: 48 },
   dock: { h: 28, size: 14 },
-  capture: { first: 22, step: 22 },
   levels: { dx: 32, dy: -32 },
+  lane: 12,
   detailScale: 1.25,
   // Whole and half multiples keep art pixels on screen pixels.
   scales: [0.5, 0.75, 1, 1.5, 2],
@@ -95,40 +95,8 @@ function port(it, dataKey) {
   return s;
 }
 
-// Wires run at right angles: down out of an outlet, down into a socket,
-// inwards through a side gate.
-const heading = (p) => (p.dir === 'h' ? { x: p.side === 'left' ? 1 : -1, y: 0 } : { x: 0, y: 1 });
-function leg(a, b) {
-  const k = 12;
-  const da = heading(a), db = heading(b);
-  const p = { x: a.x + da.x * k, y: a.y + da.y * k };
-  const q = { x: b.x - db.x * k, y: b.y - db.y * k };
-  const pts = [p];
-  if (db.y) {
-    if (q.y >= p.y) {
-      if (da.y) pts.push({ x: p.x, y: (p.y + q.y) / 2 }, { x: q.x, y: (p.y + q.y) / 2 });
-      else pts.push({ x: q.x, y: p.y });
-    } else {
-      // Back up and over: around the side, then down into the socket.
-      const mx = Math.abs(p.x - q.x) > 60 ? (p.x + q.x) / 2 : Math.max(p.x, q.x) + 40;
-      pts.push({ x: mx, y: p.y }, { x: mx, y: q.y });
-    }
-  } else if (da.y) {
-    pts.push({ x: p.x, y: q.y });
-  } else {
-    const mx = (p.x + q.x) / 2;
-    pts.push({ x: mx, y: p.y }, { x: mx, y: q.y });
-  }
-  pts.push(q, b);
-  return pts;
-}
-function track(points) {
-  let pts = [points[0]];
-  for (let i = 1; i < points.length; i++) pts.push(...leg(points[i - 1], points[i]));
-  pts = pts.map((p) => ({ x: snap(p.x), y: snap(p.y) }));
-  pts = pts.filter((p, i) => i === 0 || p.x !== pts[i - 1].x || p.y !== pts[i - 1].y);
-  return pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
-}
+// Wires run at right angles and turn in pixel stairs.
+const track = (points) => corners(points.map((p) => ({ x: snap(p.x), y: snap(p.y) })), 'step', 8);
 const line = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${snap(p.x)} ${snap(p.y)}`).join(' ');
 
 // Text on a dark label so it stays readable over wires.
