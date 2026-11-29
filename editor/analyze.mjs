@@ -88,11 +88,11 @@ function blockName(node, port) {
   return node.name ?? { self: 'Self', built: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort', arrow: '→' }[node.kind] ?? node.kind;
 }
 
-function socketName(node, port) {
+function socketName(core, node, port) {
   const [kind, id] = port.split(':');
   if (kind === 'arg') {
     if (node.kind === 'arrow') return id === '0' ? 'domain socket' : 'codomain socket';
-    const skip = node.kind === 'const' ? implicitArguments.get(node.name)?.skip ?? 0 : 0;
+    const skip = node.kind === 'const' ? implicitInfo(core, node.name)?.skip ?? 0 : 0;
     return Number(id) < skip ? `implicit input ${Number(id) + 1}` : `input ${Number(id) - skip + 1}`;
   }
   if (kind === 'type' || kind === 'gap') {
@@ -793,7 +793,7 @@ function analyzeFloor(core, floor) {
     }
     const where = `${blockName(node, port)} (${level ? `level ${level}` : 'floor'})`;
     const type = record.label && record.label !== '?' && record.label !== 'type' ? ` (\`${record.label}\`)` : '';
-    const text = `${where}: wire ${socketName(node, port)}${type}`;
+    const text = `${where}: wire ${socketName(core, node, port)}${type}`;
     result.missing.push({ node: nodeId, port, level, text });
     result.errors.push(text);
   }
