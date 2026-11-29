@@ -119,6 +119,7 @@ export function importFloor(def, { arity, locked = false }) {
   // Docks along a zone's top edge, wired types and the result inside it.
   function fillZone(zone, docks, result, level) {
     const inner = [];
+    const outer = bound.length;
     for (const { v, name, type } of docks) {
       const dock = { id: id('d'), name, x: 0 };
       zone.docks.push(dock);
@@ -128,9 +129,11 @@ export function importFloor(def, { arity, locked = false }) {
         if (t.tree) inner.push({ dock, tree: t.tree });
       }
       scope.set(v, { node: zone.id, port: `dock:${dock.id}` });
+      bound.push(name);
     }
     const body = result ? emit(result, zone, level) : { src: null, tree: null };
     wire(body.src, zone.id, 'result');
+    if (zone !== root) bound.length = outer;
     return { inner, body: body.tree };
   }
 
@@ -183,7 +186,7 @@ export function importFloor(def, { arity, locked = false }) {
     for (; t.tag === term.tag && (t.tag === 'lam' || occurs(t.v, t.body)); t = t.body) docks.push({ v: t.v, name: t.v.hint === 'unused' ? 'h' : t.v.hint, type: isHole(t.domain) ? null : t.domain });
     const zone = mark({ id: id(term.tag === 'pi' ? 'p' : 'l'), kind: term.tag === 'pi' ? 'pi' : 'lambda', zone: outer.id, level, x: 0, y: 0, w: 0, h: 0, docks: [], resultX: 0 });
     nodes.push(zone);
-    uniqueNames(docks);
+    uniqueNames(docks, term.tag === 'pi');
     const applied = args.slice(0, docks.length);
     const children = [];
     const gaps = applied.map((a) => {
@@ -237,13 +240,17 @@ export function importFloor(def, { arity, locked = false }) {
   }
 
   // Binder names on a floor shadow nothing: `_` and repeats get a fresh name.
+  // A Π binder, part of a type as written, only avoids the names in scope,
+  // so `∀ x` in two statement types stays `∀ x` in both.
   const used = new Set();
-  function uniqueNames(docks) {
+  const bound = [];
+  function uniqueNames(docks, scoped = false) {
+    const taken = scoped ? new Set(bound) : used;
     for (const d of docks) {
       const stem = !d.name || d.name === '_' || d.name === 'unused' ? 'h' : d.name;
       let name = stem;
-      for (let i = 1; used.has(name); i++) name = `${stem}${i}`;
-      used.add(name);
+      for (let i = 1; taken.has(name) || (scoped && docks.some((o) => o !== d && o.name === name && docks.indexOf(o) < docks.indexOf(d))); i++) name = `${stem}${i}`;
+      if (!scoped) used.add(name);
       d.name = name;
     }
   }

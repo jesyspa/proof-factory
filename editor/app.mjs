@@ -195,9 +195,18 @@ async function openMenu() {
       const isNext = next && next[0] === c && next[1] === i;
       return `<li><button data-level="${c}/${i}" class="${solved ? 'solved' : ''} ${isNext ? 'next' : ''}" title="${esc(l.title)}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${i + 1}. ${esc(l.title)}</button></li>`;
     }).join('');
-    return `<h3>${c + 1}. ${esc(ch.chapter.title)}</h3><p class="chapter-intro">${esc(ch.chapter.intro)}</p><ol>${levels}</ol>`;
+    return `<h3>${c + 1}. ${esc(ch.chapter.title)}</h3><p class="chapter-intro">${rich(ch.chapter.intro)}</p><ol>${levels}</ol>`;
   }).join('');
+  // The one obvious way in: the first unsolved level.
+  const start = $('menu-start');
+  start.hidden = !next;
+  if (next) {
+    const solvedAny = Object.keys(progress.solved).length > 0;
+    start.textContent = `${solvedAny ? 'Continue' : 'Start'}: ${chapterOf(next[0]).chapter.levels[next[1]].title}`;
+    start.onclick = () => { $('menu').hidden = true; startLevel(...next); };
+  }
   $('menu').hidden = false;
+  if (next) start.focus();
 }
 
 // buttons: [[label, action or null to just close]].
@@ -384,7 +393,7 @@ function renderChrome() {
     const missingTexts = new Set(f.missing.map((m) => m.text));
     for (const text of f.errors) if (!missingTexts.has(text)) problems.push(problem(esc(text)));
     for (const m of f.missing.slice(0, MISSING_SHOWN)) {
-      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${esc(m.text)}</button>`, 'gap'));
+      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${rich(m.text)}</button>`, 'gap'));
     }
     if (f.missing.length > MISSING_SHOWN) problems.push(problem(esc(`${f.missing.length - MISSING_SHOWN} more sockets without a value`), 'gap'));
     problems.push(...Object.values(f.nodeErrors).map((text) => problem(esc(text))));

@@ -30,7 +30,8 @@ main { display:flex; flex-direction:column; min-width:0; min-height:0 }
 .side h2 { font-size:.95rem; margin:6px 0 }
 pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); overflow:auto; font-size:.75rem; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere }
 .problems { margin:0; padding-left:18px; font-size:.85rem; color:var(--bad) }
-.problems button.goto { all:unset; cursor:pointer; text-decoration:underline dotted }
+.problems button.goto { all:unset; cursor:pointer; text-decoration:underline dotted; vertical-align:top }
+.problems code { font:.95em ui-monospace,monospace }
 .problems button.goto:hover { text-decoration:underline }
 .wire-fault { fill:none; stroke:var(--bad); stroke-width:3; stroke-dasharray:7 4; pointer-events:none }
 .wire-fault.selected { stroke-width:6 }
@@ -54,6 +55,8 @@ pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; b
 .dialog p { margin:0 0 12px; white-space:pre-wrap }
 .dialog .buttons { display:flex; gap:8px; justify-content:flex-end; margin-top:10px }
 .menu { max-width:760px; width:90vw }
+#menu-lead { margin:0 0 4px }
+.menu .buttons .primary, .dialog .buttons .primary { border-color:var(--note); font-weight:600 }
 .menu h3 { margin:12px 0 2px; font-size:.95rem }
 .menu .chapter-intro { margin:0 0 6px; font-size:.85rem; color:var(--muted) }
 .menu ol { margin:0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:4px }

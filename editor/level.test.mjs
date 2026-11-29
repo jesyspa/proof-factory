@@ -60,7 +60,15 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   const [witness, witRoot] = analyze(predicate, 'witness_both');
   assert.equal(witness.sockets[witRoot].result.label, '∃ x, P x ∧ Q x');
   assert.match(analyze(propositional, 'deliver', true)[0].lean, /\(hq : q\)/);
-  assert.match(analyze(propositional, 'or_swap', true)[0].lean, /: q ∨ p :=[\s\S]*Or\.inr hp/);
+  assert.match(analyze(propositional, 'cases', true)[0].lean, /: r :=[\s\S]*Or\.inr hq => hqr hq/);
+  // Only the statement's explicit binders are inputs: ¬ and ∀ in the output stay as written.
+  const [negation, negRoot] = analyze(propositional, 'double_negation', true);
+  assert.deepEqual(model.rootOf(propositional.workspace(propositional.index.get('double_negation')).floors.at(-1)).docks.map((d) => d.name), ['p', 'hp']);
+  assert.equal(negation.sockets[negRoot].result.label, '¬¬p');
+  assert.match(negation.lean, /\(hp : p\) : ¬¬p :=\s*fun/);
+  const [general, genRoot] = analyze(predicate, 'generalize', true);
+  assert.equal(general.sockets[genRoot].result.label, '∀ x, Q x');
+  assert.match(general.lean, /: ∀ x, Q x :=\s*fun/);
   const [{ lean }] = analyze(predicate, 'exists_weaken', true);
   assert.match(lean, /\(hw : P w ∧ Q w\) => Exists\.intro w/);
 });

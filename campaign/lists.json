@@ -1,12 +1,12 @@
 {
   "id": "Lists",
   "title": "Lists",
-  "intro": "A list holds any number of elements of one type, built from List.nil and List.cons.",
+  "intro": "A list holds any number of elements of one type, built from `List.nil` and `List.cons`.",
   "levels": [
     {
       "id": "nums",
       "title": "A list",
-      "intro": "`List.nil` is the empty list, and `List.cons` puts one element in front of a list. Build `[0, 1]` by putting 0 in front of `[1]`, and 1 in front of `List.nil`.",
+      "intro": "`List.nil` is the empty list, and `List.cons` puts one element in front of a list. Make the list `[0, 1]`.",
       "kind": "def",
       "statement": ": List Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     {
       "id": "length",
       "title": "Length",
-      "intro": "Matching on a list gives an arm for `List.nil` and an arm for `List.cons`, whose inputs are the first element (the head) and the rest of the list (the tail). Count how many elements `xs` has.",
+      "intro": "A Match on a list has an arm for `List.nil` and one for `List.cons`, whose inputs are the first element and the rest of the list. Count the elements of `xs`.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -36,7 +36,7 @@
     {
       "id": "append",
       "title": "Joining",
-      "intro": "Join `xs` onto the front of `ys` by matching on `xs`.",
+      "intro": "Join `xs` onto the front of `ys`.",
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -56,7 +56,7 @@
     {
       "id": "append_nil",
       "title": "Nothing last",
-      "intro": "With `List.nil` on the right, `append` is stuck until you match on `xs`. In the `List.cons` arm, put the head back onto both sides of Self's equation with `congrArg`: on level 1, place `List.cons`, wire the head into it first, and then press Blueprint.",
+      "intro": "Blueprint caps only the sockets still open, so a blueprinted machine keeps the values already wired into it.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
@@ -67,7 +67,7 @@
     {
       "id": "plus",
       "title": "Recursion on the left",
-      "intro": "In the last chapter `add m n` matched on `n`; define `plus m n` by matching on `m` instead, so it steps as soon as its first input is a `Nat.succ`.",
+      "intro": "`add m n` matched on `n`. Define `plus m n`, which matches on `m` instead.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -77,7 +77,7 @@
     {
       "id": "length_append",
       "title": "Lengths add up",
-      "intro": "Because `append`, `length` and `plus` all match on their first input, matching on `xs` lets both sides step together.",
+      "intro": "`append`, `length` and `plus` all match on their first input.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = plus (length α xs) (length α ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length", "append", "plus"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -87,7 +87,7 @@
     {
       "id": "append_assoc",
       "title": "Regrouping lists",
-      "intro": "Unlike `add`, `append` matches on its first input, so match on the list that both sides inspect first.",
+      "intro": "`append` matches on its first input.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys zs : List α) : append α (append α xs ys) zs = append α xs (append α ys zs)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "append_nil"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -97,7 +97,7 @@
     {
       "id": "map",
       "title": "Map",
-      "intro": "`map` builds a new list by applying `f` to every element of `xs`. Match on `xs`, apply `f` to the head with Build, and recurse on the tail with Self.",
+      "intro": "`map f xs` applies `f` to every element of `xs`.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -117,17 +117,17 @@
     {
       "id": "map_append",
       "title": "Map over a join",
-      "intro": "When `xs` is `List.cons`, both sides start with `f` applied to the head, so build that mapped head once and wire it into your `List.cons` blueprint.",
+      "intro": "A blueprint can capture a computed value, not only an input.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons (f h) r) (map_append α β f t ys)",
-      "outro": "A blueprint can capture a computed value just as well as an input; in Lean, `fun r => List.cons (f h) r` puts the mapped head `f h` onto `r`."
+      "outro": "In Lean, `fun r => List.cons (f h) r` puts the mapped head `f h` onto `r`."
     },
     {
       "id": "map_map",
       "title": "Two passes, one pass",
-      "intro": "Mapping `f` and then `g` over a list is the same as mapping `fun x => g (f x)` in one pass. In the `List.cons` arm, feed the head through `f` and then `g` for the new head.",
+      "intro": "Mapping `f` and then `g` is the same as mapping `fun x => g (f x)` once.",
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -137,7 +137,7 @@
     {
       "id": "reverse",
       "title": "Reverse",
-      "intro": "Reverse `xs` by matching on it: reverse the tail with Self, then use `append` to attach the head at the end as a one-element list.",
+      "intro": "Reverse a list. `append` can attach an element at the end, as a one-element list.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -147,7 +147,7 @@
     {
       "id": "reverse_append",
       "title": "Reverse a join",
-      "intro": "In `List.nil`, `append_nil` gives the equation backwards. In `List.cons`, use `congrArg` to append the one-element head list onto Self's equation, then regroup with `append_assoc`.",
+      "intro": "Reversing a join reverses both parts and swaps their order. `append_nil` and `append_assoc` are in the palette.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : reverse α (append α xs ys) = append α (reverse α ys) (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "append_nil", "append_assoc"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -157,7 +157,7 @@
     {
       "id": "reverse_append_singleton",
       "title": "Last becomes first",
-      "intro": "Apply `reverse_append` to `xs` and `List.cons h List.nil` to see what reversing does to an element at the end of a list.",
+      "intro": "What happens to the last element of a list when the list is reversed?",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "reverse_append"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -167,7 +167,7 @@
     {
       "id": "reverse_reverse",
       "title": "Final inspection",
-      "intro": "In the `List.cons` arm, the inner `reverse` puts the head at the end of the reversed tail, right where `reverse_append_singleton` moves it back to the front.",
+      "intro": "Reversing twice gives back the list you started with.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },

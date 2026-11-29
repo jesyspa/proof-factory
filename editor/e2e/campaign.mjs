@@ -89,8 +89,11 @@ async function expectPalette(keys) {
 // A fresh browser has no workspace, so the campaign menu opens.
 await page.locator('#menu').waitFor({ state: 'visible' });
 
-// Delivery: one wire from the dock hp to the result.
-await startFromMenu(0, 0, 'Delivery');
+// Delivery, through the menu's Start button: one wire from the dock hp to the result.
+if ((await page.textContent('#menu-start')) !== 'Start: Delivery') throw new Error('The menu offers no start');
+await page.click('#menu-start');
+await expectDialog('Delivery');
+await page.click('#dialog-buttons button:has-text("Start")');
 await expectPalette([]);
 if (await page.locator('#new-floor').isVisible()) throw new Error('Level mode shows floor editing');
 if (await page.locator('#level-next').isVisible()) throw new Error('An unsolved level offers Next level');
@@ -231,7 +234,7 @@ async function addInput(zone) {
   await page.click('#add-dock');
   return (await node(zone)).docks.at(-1).id;
 }
-await startFromMenu(0, 9, 'λ zone');
+await startFromMenu(0, 8, 'λ zone');
 if (await page.locator('#blueprint').isVisible()) throw new Error('λ zone offers Blueprint');
 if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
 const left = await place('const:And.left', 250, 300);

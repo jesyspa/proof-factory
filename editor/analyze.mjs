@@ -899,7 +899,9 @@ export function analyzeWorkspace(workspace) {
     else if (a.definition || draft) {
       try {
         if (exported.has(floor.name)) throw new Error(`Duplicate constant: ${floor.name}`);
-        const options = { keepParameterNames: true };
+        // The floor's docks are the parameters; a function delivered to the
+        // output stays a `fun`.
+        const options = { keepParameterNames: true, arity: rootOf(floor)?.docks.length };
         if (draft) a.lean = printDraft(core, draft, options);
         else {
           core.addDefinition(a.definition);
