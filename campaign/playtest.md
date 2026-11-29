@@ -34,7 +34,7 @@ Suggestions:
 - Dim the locked statement's internals more, or hide them.
 - When a socket that still needs a wire is on another level, say so in Problems ("1 socket on level 1 not wired yet").
 
-### 4. Lessons that the checker solves for the player
+### 4. Lessons that the checker solves for the player (fixed)
 
 The checker infers forced inputs. As a result, several levels pass without the player ever doing the thing their intro teaches.
 
@@ -48,6 +48,8 @@ This is a design decision. The options:
 
 - Accept it, and reword these intros as "the factory can work this out; here is what it builds".
 - Or have the checker not infer function-valued and value inputs in the levels that teach them.
+
+**Fixed.** Both, by level. A level's `noInfer` lists the inputs it teaches; the checker leaves them for the player to wire. It is set in For all (the Build's value), There exists, Fitting witness and Blueprint (Exists.intro's witness), Same in, same out, Blueprint a machine and Nothing last (congrArg's function; Nothing last also List.cons's head) and Induction (Self's number). The λ zone now shows only when a level allows `lambda`, so Blueprint a machine and Nothing last need the Blueprint button; `e2e/campaign.mjs` solves Blueprint a machine with it. Predicate 2–6 keep the inference, and their intros say the factory works the values out from the types. Those intros, and the ones of the `noInfer` levels, say when the socket is on the level above. Problems now says which level unwired sockets are on ("1 socket not wired yet (on level 1)"), the second suggestion under 2.
 
 ### 5. Blueprint on a block abstracts its implicit inputs (fixed)
 
@@ -65,7 +67,7 @@ At 100% a closed block shows its unwired sockets as `?` and its wired ones as ba
 
 **Fixed.** Zoomed out, an unwired or blueprint-capped socket shows its expected type, cut at 24 characters (the tooltip has all of it); wired and filled-in sockets stay bare nubs (`scene.mjs::labelFor`). The Assembly intro says so.
 
-### 7. Notation differs between the floor, the intros and the Lean pane — fixed
+### 7. Notation differs between the floor, the intros and the Lean pane (fixed)
 
 Floor labels and To Lean now use the same logical notation as the intros and outros. To Lean also preserves the names of unused top-level docks and leaves out implicit arguments and equality match indices when Lean can infer them.
 
@@ -90,7 +92,7 @@ The playtest found these differences:
 - The title of a Match arm ("And.intro") overlaps the arm's first dock.
 - A wire dragged out past the board selects text in the side panel.
 - The Name field shows in level mode with no hint that it names the next dock.
-- Two inputs (predicate 2) says "a Build has one socket per input, value and proof alike", but the value socket is filled in automatically.
+- Two inputs (predicate 2) says "a Build has one socket per input, value and proof alike", but the value socket is filled in automatically. (Fixed: the intro now says so.)
 
 ## Fixed on main
 

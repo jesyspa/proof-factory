@@ -99,6 +99,9 @@ export class Chapter {
   workspace(i, { saved, solution = false } = {}) {
     const earlier = this.dependencies(i).map((j) => ({ ...this.floor(j, { solution: true }), hidden: true }));
     const own = saved ?? this.floor(i, { solution });
+    const { noInfer } = this.chapter.levels[i];
+    if (noInfer) own.noInfer = noInfer;
+    else delete own.noInfer;
     return { version: VERSION, floors: [...earlier, own] };
   }
 

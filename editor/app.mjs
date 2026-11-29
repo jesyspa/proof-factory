@@ -72,7 +72,6 @@ const chapterOf = (c) => campaign.chapters[c];
 const levelData = (c = level.c, i = level.i) => chapterOf(c).chapter.levels[i];
 const levelKey = (c, i) => `${chapterOf(c).chapter.id}/${levelData(c, i).id}`;
 const allows = () => levelData().allows;
-const lambdaAllowed = () => allows().lambda || allows().blueprint;
 
 async function loadCampaign() {
   if (campaign) return campaign;
@@ -277,7 +276,7 @@ function renderChrome() {
   $('level-info').hidden = !level;
   $('blueprint').hidden = !!level && !allows().blueprint;
   $('build').hidden = !!level && !allows().build;
-  $('add-dock').hidden = !!level && !lambdaAllowed();
+  $('add-dock').hidden = !!level && !allows().lambda;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
     $('level-title').textContent = `${chapter.title} · ${level.i + 1}. ${levelData().title}${level.won ? ' ✓' : ''}`;
@@ -299,7 +298,7 @@ function renderChrome() {
   $('palette').innerHTML = !floor() ? '' : level ? [
     nonEmpty('Machines', allows().constants.map((n) => [`const:${n}`, n])),
     nonEmpty('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
-    nonEmpty('Functions', [allows().build && ['built', 'Build'], lambdaAllowed() && ['lambda-bp', 'λ zone']].filter(Boolean)),
+    nonEmpty('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda-bp', 'λ zone']].filter(Boolean)),
   ].join('') : [
     section('Constants', PRELUDE.map((n) => [`const:${n}`, n])),
     earlier.length ? section('Earlier floors', earlier.map((n) => [`const:${n}`, n])) : '',

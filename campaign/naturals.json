@@ -86,10 +86,11 @@
     {
       "id": "succ_congr",
       "title": "Blueprint a machine",
-      "intro": "congrArg needs a function, and Nat.succ is a machine, not a function on a belt. Blueprint a Nat.succ block over its input to get one.",
+      "intro": "congrArg needs a function, and Nat.succ is a machine, not a function on a belt. Place a Nat.succ block, select it and press Blueprint: it becomes a function over its input. congrArg's function socket sits on the level above, so press ▲ to wire it.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
-      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": false },
+      "noInfer": ["congrArg 4"],
       "solution": "congrArg (fun x => Nat.succ x) h",
       "outro": "Blueprinting a block makes a function from it. In Lean that is `fun x => Nat.succ x`. Next, induction."
     },
@@ -100,6 +101,7 @@
       "kind": "theorem",
       "statement": "(n : Nat) : add Nat.zero n = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (zero_add k)",
       "outro": "In a proof, Self is the induction hypothesis: the statement for the smaller number. In Lean induction is recursion: `zero_add k`. Next, induction with an extra input."
     },

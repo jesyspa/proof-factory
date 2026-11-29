@@ -167,3 +167,21 @@ test('zoomed out, unwired sockets show their expected types', async () => {
   const labels = scene.items.filter((i) => i.type === 'socket' && i.key.startsWith(`${and.id}|`)).map((i) => i.label);
   assert.deepEqual(labels, ['p', 'q']);
 });
+
+test("a level's noInfer inputs need a wire, which the checker would otherwise fill in", () => {
+  const [, predicate, naturals] = chapters;
+  const unwire = (chapter, id, block, port) => {
+    const i = chapter.index.get(id);
+    const workspace = chapter.workspace(i, { solution: true });
+    const floor = workspace.floors.at(-1);
+    const n = floor.nodes.findLast((x) => (x.name ?? x.kind) === block && floor.wires.some((w) => w.to.node === x.id && w.to.port === port));
+    floor.wires = floor.wires.filter((w) => !(w.to.node === n.id && w.to.port === port));
+    const solved = (ws) => chapter.solved(i, analyzeWorkspace(ws));
+    const loose = structuredClone(workspace);
+    delete loose.floors.at(-1).noInfer;
+    return [solved(workspace), solved(loose), analyzeWorkspace(workspace).floors.at(-1).errors];
+  };
+  assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['1 socket not wired yet (on level 1)']]);
+  assert.deepEqual(unwire(predicate, 'specialize', 'built', 'arg:0').slice(0, 2), [false, true]);
+  assert.deepEqual(unwire(predicate, 'witness', 'Exists.intro', 'arg:2').slice(0, 2), [false, true]);
+});
