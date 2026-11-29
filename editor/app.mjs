@@ -34,8 +34,11 @@ let theme = themeById(new URLSearchParams(location.search).get('theme') ?? local
 let workspace = load();
 let current = 0;
 const view = { focus: 0, expanded: false, scale: 1, open: new Set() };
+const autoOpen = new Set();
+let shownFloor;
 let selection = null; // { node } | { wire } | { node, dock }
 let placing = null;
+let pendingWire = null;
 let drag = null;
 let analysis;
 let scene;
@@ -67,9 +70,29 @@ const floorAnalysis = () => analysis?.floors[current];
 const nodeById = (id) => floor()?.nodes.find((n) => n.id === id);
 
 // Re-checks after every edit. A Match gets its arms once its scrutinee's type is known.
-function changed({ fitWidth = false } = {}) {
+function changed({ fitWidth = false, placed } = {}) {
+  if (shownFloor !== floor()) {
+    shownFloor = floor();
+    pendingWire = drag = null;
+    view.open.clear();
+    autoOpen.clear();
+  }
   analysis = analyzeWorkspace(workspace);
   if (floor() && model.syncArms(floor(), floorAnalysis().matches)) analysis = analyzeWorkspace(workspace);
+  // Inferred and abstracted sockets count as filled. A block without inputs
+  // stays open until its outlet is used.
+  for (const id of autoOpen) {
+    const sockets = Object.values(floorAnalysis().sockets[id] ?? {});
+    if (!nodeById(id) || (sockets.length ? sockets.every((s) => !s.missing)
+      : floor().wires.some((w) => w.from.node === id))) {
+      autoOpen.delete(id);
+      view.open.delete(id);
+    }
+  }
+  if (placed && !model.isZone(placed)) {
+    autoOpen.add(placed.id);
+    view.open.add(placed.id);
+  }
   if (!level) localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspace));
   render({ fitWidth });
   if (level) levelChanged();
@@ -121,7 +144,6 @@ function startLevel(c, i, { restart = false } = {}) {
   workspace = chapterOf(c).workspace(i, { saved: progress.floors[key] && structuredClone(progress.floors[key]) });
   current = workspace.floors.length - 1;
   Object.assign(view, { focus: 0, expanded: false, scale: 1 });
-  view.open.clear();
   selection = null;
   placing = null;
   progress.current = key;
@@ -190,6 +212,7 @@ function deleteSelection() {
   else if (selection.dock) refused = model.deleteDock(f, selection.node, selection.dock);
   else refused = model.deleteNode(f, selection.node, floorAnalysis().matches);
   if (refused) return hint(refused);
+  pendingWire = null;
   selection = null;
   changed();
 }
@@ -221,6 +244,7 @@ function build() {
   // The Build goes where the player clicks next, as a palette block does,
   // so it can land inside the Match arm or zone that needs it.
   const port = selection.dock ? `dock:${selection.dock}` : 'out';
+  pendingWire = null;
   placing = { kind: 'build-from', node: node.id, port, key: null };
   hint('Click where the Build goes');
   render();
@@ -240,6 +264,7 @@ function showLanding(zoneId) {
 
 // Zooming in on one block shows how it works.
 function toggleOpen(id) {
+  autoOpen.delete(id);
   if (view.open.has(id)) view.open.delete(id);
   else view.open.add(id);
   render();
@@ -292,7 +317,9 @@ function renderChrome() {
     `<button class="${i === current ? 'active' : ''}" data-floor="${i}">${esc(f.name)}</button>`).join('');
   // A level offers only the features it allows.
   for (const id of ['free-tools', 'file-tools']) $(id).hidden = !!level;
+  $('campaign').hidden = !!level;
   $('level-tools').hidden = !level;
+  $('level-next').hidden = !level?.won || !nextLevel(level.c, level.i);
   $('level-title').hidden = !level;
   $('level-info').hidden = !level;
   $('blueprint').hidden = !!level && !allows().blueprint;
@@ -374,6 +401,35 @@ function parsePalette(key) {
   return { kind, key };
 }
 
+function wirePort(t) {
+  const out = t?.closest('[data-out]')?.dataset.out;
+  const into = t?.closest('[data-in]')?.dataset.in;
+  return out || into ? { out, into } : null;
+}
+
+function showWire(port, p) {
+  const start = scene.ports.get(port.out ?? port.into);
+  $('overlay').innerHTML = start ? (theme.dragLine ?? svgKit.dragLine)(start, p) : '';
+}
+
+function finishWire(a, b) {
+  const out = a?.out ?? b?.out;
+  const into = a?.into ?? b?.into;
+  if (!out || !into || out === into) return false;
+  const [fn, fp] = out.split('|');
+  const [tn, tp] = into.split('|');
+  const refused = model.addWire(floor(), { node: fn, port: fp }, { node: tn, port: tp });
+  if (typeof refused === 'string') {
+    hint(refused);
+    render();
+  } else {
+    changed();
+  }
+  return true;
+}
+
+const movedWire = (d, e) => Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4;
+
 svg.addEventListener('mousedown', (e) => {
   if (e.button !== 0 || !floor()) return;
   const p = point(e);
@@ -386,20 +442,24 @@ svg.addEventListener('mousedown', (e) => {
       placing = null;
       if (typeof b === 'string') { hint(b); render(); return; }
       selection = { node: b.id };
-      changed();
+      changed({ placed: b });
       return;
     }
-    selection = { node: model.placeNode(floor(), placing, m.x, m.y, view.focus, scene.sizes).id };
+    const placed = model.placeNode(floor(), placing, m.x, m.y, view.focus, scene.sizes);
+    selection = { node: placed.id };
     if (!e.shiftKey) placing = null;
-    changed();
+    changed({ placed });
     return;
   }
-  const out = t.closest('[data-out]')?.dataset.out;
-  const into = t.closest('[data-in]')?.dataset.in;
-  if (out || into) {
-    drag = { type: 'wire', out, into, start: scene.ports.get(out ?? into), x: p.x, y: p.y };
+  const port = wirePort(t);
+  if (port) {
+    drag = { type: 'wire', port, x: e.clientX, y: e.clientY, moved: false };
     e.preventDefault();
     return;
+  }
+  if (pendingWire) {
+    pendingWire = null;
+    $('overlay').innerHTML = '';
   }
   const { resize, dock, wire, move } = t.dataset;
   if (resize) {
@@ -437,13 +497,16 @@ svg.addEventListener('mousedown', (e) => {
 
 window.addEventListener('mousemove', (e) => {
   if (!drag) {
-    if (placing && scene && e.target instanceof Element && svg.contains(e.target)) showLanding(landingZone(modelPoint(point(e))));
+    if (pendingWire) showWire(pendingWire, point(e));
+    else if (placing && scene && e.target instanceof Element && svg.contains(e.target)) showLanding(landingZone(modelPoint(point(e))));
     return;
   }
   const p = point(e);
   const f = floor();
   if (drag.type === 'wire') {
-    $('overlay').innerHTML = (theme.dragLine ?? svgKit.dragLine)(drag.start ?? { x: drag.x, y: drag.y }, p);
+    drag.moved ||= movedWire(drag, e);
+    if (drag.moved) pendingWire = null;
+    showWire(pendingWire ?? drag.port, p);
     return;
   }
   const dx = p.x - drag.last.x, dy = p.y - drag.last.y;
@@ -470,36 +533,32 @@ window.addEventListener('mousemove', (e) => {
 });
 
 window.addEventListener('mouseup', (e) => {
-  if (!drag) return;
+  if (e.button !== 0 || !drag) return;
   const d = drag;
   drag = null;
   if (d.type === 'wire') {
-    const t = document.elementFromPoint(e.clientX, e.clientY);
-    const p = point(e);
-    if (d.into && Math.hypot(p.x - d.x, p.y - d.y) < 4) {
-      // A click on a socket of a blueprinted thing toggles whether it is abstracted.
-      const [node, port] = d.into.split('|');
+    const pending = pendingWire;
+    pendingWire = null;
+    if (d.moved || movedWire(d, e)) {
+      if (!finishWire(d.port, wirePort(document.elementFromPoint(e.clientX, e.clientY)))) render();
+      return;
+    }
+    if (finishWire(pending, d.port)) return;
+    if (pending && (pending.out ?? pending.into) === (d.port.out ?? d.port.into)) {
+      render();
+      return;
+    }
+    // Without a pending outlet, clicking a blueprint socket toggles its cap.
+    if (d.port.into) {
+      const [node, port] = d.port.into.split('|');
       if (model.toggleAbstract(floor(), node, port)) {
         selection = { node };
         changed();
         return;
       }
     }
-    const out = d.out ?? t?.closest?.('[data-out]')?.dataset.out;
-    const into = d.into ?? t?.closest?.('[data-in]')?.dataset.in;
-    if (out && into && (d.out ? !d.into : true) && out !== d.into) {
-      const [fn, fp] = out.split('|');
-      const [tn, tp] = into.split('|');
-      const refused = model.addWire(floor(), { node: fn, port: fp }, { node: tn, port: tp });
-      if (typeof refused === 'string') {
-        hint(refused);
-        render();
-      } else {
-        changed();
-      }
-    } else {
-      render();
-    }
+    pendingWire = d.port;
+    showWire(pendingWire, point(e));
     return;
   }
   if (d.type === 'move' && d.moved) {
@@ -510,13 +569,15 @@ window.addEventListener('mouseup', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement) return;
-  if (e.key === 'Delete' || e.key === 'Backspace') deleteSelection();
   if (e.key === 'Escape') {
     if (!$('menu').hidden) $('menu').hidden = true;
+    pendingWire = null;
+    if (drag?.type === 'wire') drag = null;
     placing = null;
     selection = null;
     render();
+  } else if (!(e.target instanceof HTMLInputElement) && (e.key === 'Delete' || e.key === 'Backspace')) {
+    deleteSelection();
   }
 });
 
@@ -534,6 +595,7 @@ $('problems').addEventListener('click', (e) => {
 $('palette').addEventListener('click', (e) => {
   const key = e.target.closest('[data-palette]')?.dataset.palette;
   if (!key) return;
+  pendingWire = null;
   placing = placing?.key === key ? null : parsePalette(key);
   hint(placing ? 'Click on the floor to place (Shift keeps placing)' : '');
   render();
@@ -567,7 +629,11 @@ $('delete-floor').onclick = () => {
   selection = null;
   changed();
 };
-$('campaign').onclick = openMenu;
+$('campaign').onclick = $('level-list').onclick = openMenu;
+$('level-next').onclick = () => {
+  const next = level?.won && nextLevel(level.c, level.i);
+  if (next) startLevel(...next);
+};
 $('menu-close').onclick = () => { $('menu').hidden = true; };
 $('chapters').addEventListener('click', (e) => {
   const choice = e.target.closest('[data-level]')?.dataset.level;
