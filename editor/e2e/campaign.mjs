@@ -245,6 +245,7 @@ if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The 
 const id = await place('lambda', 300, 360);
 if ((await node(id)).blueprint) throw new Error('A λ zone was placed already blueprinted');
 const x = await addInput(id);
+assert.match(await page.locator(`#problems li:has([data-goto="${id}|gap:${x}"])`).textContent(), /value socket for \w+ or use Blueprint/);
 await page.click('#blueprint');
 if (Object.keys((await node(id)).blueprint?.abstract ?? {}).length !== 1) throw new Error('Blueprint did not open the zone input');
 assert.deepEqual(await page.locator(`#problems [data-goto^="${id}|"]`).allTextContents(), ['λ zone (floor): wire result socket']);

@@ -65,6 +65,7 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   assert.equal(witness.sockets[witRoot].result.label, '∃ x, P x ∧ Q x');
   assert.match(analyze(implication, 'deliver', true)[0].lean, /\(hq : q\)/);
   assert.match(analyze(propositional, 'cases', true)[0].lean, /: r :=[\s\S]*Or\.inr j => hqr j/);
+  assert.match(analyze(propositional, 'not_not_elim', true)[0].lean, /match Classical\.em p with\n  \| Or\.inl hp => hp\n  \| Or\.inr hnp => nomatch h hnp/);
   // Only the statement's explicit binders are inputs: ¬ and ∀ in the output stay as written.
   const [negation, negRoot] = analyze(propositional, 'double_negation', true);
   assert.deepEqual(model.rootOf(propositional.workspace(propositional.index.get('double_negation')).floors.at(-1)).docks.map((d) => d.name), ['p', 'hp']);
