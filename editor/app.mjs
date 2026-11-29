@@ -74,6 +74,7 @@ let paletteMarkup;
 let paletteKeys = [];
 let floorTabsMarkup;
 let renameTarget;
+let activeFloorTab;
 // The campaign once loaded: { title, chapters: [Chapter] }. In level mode,
 // level = { c, i, won } names the chapter and level being played.
 let campaign = null;
@@ -311,8 +312,8 @@ function editableDock({ node, dock } = selection ?? {}) {
   return model.canRenameDock(zone) ? zone.docks.find((d) => d.id === dock) : undefined;
 }
 
-function openRename(title, target, tab) {
-  renameTarget = { target, tab };
+function openRename(title, target) {
+  renameTarget = target;
   $('rename-title').textContent = title;
   renameName.setCustomValidity('');
   renameName.value = target.name;
@@ -327,22 +328,13 @@ function renameDock() {
 
 $('rename-form').onsubmit = (e) => {
   e.preventDefault();
-  const { target, tab } = renameTarget;
   const name = renameName.value.trim();
   if (!name) renameName.setCustomValidity('Enter a name.');
-  else if (tab !== undefined && name !== target.name) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) renameName.setCustomValidity('Not a valid floor name.');
-    else if (workspace.floors.some((f) => f.name === name) || PRELUDE.some(([, names]) => names.includes(name))) {
-      renameName.setCustomValidity('That name is already in use.');
-    }
-  }
   if (!renameName.reportValidity()) return;
   rename.close();
-  if (target.name === name) return;
-  if (tab !== undefined) model.renameFloor(workspace, tab, name);
-  else model.renameDock(floor(), selection.node, target.id, name);
+  if (renameTarget.name === name) return;
+  model.renameDock(floor(), selection.node, renameTarget.id, name);
   changed();
-  if (tab !== undefined) $('floors').querySelector(`[data-floor="${tab}"]`)?.focus();
 };
 renameName.oninput = () => renameName.setCustomValidity('');
 $('rename-cancel').onclick = () => rename.close();
@@ -492,12 +484,19 @@ function renderPalette() {
 }
 
 function renderChrome() {
+  $('floors').hidden = $('file-tools').hidden = !!level;
+  if (level) closeFileActions();
   const tabs = level ? '' : workspace.floors.map((f, i) =>
-    `<button data-floor="${i}" title="${esc(f.name)} (double-click or F2 to rename)" aria-keyshortcuts="F2">${esc(f.name)}</button>`).join('');
-  if (tabs !== floorTabsMarkup) $('floors').innerHTML = floorTabsMarkup = tabs;
-  for (const tab of $('floors').children) tab.classList.toggle('active', Number(tab.dataset.floor) === current);
+    `<div class="floor-tab"><button data-floor="${i}" title="${esc(f.name)} (double-click or F2 to rename)" aria-keyshortcuts="F2">${esc(f.name)}</button><button class="square floor-delete" title="Delete ${esc(f.name)}" aria-label="Delete floor ${esc(f.name)}">×</button></div>`).join('');
+  if (tabs !== floorTabsMarkup) $('floor-tabs').innerHTML = floorTabsMarkup = tabs;
+  const active = level ? null : floorTab(current);
+  if (active !== activeFloorTab) {
+    activeFloorTab?.removeAttribute('aria-current');
+    active?.setAttribute('aria-current', 'true');
+    active?.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    activeFloorTab = active;
+  }
   // A level offers only the features it allows.
-  for (const id of ['free-tools', 'file-tools']) $(id).hidden = !!level;
   $('campaign').hidden = !!level;
   $('level-tools').hidden = !level;
   $('level-next').hidden = !level?.won || !nextLevel(level.c, level.i);
@@ -518,7 +517,8 @@ function renderChrome() {
   $('level-name').textContent = view.focus === 0 ? 'Floor · 0' : `${canvasLevel[0].toUpperCase()}${canvasLevel.slice(1)} ${view.focus}`;
   $('level-down').disabled = view.focus === 0;
   $('level-up').disabled = view.focus > top;
-  $('expand').classList.toggle('active', view.expanded);
+  $('expand').setAttribute('aria-pressed', String(view.expanded));
+  $('blueprint').setAttribute('aria-pressed', String(!!nodeById(selection?.node)?.blueprint));
   $('expand').textContent = view.expanded ? `One ${canvasLevel}` : `All ${canvasLevels}`;
   $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
   renderPalette();
@@ -857,7 +857,7 @@ svg.addEventListener('click', (e) => {
     selection = { node: machine };
     changed();
   }
-  if (e.detail === 0) svg.querySelector(`[data-machine="${machine}"][data-action="${action}"]`)?.focus();
+  svg.querySelector(`[data-machine="${machine}"][data-action="${action}"]`)?.focus({ preventScroll: true });
 });
 svg.addEventListener('keydown', (e) => {
   const el = e.target.closest?.('.stagelink');
@@ -905,7 +905,18 @@ palette.addEventListener('click', (e) => {
   const key = e.target.closest('[data-palette]')?.dataset.palette;
   if (key) choosePalette(key);
 });
-$('floors').addEventListener('click', (e) => {
+function floorTab(i) { return $('floor-tabs').querySelector(`[data-floor="${i}"]`); }
+
+$('floor-tabs').addEventListener('click', (e) => {
+  if (e.target.closest('.floor-delete')) {
+    if (!floor() || !confirm(`Delete floor ${floor().name}?`)) return;
+    workspace.floors.splice(current, 1);
+    current = Math.max(0, current - 1);
+    selection = null;
+    changed();
+    (floorTab(current) ?? $('new-floor')).focus();
+    return;
+  }
   const i = e.target.closest('[data-floor]')?.dataset.floor;
   if (i === undefined || Number(i) === current) return;
   current = Number(i);
@@ -913,9 +924,41 @@ $('floors').addEventListener('click', (e) => {
   changed();
 });
 function renameFloor(i) {
-  if (!level && workspace.floors[i]) openRename('Rename floor', workspace.floors[i], i);
+  const tab = floorTab(i);
+  if (!tab || tab.hidden) return;
+  const { name: before } = workspace.floors[i];
+  const input = document.createElement('input');
+  input.value = before;
+  input.setAttribute('aria-label', 'Floor name');
+  tab.after(input);
+  tab.hidden = true;
+  const finish = () => {
+    input.onblur = null;
+    input.remove();
+    tab.hidden = false;
+  };
+  input.onblur = finish;
+  input.oninput = () => input.setCustomValidity('');
+  input.onkeydown = (e) => {
+    if (e.isComposing || !['Escape', 'Enter'].includes(e.key)) return;
+    e.preventDefault();
+    const name = input.value.trim();
+    if (e.key === 'Enter' && name !== before) {
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) input.setCustomValidity('Not a valid floor name.');
+      else if (workspace.floors.some((f) => f.name === name) || PRELUDE.some(([, names]) => names.includes(name))) {
+        input.setCustomValidity('That name is already in use.');
+      }
+      if (!input.reportValidity()) return;
+      finish();
+      model.renameFloor(workspace, i, name);
+      changed();
+    } else finish();
+    floorTab(i)?.focus();
+  };
+  input.focus();
+  input.select();
 }
-$('floors').addEventListener('dblclick', (e) => {
+$('floor-tabs').addEventListener('dblclick', (e) => {
   const tab = e.target.closest('[data-floor]');
   if (tab) renameFloor(Number(tab.dataset.floor));
 });
@@ -927,13 +970,7 @@ $('new-floor').onclick = () => {
   selection = { node: model.rootOf(floor()).id };
   placing = null;
   changed();
-};
-$('delete-floor').onclick = () => {
-  if (!floor() || !confirm(`Delete floor ${floor().name}?`)) return;
-  workspace.floors.splice(current, 1);
-  current = Math.max(0, current - 1);
-  selection = null;
-  changed();
+  floorTab(current)?.focus();
 };
 $('campaign').onclick = $('level-list').onclick = openMenu;
 $('level-next').onclick = () => {
@@ -974,6 +1011,33 @@ $('fit-zone').onclick = fitZone;
 $('blueprint').onclick = () => blueprint();
 $('build').onclick = build;
 $('delete').onclick = deleteSelection;
+function closeFileActions(restoreFocus = false) {
+  if ($('file-actions').hidden) return;
+  $('file-actions').hidden = true;
+  $('file-toggle').setAttribute('aria-expanded', 'false');
+  if (restoreFocus) $('file-toggle').focus();
+}
+$('file-toggle').onclick = () => {
+  if (!$('file-actions').hidden) return closeFileActions();
+  $('file-actions').hidden = false;
+  $('file-toggle').setAttribute('aria-expanded', 'true');
+};
+$('file-tools').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('file-actions').hidden) {
+    e.preventDefault();
+    closeFileActions(true);
+  }
+});
+$('file-tools').addEventListener('focusout', (e) => {
+  if (!$('file-tools').contains(e.relatedTarget)) closeFileActions();
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!$('file-tools').contains(e.target)) closeFileActions();
+});
+$('file-actions').addEventListener('click', (e) => {
+  if (e.target.closest('button')) closeFileActions(true);
+}, { capture: true });
+$('load-file').onclick = () => $('load').click();
 $('download').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(workspace, null, 1)], { type: 'application/json' }));

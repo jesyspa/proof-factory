@@ -122,8 +122,10 @@ async function addDock(zone, name) {
 
 async function newFloor(name, docks) {
   await page.click('#new-floor');
-  await page.locator('#floors .active').dblclick();
-  await saveName(name);
+  await page.locator('#floors [aria-current]').dblclick();
+  const input = page.getByRole('textbox', { name: 'Floor name' });
+  await input.fill(name);
+  await input.press('Enter');
   level = await state(() => window.provingWithPipes.view.focus);
   const floor = (await selected()).node;
   const ids = [];
@@ -190,6 +192,7 @@ async function shoot(name) {
 }
 
 // ---------- add ----------
+await page.click('#file-toggle');
 await page.click('#clear');
 {
   const [F, [m, n]] = await newFloor('add', ['m', 'n']);
@@ -386,6 +389,7 @@ await page.click('#clear');
 }
 
 // Save: download the JSON, then reload and rely on localStorage.
+await page.click('#file-toggle');
 const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
 const saved = JSON.parse(readFileSync(await download.path(), 'utf8'));
 if (saved.floors.length !== 2) throw new Error('Downloaded workspace lacks the floors');
@@ -426,6 +430,19 @@ const problems = await page.textContent('#problems');
 const lean = await page.textContent('#lean');
 const workspace = await state(() => window.provingWithPipes.workspace);
 if (out) writeFileSync(join(out, 'workspace.json'), `${JSON.stringify(workspace, null, 1)}\n`);
+
+await page.click('#new-floor');
+const thirdTab = page.locator('#floors [aria-current]');
+await thirdTab.press('F2');
+const floorName = page.getByRole('textbox', { name: 'Floor name' });
+await floorName.fill('add');
+await floorName.press('Enter');
+assert.equal(await floorName.evaluate((input) => input.validity.valid), false, 'Floor names must remain unique');
+await floorName.press('Escape');
+assert.equal(await thirdTab.textContent(), 'floor3');
+await page.getByRole('button', { name: 'Delete floor floor3' }).click();
+assert.equal(await thirdTab.textContent(), 'addZero');
+assert.equal(await page.locator('#floors [data-floor]').count(), 2);
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);

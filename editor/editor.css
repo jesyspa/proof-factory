@@ -7,18 +7,37 @@ body { margin:0; height:100vh; display:flex; flex-direction:column }
 .brand { font-weight:800; margin-right:8px }
 .spacer { flex:1 }
 button, .button { font:inherit; color:var(--text); background:var(--button); border:1px solid var(--button-edge); border-radius:5px; padding:3px 9px; cursor:pointer }
-button:hover, .button:hover { border-color:var(--edge) }
-button:disabled { opacity:.45; cursor:default }
-button.active { background:var(--edge); color:var(--page) }
+button:not(:disabled, [aria-disabled="true"]):hover, .button:hover { border-color:var(--edge) }
+button:is(:disabled, [aria-disabled="true"]) { opacity:.45; cursor:default }
+button:is(.active, [aria-pressed="true"]) { background:var(--edge); color:var(--page) }
+button:focus-visible { outline:2px solid var(--note); outline-offset:-2px }
 select { font:inherit; color:var(--text); background:var(--button); border:1px solid var(--button-edge); border-radius:5px; padding:2px 5px }
 input { font:inherit; color:var(--text); background:var(--input); border:1px solid var(--button-edge); border-radius:4px; padding:2px 5px }
 .field { display:inline-flex; gap:5px; align-items:center; color:var(--muted) }
-nav { display:flex; gap:4px }
-.tools { flex-wrap:nowrap; gap:4px; overflow-x:auto; white-space:nowrap; font: .9rem/1.45 system-ui,sans-serif }
-.tools button { padding-inline:5px }
+#floors { display:flex; gap:4px; align-items:center; padding:4px 10px; background:var(--panel); border-bottom:1px solid var(--line) }
+#floor-tabs { display:flex; gap:4px; min-width:0; overflow-x:auto; scrollbar-width:thin }
+.floor-tab { flex:none; display:flex; align-items:center; border:1px solid var(--button-edge); border-radius:5px; background:var(--button) }
+.floor-tab:has([aria-current]) { border-color:var(--edge); background:var(--input) }
+.floor-tab button { background:none; border-color:transparent }
+.floor-tab [data-floor] { max-width:21ch; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.floor-tab [aria-current] { font-weight:600 }
+.floor-tab:not(:has([aria-current])) .floor-delete { display:none }
+.floor-tab input { width:21ch }
+#new-floor { flex:none }
+#file-tools { position:relative }
+#file-actions { position:absolute; z-index:6; top:calc(100% + 4px); right:0; display:grid; gap:2px; min-width:9rem; padding:4px; border:1px solid var(--button-edge); border-radius:5px; background:var(--panel) }
+#file-actions button { text-align:left; background:none; border-color:transparent }
+#file-actions button:hover, .floor-tab button:not(:disabled):hover { background:var(--button); border-color:var(--edge) }
+.tools { flex-wrap:nowrap; gap:4px; overflow-x:auto; white-space:nowrap }
+.tools, .machine-controls { font:12px/1.2 system-ui,sans-serif }
+.tools button, .machine-controls button { height:22px; padding:0 6px }
+.square { min-width:22px; padding-inline:0; text-align:center }
+.tools .square, .machine-controls .square { width:22px; padding-inline:0 }
+.tools .square { flex:none }
 .levels { display:inline-flex; gap:4px; align-items:center; margin-right:4px }
-.zoom { display:inline-block; min-width:3.5em; text-align:center }
-.level { display:inline-block; min-width:6em; text-align:center; border:1px solid var(--button-edge); border-radius:5px; padding:2px 8px }
+.zoom, .level, .machine-controls .arity { text-align:center; font-variant-numeric:tabular-nums }
+.zoom { min-width:3.5em }
+.level { min-width:6em; padding-inline:4px }
 .hint { position:absolute; bottom:20px; left:10px; max-width:calc(100% - 20px); padding:4px 8px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--note); font-size:.85rem; pointer-events:none }
 .hint:empty { display:none }
 .layout { flex:1; display:grid; grid-template-columns:180px minmax(0,1fr) 420px; min-height:0 }
@@ -46,12 +65,8 @@ pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; b
 @keyframes pulse { 50% { stroke-opacity:.25 } }
 .landing { fill:#f5b40014; stroke:#f5b400; stroke-width:2.5; stroke-dasharray:8 5; pointer-events:none }
 svg [data-formula]:focus-visible { outline:2px solid var(--note); outline-offset:2px }
-.machine-controls { display:flex; align-items:center; gap:4px; height:100%; font:12px/1 system-ui, sans-serif; white-space:nowrap }
-.machine-controls button { padding:0 6px; min-width:22px; height:22px }
-.machine-controls button[aria-disabled="true"] { opacity:.5; cursor:default }
-.machine-controls button[aria-pressed="true"] { background:var(--edge); color:var(--page) }
-.machine-controls button:focus-visible { outline:2px solid var(--note); outline-offset:-2px }
-.machine-controls .arity { min-width:24px; text-align:center; font-variant-numeric:tabular-nums }
+.machine-controls { display:flex; align-items:center; gap:4px; height:100%; white-space:nowrap }
+.machine-controls .arity { min-width:24px }
 #formula-tooltip { position:fixed; z-index:5; max-width:min(36rem, calc(100vw - 16px)); padding:5px 8px; border:1px solid var(--edge); border-radius:5px; background:var(--panel); color:var(--text); font:.8rem/1.4 ui-monospace,monospace; overflow-wrap:anywhere; pointer-events:none }
 .problems li.ok, .problems li.unfinished { list-style:none; margin-left:-18px }
 .problems li.ok { color:var(--belt) }
