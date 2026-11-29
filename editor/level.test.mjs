@@ -85,3 +85,21 @@ test('a second dock on a narrow λ zone widens it instead of covering the first'
   assert.equal(second.x - first.x, 130);
   assert.ok(zone.w >= second.x + 40);
 });
+
+test('a def level needs the reference function, not just any term of its type', () => {
+  const wrong = (chapter, id, dock) => {
+    const i = chapter.index.get(id);
+    const workspace = chapter.workspace(i);
+    const floor = workspace.floors.at(-1);
+    const root = model.rootOf(floor);
+    model.addWire(floor, { node: root.id, port: `dock:${root.docks.find((d) => d.name === dock).id}` }, { node: root.id, port: 'result' });
+    const analysis = analyzeWorkspace(workspace);
+    assert.ok(analysis.floors.at(-1).lean, id);
+    return chapter.solved(i, analysis);
+  };
+  const [, , naturals, lists] = chapters;
+  assert.equal(wrong(naturals, 'plusTwo', 'n'), false);
+  assert.equal(wrong(naturals, 'add', 'm'), false);
+  assert.equal(wrong(lists, 'append', 'ys'), false);
+  assert.equal(wrong(lists, 'reverse', 'xs'), false);
+});
