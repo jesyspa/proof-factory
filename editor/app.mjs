@@ -365,7 +365,7 @@ function renderChrome() {
     earlier.length ? section('Earlier floors', earlier.map((n) => [`const:${n}`, n])) : '',
     section('Sorts', [['sort:0', 'Prop'], ['sort:1', 'Type']]),
     section('Structure', [['match', 'Match'], ['self', 'Self']]),
-    section('Functions', [['built', 'Build'], ['lambda', 'λ zone'], ['pi', 'Π zone']]),
+    section('Functions', [['built', 'Build'], ['lambda', 'λ zone'], ['pi', 'Π zone'], ['arrow', '→']]),
   ].join('');
   $('board').classList.toggle('placing', !!placing);
   const problems = [];

@@ -145,7 +145,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const deps = full ? A.deps[n.id] ?? {} : {};
     const lanes = Object.keys(deps).sort((a, b) => (a === 'out') - (b === 'out') || portOrder(a, b));
     // Self and Build are told apart by their shapes, not by text.
-    const label = { const: n.name, sort: ['Prop', 'Type', 'Type 1'][n.sort], self: '', built: '' }[n.kind] ?? n.kind;
+    const label = { const: n.name, sort: ['Prop', 'Type', 'Type 1'][n.sort], arrow: '→', self: '', built: '' }[n.kind] ?? n.kind;
     const labelW = label ? M.textW(label, M.block.labelSize) + 28 : 0;
     const probe = row(n.id, ports, () => full, 0, 0);
     const outW = portW(outLabel);

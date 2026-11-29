@@ -157,7 +157,7 @@ function edit(r, floor, a) {
         ...CONSTANTS.map((name) => ({ kind: 'const', name })),
         ...floor.nodes.length ? [] : [],
         { kind: 'sort', sort: 0 }, { kind: 'sort', sort: 1 }, { kind: 'self' }, { kind: 'match' },
-        { kind: 'lambda' }, { kind: 'lambda', blueprint: true }, { kind: 'pi' }, { kind: 'built' },
+        { kind: 'lambda' }, { kind: 'lambda', blueprint: true }, { kind: 'pi' }, { kind: 'arrow' }, { kind: 'built' },
       ]);
       return ['placeNode', model.placeNode(floor, template, x, y, level)];
     }

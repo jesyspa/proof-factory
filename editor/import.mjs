@@ -7,7 +7,7 @@
 // arity(name) is a constant's number of Π binders. With `locked`, every
 // node and wire of the statement (the docks' types and the result type)
 // is marked locked, so a level can fix it.
-import { spine } from '../core/terms.mjs';
+import { occurs, spine } from '../core/terms.mjs';
 import { SIZES } from './model.mjs';
 
 // The room the layout leaves for blocks and walls. Positions are model data,
@@ -52,6 +52,7 @@ export function importFloor(def, { arity, locked = false }) {
       return { src, tree: null };
     }
     if (term.tag === 'sort') return block({ kind: 'sort', sort: term.level }, zone, level, [], ['Prop', 'Type'][term.level] ?? 'Type 1');
+    if (term.tag === 'pi' && !occurs(term.v, term.body)) return block({ kind: 'arrow' }, zone, level, [['arg:0', term.domain], ['arg:1', term.body]], '→');
     if (term.tag === 'pi' || term.tag === 'lam') return binderZone(term, zone, level);
     if (term.tag === 'match') return matchZone(term, zone, level);
     if (term.tag === 'self') return block({ kind: 'self' }, zone, level, term.args.map((a, i) => [`arg:${i}`, a]), 'Self');
@@ -150,7 +151,8 @@ export function importFloor(def, { arity, locked = false }) {
     };
   }
 
-  // Consecutive Π or λ binders share one zone. A λ zone applied to `args`
+  // Consecutive Π or λ binders share one zone; a Π stops at an unused
+  // binder, which is an arrow block. A λ zone applied to `args`
   // takes them in the gaps above its first docks; the rest of its docks are
   // abstracted, so a λ zone with no arguments is a blueprint whose value is
   // the function. Its parameters' types are wired or inferred. Arguments
@@ -158,7 +160,7 @@ export function importFloor(def, { arity, locked = false }) {
   function binderZone(term, outer, level, args = []) {
     const docks = [];
     let t = term;
-    for (; t.tag === term.tag; t = t.body) docks.push({ v: t.v, name: t.v.hint === 'unused' ? 'h' : t.v.hint, type: isHole(t.domain) ? null : t.domain });
+    for (; t.tag === term.tag && (t.tag === 'lam' || occurs(t.v, t.body)); t = t.body) docks.push({ v: t.v, name: t.v.hint === 'unused' ? 'h' : t.v.hint, type: isHole(t.domain) ? null : t.domain });
     const zone = mark({ id: id(term.tag === 'pi' ? 'p' : 'l'), kind: term.tag === 'pi' ? 'pi' : 'lambda', zone: outer.id, level, x: 0, y: 0, w: 0, h: 0, docks: [], resultX: 0 });
     nodes.push(zone);
     uniqueNames(docks);

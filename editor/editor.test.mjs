@@ -417,3 +417,26 @@ test('a block placed where a zone is drawn larger than stored lands in it', () =
   const b = model.build(floor, root.id, 'out', x, y, 0, zone.id);
   assert.equal(b.zone, zone.id);
 });
+
+test('an arrow block wired from two types gives their function type, printed as an arrow', () => {
+  const ws = model.emptyWorkspace();
+  const floor = model.addFloor(ws, 'arrowDemo');
+  const root = model.rootOf(floor);
+  const p = model.addDock(floor, root.id, 'p', 100);
+  const q = model.addDock(floor, root.id, 'q', 230);
+  const h = model.addDock(floor, root.id, 'h', 360);
+  const prop = model.placeNode(floor, { kind: 'sort', sort: 0 }, 100, 150, 1);
+  const arrow = model.placeNode(floor, { kind: 'arrow' }, 300, 150, 1);
+  const dock = (d) => ({ node: root.id, port: `dock:${d.id}` });
+  for (const d of [p, q]) model.addWire(floor, { node: prop.id, port: 'out' }, { node: root.id, port: `type:${d.id}` });
+  model.addWire(floor, dock(p), { node: arrow.id, port: 'arg:0' });
+  model.addWire(floor, dock(q), { node: arrow.id, port: 'arg:1' });
+  model.addWire(floor, { node: arrow.id, port: 'out' }, { node: root.id, port: `type:${h.id}` });
+  model.addWire(floor, { node: arrow.id, port: 'out' }, { node: root.id, port: 'resultType' });
+  model.addWire(floor, dock(h), { node: root.id, port: 'result' });
+  const result = analyzeWorkspace(ws);
+  assert.deepEqual(result.floors[0].errors, []);
+  assert.equal(result.floors[0].roles[arrow.id], 'type');
+  assert.match(result.lean, /\(h : p → q\) : p → q :=/);
+  leanAccepts(result.lean);
+});
