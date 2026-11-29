@@ -84,7 +84,7 @@ const emptyResult = (name) => ({
 function blockName(node, port) {
   if (node.kind === 'floor') return port === 'result' ? 'The result' : 'The statement';
   if (node.kind === 'arm') return `The ${node.ctor} arm`;
-  return node.name ?? { self: 'Self', built: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort' }[node.kind] ?? node.kind;
+  return node.name ?? { self: 'Self', built: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort', arrow: '→' }[node.kind] ?? node.kind;
 }
 
 class Abort extends Error {}
@@ -369,6 +369,12 @@ function analyzeFloor(core, floor) {
         return { term: app(constant(node.name), ...r.args), type: r.type };
       }
       case 'sort': return { term: { tag: 'sort', level: node.sort }, type: { tag: 'sort', level: node.sort + 1 } };
+      case 'arrow': {
+        // The function type of two types: a Π whose binder nothing uses.
+        const domain = input(node.id, 'arg:0', anySort());
+        const codomain = input(node.id, 'arg:1', anySort());
+        return { term: pi(variable('unused'), domain.term, codomain.term), type: codomain.type };
+      }
       case 'self': {
         result.usesSelf = true;
         const root = rootOf(floor);
@@ -549,7 +555,7 @@ function analyzeFloor(core, floor) {
         return { constructor: 'ctor', inductive: 'type' }[core.declaration(node.name).kind] ?? 'const';
       } catch { return 'const'; }
     }
-    return { built: 'build', self: 'self', sort: 'type' }[node.kind];
+    return { built: 'build', self: 'self', sort: 'type', arrow: 'type' }[node.kind];
   }
 
   const root = rootOf(floor);

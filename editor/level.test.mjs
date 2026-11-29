@@ -84,8 +84,8 @@ test('the statement of a level cannot be edited', () => {
 });
 
 test('a block placed under a statement zone lands on the floor', () => {
-  const chapter = chapters[0];
-  const floor = chapter.workspace(chapter.index.get('both_ways')).floors.at(-1);
+  const chapter = chapters[1];
+  const floor = chapter.workspace(chapter.index.get('generalize')).floors.at(-1);
   const pi = floor.nodes.find((n) => n.kind === 'pi');
   const zone = model.placeNode(floor, { kind: 'lambda' }, pi.x + pi.w / 2, pi.y + pi.h / 2);
   assert.equal(zone.zone, model.rootOf(floor).id);
@@ -122,7 +122,7 @@ test('a def level needs the reference function, not just any term of its type', 
 
 test('wiring a Match scrutinee before its output keeps the docks on their level', () => {
   const chapter = chapters[0];
-  const i = chapter.index.get('match_or');
+  const i = chapter.index.get('cases');
   const workspace = chapter.workspace(i);
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
@@ -225,4 +225,13 @@ test("an arm's result label stays inside the arm, in every theme", async () => {
     }
   }
   assert.ok(checked > 10, `only ${checked} arm labels checked`);
+});
+
+test('a statement shows an implication as a locked arrow block, not a Π zone', () => {
+  const chapter = chapters[0];
+  const floor = chapter.workspace(chapter.index.get('modus_ponens')).floors.at(-1);
+  const arrows = floor.nodes.filter((n) => n.kind === 'arrow');
+  assert.equal(arrows.length, 1);
+  assert.ok(arrows[0].locked);
+  assert.ok(!floor.nodes.some((n) => n.kind === 'pi'));
 });

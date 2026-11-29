@@ -94,7 +94,7 @@
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (h : ∃ x, P x) (hq : ∀ x, P x → Q) : Q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Exists.elim h hq",
-      "outro": "Like `Or.elim`, `Exists.elim` takes the proof to unpack and a function handling what is inside: `Exists.elim h hq`."
+      "outro": "`Exists.elim` takes the proof to unpack and a function handling what is inside: `Exists.elim h hq`."
     },
     {
       "id": "exists_weaken",
@@ -110,7 +110,7 @@
     {
       "id": "match_exists",
       "title": "Unpacking",
-      "intro": "Just as Match replaced `Or.elim`, it can replace `Exists.elim`. Matching on `∃ x, P x ∧ Q x` gives one arm with inputs for the witness and its proof.",
+      "intro": "Just as Match took `∧` and `∨` apart, it can replace `Exists.elim`. Matching on `∃ x, P x ∧ Q x` gives one arm with inputs for the witness and its proof.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },

@@ -38,7 +38,7 @@ export function upgrade(workspace) {
   return workspace;
 }
 
-const KINDS = new Set([...ZONE_KINDS, 'match', 'const', 'sort', 'self', 'built']);
+const KINDS = new Set([...ZONE_KINDS, 'match', 'const', 'sort', 'arrow', 'self', 'built']);
 
 // Brings a hand-edited or damaged floor back to a shape the editor can work
 // with: a zone chain that ends at the floor (a cycle would hang the layout),
