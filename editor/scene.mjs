@@ -215,9 +215,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
 
   // Sockets in a row along a block's top edge.
   function row(ports, widths, x0, width, gap = M.port.gap) {
-    // Centres a whole number of lanes apart, the first on the grid.
+    // Centres a whole number of lanes apart, the first on the grid, and at
+    // least two lanes apart, so the wires into neighbouring sockets keep a
+    // gap between them (route.mjs DEFAULTS.apart).
     const cs = [];
-    widths.forEach((w, i) => cs.push(i ? Math.ceil((cs[i - 1] + widths[i - 1] / 2 + gap + w / 2) / pitch) * pitch : 0));
+    widths.forEach((w, i) => cs.push(i ? Math.max(cs[i - 1] + 2 * pitch, Math.ceil((cs[i - 1] + widths[i - 1] / 2 + gap + w / 2) / pitch) * pitch) : 0));
     const span = ports.length ? cs.at(-1) + widths[0] / 2 + widths.at(-1) / 2 : 0;
     const total = span + 2 * gap;
     const first = lane(x0 + (width - span) / 2 + (widths[0] ?? 0) / 2);
@@ -1080,7 +1082,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const before = options.previous?.get(net.key);
       if (before?.sig === net.sig) net.fixed = before;
     }
-    const routed = route(list, { items, ports }, nodes, { pitch, expanded: view.expanded });
+    const routed = route(list, { items, ports }, nodes, { pitch, portH: M.port.h, expanded: view.expanded });
     const routes = new Map();
     for (const net of list) {
       const r = routed.get(net.key);
