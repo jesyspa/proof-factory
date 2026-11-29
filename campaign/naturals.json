@@ -1,0 +1,169 @@
+{
+  "id": "Naturals",
+  "title": "Functions on the naturals",
+  "intro": "A natural number is Nat.zero or Nat.succ of a smaller one. Here you build functions on numbers and prove things about them.",
+  "levels": [
+    {
+      "id": "two",
+      "title": "Counting",
+      "intro": "Numbers ride belts. Make 2 by applying Nat.succ twice to Nat.zero.",
+      "kind": "def",
+      "statement": ": Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Nat.succ (Nat.succ Nat.zero)"
+    },
+    {
+      "id": "plusTwo",
+      "title": "A function",
+      "intro": "A floor with a number dock defines a function. Earlier floors join the palette as machines.",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "two"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Nat.succ (Nat.succ n)"
+    },
+    {
+      "id": "plusTwo_two",
+      "title": "Running the machine",
+      "intro": "The factory computes. Both sides of this equation reduce to the same number, so Eq.refl proves it.",
+      "kind": "theorem",
+      "statement": ": plusTwo two = Nat.succ (Nat.succ (Nat.succ (Nat.succ Nat.zero)))",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "two", "plusTwo", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.refl (plusTwo two)"
+    },
+    {
+      "id": "pred",
+      "title": "Looking inside",
+      "intro": "Match on a number has an arm for Nat.zero and an arm for Nat.succ, whose dock holds the number one smaller.",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k"
+    },
+    {
+      "id": "pred_succ",
+      "title": "Computing with unknowns",
+      "intro": "A Match reduces as soon as it can see the constructor, even when the rest is unknown.",
+      "kind": "theorem",
+      "statement": "(n : Nat) : pred (Nat.succ n) = n",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "pred", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.refl n"
+    },
+    {
+      "id": "double",
+      "title": "Self",
+      "intro": "Self is the floor itself as a machine. In the Nat.succ arm, feed it the smaller number from the arm's dock.",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))"
+    },
+    {
+      "id": "add",
+      "title": "Addition",
+      "intro": "Define m + n by recursion on n: adding Nat.succ k is one more than adding k.",
+      "kind": "def",
+      "statement": "(m n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)"
+    },
+    {
+      "id": "add_succ",
+      "title": "By definition",
+      "intro": "This equation is one step of add, so the factory sees both sides are the same. The socket of Eq.refl can be left to the factory.",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : add m (Nat.succ n) = Nat.succ (add m n)",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.refl _"
+    },
+    {
+      "id": "succ_congr",
+      "title": "Blueprint a machine",
+      "intro": "congrArg needs a function, and Nat.succ is a machine, not a function on a belt. Blueprint a Nat.succ block over its input to get one.",
+      "kind": "theorem",
+      "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "congrArg (fun x => Nat.succ x) h"
+    },
+    {
+      "id": "zero_add",
+      "title": "Induction",
+      "intro": "add 0 n = n does not hold by computation, because add recurses on n. Match on n: in the Nat.succ arm, Self proves the statement for the smaller number.",
+      "kind": "theorem",
+      "statement": "(n : Nat) : add Nat.zero n = n",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (zero_add k)"
+    },
+    {
+      "id": "succ_add",
+      "title": "Moving a successor",
+      "intro": "Same pattern, with an extra number that Self passes along unchanged.",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : add (Nat.succ m) n = Nat.succ (add m n)",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (succ_add m k)"
+    },
+    {
+      "id": "add_assoc",
+      "title": "Regrouping",
+      "intro": "Pick the right number to Match on: the one add recurses on in both sides.",
+      "kind": "theorem",
+      "statement": "(a b c : Nat) : add (add a b) c = add a (add b c)",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_assoc a b k)"
+    },
+    {
+      "id": "add_comm",
+      "title": "Order doesn't matter",
+      "intro": "Your earlier theorems are machines now. Join their equations with Eq.trans and turn them around with Eq.symm.",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : add m n = add n m",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg (fun x => Nat.succ x) (add_comm m k)) (Eq.symm (succ_add k m))"
+    },
+    {
+      "id": "double_eq_add",
+      "title": "Two definitions agree",
+      "intro": "double n and add n n compute differently but give the same result.",
+      "kind": "theorem",
+      "statement": "(n : Nat) : double n = add n n",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "double", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k =>\n    congrArg (fun x => Nat.succ x)\n      (Eq.trans (congrArg (fun x => Nat.succ x) (double_eq_add k)) (Eq.symm (succ_add k k)))"
+    },
+    {
+      "id": "mul",
+      "title": "Multiplication",
+      "intro": "Define m × n by recursion on n, using add.",
+      "kind": "def",
+      "statement": "(m n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => add (mul m k) m"
+    },
+    {
+      "id": "mul_one",
+      "title": "Up to computation",
+      "intro": "mul n 1 computes to add 0 n, and you already have a machine for that.",
+      "kind": "theorem",
+      "statement": "(n : Nat) : mul n (Nat.succ Nat.zero) = n",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "mul", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add", "add_comm"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "zero_add n"
+    },
+    {
+      "id": "iterate",
+      "title": "Functions as inputs",
+      "intro": "A dock can hold a function. iterate applies f to x n times; Build applies f once.",
+      "kind": "def",
+      "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)"
+    },
+    {
+      "id": "iterate_succ",
+      "title": "Final inspection",
+      "intro": "Adding n is applying Nat.succ n times. Blueprint Nat.succ to hand it to iterate.",
+      "kind": "theorem",
+      "statement": "(n x : Nat) : iterate (fun y => Nat.succ y) n x = add x n",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "iterate", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun y => Nat.succ y) (iterate_succ k x)"
+    }
+  ]
+}

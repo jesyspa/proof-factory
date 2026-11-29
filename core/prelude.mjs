@@ -39,6 +39,11 @@ export function leanCore() {
   }, 'prop');
   inductive('True', Prop, 0, { 'True.intro': constant('True') });
   inductive('False', Prop, 0, {});
+  inductive('Iff', propPair(all, () => Prop), 2, {
+    'Iff.intro': propPair(all, (p, q) => arrow(arrow(p, q), arrow(arrow(q, p), call('Iff', p, q)))),
+  });
+
+  def('Not', arrow(Prop, Prop), fun('a', Prop, (a) => arrow(a, constant('False'))));
 
   for (const [name, side] of [['And.left', 0], ['And.right', 1]]) {
     def(name, propPair(all, (p, q) => arrow(call('And', p, q), [p, q][side])),
@@ -49,6 +54,28 @@ export function leanCore() {
         ]);
       })));
   }
+
+  for (const [name, side] of [['Iff.mp', 0], ['Iff.mpr', 1]]) {
+    const direction = (p, q) => side ? arrow(q, p) : arrow(p, q);
+    def(name, propPair(all, (p, q) => arrow(call('Iff', p, q), direction(p, q))),
+      propPair(fun, (p, q) => fun('h', call('Iff', p, q), (h) => {
+        const fields = [variable('mp'), variable('mpr')];
+        return match(h, [], fun('iff', call('Iff', p, q), () => direction(p, q)), [
+          arm('Iff.intro', fields, fields[side]),
+        ]);
+      })));
+  }
+
+  const orElim = (binder, body) => propPair(binder, (p, q) => binder('c', Prop, (c) =>
+    binder('h', call('Or', p, q), (h) => binder('left', arrow(p, c), (left) =>
+      binder('right', arrow(q, c), (right) => body(p, q, c, h, left, right))))));
+  def('Or.elim', orElim(all, (_p, _q, c) => c), orElim(fun, (p, q, c, h, left, right) => {
+    const [hp, hq] = [variable('hp'), variable('hq')];
+    return match(h, [], fun('or', call('Or', p, q), () => c), [
+      arm('Or.inl', [hp], app(left, hp)),
+      arm('Or.inr', [hq], app(right, hq)),
+    ]);
+  }));
 
   const existsElim = (binder, body) => existsParams(binder, (A, P) =>
     binder('Q', Prop, (Q) => binder('hex', call('Exists', A, P), (h) =>
@@ -70,6 +97,16 @@ export function leanCore() {
       fun('k', A, (k) => fun('e', eq(A, a, k), () => congrResult(B, a, k, f))), [
         arm('Eq.refl', [], refl(B, app(f, a))),
       ])));
+
+  const symm = (binder, body) => eqParams(binder, (A, a) => binder('b', A, (b) =>
+    binder('h', eq(A, a, b), (h) => body(A, a, b, h))));
+  def('Eq.symm', symm(all, (A, a, b) => eq(A, b, a)), symm(fun, (A, a, b, h) => match(h, [b],
+    fun('k', A, (k) => fun('e', eq(A, a, k), () => eq(A, k, a))), [arm('Eq.refl', [], refl(A, a))])));
+
+  const trans = (binder, body) => eqParams(binder, (A, a) => binder('b', A, (b) => binder('c', A, (c) =>
+    binder('hab', eq(A, a, b), (hab) => binder('hbc', eq(A, b, c), (hbc) => body(A, a, b, c, hab, hbc))))));
+  def('Eq.trans', trans(all, (A, a, _b, c) => eq(A, a, c)), trans(fun, (A, a, b, c, hab, hbc) => match(hbc, [c],
+    fun('k', A, (k) => fun('e', eq(A, b, k), () => eq(A, a, k))), [arm('Eq.refl', [], hab)])));
 
   return core;
 }

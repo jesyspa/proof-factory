@@ -1,0 +1,187 @@
+{
+  "id": "Propositional",
+  "title": "Propositional logic",
+  "intro": "Proofs travel through pipes. Each level gives you some proofs at the docks and asks for a proof of the statement at the bottom of the floor.",
+  "levels": [
+    {
+      "id": "deliver",
+      "title": "Delivery",
+      "intro": "The docks at the top of the floor hold what you may assume: here a proof of p and a proof of q. Run a pipe from the dock whose type matches the goal to the result gap.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) (hq : q) : p",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "hp"
+    },
+    {
+      "id": "trivial_truth",
+      "title": "Free sample",
+      "intro": "Some machines need no input. True.intro produces a proof of True from nothing.",
+      "kind": "theorem",
+      "statement": ": True",
+      "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "True.intro"
+    },
+    {
+      "id": "both",
+      "title": "Assembly",
+      "intro": "A machine has one socket per input. And.intro takes a proof of p and a proof of q and produces a proof of p ∧ q.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
+      "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "And.intro hp hq"
+    },
+    {
+      "id": "twice",
+      "title": "Splitter",
+      "intro": "A proof can be used as often as you like. One pipe may feed several sockets.",
+      "kind": "theorem",
+      "statement": "(p : Prop) (hp : p) : p ∧ p",
+      "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "And.intro hp hp"
+    },
+    {
+      "id": "left_part",
+      "title": "Disassembly",
+      "intro": "And.left takes a proof of p ∧ q apart and keeps the proof of p.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : p ∧ q) : p",
+      "allows": { "constants": ["True.intro", "And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "And.left h"
+    },
+    {
+      "id": "swap",
+      "title": "Swap",
+      "intro": "The output of one machine can feed another. Take p ∧ q apart and put it back together the other way round.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
+      "allows": { "constants": ["True.intro", "And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "And.intro (And.right h) (And.left h)"
+    },
+    {
+      "id": "either_left",
+      "title": "One will do",
+      "intro": "A proof of p is enough for p ∨ q. Or.inl has a socket for q as well, but the goal already determines it, so the factory fills it in for you.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) : p ∨ q",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Or.inl hp"
+    },
+    {
+      "id": "either_right",
+      "title": "The other side",
+      "intro": "Or.inr proves p ∨ q from a proof of q. Find the q inside the pair first.",
+      "kind": "theorem",
+      "statement": "(p q r : Prop) (h : q ∧ r) : p ∨ r",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Or.inr (And.right h)"
+    },
+    {
+      "id": "modus_ponens",
+      "title": "Build",
+      "intro": "A proof of p → q is a function that turns a proof of p into a proof of q. Build puts such a function on the floor as a block you can feed.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "h hp"
+    },
+    {
+      "id": "assume",
+      "title": "Arrows become docks",
+      "intro": "To prove p → q → p, assume p and q and prove p. Each premise of an arrow in the goal becomes another dock on the floor.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) : p → q → p",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "fun hp _ => hp"
+    },
+    {
+      "id": "both_ways",
+      "title": "λ zone",
+      "intro": "Here the implications sit inside a pair, so they cannot become docks of the floor. A λ zone is a small floor of its own: its premise enters through its header and its result leaves through the gap at the bottom.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) (hq : q) : (p → q) ∧ (q → p)",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "And.intro (fun _ => hq) (fun _ => hp)"
+    },
+    {
+      "id": "cases",
+      "title": "Either way",
+      "intro": "Or.elim uses a proof of p ∨ q: give it a way to reach r from p and a way to reach r from q. Function-valued pipes can feed a machine directly.",
+      "kind": "theorem",
+      "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "Or.elim h hpr hqr"
+    },
+    {
+      "id": "or_swap",
+      "title": "Mirror",
+      "intro": "When no dock has the function Or.elim needs, make it in a λ zone.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "Or.elim h (fun hp => Or.inr hp) (fun hq => Or.inl hq)"
+    },
+    {
+      "id": "match_or",
+      "title": "Match",
+      "intro": "Match splits a proof by how it was made. A proof of p ∨ q came from Or.inl or from Or.inr, so Match has one arm for each, and each arm's dock holds what that constructor was given.",
+      "kind": "theorem",
+      "statement": "(p q r : Prop) (h : p ∧ q ∨ p ∧ r) : p",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "match h with\n  | Or.inl hpq => And.left hpq\n  | Or.inr hpr => And.left hpr"
+    },
+    {
+      "id": "match_and",
+      "title": "One arm, two docks",
+      "intro": "A proof of p ∧ q can only come from And.intro, so its Match has a single arm with two docks. Matches can sit inside arms.",
+      "kind": "theorem",
+      "statement": "(p q r : Prop) (h : p ∧ (q ∧ r)) : (p ∧ q) ∧ r",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "match h with\n  | And.intro hp hqr =>\n    match hqr with\n    | And.intro hq hr => And.intro (And.intro hp hq) hr"
+    },
+    {
+      "id": "explosion",
+      "title": "Empty crate",
+      "intro": "No constructor makes a proof of False, so a Match on it has no arms at all, and it delivers whatever the goal asks for.",
+      "kind": "theorem",
+      "statement": "(p : Prop) (h : False) : p",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "nomatch h"
+    },
+    {
+      "id": "double_negation",
+      "title": "Not",
+      "intro": "¬p means p → False, a function from proofs of p to the impossible. To prove ¬¬p, assume ¬p and reach False.",
+      "kind": "theorem",
+      "statement": "(p : Prop) (hp : p) : ¬¬p",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "fun hnp => hnp hp"
+    },
+    {
+      "id": "contradiction",
+      "title": "Contradiction",
+      "intro": "A proof of p and a proof of ¬p together Build a proof of False. From there a Match reaches any goal.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "nomatch (hnp hp)"
+    },
+    {
+      "id": "iff_use",
+      "title": "If and only if",
+      "intro": "p ↔ q packs a function each way. Iff.intro packs them, and Iff.mp and Iff.mpr take one back out and apply it.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim", "Iff.intro", "Iff.mp", "Iff.mpr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "Iff.mpr h hq"
+    },
+    {
+      "id": "and_comm_iff",
+      "title": "Final inspection",
+      "intro": "Prove that p ∧ q and q ∧ p say the same thing.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim", "Iff.intro", "Iff.mp", "Iff.mpr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "solution": "Iff.intro\n  (fun h => And.intro (And.right h) (And.left h))\n  (fun h => And.intro (And.right h) (And.left h))"
+    }
+  ]
+}
