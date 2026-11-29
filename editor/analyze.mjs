@@ -77,8 +77,15 @@ function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => und
 
 const emptyResult = (name) => ({
   name, sockets: {}, outlets: {}, deps: {}, automation: {}, roles: {}, matches: {}, levels: {}, maxLevel: 1,
-  nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [],
+  nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [], missing: [],
 });
+
+// What a problem calls a block: its constant's name, or what it is.
+function blockName(node, port) {
+  if (node.kind === 'floor') return port === 'result' ? 'The result' : 'The statement';
+  if (node.kind === 'arm') return `The ${node.ctor} arm`;
+  return node.name ?? { self: 'Self', built: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort' }[node.kind] ?? node.kind;
+}
 
 class Abort extends Error {}
 
@@ -576,8 +583,9 @@ function analyzeFloor(core, floor) {
   }
 
   let unwired = 0;
-  const unwiredRecords = [];
   let unsolved = 0;
+  // Each socket still missing a value: [entry, whether the checker would fill it in].
+  const gaps = [];
   for (const { nodeId, port, spec, record, hole: h, wire, value, capped } of entries) {
     const node = nodes.get(nodeId);
     const type = spec.label ? zonk(spec.label) : null;
@@ -600,6 +608,7 @@ function analyzeFloor(core, floor) {
         record.missing = true;
         record.error ??= `Cannot be inferred from the other inputs or where the output goes; wire it`;
         unsolved++;
+        gaps.push([nodeId, port, record, true]);
       } else {
         // The socket shows the value the checker filled in.
         record.forced = true;
@@ -608,7 +617,7 @@ function analyzeFloor(core, floor) {
         result.automation[nodeId] = (result.automation[nodeId] ?? 0) + 1;
       }
     }
-    if (record.missing && !h) { unwired++; unwiredRecords.push(record); }
+    if (record.missing && !h) { unwired++; gaps.push([nodeId, port, record, false]); }
   }
   for (const { id, port, value } of outlets) {
     (result.outlets[id] ??= {})[port] = {
@@ -647,17 +656,20 @@ function analyzeFloor(core, floor) {
   }
   placeOnLevels(floor, nodes, result, fieldDeps);
 
-  // Say which levels the unwired sockets are on, when not all on level 0.
-  if (unwired) {
-    const levels = [...new Set(unwiredRecords.map((r) => r.level ?? 0))].sort((a, b) => a - b);
-    const where = levels.some((l) => l > 0) ? ` (on level ${levels.join(' and ')})` : '';
-    result.errors.push(`${unwired} socket${unwired > 1 ? 's' : ''} not wired yet${where}`);
+  // One problem per missing socket, naming its block and level, so the
+  // interface can lead the player to it: sockets that need a wire of their
+  // own first, then those the checker could fill in once it knows more.
+  gaps.sort((a, b) => a[3] - b[3]);
+  for (const [nodeId, port, record, waiting] of gaps) {
+    const level = record.level ?? 0;
+    const where = `${blockName(nodes.get(nodeId), port)} (${level ? `level ${level}` : 'floor'})`;
+    const type = record.label && record.label !== '?' ? `\`${record.label}\` ` : '';
+    const text = !waiting ? `${where}: wire its ${type}socket`
+      : unwired ? `${where}: its ${type}socket cannot be filled in yet; wiring the sockets above may settle it`
+        : `${where}: wire its ${type}socket; the factory cannot fill it in`;
+    result.missing.push({ node: nodeId, port, level, waiting, text });
+    result.errors.push(text);
   }
-  // Sockets the factory could fill in often wait on an unwired one; say so,
-  // so the player wires that one first.
-  const sockets = `${unsolved} socket${unsolved > 1 ? 's' : ''}`;
-  if (unsolved && unwired) result.errors.push(`${sockets} cannot be filled in yet; wiring the ${unwired > 1 ? 'sockets' : 'socket'} above may settle ${unsolved > 1 ? 'them' : 'it'}`);
-  else if (unsolved) result.errors.push(`${sockets} need${unsolved > 1 ? '' : 's'} a wire: the factory cannot fill ${unsolved > 1 ? 'them' : 'it'} in`);
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;
   if (definition) {
     definition = { type: normalize(zonk(definition.type)), body: zonk(definition.body) };

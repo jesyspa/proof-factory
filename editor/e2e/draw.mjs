@@ -83,6 +83,14 @@ async function resize(id, dx, dy) {
   await drag([x, y], [x + dx, y + dy]);
 }
 
+// Build places its block where the next click goes; click below the selection.
+async function buildBelow(id) {
+  const box = await page.locator(`[data-node="${id}"] >> nth=0`).boundingBox();
+  await page.click('#build');
+  await page.mouse.click(box.x + 10, box.y + box.height + 70);
+  return (await selected()).node;
+}
+
 async function select(id) {
   await setLevel(await levelOfNode(id));
   await page.click(`[data-select="${id}"] >> nth=0`, { position: { x: 20, y: 8 }, force: true });
@@ -230,8 +238,7 @@ await page.click('#clear');
   if (family.label !== 'Nat → Prop' || family.kind !== 'type') throw new Error(`Blueprint outlet: ${JSON.stringify(family)}`);
   // The statement is the family built at n; Build takes its type from its input wire.
   await select(P);
-  await page.click('#build');
-  const statement = (await selected()).node;
+  const statement = await buildBelow(P);
   const fn = (await analysis()).sockets[statement].fn;
   if (fn.label !== 'Nat → Prop') throw new Error(`Build's input: ${JSON.stringify(fn)}`);
   await wire(`${F}|dock:${n}`, `${statement}|arg:0`);
@@ -335,8 +342,7 @@ await page.click('#clear');
   await page.click('#zoom-out');
   // Build puts a blueprint's function back on the floor as a block.
   await select(lifted);
-  await page.click('#build');
-  const built = (await selected()).node;
+  const built = await buildBelow(lifted);
   const sockets = (await analysis()).sockets[built];
   if (sockets['arg:0']?.label !== 'Nat') throw new Error(`Build block sockets: ${JSON.stringify(sockets)}`);
   await page.keyboard.press('Delete');

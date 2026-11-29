@@ -13,6 +13,8 @@ const WORKSPACE_KEY = 'proof-factory-workspace';
 // Campaign progress: { solved: { 'chapter/level': true }, floors: { 'chapter/level': floor }, current? }.
 const PROGRESS_KEY = 'proof-factory-campaign';
 const THEME_KEY = 'proof-factory-theme';
+// How many missing sockets Problems lists, each with a button to show it.
+const MISSING_SHOWN = 6;
 // The free editor's palette: every prelude constant, each family's
 // constructors and lemmas after it (Eq, Eq.refl, Eq.symm, …).
 const PRELUDE = (() => {
@@ -181,7 +183,8 @@ function hint(text) {
 
 function deleteSelection() {
   const f = floor();
-  if (!f || !selection) return;
+  // A socket marked from Problems is not a block selection.
+  if (!f || !selection || selection.socket) return;
   let refused;
   if (selection.wire) refused = model.deleteWire(f, selection.wire);
   else if (selection.dock) refused = model.deleteDock(f, selection.node, selection.dock);
@@ -215,15 +218,24 @@ function blueprint() {
 function build() {
   const node = selection && nodeById(selection.node);
   if (!node || node.kind === 'arm' || (node.kind === 'floor' && !selection.dock)) return hint('Select a function-valued block, zone or dock');
+  // The Build goes where the player clicks next, as a palette block does,
+  // so it can land inside the Match arm or zone that needs it.
   const port = selection.dock ? `dock:${selection.dock}` : 'out';
-  const box = scene.boxes.get(node.id);
-  const dock = selection.dock && scene.ports.get(`${node.id}|${port}`);
-  const level = floorAnalysis().outlets[node.id]?.[port]?.level ?? view.focus;
-  const [x, y] = dock ? [dock.x - scene.offset(level).x - 40, node.y + 80] : [box.x, box.y + box.h + 70];
-  const b = model.build(floor(), node.id, port, x, y, level);
-  if (typeof b === 'string') return hint(b);
-  selection = { node: b.id };
-  changed();
+  placing = { kind: 'build-from', node: node.id, port, key: null };
+  hint('Click where the Build goes');
+  render();
+}
+
+// The zone a block placed or dropped at a model point lands in.
+const landingZone = (m, exclude) => model.zoneAt(floor(), m.x, m.y, exclude, scene.sizes);
+
+// Outlines the zone a block will land in, over the drawing.
+function showLanding(zoneId) {
+  const box = zoneId && scene.boxes.get(zoneId);
+  const n = zoneId && nodeById(zoneId);
+  if (!box || !n) return;
+  const o = scene.offset(floorAnalysis().levels[zoneId] ?? n.level ?? 0);
+  $('overlay').innerHTML = svgKit.landing({ x: box.x + o.x, y: box.y + o.y, w: box.w, h: box.h });
 }
 
 // Zooming in on one block shows how it works.
@@ -319,13 +331,22 @@ function renderChrome() {
   const problems = [];
   const f = floorAnalysis();
   if (f) {
-    problems.push(...f.errors, ...Object.values(f.nodeErrors), ...Object.values(f.wireErrors));
+    // A missing socket's problem is a button that shows the socket.
+    const missing = new Map(f.missing.map((m) => [m.text, m]));
+    const shown = f.missing.slice(0, MISSING_SHOWN).map((m) => m.text);
+    for (const text of f.errors) {
+      const m = missing.get(text);
+      if (!m) problems.push(esc(text));
+      else if (shown.includes(text)) problems.push(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}" title="Show this socket">${esc(text)}</button>`);
+    }
+    if (f.missing.length > MISSING_SHOWN) problems.push(esc(`${f.missing.length - MISSING_SHOWN} more sockets without a value`));
+    problems.push(...[...Object.values(f.nodeErrors), ...Object.values(f.wireErrors)].map(esc));
     analysis.floors.forEach((other, i) => {
-      if (other !== f && !workspace.floors[i].hidden && (other.errors.length || !other.lean)) problems.push(`Floor ${other.name} does not check yet`);
+      if (other !== f && !workspace.floors[i].hidden && (other.errors.length || !other.lean)) problems.push(esc(`Floor ${other.name} does not check yet`));
     });
   }
   const ok = level?.won ? '✓ Level solved' : level ? '✓ Floor checks, but does not prove the statement' : '✓ Floor checks';
-  $('problems').innerHTML = floor() ? (problems.length ? problems.map((p) => `<li>${esc(p)}</li>`).join('') : `<li class="ok">${ok}</li>`) : '';
+  $('problems').innerHTML = floor() ? (problems.length ? problems.map((p) => `<li>${p}</li>`).join('') : `<li class="ok">${ok}</li>`) : '';
   // In a level, the export would show only the hidden earlier floors until
   // this one checks; say so instead.
   $('lean').firstChild.textContent = level && f && !f.lean
@@ -360,7 +381,15 @@ svg.addEventListener('mousedown', (e) => {
   hint('');
   if (placing) {
     const m = modelPoint(p);
-    selection = { node: model.placeNode(floor(), placing, m.x, m.y, view.focus).id };
+    if (placing.kind === 'build-from') {
+      const b = model.build(floor(), placing.node, placing.port, m.x, m.y, view.focus, landingZone(m));
+      placing = null;
+      if (typeof b === 'string') { hint(b); render(); return; }
+      selection = { node: b.id };
+      changed();
+      return;
+    }
+    selection = { node: model.placeNode(floor(), placing, m.x, m.y, view.focus, scene.sizes).id };
     if (!e.shiftKey) placing = null;
     changed();
     return;
@@ -407,7 +436,10 @@ svg.addEventListener('mousedown', (e) => {
 });
 
 window.addEventListener('mousemove', (e) => {
-  if (!drag) return;
+  if (!drag) {
+    if (placing && scene && e.target instanceof Element && svg.contains(e.target)) showLanding(landingZone(modelPoint(point(e))));
+    return;
+  }
   const p = point(e);
   const f = floor();
   if (drag.type === 'wire') {
@@ -431,6 +463,10 @@ window.addEventListener('mousemove', (e) => {
     d.x = Math.max(20, Math.min(n.w - 20, d.x + dx));
   }
   render();
+  if (drag.type === 'move') {
+    const box = scene.boxes.get(drag.id);
+    if (box && !nodeById(drag.id).locked) showLanding(landingZone({ x: box.x + box.w / 2, y: box.y + Math.min(box.h / 2, 20) }, model.subtree(f, drag.id)));
+  }
 });
 
 window.addEventListener('mouseup', (e) => {
@@ -468,7 +504,7 @@ window.addEventListener('mouseup', (e) => {
   }
   if (d.type === 'move' && d.moved) {
     const box = scene.boxes.get(d.id);
-    if (box) model.settle(floor(), d.id, box.x + box.w / 2, box.y + Math.min(box.h / 2, 20));
+    if (box) model.settle(floor(), d.id, box.x + box.w / 2, box.y + Math.min(box.h / 2, 20), scene.sizes);
   }
   changed();
 });
@@ -484,6 +520,17 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Shows a missing socket: focuses its level, marks it, and scrolls to it.
+$('problems').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-goto]');
+  if (!b) return;
+  const [node, socket] = b.dataset.goto.split('|');
+  view.focus = Number(b.dataset.level);
+  selection = { node, socket };
+  render();
+  const at = scene?.ports.get(b.dataset.goto);
+  if (at) $('board').scrollTo({ left: at.x * view.scale - $('board').clientWidth / 2, top: at.y * view.scale - $('board').clientHeight / 2 });
+});
 $('palette').addEventListener('click', (e) => {
   const key = e.target.closest('[data-palette]')?.dataset.palette;
   if (!key) return;

@@ -183,10 +183,10 @@
       "intro": "Try `congrArg` to turn a = b into f a = f b. On the proof floor, wire its output to the result and feed it the equation from `h`. Then press ▲ and wire the dock `f` into the α → β socket just above `congrArg`.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
-      "allows": { "constants": ["Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Eq.refl", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["congrArg 4"],
       "solution": "congrArg f h",
-      "outro": "Applying the same function to both sides preserves equality. In Lean `congrArg f h` uses the function f and the proof h. A Match on h works too: inside the arm both sides are f a. Next, the tools you built."
+      "outro": "Applying the same function to both sides preserves equality. In Lean `congrArg f h` uses the function f and the proof h. Next, the tools you built."
     },
     {
       "id": "equation_chain",
