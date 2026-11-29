@@ -5,13 +5,14 @@
 // One level is in focus and the one below shows through as a ghost. Expanded,
 // every level shows, each shifted by the theme's level offset. A block shows
 // its internals (signature-fixed types and how its inputs determine them) when
-// zoomed in, or when it is opened on its own.
-import { metrics as M } from './theme.mjs';
+// zoomed in, or when it is opened on its own. A zone or Match is drawn at
+// least as large as the player made it, and larger when its contents need it,
+// so an opened block stays inside its arm. Sizes come from the theme's metrics.
 import { abstracted, depth, isZone, nodeMap, outletScope, portOrder, socketScope, typedDocks, zonesBetween } from './model.mjs';
 
 const LAYER = { zone: 0, route: 1, wire: 2, block: 3, port: 4, mark: 5 };
 
-export function buildScene(floor, analysis, view, selection) {
+export function buildScene(floor, analysis, view, selection, M) {
   const A = analysis;
   const nodes = nodeMap(floor);
   const maxLevel = Math.max(A.maxLevel ?? 1, view.focus);
@@ -89,6 +90,74 @@ export function buildScene(floor, analysis, view, selection) {
     raise(isZone(n) || n.kind === 'match' ? n.id : n.zone, Math.max(...levels));
   }
 
+  // Sockets in a row along a block's top edge.
+  function row(id, ports, show, x0, width) {
+    const recs = A.sockets[id] ?? {};
+    const widths = ports.map((p) => (show(p) ? portW(recs[p].label) : recs[p].missing ? portW('?') : M.port.nub + 6));
+    const total = widths.reduce((a, b) => a + b + M.port.gap, M.port.gap);
+    const xs = new Map();
+    let x = x0 + (width - total) / 2 + M.port.gap;
+    ports.forEach((p, i) => { xs.set(p, x + widths[i] / 2); x += widths[i] + M.port.gap; });
+    return { xs, widths: new Map(ports.map((p, i) => [p, widths[i]])), total };
+  }
+
+  // A block's size and the place of each of its parts.
+  function blockLayout(n) {
+    const full = detailed(n.id);
+    const recs = A.sockets[n.id] ?? {};
+    const ports = Object.keys(recs).filter((p) => full || !recs[p].forced).sort(portOrder);
+    const out = A.outlets[n.id]?.out;
+    const outLabel = full ? out?.label ?? '' : '';
+    const deps = full ? A.deps[n.id] ?? {} : {};
+    const lanes = Object.keys(deps).sort((a, b) => (a === 'out') - (b === 'out') || portOrder(a, b));
+    const label = { const: n.name, sort: ['Prop', 'Type', 'Type 1'][n.sort], self: 'Self', built: 'Build' }[n.kind] ?? n.kind;
+    const auto = A.automation[n.id];
+    const labelW = M.textW(label, M.block.labelSize) + 28 + (auto ? 36 : 0);
+    const probe = row(n.id, ports, () => full, 0, 0);
+    const outW = portW(outLabel);
+    const w = Math.max(labelW + (deps.out ? outW + 12 : 0), probe.total, outW + 30, M.block.minW);
+    // Zoomed in with a dependent result type, the outlet moves right of the label.
+    const outX = deps.out ? n.x + w - outW / 2 - 8 : n.x + w / 2;
+    const h = lanes.length ? M.block.openH + lanes.length * M.block.lane : M.block.h;
+    const { xs, widths } = row(n.id, ports, () => full, n.x, w);
+    const r = { x: n.x, y: n.y, w, h };
+    let bp = null;
+    if (n.blueprint) {
+      const B = M.bpBlock;
+      const box = { x: n.x - B.side, y: n.y - B.top, w: w + 2 * B.side, h: h + B.top + B.bottom };
+      const gaps = ports.filter((p) => !abstracted(n, p)).map((p) => [xs.get(p) - widths.get(p) / 2 - 3, xs.get(p) + widths.get(p) / 2 + 3]);
+      bp = { box, gaps };
+    }
+    const outY = bp ? bp.box.y + bp.box.h : n.y + h;
+    return { full, recs, ports, out, outLabel, deps, lanes, label, auto, labelW, outX, outY, w, h, xs, widths, r, bp, box: bp?.box ?? r };
+  }
+  const layouts = new Map(floor.nodes.filter((n) => !isZone(n) && n.kind !== 'match').map((n) => [n.id, blockLayout(n)]));
+
+  // Zones and Matches grow to hold their contents, innermost first. Only the
+  // right and bottom edges move; the player places the top-left corner.
+  const fitted = new Map();
+  const walled = (n) => (n.kind === 'lambda' && n.blueprint) || n.kind === 'pi';
+  const outerOf = (r) => ({ x: r.x - M.outer.side, y: r.y - M.outer.top, w: r.w + 2 * M.outer.side, h: r.h + M.outer.top + M.outer.bottom });
+  const rectOf = (n) => ({ x: n.x, y: n.y, ...(fitted.get(n.id) ?? { w: n.w, h: n.h }) });
+  const footprint = (n) => {
+    if (layouts.has(n.id)) return layouts.get(n.id).box;
+    return walled(n) ? outerOf(rectOf(n)) : rectOf(n);
+  };
+  const nesting = (id) => { let d = 0; for (let z = parent(id); z != null; z = parent(z)) d++; return d; };
+  const containers = floor.nodes.filter((n) => isZone(n) || n.kind === 'match').sort((a, b) => nesting(b.id) - nesting(a.id));
+  for (const z of containers) {
+    const bottom = z.kind === 'match' ? M.match.bottom : M.zone.bottom;
+    let w = z.w, h = z.h;
+    for (const c of floor.nodes) {
+      if (c.id === z.id || parent(c.id) !== z.id) continue;
+      const b = footprint(c);
+      // Room below for the outlet and its label.
+      w = Math.max(w, b.x + b.w + M.zone.pad - z.x);
+      h = Math.max(h, b.y + b.h + M.port.h + M.zone.pad + bottom - z.y);
+    }
+    fitted.set(z.id, { w, h });
+  }
+
   function frames(n, level, item) {
     emit(LAYER.zone, level, item);
     const top = Math.max(contentMax.get(n.id) ?? level, n.kind === 'floor' ? maxLevel : level);
@@ -98,14 +167,12 @@ export function buildScene(floor, analysis, view, selection) {
         outer: echo ? null : outerOf(item.rect), title: echo ? '' : `∀ ${floor.name}` });
     }
   }
-  const outerOf = (r) => ({ x: r.x - M.outer.side, y: r.y - M.outer.top, w: r.w + 2 * M.outer.side, h: r.h + M.outer.top + M.outer.bottom });
 
   function zone(n) {
     const level = levelOf(n.id);
-    const r = { x: n.x, y: n.y, w: n.w, h: n.h };
+    const r = rectOf(n);
     const sockets = A.sockets[n.id] ?? {};
-    const walled = (n.kind === 'lambda' && n.blueprint) || n.kind === 'pi';
-    const outer = walled ? outerOf(r) : null;
+    const outer = walled(n) ? outerOf(r) : null;
     boxes.set(n.id, outer ?? r);
     const role = n.kind === 'lambda' && n.blueprint ? 'blueprint' : n.kind;
     const title = { floor: floor.name, lambda: n.blueprint ? 'Blueprint λ' : 'λ', pi: 'Π', arm: n.ctor }[n.kind];
@@ -146,7 +213,7 @@ export function buildScene(floor, analysis, view, selection) {
         selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: true });
     }
     const rx = r.x + n.resultX;
-    const ry = r.y + r.h - M.zone.bottom;
+    const ry = r.y + r.h - M.zone.result;
     socket(n.id, 'result', rx, ry, sockets.result, level);
     if (n.kind === 'floor') socket(n.id, 'resultType', rx, ry, sockets.resultType, level);
     if (n.kind === 'lambda' && !n.blueprint) {
@@ -174,25 +241,15 @@ export function buildScene(floor, analysis, view, selection) {
     const ax = r.x + r.w / 2;
     emit(LAYER.route, level, { type: 'route', points: [{ x: cx, y: top }, { x: cx, y: top + 8 }, { x: ax, y: top + 8 }, { x: ax, y: r.y }] });
     const rx = r.x + a.resultX;
-    emit(LAYER.route, level, { type: 'route', points: [{ x: rx, y: r.y + r.h - M.zone.bottom + 8 }, { x: rx, y: m.y + m.h - M.match.bottom - 8 },
+    emit(LAYER.route, level, { type: 'route', points: [{ x: rx, y: r.y + r.h - M.zone.result + M.port.h / 2 }, { x: rx, y: m.y + m.h - M.match.bottom - 8 },
       { x: cx, y: m.y + m.h - M.match.bottom - 8 }, { x: cx, y: m.y + m.h - M.match.bottom }] });
   }
 
-  // Sockets in a row along a block's top edge.
-  function row(id, ports, show, x0, width) {
-    const recs = A.sockets[id] ?? {};
-    const widths = ports.map((p) => (show(p) ? portW(recs[p].label) : recs[p].missing ? portW('?') : M.port.nub + 6));
-    const total = widths.reduce((a, b) => a + b + M.port.gap, M.port.gap);
-    const xs = new Map();
-    let x = x0 + (width - total) / 2 + M.port.gap;
-    ports.forEach((p, i) => { xs.set(p, x + widths[i] / 2); x += widths[i] + M.port.gap; });
-    return { xs, widths: new Map(ports.map((p, i) => [p, widths[i]])), total };
-  }
   const labelFor = (rec, full) => (full ? rec.label : rec.missing ? '?' : '');
 
   function match(m) {
     const level = levelOf(m.id);
-    const r = { x: m.x, y: m.y, w: m.w, h: m.h };
+    const r = rectOf(m);
     boxes.set(m.id, r);
     const info = A.matches[m.id];
     frames(m, level, { type: 'zone', id: m.id, role: 'match', rect: r, header: M.match.top, bottom: M.match.bottom,
@@ -217,31 +274,7 @@ export function buildScene(floor, analysis, view, selection) {
   function block(n) {
     const L = levelOf(n.id);
     const role = A.roles[n.id] ?? 'const';
-    const full = detailed(n.id);
-    const recs = A.sockets[n.id] ?? {};
-    const ports = Object.keys(recs).filter((p) => full || !recs[p].forced).sort(portOrder);
-    const out = A.outlets[n.id]?.out;
-    const outLabel = full ? out?.label ?? '' : '';
-    const deps = full ? A.deps[n.id] ?? {} : {};
-    const lanes = Object.keys(deps).sort((a, b) => (a === 'out') - (b === 'out') || portOrder(a, b));
-    const label = { const: n.name, sort: ['Prop', 'Type', 'Type 1'][n.sort], self: 'Self', built: 'Build' }[n.kind] ?? n.kind;
-    const auto = A.automation[n.id];
-    const labelW = M.textW(label, M.block.labelSize) + 28 + (auto ? 36 : 0);
-    const probe = row(n.id, ports, () => full, 0, 0);
-    const outW = portW(outLabel);
-    const w = Math.max(labelW + (deps.out ? outW + 12 : 0), probe.total, outW + 30, M.block.minW);
-    // Zoomed in with a dependent result type, the outlet moves right of the label.
-    const outX = deps.out ? n.x + w - outW / 2 - 8 : n.x + w / 2;
-    const h = lanes.length ? 70 + lanes.length * M.block.lane : M.block.h;
-    const { xs, widths } = row(n.id, ports, () => full, n.x, w);
-    const r = { x: n.x, y: n.y, w, h };
-    let bp = null;
-    if (n.blueprint) {
-      const B = M.bpBlock;
-      const box = { x: n.x - B.side, y: n.y - B.top, w: w + 2 * B.side, h: h + B.top + B.bottom };
-      const gaps = ports.filter((p) => !abstracted(n, p)).map((p) => [xs.get(p) - widths.get(p) / 2 - 3, xs.get(p) + widths.get(p) / 2 + 3]);
-      bp = { box, gaps };
-    }
+    const { full, recs, ports, out, outLabel, deps, lanes, label, auto, labelW, outX, outY, w, h, xs, widths, r, bp } = layouts.get(n.id);
     boxes.set(n.id, bp?.box ?? r);
     const labelX = lanes.length ? n.x + labelW / 2 : n.x + (w - (auto ? 36 : 0)) / 2;
     emit(LAYER.block, L, {
@@ -249,7 +282,6 @@ export function buildScene(floor, analysis, view, selection) {
       selected: isSelected(n.id), bp, auto: auto ? { x: n.x + w - 30, y: n.y + h / 2, count: auto } : null,
     });
     for (const p of ports) socket(n.id, p, xs.get(p), n.y, recs[p], L, { label: labelFor(recs[p], full), w: widths.get(p) });
-    const outY = bp ? bp.box.y + bp.box.h : n.y + h;
     outlet(n.id, 'out', outX, outY, out, L, outLabel);
     // Zoomed in: each type that depends on inputs sits in a slot a level
     // above its port, with internal wiring from the inputs it depends on.
@@ -263,7 +295,7 @@ export function buildScene(floor, analysis, view, selection) {
       emit(LAYER.port, slotLevel, { type: 'slot', x: sx, y: sy, w: portW(slotLabel), label: slotLabel, kind: 'type' });
       const portY = isOut ? n.y + h : n.y;
       emit(LAYER.route, slotLevel, { type: 'riser', from: at({ x: sx, y: sy + (isOut ? 8 : -8) }, slotLevel), to: at({ x: sx, y: portY }, portLevel) }, { raw: true });
-      const laneY = n.y + 36 + i * M.block.lane;
+      const laneY = n.y + M.block.laneTop + i * M.block.lane;
       for (const d of deps[p]) {
         if (!xs.has(d)) continue;
         emit(LAYER.route, slotLevel, { type: 'internal', points: [{ x: xs.get(d), y: n.y + 8 }, { x: xs.get(d), y: laneY }, { x: sx, y: laneY }, { x: sx, y: sy + (isOut ? -8 : 8) }] });
@@ -351,7 +383,7 @@ export function buildScene(floor, analysis, view, selection) {
     maxY = Math.max(maxY, box.y + box.h + 200);
   }
   const top = offset(0);
-  return { items, ports, boxes, offset, maxLevel, size: { w: maxX + top.x + (view.expanded ? maxLevel * M.levels.dx : 0), h: maxY + top.y } };
+  return { items, ports, boxes, sizes: fitted, offset, maxLevel, size: { w: maxX + top.x + (view.expanded ? maxLevel * M.levels.dx : 0), h: maxY + top.y } };
 }
 
 function shift(item, o) {

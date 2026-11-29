@@ -1,0 +1,105 @@
+/* Copper: the floor as a circuit board, after concept-art/designs/design-b.html.
+   Gold traces carry proofs, mint traces data, dashed violet traces types. */
+:root {
+  color-scheme: dark;
+  --ui-font: ui-monospace, "JetBrains Mono", monospace;
+  --page:#121319; --panel:#1a1a26; --plate:#24233a; --edge:#8f87d6;
+  --text:#e4e1f5; --muted:#9a96bd; --belt:#6fd6c4; --pipe:#f2c46b;
+  --type:#b79cf0; --note:#f08bb5; --grid:#3a3858; --bad:#ff7a7a;
+  --line:#34324f; --button:#22213a; --button-edge:#4b4874; --input:#15151f; --board:#16161f;
+  --silk:#d9d6f0; --forced:#f08bb5;
+}
+.brand { letter-spacing:.06em; text-transform:uppercase; font-size:.85rem }
+
+svg text { fill:var(--silk); font:500 11px ui-monospace,"JetBrains Mono",monospace; pointer-events:none }
+svg .dot { fill:var(--grid) }
+
+/* Boards: a dark substrate with header and footer rails. */
+svg .board { fill:#1d1c2e; fill-opacity:.92; stroke:#4b4874; stroke-width:1.5 }
+svg .board.floor { fill:#1a1929; stroke:#6c66a8; stroke-width:2 }
+svg .board.match { fill:#1b1a2a; stroke:#6c66a8 }
+svg .board.arm { fill:#201f33; stroke:#3f3c63 }
+svg .board.lambda { fill:#1c2230; stroke:#4f7f8a }
+svg .board.blueprint, svg .board.pi, svg .board.statement { fill:#221e36; stroke:var(--type); stroke-width:1.3; stroke-dasharray:6 4 }
+svg .board.echo { fill:none; stroke:#4b4874; stroke-width:1; stroke-dasharray:2 5; pointer-events:none }
+svg .rail { fill:#27263f; stroke:none; cursor:move }
+svg .rail.floor { fill:#25243b; cursor:default }
+svg .rail.match { fill:#2b2946 }
+svg .rail.arm { fill:none }
+svg .rail.statement { fill:#2a2444 }
+svg .casing { fill:#191827; stroke:var(--type); stroke-width:2.2; cursor:move }
+svg .casing.statement { cursor:default; fill-opacity:.5 }
+svg .slotcut { fill:#16161f; stroke:none }
+svg .boardname { font:700 14px ui-monospace,monospace; fill:#f1effb }
+svg .caption { font:700 9px ui-monospace,monospace; letter-spacing:.14em; fill:var(--muted) }
+svg .selected.board, svg .selected.casing { stroke:var(--note); stroke-width:2.5; stroke-dasharray:none }
+svg .resize { fill:#6c66a8; cursor:nwse-resize }
+
+/* Packages. */
+svg .package { fill:#24233a; stroke:#8f87d6; stroke-width:1.4; cursor:move }
+svg .package.type { fill:#262141 }
+svg .package.ctor { fill:#1f2733; stroke:var(--belt) }
+svg .package.build { fill:#2a2140; stroke:var(--type); stroke-dasharray:5 3 }
+svg .package.self { fill:#2f1f30; stroke:var(--forced) }
+svg .partname { font:700 14px ui-monospace,monospace; fill:#f6f4ff }
+svg .partname.ctor { fill:#c9f3ea }
+svg .selected .package, svg .selected .bpedge { stroke:var(--note); stroke-width:2.4 }
+svg .bpcase { fill:#221e36; fill-opacity:.7; stroke:none; cursor:move }
+svg .bpedge { fill:none; stroke:var(--type); stroke-width:1.6; stroke-dasharray:5 3; pointer-events:none }
+
+/* Pins, docks and type slots. */
+svg .pin { color:var(--belt) }
+svg .pin.pipe { color:var(--pipe) }
+svg .pin.type { color:var(--type) }
+svg .pin * { pointer-events:none }
+svg .pin .pinhit { fill:transparent; stroke:none; pointer-events:all; cursor:crosshair }
+svg .lead { stroke:currentColor; stroke-width:2 }
+svg .pin.pipe .lead { stroke-width:4 }
+svg .pin.type .lead { stroke-width:1.2; stroke-dasharray:3 2 }
+svg .pad { fill:currentColor; stroke:#16161f; stroke-width:1 }
+svg .pin.hole .pad { fill:#16161f; stroke:var(--bad); stroke-width:1.5 }
+svg .pin.bad .pad { fill:var(--bad) }
+svg .pin.forced .pad { fill:#16161f; stroke:var(--forced); stroke-width:1.8 }
+svg .lid { fill:var(--type) }
+svg .silk { font:500 10px ui-monospace,monospace; fill:var(--silk) }
+svg .finger { fill:#22213a; stroke:#4b4874; stroke-width:1; cursor:move }
+svg .finger.selected { stroke:var(--note); stroke-width:2 }
+svg .dockname { font:700 12px ui-monospace,monospace; fill:#f1effb }
+svg .contact { fill:var(--pipe); pointer-events:none }
+svg .typeslot { fill:#1a1929; stroke:var(--type); stroke-width:1; stroke-dasharray:3 2; pointer-events:none }
+svg .track { fill:none; stroke:#5d5990; stroke-width:1.5; pointer-events:none }
+svg .internal { fill:none; stroke:var(--type); stroke-width:1.2; stroke-dasharray:2 3; pointer-events:none }
+svg .riser { fill:none; stroke:var(--type); stroke-width:1; stroke-dasharray:1 3; pointer-events:none }
+svg .via { fill:#16161f; stroke:var(--type); stroke-width:1.5; pointer-events:none }
+svg .via.ring { stroke:#8f87d6 }
+svg .sidepad { fill:#16161f; stroke:var(--belt); stroke-width:1.6; pointer-events:none }
+svg .stub { fill:none; stroke:currentColor; stroke-width:2; stroke-dasharray:2 2 }
+
+/* Traces. */
+svg .belt { color:var(--belt) }
+svg .pipe { color:var(--pipe) }
+svg .type { color:var(--type) }
+svg .trace { fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:square; pointer-events:none }
+svg .belt .trace { stroke-width:2.2 }
+svg .pipe .trace { stroke-width:4.5 }
+svg .type .trace { stroke-width:1.3; stroke-dasharray:5 4 }
+svg .bad .trace { stroke:var(--bad) }
+svg .hit { fill:none; stroke:transparent; stroke-width:12; cursor:pointer }
+svg .selected .hit { stroke:rgba(240,139,181,.35) }
+svg .node { fill:currentColor; stroke:#16161f; stroke-width:1.5; pointer-events:none }
+svg .errtext { fill:var(--bad); font-size:10px; paint-order:stroke; stroke:#16161f; stroke-width:4px }
+svg .nodeerr { fill:var(--bad); font-size:10px }
+svg .drag { stroke:var(--note); stroke-width:1.5; stroke-dasharray:4 3; fill:none; pointer-events:none }
+
+/* Automation: pink solder bridges. */
+svg .auto { pointer-events:none }
+svg .bridge { fill:none; stroke:var(--forced); stroke-width:1.6 }
+svg .autocount { fill:var(--forced); font:700 10px ui-monospace,monospace }
+
+/* Layers: the layer below shows through; other layers fade when all are shown. */
+svg .ghost { opacity:.22 }
+svg .ghost * { pointer-events:none }
+svg .ghost.reach .pinhit { pointer-events:all }
+svg .ghost .silk, svg .ghost .caption, svg .dim .silk, svg .dim .caption { display:none }
+svg .dim { opacity:.3 }
+svg .dim .board.echo, svg .dim .riser { display:none }

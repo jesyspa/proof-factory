@@ -1,15 +1,17 @@
 // The interface: toolbar, palette, pointer and keyboard input. Edits go
 // through model.mjs, checking through analyze.mjs, layout through scene.mjs,
-// and drawing through theme.mjs.
+// and drawing through the chosen theme (themes/).
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { buildScene } from './scene.mjs';
-import { dragLine, draw, emptyMessage, metrics } from './theme.mjs';
+import { themeById, themes } from './themes/index.mjs';
+import * as svgKit from './themes/svg.mjs';
 
 const STORAGE = 'proving-with-pipes-workspace';
 // Campaign progress: { solved: { 'chapter/level': true }, floors: { 'chapter/level': floor }, current? }.
 const PROGRESS = 'proving-with-pipes-campaign';
+const THEME_STORAGE = 'proving-with-pipes-theme';
 const PRELUDE = ['Nat', 'Nat.zero', 'Nat.succ', 'Eq', 'Eq.refl', 'congrArg', 'And', 'And.intro', 'And.left', 'And.right',
   'Or', 'Or.inl', 'Or.inr', 'Exists', 'Exists.intro', 'Exists.elim', 'True', 'True.intro', 'False'];
 
@@ -17,6 +19,7 @@ const $ = (id) => document.getElementById(id);
 const svg = $('canvas');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+let theme = themeById(new URLSearchParams(location.search).get('theme') ?? localStorage.getItem(THEME_STORAGE));
 let workspace = load();
 let current = 0;
 const view = { focus: 0, expanded: false, scale: 1, open: new Set() };
@@ -184,7 +187,7 @@ function addDock() {
   if (!zone || !['floor', 'lambda', 'pi'].includes(zone.kind)) return hint('Select a floor, λ or Π zone first');
   const name = $('name').value.trim();
   const last = zone.docks.at(-1);
-  const x = last ? last.x + Math.max(130, metrics.textW(`${name || 'x'} : Nat`, 13) + 80) : Math.max(160, zone.w / 2);
+  const x = last ? last.x + Math.max(130, theme.metrics.textW(`${name || 'x'} : Nat`, 13) + 80) : Math.max(160, zone.w / 2);
   const d = model.addDock(floor(), zone.id, name, x);
   if (!d) return hint('The statement is fixed');
   $('name').value = '';
@@ -221,20 +224,38 @@ function toggleOpen(id) {
 
 // ---------- rendering ----------
 
+function setTheme(id, redraw = true) {
+  theme = themeById(id);
+  localStorage.setItem(THEME_STORAGE, theme.id);
+  // Every theme's stylesheet stays loaded; only the chosen one applies.
+  for (const t of themes) {
+    let link = document.querySelector(`link[data-theme-css="${t.id}"]`);
+    if (!link) {
+      link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: t.css });
+      link.dataset.themeCss = t.id;
+      document.head.prepend(link);
+    }
+    link.media = t === theme ? 'all' : 'not all';
+  }
+  document.documentElement.dataset.theme = theme.id;
+  $('theme').value = theme.id;
+  if (redraw) render();
+}
+
 function render() {
   renderChrome();
   const f = floor();
   if (!f) {
     svg.setAttribute('width', 800);
     svg.setAttribute('height', 400);
-    svg.innerHTML = emptyMessage();
+    svg.innerHTML = (theme.emptyMessage ?? svgKit.emptyMessage)();
     scene = null;
     return;
   }
-  scene = buildScene(f, floorAnalysis(), view, selection);
+  scene = buildScene(f, floorAnalysis(), view, selection, theme.metrics);
   svg.setAttribute('width', scene.size.w * view.scale);
   svg.setAttribute('height', scene.size.h * view.scale);
-  svg.innerHTML = `<g id="root" transform="scale(${view.scale})">${draw(scene)}<g id="overlay"></g></g>`;
+  svg.innerHTML = `<g id="root" transform="scale(${view.scale})">${svgKit.drawScene(scene, theme)}<g id="overlay"></g></g>`;
 }
 
 function renderChrome() {
@@ -369,7 +390,7 @@ window.addEventListener('mousemove', (e) => {
   const p = point(e);
   const f = floor();
   if (drag.type === 'wire') {
-    $('overlay').innerHTML = dragLine(drag.start ?? { x: drag.x, y: drag.y }, p);
+    $('overlay').innerHTML = (theme.dragLine ?? svgKit.dragLine)(drag.start ?? { x: drag.x, y: drag.y }, p);
     return;
   }
   const dx = p.x - drag.last.x, dy = p.y - drag.last.y;
@@ -378,9 +399,11 @@ window.addEventListener('mousemove', (e) => {
     model.moveBy(f, drag.id, dx, dy);
     drag.moved = true;
   } else if (drag.type === 'resize') {
+    // A zone drawn larger than its stored size, to fit its contents, resizes from what is drawn.
     const n = nodeById(drag.id);
-    n.w = Math.max(120, n.w + dx);
-    n.h = Math.max(80, n.h + dy);
+    const drawn = scene.sizes.get(n.id) ?? n;
+    n.w = Math.max(120, drawn.w + dx);
+    n.h = Math.max(80, drawn.h + dy);
   } else if (drag.type === 'dock') {
     const n = nodeById(drag.node);
     const d = n.docks.find((q) => q.id === drag.dock);
@@ -493,7 +516,7 @@ $('level-up').onclick = () => { view.focus++; render(); };
 $('level-down').onclick = () => { view.focus = Math.max(0, view.focus - 1); render(); };
 $('expand').onclick = () => { view.expanded = !view.expanded; render(); };
 const zoom = (step) => {
-  const scales = metrics.scales;
+  const scales = theme.metrics.scales;
   const i = scales.findIndex((s) => s >= view.scale);
   view.scale = scales[Math.max(0, Math.min(scales.length - 1, (i < 0 ? scales.length - 1 : i) + step))];
   render();
@@ -545,12 +568,16 @@ $('clear').onclick = () => {
   changed();
 };
 
+$('theme').innerHTML = themes.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+$('theme').onchange = (e) => setTheme(e.target.value);
+
 // Exposed for inspection in tests and the console; edits go through the UI.
 window.provingWithPipes = {
   get workspace() { return workspace; }, get analysis() { return analysis; },
-  get selection() { return selection; }, get view() { return view; },
+  get selection() { return selection; }, get view() { return view; }, get theme() { return theme.id; },
   get level() { return level && { ...level, id: levelData().id }; },
 };
+setTheme(theme.id, false);
 changed();
 // Resume the level last played, or offer the campaign on an empty workspace.
 if (progress.current) {
