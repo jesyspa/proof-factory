@@ -86,7 +86,7 @@ function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => und
 
 const emptyResult = (name) => ({
   name, sockets: {}, outlets: {}, deps: {}, automation: {}, roles: {}, matches: {}, levels: {}, maxLevel: 1,
-  nodeErrors: {}, wireErrors: {}, scrutineeErrorWires: new Set(), wireKinds: {}, wireLevels: {}, errors: [], missing: [],
+  nodeErrors: {}, nodeAdvice: new Set(), wireErrors: {}, scrutineeErrorWires: new Set(), wireKinds: {}, wireLevels: {}, errors: [], missing: [],
 });
 
 // What a problem calls a block: its constant's name, or what it is.
@@ -660,7 +660,12 @@ function analyzeFloor(core, floor) {
   }
 
   function reportNodeError(node, error) {
-    result.nodeErrors[error instanceof UnwiredScrutinee ? error.node : node] ??= error.message;
+    const unwired = error instanceof UnwiredScrutinee;
+    const id = unwired ? error.node : node;
+    if (!result.nodeErrors[id]) {
+      result.nodeErrors[id] = error.message;
+      if (unwired) result.nodeAdvice.add(id);
+    }
   }
 
   const root = rootOf(floor);
@@ -800,7 +805,7 @@ function analyzeFloor(core, floor) {
       const text = outputWired(node.match)
         ? `${where}: wire the inputs of the block in its top socket; their types tell each arm what to deliver`
         : `${where}: wire its output first; that tells each arm what to deliver`;
-      result.missing.push({ node: node.match, port: outputWired(node.match) ? 'scrutinee' : 'out', level, text });
+      result.missing.push({ node: node.match, port: outputWired(node.match) ? 'scrutinee' : 'out', level, text, advice: true });
       result.errors.push(text);
       continue;
     }

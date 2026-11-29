@@ -163,6 +163,17 @@ await page.click('#level-list');
 const solved = await page.locator('#chapters button.solved').count();
 if (solved !== 2) throw new Error(`${solved} levels marked solved, expected 2`);
 
+async function expectToolbarFits() {
+  const fits = await page.locator('.tools').evaluate((bar) => {
+    const rows = [...bar.children].filter((el) => el.getClientRects().length).map((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    });
+    return bar.scrollWidth === bar.clientWidth && Math.max(...rows) - Math.min(...rows) <= 1;
+  });
+  assert.ok(fits, 'The toolbar does not fit on one row at 1440px');
+}
+
 // Check the actual rendered dock labels and result gap at laptop size.
 // Enter each floor from a manual zoom so the check also guards zoom reset.
 const levels = await page.locator('#chapters [data-level]').evaluateAll((buttons) => buttons.map((b) => b.dataset.level));
@@ -191,6 +202,7 @@ for (const key of levels) {
     }
   });
   if (fail) throw new Error(`Level ${key}: ${fail}`);
+  await expectToolbarFits();
   if (out && key === '2/4') await page.screenshot({ path: join(out, 'pipeline.png') });
   await page.click('#zoom-in');
   await page.click('#level-list');
@@ -364,7 +376,7 @@ const unwired = await place('match', 300, 290);
 assert.equal(await page.locator('.lv0 .link').count(), 0, 'A new Match draws a stray hidden-level link');
 if (out) await page.screenshot({ path: join(out, 'unwired-match.png') });
 await wire(`${unwired}|out`, await result());
-const scrutineeProblems = page.locator('#problems li', { hasText: "Match's top socket" });
+const scrutineeProblems = page.locator('#problems li.advice', { hasText: "Match's top socket" });
 assert.equal(await scrutineeProblems.count(), 1, await page.textContent('#problems'));
 await place('match', 600, 290);
 assert.equal(await scrutineeProblems.count(), 2, await page.textContent('#problems'));
@@ -467,6 +479,8 @@ assert.equal(await page.locator('#formula-tooltip:visible').textContent(), await
 if (out) await page.screenshot({ path: join(out, '07-full-formula-on-focus.png') });
 const [bx, by] = await inside(branch.id, 0.13, 0.55);
 await page.click('[data-palette="self"]');
+await page.locator('#hint').waitFor();
+await expectToolbarFits();
 const canvasBox = await page.locator('#canvas').boundingBox();
 await page.mouse.move(canvasBox.x + bx, canvasBox.y + by);
 await page.locator(`#overlay [data-landing="${branch.id}"]`).waitFor();
@@ -547,7 +561,45 @@ assert.deepEqual(await state(() => [window.proofFactory.view.focus, window.proof
 await page.click('#dialog-buttons button:has-text("Stay here")');
 if (out) await page.screenshot({ path: join(out, 'full-cycle-level-0.png') });
 
+// Records: a dependent result raises the fields, not the whole arm.
+await startFromMenu(7, 4, 'Swap twice');
+await page.click('#level-up');
+const swapMatch = await place('match', 530, 269);
+await wire(await dock('p'), `${swapMatch}|scrutinee`);
+assert.match(await page.locator('#problems .advice').textContent(), /wire its output first/);
+if (out) await page.screenshot({ path: join(out, 'records-advice.png') });
+await wire(`${swapMatch}|out`, await result());
+const pointArm = (await floor()).nodes.find((a) => a.match === swapMatch);
+await page.click('#level-down');
+const firstField = pointArm.docks[0];
+await page.getByRole('button', { name: `Show ${firstField.name} on canvas level 1` }).click();
+await page.locator(`.lv1 [data-out="${pointArm.id}|dock:${firstField.id}"]`).waitFor();
+await page.click('#level-down');
+const eq = await place('const:Eq.refl', ...await inside(pointArm.id, 0.53, 0.16));
+const header = await page.locator(`[data-node="${pointArm.id}"] .band.arm`).first().boundingBox();
+const eqLink = await page.locator('.lv0 .link').last().boundingBox();
+assert.ok(eqLink.y >= header.y + header.height, 'Eq.refl’s input link crosses the arm header');
+const boardFits = () => page.locator('#board').evaluate((b) => b.scrollWidth === b.clientWidth);
+assert.ok(await boardFits(), 'The fixture must fit before solving');
+if (out) await page.screenshot({ path: join(out, 'records-placed.png') });
+await wire(`${eq}|out`, `${pointArm.id}|result`);
+await expectDialog('Solved: Swap twice');
+await page.click('#dialog-buttons button:has-text("Stay here")');
+assert.ok(await boardFits(), 'Solving widened the floor for hidden inferred labels');
+if (out) await page.screenshot({ path: join(out, 'records-solved.png') });
+
+await page.click('#level-free');
+await page.click('#example');
+await page.locator('#board [data-select]').first().waitFor();
+await page.click('[data-palette="built"]');
+await page.locator('#hint').waitFor();
+await expectToolbarFits();
+if (out) await page.screenshot({ path: join(out, 'free-toolbar.png') });
+for (const theme of ['copper', 'pixel']) {
+  await page.selectOption('#theme', theme);
+  await expectToolbarFits();
+}
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved fourteen levels, Full cycle from level 0; checked ${levels.length} layouts, raised inputs, and Match arm placement at 1440×900.`);
+console.log(`Solved fifteen levels; checked ${levels.length} layouts, toolbar fit, raised inputs, and Match arm placement at 1440×900.`);

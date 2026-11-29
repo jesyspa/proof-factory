@@ -155,9 +155,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
 
   // Keep the space set aside on placement, even when solving changes the
   // labels or auto-detail closes. A different socket schema needs a new row.
-  function reserve(id, ports, full, outLabel) {
+  function reserve(id, ports, full, outLabel, detail = full) {
     const widths = ports.map((p) => {
-      const label = labelFor(A.sockets[id][p], full);
+      const label = labelFor(A.sockets[id][p], detail);
       return full || label ? formulaW(label) : nubW;
     });
     const outW = formulaW(outLabel);
@@ -202,7 +202,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const recs = A.sockets[n.id] ?? {};
     const ports = Object.keys(recs).filter((p) => shown(n.id, p, roomy) && !(n.kind === 'built' && p === 'fn')).sort(portOrder);
     const out = A.outlets[n.id]?.out;
-    const { widths: reservedWidths, outW } = reserve(n.id, ports, roomy, roomy ? out?.label ?? '' : '');
+    const { widths: reservedWidths, outW } = reserve(n.id, ports, roomy, full ? out?.label ?? '' : '', full);
     const outLabel = full ? cut(out?.label ?? '', outW) : '';
     const deps = roomy ? A.deps[n.id] ?? {} : {};
     const lanes = Object.keys(deps).sort((a, b) => (a === 'out') - (b === 'out') || portOrder(a, b));
@@ -361,7 +361,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function matchPorts(n, info = A.sockets[n.id] ?? {}) {
     const roomy = detailed(n.id) || view.reserved?.has(n.id);
     const ports = Object.keys(info).filter((p) => shown(n.id, p, roomy)).sort(portOrder);
-    return { ports, widths: reserve(n.id, ports, roomy, '').widths };
+    return { ports, widths: reserve(n.id, ports, roomy, '', detailed(n.id)).widths };
   }
   function baseSize(z) {
     if (z === fixedFloor) return { w: playWidth, h: SIZES.floor.h };
@@ -434,7 +434,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const done = [...zones.filter((zn) => zn.lo <= lv && lv <= zn.hi && !inside({ x: b0.x + b0.w / 2, y: b0.y + Math.min(b0.h / 2, 20) }, zn.box)).map((zn) => zn.box),
         ...placedBoxes.filter((pb) => pb.level === lv).map((pb) => pb.box)];
       if (z) {
-        const top = z.y + headerOf(z) + pitch;
+        const rise = z.kind === 'arm' ? Math.max(0, ...L.ports.filter((p) => shown(n.id, p, L.full))
+          .map((p) => (L.recs[p].level ?? lv) - lv)) : 0;
+        // The highest chevron on an input link extends above the block's socket.
+        const clearance = rise ? Math.max(pitch, M.port.h / 2 + 24 + 7 * (rise - 1)) : pitch;
+        const top = z.y + headerOf(z) + clearance;
         if (boxAt().y < top) y += top - boxAt().y;
         // A drop near an arm's left edge must not leave the block over its sibling.
         const left = z.x + M.zone.pad;
@@ -656,6 +660,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const fullType = out.label || '?';
       const typeLabel = cut(fullType, tw);
       const dr = { x: cx - w / 2, y: cy - M.dock.h / 2, w, h: M.dock.h };
+      if (n.kind === 'arm' && level <= view.focus && dl > view.focus && visibility(dl) === 'hidden') {
+        emit(LAYER.port, view.focus, { type: 'armStage', rect: dr, target: dl, rise: dl - view.focus, name: d.name });
+      }
       const slot = { x: dr.x + nw + 14, y: cy - M.port.h / 2, w: tw, h: M.port.h };
       const inferredType = n.kind === 'lambda' && typedDocks(n, d.id) && !wireInto.has(`${n.id}|type:${d.id}`);
       // Ghost outlets remain reachable without mixing their labels into the focused row.
@@ -792,7 +799,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     }
     const out = A.outlets[m.id]?.out;
     outlet(m.id, 'out', cx, r.y + r.h, out, level, full ? cut(out?.label ?? '', formulaWidth) : '');
-    if (A.nodeErrors[m.id] && !empty) emit(LAYER.mark, level, { type: 'error', x: r.x + 8, y: bottom - 14, text: A.nodeErrors[m.id] });
+    if (A.nodeErrors[m.id] && !empty) emit(LAYER.mark, level, { type: 'error', x: r.x + 8, y: bottom - 14, text: A.nodeErrors[m.id], advice: A.nodeAdvice?.has(m.id) });
     for (const a of armsOf(m.id)) arm(a, m, { dx, top, cx, bottom });
   }
 

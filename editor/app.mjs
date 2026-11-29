@@ -443,11 +443,11 @@ function renderChrome() {
       const alternative = canAbstract ? ' or use Blueprint' : '';
       const sources = raisedSources(f, m).map((d) => `<button class="goto" data-goto="${esc(`${model.rootOf(floor()).id}|dock:${d.id}`)}" data-level="${m.level}">${rich(`\`${d.name}\``)}</button>`);
       const from = sources.length ? `, from ${sources.join(' or ')} on the step above` : '';
-      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${rich(m.text)}</button>${from}${alternative}`, 'gap'));
+      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${rich(m.text)}</button>${from}${alternative}`, m.advice ? 'advice' : 'gap'));
     }
     if (f.missing.length > MISSING_SHOWN) problems.push(problem(esc(`${f.missing.length - MISSING_SHOWN} more sockets to wire`), 'gap'));
     for (const text of f.errors) if (!missingTexts.has(text)) problems.push(problem(esc(text)));
-    problems.push(...Object.values(f.nodeErrors).map((text) => problem(esc(text))));
+    problems.push(...Object.entries(f.nodeErrors).map(([id, text]) => problem(esc(text), f.nodeAdvice.has(id) ? 'advice' : '')));
     for (const [id, text] of Object.entries(f.wireErrors)) {
       // The Match already reports its missing scrutinee; keep the wire marked on the board.
       if (f.scrutineeErrorWires.has(id)) continue;
