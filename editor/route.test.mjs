@@ -5,6 +5,7 @@ import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
+import { wireClearance } from './clearance.mjs';
 import { routeNets } from './route.mjs';
 import { buildScene } from './scene.mjs';
 import { tidyLayout } from './tidy.mjs';
@@ -38,6 +39,36 @@ for (const delta of [0, 8, -8]) test(`campaign wires keep off blocks at focus le
       }
     });
   }
+});
+
+// Reference layouts where a block sits too close under a zone's inputs for
+// every wire to keep its gap; the router then gives up the gap there.
+const cramped = new Set(['match_nested', 'de_morgan', 'append', 'mirror']);
+
+test('campaign wires leave ports straight and keep clear of other ports and wires', () => {
+  const metrics = workshop.metrics;
+  let parallel = 0, short = 0;
+  for (const file of load('campaign.json').chapters) {
+    const chapter = new Chapter(load(file));
+    chapter.chapter.levels.forEach((level, i) => {
+      const workspace = chapter.workspace(i, { solution: true });
+      const floor = workspace.floors.at(-1);
+      const analysis = analyzeWorkspace(workspace).floors.at(-1);
+      const scene = buildScene(floor, analysis, { focus: 0, expanded: false, scale: 1, open: new Set() }, null, metrics);
+      const v = wireClearance(scene, floor);
+      assert.deepEqual(v.zigzag, [], level.id);
+      if (!cramped.has(level.id)) assert.deepEqual(v.port, [], level.id);
+      // Only ports packed closer than two leads turn sooner.
+      for (const l of v.lead) assert.ok(l.len >= 10 || level.id === 'match_nested', `${level.id}: ${JSON.stringify(l)}`);
+      parallel += v.parallel.length;
+      short += v.lead.length;
+    });
+  }
+  // Where ports or zones leave no room the router lets these slip; there
+  // were over a hundred close parallel runs and four hundred short leads
+  // before wires kept clear.
+  assert.ok(parallel <= 20, `${parallel} close parallel runs`);
+  assert.ok(short <= 200, `${short} short leads`);
 });
 
 test('Tidy shrinks campaign solutions without moving the statement or breaking layout and wires', () => {

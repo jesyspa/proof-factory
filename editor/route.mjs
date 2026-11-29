@@ -10,6 +10,10 @@
 //   - A net (one outlet and every socket it feeds) is a tree: the trunk goes
 //     to the farthest socket and the others branch off it, preferring branch
 //     points far along the trunk, so shared wires split late, near their targets.
+//   - A wire leaves and enters each port straight for at least `lead` where
+//     there is room, keeps `portGap` off ports it does not connect to, and
+//     keeps `apart` lanes from wires of other nets running beside it. Where
+//     a wire finds no way, it gives up the spacing, then the port gap.
 //   - Blocks, with room for their ports, are obstacles; zone bands cost extra,
 //     and so does running within a lane of a block or a zone's wall, so
 //     wires keep clear of them where there is room.
@@ -50,6 +54,11 @@ export const DEFAULTS = {
   hug: 2,          // cost per lane of running within a lane of a block or a zone's wall
   back: 0.5,       // cost per lane of running up or to the left, against the flow
   blockPad: { x: 7, top: 13, bottom: 13 }, // room around a block for its ports
+  lead: 22,        // straight run out of and into a port, from its drawn edge
+  short: 4,        // cost per lane by which a wire turns short of the lead, at most
+  portGap: 10,     // room around a port that other nets' wires keep off
+  portH: 16,       // a port's drawn height
+  apart: 1.5,      // least distance between parallel wires of two nets, in lanes
   rounds: 3,       // rip-up and reroute rounds
   expanded: false, // every level shown, each shifted: route each among its own blocks
 };
@@ -89,6 +98,10 @@ function routeLevel(nets, level, scene, nodes, o) {
   // below keep off that level's blocks and may pass under the focused ones.
   const all = nets[0]?.vis === 'vivid' && !o.expanded;
   const blocks = scene.items.filter((it) => it.type === 'block' && (all || it.level === level)).map((it) => ({ id: it.id, r: it.bp?.box ?? it.rect }));
+  // Ports as drawn; only a port's own wire runs through the room around it,
+  // on its stub.
+  const portRects = scene.items.filter((it) => (all || it.level === level) && (it.type === 'socket' || it.type === 'outlet' || it.type === 'dock'))
+    .map((it) => (it.type === 'dock' ? it.rect : { x: it.x - it.w / 2, y: it.y - o.portH / 2, w: it.w, h: o.portH }));
 
   // The grid: lanes on multiples of the pitch, plus a column through every
   // port entered from above or below and a row through every port entered
@@ -134,6 +147,7 @@ function routeLevel(nets, level, scene, nodes, o) {
   const soft = new Uint8Array(NN);
   const core = new Uint8Array(NN); // inside a block itself
   const close = new Uint8Array(NN); // within a lane of a block or a wall
+  const nearPort = new Uint8Array(NN); // within the gap around a port
   const C = o.clear;
   const pad = o.blockPad;
   for (let j = 0; j < NY; j++) {
@@ -154,6 +168,9 @@ function routeLevel(nets, level, scene, nodes, o) {
         else if (!inR) hOnly[k] = 1; // in or beside a side wall
         else if (bands) soft[k] = 1;
       });
+      for (const r of portRects) {
+        if (x > r.x - o.portGap && x < r.x + r.w + o.portGap && y > r.y - o.portGap && y < r.y + r.h + o.portGap) nearPort[k] = 1;
+      }
       for (const b of blocks) {
         if (x > b.r.x - pad.x && x < b.r.x + b.r.w + pad.x && y > b.r.y - pad.top && y < b.r.y + b.r.h + pad.bottom) blocked[k] = 1;
         if (x > b.r.x && x < b.r.x + b.r.w && y > b.r.y && y < b.r.y + b.r.h) core[k] = 1;
@@ -217,6 +234,11 @@ function routeLevel(nets, level, scene, nodes, o) {
   // through another block: where one sits right against the port, the stub
   // is the node on the port's edge, so the wire leaves sideways at once.
   const reserved = new Int32Array(NN);
+  // Inner stub nodes, nearer their port than the lead: a wire joins a stub
+  // there only at a cost, so it leaves and enters every port straight where
+  // there is room. Other nets cross a stub only at right angles.
+  const inner = new Uint8Array(NN);
+  const stubDir = new Int8Array(NN).fill(-1);
   function terminal(p, d, step, id) {
     const t = stubFrom(p, d, step, id, false);
     if (!t.through) return t.stub.length ? claim(t) : null;
@@ -224,7 +246,8 @@ function routeLevel(nets, level, scene, nodes, o) {
     return claim(edge.stub.length && !edge.through ? edge : t);
   }
   function claim(t) {
-    for (const s of t.stub) if (!reserved[s]) reserved[s] = t.id;
+    for (const s of t.stub) if (!reserved[s]) { reserved[s] = t.id; stubDir[s] = t.d; }
+    for (const s of t.stub.slice(0, t.min)) inner[s] = 1;
     return t;
   }
   function stubFrom(p, d, step, id, onEdge) {
@@ -233,7 +256,20 @@ function routeLevel(nets, level, scene, nodes, o) {
     const i0 = d === V ? nearest(xs, p.x) : first(xs, p.x + (onEdge ? 0 : step * 0.5));
     const j0 = d === H ? nearest(ys, p.y) : first(ys, p.y);
     const stub = [];
-    const done = (k, through) => ({ k, stub, d, id, through, p: d === V ? { x: xs[i0], y: p.y } : { x: p.x, y: ys[j0] } });
+    // The port's drawn edge, from which the lead is measured.
+    const edge = d === V ? p.y : p.x;
+    const away = (k) => Math.abs((d === V ? Y[k] : X[k]) - edge);
+    const done = (k, through) => {
+      const min = stub.findIndex((s) => away(s) >= o.lead - 0.5);
+      // Capped below the cost of a zigzag that would reach the lead.
+      const short = new Map(stub.map((s) => [s, Math.min(o.short, o.short * Math.max(0, o.lead - away(s)) / P)]));
+      return { k, stub, d, id, through, short, min: min < 0 ? stub.length - 1 : min, p: d === V ? { x: xs[i0], y: p.y } : { x: p.x, y: ys[j0] } };
+    };
+    const free = (i, j) => {
+      if (i < 0 || i >= NX || j < 0 || j >= NY) return false;
+      const k = idx(i, j);
+      return !blocked[k] && (d === H || !hOnly[k]) && (!reserved[k] || reserved[k] === id);
+    };
     let through = false;
     let i = i0, j = j0;
     for (let n = 0; n < 12 && i >= 0 && i < NX && j >= 0 && j < NY; n++) {
@@ -241,9 +277,10 @@ function routeLevel(nets, level, scene, nodes, o) {
       if (onEdge && n > 0) break;
       stub.push(k);
       through ||= !!core[k];
-      const mine = !reserved[k] || reserved[k] === id;
-      if ((onEdge || !blocked[k]) && (d === H || !hOnly[k]) && mine) return done(k, through);
-      if (d === V) j += step; else i += step;
+      const ni = d === V ? i : i + step, nj = d === V ? j + step : j;
+      // Run on to the lead where the way on is free.
+      if (onEdge || (free(i, j) && (away(k) >= o.lead - 0.5 || !free(ni, nj)))) return done(k, through);
+      i = ni; j = nj;
     }
     return done(stub.at(-1), through);
   }
@@ -260,7 +297,7 @@ function routeLevel(nets, level, scene, nodes, o) {
   }
 
   const dist = (a, b) => Math.abs(X[a] - X[b]) + Math.abs(Y[a] - Y[b]);
-  const near = 1.4 * P;
+  const apart = o.apart * P - 1, near = (o.apart + 1) * P;
 
   // A* over (node, direction) from the given starts to any node of a
   // target's stub, which carries the wire on into the socket. The buffers
@@ -270,10 +307,19 @@ function routeLevel(nets, level, scene, nodes, o) {
   const touched = [];
   const isStub = new Uint8Array(NN);
   const empty = new Int32Array(NN);
-  function search(net, starts, t, alone = false) {
+  // A search keeps the full spacing and port gap where it can. Where that
+  // leaves no way, it gives up first the spacing beyond a lane, then the
+  // gap around ports, before the wire is routed against bare block outlines.
+  function search(net, starts, t, alone = false, relax = 0) {
     for (const s of touched) { g[s] = Infinity; prev[s] = -1; }
     touched.length = 0;
     for (const s of t.stub) isStub[s] = 1;
+    // A wire running straight on from the outlet's stub, where the two
+    // share a column, needs no lead; nor does one whose outlet's stub ends
+    // level with the socket's lead or past it, which would need a zigzag.
+    const lead = t.stub[t.min], from = net.s.stub.at(-1);
+    const tight = t.d === V && Y[from] >= Y[lead];
+    const shortOf = (k) => (tight || net.s.stub.includes(k) ? 0 : t.short.get(k));
     const goal = t.k, gy = Y[goal];
     const id = net.id, allowed = net.allowed;
     const useH = alone ? empty : use[H], useV = alone ? empty : use[V];
@@ -293,15 +339,20 @@ function routeLevel(nets, level, scene, nodes, o) {
       if (isStub[k]) { found = s; break; }
       const gs = g[s];
       const i = k % NX, j = (k - i) / NX;
-      const rk = reserved[k];
+      const rk = reserved[k] === id ? id : 0;
+      // On another net's stub a wire only runs straight across.
+      const across = reserved[k] && !rk;
       // Turning needs both lanes of this node.
       const canTurn = (!useH[k] || useH[k] === id) && (!useV[k] || useV[k] === id);
       for (const [di, dj, dm] of steps) {
         const mi = i + di, mj = j + dj;
         if (mi < 0 || mi >= NX || mj < 0 || mj >= NY) continue;
         const m = mj * NX + mi;
-        const rm = reserved[m];
-        if (rm) { if (rm !== id) continue; } else if (blocked[m] || !allowed[ownerOf[m] + 1]) continue;
+        const rm = reserved[m] === id ? id : 0;
+        const crossing = reserved[m] && !rm;
+        if (crossing && dm === stubDir[m]) continue;
+        if (across && dm !== d) continue;
+        if (rm) { if (inner[m] && !isStub[m]) continue; } else if (blocked[m] || (nearPort[m] && relax < 2) || !allowed[ownerOf[m] + 1]) continue;
         if (dm !== H && ((hOnly[m] && !rm) || (hOnly[k] && !rk))) continue;
         // Crossing a wall: only horizontally and inwards, between a zone and
         // its parent, so a value reaches each zone from its own scope and
@@ -326,7 +377,8 @@ function routeLevel(nets, level, scene, nodes, o) {
         if (close[m] && !rm) cost += o.hug * len;
         if (di < 0 || dj < 0) cost += o.back * len;
         const other = (dm === H ? useV : useH)[m];
-        if (other && other !== id) cost += o.cross;
+        if ((other && other !== id) || (crossing && !other)) cost += o.cross;
+        if (isStub[m]) cost += shortOf(m);
         // Side terminals can introduce rows closer than a regular lane.
         // Only bundle beside another run when there's room for both strokes.
         const stride = dm === H ? NX : 1;
@@ -341,7 +393,8 @@ function routeLevel(nets, level, scene, nodes, o) {
             if (um[peer] && um[peer] !== id) spacing = Math.min(spacing, gap);
           }
         }
-        if (spacing < P - 1) continue;
+        // Ports may sit closer than that: their stubs run in anyway.
+        if (spacing < apart && !((rm || relax) && spacing >= P - 1)) continue;
         if (spacing < near) cost -= o.beside * len;
         const sm = m * 2 + dm;
         if (gs + cost < g[sm]) {
@@ -388,10 +441,13 @@ function routeLevel(nets, level, scene, nodes, o) {
     for (const t of targets) {
       occupy(net, t.t.stub.map((k) => k * 2 + t.t.d));
       if (t.unreachable) { net.failed++; continue; }
+      // Leaving the outlet's stub short of the lead costs, unless the
+      // socket's stub runs straight into it.
+      const leave = (k) => (t.t.stub.includes(k) ? 0 : net.s.short.get(k) ?? 0);
       const starts = net.reach < 0
-        ? net.s.stub.map((k) => ({ k, g0: 0, d: V }))
-        : [...tree].map(([k, dd]) => ({ k, g0: o.late * (far - dd) / P }));
-      const path = search(net, starts, t.t);
+        ? net.s.stub.map((k) => ({ k, g0: leave(k), d: V }))
+        : [...tree].map(([k, dd]) => ({ k, g0: o.late * (far - dd) / P + leave(k) }));
+      const path = search(net, starts, t.t) ?? search(net, starts, t.t, false, 1) ?? search(net, starts, t.t, false, 2);
       if (!path) {
         // Where the target cannot be reached even with no other wire on the
         // floor, later rounds do not try again.
