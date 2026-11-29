@@ -18,6 +18,7 @@ A campaign that teaches the basics of Lean on factory floors. It is plain JSON a
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders are the floor's docks. |
 | `allows` | The editor features the level enables, listed below. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
+| `outro` | Up to four sentences shown after the level is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last level's outro closes the chapter. |
 
 `allows` has these fields:
 

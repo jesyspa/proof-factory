@@ -10,7 +10,8 @@
       "kind": "def",
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Nat.succ (Nat.succ Nat.zero)"
+      "solution": "Nat.succ (Nat.succ Nat.zero)",
+      "outro": "Data rides belts and is built from constructors. In Lean 2 is `Nat.succ (Nat.succ Nat.zero)`. Next, a function."
     },
     {
       "id": "plusTwo",
@@ -19,7 +20,8 @@
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "two"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Nat.succ (Nat.succ n)"
+      "solution": "Nat.succ (Nat.succ n)",
+      "outro": "A floor with docks defines a function, and finished floors join the palette. In Lean this is a `def` with a parameter `(n : Nat)`. Next, running it."
     },
     {
       "id": "plusTwo_two",
@@ -28,7 +30,8 @@
       "kind": "theorem",
       "statement": ": plusTwo two = Nat.succ (Nat.succ (Nat.succ (Nat.succ Nat.zero)))",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "two", "plusTwo", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Eq.refl (plusTwo two)"
+      "solution": "Eq.refl (plusTwo two)",
+      "outro": "The factory computes, so equations that compute to the same thing are proved by Eq.refl. In Lean: `Eq.refl (plusTwo two)`. Next, Match on a number."
     },
     {
       "id": "pred",
@@ -37,7 +40,8 @@
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k"
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k",
+      "outro": "Match on a number has a Nat.zero arm and a Nat.succ arm. In Lean: `match n with | Nat.zero => … | Nat.succ k => k`. Next, computation with unknowns."
     },
     {
       "id": "pred_succ",
@@ -46,7 +50,8 @@
       "kind": "theorem",
       "statement": "(n : Nat) : pred (Nat.succ n) = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "pred", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Eq.refl n"
+      "solution": "Eq.refl n",
+      "outro": "A Match reduces once its constructor is known, even if the rest is a variable. Next, recursion."
     },
     {
       "id": "double",
@@ -55,7 +60,8 @@
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))"
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))",
+      "outro": "Self calls the floor on a smaller number from a Match arm. In Lean Self is the definition's own name: `double k`. Next, addition."
     },
     {
       "id": "add",
@@ -64,7 +70,8 @@
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)"
+      "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
+      "outro": "add recurses on its second input and passes the first along. Next, a proof by computation."
     },
     {
       "id": "add_succ",
@@ -73,7 +80,8 @@
       "kind": "theorem",
       "statement": "(m n : Nat) : add m (Nat.succ n) = Nat.succ (add m n)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Eq.refl _"
+      "solution": "Eq.refl _",
+      "outro": "One step of add holds by computation, and `_` lets Lean fill in Eq.refl's input, as the factory does. Next, a function for congrArg."
     },
     {
       "id": "succ_congr",
@@ -82,7 +90,8 @@
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "congrArg (fun x => Nat.succ x) h"
+      "solution": "congrArg (fun x => Nat.succ x) h",
+      "outro": "Blueprinting a block makes a function from it. In Lean that is `fun x => Nat.succ x`. Next, induction."
     },
     {
       "id": "zero_add",
@@ -91,7 +100,8 @@
       "kind": "theorem",
       "statement": "(n : Nat) : add Nat.zero n = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (zero_add k)"
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (zero_add k)",
+      "outro": "In a proof, Self is the induction hypothesis: the statement for the smaller number. In Lean induction is recursion: `zero_add k`. Next, induction with an extra input."
     },
     {
       "id": "succ_add",
@@ -100,7 +110,8 @@
       "kind": "theorem",
       "statement": "(m n : Nat) : add (Nat.succ m) n = Nat.succ (add m n)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (succ_add m k)"
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (succ_add m k)",
+      "outro": "Self passes along inputs it does not recurse on. Next, choosing what to recurse on."
     },
     {
       "id": "add_assoc",
@@ -109,7 +120,8 @@
       "kind": "theorem",
       "statement": "(a b c : Nat) : add (add a b) c = add a (add b c)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_assoc a b k)"
+      "solution": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_assoc a b k)",
+      "outro": "Match on the input the functions recurse on, so both sides compute. Next, combining lemmas."
     },
     {
       "id": "add_comm",
@@ -118,7 +130,8 @@
       "kind": "theorem",
       "statement": "(m n : Nat) : add m n = add n m",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg (fun x => Nat.succ x) (add_comm m k)) (Eq.symm (succ_add k m))"
+      "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg (fun x => Nat.succ x) (add_comm m k)) (Eq.symm (succ_add k m))",
+      "outro": "Proved theorems are machines, and Eq.trans and Eq.symm join their equations. Next, comparing two definitions."
     },
     {
       "id": "double_eq_add",
@@ -127,7 +140,8 @@
       "kind": "theorem",
       "statement": "(n : Nat) : double n = add n n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "double", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k =>\n    congrArg (fun x => Nat.succ x)\n      (Eq.trans (congrArg (fun x => Nat.succ x) (double_eq_add k)) (Eq.symm (succ_add k k)))"
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k =>\n    congrArg (fun x => Nat.succ x)\n      (Eq.trans (congrArg (fun x => Nat.succ x) (double_eq_add k)) (Eq.symm (succ_add k k)))",
+      "outro": "Two different definitions can be proved equal by induction and lemmas. Next, multiplication."
     },
     {
       "id": "mul",
@@ -136,7 +150,8 @@
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => add (mul m k) m"
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => add (mul m k) m",
+      "outro": "Definitions can use earlier definitions. In Lean: `add (mul m k) m`. Next, a proof that only needs a lemma."
     },
     {
       "id": "mul_one",
@@ -145,7 +160,8 @@
       "kind": "theorem",
       "statement": "(n : Nat) : mul n (Nat.succ Nat.zero) = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "mul", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add", "add_comm"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "zero_add n"
+      "solution": "zero_add n",
+      "outro": "A lemma proves any goal that computes to its statement. In Lean: `zero_add n`. Next, functions as inputs."
     },
     {
       "id": "iterate",
@@ -154,7 +170,8 @@
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)"
+      "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
+      "outro": "A dock can carry a function, and Build applies it. In Lean `f (iterate f k x)` applies f. Next, the final inspection."
     },
     {
       "id": "iterate_succ",
@@ -163,7 +180,8 @@
       "kind": "theorem",
       "statement": "(n x : Nat) : iterate (fun y => Nat.succ y) n x = add x n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "iterate", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun y => Nat.succ y) (iterate_succ k x)"
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun y => Nat.succ y) (iterate_succ k x)",
+      "outro": "You have defined recursive functions and proved facts about them by induction, all in term-mode Lean. That is the core of everyday Lean proofs."
     }
   ]
 }
