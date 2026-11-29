@@ -401,6 +401,8 @@ function renderChrome() {
     if (f.missing.length > MISSING_SHOWN) problems.push(problem(esc(`${f.missing.length - MISSING_SHOWN} more sockets without a value`), 'gap'));
     problems.push(...Object.values(f.nodeErrors).map((text) => problem(esc(text))));
     for (const [id, text] of Object.entries(f.wireErrors)) {
+      // The Match already reports its missing scrutinee; keep the wire marked on the board.
+      if (f.scrutineeErrorWires.has(id)) continue;
       const wire = floor().wires.find((w) => w.id === id);
       const socket = wire && `${wire.to.node}|${wire.to.port}`;
       problems.push(problem(socket ? `<button class="goto" data-goto="${esc(socket)}" data-wire-error="${esc(id)}" data-level="${f.wireLevels[id] ?? f.sockets[wire.to.node]?.[wire.to.port]?.level ?? 0}">${esc(text)}</button>` : esc(text)));

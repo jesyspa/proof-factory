@@ -55,8 +55,9 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   }
   const [specialize, specRoot] = analyze(predicate, 'specialize');
   assert.ok(Object.values(specialize.outlets[specRoot]).some(({ label }) => label === '∀ x, P x'));
-  const [notExists, notRoot] = analyze(predicate, 'not_exists');
+  const [notExists, notRoot] = analyze(predicate, 'not_exists', true);
   assert.ok(Object.values(notExists.outlets[notRoot]).some(({ label }) => label === '∀ x, ¬P x'));
+  assert.match(notExists.lean, /: ¬∃ x, P x :=/);
   const [witness, witRoot] = analyze(predicate, 'witness_both');
   assert.equal(witness.sockets[witRoot].result.label, '∃ x, P x ∧ Q x');
   assert.match(analyze(propositional, 'deliver', true)[0].lean, /\(hq : q\)/);
