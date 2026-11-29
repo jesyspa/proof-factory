@@ -76,10 +76,10 @@ function pin(it, dataKey) {
   const end = into ? y - h / 2 : y + h / 2;
   const c = cls('pin', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
   let s = `<g class="${c}">`;
-  if (it.edge === 'left') {
-    // Build's function slot: an edge connector cut into the package's left side.
+  if (it.edge) {
+    // Build's function slot or a dock's type: an edge connector cut into that side.
     s += rect({ x: x - h / 2, y: y - w / 2, w: h, h: w }, { class: 'edgeslot', rx: 2 });
-    s += `<path class="lead" d="M${x - h / 2} ${y} H${x}"/>`;
+    s += `<path class="lead" d="M${x + (it.edge === 'left' ? -h : h) / 2} ${y} H${x}"/>`;
     s += rect({ x: x - h / 2, y: y - w / 2, w: h, h: w }, { class: 'pinhit', [dataKey]: it.key }).replace('/>', `>${title(it.title)}</rect>`);
     return s + '</g>';
   }

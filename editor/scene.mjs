@@ -53,8 +53,8 @@ export function buildScene(floor, analysis, view, selection, M) {
     const level = rec.level ?? host;
     const key = `${nodeId}|${port}`;
     const h = M.port.h;
-    // A socket on a block's left edge takes its wire from the left.
-    const end = opts.edge === 'left' ? { x: x - h / 2, y, dir: 'h', side: 'left' } : { x, y: y - h / 2 };
+    // A socket on a side edge takes its wire from that side.
+    const end = opts.edge ? { x: x + (opts.edge === 'left' ? -h : h) / 2, y, dir: 'h', side: opts.edge } : { x, y: y - h / 2 };
     ports.set(key, { ...at(end, level), level });
     const wire = wireInto.get(key);
     const kind = (wire && A.wireKinds[wire.id]) || rec.kind || 'belt';
@@ -159,7 +159,8 @@ export function buildScene(floor, analysis, view, selection, M) {
       const out = A.outlets[n.id]?.[`dock:${d.id}`] ?? {};
       const nw = M.textW(`${d.name} :`, M.dock.size);
       const tw = portW(out.label || '?');
-      return { d, out, level: out.level ?? level, nw, tw, w: nw + tw + 24 };
+      // A typed dock keeps room on its right for its type socket.
+      return { d, out, level: out.level ?? level, nw, tw, w: nw + tw + 24, side: typedDocks(n, d.id) ? M.port.h : 0 };
     });
   }
 
@@ -171,13 +172,13 @@ export function buildScene(floor, analysis, view, selection, M) {
     const widths = new Map();
     for (const dock of docks) (rows.get(dock.level) ?? rows.set(dock.level, []).get(dock.level)).push(dock);
     for (const [level, row] of rows) {
-      const rowW = row.reduce((w, dock) => w + dock.w, 0) + M.port.gap * (row.length - 1);
+      const rowW = row.reduce((w, dock) => w + dock.w + dock.side, 0) + M.port.gap * (row.length - 1);
       const width = Math.max(SIZES.floor.w, rowW + 2 * M.zone.pad);
       widths.set(level, width);
       let x = (width - rowW) / 2;
       for (const dock of row) {
         dock.x = x + dock.w / 2;
-        x += dock.w + M.port.gap;
+        x += dock.w + dock.side + M.port.gap;
       }
     }
     return widths;
@@ -252,12 +253,13 @@ export function buildScene(floor, analysis, view, selection, M) {
         selected: selection?.node === n.id && selection.dock === d.id,
       });
       outlet(n.id, `dock:${d.id}`, cx, r.y + H, out, dl, '');
-      // A dock's type sits on the dock, wired internally into its type slot.
+      // A dock's type plugs into its side, wired internally into its type
+      // slot, so it stays apart from the value leaving below.
       if (typedDocks(n, d.id)) {
         const rec = sockets[`type:${d.id}`];
-        const sx = slot.x + slot.w / 2;
-        socket(n.id, `type:${d.id}`, sx, r.y, rec, dl, { label: '', w: 18 });
-        emit(LAYER.route, rec?.level ?? dl + 1, { type: 'internal', points: [{ x: sx, y: r.y + 8 }, { x: sx, y: slot.y }] });
+        const sx = dr.x + dr.w + M.port.h / 2;
+        socket(n.id, `type:${d.id}`, sx, cy, rec, dl, { label: '', w: 18, edge: 'right' });
+        emit(LAYER.route, rec?.level ?? dl + 1, { type: 'internal', points: [{ x: dr.x + dr.w, y: cy }, { x: slot.x + slot.w, y: cy }] });
       }
       if (n.kind === 'lambda' && !abstracted(n, `gap:${d.id}`)) {
         // An argument given in place enters through a gap above its dock.
@@ -277,10 +279,13 @@ export function buildScene(floor, analysis, view, selection, M) {
     // The result's type stays inside its zone: cut at the zone's edges.
     const room = M.port.beside ? r.x + r.w - rx - 10 : 2 * Math.min(rx - r.x, r.x + r.w - rx) - 12;
     const resultLabel = compact ? sockets.result?.label ?? '' : cut(sockets.result?.label ?? '', Math.max(room, M.port.min));
-    socket(n.id, 'result', rx, ry, sockets.result, level, { label: resultLabel, w: Math.min(portW(resultLabel), Math.max(room, M.port.min)) });
+    const resultW = Math.min(portW(resultLabel), Math.max(room, M.port.min));
+    socket(n.id, 'result', rx, ry, sockets.result, level, { label: resultLabel, w: resultW });
     if (n.kind === 'floor') {
-      socket(n.id, 'resultType', compact ? upper.x + n.resultX : rx,
-        upper.y + upper.h - M.zone.result, sockets.resultType, level);
+      // The result's type plugs into the result's side, past a label printed beside it.
+      const reach = M.port.beside && resultLabel ? 7 + M.textW(resultLabel) + 4 : resultW / 2;
+      socket(n.id, 'resultType', (compact ? upper.x + n.resultX : rx) + reach + M.port.h / 2,
+        upper.y + upper.h - M.zone.result, sockets.resultType, level, { label: '', w: 18, edge: 'right' });
     }
     if (n.kind === 'lambda' && !n.blueprint) {
       // Used in place: the result passes through its gap.
