@@ -980,7 +980,14 @@ const LEAN_NAMESPACE = 'Floors';
 export function analyzeWorkspace(workspace) {
   const core = leanCore();
   declareTypes(core, workspace.types);
-  const inductives = (workspace.types ?? []).map(({ name }) => printInductive(core, name));
+  // The declared types an exported floor mentions, through constructors too.
+  const mentioned = new Set();
+  const mention = (...terms) => {
+    for (const term of terms) anyTerm(term, (t) => {
+      if (t.tag === 'const') mentioned.add(core.declaration(t.name).family?.name ?? t.name);
+      return false;
+    });
+  };
   const floors = [];
   const exported = new Set();
   for (const floor of workspace.floors) {
@@ -1006,6 +1013,8 @@ export function analyzeWorkspace(workspace) {
           a.lean = printDefinition(core, floor.name, options);
         }
         exported.add(floor.name);
+        const checked = draft ?? a.definition;
+        mention(checked.type, checked.body);
       } catch (error) {
         a.errors.push(error.message);
         if (/Self/.test(error.message)) {
@@ -1021,6 +1030,12 @@ export function analyzeWorkspace(workspace) {
   // Floors may take names Lean's own library declares (id, rfl, absurd), so
   // the export opens a namespace of its own.
   const defs = floors.map((f) => f.lean).filter(Boolean);
+  // Later types may use earlier ones, so walk the declarations backwards.
+  const types = (workspace.types ?? []).map(({ name }) => core.declaration(name));
+  for (const family of [...types].reverse()) {
+    if (mentioned.has(family.name)) mention(...[...family.constructors.values()].map((c) => c.type));
+  }
+  const inductives = types.filter((f) => mentioned.has(f.name)).map((f) => printInductive(core, f.name));
   if (defs.length) defs.unshift(...inductives);
   return { floors, core, lean: defs.length ? `namespace ${LEAN_NAMESPACE}\n\n${defs.join('\n')}\nend ${LEAN_NAMESPACE}\n` : '' };
 }
