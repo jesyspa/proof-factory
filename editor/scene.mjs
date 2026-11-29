@@ -223,13 +223,17 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   // type depends on enters left of it; within a level docks keep binder
   // order. When all levels fit in one row of the floor's usual width, each
   // level takes its own stage of that row. Otherwise each level's header
-  // starts with a narrow raised stage for every higher level with inputs,
+  // starts with a compact raised stage naming each higher level's inputs,
   // after the floor's name, and its own docks follow, over the other
-  // levels' places. stagesAt(level) gives the stages a level's header shows.
+  // levels' places.
   const fixedFloor = floor.nodes.find((n) => n.kind === 'floor' && n.locked);
   function packDocks(docks) {
     const levels = [...new Set(docks.map((dock) => dock.level))].sort((a, b) => b - a);
     const rows = new Map(levels.map((l) => [l, docks.filter((dock) => dock.level === l)]));
+    const labels = new Map(levels.map((l) => {
+      const names = rows.get(l).map(({ d }) => d.name).join(', ');
+      return [l, { names, namesW: M.textW(names, M.dock.size) }];
+    }));
     const rowW = (row) => row.reduce((w, dock) => w + dock.w + dock.side, 0) + M.port.gap * (row.length - 1);
     const place = (row, x) => {
       for (const dock of row) {
@@ -237,10 +241,24 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         x += dock.w + dock.side + M.port.gap;
       }
     };
+    const lead = M.textW(`∀ ${floor.name}`, M.zone.titleSize) + 16;
+    const raised = (level) => {
+      let x = lead;
+      return levels.filter((l) => l > level).map((l) => {
+        const x0 = x;
+        x += labels.get(l).namesW + 3 * pitch;
+        return { level: l, x0, x1: x };
+      });
+    };
+    const staggered = (level, width) => {
+      const up = raised(level);
+      if (!up.length) return [];
+      return [{ level, x0: 0, x1: lead }, ...up, { level, x0: up.at(-1).x1, x1: width }];
+    };
     const stageGap = 4 * pitch;
     const fullW = levels.reduce((w, l) => w + rowW(rows.get(l)), 0) + stageGap * (levels.length - 1);
     if (levels.length < 2 || fullW + 2 * M.zone.pad <= SIZES.floor.w) {
-      const width = Math.max(SIZES.floor.w, fullW + 2 * M.zone.pad);
+      const width = Math.max(SIZES.floor.w, fullW + 2 * M.zone.pad, raised(-1).at(-1)?.x1 ?? 0);
       const stages = [];
       let x = (width - fullW) / 2;
       for (const l of levels) {
@@ -250,23 +268,15 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         if (stages.length > 1) stages.at(-2).x1 = stages.at(-1).x0;
       }
       if (stages.length) stages.at(-1).x1 = width;
-      return { width, stagesAt: () => (stages.length > 1 ? stages : []) };
+      return { width, labels, stagesAt: (level) => (stages.length > 1 ? stages : staggered(level, width)) };
     }
-    const stub = 3 * pitch;
-    const lead = M.textW(`∀ ${floor.name}`, M.zone.titleSize) + 16;
-    const above = (level) => levels.filter((l) => l > level);
-    const width = Math.max(SIZES.floor.w, ...levels.map((l) => lead + above(l).length * stub + rowW(rows.get(l)) + 2 * M.zone.pad));
+    const startAt = (level) => raised(level).at(-1)?.x1 ?? lead;
+    const width = Math.max(SIZES.floor.w, startAt(0), ...levels.map((l) => startAt(l) + rowW(rows.get(l)) + 2 * M.zone.pad));
     for (const [level, row] of rows) {
-      const start = lead + above(level).length * stub;
+      const start = startAt(level);
       place(row, start + (width - start - rowW(row)) / 2);
     }
-    const stagesAt = (level) => {
-      const up = above(level);
-      if (!up.length) return [];
-      return [{ level, x0: 0, x1: lead }, ...up.map((l, i) => ({ level: l, x0: lead + i * stub, x1: lead + (i + 1) * stub })),
-        { level, x0: lead + up.length * stub, x1: width }];
-    };
-    return { width, stagesAt };
+    return { width, labels, stagesAt: (level) => staggered(level, width) };
   }
 
   // Zones and Matches grow to hold their contents, innermost first. Only the
@@ -502,7 +512,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const sockets = A.sockets[n.id] ?? {};
     const docks = compact ? packedDocks : dockLayout(n, level);
     const resultX = compact ? playResultX : n.resultX;
-    const stagesAt = compact ? (l) => packed.stagesAt(l).map((st) => ({ level: st.level, x0: n.x + st.x0, x1: n.x + st.x1 })) : null;
+    const stagesAt = compact ? (l) => packed.stagesAt(l).map((st) => ({
+      level: st.level, x0: n.x + st.x0, x1: n.x + st.x1,
+      ...(!view.expanded && l === view.focus && st.level > l ? packed.labels.get(st.level) : {}),
+    })) : null;
     const outer = walled(n) ? outerOf(r) : null;
     boxes.set(n.id, outer ?? r);
     const role = n.kind === 'lambda' && n.blueprint ? 'blueprint' : n.kind;

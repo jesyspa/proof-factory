@@ -137,7 +137,8 @@ const drawers = {
       const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
       if (st.up > 0) {
         s += R(b, 'stage above deco');
-        for (let i = 0; i < st.up; i++) s += sprite('up', (st.x0 + st.x1) / 2 - 7, r.y + header - 8 * U - i * 6 * U, 'stagemark deco');
+        for (let i = 0; i < st.up; i++) s += sprite('up', st.markX - 7, r.y + header - 8 * U - i * 6 * U, 'stagemark deco');
+        if (st.names) s += `<g class="stageinputs deco" aria-label="${esc(st.names)}">${ctext(st.namesX, r.y + header - 6 * U, st.names, { cls: 'dockname' })}</g>`;
       } else if (st.up < 0) s += R(b, 'stage below deco');
       if (!st.first) s += R({ x: st.x0 - U, y: r.y + 2 * U, w: 2 * U, h: header - 2 * U }, 'stagecut deco');
     }

@@ -97,7 +97,10 @@ function changed({ fitWidth = false, placed } = {}) {
       view.open.delete(id);
     }
   }
-  if (placed && !model.isZone(placed)) {
+  // In a campaign λ zone, the compact sockets leave room for several
+  // machines without hiding any input that still needs a wire.
+  const compactMachine = level && placed?.kind === 'const' && nodeById(placed.zone)?.kind === 'lambda';
+  if (placed && !model.isZone(placed) && !compactMachine) {
     autoOpen.add(placed.id);
     view.open.add(placed.id);
     view.reserved.set(placed.id, null);
