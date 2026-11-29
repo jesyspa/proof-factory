@@ -1,0 +1,147 @@
+{
+  "id": "Data",
+  "title": "Data types",
+  "intro": "Lean has small data types that most programs use: `Bool`, `Unit`, pairs, sums and `Option`. Each has a few constructors, and Match takes it apart.",
+  "levels": [
+    {
+      "id": "negate",
+      "title": "True or false",
+      "intro": "`Bool` has two values, `Bool.true` and `Bool.false`, and no inputs to either. Make the function that swaps them.",
+      "kind": "def",
+      "statement": "(b : Bool) : Bool",
+      "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match b with\n  | Bool.false => Bool.true\n  | Bool.true => Bool.false",
+      "outro": "A Match on a `Bool` has one arm per value, with no inputs in either arm. Lean's library calls this function `not`."
+    },
+    {
+      "id": "negate_negate",
+      "title": "Case by case",
+      "intro": "To prove something for every `Bool`, Match on it and prove each case. In each arm the factory knows which value it has, so `negate` computes.",
+      "kind": "theorem",
+      "statement": "(b : Bool) : negate (negate b) = b",
+      "allows": { "constants": ["Bool.true", "Bool.false", "negate", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match b with\n  | Bool.false => Eq.refl Bool.false\n  | Bool.true => Eq.refl Bool.true",
+      "outro": "In the `Bool.false` arm the goal reads `negate (negate Bool.false) = Bool.false`, which computes to `Bool.false = Bool.false`. No Self is needed, because a `Bool` holds nothing smaller."
+    },
+    {
+      "id": "both",
+      "title": "Both",
+      "intro": "Make the function that gives `Bool.true` only when both inputs are `Bool.true`. One Match is enough.",
+      "kind": "def",
+      "statement": "(a b : Bool) : Bool",
+      "allows": { "constants": ["Bool.true", "Bool.false", "negate"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match a with\n  | Bool.false => Bool.false\n  | Bool.true => b",
+      "outro": "If `a` is true, the answer is whatever `b` is, so that arm passes `b` through. Lean's library calls this function `and`, and writes `a && b`."
+    },
+    {
+      "id": "unit_unique",
+      "title": "Only one",
+      "intro": "`Unit` has a single value, `Unit.unit`, so it carries no information. It plays the part for data that `True` plays for propositions.",
+      "kind": "theorem",
+      "statement": "(u : Unit) : u = Unit.unit",
+      "allows": { "constants": ["Unit.unit", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match u with\n  | Unit.unit => Eq.refl Unit.unit",
+      "outro": "A Match on `u` has one arm, where `u` is `Unit.unit`. A function that returns `Unit` gives back no information, so programs return it when they only matter for an effect, such as printing."
+    },
+    {
+      "id": "swap",
+      "title": "Pairs",
+      "intro": "`α × β` is the type of pairs: a value of `α` next to a value of `β`. `Prod.mk` makes a pair, and a Match on a pair has one arm with an input for each half.",
+      "kind": "def",
+      "statement": "(α β : Type) (x : α × β) : β × α",
+      "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
+      "outro": "This is the floor you built for `q ∧ p` from `p ∧ q`, with `Prod.mk` in place of `And.intro`. A pair of values has the same shape as a proof of an “and”. Lean's library calls this function `Prod.swap`."
+    },
+    {
+      "id": "swap_swap",
+      "title": "Swap it back",
+      "intro": "Swapping twice gives back the pair you started with. Match on `x` so that `swap` can see the pair's halves.",
+      "kind": "theorem",
+      "statement": "(α β : Type) (x : α × β) : swap β α (swap α β x) = x",
+      "allows": { "constants": ["Prod.mk", "swap", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match x with\n  | Prod.mk a b => Eq.refl (Prod.mk a b)",
+      "outro": "Inside the arm, both sides compute to `Prod.mk a b`. Proving a fact about a program usually starts with a Match on its input, just as the program does."
+    },
+    {
+      "id": "curry",
+      "title": "Two inputs or one pair",
+      "intro": "A function on pairs can be turned into a function of two inputs. Given `f`, `a` and `b`, run `f` on the pair of `a` and `b`.",
+      "kind": "def",
+      "statement": "(α β γ : Type) (f : α × β → γ) (a : α) (b : β) : γ",
+      "allows": { "constants": ["Prod.mk", "swap"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "f (Prod.mk a b)",
+      "outro": "This conversion is called currying, after the logician Haskell Curry. Any function that takes a pair can be rewritten to take two inputs one after the other; the next level goes back the other way."
+    },
+    {
+      "id": "uncurry",
+      "title": "Taking a pair apart",
+      "intro": "`Prod.fst` gives a pair's first half and `Prod.snd` its second, without a Match. Use them to feed a two-input function from one pair.",
+      "kind": "def",
+      "statement": "(α β γ : Type) (f : α → β → γ) (x : α × β) : γ",
+      "allows": { "constants": ["Prod.mk", "Prod.fst", "Prod.snd"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "f (Prod.fst x) (Prod.snd x)",
+      "outro": "In Lean, `Prod.fst x` is the same as a Match on `x` that keeps the first input. `curry` and `uncurry` together show that the two ways of taking two inputs are interchangeable."
+    },
+    {
+      "id": "mirror",
+      "title": "One or the other",
+      "intro": "`α ⊕ β` holds either a value of `α` or a value of `β`, tagged with which. `Sum.inl` makes one from the left type and `Sum.inr` from the right.",
+      "kind": "def",
+      "statement": "(α β : Type) (x : α ⊕ β) : β ⊕ α",
+      "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match x with\n  | Sum.inl a => Sum.inr a\n  | Sum.inr b => Sum.inl b",
+      "outro": "A Match on `α ⊕ β` has two arms, just like a Match on `p ∨ q`. A sum of values is to “or” what a pair is to “and”."
+    },
+    {
+      "id": "sum_cases",
+      "title": "Handle both sides",
+      "intro": "A function from `α ⊕ β` must handle both kinds of value. Given one function for each side, make a function on the sum.",
+      "kind": "def",
+      "statement": "(α β γ : Type) (f : α → γ) (g : β → γ) (x : α ⊕ β) : γ",
+      "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match x with\n  | Sum.inl a => f a\n  | Sum.inr b => g b",
+      "outro": "This is `Or.elim` for data. Lean's library calls it `Sum.elim`."
+    },
+    {
+      "id": "with_default",
+      "title": "Maybe a value",
+      "intro": "`Option α` holds either a value of `α` or nothing at all. `Option.some` wraps a value, and `Option.none` stands for no value. Get the value out, or `d` if there is none.",
+      "kind": "def",
+      "statement": "(α : Type) (o : Option α) (d : α) : α",
+      "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match o with\n  | Option.none => d\n  | Option.some a => a",
+      "outro": "Lean's library calls this `Option.getD`. Where other languages use a null value, Lean uses `Option`, so a Match forces you to handle the missing case."
+    },
+    {
+      "id": "safe_pred",
+      "title": "Nothing below zero",
+      "intro": "Zero has no predecessor, so `pred` from the Naturals chapter had to return 0 for it. Return an `Option Nat` instead: no value at zero, and the predecessor otherwise.",
+      "kind": "def",
+      "statement": "(n : Nat) : Option Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match n with\n  | Nat.zero => Option.none\n  | Nat.succ k => Option.some k",
+      "outro": "Returning an `Option` makes a function honest about inputs it cannot handle. Whoever uses the result must Match on it and handle `Option.none`."
+    },
+    {
+      "id": "option_map",
+      "title": "Inside the box",
+      "intro": "Apply `f` to the value inside an `Option`, if there is one.",
+      "kind": "def",
+      "statement": "(α β : Type) (f : α → β) (o : Option α) : Option β",
+      "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match o with\n  | Option.none => Option.none\n  | Option.some a => Option.some (f a)",
+      "outro": "Lean's library calls this `Option.map`. Lists have a `map` too, as the next chapter shows."
+    },
+    {
+      "id": "distribute",
+      "title": "Final inspection",
+      "intro": "A pair whose second half is a sum is either a pair with a `β` or a pair with a `γ`. Match on the pair, then on its second half.",
+      "kind": "def",
+      "statement": "(α β γ : Type) (x : α × (β ⊕ γ)) : α × β ⊕ α × γ",
+      "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match x with\n  | Prod.mk a s =>\n    match s with\n    | Sum.inl b => Sum.inl (Prod.mk a b)\n    | Sum.inr c => Sum.inr (Prod.mk a c)",
+      "outro": "Read with `∧` for `×` and `∨` for `⊕`, this floor proves that `p ∧ (q ∨ r)` implies `(p ∧ q) ∨ (p ∧ r)`. Programs on these types and proofs in logic are built the same way. In the final chapter, lists hold any number of values."
+    }
+  ]
+}
