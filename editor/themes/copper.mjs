@@ -8,7 +8,8 @@ import { attr, cls, dragLine, esc, poly, rect, text, title } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 10) => String(s).length * size * 0.6,
-  port: { h: 16, pad: 12, min: 20, nub: 12, gap: 10 },
+  // beside: a zone's result label is printed right of its socket.
+  port: { h: 16, pad: 12, min: 20, nub: 12, gap: 10, beside: true },
   block: { h: 64, openH: 104, minW: 104, labelSize: 14, slotRow: 40, laneTop: 56, lane: 7 },
   zone: { header: 46, bottom: 38, result: 24, pad: 18, titleSize: 13 },
   outer: { side: 14, top: 28, bottom: 32 },

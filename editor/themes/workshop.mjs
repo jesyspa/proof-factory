@@ -5,6 +5,7 @@ import { attr, cls, dragLine, emptyMessage, esc, poly, rect, text, title } from 
 
 export const metrics = {
   textW: (s, size = 11) => String(s).length * size * 0.62,
+  // beside (optional): a zone's result label is printed right of its socket, not on it.
   port: { h: 16, pad: 14, min: 24, nub: 14, gap: 8 },
   // openH: the height of an opened block before its dependency lanes; slotRow
   // and laneTop: where its type slots and the first lane sit below its top.

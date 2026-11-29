@@ -119,9 +119,16 @@ await startFromMenu(0, 8, 'Build');
 const h = (await floor()).nodes.find((n) => n.kind === 'floor').docks.find((d) => d.name === 'h');
 await page.click(`[data-dock="${(await floor()).nodes[0].id}|${h.id}"]`);
 await page.click('#build');
+// The Build lands where the next click goes.
 const built = await state(() => window.provingWithPipes.selection.node);
-await wire(await dock('hp'), `${built}|arg:0`);
-await wire(`${built}|out`, await result());
+if (built !== (await floor()).nodes[0].id) throw new Error('Build placed a block before the click');
+await page.mouse.move(...await center('#canvas'));
+if (!(await page.locator('#overlay .landing').count())) throw new Error('No outline of the zone the Build lands in');
+const canvas = await page.locator('#canvas').boundingBox();
+await page.mouse.click(canvas.x + 380, canvas.y + 330);
+const placed = await state(() => window.provingWithPipes.selection.node);
+await wire(await dock('hp'), `${placed}|arg:0`);
+await wire(`${placed}|out`, await result());
 await expectSolved('Build', 'modus_ponens');
 await page.click('#dialog-buttons button:has-text("Stay here")');
 
@@ -181,7 +188,12 @@ await page.click('#blueprint');
 const abstract = (await floor()).nodes.find((n) => n.id === succ).blueprint?.abstract;
 if (Object.keys(abstract ?? {}).join() !== 'arg:0') throw new Error(`Blueprint abstracted ${JSON.stringify(abstract)}`);
 // congrArg's output type mentions the function, so its socket is a level up.
-await page.click('#level-up');
+// Problems names it; a click goes to its level and marks it.
+const go = page.locator('#problems [data-goto]', { hasText: 'congrArg (level 1)' });
+if ((await go.count()) !== 1) throw new Error(`Problems: ${await page.textContent('#problems')}`);
+await go.click();
+if ((await state(() => window.provingWithPipes.view.focus)) !== 1) throw new Error('Problems did not focus level 1');
+if (!(await page.locator(`.socket-highlight`).count())) throw new Error('The missing socket is not marked');
 await wire(`${succ}|out`, `${congr}|arg:4`);
 await expectSolved('Blueprint a machine', 'succ_congr');
 

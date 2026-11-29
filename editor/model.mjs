@@ -155,7 +155,7 @@ export function depth(nodes, node) {
 }
 
 // A node with everything inside it: zone contents and a Match's arms.
-function subtree(floor, id) {
+export function subtree(floor, id) {
   const ids = new Set([id]);
   for (let grew = true; grew;) {
     grew = false;
@@ -169,14 +169,15 @@ function subtree(floor, id) {
 
 // The innermost zone containing a point. A level's statement zones are
 // locked and take no new blocks, so a block placed under one of them stays
-// on the floor.
-function zoneAt(floor, x, y, exclude = new Set()) {
+// on the floor. sizes, the drawn sizes by id (scene.mjs), overrides the
+// stored ones: a zone drawn larger to fit its contents takes blocks placed
+// anywhere it is drawn.
+export function zoneAt(floor, x, y, exclude = new Set(), sizes = new Map()) {
   let best = null;
   for (const n of floor.nodes) {
     if (!isZone(n) || n.locked || exclude.has(n.id)) continue;
-    if (x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h) {
-      if (!best || n.w * n.h < best.w * best.h) best = n;
-    }
+    const { w, h } = sizes.get(n.id) ?? n;
+    if (x >= n.x && x <= n.x + w && y >= n.y && y <= n.y + h && (!best || w * h < best.area)) best = { id: n.id, area: w * h };
   }
   return best?.id ?? rootOf(floor)?.id;
 }
@@ -210,8 +211,8 @@ export function addFloor(workspace, name) {
 }
 
 // template: { kind, name?, sort? }. Returns the new node.
-export function placeNode(floor, template, x, y, level = 0) {
-  const node = { id: fresh(floor, template.kind[0]), kind: template.kind, zone: zoneAt(floor, x, y), level, x: Math.round(x), y: Math.round(y) };
+export function placeNode(floor, template, x, y, level = 0, sizes = undefined) {
+  const node = { id: fresh(floor, template.kind[0]), kind: template.kind, zone: zoneAt(floor, x, y, undefined, sizes), level, x: Math.round(x), y: Math.round(y) };
   if (template.kind === 'const') node.name = template.name;
   if (template.kind === 'sort') node.sort = template.sort;
   if (template.kind === 'lambda' || template.kind === 'pi') {
@@ -355,10 +356,11 @@ export function toggleAbstract(floor, id, port) {
 // Build is application: a Build block takes the function on (nodeId, port).
 // Returns the Build block, or a reason when the edit is refused: a level's
 // statement zones take no new blocks, as zoneAt keeps placed blocks out of them.
-export function build(floor, nodeId, port, x, y, level) {
+// zone defaults to the zone the function comes from.
+export function build(floor, nodeId, port, x, y, level, zone = undefined) {
   const node = floor.nodes.find((n) => n.id === nodeId);
   if (!node) return 'No such block';
-  const zone = port.startsWith('dock:') ? node.id : node.zone;
+  zone ??= port.startsWith('dock:') ? node.id : node.zone;
   const z = floor.nodes.find((n) => n.id === zone);
   if (z?.locked && z.kind !== 'floor') return 'The statement is fixed';
   const b = { id: fresh(floor, 'b'), kind: 'built', zone, level, x: Math.round(x), y: Math.round(y) };
@@ -377,9 +379,9 @@ export function moveBy(floor, id, dx, dy) {
 }
 
 // Reparents a moved node into the zone under the given point.
-export function settle(floor, id, x, y) {
+export function settle(floor, id, x, y, sizes = undefined) {
   const node = floor.nodes.find((n) => n.id === id);
-  if (node && !node.locked && node.kind !== 'arm' && node.kind !== 'floor') node.zone = zoneAt(floor, x, y, subtree(floor, id));
+  if (node && !node.locked && node.kind !== 'arm' && node.kind !== 'floor') node.zone = zoneAt(floor, x, y, subtree(floor, id), sizes);
 }
 
 export function portOrder(a, b) {

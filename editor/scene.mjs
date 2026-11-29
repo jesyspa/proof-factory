@@ -39,7 +39,7 @@ export function buildScene(floor, analysis, view, selection, M) {
 
   const portW = (label) => Math.max(M.port.min, M.textW(label) + M.port.pad);
   const wireInto = new Map(floor.wires.map((w) => [`${w.to.node}|${w.to.port}`, w]));
-  const isSelected = (id) => selection?.node === id && !selection.dock;
+  const isSelected = (id) => selection?.node === id && !selection.dock && !selection.socket;
   const levelOf = (id) => A.levels[id] ?? nodes.get(id)?.level ?? 0;
   const detailed = (id) => view.scale >= M.detailScale || view.open.has(id);
 
@@ -60,6 +60,7 @@ export function buildScene(floor, analysis, view, selection, M) {
     const title = rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
       rec.forced ? `Filled in automatically: ${rec.label} : ${rec.type}` : rec.missing ? `Unwired: ${rec.label}` : rec.label);
     riser({ x, y }, host, level);
+    if (selection?.node === nodeId && selection.socket === port) emit(LAYER.mark, level, { type: 'highlight', x, y, w: Math.max(opts.w ?? portW(label), 18), h });
     emit(LAYER.port, level, {
       type: 'socket', key, x, y, w: opts.w ?? portW(label), label, kind, title, reach: true,
       flags: { missing: rec.missing, error: !!rec.error, capped: rec.capped, forced: rec.forced },
@@ -93,6 +94,13 @@ export function buildScene(floor, analysis, view, selection, M) {
   // Zoomed out, a socket the player still has to deal with (unwired, or
   // capped by a blueprint) shows its expected type, shortened; a wired or
   // filled-in socket is a bare nub. The tooltip has the whole type.
+  // A label cut to a width; the tooltip keeps all of it.
+  const cut = (label, width) => {
+    if (M.textW(label) + M.port.pad <= width) return label;
+    let n = label.length;
+    while (n > 1 && M.textW(`${label.slice(0, n - 1)}…`) + M.port.pad > width) n--;
+    return `${label.slice(0, n - 1)}…`;
+  };
   const short = (label) => (!label ? '?' : label.length > 24 ? `${label.slice(0, 23)}…` : label);
   const labelFor = (rec, full) => (full ? rec.label : rec.missing || rec.capped ? short(rec.label) : '');
 
@@ -261,7 +269,10 @@ export function buildScene(floor, analysis, view, selection, M) {
     }
     const rx = r.x + resultX;
     const ry = r.y + r.h - M.zone.result;
-    socket(n.id, 'result', rx, ry, sockets.result, level);
+    // The result's type stays inside its zone: cut at the zone's edges.
+    const room = M.port.beside ? r.x + r.w - rx - 10 : 2 * Math.min(rx - r.x, r.x + r.w - rx) - 12;
+    const resultLabel = compact ? sockets.result?.label ?? '' : cut(sockets.result?.label ?? '', Math.max(room, M.port.min));
+    socket(n.id, 'result', rx, ry, sockets.result, level, { label: resultLabel, w: Math.min(portW(resultLabel), Math.max(room, M.port.min)) });
     if (n.kind === 'floor') {
       socket(n.id, 'resultType', compact ? upper.x + n.resultX : rx,
         upper.y + upper.h - M.zone.result, sockets.resultType, level);

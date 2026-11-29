@@ -14,6 +14,7 @@
 //   data-wire                            on a wire's hit path
 //   data-auto                            on a block's automation count
 //   data-gate                            on a gate (its role)
+// A theme may leave out the drawers in shared below.
 // drawScene wraps each item in a group with the classes ghost, dim, reach
 // and lv0–lv3, which interaction relies on as well.
 
@@ -35,10 +36,17 @@ export function drawScene(scene, theme) {
   let s = theme.background ? theme.background(scene) : '';
   for (const [it] of items) {
     const c = cls(it.vis !== 'vivid' && it.vis, it.reach && 'reach', `lv${Math.min(it.level ?? 0, 3)}`);
-    s += `<g class="${c}">${theme.drawers[it.type](it)}</g>`;
+    s += `<g class="${c}">${(theme.drawers[it.type] ?? shared[it.type])(it)}</g>`;
   }
   return s;
 }
+
+// Drawers every theme shares, styled in editor.css: a ring around the socket
+// a problem points at, and the outline of the zone a block will land in.
+const shared = {
+  highlight: (it) => rect({ x: it.x - it.w / 2 - 5, y: it.y - it.h / 2 - 5, w: it.w + 10, h: it.h + 10 }, { class: 'socket-highlight', rx: 6 }),
+};
+export const landing = (r) => rect(r, { class: 'landing', rx: 6 });
 
 export const emptyMessage = () => '<text x="40" y="60">Empty workspace. Type a name and press “New floor”.</text>';
 export const dragLine = (a, b) => `<path class="drag" d="M${a.x} ${a.y} L${b.x} ${b.y}"/>`;

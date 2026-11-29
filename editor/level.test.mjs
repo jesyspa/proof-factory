@@ -179,7 +179,7 @@ test("a level's noInfer inputs need a wire, which the checker would otherwise fi
     delete loose.floors.at(-1).noInfer;
     return [solved(workspace), solved(loose), analyzeWorkspace(workspace).floors.at(-1).errors];
   };
-  assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['1 socket not wired yet (on level 1)']]);
+  assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['congrArg (level 1): wire its `Nat → Nat` socket']]);
   assert.deepEqual(unwire(predicate, 'specialize', 'built', 'arg:0').slice(0, 2), [false, true]);
   assert.deepEqual(unwire(predicate, 'witness', 'Exists.intro', 'arg:2').slice(0, 2), [false, true]);
 });
@@ -196,4 +196,33 @@ test('Build adds no block inside a statement zone', () => {
       assert.equal(floor.nodes.length, count);
     }
   }
+});
+
+test("an arm's result label stays inside the arm, in every theme", async () => {
+  const { buildScene } = await import('./scene.mjs');
+  const { themes } = await import('./themes/index.mjs');
+  let checked = 0;
+  for (const theme of themes) {
+    const M = theme.metrics;
+    for (const chapter of chapters) {
+      chapter.chapter.levels.forEach((level, i) => {
+        const workspace = chapter.workspace(i, { solution: true });
+        const floor = workspace.floors.at(-1);
+        const a = analyzeWorkspace(workspace).floors.at(-1);
+        for (let focus = 0; focus <= a.maxLevel; focus++) {
+          const scene = buildScene(floor, a, { focus, expanded: false, scale: 1, open: new Set() }, null, M);
+          for (const arm of floor.nodes.filter((n) => n.kind === 'arm')) {
+            const it = scene.items.find((x) => x.type === 'socket' && x.key === `${arm.id}|result` && x.vis === 'vivid');
+            if (!it?.label) continue;
+            const r = scene.boxes.get(arm.id);
+            const w = M.textW(it.label);
+            const [left, right] = M.port.beside ? [it.x, it.x + 7 + w] : [it.x - w / 2, it.x + w / 2];
+            assert.ok(left >= r.x && right <= r.x + r.w, `${theme.id} ${level.id} ${arm.ctor}: "${it.label}" spans ${left}–${right}, arm ${r.x}–${r.x + r.w}`);
+            checked++;
+          }
+        }
+      });
+    }
+  }
+  assert.ok(checked > 10, `only ${checked} arm labels checked`);
 });

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { fuzz } from './fuzz.mjs';
+import * as model from './model.mjs';
 import { parentZone, syncArms, upgrade } from './model.mjs';
 import { buildScene } from './scene.mjs';
 import { themes } from './themes/index.mjs';
@@ -71,7 +72,12 @@ test('an input nothing determines shows as a hole, with an error', () => {
   assert.equal(result.sockets[congr.id]['arg:2'].label, 'add 0 k');
   assert.deepEqual(['arg:0', 'arg:1'].map((p) => [result.sockets.lone[p].label, result.sockets.lone[p].missing]),
     [['Type', true], ['?', true]]);
-  assert.deepEqual(result.errors, ['3 sockets need a wire: the factory cannot fill them in']);
+  assert.deepEqual(result.errors, [
+    'congrArg (floor): wire its `add 0 k = k` socket; the factory cannot fill it in',
+    'Eq.refl (level 2): wire its `Type` socket; the factory cannot fill it in',
+    'Eq.refl (level 1): wire its socket; the factory cannot fill it in',
+  ]);
+  assert.deepEqual(result.missing.map((m) => [m.node, m.port, m.level]), [[congr.id, 'arg:5', 0], ['lone', 'arg:0', 2], ['lone', 'arg:1', 1]]);
   assert.equal(result.lean, undefined);
 });
 
@@ -398,4 +404,16 @@ test('loading a damaged workspace repairs zone cycles, lost zones and dangling w
 test('random edit sequences keep the model consistent and floors that check pass Lean', () => {
   const problems = fuzz({ runs: 80, steps: 25, seed: 11 });
   assert.deepEqual(problems.map((p) => `${p.where}: ${p.message}`), []);
+});
+
+test('a block placed where a zone is drawn larger than stored lands in it', () => {
+  const floor = model.addFloor(model.emptyWorkspace(), 'f');
+  const root = model.rootOf(floor);
+  const zone = model.placeNode(floor, { kind: 'lambda' }, root.x + 100, root.y + 100);
+  const [x, y] = [zone.x + zone.w + 20, zone.y + zone.h + 20];
+  assert.equal(model.zoneAt(floor, x, y), root.id);
+  const sizes = new Map([[zone.id, { w: zone.w + 40, h: zone.h + 40 }]]);
+  assert.equal(model.placeNode(floor, { kind: 'const', name: 'Eq.refl' }, x, y, 0, sizes).zone, zone.id);
+  const b = model.build(floor, root.id, 'out', x, y, 0, zone.id);
+  assert.equal(b.zone, zone.id);
 });
