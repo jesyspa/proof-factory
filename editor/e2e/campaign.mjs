@@ -167,7 +167,25 @@ for (const key of levels) {
   await page.click('#zoom-in');
   await page.click('#campaign');
 }
+
+// Blueprint a machine: no λ zone is offered and congrArg's function is not
+// filled in, so the function comes from the Blueprint button on Nat.succ.
+await startFromMenu(2, 8, 'Blueprint a machine');
+if ((await page.locator('[data-palette^="lambda"]').count()) !== 0) throw new Error('Blueprint a machine offers a λ zone');
+const congr = await place('const:congrArg', 450, 470);
+await wire(`${congr}|out`, await result());
+await wire(await dock('h'), `${congr}|arg:5`);
+if (await page.locator('#dialog').isVisible()) throw new Error("congrArg's function was filled in");
+const succ = await place('const:Nat.succ', 250, 330);
+await page.click('#blueprint');
+const abstract = (await floor()).nodes.find((n) => n.id === succ).blueprint?.abstract;
+if (Object.keys(abstract ?? {}).join() !== 'arg:0') throw new Error(`Blueprint abstracted ${JSON.stringify(abstract)}`);
+// congrArg's output type mentions the function, so its socket is a level up.
+await page.click('#level-up');
+await wire(`${succ}|out`, `${congr}|arg:4`);
+await expectSolved('Blueprint a machine', 'succ_congr');
+
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved Delivery, Free sample, Assembly and Build; checked ${levels.length} floor layouts at 1440×900.`);
+console.log(`Solved Delivery, Free sample, Assembly, Build and Blueprint a machine; checked ${levels.length} floor layouts at 1440×900.`);

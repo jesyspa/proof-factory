@@ -106,6 +106,13 @@ function analyzeFloor(core, floor) {
   const show = (t) => pretty(zonk(t), { holes: U.holes, selfName: floor.name, sortOf });
   const binders = new Map();
   const memo = new Map();
+  // Inputs this floor's level teaches, as "<block> <i>" for socket arg:<i> of
+  // a constant, Self or Build: the checker leaves them for the player to wire.
+  const noInfer = new Set(floor.noInfer ?? []);
+  const inferable = (node, port) => {
+    const block = { const: node.name, self: 'Self', built: 'Build' }[node.kind];
+    return !(block && port.startsWith('arg:') && noInfer.has(`${block} ${port.slice(4)}`));
+  };
   // Forcible inputs wait for solving before they take their wired value. Where
   // a term is needed sooner, as a Match's scrutinee type is, it takes them early.
   const wiredHoles = new Map();
@@ -321,7 +328,7 @@ function analyzeFloor(core, floor) {
     for (const port of ports) {
       const b = whnf(zonk(type));
       if (b.tag !== 'pi') break;
-      const v = input(node.id, port, exact(b.domain), { forcible: true });
+      const v = input(node.id, port, exact(b.domain), { forcible: inferable(node, port) });
       args.push(v.term);
       type = U.instantiate(b, v.term);
     }
@@ -580,6 +587,7 @@ function analyzeFloor(core, floor) {
   }
 
   let unwired = 0;
+  const unwiredRecords = [];
   let unsolved = 0;
   for (const { nodeId, port, spec, record, hole: h, wire, value, capped } of entries) {
     const node = nodes.get(nodeId);
@@ -611,7 +619,7 @@ function analyzeFloor(core, floor) {
         result.automation[nodeId] = (result.automation[nodeId] ?? 0) + 1;
       }
     }
-    if (record.missing && !h) unwired++;
+    if (record.missing && !h) { unwired++; unwiredRecords.push(record); }
   }
   for (const { id, port, value } of outlets) {
     (result.outlets[id] ??= {})[port] = {
@@ -650,7 +658,12 @@ function analyzeFloor(core, floor) {
   }
   placeOnLevels(floor, nodes, result, fieldDeps);
 
-  if (unwired) result.errors.push(`${unwired} socket${unwired > 1 ? 's' : ''} not wired yet`);
+  // Say which levels the unwired sockets are on, when not all on level 0.
+  if (unwired) {
+    const levels = [...new Set(unwiredRecords.map((r) => r.level ?? 0))].sort((a, b) => a - b);
+    const where = levels.some((l) => l > 0) ? ` (on level ${levels.join(' and ')})` : '';
+    result.errors.push(`${unwired} socket${unwired > 1 ? 's' : ''} not wired yet${where}`);
+  }
   if (unsolved) result.errors.push(`${unsolved} socket${unsolved > 1 ? 's' : ''} need${unsolved > 1 ? '' : 's'} a wire: the factory cannot fill ${unsolved > 1 ? 'them' : 'it'} in`);
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;
   if (definition) {

@@ -18,6 +18,7 @@ A campaign that teaches the basics of Lean on factory floors. It is plain JSON a
 | `kind` | `theorem` or `def`. |
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders are the floor's docks. |
 | `allows` | The editor features the level enables, listed below. |
+| `noInfer` | Optional. Inputs the level teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Up to four sentences shown after the level is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last level's outro closes the chapter. |
 
@@ -28,7 +29,9 @@ A campaign that teaches the basics of Lean on factory floors. It is plain JSON a
 - `self`: Self, the recursive call.
 - `build`: Build, which applies a function-valued wire.
 - `lambda`: the λ zone.
-- `blueprint`: the blueprint toggle.
+- `blueprint`: the Blueprint button.
+
+The λ zone shows only with `lambda`, so a level with `blueprint` and without `lambda` needs the Blueprint button (Blueprint a machine, Nothing last).
 
 ## Solutions
 

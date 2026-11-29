@@ -6,17 +6,18 @@
     {
       "id": "specialize",
       "title": "For all",
-      "intro": "A proof of ∀ x, P x is a function from values to proofs. Build it with a and you get a proof of P a.",
+      "intro": "A proof of ∀ x, P x is a function from values to proofs. Build it with a and you get a proof of P a. The value socket sits on the level above, with the values: press ▲ to wire a into it.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, P x) (a : α) : P a",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Build 0"],
       "solution": "h a",
       "outro": "A proof of ∀ x, P x is a function from values to proofs, and Build applies it. In Lean ∀ works like →: `h a` proves P a. Next, values and proofs as inputs to one Build."
     },
     {
       "id": "specialize_imp",
       "title": "Two inputs",
-      "intro": "A Build has one socket per input of the function, value and proof alike.",
+      "intro": "A Build has one socket per input of the function, value and proof alike. From here on the factory works out a value input from the types of the proofs you wire, and fills it in (✱), so wiring hp is enough.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (a : α) (hp : P a) : Q a",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -26,7 +27,7 @@
     {
       "id": "generalize",
       "title": "Any value",
-      "intro": "To prove ∀ x, Q x, take an arbitrary x at a new dock and prove Q x. The x dock carries a value, so it sits on the level above.",
+      "intro": "To prove ∀ x, Q x, take an arbitrary x at a new dock and prove Q x. The x dock carries a value, so it sits on the level above. The factory works out from the types where x goes.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -36,7 +37,7 @@
     {
       "id": "forall_and",
       "title": "Merge",
-      "intro": "One value dock can feed several Builds.",
+      "intro": "One value dock can feed several Builds. The factory works out from the types that each Build takes x.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (hp : ∀ x, P x) (hq : ∀ x, Q x) : ∀ x, P x ∧ Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -46,7 +47,7 @@
     {
       "id": "forall_chain",
       "title": "Pipeline",
-      "intro": "Chain two general implications into one.",
+      "intro": "Chain two general implications into one. Wire the proofs; the factory works out from their types which value each Build takes.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q R : α → Prop) (hpq : ∀ x, P x → Q x) (hqr : ∀ x, Q x → R x) : ∀ x, P x → R x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -56,7 +57,7 @@
     {
       "id": "forall_split",
       "title": "Value zones",
-      "intro": "A λ zone can take a value through its header, just as the floor can.",
+      "intro": "A λ zone can take a value through its header, just as the floor can. As before, the factory works out from the types where that value goes.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : (∀ x, P x) ∧ (∀ x, Q x)",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
@@ -66,20 +67,22 @@
     {
       "id": "witness",
       "title": "There exists",
-      "intro": "To prove ∃ x, P x, show a witness and a proof that it works. Exists.intro takes both; the factory reads P off the goal.",
+      "intro": "To prove ∃ x, P x, show a witness and a proof that it works. Exists.intro takes both; the factory reads P off the goal. The witness is a value, so its socket sits on the level above: press ▲ to wire a.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "noInfer": ["Exists.intro 2"],
       "solution": "Exists.intro a h",
       "outro": "To prove ∃ x, P x, give a witness and a proof about it. In Lean: `Exists.intro a h`. Next, a witness with two properties."
     },
     {
       "id": "witness_both",
       "title": "Fitting witness",
-      "intro": "The proof part must be about the witness you chose.",
+      "intro": "The proof part must be about the witness you chose. Wire the witness on the level above.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (a : α) (hp : P a) (hq : Q a) : ∃ x, P x ∧ Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "noInfer": ["Exists.intro 2"],
       "solution": "Exists.intro a (And.intro hp hq)",
       "outro": "The proof part must be about your witness, and it can be built by other machines. In Lean: `Exists.intro a (And.intro hp hq)`. Next, using an ∃."
     },
@@ -96,10 +99,11 @@
     {
       "id": "exists_weaken",
       "title": "Blueprint",
-      "intro": "Exists.elim needs a function from a witness w and its proof to the goal. Place a λ zone, press Add dock twice for w and its proof, and wire inside what you would do with them. The zone is a blueprint: a function over its docks, ready for Exists.elim.",
+      "intro": "Exists.elim needs a function from a witness w and its proof to the goal. Place a λ zone, press Add dock twice for w and its proof, and wire inside what you would do with them, w included: it goes into Exists.intro on the level above. The zone is a blueprint: a function over its docks, ready for Exists.elim.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, Q x",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": false },
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "noInfer": ["Exists.intro 2"],
       "solution": "Exists.elim h (fun w hw => Exists.intro w (And.right hw))",
       "outro": "Blueprint turns wiring with open inputs into a function. In Lean a blueprint is a `fun` over those inputs: `fun w hw => Exists.intro w (And.right hw)`. Next, Match on an ∃."
     },
@@ -166,10 +170,11 @@
     {
       "id": "congruence",
       "title": "Same in, same out",
-      "intro": "congrArg passes an equation through a function: from a = b it makes f a = f b.",
+      "intro": "congrArg passes an equation through a function: from a = b it makes f a = f b. The function socket sits on the level above: press ▲ to wire f.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
       "allows": { "constants": ["Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "noInfer": ["congrArg 4"],
       "solution": "congrArg f h",
       "outro": "congrArg turns a = b into f a = f b. In Lean: `congrArg f h`. Next, the tools you built."
     },

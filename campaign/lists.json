@@ -56,10 +56,11 @@
     {
       "id": "append_nil",
       "title": "Nothing last",
-      "intro": "Here append cannot compute, because xs is unknown. Use induction on xs, and blueprint a List.cons block whose head is already wired to make the function congrArg needs.",
+      "intro": "Here append cannot compute, because xs is unknown, so use induction on xs. For the function congrArg needs, wire the head of a List.cons block and press Blueprint: only the tail is left open. Both sockets sit on the level above (▲).",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_nil α t)",
       "outro": "A blueprint can keep some inputs wired and abstract only the others. In Lean the wired head stays inside the `fun`: `fun r => List.cons h r`. Next, numbers again."
     },
