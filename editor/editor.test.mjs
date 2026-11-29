@@ -443,7 +443,7 @@ test('zones and Matches grow to hold opened blocks in every theme', () => {
   const byId = new Map(floor.nodes.map((n) => [n.id, n]));
   for (const theme of themes) {
     const M = theme.metrics;
-    const scene = buildScene(floor, a.floors[1], { focus: 0, expanded: false, scale: M.detailScale, open: new Set() }, null, M);
+    const scene = buildScene(floor, a.floors[1], { focus: 0, expanded: false, scale: 1, open: new Set(byId.keys()) }, null, M);
     const rect = (n) => ({ x: n.x, y: n.y, ...(scene.sizes.get(n.id) ?? { w: n.w, h: n.h }) });
     for (const n of floor.nodes) {
       const host = byId.get(n.kind === 'arm' ? n.match : n.zone);
