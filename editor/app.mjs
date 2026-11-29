@@ -58,11 +58,11 @@ const floorAnalysis = () => analysis?.floors[current];
 const nodeById = (id) => floor()?.nodes.find((n) => n.id === id);
 
 // Re-checks after every edit. A Match gets its arms once its scrutinee's type is known.
-function changed() {
+function changed({ fitWidth = false } = {}) {
   analysis = analyzeWorkspace(workspace);
   if (floor() && model.syncArms(floor(), floorAnalysis().matches)) analysis = analyzeWorkspace(workspace);
   if (!level) localStorage.setItem(STORAGE, JSON.stringify(workspace));
-  render();
+  render({ fitWidth });
   if (level) levelChanged();
 }
 
@@ -112,14 +112,15 @@ function startLevel(c, i, { restart = false } = {}) {
   if (restart) delete progress.floors[key];
   workspace = chapterOf(c).workspace(i, { saved: progress.floors[key] && structuredClone(progress.floors[key]) });
   current = workspace.floors.length - 1;
-  Object.assign(view, { focus: 0, expanded: false });
+  Object.assign(view, { focus: 0, expanded: false, scale: 1 });
   view.open.clear();
   selection = null;
   placing = null;
   progress.current = key;
   analysis = analyzeWorkspace(workspace);
   level.won = chapterOf(c).solved(i, analysis);
-  changed();
+  changed({ fitWidth: true });
+  $('board').scrollTo(0, 0);
   const chapter = chapterOf(c).chapter;
   const intro = (i === 0 ? `${chapter.intro}\n\n` : '') + levelData().intro;
   showDialog(`${chapter.title} · ${i + 1}. ${levelData().title}`, intro, [['Start', null]]);
@@ -210,9 +211,9 @@ function build() {
   if (!node || node.kind === 'arm' || (node.kind === 'floor' && !selection.dock)) return hint('Select a function-valued block, zone or dock');
   const port = selection.dock ? `dock:${selection.dock}` : 'out';
   const box = scene.boxes.get(node.id);
-  const dock = selection.dock && node.docks.find((d) => d.id === selection.dock);
-  const [x, y] = dock ? [node.x + dock.x - 40, node.y + 80] : [box.x, box.y + box.h + 70];
+  const dock = selection.dock && scene.ports.get(`${node.id}|${port}`);
   const level = floorAnalysis().outlets[node.id]?.[port]?.level ?? view.focus;
+  const [x, y] = dock ? [dock.x - scene.offset(level).x - 40, node.y + 80] : [box.x, box.y + box.h + 70];
   selection = { node: model.build(floor(), node.id, port, x, y, level).id };
   changed();
 }
@@ -244,7 +245,7 @@ function setTheme(id, redraw = true) {
   if (redraw) render();
 }
 
-function render() {
+function render({ fitWidth = false } = {}) {
   renderChrome();
   const f = floor();
   if (!f) {
@@ -255,6 +256,12 @@ function render() {
     return;
   }
   scene = buildScene(f, floorAnalysis(), view, selection, theme.metrics);
+  if (fitWidth) {
+    const root = f.nodes.find((n) => n.kind === 'floor');
+    const box = scene.boxes.get(root.id);
+    view.scale = Math.min(1, $('board').clientWidth / (box.x + box.w + 24));
+    $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
+  }
   svg.setAttribute('width', scene.size.w * view.scale);
   svg.setAttribute('height', scene.size.h * view.scale);
   svg.innerHTML = `<g id="root" transform="scale(${view.scale})">${svgKit.drawScene(scene, theme)}<g id="overlay"></g></g>`;
@@ -362,7 +369,7 @@ svg.addEventListener('mousedown', (e) => {
   if (dock) {
     const [node, d] = dock.split('|');
     selection = { node, dock: d };
-    drag = { type: 'dock', node, dock: d, last: p };
+    if (!nodeById(node).locked) drag = { type: 'dock', node, dock: d, last: p };
     render();
     return;
   }
@@ -520,8 +527,8 @@ $('level-down').onclick = () => { view.focus = Math.max(0, view.focus - 1); rend
 $('expand').onclick = () => { view.expanded = !view.expanded; render(); };
 const zoom = (step) => {
   const scales = theme.metrics.scales;
-  const i = scales.findIndex((s) => s >= view.scale);
-  view.scale = scales[Math.max(0, Math.min(scales.length - 1, (i < 0 ? scales.length - 1 : i) + step))];
+  view.scale = step > 0 ? scales.find((s) => s > view.scale) ?? scales.at(-1)
+    : scales.findLast((s) => s < view.scale) ?? Math.min(view.scale, scales[0]);
   render();
 };
 $('zoom-out').onclick = () => zoom(-1);

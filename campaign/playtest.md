@@ -34,19 +34,6 @@ Suggestions:
 - Dim the locked statement's internals more, or hide them.
 - When a socket that still needs a wire is on another level, say so in Problems ("1 socket on level 1 not wired yet").
 
-### 3. Floors are wider than the board on a laptop screen
-
-At 1440×900 the board is 840 px wide. The floors are 960–1460 px wide. Docks are laid out left to right in binder order, 130 px apart: α, P, Q, a and so on, then the proofs. The value and type docks do not show on floor 0, but they still take space there. That pushes the proof docks and the result gap off to the right.
-
-- In Fitting witness and Somewhere (predicate 8 and 9), `hq` is off-screen.
-- In Pipeline (predicate 5), `hp` and the result are off-screen.
-
-Headless Chromium draws no scrollbar, so nothing showed there was more to see.
-
-Long dock types also overlap. In Pipeline, `hqr : (x2 : α) → Q x2 → R x2` covers most of `hpq : (x1 : α) → P x1 → Q x1`.
-
-Spacing docks by the width of their labels makes the overlap go away. It also makes the floors even wider: Pipeline's grows from 1040 to about 1460 px. That change was tried and reverted. Docks need laying out per level, so that each level's docks share the horizontal space. A narrower side panel (420 px now) or a fit-to-width zoom at level start would also help.
-
 ### 4. Lessons that the checker solves for the player
 
 The checker infers forced inputs. As a result, several levels pass without the player ever doing the thing their intro teaches.
@@ -103,10 +90,11 @@ The outros quote the clean forms, so a newcomer comparing the outro with the To 
 - The title of a Match arm ("And.intro") overlaps the arm's first dock.
 - A wire dragged out past the board selects text in the side panel.
 - The Name field shows in level mode with no hint that it names the next dock.
-- Zoom carries over from one level to the next.
 - Two inputs (predicate 2) says "a Build has one socket per input, value and proof alike", but the value socket is filled in automatically.
 
-## Fixed on main during the playtest
+## Fixed on main
+
+- **3. Floors were wider than the board on a laptop screen.** Campaign docks now share a row only with docks on the same level, with room for each label. Every campaign level opens with floor 0 fitted to the board width, regardless of the previous level's zoom. The browser test checks the docks and result gap at 1440×900.
 
 - **Hidden statement zones captured placed blocks.** A block placed under one of the statement's Π zones, on the level above, was put inside that zone. Its wires then failed with "A wire must stay in its zone", with no zone in sight. This broke the second λ zone in λ zone (propositional 11). Fixed in `model.mjs::zoneAt`.
 - **Wrong definitions solved `def` levels.** Any body of the right type passed: `two := Nat.zero`, `plusTwo n := n`. A def now has to agree with the reference solution on sample inputs. Intros for plusTwo, pred, double and A list now say what to compute.
