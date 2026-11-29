@@ -430,7 +430,7 @@ function moveLanding(d) {
   return landingZone({ x: o.x + box.x + box.w / 2, y: o.y + box.y + Math.min(box.h / 2, 20) }, d.excluded);
 }
 
-// Zooming in on one block shows how it works.
+// Opening a block shows how it works.
 function toggleOpen(id) {
   playtest?.count('openBlockToggles');
   autoOpen.delete(id);
