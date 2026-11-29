@@ -264,7 +264,7 @@ test("a level's noInfer inputs need a wire, which the checker would otherwise fi
     delete loose.floors.at(-1).noInfer;
     return [solved(workspace), solved(loose), analyzeWorkspace(workspace).floors.at(-1).errors];
   };
-  assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['congrArg (level 1): wire input 1 (`Nat → Nat`)']]);
+  assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['congrArg (level 1): this level requires a wire to input 1 (`Nat → Nat`)']]);
   assert.deepEqual(unwire(predicate, 'specialize', 'built', 'arg:0').slice(0, 2), [false, true]);
   assert.deepEqual(unwire(predicate, 'generalize', 'built', 'arg:0').slice(0, 2), [false, true]);
   assert.deepEqual(unwire(predicate, 'witness', 'Exists.intro', 'arg:2').slice(0, 2), [false, true]);
@@ -332,7 +332,7 @@ test("a Match whose output is wired points to the scrutinee's missing inputs, no
   model.syncArms(floor, analyzeWorkspace(workspace).floors.at(-1).matches);
   model.addWire(floor, { node: m.id, port: 'out' }, { node: root.id, port: 'result' });
   const { errors, sockets } = analyzeWorkspace(workspace).floors.at(-1);
-  assert.match(errors[0], /^Classical\.em .*: wire input 1 \(`Prop`\)$/);
+  assert.match(errors[0], /^Classical\.em .*: this level requires a wire to input 1 \(`Prop`\)$/);
   assert.ok(!errors.some((e) => e.includes('output first')), errors.join('; '));
   // `q` cannot mention `Classical.em ?p`, whatever ?p is, so each arm already knows it delivers `q`.
   const arms = floor.nodes.filter((n) => n.kind === 'arm');

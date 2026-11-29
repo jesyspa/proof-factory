@@ -1,10 +1,11 @@
 // Exercises real upload and persistence with a synthetic tab capture stream.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPlaytestServer } from '../../playtest-server.mjs';
+import { Chapter } from '../level.mjs';
 import { openEditor } from './browser.mjs';
 
 function fakeTabCapture() {
@@ -222,10 +223,55 @@ try {
   assert.match(failed.lean, /theorem both .* :=\n  hp/);
   const failedRecord = JSON.parse((await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').at(-1));
   assert.equal(failedRecord.lean, failed.lean);
+  // The fallback needs shared editor CSS as well as each theme's colors.
+  await page.evaluate(() => { navigator.mediaDevices.setCaptureHandleConfig = undefined; });
+  for (const theme of ['workshop', 'copper', 'pixel']) {
+    await page.selectOption('#theme', theme);
+    const svg = await board.boundingBox();
+    const viewport = await page.locator('#board').boundingBox();
+    const shotPath = process.env.PRIVACY_SCREENSHOTS;
+    const screen = await page.screenshot({ animations: 'disabled', ...(shotPath && { path: `${shotPath}/${theme}-screen.png` }) });
+    await page.locator('#feedback-open').click();
+    await canvas.waitFor();
+    assert.equal(await page.locator('#feedback-status').textContent(), 'Board screenshot');
+    const result = await canvas.evaluate(async (capture, { source, svg, viewport }) => {
+      const screen = new Image();
+      screen.src = source;
+      await screen.decode();
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.canvas.width = screen.width;
+      ctx.canvas.height = screen.height;
+      ctx.drawImage(screen, 0, 0);
+      const left = Math.ceil(Math.max(svg.x, viewport.x));
+      const top = Math.ceil(Math.max(svg.y, viewport.y));
+      const width = Math.floor(Math.min(svg.x + svg.width, viewport.x + viewport.width)) - left;
+      const height = Math.floor(Math.min(svg.y + svg.height, viewport.y + viewport.height)) - top;
+      const visible = ctx.getImageData(left, top, width, height).data;
+      const output = capture.getContext('2d').getImageData(0, 0, capture.width, capture.height).data;
+      const scale = capture.width / svg.width;
+      const isFault = (pixels, i) => pixels[i] >= 245 && pixels[i + 1] >= 90 && pixels[i + 1] < 164 && pixels[i + 2] < 135;
+      let faults = 0, matched = 0;
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        if (!isFault(visible, 4 * (y * width + x))) continue;
+        faults++;
+        const col = Math.floor((left + x + 0.5 - svg.x) * scale);
+        const row = Math.floor((top + y + 0.5 - svg.y) * scale);
+        if (isFault(output, 4 * (row * capture.width + col))) matched++;
+      }
+      return { faults, matched, png: capture.toDataURL() };
+    }, { source: `data:image/png;base64,${screen.toString('base64')}`, svg, viewport });
+    if (shotPath) await writeFile(`${shotPath}/${theme}-capture.png`, Buffer.from(result.png.split(',')[1], 'base64'));
+    assert.ok(result.faults > 50 && result.matched / result.faults > 0.65,
+      `${theme}: ${result.matched} of ${result.faults} fault-color pixels match the screen`);
+    await page.locator('#feedback-cancel').click();
+  }
+  await page.selectOption('#theme', 'workshop');
   await page.locator('[data-palette="const:And.intro"]').click();
   await board.click({ position: { x: 400, y: 350 } });
   await page.locator('#open').click();
   await page.locator('#delete').click();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+Shift+z');
   await page.locator('#fit-floor').click();
   await page.locator('#zoom-out').click();
   await page.locator('#level-up').click();
@@ -235,7 +281,7 @@ try {
   await page.locator('#level-free').click();
   const left = await report(await leftAttempt);
   assert.equal(left.outcome, 'left');
-  assert.equal(left.edits, 3);
+  assert.equal(left.edits, 5);
   assert.ok(left.elapsedMs > 0);
   assert.ok(left.finalZoom > 0);
   assert.equal(left.counters.fitFloorPresses, 1);
@@ -244,6 +290,7 @@ try {
   assert.equal(left.counters.allLevelsToggles, 1);
   assert.equal(left.counters.openBlockToggles, 1);
   assert.equal(left.counters.deletes, 1);
+  assert.equal(left.counters.undos, 1);
   assert.ok(Object.keys(left.remainingProblems).length);
   const logPath = join(dataDir, 'events.jsonl');
   const savedAttempts = (await readFile(logPath, 'utf8')).trimEnd().split('\n').map(JSON.parse)
@@ -251,6 +298,26 @@ try {
   assert.deepEqual(savedAttempts.map(({ outcome }) => outcome), ['solved', 'left']);
   if (process.env.PLAYTEST_LOG) await copyFile(logPath, process.env.PLAYTEST_LOG);
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/sandbox.png` });
+
+  const predicate = new Chapter(JSON.parse(await readFile(new URL('../../campaign/predicate.json', import.meta.url), 'utf8')));
+  const witness = predicate.index.get('witness_both');
+  const witnessFloor = predicate.floor(witness, { solution: true });
+  const statementNodes = new Set(predicate.floor(witness).nodes.map(({ id }) => id));
+  for (const node of witnessFloor.nodes) if (statementNodes.has(node.id)) node.locked = true;
+  const intro = witnessFloor.nodes.find((node) => node.name === 'Exists.intro' && !node.locked);
+  witnessFloor.wires = witnessFloor.wires.filter((wire) => wire.to.node !== intro.id || wire.to.port !== 'arg:2');
+  await page.evaluate(([key, floor]) => {
+    const progress = JSON.parse(localStorage.getItem('proving-with-pipes-campaign'));
+    progress.floors[key] = floor;
+    progress.current = key;
+    localStorage.setItem('proving-with-pipes-campaign', JSON.stringify(progress));
+  }, [`${predicate.chapter.id}/witness_both`, witnessFloor]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  const required = page.locator('#problems li', { hasText: 'this level requires a wire' });
+  assert.match(await required.textContent(), /Exists\.intro.*this level requires a wire.*from a on level 1/);
+  assert.equal(await required.getByRole('button', { name: 'a', exact: true }).count(), 1);
+  if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/required-wire.png` });
 } finally {
   await close?.();
   await new Promise((resolve) => server.close(resolve));

@@ -883,8 +883,9 @@ function analyzeFloor(core, floor) {
     }
     const where = `${blockName(node, port)} (${level ? `level ${level}` : 'floor'})`;
     const type = record.label && record.label !== '?' && record.label !== 'type' ? ` (\`${record.label}\`)` : '';
-    const text = `${where}: wire ${socketName(core, floor, node, port)}${type}`;
-    result.missing.push({ node: nodeId, port, level, text });
+    const required = !inferable(node, port) && !wiresTo.has(`${nodeId}/${port}`);
+    const text = `${where}: ${required ? 'this level requires a wire to ' : 'wire '}${socketName(core, floor, node, port)}${type}`;
+    result.missing.push({ node: nodeId, port, level, text, ...(required && { required }) });
     result.errors.push(text);
   }
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;
