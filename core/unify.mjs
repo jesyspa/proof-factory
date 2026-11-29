@@ -82,13 +82,14 @@ export class Unifier {
   // becomes a delayed hole, so its eventual solution is substituted too.
   // Only local variables, those with a type from typeOf, can occur in a
   // solution; substituting for a signature's own binders delays nothing.
+  // 'existing' composes with pending substitutions without delaying bare holes.
   substitute(t, values, delay = [...values.keys()].some((v) => this.typeOf(v) !== undefined)) {
     const go = (x) => this.substitute(x, values, delay);
     t = this.zonk(t);
     switch (t.tag) {
       case 'var':
         if (values.has(t)) return values.get(t);
-        if (!delay || !this.holes.has(t)) return t;
+        if (!this.holes.has(t) || !(delay === true || (delay === 'existing' && this.#delayed.has(t)))) return t;
         {
           const d = this.hole(t.hint);
           this.#delayed.set(d, { hole: t, values });
@@ -119,8 +120,8 @@ export class Unifier {
     return scope;
   }
 
-  instantiate(binder, value) {
-    return this.substitute(binder.body, new Map([[binder.v, value]]));
+  instantiate(binder, value, delay) {
+    return this.substitute(binder.body, new Map([[binder.v, value]]), delay);
   }
 
   // Fills in solved holes. Binders are kept, not freshened: a solution may
