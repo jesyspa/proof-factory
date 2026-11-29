@@ -78,7 +78,7 @@ export function drawScene(scene, theme) {
     .sort((a, b) => (a[0].layer - b[0].layer) || (vivid(a[0]) - vivid(b[0])) || (a[1] - b[1]));
   let s = theme.background ? theme.background(scene) : '';
   for (const [it] of items) {
-    const c = cls(it.vis !== 'vivid' && it.vis, it.reach && 'reach', `lv${Math.min(it.level ?? 0, 3)}`);
+    const c = cls(it.vis !== 'vivid' && it.vis, it.statement && 'statement', it.reach && 'reach', `lv${Math.min(it.level ?? 0, 3)}`);
     s += `<g class="${c}">${(theme.drawers[it.type] ?? shared[it.type])(it)}</g>`;
   }
   return s;
