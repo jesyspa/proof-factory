@@ -622,6 +622,15 @@ assert.equal(await pointer.count(), 1, await page.textContent('#problems'));
 await pointer.click();
 assert.deepEqual(await state(() => window.proofFactory.selection), { node: l.split('|')[0], outlet: l.split('|')[1] });
 await page.locator('.lv0 .socket-highlight').waitFor();
+await page.click('#expand');
+await pointer.click();
+assert.equal(await state(() => window.proofFactory.view.focus), 1);
+const highlighted = await page.locator('.lv1 .socket-highlight').boundingBox();
+const actualOutlet = await page.locator(`.lv1 [data-out="${l}"]`).boundingBox();
+assert.ok(highlighted && actualOutlet && Math.abs(highlighted.x + highlighted.width / 2 - actualOutlet.x - actualOutlet.width / 2) < 1,
+  'Problems must highlight the real outlet in All floors');
+await page.click('#expand');
+await page.click('#level-down');
 await wire(l, `${cycle}|scrutinee`);
 const down = (await floor()).wires.find((w) => `${w.from.node}|${w.from.port}` === l && w.to.node === cycle);
 if (out) await page.screenshot({ path: join(out, 'full-cycle-wired.png') });

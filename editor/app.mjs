@@ -606,7 +606,7 @@ function renderChrome() {
       const host = hostLevel(f, m);
       const sources = inputSources(f, m);
       const links = sources.map(({ id, name, level: sourceLevel }) => {
-        const link = `<button class="goto" data-goto="${esc(`${model.rootOf(floor()).id}|dock:${id}`)}" data-level="${host}">${rich(`\`${name}\``)}</button>`;
+        const link = `<button class="goto" data-goto="${esc(`${model.rootOf(floor()).id}|dock:${id}`)}" data-level="${view.expanded ? sourceLevel : host}">${rich(`\`${name}\``)}</button>`;
         return !m.required ? link : `${link} on ${sourceLevel ? canvasFloorName(sourceLevel) : 'the ground floor'}`;
       });
       const from = links.length ? `, from ${links.join(' or ')}${m.required ? '' : ' on the floor above'}` : '';

@@ -150,7 +150,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const key = `${nodeId}|${port}`;
     ports.set(key, { ...at({ x, y: y + M.port.h / 2 }, level), level });
     riser({ x, y }, host, level);
-    emit(LAYER.port, level, { type: 'outlet', key, x, y, w: label ? portW(label) : M.port.nub + 6, label, kind: rec.kind ?? 'belt', title: rec.label, reach: true, wired: wiredFrom.has(key),
+    const w = label ? portW(label) : M.port.nub + 6;
+    if (selection?.node === nodeId && selection.outlet === port) emit(LAYER.mark, level, { type: 'highlight', x, y, w, h: M.port.h });
+    emit(LAYER.port, level, { type: 'outlet', key, x, y, w, label, kind: rec.kind ?? 'belt', title: rec.label, reach: true, wired: wiredFrom.has(key),
       fullLabel: label && label !== rec.label ? rec.label : undefined });
   }
 
