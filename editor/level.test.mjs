@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
@@ -36,9 +36,7 @@ for (const chapter of chapters) {
   test(`${id}: Lean 4.33 accepts the editor's output for the imported solutions`, () => {
     const lean = levels.map((level, i) => analyzeWorkspace(chapter.workspace(i, { solution: true })).floors.at(-1).lean);
     const source = `set_option linter.unusedVariables false\n\nnamespace ${id}\n\n${lean.join('\n')}\nend ${id}\n`;
-    const run = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: source, encoding: 'utf8' });
-    assert.ifError(run.error);
-    assert.equal(run.status, 0, `${run.stdout}${run.stderr}\n${source}`);
+    leanAccepts(source, { warnings: true });
   });
 }
 

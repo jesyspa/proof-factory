@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { fuzz } from './fuzz.mjs';
 import { parentZone, syncArms, upgrade } from './model.mjs';
@@ -13,13 +13,6 @@ const example = () => JSON.parse(readFileSync(new URL('examples/induction.json',
 const named = (floor, name) => floor.nodes.find((n) => n.name === name && !n.blueprint);
 const arm = (floor, ctor) => floor.nodes.find((n) => n.ctor === ctor);
 const kind = (floor, k) => floor.nodes.find((n) => n.kind === k);
-
-export function leanAccepts(source) {
-  const lean = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: source, encoding: 'utf8' });
-  assert.ifError(lean.error);
-  assert.equal(lean.status, 0, `${lean.stdout}${lean.stderr}\n${source}`);
-  assert.equal(lean.stdout + lean.stderr, '');
-}
 
 test('saved add and addZero floors convert, check, print, and pass Lean 4.33', () => {
   const result = analyzeWorkspace(example());

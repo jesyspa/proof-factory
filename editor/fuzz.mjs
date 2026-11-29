@@ -8,8 +8,8 @@
 //   node editor/fuzz.mjs [runs=200] [steps=30] [seed=1]
 //
 // `fuzz(options)` returns the problems found; editor.test.mjs runs a short one.
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { runLean } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
@@ -245,7 +245,7 @@ export function checkLean(samples) {
     source += `namespace Fuzz${k++}\n${text}\nend Fuzz${k - 1}\n`;
     ranges.push({ first, last: source.split('\n').length, where, text });
   }
-  const run = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: source, encoding: 'utf8', maxBuffer: 1 << 26 });
+  const run = runLean(source);
   if (run.error) return [{ where: 'lean', message: String(run.error) }];
   const problems = new Map();
   for (const m of `${run.stdout}${run.stderr}`.matchAll(/^<stdin>:(\d+):\d+: error: (.*)$/gm)) {

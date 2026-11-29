@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { CheckError } from './checker.mjs';
 import { printDefinition } from './lean.mjs';
 import { leanCore } from './prelude.mjs';
+import { leanAccepts } from './run-lean.mjs';
 import { Prop, Type, Type1, app, arm, constant, lam, match, pi, self, variable } from './terms.mjs';
 
 const C = (name, ...args) => app(constant(name), ...args);
@@ -62,13 +62,6 @@ function addZero(base = refl(nat, zero)) {
     arm('Nat.zero', [], base),
     arm('Nat.succ', [k], C('congrArg', nat, nat, C('add', zero, k), k, lam(x, nat, succ(x)), self(k))),
   ]));
-}
-
-function leanAccepts(source) {
-  const lean = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: source, encoding: 'utf8' });
-  assert.ifError(lean.error);
-  assert.equal(lean.status, 0, `${lean.stdout}${lean.stderr}\n${source}`);
-  assert.equal(lean.stdout + lean.stderr, '');
 }
 
 test('A–F type-check and compile together in Lean 4.33', () => {

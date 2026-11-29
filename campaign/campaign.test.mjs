@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { implicitArguments } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
+import { leanAccepts } from '../core/run-lean.mjs';
 import { floorOf, requirements } from './solution.mjs';
 
 const load = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
@@ -72,10 +72,7 @@ for (const chapter of chapters) {
 
   test(`${chapter.id}: Lean 4.33 accepts every reference solution`, () => {
     const source = leanSource(chapter);
-    const lean = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: source, encoding: 'utf8' });
-    assert.ifError(lean.error);
-    assert.equal(lean.status, 0, `${lean.stdout}${lean.stderr}\n${source}`);
-    assert.equal(lean.stdout + lean.stderr, '', source);
+    leanAccepts(source);
   });
 }
 
