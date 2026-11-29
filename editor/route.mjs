@@ -3,8 +3,8 @@
 //   - Wires run on lanes `pitch` apart, horizontally or vertically, so wires
 //     that travel together form parallel lanes in the channels between blocks.
 //     Lanes sit on multiples of the pitch, plus a column through every port.
-//   - Two nets never share a lane segment. They may cross at right angles,
-//     at a cost, so the router takes detours to avoid crossings.
+//   - Two nets never share a lane segment or run along special lanes that
+//     are too close together. They may cross at right angles, at a cost.
 //   - Running beside another net in the same direction is slightly cheaper,
 //     which gathers wires into corridors instead of spreading them out.
 //   - A net (one outlet and every socket it feeds) is a tree: the trunk goes
@@ -106,7 +106,7 @@ function routeLevel(nets, level, scene, nodes, o) {
       i = j + 1;
     }
     const lanes = [...merged];
-    for (let v = from; v <= to; v += P) if (!merged.some((c) => Math.abs(c - v) < 0.6 * P)) lanes.push(v);
+    for (let v = from; v <= to; v += P) if (!merged.some((c) => Math.abs(c - v) < P - 1)) lanes.push(v);
     return lanes.sort((a, b) => a - b);
   };
   const xs = axis(ends.filter((p) => !p.edge).map((p) => p.x), minX, maxX);
@@ -325,16 +325,22 @@ function routeLevel(nets, level, scene, nodes, o) {
         if (di < 0 || dj < 0) cost += o.back * len;
         const other = (dm === H ? useV : useH)[m];
         if (other && other !== id) cost += o.cross;
-        // Running beside another net in the same direction.
-        let beside = false;
-        if (dm === H) {
-          if (mj > 0 && Y[m] - Y[m - NX] < near) { const u = um[m - NX]; beside ||= !!u && u !== id; }
-          if (mj < NY - 1 && Y[m + NX] - Y[m] < near) { const u = um[m + NX]; beside ||= !!u && u !== id; }
-        } else {
-          if (mi > 0 && X[m] - X[m - 1] < near) { const u = um[m - 1]; beside ||= !!u && u !== id; }
-          if (mi < NX - 1 && X[m + 1] - X[m] < near) { const u = um[m + 1]; beside ||= !!u && u !== id; }
+        // Side terminals can introduce rows closer than a regular lane.
+        // Only bundle beside another run when there's room for both strokes.
+        const stride = dm === H ? NX : 1;
+        const axis = dm === H ? ys : xs;
+        const pos = dm === H ? mj : mi;
+        let spacing = Infinity;
+        for (const delta of [-1, 1]) {
+          for (let j = pos + delta; j >= 0 && j < axis.length; j += delta) {
+            const gap = Math.abs(axis[pos] - axis[j]);
+            if (gap >= near) break;
+            const peer = m + (j - pos) * stride;
+            if (um[peer] && um[peer] !== id) spacing = Math.min(spacing, gap);
+          }
         }
-        if (beside) cost -= o.beside * len;
+        if (spacing < P - 1) continue;
+        if (spacing < near) cost -= o.beside * len;
         const sm = m * 2 + dm;
         if (gs + cost < g[sm]) {
           if (g[sm] === Infinity) touched.push(sm);

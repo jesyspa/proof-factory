@@ -37,8 +37,9 @@ function port(it, dataKey) {
   const h = metrics.port.h;
   // A side socket (Build's function slot, a dock's type) is cut into that side.
   const r = it.edge ? { x: x - h / 2, y: y - w / 2, w: h, h: w } : { x: x - w / 2, y: y - h / 2, w, h };
-  const c = cls('port', kind, it.above && 'above', flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
-  let s = rect(r, { class: c, [dataKey]: it.key, 'data-forced': flags.forced && '1', rx: kind === 'pipe' ? 8 : 2 }).replace('/>', `>${title(it.title ?? label)}</rect>`);
+  const c = cls('port', kind, it.slot && 'typesocket', it.seal && 'resultseal', it.above && 'above', flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
+  let s = rect(r, { class: c, [dataKey]: it.key, 'data-forced': flags.forced && '1', rx: kind === 'pipe' && !it.slot && !it.seal ? 8 : 2 }).replace('/>', `>${title(it.title ?? label)}</rect>`);
+  if (it.seal) s += rect({ ...r, y: r.y + h - 2, h: 2 }, { class: 'seal-stop' });
   if (label) s += text(x, y + 4, label, { 'text-anchor': 'middle', class: 'porttext' });
   // A capped input is closed off by a lid on top.
   if (flags.capped) s += rect({ x: r.x - 3, y: r.y - 4, w: w + 6, h: 6 }, { class: 'lid', rx: 2 });
@@ -121,10 +122,9 @@ const drawers = {
   route: (it) => `<path class="route" d="${poly(it.points)}"/>`,
   internal: (it) => `<path class="internal" d="${poly(it.points)}"/>`,
   riser: (it) => `<path class="riser" d="${poly([it.from, it.to])}"/>`,
-  // A side-wall capture, a Match hopper, or the seal on a blueprinted block's output.
+  // A side-wall capture or the seal on a blueprinted block's output.
   gate(it) {
     if (it.role === 'capture') return rect({ x: it.x - 4, y: it.y - 7, w: 8, h: 14 }, { class: 'gate capture', rx: 2, 'data-gate': 'capture' });
-    if (it.role === 'dispatch' || it.role === 'collect') return rect({ x: it.x - 9, y: it.y - 6, w: 18, h: 12 }, { class: 'gate band', rx: 3, 'data-gate': it.role });
     // A blueprinted block's own output, capped inside the wall.
     if (it.role === 'seal') return rect({ x: it.x - 8, y: it.y - 3, w: 16, h: 6 }, { class: 'gate seal', rx: 2, 'data-gate': 'seal' });
     return '';

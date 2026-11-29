@@ -67,11 +67,14 @@ svg .finger { fill:#22213a; stroke:#4b4874; stroke-width:1; cursor:move }
 svg .finger.selected { stroke:var(--note); stroke-width:2 }
 svg .dockname { font:700 12px ui-monospace,monospace; fill:#f1effb }
 svg .typeslot { fill:#1a1929; stroke:var(--type); stroke-width:1; stroke-dasharray:3 2; pointer-events:none }
+svg .resultseal { fill:#191827 }
+svg .resultseal.hole { stroke:currentColor; stroke-dasharray:3 2 }
+svg .pin .typeslot.bad, svg .pin .resultseal.bad { stroke:var(--bad) }
+svg .seal-stop { fill:var(--type); pointer-events:none }
 svg .track { fill:none; stroke:#5d5990; stroke-width:1.5; pointer-events:none }
 svg .internal { fill:none; stroke:var(--type); stroke-width:1.2; stroke-dasharray:2 3; pointer-events:none }
 svg .riser { fill:none; stroke:var(--type); stroke-width:1; stroke-dasharray:1 3; pointer-events:none }
 svg .via { fill:#16161f; stroke:var(--type); stroke-width:1.5; pointer-events:none }
-svg .via.ring { stroke:#8f87d6 }
 svg .sidepad { fill:#16161f; stroke:var(--belt); stroke-width:1.6; pointer-events:none }
 svg .stub { fill:none; stroke:currentColor; stroke-width:2; stroke-dasharray:2 2 }
 svg .terminator { fill:var(--type); pointer-events:none }

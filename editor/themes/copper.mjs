@@ -33,6 +33,14 @@ function pin(it, dataKey) {
   const end = into ? y - h / 2 : y + h / 2;
   const c = cls('pin', kind, it.above && 'above', flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
   let s = `<g class="${c}">`;
+  if (it.slot || it.seal) {
+    const r = it.edge ? { x: x - h / 2, y: y - w / 2, w: h, h: w } : { x: x - w / 2, y: y - h / 2, w, h };
+    s += rect(r, { class: cls(it.slot ? 'typeslot' : 'resultseal', flags.error && 'bad', flags.missing && 'hole'), rx: 2 });
+    if (it.seal) s += rect({ ...r, y: r.y + h - 2, h: 2 }, { class: 'seal-stop' });
+    if (label) s += text(x, y + 4, label, { 'text-anchor': 'middle', class: 'silk' });
+    s += rect(r, { class: 'pinhit', [dataKey]: it.key, 'data-forced': flags.forced && '1' }).replace('/>', `>${title(it.title ?? label)}</rect>`);
+    return s + '</g>';
+  }
   if (it.edge) {
     // Build's function slot or a dock's type: an edge connector cut into that side.
     s += rect({ x: x - h / 2, y: y - w / 2, w: h, h: w }, { class: 'edgeslot', rx: 2 });
@@ -141,7 +149,6 @@ const drawers = {
   riser: (it) => `<path class="riser" d="${poly([it.from, it.to])}"/><circle class="via" cx="${it.to.x}" cy="${it.to.y}" r="3.5"/>`,
   gate(it) {
     if (it.role === 'capture') return rect({ x: it.x - 6, y: it.y - 6, w: 12, h: 12 }, { class: 'sidepad', rx: 2, 'data-gate': 'capture' });
-    if (it.role === 'dispatch' || it.role === 'collect') return `<circle class="via ring" cx="${it.x}" cy="${it.y}" r="6" data-gate="${esc(it.role)}"/>`;
     // A blueprinted package's own output ends in a terminator inside the casing.
     if (it.role === 'seal') return rect({ x: it.x - 7, y: it.y - 2, w: 14, h: 4 }, { class: 'terminator', 'data-gate': 'seal' });
     return '';

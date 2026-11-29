@@ -93,6 +93,9 @@ svg .port { fill:#0f111a; cursor:crosshair }
 svg .portedge { fill:none; stroke:var(--belt); stroke-width:2; pointer-events:none }
 svg .portedge.pipe { stroke:var(--pipe) }
 svg .portedge.type { stroke:var(--type) }
+svg .portedge.typesocket { stroke:var(--type); stroke-dasharray:4 2 }
+svg .port.resultseal { fill:#1b1427 }
+svg .seal-stop { fill:#a07cf0 }
 svg .portedge.hole { stroke-dasharray:2 2 }
 svg .portedge.forced { stroke:var(--note); stroke-dasharray:2 2 }
 svg .portedge.bad { stroke:var(--bad) }
@@ -125,9 +128,6 @@ svg .stagelip { fill:#c4f2fb; fill-opacity:.7 }
 svg .stageshadow { fill:#000; fill-opacity:.35 }
 svg .gate { pointer-events:none }
 svg .gate.capture { fill:#07080c; stroke:#7d86aa; stroke-width:2 }
-svg .gatemark { fill:#e8a33c }
-svg .gatetag.hopper { fill:#3a3122 }
-svg .gateedge.hopper { fill:none; stroke:#e8a33c; stroke-width:2 }
 
 /* Wires: belts with slats carry data, banded pipes proofs, dashes types. */
 svg .belt { color:var(--belt) }

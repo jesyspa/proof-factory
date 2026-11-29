@@ -372,13 +372,18 @@ test("a level can require Classical.em's proposition and wire it from the raised
   const socket = scene(before).items.find((item) => item.type === 'socket' && item.key === `${em.id}|arg:0`);
   assert.equal(socket?.vis, 'vivid');
   assert.equal(socket?.label, 'Prop');
-  assert.ok(socket?.flags.missing);
+  assert.ok(socket?.flags.missing && socket.slot);
 
   model.addWire(floor, { node: root.id, port: p }, { node: em.id, port: 'arg:0' });
   const after = analyze();
   assert.deepEqual(after.wireErrors, {});
   assert.equal(after.outlets[em.id].out.label, 'p ∨ ¬p');
-  assert.equal(scene(after).ports.get(`${em.id}|arg:0`)?.level, 0);
+  const wired = scene(after);
+  assert.equal(wired.ports.get(`${em.id}|arg:0`)?.level, 0);
+  const filled = wired.items.find((item) => item.type === 'socket' && item.key === `${em.id}|arg:0`);
+  assert.ok(filled?.slot && !filled.flags.missing);
+  assert.equal(filled.label, 'p');
+  assert.equal(wired.items.find((item) => item.type === 'outlet' && item.key === `${em.id}|out`)?.label, 'p ∨ ¬p');
 });
 
 test('Problems distinguishes unresolved Prod.mk inputs even without a resolved type', () => {

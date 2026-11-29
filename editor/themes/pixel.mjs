@@ -66,9 +66,7 @@ const SPRITES = {
   stamp: ['.#####.', '.#####.', '...#...', '...#...', '#######', '#.....#', '#######'],
   type: ['#######', '#.....#', '#.###.#', '#..#..#', '#..#..#', '#.....#', '#######'],
   auto: ['..ooooo..', '.ooooooo.', 'oo#o#o#oo', 'ooo###ooo', 'oo#####oo', 'ooo###ooo', 'oo#o#o#oo', '.ooooooo.', '..ooooo..'],
-  chevron: ['#.....#', '.#...#.', '..#.#..', '...#...'],
   up: ['...#...', '..#.#..', '.#...#.', '#.....#'],
-  funnel: ['...#...', '..#.#..', '.#...#.', '#.....#'],
   grip: ['....#', '...##', '..#.#', '.#..#', '#####'],
 };
 const sprite = (name, x, y, c, ch = '#', scale = U) =>
@@ -86,9 +84,12 @@ function port(it, dataKey) {
   const h = metrics.port.h;
   // A side socket (Build's function slot, a dock's type) is cut into that side.
   const r = box(it.edge ? { x: x - h / 2, y: y - w / 2, w: h, h: w } : { x: x - w / 2, y: y - h / 2, w, h });
-  const c = cls('port', kind, it.above && 'above', flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
+  const c = cls('port', kind, it.slot && 'slotback', it.seal && 'resultseal', it.above && 'above', flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
   let s = rect(r, { class: c, [dataKey]: it.key, 'data-forced': flags.forced && '1' }).replace('/>', `>${title(it.title ?? label)}</rect>`);
-  s += frame(r, cls('portedge', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced'));
+  if (it.seal) s += R({ ...r, y: r.y + r.h - U, h: U }, 'seal-stop deco');
+  if (!it.seal || flags.missing || flags.error) {
+    s += frame(r, cls('portedge', kind, it.slot && 'typesocket', flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced'));
+  }
   if (label) s += ctext(x, r.y + r.h / 2, label, { cls: 'porttext' });
   // A capped input is closed off by a lid on top.
   if (flags.capped) s += R({ x: r.x - U, y: r.y - 3 * U, w: r.w + 2 * U, h: 2 * U }, 'lid deco');
@@ -223,12 +224,6 @@ const drawers = {
   riser: (it) => `<path class="riser" d="${line([it.from, it.to])}"/>`,
   gate(it) {
     if (it.role === 'capture') return R({ x: it.x - 3 * U, y: it.y - 4 * U, w: 6 * U, h: 8 * U }, 'gate capture', { 'data-gate': 'capture' });
-    // A Match's band takes or gives its value through a hopper.
-    if (it.role === 'dispatch' || it.role === 'collect') {
-      const r = box({ x: it.x - 5 * U, y: it.y - 4 * U, w: 10 * U, h: 8 * U });
-      return `<g class="gate">${R(r, 'gatetag hopper', { 'data-gate': it.role })}${frame(r, 'gateedge hopper')}` +
-        `${sprite(it.role === 'dispatch' ? 'chevron' : 'funnel', it.x - 7, it.y - 4, 'gatemark')}</g>`;
-    }
     // A blueprinted block's own output, capped inside the wall.
     if (it.role === 'seal') return R({ x: it.x - 4 * U, y: it.y - U, w: 8 * U, h: 3 * U }, 'gate seal', { 'data-gate': 'seal' });
     return '';
