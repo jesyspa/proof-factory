@@ -358,6 +358,7 @@ function renderChrome() {
   $('blueprint').hidden = !!level && !allows().blueprint;
   $('build').hidden = !!level && !allows().build;
   $('add-dock').hidden = !!level && !allows().lambda;
+  $('name').closest('.field').hidden = !!level && !allows().lambda;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
     $('level-title').textContent = `${chapter.title} · ${level.i + 1}. ${levelData().title}${level.won ? ' ✓' : ''}`;
