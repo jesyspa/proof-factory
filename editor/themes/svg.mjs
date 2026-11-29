@@ -27,7 +27,11 @@ export const title = (s) => (s ? `<title>${esc(s)}</title>` : '');
 export const poly = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
 
 export function drawScene(scene, theme) {
-  const items = scene.items.map((it, i) => [it, i]).sort((a, b) => (a[0].layer - b[0].layer) || (a[1] - b[1]));
+  // Within a layer the focused level comes last, so where a faint port lies
+  // under a focused one, the focused one takes the click.
+  const vivid = (it) => (it.vis === 'vivid' ? 1 : 0);
+  const items = scene.items.map((it, i) => [it, i])
+    .sort((a, b) => (a[0].layer - b[0].layer) || (vivid(a[0]) - vivid(b[0])) || (a[1] - b[1]));
   let s = theme.background ? theme.background(scene) : '';
   for (const [it] of items) {
     const c = cls(it.vis !== 'vivid' && it.vis, it.reach && 'reach', `lv${Math.min(it.level ?? 0, 3)}`);
