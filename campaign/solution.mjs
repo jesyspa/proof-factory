@@ -1,7 +1,7 @@
 // Parses the Lean subset that reference solutions use, so a test can check
 // that a solution stays within what a floor can express and what its level allows.
 
-const symbols = ['=>', ':=', '(', ')', '|', ',', ':', '→', '∧', '∨', '¬', '↔', '=', '∀', '∃'];
+const symbols = ['=>', ':=', '(', ')', '|', ',', ':', '→', '∧', '∨', '×', '⊕', '¬', '↔', '=', '∀', '∃'];
 const keywords = new Set(['fun', 'match', 'with', 'nomatch']);
 
 function tokenize(source) {
@@ -24,6 +24,8 @@ const operators = {
   '→': { name: '→', prec: 25, right: true },
   '∨': { name: '∨', prec: 30, right: true },
   '∧': { name: '∧', prec: 35, right: true },
+  '⊕': { name: '⊕', prec: 30, right: true },
+  '×': { name: '×', prec: 35, right: true },
   '=': { name: '=', prec: 50 },
 };
 
@@ -69,7 +71,7 @@ class Parser {
     return binders;
   }
 
-  // Lean's precedences: ↔ 20, → 25, ∨ 30, ∧ 35, ¬ 40, = 50. Binders and
+  // Lean's precedences: ↔ 20, → 25, ∨ and ⊕ 30, ∧ and × 35, ¬ 40, = 50. Binders and
   // match extend as far right as they can.
   term(min = 0) {
     let left = this.leading();

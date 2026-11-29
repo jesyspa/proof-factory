@@ -35,6 +35,8 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
           case '∧': return app(constant('And'), l, r);
           case '∨': return app(constant('Or'), l, r);
           case '↔': return app(constant('Iff'), l, r);
+          case '×': return app(constant('Prod'), l, r);
+          case '⊕': return app(constant('Sum'), l, r);
           case '=': return app(constant('Eq'), hole(), l, r);
           case '→': return pi(variable('unused'), l, term(ast.right, scope));
           default: throw new Error(`Unknown operator ${ast.op}`);
