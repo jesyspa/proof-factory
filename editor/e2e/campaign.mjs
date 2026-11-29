@@ -244,6 +244,16 @@ if ((await go.count()) !== 1) throw new Error(`Problems: ${await page.textConten
 await go.click();
 if ((await state(() => window.provingWithPipes.view.focus)) !== 1) throw new Error('Problems did not focus level 1');
 if (!(await page.locator(`.socket-highlight`).count())) throw new Error('The missing socket is not marked');
+const plate = page.locator(`.plate[data-select="${congr}"]`);
+await plate.click();
+assert.deepEqual(await state(() => window.provingWithPipes.selection), { node: congr });
+await page.click('#level-up');
+assert.ok(await page.locator(`.lv2 [data-in^="${congr}|"]`).count(), 'The opened block has type sockets upstairs');
+await page.locator('#canvas').click({ position: { x: 70, y: 250 } });
+assert.notEqual(await state(() => window.provingWithPipes.selection?.node), congr);
+await plate.click();
+assert.deepEqual(await state(() => window.provingWithPipes.selection), { node: congr });
+await page.click('#level-down');
 await wire(`${succ}|out`, `${congr}|arg:4`);
 await expectSolved('Blueprint a machine', 'succ_congr');
 await page.click('#dialog-buttons button:has-text("Jobs")');
@@ -643,6 +653,11 @@ await wire(l, `${cycle}|scrutinee`);
 const down = (await floor()).wires.find((w) => `${w.from.node}|${w.from.port}` === l && w.to.node === cycle);
 if (out) await page.screenshot({ path: join(out, 'full-cycle-wired.png') });
 assert.equal(await page.locator(`.lv0 [data-wire="${down.id}"]`).count(), 1, 'The wire from the raised stage does not show on level 0');
+await page.click('#level-up');
+await page.locator(`.lv1 [data-in="${cycle}|scrutinee"]`).waitFor();
+await page.locator(`.lv1 [data-select="${cycle}"].band`).click({ position: { x: 12, y: 3 } });
+assert.deepEqual(await state(() => window.provingWithPipes.selection), { node: cycle });
+await page.click('#level-down');
 await page.click('#zoom-out');
 for (const arm of (await floor()).nodes.filter((a) => a.match === cycle)) {
   const refl = await place('const:Eq.refl', ...await inside(arm.id, 0.2, 0.45));

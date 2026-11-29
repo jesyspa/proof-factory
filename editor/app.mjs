@@ -763,8 +763,8 @@ svg.addEventListener('mousedown', (e) => {
   // Near a port, a press takes it, unless it is on a block, a dock or a
   // grip; with a wire pending, a press anywhere near a matching port ends it.
   const inside = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-  const onPart = t.closest?.('[data-dock], [data-resize]') ||
-    scene?.items.some((it) => it.type === 'block' && inside(it.bp?.box ?? it.rect));
+  const onPart = t.closest?.('[data-dock], [data-resize], .select-only [data-select]') ||
+    scene?.items.some((it) => (it.type === 'block' || it.type === 'blockEcho') && inside(it.bp?.box ?? it.rect));
   const port = wirePort(t) ?? (pendingWire ? portNear(e, pendingWire.out ? 'in' : 'out') : onPart ? null : portNear(e));
   if (port) {
     drag = { type: 'wire', port, x: e.clientX, y: e.clientY, moved: false };
