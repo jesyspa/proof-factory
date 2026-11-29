@@ -1,0 +1,311 @@
+// The workspace model: floors of zones, blocks, docks and wires, and the edits
+// the editor makes to them. Nothing here checks terms or draws anything.
+
+export const VERSION = 3;
+
+const ZONE_KINDS = new Set(['floor', 'lambda', 'pi', 'arm']);
+export const isZone = (node) => ZONE_KINDS.has(node.kind);
+// Zones whose docks get their types from `type:<dock>` sockets the player wires.
+export const typedDocks = (node, dockId) => node.kind === 'floor' || node.kind === 'pi' ||
+  (node.kind === 'lambda' && abstracted(node, `gap:${dockId}`));
+
+// Blueprint is a toggle on a block or λ zone. These are the inputs it can abstract.
+export const canBlueprint = (node) => !['floor', 'arm', 'sort', 'pi'].includes(node.kind);
+export const abstractable = (node, port) => node.kind === 'lambda' ? port.startsWith('gap:') :
+  port === 'fn' || port === 'scrutinee' || port === 'motive' || /^(arg|index):/.test(port);
+export const abstracted = (node, port) => !!node.blueprint && Object.hasOwn(node.blueprint.abstract ?? {}, port);
+
+// Default sizes of new zones; after placement, sizes are the player's.
+export const SIZES = {
+  floor: { w: 960, h: 700 },
+  lambda: { w: 220, h: 150 },
+  pi: { w: 220, h: 150 },
+  match: { w: 560, h: 360 },
+  arm: { w: 240, h: 220, gap: 20, top: 70 },
+};
+
+export const emptyWorkspace = () => ({ version: VERSION, floors: [] });
+
+export function upgrade(workspace) {
+  const version = workspace.version ?? 1;
+  if (version < 2) upgradeBlueprints(workspace);
+  // Version 3 takes a Match's family from its scrutinee's type.
+  for (const floor of workspace.floors ?? []) {
+    for (const n of floor.nodes) if (n.kind === 'match') delete n.family;
+  }
+  workspace.version = VERSION;
+  return workspace;
+}
+
+// Version 1 blueprints were zones; a zone around a single block with capped docks
+// becomes that block blueprinted, and any other becomes a blueprinted λ zone.
+function upgradeBlueprints(workspace) {
+  for (const floor of workspace.floors ?? []) {
+    for (const zone of floor.nodes.filter((n) => n.kind === 'blueprint')) {
+      const inside = floor.nodes.filter((n) => n.zone === zone.id);
+      const block = inside.length === 1 && !isZone(inside[0]) ? inside[0] : null;
+      if (block && zone.docks.every((d) => d.cap?.node === block.id)) {
+        block.blueprint = { abstract: Object.fromEntries(zone.docks.map((d) => [d.cap.port, d.name])) };
+        block.zone = zone.zone;
+        floor.wires = floor.wires.filter((w) => !(w.from.node === zone.id && w.from.port.startsWith('dock:')) && w.to.node !== zone.id);
+        for (const w of floor.wires) if (w.from.node === zone.id && w.from.port === 'out') w.from = { node: block.id, port: 'out' };
+        floor.nodes = floor.nodes.filter((n) => n !== zone);
+      } else {
+        zone.kind = 'lambda';
+        zone.blueprint = { abstract: Object.fromEntries(zone.docks.map((d) => [`gap:${d.id}`, d.name])) };
+        for (const d of zone.docks) delete d.cap;
+      }
+    }
+  }
+}
+
+// ---------- scopes ----------
+
+export const nodeMap = (floor) => new Map(floor.nodes.map((n) => [n.id, n]));
+export const rootOf = (floor) => floor.nodes.find((n) => n.kind === 'floor');
+
+export function parentZone(nodes, node) {
+  if (node.kind === 'arm') return nodes.get(node.match)?.zone ?? null;
+  return node.zone ?? null;
+}
+
+// The zone in which a port's value is visible, or which a socket reads from.
+export function outletScope(node, port) {
+  return port.startsWith('dock:') ? node.id : node.zone;
+}
+export function socketScope(node, port) {
+  if (isZone(node) && !port.startsWith('gap:')) return node.id;
+  return node.zone;
+}
+
+export function withinScope(nodes, inner, outer) {
+  return zonesBetween(nodes, inner, outer) !== null;
+}
+
+// The zones a value enters on its way from scope `outer` into scope `inner`,
+// outermost first, or null when `inner` is not inside `outer`.
+export function zonesBetween(nodes, inner, outer) {
+  const path = [];
+  for (let z = inner; z != null; z = parentZone(nodes, nodes.get(z) ?? {})) {
+    if (z === outer) return path.reverse();
+    path.push(z);
+  }
+  return null;
+}
+
+export function depth(nodes, node) {
+  let d = 0;
+  for (let z = parentZone(nodes, node); z != null; z = parentZone(nodes, nodes.get(z) ?? {})) d++;
+  return d;
+}
+
+// A node with everything inside it: zone contents and a Match's arms.
+export function subtree(floor, id) {
+  const ids = new Set([id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const n of floor.nodes) {
+      if (ids.has(n.id)) continue;
+      if ((n.kind === 'arm' && ids.has(n.match)) || ids.has(n.zone)) { ids.add(n.id); grew = true; }
+    }
+  }
+  return ids;
+}
+
+// The innermost zone containing a point.
+export function zoneAt(floor, x, y, exclude = new Set()) {
+  let best = null;
+  for (const n of floor.nodes) {
+    if (!isZone(n) || exclude.has(n.id)) continue;
+    if (x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h) {
+      if (!best || n.w * n.h < best.w * best.h) best = n;
+    }
+  }
+  return best?.id ?? rootOf(floor)?.id;
+}
+
+// ---------- names ----------
+
+export function letters(used, order = 'xyzabcdefghpqrstuvw') {
+  for (const c of order) if (!used.has(c)) return c;
+  return `x${used.size}`;
+}
+
+// Binder names already in use on a floor, so a new one shadows nothing.
+export function usedNames(floor) {
+  const used = new Set();
+  for (const n of floor.nodes) {
+    for (const d of n.docks ?? []) used.add(d.name);
+    for (const name of Object.values(n.blueprint?.abstract ?? {})) used.add(name);
+  }
+  return used;
+}
+
+// ---------- edits ----------
+
+export const fresh = (floor, prefix) => `${prefix}${floor.nextId++}`;
+
+export function addFloor(workspace, name) {
+  const root = { id: 'f1', kind: 'floor', x: 20, y: 60, ...SIZES.floor, docks: [], resultX: SIZES.floor.w / 2 };
+  const floor = { name, nextId: 2, wires: [], nodes: [root] };
+  workspace.floors.push(floor);
+  return floor;
+}
+
+// template: { kind, name?, sort? }. Returns the new node.
+export function placeNode(floor, template, x, y, level = 0) {
+  const node = { id: fresh(floor, template.kind[0]), kind: template.kind, zone: zoneAt(floor, x, y), level, x: Math.round(x), y: Math.round(y) };
+  if (template.kind === 'const') node.name = template.name;
+  if (template.kind === 'sort') node.sort = template.sort;
+  if (template.kind === 'lambda' || template.kind === 'pi') {
+    Object.assign(node, { ...SIZES[template.kind], docks: [], resultX: SIZES[template.kind].w / 2 });
+  }
+  if (template.kind === 'match') Object.assign(node, { w: SIZES.match.w, h: SIZES.match.h });
+  floor.nodes.push(node);
+  return node;
+}
+
+// Gives each Match an arm per constructor of its scrutinee's family, once
+// the analysis knows that family. matches: { [id]: { family, ctors: [{ name, fields }] } }.
+export function syncArms(floor, matches) {
+  let changed = false;
+  const A = SIZES.arm;
+  for (const m of floor.nodes.filter((n) => n.kind === 'match')) {
+    const info = matches[m.id];
+    if (!info) continue;
+    const arms = () => floor.nodes.filter((n) => n.kind === 'arm' && n.match === m.id);
+    for (const ctor of info.ctors) {
+      if (arms().some((a) => a.ctor === ctor.name)) continue;
+      const i = arms().length;
+      const used = usedNames(floor);
+      const docks = ctor.fields.map((hint, k) => {
+        const name = hint && hint !== 'unused' && !used.has(hint) ? hint : letters(used, 'kjixyzabcdefgh');
+        used.add(name);
+        return { id: fresh(floor, 'd'), name, x: Math.round((A.w / (ctor.fields.length + 1)) * (k + 1)) };
+      });
+      floor.nodes.push({ id: fresh(floor, 'a'), kind: 'arm', match: m.id, ctor: ctor.name,
+        x: m.x + A.gap + i * (A.w + A.gap), y: m.y + A.top, w: A.w, h: A.h, docks, resultX: A.w / 2 });
+      m.w = Math.max(m.w, (i + 1) * (A.w + A.gap) + A.gap);
+      m.h = Math.max(m.h, A.top + A.h + A.top);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+export function addWire(floor, from, to) {
+  floor.wires = floor.wires.filter((w) => !(w.to.node === to.node && w.to.port === to.port));
+  const wire = { id: fresh(floor, 'w'), from, to };
+  floor.wires.push(wire);
+  return wire;
+}
+
+export function deleteWire(floor, id) {
+  floor.wires = floor.wires.filter((w) => w.id !== id);
+}
+
+// Returns a reason when the edit is refused.
+export function deleteDock(floor, zoneId, dockId) {
+  const zone = floor.nodes.find((n) => n.id === zoneId);
+  if (!zone) return 'No such zone';
+  if (zone.kind === 'arm') return 'Arm docks are the constructor fields and cannot be removed';
+  zone.docks = zone.docks.filter((x) => x.id !== dockId);
+  if (zone.blueprint) delete zone.blueprint.abstract[`gap:${dockId}`];
+  const ports = new Set([`dock:${dockId}`, `type:${dockId}`, `gap:${dockId}`]);
+  floor.wires = floor.wires.filter((w) => !(w.from.node === zone.id && ports.has(w.from.port)) && !(w.to.node === zone.id && ports.has(w.to.port)));
+  return undefined;
+}
+
+// matches is the analysis' view of each Match's family; an arm can only be
+// deleted once its constructor no longer belongs to it.
+export function deleteNode(floor, id, matches = {}) {
+  const node = floor.nodes.find((n) => n.id === id);
+  if (!node) return 'No such block';
+  if (node.kind === 'floor') return 'Use “Delete floor” to remove the whole floor';
+  if (node.kind === 'arm' && matches[node.match]?.ctors.some((c) => c.name === node.ctor)) return 'Delete the Match to remove its arms';
+  const ids = subtree(floor, id);
+  floor.nodes = floor.nodes.filter((n) => !ids.has(n.id));
+  floor.wires = floor.wires.filter((w) => !ids.has(w.from.node) && !ids.has(w.to.node));
+  return undefined;
+}
+
+export function addDock(floor, zoneId, name, x) {
+  const zone = floor.nodes.find((n) => n.id === zoneId);
+  if (!zone || !['floor', 'lambda', 'pi'].includes(zone.kind)) return undefined;
+  const d = { id: fresh(floor, 'd'), name: name || letters(new Set(zone.docks.map((q) => q.name))), x: Math.round(Math.min(x, zone.w - 40)) };
+  zone.docks.push(d);
+  // A blueprinted zone abstracts a new, unwired input by default.
+  if (zone.blueprint) zone.blueprint.abstract[`gap:${d.id}`] = d.name;
+  return d;
+}
+
+export const isWired = (floor, node, port) => floor.wires.some((w) => w.to.node === node && w.to.port === port);
+
+function abstractName(floor, node, port) {
+  if (node.kind === 'lambda') return node.docks.find((d) => `gap:${d.id}` === port)?.name ?? 'x';
+  return letters(usedNames(floor));
+}
+
+// Blueprint toggles on a block or λ zone. Turning it on abstracts every
+// unwired input the checker does not fill in; sockets is the analysis'
+// record of the node's sockets.
+export function toggleBlueprint(floor, id, sockets = {}) {
+  const node = floor.nodes.find((n) => n.id === id);
+  if (!node || !canBlueprint(node)) return false;
+  if (node.blueprint) {
+    delete node.blueprint;
+    return true;
+  }
+  const inputs = node.kind === 'lambda' ? node.docks.map((d) => `gap:${d.id}`)
+    : Object.keys(sockets).filter((p) => abstractable(node, p)).sort(portOrder);
+  node.blueprint = { abstract: {} };
+  for (const port of inputs) {
+    if (!isWired(floor, node.id, port) && !sockets[port]?.forced) node.blueprint.abstract[port] = abstractName(floor, node, port);
+  }
+  return true;
+}
+
+export function toggleAbstract(floor, id, port) {
+  const node = floor.nodes.find((n) => n.id === id);
+  if (!node?.blueprint || !abstractable(node, port)) return false;
+  const abs = node.blueprint.abstract;
+  if (Object.hasOwn(abs, port)) delete abs[port];
+  else abs[port] = abstractName(floor, node, port);
+  return true;
+}
+
+// Build is application: a Build block takes the function on (nodeId, port).
+export function build(floor, nodeId, port, x, y, level) {
+  const node = floor.nodes.find((n) => n.id === nodeId);
+  const zone = port.startsWith('dock:') ? node.id : node.zone;
+  const b = { id: fresh(floor, 'b'), kind: 'built', zone, level, x: Math.round(x), y: Math.round(y) };
+  floor.nodes.push(b);
+  addWire(floor, { node: nodeId, port }, { node: b.id, port: 'fn' });
+  return b;
+}
+
+export function moveBy(floor, id, dx, dy) {
+  const nodes = nodeMap(floor);
+  for (const n of subtree(floor, id)) {
+    const m = nodes.get(n);
+    m.x += dx;
+    m.y += dy;
+  }
+}
+
+// Reparents a moved node into the zone under the given point.
+export function settle(floor, id, x, y) {
+  const node = floor.nodes.find((n) => n.id === id);
+  if (node && node.kind !== 'arm' && node.kind !== 'floor') node.zone = zoneAt(floor, x, y, subtree(floor, id));
+}
+
+export function portOrder(a, b) {
+  const rank = (p) => {
+    if (p === 'fn') return -2;
+    if (p === 'scrutinee') return -1;
+    if (p === 'motive') return 1000;
+    if (p.startsWith('index:')) return 500 + Number(p.slice(6));
+    return Number(p.split(':')[1] ?? 0);
+  };
+  return rank(a) - rank(b);
+}

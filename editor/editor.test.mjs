@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { analyzeWorkspace, upgrade } from './analyze.mjs';
+import { analyzeWorkspace } from './analyze.mjs';
+import { syncArms, upgrade } from './model.mjs';
 
 const example = () => JSON.parse(readFileSync(new URL('examples/induction.json', import.meta.url), 'utf8'));
+const named = (floor, name) => floor.nodes.find((n) => n.name === name && !n.blueprint);
+const arm = (floor, ctor) => floor.nodes.find((n) => n.ctor === ctor);
+const kind = (floor, k) => floor.nodes.find((n) => n.kind === k);
 
 export function leanAccepts(source) {
   const lean = spawnSync('lean', ['+leanprover/lean4:v4.33.0', '--stdin'], { input: source, encoding: 'utf8' });
@@ -35,7 +39,7 @@ theorem addZero (n : Nat) : add Nat.zero n = n :=
 test('labels sockets with expected types after substituting wired inputs', () => {
   const floor = analyzeWorkspace(example()).floors[1];
   const labels = Object.values(floor.sockets).flatMap((s) => Object.values(s).map((r) => r.label));
-  for (const label of ['add 0 n = n', 'add 0 (Nat.succ k) = Nat.succ k', 'add 0 k = k', 'Nat → Nat']) {
+  for (const label of ['add 0 n = n', 'add 0 (Nat.succ k) = Nat.succ k', 'add 0 k = k', 'Nat → Nat', 'Nat → Prop']) {
     assert.ok(labels.includes(label), label);
   }
 });
@@ -43,7 +47,7 @@ test('labels sockets with expected types after substituting wired inputs', () =>
 test('an input nothing determines shows as a hole, with an error', () => {
   const ws = example();
   const floor = ws.floors[1];
-  const congr = floor.nodes.find((n) => n.name === 'congrArg');
+  const congr = named(floor, 'congrArg');
   floor.wires = floor.wires.filter((w) => !(w.to.node === congr.id && w.to.port === 'arg:5'));
   floor.nodes.push({ id: 'lone', kind: 'const', name: 'Eq.refl', zone: 'f1', level: 0, x: 0, y: 0 });
   const result = analyzeWorkspace(ws).floors[1];
@@ -62,24 +66,23 @@ test('an input nothing determines shows as a hole, with an error', () => {
 test('a mismatched proof is reported on the wire at fault', () => {
   const ws = example();
   const floor = ws.floors[1];
-  const zeroArm = floor.nodes.find((n) => n.ctor === 'Nat.zero');
-  const refl = floor.nodes.find((n) => n.name === 'Eq.refl');
+  const zeroArm = arm(floor, 'Nat.zero');
+  const refl = named(floor, 'Eq.refl');
   floor.nodes.push({ id: 'extra', kind: 'const', name: 'Nat.succ', zone: zeroArm.id, level: 0, x: 0, y: 0 });
   const zero = floor.wires.find((w) => w.to.node === refl.id && w.to.port === 'arg:1');
   floor.wires.push({ id: 'wz', from: zero.from, to: { node: 'extra', port: 'arg:0' } });
   zero.from = { node: 'extra', port: 'out' };
+  // Eq.refl's a follows from where its proof goes, so the wire into a is at fault.
   const result = analyzeWorkspace(ws).floors[1];
-  const fault = floor.wires.find((w) => w.to.node === zeroArm.id && w.to.port === 'result');
-  assert.deepEqual(Object.keys(result.wireErrors), [fault.id]);
-  assert.match(result.wireErrors[fault.id], /^Expected add 0 0 = 0, got Nat.succ 0 = Nat.succ 0$/);
+  assert.deepEqual(result.wireErrors, { [zero.id]: 'Inferred add 0 0, but the wire carries Nat.succ 0' });
   assert.equal(result.lean, undefined);
 });
 
 test('a wire leaving its zone is rejected', () => {
   const ws = example();
   const floor = ws.floors[0];
-  const succArm = floor.nodes.find((n) => n.ctor === 'Nat.succ');
-  const root = floor.nodes.find((n) => n.kind === 'floor');
+  const succArm = arm(floor, 'Nat.succ');
+  const root = kind(floor, 'floor');
   const result = floor.wires.find((w) => w.to.node === root.id && w.to.port === 'result');
   result.from = { node: succArm.id, port: `dock:${succArm.docks[0].id}` };
   assert.match(analyzeWorkspace(ws).floors[0].wireErrors[result.id], /stay in its zone/);
@@ -94,7 +97,7 @@ test('a blueprinted block abstracts its capped inputs, and a wire into a cap is 
   assert.equal(result.outlets[lifted.id].out.label, 'Nat → Nat');
   assert.equal(result.outlets[lifted.id].out.kind, 'belt');
   assert.equal(result.sockets[lifted.id]['arg:0'].capped, true);
-  const k = floor.nodes.find((n) => n.ctor === 'Nat.succ');
+  const k = arm(floor, 'Nat.succ');
   floor.wires.push({ id: 'wx', from: { node: k.id, port: `dock:${k.docks[0].id}` }, to: { node: lifted.id, port: 'arg:0' } });
   assert.equal(analyzeWorkspace(ws).floors[1].wireErrors.wx, 'The blueprint caps this input');
   delete lifted.blueprint;
@@ -104,8 +107,8 @@ test('a blueprinted block abstracts its capped inputs, and a wire into a cap is 
 test('a blueprinted zone applies the inputs it does not abstract', () => {
   const ws = example();
   const floor = ws.floors[1];
-  const root = floor.nodes.find((n) => n.kind === 'floor');
-  const nat = floor.nodes.find((n) => n.name === 'Nat');
+  const root = kind(floor, 'floor');
+  const nat = named(floor, 'Nat');
   floor.nodes.push({ id: 'z', kind: 'lambda', zone: root.id, level: 1, x: 0, y: 0, w: 100, h: 100, resultX: 50,
     docks: [{ id: 'j', name: 'j', x: 50 }], blueprint: { abstract: { 'gap:j': 'j' } } });
   floor.wires.push({ id: 'wt', from: { node: nat.id, port: 'out' }, to: { node: 'z', port: 'type:j' } },
@@ -120,9 +123,11 @@ test('a blueprinted zone applies the inputs it does not abstract', () => {
 test('the dependencies of socket types are read off the signature', () => {
   const ws = example();
   const floor = ws.floors[1];
-  const congr = floor.nodes.find((n) => n.name === 'congrArg');
-  assert.deepEqual(analyzeWorkspace(ws).floors[1].deps[congr.id],
-    { 'arg:2': ['arg:0'], 'arg:3': ['arg:0'], 'arg:4': ['arg:0', 'arg:1'], 'arg:5': ['arg:0', 'arg:2', 'arg:3'] });
+  const congr = named(floor, 'congrArg');
+  assert.deepEqual(analyzeWorkspace(ws).floors[1].deps[congr.id], {
+    'arg:2': ['arg:0'], 'arg:3': ['arg:0'], 'arg:4': ['arg:0', 'arg:1'], 'arg:5': ['arg:0', 'arg:2', 'arg:3'],
+    out: ['arg:1', 'arg:2', 'arg:3', 'arg:4'],
+  });
 });
 
 test('version 1 blueprint zones upgrade to blueprinted blocks and zones', () => {
@@ -144,58 +149,113 @@ test('version 1 blueprint zones upgrade to blueprinted blocks and zones', () => 
   }
   ws.version = 1;
   const upgraded = upgrade(ws);
-  assert.equal(upgraded.version, 2);
+  assert.equal(upgraded.version, 3);
   assert.ok(!upgraded.floors.some((f) => f.nodes.some((n) => n.kind === 'blueprint')));
   assert.equal(analyzeWorkspace(upgraded).lean, lean);
 });
 
-test('the scaffolding level holds only the statement; automation fills in the rest', () => {
+test('levels follow dependency: whatever determines a type sits a level above it', () => {
   const ws = example();
-  const result = analyzeWorkspace(ws);
-  for (const [i, floor] of ws.floors.entries()) {
-    const nodes = new Map(floor.nodes.map((n) => [n.id, n]));
-    const root = floor.nodes.find((n) => n.kind === 'floor');
-    // Every scaffolding wire ends in a dock type, the result type, or a block feeding them.
-    const statement = new Set([root.id]);
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const w of floor.wires) {
-        if (statement.has(w.to.node) && nodes.get(w.from.node).level === 1 && !statement.has(w.from.node)) {
-          statement.add(w.from.node);
-          grew = true;
-        }
-      }
-    }
-    for (const w of floor.wires) {
-      if (result.floors[i].wireLevels[w.id] >= 1) {
-        assert.ok(statement.has(w.to.node) && (w.to.node !== root.id || /^(type:|resultType)/.test(w.to.port)), `${floor.name} ${w.id}`);
-      }
-    }
-  }
-  const [add, addZero] = result.floors;
-  assert.deepEqual(add.automation, { m12: 1 });
-  assert.equal(add.sockets.m12.motive.label, 'fun n => Nat');
-  assert.deepEqual(addZero.automation, { c7: 1, m26: 1, c33: 1, c44: 4 });
-  const forced = (id, port) => [addZero.sockets[id][port].forced, addZero.sockets[id][port].label];
-  assert.deepEqual(forced('c7', 'arg:0'), [true, 'Nat']);
-  assert.deepEqual(forced('c33', 'arg:0'), [true, 'Nat']);
-  assert.deepEqual(forced('m26', 'motive'), [true, 'fun n => add 0 n = n']);
-  assert.deepEqual(['arg:0', 'arg:1', 'arg:2', 'arg:3'].map((p) => forced('c44', p)),
+  const [add, addZero] = analyzeWorkspace(ws).floors;
+  const floor = ws.floors[1];
+  const id = (name) => named(floor, name).id;
+  const congr = addZero.sockets[id('congrArg')];
+  // congrArg spreads over three levels: h, then f, a₁ and a₂, then α and β.
+  assert.deepEqual(['arg:0', 'arg:1', 'arg:2', 'arg:3', 'arg:4', 'arg:5'].map((p) => congr[p].level), [2, 2, 1, 1, 1, 0]);
+  // In a proof, the data the statement talks about moves off the floor.
+  const root = kind(floor, 'floor');
+  const succ = arm(floor, 'Nat.succ');
+  assert.equal(addZero.outlets[root.id][`dock:${root.docks[0].id}`].level, 1);
+  assert.equal(addZero.outlets[succ.id][`dock:${succ.docks[0].id}`].level, 1);
+  assert.equal(addZero.levels[id('Nat')], 2);
+  assert.equal(addZero.sockets[kind(floor, 'match').id].scrutinee.level, 1);
+  const onFloor = floor.wires.filter((w) => addZero.wireLevels[w.id] === 0);
+  assert.ok(onFloor.length);
+  assert.deepEqual(new Set(onFloor.map((w) => addZero.wireKinds[w.id])), new Set(['pipe']));
+  // add computes data, so its Match takes the scrutinee on the floor.
+  assert.equal(add.sockets[kind(ws.floors[0], 'match').id].scrutinee.level, 0);
+  assert.equal(add.levels[named(ws.floors[0], 'Nat').id], 1);
+});
+
+test('the example builds the statement family once and uses it through Build', () => {
+  const ws = example();
+  const floor = ws.floors[1];
+  const result = analyzeWorkspace(ws).floors[1];
+  const family = floor.nodes.find((n) => n.kind === 'lambda' && n.blueprint);
+  const build = kind(floor, 'built');
+  assert.equal(result.outlets[family.id].out.label, 'Nat → Prop');
+  assert.deepEqual(floor.wires.filter((w) => w.from.node === family.id && w.from.port === 'out').map((w) => w.to.port).sort(), ['fn', 'motive']);
+  // Build takes its type from the function wired into it.
+  assert.equal(result.sockets[build.id].fn.label, 'Nat → Prop');
+  assert.equal(result.sockets[build.id]['arg:0'].label, 'Nat');
+  assert.equal(result.sockets[kind(floor, 'match').id].motive.label, 'Nat → Prop');
+  assert.equal(result.sockets[kind(floor, 'floor').id].resultType.label, 'Prop');
+});
+
+test('automation fills in what the wired inputs determine', () => {
+  const ws = example();
+  const [add, addZero] = analyzeWorkspace(ws).floors;
+  const id = (name) => named(ws.floors[1], name).id;
+  assert.deepEqual(add.automation, { [kind(ws.floors[0], 'match').id]: 1 });
+  assert.equal(add.sockets[kind(ws.floors[0], 'match').id].motive.label, 'fun n => Nat');
+  assert.deepEqual(addZero.automation, { [id('Eq')]: 1, [id('Eq.refl')]: 1, [id('congrArg')]: 4 });
+  const forced = (node, port) => [addZero.sockets[node][port].forced, addZero.sockets[node][port].label];
+  assert.deepEqual(forced(id('Eq'), 'arg:0'), [true, 'Nat']);
+  assert.deepEqual(forced(id('Eq.refl'), 'arg:0'), [true, 'Nat']);
+  assert.deepEqual(['arg:0', 'arg:1', 'arg:2', 'arg:3'].map((p) => forced(id('congrArg'), p)),
     [[true, 'Nat'], [true, 'Nat'], [true, 'add 0 k'], [true, 'k']]);
 });
 
 test('a wire into a forced input must agree with the inferred value', () => {
   const ws = example();
   const floor = ws.floors[1];
-  const k = { node: 'a29', port: 'dock:d28' };
-  floor.wires.push({ id: 'agree', from: k, to: { node: 'c44', port: 'arg:3' } });
+  const succ = arm(floor, 'Nat.succ');
+  const congr = named(floor, 'congrArg').id;
+  const k = { node: succ.id, port: `dock:${succ.docks[0].id}` };
+  floor.wires.push({ id: 'agree', from: k, to: { node: congr, port: 'arg:3' } });
   let result = analyzeWorkspace(ws);
-  assert.deepEqual([result.floors[1].wireErrors, result.floors[1].automation.c44], [{}, 3]);
+  assert.deepEqual([result.floors[1].wireErrors, result.floors[1].automation[congr]], [{}, 3]);
   assert.equal(result.lean, analyzeWorkspace(example()).lean);
-  floor.wires.push({ id: 'clash', from: k, to: { node: 'c44', port: 'arg:2' } });
+  floor.wires.push({ id: 'clash', from: k, to: { node: congr, port: 'arg:2' } });
   result = analyzeWorkspace(ws).floors[1];
   assert.deepEqual(result.wireErrors, { clash: 'Inferred add 0 k, but the wire carries k' });
   assert.equal(result.lean, undefined);
+});
+
+test('a Match takes its family and arms from its scrutinee\'s type', () => {
+  const ws = example();
+  const floor = ws.floors[0];
+  const m = kind(floor, 'match');
+  floor.nodes = floor.nodes.filter((n) => n.kind !== 'arm');
+  floor.wires = floor.wires.filter((w) => floor.nodes.some((n) => n.id === w.to.node) && floor.nodes.some((n) => n.id === w.from.node));
+  let result = analyzeWorkspace(ws).floors[0];
+  assert.deepEqual(result.matches[m.id], { family: 'Nat', ctors: [{ name: 'Nat.zero', fields: [] }, { name: 'Nat.succ', fields: ['unused'] }] });
+  assert.equal(result.nodeErrors[m.id], 'Missing arm for Nat.zero');
+  assert.ok(syncArms(floor, result.matches));
+  assert.deepEqual(floor.nodes.filter((n) => n.kind === 'arm').map((a) => [a.ctor, a.docks.map((d) => d.name)]),
+    [['Nat.zero', []], ['Nat.succ', ['k']]]);
+  assert.ok(!syncArms(floor, analyzeWorkspace(ws).floors[0].matches));
+  floor.wires = floor.wires.filter((w) => w.to.port !== 'scrutinee');
+  result = analyzeWorkspace(ws).floors[0];
+  assert.equal(result.nodeErrors[m.id], 'Wire the scrutinee: its type gives the arms');
+  assert.equal(result.matches[m.id], undefined);
+});
+
+test('a Π zone builds a statement from its docks and result', () => {
+  const ws = example();
+  const floor = ws.floors[1];
+  const root = kind(floor, 'floor');
+  const nat = named(floor, 'Nat');
+  floor.nodes.push({ id: 'p', kind: 'pi', zone: root.id, level: 1, x: 0, y: 0, w: 200, h: 200, resultX: 100, docks: [{ id: 'x', name: 'x', x: 50 }] },
+    { id: 'e', kind: 'const', name: 'Eq', zone: 'p', level: 1, x: 0, y: 0 });
+  floor.wires.push({ id: 'pt', from: { node: nat.id, port: 'out' }, to: { node: 'p', port: 'type:x' } },
+    { id: 'p1', from: { node: 'p', port: 'dock:x' }, to: { node: 'e', port: 'arg:1' } },
+    { id: 'p2', from: { node: 'p', port: 'dock:x' }, to: { node: 'e', port: 'arg:2' } },
+    { id: 'pr', from: { node: 'e', port: 'out' }, to: { node: 'p', port: 'result' } });
+  const result = analyzeWorkspace(ws).floors[1];
+  assert.deepEqual([result.nodeErrors, result.wireErrors], [{}, {}]);
+  assert.equal(result.outlets.p.out.label, 'Prop');
+  assert.equal(result.outlets.p.out.kind, 'type');
 });
 
 // symm (a b : Nat) (h : a = b) : b = a, by a Match on h with nothing on the

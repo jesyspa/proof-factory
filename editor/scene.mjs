@@ -1,0 +1,392 @@
+// Lays a floor out as a list of drawable items, using the analysis for labels,
+// levels and wire kinds and the theme's metrics for sizes. Which levels show,
+// and how much of each block, follows the view:
+//   view = { focus, expanded, scale, open: Set<node id> }
+// One level is in focus and the one below shows through as a ghost. Expanded,
+// every level shows, each shifted by the theme's level offset. A block shows
+// its internals (signature-fixed types and how its inputs determine them) when
+// zoomed in, or when it is opened on its own.
+import { metrics as M } from './theme.mjs';
+import { abstracted, depth, isZone, nodeMap, outletScope, portOrder, socketScope, typedDocks, zonesBetween } from './model.mjs';
+
+const LAYER = { zone: 0, route: 1, wire: 2, block: 3, port: 4, mark: 5 };
+
+export function buildScene(floor, analysis, view, selection) {
+  const A = analysis;
+  const nodes = nodeMap(floor);
+  const maxLevel = Math.max(A.maxLevel ?? 1, view.focus);
+  const items = [];
+  const ports = new Map();
+  const boxes = new Map();
+
+  const offset = (level) => (view.expanded ? { x: level * M.levels.dx, y: (maxLevel - level) * -M.levels.dy } : { x: 0, y: 0 });
+  const at = (p, level) => {
+    const o = offset(level);
+    return { ...p, x: p.x + o.x, y: p.y + o.y };
+  };
+  const visibility = (level) => {
+    if (view.expanded) return level === view.focus ? 'vivid' : 'dim';
+    if (level === view.focus) return 'vivid';
+    if (level === view.focus - 1) return 'ghost';
+    return 'hidden';
+  };
+  function emit(layer, level, item, { raw = false } = {}) {
+    const vis = visibility(level);
+    if (vis === 'hidden') return;
+    items.push({ ...(raw ? item : shift(item, offset(level))), layer, level, vis });
+  }
+
+  const portW = (label) => Math.max(M.port.min, M.textW(label) + M.port.pad);
+  const wireInto = new Map(floor.wires.map((w) => [`${w.to.node}|${w.to.port}`, w]));
+  const isSelected = (id) => selection?.node === id && !selection.dock;
+  const levelOf = (id) => A.levels[id] ?? nodes.get(id)?.level ?? 0;
+  const detailed = (id) => view.scale >= M.detailScale || view.open.has(id);
+
+  // A socket or outlet off its host's level rises to its own level, which
+  // shows when several levels are shown at once.
+  function riser(p, from, to) {
+    if (view.expanded && from !== to) emit(LAYER.route, Math.max(from, to), { type: 'riser', from: at(p, from), to: at(p, to) }, { raw: true });
+  }
+
+  function socket(nodeId, port, x, y, rec = {}, host, opts = {}) {
+    const level = rec.level ?? host;
+    const key = `${nodeId}|${port}`;
+    const h = M.port.h;
+    ports.set(key, { ...at({ x, y: y - h / 2 }, level), level });
+    const wire = wireInto.get(key);
+    const kind = (wire && A.wireKinds[wire.id]) || rec.kind || 'belt';
+    const label = opts.label ?? rec.label ?? '';
+    const title = rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
+      rec.forced ? `Filled in automatically: ${rec.label} : ${rec.type}` : rec.missing ? `Unwired: ${rec.label}` : rec.label);
+    riser({ x, y }, host, level);
+    emit(LAYER.port, level, {
+      type: 'socket', key, x, y, w: opts.w ?? portW(label), label, kind, title, reach: true,
+      flags: { missing: rec.missing, error: !!rec.error, capped: rec.capped, forced: rec.forced },
+    });
+  }
+
+  function outlet(nodeId, port, x, y, rec = {}, host, label = rec.label ?? '') {
+    const level = rec.level ?? host;
+    const key = `${nodeId}|${port}`;
+    ports.set(key, { ...at({ x, y: y + M.port.h / 2 }, level), level });
+    riser({ x, y }, host, level);
+    emit(LAYER.port, level, { type: 'outlet', key, x, y, w: label ? portW(label) : M.port.nub + 6, label, kind: rec.kind ?? 'belt', title: rec.label, reach: true });
+  }
+
+  // The highest level of anything inside each zone, so its frame shows there.
+  const contentMax = new Map();
+  function parent(id) {
+    const n = nodes.get(id);
+    if (!n) return null;
+    return n.kind === 'arm' ? n.match : n.zone ?? null;
+  }
+  const raise = (start, level) => {
+    for (let z = start; z != null; z = parent(z)) contentMax.set(z, Math.max(contentMax.get(z) ?? 0, level));
+  };
+  for (const n of floor.nodes) {
+    const levels = [levelOf(n.id), ...Object.values(A.sockets[n.id] ?? {}).map((r) => r.level ?? 0),
+      ...Object.values(A.outlets[n.id] ?? {}).map((r) => r.level ?? 0)];
+    raise(isZone(n) || n.kind === 'match' ? n.id : n.zone, Math.max(...levels));
+  }
+
+  function frames(n, level, item) {
+    emit(LAYER.zone, level, item);
+    const top = Math.max(contentMax.get(n.id) ?? level, n.kind === 'floor' ? maxLevel : level);
+    for (let l = level + 1; l <= top; l++) {
+      const echo = !(n.kind === 'floor' && l === 1);
+      emit(LAYER.zone, l, { ...item, role: n.kind === 'floor' ? 'statement' : item.role, echo, resizable: false,
+        outer: echo ? null : outerOf(item.rect), title: echo ? '' : `∀ ${floor.name}` });
+    }
+  }
+  const outerOf = (r) => ({ x: r.x - M.outer.side, y: r.y - M.outer.top, w: r.w + 2 * M.outer.side, h: r.h + M.outer.top + M.outer.bottom });
+
+  function zone(n) {
+    const level = levelOf(n.id);
+    const r = { x: n.x, y: n.y, w: n.w, h: n.h };
+    const sockets = A.sockets[n.id] ?? {};
+    const walled = (n.kind === 'lambda' && n.blueprint) || n.kind === 'pi';
+    const outer = walled ? outerOf(r) : null;
+    boxes.set(n.id, outer ?? r);
+    const role = n.kind === 'lambda' && n.blueprint ? 'blueprint' : n.kind;
+    const title = { floor: floor.name, lambda: n.blueprint ? 'Blueprint λ' : 'λ', pi: 'Π', arm: n.ctor }[n.kind];
+    const gaps = [];
+    const H = M.zone.header;
+    for (const d of n.docks ?? []) {
+      const out = A.outlets[n.id]?.[`dock:${d.id}`] ?? {};
+      const dl = out.level ?? level;
+      const cx = r.x + d.x;
+      const cy = r.y + H / 2 + 6;
+      const name = `${d.name} :`;
+      const typeLabel = out.label || '?';
+      const nw = M.textW(name, M.dock.size);
+      const tw = portW(typeLabel);
+      const dr = { x: cx - (nw + tw + 24) / 2, y: cy - M.dock.h / 2, w: nw + tw + 24, h: M.dock.h };
+      const slot = { x: dr.x + nw + 14, y: cy - M.port.h / 2, w: tw, h: M.port.h };
+      emit(LAYER.port, dl, { type: 'dock', key: `${n.id}|${d.id}`, rect: dr, slot, name: d.name, typeLabel, kind: out.kind,
+        selected: selection?.node === n.id && selection.dock === d.id });
+      outlet(n.id, `dock:${d.id}`, cx, r.y + H, out, dl, '');
+      // A dock's type sits on the dock, wired internally into its type slot.
+      if (typedDocks(n, d.id)) {
+        const rec = sockets[`type:${d.id}`];
+        const sx = slot.x + slot.w / 2;
+        socket(n.id, `type:${d.id}`, sx, r.y, rec, dl, { label: '', w: 18 });
+        emit(LAYER.route, rec?.level ?? dl + 1, { type: 'internal', points: [{ x: sx, y: r.y + 8 }, { x: sx, y: slot.y }] });
+      }
+      if (n.kind === 'lambda' && !abstracted(n, `gap:${d.id}`)) {
+        // An argument given in place enters through a gap above its dock.
+        const gy = outer ? outer.y : r.y;
+        if (outer) gaps.push([cx - 12, cx + 12]);
+        const rec = sockets[`gap:${d.id}`];
+        socket(n.id, `gap:${d.id}`, cx, gy, rec, level, { label: '' });
+        emit(LAYER.route, rec?.level ?? level, { type: 'route', points: [{ x: cx, y: gy + 8 }, { x: cx, y: dr.y }] });
+      }
+    }
+    if (n.kind !== 'arm') {
+      frames(n, level, { type: 'zone', id: n.id, role, rect: r, outer, header: H, bottom: M.zone.bottom, title, gaps,
+        selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: true });
+    }
+    const rx = r.x + n.resultX;
+    const ry = r.y + r.h - M.zone.bottom;
+    socket(n.id, 'result', rx, ry, sockets.result, level);
+    if (n.kind === 'floor') socket(n.id, 'resultType', rx, ry, sockets.resultType, level);
+    if (n.kind === 'lambda' && !n.blueprint) {
+      // Used in place: the result passes through its gap.
+      emit(LAYER.route, level, { type: 'route', points: [{ x: rx, y: ry + 8 }, { x: rx, y: r.y + r.h - 8 }] });
+      outlet(n.id, 'out', rx, r.y + r.h, A.outlets[n.id]?.out, level);
+    }
+    if (outer) {
+      // The whole inner zone is the value; only the function leaves.
+      const ox = outer.x + outer.w / 2;
+      emit(LAYER.port, level, { type: 'gate', role: 'value', x: ox, y: outer.y + outer.h - M.outer.bottom / 2 - 2, label: n.kind === 'pi' ? 'Π' : 'λ' });
+      outlet(n.id, 'out', ox, outer.y + outer.h, A.outlets[n.id]?.out, level);
+    }
+    if (A.nodeErrors[n.id]) emit(LAYER.mark, level, { type: 'error', x: r.x + 8, y: ry - 16, text: A.nodeErrors[n.id] });
+    return { r, level };
+  }
+
+  function arm(a, m) {
+    const level = levelOf(m.id);
+    const { r } = zone(a);
+    frames(a, level, { type: 'zone', id: a.id, role: 'arm', rect: r, header: M.zone.header, bottom: M.zone.bottom, title: a.ctor,
+      selected: isSelected(a.id), movable: true, resizable: true });
+    const cx = m.x + m.w / 2;
+    const top = m.y + M.match.top;
+    const ax = r.x + r.w / 2;
+    emit(LAYER.route, level, { type: 'route', points: [{ x: cx, y: top }, { x: cx, y: top + 8 }, { x: ax, y: top + 8 }, { x: ax, y: r.y }] });
+    const rx = r.x + a.resultX;
+    emit(LAYER.route, level, { type: 'route', points: [{ x: rx, y: r.y + r.h - M.zone.bottom + 8 }, { x: rx, y: m.y + m.h - M.match.bottom - 8 },
+      { x: cx, y: m.y + m.h - M.match.bottom - 8 }, { x: cx, y: m.y + m.h - M.match.bottom }] });
+  }
+
+  // Sockets in a row along a block's top edge.
+  function row(id, ports, show, x0, width) {
+    const recs = A.sockets[id] ?? {};
+    const widths = ports.map((p) => (show(p) ? portW(recs[p].label) : recs[p].missing ? portW('?') : M.port.nub + 6));
+    const total = widths.reduce((a, b) => a + b + M.port.gap, M.port.gap);
+    const xs = new Map();
+    let x = x0 + (width - total) / 2 + M.port.gap;
+    ports.forEach((p, i) => { xs.set(p, x + widths[i] / 2); x += widths[i] + M.port.gap; });
+    return { xs, widths: new Map(ports.map((p, i) => [p, widths[i]])), total };
+  }
+  const labelFor = (rec, full) => (full ? rec.label : rec.missing ? '?' : '');
+
+  function match(m) {
+    const level = levelOf(m.id);
+    const r = { x: m.x, y: m.y, w: m.w, h: m.h };
+    boxes.set(m.id, r);
+    const info = A.matches[m.id];
+    frames(m, level, { type: 'zone', id: m.id, role: 'match', rect: r, header: M.match.top, bottom: M.match.bottom,
+      title: info ? `match · ${info.family}` : 'match', selected: isSelected(m.id), movable: true, resizable: true });
+    const recs = A.sockets[m.id] ?? {};
+    const full = detailed(m.id);
+    const ports = Object.keys(recs).filter((p) => full || !recs[p].forced).sort(portOrder);
+    const { xs, widths } = row(m.id, ports, () => full, r.x, r.w);
+    for (const p of ports) socket(m.id, p, xs.get(p), r.y, recs[p], level, { label: labelFor(recs[p], full), w: widths.get(p) });
+    const cx = r.x + r.w / 2;
+    emit(LAYER.port, level, { type: 'gate', role: 'value', x: cx, y: r.y + M.match.top - 12, label: 'dispatch' });
+    emit(LAYER.port, level, { type: 'gate', role: 'value', x: cx, y: r.y + r.h - M.match.bottom + 12, label: 'collect' });
+    const out = A.outlets[m.id]?.out;
+    outlet(m.id, 'out', cx, r.y + r.h, out, level, full ? out?.label ?? '' : '');
+    if (A.automation[m.id]) {
+      emit(LAYER.mark, level, { type: 'badge', id: m.id, x: r.x + r.w - 36, y: r.y + 16, count: A.automation[m.id] });
+    }
+    if (A.nodeErrors[m.id]) emit(LAYER.mark, level, { type: 'error', x: r.x + 8, y: r.y + r.h - M.match.bottom - 14, text: A.nodeErrors[m.id] });
+    for (const a of floor.nodes.filter((x) => x.kind === 'arm' && x.match === m.id)) arm(a, m);
+  }
+
+  function block(n) {
+    const L = levelOf(n.id);
+    const role = A.roles[n.id] ?? 'const';
+    const full = detailed(n.id);
+    const recs = A.sockets[n.id] ?? {};
+    const ports = Object.keys(recs).filter((p) => full || !recs[p].forced).sort(portOrder);
+    const out = A.outlets[n.id]?.out;
+    const outLabel = full ? out?.label ?? '' : '';
+    const deps = full ? A.deps[n.id] ?? {} : {};
+    const lanes = Object.keys(deps).sort((a, b) => (a === 'out') - (b === 'out') || portOrder(a, b));
+    const label = { const: n.name, sort: ['Prop', 'Type', 'Type 1'][n.sort], self: 'Self', built: 'Build' }[n.kind] ?? n.kind;
+    const auto = A.automation[n.id];
+    const labelW = M.textW(label, M.block.labelSize) + 28 + (auto ? 36 : 0);
+    const probe = row(n.id, ports, () => full, 0, 0);
+    const outW = portW(outLabel);
+    const w = Math.max(labelW + (deps.out ? outW + 12 : 0), probe.total, outW + 30, M.block.minW);
+    // Zoomed in with a dependent result type, the outlet moves right of the label.
+    const outX = deps.out ? n.x + w - outW / 2 - 8 : n.x + w / 2;
+    const h = lanes.length ? 70 + lanes.length * M.block.lane : M.block.h;
+    const { xs, widths } = row(n.id, ports, () => full, n.x, w);
+    const r = { x: n.x, y: n.y, w, h };
+    let bp = null;
+    if (n.blueprint) {
+      const B = M.bpBlock;
+      const box = { x: n.x - B.side, y: n.y - B.top, w: w + 2 * B.side, h: h + B.top + B.bottom };
+      const gaps = ports.filter((p) => !abstracted(n, p)).map((p) => [xs.get(p) - widths.get(p) / 2 - 3, xs.get(p) + widths.get(p) / 2 + 3]);
+      bp = { box, gaps };
+    }
+    boxes.set(n.id, bp?.box ?? r);
+    const labelX = lanes.length ? n.x + labelW / 2 : n.x + (w - (auto ? 36 : 0)) / 2;
+    emit(LAYER.block, L, {
+      type: 'block', id: n.id, role, rect: r, label, labelX, labelY: lanes.length ? n.y + h - 10 : n.y + h / 2 + 5,
+      selected: isSelected(n.id), bp, auto: auto ? { x: n.x + w - 30, y: n.y + h / 2, count: auto } : null,
+    });
+    for (const p of ports) socket(n.id, p, xs.get(p), n.y, recs[p], L, { label: labelFor(recs[p], full), w: widths.get(p) });
+    const outY = bp ? bp.box.y + bp.box.h : n.y + h;
+    outlet(n.id, 'out', outX, outY, out, L, outLabel);
+    // Zoomed in: each type that depends on inputs sits in a slot a level
+    // above its port, with internal wiring from the inputs it depends on.
+    lanes.forEach((p, i) => {
+      const isOut = p === 'out';
+      const portLevel = isOut ? L : recs[p]?.level ?? L;
+      const slotLevel = portLevel + 1;
+      const sx = isOut ? outX : xs.get(p);
+      const sy = isOut ? n.y + h - 18 : n.y + M.block.slotRow;
+      const slotLabel = isOut ? out?.label ?? '' : (recs[p]?.forced ? recs[p].type : recs[p]?.label) ?? '';
+      emit(LAYER.port, slotLevel, { type: 'slot', x: sx, y: sy, w: portW(slotLabel), label: slotLabel, kind: 'type' });
+      const portY = isOut ? n.y + h : n.y;
+      emit(LAYER.route, slotLevel, { type: 'riser', from: at({ x: sx, y: sy + (isOut ? 8 : -8) }, slotLevel), to: at({ x: sx, y: portY }, portLevel) }, { raw: true });
+      const laneY = n.y + 36 + i * M.block.lane;
+      for (const d of deps[p]) {
+        if (!xs.has(d)) continue;
+        emit(LAYER.route, slotLevel, { type: 'internal', points: [{ x: xs.get(d), y: n.y + 8 }, { x: xs.get(d), y: laneY }, { x: sx, y: laneY }, { x: sx, y: sy + (isOut ? -8 : 8) }] });
+      }
+    });
+    if (A.nodeErrors[n.id]) emit(LAYER.mark, L, { type: 'error', x: n.x, y: outY + 30, text: A.nodeErrors[n.id] });
+  }
+
+  const ordered = [...floor.nodes].sort((a, b) => depth(nodes, a) - depth(nodes, b));
+  for (const n of ordered) {
+    if (n.kind === 'match') match(n);
+    else if (n.kind === 'arm') continue;
+    else if (isZone(n)) zone(n);
+  }
+  for (const n of ordered) if (!isZone(n) && n.kind !== 'match') block(n);
+  wires();
+
+  function wires() {
+    // Captured values enter a zone through a gate in its side wall, one gate
+    // per value and zone, and split only inside it.
+    const captures = new Map();
+    const gate = (zoneId, srcKey, src, level) => {
+      const list = captures.get(zoneId) ?? captures.set(zoneId, []).get(zoneId);
+      if (!list.includes(srcKey)) list.push(srcKey);
+      const box = boxes.get(zoneId);
+      const z = nodes.get(zoneId);
+      const side = src.x < at({ x: box.x + box.w / 2, y: 0 }, level).x ? 'left' : 'right';
+      const top = box.y + ((z.kind === 'lambda' && z.blueprint) || z.kind === 'pi' ? M.outer.top : 0) + M.zone.header;
+      return { ...at({ x: side === 'left' ? box.x : box.x + box.w, y: top + M.capture.first + list.indexOf(srcKey) * M.capture.step }, level), dir: 'h', side, key: `${zoneId}|${srcKey}` };
+    };
+    const bundles = new Map();
+    for (const w of floor.wires) {
+      const srcKey = `${w.from.node}|${w.from.port}`;
+      const dstKey = `${w.to.node}|${w.to.port}`;
+      const a = ports.get(srcKey);
+      const b = ports.get(dstKey);
+      const src = nodes.get(w.from.node);
+      const dst = nodes.get(w.to.node);
+      if (!a || !b || !src || !dst) continue;
+      const level = A.wireLevels[w.id] ?? a.level;
+      const kind = A.wireKinds[w.id] ?? A.sockets[w.to.node]?.[w.to.port]?.kind ?? 'belt';
+      const err = A.wireErrors[w.id];
+      if (visibility(level) === 'hidden') {
+        // The wire runs on a level that is not shown; mark where it comes down.
+        if (visibility(b.level) === 'vivid') emit(LAYER.wire, b.level, { type: 'drop', x: b.x, y: b.y, kind, title: `Wired from level ${level}` }, { raw: true });
+        continue;
+      }
+      // A zone's own header sockets (its dock types) take their wires from above, not through a side wall.
+      const path = (zonesBetween(nodes, socketScope(dst, w.to.port), outletScope(src, w.from.port)) ?? [])
+        .filter((z) => !(z === dst.id && w.to.port.startsWith('type:')));
+      const gates = path.map((z) => gate(z, srcKey, a, level));
+      const key = err ? w.id : `${srcKey}|${gates.at(-1)?.key ?? ''}|${kind}`;
+      const item = { w, a: { ...a, dir: 'v' }, gates, b: { ...b, dir: 'v' }, level, kind, err };
+      (bundles.get(key) ?? bundles.set(key, []).get(key)).push(item);
+    }
+    for (const bundle of bundles.values()) {
+      const { a, gates, level, kind } = bundle[0];
+      const prefix = gates.length ? [a, ...gates] : [];
+      if (prefix.length) {
+        emit(LAYER.wire, level, { type: 'wire', points: prefix, kind }, { raw: true });
+        for (const g of gates) emit(LAYER.port, level, { type: 'gate', role: 'capture', x: g.x, y: g.y }, { raw: true });
+      }
+      const start = gates.at(-1) ?? a;
+      for (const group of clusters(bundle)) {
+        let shared = [];
+        let from = start;
+        if (group.length > 1) {
+          const split = junction(start, group);
+          shared = [start, { ...split, dir: 'v' }];
+          emit(LAYER.wire, level, { type: 'wire', points: shared, kind }, { raw: true });
+          emit(LAYER.wire, level, { type: 'junction', x: split.x, y: split.y, kind }, { raw: true });
+          from = { ...split, dir: 'v' };
+        }
+        for (const { w, b, err } of group) {
+          emit(LAYER.wire, level, { type: 'wire', id: w.id, points: [from, b], hit: [...prefix, ...shared].length ? [...prefix, ...shared] : null, kind, err,
+            selected: selection?.wire === w.id }, { raw: true });
+        }
+      }
+    }
+  }
+
+  let maxX = 1000, maxY = 800;
+  for (const box of boxes.values()) {
+    maxX = Math.max(maxX, box.x + box.w + 200);
+    maxY = Math.max(maxY, box.y + box.h + 200);
+  }
+  const top = offset(0);
+  return { items, ports, boxes, offset, maxLevel, size: { w: maxX + top.x + (view.expanded ? maxLevel * M.levels.dx : 0), h: maxY + top.y } };
+}
+
+function shift(item, o) {
+  if (!o.x && !o.y) return item;
+  const mv = (p) => (p ? { ...p, x: p.x + o.x, y: p.y + o.y } : p);
+  const out = { ...item };
+  if (typeof out.x === 'number') out.x += o.x;
+  if (typeof out.y === 'number') out.y += o.y;
+  for (const k of ['rect', 'outer', 'slot', 'auto']) out[k] = mv(out[k]);
+  if (out.points) out.points = out.points.map(mv);
+  if (out.gaps) out.gaps = out.gaps.map(([a, b]) => [a + o.x, b + o.x]);
+  if (out.bp) out.bp = { box: mv(out.bp.box), gaps: out.bp.gaps.map(([a, b]) => [a + o.x, b + o.x]) };
+  if (typeof out.labelX === 'number') out.labelX += o.x;
+  if (typeof out.labelY === 'number') out.labelY += o.y;
+  return out;
+}
+
+// Targets close together share one wire that splits near them.
+function clusters(items, reach = 240) {
+  const groups = items.map((it) => [it]);
+  const near = (g, h) => g.some((p) => h.some((q) => Math.hypot(p.b.x - q.b.x, p.b.y - q.b.y) < reach));
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < groups.length && !merged; i++) {
+      for (let j = i + 1; j < groups.length && !merged; j++) {
+        if (near(groups[i], groups[j])) { groups[i].push(...groups.splice(j, 1)[0]); merged = true; }
+      }
+    }
+  }
+  return groups;
+}
+
+function junction(a, group) {
+  const x = group.reduce((t, it) => t + it.b.x, 0) / group.length;
+  const top = Math.min(...group.map((it) => it.b.y));
+  const y = top - 40 > a.y + 30 ? top - 40 : (a.y + top) / 2;
+  return { x, y };
+}

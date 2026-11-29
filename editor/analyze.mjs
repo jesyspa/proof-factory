@@ -1,102 +1,30 @@
 // Converts drawn floors into core terms, labels every socket with its expected
-// type, and attributes type errors to the wire or socket at fault.
+// type, puts every value on a level by what depends on it, and attributes type
+// errors to the wire or socket at fault. Nothing here draws.
 import { printDefinition } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { app, constant, instantiate, lam, match, pi, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier } from '../core/unify.mjs';
+import { abstracted, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope } from './model.mjs';
 
 // Display-only placeholder for "some sort"; never reaches the core.
 const SORT = Object.freeze({ tag: 'sortAny' });
 
-const ZONE_KINDS = new Set(['floor', 'lambda', 'arm']);
-export const isZone = (node) => ZONE_KINDS.has(node.kind);
-
-// Blueprint is a toggle on a block or λ zone. These are the inputs it can abstract.
-export const canBlueprint = (node) => !['floor', 'arm', 'sort'].includes(node.kind);
-export const abstractable = (node, port) => node.kind === 'lambda' ? port.startsWith('gap:') :
-  port === 'fn' || port === 'scrutinee' || port === 'motive' || /^(arg|index):/.test(port);
-export const abstracted = (node, port) => !!node.blueprint && Object.hasOwn(node.blueprint.abstract ?? {}, port);
-
-// Version 1 blueprints were zones; a zone around a single block with capped docks
-// becomes that block blueprinted, and any other becomes a blueprinted λ zone.
-export function upgrade(workspace) {
-  if ((workspace.version ?? 1) >= 2) return workspace;
-  for (const floor of workspace.floors ?? []) {
-    for (const zone of floor.nodes.filter((n) => n.kind === 'blueprint')) {
-      const inside = floor.nodes.filter((n) => n.zone === zone.id);
-      const block = inside.length === 1 && !isZone(inside[0]) ? inside[0] : null;
-      if (block && zone.docks.every((d) => d.cap?.node === block.id)) {
-        block.blueprint = { abstract: Object.fromEntries(zone.docks.map((d) => [d.cap.port, d.name])) };
-        block.zone = zone.zone;
-        floor.wires = floor.wires.filter((w) => !(w.from.node === zone.id && w.from.port.startsWith('dock:')) && w.to.node !== zone.id);
-        for (const w of floor.wires) if (w.from.node === zone.id && w.from.port === 'out') w.from = { node: block.id, port: 'out' };
-        floor.nodes = floor.nodes.filter((n) => n !== zone);
-      } else {
-        zone.kind = 'lambda';
-        zone.blueprint = { abstract: Object.fromEntries(zone.docks.map((d) => [`gap:${d.id}`, d.name])) };
-        for (const d of zone.docks) delete d.cap;
-      }
-    }
-  }
-  workspace.version = 2;
-  return workspace;
-}
-
-export function parentZone(nodes, node) {
-  if (node.kind === 'arm') return nodes.get(node.match)?.zone ?? null;
-  return node.zone ?? null;
-}
-
-// The zone in which a port's value is visible, or which a socket reads from.
-export function outletScope(node, port) {
-  return port.startsWith('dock:') ? node.id : node.zone;
-}
-export function socketScope(node, port) {
-  if (isZone(node) && !port.startsWith('gap:')) return node.id;
-  return node.zone;
-}
-
-export function withinScope(nodes, inner, outer) {
-  for (let z = inner; z != null; z = parentZone(nodes, nodes.get(z) ?? {})) {
-    if (z === outer) return true;
-  }
-  return false;
-}
-
-function occurs(v, t) {
+function children(t) {
   switch (t.tag) {
-    case 'var': return t === v;
-    case 'pi': case 'lam': return occurs(v, t.domain) || occurs(v, t.body);
-    case 'app': return occurs(v, t.fn) || t.args.some((a) => occurs(v, a));
-    case 'self': return t.args.some((a) => occurs(v, a));
-    case 'match': return occurs(v, t.scrutinee) || occurs(v, t.motive) || t.indices.some((a) => occurs(v, a)) ||
-      t.arms.some((a) => occurs(v, a.body));
-    default: return false;
+    case 'pi': case 'lam': return [t.domain, t.body];
+    case 'app': return [t.fn, ...t.args];
+    case 'self': return t.args;
+    case 'match': return [t.scrutinee, t.motive, ...t.indices, ...t.arms.map((a) => a.body)];
+    default: return [];
   }
 }
-
-function hasSortAny(t) {
-  switch (t.tag) {
-    case 'sortAny': return true;
-    case 'pi': case 'lam': return hasSortAny(t.domain) || hasSortAny(t.body);
-    case 'app': return hasSortAny(t.fn) || t.args.some(hasSortAny);
-    default: return false;
-  }
-}
-
-function anyVar(t, test) {
-  switch (t.tag) {
-    case 'var': return test(t);
-    case 'pi': case 'lam': return anyVar(t.domain, test) || anyVar(t.body, test);
-    case 'app': return anyVar(t.fn, test) || t.args.some((a) => anyVar(a, test));
-    case 'self': return t.args.some((a) => anyVar(a, test));
-    case 'match': return [t.scrutinee, t.motive, ...t.indices, ...t.arms.map((a) => a.body)].some((a) => anyVar(a, test));
-    default: return false;
-  }
-}
+const anyTerm = (t, test) => test(t) || children(t).some((c) => anyTerm(c, test));
+const occurs = (v, t) => anyTerm(t, (x) => x === v);
+const hasSortAny = (t) => anyTerm(t, (x) => x.tag === 'sortAny');
 
 // Beta-normalizes for display; definitions stay folded.
-function normalize(t, fuel = { n: 2000 }) {
+export function normalize(t, fuel = { n: 2000 }) {
   if (--fuel.n < 0) return t;
   const go = (x) => normalize(x, fuel);
   switch (t.tag) {
@@ -149,14 +77,16 @@ export function pretty(term, { holes = new Set(), selfName = 'Self' } = {}) {
   return pp(normalize(term))[0];
 }
 
+const emptyResult = (name) => ({
+  name, sockets: {}, outlets: {}, deps: {}, automation: {}, roles: {}, matches: {}, levels: {}, maxLevel: 1,
+  nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [],
+});
+
 class Abort extends Error {}
 
 function analyzeFloor(core, floor) {
   const nodes = new Map(floor.nodes.map((n) => [n.id, n]));
-  const result = {
-    name: floor.name, sockets: {}, outlets: {}, deps: {}, automation: {},
-    nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [],
-  };
+  const result = emptyResult(floor.name);
   const vars = new Map();
   const varTypes = new Map();
   const U = new Unifier(core, (v) => varTypes.get(v));
@@ -173,6 +103,9 @@ function analyzeFloor(core, floor) {
   const entries = [];
   const outlets = [];
   const constraints = [];
+  // What each Match and arm needs once solving is done, to place it on levels.
+  const matchInfo = new Map();
+  const armInfo = new Map();
   for (const w of floor.wires) {
     const key = `${w.to.node}/${w.to.port}`;
     if (wiresTo.has(key)) result.wireErrors[w.id] = 'Socket already wired';
@@ -231,11 +164,12 @@ function analyzeFloor(core, floor) {
     return s.tag === 'sort' ? s.level : undefined;
   }
 
+  // Proofs ride pipes, data rides belts, and types and families are dashed.
   const wireKind = (type) => (rank(type) >= 1 ? 'type' : sortOf(type) === 0 ? 'pipe' : 'belt');
 
   const exact = (T) => ({ label: T, exact: true });
-  const anySort = { label: SORT, rank: 1, accepts: (t) => whnf(t).tag === 'sort' };
-  const anything = { label: null };
+  const anySort = () => ({ label: SORT, accepts: (t) => whnf(t).tag === 'sort' });
+  const anything = () => ({ label: null });
 
   function socketRecord(nodeId, port, record) {
     (result.sockets[nodeId] ??= {})[port] = record;
@@ -248,11 +182,11 @@ function analyzeFloor(core, floor) {
 
   // A forcible input is a hole that the checker fills in from the other inputs
   // and from where the block's output goes. A wire into it must agree.
-  function input(nodeId, port, spec, level, { forcible = false } = {}) {
+  function input(nodeId, port, spec, { forcible = false } = {}) {
     return memoize(`in:${nodeId}/${port}`, () => {
       const record = {};
       socketRecord(nodeId, port, record);
-      const entry = { nodeId, port, spec, level, record };
+      const entry = { nodeId, port, spec, record };
       entries.push(entry);
       const w = wiresTo.get(`${nodeId}/${port}`);
       const node = nodes.get(nodeId);
@@ -291,7 +225,7 @@ function analyzeFloor(core, floor) {
       entry.value = v;
       if (spec.exact) constrain(1, v.type, spec.label, { wire: w, record });
       if (!forcible) return v;
-      constrain(2, entry.hole, v.term, { wire: w, record, agree: entry.hole });
+      constrain(2, entry.hole, v.term, { wire: w, record, agree: entry.hole, nodeId });
       return { term: entry.hole, type: spec.label };
     });
   }
@@ -304,10 +238,10 @@ function analyzeFloor(core, floor) {
   function dockType(zone, dock) {
     return memoize(`dock:${zone.id}/${dock.id}`, () => {
       let type;
-      if (zone.kind === 'floor' || (zone.kind === 'lambda' && abstracted(zone, `gap:${dock.id}`))) {
-        type = input(zone.id, `type:${dock.id}`, anySort, zone.level ?? 0).term;
+      if (typedDocks(zone, dock.id)) {
+        type = input(zone.id, `type:${dock.id}`, anySort()).term;
       } else if (zone.kind === 'lambda') {
-        type = input(zone.id, `gap:${dock.id}`, anything, zone.level ?? 0).type;
+        type = input(zone.id, `gap:${dock.id}`, anything()).type;
       } else {
         const fields = armFields(zone);
         const i = zone.docks.indexOf(dock);
@@ -333,13 +267,16 @@ function analyzeFloor(core, floor) {
       } else {
         throw new Error(`Unknown outlet ${port}`);
       }
-      outlets.push({ id, port, value, level: node.level ?? 0 });
+      outlets.push({ id, port, value });
       return value;
     });
   }
 
-  // Which earlier sockets each socket's type mentions, read off the signature.
+  // Which earlier sockets each socket's type mentions, and which the output's
+  // type mentions, read off the signature once solving has filled it in.
+  const signatures = [];
   function socketDeps(node, type, ports) {
+    type = zonk(type);
     const deps = {};
     const seen = [];
     for (const port of ports) {
@@ -350,16 +287,18 @@ function analyzeFloor(core, floor) {
       seen.push([b.v, port]);
       type = b.body;
     }
+    const out = seen.filter(([v]) => occurs(v, type)).map(([, p]) => p);
+    if (out.length) deps.out = out;
     if (Object.keys(deps).length) result.deps[node.id] = deps;
   }
 
   function applySockets(node, type, ports) {
-    socketDeps(node, type, ports);
+    signatures.push([node, type, ports]);
     const args = [];
     for (const port of ports) {
       const b = whnf(zonk(type));
       if (b.tag !== 'pi') break;
-      const v = input(node.id, port, exact(b.domain), node.level ?? 0, { forcible: true });
+      const v = input(node.id, port, exact(b.domain), { forcible: true });
       args.push(v.term);
       type = U.instantiate(b, v.term);
     }
@@ -369,8 +308,8 @@ function analyzeFloor(core, floor) {
 
   function floorType() {
     return memoize('floorType', () => {
-      const root = floor.nodes.find((n) => n.kind === 'floor');
-      const resultType = input(root.id, 'resultType', anySort, 0).term;
+      const root = rootOf(floor);
+      const resultType = input(root.id, 'resultType', anySort()).term;
       return root.docks.reduceRight((body, d) => pi(dockVar(d), dockType(root, d), body), resultType);
     });
   }
@@ -401,13 +340,15 @@ function analyzeFloor(core, floor) {
       case 'sort': return { term: { tag: 'sort', level: node.sort }, type: { tag: 'sort', level: node.sort + 1 } };
       case 'self': {
         result.usesSelf = true;
-        const root = floor.nodes.find((n) => n.kind === 'floor');
+        const root = rootOf(floor);
         const r = applySockets(node, floorType(), argPorts(root.docks.length));
         return { term: self(...r.args), type: r.type };
       }
       case 'built': {
-        const fnSpec = { label: pi(variable('unused'), hole(), hole()), accepts: (t) => whnf(t).tag === 'pi' };
-        const f = input(node.id, 'fn', fnSpec, node.level ?? 0);
+        // Build takes its type from the function wired into it.
+        const spec = { label: null, accepts: (t) => whnf(t).tag === 'pi' };
+        const f = input(node.id, 'fn', spec);
+        spec.label = f.type;
         const fnType = whnf(zonk(f.type));
         const r = fnType.tag === 'pi' && !U.isHole(f.term) ? applySockets(node, fnType, argPorts(arity(fnType))) : { args: [], type: hole() };
         return { term: app(f.term, ...r.args), type: r.type };
@@ -417,36 +358,56 @@ function analyzeFloor(core, floor) {
         // Abstracted docks become binders; the others take their gap's value.
         const docks = node.docks.map((d) => {
           const open = abstracted(node, `gap:${d.id}`);
-          const arg = open ? null : input(node.id, `gap:${d.id}`, anything, node.level ?? 0);
+          const arg = open ? null : input(node.id, `gap:${d.id}`, anything());
           if (open) {
-            socketRecord(node.id, `gap:${d.id}`, { label: '', level: node.level ?? 0, capped: true });
+            socketRecord(node.id, `gap:${d.id}`, { label: '', capped: true });
             const w = wiresTo.get(`${node.id}/gap:${d.id}`);
             if (w) result.wireErrors[w.id] = 'The blueprint caps this input';
           }
           return { v: dockVar(d), type: dockType(node, d), arg };
         });
-        const body = input(node.id, 'result', anything, node.level ?? 0);
+        const body = input(node.id, 'result', anything());
         const term = docks.reduceRight((t, d) => (d.arg ? app(lam(d.v, d.type, t), d.arg.term) : lam(d.v, d.type, t)), body.term);
         const applied = new Map(docks.filter((d) => d.arg).map((d) => [d.v, d.arg.term]));
         const type = docks.reduceRight((t, d) => (d.arg ? t : pi(d.v, d.type, t)), body.type);
         return { term, type: U.substitute(type, applied) };
       }
+      case 'pi': {
+        const docks = node.docks.map((d) => ({ v: dockVar(d), type: dockType(node, d) }));
+        const body = input(node.id, 'result', anySort());
+        return { term: docks.reduceRight((t, d) => pi(d.v, d.type, t), body.term), type: body.type };
+      }
       default: throw new Error(`No value for ${node.kind}`);
     }
   }
 
+  // The scrutinee's type picks the inductive family, and with it the arms.
   function matchHeader(m) {
     return memoize(`header:${m.id}`, () => {
-      const family = core.declaration(m.family);
-      if (family.kind !== 'inductive') throw new Error(`${m.family} is not an inductive type`);
+      const spec = { label: null };
+      const scrutinee = input(m.id, 'scrutinee', spec);
+      spec.label = scrutinee.type;
+      const [head, actual] = spine(whnf(zonk(scrutinee.type)));
+      let family;
+      try { family = head.tag === 'const' ? core.declaration(head.name) : undefined; } catch { /* not a constant */ }
+      if (family?.kind !== 'inductive' || actual.length !== family.arity) {
+        if (!wiresTo.has(`${m.id}/scrutinee`)) throw new Error('Wire the scrutinee: its type gives the arms');
+        throw new Error(`Cannot match on a value of type ${show(scrutinee.type)}`);
+      }
       const P = family.parameters;
-      const isFamily = (t) => {
-        const [h, args] = spine(whnf(zonk(t)));
-        return h.tag === 'const' && h.name === family.name && args.length === family.arity ? args : undefined;
+      result.matches[m.id] = {
+        family: family.name,
+        ctors: [...family.constructors.values()].map((ctor) => {
+          const fields = [];
+          let t = ctor.type;
+          for (let i = 0; i < P + ctor.fields; i++) {
+            const b = whnf(t);
+            if (i >= P) fields.push(b.v.hint);
+            t = b.body;
+          }
+          return { name: ctor.name, fields };
+        }),
       };
-      const label = app(constant(family.name), ...Array.from({ length: family.arity }, hole));
-      const scrutinee = input(m.id, 'scrutinee', { label, accepts: (t) => !!isFamily(t) }, m.level ?? 0);
-      const actual = isFamily(scrutinee.type) ?? Array.from({ length: family.arity }, hole);
       return { family, scrutinee, params: actual.slice(0, P), actualIndices: actual.slice(P) };
     });
   }
@@ -461,7 +422,7 @@ function analyzeFloor(core, floor) {
       for (let j = 0; j < actualIndices.length; j++) {
         const b = whnf(indexType);
         // The scrutinee's type determines every index.
-        const v = input(m.id, `index:${j}`, exact(b.domain), m.level ?? 0, { forcible: true });
+        const v = input(m.id, `index:${j}`, exact(b.domain), { forcible: true });
         constrain(1, v.term, actualIndices[j], { record: result.sockets[m.id][`index:${j}`] });
         indices.push(v.term);
         const iv = variable(b.v.hint === 'unused' ? 'i' : b.v.hint);
@@ -488,12 +449,13 @@ function analyzeFloor(core, floor) {
       // An unwired motive is solved by abstracting the indices and the
       // scrutinee out of the type the match must have.
       const forcible = !wiresTo.has(`${m.id}/motive`) && !abstracted(m, 'motive');
-      const spec = { label, rank: 1, accepts };
+      const spec = { label, accepts };
       if (forcible) {
         spec.hole = U.motiveHole([...ivars.map((v, j) => ({ v, type: itypes[j] })), { v: x, type: major }],
           [...indices, scrutinee.term]);
       }
-      const motive = input(m.id, 'motive', spec, m.level ?? 0, { forcible });
+      const motive = input(m.id, 'motive', spec, { forcible });
+      matchInfo.set(m.id, { motive: motive.term, discriminants: [...indices.map((_, j) => `index:${j}`), 'scrutinee'] });
       return { indices, motive: motive.term };
     });
   }
@@ -526,7 +488,9 @@ function analyzeFloor(core, floor) {
     const m = nodes.get(armNode.match);
     const { motive } = motiveOf(m);
     const f = armFields(armNode);
-    return input(armNode.id, 'result', exact(app(motive, ...f.indices, f.ctorTerm)), m.level ?? 0).term;
+    const expected = app(motive, ...f.indices, f.ctorTerm);
+    armInfo.set(armNode.id, { ...f, expected });
+    return input(armNode.id, 'result', exact(expected)).term;
   }
 
   function matchValue(m) {
@@ -543,12 +507,21 @@ function analyzeFloor(core, floor) {
 
   function floorValue(root) {
     const type = floorType();
-    const resultType = input(root.id, 'resultType', anySort, 0).term;
-    const body = input(root.id, 'result', exact(resultType), 0).term;
+    const resultType = input(root.id, 'resultType', anySort()).term;
+    const body = input(root.id, 'result', exact(resultType)).term;
     return { type, body: root.docks.reduceRight((t, d) => lam(dockVar(d), dockType(root, d), t), body) };
   }
 
-  const root = floor.nodes.find((n) => n.kind === 'floor');
+  function role(node) {
+    if (node.kind === 'const') {
+      try {
+        return { constructor: 'ctor', inductive: 'type' }[core.declaration(node.name).kind] ?? 'const';
+      } catch { return 'const'; }
+    }
+    return { built: 'build', self: 'self', sort: 'type' }[node.kind];
+  }
+
+  const root = rootOf(floor);
   let definition;
   if (!root) {
     result.errors.push('The floor zone is missing');
@@ -557,6 +530,7 @@ function analyzeFloor(core, floor) {
   }
   // Label every socket, including those of blocks nothing reads yet.
   for (const node of floor.nodes) {
+    if (!isZone(node) && node.kind !== 'match') result.roles[node.id] = role(node);
     try {
       if (isZone(node)) for (const d of node.docks ?? []) valueOf({ node: node.id, port: `dock:${d.id}` });
       if (node.kind === 'arm') armBody(node);
@@ -568,7 +542,7 @@ function analyzeFloor(core, floor) {
 
   // Failures are described once solving is done, with everything it found.
   const failures = [];
-  solve(U, constraints, (c, stuck) => failures.push([c, stuck]));
+  solve(U, constraints, (c, stuck) => failures.push([c, stuck]), dataflowRank(floor));
   for (const [c, stuck] of failures) {
     const message = c.agree
       ? `Inferred ${show(c.agree)}, but the wire carries ${show(c.expected)}`
@@ -579,12 +553,12 @@ function analyzeFloor(core, floor) {
 
   let unwired = 0;
   let unsolved = 0;
-  for (const { nodeId, port, spec, level, record, hole: h, wire, value, capped } of entries) {
+  for (const { nodeId, port, spec, record, hole: h, wire, value, capped } of entries) {
     const node = nodes.get(nodeId);
     const type = spec.label ? zonk(spec.label) : null;
-    record.level = Math.max(level, spec.rank ?? (type ? rank(type) : 0));
-    record.label = type ? show(type) : '';
-    if (wire) result.wireLevels[wire.id] = record.level;
+    // "Some sort" is only a placeholder: a wired socket shows what it carries.
+    record.label = value && type && hasSortAny(type) ? show(value.type) : type ? show(type) : '';
+    record.kind = type && !hasHole(type) ? wireKind(type) : 'belt';
     if (capped && (!type || !determined(type))) {
       result.nodeErrors[nodeId] ??= `Wire the inputs that ${node.name ?? node.kind}'s ${port} depends on before abstracting it`;
     }
@@ -611,17 +585,43 @@ function analyzeFloor(core, floor) {
     }
     if (record.missing && !h) unwired++;
   }
-  for (const { id, port, value, level } of outlets) {
+  for (const { id, port, value } of outlets) {
     (result.outlets[id] ??= {})[port] = {
       label: hasHole(value.type) && zonk(value.type).tag === 'var' ? '' : show(value.type),
-      level: Math.max(level, rank(value.type)), kind: wireKind(value.type),
+      kind: wireKind(value.type),
     };
   }
+
+  for (const [node, type, ports] of signatures) socketDeps(node, type, ports);
+  // Dependencies only known after solving: what a Match's result type
+  // mentions, and what an arm's field types and result type mention.
+  for (const [id, { motive, discriminants }] of matchInfo) {
+    let body = normalize(zonk(motive));
+    const on = new Set(['motive']);
+    for (const port of discriminants) {
+      if (body.tag !== 'lam') { discriminants.forEach((p) => on.add(p)); break; }
+      if (occurs(body.v, body.body)) on.add(port);
+      body = body.body;
+    }
+    result.deps[id] = { out: [...on] };
+  }
+  const fieldDeps = new Map();
+  for (const [id, { fields, types, expected }] of armInfo) {
+    const arm = nodes.get(id);
+    const after = normalize(zonk(expected));
+    fields.forEach((v, i) => {
+      const on = types.slice(i + 1).flatMap((t, j) => (occurs(v, zonk(t)) ? [`dock:${arm.docks[i + 1 + j].id}`] : []));
+      if (occurs(v, after)) on.push('result');
+      if (on.length) fieldDeps.set(`${id}/dock:${arm.docks[i].id}`, on);
+    });
+  }
+  placeOnLevels(floor, nodes, result, fieldDeps);
+
   if (unwired) result.errors.push(`${unwired} socket${unwired > 1 ? 's' : ''} not wired yet`);
   if (unsolved) result.errors.push(`${unsolved} input${unsolved > 1 ? 's' : ''} could not be inferred`);
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;
   if (definition) {
-    definition = { type: zonk(definition.type), body: zonk(definition.body) };
+    definition = { type: normalize(zonk(definition.type)), body: zonk(definition.body) };
     if (!unwired && !unsolved && !faults && !hasHole(definition.type) && !hasHole(definition.body)) {
       result.definition = { name: floor.name, ...definition };
     }
@@ -629,25 +629,144 @@ function analyzeFloor(core, floor) {
   return result;
 }
 
-// Solves inference constraints to a fixpoint, then checks the wired values of
-// forcible inputs, so that a disagreement is blamed on the wire into the input.
-function solve(U, constraints, fail) {
-  for (const tier of [1, 2]) {
+// How far downstream each node is: one more than the furthest node its value
+// or type depends on. Docks are sources: a zone's parameters come before what
+// it contains. Self's type is the floor's statement, so Self comes after it.
+function dataflowRank(floor) {
+  const into = new Map();
+  const edge = (to, from) => (into.get(to) ?? into.set(to, []).get(to)).push(from);
+  const root = rootOf(floor);
+  for (const w of floor.wires) {
+    if (w.from.port.startsWith('dock:')) continue;
+    if (w.to.node === root?.id && w.to.port === 'result') continue;
+    edge(w.to.node, w.from.node);
+  }
+  for (const n of floor.nodes) if (n.kind === 'self' && root) edge(n.id, root.id);
+  const ranks = new Map();
+  const rank = (id) => {
+    if (ranks.has(id)) return ranks.get(id) ?? 0;
+    ranks.set(id, null);
+    const r = 1 + Math.max(-1, ...(into.get(id) ?? []).map(rank));
+    ranks.set(id, r);
+    return r;
+  };
+  return rank;
+}
+
+// Levels by dependency: whatever determines the type of something on level n
+// sits on level n + 1 or higher. The floor's result is on level 0, and a value
+// sits on the highest level of the sockets it feeds. A block nothing reads yet
+// stays on the level it was placed on.
+function placeOnLevels(floor, nodes, result, fieldDeps) {
+  const levels = new Map();
+  const get = (key) => levels.get(key) ?? 0;
+  const from = new Map();
+  for (const w of floor.wires) {
+    if (!nodes.has(w.from.node) || !nodes.has(w.to.node)) continue;
+    const key = `${w.from.node}/${w.from.port}`;
+    (from.get(key) ?? from.set(key, []).get(key)).push(`${w.to.node}/${w.to.port}`);
+  }
+  // socket → the ports of the same node whose types mention it
+  const dependents = new Map();
+  for (const [id, deps] of Object.entries(result.deps)) {
+    for (const [port, on] of Object.entries(deps)) {
+      for (const d of on) {
+        const key = `${id}/${d}`;
+        (dependents.get(key) ?? dependents.set(key, []).get(key)).push(`${id}/${port}`);
+      }
+    }
+  }
+  const root = rootOf(floor);
+  if (root) (dependents.get(`${root.id}/resultType`) ?? dependents.set(`${root.id}/resultType`, []).get(`${root.id}/resultType`)).push(`${root.id}/result`);
+  const above = (keys) => Math.max(-1, ...(keys ?? []).map(get)) + 1;
+  const feeds = (key) => Math.max(...(from.get(key) ?? []).map(get));
+
+  function nodeLevel(n) {
+    if (n.kind === 'floor') return 0;
+    if (n.kind === 'arm') return get(`${n.match}/out`);
+    return from.has(`${n.id}/out`) ? feeds(`${n.id}/out`) : n.level ?? 0;
+  }
+  function socketLevel(n, port) {
+    let base;
+    if (port.startsWith('type:')) base = get(`${n.id}/dock:${port.slice(5)}`) + 1;
+    else if (port.startsWith('gap:')) base = Math.max(get(`${n.id}/out`), get(`${n.id}/dock:${port.slice(4)}`));
+    else base = n.kind === 'floor' ? 0 : get(`${n.id}/out`);
+    return Math.max(base, above(dependents.get(`${n.id}/${port}`)));
+  }
+  function dockLevel(n, d) {
+    const key = `${n.id}/dock:${d.id}`;
+    const fed = from.has(key) ? feeds(key) : get(`${n.id}/out`);
+    return Math.max(fed, above(fieldDeps.get(key)));
+  }
+
+  const sockets = Object.entries(result.sockets).flatMap(([id, ports]) => (nodes.has(id) ? Object.keys(ports).map((p) => [nodes.get(id), p]) : []));
+  // Levels only rise, and wiring is acyclic, so this settles; the bound
+  // guards against a cycle the analysis has already reported.
+  for (let round = 0, changed = true; changed && round < 64; round++) {
+    changed = false;
+    const set = (key, value) => {
+      if (value > get(key)) { levels.set(key, value); changed = true; }
+    };
+    for (const n of floor.nodes) {
+      set(`${n.id}/out`, nodeLevel(n));
+      for (const d of n.docks ?? []) set(`${n.id}/dock:${d.id}`, dockLevel(n, d));
+    }
+    for (const [n, port] of sockets) set(`${n.id}/${port}`, socketLevel(n, port));
+  }
+
+  let max = 1;
+  for (const n of floor.nodes) {
+    result.levels[n.id] = get(`${n.id}/out`);
+    max = Math.max(max, result.levels[n.id]);
+    for (const d of n.docks ?? []) {
+      const level = get(`${n.id}/dock:${d.id}`);
+      ((result.outlets[n.id] ??= {})[`dock:${d.id}`] ??= { label: '', kind: 'belt' }).level = level;
+      max = Math.max(max, level);
+    }
+    if (result.outlets[n.id]?.out) result.outlets[n.id].out.level = result.levels[n.id];
+  }
+  for (const [n, port] of sockets) {
+    const level = get(`${n.id}/${port}`);
+    result.sockets[n.id][port].level = level;
+    max = Math.max(max, level);
+  }
+  for (const w of floor.wires) {
+    if (nodes.has(w.from.node)) result.wireLevels[w.id] = get(`${w.from.node}/${w.from.port}`);
+  }
+  result.maxLevel = max;
+}
+
+// Solves inference constraints to a fixpoint, then takes the wired values of
+// forcible inputs one at a time, upstream blocks first, solving again after
+// each. A wired value that disagrees with what was inferred from everything
+// upstream of it is blamed on the wire into the input.
+function solve(U, constraints, fail, upstream = () => 0) {
+  const attempt = (c) => {
+    const known = U.solutions.size;
+    const r = U.unify(c.actual, c.expected);
+    if (r === STUCK) return U.solutions.size !== known;
+    c.done = true;
+    if (r === FAIL) fail(c, false);
+    // Keep the term the player wired rather than the inferred one.
+    else if (c.agree) U.replace(c.agree, c.expected);
+    return true;
+  };
+  const infer = () => {
     for (let progress = true; progress;) {
       progress = false;
-      for (const c of constraints) {
-        if (c.done || c.tier > tier) continue;
-        const known = U.solutions.size;
-        const r = U.unify(c.actual, c.expected);
-        if (r === STUCK) {
-          progress ||= U.solutions.size !== known;
-          continue;
-        }
-        c.done = true;
+      for (const c of constraints) if (!c.done && c.tier === 1) progress = attempt(c) || progress;
+    }
+  };
+  infer();
+  const agreements = constraints.filter((c) => c.tier === 2).map((c, i) => [c, i])
+    .sort(([a, i], [b, j]) => upstream(a.nodeId) - upstream(b.nodeId) || i - j).map(([c]) => c);
+  for (let progress = true; progress;) {
+    progress = false;
+    for (const c of agreements) {
+      if (c.done) continue;
+      if (attempt(c)) {
         progress = true;
-        if (r === FAIL) fail(c, false);
-        // Keep the term the player wired rather than the inferred one.
-        else if (c.agree) U.replace(c.agree, c.expected);
+        infer();
       }
     }
   }
@@ -666,7 +785,7 @@ export function analyzeWorkspace(workspace) {
     try {
       a = analyzeFloor(core, floor);
     } catch (error) {
-      a = { name: floor.name, sockets: {}, outlets: {}, deps: {}, automation: {}, nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [error.message] };
+      a = { ...emptyResult(floor.name), errors: [error.message] };
     }
     if (!IDENT.test(floor.name ?? '')) a.errors.unshift(`"${floor.name}" is not a valid name`);
     else if (a.definition) {

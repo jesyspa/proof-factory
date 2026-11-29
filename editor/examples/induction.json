@@ -1,9 +1,9 @@
 {
- "version": 2,
+ "version": 3,
  "floors": [
   {
    "name": "add",
-   "nextId": 26,
+   "nextId": 23,
    "wires": [
     {
      "id": "w5",
@@ -39,14 +39,25 @@
      }
     },
     {
-     "id": "w16",
+     "id": "w11",
      "from": {
       "node": "f1",
       "port": "dock:d3"
      },
      "to": {
-      "node": "m12",
+      "node": "m10",
       "port": "scrutinee"
+     }
+    },
+    {
+     "id": "w15",
+     "from": {
+      "node": "f1",
+      "port": "dock:d2"
+     },
+     "to": {
+      "node": "a12",
+      "port": "result"
      }
     },
     {
@@ -56,58 +67,47 @@
       "port": "dock:d2"
      },
      "to": {
-      "node": "a13",
-      "port": "result"
+      "node": "s16",
+      "port": "arg:0"
      }
     },
     {
-     "id": "w19",
+     "id": "w18",
      "from": {
-      "node": "f1",
-      "port": "dock:d2"
+      "node": "a14",
+      "port": "dock:d13"
      },
      "to": {
-      "node": "s18",
-      "port": "arg:0"
+      "node": "s16",
+      "port": "arg:1"
      }
     },
     {
      "id": "w20",
      "from": {
-      "node": "a15",
-      "port": "dock:d14"
+      "node": "s16",
+      "port": "out"
      },
      "to": {
-      "node": "s18",
-      "port": "arg:1"
+      "node": "c19",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w21",
+     "from": {
+      "node": "c19",
+      "port": "out"
+     },
+     "to": {
+      "node": "a14",
+      "port": "result"
      }
     },
     {
      "id": "w22",
      "from": {
-      "node": "s18",
-      "port": "out"
-     },
-     "to": {
-      "node": "c21",
-      "port": "arg:0"
-     }
-    },
-    {
-     "id": "w23",
-     "from": {
-      "node": "c21",
-      "port": "out"
-     },
-     "to": {
-      "node": "a15",
-      "port": "result"
-     }
-    },
-    {
-     "id": "w24",
-     "from": {
-      "node": "m12",
+      "node": "m10",
       "port": "out"
      },
      "to": {
@@ -121,7 +121,7 @@
      "id": "f1",
      "kind": "floor",
      "x": 20,
-     "y": 40,
+     "y": 60,
      "w": 960,
      "h": 800,
      "docks": [
@@ -144,44 +144,43 @@
      "zone": "f1",
      "level": 1,
      "x": 60,
-     "y": 89,
+     "y": 119,
      "name": "Nat"
     },
     {
-     "id": "m12",
+     "id": "m10",
      "kind": "match",
      "zone": "f1",
      "level": 0,
      "x": 60,
      "y": 339,
-     "family": "Nat",
-     "w": 840,
+     "w": 860,
      "h": 420
     },
     {
-     "id": "a13",
+     "id": "a12",
      "kind": "arm",
-     "match": "m12",
+     "match": "m10",
      "ctor": "Nat.zero",
      "x": 80,
-     "y": 419,
+     "y": 409,
      "w": 240,
      "h": 220,
      "docks": [],
      "resultX": 120
     },
     {
-     "id": "a15",
+     "id": "a14",
      "kind": "arm",
-     "match": "m12",
+     "match": "m10",
      "ctor": "Nat.succ",
      "x": 340,
-     "y": 419,
+     "y": 409,
      "w": 520,
      "h": 280,
      "docks": [
       {
-       "id": "d14",
+       "id": "d13",
        "name": "k",
        "x": 120
       }
@@ -189,18 +188,18 @@
      "resultX": 120
     },
     {
-     "id": "s18",
+     "id": "s16",
      "kind": "self",
-     "zone": "a15",
+     "zone": "a14",
      "level": 0,
      "x": 420,
      "y": 489
     },
     {
-     "id": "c21",
+     "id": "c19",
      "kind": "const",
-     "zone": "a15",
-     "level": 0,
+     "zone": "a14",
+     "level": 1,
      "x": 440,
      "y": 579,
      "name": "Nat.succ"
@@ -209,7 +208,7 @@
   },
   {
    "name": "addZero",
-   "nextId": 56,
+   "nextId": 42,
    "wires": [
     {
      "id": "w4",
@@ -223,53 +222,97 @@
      }
     },
     {
-     "id": "w8",
+     "id": "w7",
      "from": {
-      "node": "c5",
+      "node": "c3",
       "port": "out"
      },
      "to": {
-      "node": "c6",
-      "port": "arg:0"
-     }
-    },
-    {
-     "id": "w9",
-     "from": {
-      "node": "f1",
-      "port": "dock:d2"
-     },
-     "to": {
-      "node": "c6",
-      "port": "arg:1"
+      "node": "l5",
+      "port": "type:d6"
      }
     },
     {
      "id": "w11",
      "from": {
-      "node": "c6",
+      "node": "c8",
       "port": "out"
      },
      "to": {
-      "node": "c7",
-      "port": "arg:1"
+      "node": "c9",
+      "port": "arg:0"
      }
     },
     {
      "id": "w12",
      "from": {
-      "node": "f1",
-      "port": "dock:d2"
+      "node": "l5",
+      "port": "dock:d6"
      },
      "to": {
-      "node": "c7",
-      "port": "arg:2"
+      "node": "c9",
+      "port": "arg:1"
      }
     },
     {
      "id": "w13",
      "from": {
-      "node": "c7",
+      "node": "c9",
+      "port": "out"
+     },
+     "to": {
+      "node": "c10",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w14",
+     "from": {
+      "node": "l5",
+      "port": "dock:d6"
+     },
+     "to": {
+      "node": "c10",
+      "port": "arg:2"
+     }
+    },
+    {
+     "id": "w15",
+     "from": {
+      "node": "c10",
+      "port": "out"
+     },
+     "to": {
+      "node": "l5",
+      "port": "result"
+     }
+    },
+    {
+     "id": "w17",
+     "from": {
+      "node": "l5",
+      "port": "out"
+     },
+     "to": {
+      "node": "b16",
+      "port": "fn"
+     }
+    },
+    {
+     "id": "w18",
+     "from": {
+      "node": "f1",
+      "port": "dock:d2"
+     },
+     "to": {
+      "node": "b16",
+      "port": "arg:0"
+     }
+    },
+    {
+     "id": "w19",
+     "from": {
+      "node": "b16",
       "port": "out"
      },
      "to": {
@@ -278,90 +321,101 @@
      }
     },
     {
-     "id": "w30",
+     "id": "w21",
      "from": {
       "node": "f1",
       "port": "dock:d2"
      },
      "to": {
-      "node": "m26",
+      "node": "m20",
       "port": "scrutinee"
      }
     },
     {
-     "id": "w31",
+     "id": "w25",
      "from": {
-      "node": "m26",
+      "node": "l5",
+      "port": "out"
+     },
+     "to": {
+      "node": "m20",
+      "port": "motive"
+     }
+    },
+    {
+     "id": "w26",
+     "from": {
+      "node": "m20",
       "port": "out"
      },
      "to": {
       "node": "f1",
+      "port": "result"
+     }
+    },
+    {
+     "id": "w29",
+     "from": {
+      "node": "c27",
+      "port": "out"
+     },
+     "to": {
+      "node": "c28",
+      "port": "arg:1"
+     }
+    },
+    {
+     "id": "w30",
+     "from": {
+      "node": "c28",
+      "port": "out"
+     },
+     "to": {
+      "node": "a22",
       "port": "result"
      }
     },
     {
      "id": "w34",
      "from": {
-      "node": "c32",
-      "port": "out"
+      "node": "a24",
+      "port": "dock:d23"
      },
      "to": {
-      "node": "c33",
-      "port": "arg:1"
-     }
-    },
-    {
-     "id": "w35",
-     "from": {
-      "node": "c33",
-      "port": "out"
-     },
-     "to": {
-      "node": "a27",
-      "port": "result"
-     }
-    },
-    {
-     "id": "w43",
-     "from": {
-      "node": "a29",
-      "port": "dock:d28"
-     },
-     "to": {
-      "node": "s42",
+      "node": "s33",
       "port": "arg:0"
      }
     },
     {
-     "id": "w47",
+     "id": "w36",
      "from": {
-      "node": "c40",
+      "node": "c31",
       "port": "out"
      },
      "to": {
-      "node": "c44",
+      "node": "c35",
       "port": "arg:4"
      }
     },
     {
-     "id": "w48",
+     "id": "w37",
      "from": {
-      "node": "s42",
+      "node": "s33",
       "port": "out"
      },
      "to": {
-      "node": "c44",
+      "node": "c35",
       "port": "arg:5"
      }
     },
     {
-     "id": "w49",
+     "id": "w38",
      "from": {
-      "node": "c44",
+      "node": "c35",
       "port": "out"
      },
      "to": {
-      "node": "a29",
+      "node": "a24",
       "port": "result"
      }
     }
@@ -371,9 +425,9 @@
      "id": "f1",
      "kind": "floor",
      "x": 20,
-     "y": 40,
+     "y": 60,
      "w": 960,
-     "h": 1000,
+     "h": 1220,
      "docks": [
       {
        "id": "d2",
@@ -389,71 +443,101 @@
      "zone": "f1",
      "level": 1,
      "x": 60,
-     "y": 89,
+     "y": 119,
      "name": "Nat"
     },
     {
-     "id": "c5",
-     "kind": "const",
+     "id": "l5",
+     "kind": "lambda",
      "zone": "f1",
      "level": 1,
-     "x": 60,
-     "y": 169,
+     "x": 540,
+     "y": 149,
+     "w": 380,
+     "h": 300,
+     "docks": [
+      {
+       "id": "d6",
+       "name": "j",
+       "x": 190
+      }
+     ],
+     "resultX": 110,
+     "blueprint": {
+      "abstract": {
+       "gap:d6": "j"
+      }
+     }
+    },
+    {
+     "id": "c8",
+     "kind": "const",
+     "zone": "l5",
+     "level": 2,
+     "x": 560,
+     "y": 219,
      "name": "Nat.zero"
     },
     {
-     "id": "c6",
+     "id": "c9",
      "kind": "const",
-     "zone": "f1",
-     "level": 1,
-     "x": 200,
-     "y": 169,
+     "zone": "l5",
+     "level": 2,
+     "x": 680,
+     "y": 219,
      "name": "add"
     },
     {
-     "id": "c7",
+     "id": "c10",
      "kind": "const",
-     "zone": "f1",
-     "level": 1,
-     "x": 160,
-     "y": 259,
+     "zone": "l5",
+     "level": 2,
+     "x": 640,
+     "y": 319,
      "name": "Eq"
     },
     {
-     "id": "m26",
+     "id": "b16",
+     "kind": "built",
+     "zone": "f1",
+     "level": 1,
+     "x": 526,
+     "y": 549
+    },
+    {
+     "id": "m20",
      "kind": "match",
      "zone": "f1",
      "level": 0,
      "x": 40,
-     "y": 479,
-     "family": "Nat",
-     "w": 920,
-     "h": 520
+     "y": 639,
+     "w": 900,
+     "h": 560
     },
     {
-     "id": "a27",
+     "id": "a22",
      "kind": "arm",
-     "match": "m26",
+     "match": "m20",
      "ctor": "Nat.zero",
      "x": 60,
-     "y": 559,
+     "y": 709,
      "w": 240,
      "h": 220,
      "docks": [],
      "resultX": 120
     },
     {
-     "id": "a29",
+     "id": "a24",
      "kind": "arm",
-     "match": "m26",
+     "match": "m20",
      "ctor": "Nat.succ",
      "x": 320,
-     "y": 559,
+     "y": 709,
      "w": 600,
-     "h": 360,
+     "h": 380,
      "docks": [
       {
-       "id": "d28",
+       "id": "d23",
        "name": "k",
        "x": 120
       }
@@ -461,30 +545,30 @@
      "resultX": 120
     },
     {
-     "id": "c32",
+     "id": "c27",
      "kind": "const",
-     "zone": "a27",
-     "level": 0,
+     "zone": "a22",
+     "level": 1,
      "x": 100,
-     "y": 619,
+     "y": 789,
      "name": "Nat.zero"
     },
     {
-     "id": "c33",
+     "id": "c28",
      "kind": "const",
-     "zone": "a27",
+     "zone": "a22",
      "level": 0,
      "x": 100,
-     "y": 699,
+     "y": 859,
      "name": "Eq.refl"
     },
     {
-     "id": "c40",
+     "id": "c31",
      "kind": "const",
-     "zone": "a29",
-     "level": 0,
-     "x": 600,
-     "y": 679,
+     "zone": "a24",
+     "level": 1,
+     "x": 640,
+     "y": 819,
      "name": "Nat.succ",
      "blueprint": {
       "abstract": {
@@ -493,20 +577,20 @@
      }
     },
     {
-     "id": "s42",
+     "id": "s33",
      "kind": "self",
-     "zone": "a29",
+     "zone": "a24",
      "level": 0,
-     "x": 793,
-     "y": 660
+     "x": 814,
+     "y": 821
     },
     {
-     "id": "c44",
+     "id": "c35",
      "kind": "const",
-     "zone": "a29",
+     "zone": "a24",
      "level": 0,
-     "x": 380,
-     "y": 819,
+     "x": 420,
+     "y": 979,
      "name": "congrArg"
     }
    ]
