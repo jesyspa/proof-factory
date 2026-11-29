@@ -213,7 +213,9 @@ function build() {
   const dock = selection.dock && scene.ports.get(`${node.id}|${port}`);
   const level = floorAnalysis().outlets[node.id]?.[port]?.level ?? view.focus;
   const [x, y] = dock ? [dock.x - scene.offset(level).x - 40, node.y + 80] : [box.x, box.y + box.h + 70];
-  selection = { node: model.build(floor(), node.id, port, x, y, level).id };
+  const b = model.build(floor(), node.id, port, x, y, level);
+  if (typeof b === 'string') return hint(b);
+  selection = { node: b.id };
   changed();
 }
 
