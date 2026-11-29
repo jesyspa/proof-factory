@@ -42,11 +42,17 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     if (level === view.focus - 1) return 'ghost';
     return 'hidden';
   };
+  // A level's locked statement machinery (its blocks, zones and wires, but
+  // not the floor with its docks and result) is drawn muted and takes no
+  // clicks, so the player's own blocks stand out.
+  let muted = false;
   function emit(layer, level, item, { raw = false } = {}) {
     const vis = visibility(level);
     if (vis === 'hidden') return;
-    items.push({ ...(raw ? item : shift(item, offset(level))), layer, level, vis });
+    items.push({ ...(raw ? item : shift(item, offset(level))), layer, level, vis, ...(muted ? { statement: true } : {}) });
   }
+  const mute = (on, f) => { const was = muted; muted = on; try { return f(); } finally { muted = was; } };
+  const statement = (n) => n.locked && n.kind !== 'floor';
 
   const pitch = M.lane ?? 12;
   // A port's centre on the lane grid.
@@ -688,11 +694,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
 
   const ordered = [...floor.nodes].sort((a, b) => depth(nodes, a) - depth(nodes, b));
   for (const n of ordered) {
-    if (n.kind === 'match') match(n);
+    if (n.kind === 'match') mute(statement(n), () => match(n));
     else if (n.kind === 'arm') continue;
-    else if (isZone(n)) zone(n);
+    else if (isZone(n)) mute(statement(n), () => zone(n));
   }
-  for (const n of ordered) if (!isZone(n) && n.kind !== 'match') block(placed.get(n.id));
+  for (const n of ordered) if (!isZone(n) && n.kind !== 'match') mute(statement(n), () => block(placed.get(n.id)));
   const routes = wires();
 
   // Every outlet's wires on a shown level form one net, routed as a tree:
@@ -702,6 +708,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function wires() {
     const nets = new Map();
     for (const w of floor.wires) {
+      // A statement wire from a dock to the floor's own type sockets only
+      // repeats the socket's label, and would cross the whole floor.
+      if (w.locked && w.from.node === w.to.node && nodes.get(w.to.node)?.kind === 'floor') continue;
       const srcKey = `${w.from.node}|${w.from.port}`;
       const a = ports.get(srcKey);
       const b = ports.get(`${w.to.node}|${w.to.port}`);
@@ -714,7 +723,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         continue;
       }
       const net = nets.get(srcKey) ?? nets.set(srcKey, { key: srcKey, kind, level, vis: visibility(level), src: { x: a.x, y: a.y }, from: w.from, targets: [] }).get(srcKey);
-      net.targets.push({ wire: w.id, b: { x: b.x, y: b.y, edge: b.edge }, to: w.to, kind, err: A.wireErrors[w.id] });
+      net.targets.push({ wire: w.id, b: { x: b.x, y: b.y, edge: b.edge }, to: w.to, kind, err: A.wireErrors[w.id], locked: !!w.locked });
     }
     const sigOf = (net) => JSON.stringify([net.level, net.vis, net.src, net.targets.map((t) => [t.wire, t.b])]);
     const list = [...nets.values()];
@@ -729,6 +738,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const r = routed.get(net.key);
       routes.set(net.key, { ...r, sig: net.sig, nodes: [net.from.node, ...net.targets.map((t) => t.to.node)] });
       const { level, kind } = net;
+      muted = net.targets.every((t) => t.locked);
       r.chains.forEach((c, i) => {
         if (![...r.ends.values()].includes(i)) emit(LAYER.wire, level, { type: 'wire', net: net.key, points: c.points, kind }, { raw: true });
       });
@@ -754,10 +764,13 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
           if (path.length) hit = path;
         }
         const selected = selection?.wire === t.wire;
-        emit(LAYER.wire, level, { type: 'wire', id: t.wire, net: net.key, points, hit, kind: t.kind, err: t.err, selected }, { raw: true });
-        if (t.err) emit(LAYER.fault, level, { type: 'wireFault', points, hit, selected }, { raw: true });
+        mute(t.locked, () => {
+          emit(LAYER.wire, level, { type: 'wire', id: t.wire, net: net.key, points, hit, kind: t.kind, err: t.err, selected }, { raw: true });
+          if (t.err) emit(LAYER.fault, level, { type: 'wireFault', points, hit, selected }, { raw: true });
+        });
       }
     }
+    muted = false;
     return routes;
   }
 

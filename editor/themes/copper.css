@@ -101,6 +101,7 @@ svg .drag { stroke:var(--note); stroke-width:1.5; stroke-dasharray:4 3; fill:non
 svg .auto { pointer-events:none }
 
 /* Layers: the layer below shows through; other layers fade when all are shown. */
+svg .statement { opacity:.4 }
 svg .ghost { opacity:.22 }
 svg .ghost * { pointer-events:none }
 svg .ghost.reach .pinhit { pointer-events:all }

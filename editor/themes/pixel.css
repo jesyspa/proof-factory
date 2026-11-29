@@ -158,6 +158,7 @@ svg .drag { stroke:var(--note); stroke-width:2; stroke-dasharray:4 4; fill:none;
 
 /* Levels: the level below shows through; other levels fade when all are shown.
    Labels on those levels are left out so they cannot cover the focused level's. */
+svg .statement { opacity:.4 }
 svg .ghost { opacity:.25 }
 svg .ghost * { pointer-events:none }
 svg .ghost.reach .port { pointer-events:auto }
