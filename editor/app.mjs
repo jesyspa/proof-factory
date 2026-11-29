@@ -106,6 +106,7 @@ const saveProgress = () => localStorage.setItem(PROGRESS_KEY, JSON.stringify(pro
 
 const floor = () => workspace.floors[current];
 const floorAnalysis = () => analysis?.floors[current];
+const topFloor = () => floorAnalysis()?.maxLevel ?? 1;
 const nodeById = (id) => floor()?.nodes.find((n) => n.id === id);
 
 // Commit completed edits, including automatic Match arms. Workspace snapshots
@@ -459,6 +460,7 @@ function setTheme(id, redraw = true) {
 }
 
 function render({ fitWidth = false, fitFloor = false } = {}) {
+  view.focus = Math.min(view.focus, topFloor());
   renderChrome();
   $('fit-floor').disabled = !floor();
   $('fit-zone').disabled = true;
@@ -567,11 +569,10 @@ function renderChrome() {
     $('level-intro').innerHTML = campaignHTML(levelData().intro);
     $('level-statement').innerHTML = leanHTML(`${levelData().kind} ${levelData().id} ${levelData().statement}`);
   }
-  const top = scene?.maxLevel ?? floorAnalysis()?.maxLevel ?? 1;
   const floorName = canvasFloorName(view.focus);
   $('level-name').textContent = floorName[0].toUpperCase() + floorName.slice(1);
   $('level-down').disabled = view.focus === 0;
-  $('level-up').disabled = view.focus > top;
+  $('level-up').disabled = view.focus >= topFloor();
   $('expand').setAttribute('aria-pressed', String(view.expanded));
   $('blueprint').setAttribute('aria-pressed', String(!!nodeById(selection?.node)?.blueprint));
   $('expand').textContent = view.expanded ? `One ${canvasLevel}` : `All ${canvasLevels}`;
