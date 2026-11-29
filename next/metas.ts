@@ -30,6 +30,12 @@ interface Meta {
   // applied to them (or to what was substituted for them) before anything else.
   params: readonly Var[];
   motive?: Motive;
+  // Set when the solution only renames this metavariable to another, n: by
+  // elimMVarDeps (n applied to variables) or by pruning (n itself, or a λ
+  // over the parameters applying n to those kept).
+  link?: Var;
+  // A postponed value: unification never assigns it; its task defines it.
+  opaque?: boolean;
 }
 
 // Replaces every occurrence of each target by its variable.
@@ -62,9 +68,9 @@ export class Metas {
     return this.#trail.length;
   }
 
-  fresh(ctx: readonly Var[], hint = '?', extra: { params?: readonly Var[]; motive?: Motive } = {}): Var {
+  fresh(ctx: readonly Var[], hint = '?', extra: { params?: readonly Var[]; motive?: Motive; opaque?: boolean } = {}): Var {
     const m = variable(hint);
-    this.#metas.set(m, { ctx, params: extra.params ?? [], motive: extra.motive });
+    this.#metas.set(m, { ctx, params: extra.params ?? [], motive: extra.motive, opaque: extra.opaque });
     return m;
   }
 
@@ -99,13 +105,36 @@ export class Metas {
       case 'app': {
         const fn = go(t.fn), args = t.args.map(go);
         if (fn === t.fn && args.every((a, i) => a === t.args[i])) return t;
-        if (fn.tag === 'lam' && fn !== t.fn) return go(this.#beta(fn, args));
+        // fn and args are instantiated already, and so is what β-reduction makes.
+        if (fn.tag === 'lam' && fn !== t.fn) return this.#beta(fn, args);
         return app(fn, ...args);
       }
       case 'self': return { ...t, args: t.args.map(go) };
       case 'match': return { ...t, scrutinee: go(t.scrutinee), indices: t.indices.map(go), motive: go(t.motive),
         arms: t.arms.map((a) => ({ ...a, body: go(a.body) })) };
       default: return t;
+    }
+  }
+
+  // Overrides that make m read as w in every term, including terms where
+  // elimMVarDeps or pruning replaced m by another metavariable: m's solution
+  // is then that metavariable applied to variables, and it reads as w
+  // abstracted over them.
+  overridesFor(m: Var, w: Term, into: Map<Var, Term>) {
+    into.set(m, w);
+    let value = w;
+    for (let meta = this.#metas.get(m); meta?.link && meta.solution;) {
+      let s: Term = meta.solution;
+      const ps: Var[] = [];
+      for (; s.tag === 'lam'; s = s.body) ps.push(s.v);
+      const [, args] = spine(s);
+      if (!args.every((a) => a.tag === 'var')) return;
+      // value is what this metavariable, applied to ps, reads as; the link
+      // applied to args must read the same.
+      const applied = this.#beta(value, ps);
+      value = (args as Var[]).reduceRight((b: Term, v) => rawLam(v, { tag: 'sort', level: 0 }, b), applied);
+      into.set(meta.link, value);
+      meta = this.#metas.get(meta.link);
     }
   }
 
@@ -144,7 +173,10 @@ export class Metas {
     this.#trail.push(m);
   }
   #rollback(mark: number) {
-    while (this.#trail.length > mark) this.#metas.get(this.#trail.pop()!)!.solution = undefined;
+    while (this.#trail.length > mark) {
+      const meta = this.#metas.get(this.#trail.pop()!)!;
+      meta.solution = meta.link = undefined;
+    }
   }
 
   // Takes the variables xs out of the context of every unsolved metavariable
@@ -164,9 +196,10 @@ export class Metas {
         if (xs.has(v) || (type && removed.some((r) => anyTerm(type, (y) => y === r)))) removed.push(v);
         else keep.push(v);
       }
-      const n = this.fresh(keep, x.hint, { params: [...removed, ...meta.params], motive: meta.motive });
+      const n = this.fresh(keep, x.hint, { params: [...removed, ...meta.params], motive: meta.motive, opaque: meta.opaque });
       // A refinement of the metavariable, not a guess: never taken back.
       meta.solution = app(n, ...removed);
+      meta.link = n;
       changed = true;
       return false;
     });
@@ -181,7 +214,7 @@ export class Metas {
       if (!this.isUnsolved(x)) return false;
       const meta = this.#metas.get(x)!;
       if (meta.ctx.some((v) => xs.has(v))) {
-        meta.solution = this.fresh(meta.ctx.filter((v) => !xs.has(v)), x.hint, { params: meta.params, motive: meta.motive });
+        meta.solution = meta.link = this.fresh(meta.ctx.filter((v) => !xs.has(v)), x.hint, { params: meta.params, motive: meta.motive, opaque: meta.opaque });
       }
       return false;
     });
@@ -235,6 +268,18 @@ export class Metas {
     return r;
   }
 
+  // Defines a postponed value's metavariable, wherever elimMVarDeps has
+  // moved it: it reads as its link applied to variables.
+  define(m: Var, value: Term): Outcome {
+    const [h, args] = spine(this.instantiate(m));
+    if (!this.isUnsolved(h)) return this.unify(m, value);
+    if (!args.every((x) => this.isLocal(x)) || new Set(args).size !== args.length) return STUCK;
+    const mark = this.#trail.length;
+    const r = this.#assignPattern(h as Var, args as Var[], value);
+    if (r === FAIL) this.#rollback(mark);
+    return r;
+  }
+
   // Last resort for a stuck `?n a… =?= t` whose t has no metavariables: take
   // ?n to be the constant function returning t. Lean approximates the same way.
   constantApproximation(a: Term, b: Term): boolean {
@@ -243,7 +288,7 @@ export class Metas {
       const t = this.instantiate(y);
       if (!this.isUnsolved(h) || !args.length || this.hasMeta(t)) continue;
       const meta = this.#metas.get(h)!;
-      if (meta.motive || meta.params.length !== args.length) continue;
+      if (meta.motive || meta.opaque || meta.params.length !== args.length) continue;
       const mark = this.#trail.length;
       const rename = new Map<Var, Term>();
       const fresh = meta.params.map((p) => {
@@ -322,6 +367,7 @@ export class Metas {
 
   #flex(h: Var, args: Term[], t: Term): Outcome {
     const meta = this.#metas.get(h)!;
+    if (meta.opaque) return STUCK;
     if (meta.motive) {
       const r = this.#motive(h, meta, args, t);
       if (r) return r;
@@ -351,7 +397,7 @@ export class Metas {
         if (bad.includes(true) && (meta.motive || kargs.length !== meta.params.length ||
           kargs.some((a, i) => bad[i] && a.tag !== 'var'))) { stuck = true; return; }
         const kept = meta.params.filter((_, i) => !bad[i]);
-        const fresh = this.fresh(meta.ctx.filter((v) => allowed.has(v)), k.hint, { params: kept });
+        const fresh = this.fresh(meta.ctx.filter((v) => allowed.has(v)), k.hint, { params: kept, opaque: meta.opaque });
         // Always applied, so β-reduced away; a domain that mentions k itself
         // would make k's solution cyclic, so it gives way to a placeholder.
         const domain = (v: Var): Term => {
@@ -359,6 +405,7 @@ export class Metas {
           return type && !this.#reaches(type, k as Var) ? type : { tag: 'sort', level: 0 };
         };
         this.#assign(k as Var, meta.params.reduceRight((b: Term, v) => rawLam(v, domain(v), b), app(fresh, ...kept)));
+        meta.link = fresh;
         return;
       }
       switch (x.tag) {
