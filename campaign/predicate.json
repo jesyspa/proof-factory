@@ -6,7 +6,7 @@
     {
       "id": "specialize",
       "title": "For all",
-      "intro": "`∀ x, P x` reads “for every x, P x”. A proof of it is a function: give it a value `a` and it proves `P a`. Values ride belts on level 1, which ▲ shows.",
+      "intro": "`∀ x, P x` reads “for every x, P x”. A proof of it is a function: give it a value `a` and it proves `P a`.\n\nValues ride belts on {canvasLevel:1}, which ▲ shows.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, P x) (a : α) : P a",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -27,7 +27,7 @@
     {
       "id": "generalize",
       "title": "Any value",
-      "intro": "A `∀` in the output asks for a function that works for any value. Give a blueprinted λ zone one input to stand for that value; the value and its sockets are on level 1.",
+      "intro": "A `∀` in the output asks for a function that works for any value. Give a blueprinted λ zone one input to stand for that value; the value and its sockets are on {canvasLevel:1}.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -68,7 +68,7 @@
     {
       "id": "witness",
       "title": "There exists",
-      "intro": "`∃ x, P x` reads “there is an `x` with `P x`”. `Exists.intro` takes a value on level 1 (the witness) and a proof that `P` holds for that value.",
+      "intro": "`∃ x, P x` reads “there is an `x` with `P x`”.\n\n`Exists.intro` takes a value on {canvasLevel:1} (the witness) and a proof that `P` holds for that value.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -85,7 +85,7 @@
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Exists.intro 2"],
       "solution": "Exists.intro a (And.intro hp hq)",
-      "outro": "Once you wire `a` on level 1, `Exists.intro` asks specifically for a proof of `P a ∧ Q a` about that witness."
+      "outro": "Once you wire `a` on {canvasLevel:1}, `Exists.intro` asks specifically for a proof of `P a ∧ Q a` about that witness."
     },
     {
       "id": "exists_use",
@@ -111,12 +111,12 @@
     {
       "id": "match_exists",
       "title": "Unpacking",
-      "intro": "Match can also unpack an `∃` proof. Its `Exists.intro` arm gets two inputs: the witness on level 1 and the proof about that witness on the floor.",
+      "intro": "Match can also unpack an `∃` proof. Its `Exists.intro` arm gets two inputs: the witness on {canvasLevel:1} and the proof about that witness on the floor.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match h with\n  | Exists.intro w k => Exists.intro w (And.left k)",
-      "outro": "In Lean, `match h with | Exists.intro w k => …` names the witness `w` and its proof `k` directly."
+      "outro": "In Lean, this Match names the witness `w` and its proof `k` directly:\n\n```lean\nmatch h with\n  | Exists.intro w k => …\n```"
     },
     {
       "id": "match_exists_build",
@@ -126,7 +126,7 @@
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (he : ∃ x, P x) (h : ∀ x, P x → Q) : Q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match he with\n  | Exists.intro w k => h w k",
-      "outro": "In `match he with | Exists.intro w k => h w k`, the floor input `h` is applied to the arm's witness `w` and proof `k`."
+      "outro": "In Lean the Match reads:\n\n```lean\nmatch he with\n  | Exists.intro w k => h w k\n```\n\nThe floor input `h` is applied to the arm's witness `w` and proof `k`."
     },
     {
       "id": "not_exists",
@@ -197,7 +197,7 @@
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.trans hab (Eq.symm hcb)",
-      "outro": "`Eq.trans hab (Eq.symm hcb)` chains `a = b` with `b = c`. The proofs in this chapter work for values of any type. Next you'll build specific numbers, write functions on them, and prove equations about those functions."
+      "outro": "`Eq.trans hab (Eq.symm hcb)` chains `a = b` with `b = c`.\n\nThe proofs in this chapter work for values of any type.\n\nNext you'll build specific numbers, write functions on them, and prove equations about those functions."
     }
   ]
 }

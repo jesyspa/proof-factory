@@ -1,7 +1,7 @@
 {
   "id": "Records",
   "title": "Records",
-  "intro": "A structure is a type whose values all hold the same named fields, like a record. This chapter declares two: `Point`, with coordinates `x` and `y`, and `Counter`, whose `step` field holds a function.",
+  "intro": "A structure is a type whose values all hold the same named fields, like a record.\n\nThis chapter declares two: `Point`, with coordinates `x` and `y`, and `Counter`, whose `step` field holds a function.",
   "types": [
     {
       "name": "Point",
@@ -88,7 +88,7 @@
       "id": "swap_x",
       "title": "Read after a swap",
       "kind": "theorem",
-      "intro": "`swap p` is a `Point.mk` whose first input is `p.y`, and a projection of a `Point.mk` computes to that field's input. So `(swap p).x` is `p.y` by computation: `Eq.refl`, wired to the output, proves it.",
+      "intro": "`swap p` is a `Point.mk` whose first input is `p.y`, and a projection of a `Point.mk` computes to that field's input.\n\nSo `(swap p).x` is `p.y` by computation: `Eq.refl`, wired to the output, proves it.",
       "statement": "(p : Point) : Point.x (swap p) = Point.y p",
       "allows": {
         "constants": [
@@ -122,7 +122,7 @@
         "lambda": false
       },
       "solution": "match p with\n  | Point.mk a b => Eq.refl _",
-      "outro": "There is also a shortcut: Lean treats every point as the `Point.mk` of its own fields, `Point.mk p.x p.y`, so here `Eq.refl` would work even without the Match. A Match on a structure is the way to get all its fields at once, as inputs."
+      "outro": "There is also a shortcut: Lean treats every point as the `Point.mk` of its own fields, `Point.mk p.x p.y`, so here `Eq.refl` would work even without the Match.\n\nA Match on a structure is the way to get all its fields at once, as inputs."
     },
     {
       "id": "run_twice",
@@ -142,7 +142,7 @@
         "lambda": false
       },
       "solution": "Counter.step c (Counter.step c (Counter.start c))",
-      "outro": "In Lean this is `c.step (c.step c.start)`: the projection gives the function, and the number after it is that function's input. Bundling a value with the functions that act on it is a common way to describe a thing in a functional program."
+      "outro": "In Lean this is:\n\n```lean\nc.step (c.step c.start)\n```\n\nThe projection gives the function, and the number after it is that function's input.\n\nBundling a value with the functions that act on it is a common way to describe a thing in a functional program."
     },
     {
       "id": "count_up",
@@ -184,7 +184,7 @@
         "lambda": false
       },
       "solution": "Eq.refl _",
-      "outro": "Structures bundle named fields: the constructor builds one, projections or a single Match take it apart, and facts about fields often follow by computation. With records and your own types, you can model the data of real programs."
+      "outro": "Structures bundle named fields: the constructor builds one, projections or a single Match take it apart, and facts about fields often follow by computation.\n\nWith records and your own types, you can model the data of real programs."
     }
   ]
 }

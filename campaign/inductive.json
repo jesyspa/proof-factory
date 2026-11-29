@@ -49,7 +49,7 @@
         "lambda": false
       },
       "solution": "match l with\n  | Light.red => Light.green\n  | Light.amber => Light.red\n  | Light.green => Light.amber",
-      "outro": "A Match on an enumeration has one arm per constructor, like a Match on `Bool`. In Lean the chapter declares `Light` with `inductive Light : Type where`, one line per constructor."
+      "outro": "A Match on an enumeration has one arm per constructor, like a Match on `Bool`.\n\nIn Lean the chapter declares `Light` with `inductive Light : Type where`, one line per constructor."
     },
     {
       "id": "next_cycle",
@@ -142,7 +142,7 @@
       "id": "tree_map",
       "title": "Map over a tree",
       "kind": "def",
-      "intro": "Apply `f` to every value in a tree and keep its shape. Build applies `f` to a node's value, and Self maps each subtree. Match on `t`, and give each Self the type `α` by dragging from it on the step at the top of the floor.",
+      "intro": "Apply `f` to every value in a tree and keep its shape. Build applies `f` to a node's value, and Self maps each subtree.\n\nMatch on `t`, and give each Self the type `α` by dragging from it on the step at the top of the floor.",
       "statement": "(α β : Type) (f : α → β) (t : Tree α) : Tree β",
       "allows": {
         "constants": [
@@ -162,7 +162,7 @@
       "id": "mirror_mirror",
       "title": "Mirror twice",
       "kind": "theorem",
-      "intro": "Mirroring a tree twice gives the tree back. At a node, go through the middle tree `Tree.node left value (mirror α (mirror α right))`: `congrArg` fixes one subtree at a time, with a function that blueprints `Tree.node` around the subtree it changes, and `Eq.trans` chains the two steps. Match on `t` from the step at the top of the floor; the node arm's `left` and `right`, the Self calls on them and the functions for `congrArg` sit one level up, because the statement's types mention them: press ▲ to build them there.",
+      "intro": "Mirroring a tree twice gives the tree back. At a node, go through the middle tree `Tree.node left value (mirror α (mirror α right))`: `congrArg` fixes one subtree at a time, with a function that blueprints `Tree.node` around the subtree it changes, and `Eq.trans` chains the two steps.\n\nMatch on `t` from the step at the top of the floor; the node arm's `left` and `right`, the Self calls on them and the functions for `congrArg` sit one level up, because the statement's types mention them: press ▲ to build them there.",
       "statement": "(α : Type) (t : Tree α) : mirror α (mirror α t) = t",
       "allows": {
         "constants": [
@@ -200,7 +200,7 @@
         "lambda": false
       },
       "solution": "Even.step _ (Even.step _ Even.zero)",
-      "outro": "A proof of `Even n` is a chain of steps down to zero, just as a number is a chain of `Nat.succ`. Types like `Even` are called inductive predicates."
+      "outro": "A proof of `Even n` is a chain of steps down to zero, just as a number is a chain of `Nat.succ`.\n\nTypes like `Even` are called inductive predicates."
     },
     {
       "id": "double",
@@ -271,7 +271,7 @@
         "lambda": true
       },
       "solution": "match h with\n  | Even.zero => Exists.intro Nat.zero (Eq.refl _)\n  | Even.step m h' =>\n    Exists.elim (even_half m h') (fun k hk => Exists.intro (Nat.succ k) (congrArg (fun x => Nat.succ (Nat.succ x)) hk))",
-      "outro": "A Match on a proof of `Even n` also learns what `n` is in each arm: zero, or two more than `m`. Self on the smaller proof is induction on how `n` was shown even. With your own types, the same few tools reach any data a program needs."
+      "outro": "A Match on a proof of `Even n` also learns what `n` is in each arm: zero, or two more than `m`. Self on the smaller proof is induction on how `n` was shown even.\n\nWith your own types, the same few tools reach any data a program needs."
     }
   ]
 }
