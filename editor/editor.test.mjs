@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { analyzeWorkspace } from './analyze.mjs';
-import { syncArms, upgrade } from './model.mjs';
+import { fuzz } from './fuzz.mjs';
+import { parentZone, syncArms, upgrade } from './model.mjs';
 import { buildScene } from './scene.mjs';
 import { themes } from './themes/index.mjs';
 import { drawScene } from './themes/svg.mjs';
@@ -370,4 +371,38 @@ test('zones and Matches grow to hold opened blocks in every theme', () => {
       assert.ok(r.h >= host.h && r.w >= host.w, `${theme.id}: ${host.id} is not drawn smaller than the player made it`);
     }
   }
+});
+
+test('loading a damaged workspace repairs zone cycles, lost zones and dangling wires', () => {
+  const ws = example();
+  const floor = ws.floors[1];
+  const lambda = kind(floor, 'lambda');
+  const inner = floor.nodes.find((n) => n.zone === lambda.id);
+  const match = kind(floor, 'match');
+  inner.zone = inner.id;
+  match.zone = arm(floor, 'Nat.succ').id;
+  floor.nodes.find((n) => n.kind === 'const').zone = 'gone';
+  floor.wires.push({ id: 'dangling', from: { node: 'gone', port: 'out' }, to: { node: match.id, port: 'motive' } });
+  delete lambda.docks;
+  const upgraded = upgrade(ws);
+  const f = upgraded.floors[1];
+  const nodes = new Map(f.nodes.map((n) => [n.id, n]));
+  for (const n of f.nodes) {
+    const seen = new Set();
+    for (let z = parentZone(nodes, n); z != null; z = parentZone(nodes, nodes.get(z))) {
+      assert.ok(!seen.has(z) && nodes.has(z), n.id);
+      seen.add(z);
+    }
+  }
+  assert.ok(!f.wires.some((w) => w.id === 'dangling'));
+  // The layout terminates on the repaired floor.
+  const analysis = analyzeWorkspace(upgraded).floors[1];
+  for (const theme of themes) drawScene(buildScene(f, analysis, { focus: 0, expanded: true, scale: 1, open: new Set() }, null, theme.metrics), theme);
+  // A sound floor is left as it was.
+  assert.deepEqual(upgrade(example()), example());
+});
+
+test('random edit sequences keep the model consistent and floors that check pass Lean', () => {
+  const problems = fuzz({ runs: 80, steps: 25, seed: 11 });
+  assert.deepEqual(problems.map((p) => `${p.where}: ${p.message}`), []);
 });
