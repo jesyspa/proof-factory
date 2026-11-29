@@ -110,9 +110,9 @@ try {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.getByRole('button', { name: 'Stay here' }).click();
   const chapterPrompt = page.locator('#chapter-feedback');
-  assert.match(await chapterPrompt.getByRole('heading').textContent(), /^Hall feedback: /);
+  assert.match(await chapterPrompt.getByRole('heading').textContent(), /^Shift feedback: /);
   await chapterPrompt.getByRole('radio', { name: 'About right' }).check();
-  await chapterPrompt.getByRole('textbox').fill('The hall went well.');
+  await chapterPrompt.getByRole('textbox').fill('The shift went well.');
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/chapter-feedback-dark.png` });
   const chapterFeedback = posted('feedback');
   await chapterPrompt.getByRole('button', { name: 'Send feedback' }).click();
@@ -152,7 +152,7 @@ try {
   const records = (await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
   assert.deepEqual(records.map((record) => record.type), ['floor-error', 'solved', 'level-attempt', 'feedback', 'runtime-error', 'feedback']);
   assert.equal(records[3].rating, 'about-right');
-  assert.equal(records[3].text, 'The hall went well.');
+  assert.equal(records[3].text, 'The shift went well.');
   const saved = records.at(-1);
   assert.equal(saved.text, 'This wire was easy to find.');
   assert.deepEqual(await readFile(join(dataDir, saved.screenshotFile)), Buffer.from(annotated.split(',')[1], 'base64'));
@@ -315,8 +315,8 @@ try {
   }, [`${predicate.chapter.id}/witness_both`, witnessFloor]);
   await page.reload();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  const required = page.locator('#problems li', { hasText: 'this level requires a wire' });
-  assert.match(await required.textContent(), /Exists\.intro.*this level requires a wire.*from a on level 1/);
+  const required = page.locator('#problems li', { hasText: /this (level|job) requires a wire/ });
+  assert.match(await required.textContent(), /Exists\.intro.*this (?:level|job) requires a wire.*from a on (?:level|floor) 1/);
   assert.equal(await required.getByRole('button', { name: 'a', exact: true }).count(), 1);
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/required-wire.png` });
 } finally {

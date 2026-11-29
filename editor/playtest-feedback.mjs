@@ -170,7 +170,7 @@ export function installChapterFeedback(send) {
     after = next;
     form.reset();
     status.textContent = '';
-    dialog.querySelector('h2').textContent = `Hall feedback: ${title}`;
+    dialog.querySelector('h2').textContent = `Shift feedback: ${title}`;
     dialog.showModal();
   };
 }
