@@ -185,3 +185,17 @@ test("a level's noInfer inputs need a wire, which the checker would otherwise fi
   assert.deepEqual(unwire(predicate, 'specialize', 'built', 'arg:0').slice(0, 2), [false, true]);
   assert.deepEqual(unwire(predicate, 'witness', 'Exists.intro', 'arg:2').slice(0, 2), [false, true]);
 });
+
+test('Build adds no block inside a statement zone', () => {
+  const cases = chapters.flatMap((chapter) => chapter.chapter.levels.map((_, i) => chapter.workspace(i).floors.at(-1)))
+    .flatMap((floor) => floor.nodes.filter((n) => n.locked && n.kind === 'pi').map((zone) => [floor, zone]));
+  assert.ok(cases.length);
+  for (const [floor, zone] of cases) {
+    const inner = floor.nodes.find((n) => n.zone === zone.id);
+    for (const [node, port] of [[zone.id, `dock:${zone.docks[0].id}`], ...inner ? [[inner.id, 'out']] : []]) {
+      const count = floor.nodes.length;
+      assert.equal(model.build(floor, node, port, 0, 0, 1), 'The statement is fixed');
+      assert.equal(floor.nodes.length, count);
+    }
+  }
+});

@@ -353,9 +353,14 @@ export function toggleAbstract(floor, id, port) {
 }
 
 // Build is application: a Build block takes the function on (nodeId, port).
+// Returns the Build block, or a reason when the edit is refused: a level's
+// statement zones take no new blocks, as zoneAt keeps placed blocks out of them.
 export function build(floor, nodeId, port, x, y, level) {
   const node = floor.nodes.find((n) => n.id === nodeId);
+  if (!node) return 'No such block';
   const zone = port.startsWith('dock:') ? node.id : node.zone;
+  const z = floor.nodes.find((n) => n.id === zone);
+  if (z?.locked && z.kind !== 'floor') return 'The statement is fixed';
   const b = { id: fresh(floor, 'b'), kind: 'built', zone, level, x: Math.round(x), y: Math.round(y) };
   floor.nodes.push(b);
   addWire(floor, { node: nodeId, port }, { node: b.id, port: 'fn' });
