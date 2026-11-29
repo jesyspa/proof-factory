@@ -1,6 +1,6 @@
 // Unification with holes, as Lean infers implicit arguments. Holes are
 // variables with no binder; a solution may mention any local variable.
-import { anyTerm, app, instantiate, lam, occurs, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, instantiate, lam, spine, substitute, variable } from './terms.mjs';
 
 export const OK = 'ok';
 export const FAIL = 'fail';
@@ -243,11 +243,12 @@ export class Unifier {
           const domain = this.#unify(a.domain, b.domain);
           if (domain === FAIL) return FAIL;
           // Open both bodies with the binder of a side whose body has holes, so
-          // that solutions mention a variable that is bound there.
+          // that solutions mention a variable that is bound there. If both
+          // sides have holes, either may later need its own binder.
           const holesA = this.hasHole(a.body), holesB = this.hasHole(b.body);
-          if (holesA && holesB && a.v !== b.v && (occurs(a.v, a.body) || occurs(b.v, b.body))) return STUCK;
+          if (holesA && holesB && a.v !== b.v) return STUCK;
           const [v, type] = holesB ? [b.v, b.domain] : [a.v, a.domain];
-          const open = (t) => (t.v === v ? t.body : instantiate(t, v));
+          const open = (t) => (t.v === v ? t.body : instantiate({ ...t, body: this.zonk(t.body) }, v));
           const typeOf = this.typeOf;
           this.typeOf = (x) => (x === v ? type : typeOf(x));
           try {
