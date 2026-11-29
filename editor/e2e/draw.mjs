@@ -136,6 +136,8 @@ async function toggleBlueprint(id) {
 async function blueprintZone(x, y, docks, [dw, dh] = [0, 0]) {
   const zone = await place('lambda', x, y);
   if (dw || dh) await resize(zone, dw, dh);
+  await page.locator(`[data-dock="${zone}|${(await nodeOf(zone)).docks[0].id}"]`).click();
+  await page.keyboard.press('Delete');
   const ids = [];
   for (const name of docks) ids.push(await addDock(zone, name));
   const abs = await toggleBlueprint(zone);

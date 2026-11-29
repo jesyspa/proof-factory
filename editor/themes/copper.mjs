@@ -90,7 +90,9 @@ const drawers = {
     }
     if (it.title) s += text(r.x + 12, r.y + 19, it.title, { class: 'boardname' });
     for (const [x0, x1] of it.gaps ?? []) s += rect({ x: x0, y: outer.y - 2, w: x1 - x0, h: metrics.outer.top + 4 }, { class: 'slotcut' });
-    if (it.resizable) s += `<path class="resize" data-resize="${esc(it.id)}" d="M${r.x + r.w - 2} ${r.y + r.h - 14} V${r.y + r.h - 2} H${r.x + r.w - 14} Z"/>`;
+    const grip = outer ?? r;
+    const gx = grip.x + grip.w, gy = grip.y + grip.h - (outer ? 12 : 0);
+    if (it.resizable) s += `<path class="resize" data-resize="${esc(it.id)}" d="M${gx - 2} ${gy - 14} V${gy - 2} H${gx - 14} Z"/>`;
     return `<g${attr({ 'data-node': it.id })}>${s}</g>`;
   },
   block(it) {

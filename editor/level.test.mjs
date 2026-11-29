@@ -203,6 +203,23 @@ test('wiring a Match scrutinee before its output keeps the docks on their level'
   }
 });
 
+test('a saved partial Build can feed its residual function into another Build', () => {
+  const i = predicate.index.get('specialize_imp');
+  const workspace = predicate.workspace(i);
+  const floor = workspace.floors.at(-1);
+  const root = model.rootOf(floor);
+  const dock = (name) => `dock:${root.docks.find((d) => d.name === name).id}`;
+  const first = model.build(floor, root.id, dock('h'), root.x + 100, root.y + 200, 0);
+  const second = model.build(floor, first.id, 'out', root.x + 100, root.y + 350, 0);
+  assert.ok(model.setBuildArity(floor, first, 1, 2));
+  model.addWire(floor, { node: root.id, port: dock('a') }, { node: first.id, port: 'arg:0' });
+  model.addWire(floor, { node: root.id, port: dock('hp') }, { node: second.id, port: 'arg:0' });
+  model.addWire(floor, { node: second.id, port: 'out' }, { node: root.id, port: 'result' });
+  const analysis = analyzeWorkspace(model.upgrade(JSON.parse(JSON.stringify(workspace))));
+  assert.equal(analysis.floors.at(-1).outlets[first.id].out.label, 'P a → Q a');
+  assert.ok(predicate.solved(i, analysis));
+});
+
 test('Blueprint on a block abstracts only the inputs the player supplies', () => {
   const chapter = predicate;
   const workspace = chapter.workspace(chapter.index.get('exists_weaken'));

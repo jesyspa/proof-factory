@@ -97,6 +97,12 @@ export function drawScene(scene, theme) {
 // Drawers every theme shares, styled in editor.css: a ring around the socket
 // a problem points at, and the outline of the zone a block will land in.
 const shared = {
+  machineControls({ id, rect: { x, y, w, h }, controls }) {
+    const body = controls.map((c) => c.action
+      ? `<button${attr({ 'data-machine': id, 'data-action': c.action, 'aria-label': c.label, 'aria-pressed': c.pressed, 'aria-disabled': c.disabled ? 'true' : undefined })}>${esc(c.text ?? c.label)}</button>`
+      : `<span class="arity">${esc(c.text)}</span>`).join('');
+    return `<foreignObject${attr({ x, y, width: w, height: h })}><div xmlns="http://www.w3.org/1999/xhtml" class="machine-controls">${body}</div></foreignObject>`;
+  },
   armStage(it) {
     const r = it.rect, y = r.y + r.h / 2;
     return stageLink({ level: it.target }, r,

@@ -86,7 +86,7 @@ function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => und
 
 const emptyResult = (name) => ({
   name, sockets: {}, outlets: {}, deps: {}, automation: {}, roles: {}, matches: {}, levels: {}, maxLevel: 1,
-  nodeErrors: {}, nodeAdvice: new Set(), wireErrors: {}, scrutineeErrorWires: new Set(), wireKinds: {}, wireLevels: {}, errors: [], missing: [],
+  nodeErrors: {}, nodeAdvice: new Set(), wireErrors: {}, scrutineeErrorWires: new Set(), wireKinds: {}, wireLevels: {}, errors: [], missing: [], applications: {},
 });
 
 // What a problem calls a block: its constant's name, or what it is.
@@ -475,7 +475,11 @@ function analyzeFloor(core, floor) {
         const f = input(node.id, 'fn', spec);
         spec.label = f.type;
         const fnType = whnf(zonk(f.type));
-        const r = fnType.tag === 'pi' && !U.isHole(f.term) ? applySockets(node, fnType, argPorts(arity(fnType))) : { args: [], type: hole() };
+        if (fnType.tag !== 'pi' || U.isHole(f.term)) return { term: f.term, type: hole() };
+        const total = arity(fnType);
+        const count = Number.isInteger(node.applyCount) ? Math.max(1, Math.min(node.applyCount, total)) : total;
+        const r = applySockets(node, fnType, argPorts(count));
+        result.applications[node.id] = { count, total };
         return { term: app(f.term, ...r.args), type: r.type };
       }
       case 'match': return matchValue(node);

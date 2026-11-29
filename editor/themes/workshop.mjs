@@ -70,7 +70,8 @@ const drawers = {
     }
     s += text(r.x + 8, r.y + 15, it.title, { class: 'zonetitle' });
     for (const [x0, x1] of it.gaps ?? []) s += rect({ x: x0, y: outer.y - 1, w: x1 - x0, h: metrics.outer.top + 2 }, { class: 'wallgap' });
-    if (it.resizable) s += rect({ x: r.x + r.w - 10, y: r.y + r.h - 10, w: 10, h: 10 }, { class: 'resize', 'data-resize': it.id });
+    const grip = outer ?? r;
+    if (it.resizable) s += rect({ x: grip.x + grip.w - 10, y: grip.y + grip.h - (outer ? 22 : 10), w: 10, h: 10 }, { class: 'resize', 'data-resize': it.id });
     return `<g${attr({ 'data-node': it.id })}>${s}</g>`;
   },
   block(it) {

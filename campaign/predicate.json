@@ -27,7 +27,7 @@
     {
       "id": "generalize",
       "title": "Any value",
-      "intro": "A `∀` in the output asks for a function that works for any value. Give a blueprinted λ zone one input to stand for that value; the value and its sockets are on {canvasLevel:1}.",
+      "intro": "A `∀` in the output asks for a function that works for any value. The blueprinted λ zone’s input stands for that value; the value and its sockets are on {canvasLevel:1}.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },

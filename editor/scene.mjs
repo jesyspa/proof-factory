@@ -13,7 +13,7 @@
 // keeps every net whose ends have not moved as it was, so dragging a block
 // reroutes only its own wires; options.dragging names the block being
 // dragged, which gives way to the others (see spread).
-import { SIZES, abstracted, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
+import { SIZES, abstracted, canSetBuildArity, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
 import { routeNets } from './route.mjs';
 
 // The margin the board keeps around the floor's walls.
@@ -227,14 +227,18 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const recs = A.sockets[n.id] ?? {};
     const ports = Object.keys(recs).filter((p) => shown(n.id, p, roomy) && !(n.kind === 'built' && p === 'fn')).sort(portOrder);
     const out = A.outlets[n.id]?.out;
-    const { widths: reservedWidths, outW } = reserve(n.id, ports, roomy, full ? out?.label ?? '' : '', full);
-    const outLabel = full ? cut(out?.label ?? '', outW) : '';
+    const application = A.applications?.[n.id];
+    const adjustable = !n.locked && application?.total > 1;
+    const showOut = full || application?.count < application?.total;
+    const { widths: reservedWidths, outW } = reserve(n.id, ports, roomy, showOut ? out?.label ?? '' : '', full);
+    const outLabel = showOut ? cut(out?.label ?? '', outW) : '';
     const deps = roomy ? A.deps[n.id] ?? {} : {};
     const lanes = Object.keys(deps).sort((a, b) => (a === 'out') - (b === 'out') || portOrder(a, b));
     const label = { const: n.name, sort: ['Prop', 'Type', 'Type 1'][n.sort], arrow: '→', self: 'Self', built: '' }[n.kind] ?? n.kind;
     const labelW = label ? M.textW(label, M.block.labelSize) + 28 : 0;
     const probe = row(ports, reservedWidths, 0, 0);
-    const w = Math.ceil(Math.max(labelW + (deps.out ? outW + 12 : 0), probe.total, outW + 30, M.block.minW) / pitch) * pitch;
+    const faceW = labelW + (deps.out ? outW + 12 : 0) + (adjustable ? 120 : 0);
+    const w = Math.ceil(Math.max(faceW, probe.total, outW + 30, M.block.minW) / pitch) * pitch;
     // Zoomed in with a dependent result type, the outlet moves right of the label.
     const outX = deps.out ? Math.floor((x + w - outW / 2 - 8) / pitch) * pitch : lane(x + w / 2);
     const h = lanes.length ? M.block.openH + lanes.length * M.block.lane : M.block.h;
@@ -249,7 +253,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     }
     const outY = bp ? bp.box.y + bp.box.h : n.y + h;
     const bpX = bp ? bpOutletX(bp.box, outX) : outX;
-    return { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp, box: bp?.box ?? r };
+    return { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp, adjustable, box: bp?.box ?? r };
   }
 
   const layouts = new Map();
@@ -333,7 +337,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const fitted = new Map();
   const fitSizes = new Map();
   const armTitleH = (n) => n.kind === 'arm' && n.docks.length ? 20 : 0;
-  const headerOf = (n) => M.zone.header + armTitleH(n);
+  const controlsOn = (n) => n.kind === 'lambda' && !n.locked && (options.lambdaControls?.input || options.lambdaControls?.blueprint);
+  const dockInset = (n) => armTitleH(n) + (controlsOn(n) ? 26 : 0);
+  const headerOf = (n) => M.zone.header + dockInset(n);
   const walled = (n) => (n.kind === 'lambda' && n.blueprint) || n.kind === 'pi';
   const outerOf = (r) => ({ x: r.x - M.outer.side, y: r.y - M.outer.top, w: r.w + 2 * M.outer.side, h: r.h + M.outer.top + M.outer.bottom });
   const rectOf = (n) => ({ x: n.x, y: n.y, ...(fitted.get(n.id) ?? { w: n.w, h: n.h }) });
@@ -354,21 +360,39 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     (childrenOf.get(z) ?? childrenOf.set(z, []).get(z)).push(n);
   }
   const armsOf = (id) => childrenOf.get(id) ?? [];
-  function packArms(m) {
-    function slide(n, dx) {
-      n.x += dx;
-      if (placed.has(n.id)) {
-        const p = placed.get(n.id);
-        if (p !== n) p.x += dx;
-        layouts.set(n.id, blockLayout(p));
-      }
-      for (const c of childrenOf.get(n.id) ?? []) slide(c, dx);
+  function slide(n, dx) {
+    n.x += dx;
+    if (placed.has(n.id)) {
+      const p = placed.get(n.id);
+      if (p !== n) p.x += dx;
+      layouts.set(n.id, blockLayout(p));
     }
+    for (const c of childrenOf.get(n.id) ?? []) slide(c, dx);
+  }
+  const sortedArms = (m) => [...armsOf(m.id)].sort((a, b) => a.x - b.x);
+  function packArms(m) {
     let edge = m.x;
-    for (const a of [...armsOf(m.id)].sort((a, b) => a.x - b.x)) {
+    for (const a of sortedArms(m)) {
       const dx = Math.ceil((edge + SIZES.arm.gap - a.x) / pitch) * pitch;
       if (dx > 0) slide(a, dx);
       edge = a.x + fitted.get(a.id).w;
+    }
+  }
+  // Arm sizes are minima; share spare width and align the results above the collector.
+  function stretchArms(m) {
+    const arms = sortedArms(m);
+    if (!arms.length) return;
+    const last = arms.at(-1);
+    const { w, h } = fitted.get(m.id);
+    const slack = Math.max(0, m.x + w - M.zone.pad - last.x - fitted.get(last.id).w);
+    const bottom = m.y + h - M.match.bottom - M.zone.pad - M.port.h;
+    let dx = 0;
+    for (const [i, a] of arms.entries()) {
+      if (dx) slide(a, dx);
+      const next = i === arms.length - 1 ? slack : Math.floor(slack * (i + 1) / arms.length / pitch) * pitch;
+      const size = fitted.get(a.id);
+      fitted.set(a.id, { w: size.w + next - dx, h: Math.max(size.h, bottom - a.y) });
+      dx = next;
     }
   }
   function armDocks(z, level) {
@@ -585,6 +609,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const base = baseSize(z), held = options.heldSizes?.get(z.id);
       fitted.set(z.id, fitContents(z, held ? { w: Math.max(base.w, held.w), h: Math.max(base.h, held.h) } : base));
       if (!z.locked && !compactMatch(z)) fitSizes.set(z.id, workSize(z));
+      if (z.kind === 'match') stretchArms(z);
     }
     spread(null);
   }
@@ -681,7 +706,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const H = headerOf(n);
     for (const { d, out, level: dl, nw, tw, w, x = d.x } of docks) {
       const cx = lane(r.x + x);
-      const cy = r.y + armTitleH(n) + M.zone.header / 2 + 6;
+      const cy = r.y + dockInset(n) + M.zone.header / 2 + 6;
       const fullType = out.label || '?';
       const typeLabel = cut(fullType, tw);
       const dr = { x: cx - w / 2, y: cy - M.dock.h / 2, w, h: M.dock.h };
@@ -741,6 +766,12 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     if (n.kind !== 'arm') {
       frames(n, level, { type: 'zone', id: n.id, role, rect: r, outer, header: H, bottom: M.zone.bottom, title, gaps,
         selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: !compact }, stagesAt);
+    }
+    if (controlsOn(n) && visibility(level) === 'vivid') {
+      const controls = [];
+      if (options.lambdaControls.input) controls.push({ action: 'add-input', label: 'Add input' });
+      if (options.lambdaControls.blueprint) controls.push({ action: 'blueprint', label: 'Blueprint', pressed: String(!!n.blueprint) });
+      emit(LAYER.mark, level, { type: 'machineControls', id: n.id, rect: { x: r.x + 8, y: r.y + 10, w: 155, h: 22 }, controls });
     }
     const rx = lane(r.x + resultX);
     const ry = r.y + r.h - M.zone.result;
@@ -831,9 +862,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function block(n) {
     const L = levelOf(n.id);
     const role = A.roles[n.id] ?? 'const';
-    const { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp } = layouts.get(n.id);
+    const { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp, adjustable } = layouts.get(n.id);
     boxes.set(n.id, bp?.box ?? r);
-    const labelX = lanes.length ? r.x + labelW / 2 : r.x + w / 2;
+    const labelX = lanes.length || adjustable ? r.x + labelW / 2 : r.x + w / 2;
     emit(LAYER.block, L, {
       type: 'block', id: n.id, role, rect: r, label, labelX, labelY: lanes.length ? n.y + h - 10 : n.y + h / 2 + 5,
       selected: isSelected(n.id), bp,
@@ -841,6 +872,14 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     for (const p of ports) if (shown(n.id, p, full)) {
       const label = cut(labelFor(recs[p], full), widths.get(p));
       socket(n.id, p, xs.get(p), n.y, recs[p], L, { label, w: label ? widths.get(p) : nubW });
+    }
+    if (adjustable && visibility(L) === 'vivid') {
+      const { count, total } = A.applications[n.id];
+      emit(LAYER.mark, L, { type: 'machineControls', id: n.id, rect: { x: r.x + w - 84, y: r.y + h - 30, w: 78, h: 22 }, controls: [
+        { action: 'apply-less', label: 'Apply one fewer input', text: '−', disabled: !canSetBuildArity(floor, n, count - 1, total) },
+        { text: `${count}/${total}` },
+        { action: 'apply-more', label: 'Apply one more input', text: '+', disabled: !canSetBuildArity(floor, n, count + 1, total) },
+      ] });
     }
     // Build's function plugs into a slot on its left side.
     if (n.kind === 'built') socket(n.id, 'fn', (bp?.box ?? r).x, n.y + h / 2, recs.fn, L, { label: '', w: M.block.slot, edge: 'left' });

@@ -153,8 +153,10 @@ const drawers = {
     }
     for (const [x0, x1] of it.gaps ?? []) s += R({ x: x0, y: outer.y, w: x1 - x0, h: metrics.outer.top }, 'wallgap deco');
     if (it.resizable) {
-      s += rect({ x: r.x + r.w - 12, y: r.y + r.h - 12, w: 12, h: 12 }, { class: 'resize', 'data-resize': it.id });
-      s += sprite('grip', r.x + r.w - 11 * U / 2 - U, r.y + r.h - 6 * U, 'grip deco', '#', U);
+      const grip = outer ? box(outer) : r;
+      const x = grip.x + grip.w, y = grip.y + grip.h - (outer ? 12 : 0);
+      s += rect({ x: x - 12, y: y - 12, w: 12, h: 12 }, { class: 'resize', 'data-resize': it.id });
+      s += sprite('grip', x - 11 * U / 2 - U, y - 6 * U, 'grip deco', '#', U);
     }
     return `<g${attr({ 'data-node': it.id })}>${s}</g>`;
   },
