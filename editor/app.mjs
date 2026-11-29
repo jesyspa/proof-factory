@@ -647,6 +647,25 @@ function wirePort(t) {
   return out || into ? { out, into } : null;
 }
 
+// Ports take a press or a drop well beyond their drawn shape: the nearest
+// port of the wanted kind ('in' or 'out') within PORT_REACH screen pixels.
+const PORT_REACH = 20;
+function portNear(e, want) {
+  const direct = wirePort(document.elementFromPoint(e.clientX, e.clientY));
+  if (direct && (!want || direct[want === 'in' ? 'into' : 'out'])) return direct;
+  if (!scene) return null;
+  const p = point(e), h = theme.metrics.port.h;
+  let best = null, bestD = [PORT_REACH / view.scale, Infinity];
+  for (const it of scene.items) {
+    if ((it.type !== 'socket' && it.type !== 'outlet') || !it.key || it.statement) continue;
+    if (want && (it.type === 'socket') !== (want === 'in')) continue;
+    const [hw, hh] = it.edge ? [h / 2, it.w / 2] : [it.w / 2, h / 2];
+    const d = [Math.hypot(Math.max(0, Math.abs(p.x - it.x) - hw), Math.max(0, Math.abs(p.y - it.y) - hh)), Math.hypot(p.x - it.x, p.y - it.y)];
+    if (d[0] < bestD[0] || (d[0] === bestD[0] && d[1] < bestD[1])) { bestD = d; best = it; }
+  }
+  return best ? (best.type === 'socket' ? { into: best.key } : { out: best.key }) : null;
+}
+
 function showWire(port, p) {
   const start = scene.ports.get(port.out ?? port.into);
   $('overlay').innerHTML = start ? (theme.dragLine ?? svgKit.dragLine)(start, p) : '';
@@ -714,7 +733,12 @@ svg.addEventListener('mousedown', (e) => {
     changed({ placed });
     return;
   }
-  const port = wirePort(t);
+  // Near a port, a press takes it, unless it is on a block, a dock or a
+  // grip; with a wire pending, a press anywhere near a matching port ends it.
+  const inside = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+  const onPart = t.closest?.('[data-dock], [data-resize]') ||
+    scene?.items.some((it) => it.type === 'block' && inside(it.bp?.box ?? it.rect));
+  const port = wirePort(t) ?? (pendingWire ? portNear(e, pendingWire.out ? 'in' : 'out') : onPart ? null : portNear(e));
   if (port) {
     drag = { type: 'wire', port, x: e.clientX, y: e.clientY, moved: false };
     e.preventDefault();
@@ -813,7 +837,7 @@ window.addEventListener('mouseup', (e) => {
     const pending = pendingWire;
     pendingWire = null;
     if (d.moved || movedWire(d, e)) {
-      if (!finishWire(d.port, wirePort(document.elementFromPoint(e.clientX, e.clientY)))) render();
+      if (!finishWire(d.port, portNear(e, d.port.out ? 'in' : 'out'))) render();
       return;
     }
     if (finishWire(pending, d.port)) return;

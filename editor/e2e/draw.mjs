@@ -64,11 +64,18 @@ const levelsOf = (from, to) => state(([f, t]) => {
 }, [from, to]);
 
 // Draws a wire on the level of its higher end; the lower end shows through.
-async function wire(from, to) {
+// With `miss`, the drag starts below the outlet and drops beside the
+// socket, off their drawn shapes, as a hurried player does.
+async function wire(from, to, { miss = 0 } = {}) {
   const [ls, lt] = await levelsOf(from, to);
   if (Math.abs(ls - lt) > 1) throw new Error(`Wire ${from} → ${to} spans levels ${ls} and ${lt}`);
   await setLevel(Math.max(ls, lt));
-  await drag(await center(`[data-out="${from}"]`), await center(`[data-in="${to}"]`));
+  const edge = async (selector, dx, dy) => {
+    const box = await page.locator(selector).boundingBox();
+    if (!box) throw new Error(`Not visible: ${selector}`);
+    return [box.x + box.width / 2 + (dx ? dx * (box.width / 2 + miss) : 0), box.y + box.height / 2 + (dy ? dy * (box.height / 2 + miss) : 0)];
+  };
+  await drag(await edge(`[data-out="${from}"]`, 0, miss ? 1 : 0), await edge(`[data-in="${to}"]`, miss ? 1 : 0, 0));
   const drawn = await state(([f, t]) => window.provingWithPipes.workspace.floors.at(-1).wires
     .some((w) => `${w.from.node}|${w.from.port}` === f && `${w.to.node}|${w.to.port}` === t), [from, to]);
   if (!drawn) {
@@ -239,7 +246,7 @@ await page.click('#clear');
   assert.ok(afterWire[3] < beforeWire[3], 'auto-detail did not close to a small block');
   assert.deepEqual(await state((id) => { const n = window.provingWithPipes.workspace.floors.flatMap((f) => f.nodes).find((m) => m.id === id); return [n.x, n.y]; }, step), stepAt, 'closing auto-detail moved the block');
   await shoot('auto-detail-after');
-  await wire(`${step}|out`, `${succ.id}|result`);
+  await wire(`${step}|out`, `${succ.id}|result`, { miss: 10 });
   await wire(`${match}|out`, `${F}|result`);
   // The motive is abstracted out of the result type.
   await setLevel(0);
