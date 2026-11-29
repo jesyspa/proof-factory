@@ -282,7 +282,8 @@ function analyzeFloor(core, floor) {
     (result.sockets[nodeId] ??= {})[port] = record;
   }
 
-  // tier 1 is inference; tier 2 checks a wired value against what was inferred.
+  // tier 1 is inference; tier 2 checks a wired value against what was inferred;
+  // tier 3 is a hint, tried last, that may fail without blame.
   function constrain(tier, actual, expected, blame) {
     constraints.push({ tier, actual, expected, ...blame });
   }
@@ -502,6 +503,9 @@ function analyzeFloor(core, floor) {
           return { v, type, arg };
         });
         const body = input(node.id, 'result', anything());
+        // Applied docks are substituted out of the body's type, so the type the
+        // λ must have only hints at the body's: a Match inside learns its motive.
+        if (remaining && docks.some((d) => d.arg)) constrain(3, body.type, remaining, {});
         const term = docks.reduceRight((t, d) => (d.arg ? app(lam(d.v, d.type, t), d.arg.term) : lam(d.v, d.type, t)), body.term);
         const applied = new Map(docks.filter((d) => d.arg).map((d) => [d.v, d.arg.term]));
         const type = docks.reduceRight((t, d) => (d.arg ? t : pi(d.v, d.type, t)), body.type);
@@ -590,7 +594,8 @@ function analyzeFloor(core, floor) {
           [...indices, scrutinee.term]);
       }
       const motive = input(m.id, 'motive', spec, { forcible });
-      matchInfo.set(m.id, { motive: motive.term, discriminants: [...indices.map((_, j) => `index:${j}`), 'scrutinee'] });
+      matchInfo.set(m.id, { motive: motive.term, scrutinee: scrutinee.type,
+        discriminants: [...indices.map((_, j) => `index:${j}`), 'scrutinee'] });
       return { indices, motive: motive.term };
     });
   }
@@ -705,7 +710,10 @@ function analyzeFloor(core, floor) {
     const type = spec.label ? zonk(spec.label) : gap && !hasHole(zonk(gap.type)) ? zonk(gap.type) : null;
     // "Some sort" is only a placeholder: a wired socket shows what it carries.
     record.label = value && type && hasSortAny(type) ? show(value.type) : type ? show(type) : '';
-    record.kind = type && !hasHole(type) ? wireKind(type) : 'belt';
+    // An arm's result type applies the motive to the constructor term, whose
+    // holes the motive may drop.
+    const settled = type && nodes.get(nodeId).kind === 'arm' && port === 'result' ? normalize(type) : type;
+    record.kind = settled && !hasHole(settled) ? wireKind(settled) : 'belt';
     if (capped && (!type || !determined(type))) {
       result.nodeErrors[nodeId] ??= `Wire the inputs that ${node.name ?? node.kind}'s ${port} depends on before abstracting it`;
     }
@@ -744,7 +752,15 @@ function analyzeFloor(core, floor) {
   // mentions, and what an arm's field types and result type mention.
   // While a motive is still unsolved, nothing is known to depend on the
   // discriminants or on the arms' fields, so they stay where they are.
-  const unsolvedMotive = (id) => hasHole(zonk(matchInfo.get(id)?.motive ?? SORT));
+  // A solved motive's binder types may still hold the scrutinee's own holes,
+  // as `Classical.em ?p` gives `?p ∨ ¬?p`; only its body says what arms deliver.
+  const unsolvedMotive = (id) => {
+    const info = matchInfo.get(id);
+    if (!info) return false;
+    let body = normalize(zonk(info.motive));
+    for (let i = 0; i < info.discriminants.length && body.tag === 'lam'; i++) body = body.body;
+    return hasHole(body);
+  };
   for (const [id, { motive, discriminants }] of matchInfo) {
     let body = normalize(zonk(motive));
     const on = new Set(['motive']);
@@ -784,8 +800,9 @@ function analyzeFloor(core, floor) {
   // A pending Match whose output is wired waits on its scrutinee's type,
   // so its arms come after the sockets that type depends on.
   const outputWired = (match) => floor.wires.some((w) => w.from.node === match && w.from.port === 'out');
-  const waiting = (node, port) => node.kind === 'arm' && port === 'result' && pendingMatches.has(node.match) &&
-    outputWired(node.match);
+  // So does an arm whose fields' types the scrutinee's type does not settle yet.
+  const waiting = (node, port) => node.kind === 'arm' && port === 'result' &&
+    ((pendingMatches.has(node.match) && outputWired(node.match)) || hasHole(zonk(matchInfo.get(node.match)?.scrutinee ?? SORT)));
   const steps = [[], [], []];
   for (const gap of gaps) {
     const { nodeId, port, record, inferable, scopeFault } = gap;
@@ -973,15 +990,26 @@ function constraintSolver(U, constraints, fail) {
     infer();
     const agreements = constraints.filter((c) => c.tier === 2).map((c, i) => [c, i])
       .sort(([a, i], [b, j]) => upstream(a.nodeId) - upstream(b.nodeId) || i - j).map(([c]) => c);
-    for (let progress = true; progress;) {
-      progress = false;
-      for (const c of agreements) {
-        if (c.done) continue;
-        if (attempt(c)) {
-          progress = true;
-          infer();
+    const agree = () => {
+      for (let progress = true; progress;) {
+        progress = false;
+        for (const c of agreements) {
+          if (c.done) continue;
+          if (attempt(c)) {
+            progress = true;
+            infer();
+          }
         }
       }
+    };
+    agree();
+    // A hint that fails is dropped; one that holds is a valid choice of
+    // solution for the constraints it stands in for.
+    for (const c of constraints.filter((c) => c.tier === 3)) {
+      c.done = true;
+      if (U.unify(c.actual, c.expected) === FAIL) continue;
+      infer();
+      agree();
     }
     for (const c of constraints) {
       if (!c.done && !U.hasHole(c.actual) && !U.hasHole(c.expected)) fail(c, true);
