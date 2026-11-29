@@ -42,7 +42,7 @@ const server = await serve();
 const { chromium } = await playwright();
 const executablePath = process.env.CHROMIUM ?? ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
 const browser = await chromium.launch({ executablePath });
-const page = await browser.newPage({ viewport: { width: 1900, height: 1250 } });
+const page = await browser.newPage({ viewport: { width: 1900, height: 1600 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('dialog', (d) => d.accept());
@@ -50,6 +50,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/editor/`);
 
 const state = (f, arg) => page.evaluate(f, arg);
 const selected = () => state(() => window.proofFactory.selection);
+const analysis = () => state(() => window.proofFactory.analysis.floors.at(-1));
 let level = 0;
 
 async function setLevel(target) {
@@ -81,14 +82,23 @@ async function drag(from, to) {
   await page.mouse.up();
 }
 
+// The levels of an outlet and a socket, as the analysis places them.
+const levelsOf = (from, to) => state(([f, t]) => {
+  const a = window.proofFactory.analysis.floors.at(-1);
+  const [fn, fp] = f.split('|');
+  const [tn, tp] = t.split('|');
+  return [a.outlets[fn]?.[fp]?.level ?? a.levels[fn] ?? 0, a.sockets[tn]?.[tp]?.level ?? 0];
+}, [from, to]);
+
+// Draws a wire on the level of its higher end; the lower end shows through.
 async function wire(from, to) {
-  const before = await state(() => window.proofFactory.workspace.floors.reduce((n, f) => n + f.wires.length, 0));
+  const [ls, lt] = await levelsOf(from, to);
+  if (Math.abs(ls - lt) > 1) throw new Error(`Wire ${from} → ${to} spans levels ${ls} and ${lt}`);
+  await setLevel(Math.max(ls, lt));
   await drag(await center(`[data-out="${from}"]`), await center(`[data-in="${to}"]`));
-  const after = await state(() => window.proofFactory.workspace.floors.reduce((n, f) => n + f.wires.length, 0));
-  if (after <= before && !(await state(([t]) => {
-    const [node, port] = t.split('|');
-    return window.proofFactory.workspace.floors.some((f) => f.wires.some((w) => w.to.node === node && w.to.port === port));
-  }, [to]))) {
+  const drawn = await state(([f, t]) => window.proofFactory.workspace.floors.at(-1).wires
+    .some((w) => `${w.from.node}|${w.from.port}` === f && `${w.to.node}|${w.to.port}` === t), [from, to]);
+  if (!drawn) {
     await shoot('failure');
     throw new Error(`Wire ${from} → ${to} was not drawn`);
   }
@@ -96,28 +106,24 @@ async function wire(from, to) {
 
 const nodeOf = (id) => state((i) => window.proofFactory.workspace.floors.at(-1).nodes.find((n) => n.id === i), id);
 const nodeExists = async (id) => !!(await nodeOf(id));
+const levelOfNode = async (id) => (await analysis()).levels[id] ?? (await nodeOf(id)).level ?? 0;
 
 async function resize(id, dx, dy) {
+  await setLevel(await levelOfNode(id));
   const [x, y] = await center(`[data-resize="${id}"]`);
   await drag([x, y], [x + dx, y + dy]);
 }
 
 async function select(id) {
-  await page.click(`[data-select="${id}"] >> nth=0`, { position: { x: 6, y: 6 } });
+  await setLevel(await levelOfNode(id));
+  await page.click(`[data-select="${id}"] >> nth=0`, { position: { x: 20, y: 8 }, force: true });
 }
 
-async function newFloor(name, docks) {
-  await page.fill('#name', name);
-  await page.click('#new-floor');
-  const floor = (await selected()).node;
-  const ids = [];
-  for (const dock of docks) {
-    await select(floor);
-    await page.fill('#name', dock);
-    await page.click('#add-dock');
-    ids.push((await selected()).dock);
-  }
-  return [floor, ids];
+// Double-clicking a block zooms in on it alone.
+async function open(id) {
+  await setLevel(await levelOfNode(id));
+  await page.dblclick(`[data-select="${id}"] >> nth=0`, { position: { x: 20, y: 8 }, force: true });
+  if (!(await state((i) => window.proofFactory.view.open.has(i), id))) throw new Error(`Block ${id} did not open`);
 }
 
 async function addDock(zone, name) {
@@ -125,6 +131,16 @@ async function addDock(zone, name) {
   await page.fill('#name', name);
   await page.click('#add-dock');
   return (await selected()).dock;
+}
+
+async function newFloor(name, docks) {
+  await page.fill('#name', name);
+  await page.click('#new-floor');
+  level = await state(() => window.proofFactory.view.focus);
+  const floor = (await selected()).node;
+  const ids = [];
+  for (const dock of docks) ids.push(await addDock(floor, dock));
+  return [floor, ids];
 }
 
 const arms = (match) => state(([m]) => {
@@ -167,8 +183,14 @@ async function deleteWireInto(node, port) {
 }
 
 async function expectAutomation(id, count) {
-  const shown = await page.locator(`[data-auto="${id}"] .autocount`).textContent().catch(() => null);
-  if (shown !== String(count)) throw new Error(`Block ${id} shows ${shown} automatic inputs, expected ${count}`);
+  const shown = await page.locator(`[data-auto="${id}"] .autocount`).textContent({ timeout: 1000 }).catch(() => null);
+  if (shown !== (count ? String(count) : null)) throw new Error(`Block ${id} shows ${shown} automatic inputs, expected ${count}`);
+}
+
+async function expectLevels(id, expected) {
+  const sockets = (await analysis()).sockets[id];
+  const actual = Object.fromEntries(Object.keys(expected).map((p) => [p, sockets[p]?.level]));
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Levels of ${id}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
 }
 
 async function shoot(name) {
@@ -181,19 +203,22 @@ await page.click('#clear');
   const [F, [m, n]] = await newFloor('add', ['m', 'n']);
   await resize(F, 0, 100);
   await setLevel(1);
-  const nat = await place('const:Nat', 60, 90);
+  const nat = await place('const:Nat', 60, 120);
   for (const port of [`type:${m}`, `type:${n}`, 'resultType']) await wire(`${nat}|out`, `${F}|${port}`);
   // A blueprinted zone abstracts its new dock; nothing needs it here, so delete it.
-  const [spare] = await blueprintZone(700, 110, ['x']);
+  const [spare] = await blueprintZone(700, 130, ['x']);
   await select(spare);
   await page.keyboard.press('Delete');
   if (await nodeExists(spare)) throw new Error('Delete did not remove the blueprint zone');
+  // One Match block: its arms come from the scrutinee's type.
   await setLevel(0);
-  const match = await place('match:Nat', 60, 340);
-  await resize(match, 300, 60);
-  const { 'Nat.zero': zero, 'Nat.succ': succ } = await arms(match);
-  await resize(succ.id, 280, 60);
+  const match = await place('match', 60, 340);
+  if (Object.keys(await arms(match)).length) throw new Error('A Match without a scrutinee has arms');
   await wire(`${F}|dock:${n}`, `${match}|scrutinee`);
+  const { 'Nat.zero': zero, 'Nat.succ': succ } = await arms(match);
+  if (!zero || !succ) throw new Error('Wiring a Nat scrutinee did not give the Nat arms');
+  await resize(match, 300, 60);
+  await resize(succ.id, 280, 60);
   await wire(`${F}|dock:${m}`, `${zero.id}|result`);
   const self = await place('self', 420, 490);
   await wire(`${F}|dock:${m}`, `${self}|arg:0`);
@@ -203,9 +228,12 @@ await page.click('#clear');
   await wire(`${step}|out`, `${succ.id}|result`);
   await wire(`${match}|out`, `${F}|result`);
   // The motive is abstracted out of the result type.
+  await setLevel(0);
   await expectAutomation(match, 1);
+  // m enters the Nat.succ arm as a captured value, through a gate in its side wall.
+  if (!(await page.locator('.gate.capture').count())) throw new Error('No side gate for the captured m');
   await setLevel(1);
-  await shoot('add-scaffolding');
+  await shoot('add-level-1');
   await setLevel(0);
   await shoot('add-floor');
 }
@@ -213,42 +241,61 @@ await page.click('#clear');
 // ---------- addZero ----------
 {
   const [F, [n]] = await newFloor('addZero', ['n']);
-  await resize(F, 0, 300);
+  await resize(F, 0, 520);
   await setLevel(1);
-  const nat = await place('const:Nat', 60, 90);
+  const nat = await place('const:Nat', 60, 120);
   await wire(`${nat}|out`, `${F}|type:${n}`);
-  // Statement: add 0 n = n. Eq's type argument is filled in from add's.
-  const z1 = await place('const:Nat.zero', 60, 170);
-  const add1 = await place('const:add', 200, 170);
-  const eq1 = await place('const:Eq', 160, 260);
+  // The family fun j => add 0 j = j, built once as a blueprinted zone.
+  const [P, [j]] = await blueprintZone(540, 150, ['j'], [160, 150]);
+  await wire(`${nat}|out`, `${P}|type:${j}`);
+  const z1 = await place('const:Nat.zero', 560, 220);
+  const add1 = await place('const:add', 680, 220);
+  const eq1 = await place('const:Eq', 640, 320);
   await wire(`${z1}|out`, `${add1}|arg:0`);
-  await wire(`${F}|dock:${n}`, `${add1}|arg:1`);
+  await wire(`${P}|dock:${j}`, `${add1}|arg:1`);
   await wire(`${add1}|out`, `${eq1}|arg:1`);
-  await wire(`${F}|dock:${n}`, `${eq1}|arg:2`);
-  await wire(`${eq1}|out`, `${F}|resultType`);
+  await wire(`${P}|dock:${j}`, `${eq1}|arg:2`);
+  await wire(`${eq1}|out`, `${P}|result`);
   await expectAutomation(eq1, 1);
-  // Each thing shows on its own level: the data dock n is faint one level up.
+  const family = (await analysis()).outlets[P].out;
+  if (family.label !== 'Nat → Prop' || family.kind !== 'type') throw new Error(`Blueprint outlet: ${JSON.stringify(family)}`);
+  // The statement is the family built at n; Build takes its type from its input wire.
+  await select(P);
+  await page.click('#build');
+  const statement = (await selected()).node;
+  const fn = (await analysis()).sockets[statement].fn;
+  if (fn.label !== 'Nat → Prop') throw new Error(`Build's input: ${JSON.stringify(fn)}`);
+  await wire(`${F}|dock:${n}`, `${statement}|arg:0`);
+  await wire(`${statement}|out`, `${F}|resultType`);
+  // By dependency, n moves up to level 1 and Nat to level 2: the data dock n is faint there.
+  await setLevel(2);
   if (!(await page.locator(`[data-dock="${F}|${n}"]`).evaluate((e) => e.closest('.ghost') !== null))) {
-    throw new Error('Dock n is not faint on level 1');
+    throw new Error('Dock n is not faint on level 2');
   }
   await setLevel(0);
-  const match = await place('match:Nat', 40, 480);
-  await resize(match, 380, 160);
-  const { 'Nat.zero': zero, 'Nat.succ': succ } = await arms(match);
-  await resize(succ.id, 360, 140);
+  const match = await place('match', 40, 640);
   await wire(`${F}|dock:${n}`, `${match}|scrutinee`);
+  const { 'Nat.zero': zero, 'Nat.succ': succ } = await arms(match);
+  await resize(match, 340, 200);
+  await resize(succ.id, 360, 160);
+  // The motive is the same family, wired from the blueprint; zoom in on the Match to reach it.
+  await open(match);
+  await wire(`${P}|out`, `${match}|motive`);
   await wire(`${match}|out`, `${F}|result`);
   // Nat.zero arm: Eq.refl 0.
-  const z3 = await place('const:Nat.zero', 100, 620);
-  const refl = await place('const:Eq.refl', 100, 700);
+  await setLevel(1);
+  const z3 = await place('const:Nat.zero', 100, 790);
+  await setLevel(0);
+  const refl = await place('const:Eq.refl', 100, 860);
   await wire(`${z3}|out`, `${refl}|arg:1`);
   await wire(`${refl}|out`, `${zero.id}|result`);
   // Nat.succ arm: congrArg (fun x => Nat.succ x) (Self k).
   const k = `${succ.id}|dock:${succ.docks[0]}`;
   // Blueprint toggles on the block itself and abstracts its unwired input;
   // clicking a socket of the blueprinted block toggles that input.
-  const lifted = await place('const:Nat.succ', 600, 680);
-  if (JSON.stringify(await toggleBlueprint(lifted)) !== '{"arg:0":"x"}') throw new Error('Blueprint did not abstract arg:0');
+  await setLevel(1);
+  const lifted = await place('const:Nat.succ', 640, 820);
+  if (JSON.stringify(await toggleBlueprint(lifted)) !== '{"arg:0":"x"}') throw new Error(`Blueprint did not abstract arg:0: ${JSON.stringify(await nodeOf(lifted))}`);
   if (await toggleBlueprint(lifted)) throw new Error('Blueprint did not toggle off');
   await toggleBlueprint(lifted);
   const abstractedNow = async () => Object.keys((await nodeOf(lifted)).blueprint.abstract);
@@ -258,47 +305,70 @@ await page.click('#clear');
   if ((await abstractedNow()).join() !== 'arg:0') throw new Error('Clicking the open socket did not cap it');
   // Exercise deletion and moving: place a stray block, delete it, and
   // place Self off to one side before dragging it into the arm.
-  const stray = await place('const:Nat', 820, 700);
+  const stray = await place('const:Nat', 820, 820);
   await page.keyboard.press('Delete');
   if (await nodeExists(stray)) throw new Error('Delete did not remove the block');
+  await setLevel(0);
   const self = await place('self', 1000, 330);
-  await drag(await center(`[data-node="${self}"] .plate`), await canvasPoint(850, 680));
+  await drag(await center(`[data-node="${self}"] .plate`), await canvasPoint(850, 840));
   if ((await nodeOf(self)).zone !== succ.id) throw new Error('Self did not move into the Nat.succ arm');
   await wire(k, `${self}|arg:0`);
-  const congr = await place('const:congrArg', 380, 820);
+  await setLevel(0);
+  const congr = await place('const:congrArg', 420, 980);
   await wire(`${lifted}|out`, `${congr}|arg:4`);
   await wire(`${self}|out`, `${congr}|arg:5`);
   await wire(`${congr}|out`, `${succ.id}|result`);
-  // congrArg's α, β, a₁ and a₂, Eq.refl's α and the motive are filled in.
+  // congrArg's α, β, a₁ and a₂ and Eq.refl's α are filled in. The Match
+  // fills in nothing, as its motive is wired.
+  await setLevel(0);
   await expectAutomation(congr, 4);
   await expectAutomation(refl, 1);
-  await expectAutomation(match, 1);
-  const a1 = await state((id) => window.proofFactory.analysis.floors.at(-1).sockets[id]['arg:2'], congr);
+  await expectAutomation(match, 0);
+  // congrArg spreads over three levels: h on the floor, f, a₁ and a₂ one
+  // level up, and α and β above them.
+  await expectLevels(congr, { 'arg:0': 2, 'arg:1': 2, 'arg:2': 1, 'arg:3': 1, 'arg:4': 1, 'arg:5': 0 });
+  const a1 = (await analysis()).sockets[congr]['arg:2'];
   if (!a1.forced || a1.label !== 'add 0 k') throw new Error(`congrArg's a₁: ${JSON.stringify(a1)}`);
+  // Zoomed out, the filled-in inputs are hidden; zoomed in on congrArg, they show.
+  await setLevel(1);
+  if (await page.locator(`[data-in="${congr}|arg:2"]`).count()) throw new Error('A zoomed-out congrArg shows its filled-in inputs');
+  await open(congr);
+  await setLevel(1);
   if (!(await page.locator(`[data-in="${congr}|arg:2"]`).getAttribute('class')).includes('forced')) {
     throw new Error('congrArg\'s a₁ socket lacks the automation marker');
   }
+  await shoot('addZero-congrArg-level-1');
+  await setLevel(2);
+  await shoot('addZero-congrArg-level-2');
   // A wire into a forced input must agree with the inferred value.
   await wire(k, `${congr}|arg:2`);
-  const clash = await state(() => Object.values(window.proofFactory.analysis.floors.at(-1).wireErrors));
+  const clash = Object.values((await analysis()).wireErrors);
   if (clash.join() !== 'Inferred add 0 k, but the wire carries k') throw new Error(`Disagreeing wire: ${clash}`);
   await deleteWireInto(congr, 'arg:2');
-  await setLevel(1);
-  const scaffolding = await state(() => {
+  // The floor holds only proof wiring.
+  const floorWires = await state(() => {
     const f = window.proofFactory.workspace.floors.at(-1);
     const a = window.proofFactory.analysis.floors.at(-1);
-    return f.wires.filter((w) => a.wireLevels[w.id] >= 1).map((w) => w.to);
+    return f.wires.filter((w) => a.wireLevels[w.id] === 0).map((w) => [w.id, a.wireKinds[w.id]]);
   });
-  const statement = new Set([F, add1, eq1]);
-  if (!scaffolding.every((t) => statement.has(t.node))) throw new Error(`Scaffolding wires beyond the statement: ${JSON.stringify(scaffolding)}`);
-  await shoot('addZero-scaffolding');
-  await setLevel(0);
-  await shoot('addZero-floor');
-  // Build puts the blueprint's function back on the floor as a block.
+  if (!floorWires.length || floorWires.some(([, kind]) => kind !== 'pipe')) throw new Error(`Floor wires that are not proofs: ${JSON.stringify(floorWires)}`);
+  for (const l of [2, 1, 0]) {
+    await setLevel(l);
+    await shoot(`addZero-level-${l}`);
+  }
+  // Show every level at once, then contract back to one.
+  await page.click('#expand');
+  await shoot('addZero-all-levels');
+  await page.click('#expand');
+  if (await state(() => window.proofFactory.view.expanded)) throw new Error('The view did not contract');
+  await page.click('#zoom-in');
+  await shoot('addZero-zoomed-in');
+  await page.click('#zoom-out');
+  // Build puts a blueprint's function back on the floor as a block.
   await select(lifted);
   await page.click('#build');
   const built = (await selected()).node;
-  const sockets = await state((id) => window.proofFactory.analysis.floors.at(-1).sockets[id], built);
+  const sockets = (await analysis()).sockets[built];
   if (sockets['arg:0']?.label !== 'Nat') throw new Error(`Build block sockets: ${JSON.stringify(sockets)}`);
   await page.keyboard.press('Delete');
 }

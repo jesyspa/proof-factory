@@ -31,8 +31,15 @@
         <button id="level-down" title="Focus one level lower">▼</button>
         <span id="level-name" class="level"></span>
         <button id="level-up" title="Focus one level higher">▲</button>
+        <button id="expand" title="Show every level at once, or contract back to the focused one">All levels</button>
       </span>
-      <button id="add-dock" title="Add a dock to the selected floor, blueprint or λ zone">Add dock</button>
+      <span class="levels" role="group" aria-label="Zoom">
+        <button id="zoom-out" title="Zoom out">−</button>
+        <span id="zoom-level" class="zoom"></span>
+        <button id="zoom-in" title="Zoom in: from 125% blocks show their internals">+</button>
+        <button id="open" title="Zoom in on the selected block alone (or double-click it)">Open block</button>
+      </span>
+      <button id="add-dock" title="Add a dock to the selected floor, λ or Π zone">Add dock</button>
       <button id="blueprint" title="Toggle blueprint on the selected block or λ zone. It abstracts every unwired input; click a socket to toggle that input">Blueprint</button>
       <button id="build" title="Place the selected function-valued outlet back on the floor as a block">Build</button>
       <button id="delete" title="Delete the selection (Delete key)">Delete</button>

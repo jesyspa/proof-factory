@@ -182,8 +182,9 @@ export class Unifier {
   #flex(head, args, t) {
     if (!args.length) return this.#assign(head, t);
     // Abstracting over t is only sound once its own holes are filled in:
-    // a later solution could mention the variables abstracted away.
-    if (this.hasHole(t)) return STUCK;
+    // a later solution could mention the variables abstracted away. The same
+    // goes for the arguments, which are what gets abstracted.
+    if (this.hasHole(t) || args.some(this.hasHole)) return STUCK;
     const motive = this.#motives.get(head);
     if (motive && args.length === motive.discriminants.length &&
       args.every((a, i) => alphaEqual(a, this.zonk(motive.discriminants[i])))) {

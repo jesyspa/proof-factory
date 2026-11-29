@@ -2,37 +2,56 @@
 
 A browser editor for drawing definitions as floors. Each floor is converted to a `core/` term, checked, and printed as Lean. Serve the repository root (`python3 -m http.server 8000`) and open <http://localhost:8000/editor/>. Press "Load example" for `add` and `addZero`.
 
-- `analyze.mjs` converts a workspace to core definitions. It labels each socket with its expected type, fills in forced inputs, and puts errors on the wire or socket at fault.
-- `app.mjs` is the interface. It saves to localStorage on every edit.
-- `examples/induction.json` holds `add` and `addZero`, drawn through the interface by the end-to-end script. Their scaffolding level holds only the statements; everything else on it is filled in.
+## Layers
+
+| file | role |
+| --- | --- |
+| `model.mjs` | Workspace data and every edit to it (place, wire, dock, blueprint, build, arms, scopes). No checking, no drawing. |
+| `analyze.mjs` | Converts a workspace to core definitions. Labels each socket with its expected type, fills in forced inputs, places every value on a level, and puts errors on the wire or socket at fault. |
+| `scene.mjs` | Lays a floor out as a list of drawable items from the model, the analysis and the view (focused level, all levels, zoom, opened blocks). Holds no colours or shapes. |
+| `theme.mjs`, `editor.css` | The visual layer: metrics, shapes and SVG for each item type. Replace these two to restyle the editor; keep the `data-*` attributes listed at the top of `theme.mjs`, which the interface and the end-to-end script rely on. |
+| `app.mjs` | The interface: toolbar, palette, pointer and keyboard input. It saves to localStorage on every edit. |
+
+- `examples/induction.json` holds `add` and `addZero`, as drawn through the interface by the end-to-end script. `addZero` builds its statement family `fun j => add 0 j = j` once as a blueprinted λ zone, uses it as the Match motive, and builds it at `n` for the statement.
 - `editor.test.mjs` runs under `node --test`. It checks the example and runs Lean 4.33 on the printed output.
 - `e2e/draw.mjs` drives the interface in headless Chromium. It draws both floors from an empty workspace and runs Lean on the To Lean output. Run it with `node editor/e2e/draw.mjs [output-dir]`. The script needs Playwright, installed in the project or globally, and the system Chromium. Set `CHROMIUM` to use a different browser binary. If you give an output directory, it receives screenshots and the drawn JSON.
 
+## Levels
+
+Levels follow dependency (`analyze.mjs::placeOnLevels`). The floor's result is on level 0. A socket sits on the level of its block, and one level above any socket or result whose type mentions it. A value sits on the highest level of the sockets it feeds; a block nothing reads yet stays on the level it was placed on. A dock's type socket sits one level above the dock. The analysis reports `levels[node]`, `sockets[node][port].level`, `outlets[node][port].level`, `wireLevels[wire]` (the level of the wire's source) and `maxLevel`.
+
+The view shows one level in focus with the level below faint. "All levels" shows every level, each shifted by `metrics.levels` in `theme.mjs`; "One level" contracts back. A wire whose level is hidden shows as a short drop above its socket. Sockets and outlets on the faint level below still take wires.
+
+## Zoom
+
+Zoomed out, a block shows its sockets as unlabelled ports, hides inputs the checker fills in, and shows the count of filled inputs with the amber ✱. From `metrics.detailScale` up, or for a block opened with a double-click or "Open block", it shows socket types, filled-in values, and for each type that depends on its inputs a slot one level above the port, with internal wiring from those inputs.
+
 ## Forced connections
 
-An input is forced when the other wired inputs, or the socket the block's output feeds, determine its value, as Lean infers implicit arguments by unification (`core/unify.mjs`). A forced input needs no wire. Its socket shows the filled-in value with the amber ✱ marker, and each block shows ✱ with the count of its filled inputs. Every `arg:<i>` of a constant, Self or Build block can be forced. So can a Match's indices, which its scrutinee's type determines, and an unwired motive, which is the expected result type with the indices and scrutinee abstracted out. A wire into a forced input must agree with the inferred value; otherwise the error is on that wire. An input that is neither wired nor inferred shows as a hole with an error. Blueprint does not cap forced inputs.
+An input is forced when the other wired inputs, or the socket the block's output feeds, determine its value, as Lean infers implicit arguments by unification (`core/unify.mjs`). A forced input needs no wire. Every `arg:<i>` of a constant, Self or Build block can be forced. So can a Match's indices, which its scrutinee's type determines, and an unwired motive, which is the expected result type with the indices and scrutinee abstracted out. A wire into a forced input must agree with the inferred value; otherwise the error is on that wire. The checker takes wired values of forcible inputs upstream blocks first and infers again after each (`analyze.mjs::solve`). An input that is neither wired nor inferred shows as a hole with an error. Blueprint does not cap forced inputs.
 
-The analysis reports `sockets[node][port]` as `{ label, level, missing?, error?, capped?, forced?, type? }`. A forced socket's `label` is the filled-in value and its `type` is the value's type. `automation[node]` counts a block's filled inputs.
+The analysis reports `sockets[node][port]` as `{ label, kind, level, missing?, error?, capped?, forced?, type? }`. A forced socket's `label` is the filled-in value and its `type` is the value's type. `automation[node]` counts a block's filled inputs. `roles[node]` is `const`, `type`, `ctor`, `build` or `self`. `matches[node]` gives a Match's family and constructors with their field names. `deps[node][port]` lists the sockets a port's type mentions; `out` is the result's type.
 
 ## Workspace JSON
 
-`{ version: 2, floors: [{ name, nextId, nodes, wires }] }`. Every floor is one definition, and later floors can use earlier ones as constants. Positions are absolute canvas coordinates set by the player.
+`{ version: 3, floors: [{ name, nextId, nodes, wires }] }`. Every floor is one definition, and later floors can use earlier ones as constants. Positions are absolute canvas coordinates set by the player. `model.mjs::upgrade` brings older versions up to date on load.
 
 Each node has an `id` and a `kind`:
 
 | kind | fields | notes |
 | --- | --- | --- |
-| `floor` | `x y w h docks resultX` | Its docks are the parameters. Sockets: `type:<dock>`, `resultType`, `result`. |
-| `lambda` | `zone level x y w h docks resultX` | Used in place. `gap:<dock>` sockets in the wall take the arguments, and `out` is the result. |
+| `floor` | `x y w h docks resultX` | Its docks are the parameters. Sockets: `type:<dock>`, `resultType`, `result`. On levels above 0 it shows as the statement, a Π zone. |
+| `lambda` | `zone level x y w h docks resultX` | Used in place. `gap:<dock>` sockets above its docks take the arguments, and `out` is the result. |
+| `pi` | `zone level x y w h docks resultX` | A Π type over its docks. Sockets `type:<dock>` and `result`; `out` is the type. |
 | `arm` | `match ctor x y w h docks resultX` | Its docks are the constructor's fields. |
-| `match` | `zone level family x y w h` | Sockets: `scrutinee`, `index:<i>`, `motive`. Arms are separate `arm` nodes. |
+| `match` | `zone level x y w h` | Sockets: `scrutinee`, `index:<i>`, `motive`. The scrutinee's type gives the family; the interface then adds one `arm` per constructor. An arm whose constructor is not in the family can be deleted. |
 | `const` | `zone level name x y` | Sockets `arg:<i>`, one per Π binder. |
 | `sort` | `zone level sort x y` | `Prop` (0) or `Type` (1). |
 | `self` | `zone level x y` | The recursive call, with one `arg:<i>` per floor dock. |
-| `built` | `zone level x y` | Applies the wire in `fn` to `arg:<i>`. |
+| `built` | `zone level x y` | Applies the wire in `fn` to `arg:<i>`; the sockets come from the wired function's type. |
 
-Any block or λ zone may carry `blueprint: { abstract: { <port>: <binder name> } }`. Blueprint is λ-abstraction over the listed inputs: each one is capped and becomes a binder, and `out` carries the function. A capped block socket takes its type from the socket. A capped λ gap gets a `type:<dock>` socket that the player wires. Uncapped gaps are still applied in place. The Blueprint button toggles the flag and abstracts every unwired input. Clicking a socket of a blueprinted thing toggles that input. Version 1 workspaces with `blueprint` zones are upgraded on load.
+`level` is where the player placed a block; the analysis uses it only while nothing reads the block.
 
-A wire is `{ id, from: { node, port }, to: { node, port } }`. Outlets are `out` and `dock:<dock>`. A wire may enter zones nested inside its source's zone, but it may not leave its zone.
+Any block or λ zone may carry `blueprint: { abstract: { <port>: <binder name> } }`. Blueprint is λ-abstraction over the listed inputs: each one is capped and becomes a binder, and `out` carries the function. A capped block socket takes its type from the socket. A capped λ gap gets a `type:<dock>` socket that the player wires. Uncapped gaps are still applied in place. A blueprinted λ zone's whole inner zone is its value: its outer wall seals the parameters and the result, and only the outlet leaves. The Blueprint button toggles the flag and abstracts every unwired input. Clicking a socket of a blueprinted thing toggles that input.
 
-`level` is the level a block is drawn on: 0 for the floor and 1 for scaffolding. A socket shows at the higher of its block's level and the rank of what it expects, which is 0 for data and proofs and 1 for types and type families. A dock shows at the level of its value, so a level-1 dock is faint on level 2. Outlets on the faint level below can still start a wire. When a socket's type mentions earlier inputs, internal wiring runs from those inputs to it, one level above the socket.
+A wire is `{ id, from: { node, port }, to: { node, port } }`. Outlets are `out` and `dock:<dock>`. A wire may enter zones nested inside its source's zone, but it may not leave its zone. A wire entering a zone carries a captured value and is drawn through a gate in that zone's side wall; parameters enter through the thick top header.
