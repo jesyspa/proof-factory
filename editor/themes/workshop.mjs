@@ -105,7 +105,7 @@ const drawers = {
   },
   dock(it) {
     const r = it.rect;
-    return `<g>${rect(r, { class: cls('dock', it.selected && 'selected'), rx: 3, 'data-dock': it.key })}` +
+    return `<g>${title(it.title)}${rect(r, { class: cls('dock', it.selected && 'selected'), rx: 3, 'data-dock': it.key })}` +
       text(r.x + 8, r.y + r.h / 2 + 5, `${it.name} :`) +
       rect(it.slot, { class: cls('slot', it.kind), rx: 2 }) +
       text(it.slot.x + it.slot.w / 2, it.slot.y + it.slot.h / 2 + 4, it.typeLabel, { 'text-anchor': 'middle', class: 'porttext' }) + '</g>';

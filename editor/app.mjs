@@ -345,8 +345,9 @@ function setTheme(id, redraw = true) {
   if (redraw) render();
 }
 
-function render({ fitWidth = false } = {}) {
+function render({ fitWidth = false, fitFloor = false } = {}) {
   renderChrome();
+  $('fit-floor').disabled = !floor();
   $('fit-zone').disabled = true;
   const f = floor();
   if (!f) {
@@ -362,10 +363,10 @@ function render({ fitWidth = false } = {}) {
   // The floor fills the board, so it is laid out for the board's size.
   const build = () => buildScene(f, floorAnalysis(),
     { ...view, board: { w: board.clientWidth / view.scale, h: board.clientHeight / view.scale } }, selection, theme.metrics, dragging);
-  if (fitWidth) {
-    // Fit the floor's contents to the board's width.
-    const { frame } = buildScene(f, floorAnalysis(), view, selection, theme.metrics, dragging);
-    view.scale = Math.min(1, board.clientWidth / frame.w);
+  if (fitWidth || fitFloor) {
+    // Measure without viewport padding or zoom-dependent detail.
+    const { frame } = buildScene(f, floorAnalysis(), { ...view, scale: 1 }, selection, theme.metrics, dragging);
+    view.scale = Math.min(1, board.offsetWidth / frame.w, fitFloor ? board.offsetHeight / frame.h : Infinity);
     $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
   }
   const size = () => [board.clientWidth, board.clientHeight].join();
@@ -379,6 +380,7 @@ function render({ fitWidth = false } = {}) {
     svg.innerHTML = `<g id="root" transform="scale(${view.scale}) translate(${-x} ${-y})">${svgKit.drawScene(scene, theme)}<g id="overlay"></g></g>`;
   }
   $('fit-zone').disabled = !selectedFitSize();
+  if (fitFloor) board.scrollTo(0, 0);
 }
 addEventListener('resize', () => { if (!drag) render(); });
 
@@ -761,6 +763,7 @@ const zoom = (step) => {
 };
 $('zoom-out').onclick = () => zoom(-1);
 $('zoom-in').onclick = () => zoom(1);
+$('fit-floor').onclick = () => render({ fitFloor: true });
 $('open').onclick = () => {
   const node = selection?.node && nodeById(selection.node);
   if (!node || model.isZone(node)) return hint('Select a block or Match to zoom in on');

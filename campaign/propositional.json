@@ -126,7 +126,7 @@
     {
       "id": "modus_tollens",
       "title": "Backwards",
-      "intro": "If `p` leads to `q` and `q` is false, then `p` must be false too. The output `¬p` is a function from `p` to `False`, so blueprint a λ zone whose input is a proof of `p`.",
+      "intro": "If `p` leads to `q` and `q` is false, then `p` must be false too. The output `¬p` is a function from `p` to `False`. In a blueprint for `¬p`, the input type can be inferred as `p`: the input is a proof of `p`, not the proposition `p` itself.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },

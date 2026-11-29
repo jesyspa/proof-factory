@@ -208,7 +208,7 @@ const drawers = {
     s += ptext(r.x + 3 * U, r.y + r.h / 2 - TH / 2, `${it.name} :`, { cls: 'dockname' });
     s += R(sl, 'slotback deco') + frame(sl, cls('slotedge', it.kind));
     s += ctext(sl.x + sl.w / 2, sl.y + sl.h / 2, it.typeLabel, { cls: 'porttext' });
-    return `<g>${s}</g>`;
+    return `<g>${title(it.title)}${s}</g>`;
   },
   socket: (it) => port(it, 'data-in'),
   outlet: (it) => port(it, 'data-out'),
