@@ -4,7 +4,7 @@
 // wide gold for proofs, thin mint for data, dashed violet for types. Socket
 // types are printed inside the package next to their pin; an outlet's type
 // is printed beside its trace. See svg.mjs for what a theme is.
-import { attr, chevrons, cls, corners, dragLine, esc, flowPath, poly, rect, stageLink, stagesOf, text, title, wireFault } from './svg.mjs';
+import { attr, chevrons, cls, corners, dragLine, esc, flowPath, poly, rect, stop, stageLink, stagesOf, text, title, wireFault } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 10) => String(s).length * size * 0.6,
@@ -59,6 +59,7 @@ function pin(it, dataKey) {
     const beside = !into || /\|result(Type)?$/.test(it.key);
     s += beside ? text(x + 7, y + (into ? 4 : 14), label, { class: 'silk' }) : text(x, y + 13, label, { 'text-anchor': 'middle', class: 'silk' });
   }
+  s += stop(it, h, { gw: 8, ph: 4 });
   s += rect({ x: x - Math.max(w, 14) / 2, y: y - h / 2, w: Math.max(w, 14), h }, { class: 'pinhit', [dataKey]: it.key, 'data-forced': flags.forced && '1' })
     .replace('/>', `>${title(it.title ?? label)}</rect>`);
   return s + '</g>';

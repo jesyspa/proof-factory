@@ -51,6 +51,29 @@ export const stagesOf = (it) => (it.stages ?? []).map((st, i, all) => {
 // (see app.mjs). The transparent hit rect lies over the decorations.
 export const stageLink = (st, b, inner, label = `Go to level ${st.level}`) =>
   `<g class="stagelink" data-stage="${st.level}" role="button" tabindex="0" aria-label="${esc(label)}">${title(label)}${inner}${rect(b, { class: 'stagehit' })}</g>`;
+// Where a wire stops at a port (A1, a plug on a seat): a bright seat across
+// the port's mouth, and the wire's plug resting on it. An open input shows
+// its seat in gold (`open`); an input the checker fills shows a plug in the
+// type's colour (`forced`). A wire passing through a wall (a gate) has no
+// stop. `gw` is the plug's width across the wire, `ph` its depth.
+export function stop(it, h, { gw = 12, ph = 5, bar = 3 } = {}) {
+  const f = it.flags ?? {};
+  if (it.seal || f.capped || (it.type === 'outlet' && !it.wired)) return '';
+  const state = it.wired ? 'wired' : f.forced ? 'forced' : f.missing ? 'open' : null;
+  if (!state) return '';
+  const dir = it.type === 'outlet' ? 'bottom' : it.edge ?? 'top';
+  const g = it.slot ? Math.max(4, gw - 4) : gw;
+  // The mouth's centre and the unit vector pointing out along the wire.
+  const [mx, my, ux, uy] = { top: [it.x, it.y - h / 2, 0, -1], bottom: [it.x, it.y + h / 2, 0, 1],
+    left: [it.x - h / 2, it.y, -1, 0], right: [it.x + h / 2, it.y, 1, 0] }[dir];
+  const across = (cx, cy, len, depth) => uy ? { x: cx - len / 2, y: cy - depth / 2, w: len, h: depth } : { x: cx - depth / 2, y: cy - len / 2, w: depth, h: len };
+  let s = rect(across(mx, my, g + 4, bar), { class: cls('seat', state === 'open' && 'open') });
+  if (state !== 'open') {
+    s += rect(across(mx + ux * (bar / 2 + ph / 2), my + uy * (bar / 2 + ph / 2), g, ph), { class: cls('plug', state === 'forced' ? 'forced' : it.kind), rx: 1 });
+  }
+  return `<g class="stop">${s}</g>`;
+}
+
 // A small block's flow: each input runs down from the top edge, the lines
 // join, and one line runs on down to the output.
 export function flowPath({ xs, outX, y0, y1, joinY }) {

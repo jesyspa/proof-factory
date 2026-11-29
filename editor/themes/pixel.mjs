@@ -7,7 +7,7 @@
 // concept's hues: amber belts carry data, cyan pipes proofs, dashed violet
 // lines types. Higher levels cast a shadow, as catwalks above the floor.
 // See svg.mjs for what a theme is.
-import { attr, cls, corners, esc, flowPath, rect, stageLink, stagesOf, title, wireFault } from './svg.mjs';
+import { attr, cls, corners, esc, flowPath, rect, stop, stageLink, stagesOf, title, wireFault } from './svg.mjs';
 import { glyphHeight, spritePath, textPath, textWidth } from './pixelfont.mjs';
 
 const U = 2; // canvas units per art pixel
@@ -96,7 +96,7 @@ function port(it, dataKey) {
   // A capped input is closed off by a lid on top.
   if (flags.capped) s += R({ x: r.x - U, y: r.y - 3 * U, w: r.w + 2 * U, h: 2 * U }, 'lid deco');
   if (flags.forced) s += autoMark(r.x, r.y, 1);
-  return s;
+  return s + stop(it, h, { gw: 10, ph: 4, bar: 2 });
 }
 
 // Wires run at right angles and turn in pixel stairs.
