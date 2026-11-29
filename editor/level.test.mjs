@@ -37,7 +37,7 @@ function rebuildWithBuilds(chapter, i, split) {
       args = Array.from({ length: reference.applications[n.id].count }, (_, j) => into.get(`arg:${j}`));
     } else {
       const { allows, noInfer = [] } = chapter.chapter.levels[i];
-      if (!split || !allows.blueprint || !allows.build || n.blueprint || (n.kind !== 'self' && reference.roles[n.id] !== 'ctor')) continue;
+      if (!split || !allows.blueprint || !allows.build || n.blueprint) continue;
       const ports = Object.entries(reference.sockets[n.id] ?? {}).filter(([p, rec]) => p.startsWith('arg:') && !rec.implicit);
       const last = ports.at(-1)?.[0];
       if (!into.has(last) || noInfer.includes(`${n.name ?? 'Self'} ${last.slice(4)}`)) continue;
@@ -87,15 +87,18 @@ for (const chapter of chapters) {
   });
 
   test(`${id}: every solution solves when rebuilt with wired Builds`, () => {
-    levels.forEach((level, i) => {
-      for (const split of [false, true]) {
+    for (const split of [false, true]) {
+      const types = (chapter.chapter.types ?? []).map(({ name }) => printInductive(chapter.core, name));
+      const programs = levels.map((level, i) => {
         const analysis = analyzeWorkspace(rebuildWithBuilds(chapter, i, split));
         const a = analysis.floors.at(-1);
-        const label = `${level.id}${split ? ' (one input per Build)' : ''}`;
+        const label = `${level.id}${split ? ' (split Builds and trailing caps)' : ''}`;
         assert.deepEqual([a.errors, a.nodeErrors, a.wireErrors], [[], {}, {}], label);
         assert.ok(chapter.solved(i, analysis), label);
-      }
-    });
+        return a.lean;
+      });
+      leanAccepts(`set_option linter.unusedVariables false\nnamespace ${id}\n${[...types, ...programs].join('\n')}\nend ${id}\n`, { warnings: true });
+    }
   });
 
   test(`${id}: a level starts with its statement fixed and unsolved`, () => {
@@ -319,6 +322,21 @@ test('Final inspection can reuse one swap blueprint with two capped Builds', () 
   }
   wire(intro, 'out', root, 'result');
   assert.ok(propositional.solved(i, analyzeWorkspace(workspace)));
+});
+
+test('Build can apply the function chosen by a Match', () => {
+  const chapter = new Chapter({ id: 'MatchFunction', levels: [{
+    id: 'match_function', kind: 'theorem', allows: { constants: [], match: true, build: true },
+    statement: '(p q r : Prop) (h : p ∨ q) (f g : p → r) (hp : p) : r',
+    solution: '(match h with\n | Or.inl _ => f\n | Or.inr _ => g) hp',
+  }] });
+  const workspace = chapter.workspace(0, { solution: true });
+  const analysis = analyzeWorkspace(workspace);
+  const { sockets, applications } = analysis.floors.at(-1);
+  const build = workspace.floors[0].nodes.find((n) => n.kind === 'built');
+  assert.deepEqual(applications[build.id], { count: 1, total: 1 });
+  assert.equal(sockets[build.id]['arg:0'].label, 'p');
+  assert.ok(chapter.solved(0, analysis));
 });
 
 test('a reference application may leave a function at the Build outlet', () => {
