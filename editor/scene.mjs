@@ -75,7 +75,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const wire = wireInto.get(key);
     const kind = (wire && A.wireKinds[wire.id]) || rec.kind || 'belt';
     const label = opts.label ?? rec.label ?? '';
-    const title = rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
+    const fault = wire && A.wireErrors[wire.id];
+    const title = fault ?? rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
       rec.forced ? `Filled in automatically: ${rec.label} : ${rec.type}` : rec.missing ? `Unwired: ${rec.label}` : rec.label);
     riser({ x, y }, host, level);
     // A type always enters from the level above, so only inputs are marked.
@@ -83,7 +84,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     if (selection?.node === nodeId && selection.socket === port) emit(LAYER.mark, level, { type: 'highlight', x, y, w: Math.max(opts.w ?? portW(label), 18), h });
     emit(LAYER.port, level, {
       type: 'socket', key, x, y, w: opts.w ?? portW(label), label, kind, title, reach: true, edge: opts.edge,
-      flags: { missing: rec.missing, error: !!rec.error, capped: rec.capped, forced: rec.forced },
+      flags: { missing: rec.missing, error: !!fault || (!!rec.error && !rec.missing), capped: rec.capped, forced: rec.forced },
     });
   }
 

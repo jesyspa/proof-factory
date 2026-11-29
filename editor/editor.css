@@ -37,7 +37,10 @@ pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; b
 .socket-highlight { fill:none; stroke:#f5b400; stroke-width:3; pointer-events:none; animation:pulse 1.2s ease-in-out 3 }
 @keyframes pulse { 50% { stroke-opacity:.25 } }
 .landing { fill:#f5b40014; stroke:#f5b400; stroke-width:2.5; stroke-dasharray:8 5; pointer-events:none }
-.problems li.ok { color:var(--belt); list-style:none; margin-left:-18px }
+.problems li.ok, .problems li.unfinished { list-style:none; margin-left:-18px }
+.problems li.ok { color:var(--belt) }
+.problems li.unfinished, .problems li.gap { color:var(--note) }
+.problems button.goto:focus-visible { outline:1px solid currentColor; outline-offset:2px }
 
 /* Campaign: level menu, intro and outro dialogs, level panel. */
 [hidden] { display:none !important }
