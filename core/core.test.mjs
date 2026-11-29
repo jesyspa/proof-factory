@@ -169,6 +169,31 @@ test('prints necessary implicit arguments and preserves a match motive that capt
   }).join('\n'));
 });
 
+test('prints a matched variable as its constructor so Lean sees the recursion and refined hypotheses', () => {
+  const core = leanCore();
+  const n = variable('n'), m = variable('m'), k = variable('k'), a = variable('a'), b = variable('b');
+  const toNat = lam(variable(), nat, nat);
+  // Self takes the outer field m after an inner match has split m.
+  core.addDefinition(definition('fib2', [[n, nat]], nat, match(n, [], toNat, [
+    arm('Nat.zero', [], zero),
+    arm('Nat.succ', [m], match(m, [], toNat, [
+      arm('Nat.zero', [], succ(zero)),
+      arm('Nat.succ', [k], app(lam(a, nat, lam(b, nat, succ(a))), self(k), self(m))),
+    ])),
+  ])));
+  // Lean refines h : P x to P (Nat.succ j) in the arm, so x must print as Nat.succ j.
+  const P = variable('P'), Q = variable('Q'), f = variable('f'), x = variable('x'), h = variable('h');
+  const y = variable('y'), j = variable('j');
+  core.addDefinition(definition('useAt', [[P, arrow(nat, Prop)], [Q, Prop], [f, pi(y, nat, arrow(app(P, y), Q))],
+    [x, nat], [h, app(P, x)]], Q, match(x, [], lam(variable(), nat, Q), [
+    arm('Nat.zero', [], app(f, x, h)),
+    arm('Nat.succ', [j], app(f, x, h)),
+  ])));
+  const source = ['fib2', 'useAt'].map((d) => printDefinition(core, d)).join('\n');
+  assert.match(source, /fib2 \(Nat\.succ k\)/);
+  leanAccepts(source);
+});
+
 test('keeps structural reduction when Lean has too many recursion candidates to infer it', () => {
   const core = leanCore();
   const n = variable('n'), k = variable('k');
