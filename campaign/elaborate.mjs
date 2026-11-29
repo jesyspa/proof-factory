@@ -109,43 +109,21 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
 }
 
 // The floor of a level: its docks, each { v, name, type }, the result type,
-// and the body of the reference solution. The statement's parameters are
-// docks, and so are the binders of the solution's leading λ, which peel
-// arrows and ∀s (and a ¬, which is an arrow to False) off the statement.
+// and the body of the reference solution. The docks are the statement's
+// explicit binders only. A solution's leading λ is a function on the floor,
+// not more docks, so an arrow, ∀ or ¬ in the result type stays as written.
 function elaborateLevel(level, { signature, ctorFields, ctorFamily }) {
   const term = elaborator({ signature, ctorFields, ctorFamily, selfName: level.id });
   const statement = parseStatement(level.statement);
   const scope = new Map();
   const docks = [];
-  const used = new Set();
-  const dockName = (name) => {
-    let n = name && name !== '_' && name !== 'unused' ? name : 'h';
-    for (let i = 1; used.has(n); i++) n = `${name && name !== '_' && name !== 'unused' ? name : 'h'}${i}`;
-    used.add(n);
-    return n;
-  };
   for (const { name, type } of statement.binders) {
     const v = variable(name);
-    docks.push({ v, name: dockName(name), type: term(type, scope) });
+    docks.push({ v, name, type: term(type, scope) });
     scope.set(name, v);
   }
-  let resultType = term(statement.type, scope);
-  let body = parseSolution(level.solution);
-  while (body.tag === 'fun') {
-    body.binders.forEach((name) => {
-      if (resultType.tag === 'app' && resultType.fn.tag === 'const' && resultType.fn.name === 'Not') {
-        resultType = pi(variable('unused'), resultType.args[0], constant('False'));
-      }
-      if (resultType.tag !== 'pi') throw new Error(`${level.id}: the solution's λ has more binders than the statement has arrows`);
-      const v = resultType.v.hint === 'unused' ? variable(name) : resultType.v;
-      docks.push({ v, name: dockName(resultType.v.hint === 'unused' ? name : resultType.v.hint), type: resultType.domain });
-      scope.set(name, v);
-      // An arrow's binder does not occur in its body, so a fresh one is safe.
-      resultType = resultType.body;
-    });
-    body = body.body;
-  }
-  return { name: level.id, docks, resultType, body: term(body, scope) };
+  const resultType = term(statement.type, scope);
+  return { name: level.id, docks, resultType, body: term(parseSolution(level.solution), scope) };
 }
 
 // Elaborates every level of a chapter in order; later levels see earlier

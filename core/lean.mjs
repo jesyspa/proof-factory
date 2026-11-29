@@ -76,7 +76,9 @@ export function printDraft(core, draft, options) {
   return printChecked(core, core.checkDraft(draft), options);
 }
 
-function printChecked(core, d, { keepParameterNames = false } = {}) {
+// `arity`, when given, is how many leading λs print as parameters; the
+// rest stay a `fun` and the type keeps its arrows and ∀s as written.
+function printChecked(core, d, { keepParameterNames = false, arity = Infinity } = {}) {
   const { name } = d;
   const ownName = name.split('.').at(-1);
   const reserved = new Set([ownName, 'id']);
@@ -350,7 +352,7 @@ function printChecked(core, d, { keepParameterNames = false } = {}) {
   let scope = new Map();
   const parameters = [];
   const binders = [];
-  while (body.tag === 'lam') {
+  while (body.tag === 'lam' && binders.length < arity) {
     type = core.whnf(type);
     const v = fresh(body.v.hint, scope);
     const [binder, hint, outer, domain] = [body.v, body.v.hint, scope, render(type.domain, scope, 2)];

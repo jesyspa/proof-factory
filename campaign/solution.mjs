@@ -164,16 +164,10 @@ export function parseSolution(source) {
   return term;
 }
 
-// The floor's docks are the statement's parameters and the binders of the
-// solution's leading λ. Returns the floor body and the dock names.
+// The floor's docks are the statement's explicit parameters. Returns the
+// floor body and the dock names.
 export function floorOf(statement, solution) {
-  const docks = [...parseStatement(statement).parameters];
-  let body = parseSolution(solution);
-  while (body.tag === 'fun') {
-    docks.push(...body.binders);
-    body = body.body;
-  }
-  return { docks, body };
+  return { docks: [...parseStatement(statement).parameters], body: parseSolution(solution) };
 }
 
 // Lists the editor features a floor body needs and the constants it uses.

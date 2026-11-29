@@ -1,12 +1,12 @@
 {
   "id": "Propositional",
   "title": "Propositional logic",
-  "intro": "Proofs travel through pipes. Each floor gives you assumptions as inputs at the top and asks for a proof of the goal at the bottom.",
+  "intro": "Propositions are claims, and proofs of them travel through pipes.",
   "levels": [
     {
       "id": "deliver",
       "title": "Delivery",
-      "intro": "Drag a pipe from the input that proves `p` to the output at the bottom.",
+      "intro": "Each input along the top carries a proof of the proposition on its tag, and the output at the bottom asks for a proof of `p`. Drag from an input to lay a pipe.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     {
       "id": "trivial_truth",
       "title": "Free sample",
-      "intro": "`True` needs no assumptions. Pick `True.intro` from the palette on the left, click the floor to place it, and pipe it to the output at the bottom.",
+      "intro": "The machines in the palette on the left make proofs. `True.intro` makes a proof of `True` out of nothing. Click a machine, then click the floor to place it.",
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -26,7 +26,7 @@
     {
       "id": "both",
       "title": "Assembly",
-      "intro": "`And.intro` has two sockets: feed it a proof of `p` and a proof of `q` to produce a proof of `p ∧ q`.",
+      "intro": "`p ∧ q` reads “p and q”. `And.intro` makes a proof of it from a proof of each side.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
       "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -36,7 +36,7 @@
     {
       "id": "twice",
       "title": "Splitter",
-      "intro": "Using a proof does not use it up, so one input can feed both sockets of `And.intro`.",
+      "intro": "A pipe can split: one proof may feed as many sockets as you like.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p ∧ p",
       "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -46,7 +46,7 @@
     {
       "id": "left_part",
       "title": "Disassembly",
-      "intro": "`And.intro` puts a pair together; `And.left` and `And.right` take one apart.",
+      "intro": "`And.left` and `And.right` take a proof of `p ∧ q` apart into its two sides.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : p",
       "allows": { "constants": ["True.intro", "And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -56,7 +56,7 @@
     {
       "id": "swap",
       "title": "Swap",
-      "intro": "One machine's output can feed another's socket. Take `p ∧ q` apart and put it back together as `q ∧ p`.",
+      "intro": "One machine's output can feed another machine's socket.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["True.intro", "And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -66,7 +66,7 @@
     {
       "id": "either_left",
       "title": "One will do",
-      "intro": "To prove `p ∨ q`, a proof of either side is enough: `Or.inl` proves it from `p`, and `Or.inr` from `q`.",
+      "intro": "`p ∨ q` reads “p or q”, and a proof of one side is enough. `Or.inl` makes it from a proof of the left side, and `Or.inr` from the right.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -76,7 +76,7 @@
     {
       "id": "modus_ponens",
       "title": "Build",
-      "intro": "A proof of `p → q` is a function that turns a proof of `p` into a proof of `q`. Select the input `h`, press Build, and click the floor to place `h` as a block you can feed.",
+      "intro": "A proof of `p → q` is a function: it turns a proof of `p` into a proof of `q`. To use an input that carries a function, select it, press Build, and click the floor.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -84,19 +84,9 @@
       "outro": "In Lean, applying an input function looks just like applying a constant: `h hp`."
     },
     {
-      "id": "assume",
-      "title": "Arrows become inputs",
-      "intro": "The statement on the right asks for `p → q → p`. Because proving an implication means assuming its premise, each arrow in the goal becomes an input at the top of the floor.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) : p → q → p",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "fun hp _ => hp",
-      "outro": "In Lean, `fun` names those inputs and `_` ignores one you do not use: `fun hp _ => hp`."
-    },
-    {
       "id": "swap_named",
       "title": "λ zone",
-      "intro": "A λ zone is a small floor inside the main one, with named inputs that you wire values into from outside. Swap the pair once more, naming its two halves first: place a λ zone, press Add input twice, and wire `And.left h` and `And.right h` into the inputs.",
+      "intro": "A λ zone is a small floor inside this one. Add input gives it inputs, and values wired into them from outside can be used inside.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
@@ -106,7 +96,7 @@
     {
       "id": "both_ways",
       "title": "Blueprint",
-      "intro": "Here the arrows sit inside a pair, so they cannot become inputs of the main floor. Place a λ zone for each implication, give it an input, and press Blueprint, so that the zone's input stays open and its output is a function.",
+      "intro": "Blueprint turns a λ zone into a function: its inputs stay open, and its outlet carries the whole zone. A function from proofs of `p` to proofs of `q` is exactly a proof of `p → q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : (p → q) ∧ (q → p)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -114,9 +104,19 @@
       "outro": "A blueprinted λ zone outputs a function, which Lean writes as an inner `fun`: `And.intro (fun _ => hq) (fun _ => hp)`."
     },
     {
+      "id": "assume",
+      "title": "If, then",
+      "intro": "Here the output itself is an implication: `p → q → p` reads “if p, then if q, then p”.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) : p → q → p",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun hp _ => hp",
+      "outro": "A function delivered to the output is a `fun`, and `_` names an input you do not use: `fun hp _ => hp`."
+    },
+    {
       "id": "match_and",
       "title": "One arm, two inputs",
-      "intro": "Match takes a proof apart into what its constructor was given. `And.intro` is the only constructor of `p ∧ q`, so matching on `h` gives one arm with an input for each half. Connect Match's output to the floor's output first, then wire `h` into its top band.",
+      "intro": "Match takes a proof apart into what its constructor was given. `And.intro` is the only constructor of `p ∧ q`, so a Match on one has a single arm, with an input for each half.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -126,7 +126,7 @@
     {
       "id": "cases",
       "title": "Either way",
-      "intro": "`p ∨ q` has two constructors, `Or.inl` and `Or.inr`, so matching on `h` gives two arms. The first arm's input proves `p` and the second's proves `q`, and each arm must deliver `r`.",
+      "intro": "`p ∨ q` has two constructors, `Or.inl` and `Or.inr`, so a Match on it has two arms. Each arm must deliver the output on its own.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -134,19 +134,9 @@
       "outro": "Whichever case holds, its arm delivers `r`, and Match collects it: `match h with | Or.inl hp => hpr hp | Or.inr hq => hqr hq`."
     },
     {
-      "id": "or_swap",
-      "title": "Mirror",
-      "intro": "Match on `h` again, and in each arm put the proof back on the other side of the `∨`.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
-      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | Or.inl hp => Or.inr hp\n  | Or.inr hq => Or.inl hq",
-      "outro": "An arm may use any machine, including a constructor of the type you matched on: `match h with | Or.inl hp => Or.inr hp | Or.inr hq => Or.inl hq`."
-    },
-    {
       "id": "match_nested",
       "title": "Match inside Match",
-      "intro": "An arm is a small floor, so it can hold a Match of its own. Match on `h`, then place a second Match inside the arm to unpack `q ∧ r` as well.",
+      "intro": "An arm is a small floor, so it can hold a Match of its own.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ (q ∧ r)) : (p ∧ q) ∧ r",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -156,7 +146,7 @@
     {
       "id": "explosion",
       "title": "Empty crate",
-      "intro": "`Or` had two constructors and `And` had one; `False` has none at all. Match on `h` to see how many cases you have to prove.",
+      "intro": "`Or` has two constructors and `And` has one. `False` has none at all.",
       "kind": "theorem",
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -164,19 +154,29 @@
       "outro": "With zero constructors there are zero arms to fill, so `False` proves anything. Lean writes an empty match as `nomatch h`."
     },
     {
-      "id": "double_negation",
+      "id": "not_elim",
       "title": "Not",
-      "intro": "`¬p` means `p → False`. Because `¬¬p` unfolds to `¬p → False`, the floor gives you `¬p` as an input and asks for `False`.",
+      "intro": "`¬p` reads “not p”, and it means `p → False`: a function that turns any proof of `p` into a proof of `False`.",
+      "kind": "theorem",
+      "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "hnp hp",
+      "outro": "Build applies `hnp` like any other implication: `hnp hp`. A proof of `False` is a contradiction."
+    },
+    {
+      "id": "double_negation",
+      "title": "Not not",
+      "intro": "`¬¬p` means `¬p → False`, so its proof is a function like that of any other implication.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hnp => hnp hp",
-      "outro": "Since `¬p` is an implication into `False`, Build applies it like any other arrow: `fun hnp => hnp hp`."
+      "outro": "In Lean the function is `fun hnp => hnp hp`: given a proof that `p` is false, it uses `hp` to reach `False`."
     },
     {
       "id": "contradiction",
       "title": "Contradiction",
-      "intro": "Combine the last two floors: use `p` and `¬p` to prove `False`, then match on `False` to prove `q`.",
+      "intro": "A proof of `p` and a proof of `¬p` cannot both exist, so together they prove anything.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -186,7 +186,7 @@
     {
       "id": "iff_use",
       "title": "If and only if",
-      "intro": "`p ↔ q` pairs an implication each way. `Iff.mp` uses the forward direction from `p` to `q`, and `Iff.mpr` uses the reverse direction from `q` to `p`.",
+      "intro": "`p ↔ q` reads “p if and only if q”, and holds an implication each way. `Iff.mp` uses the one from `p` to `q`, and `Iff.mpr` the one back.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Iff.intro", "Iff.mp", "Iff.mpr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -196,7 +196,7 @@
     {
       "id": "and_comm_iff",
       "title": "Final inspection",
-      "intro": "To prove `p ∧ q ↔ q ∧ p`, pack a proof of each direction into `Iff.intro`.",
+      "intro": "`Iff.intro` makes `p ↔ q` from a proof of each implication.",
       "kind": "theorem",
       "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Iff.intro", "Iff.mp", "Iff.mpr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },

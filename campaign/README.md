@@ -14,9 +14,9 @@ A campaign that teaches the basics of Lean on factory floors. It is plain JSON a
 | --- | --- |
 | `id` | The Lean name of the definition. It is unique within its chapter. Later levels of the same chapter can use it as a constant. |
 | `title` | The level's title. |
-| `intro` | One to three sentences introducing the level's one new idea. |
+| `intro` | One to three sentences introducing the level's one new idea: what a new machine, connective or tool means, not how to wire the solution. Name an interface control only where the level first needs it. |
 | `kind` | `theorem` or `def`. |
-| `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders are the floor's docks. |
+| `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders, and only they, are the floor's docks: an arrow, `∀` or `¬` in the type stays in the output's type. |
 | `allows` | The editor features the level enables, listed below. |
 | `noInfer` | Optional. Inputs the level teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
@@ -42,6 +42,6 @@ A solution uses only what a floor can express:
 - `fun`, `match` on a single scrutinee with one arm per constructor, and `nomatch`;
 - `_` for an input the checker fills in, like the editor's forced connections.
 
-A constant or Self gets at least its explicit arguments, because a floor cannot leave a machine unapplied. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A leading `fun` adds docks to the floor rather than a λ zone. An inner `fun` applied to arguments, `(fun x => …) a`, is a λ zone used in place and needs `lambda`. Any other inner `fun` is a function on a wire and needs `blueprint`: a blueprinted machine when its body is one constant or Self whose explicit arguments include each binder once, used nowhere else (`fun x => Nat.succ x`), and otherwise a blueprinted λ zone, which needs `lambda` too.
+A constant or Self gets at least its explicit arguments, because a floor cannot leave a machine unapplied. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A `fun` never adds docks to the floor. A `fun` applied to arguments, `(fun x => …) a`, is a λ zone used in place and needs `lambda`. Any other `fun`, including one that is the whole solution, is a function on a wire and needs `blueprint`: a blueprinted machine when its body is one constant or Self whose explicit arguments include each binder once, used nowhere else (`fun x => Nat.succ x`), and otherwise a blueprinted λ zone, which needs `lambda` too.
 
 The test wraps each chapter in a namespace named by its `id` and disables the unused-variable linter, because a level may offer docks its solution does not need.

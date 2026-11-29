@@ -1,12 +1,12 @@
 {
   "id": "Naturals",
   "title": "Functions on the naturals",
-  "intro": "Every natural number is built from Nat.zero and Nat.succ. Here you build functions on numbers and prove equations about them.",
+  "intro": "Every natural number is built from `Nat.zero` and `Nat.succ`. Here you define functions on numbers and prove equations about them.",
   "levels": [
     {
       "id": "two",
       "title": "Counting",
-      "intro": "`Nat.zero` is 0 and `Nat.succ` adds 1. Build 2 on the belt floor by applying `Nat.succ` twice to `Nat.zero`.",
+      "intro": "Every natural number is `Nat.zero` with some `Nat.succ`s on top, each adding one. This floor is a definition that makes a number, not a proof: make 2.",
       "kind": "def",
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     {
       "id": "plusTwo",
       "title": "A function",
-      "intro": "A `def` floor with an input defines a function. Add 2 to `n`.",
+      "intro": "A definition with an input is a function. Make one that adds 2.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "two"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -36,7 +36,7 @@
     {
       "id": "pred",
       "title": "Looking inside",
-      "intro": "Match works on numbers just as it did on proofs: matching on `n` gives an arm for `Nat.zero` and an arm for `Nat.succ`, whose input is the number one smaller. Return `n` minus 1, leaving 0 at 0.",
+      "intro": "Match works on numbers too: a number is either `Nat.zero` or `Nat.succ` of a smaller number. Subtract one, and leave 0 at 0.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -56,7 +56,7 @@
     {
       "id": "double",
       "title": "Self",
-      "intro": "To double `n`, match on `n` and call the floor recursively on the smaller number using Self, adding two `Nat.succ` steps on top.",
+      "intro": "Self is the definition you are building, as a machine, so it can call itself on a smaller input. Double `n`.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -66,7 +66,7 @@
     {
       "id": "add",
       "title": "Addition",
-      "intro": "Define `add m n` by matching on `n`. Self takes one socket per floor input, so pass `m` unchanged along with the smaller second number.",
+      "intro": "Self has one socket per floor input. Define `add m n`, the sum of `m` and `n`, by matching on `n`.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -86,7 +86,7 @@
     {
       "id": "succ_congr",
       "title": "Blueprint a machine",
-      "intro": "`congrArg` needs `Nat.succ` as a `Nat → Nat` function. Blueprint works on a single machine as well as on a λ zone: place `Nat.succ`, press Blueprint, and wire it to `congrArg` on level 1. Clicking a missing socket in Problems jumps straight to its level.",
+      "intro": "Blueprint works on a single machine too: it caps the machine's open sockets, and the machine becomes a function. `congrArg` needs such a function.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": false },
@@ -97,7 +97,7 @@
     {
       "id": "zero_add",
       "title": "Induction",
-      "intro": "Unlike `add m (Nat.succ n)`, `add Nat.zero n` is stuck because `add` matches on `n`. Match on `n`, and in the `Nat.succ` arm feed the smaller number `k` (on level 1) to Self and lift Self's equation with `congrArg`.",
+      "intro": "`add Nat.zero n` does not compute, because `add` matches on `n`, which is unknown. In a theorem, Self is the theorem itself for a smaller input.",
       "kind": "theorem",
       "statement": "(n : Nat) : add Nat.zero n = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -108,7 +108,7 @@
     {
       "id": "succ_add",
       "title": "Moving a successor",
-      "intro": "With `Nat.succ` on the first input of `add`, computation is stuck again. Prove the equation by induction on `n`, keeping `m` fixed.",
+      "intro": "Here too, `add` is stuck on the unknown `n`.",
       "kind": "theorem",
       "statement": "(m n : Nat) : add (Nat.succ m) n = Nat.succ (add m n)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -118,7 +118,7 @@
     {
       "id": "add_assoc",
       "title": "Regrouping",
-      "intro": "You have three numbers to choose from, and `add` matches on its second input. Match on the variable that lets both sides step.",
+      "intro": "`add` matches on its second input, and there are three numbers to choose from.",
       "kind": "theorem",
       "statement": "(a b c : Nat) : add (add a b) c = add a (add b c)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -128,7 +128,7 @@
     {
       "id": "add_comm",
       "title": "Order doesn't matter",
-      "intro": "Swapping `m` and `n` uses the two rules you proved for `add`'s left input: `zero_add` and `succ_add`. Both point the opposite way from what the arms ask for, so flip them with `Eq.symm`, and chain Self's step with `succ_add` using `Eq.trans`.",
+      "intro": "Swapping `m` and `n` needs the two rules you proved about `add`'s first input: `zero_add` and `succ_add`.",
       "kind": "theorem",
       "statement": "(m n : Nat) : add m n = add n m",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -138,7 +138,7 @@
     {
       "id": "chain_equations",
       "title": "Meet in the middle",
-      "intro": "Both equations point to `b`, so flip `hcb` to make a path from `a` through `b` to `c`.",
+      "intro": "Both equations point at `b`.",
       "kind": "theorem",
       "statement": "(a b c : Nat) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -148,7 +148,7 @@
     {
       "id": "double_eq_add",
       "title": "Two definitions agree",
-      "intro": "`double n` and `add n n` reach the same number by different rules. In the `Nat.succ` arm, both sides already start with `Nat.succ`, so peel that outer `Nat.succ` off with `congrArg` and bridge `Nat.succ (double k)` to `add (Nat.succ k) k` through `Nat.succ (add k k)`.",
+      "intro": "`double n` and `add n n` reach the same number by different rules.",
       "kind": "theorem",
       "statement": "(n : Nat) : double n = add n n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "double", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -158,7 +158,7 @@
     {
       "id": "mul",
       "title": "Multiplication",
-      "intro": "Define `mul m n` by matching on `n`, using `add` in the `Nat.succ` arm to add `m` onto the smaller product (Self first, `m` second).",
+      "intro": "Define multiplication from addition.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -178,7 +178,7 @@
     {
       "id": "iterate",
       "title": "Functions as inputs",
-      "intro": "`iterate f n x` applies `f` to `x` a total of `n` times, returning `x` when `n` is zero. Match on `n`, and use Build in the `Nat.succ` arm to apply `f` once more to Self's output.",
+      "intro": "Inputs can be functions too. `iterate f n x` applies `f` to `x`, `n` times over.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
