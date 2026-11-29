@@ -114,6 +114,22 @@ export class Unifier {
     }
   }
 
+  // The types of the local variables the terms mention, and of those their
+  // types mention, as core.convertible needs for proof irrelevance.
+  scope(...terms) {
+    const scope = new Map();
+    const visit = (t) => anyVar(t, (x) => {
+      const type = !scope.has(x) && this.typeOf(x);
+      if (type) {
+        scope.set(x, this.zonk(type));
+        visit(type);
+      }
+      return false;
+    });
+    terms.forEach(visit);
+    return scope;
+  }
+
   instantiate(binder, value) {
     return this.substitute(binder.body, new Map([[binder.v, value]]));
   }
@@ -228,7 +244,7 @@ export class Unifier {
     }
     if (this.isHole(hb)) return this.#flex(hb, xb, a);
     if (!this.hasHole(a) && !this.hasHole(b)) {
-      try { return this.core.convertible(a, b) ? OK : FAIL; } catch { return FAIL; }
+      try { return this.core.convertible(a, b, this.scope(a, b)) ? OK : FAIL; } catch { return FAIL; }
     }
     if (a.tag === b.tag) {
       switch (a.tag) {
