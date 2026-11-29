@@ -1,6 +1,6 @@
 import { CheckError } from './checker.mjs';
 import { arrow, atom, call, equality, inferBinder, logicNotation } from './notation.mjs';
-import { app, constant, instantiate, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, constant, instantiate, occurs, spine, substitute, variable } from './terms.mjs';
 
 // The core makes all arguments explicit, including these Lean prelude binders.
 // Drop a prefix only on a full application. Some arguments need to be named
@@ -59,18 +59,6 @@ const NON_IDENT = new RegExp(`[^${LETTER}0-9']`, 'g');
 const ident = (s) => IDENT.test(s) && !keywords.has(s) ? s : `«${s}»`;
 const global = (name) => name.split('.').map(ident).join('.');
 
-function some(term, test) {
-  if (test(term)) return true;
-  switch (term.tag) {
-    case 'pi': case 'lam': return some(term.domain, test) || some(term.body, test);
-    case 'app': return some(term.fn, test) || term.args.some((t) => some(t, test));
-    case 'self': return term.args.some((t) => some(t, test));
-    case 'match': return some(term.scrutinee, test) || term.indices.some((t) => some(t, test)) ||
-      some(term.motive, test) || term.arms.some((a) => some(a.body, test));
-    default: return false;
-  }
-}
-
 // Expose literal motive binders without unfolding declarations in the output.
 function applyMotive(term, args) {
   let i = 0;
@@ -84,7 +72,7 @@ export function printDefinition(core, name, { keepParameterNames = false } = {})
   const ownName = name.split('.').at(-1);
   const reserved = new Set([ownName, 'id']);
   const reserve = (n) => reserved.add(n.split('.')[0]);
-  for (const term of [d.type, d.body]) some(term, (t) => {
+  for (const term of [d.type, d.body]) anyTerm(term, (t) => {
     if (t.tag === 'const') {
       reserve(t.name);
       // Lean warns about a local named like a constructor of its type.
@@ -107,7 +95,6 @@ export function printDefinition(core, name, { keepParameterNames = false } = {})
   const extend = (scope, v, printed) => new Map(scope).set(v, printed);
   // Binder variables are unique objects, so one map holds every binder's type.
   const typeOf = new Map();
-  const occurs = (v, term) => some(term, (t) => t === v);
   // Variables the output mentions. A binder whose variable the core term uses
   // only where the printer drops it (a motive, an implicit argument) is unused
   // to Lean, so its name gets an underscore after its scope is printed.
@@ -280,7 +267,7 @@ export function printDefinition(core, name, { keepParameterNames = false } = {})
         // only do it off the decreasing argument's chain of matches.
         const onChain = chain.has(scrutinee);
         const opaque = !inferMotive && !onChain && discriminants.some((t) => t.tag === 'var' && occurs(t, term.motive)) &&
-          arms.some((a) => some(a.body, (t) => t.tag === 'self'));
+          arms.some((a) => anyTerm(a.body, (t) => t.tag === 'self'));
         // Lean's dependent match on equality can infer the variable RHS
         // index from the proof without listing it as another discriminant.
         const omitIndex = inferMotive && indices.length === 1 && familyArgs &&
@@ -366,7 +353,7 @@ export function printDefinition(core, name, { keepParameterNames = false } = {})
     const { v, domain } = binders[d.decreasing];
     const isNat = core.whnf(domain).name === 'Nat';
     const candidates = binders.filter((binder, i) => (!isNat || core.whnf(binder.domain).name === 'Nat') &&
-      some(body, (t) => t.tag === 'self' && t.args[i] !== binder.v));
+      anyTerm(body, (t) => t.tag === 'self' && t.args[i] !== binder.v));
     if (candidates.length > 10) termination = `\ntermination_by structural ${render(v, scope)}`;
   }
   const [typeText, bodyText] = [render(type, scope, 2), render(body, scope, 2, 0, type)];

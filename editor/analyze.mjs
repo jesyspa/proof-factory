@@ -4,24 +4,13 @@
 import { implicitArguments, printDefinition } from '../core/lean.mjs';
 import { arrow, atom, call, inferBinder, logicNotation } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { app, constant, instantiate, lam, match, pi, self, spine, variable } from '../core/terms.mjs';
+import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
 import { abstracted, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope } from './model.mjs';
 
 // Display-only placeholder for "some sort"; never reaches the core.
 const SORT = Object.freeze({ tag: 'sortAny' });
 
-function children(t) {
-  switch (t.tag) {
-    case 'pi': case 'lam': return [t.domain, t.body];
-    case 'app': return [t.fn, ...t.args];
-    case 'self': return t.args;
-    case 'match': return [t.scrutinee, t.motive, ...t.indices, ...t.arms.map((a) => a.body)];
-    default: return [];
-  }
-}
-const anyTerm = (t, test) => test(t) || children(t).some((c) => anyTerm(c, test));
-const occurs = (v, t) => anyTerm(t, (x) => x === v);
 const hasSortAny = (t) => anyTerm(t, (x) => x.tag === 'sortAny');
 
 // Beta-normalizes for display; definitions stay folded.
