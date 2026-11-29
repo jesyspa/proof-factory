@@ -609,9 +609,13 @@ function analyzeFloor(core, floor) {
   for (const [node, type, ports] of signatures) socketDeps(node, type, ports);
   // Dependencies only known after solving: what a Match's result type
   // mentions, and what an arm's field types and result type mention.
+  // While a motive is still unsolved, nothing is known to depend on the
+  // discriminants or on the arms' fields, so they stay where they are.
+  const unsolvedMotive = (id) => hasHole(zonk(matchInfo.get(id)?.motive ?? SORT));
   for (const [id, { motive, discriminants }] of matchInfo) {
     let body = normalize(zonk(motive));
     const on = new Set(['motive']);
+    if (unsolvedMotive(id)) { result.deps[id] = { out: [...on] }; continue; }
     for (const port of discriminants) {
       if (body.tag !== 'lam') { discriminants.forEach((p) => on.add(p)); break; }
       if (occurs(body.v, body.body)) on.add(port);
@@ -623,9 +627,10 @@ function analyzeFloor(core, floor) {
   for (const [id, { fields, types, expected }] of armInfo) {
     const arm = nodes.get(id);
     const after = normalize(zonk(expected));
+    const pending = unsolvedMotive(arm.match);
     fields.forEach((v, i) => {
       const on = types.slice(i + 1).flatMap((t, j) => (occurs(v, zonk(t)) ? [`dock:${arm.docks[i + 1 + j].id}`] : []));
-      if (occurs(v, after)) on.push('result');
+      if (!pending && occurs(v, after)) on.push('result');
       if (on.length) fieldDeps.set(`${id}/dock:${arm.docks[i].id}`, on);
     });
   }
