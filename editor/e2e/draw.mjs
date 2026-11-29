@@ -107,7 +107,7 @@ async function select(id) {
   await page.click(`[data-select="${id}"] >> nth=0`, { position: { x: 20, y: 8 }, force: true });
 }
 
-// Double-clicking a block zooms in on it alone.
+// Double-clicking a block opens its detail.
 async function open(id) {
   await setLevel(await levelOfNode(id));
   await page.dblclick(`[data-select="${id}"] >> nth=0`, { position: { x: 20, y: 8 }, force: true });
@@ -348,10 +348,16 @@ await page.click('#clear');
   await expectLevels(congr, { 'arg:0': 2, 'arg:1': 2, 'arg:2': 1, 'arg:3': 1, 'arg:4': 1, 'arg:5': 0 });
   const a1 = (await analysis()).sockets[congr]['arg:2'];
   if (!a1.forced || a1.label !== 'add 0 k') throw new Error(`congrArg's a₁: ${JSON.stringify(a1)}`);
-  // Zoomed out, the filled-in inputs are hidden; zoomed in on congrArg, they show.
+  // Zoom leaves checker-filled inputs hidden; Open block reveals them.
   await setLevel(1);
-  if (await page.locator(`[data-in="${congr}|arg:2"]`).count()) throw new Error('A zoomed-out congrArg shows its filled-in inputs');
-  await open(congr);
+  const forced = page.locator(`[data-in="${congr}|arg:2"]`);
+  assert.equal(await forced.count(), 0);
+  await page.click('#zoom-in');
+  assert.ok(await state(() => window.proofFactory.view.scale >= 1.25));
+  assert.equal(await forced.count(), 0);
+  await page.click('#zoom-out');
+  await select(congr);
+  await page.click('#open');
   await setLevel(1);
   if (!await page.locator(`[data-in="${congr}|arg:2"]`).getAttribute('data-forced')) {
     throw new Error('congrArg\'s a₁ socket lacks the automation marker');

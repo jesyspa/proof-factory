@@ -137,6 +137,11 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   assert.match(analyze(implication, 'deliver', true)[0].lean, /\(hq : q\)/);
   assert.match(analyze(propositional, 'cases', true)[0].lean, /: r :=[\s\S]*Or\.inr j => hqr j/);
   assert.match(analyze(propositional, 'not_not_elim', true)[0].lean, /match Classical\.em p with\n  \| Or\.inl hp => hp\n  \| Or\.inr hnp => nomatch h hnp/);
+  const deMorgan = propositional.workspace(propositional.index.get('de_morgan'), { solution: true });
+  const right = deMorgan.floors.at(-1).nodes.find((n) => n.name === 'Or.inr');
+  const a = analyzeWorkspace(deMorgan).floors.at(-1);
+  assert.equal(a.sockets[right.id]['arg:1'].label, '¬q');
+  assert.equal(a.outlets[right.id].out.label, '¬p ∨ ¬q');
   // Only the statement's explicit binders are inputs: ¬ and ∀ in the output stay as written.
   const [negation, negRoot] = analyze(propositional, 'double_negation', true);
   assert.deepEqual(model.rootOf(propositional.workspace(propositional.index.get('double_negation')).floors.at(-1)).docks.map((d) => d.name), ['p', 'hp']);
@@ -152,6 +157,18 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   assert.equal(result.label, 'safe_pred 3 = Option.some 2');
   assert.equal(resultType.valueLabel, result.label);
   assert.match(result.typeKey, /Option\.some Nat 2/);
+});
+
+test("Final inspection's swap input fits inside its λ zone", () => {
+  const workspace = propositional.workspace(propositional.index.get('and_comm_iff'), { solution: true });
+  const floor = workspace.floors.at(-1);
+  const analysis = analyzeWorkspace(workspace).floors.at(-1);
+  for (const theme of themes) {
+    const scene = buildScene(floor, analysis, { open: new Set(), scale: 1, focus: 0 }, null, theme.metrics);
+    const dock = scene.items.find((it) => it.type === 'dock' && it.name === 'swap');
+    const zone = scene.items.find((it) => it.type === 'zone' && it.id === dock.key.split('|')[0]);
+    assert.ok(dock.rect.x + dock.rect.w <= zone.rect.x + zone.rect.w, theme.id);
+  }
 });
 
 test('Matches reserve space for their actual arms', () => {
@@ -279,6 +296,36 @@ test('wiring a Match scrutinee before its output keeps the docks on their level'
   }
 });
 
+test('a reference application may leave a function at the Build outlet', () => {
+  const chapter = new Chapter({ id: 'Partial', levels: [{
+    id: 'partial', kind: 'theorem', allows: { constants: [], build: true },
+    statement: '(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (a : α) : P a → Q a',
+    solution: 'h a',
+  }] });
+  const workspace = chapter.workspace(0, { solution: true });
+  const analysis = analyzeWorkspace(workspace);
+  const floor = workspace.floors.at(-1);
+  const { from } = floor.wires.find((w) => w.to.node === model.rootOf(floor).id && w.to.port === 'result');
+  const build = floor.nodes.find((n) => n.id === from.node);
+  assert.equal(analysis.floors.at(-1).outlets[build.id].out.label, 'P a → Q a');
+  assert.ok(chapter.solved(0, analysis));
+});
+
+test('a pair of dependent Builds can read their shared value from the proof wires', () => {
+  const i = predicate.index.get('forall_chain');
+  const workspace = rebuildWithBuilds(predicate, i, false);
+  const floor = workspace.floors.at(-1);
+  const builds = floor.nodes.filter((n) => n.kind === 'built' && !n.locked);
+  assert.equal(builds.length, 2);
+  for (const n of builds) {
+    const wire = floor.wires.find((w) => w.to.node === n.id && w.to.port === 'arg:0');
+    assert.equal(model.deleteWire(floor, wire.id), undefined);
+  }
+  const analysis = analyzeWorkspace(workspace);
+  for (const n of builds) assert.equal(analysis.floors.at(-1).sockets[n.id]['arg:0'].label, 'a');
+  assert.ok(predicate.solved(i, analysis));
+});
+
 test('a saved partial Build can feed its residual function into another Build', () => {
   const i = predicate.index.get('specialize_imp');
   const workspace = predicate.workspace(i);
@@ -361,7 +408,7 @@ test("a level's noInfer inputs need a wire, which the checker would otherwise fi
     delete loose.floors.at(-1).noInfer;
     return [solved(workspace), solved(loose), analyzeWorkspace(workspace).floors.at(-1).errors];
   };
-  assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['congrArg (floor 1): this job requires a wire to input 1 (`Nat → Nat`)']]);
+  assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['congrArg (floor 1): this job requires a wire to input 1 of type `Nat → Nat`']]);
   assert.deepEqual(unwire(predicate, 'specialize', 'built', 'arg:0').slice(0, 2), [false, true]);
   assert.deepEqual(unwire(predicate, 'generalize', 'built', 'arg:0').slice(0, 2), [false, true]);
   assert.deepEqual(unwire(predicate, 'witness', 'Exists.intro', 'arg:2').slice(0, 2), [false, true]);
@@ -429,7 +476,7 @@ test("a Match whose output is wired points to the scrutinee's missing inputs, no
   model.syncArms(floor, analyzeWorkspace(workspace).floors.at(-1).matches);
   model.addWire(floor, { node: m.id, port: 'out' }, { node: root.id, port: 'result' });
   const { errors, sockets } = analyzeWorkspace(workspace).floors.at(-1);
-  assert.match(errors[0], /^Classical\.em .*: this job requires a wire to input 1 \(`Prop`\)$/);
+  assert.match(errors[0], /^Classical\.em .*: this job requires a wire to input 1 of type `Prop`$/);
   assert.ok(!errors.some((e) => e.includes('output first')), errors.join('; '));
   // `q` cannot mention `Classical.em ?p`, whatever ?p is, so each arm already knows it delivers `q`.
   const arms = floor.nodes.filter((n) => n.kind === 'arm');
