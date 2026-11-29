@@ -679,7 +679,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const slotLevel = portLevel + 1;
       const sx = isOut ? outX : xs.get(p);
       const sy = isOut ? n.y + h - 18 : n.y + M.block.slotRow;
-      const slotLabel = isOut ? out?.label ?? '' : (recs[p]?.forced ? recs[p].type : recs[p]?.label) ?? '';
+      // A slot names the type only where its port shows something else (a
+      // filled-in value); otherwise the label would repeat the port's, just
+      // above it, and crowd the level's own sockets.
+      const slotLabel = isOut || !recs[p]?.forced ? '' : recs[p].type ?? '';
       emit(LAYER.port, slotLevel, { type: 'slot', x: sx, y: sy, w: portW(slotLabel), label: slotLabel, kind: 'type' });
       const portY = isOut ? n.y + h : n.y;
       emit(LAYER.route, slotLevel, { type: 'riser', from: at({ x: sx, y: sy + (isOut ? 8 : -8) }, slotLevel), to: at({ x: sx, y: portY }, portLevel) }, { raw: true });
