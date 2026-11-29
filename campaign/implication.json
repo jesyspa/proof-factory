@@ -6,17 +6,17 @@
     {
       "id": "deliver",
       "title": "Delivery",
-      "intro": "The output asks for `p`, so only an input tagged `p` can supply it. Drag from that input to lay a pipe to the output.",
+      "intro": "The statement spans several canvas {canvasLevels}: proofs such as `hp` run on the floor, while the propositions `p` and `q` sit above it. The factory fills in connections that already follow from the statement or the wires you lay.\n\nThe output asks for a proof of `p`; drag a pipe from `hp` to deliver it.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "hp",
-      "outro": "In Lean, the floor's inputs are parameters like `(hp : p) (hq : q)`, and using one is just writing its name: `hp`. Next, an input that carries a machine."
+      "outro": "The Lean statement names the propositions first, then the proofs. The proof you delivered is just `hp`.\n\n```lean\ntheorem deliver (p q : Prop) (hp : p) (hq : q) : p :=\n  hp\n```"
     },
     {
       "id": "modus_ponens",
       "title": "Build",
-      "intro": "A proof of `p → q` is a function: it turns a proof of `p` into a proof of `q`. To use an input that carries a function, select it, press Build from outlet, and click the floor.",
+      "intro": "A proof of `p → q` takes a proof of `p` and delivers a proof of `q`.\n\nThis time the factory already has that function in the input `h`; use it through a Build.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -36,7 +36,7 @@
     {
       "id": "identity",
       "title": "Blueprint",
-      "intro": "Here the output asks for a machine, so you make one. Click λ zone on the left, then click the floor, to get a small floor of your own. Blueprint turns the whole zone into a machine that its outlet carries.",
+      "intro": "Here the output asks for a function, so make one in a λ zone.\n\n```lean\np → p\n```\n\nBlueprint the zone and send its function to the output. The factory can then infer that the zone's input must carry a proof of `p`.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -61,7 +61,7 @@
       "statement": "(p q : Prop) : p → q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hp _ => hp",
-      "outro": "Lean writes this machine as `fun hp _ => hp`, which is short for `fun hp => fun _ => hp`: given a proof of `p`, it hands back another machine that waits for `q`."
+      "outro": "Given a proof of `p`, the function hands back another function that waits for `q`.\n\n```lean\nfun hp => fun _ => hp\n```\n\nLean also writes this as `fun hp _ => hp`."
     },
     {
       "id": "compose",

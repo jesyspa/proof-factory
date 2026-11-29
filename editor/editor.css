@@ -66,11 +66,19 @@ svg .stagelink:hover .arm-stage { stroke:var(--note) }
 .tools-group { display:inline-flex; gap:6px; align-items:center }
 .level-title { font-weight:700; color:var(--note) }
 .level-intro { margin:0 0 8px; font-size:.9rem; color:var(--muted) }
-.dialog code, .level-intro code { font:.9em ui-monospace,monospace; background:var(--input); padding:0 3px; border-radius:3px }
+.campaign-copy > * { margin:0 }
+.campaign-copy > * + * { margin-top:.65rem }
+.campaign-copy code { font-family:ui-monospace,monospace; color:var(--text) }
+.campaign-copy p code { font-size:.9em; background:var(--input); padding:0 3px; border-radius:3px }
+.campaign-copy .lean-example { background:var(--input); font-size:.85em }
+#dialog-text { margin:0 0 1rem }
+.lean-keyword, .lean-operator { color:var(--note) }
+.lean-sort, .lean-number, .lean-name { color:var(--belt) }
+.lean-comment { color:var(--muted) }
 .overlay { position:fixed; inset:0; background:rgba(10,14,11,.7); display:flex; align-items:center; justify-content:center; z-index:10 }
 .dialog { background:var(--panel); border:1px solid var(--edge); border-radius:8px; padding:16px 20px; max-width:560px; max-height:85vh; overflow:auto }
 .dialog h2 { margin:0 0 8px; font-size:1.1rem }
-.dialog p { margin:0 0 12px; white-space:pre-wrap }
+.dialog > p { margin:0 0 12px }
 .dialog .buttons { display:flex; gap:8px; justify-content:flex-end; margin-top:10px }
 .menu { max-width:760px; width:90vw; display:flex; flex-direction:column; overflow:hidden }
 #chapters { overflow:auto; min-height:0 }

@@ -9,7 +9,7 @@
       "intro": "`∀ x, P x` reads “for every x, P x”. A proof of it is a function: give it a value `a` and it proves `P a`.\n\nValues ride belts on {canvasLevel:1}, which ▲ shows.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, P x) (a : α) : P a",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Build 0"],
       "solution": "h a",
       "outro": "In Lean, `∀` works just like `→`: applying `h` to `a` is written `h a`."
@@ -20,7 +20,7 @@
       "intro": "`∀ x, P x → Q x` takes a value and a proof about that value. A proof of `P a` already tells the factory which value it talks about, so the Build can fill in that value itself.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (a : α) (hp : P a) : Q a",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "h a hp",
       "outro": "Lean still takes both arguments in order (`h a hp`), even when the floor can read `a` off `hp`."
     },
@@ -51,7 +51,7 @@
       "intro": "You can chain two functions that take a value and a proof. The proof that comes out of the first step still talks about the same value, so the next Build can read the value from it.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q R : α → Prop) (hpq : ∀ x, P x → Q x) (hqr : ∀ x, Q x → R x) (a : α) (hp : P a) : R a",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "hqr a (hpq a hp)",
       "outro": "Lean writes the value at each step, even when the factory fills it in: `hqr a (hpq a hp)`."
     },
@@ -71,7 +71,7 @@
       "intro": "`∃ x, P x` reads “there is an `x` with `P x`”.\n\n`Exists.intro` takes a value on {canvasLevel:1} (the witness) and a proof that `P` holds for that value.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Exists.intro 2"],
       "solution": "Exists.intro a h",
       "outro": "In Lean, `Exists.intro a h` pairs the witness `a` with its proof `h`, while `P` is inferred from the goal."
@@ -93,7 +93,7 @@
       "intro": "From `∃ x, P x` you know some value satisfies `P`, without knowing which one. `Exists.elim` proves `Q` when you give it a proof of `∀ x, P x → Q` that works for every value.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (h : ∃ x, P x) (hq : ∀ x, P x → Q) : Q",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Exists.elim h hq",
       "outro": "`Exists.elim` takes the proof to unpack and a function handling what is inside: `Exists.elim h hq`."
     },
@@ -134,7 +134,7 @@
       "intro": "`¬(∃ x, P x)` means that any proof of `∃ x, P x` would lead to `False`. If such a proof gave you a witness with `P` true, it would contradict the input that says `P` is false for every value.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
       "outro": "Inside the function, an assumed `∃ x, P x` plays the role of the previous floor's input `he`. The contradiction now gives `False` where the previous floor gave `Q`."
     },

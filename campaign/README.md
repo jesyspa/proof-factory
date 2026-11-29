@@ -22,9 +22,11 @@ A campaign that teaches the basics of Lean on factory floors. It is plain JSON a
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Up to four sentences shown after the level is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last level's outro closes the chapter. |
 
+Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, and a ` ```lean ` fence on its own line for a displayed formula or multi-line example. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the canvas layer names, reserving plain “level” for a campaign puzzle.
+
 `allows` has these fields:
 
-- `constants`: the palette. Each entry is a `core/prelude.mjs` constant or an earlier level of the same chapter. Docks are always available.
+- `constants`: the palette. Each entry is a `core/prelude.mjs` constant or an earlier level of the same chapter. Docks are always available. If the statement or reference solution uses conjunction, include `And.intro`, `And.left`, and `And.right`; otherwise omit all three. If it uses disjunction (including the output of `Classical.em`), include `Or.inl` and `Or.inr`; otherwise omit both. Match handles disjunction elimination.
 - `match`: Match, including a Match with no arms (`nomatch`).
 - `self`: Self, the recursive call.
 - `build`: Build, which applies a function-valued wire.

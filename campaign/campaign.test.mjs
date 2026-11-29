@@ -40,10 +40,10 @@ function leanSource(chapter) {
   return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${[...types, ...levels].join('\n')}\nend ${chapter.id}\n`;
 }
 
-test('campaign has eight chapters of 8–20 levels with unique ids', () => {
+test('campaign has eight chapters of 8–22 levels with unique ids', () => {
   assert.equal(chapters.length, 8);
   for (const chapter of chapters) {
-    assert.ok(chapter.levels.length >= 8 && chapter.levels.length <= 20, `${chapter.id}: ${chapter.levels.length} levels`);
+    assert.ok(chapter.levels.length >= 8 && chapter.levels.length <= 22, `${chapter.id}: ${chapter.levels.length} levels`);
     const ids = chapter.levels.map((l) => l.id);
     assert.equal(new Set(ids).size, ids.length, `${chapter.id} repeats an id`);
     for (const level of chapter.levels) {
@@ -53,6 +53,19 @@ test('campaign has eight chapters of 8–20 levels with unique ids', () => {
       assert.ok(sentences(level.outro) >= 1 && sentences(level.outro) <= 4, `${level.id}: outro has ${sentences(level.outro)} sentences`);
       assert.ok(['theorem', 'def'].includes(level.kind), `${level.id}: kind ${level.kind}`);
       assert.deepEqual(Object.keys(level.allows).sort(), ['constants', ...features].sort(), `${level.id}: allows`);
+    }
+  }
+});
+
+test('logical connective palettes include all and only the relevant proof machines', () => {
+  for (const { levels } of chapters) {
+    for (const { id, statement, solution, allows } of levels) {
+      const proof = `${statement}\n${solution}`;
+      const expected = [
+        ...(/∧|\bAnd\b/.test(proof) ? ['And.intro', 'And.left', 'And.right'] : []),
+        ...(/∨|\bOr\b|\bClassical\.em\b/.test(proof) ? ['Or.inl', 'Or.inr'] : []),
+      ];
+      assert.deepEqual(allows.constants.filter((name) => /^(And|Or)\./.test(name)).sort(), expected, id);
     }
   }
 });

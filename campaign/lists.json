@@ -97,7 +97,7 @@
     {
       "id": "map",
       "title": "Map",
-      "intro": "`map f xs` applies `f` to every element of `xs`, changing elements of type `α` into elements of type `β`. If Self needs a type wired in, use Problems to find the socket and look for the type inputs on that level.",
+      "intro": "`map f xs` applies `f` to every element of `xs`, changing elements of type `α` into elements of type `β`. If Self needs a type wired in, use Problems to find the socket and look for the type inputs on that {canvasLevel}.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
