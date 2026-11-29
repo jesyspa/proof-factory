@@ -134,7 +134,12 @@ const drawers = {
   },
   // A port whose connection continues on a hidden level above: a stub up
   // from it, capped with a chevron per level.
-  link: (it) => `<g class="${it.kind}"><path class="link" d="M${it.x} ${it.y} V${it.y - 12} ${chevrons(it.x, it.y - 15, it.n)}"/>${title(it.title ?? 'Continues on a level above')}</g>`,
+  link({ x, y, n, kind, target, title: description }) {
+    const mark = `<path class="link" d="M${x} ${y} V${y - 12} ${chevrons(x, y - 15, n)}"/>`;
+    const h = 21 + (n - 1) * 5;
+    return `<g class="${kind}">${target === undefined ? mark + title(description ?? 'Continues on a level above')
+      : stageLink({ level: target }, { x: x - 7, y: y - h, w: 14, h }, mark, description)}</g>`;
+  },
   wireFault: wireFault(curve),
   wire(it) {
     const d = curve(it.points);

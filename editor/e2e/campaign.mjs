@@ -229,8 +229,16 @@ await page.mouse.click(...await center(`[data-in="${congr}|arg:4"]`));
 assert.ok(!(await floor()).wires.some((w) => w.from.node === succ && w.to.node === congr));
 await page.keyboard.press('Escape');
 await page.click('#level-down');
-// congrArg's output type mentions the function, so its socket is a level up.
-// Problems names it; a click goes to its level and marks it.
+// The rightmost chevron above congrArg leads to its function socket.
+const chevron = page.locator('.lv0 .stagelink:has(.link)').last();
+await chevron.click();
+assert.equal(await state(() => window.provingWithPipes.view.focus), 1);
+await page.click('#level-down');
+await chevron.focus();
+await page.keyboard.press('Enter');
+assert.equal(await state(() => window.provingWithPipes.view.focus), 1);
+await page.click('#level-down');
+// Problems also goes to the socket's level and marks it.
 const go = page.locator('#problems [data-goto]', { hasText: 'congrArg (floor 1)' });
 if ((await go.count()) !== 1) throw new Error(`Problems: ${await page.textContent('#problems')}`);
 await go.click();

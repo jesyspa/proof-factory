@@ -93,7 +93,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   // marks the spot with a link up, one chevron per level it rises.
   function uplink(p, from, to, kind) {
     if (to > from && visibility(to) === 'hidden' && visibility(from) !== 'hidden') {
-      emit(LAYER.wire, from, { type: 'link', x: p.x, y: p.y, n: to - from, kind });
+      emit(LAYER.wire, from, { type: 'link', x: p.x, y: p.y, n: to - from, kind, target: visibility(from) === 'vivid' ? to : undefined });
     }
   }
 
@@ -1070,7 +1070,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       }
       if (visibility(level) === 'hidden') {
         // The wire runs on a level that is not shown; mark where it comes down.
-        if (visibility(b.level) === 'vivid' && level > b.level) emit(LAYER.wire, b.level, { type: 'link', x: b.x, y: b.y, n: level - b.level, edge: b.edge, kind, title: `Wired from ${canvasFloorName(level)}` }, { raw: true });
+        if (visibility(b.level) === 'vivid' && level > b.level) emit(LAYER.wire, b.level, { type: 'link', x: b.x, y: b.y, n: level - b.level, edge: b.edge, kind, target: level, title: `Wired from ${canvasFloorName(level)}` }, { raw: true });
         continue;
       }
       const net = nets.get(srcKey) ?? nets.set(srcKey, { key: srcKey, kind, level, vis: visibility(level), src: { x: a.x, y: a.y }, from: w.from, targets: [] }).get(srcKey);
