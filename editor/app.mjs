@@ -326,7 +326,10 @@ function renderChrome() {
   }
   const ok = level?.won ? '✓ Level solved' : level ? '✓ Floor checks, but does not prove the statement' : '✓ Floor checks';
   $('problems').innerHTML = floor() ? (problems.length ? problems.map((p) => `<li>${esc(p)}</li>`).join('') : `<li class="ok">${ok}</li>`) : '';
-  $('lean').firstChild.textContent = analysis?.lean || '';
+  // In a level, the export would show only the hidden earlier floors until
+  // this one checks; say so instead.
+  $('lean').firstChild.textContent = level && f && !f.lean
+    ? '-- This floor does not check yet. Its Lean shows here once it does.' : analysis?.lean || '';
 }
 
 // ---------- interaction ----------
