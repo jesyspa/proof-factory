@@ -631,9 +631,10 @@ function analyzeFloor(core, floor) {
 
   // Keep all gaps for checker and export decisions, even those omitted from Problems.
   const gaps = [];
-  for (const { nodeId, port, spec, record, hole: h, wire, value, capped } of entries) {
+  for (const { nodeId, port, spec, record, hole: h, wire, value, capped, gap } of entries) {
     const node = nodes.get(nodeId);
-    const type = spec.label ? zonk(spec.label) : null;
+    // A socket that takes anything still shows the type solving found for it.
+    const type = spec.label ? zonk(spec.label) : gap && !hasHole(zonk(gap.type)) ? zonk(gap.type) : null;
     // "Some sort" is only a placeholder: a wired socket shows what it carries.
     record.label = value && type && hasSortAny(type) ? show(value.type) : type ? show(type) : '';
     record.kind = type && !hasHole(type) ? wireKind(type) : 'belt';
@@ -701,14 +702,11 @@ function analyzeFloor(core, floor) {
   placeOnLevels(floor, nodes, result, fieldDeps);
   // Until a Match's output is wired, its arms' result types are unknown and
   // print as holes applied to the arm's fields. Show a plain `?` instead.
-  const pendingMatches = new Set();
+  const pendingMatches = new Set([...matchInfo.keys()].filter(unsolvedMotive));
+  for (const match of pendingMatches) if (result.outlets[match]?.out) result.outlets[match].out.label = '';
   for (const id of armInfo.keys()) {
-    const match = nodes.get(id).match;
-    if (!unsolvedMotive(match)) continue;
-    pendingMatches.add(match);
     const record = result.sockets[id]?.result;
-    if (record && !record.forced) record.label = '?';
-    if (result.outlets[match]?.out) result.outlets[match].out.label = '';
+    if (pendingMatches.has(nodes.get(id).match) && record && !record.forced) record.label = '?';
   }
   const reported = new Set();
 

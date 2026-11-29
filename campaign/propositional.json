@@ -86,7 +86,7 @@
     {
       "id": "explosion",
       "title": "Empty crate",
-      "intro": "`Or` has two constructors and `And` has one. `False` has none at all.",
+      "intro": "`False` is the proposition with no proof at all, so it has no constructors. `Or` has two and `And` has one, so a Match on `False` has no arms.",
       "kind": "theorem",
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
