@@ -10,7 +10,11 @@
 //   - A net (one outlet and every socket it feeds) is a tree: the trunk goes
 //     to the farthest socket and the others branch off it, preferring branch
 //     points far along the trunk, so shared wires split late, near their targets.
-//   - Blocks, with room for their ports, are obstacles; zone bands cost extra.
+//   - Blocks, with room for their ports, are obstacles; zone bands cost extra,
+//     and so does running within a lane of a block or a zone's wall, so
+//     wires keep clear of them where there is room.
+//   - Running up or to the left costs extra, so routes flow top to bottom and
+//     left to right.
 //     A wire enters a zone only through its side walls, horizontally, inwards,
 //     and only zones it has to reach; each crossing is a gate. Frames of other
 //     levels (dashed echoes) do not count.
@@ -40,6 +44,8 @@ export const DEFAULTS = {
   sideways: 0.01,  // cost per lane of distance between a sideways run and the target's row
   clear: 5,        // clearance from zone walls
   band: 8,         // cost per lane of running over a zone's header or result band
+  hug: 2,          // cost per lane of running within a lane of a block or a zone's wall
+  back: 0.5,       // cost per lane of running up or to the left, against the flow
   blockPad: { x: 7, top: 13, bottom: 13 }, // room around a block for its ports
   rounds: 3,       // rip-up and reroute rounds
   expanded: false, // every level shown, each shifted: route each among its own blocks
@@ -124,6 +130,7 @@ function routeLevel(nets, level, scene, nodes, o) {
   const hOnly = new Uint8Array(NN);
   const soft = new Uint8Array(NN);
   const core = new Uint8Array(NN); // inside a block itself
+  const close = new Uint8Array(NN); // within a lane of a block or a wall
   const C = o.clear;
   const pad = o.blockPad;
   for (let j = 0; j < NY; j++) {
@@ -137,6 +144,9 @@ function routeLevel(nets, level, scene, nodes, o) {
         const inR = x > r.x + C && x < r.x + r.w - C && y > r.y && y < r.y + r.h;
         const nearTopBottom = Math.abs(y - B.y) < C || Math.abs(y - B.y - B.h) < C;
         const bands = inB && (y < r.y + c.header || y > r.y + r.h - c.bottom);
+        if (Math.abs(x - r.x) < C + P || Math.abs(x - r.x - r.w) < C + P || Math.abs(x - B.x) < C + P || Math.abs(x - B.x - B.w) < C + P) {
+          if (y > B.y - C && y < B.y + B.h + C) close[k] = 1;
+        }
         if (nearTopBottom) blocked[k] = 1;
         else if (!inR) hOnly[k] = 1; // in or beside a side wall
         else if (bands) soft[k] = 1;
@@ -144,6 +154,7 @@ function routeLevel(nets, level, scene, nodes, o) {
       for (const b of blocks) {
         if (x > b.r.x - pad.x && x < b.r.x + b.r.w + pad.x && y > b.r.y - pad.top && y < b.r.y + b.r.h + pad.bottom) blocked[k] = 1;
         if (x > b.r.x && x < b.r.x + b.r.w && y > b.r.y && y < b.r.y + b.r.h) core[k] = 1;
+        if (x > b.r.x - pad.x - P && x < b.r.x + b.r.w + pad.x + P && y > b.r.y - pad.top - P && y < b.r.y + b.r.h + pad.bottom + P) close[k] = 1;
       }
     }
   }
@@ -305,6 +316,8 @@ function routeLevel(nets, level, scene, nodes, o) {
         // wire drops straight from its outlet and turns near where it ends.
         if (dm === H) cost += o.sideways * Math.abs(Y[m] - gy) / P;
         if (soft[m] && !rm) cost += o.band * len;
+        if (close[m] && !rm) cost += o.hug * len;
+        if (di < 0 || dj < 0) cost += o.back * len;
         const other = (dm === H ? useV : useH)[m];
         if (other && other !== id) cost += o.cross;
         // Running beside another net in the same direction.
