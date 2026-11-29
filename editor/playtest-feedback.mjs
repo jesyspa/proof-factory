@@ -72,8 +72,7 @@ function boardImage() {
   const width = Number(board.getAttribute('width'));
   const height = Number(board.getAttribute('height'));
   if (!(width > 0 && height > 0)) throw new Error('No board dimensions');
-  const theme = document.querySelector('link[data-theme-css][media="all"]')?.sheet;
-  if (!theme) throw new Error('No board theme');
+  if (!document.querySelector('link[data-theme-css][media="all"]')?.sheet) throw new Error('No board theme');
 
   const clone = board.cloneNode(true);
   const scale = Math.min(1, 1280 / Math.max(width, height));
@@ -85,9 +84,13 @@ function boardImage() {
   clone.style.font = visual.font;
   clone.style.shapeRendering = visual.shapeRendering;
   const background = getComputedStyle(board.parentElement).backgroundColor;
-  // An SVG loaded as an image cannot fetch linked stylesheets.
+  clone.style.background = background;
+  // The standalone SVG needs the whole active cascade: shared editor rules
+  // paint fault wires, stage markers and controls, not just the theme sheet.
   const style = document.createElementNS(board.namespaceURI, 'style');
-  style.textContent = Array.from(theme.cssRules, (rule) => rule.cssText).join('\n');
+  style.textContent = Array.from(document.styleSheets)
+    .filter((sheet) => !sheet.disabled && (!sheet.media.mediaText || matchMedia(sheet.media.mediaText).matches))
+    .flatMap((sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText)).join('\n');
   clone.prepend(style);
 
   return async () => {

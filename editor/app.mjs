@@ -581,11 +581,16 @@ function renderChrome() {
     for (const m of f.missing.slice(0, MISSING_SHOWN)) {
       const canAbstract = m.port.startsWith('gap:') && !nodeById(m.node)?.blueprint && (!level || allows().blueprint);
       const alternative = canAbstract ? ' or use Blueprint' : '';
-      const sources = raisedSources(f, m).map((d) => `<button class="goto" data-goto="${esc(`${model.rootOf(floor()).id}|dock:${d.id}`)}" data-level="${hostLevel(f, m)}">${rich(`\`${d.name}\``)}</button>`);
-      const from = sources.length ? `, from ${sources.join(' or ')} on the step above` : '';
-      // Such a socket shows on its block's level, under the step.
-      const at = sources.length ? hostLevel(f, m) : m.level;
-      const code = !m.advice ? 'wire-socket' : m.port === 'out' ? 'match-wire-output' : 'match-wire-inputs';
+      const host = hostLevel(f, m);
+      const sources = inputSources(f, m);
+      const links = sources.map(({ id, name, level: sourceLevel }) => {
+        const link = `<button class="goto" data-goto="${esc(`${model.rootOf(floor()).id}|dock:${id}`)}" data-level="${host}">${rich(`\`${name}\``)}</button>`;
+        return !m.required ? link : `${link} on ${sourceLevel ? `${canvasLevel} ${sourceLevel}` : 'the floor'}`;
+      });
+      const from = links.length ? `, from ${links.join(' or ')}${m.required ? '' : ' on the step above'}` : '';
+      // A socket that can be fed from a raised stage shows on its host, under the step.
+      const at = sources.some((source) => source.level > host) ? host : m.level;
+      const code = m.required ? 'required-wire' : !m.advice ? 'wire-socket' : m.port === 'out' ? 'match-wire-output' : 'match-wire-inputs';
       problem(code, `<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${at}">${rich(m.text)}</button>${from}${alternative}`, m.advice ? 'advice' : 'gap');
     }
     if (f.missing.length > MISSING_SHOWN) problem('unlisted-sockets', esc(`${f.missing.length - MISSING_SHOWN} more sockets to wire`), 'gap');
@@ -953,19 +958,21 @@ svg.addEventListener('keydown', (e) => {
   if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); focusStage(el); }
 });
 
-// A level's inputs that show as outlets on a raised stage at the level of a
-// missing socket's block and could feed it: of its type, or of its kind when its
-// type is still unknown.
+// Statement inputs that can feed a missing socket from a raised stage, or
+// from its own level when it requires a wire and the types match.
 function hostLevel(f, m) { return Math.min(m.level, f.levels[m.node] ?? m.level); }
-function raisedSources(f, m) {
+function inputSources(f, m) {
   const root = model.rootOf(floor());
   const rec = f.sockets[m.node]?.[m.port];
   if (!level || !root?.locked || !rec || /^(type:|resultType$)/.test(m.port)) return [];
   const host = hostLevel(f, m);
   const known = rec.label && rec.label !== '?';
-  return stageCandidates(floor(), m.node, m.port).filter((d) => {
-    const out = f.outlets[root.id]?.[`dock:${d.id}`];
-    return out && out.level > host && (known ? (out.typeKey ?? out.label) === (rec.typeKey ?? rec.label) : out.kind === rec.kind);
+  return stageCandidates(floor(), m.node, m.port).flatMap(({ id, name }) => {
+    const out = f.outlets[root.id]?.[`dock:${id}`];
+    if (!out) return [];
+    const matches = known ? (out.typeKey ?? out.label) === (rec.typeKey ?? rec.label) : out.kind === rec.kind;
+    return matches && (out.level > host || (m.required && known && out.level === m.level))
+      ? [{ id, name, level: out.level }] : [];
   });
 }
 

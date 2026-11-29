@@ -6,7 +6,7 @@ export const attemptCounters = [
 // Problem labels can contain player names and inferred terms. Persist only these codes.
 export const problemCodes = [
   'floor-unfinished', 'other-floor-unfinished', 'other-floor-invalid', 'statement-not-proved',
-  'unlisted-sockets', 'wire-socket', 'match-wire-output', 'match-wire-inputs', 'match-wire-scrutinee',
+  'unlisted-sockets', 'wire-socket', 'required-wire', 'match-wire-output', 'match-wire-inputs', 'match-wire-scrutinee',
   'type-mismatch', 'inferred-mismatch', 'scope', 'cycle', 'source-error',
   'socket-already-wired', 'blueprint-capped', 'abstract-inputs-first', 'missing-block',
   'missing-input', 'missing-source', 'invalid-scrutinee', 'missing-arm', 'match-no-arms', 'other-diagnostic',
