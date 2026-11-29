@@ -77,6 +77,27 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   assert.match(lean, /\(hw : P w ∧ Q w\) => Exists\.intro w/);
 });
 
+test('Matches reserve space for their actual arms', () => {
+  for (const [chapter, id, family] of [[propositional, 'not_not_elim', 'False'], [data, 'swap', 'Prod']]) {
+    const workspace = chapter.workspace(chapter.index.get(id), { solution: true });
+    const floor = workspace.floors.at(-1);
+    const analysis = analyzeWorkspace(workspace).floors.at(-1);
+    const match = floor.nodes.find((n) => analysis.matches[n.id]?.family === family);
+    for (const { metrics } of themes) {
+      const scene = buildScene(floor, analysis, { open: new Set(), scale: 1, focus: 0 }, null, metrics);
+      const r = scene.boxes.get(match.id);
+      if (family === 'False') {
+        assert.equal(r.h, metrics.match.top);
+        assert.ok(scene.ports.has(`${match.id}|scrutinee`) && scene.ports.has(`${match.id}|out`));
+      } else {
+        const arm = scene.boxes.get(floor.nodes.find((n) => n.match === match.id).id);
+        assert.ok(r.x + r.w >= arm.x + arm.w);
+        assert.ok(r.x + r.w - arm.x - arm.w < model.SIZES.arm.w / 2);
+      }
+    }
+  }
+});
+
 test('the floor has the same unwalled outline on every level in every theme', () => {
   const example = model.upgrade(JSON.parse(readFileSync(new URL('examples/induction.json', import.meta.url), 'utf8')));
   for (const workspace of [example, propositional.workspace(propositional.index.get('cases')), predicate.workspace(predicate.index.get('forall_chain'))]) {

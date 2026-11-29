@@ -125,7 +125,7 @@ const drawers = {
     // Edge-connector fingers where the parameter leaves the dock.
     const cx = r.x + (fx - r.x) / 2;
     for (const dx of [-4, 0, 4]) s += rect({ x: cx + dx - 1.2, y: r.y + r.h - 1, w: 2.4, h: 6 }, { class: 'contact' });
-    return `<g>${s}</g>`;
+    return `<g>${title(it.title)}${s}</g>`;
   },
   socket: (it) => pin(it, 'data-in'),
   outlet: (it) => pin(it, 'data-out'),

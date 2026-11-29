@@ -89,7 +89,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const kind = (wire && A.wireKinds[wire.id]) || rec.kind || 'belt';
     const label = opts.label ?? rec.label ?? '';
     const fault = wire && A.wireErrors[wire.id];
-    const title = fault ?? rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
+    const title = fault ?? opts.title ?? rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
       rec.forced ? `Filled in automatically: ${rec.label} : ${rec.type}` : rec.missing ? `Unwired: ${rec.label}` : rec.label);
     riser({ x, y }, host, level, opts.origin);
     // A type always enters from above. A Match's motive normally fills itself;
@@ -310,6 +310,31 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   let playResultX = playWidth / 2;
   const nesting = (id) => { let d = 0; for (let z = parent(id); z != null; z = parent(z)) d++; return d; };
   const containers = floor.nodes.filter((n) => isZone(n) || n.kind === 'match').sort((a, b) => nesting(b.id) - nesting(a.id));
+  const armsOf = (id) => floor.nodes.filter((n) => n.kind === 'arm' && n.match === id);
+  const matchCount = (n) => A.matches[n.id]?.ctors.length;
+  const defaultMatchWidth = (n) => n.w === SIZES.match.w;
+  const compactMatch = (n) => n.kind === 'match' && !armsOf(n.id).length &&
+    (matchCount(n) === 0 || (matchCount(n) === undefined && defaultMatchWidth(n) && n.h === SIZES.match.h));
+  function matchPorts(n, info = A.sockets[n.id] ?? {}) {
+    const roomy = detailed(n.id) || view.reserved?.has(n.id);
+    const ports = Object.keys(info).filter((p) => shown(n.id, p, roomy)).sort(portOrder);
+    return { ports, widths: reserve(n.id, ports, roomy, '').widths };
+  }
+  function baseSize(z) {
+    if (z === fixedFloor) return { w: playWidth, h: SIZES.floor.h };
+    if (z.kind !== 'match') return z;
+    const count = matchCount(z);
+    const { ports, widths } = matchPorts(z);
+    const intake = row(ports, widths, 0, 0).total + pitch;
+    const family = A.matches[z.id]?.family ?? '';
+    const title = M.textW(family, M.zone.titleSize) + 3 * pitch;
+    const outlet = detailed(z.id) ? portW(A.outlets[z.id]?.out?.label ?? '') + pitch : 0;
+    if (compactMatch(z)) return { w: Math.max(intake, title, outlet, 10 * pitch), h: M.match.top };
+    if (count === 1 && defaultMatchWidth(z)) {
+      return { w: Math.max(intake, title, outlet, SIZES.arm.w + 2 * SIZES.arm.gap), h: z.h };
+    }
+    return { w: Math.max(intake, z.w), h: z.h };
+  }
   function fitContents(z, { w, h }, lockedOnly = false) {
     const bottom = z.kind === 'match' ? M.match.bottom : M.zone.bottom;
     for (const c of floor.nodes) {
@@ -322,12 +347,13 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     return { w, h };
   }
   function workSize(z) {
-    const { w, h } = fitContents(z, SIZES[z.kind]);
+    const min = z.kind === 'match' && matchCount(z) === 1 ? baseSize(z) : SIZES[z.kind];
+    const { w, h } = fitContents(z, min);
     let width = w;
     for (const { d, w: dockW } of dockLayout(z, levelOf(z.id))) {
       width = Math.max(width, lane(z.x + d.x) - z.x + dockW / 2 + M.zone.pad);
     }
-    return { w: Math.max(z.w, width + 3 * pitch), h: Math.max(z.h, h + 4 * pitch) };
+    return { w: Math.max(baseSize(z).w, width + 3 * pitch), h: Math.max(z.h, h + 4 * pitch) };
   }
 
   // A block placed where it overlaps its zone's header or a neighbour in the
@@ -476,8 +502,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function fit() {
     for (const z of containers) {
       spread(z.id);
-      fitted.set(z.id, fitContents(z, z === fixedFloor ? { w: playWidth, h: SIZES.floor.h } : z));
-      if (!z.locked) fitSizes.set(z.id, workSize(z));
+      fitted.set(z.id, fitContents(z, baseSize(z)));
+      if (!z.locked && !compactMatch(z)) fitSizes.set(z.id, workSize(z));
     }
     spread(null);
   }
@@ -562,9 +588,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const typeLabel = out.label || '?';
       const dr = { x: cx - w / 2, y: cy - M.dock.h / 2, w, h: M.dock.h };
       const slot = { x: dr.x + nw + 14, y: cy - M.port.h / 2, w: tw, h: M.port.h };
+      const inferredType = n.kind === 'lambda' && typedDocks(n, d.id) && !wireInto.has(`${n.id}|type:${d.id}`);
       // Ghost outlets remain reachable without mixing their labels into the focused row.
       if (!(compact && visibility(dl) === 'ghost')) emit(LAYER.port, dl, {
         type: 'dock', key: `${n.id}|${d.id}`, rect: dr, slot, name: d.name, typeLabel, kind: out.kind,
+        title: inferredType ? (typeLabel === '?' ? 'Type not yet inferred' : `Inferred type: ${typeLabel}`) : undefined,
         selected: selection?.node === n.id && selection.dock === d.id,
       });
       outlet(n.id, `dock:${d.id}`, cx, r.y + H, out, dl, '');
@@ -576,7 +604,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         const rec = sockets[`type:${d.id}`];
         const tl = rec?.level ?? dl + 1;
         const sx = dr.x - M.port.h / 2;
-        socket(n.id, `type:${d.id}`, sx, cy, rec, dl, { label: '', w: 18, edge: 'left' });
+        socket(n.id, `type:${d.id}`, sx, cy, rec, dl, { label: '', w: 18, edge: 'left', title: n.kind === 'lambda' ? `Type of ${d.name}` : undefined });
         const under = dr.y + dr.h - 3;
         emit(LAYER.route, tl, { type: 'internal', points: [{ x: dr.x, y: cy }, { x: dr.x + 4, y: cy }, { x: dr.x + 4, y: under }, { x: slot.x + slot.w / 2, y: under }, { x: slot.x + slot.w / 2, y: slot.y + slot.h }] });
         emit(LAYER.port, tl, { type: 'slot', x: slot.x + slot.w / 2, y: cy, w: slot.w, label: typeLabel, kind: 'type' });
@@ -584,9 +612,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       if (n.kind === 'lambda' && !abstracted(n, `gap:${d.id}`)) {
         // An argument given in place enters through a gap above its dock.
         const gy = outer ? outer.y : r.y;
-        if (outer) gaps.push([cx - 12, cx + 12]);
+        const label = 'value';
+        const width = portW(label);
+        if (outer) gaps.push([cx - width / 2, cx + width / 2]);
         const rec = sockets[`gap:${d.id}`];
-        socket(n.id, `gap:${d.id}`, cx, gy, rec, level, { label: '' });
+        socket(n.id, `gap:${d.id}`, cx, gy, rec, level, { label, w: width, title: `Value for ${d.name}` });
         emit(LAYER.route, rec?.level ?? level, { type: 'route', points: [{ x: cx, y: gy + 8 }, { x: cx, y: dr.y }] });
       }
     }
@@ -651,13 +681,13 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const r = rectOf(m);
     boxes.set(m.id, r);
     const info = A.matches[m.id];
-    frames(m, level, { type: 'zone', id: m.id, role: 'match', rect: r, header: M.match.top, bottom: M.match.bottom,
-      title: info?.family ?? '', selected: isSelected(m.id), movable: true, resizable: true });
+    const empty = compactMatch(m);
+    frames(m, level, { type: 'zone', id: m.id, role: 'match', rect: r, header: M.match.top, bottom: empty ? 0 : M.match.bottom,
+      title: info?.family ?? 'Match', selected: isSelected(m.id), movable: true, resizable: !empty });
     const recs = A.sockets[m.id] ?? {};
     const full = detailed(m.id);
-    const roomy = full || view.reserved?.has(m.id);
-    const ports = Object.keys(recs).filter((p) => shown(m.id, p, roomy)).sort(portOrder);
-    const { xs, widths } = row(ports, reserve(m.id, ports, roomy, '').widths, r.x, r.w);
+    const { ports, widths: reservedWidths } = matchPorts(m, recs);
+    const { xs, widths } = row(ports, reservedWidths, r.x, r.w);
     for (const p of ports) if (shown(m.id, p, full)) {
       const label = cut(labelFor(recs[p], full), widths.get(p));
       socket(m.id, p, xs.get(p), r.y, recs[p], level, { label, w: label ? widths.get(p) : nubW });
@@ -667,14 +697,16 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const top = r.y + M.match.top;
     const bottom = r.y + r.h - M.match.bottom;
     const gy = { dispatch: top - M.match.top / 2 + M.port.h / 4, collect: bottom + M.match.bottom / 2 - M.port.h / 4 };
-    emit(LAYER.route, level, { type: 'route', points: [{ x: dx, y: r.y + M.port.h / 2 }, { x: dx, y: top }] });
+    emit(LAYER.route, level, { type: 'route', points: [{ x: dx, y: r.y + M.port.h / 2 }, { x: dx, y: empty ? gy.dispatch : top }] });
     emit(LAYER.port, level, { type: 'gate', role: 'dispatch', x: dx, y: gy.dispatch });
-    emit(LAYER.route, level, { type: 'route', points: [{ x: cx, y: bottom }, { x: cx, y: r.y + r.h - M.port.h / 2 }] });
-    emit(LAYER.port, level, { type: 'gate', role: 'collect', x: cx, y: gy.collect });
+    if (!empty) {
+      emit(LAYER.route, level, { type: 'route', points: [{ x: cx, y: bottom }, { x: cx, y: r.y + r.h - M.port.h / 2 }] });
+      emit(LAYER.port, level, { type: 'gate', role: 'collect', x: cx, y: gy.collect });
+    }
     const out = A.outlets[m.id]?.out;
     outlet(m.id, 'out', cx, r.y + r.h, out, level, full ? out?.label ?? '' : '');
-    if (A.nodeErrors[m.id]) emit(LAYER.mark, level, { type: 'error', x: r.x + 8, y: r.y + r.h - M.match.bottom - 14, text: A.nodeErrors[m.id] });
-    for (const a of floor.nodes.filter((x) => x.kind === 'arm' && x.match === m.id)) arm(a, m, { dx, top, cx, bottom });
+    if (A.nodeErrors[m.id] && !empty) emit(LAYER.mark, level, { type: 'error', x: r.x + 8, y: bottom - 14, text: A.nodeErrors[m.id] });
+    for (const a of armsOf(m.id)) arm(a, m, { dx, top, cx, bottom });
   }
 
   function block(n) {
