@@ -1,6 +1,7 @@
 const ENDPOINT = '/__playtest';
 const ID_KEY = 'proof-factory-playtest-id';
 const FLOOR_ERROR_DELAY = 1200;
+const NOTICE_KEY = 'proof-factory-privacy-notice';
 
 function anonymousId() {
   try {
@@ -18,10 +19,45 @@ function anonymousId() {
 
 export function setupPlaytest(snapshot) {
   if (!document.querySelector('meta[name="proof-factory-playtest"][content="enabled"]')) return;
+  let acknowledged = false;
+  try { acknowledged = localStorage.getItem(NOTICE_KEY) === 'seen'; } catch { /* Show the notice again next time. */ }
   const browserId = anonymousId();
   let attempt, pending, timer;
 
+  const stylesheet = document.createElement('link');
+  stylesheet.rel = 'stylesheet';
+  stylesheet.href = new URL('./playtest-privacy.css', import.meta.url);
+  document.head.append(stylesheet);
+  const link = document.createElement('a');
+  link.href = '#privacy';
+  link.textContent = 'Privacy';
+  document.querySelector('a[href="https://jesyspa.dev"]').after(link);
+  const dialog = document.createElement('dialog');
+  dialog.id = 'privacy-dialog';
+  dialog.setAttribute('aria-labelledby', 'privacy-title');
+  dialog.innerHTML = `<h2 id="privacy-title">Privacy</h2>
+    <p>This playtest records level solves (including the floor, time and edits), floor diagnostics and JavaScript errors. These records use a random ID stored in your browser.</p>
+    <p>The app does not store IP addresses or accounts. If you send feedback, it includes the current floor and any screenshot you choose to send. Contact details are optional and are only used to reply.</p>
+    <form method="dialog"><button>Close</button></form>`;
+  document.body.append(dialog);
+  link.addEventListener('click', (event) => { event.preventDefault(); dialog.showModal(); });
+  if (!acknowledged) {
+    const notice = document.createElement('aside');
+    notice.id = 'privacy-notice';
+    notice.setAttribute('aria-label', 'Playtest privacy notice');
+    notice.innerHTML = `<p>This playtest records your solves, floor diagnostics and JavaScript errors using a random browser ID. It also records any feedback you send.</p>
+      <div><button type="button" id="privacy-details">Privacy details</button> <button type="button" id="privacy-dismiss">Got it</button></div>`;
+    document.body.append(notice);
+    notice.querySelector('#privacy-details').addEventListener('click', () => dialog.showModal());
+    notice.querySelector('#privacy-dismiss').addEventListener('click', () => {
+      acknowledged = true;
+      try { localStorage.setItem(NOTICE_KEY, 'seen'); } catch { /* Show the notice again next time. */ }
+      notice.remove();
+    });
+  }
+
   async function send(record) {
+    if (!acknowledged) throw new Error('Privacy notice not acknowledged');
     const body = JSON.stringify({ ...record, browserId });
     const response = await fetch(ENDPOINT, {
       method: 'POST', credentials: 'omit', redirect: 'error',
