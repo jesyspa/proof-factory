@@ -1,0 +1,33 @@
+export const attemptCounters = [
+  'zoneResizes', 'tidyPresses', 'fitFloorPresses', 'zoomChanges', 'canvasLevelSwitches',
+  'openBlockToggles', 'allLevelsToggles', 'undos', 'deletes',
+];
+
+// Problem labels can contain player names and inferred terms. Persist only these codes.
+export const problemCodes = [
+  'floor-unfinished', 'other-floor-unfinished', 'other-floor-invalid', 'statement-not-proved',
+  'unlisted-sockets', 'wire-socket', 'match-wire-output', 'match-wire-inputs', 'match-wire-scrutinee',
+  'type-mismatch', 'inferred-mismatch', 'scope', 'cycle', 'source-error',
+  'socket-already-wired', 'blueprint-capped', 'abstract-inputs-first', 'missing-block',
+  'missing-input', 'missing-source', 'invalid-scrutinee', 'missing-arm', 'match-no-arms', 'other-diagnostic',
+];
+
+export const chapterRatings = ['easy', 'about-right', 'hard'];
+
+export function diagnosticCode(text) {
+  if (text.startsWith('Expected ') && text.includes(', got ')) return 'type-mismatch';
+  if (text.startsWith('Inferred ') && text.includes(', but the wire carries ')) return 'inferred-mismatch';
+  if (text.includes(' is not visible in ') || (text.startsWith('Move ') && text.includes(' from '))) return 'scope';
+  if (text.startsWith('Wire a proof or value into the Match')) return 'match-wire-scrutinee';
+  if (text.startsWith('Source has an error: ')) return 'source-error';
+  if (text.startsWith('Wire the inputs that ')) return 'abstract-inputs-first';
+  if (text.startsWith('Cannot match on a value of type ')) return 'invalid-scrutinee';
+  if (text.startsWith('Missing arm for ')) return 'missing-arm';
+  if (text.startsWith('Match has no arms: ')) return 'match-no-arms';
+  const fixed = {
+    'Wiring cycle': 'cycle', 'Socket already wired': 'socket-already-wired',
+    'The blueprint caps this input': 'blueprint-capped', 'Missing block': 'missing-block',
+    'Missing input': 'missing-input', 'Source block is gone': 'missing-source',
+  };
+  return Object.hasOwn(fixed, text) ? fixed[text] : 'other-diagnostic';
+}

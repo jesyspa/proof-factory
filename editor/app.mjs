@@ -9,6 +9,7 @@ import { campaignHTML, canvasLevel, canvasLevels, esc, leanHTML } from './campai
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { setupPlaytest } from './playtest.mjs';
+import { diagnosticCode } from './playtest-schema.mjs';
 import { buildScene, freeSpot, stageCandidates } from './scene.mjs';
 import { themeById, themes } from './themes/index.mjs';
 import * as svgKit from './themes/svg.mjs';
@@ -75,6 +76,7 @@ let paletteKeys = [];
 let floorTabsMarkup;
 let renameTarget;
 let activeFloorTab;
+let listedProblems = [];
 // The campaign once loaded: { title, chapters: [Chapter] }. In level mode,
 // level = { c, i, won } names the chapter and level being played.
 let campaign = null;
@@ -151,7 +153,7 @@ const allows = () => levelData().allows;
 const playtest = setupPlaytest(() => ({
   level: level ? { chapterId: chapterOf(level.c).chapter.id, levelId: levelData().id } : null,
   floor: floor() ?? null,
-}));
+}), () => ({ problems: listedProblems, focus: view.focus, zoom: view.scale }));
 
 async function loadCampaign() {
   if (campaign) return campaign;
@@ -171,6 +173,7 @@ function levelChanged() {
     playtest.edit(f, { solved, lean: f.definition ? analysis.lean : analysis.rejectedLean });
   }
   if (solved) {
+    const firstSolve = !progress.solved[key];
     level.won = true;
     progress.solved[key] = true;
     renderChrome();
@@ -180,11 +183,15 @@ function levelChanged() {
     const unsolved = chapter.levels.filter((_, i) => !progress.solved[levelKey(level.c, i)]).length;
     const ending = unsolved ? `\n\nLast level of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'level is' : 'levels are'} still unsolved.` :
       `\n\nChapter complete: ${chapter.title}.`;
-    const outro = levelData().outro + (level.i === chapter.levels.length - 1 ? ending : '');
+    const chapterCompleted = firstSolve && !unsolved;
+    const outro = levelData().outro + (chapterCompleted || level.i === chapter.levels.length - 1 ? ending : '');
+    const afterOutro = (action) => chapterCompleted && playtest
+      ? () => playtest.chapterFeedback(chapter.title, action)
+      : action;
     showDialog(`Solved: ${levelData().title}`, outro, [
-      ...(next ? [['Next level', () => startLevel(...next)]] : []),
-      ['Levels', openMenu],
-      ['Stay here', null],
+      ...(next ? [['Next level', afterOutro(() => startLevel(...next))]] : []),
+      ['Levels', afterOutro(openMenu)],
+      ['Stay here', afterOutro(null)],
     ]);
   }
   saveProgress();
@@ -282,6 +289,7 @@ function deleteSelection() {
   else if (selection.dock) refused = model.deleteDock(f, selection.node, selection.dock);
   else refused = model.deleteNode(f, selection.node, floorAnalysis().matches);
   if (refused) return hint(refused);
+  playtest?.count('deletes');
   pendingWire = null;
   selection = null;
   changed();
@@ -292,6 +300,7 @@ const selectedFitSize = () => !selection?.socket && scene?.fitSizes.get(selectio
 function fitZone() {
   const size = selectedFitSize();
   if (!size) return;
+  playtest?.count('zoneResizes');
   Object.assign(nodeById(selection.node), size);
   changed();
 }
@@ -382,6 +391,7 @@ function moveLanding(d) {
 
 // Zooming in on one block shows how it works.
 function toggleOpen(id) {
+  playtest?.count('openBlockToggles');
   autoOpen.delete(id);
   if (view.open.has(id)) view.open.delete(id);
   else view.open.add(id);
@@ -447,6 +457,7 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
   }
   $('fit-zone').disabled = !selectedFitSize();
   if (fitFloor) board.scrollTo(0, 0);
+  playtest?.viewChanged();
 }
 addEventListener('resize', () => { if (!drag) render(); });
 
@@ -524,10 +535,15 @@ function renderChrome() {
   renderPalette();
   $('board').classList.toggle('placing', !!placing);
   const problems = [];
+  listedProblems = [];
   const f = floorAnalysis();
-  const problem = (text, style = '') => `<li${style ? ` class="${style}"` : ''}>${text}</li>`;
+  const row = (text, style) => `<li${style ? ` class="${style}"` : ''}>${text}</li>`;
+  const problem = (code, text, style) => {
+    problems.push(row(text, style));
+    if (playtest) listedProblems.push({ code, key: text });
+  };
   if (f) {
-    if (f.status === 'unfinished') problems.push(problem('Floor unfinished', 'unfinished'));
+    if (f.status === 'unfinished') problem('floor-unfinished', 'Floor unfinished', 'unfinished');
     const missingTexts = new Set(f.missing.map((m) => m.text));
     // Sockets to wire come first: an unwired socket often causes the
     // checker's errors below it, which then clear once it is wired.
@@ -538,11 +554,12 @@ function renderChrome() {
       const from = sources.length ? `, from ${sources.join(' or ')} on the step above` : '';
       // Such a socket shows on its block's level, under the step.
       const at = sources.length ? hostLevel(f, m) : m.level;
-      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${at}">${rich(m.text)}</button>${from}${alternative}`, m.advice ? 'advice' : 'gap'));
+      const code = !m.advice ? 'wire-socket' : m.port === 'out' ? 'match-wire-output' : 'match-wire-inputs';
+      problem(code, `<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${at}">${rich(m.text)}</button>${from}${alternative}`, m.advice ? 'advice' : 'gap');
     }
-    if (f.missing.length > MISSING_SHOWN) problems.push(problem(esc(`${f.missing.length - MISSING_SHOWN} more sockets to wire`), 'gap'));
-    for (const text of f.errors) if (!missingTexts.has(text)) problems.push(problem(esc(text)));
-    problems.push(...Object.entries(f.nodeErrors).map(([id, text]) => problem(esc(text), f.nodeAdvice.has(id) ? 'advice' : '')));
+    if (f.missing.length > MISSING_SHOWN) problem('unlisted-sockets', esc(`${f.missing.length - MISSING_SHOWN} more sockets to wire`), 'gap');
+    for (const text of f.errors) if (!missingTexts.has(text)) problem(diagnosticCode(text), esc(text));
+    for (const [id, text] of Object.entries(f.nodeErrors)) problem(diagnosticCode(text), esc(text), f.nodeAdvice.has(id) ? 'advice' : '');
     for (const [id, text] of Object.entries(f.wireErrors)) {
       // The Match already reports the scrutinee problem; keep the wire marked on the board.
       if (f.scrutineeErrorWires.has(id)) continue;
@@ -551,16 +568,19 @@ function renderChrome() {
       // A wire from an input on a raised stage shows on its socket's level.
       const socketLevel = wire && f.sockets[wire.to.node]?.[wire.to.port]?.level;
       const fromStage = wire && level && wire.from.port.startsWith('dock:') && nodeById(wire.from.node)?.kind === 'floor' && socketLevel !== undefined;
-      problems.push(problem(socket ? `<button class="goto" data-goto="${esc(socket)}" data-wire-error="${esc(id)}" data-level="${fromStage ? socketLevel : f.wireLevels[id] ?? socketLevel ?? 0}">${esc(text)}</button>` : esc(text)));
+      problem(diagnosticCode(text), socket ? `<button class="goto" data-goto="${esc(socket)}" data-wire-error="${esc(id)}" data-level="${fromStage ? socketLevel : f.wireLevels[id] ?? socketLevel ?? 0}">${esc(text)}</button>` : esc(text));
     }
     analysis.floors.forEach((other, i) => {
       if (other === f || workspace.floors[i].hidden) return;
-      if (other.status === 'unfinished') problems.push(problem(esc(`Floor ${other.name} unfinished`), 'gap'));
-      else if (other.errors.length || !other.lean) problems.push(problem(esc(`Floor ${other.name} does not check yet`)));
+      if (other.status === 'unfinished') problem('other-floor-unfinished', esc(`Floor ${other.name} unfinished`), 'gap');
+      else if (other.errors.length || !other.lean) problem('other-floor-invalid', esc(`Floor ${other.name} does not check yet`));
     });
   }
-  const ok = level?.won ? '✓ Level solved' : level ? '✓ Floor checks, but does not prove the statement' : '✓ Floor checks';
-  $('problems').innerHTML = floor() ? (problems.length ? problems.join('') : problem(ok, 'ok')) : '';
+  if (floor() && !problems.length) {
+    if (level && !level.won) problem('statement-not-proved', '✓ Floor checks, but does not prove the statement', 'ok');
+    else problems.push(row(level ? '✓ Level solved' : '✓ Floor checks', 'ok'));
+  }
+  $('problems').innerHTML = problems.join('');
   // Don't show only the hidden earlier floors when the current level has no export.
   $('lean').firstChild.innerHTML = leanHTML(level && f && !f.lean
     ? analysis.rejectedLean ?? (f.status === 'unfinished' ? '-- Floor unfinished' : '-- Floor does not check')
@@ -676,7 +696,8 @@ svg.addEventListener('mousedown', (e) => {
   const { resize, dock, wire, move } = t.dataset;
   if (resize) {
     const { w, h } = scene.sizes.get(resize);
-    drag = { type: 'resize', id: resize, start: p, w, h, last: p };
+    const zone = nodeById(resize);
+    drag = { type: 'resize', id: resize, start: p, w, h, last: p, initialW: zone.w, initialH: zone.h };
     return;
   }
   if (dock) {
@@ -780,6 +801,10 @@ window.addEventListener('mouseup', (e) => {
     pendingWire = d.port;
     showWire(pendingWire, point(e));
     return;
+  }
+  if (d.type === 'resize') {
+    const zone = nodeById(d.id);
+    if (zone.w !== d.initialW || zone.h !== d.initialH) playtest?.count('zoneResizes');
   }
   if (d.type === 'move' && d.moved) {
     // The block lands where it was drawn, given way to its neighbours, and
@@ -991,7 +1016,11 @@ $('level-restart').onclick = () => {
 $('level-free').onclick = leaveCampaign;
 $('level-up').onclick = () => { view.focus++; render(); };
 $('level-down').onclick = () => { view.focus = Math.max(0, view.focus - 1); render(); };
-$('expand').onclick = () => { view.expanded = !view.expanded; render(); };
+$('expand').onclick = () => {
+  playtest?.count('allLevelsToggles');
+  view.expanded = !view.expanded;
+  render();
+};
 const zoom = (step) => {
   const scales = theme.metrics.scales;
   view.scale = step > 0 ? scales.find((s) => s > view.scale) ?? scales.at(-1)
@@ -1000,7 +1029,10 @@ const zoom = (step) => {
 };
 $('zoom-out').onclick = () => zoom(-1);
 $('zoom-in').onclick = () => zoom(1);
-$('fit-floor').onclick = () => render({ fitFloor: true });
+$('fit-floor').onclick = () => {
+  playtest?.count('fitFloorPresses');
+  render({ fitFloor: true });
+};
 $('open').onclick = () => {
   const node = selection?.node && nodeById(selection.node);
   if (!node || model.isZone(node)) return hint('Select a block or Match to zoom in on');

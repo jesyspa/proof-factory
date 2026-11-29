@@ -1,3 +1,5 @@
+import { chapterRatings } from './playtest-schema.mjs';
+
 const captureOptions = {
   audio: false,
   video: { displaySurface: 'browser' },
@@ -102,6 +104,71 @@ function boardImage() {
     // A non-exportable preview cannot be attached.
     ctx.getImageData(0, 0, 1, 1);
     return frame;
+  };
+}
+
+export function installChapterFeedback(send) {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'chapter-feedback';
+  dialog.setAttribute('aria-labelledby', 'chapter-feedback-title');
+  dialog.innerHTML = `
+    <h2 id="chapter-feedback-title"></h2>
+    <form>
+      <fieldset>
+        <legend>How did it go?</legend>
+        ${['Easy', 'About right', 'Hard'].map((label, i) =>
+          `<label><input type="radio" name="rating" value="${chapterRatings[i]}" required> ${label}</label>`).join('')}
+      </fieldset>
+      <label for="chapter-comment">Comments (optional)</label>
+      <textarea id="chapter-comment" name="comment" rows="3" maxlength="8192"></textarea>
+      <p id="chapter-feedback-status" role="status"></p>
+      <div class="feedback-actions feedback-submit">
+        <button type="button" autofocus>Skip</button>
+        <button type="submit">Send feedback</button>
+      </div>
+    </form>`;
+  document.body.append(dialog);
+  const form = dialog.querySelector('form');
+  const skip = form.querySelector('[type="button"]');
+  const submit = form.querySelector('[type="submit"]');
+  const status = dialog.querySelector('[role="status"]');
+  let level, after, sending;
+
+  function close() {
+    dialog.close();
+    const action = after;
+    after = level = undefined;
+    action?.();
+  }
+  skip.addEventListener('click', close);
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    if (!sending) close();
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (sending) return;
+    const data = new FormData(form);
+    const text = data.get('comment').trim();
+    sending = skip.disabled = submit.disabled = true;
+    status.textContent = 'Sending…';
+    try {
+      await send({ type: 'feedback', level, floor: null, rating: data.get('rating'), ...(text ? { text } : {}) });
+      close();
+    } catch {
+      status.textContent = 'Feedback could not be sent. Try again.';
+    } finally {
+      sending = skip.disabled = submit.disabled = false;
+      if (dialog.open) submit.focus();
+    }
+  });
+  return (title, context, next) => {
+    level = context;
+    after = next;
+    form.reset();
+    status.textContent = '';
+    dialog.querySelector('h2').textContent = `Chapter feedback: ${title}`;
+    dialog.showModal();
   };
 }
 

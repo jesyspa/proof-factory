@@ -1,7 +1,7 @@
 // Exercises real upload and persistence with a synthetic tab capture stream.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPlaytestServer } from '../../playtest-server.mjs';
@@ -60,6 +60,12 @@ try {
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/details.png` });
   await page.locator('#privacy-dialog button').click();
   await page.locator('#privacy-dismiss').click();
+  // Reach chapter completion by solving an earlier level last.
+  const chapter = JSON.parse(await readFile(new URL('../../campaign/propositional.json', import.meta.url), 'utf8'));
+  await page.evaluate((keys) => localStorage.setItem('proof-factory-campaign', JSON.stringify({
+    solved: Object.fromEntries(keys.map((key) => [key, true])),
+  })), chapter.levels.slice(1).map(({ id }) => `${chapter.id}/${id}`));
+  await page.reload();
   await page.locator('[data-level="1/0"]').click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/campaign.png` });
@@ -82,6 +88,7 @@ try {
     return { block: window.proofFactory.selection.node, result: `${root.id}|result` };
   });
   const solved = posted('solved');
+  const solvedAttempt = posted('level-attempt');
   await page.locator(`[data-out="${block}|out"]`).click();
   await page.locator(`[data-in="${result}"]`).click();
   const solution = await report(await solved);
@@ -91,7 +98,27 @@ try {
   assert.ok(solution.elapsedMs > 0);
   assert.ok(solution.floor.wires.some((wire) => !wire.locked));
   assert.deepEqual(solution.level, { chapterId: 'Propositional', levelId: 'trivial_truth' });
+  const solvedSummary = await report(await solvedAttempt);
+  assert.equal(solvedSummary.outcome, 'solved');
+  assert.equal(solvedSummary.edits, 3);
+  assert.deepEqual(solvedSummary.window, { width: 1440, height: 900 });
+  assert.deepEqual(solvedSummary.remainingProblems, {});
+  assert.ok(solvedSummary.problemAppearances['wire-socket'] > 0);
+  assert.equal(solvedSummary.floor, undefined);
+  assert.equal(solvedSummary.lean, undefined);
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.getByRole('button', { name: 'Stay here' }).click();
+  const chapterPrompt = page.locator('#chapter-feedback');
+  await chapterPrompt.getByRole('radio', { name: 'About right' }).check();
+  await chapterPrompt.getByRole('textbox').fill('The chapter went well.');
+  if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/chapter-feedback-dark.png` });
+  const chapterFeedback = posted('feedback');
+  await chapterPrompt.getByRole('button', { name: 'Send feedback' }).click();
+  const chapterSubmission = await report(await chapterFeedback);
+  assert.equal(chapterSubmission.rating, 'about-right');
+  assert.deepEqual(chapterSubmission.level, solution.level);
+  assert.equal(chapterSubmission.floor, null);
+  await chapterPrompt.waitFor({ state: 'hidden' });
 
   const runtime = posted('runtime-error');
   await page.evaluate(() => { setTimeout(() => { throw new Error('playtest runtime fixture'); }, 0); });
@@ -121,7 +148,9 @@ try {
   assert.deepEqual(errors, ['playtest runtime fixture']);
 
   const records = (await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
-  assert.deepEqual(records.map((record) => record.type), ['floor-error', 'solved', 'runtime-error', 'feedback']);
+  assert.deepEqual(records.map((record) => record.type), ['floor-error', 'solved', 'level-attempt', 'feedback', 'runtime-error', 'feedback']);
+  assert.equal(records[3].rating, 'about-right');
+  assert.equal(records[3].text, 'The chapter went well.');
   const saved = records.at(-1);
   assert.equal(saved.text, 'This wire was easy to find.');
   assert.deepEqual(await readFile(join(dataDir, saved.screenshotFile)), Buffer.from(annotated.split(',')[1], 'base64'));
@@ -193,7 +222,34 @@ try {
   assert.match(failed.lean, /theorem both .* :=\n  hp/);
   const failedRecord = JSON.parse((await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').at(-1));
   assert.equal(failedRecord.lean, failed.lean);
+  await page.locator('[data-palette="const:And.intro"]').click();
+  await board.click({ position: { x: 400, y: 350 } });
+  await page.locator('#open').click();
+  await page.locator('#delete').click();
+  await page.locator('#fit-floor').click();
+  await page.locator('#zoom-out').click();
+  await page.locator('#level-up').click();
+  await page.locator('#level-down').click();
+  await page.locator('#expand').click();
+  const leftAttempt = posted('level-attempt');
   await page.locator('#level-free').click();
+  const left = await report(await leftAttempt);
+  assert.equal(left.outcome, 'left');
+  assert.equal(left.edits, 3);
+  assert.ok(left.elapsedMs > 0);
+  assert.ok(left.finalZoom > 0);
+  assert.equal(left.counters.fitFloorPresses, 1);
+  assert.ok(left.counters.zoomChanges >= 1);
+  assert.equal(left.counters.canvasLevelSwitches, 2);
+  assert.equal(left.counters.allLevelsToggles, 1);
+  assert.equal(left.counters.openBlockToggles, 1);
+  assert.equal(left.counters.deletes, 1);
+  assert.ok(Object.keys(left.remainingProblems).length);
+  const logPath = join(dataDir, 'events.jsonl');
+  const savedAttempts = (await readFile(logPath, 'utf8')).trimEnd().split('\n').map(JSON.parse)
+    .filter(({ type }) => type === 'level-attempt');
+  assert.deepEqual(savedAttempts.map(({ outcome }) => outcome), ['solved', 'left']);
+  if (process.env.PLAYTEST_LOG) await copyFile(logPath, process.env.PLAYTEST_LOG);
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/sandbox.png` });
 } finally {
   await close?.();

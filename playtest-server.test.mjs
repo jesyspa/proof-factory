@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { attemptCounters } from './editor/playtest-schema.mjs';
 import { createPlaytestServer, listenOnSocket } from './playtest-server.mjs';
 
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGl0AAAAASUVORK5CYII=';
@@ -16,9 +17,10 @@ const common = {
 };
 const solved = { ...common, type: 'solved', elapsedMs: 123.5, edits: 2, lean: 'def idNat (n : Nat) := n\n' };
 
-async function fixture(t, prefix = join(tmpdir(), 'pf-playtest-'), options = {}) {
+async function fixture(t, prefix = join(tmpdir(), 'pf-playtest-'), { seed, ...options } = {}) {
   const dataDir = await mkdtemp(prefix);
   t.after(() => rm(dataDir, { recursive: true, force: true }));
+  await seed?.(dataDir);
   const server = createPlaytestServer({ dataDir, ...options });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -72,6 +74,49 @@ test('stores only event data and writes the screenshot separately with private p
   assert.deepEqual(await readFile(image), Buffer.from(png, 'base64'));
   assert.equal((await stat(dataDir)).mode & 0o777, 0o700);
   for (const path of [image, log]) assert.equal((await stat(path)).mode & 0o777, 0o600);
+});
+
+test('stores only allowlisted attempt counters, problem codes and dimensions', async (t) => {
+  const { dataDir, post } = await fixture(t);
+  const { browserId, level } = common;
+  const attempt = { browserId, level, type: 'level-attempt', outcome: 'left', elapsedMs: 123, edits: 2,
+    counters: Object.fromEntries(attemptCounters.map((key) => [key, 0])), finalZoom: 0.75,
+    window: { width: 1440, height: 900 }, problemAppearances: { 'wire-socket': 2 }, remainingProblems: { 'wire-socket': 1 } };
+  for (const body of [{ ...attempt, floor: { secret: 'do not log' } },
+    { ...attempt, problemAppearances: { 'private player name': 1 } },
+    { ...attempt, remainingProblems: { 'wire-socket': 'private player name' } }]) {
+    assert.equal((await post(body)).status, 400);
+  }
+  assert.equal((await post({ ...attempt, text: 'discard', window: { ...attempt.window, extra: 'discard' } })).status, 200);
+  const { timestamp, ...saved } = JSON.parse(await readFile(join(dataDir, 'events.jsonl'), 'utf8'));
+  assert.deepEqual(saved, attempt);
+});
+
+test('startup retention preserves recent rows and reclaims old records and screenshots before appending', async (t) => {
+  const clock = Date.now();
+  const cutoff = clock - 90 * 86_400_000;
+  const [expiredImage, keptImage] = ['11111111-aaaa-aaaa-aaaa-aaaaaaaaaaaa.png', '22222222-aaaa-aaaa-aaaa-aaaaaaaaaaaa.png'];
+  const row = (time, screenshotFile) => JSON.stringify({ ...common, type: 'feedback', text: 'Feedback',
+    timestamp: new Date(time).toISOString(), screenshotFile });
+  const recent = row(cutoff, keptImage);
+  const existing = `${row(cutoff - 1, expiredImage)}\n${recent}\n`;
+  const { dataDir, post } = await fixture(t, undefined, {
+    now: () => clock, maxStorage: Buffer.byteLength(existing) + 2,
+    async seed(dir) {
+      await writeFile(join(dir, 'events.jsonl'), existing, { mode: 0o600 });
+      await writeFile(join(dir, expiredImage), 'x');
+      await writeFile(join(dir, keptImage), 'x');
+    },
+  });
+  const vote = { ...common, type: 'feedback', floor: null, rating: 'about-right' };
+  const response = await post(vote);
+  assert.equal(response.status, 200, await response.text());
+  const path = join(dataDir, 'events.jsonl');
+  const [preserved, appended] = (await readFile(path, 'utf8')).trimEnd().split('\n');
+  assert.equal(preserved, recent);
+  assert.deepEqual(JSON.parse(appended), { timestamp: JSON.parse(appended).timestamp, ...vote });
+  assert.equal((await stat(path)).mode & 0o777, 0o600);
+  assert.deepEqual((await readdir(dataDir)).sort(), [keptImage, 'events.jsonl'].sort());
 });
 
 test('rejects invalid, cross-origin, and oversized requests without writing files', async (t) => {
