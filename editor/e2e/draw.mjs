@@ -5,6 +5,7 @@
 //
 // Uses the browser setup in browser.mjs. The output directory receives
 // screenshots and the drawn workspace as JSON.
+import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runLean } from '../../core/run-lean.mjs';
@@ -203,7 +204,18 @@ await page.click('#clear');
   await wire(`${F}|dock:${m}`, `${self}|arg:0`);
   await wire(`${succ.id}|dock:${succ.docks[0]}`, `${self}|arg:1`);
   const step = await place('const:Nat.succ', 440, 580);
+  const stepGeometry = async () => [
+    ...Object.values(await page.locator(`[data-node="${step}"]`).boundingBox()),
+    ...await center(`[data-in="${step}|arg:0"]`),
+    ...await center(`[data-out="${step}|out"]`),
+  ].map((v) => Math.round(v * 100));
+  const beforeWire = await stepGeometry();
+  assert.equal(await state((id) => window.proofFactory.view.open.has(id), step), true);
+  await shoot('auto-detail-before');
   await wire(`${self}|out`, `${step}|arg:0`);
+  assert.equal(await state((id) => window.proofFactory.view.open.has(id), step), false);
+  assert.deepEqual(await stepGeometry(), beforeWire, 'auto-detail moved the block or a port');
+  await shoot('auto-detail-after');
   await wire(`${step}|out`, `${succ.id}|result`);
   await wire(`${match}|out`, `${F}|result`);
   // The motive is abstracted out of the result type.
@@ -320,8 +332,15 @@ await page.click('#clear');
   await shoot('addZero-congrArg-level-2');
   // A wire into a forced input must agree with the inferred value.
   await wire(k, `${congr}|arg:2`);
-  const clash = Object.values((await analysis()).wireErrors);
-  if (clash.join() !== 'Inferred add 0 k, but the wire carries k') throw new Error(`Disagreeing wire: ${clash}`);
+  const [[badWire, clash]] = Object.entries((await analysis()).wireErrors);
+  assert.equal(clash, 'Inferred add 0 k, but the wire carries k');
+  await setLevel(0);
+  await page.locator(`[data-wire-error="${badWire}"]`).click();
+  level = await state(() => window.proofFactory.view.focus);
+  const fault = page.locator('.wire-fault.selected');
+  assert.equal(await fault.getAttribute('d'), await page.locator(`[data-wire="${badWire}"]`).getAttribute('d'));
+  assert.notEqual(await fault.evaluate((path) => getComputedStyle(path).stroke), 'none');
+  await shoot('failing-wire');
   await deleteWireInto(congr, 'arg:2');
   // The floor holds only proof wiring.
   const floorWires = await state(() => {

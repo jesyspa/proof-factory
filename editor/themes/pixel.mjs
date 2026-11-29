@@ -7,7 +7,7 @@
 // concept's hues: amber belts carry data, cyan pipes proofs, dashed violet
 // lines types. Higher levels cast a shadow, as catwalks above the floor.
 // See svg.mjs for what a theme is.
-import { attr, cls, corners, esc, rect, stagesOf, title } from './svg.mjs';
+import { attr, cls, corners, esc, rect, stagesOf, title, wireFault } from './svg.mjs';
 import { glyphHeight, spritePath, textPath, textWidth } from './pixelfont.mjs';
 
 const U = 2; // canvas units per art pixel
@@ -238,15 +238,12 @@ const drawers = {
     for (let i = 0; i < it.n; i++) s += sprite('up', it.x - 7, it.y - 22 - i * 6 * U, 'linkmark');
     return `<g class="${it.kind}">${s}${title(it.title ?? 'Continues on a level above')}</g>`;
   },
+  wireFault: wireFault(track),
   wire(it) {
     const d = track(it.points);
     let s = `<path class="wire under" d="${d}"/><path class="wire over" d="${d}"/>`;
     if (it.kind !== 'type') s += `<path class="wire marks" d="${d}"/>`;
     if (it.id) s += `<path class="hit" data-wire="${esc(it.id)}" d="${it.hit ? track(it.hit) + ' ' : ''}${d}">${title(it.err)}</path>`;
-    if (it.err) {
-      const a = it.points[0], b = it.points.at(-1);
-      s += tag((a.x + b.x) / 2 + 4 * U, (a.y + b.y) / 2, it.err, 'errtext');
-    }
     return `<g class="${cls(it.kind, it.err && 'bad', it.selected && 'selected')}">${s}</g>`;
   },
   junction: (it) => `<g class="${it.kind}">${R({ x: it.x - 4, y: it.y - 4, w: 8, h: 8 }, 'junction')}${R({ x: it.x - U / 2 - 0.5, y: it.y - 1, w: 2, h: 2 }, 'junctioncore')}</g>`,

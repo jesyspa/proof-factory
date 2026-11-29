@@ -62,6 +62,10 @@ export function corners(points, style, r) {
   return `${d} L${z.x} ${z.y}`;
 }
 
+// Follow the shared trunk as well as the bad branch without changing the
+// appearance of healthy branches or intercepting clicks on the net.
+export const wireFault = (path) => (it) => `<path class="wire-fault${it.selected ? ' selected' : ''}" d="${it.hit ? path(it.hit) + ' ' : ''}${path(it.points)}"/>`;
+
 export function drawScene(scene, theme) {
   // Within a layer the focused level comes last, so where a faint port lies
   // under a focused one, the focused one takes the click.

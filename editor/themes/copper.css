@@ -96,7 +96,6 @@ svg .bad .trace { stroke:var(--bad) }
 svg .hit { fill:none; stroke:transparent; stroke-width:12; cursor:pointer }
 svg .selected .hit { stroke:rgba(240,139,181,.35) }
 svg .node { fill:currentColor; stroke:#16161f; stroke-width:1.5; pointer-events:none }
-svg .errtext { fill:var(--bad); font-size:10px; paint-order:stroke; stroke:#16161f; stroke-width:4px }
 svg .nodeerr { fill:var(--bad); font-size:10px }
 svg .drag { stroke:var(--note); stroke-width:1.5; stroke-dasharray:4 3; fill:none; pointer-events:none }
 

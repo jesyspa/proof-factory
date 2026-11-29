@@ -1,7 +1,7 @@
 // Workshop, the default theme: a dark green factory floor. Constants are
 // riveted plates, constructors capsules, Build a hatched frame; belts carry
 // data, pipes proofs, dashed lines types. See svg.mjs for what a theme is.
-import { attr, chevrons, cls, corners, dragLine, emptyMessage, esc, poly, rect, stagesOf, text, title } from './svg.mjs';
+import { attr, chevrons, cls, corners, dragLine, emptyMessage, esc, poly, rect, stagesOf, text, title, wireFault } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 11) => String(s).length * size * 0.62,
@@ -130,15 +130,12 @@ const drawers = {
   // A port whose connection continues on a hidden level above: a stub up
   // from it, capped with a chevron per level.
   link: (it) => `<g class="${it.kind}"><path class="link" d="M${it.x} ${it.y} V${it.y - 12} ${chevrons(it.x, it.y - 15, it.n)}"/>${title(it.title ?? 'Continues on a level above')}</g>`,
+  wireFault: wireFault(curve),
   wire(it) {
     const d = curve(it.points);
     let s = `<path class="wire rail" d="${d}"/>`;
     if (it.kind !== 'type') s += `<path class="wire inner" d="${d}"/>`;
     if (it.id) s += `<path class="hit" data-wire="${esc(it.id)}" d="${it.hit ? curve(it.hit) + ' ' : ''}${d}">${title(it.err)}</path>`;
-    if (it.err) {
-      const a = it.points[0], b = it.points.at(-1);
-      s += text((a.x + b.x) / 2 + 6, (a.y + b.y) / 2, it.err, { class: 'errtext' });
-    }
     return `<g class="${cls(it.kind, it.err && 'bad', it.selected && 'selected')}">${s}</g>`;
   },
   junction: (it) => `<g class="${it.kind}"><circle class="junction" cx="${it.x}" cy="${it.y}" r="4"/></g>`,
