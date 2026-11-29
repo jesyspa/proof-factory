@@ -10,7 +10,7 @@
 // inference is stuck, and a disagreement is an error on that wire. Only
 // when inference leaves the metavariable open does the wire supply it.
 import type { Core, Definition } from '../core/checker.mjs';
-import { app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, refinement, self as mkSelf, spine, variable } from '../core/terms.mjs';
+import { anyTerm, app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, refinement, self as mkSelf, spine, variable } from '../core/terms.mjs';
 import type { Arm, Term, Var } from '../core/terms.mjs';
 import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, rootOf, socketScope, typedDock, zonesBetween } from './graph.ts';
 import type { ArmZone, BuildNode, End, Machine, MatchNode, Node, NodeId, Outlet, Port, Socket, Wire, WireId, Zone } from './graph.ts';
@@ -51,6 +51,8 @@ export interface Elaboration {
   mentions: Mention[];
   // Nodes left unelaborated: inside an arm whose Match never got its family.
   waiting: NodeId[];
+  // Nodes whose values the definition does not use.
+  unused: NodeId[];
   // The machine as a core definition when it has no errors and no unknowns,
   // with the values the player wired.
   definition?: Definition;
@@ -92,6 +94,18 @@ const piCount = (t: Term) => {
 };
 
 export function elaborateMachine(core: Core, machine: Machine): Elaboration {
+  try {
+    return elaborate(core, machine);
+  } catch (error) {
+    // Known gap: some ill-typed wirings make reduction or instantiation
+    // recurse without bound (next/README.md § Known gaps).
+    if (!(error instanceof RangeError)) throw error;
+    return { name: machine.name, sockets: new Map(), outlets: new Map(), mentions: [], waiting: [], unused: [],
+      errors: [{ at: { kind: 'machine' }, message: 'Elaboration did not terminate' }], metas: new Metas(core) };
+  }
+}
+
+function elaborate(core: Core, machine: Machine): Elaboration {
   const M = new Metas(core);
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const errors: ElabError[] = [];
@@ -145,7 +159,17 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
   // ---------- constraints ----------
 
   const unify = (a: Term, b: Term, at?: At) => constraints.push({ kind: 'unify', a, b, at });
-  const task = (at: At, waiting: string, step: () => 'done' | 'stuck') => {
+  // Whether the value being elaborated is part of the definition; a task
+  // keeps the demand of the elaboration that made it.
+  let demand = true;
+  const used = new Set<NodeId>();
+  const task = (at: At, waiting: string, run: () => 'done' | 'stuck') => {
+    const d = demand;
+    const step = () => {
+      const outer = demand;
+      demand = d;
+      try { return run(); } finally { demand = outer; }
+    };
     const t: Task = { kind: 'task', step, at, waiting };
     constraints.push(t);
     return t;
@@ -316,6 +340,7 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
   const memo = new Map<string, { value?: Val; error?: unknown } | 'busy'>();
   function value(end: End<Outlet>): Val {
     const key = endKey(end);
+    if (demand) used.add(end.node);
     const m = memo.get(key);
     if (m === 'busy') throw new Fault({ kind: 'node', node: end.node }, 'Wiring cycle');
     if (m) {
@@ -338,6 +363,7 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
 
   const dockTypes = new Map<string, Term>();
   const gapValues = new Map<string, Term>();
+  const dockBusy = new Set<string>();
   function dockValue(z: Zone, dock: string): Val {
     const d = z.docks.find((x) => x.id === dock);
     if (!d) throw new Fault({ kind: 'node', node: z.id }, 'Missing input');
@@ -345,6 +371,8 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     const key = `${z.id}/${dock}`;
     let type = dockTypes.get(key);
     if (!type) {
+      if (dockBusy.has(key)) throw new Fault({ kind: 'node', node: z.id }, 'Wiring cycle');
+      dockBusy.add(key);
       if (z.kind === 'arm') throw new Fault({ kind: 'node', node: z.id }, 'The arm’s fields are not known yet');
       if (typedDock(z, dock)) type = socket(z, { kind: 'type', dock }, 'sort', wiresTo.has(endKey({ node: z.id, port: { kind: 'type', dock } })) ? 'plain' : 'inferable').term;
       else {
@@ -352,8 +380,13 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
         gapValues.set(key, gap.term);
         type = gap.type;
       }
-      M.prune(new Set(z.docks.slice(z.docks.indexOf(d)).map((x) => dockVar(z.id, x.id, x.name))), type);
+      const later = new Set(z.docks.slice(z.docks.indexOf(d)).map((x) => dockVar(z.id, x.id, x.name)));
+      if (anyTerm(M.instantiate(type), (x) => x.tag === 'var' && later.has(x))) {
+        throw new Fault({ kind: 'node', node: z.id }, `The type of ${d.name} uses ${d.name} or an input after it`);
+      }
+      M.prune(later, type);
       dockTypes.set(key, type);
+      dockBusy.delete(key);
       M.types.set(v, type);
     }
     return { term: v, type };
@@ -373,9 +406,13 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
 
   // Postponed values: a Build or Match gives a metavariable at once and
   // defines it when its task runs.
+  function define(m: Var, value: Term, at: At) {
+    if (M.define(m, value) !== OK) throw new Fault(at, `Cannot define the value: ${fmt(value)}`);
+  }
+
   function postponed(n: Node): { out: Var; type: Var; ctx: Var[] } {
     const ctx = zoneCtx('zone' in n ? n.zone : undefined);
-    return { out: M.fresh(ctx, 'out'), type: M.fresh(ctx, 'type'), ctx };
+    return { out: M.fresh(ctx, 'out', { opaque: true }), type: M.fresh(ctx, 'type', { opaque: true }), ctx };
   }
 
   function nodeValue(n: Node): Val {
@@ -460,8 +497,8 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
       while (body.tag === 'lam') body = body.body;
       if (body.tag === 'self') while (f.tag === 'lam' && rest.length) f = M.instantiateBinder(f, rest.shift()!);
       const v = wrap(n, { term: app(f, ...rest), type });
-      unify(p.out, v.term, at);
-      unify(p.type, v.type, at);
+      define(p.type, v.type, at);
+      define(p.out, v.term, at);
       return 'done';
     });
     return { term: p.out, type: p.type };
@@ -510,9 +547,10 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
       const motiveSocket: Socket = { kind: 'motive' };
       const motiveWire = wiresTo.get(endKey({ node: m.id, port: motiveSocket }));
       let motive: Term;
+      let motiveChecked: Task | undefined;
       if (motiveWire || isAbstracted(m, motiveSocket)) {
         motive = socket(m, motiveSocket, undefined, 'plain').term;
-        motiveCheck(m, motive, ivars, x, family.elimination);
+        motiveChecked = motiveCheck(m, motive, ivars, x, family.elimination);
       } else {
         const info = record(m, motiveSocket, { inferable: true });
         motive = M.fresh(nodeCtx(m, motiveSocket), 'motive', {
@@ -523,18 +561,20 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
       const ctors = [...family.constructors.values()];
       for (const c of ctors) if (!arms.some((a) => a.ctor === c.name)) throw new Fault(at, `Missing arm for ${c.name}`);
       const typeOf = wrap(m, { term: scrutinee.term, type: app(motive, ...indices, scrutinee.term) });
-      unify(p.type, typeOf.type, at);
+      define(p.type, typeOf.type, at);
       const built = new Map<NodeId, Arm>();
       const finish = () => {
         if (built.size < arms.length) return;
         const term = mkMatch(scrutinee.term, indices, motive, arms.map((a) => built.get(a.id)!));
-        unify(p.out, wrap(m, { term, type: typeOf.type }).term, at);
+        define(p.out, wrap(m, { term, type: typeOf.type }).term, at);
       };
       for (const a of arms) {
         const ctor = family.constructors.get(a.ctor);
         if (!ctor) { fail({ kind: 'node', node: a.id }, `${a.ctor} is not a constructor of ${family.name}`); continue; }
         task({ kind: 'node', node: a.id }, 'the scrutinee’s indices', () => {
           if (actualIndices.length && [...params, ...actualIndices].some((t) => M.hasMeta(t))) return 'stuck';
+          // A wired motive that does not fit would make the arms' types ill-formed.
+          if (motiveChecked && !motiveChecked.done) return 'stuck';
           let type = params.reduce((ty: Term, x) => M.instantiateBinder(M.whnf(ty) as Term & { tag: 'pi' }, x), ctor.type);
           if (a.docks.length !== ctor.fields) throw new Fault({ kind: 'node', node: a.id }, `${a.ctor} needs ${ctor.fields} inputs`);
           const fields = a.docks.map((d) => {
@@ -569,9 +609,9 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
 
   // A wired motive takes the indices and the scrutinee to a sort, Prop for a
   // family that eliminates only into Prop.
-  function motiveCheck(m: MatchNode, motive: Term, ivars: Var[], x: Var, elimination: string) {
+  function motiveCheck(m: MatchNode, motive: Term, ivars: Var[], x: Var, elimination: string): Task {
     const at: At = { kind: 'socket', node: m.id, socket: { kind: 'motive' } };
-    task(at, 'the motive', () => {
+    return task(at, 'the motive', () => {
       const applied = M.whnf(app(motive, ...ivars, x));
       if (M.hasMeta(applied)) return 'stuck';
       let t: Term;
@@ -601,10 +641,12 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     for (const n of machine.nodes) {
       if (swept.has(n.id) || !ready(n) || n.kind === 'machine') continue;
       swept.add(n.id);
+      const outer = demand;
+      demand = false;
       try {
         if (isZone(n)) for (const d of n.docks) { if (n.kind !== 'arm' || openedArms.has(n.id)) value({ node: n.id, port: { kind: 'dock', dock: d.id } }); }
         if (n.kind !== 'arm') value({ node: n.id, port: { kind: 'out' } });
-      } catch { /* reported where it arose */ }
+      } catch { /* reported where it arose */ } finally { demand = outer; }
     }
   }
 
@@ -657,9 +699,12 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     name: machine.name, sockets, outlets: outletInfo, errors, metas: M,
     mentions: mentions(),
     waiting: machine.nodes.filter((n) => !ready(n)).map((n) => n.id),
+    unused: machine.nodes.filter((n) => n.kind !== 'machine' && !used.has(n.id)).map((n) => n.id),
   };
   if (body && type) {
-    const def = { name: machine.name, type: M.instantiate(type, wiredValues), body: M.instantiate(body, wiredValues) };
+    const overrides = new Map<Var, Term>();
+    for (const [m, w] of wiredValues) M.overridesFor(m, w, overrides);
+    const def = { name: machine.name, type: M.instantiate(type, overrides), body: M.instantiate(body, overrides) };
     const complete = !M.hasMeta(def.type) && !M.hasMeta(def.body);
     if (complete && !errors.length) result.definition = def;
     else if (complete) result.candidate = def;
