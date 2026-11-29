@@ -27,12 +27,12 @@ svg .hazard { fill:#e8a33c }
 /* Zones: tiled ground, steel side walls, a bevelled header and bottom band. */
 svg .ground { fill:#161925; cursor:default }
 svg .ground.lambda { fill:#141a2a }
-svg .ground.blueprint, svg .ground.pi, svg .ground.statement { fill:#141a2a }
+svg .ground.blueprint, svg .ground.pi { fill:#141a2a }
 svg .ground.arm { fill:#1b1c24 }
 svg .ground.match { fill:#1d1810 }
 svg .wall { fill:#272b3c }
 svg .wall.lambda, svg .wall.blueprint { fill:#2b3858 }
-svg .wall.pi, svg .wall.statement { fill:#1f4e5c }
+svg .wall.pi { fill:#1f4e5c }
 svg .wall.arm { fill:#6b5a3a }
 svg .wall.match { fill:#6b5a3a }
 svg .band { fill:#2f3448; cursor:move }
@@ -41,23 +41,22 @@ svg .band.dark { fill:#0c0d14 }
 svg .band.floor { cursor:default }
 svg .band.lambda, svg .band.blueprint { fill:#2b3858 }
 svg .band.lambda.light, svg .band.blueprint.light { fill:#4a5f90 }
-svg .band.pi, svg .band.statement { fill:#1f4e5c }
-svg .band.pi.light, svg .band.statement.light { fill:#5ec8e0 }
+svg .band.pi { fill:#1f4e5c }
+svg .band.pi.light { fill:#5ec8e0 }
 svg .band.arm, svg .band.match { fill:#3a3122 }
 svg .band.arm.light, svg .band.match.light { fill:#6b5a3a }
-svg .band.lambda.dark, svg .band.blueprint.dark, svg .band.pi.dark, svg .band.statement.dark,
+svg .band.lambda.dark, svg .band.blueprint.dark, svg .band.pi.dark,
 svg .band.arm.dark, svg .band.match.dark { fill:#0c0d14 }
 svg .rivets { stroke:#7a83a6; stroke-width:2; stroke-dasharray:2 14; fill:none }
 svg .casing { fill:#2c2045; cursor:move }
-svg .casing.pi, svg .casing.statement { fill:#1f4e5c }
-svg .casing.statement { cursor:default }
+svg .casing.pi { fill:#1f4e5c }
 svg .casingedge { fill:none; stroke:#a07cf0; stroke-width:2; pointer-events:none }
-svg .casingedge.pi, svg .casingedge.statement { stroke:#5ec8e0 }
+svg .casingedge.pi { stroke:#5ec8e0 }
 svg .casingedge.selected { stroke:var(--note) }
 svg .wallgap { fill:#07080c }
 svg .zonetitle { fill:var(--text) }
 svg .zonetitle.match, svg .matchtitle { fill:#e8a33c }
-svg .zonetitle.statement, svg .zonetitle.pi { fill:#c4f2fb }
+svg .zonetitle.pi { fill:#c4f2fb }
 svg .zonetitle.blueprint { fill:#e2d6ff }
 svg .armtab { fill:#e8a33c }
 svg .armtitle { fill:#1b140a }

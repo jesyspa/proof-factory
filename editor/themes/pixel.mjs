@@ -115,7 +115,7 @@ const drawers = {
     const sel = it.selected && 'selected';
     let s = '';
     // A raised level casts a shadow down and to the left, like a catwalk.
-    if ((it.level ?? 0) > 0) s += R({ ...(outer ?? r), x: (outer ?? r).x - 3 * U, y: (outer ?? r).y + 3 * U }, 'shadow deco');
+    if ((it.level ?? 0) > 0 && role !== 'floor') s += R({ ...(outer ?? r), x: (outer ?? r).x - 3 * U, y: (outer ?? r).y + 3 * U }, 'shadow deco');
     if (outer) {
       const o = box(outer);
       s += rect(o, { class: cls('casing', role), ...hit });

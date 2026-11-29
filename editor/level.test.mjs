@@ -5,6 +5,8 @@ import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
+import { buildScene } from './scene.mjs';
+import { themes } from './themes/index.mjs';
 
 const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, import.meta.url), 'utf8'));
 const chapters = load('campaign.json').chapters.map((file) => new Chapter(load(file)));
@@ -61,6 +63,31 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   assert.match(analyze(propositional, 'or_swap', true)[0].lean, /: q ∨ p :=[\s\S]*Or\.inr hp/);
   const [{ lean }] = analyze(predicate, 'exists_weaken', true);
   assert.match(lean, /\(hw : P w ∧ Q w\) => Exists\.intro w/);
+});
+
+test('the floor has the same unwalled outline on every level in every theme', () => {
+  const example = model.upgrade(JSON.parse(readFileSync(new URL('examples/induction.json', import.meta.url), 'utf8')));
+  const [propositional, predicate] = chapters;
+  for (const workspace of [example, propositional.workspace(propositional.index.get('cases')), predicate.workspace(predicate.index.get('forall_chain'))]) {
+    const floor = workspace.floors.at(-1);
+    const analysis = analyzeWorkspace(workspace).floors.at(-1);
+    const root = model.rootOf(floor);
+    for (const theme of themes) {
+      const view = { open: new Set(), scale: 1, focus: 2, expanded: true };
+      const scene = buildScene(floor, analysis, view, null, theme.metrics);
+      const frames = scene.items.filter((it) => it.type === 'zone' && it.id === root.id);
+      const outline = scene.boxes.get(root.id);
+      assert.equal(frames.length, scene.maxLevel + 1);
+      for (const frame of frames) {
+        const label = `${floor.name}/${theme.id}/level ${frame.level}`;
+        const { x, y } = scene.offset(frame.level);
+        assert.deepEqual(frame.rect, { ...outline, x: outline.x + x, y: outline.y + y }, label);
+        assert.equal(frame.role, 'floor', label);
+        assert.ok(!frame.outer && !frame.echo, label);
+        assert.doesNotMatch(theme.drawers.zone(frame), /\b(?:shadow|casing|outerwall)\b/, label);
+      }
+    }
+  }
 });
 
 test('the statement of a level cannot be edited', () => {
