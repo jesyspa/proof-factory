@@ -124,6 +124,16 @@
       "outro": "Returning an `Option` makes a function honest about inputs it cannot handle. Whoever uses the result must Match on it and handle `Option.none`."
     },
     {
+      "id": "safe_pred_three",
+      "title": "Three steps back",
+      "intro": "`safe_pred` computes on concrete numbers like any function. Prove what it gives for `3`.",
+      "kind": "theorem",
+      "statement": ": safe_pred 3 = Option.some 2",
+      "allows": { "constants": ["Option.none", "Option.some", "safe_pred", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.refl _",
+      "outro": "`3` is `Nat.succ 2`, so `safe_pred 3` takes the successor arm and both sides compute to `Option.some 2`. Next, apply a function inside an `Option`."
+    },
+    {
       "id": "option_map",
       "title": "Inside the box",
       "intro": "Apply `f` to the value inside an `Option`, if there is one, and wrap the result again.",

@@ -5,10 +5,10 @@ export const canvasLevels = 'levels';
 
 const keywords = new Set(['def', 'theorem', 'fun', 'match', 'nomatch', 'with', 'let', 'in', 'if', 'then', 'else', 'where', 'inductive', 'structure', 'namespace', 'end', 'sorry']);
 const sorts = new Set(['Prop', 'Type', 'Sort']);
-const operators = /^[→←↔∀∃¬∧∨λ:=|]$/u;
+const operators = /^[→←↔∀∃¬∧∨λ:=|+*≤<]$/u;
 
 export function leanHTML(source) {
-  return source.split(/(--[^\n]*|[\p{L}_][\p{L}\p{N}_'.]*|\d+|=>|[→←↔∀∃¬∧∨λ:=|])/u).map((token, i) => {
+  return source.split(/(--[^\n]*|[\p{L}_][\p{L}\p{N}_'.]*|\d+|=>|[→←↔∀∃¬∧∨λ:=|+*≤<])/u).map((token, i) => {
     const kind = i % 2 && (keywords.has(token) ? 'keyword' : sorts.has(token) ? 'sort'
       : token.startsWith('--') ? 'comment' : token === '=>' || operators.test(token) ? 'operator'
       : /^\d+$/.test(token) ? 'number' : token.includes('.') ? 'name' : '');

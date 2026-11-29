@@ -24,8 +24,8 @@
       "name": "Even",
       "signature": ": Nat → Prop",
       "constructors": {
-        "zero": ": Even Nat.zero",
-        "step": "(n : Nat) (h : Even n) : Even (Nat.succ (Nat.succ n))"
+        "zero": ": Even 0",
+        "step": "(n : Nat) (h : Even n) : Even (n + 2)"
       }
     }
   ],
@@ -186,8 +186,8 @@
       "id": "even_four",
       "title": "Four is even",
       "kind": "theorem",
-      "intro": "`Even n` is a proposition with two constructors: `Even.zero` proves `Even Nat.zero`, and `Even.step` turns a proof of `Even n` into one of `Even (n + 2)`. Prove that four is even: plug proofs into `Even.step`, and the checker works out each `n`.",
-      "statement": ": Even (Nat.succ (Nat.succ (Nat.succ (Nat.succ Nat.zero))))",
+      "intro": "`Even n` is a proposition with two constructors: `Even.zero` proves `Even 0`, and `Even.step` turns a proof of `Even n` into one of `Even (n + 2)`. Prove that four is even: plug proofs into `Even.step`, and the checker works out each `n`.",
+      "statement": ": Even 4",
       "allows": {
         "constants": [
           "Even.zero",
@@ -203,30 +203,52 @@
       "outro": "A proof of `Even n` is a chain of steps down to zero, just as a number is a chain of `Nat.succ`.\n\nTypes like `Even` are called inductive predicates."
     },
     {
+      "id": "two_le_four",
+      "title": "Counting steps",
+      "intro": "Lean's `m ≤ n` is an inductive predicate like `Even`: `Nat.le.refl` proves `n ≤ n`, and `Nat.le.step` turns a proof of `n ≤ m` into one of `n ≤ m + 1`. Prove `2 ≤ 4`.",
+      "kind": "theorem",
+      "statement": ": 2 ≤ 4",
+      "allows": {
+        "constants": [
+          "Nat.le.refl",
+          "Nat.le.step"
+        ],
+        "match": false,
+        "self": false,
+        "blueprint": false,
+        "build": false,
+        "lambda": false
+      },
+      "solution": "Nat.le.step (Nat.le.step Nat.le.refl)",
+      "outro": "A proof of `2 ≤ 4` counts the steps from `2` up to `4`. Lean defines `m < n` as `m + 1 ≤ n`, so the same machines prove it."
+    },
+    {
       "id": "double",
       "title": "Double",
       "kind": "def",
-      "intro": "Make the function that doubles a number: zero stays zero, and each `Nat.succ` becomes two.",
+      "intro": "Make the function that doubles a number: zero stays zero, and doubling `Nat.succ k` gives two more than doubling `k`.",
       "statement": "(n : Nat) : Nat",
       "allows": {
         "constants": [
           "Nat.zero",
-          "Nat.succ"
+          "Nat.succ",
+          "Nat.add"
         ],
         "match": true,
         "self": true,
         "blueprint": false,
         "build": false,
-        "lambda": false
+        "lambda": false,
+        "numerals": true
       },
-      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))",
-      "outro": "This is the same `double` as in the Naturals chapter. Next, prove that its results are even."
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + 2",
+      "outro": "This is the `double` of the Naturals chapter, written with `+ 2` instead of two `Nat.succ`s. Next, prove that its results are even."
     },
     {
       "id": "even_double",
       "title": "Doubles are even",
       "kind": "theorem",
-      "intro": "Prove that `double n` is even for every `n`. Match on `n`: zero gives `Even.zero`, and for `Nat.succ k`, `double` adds two successors, so one `Even.step` on the proof Self gives for `k` finishes the arm.",
+      "intro": "Prove that `double n` is even for every `n`. Match on `n`: zero gives `Even.zero`, and for `Nat.succ k`, `double` adds two, so one `Even.step` on the proof Self gives for `k` finishes the arm.",
       "statement": "(n : Nat) : Even (double n)",
       "allows": {
         "constants": [
@@ -249,12 +271,13 @@
       "id": "even_half",
       "title": "Evens are doubles",
       "kind": "theorem",
-      "intro": "Every even number is a double. Match on the proof `h`: in the `Even.step` arm, Self on the smaller proof gives `∃ k, double k = m`. `Exists.elim` hands you that `k` and its equation, and `Exists.intro` with `Nat.succ k` finishes, lifting the equation through two `Nat.succ` with `congrArg`.",
+      "intro": "Every even number is a double. Match on the proof `h`: in the `Even.step` arm, Self on the smaller proof gives `∃ k, double k = m`. `Exists.elim` hands you that `k` and its equation, and `Exists.intro` with `k + 1` finishes, adding two to both sides of the equation with `congrArg`.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, double k = n",
       "allows": {
         "constants": [
           "Nat.zero",
           "Nat.succ",
+          "Nat.add",
           "Even.zero",
           "Even.step",
           "double",
@@ -268,9 +291,10 @@
         "self": true,
         "blueprint": true,
         "build": true,
-        "lambda": true
+        "lambda": true,
+        "numerals": true
       },
-      "solution": "match h with\n  | Even.zero => Exists.intro Nat.zero (Eq.refl _)\n  | Even.step m h' =>\n    Exists.elim (even_half m h') (fun k hk => Exists.intro (Nat.succ k) (congrArg (fun x => Nat.succ (Nat.succ x)) hk))",
+      "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    Exists.elim (even_half m h') (fun k hk => Exists.intro (k + 1) (congrArg (fun x => x + 2) hk))",
       "outro": "A Match on a proof of `Even n` also learns what `n` is in each arm: zero, or two more than `m`. Self on the smaller proof is induction on how `n` was shown even.\n\nWith your own types, the same few tools reach any data a program needs."
     }
   ]

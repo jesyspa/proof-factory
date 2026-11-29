@@ -536,7 +536,8 @@ if (out) await page.screenshot({ path: join(out, '07-reflow-and-placement.png') 
 await page.mouse.click(canvasBox.x + bx, canvasBox.y + by);
 assert.equal((await node(await state(() => window.provingWithPipes.selection.node))).zone, branch.id);
 
-await startFromMenu(6, 10, 'Evens are doubles');
+const inductive = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/inductive.json', import.meta.url), 'utf8')));
+await startFromMenu(6, inductive.index.get('even_half'), 'Evens are doubles');
 await page.click('#zoom-out');
 const [zero, step] = await openArms('h');
 const recurse = await place('self', ...await inside(step.id, 0.12, 0.52));

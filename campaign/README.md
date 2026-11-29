@@ -32,6 +32,7 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `build`: Build, which applies a function-valued wire.
 - `lambda`: the λ zone.
 - `blueprint`: the Blueprint button.
+- `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
 The λ zone shows only with `lambda`, and the player places it in place; turning it into a function takes the Blueprint button. A level with `blueprint` and without `lambda` blueprints machines only. The editor shows docks to the player as inputs, so titles and prose say input.
 
@@ -67,7 +68,8 @@ A solution uses only what a floor can express:
 - names of docks, of the binders of λ zones and Match arms, and of palette constants;
 - applications of constants, of Self and of local functions;
 - `fun`, `match` on a single scrutinee with one arm per constructor, and `nomatch`;
-- `_` for an input the checker fills in, like the editor's forced connections.
+- `_` for an input the checker fills in, like the editor's forced connections;
+- numerals, which need `numerals`, and `+`, `*`, `≤` and `<` on `Nat`, which are the constants `Nat.add`, `Nat.mul`, `Nat.le` and `Nat.lt` and need them in the palette.
 
 A constant or Self gets at least its explicit arguments, because a floor cannot leave a machine unapplied. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A `fun` never adds docks to the floor. A `fun` applied to arguments, `(fun x => …) a`, is a λ zone used in place and needs `lambda`. Any other `fun`, including one that is the whole solution, is a function on a wire and needs `blueprint`: a blueprinted machine when its body is one constant or Self whose explicit arguments include each binder once, used nowhere else (`fun x => Nat.succ x`), and otherwise a blueprinted λ zone, which needs `lambda` too.
 

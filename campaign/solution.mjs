@@ -1,7 +1,9 @@
 // Parses the Lean subset that reference solutions use, so a test can check
 // that a solution stays within what a floor can express and what its level allows.
 
-const symbols = ['=>', ':=', '(', ')', '|', ',', ':', '→', '∧', '∨', '×', '⊕', '¬', '↔', '=', '∀', '∃'];
+import { numeral } from '../core/notation.mjs';
+
+const symbols = ['=>', ':=', '(', ')', '|', ',', ':', '→', '∧', '∨', '×', '⊕', '¬', '↔', '=', '∀', '∃', '+', '*', '≤', '<'];
 const keywords = new Set(['fun', 'match', 'with', 'nomatch']);
 
 function tokenize(source) {
@@ -11,7 +13,7 @@ function tokenize(source) {
     if (/\s/.test(source[i])) { i++; continue; }
     const symbol = symbols.find((s) => source.startsWith(s, i));
     if (symbol) { tokens.push(symbol); i += symbol.length; continue; }
-    const word = /^[\p{L}_][\p{L}\p{N}_'.₀-₉]*/u.exec(source.slice(i));
+    const word = /^([\p{L}_][\p{L}\p{N}_'.₀-₉]*|[0-9]+)/u.exec(source.slice(i));
     if (!word) throw new Error(`Unexpected character ${JSON.stringify(source[i])} in ${JSON.stringify(source)}`);
     tokens.push(word[0]);
     i += word[0].length;
@@ -27,9 +29,16 @@ const operators = {
   '⊕': { name: '⊕', prec: 30, right: true },
   '×': { name: '×', prec: 35, right: true },
   '=': { name: '=', prec: 50 },
+  '≤': { name: '≤', prec: 50 },
+  '<': { name: '<', prec: 50 },
+  '+': { name: '+', prec: 65 },
+  '*': { name: '*', prec: 70 },
 };
+// Arithmetic is notation for these constants, which machines on a floor show
+// as the operator (core/notation.mjs::blockLabel).
+const arithmetic = { '+': 'Nat.add', '*': 'Nat.mul', '≤': 'Nat.le', '<': 'Nat.lt' };
 
-const isName = (t) => t !== undefined && !keywords.has(t) && /^[\p{L}_]/u.test(t);
+const isName = (t) => t !== undefined && !keywords.has(t) && (/^[\p{L}_]/u.test(t) || numeral(t));
 
 class Parser {
   constructor(source) {
@@ -71,15 +80,18 @@ class Parser {
     return binders;
   }
 
-  // Lean's precedences: ↔ 20, → 25, ∨ and ⊕ 30, ∧ and × 35, ¬ 40, = 50. Binders and
-  // match extend as far right as they can.
+  // Lean's precedences: ↔ 20, → 25, ∨ and ⊕ 30, ∧ and × 35, ¬ 40, =, ≤ and < 50,
+  // + 65, * 70. Binders and match extend as far right as they can.
   term(min = 0) {
     let left = this.leading();
     for (;;) {
       const op = operators[this.peek()];
       if (!op || op.prec < min) return left;
       this.next();
-      left = { tag: 'binop', op: op.name, left, right: this.term(op.right ? op.prec : op.prec + 1) };
+      const right = this.term(op.right ? op.prec : op.prec + 1);
+      left = arithmetic[op.name]
+        ? { tag: 'app', fn: { tag: 'ident', name: arithmetic[op.name] }, args: [{ value: left }, { value: right }] }
+        : { tag: 'binop', op: op.name, left, right };
     }
   }
   leading() {
@@ -176,7 +188,7 @@ export function floorOf(statement, solution) {
 // `arity(name)` gives a constant's explicit argument count, or undefined if
 // no such constant exists; `self` is the level's own name and dock count.
 export function requirements(body, docks, { arity, self }) {
-  const needs = { constants: new Set(), match: false, self: false, blueprint: false, build: false, lambda: false };
+  const needs = { constants: new Set(), match: false, self: false, blueprint: false, build: false, lambda: false, numerals: false };
   const errors = [];
   const walk = (term, scope) => {
     switch (term.tag) {
@@ -224,7 +236,10 @@ export function requirements(body, docks, { arity, self }) {
       return;
     }
     let expected;
-    if (fn.name === self?.name) {
+    if (numeral(fn.name)) {
+      needs.numerals = true;
+      expected = 0;
+    } else if (fn.name === self?.name) {
       needs.self = true;
       expected = self.arity;
     } else {

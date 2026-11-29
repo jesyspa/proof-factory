@@ -1,14 +1,28 @@
 import { spine } from './terms.mjs';
 
 export const atom = 1024, call = 1023, equality = 50, arrow = 25;
+// Lean's precedences; `left` and `right` say which side may hold the same operator.
 const infix = new Map([
-  ['Eq', [' = ', 3, equality, false]],
-  ['And', [' ∧ ', 2, 35, true]],
-  ['Or', [' ∨ ', 2, 30, true]],
-  ['Iff', [' ↔ ', 2, 20, false]],
-  ['Prod', [' × ', 2, 35, true]],
-  ['Sum', [' ⊕ ', 2, 30, true]],
+  ['Eq', [' = ', 3, equality]],
+  ['And', [' ∧ ', 2, 35, 'right']],
+  ['Or', [' ∨ ', 2, 30, 'right']],
+  ['Iff', [' ↔ ', 2, 20]],
+  ['Prod', [' × ', 2, 35, 'right']],
+  ['Sum', [' ⊕ ', 2, 30, 'right']],
+  ['Nat.add', [' + ', 2, 65, 'left']],
+  ['Nat.mul', [' * ', 2, 70, 'left']],
+  ['Nat.le', [' ≤ ', 2, equality]],
+  ['Nat.lt', [' < ', 2, equality]],
 ]);
+
+// A numeral is a constant named by its decimal digits; see Core.declaration.
+export const numeral = (name) => /^(0|[1-9][0-9]*)$/.test(name);
+
+// Blocks show a constant's name, knowing nothing about what it means, except
+// here: the arithmetic constants show as their operator, as Lean writes them.
+// A numeral's name is already how Lean writes it.
+const arithmetic = new Set(['Nat.add', 'Nat.mul', 'Nat.le', 'Nat.lt']);
+export const blockLabel = (name) => arithmetic.has(name) ? infix.get(name)[0].trim() : name;
 
 // Not is a leading parser: its operand extends through applications and equality.
 export function logicNotation(head, args, render) {
@@ -16,9 +30,9 @@ export function logicNotation(head, args, render) {
   if (head.name === 'Not' && args.length === 1) return [`¬${render(args[0], 40)}`, 40];
   const rule = infix.get(head.name);
   if (!rule || args.length !== rule[1]) return;
-  const [op, , prec, rightAssoc] = rule;
+  const [op, , prec, assoc] = rule;
   const [left, right] = args.slice(-2);
-  return [`${render(left, prec + 1)}${op}${render(right, prec + (rightAssoc ? 0 : 1))}`, prec];
+  return [`${render(left, prec + (assoc === 'left' ? 0 : 1))}${op}${render(right, prec + (assoc === 'right' ? 0 : 1))}`, prec];
 }
 
 // Omit a quantifier's type only if a local function applied to the variable

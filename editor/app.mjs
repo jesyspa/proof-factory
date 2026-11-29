@@ -1,6 +1,7 @@
 // The interface: toolbar, palette, pointer and keyboard input. Edits go
 // through model.mjs, checking through analyze.mjs, layout through scene.mjs,
 // and drawing through the chosen theme (themes/).
+import { blockLabel } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { constant, spine } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
@@ -33,6 +34,9 @@ const PRELUDE = (() => {
   }
   return [...groups].sort(([a], [b]) => a.localeCompare(b));
 })();
+
+// A number block starts at 0; its − and + controls change it.
+const NUMBER = ['const:0', 'Number'];
 
 const $ = (id) => document.getElementById(id);
 const svg = $('canvas');
@@ -465,16 +469,17 @@ function renderPalette() {
       'aria-keyshortcuts': shortcut })}>${esc(label)}</button>`;
   };
   const section = (title, items) => items.length ? `<h3>${title}</h3>${items.map((item) => button(item, true)).join('')}` : '';
-  const constants = (names) => names.map((n) => [`const:${n}`, n]);
+  const constants = (names) => names.map((n) => [`const:${n}`, blockLabel(n)]);
   const markup = !floor() ? '' : level ? [
-    section('Machines', constants(allows().constants)),
+    section('Machines', [...constants(allows().constants), ...(allows().numerals ? [NUMBER] : [])]),
     section('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
     section('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone']].filter(Boolean)),
   ].join('') : [
     section('Sorts', [['sort:0', 'Prop'], ['sort:1', 'Type']]),
     section('Structure', [['match', 'Match'], ['self', 'Self']]),
     section('Functions', [['built', 'Build'], ['lambda', 'λ zone'], ['pi', 'Π zone'], ['arrow', '→']]),
-    section('Earlier floors', constants(workspace.floors.slice(0, current).map((f) => f.name))),
+    section('Numbers', [NUMBER]),
+    section('Earlier floors', workspace.floors.slice(0, current).map((f) => [`const:${f.name}`, f.name])),
     `<h3>Constants by type</h3>` + PRELUDE.map(([type, names]) =>
       `<details><summary>${esc(type)}</summary>${constants(names).map((item) => button(item, false)).join('')}</details>`).join(''),
   ].join('');
@@ -842,7 +847,11 @@ svg.addEventListener('click', (e) => {
   pendingWire = placing = null;
   if (action === 'add-input') addDock(machine);
   else if (action === 'blueprint') blueprint(machine);
-  else {
+  else if (action === 'number-less' || action === 'number-more') {
+    if (!model.stepNumber(node, action === 'number-more' ? 1 : -1)) return;
+    selection = { node: machine };
+    changed();
+  } else {
     const { count, total } = floorAnalysis().applications[machine];
     if (!model.setBuildArity(floor(), node, count + (action === 'apply-more' ? 1 : -1), total)) return;
     selection = { node: machine };

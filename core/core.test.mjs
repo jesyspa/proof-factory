@@ -540,3 +540,26 @@ test('declares structures with projections and structure eta, and prints them as
   assert.match(source, /:=\n  q\.fst/);
   leanAccepts(`namespace Structures\n\n${source}\nend Structures\n`, { warnings: true });
 });
+
+test('numerals unfold to Nat.succ, and arithmetic prints as Lean notation that Lean accepts', () => {
+  const core = leanCore();
+  const n = variable('n'), m = variable('m');
+  const add = (a, b) => C('Nat.add', a, b), mul = (a, b) => C('Nat.mul', a, b);
+  const num = (k) => constant(String(k));
+  assert.ok(core.convertible(num(3), succ(succ(succ(zero)))));
+  assert.ok(!core.convertible(num(3), num(4)));
+  assert.throws(() => core.declaration('03'), CheckError);
+  const defs = [
+    definition('twoPlusTwo', [], eq(nat, add(num(2), num(2)), num(4)), refl(nat, num(4))),
+    definition('grouping', [], eq(nat, mul(num(2), add(num(1), num(2))), add(add(num(1), num(2)), num(3))), refl(nat, num(6))),
+    definition('plusTwo', [[n, nat]], eq(nat, add(n, num(2)), succ(succ(n))), refl(nat, succ(succ(n)))),
+    definition('twoLeFour', [], C('Nat.le', num(2), num(4)),
+      C('Nat.le.step', num(2), num(3), C('Nat.le.step', num(2), num(2), C('Nat.le.refl', num(2))))),
+    definition('lessThan', [[m, nat]], C('Nat.lt', m, add(m, num(1))), C('Nat.le.refl', succ(m))),
+  ];
+  for (const d of defs) core.addDefinition(d);
+  const source = defs.map((d) => printDefinition(core, d.name));
+  assert.match(source[1], /2 \* \(1 \+ 2\) = 1 \+ 2 \+ 3/);
+  assert.match(source[3], /: 2 ≤ 4 :=/);
+  leanAccepts(source.join('\n'));
+});

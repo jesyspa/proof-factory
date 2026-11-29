@@ -1,5 +1,5 @@
 import { Core } from './checker.mjs';
-import { Prop, Type, app, arm, constant, lam, match, pi, variable } from './terms.mjs';
+import { Prop, Type, app, arm, constant, lam, match, pi, self, variable } from './terms.mjs';
 
 const bind = (form) => (hint, domain, body) => {
   const v = variable(hint);
@@ -63,6 +63,25 @@ export function leanCore() {
     'Option.none': all('α', Type, (A) => option(A)),
     'Option.some': all('α', Type, (A) => all('val', A, () => option(A))),
   });
+
+  // Lean's arithmetic on Nat, which `+`, `*`, `≤` and `<` stand for. Addition
+  // and multiplication recurse on their second argument, as in Lean.
+  const succ = (n) => call('Nat.succ', n);
+  const natRec = (name, zero, step) => {
+    const [n, m, k] = [variable('n'), variable('m'), variable('k')];
+    def(name, arrow(Nat, arrow(Nat, Nat)), lam(n, Nat, lam(m, Nat, match(m, [], fun('m', Nat, () => Nat), [
+      arm('Nat.zero', [], zero(n)),
+      arm('Nat.succ', [k], step(n, k)),
+    ]))));
+  };
+  natRec('Nat.add', (n) => n, (n, k) => succ(self(n, k)));
+  natRec('Nat.mul', () => constant('Nat.zero'), (n, k) => call('Nat.add', self(n, k), n));
+  const le = (n, m) => call('Nat.le', n, m);
+  inductive('Nat.le', arrow(Nat, arrow(Nat, Prop)), 1, {
+    'Nat.le.refl': all('n', Nat, (n) => le(n, n)),
+    'Nat.le.step': all('n', Nat, (n) => all('m', Nat, (m) => arrow(le(n, m), le(n, succ(m))))),
+  });
+  def('Nat.lt', arrow(Nat, arrow(Nat, Prop)), fun('n', Nat, (n) => fun('m', Nat, (m) => le(succ(n), m))));
 
   def('Not', arrow(Prop, Prop), fun('a', Prop, (a) => arrow(a, constant('False'))));
 

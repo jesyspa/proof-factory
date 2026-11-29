@@ -1,3 +1,4 @@
+import { numeral } from './notation.mjs';
 import { anyTerm, app, arm, constant, instantiate, lam, match, pi, resolveSelf, spine, substitute, variable } from './terms.mjs';
 
 export class CheckError extends Error {
@@ -17,8 +18,23 @@ export class Core {
   #declarations = new Map();
 
   declaration(name) {
-    const entry = this.#declarations.get(name);
+    const entry = this.#declarations.get(name) ?? this.#numeral(name);
     requireTerm(entry, `Unknown constant: ${name}`);
+    return entry;
+  }
+
+  // A numeral `n` is a constant of type Nat that unfolds to `Nat.succ` of
+  // the numeral before it, as Lean's kernel identifies `n + 1` with `Nat.succ n`.
+  #numerals = new Map();
+  #numeral(name) {
+    if (!numeral(name) || !this.#declarations.has('Nat.succ')) return undefined;
+    let entry = this.#numerals.get(name);
+    if (!entry) {
+      const n = BigInt(name);
+      const value = n === 0n ? constant('Nat.zero') : app(constant('Nat.succ'), constant(String(n - 1n)));
+      entry = { kind: 'definition', name, type: constant('Nat'), body: value, value, theorem: false, numeral: true };
+      this.#numerals.set(name, entry);
+    }
     return entry;
   }
 
