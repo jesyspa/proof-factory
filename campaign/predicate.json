@@ -96,7 +96,7 @@
     {
       "id": "exists_weaken",
       "title": "Blueprint",
-      "intro": "Wire up what you would do with a witness w and its proof, leaving those inputs open. Blueprint turns the wiring into a function over the open inputs, ready for Exists.elim.",
+      "intro": "Exists.elim needs a function from a witness w and its proof to the goal. Place a λ zone, press Add dock twice for w and its proof, and wire inside what you would do with them. The zone is a blueprint: a function over its docks, ready for Exists.elim.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": false },
