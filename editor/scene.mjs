@@ -393,7 +393,17 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const armTitleH = (n) => n.kind === 'arm' && n.docks.length ? 20 : 0;
   const controlsOn = (n) => n.kind === 'lambda' && !n.locked && (options.lambdaControls?.input || options.lambdaControls?.blueprint);
   const dockInset = (n) => armTitleH(n) + (controlsOn(n) ? 26 : 0);
-  const headerOf = (n) => M.zone.header + dockInset(n);
+  // An arm's header is only as tall as its title and its inputs.
+  const ARM_TITLE = M.zone.titleSize + 8;
+  const armHeader = (n) => (n.docks.length ? ARM_TITLE + M.dock.h + 6 : ARM_TITLE + 4);
+  const headerOf = (n) => (n.kind === 'arm' ? armHeader(n) : M.zone.header + dockInset(n));
+  // A Match with arms has thin bands: the scrutinee forks to the arms
+  // along the dispatch band's centre, and the results join along the
+  // collect band's. FORK is the room between a band and the arms.
+  const BAND = M.match.band ?? M.match.top;
+  const FORK = 2 * pitch;
+  const matchTop = (m) => (compactMatch(m) ? M.match.top : BAND);
+  const matchBottom = (m) => (compactMatch(m) ? 0 : BAND);
   const walled = (n) => (n.kind === 'lambda' && n.blueprint) || n.kind === 'pi';
   const outerOf = (r) => ({ x: r.x - M.outer.side, y: r.y - M.outer.top, w: r.w + 2 * M.outer.side, h: r.h + M.outer.top + M.outer.bottom });
   const rectOf = (n) => ({ x: n.x, y: n.y, ...(fitted.get(n.id) ?? { w: n.w, h: n.h }) });
@@ -414,21 +424,24 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     (childrenOf.get(z) ?? childrenOf.set(z, []).get(z)).push(n);
   }
   const armsOf = (id) => childrenOf.get(id) ?? [];
-  function slide(n, dx) {
+  function slide(n, dx, dy = 0) {
     n.x += dx;
+    n.y += dy;
     if (placed.has(n.id)) {
       const p = placed.get(n.id);
-      if (p !== n) p.x += dx;
+      if (p !== n) { p.x += dx; p.y += dy; }
       layouts.set(n.id, blockLayout(p));
     }
-    for (const c of childrenOf.get(n.id) ?? []) slide(c, dx);
+    for (const c of childrenOf.get(n.id) ?? []) slide(c, dx, dy);
   }
   const sortedArms = (m) => [...armsOf(m.id)].sort((a, b) => a.x - b.x);
   function packArms(m) {
     let edge = m.x;
     for (const a of sortedArms(m)) {
       const dx = Math.ceil((edge + SIZES.arm.gap - a.x) / pitch) * pitch;
-      if (dx > 0) slide(a, dx);
+      // Arms hang just below the dispatch band, the fork's height apart.
+      const dy = m.y + matchTop(m) + FORK - a.y;
+      if (dx > 0 || dy) slide(a, Math.max(dx, 0), dy);
       edge = a.x + fitted.get(a.id).w;
     }
   }
@@ -439,7 +452,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const last = arms.at(-1);
     const { w, h } = fitted.get(m.id);
     const slack = Math.max(0, m.x + w - M.zone.pad - last.x - fitted.get(last.id).w);
-    const bottom = m.y + h - M.match.bottom - M.zone.pad - M.port.h;
+    const bottom = m.y + h - matchBottom(m) - FORK;
     let dx = 0;
     for (const [i, a] of arms.entries()) {
       if (dx) slide(a, dx);
@@ -486,7 +499,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     return { w: Math.max(intake, outlet, z.w), h: z.h };
   }
   function fitContents(z, { w, h }, lockedOnly = false) {
-    const bottom = z.kind === 'match' ? M.match.bottom : M.zone.bottom;
+    const bottom = z.kind === 'match' ? matchBottom(z) + FORK - M.port.h - M.zone.pad : M.zone.bottom;
     for (const c of childrenOf.get(z.id) ?? []) {
       // A block leaving an arm must not push the sibling it is heading into.
       if ((c.id === options.moving && z.kind !== 'floor') || (lockedOnly && !c.locked)) continue;
@@ -762,7 +775,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const H = headerOf(n);
     for (const { d, out, level: dl, nw, tw, w, x = d.x } of docks) {
       const cx = lane(r.x + x);
-      const cy = r.y + dockInset(n) + M.zone.header / 2 + 6;
+      const cy = n.kind === 'arm' ? r.y + ARM_TITLE + M.dock.h / 2 + 2 : r.y + dockInset(n) + M.zone.header / 2 + 6;
       const fullType = out.label || '?';
       const typeLabel = cut(fullType, tw);
       const dr = { x: cx - w / 2, y: cy - M.dock.h / 2, w, h: M.dock.h };
@@ -880,10 +893,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       selected: isSelected(a.id), movable: true, resizable: true });
     const ax = r.x + r.w / 2;
     const { dx, top, cx, bottom } = flow;
-    emit(LAYER.route, level, { type: 'route', points: [{ x: dx, y: top }, { x: dx, y: top + 8 }, { x: ax, y: top + 8 }, { x: ax, y: r.y }] });
+    emit(LAYER.route, level, { type: 'route', points: [{ x: dx, y: top }, { x: ax, y: top }, { x: ax, y: r.y }] });
     const rx = lane(r.x + a.resultX);
-    emit(LAYER.route, level, { type: 'route', points: [{ x: rx, y: r.y + r.h - M.zone.result + M.port.h / 2 }, { x: rx, y: bottom - 8 },
-      { x: cx, y: bottom - 8 }, { x: cx, y: bottom }] });
+    emit(LAYER.route, level, { type: 'route', points: [{ x: rx, y: r.y + r.h - M.zone.result + M.port.h / 2 }, { x: rx, y: bottom },
+      { x: cx, y: bottom }] });
   }
 
   function match(m) {
@@ -892,8 +905,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     boxes.set(m.id, r);
     const info = A.matches[m.id];
     const empty = compactMatch(m);
-    frames(m, level, { type: 'zone', id: m.id, role: 'match', rect: r, header: M.match.top, bottom: empty ? 0 : M.match.bottom,
-      title: info?.family ?? 'Match', selected: isSelected(m.id), movable: true, resizable: !empty });
+    frames(m, level, { type: 'zone', id: m.id, role: 'match', rect: r, header: matchTop(m), bottom: matchBottom(m),
+      title: empty ? info?.family ?? 'Match' : '', thin: !empty, selected: isSelected(m.id), movable: true, resizable: !empty });
     const recs = A.sockets[m.id] ?? {};
     const full = detailed(m.id);
     const { ports, widths: reservedWidths } = matchPorts(m, recs);
@@ -904,10 +917,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     }
     const cx = lane(r.x + r.w / 2);
     const dx = xs.get('scrutinee') ?? cx;
-    const top = r.y + M.match.top;
-    const bottom = r.y + r.h - M.match.bottom;
+    // The fork and the join run along the bands' centres.
+    const top = r.y + (empty ? M.match.top / 2 : BAND / 2);
+    const bottom = r.y + r.h - BAND / 2;
     // The tracks themselves feed the bands; no extra socket at either end.
-    emit(LAYER.route, level, { type: 'route', points: [{ x: dx, y: r.y + M.port.h / 2 }, { x: dx, y: empty ? r.y + M.match.top / 2 : top }] });
+    emit(LAYER.route, level, { type: 'route', points: [{ x: dx, y: r.y + M.port.h / 2 }, { x: dx, y: top }] });
     if (!empty) emit(LAYER.route, level, { type: 'route', points: [{ x: cx, y: bottom }, { x: cx, y: r.y + r.h - M.port.h / 2 }] });
     const out = A.outlets[m.id]?.out;
     outlet(m.id, 'out', cx, r.y + r.h, out, level, cut(out?.label ?? '', formulaWidth));

@@ -17,7 +17,8 @@ export const metrics = {
   // The extra wall of a blueprint or Π zone; top and bottom walls are thicker.
   outer: { side: 14, top: 30, bottom: 30 },
   bpBlock: { side: 8, top: 12, bottom: 14 },
-  match: { top: 50, bottom: 44 },
+  // top and bottom: a Match without arms; band: the thin bands of one with arms.
+  match: { top: 50, bottom: 44, band: 8 },
   dock: { h: 26, size: 13 },
   // Where each level sits when several are shown at once.
   levels: { dx: 30, dy: -30 },
