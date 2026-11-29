@@ -140,7 +140,12 @@ function levelChanged() {
     progress.solved[key] = true;
     renderChrome();
     const next = nextLevel(level.c, level.i);
-    const outro = levelData().outro + (level.i === chapterOf(level.c).chapter.levels.length - 1 ? `\n\nChapter complete: ${chapterOf(level.c).chapter.title}.` : '');
+    const { chapter } = chapterOf(level.c);
+    // Levels can be played in any order, so the last one need not finish the chapter.
+    const unsolved = chapter.levels.filter((_, i) => !progress.solved[levelKey(level.c, i)]).length;
+    const ending = unsolved ? `\n\nLast level of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'level is' : 'levels are'} still unsolved.` :
+      `\n\nChapter complete: ${chapter.title}.`;
+    const outro = levelData().outro + (level.i === chapter.levels.length - 1 ? ending : '');
     showDialog(`Solved: ${levelData().title}`, outro, [
       ...(next ? [['Next level', () => startLevel(...next)]] : []),
       ['Levels', openMenu],
