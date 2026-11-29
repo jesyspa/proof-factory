@@ -115,3 +115,8 @@ svg .ghost.reach .pinhit { pointer-events:all }
 svg .ghost .silk, svg .ghost .caption, svg .dim .silk, svg .dim .caption { display:none }
 svg .dim { opacity:.3 }
 svg .dim .board.echo, svg .dim .riser { display:none }
+svg .stop { pointer-events:none }
+svg .seat { fill:var(--edge) }
+svg .seat.open { fill:var(--note) }
+svg .plug { fill:currentColor }
+svg .plug.forced { fill:var(--type) }

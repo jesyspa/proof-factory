@@ -75,6 +75,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const formulaWidth = 14 * pitch;
   const formulaW = (label) => Math.min(portW(label), formulaWidth);
   const wireInto = new Map(floor.wires.map((w) => [`${w.to.node}|${w.to.port}`, w]));
+  const wiredFrom = new Set(floor.wires.map((w) => `${w.from.node}|${w.from.port}`));
   const isSelected = (id) => selection?.node === id && !selection.dock && !selection.socket && !selection.outlet;
   const levelOf = (id) => A.levels[id] ?? nodes.get(id)?.level ?? 0;
   const detailed = (id) => view.scale >= M.detailScale || view.open.has(id);
@@ -138,7 +139,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     if (selection?.node === nodeId && selection.socket === port) emit(LAYER.mark, level, { type: 'highlight', x, y, w: Math.max(opts.w ?? portW(label), 18), h });
     emit(LAYER.port, level, {
       type: 'socket', key, x, y, w: opts.w ?? portW(label), label, kind, title, reach: true, edge: opts.edge,
-      slot: isTypeSlot(rec, port), seal: opts.seal,
+      slot: isTypeSlot(rec, port), seal: opts.seal, wired: !!wire,
       fullLabel: label && label.endsWith('…') ? rec.valueLabel ?? rec.label : undefined,
       flags: { missing: rec.missing, error: !!fault || (!!rec.error && !rec.missing), capped: rec.capped, forced: rec.forced },
     });
@@ -149,7 +150,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const key = `${nodeId}|${port}`;
     ports.set(key, { ...at({ x, y: y + M.port.h / 2 }, level), level });
     riser({ x, y }, host, level);
-    emit(LAYER.port, level, { type: 'outlet', key, x, y, w: label ? portW(label) : M.port.nub + 6, label, kind: rec.kind ?? 'belt', title: rec.label, reach: true,
+    emit(LAYER.port, level, { type: 'outlet', key, x, y, w: label ? portW(label) : M.port.nub + 6, label, kind: rec.kind ?? 'belt', title: rec.label, reach: true, wired: wiredFrom.has(key),
       fullLabel: label && label !== rec.label ? rec.label : undefined });
   }
 

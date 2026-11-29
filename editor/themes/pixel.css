@@ -170,3 +170,8 @@ svg .ghost .porttext, svg .ghost .zonetitle, svg .ghost .gate, svg .ghost .block
 svg .dim { opacity:.32 }
 svg .dim .porttext, svg .dim .zonetitle, svg .dim .gate, svg .dim .echo, svg .dim .riser, svg .dim .auto, svg .dim .shadow { display:none }
 svg .dim .wire.marks { display:none; animation:none }
+svg .stop { pointer-events:none; shape-rendering:crispEdges }
+svg .seat { fill:var(--edge) }
+svg .seat.open { fill:var(--note) }
+svg .plug { fill:currentColor }
+svg .plug.forced { fill:var(--type) }

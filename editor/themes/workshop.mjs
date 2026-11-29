@@ -1,7 +1,7 @@
 // Workshop, the default theme: a dark green factory floor. Constants are
 // riveted plates, constructors capsules, Build a hatched frame; belts carry
 // data, pipes proofs, dashed lines types. See svg.mjs for what a theme is.
-import { attr, chevrons, cls, corners, dragLine, emptyMessage, esc, flowPath, poly, rect, stageLink, stagesOf, text, title, wireFault } from './svg.mjs';
+import { attr, chevrons, cls, corners, dragLine, emptyMessage, esc, flowPath, poly, rect, stageLink, stagesOf, stop, text, title, wireFault } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 11) => String(s).length * size * 0.62,
@@ -46,7 +46,7 @@ function port(it, dataKey) {
   // A capped input is closed off by a lid on top.
   if (flags.capped) s += rect({ x: r.x - 3, y: r.y - 4, w: w + 6, h: 6 }, { class: 'lid', rx: 2 });
   if (flags.forced) s += autoMark(r.x, r.y);
-  return s;
+  return s + stop(it, h);
 }
 
 const drawers = {

@@ -111,3 +111,8 @@ svg .ghost .porttext, svg .ghost .zonetitle, svg .ghost .gate { display:none }
 svg .dim { opacity:.32 }
 svg .dim .porttext, svg .dim .zonetitle, svg .dim .gate, svg .dim .zone.echo, svg .dim .riser, svg .dim .auto { display:none }
 svg .dim .wire.inner { display:none }
+svg .stop { pointer-events:none }
+svg .seat { fill:var(--edge) }
+svg .seat.open { fill:var(--note) }
+svg .plug { fill:currentColor }
+svg .plug.forced { fill:var(--type) }
