@@ -14,7 +14,7 @@ A browser editor for drawing definitions as floors. Each floor is converted to a
 | `level.mjs` | Campaign levels as workspaces: the statement fixed and locked, earlier levels as hidden floors, and the win check. |
 | `index.html` | The page: top bar, palette, canvas and side panel. |
 | `editor.css` | Page layout and controls, coloured through variables that each theme's stylesheet sets. |
-| `app.mjs` | The interface: toolbar, palette, pointer and keyboard input, and the theme switch in the top bar (also `?theme=<id>`). It saves the workspace and the chosen theme to localStorage. |
+| `app.mjs` | The interface: toolbar, palette (in the free editor, every `core/prelude.mjs` constant), pointer and keyboard input, and the theme switch in the top bar (also `?theme=<id>`). It saves the workspace and the chosen theme to localStorage. |
 
 - `examples/induction.json` holds `add` and `addZero`, as drawn through the interface by `e2e/draw.mjs`. `addZero` builds its statement family `fun j => add 0 j = j` once as a blueprinted λ zone, uses it as the Match motive, and builds it at `n` for the statement.
 - `level.test.mjs` imports every campaign level's reference solution as a floor, checks that the win check accepts it, and runs Lean on the editor's output for it.

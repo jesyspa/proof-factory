@@ -22,6 +22,11 @@ export class Core {
     return entry;
   }
 
+  // Every constant's name, in the order it was added.
+  names() {
+    return [...this.#declarations.keys()];
+  }
+
   #insert(entry) {
     requireTerm(!this.#declarations.has(entry.name), `Duplicate constant: ${entry.name}`);
     this.#declarations.set(entry.name, entry);

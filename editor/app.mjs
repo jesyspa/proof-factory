@@ -1,6 +1,7 @@
 // The interface: toolbar, palette, pointer and keyboard input. Edits go
 // through model.mjs, checking through analyze.mjs, layout through scene.mjs,
 // and drawing through the chosen theme (themes/).
+import { leanCore } from '../core/prelude.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
@@ -12,8 +13,14 @@ const WORKSPACE_KEY = 'proving-with-pipes-workspace';
 // Campaign progress: { solved: { 'chapter/level': true }, floors: { 'chapter/level': floor }, current? }.
 const PROGRESS_KEY = 'proving-with-pipes-campaign';
 const THEME_KEY = 'proving-with-pipes-theme';
-const PRELUDE = ['Nat', 'Nat.zero', 'Nat.succ', 'Eq', 'Eq.refl', 'congrArg', 'And', 'And.intro', 'And.left', 'And.right',
-  'Or', 'Or.inl', 'Or.inr', 'Exists', 'Exists.intro', 'Exists.elim', 'True', 'True.intro', 'False'];
+// The free editor's palette: every prelude constant, each family's
+// constructors and lemmas after it (Eq, Eq.refl, Eq.symm, …).
+const PRELUDE = (() => {
+  const names = leanCore().names();
+  const family = (n) => n.split('.')[0];
+  const order = [...new Set(names.map(family))];
+  return order.flatMap((f) => names.filter((n) => family(n) === f));
+})();
 
 const $ = (id) => document.getElementById(id);
 const svg = $('canvas');
