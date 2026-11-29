@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { implicitArguments } from '../core/lean.mjs';
+import { implicitInfo } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
+import { declareTypes } from './elaborate.mjs';
 import { floorOf, requirements } from './solution.mjs';
 
 const load = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
@@ -11,26 +12,35 @@ const campaign = load('campaign.json');
 const chapters = campaign.chapters.map(load);
 const features = ['match', 'self', 'blueprint', 'build', 'lambda'];
 
-// A prelude constant's explicit arguments are its Π binders minus the ones
-// Lean makes implicit.
-const core = leanCore();
-function preludeArity(name) {
-  let type;
-  try { type = core.declaration(name).type; } catch { return undefined; }
-  let count = 0;
-  for (; type.tag === 'pi'; type = type.body) count++;
-  return count - (implicitArguments.get(name)?.skip ?? 0);
+// A constant's explicit arguments are its Π binders minus the ones Lean
+// makes implicit. Each chapter's core has the chapter's own types.
+function arityIn(core) {
+  return (name) => {
+    let type;
+    try { type = core.declaration(name).type; } catch { return undefined; }
+    let count = 0;
+    for (; type.tag === 'pi'; type = type.body) count++;
+    return count - (implicitInfo(core, name)?.skip ?? 0);
+  };
+}
+const preludeArity = arityIn(leanCore());
+function chapterArity(chapter) {
+  const core = leanCore();
+  declareTypes(core, chapter.types);
+  return arityIn(core);
 }
 
 function leanSource(chapter) {
   const levels = chapter.levels.map(({ kind, id, statement, solution }) =>
     `${kind} ${id} ${statement} :=\n${solution.split('\n').map((line) => `  ${line}`).join('\n')}\n`);
+  const types = (chapter.types ?? []).map(({ name, signature, constructors }) => `inductive ${name} ${signature} where\n${
+    Object.entries(constructors).map(([ctor, text]) => `  | ${ctor} ${text}\n`).join('')}`);
   // A level may offer docks the solution does not need.
-  return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${levels.join('\n')}\nend ${chapter.id}\n`;
+  return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${[...types, ...levels].join('\n')}\nend ${chapter.id}\n`;
 }
 
-test('campaign has six chapters of 8–20 levels with unique ids', () => {
-  assert.equal(chapters.length, 6);
+test('campaign has seven chapters of 8–20 levels with unique ids', () => {
+  assert.equal(chapters.length, 7);
   for (const chapter of chapters) {
     assert.ok(chapter.levels.length >= 8 && chapter.levels.length <= 20, `${chapter.id}: ${chapter.levels.length} levels`);
     const ids = chapter.levels.map((l) => l.id);
@@ -49,9 +59,10 @@ test('campaign has six chapters of 8–20 levels with unique ids', () => {
 for (const chapter of chapters) {
   test(`${chapter.id}: solutions use only what their level allows`, () => {
     const docks = new Map();
+    const constantArity = chapterArity(chapter);
     for (const level of chapter.levels) {
       const floor = floorOf(level.statement, level.solution);
-      const arity = (name) => docks.get(name) ?? preludeArity(name);
+      const arity = (name) => docks.get(name) ?? constantArity(name);
       for (const name of level.allows.constants) {
         assert.ok(arity(name) !== undefined, `${level.id}: palette constant ${name} is neither in the prelude nor an earlier level`);
       }
@@ -84,4 +95,12 @@ test('the solution check rejects what a floor cannot express', () => {
   assert.deepEqual(check('(p : Prop) : p = p', 'rfl').errors, ['Unknown name rfl']);
   const { needs } = check('(p q : Prop) (hp : p) (h : p → q) : q ∧ (q → q)', 'And.intro (h hp) (fun x => x)');
   assert.deepEqual([needs.build, needs.lambda, needs.match, [...needs.constants]], [true, true, false, ['And.intro']]);
+});
+
+test('a chapter type states its types in full and uses its own parameters', () => {
+  const declare = (constructors, signature = '(α : Type) : Type') =>
+    declareTypes(leanCore(), [{ name: 'Box', signature, constructors }]);
+  assert.throws(() => declare({ mk: '(x : _) : Box α' }), /state every type/);
+  assert.throws(() => declare({ mk: '(x : α) : Box Nat' }), /own parameters/);
+  declare({ mk: '(x : α) : Box α' });
 });

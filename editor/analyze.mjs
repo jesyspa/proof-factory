@@ -1,7 +1,8 @@
 // Converts drawn floors into core terms, labels every socket with its expected
 // type, puts every value on a level by what depends on it, and attributes type
 // errors to the wire or socket at fault. Nothing here draws.
-import { implicitArguments, printDefinition, printDraft } from '../core/lean.mjs';
+import { declareTypes } from '../campaign/elaborate.mjs';
+import { implicitInfo, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
 import { arrow, atom, call, inferBinder, logicNotation } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, self, spine, variable } from '../core/terms.mjs';
@@ -386,7 +387,7 @@ function analyzeFloor(core, floor) {
         const { type } = core.declaration(node.name);
         const r = applySockets(node, type, argPorts(arity(type)));
         // Inputs Lean takes implicitly; Blueprint leaves them to the checker.
-        for (let i = 0; i < (implicitArguments.get(node.name)?.skip ?? 0); i++) {
+        for (let i = 0; i < (implicitInfo(core, node.name)?.skip ?? 0); i++) {
           const record = result.sockets[node.id]?.[`arg:${i}`];
           if (record) record.implicit = true;
         }
@@ -925,8 +926,12 @@ function constraintSolver(U, constraints, fail) {
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const LEAN_NAMESPACE = 'Floors';
 
+// A workspace's `types` are inductive declarations, as a campaign chapter
+// gives them, that its floors may use.
 export function analyzeWorkspace(workspace) {
   const core = leanCore();
+  declareTypes(core, workspace.types);
+  const inductives = (workspace.types ?? []).map(({ name }) => printInductive(core, name));
   const floors = [];
   const exported = new Set();
   for (const floor of workspace.floors) {
@@ -967,5 +972,6 @@ export function analyzeWorkspace(workspace) {
   // Floors may take names Lean's own library declares (id, rfl, absurd), so
   // the export opens a namespace of its own.
   const defs = floors.map((f) => f.lean).filter(Boolean);
+  if (defs.length) defs.unshift(...inductives);
   return { floors, core, lean: defs.length ? `namespace ${LEAN_NAMESPACE}\n\n${defs.join('\n')}\nend ${LEAN_NAMESPACE}\n` : '' };
 }

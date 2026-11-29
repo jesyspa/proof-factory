@@ -3,9 +3,9 @@
 A campaign that teaches the basics of Lean on factory floors. It is plain JSON and does not depend on the editor.
 
 - `campaign.json` names the campaign and lists its chapter files in order.
-- Each chapter file has an `id`, a `title`, an `intro` and its `levels`. The chapters are implication, which builds and uses functions with `→` alone, propositional logic with its classical levels, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), and lists.
+- Each chapter file has an `id`, a `title`, an `intro`, optionally its own `types`, and its `levels`. The chapters are implication, which builds and uses functions with `→` alone, propositional logic with its classical levels, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, and types the chapter declares (an enumeration, binary trees and an inductive predicate).
 - `solution.mjs` parses the Lean subset that solutions use and lists the editor features and constants a solution needs.
-- `elaborate.mjs` turns a level's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as floors.
+- `elaborate.mjs` declares a chapter's types in the core and turns a level's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as floors.
 - `campaign.test.mjs` checks every level against its allowed features and runs Lean 4.33 on each chapter.
 
 ## Levels
@@ -33,6 +33,23 @@ A campaign that teaches the basics of Lean on factory floors. It is plain JSON a
 
 The λ zone shows only with `lambda`, and the player places it in place; turning it into a function takes the Blueprint button. A level with `blueprint` and without `lambda` blueprints machines only. The editor shows docks to the player as inputs, so titles and prose say input.
 
+## Types
+
+A chapter's `types` lists inductive types it declares, in order; later types and every level of the chapter can use them. Each entry has these fields:
+
+| field | meaning |
+| --- | --- |
+| `name` | The type's Lean name, unique among the prelude's constants. |
+| `signature` | Lean text after the name: the parameters as binders, then `:` and the type of the remaining indices, ending in `Type` or `Prop`. |
+| `constructors` | An object from each constructor's short name to the Lean text after it: its fields as binders, then `:` and its result. |
+
+```json
+{ "name": "Tree", "signature": "(α : Type) : Type",
+  "constructors": { "leaf": ": Tree α", "node": "(left : Tree α) (value : α) (right : Tree α) : Tree α" } }
+```
+
+This is `inductive Tree (α : Type) : Type where | leaf : Tree α | node (left : Tree α) (value : α) (right : Tree α) : Tree α`, and constructors are named `Tree.leaf` and `Tree.node` in palettes and solutions. As in Lean, a constructor takes its type's parameters as implicit inputs and its fields as explicit ones, an index can vary from constructor to constructor (`Even (Nat.succ (Nat.succ n))`), and a constructor's result must use the type at its own parameters. The text states every type in full: a field's type mentions the type being declared only as the whole type, at its own parameters (no `Tree α → Nat` fields and no `List (Tree α)`). A `Prop` type with more than one constructor, or with a field that is neither a proof nor an index of the result, can only be matched on to prove something. Match arms that Lean would need to rule out as impossible are dependent pattern matching, which the editor does not cover yet.
+
 ## Solutions
 
 A solution uses only what a floor can express:
@@ -44,4 +61,4 @@ A solution uses only what a floor can express:
 
 A constant or Self gets at least its explicit arguments, because a floor cannot leave a machine unapplied. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A `fun` never adds docks to the floor. A `fun` applied to arguments, `(fun x => …) a`, is a λ zone used in place and needs `lambda`. Any other `fun`, including one that is the whole solution, is a function on a wire and needs `blueprint`: a blueprinted machine when its body is one constant or Self whose explicit arguments include each binder once, used nowhere else (`fun x => Nat.succ x`), and otherwise a blueprinted λ zone, which needs `lambda` too.
 
-The test wraps each chapter in a namespace named by its `id` and disables the unused-variable linter, because a level may offer docks its solution does not need.
+The test wraps each chapter, its types first, in a namespace named by its `id` and disables the unused-variable linter, because a level may offer docks its solution does not need.

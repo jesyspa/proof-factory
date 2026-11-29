@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { printInductive } from '../core/lean.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
@@ -43,7 +44,8 @@ for (const chapter of chapters) {
   });
 
   test(`${id}: Lean 4.33 accepts the editor's output for the imported solutions`, () => {
-    const lean = levels.map((level, i) => analyzeWorkspace(chapter.workspace(i, { solution: true })).floors.at(-1).lean);
+    const types = (chapter.chapter.types ?? []).map(({ name }) => printInductive(chapter.core, name));
+    const lean = [...types, ...levels.map((level, i) => analyzeWorkspace(chapter.workspace(i, { solution: true })).floors.at(-1).lean)];
     const source = `set_option linter.unusedVariables false\n\nnamespace ${id}\n\n${lean.join('\n')}\nend ${id}\n`;
     leanAccepts(source, { warnings: true });
   });
