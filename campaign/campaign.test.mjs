@@ -37,8 +37,9 @@ test('campaign has three chapters of 10–20 levels with unique ids', () => {
     assert.equal(new Set(ids).size, ids.length, `${chapter.id} repeats an id`);
     for (const level of chapter.levels) {
       assert.ok(level.title, `${level.id} has no title`);
-      const sentences = level.intro.match(/[.!?](\s|$)/g)?.length ?? 0;
-      assert.ok(sentences >= 1 && sentences <= 3, `${level.id}: intro has ${sentences} sentences`);
+      const sentences = (text) => text.match(/[.!?](\s|$)/g)?.length ?? 0;
+      assert.ok(sentences(level.intro) >= 1 && sentences(level.intro) <= 3, `${level.id}: intro has ${sentences(level.intro)} sentences`);
+      assert.ok(sentences(level.outro) >= 1 && sentences(level.outro) <= 4, `${level.id}: outro has ${sentences(level.outro)} sentences`);
       assert.ok(['theorem', 'def'].includes(level.kind), `${level.id}: kind ${level.kind}`);
       assert.deepEqual(Object.keys(level.allows).sort(), ['constants', ...features].sort(), `${level.id}: allows`);
     }

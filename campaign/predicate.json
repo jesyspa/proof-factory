@@ -10,7 +10,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, P x) (a : α) : P a",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "h a"
+      "solution": "h a",
+      "outro": "A proof of ∀ x, P x is a function from values to proofs, and Build applies it. In Lean ∀ works like →: `h a` proves P a. Next, values and proofs as inputs to one Build."
     },
     {
       "id": "specialize_imp",
@@ -19,7 +20,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (a : α) (hp : P a) : Q a",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "h a hp"
+      "solution": "h a hp",
+      "outro": "A Build takes values and proofs alike. In Lean the arguments simply follow in order: `h a hp`. Next, proving a ∀."
     },
     {
       "id": "generalize",
@@ -28,7 +30,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "fun x => And.right (h x)"
+      "solution": "fun x => And.right (h x)",
+      "outro": "A ∀ in the goal adds a value dock, just as an arrow adds a proof dock. In Lean that is again `fun x => …`. Next, one value feeding several Builds."
     },
     {
       "id": "forall_and",
@@ -37,7 +40,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (hp : ∀ x, P x) (hq : ∀ x, Q x) : ∀ x, P x ∧ Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "fun x => And.intro (hp x) (hq x)"
+      "solution": "fun x => And.intro (hp x) (hq x)",
+      "outro": "Value wires split like proof wires. In Lean: `fun x => And.intro (hp x) (hq x)`. Next, a chain of general implications."
     },
     {
       "id": "forall_chain",
@@ -46,7 +50,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q R : α → Prop) (hpq : ∀ x, P x → Q x) (hqr : ∀ x, Q x → R x) : ∀ x, P x → R x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "fun x hp => hqr x (hpq x hp)"
+      "solution": "fun x hp => hqr x (hpq x hp)",
+      "outro": "A floor can have value docks and proof docks from the same goal. In Lean `fun x hp => …` names both. Next, value docks on a λ zone."
     },
     {
       "id": "forall_split",
@@ -55,7 +60,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : (∀ x, P x) ∧ (∀ x, Q x)",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
-      "solution": "And.intro (fun x => And.left (h x)) (fun x => And.right (h x))"
+      "solution": "And.intro (fun x => And.left (h x)) (fun x => And.right (h x))",
+      "outro": "λ zones take values through their headers too. In Lean: `fun x => And.left (h x)` inside the pair. Next, proving there exists."
     },
     {
       "id": "witness",
@@ -64,7 +70,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
-      "solution": "Exists.intro a h"
+      "solution": "Exists.intro a h",
+      "outro": "To prove ∃ x, P x, give a witness and a proof about it. In Lean: `Exists.intro a h`. Next, a witness with two properties."
     },
     {
       "id": "witness_both",
@@ -73,7 +80,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (a : α) (hp : P a) (hq : Q a) : ∃ x, P x ∧ Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
-      "solution": "Exists.intro a (And.intro hp hq)"
+      "solution": "Exists.intro a (And.intro hp hq)",
+      "outro": "The proof part must be about your witness, and it can be built by other machines. In Lean: `Exists.intro a (And.intro hp hq)`. Next, using an ∃."
     },
     {
       "id": "exists_use",
@@ -82,7 +90,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (h : ∃ x, P x) (hq : ∀ x, P x → Q) : Q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
-      "solution": "Exists.elim h hq"
+      "solution": "Exists.elim h hq",
+      "outro": "Exists.elim uses an ∃ by handing its witness to a function that works for any value. In Lean: `Exists.elim h hq`. Next, you build that function from a blueprint."
     },
     {
       "id": "exists_weaken",
@@ -91,7 +100,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": false },
-      "solution": "Exists.elim h (fun w hw => Exists.intro w (And.right hw))"
+      "solution": "Exists.elim h (fun w hw => Exists.intro w (And.right hw))",
+      "outro": "Blueprint turns wiring with open inputs into a function. In Lean a blueprint is a `fun` over those inputs: `fun w hw => Exists.intro w (And.right hw)`. Next, Match on an ∃."
     },
     {
       "id": "match_exists",
@@ -100,7 +110,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | Exists.intro w hw => Exists.intro w (And.left hw)"
+      "solution": "match h with\n  | Exists.intro w hw => Exists.intro w (And.left hw)",
+      "outro": "A Match on ∃ gives the witness and its proof as arm docks. In Lean: `match h with | Exists.intro w hw => …`. Next, proving that something does not exist."
     },
     {
       "id": "not_exists",
@@ -109,7 +120,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw"
+      "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
+      "outro": "¬∃ is an implication like any other ¬, and inside it a Match unpacks the ∃. Next, equality."
     },
     {
       "id": "reflexive",
@@ -118,7 +130,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (a : α) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "Eq.refl a"
+      "solution": "Eq.refl a",
+      "outro": "Equality is a proposition, and Eq.refl is its only constructor. In Lean: `Eq.refl a`. Next, using an equation with Match."
     },
     {
       "id": "symmetric",
@@ -127,7 +140,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | Eq.refl _ => Eq.refl a"
+      "solution": "match h with\n  | Eq.refl _ => Eq.refl a",
+      "outro": "A Match on a = b has one arm, inside which b is a. In Lean the arm is `| Eq.refl _ =>`. Next, chaining equations."
     },
     {
       "id": "transitive",
@@ -136,7 +150,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hbc : b = c) : a = c",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match hbc with\n  | Eq.refl _ => hab"
+      "solution": "match hbc with\n  | Eq.refl _ => hab",
+      "outro": "Matching on one equation rewrites the goal so that another proves it. Next, rewriting any property."
     },
     {
       "id": "substitute",
@@ -145,7 +160,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | Eq.refl _ => ha"
+      "solution": "match h with\n  | Eq.refl _ => ha",
+      "outro": "Matching on a = b replaces b by a everywhere in the goal, so equal things share every property. Next, equations through functions."
     },
     {
       "id": "congruence",
@@ -154,7 +170,8 @@
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
       "allows": { "constants": ["Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "congrArg f h"
+      "solution": "congrArg f h",
+      "outro": "congrArg turns a = b into f a = f b. In Lean: `congrArg f h`. Next, the tools you built."
     },
     {
       "id": "equation_chain",
@@ -163,7 +180,8 @@
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "Eq.trans hab (Eq.symm hcb)"
+      "solution": "Eq.trans hab (Eq.symm hcb)",
+      "outro": "Eq.symm turns an equation around and Eq.trans joins two. In Lean: `Eq.trans hab (Eq.symm hcb)`. Next chapter: numbers, recursive functions and induction."
     }
   ]
 }
