@@ -123,3 +123,21 @@ svg .ghost { opacity:.28 }
 svg .ghost * { pointer-events:none }
 svg .ghost.reach .port { pointer-events:auto }
 svg .dim { opacity:.62 }
+
+/* Campaign: level menu, intro and outro dialogs, level panel. */
+[hidden] { display:none !important }
+.tools-group { display:inline-flex; gap:6px; align-items:center }
+.level-title { font-weight:700; color:var(--note) }
+.level-intro { margin:0 0 8px; font-size:.9rem; color:var(--muted) }
+.overlay { position:fixed; inset:0; background:rgba(10,14,11,.7); display:flex; align-items:center; justify-content:center; z-index:10 }
+.dialog { background:var(--panel); border:1px solid var(--edge); border-radius:8px; padding:16px 20px; max-width:560px; max-height:85vh; overflow:auto }
+.dialog h2 { margin:0 0 8px; font-size:1.1rem }
+.dialog p { margin:0 0 12px; white-space:pre-wrap }
+.dialog .buttons { display:flex; gap:8px; justify-content:flex-end; margin-top:10px }
+.menu { max-width:760px; width:90vw }
+.menu h3 { margin:12px 0 2px; font-size:.95rem }
+.menu .chapter-intro { margin:0 0 6px; font-size:.85rem; color:var(--muted) }
+.menu ol { margin:0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:4px }
+.menu li button { font-size:.8rem }
+.menu li button.solved { border-color:var(--belt); color:var(--belt) }
+.menu li button.next { border-color:var(--note) }

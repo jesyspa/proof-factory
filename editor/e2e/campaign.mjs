@@ -1,0 +1,139 @@
+// Plays the first campaign levels through the interface: picks a level in
+// the menu, wires its solution with the mouse, and expects the outro. Then
+// reloads and checks the progress kept in localStorage.
+//
+//   node editor/e2e/campaign.mjs [output-dir]
+//
+// Uses the browser setup in browser.mjs. The output directory receives a
+// screenshot of each solved level.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { openEditor } from './browser.mjs';
+
+const out = process.argv[2];
+if (out) mkdirSync(out, { recursive: true });
+
+const { page, errors, close } = await openEditor();
+const state = (f, arg) => page.evaluate(f, arg);
+const floor = () => state(() => window.proofFactory.workspace.floors.at(-1));
+
+async function center(selector) {
+  const box = await page.locator(selector).boundingBox();
+  if (!box) throw new Error(`Not visible: ${selector}`);
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+
+async function drag(from, to) {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(...to, { steps: 6 });
+  await page.mouse.up();
+}
+
+// Outlets and sockets by dock name or node id.
+async function dock(name) {
+  const f = await floor();
+  const root = f.nodes.find((n) => n.kind === 'floor');
+  return `${root.id}|dock:${root.docks.find((d) => d.name === name).id}`;
+}
+const result = async () => `${(await floor()).nodes.find((n) => n.kind === 'floor').id}|result`;
+
+async function wire(from, to) {
+  await drag(await center(`[data-out="${from}"]`), await center(`[data-in="${to}"]`));
+  const [fn, fp] = from.split('|');
+  const [tn, tp] = to.split('|');
+  if (!(await floor()).wires.some((w) => w.from.node === fn && w.from.port === fp && w.to.node === tn && w.to.port === tp)) {
+    throw new Error(`Wire ${from} → ${to} was not drawn`);
+  }
+}
+
+async function place(key, x, y) {
+  await page.click(`[data-palette="${key}"]`);
+  const box = await page.locator('#canvas').boundingBox();
+  await page.mouse.click(box.x + x, box.y + y);
+  return state(() => window.proofFactory.selection.node);
+}
+
+// Starts a level from the menu and dismisses its intro.
+async function startFromMenu(c, i, title) {
+  if (await page.locator('#menu').isHidden()) await page.click('#campaign');
+  await page.click(`[data-level="${c}/${i}"]`);
+  await expectDialog(title);
+  await page.click('#dialog-buttons button:has-text("Start")');
+}
+
+async function expectDialog(text) {
+  await page.locator('#dialog').waitFor({ state: 'visible', timeout: 5000 });
+  const title = await page.textContent('#dialog-title');
+  if (!title.includes(text)) throw new Error(`Dialog "${title}", expected "${text}"`);
+}
+
+async function expectSolved(title, shot) {
+  await expectDialog(`Solved: ${title}`);
+  if (out) await page.screenshot({ path: join(out, `${shot}.png`) });
+}
+
+async function expectPalette(keys) {
+  const shown = await page.locator('[data-palette]').evaluateAll((bs) => bs.map((b) => b.dataset.palette));
+  if (shown.join() !== keys.join()) throw new Error(`Palette ${shown.join()}, expected ${keys.join()}`);
+}
+
+// A fresh browser has no workspace, so the campaign menu opens.
+await page.locator('#menu').waitFor({ state: 'visible' });
+
+// Delivery: one wire from the dock hp to the result.
+await startFromMenu(0, 0, 'Delivery');
+await expectPalette([]);
+if (await page.locator('#new-floor').isVisible()) throw new Error('Level mode shows floor editing');
+await wire(await dock('hp'), await result());
+await expectSolved('Delivery', 'deliver');
+if ((await floor()).wires.filter((w) => w.locked).length !== (await floor()).wires.length - 1) throw new Error('The statement changed');
+
+// Next level from the outro: True.intro alone.
+await page.click('#dialog-buttons button:has-text("Next level")');
+await expectDialog('Free sample');
+await page.click('#dialog-buttons button:has-text("Start")');
+await expectPalette(['const:True.intro']);
+const intro = await place('const:True.intro', 450, 400);
+await wire(`${intro}|out`, await result());
+await expectSolved('Free sample', 'trivial_truth');
+
+// Assembly: And.intro hp hq. Wiring the inputs the wrong way round checks but
+// proves q ∧ p, which does not solve the level.
+await page.click('#dialog-buttons button:has-text("Next level")');
+await expectDialog('Assembly');
+await page.click('#dialog-buttons button:has-text("Start")');
+const and = await place('const:And.intro', 400, 420);
+await wire(`${and}|out`, await result());
+await wire(await dock('hq'), `${and}|arg:2`);
+await wire(await dock('hp'), `${and}|arg:3`);
+if (await page.locator('#dialog').isVisible()) throw new Error('A wrong floor solved the level');
+await wire(await dock('hp'), `${and}|arg:2`);
+await wire(await dock('hq'), `${and}|arg:3`);
+await expectSolved('Assembly', 'both');
+await page.click('#dialog-buttons button:has-text("Levels")');
+
+// Modus ponens from the menu: Build applies the dock h to hp.
+await startFromMenu(0, 8, 'Build');
+const h = (await floor()).nodes.find((n) => n.kind === 'floor').docks.find((d) => d.name === 'h');
+await page.click(`[data-dock="${(await floor()).nodes[0].id}|${h.id}"]`);
+await page.click('#build');
+const built = await state(() => window.proofFactory.selection.node);
+await wire(await dock('hp'), `${built}|arg:0`);
+await wire(`${built}|out`, await result());
+await expectSolved('Build', 'modus_ponens');
+await page.click('#dialog-buttons button:has-text("Stay here")');
+
+// Progress survives a reload, which resumes the last level.
+await page.reload();
+await expectDialog('Build');
+await page.click('#dialog-buttons button:has-text("Start")');
+const lean = await page.textContent('#lean');
+if (!/theorem modus_ponens/.test(lean)) throw new Error(`Reload lost the level's floor:\n${lean}`);
+await page.click('#campaign');
+const solved = await page.locator('#chapters button.solved').count();
+if (solved !== 4) throw new Error(`${solved} levels marked solved, expected 4`);
+await close();
+
+if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
+console.log('Solved Delivery, Free sample, Assembly and Build through the interface.');

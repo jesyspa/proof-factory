@@ -2,11 +2,14 @@
 // through model.mjs, checking through analyze.mjs, layout through scene.mjs,
 // and drawing through theme.mjs.
 import { analyzeWorkspace } from './analyze.mjs';
+import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { buildScene } from './scene.mjs';
 import { dragLine, draw, emptyMessage, metrics } from './theme.mjs';
 
 const STORAGE = 'proof-factory-workspace';
+// Campaign progress: { solved: { 'chapter/level': true }, floors: { 'chapter/level': floor }, current? }.
+const PROGRESS = 'proof-factory-campaign';
 const PRELUDE = ['Nat', 'Nat.zero', 'Nat.succ', 'Eq', 'Eq.refl', 'congrArg', 'And', 'And.intro', 'And.left', 'And.right',
   'Or', 'Or.inl', 'Or.inr', 'Exists', 'Exists.intro', 'Exists.elim', 'True', 'True.intro', 'False'];
 
@@ -22,6 +25,11 @@ let placing = null;
 let drag = null;
 let analysis;
 let scene;
+// The campaign once loaded: { title, chapters: [Chapter] }. In level mode,
+// level = { c, i, won } names the chapter and level being played.
+let campaign = null;
+let level = null;
+let progress = loadProgress();
 
 function load() {
   try {
@@ -31,6 +39,15 @@ function load() {
   return model.emptyWorkspace();
 }
 
+function loadProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROGRESS));
+    if (saved?.solved) return { floors: {}, ...saved };
+  } catch { /* fall through to no progress */ }
+  return { solved: {}, floors: {} };
+}
+const saveProgress = () => localStorage.setItem(PROGRESS, JSON.stringify(progress));
+
 const floor = () => workspace.floors[current];
 const floorAnalysis = () => analysis?.floors[current];
 const nodeById = (id) => floor()?.nodes.find((n) => n.id === id);
@@ -39,8 +56,109 @@ const nodeById = (id) => floor()?.nodes.find((n) => n.id === id);
 function changed() {
   analysis = analyzeWorkspace(workspace);
   if (floor() && model.syncArms(floor(), floorAnalysis().matches)) analysis = analyzeWorkspace(workspace);
-  localStorage.setItem(STORAGE, JSON.stringify(workspace));
+  if (!level) localStorage.setItem(STORAGE, JSON.stringify(workspace));
   render();
+  if (level) levelChanged();
+}
+
+// ---------- campaign ----------
+
+const chapterOf = (c) => campaign.chapters[c];
+const levelData = (c = level.c, i = level.i) => chapterOf(c).chapter.levels[i];
+const levelKey = (c, i) => `${chapterOf(c).chapter.id}/${levelData(c, i).id}`;
+const allows = () => levelData().allows;
+const lambdaAllowed = () => allows().lambda || allows().blueprint;
+
+async function loadCampaign() {
+  if (campaign) return campaign;
+  const get = async (file) => (await fetch(`../campaign/${file}`)).json();
+  const index = await get('campaign.json');
+  campaign = { title: index.title, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
+  return campaign;
+}
+
+// The player's floor is saved on every edit; solving shows the outro once.
+function levelChanged() {
+  const key = levelKey(level.c, level.i);
+  progress.floors[key] = floor();
+  if (!level.won && chapterOf(level.c).solved(level.i, analysis)) {
+    level.won = true;
+    progress.solved[key] = true;
+    renderChrome();
+    const next = nextLevel(level.c, level.i);
+    const outro = levelData().outro + (level.i === chapterOf(level.c).chapter.levels.length - 1 ? `\n\nChapter complete: ${chapterOf(level.c).chapter.title}.` : '');
+    showDialog(`Solved: ${levelData().title}`, outro, [
+      ...(next ? [['Next level', () => startLevel(...next)]] : []),
+      ['Levels', openMenu],
+      ['Stay here', null],
+    ]);
+  }
+  saveProgress();
+}
+
+function nextLevel(c, i) {
+  if (i + 1 < chapterOf(c).chapter.levels.length) return [c, i + 1];
+  return c + 1 < campaign.chapters.length ? [c + 1, 0] : null;
+}
+
+function startLevel(c, i, { restart = false } = {}) {
+  level = { c, i, won: false };
+  const key = levelKey(c, i);
+  if (restart) delete progress.floors[key];
+  workspace = chapterOf(c).workspace(i, { saved: progress.floors[key] && structuredClone(progress.floors[key]) });
+  current = workspace.floors.length - 1;
+  Object.assign(view, { focus: 0, expanded: false });
+  view.open.clear();
+  selection = null;
+  placing = null;
+  progress.current = key;
+  analysis = analyzeWorkspace(workspace);
+  level.won = chapterOf(c).solved(i, analysis);
+  changed();
+  const chapter = chapterOf(c).chapter;
+  const intro = (i === 0 ? `${chapter.intro}\n\n` : '') + levelData().intro;
+  showDialog(`${chapter.title} · ${i + 1}. ${levelData().title}`, intro, [['Start', null]]);
+}
+
+function leaveCampaign() {
+  level = null;
+  delete progress.current;
+  saveProgress();
+  workspace = load();
+  current = 0;
+  selection = null;
+  placing = null;
+  changed();
+}
+
+async function openMenu() {
+  await loadCampaign();
+  $('menu-title').textContent = campaign.title;
+  const next = campaign.chapters.flatMap((ch, c) => ch.chapter.levels.map((_, i) => [c, i])).find(([c, i]) => !progress.solved[levelKey(c, i)]);
+  $('chapters').innerHTML = campaign.chapters.map((ch, c) => {
+    const levels = ch.chapter.levels.map((l, i) => {
+      const solved = progress.solved[levelKey(c, i)];
+      const isNext = next && next[0] === c && next[1] === i;
+      return `<li><button data-level="${c}/${i}" class="${solved ? 'solved' : ''} ${isNext ? 'next' : ''}" title="${esc(l.title)}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${i + 1}. ${esc(l.title)}</button></li>`;
+    }).join('');
+    return `<h3>${c + 1}. ${esc(ch.chapter.title)}</h3><p class="chapter-intro">${esc(ch.chapter.intro)}</p><ol>${levels}</ol>`;
+  }).join('');
+  $('menu').hidden = false;
+}
+
+// buttons: [[label, action or null to just close]].
+function showDialog(title, text, buttons) {
+  $('dialog-title').textContent = title;
+  $('dialog-text').textContent = text;
+  $('dialog-buttons').innerHTML = buttons.map(([label], k) => `<button data-choice="${k}">${esc(label)}</button>`).join('');
+  $('dialog').hidden = false;
+  $('dialog').onclick = (e) => {
+    const k = e.target.closest('[data-choice]')?.dataset.choice;
+    if (k === undefined) return;
+    $('dialog').hidden = true;
+    buttons[k][1]?.();
+  };
+  $('dialog-buttons').querySelector('button')?.focus();
 }
 
 function hint(text) {
@@ -53,7 +171,7 @@ function deleteSelection() {
   const f = floor();
   if (!f || !selection) return;
   let refused;
-  if (selection.wire) model.deleteWire(f, selection.wire);
+  if (selection.wire) refused = model.deleteWire(f, selection.wire);
   else if (selection.dock) refused = model.deleteDock(f, selection.node, selection.dock);
   else refused = model.deleteNode(f, selection.node, floorAnalysis().matches);
   if (refused) return hint(refused);
@@ -68,6 +186,7 @@ function addDock() {
   const last = zone.docks.at(-1);
   const x = last ? last.x + Math.max(130, metrics.textW(`${name || 'x'} : Nat`, 13) + 80) : Math.max(160, zone.w / 2);
   const d = model.addDock(floor(), zone.id, name, x);
+  if (!d) return hint('The statement is fixed');
   $('name').value = '';
   selection = { node: zone.id, dock: d.id };
   changed();
@@ -119,8 +238,22 @@ function render() {
 }
 
 function renderChrome() {
-  $('floors').innerHTML = workspace.floors.map((f, i) =>
+  $('floors').innerHTML = level ? '' : workspace.floors.map((f, i) =>
     `<button class="${i === current ? 'active' : ''}" data-floor="${i}">${esc(f.name)}</button>`).join('');
+  // A level offers only the features it allows.
+  for (const id of ['free-tools', 'file-tools']) $(id).hidden = !!level;
+  $('level-tools').hidden = !level;
+  $('level-title').hidden = !level;
+  $('level-info').hidden = !level;
+  $('blueprint').hidden = !!level && !allows().blueprint;
+  $('build').hidden = !!level && !allows().build;
+  $('add-dock').hidden = !!level && !lambdaAllowed();
+  if (level) {
+    const chapter = chapterOf(level.c).chapter;
+    $('level-title').textContent = `${chapter.title} · ${level.i + 1}. ${levelData().title}${level.won ? ' ✓' : ''}`;
+    $('level-heading').textContent = levelData().title;
+    $('level-intro').textContent = levelData().intro;
+  }
   const top = scene?.maxLevel ?? floorAnalysis()?.maxLevel ?? 1;
   $('level-name').textContent = view.focus === 0 ? 'Floor · 0' : `Level ${view.focus}`;
   $('level-down').disabled = view.focus === 0;
@@ -131,23 +264,29 @@ function renderChrome() {
   const earlier = workspace.floors.slice(0, current).map((f) => f.name);
   const section = (title, items) => `<h3>${title}</h3>` + items.map(([key, label]) =>
     `<button data-palette="${esc(key)}" class="${placing?.key === key ? 'active' : ''}">${esc(label)}</button>`).join('');
-  $('palette').innerHTML = floor() ? [
+  const nonEmpty = (title, items) => (items.length ? section(title, items) : '');
+  $('palette').innerHTML = !floor() ? '' : level ? [
+    nonEmpty('Machines', allows().constants.map((n) => [`const:${n}`, n])),
+    nonEmpty('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
+    nonEmpty('Functions', [allows().build && ['built', 'Build'], lambdaAllowed() && ['lambda-bp', 'λ zone']].filter(Boolean)),
+  ].join('') : [
     section('Constants', PRELUDE.map((n) => [`const:${n}`, n])),
     earlier.length ? section('Earlier floors', earlier.map((n) => [`const:${n}`, n])) : '',
     section('Sorts', [['sort:0', 'Prop'], ['sort:1', 'Type']]),
     section('Structure', [['match', 'Match'], ['self', 'Self']]),
     section('Functions', [['built', 'Build'], ['lambda', 'λ zone'], ['pi', 'Π zone']]),
-  ].join('') : '';
+  ].join('');
   $('board').classList.toggle('placing', !!placing);
   const problems = [];
   const f = floorAnalysis();
   if (f) {
     problems.push(...f.errors, ...Object.values(f.nodeErrors), ...Object.values(f.wireErrors));
-    for (const other of analysis.floors) {
-      if (other !== f && (other.errors.length || !other.lean)) problems.push(`Floor ${other.name} does not check yet`);
-    }
+    analysis.floors.forEach((other, i) => {
+      if (other !== f && !workspace.floors[i].hidden && (other.errors.length || !other.lean)) problems.push(`Floor ${other.name} does not check yet`);
+    });
   }
-  $('problems').innerHTML = floor() ? (problems.length ? problems.map((p) => `<li>${esc(p)}</li>`).join('') : '<li class="ok">✓ Floor checks</li>') : '';
+  const ok = level?.won ? '✓ Level solved' : level ? '✓ Floor checks, but does not prove the statement' : '✓ Floor checks';
+  $('problems').innerHTML = floor() ? (problems.length ? problems.map((p) => `<li>${esc(p)}</li>`).join('') : `<li class="ok">${ok}</li>`) : '';
   $('lean').firstChild.textContent = analysis?.lean || '';
 }
 
@@ -167,6 +306,8 @@ function parsePalette(key) {
   const [kind, arg] = key.split(/:(.*)/s);
   if (kind === 'const') return { kind, name: arg, key };
   if (kind === 'sort') return { kind, sort: Number(arg), key };
+  // In a level a λ zone is a function: a blueprint over its parameters.
+  if (kind === 'lambda-bp') return { kind: 'lambda', blueprint: true, key };
   return { kind, key };
 }
 
@@ -269,8 +410,13 @@ window.addEventListener('mouseup', (e) => {
     if (out && into && (d.out ? !d.into : true) && out !== d.into) {
       const [fn, fp] = out.split('|');
       const [tn, tp] = into.split('|');
-      model.addWire(floor(), { node: fn, port: fp }, { node: tn, port: tp });
-      changed();
+      const refused = model.addWire(floor(), { node: fn, port: fp }, { node: tn, port: tp });
+      if (typeof refused === 'string') {
+        hint(refused);
+        render();
+      } else {
+        changed();
+      }
     } else {
       render();
     }
@@ -286,7 +432,12 @@ window.addEventListener('mouseup', (e) => {
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
   if (e.key === 'Delete' || e.key === 'Backspace') deleteSelection();
-  if (e.key === 'Escape') { placing = null; selection = null; render(); }
+  if (e.key === 'Escape') {
+    if (!$('menu').hidden) $('menu').hidden = true;
+    placing = null;
+    selection = null;
+    render();
+  }
 });
 
 $('palette').addEventListener('click', (e) => {
@@ -325,6 +476,19 @@ $('delete-floor').onclick = () => {
   selection = null;
   changed();
 };
+$('campaign').onclick = openMenu;
+$('menu-close').onclick = () => { $('menu').hidden = true; };
+$('chapters').addEventListener('click', (e) => {
+  const choice = e.target.closest('[data-level]')?.dataset.level;
+  if (!choice) return;
+  $('menu').hidden = true;
+  const [c, i] = choice.split('/').map(Number);
+  startLevel(c, i);
+});
+$('level-restart').onclick = () => {
+  if (level && confirm('Start this level again from its statement?')) startLevel(level.c, level.i, { restart: true });
+};
+$('level-free').onclick = leaveCampaign;
 $('level-up').onclick = () => { view.focus++; render(); };
 $('level-down').onclick = () => { view.focus = Math.max(0, view.focus - 1); render(); };
 $('expand').onclick = () => { view.expanded = !view.expanded; render(); };
@@ -385,5 +549,15 @@ $('clear').onclick = () => {
 window.proofFactory = {
   get workspace() { return workspace; }, get analysis() { return analysis; },
   get selection() { return selection; }, get view() { return view; },
+  get level() { return level && { ...level, id: levelData().id }; },
 };
 changed();
+// Resume the level last played, or offer the campaign on an empty workspace.
+if (progress.current) {
+  loadCampaign().then(() => {
+    const at = campaign.chapters.flatMap((ch, c) => ch.chapter.levels.map((_, i) => [c, i])).find(([c, i]) => levelKey(c, i) === progress.current);
+    if (at) startLevel(...at);
+  });
+} else if (!workspace.floors.length) {
+  openMenu();
+}

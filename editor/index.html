@@ -12,16 +12,26 @@
 <body>
 <header class="bar">
   <span class="brand">Proof Factory · Floor editor</span>
+  <button id="campaign" title="Choose a campaign level">Campaign</button>
   <nav id="floors" aria-label="Floors"></nav>
+  <span id="level-title" class="level-title" hidden></span>
   <label class="field">Name <input id="name" size="10" autocomplete="off"></label>
-  <button id="new-floor">New floor</button>
-  <button id="rename-floor">Rename</button>
-  <button id="delete-floor">Delete floor</button>
+  <span id="free-tools" class="tools-group">
+    <button id="new-floor">New floor</button>
+    <button id="rename-floor">Rename</button>
+    <button id="delete-floor">Delete floor</button>
+  </span>
   <span class="spacer"></span>
-  <button id="download">Download JSON</button>
-  <label class="button">Load JSON<input id="load" type="file" accept=".json,application/json" hidden></label>
-  <button id="example">Load example</button>
-  <button id="clear">Clear workspace</button>
+  <span id="file-tools" class="tools-group">
+    <button id="download">Download JSON</button>
+    <label class="button">Load JSON<input id="load" type="file" accept=".json,application/json" hidden></label>
+    <button id="example">Load example</button>
+    <button id="clear">Clear workspace</button>
+  </span>
+  <span id="level-tools" class="tools-group" hidden>
+    <button id="level-restart" title="Start this level again from its statement">Restart level</button>
+    <button id="level-free" title="Leave the campaign for the free editor">Free editor</button>
+  </span>
 </header>
 <div class="layout">
   <aside id="palette" aria-label="Palette"></aside>
@@ -48,9 +58,24 @@
     <div id="board" class="board"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg></div>
   </main>
   <aside class="side">
+    <section id="level-info" hidden><h2 id="level-heading"></h2><p id="level-intro" class="level-intro"></p></section>
     <section><h2>Problems</h2><ul id="problems" class="problems"></ul></section>
     <section><h2>To Lean</h2><pre id="lean"><code></code></pre></section>
   </aside>
+</div>
+<div id="menu" class="overlay" hidden>
+  <div class="dialog menu" role="dialog" aria-labelledby="menu-title">
+    <h2 id="menu-title">Campaign</h2>
+    <div id="chapters"></div>
+    <div class="buttons"><button id="menu-close">Close</button></div>
+  </div>
+</div>
+<div id="dialog" class="overlay" hidden>
+  <div class="dialog" role="dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-text"></p>
+    <div id="dialog-buttons" class="buttons"></div>
+  </div>
 </div>
 <script type="module" src="app.mjs"></script>
 </body>

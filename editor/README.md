@@ -17,7 +17,15 @@ A browser editor for drawing definitions as floors. Each floor is converted to a
 - `examples/induction.json` holds `add` and `addZero`, as drawn through the interface by the end-to-end script. `addZero` builds its statement family `fun j => add 0 j = j` once as a blueprinted λ zone, uses it as the Match motive, and builds it at `n` for the statement.
 - `level.test.mjs` imports every campaign level's reference solution as a floor, checks that the win check accepts it, and runs Lean on the editor's output for it.
 - `editor.test.mjs` runs under `node --test`. It checks the example and runs Lean 4.33 on the printed output.
+- `e2e/campaign.mjs` plays the first campaign levels through the interface: it picks them in the menu, wires their solutions, checks the outro and the progress kept over a reload. Run it with `node editor/e2e/campaign.mjs [output-dir]`.
+- `e2e/browser.mjs` holds the server and browser setup the end-to-end scripts share.
 - `e2e/draw.mjs` drives the interface in headless Chromium. It draws both floors from an empty workspace and runs Lean on the To Lean output. Run it with `node editor/e2e/draw.mjs [output-dir]`. The script needs Playwright, installed in the project or globally, and the system Chromium. Set `CHROMIUM` to use a different browser binary. If you give an output directory, it receives screenshots and the drawn JSON.
+
+## Campaign
+
+"Campaign" opens a menu of the chapters and levels in `campaign/`. A level shows its intro, then its floor with the statement fixed: the docks, their types and the result type are locked (`locked: true` on nodes and wires, which `model.mjs` refuses to edit or wire into, except the floor's result). The palette offers only the level's `allows`: its constants, Match and Self when allowed, Build, and a λ zone when either `lambda` or `blueprint` is allowed. A λ zone placed in a level is a blueprint, a function over its parameters, as every `fun` in a solution is. The Blueprint, Build and Add dock buttons show only when the level allows them, and floor and file tools are hidden. Earlier levels the floor may use are hidden floors built from their reference solutions.
+
+A level is solved when its floor checks and its type is convertible to the type of the level's reference solution (`level.mjs::Chapter.solved`); the outro then shows with the next level. Progress (solved levels, each level's floor, and the level being played) is kept in localStorage under `proof-factory-campaign`; the free editor's workspace is kept apart. A fresh browser with an empty workspace opens the menu; one with a level in progress resumes it.
 
 ## Levels
 
