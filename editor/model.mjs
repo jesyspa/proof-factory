@@ -369,6 +369,21 @@ export function build(floor, nodeId, port, x, y, level, zone = undefined) {
   return b;
 }
 
+// Reducing a Build's arity must not hide a wire or a blueprint binder.
+export function canSetBuildArity(floor, node, count, total) {
+  if (node.kind !== 'built' || node.locked || !Number.isInteger(count) || count < 1 || count > total) return false;
+  const removed = (port) => port.startsWith('arg:') && Number(port.slice(4)) >= count;
+  return !floor.wires.some((w) => w.to.node === node.id && removed(w.to.port)) &&
+    !Object.keys(node.blueprint?.abstract ?? {}).some(removed);
+}
+
+export function setBuildArity(floor, node, count, total) {
+  if (!canSetBuildArity(floor, node, count, total)) return false;
+  if (count === total) delete node.applyCount;
+  else node.applyCount = count;
+  return true;
+}
+
 export function moveBy(floor, id, dx, dy) {
   const nodes = nodeMap(floor);
   for (const n of subtree(floor, id)) {

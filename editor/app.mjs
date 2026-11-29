@@ -261,8 +261,8 @@ function fitZone() {
   changed();
 }
 
-function addDock() {
-  const zone = selection && nodeById(selection.node);
+function addDock(id = selection?.node) {
+  const zone = nodeById(id);
   if (!zone || !['floor', 'lambda', 'pi'].includes(zone.kind)) return hint('Select a floor, λ or Π zone first');
   const name = $('name').value.trim();
   const last = zone.docks.at(-1);
@@ -274,9 +274,8 @@ function addDock() {
   changed();
 }
 
-function blueprint() {
-  // A selected input of a λ zone, as Add input leaves it, stands for its zone.
-  const node = selection?.node && nodeById(selection.node);
+function blueprint(id = selection?.node) {
+  const node = nodeById(id);
   if (!node || !model.canBlueprint(node)) return hint('Select a block or λ zone to blueprint');
   model.toggleBlueprint(floor(), node.id, floorAnalysis().sockets[node.id]);
   selection = { node: node.id };
@@ -362,11 +361,12 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     moving: drag.heldSizes && drag.id, heldSizes: drag.heldSizes } : {};
   const board = $('board');
   // The floor fills the board, so it is laid out for the board's size.
+  const options = { ...dragging, lambdaControls: { input: !level || allows().lambda, blueprint: !level || allows().blueprint } };
   const build = () => buildScene(f, floorAnalysis(),
-    { ...view, board: { w: board.clientWidth / view.scale, h: board.clientHeight / view.scale } }, selection, theme.metrics, dragging);
+    { ...view, board: { w: board.clientWidth / view.scale, h: board.clientHeight / view.scale } }, selection, theme.metrics, options);
   if (fitWidth || fitFloor) {
     // Measure without viewport padding or zoom-dependent detail.
-    const { frame } = buildScene(f, floorAnalysis(), { ...view, scale: 1 }, selection, theme.metrics, dragging);
+    const { frame } = buildScene(f, floorAnalysis(), { ...view, scale: 1 }, selection, theme.metrics, options);
     view.scale = Math.min(1, board.offsetWidth / frame.w, fitFloor ? board.offsetHeight / frame.h : Infinity);
     $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
   }
@@ -545,7 +545,7 @@ $('board').addEventListener('scroll', showFocusedFormula);
 // A raised stage takes the player to its level, as the level buttons do.
 const focusStage = (el) => { view.focus = Number(el.dataset.stage); render(); };
 svg.addEventListener('mousedown', (e) => {
-  if (e.target.closest?.('.stagelink')) { e.stopPropagation(); return; }
+  if (e.target.closest?.('.stagelink, .machine-controls')) return;
   if (e.button !== 0 || !floor()) return;
   const p = point(e);
   const t = e.target;
@@ -562,6 +562,8 @@ svg.addEventListener('mousedown', (e) => {
       return;
     }
     const placed = model.placeNode(floor(), placing, m.x, m.y, view.focus, zone?.id);
+    // Keep the initial input’s vertical feed to the right of the header controls.
+    if (placed.kind === 'lambda') model.addDock(floor(), placed.id, '', 174);
     selection = { node: placed.id };
     if (!e.shiftKey) placing = null;
     changed({ placed });
@@ -713,7 +715,23 @@ window.addEventListener('keydown', (e) => {
 
 svg.addEventListener('click', (e) => {
   const el = e.target.closest?.('.stagelink');
-  if (el) focusStage(el);
+  if (el) return focusStage(el);
+  const control = e.target.closest?.('button[data-machine]');
+  if (!control || control.getAttribute('aria-disabled') === 'true') return;
+  const { machine, action } = control.dataset;
+  const node = nodeById(machine);
+  if (!node) return;
+  hint('');
+  pendingWire = placing = null;
+  if (action === 'add-input') addDock(machine);
+  else if (action === 'blueprint') blueprint(machine);
+  else {
+    const { count, total } = floorAnalysis().applications[machine];
+    if (!model.setBuildArity(floor(), node, count + (action === 'apply-more' ? 1 : -1), total)) return;
+    selection = { node: machine };
+    changed();
+  }
+  if (e.detail === 0) svg.querySelector(`[data-machine="${machine}"][data-action="${action}"]`)?.focus();
 });
 svg.addEventListener('keydown', (e) => {
   const el = e.target.closest?.('.stagelink');
@@ -822,9 +840,9 @@ $('open').onclick = () => {
   if (!node || model.isZone(node)) return hint('Select a block or Match to zoom in on');
   toggleOpen(node.id);
 };
-$('add-dock').onclick = addDock;
+$('add-dock').onclick = () => addDock();
 $('fit-zone').onclick = fitZone;
-$('blueprint').onclick = blueprint;
+$('blueprint').onclick = () => blueprint();
 $('build').onclick = build;
 $('delete').onclick = deleteSelection;
 $('download').onclick = () => {

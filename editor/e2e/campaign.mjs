@@ -238,10 +238,16 @@ async function inside(id, fx, fy) {
   const c = await page.locator('#canvas').boundingBox();
   return [box.x - c.x + box.width * fx, box.y - c.y + box.height * fy];
 }
-async function addInput(zone) {
-  await page.click(`[data-select="${zone}"] >> nth=0`, { position: { x: 20, y: 8 }, force: true });
-  await page.click('#add-dock');
-  return (await node(zone)).docks.at(-1).id;
+const machineButton = (id, action) => page.locator(`[data-machine="${id}"][data-action="${action}"]`);
+const firstInput = async (id) => (await node(id)).docks[0].id;
+async function resizeMachine(id, dx, dy) {
+  const grip = `[data-resize="${id}"]`;
+  const board = page.locator('#board');
+  const scroll = await board.evaluate((el) => [el.scrollLeft, el.scrollTop]);
+  await page.locator(grip).scrollIntoViewIfNeeded();
+  const [x, y] = await center(grip);
+  await drag([x, y], [x + dx, y + dy]);
+  await board.evaluate((el, pos) => el.scrollTo(...pos), scroll);
 }
 // Chain: one Build feeds another.
 await startFromMenu(0, 2, 'Chain');
@@ -253,16 +259,51 @@ await wire(`${step2}|out`, await result());
 await expectSolved('Chain', 'chain');
 await page.click('#dialog-buttons button:has-text("Levels")');
 
+// Two inputs: change application depth on the Build without replacing it.
+await startFromMenu(2, 1, 'Two inputs');
+const two = await build('h', 330, 340);
+const application = () => state((id) => window.provingWithPipes.analysis.floors.at(-1).applications[id], two);
+assert.deepEqual(await application(), { count: 2, total: 2 });
+if (out) await page.screenshot({ path: join(out, 'build-full-application.png') });
+await machineButton(two, 'apply-less').click();
+assert.deepEqual(await application(), { count: 1, total: 2 });
+assert.equal(await page.locator(`[data-in="${two}|arg:1"]`).count(), 0);
+const outputType = () => state((id) => window.provingWithPipes.analysis.floors.at(-1).outlets[id].out.label, two);
+assert.match(await outputType(), /→/);
+if (out) await page.screenshot({ path: join(out, 'build-partial-application.png') });
+await machineButton(two, 'apply-more').press('Enter');
+assert.deepEqual(await application(), { count: 2, total: 2 });
+await wire(await dock('hp'), `${two}|arg:1`);
+assert.equal(await machineButton(two, 'apply-less').getAttribute('aria-disabled'), 'true');
+await wire(`${two}|out`, await result());
+await expectSolved('Two inputs', 'two-inputs');
+await page.click('#dialog-buttons button:has-text("Levels")');
+
 // Blueprint: a λ zone with one open input, delivered as the output p → p.
 await startFromMenu(0, 3, 'Blueprint');
 await expectPalette(['built', 'lambda']);
 if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
 const id = await place('lambda', 300, 360);
 if ((await node(id)).blueprint) throw new Error('A λ zone was placed already blueprinted');
-const x = await addInput(id);
+assert.equal((await node(id)).docks.length, 1);
+const x = await firstInput(id);
 assert.match(await page.locator(`#problems li:has([data-goto="${id}|gap:${x}"])`).textContent(), /value socket for \w+ or use Blueprint/);
-await page.click('#blueprint');
+if (out) await page.screenshot({ path: join(out, 'lambda-default-input.png') });
+await machineButton(id, 'add-input').click();
+assert.equal((await node(id)).docks.length, 2);
+await page.keyboard.press('Delete');
+assert.equal((await node(id)).docks.length, 1);
+await machineButton(id, 'blueprint').press('Enter');
+assert.equal(await machineButton(id, 'blueprint').getAttribute('aria-pressed'), 'true');
 if (Object.keys((await node(id)).blueprint?.abstract ?? {}).length !== 1) throw new Error('Blueprint did not open the zone input');
+const beforeResize = await node(id);
+const casing = await page.locator(`[data-node="${id}"] .outerwall`).boundingBox();
+const inner = await page.locator(`[data-node="${id}"] .zone`).boundingBox();
+const [gripX, gripY] = await center(`[data-resize="${id}"]`);
+assert.ok(gripX > inner.x + inner.width && gripX < casing.x + casing.width && gripY > inner.y + inner.height);
+await resizeMachine(id, 66, 38);
+assert.ok((await node(id)).w > beforeResize.w && (await node(id)).h > beforeResize.h);
+if (out) await page.screenshot({ path: join(out, 'blueprint-casing-resized.png') });
 assert.deepEqual(await page.locator(`#problems [data-goto^="${id}|"]`).allTextContents(), ['λ zone (floor): wire result socket']);
 assert.equal(await page.locator('[data-gate="value"]').count(), 0, 'The blueprint wall has a second, non-wiring port');
 await wire(`${id}|dock:${x}`, `${id}|result`);
@@ -273,8 +314,8 @@ await page.click('#dialog-buttons button:has-text("Levels")');
 // Composition: Builds of outside functions inside a blueprinted zone.
 await startFromMenu(0, 6, 'Composition');
 const comp = await place('lambda', 120, 300);
-const cx = await addInput(comp);
-await page.click('#blueprint');
+const cx = await firstInput(comp);
+await machineButton(comp, 'blueprint').click();
 await wire(`${comp}|out`, await result());
 const inner1 = await build('hpq', ...await inside(comp, 0.3, 0.55));
 const inner2 = await build('hqr', ...await inside(comp, 0.7, 0.55));
@@ -289,8 +330,7 @@ await page.click('#dialog-buttons button:has-text("Levels")');
 await startFromMenu(0, 7, 'Machine as input');
 const hb = await build('h', 520, 480);
 const fz = await place('lambda', 200, 300);
-await addInput(fz);
-await page.click('#blueprint');
+await machineButton(fz, 'blueprint').click();
 await wire(await dock('hq'), `${fz}|result`);
 await wire(`${fz}|out`, `${hb}|arg:0`);
 await wire(`${hb}|out`, await result());
@@ -339,8 +379,8 @@ if (out) await page.screenshot({ path: join(out, 'iff-sockets.png') });
 await page.click('#zoom-in');
 const zones = [await place('lambda', 60, 195), await place('lambda', 430, 195)];
 for (const [i, z] of zones.entries()) {
-  const d = await addInput(z);
-  await page.click('#blueprint');
+  const d = await firstInput(z);
+  await machineButton(z, 'blueprint').click();
   await wire(`${z}|out`, `${iff}|arg:${i + 2}`);
   const [x, y] = await inside(z, 0.18, 0.5);
   const ar = await place('const:And.right', x, y);
@@ -422,8 +462,15 @@ async function expectSeparateArms(left, right) {
   assert.ok(l.x + l.width < r.x, 'Rendered Match arms overlap');
   return [l, r];
 }
-await expectSeparateArms(leftArm.id, rightArm.id);
+const beforeArms = await expectSeparateArms(leftArm.id, rightArm.id);
 if (out) await page.screenshot({ path: join(out, 'either-way-fit.png') });
+await resizeMachine(cases, 90, 48);
+const afterArms = await expectSeparateArms(leftArm.id, rightArm.id);
+for (let i = 0; i < beforeArms.length; i++) {
+  assert.ok(afterArms[i].width > beforeArms[i].width && afterArms[i].height > beforeArms[i].height);
+}
+assert.ok(Math.abs(afterArms[0].y + afterArms[0].height - afterArms[1].y - afterArms[1].height) < 1);
+if (out) await page.screenshot({ path: join(out, 'match-resized.png') });
 
 await startFromMenu(1, 11, 'Contradiction');
 const empty = await place('match', 180, 425);
@@ -499,8 +546,7 @@ const witness = (await floor()).nodes.find((a) => a.match === nested);
 assert.equal(witness.ctor, 'Exists.intro');
 const [, stepBefore] = await expectSeparateArms(zero.id, step.id);
 const witnessBefore = await armFrame(witness.id).boundingBox();
-const growZero = await center(`[data-resize="${zero.id}"]`);
-await drag(growZero, [growZero[0] + 135, growZero[1]]);
+await resizeMachine(zero.id, 135, 0);
 const [, stepAfter] = await expectSeparateArms(zero.id, step.id);
 const witnessAfter = await armFrame(witness.id).boundingBox();
 assert.ok(stepAfter.x > stepBefore.x);
