@@ -1,19 +1,14 @@
 // The specimen page: each element of the visual language drawn side by side
-// through the real scene and the chosen theme (?theme=<id>).
+// through the real scene and Workshop.
 import { analyzeWorkspace } from './analyze.mjs';
 import { buildScene } from './scene.mjs';
 import { specimens } from './specimens.mjs';
-import { themeById, themes } from './themes/index.mjs';
+import { themeById } from './themes/index.mjs';
 import { drawScene, esc } from './themes/svg.mjs';
 
-const params = new URLSearchParams(location.search);
-const theme = themeById(params.get('theme') ?? localStorage.getItem('proving-with-pipes-theme'));
+const theme = themeById();
 document.head.prepend(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: theme.css }));
 document.documentElement.dataset.theme = theme.id;
-
-const select = document.getElementById('theme');
-select.innerHTML = themes.map((t) => `<option value="${t.id}"${t === theme ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
-select.addEventListener('change', () => { params.set('theme', select.value); location.search = params; });
 
 // The part of the canvas a specimen shows: everything on the focused level,
 // with a margin.

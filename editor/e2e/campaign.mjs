@@ -691,10 +691,6 @@ await page.click('[data-palette="built"]');
 await page.locator('#hint').waitFor();
 await expectToolbarFits();
 if (out) await page.screenshot({ path: join(out, 'free-toolbar.png') });
-for (const theme of ['copper', 'pixel']) {
-  await page.selectOption('#theme', theme);
-  await expectToolbarFits();
-}
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);

@@ -157,7 +157,6 @@ try {
   assert.equal(saved.text, 'This wire was easy to find.');
   assert.deepEqual(await readFile(join(dataDir, saved.screenshotFile)), Buffer.from(annotated.split(',')[1], 'base64'));
   // A refused tab share falls back to the editor board, with active theme styles.
-  await page.selectOption('#theme', 'pixel');
   await page.evaluate(() => {
     navigator.mediaDevices.getDisplayMedia = async () => {
       throw new DOMException('Refused', 'NotAllowedError');
@@ -168,10 +167,10 @@ try {
   assert.equal(await page.locator('#feedback-status').textContent(), 'Board screenshot');
   const boardPreview = await canvas.evaluate((el) => {
     const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
-    // The Pixel theme's floor fill comes from a CSS rule, not an SVG attribute.
+    // The floor fill comes from a CSS rule, not an SVG attribute.
     let floorPixels = 0;
     for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] === 22 && pixels[i + 1] === 25 && pixels[i + 2] === 37 && pixels[i + 3] === 255) floorPixels++;
+      if (pixels[i] === 36 && pixels[i + 1] === 50 && pixels[i + 2] === 42 && pixels[i + 3] === 255) floorPixels++;
     }
     return { floorPixels, png: el.toDataURL() };
   });
@@ -207,7 +206,6 @@ try {
   await page.locator('#feedback-open').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('proving-with-pipes-playtest-id')), solution.browserId);
   await page.locator('#dialog-buttons button').first().click();
-  await page.selectOption('#theme', 'workshop');
   await page.locator('#level-list').click();
   await page.locator('[data-level="1/1"]').click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
@@ -224,10 +222,10 @@ try {
   assert.match(failed.lean, /theorem both .* :=\n  hp/);
   const failedRecord = JSON.parse((await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').at(-1));
   assert.equal(failedRecord.lean, failed.lean);
-  // The fallback needs shared editor CSS as well as each theme's colors.
+  // The fallback needs shared editor CSS as well as the theme's colors.
   await page.evaluate(() => { navigator.mediaDevices.setCaptureHandleConfig = undefined; });
-  for (const theme of ['workshop', 'copper', 'pixel']) {
-    await page.selectOption('#theme', theme);
+  {
+    const theme = 'workshop';
     const svg = await board.boundingBox();
     const viewport = await page.locator('#board').boundingBox();
     const shotPath = process.env.PRIVACY_SCREENSHOTS;
@@ -266,7 +264,6 @@ try {
       `${theme}: ${result.matched} of ${result.faults} fault-color pixels match the screen`);
     await page.locator('#feedback-cancel').click();
   }
-  await page.selectOption('#theme', 'workshop');
   await page.locator('[data-palette="const:And.intro"]').click();
   await board.click({ position: { x: 400, y: 350 } });
   await page.locator('#open').click();

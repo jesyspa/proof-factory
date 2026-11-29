@@ -20,8 +20,8 @@ export const abstracted = (node, port) => !!node.blueprint && Object.hasOwn(node
 // Default sizes of new zones; after placement, sizes are the player's.
 export const SIZES = {
   floor: { w: 960, h: 700 },
-  lambda: { w: 220, h: 150 },
-  pi: { w: 220, h: 150 },
+  lambda: { w: 240, h: 220 },
+  pi: { w: 240, h: 220 },
   match: { w: 560, h: 360 },
   arm: { w: 240, h: 220, gap: 20, top: 70 },
 };
