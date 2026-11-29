@@ -16,7 +16,7 @@ A browser editor for drawing definitions as floors. Each floor is converted to a
 | `index.html` | The page: top bar, palette, canvas and side panel. |
 | `specimen.html`, `specimen.mjs`, `specimens.mjs` | The visual language page: small floors (`specimens.mjs`), each showing one element, drawn side by side through the real scene and the chosen theme (`?theme=<id>`). Linked as "Visual language" from the editor's top bar. |
 | `editor.css` | Page layout and controls, coloured through variables that each theme's stylesheet sets. |
-| `app.mjs` | The interface: toolbar, palette (in the free editor, every `core/prelude.mjs` constant and a Number block), pointer and keyboard input, and the theme switch in the top bar (also `?theme=<id>`). It saves the workspace and the chosen theme to localStorage. |
+| `app.mjs` | The interface: toolbar, wiring that takes a press or a drop on the nearest port of the right kind within 20 screen pixels (`portNear`; a press on a block, dock or grip keeps its own meaning), palette (in the free editor, every `core/prelude.mjs` constant and a Number block), pointer and keyboard input, and the theme switch in the top bar (also `?theme=<id>`). It saves the workspace and the chosen theme to localStorage. |
 
 - `examples/induction.json` holds `add` and `addZero`, as drawn through the interface by `e2e/draw.mjs`. `addZero` builds its statement family `fun j => add 0 j = j` once as a blueprinted λ zone, uses it as the Match motive, and builds it at `n` for the statement.
 - `level.test.mjs` imports every campaign level's reference solution as a floor, checks that the win check accepts it, and runs Lean on the editor's output for it.
