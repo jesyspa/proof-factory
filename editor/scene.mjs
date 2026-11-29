@@ -61,7 +61,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const formulaWidth = 14 * pitch;
   const formulaW = (label) => Math.min(portW(label), formulaWidth);
   const wireInto = new Map(floor.wires.map((w) => [`${w.to.node}|${w.to.port}`, w]));
-  const isSelected = (id) => selection?.node === id && !selection.dock && !selection.socket;
+  const isSelected = (id) => selection?.node === id && !selection.dock && !selection.socket && !selection.outlet;
   const levelOf = (id) => A.levels[id] ?? nodes.get(id)?.level ?? 0;
   const detailed = (id) => view.scale >= M.detailScale || view.open.has(id);
 
@@ -78,14 +78,23 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     }
   }
 
+  // A player's wire from an input that shows on a raised stage of the
+  // focused level, into anything but a type, which always enters from above.
+  const fromStage = (w) => !view.expanded && !!fixedFloor && !w?.locked && w?.from.node === fixedFloor.id &&
+    w.from.port.startsWith('dock:') && !/^(type:|resultType$)/.test(w.to.port) &&
+    (A.outlets[fixedFloor.id]?.[w.from.port]?.level ?? 0) > view.focus;
+
   function socket(nodeId, port, x, y, rec = {}, host, opts = {}) {
-    const level = rec.level ?? host;
     const key = `${nodeId}|${port}`;
+    const wire = wireInto.get(key);
+    // A socket on a hidden level above its focused host, fed from a raised
+    // stage, shows on its host, where that wire comes down to it.
+    const down = fromStage(wire) && visibility(rec.level ?? host) === 'hidden' && visibility(host) === 'vivid';
+    const level = down ? host : rec.level ?? host;
     const h = M.port.h;
     // A socket on a side edge takes its wire from that side.
     const end = opts.edge ? { x: x + (opts.edge === 'left' ? -h : h) / 2, y, edge: opts.edge } : { x, y: y - h / 2 };
     ports.set(key, { ...at(end, level), level });
-    const wire = wireInto.get(key);
     const kind = (wire && A.wireKinds[wire.id]) || rec.kind || 'belt';
     const label = opts.label ?? rec.label ?? '';
     const fault = wire && A.wireErrors[wire.id];
@@ -243,9 +252,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function packDocks(docks) {
     const levels = [...new Set(docks.map((dock) => dock.level))].sort((a, b) => b - a);
     const rows = new Map(levels.map((l) => [l, docks.filter((dock) => dock.level === l)]));
+    // A raised stage holds a chevron per level and each of its level's
+    // inputs as an outlet labelled with its name.
     const labels = new Map(levels.map((l) => {
-      const names = rows.get(l).map(({ d }) => d.name).join(', ');
-      return [l, { names, namesW: M.textW(names, M.dock.size) }];
+      const inputs = rows.get(l).map(({ d, out }) => ({ d, out, w: portW(d.name) }));
+      return [l, { inputs, namesW: 2 * pitch + inputs.reduce((w, i) => w + i.w + M.port.gap, -M.port.gap) }];
     }));
     const rowW = (row) => row.reduce((w, dock) => w + dock.w + dock.side, 0) + M.port.gap * (row.length - 1);
     const place = (row, x) => {
@@ -259,7 +270,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       let x = lead;
       return levels.filter((l) => l > level).map((l) => {
         const x0 = x;
-        x += labels.get(l).namesW + 3 * pitch;
+        x += labels.get(l).namesW + 2 * pitch;
         return { level: l, x0, x1: x };
       });
     };
@@ -613,9 +624,24 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const sockets = A.sockets[n.id] ?? {};
     const docks = compact ? packedDocks : n.kind === 'arm' ? armDocks(n, level) : dockLayout(n, level);
     const resultX = compact ? playResultX : n.resultX;
+    // On the focused level, a raised stage's chevrons lead to its level and
+    // its inputs are outlets on the stage's lip, so a wire can come down the
+    // step from them to this level.
+    const raisedInputs = (st) => {
+      const { inputs, namesW } = packed.labels.get(st.level);
+      let x = n.x + (st.x0 + st.x1 - namesW) / 2;
+      const markX = x + pitch;
+      x += 2 * pitch;
+      return { markX, inputs: inputs.map((i) => {
+        const cx = lane(x + i.w / 2);
+        x = cx + i.w / 2 + M.port.gap;
+        return { ...i, x: cx };
+      }) };
+    };
+    const shownRaised = (l) => compact && !view.expanded && l === view.focus;
     const stagesAt = compact ? (l) => packed.stagesAt(l).map((st) => ({
       level: st.level, x0: n.x + st.x0, x1: n.x + st.x1,
-      ...(!view.expanded && l === view.focus && st.level > l ? packed.labels.get(st.level) : {}),
+      ...(shownRaised(l) && st.level > l ? { markX: raisedInputs(st).markX } : {}),
     })) : null;
     const outer = walled(n) ? outerOf(r) : null;
     boxes.set(n.id, outer ?? r);
@@ -662,6 +688,22 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         const rec = sockets[`gap:${d.id}`];
         socket(n.id, `gap:${d.id}`, cx, gy, rec, level, { label, w: width, title: `Value for ${d.name}` });
         emit(LAYER.route, rec?.level ?? level, { type: 'route', points: [{ x: cx, y: gy + 8 }, { x: cx, y: dr.y }] });
+      }
+    }
+    if (shownRaised(view.focus)) {
+      for (const st of packed.stagesAt(view.focus)) {
+        if (st.level <= view.focus) continue;
+        for (const { d, out, x, w } of raisedInputs(st).inputs) {
+          const key = `${n.id}|dock:${d.id}`;
+          const y = r.y + headerOf(n);
+          // The dock's own outlet is on a hidden level; wires leave from here.
+          ports.set(key, { x, y: y + M.port.h / 2, level: st.level, stage: view.focus });
+          if (selection?.node === n.id && selection.outlet === `dock:${d.id}`) emit(LAYER.mark, view.focus, { type: 'highlight', x, y, w, h: M.port.h });
+          emit(LAYER.port, view.focus, {
+            type: 'outlet', key, x, y, w, label: d.name, kind: out.kind ?? 'belt', reach: true, above: st.level - view.focus,
+            title: `${d.name}${out.label ? ` : ${out.label}` : ''}, an input on level ${st.level}. Wire it from here`,
+          });
+        }
       }
     }
     if (n.kind !== 'arm') {
@@ -827,6 +869,13 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       if (!a || !b || !nodes.has(w.from.node) || !nodes.has(w.to.node)) continue;
       const level = A.wireLevels[w.id] ?? a.level;
       const kind = A.wireKinds[w.id] ?? A.sockets[w.to.node]?.[w.to.port]?.kind ?? 'belt';
+      if (visibility(level) === 'hidden' && fromStage(w) && a.stage !== undefined && visibility(b.level) === 'vivid') {
+        // From an input on a raised stage of the focused level: the wire
+        // comes down the step to its socket on this level.
+        const net = nets.get(srcKey) ?? nets.set(srcKey, { key: srcKey, kind, level: a.stage, vis: 'vivid', src: { x: a.x, y: a.y }, from: w.from, targets: [] }).get(srcKey);
+        net.targets.push({ wire: w.id, b: { x: b.x, y: b.y, edge: b.edge }, to: w.to, kind, err: A.wireErrors[w.id], locked: !!w.locked });
+        continue;
+      }
       if (visibility(level) === 'hidden') {
         // The wire runs on a level that is not shown; mark where it comes down.
         if (visibility(b.level) === 'vivid' && level > b.level) emit(LAYER.wire, b.level, { type: 'link', x: b.x, y: b.y, n: level - b.level, edge: b.edge, kind, title: `Wired from level ${level}` }, { raw: true });

@@ -36,14 +36,15 @@ export function chevrons(x, y, n, w = 10, h = 5) {
 }
 // The parts of a zone's header that its staged docks take, each with how
 // far its level is from the frame's level: up > 0 for a stage on a level
-// above, whose inputs enter there.
+// above, whose inputs enter there. On the focused level a raised stage's
+// inputs are outlets on its lip (scene.mjs), and markX places its chevrons.
 // The last stage reaches the frame's right edge.
 export const stagesOf = (it) => (it.stages ?? []).map((st, i, all) => {
   const right = it.rect.x + it.rect.w;
   const x1 = i === all.length - 1 ? right : Math.min(st.x1, right);
   const center = (st.x0 + x1) / 2;
   return { ...st, x1, first: i === 0, up: st.level - (it.level ?? 0),
-    markX: st.names ? center - st.namesW / 2 - 3 : center, namesX: center + 9 };
+    markX: st.markX ?? center };
 });
 // A raised stage as a control: activating it focuses the stage's level
 // (see app.mjs). The transparent hit rect lies over the decorations.

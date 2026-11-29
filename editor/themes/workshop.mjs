@@ -37,7 +37,7 @@ function port(it, dataKey) {
   const h = metrics.port.h;
   // A side socket (Build's function slot, a dock's type) is cut into that side.
   const r = it.edge ? { x: x - h / 2, y: y - w / 2, w: h, h: w } : { x: x - w / 2, y: y - h / 2, w, h };
-  const c = cls('port', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
+  const c = cls('port', kind, it.above && 'above', flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
   let s = rect(r, { class: c, [dataKey]: it.key, 'data-forced': flags.forced && '1', rx: kind === 'pipe' ? 8 : 2 }).replace('/>', `>${title(it.title ?? label)}</rect>`);
   if (label) s += text(x, y + 4, label, { 'text-anchor': 'middle', class: 'porttext' });
   // A capped input is closed off by a lid on top.
@@ -63,8 +63,8 @@ const drawers = {
       const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
       if (st.up > 0) {
         let g = rect(b, { class: 'stage above' }) + `<path class="stagemark" d="${chevrons(st.markX, r.y + header - 8, st.up)}"/>`;
-        if (st.names) g += text(st.namesX, r.y + header - 7, st.names, { 'text-anchor': 'middle', class: 'stageinputs' });
-        s += stageLink(st, b, g);
+        // A lip with a shadow below makes the stage a step down to this level.
+        s += stageLink(st, b, g) + `<path class="stagelip" d="M${st.x0} ${r.y + header} H${st.x1}"/>`;
       } else if (st.up < 0) s += rect(b, { class: 'stage below' });
       if (!st.first) s += `<path class="stagecut" d="M${st.x0} ${r.y + 3} V${r.y + header}"/>`;
     }

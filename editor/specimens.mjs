@@ -212,7 +212,7 @@ export const specimens = [
   {
     id: 'stages',
     title: 'Staged header',
-    note: 'A statement\'s inputs enter by level, left to right: α on the level above, x on this one. A raised stage with a chevron per level marks inputs that enter above.',
+    note: 'A statement\'s inputs enter by level, left to right: α on the level above, x on this one. A raised stage with a chevron per level marks inputs that enter above; on this level α is an outlet on its lip.',
     workspace: statement(),
   },
   {
