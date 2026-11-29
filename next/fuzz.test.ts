@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fuzz } from './fuzz.ts';
+import { campaignWorkspaces } from './campaign.ts';
+import { comparable, fuzz } from './fuzz.ts';
+import { elaborateWorkspace } from './workspace.ts';
 
 test('random edits: the elaborator and Lean agree on accept or reject', () => {
   const { problems, counts } = fuzz({ runs: 60, edits: 3, seed: 7 });
   assert.deepEqual(problems, []);
   assert.ok(counts.accepted > 0 && counts.rejected > 0, JSON.stringify(counts));
+});
+
+test('an unwired input whose value inference found is not a fault Lean can see', () => {
+  // specialize := h a with Build's argument unwired: inference finds a, but
+  // the chapter asks for Build's argument to be wired.
+  const { workspace } = campaignWorkspaces().find(({ workspace }) => workspace.machines.some((m) => m.name === 'specialize'))!;
+  const i = workspace.machines.findIndex((m) => m.name === 'specialize');
+  const machine = structuredClone(workspace.machines[i]);
+  machine.wires = machine.wires.filter((w) => w.id !== 'w27');
+  const elaboration = elaborateWorkspace({ ...workspace, machines: [...workspace.machines.slice(0, i), machine] }).machines.at(-1)!.elaboration;
+  assert.deepEqual(elaboration.errors.map((e) => e.message), ['Wire this input']);
+  assert.ok(elaboration.candidate);
+  assert.equal(comparable(machine, elaboration), false);
 });

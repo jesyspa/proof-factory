@@ -21,7 +21,7 @@ Write erasable TypeScript only (no enums, namespaces or parameter properties): N
 | `workspace.ts` | `elaborateWorkspace`: machines in order, each a constant to later ones, printed as one Lean program; a rejected last machine as `rejectedLean`. |
 | `show.ts` | A small term printer for messages and tests. |
 | `campaign.ts` | The campaign chapters as workspaces. |
-| `fuzz.ts` | Random edits to the campaign solutions; checks that Lean accepts what the elaborator accepts and rejects what it rejects. `node fuzz.ts [runs] [edits] [seed]`; `fuzz.test.ts` runs a short one. A rejection counts only when a fault is in a block the definition uses and not in a wired motive or index, which the Lean printer leaves out. |
+| `fuzz.ts` | Random edits to the campaign solutions; checks that Lean accepts what the elaborator accepts and rejects what it rejects. `node fuzz.ts [runs] [edits] [seed]`; `fuzz.test.ts` runs a short one. A rejection counts only when a fault is in a block the definition uses, is not an unwired input whose value inference found, and is not in a wired motive or index, which the Lean printer leaves out. |
 
 ## Elaboration
 
@@ -31,10 +31,10 @@ A metavariable's context lists the local variables its solution may mention. `Me
 
 An inferable socket (a constant's, Self's or Build's argument unless the job's `noInfer` lists it, a Match index, an unwired parameter type or motive) stands for a metavariable. A wire into it does not feed inference: once inference is stuck, wired values are checked against their metavariables one at a time, upstream first, and a disagreement is an error on that wire. A metavariable inference leaves open takes the wired value. The definition uses the wired values.
 
-The solver loop (`elaborate.ts::solve`): inference constraints and tasks to a fixpoint; then one wire check; then a constant approximation of a stuck `?n a… =?= t`; repeat until nothing moves.
+The solver loop (`elaborate.ts::solve`): inference constraints and tasks to a fixpoint; then one wire check; then a constant approximation of a stuck `?n a… =?= t`; repeat until nothing moves. It runs first on the constraints of the values the definition uses, then on all of them, so a conflict between a used block and an unused one is blamed on the unused one.
+
+An arm sees each index variable its constructor fixes replaced (`core/terms.mjs::refinement`). It also sees a scrutinee that is a local variable replaced by the constructor term, as Lean does, when the Lean printer does the same (`core/lean.mjs`, `refine`): every discriminant a distinct local variable, and neither the motive nor a local's type mentions one.
 
 ## Known gaps
 
-- `Data/swap_swap` with seed 2 run 187 or seed 3 run 290 of `node fuzz.ts 400 3 <seed>`: the elaborator rejects a machine whose export Lean accepts. Not yet diagnosed.
-- Some ill-typed wirings (a value wired as a parameter type or as a motive) make instantiation recurse without bound; `elaborateMachine` catches the `RangeError` and reports "Elaboration did not terminate".
 - No `sorry` drafts for machines with missing inputs, and no floors.

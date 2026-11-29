@@ -105,15 +105,18 @@ function edit(r: Rng, ws: Workspace, result: WorkspaceResult): string | undefine
 }
 
 // Whether Lean can judge a rejected machine's export. Faults in blocks the
-// definition does not use are the game's, not Lean's. The Lean printer
-// leaves out match motives and indices, so a fault in one does not show.
-function comparable(machine: Machine, e: Elaboration) {
+// definition does not use are the game's, not Lean's, and so is an unwired
+// input whose value inference found. The Lean printer leaves out match
+// motives and indices, so a fault in one does not show.
+export function comparable(machine: Machine, e: Elaboration) {
   const unused = new Set(e.unused);
   const wires = new Map(machine.wires.map((w) => [w.id, w]));
   const target = (at: Elaboration['errors'][number]['at']) =>
     at.kind === 'wire' ? wires.get(at.wire)?.to : at.kind === 'machine' ? undefined : { node: at.node, port: at.kind === 'socket' ? at.socket : undefined };
   const motive = e.errors.some(({ at }) => ['motive', 'index'].includes(target(at)?.port?.kind ?? ''));
-  const usedFault = e.errors.some(({ at }) => { const t = target(at); return !t || !unused.has(t.node); });
+  const missing = (at: Elaboration['errors'][number]['at']) => at.kind === 'socket' &&
+    !!e.sockets.get(at.node)?.find((s) => endKey({ node: at.node, port: s.socket }) === endKey({ node: at.node, port: at.socket }))?.missing;
+  const usedFault = e.errors.some(({ at }) => { const t = target(at); return !missing(at) && (!t || !unused.has(t.node)); });
   return usedFault && !motive;
 }
 

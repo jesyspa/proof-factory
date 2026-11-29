@@ -234,13 +234,15 @@ export function fuzz({ runs = 200, steps = 30, seed = 1, keep = 0.9, lean = true
     if (problems.length > 50) break;
   }
   log(`${leanSamples.size} distinct Lean outputs`);
-  if (lean && leanSamples.size) problems.push(...checkLean(leanSamples));
+  // Lean stops after 100 errors in one run, so check a few samples at a time.
+  const samples = [...leanSamples];
+  if (lean) for (let i = 0; i < samples.length; i += 20) problems.push(...checkLean(samples.slice(i, i + 20)));
   return problems;
 }
 
 // Runs every sample in its own namespace in one Lean process, and blames
 // each diagnostic on the sample whose lines it falls in.
-function checkLean(samples) {
+export function checkLean(samples) {
   let source = 'set_option linter.unusedVariables false\n';
   const ranges = [];
   let k = 0;
@@ -259,7 +261,8 @@ function checkLean(samples) {
     if (!problems.has(range)) problems.set(range, { where: range.where, message: `${message}\n${range.text}` });
   };
   const diagnostics = run.stdout + run.stderr;
-  for (const [, line, severity, message] of diagnostics.matchAll(/^<stdin>:(\d+):\d+: (error|warning): (.*)$/gm)) {
+  // Lean 4.33 tags some diagnostics with a code: `error(lean.unknownIdentifier):`.
+  for (const [, line, severity, message] of diagnostics.matchAll(/^<stdin>:(\d+):\d+: (error|warning)(?:\([^)]*\))?: (.*)$/gm)) {
     const range = ranges.find((x) => Number(line) >= x.first && Number(line) < x.last);
     if (!range) return [{ where: 'lean', message: diagnostics }];
     if (severity === 'warning' && message === 'declaration uses `sorry`' && range.expected.has(Number(line))) {

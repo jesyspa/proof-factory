@@ -5,7 +5,7 @@ import { leanAccepts, runLean } from '../core/run-lean.mjs';
 import { Prop, Type, app, arm as matchArm, constant, lam, match, pi, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
-import { fuzz } from './fuzz.mjs';
+import { checkLean, fuzz } from './fuzz.mjs';
 import * as model from './model.mjs';
 import { parentZone, syncArms, upgrade } from './model.mjs';
 import { buildScene } from './scene.mjs';
@@ -504,6 +504,13 @@ test('loading a damaged workspace repairs zone cycles, lost zones and dangling w
 test('random edit sequences keep the model consistent and floors that check pass Lean', () => {
   const problems = fuzz({ runs: 80, steps: 25, seed: 11 });
   assert.deepEqual(problems.map((p) => `${p.where}: ${p.message}`), []);
+});
+
+test('the fuzzer’s Lean check sees errors that Lean 4.33 tags with a code', () => {
+  // `error(lean.unknownIdentifier): Unknown identifier ...`
+  const problems = checkLean([['def x : Nat := foo', { where: 'unknown', drafts: [] }], ['def y : Nat := 0', { where: 'fine', drafts: [] }]]);
+  assert.deepEqual(problems.map((p) => p.where), ['unknown']);
+  assert.match(problems[0].message, /Unknown identifier/);
 });
 
 test('a block placed where a zone is drawn larger than stored lands in it', () => {

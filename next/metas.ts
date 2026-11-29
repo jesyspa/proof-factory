@@ -97,7 +97,10 @@ export class Metas {
         const s = this.#metas.get(t)?.solution;
         return s ? go(s) : t;
       }
-      case 'sorry': return { ...t, type: go(t.type) };
+      case 'sorry': {
+        const type = go(t.type);
+        return type === t.type ? t : { ...t, type };
+      }
       case 'pi': case 'lam': {
         const domain = go(t.domain), body = go(t.body);
         return domain === t.domain && body === t.body ? t : { ...t, domain, body };
@@ -109,9 +112,16 @@ export class Metas {
         if (fn.tag === 'lam' && fn !== t.fn) return this.#beta(fn, args);
         return app(fn, ...args);
       }
-      case 'self': return { ...t, args: t.args.map(go) };
-      case 'match': return { ...t, scrutinee: go(t.scrutinee), indices: t.indices.map(go), motive: go(t.motive),
-        arms: t.arms.map((a) => ({ ...a, body: go(a.body) })) };
+      case 'self': {
+        const args = t.args.map(go);
+        return args.every((a, i) => a === t.args[i]) ? t : { ...t, args };
+      }
+      case 'match': {
+        const scrutinee = go(t.scrutinee), indices = t.indices.map(go), motive = go(t.motive), bodies = t.arms.map((a) => go(a.body));
+        if (scrutinee === t.scrutinee && motive === t.motive && indices.every((x, i) => x === t.indices[i]) &&
+          bodies.every((x, i) => x === t.arms[i].body)) return t;
+        return { ...t, scrutinee, indices, motive, arms: t.arms.map((a, i) => ({ ...a, body: bodies[i] })) };
+      }
       default: return t;
     }
   }
@@ -354,6 +364,8 @@ export class Metas {
     const blocked = (h: Term, xs: Term[]) => (h.tag === 'lam' && xs.length > 0 && this.hasMeta(h.body)) ||
       (h.tag === 'match' && this.hasMeta(h));
     if (blocked(ha, xa) || blocked(hb, xb)) return STUCK;
+    // instantiate keeps a term that has nothing to fill in, so a head that
+    // whnf leaves alone is the same object.
     const wa = this.whnf(a);
     const wb = this.whnf(b);
     if (spine(wa)[0] !== ha || spine(wb)[0] !== hb) return this.#unify(wa, wb);
