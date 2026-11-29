@@ -209,6 +209,31 @@ example (n : Nat) : wide (Nat.succ n)${zeros} = wide n${zeros} := rfl
 `);
 });
 
+test('identifies a function with its eta expansion and any two proofs of one proposition', () => {
+  const core = leanCore();
+  const f = variable('f'), x = variable('x'), fn = arrow(nat, nat);
+  const p = variable('p'), g = variable('g'), h1 = variable('h1'), h2 = variable('h2'), q = variable('q');
+  const a = variable('a'), b = variable('b');
+  const examples = [
+    definition('etaRight', [[f, fn]], eq(fn, f, lam(x, nat, app(f, x))), refl(fn, f)),
+    definition('etaLeft', [[f, fn]], eq(fn, lam(x, nat, app(f, x)), f), refl(fn, f)),
+    definition('proofIrrelevant', [[p, Prop], [g, arrow(p, nat)], [h1, p], [h2, p]],
+      eq(nat, app(g, h1), app(g, h2)), refl(nat, app(g, h1))),
+    // A binder's proofs are irrelevant too, under the lambda that binds them.
+    definition('irrelevantUnderBinder', [[p, Prop], [g, arrow(arrow(p, p), nat)], [h1, p]],
+      eq(nat, app(g, lam(q, p, q)), app(g, lam(q, p, h1))), refl(nat, app(g, lam(q, p, q)))),
+  ];
+  leanAccepts(examples.map((d) => {
+    core.addDefinition(d);
+    return printDefinition(core, d.name);
+  }).join('\n'));
+  assert.throws(() => core.addDefinition(definition('dataRelevant', [[a, nat], [b, nat]], eq(nat, a, b), refl(nat, a))),
+    { name: CheckError.name, message: /type mismatch/ });
+  assert.throws(() => core.addDefinition(definition('wrongProposition', [[p, Prop], [q, Prop], [g, arrow(p, nat)],
+    [h1, p], [h2, q]], eq(nat, app(g, h1), app(g, h2)), refl(nat, app(g, h1)))),
+  { name: CheckError.name, message: /type mismatch/ });
+});
+
 test('unification solves holes first-order, by patterns, and through delayed substitution', async () => {
   const { OK, STUCK, FAIL, Unifier } = await import('./unify.mjs');
   const core = leanCore();
