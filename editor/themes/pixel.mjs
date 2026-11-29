@@ -259,8 +259,8 @@ const background = (scene) => '<defs><pattern id="px-tile" width="16" height="16
   '<pattern id="px-hazard" width="16" height="16" patternUnits="userSpaceOnUse"><rect class="hazardbase" width="16" height="16"/>' +
   Array.from({ length: 8 }, (_, i) => `<rect class="hazard" x="${i * 2}" y="${i * 2}" width="8" height="2"/><rect class="hazard" x="${i * 2 - 16}" y="${i * 2}" width="8" height="2"/>`).join('') +
   '</pattern></defs>' +
-  `<rect width="${scene.size.w}" height="${scene.size.h}" class="backdrop" data-background="1"/>` +
-  `<rect width="${scene.size.w}" height="${scene.size.h}" class="tiles deco"/>`;
+  rect(scene.frame, { class: 'backdrop', 'data-background': 1 }) +
+  rect(scene.frame, { class: 'tiles deco' });
 
 const emptyMessage = () => ptext(40, 50, 'EMPTY WORKSPACE. Type a name and press "New floor".', { cls: 'zonetitle' });
 const dragLine = (a, b) => `<path class="drag" d="M${snap(a.x)} ${snap(a.y)} L${snap(b.x)} ${snap(b.y)}"/>`;

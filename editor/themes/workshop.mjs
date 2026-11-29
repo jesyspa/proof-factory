@@ -143,7 +143,7 @@ const drawers = {
 };
 
 const background = (scene) => '<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path class="gridline" d="M24 0H0V24"/></pattern></defs>' +
-  `<rect width="${scene.size.w}" height="${scene.size.h}" fill="url(#grid)" data-background="1"/>`;
+  rect(scene.frame, { fill: 'url(#grid)', 'data-background': 1 });
 
 const theme = { id: 'workshop', name: 'Workshop', css: 'themes/workshop.css', metrics, drawers, background, emptyMessage, dragLine };
 export default theme;

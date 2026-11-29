@@ -333,17 +333,28 @@ function render({ fitWidth = false } = {}) {
   }
   // While something is dragged, only the wires whose ends moved are routed again.
   const dragging = drag && drag.type !== 'wire' && scene ? { previous: scene.routes, dragging: drag.id } : {};
-  scene = buildScene(f, floorAnalysis(), view, selection, theme.metrics, dragging);
+  const board = $('board');
+  // The floor fills the board, so it is laid out for the board's size.
+  const build = () => buildScene(f, floorAnalysis(),
+    { ...view, board: { w: board.clientWidth / view.scale, h: board.clientHeight / view.scale } }, selection, theme.metrics, dragging);
   if (fitWidth) {
-    const root = f.nodes.find((n) => n.kind === 'floor');
-    const box = scene.boxes.get(root.id);
-    view.scale = Math.min(1, $('board').clientWidth / (box.x + box.w + 24));
+    // Fit the floor's contents to the board's width.
+    const { frame } = buildScene(f, floorAnalysis(), view, selection, theme.metrics, dragging);
+    view.scale = Math.min(1, board.clientWidth / frame.w);
     $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
   }
-  svg.setAttribute('width', scene.size.w * view.scale);
-  svg.setAttribute('height', scene.size.h * view.scale);
-  svg.innerHTML = `<g id="root" transform="scale(${view.scale})">${svgKit.drawScene(scene, theme)}<g id="overlay"></g></g>`;
+  const size = () => [board.clientWidth, board.clientHeight].join();
+  // A scrollbar that comes or goes changes the board's size; lay out again once.
+  for (let tries = 0, was = null; tries < 2 && was !== size(); tries++) {
+    was = size();
+    scene = build();
+    const { x, y, w, h } = scene.frame;
+    svg.setAttribute('width', Math.floor(w * view.scale));
+    svg.setAttribute('height', Math.floor(h * view.scale));
+    svg.innerHTML = `<g id="root" transform="scale(${view.scale}) translate(${-x} ${-y})">${svgKit.drawScene(scene, theme)}<g id="overlay"></g></g>`;
+  }
 }
+addEventListener('resize', () => { if (!drag) render(); });
 
 function renderChrome() {
   $('floors').innerHTML = level ? '' : workspace.floors.map((f, i) =>
@@ -428,7 +439,10 @@ function renderChrome() {
 // Pointer position in scene coordinates, and in model coordinates on the focused level.
 function point(e) {
   const r = svg.getBoundingClientRect();
-  return { x: (e.clientX - r.left) / view.scale, y: (e.clientY - r.top) / view.scale };
+  const { x, y, w, h } = scene?.frame ?? { x: 0, y: 0, w: Infinity, h: Infinity };
+  // Off the board, the pointer is at the floor's edge: there is nothing outside it.
+  const clamp = (v, lo, span) => Math.min(Math.max(v, lo), lo + span);
+  return { x: clamp((e.clientX - r.left) / view.scale + x, x, w), y: clamp((e.clientY - r.top) / view.scale + y, y, h) };
 }
 function modelPoint(p) {
   const o = scene?.offset(view.focus) ?? { x: 0, y: 0 };
@@ -641,7 +655,7 @@ $('problems').addEventListener('click', (e) => {
   selection = { node, socket, wire };
   render();
   const at = scene?.ports.get(b.dataset.goto);
-  if (at) $('board').scrollTo({ left: at.x * view.scale - $('board').clientWidth / 2, top: at.y * view.scale - $('board').clientHeight / 2 });
+  if (at) $('board').scrollTo({ left: (at.x - scene.frame.x) * view.scale - $('board').clientWidth / 2, top: (at.y - scene.frame.y) * view.scale - $('board').clientHeight / 2 });
 });
 $('palette').addEventListener('click', (e) => {
   const key = e.target.closest('[data-palette]')?.dataset.palette;

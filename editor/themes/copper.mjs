@@ -159,7 +159,7 @@ const drawers = {
 };
 
 const background = (scene) => '<defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle class="dot" cx="10" cy="10" r="1"/></pattern></defs>' +
-  `<rect width="${scene.size.w}" height="${scene.size.h}" fill="url(#dots)" data-background="1"/>`;
+  rect(scene.frame, { fill: 'url(#dots)', 'data-background': 1 });
 
 const emptyMessage = () => '<text class="silk" x="40" y="60">NO BOARD · Type a name and press “New floor”.</text>';
 

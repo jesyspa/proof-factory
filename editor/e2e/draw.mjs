@@ -181,7 +181,6 @@ async function shoot(name) {
 await page.click('#clear');
 {
   const [F, [m, n]] = await newFloor('add', ['m', 'n']);
-  await resize(F, 0, 100);
   await setLevel(1);
   const nat = await place('const:Nat', 60, 120);
   for (const port of [`type:${m}`, `type:${n}`, 'resultType']) await wire(`${nat}|out`, `${F}|${port}`);
@@ -237,7 +236,6 @@ await page.click('#clear');
 // ---------- addZero ----------
 {
   const [F, [n]] = await newFloor('addZero', ['n']);
-  await resize(F, 0, 520);
   await setLevel(1);
   const nat = await place('const:Nat', 60, 120);
   await wire(`${nat}|out`, `${F}|type:${n}`);
