@@ -143,6 +143,7 @@ await page.mouse.click(canvas.x + 380, canvas.y + 330);
 const placed = await state(() => window.proofFactory.selection.node);
 const isOpen = (id) => state((i) => window.proofFactory.view.open.has(i), id);
 if (!await isOpen(placed)) throw new Error('The placed Build did not open');
+assert.equal(await page.locator(`[data-goto="${placed}|arg:0"]`).textContent(), 'Build (floor): wire its p socket');
 await wire(await dock('hp'), `${placed}|arg:0`);
 if (await isOpen(placed)) throw new Error('The Build stayed open after its sockets were filled');
 await wire(`${placed}|out`, await result());
@@ -246,6 +247,8 @@ if ((await node(id)).blueprint) throw new Error('A λ zone was placed already bl
 const x = await addInput(id);
 await page.click('#blueprint');
 if (Object.keys((await node(id)).blueprint?.abstract ?? {}).length !== 1) throw new Error('Blueprint did not open the zone input');
+assert.deepEqual(await page.locator(`#problems [data-goto^="${id}|"]`).allTextContents(), ['λ zone (floor): wire its result socket']);
+assert.equal(await page.locator('[data-gate="value"]').count(), 0, 'The blueprint wall has a second, non-wiring port');
 await wire(`${id}|dock:${x}`, `${id}|result`);
 await wire(`${id}|out`, await result());
 await expectSolved('Blueprint', 'identity');

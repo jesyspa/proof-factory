@@ -591,8 +591,6 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       // The whole inner zone is the value; only the function leaves, at a
       // corner of the outer wall away from the inner output.
       const ox = bpOutletX(outer, rx);
-      emit(LAYER.port, level, { type: 'gate', role: 'value', id: n.id, x: ox, y: outer.y + outer.h - M.outer.bottom / 2 - 2 });
-      emit(LAYER.route, level, { type: 'route', points: [{ x: ox, y: outer.y + outer.h - M.outer.bottom / 2 - 2 }, { x: ox, y: outer.y + outer.h - M.port.h / 2 }] });
       outlet(n.id, 'out', ox, outer.y + outer.h, A.outlets[n.id]?.out, level);
     }
     if (A.nodeErrors[n.id]) emit(LAYER.mark, level, { type: 'error', x: r.x + 8, y: ry - 16, text: A.nodeErrors[n.id] });

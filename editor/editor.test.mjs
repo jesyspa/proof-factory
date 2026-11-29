@@ -60,28 +60,24 @@ test('labels sockets with expected types after substituting wired inputs', () =>
   }
 });
 
-test('an input nothing determines shows as a hole, with an error', () => {
+test('Problems starts with ordinary wiring and defers inferable inputs', () => {
   const ws = example();
   const floor = ws.floors[1];
   const congr = named(floor, 'congrArg');
-  floor.wires = floor.wires.filter((w) => !(w.to.node === congr.id && w.to.port === 'arg:5'));
+  const proof = floor.wires.find((w) => w.to.node === congr.id && w.to.port === 'arg:5');
+  floor.wires = floor.wires.filter((w) => w !== proof);
   floor.nodes.push({ id: 'lone', kind: 'const', name: 'Eq.refl', zone: 'f1', level: 0, x: 0, y: 0 });
   const analysis = analyzeWorkspace(ws);
   const result = analysis.floors[1];
   const h = result.sockets[congr.id]['arg:5'];
   assert.equal(h.missing, true);
-  assert.match(h.error, /^Cannot be inferred/);
   // a₁ and a₂ still follow from where congrArg's output goes.
   assert.equal(h.label, 'add 0 k = k');
   assert.equal(result.sockets[congr.id]['arg:2'].label, 'add 0 k');
   assert.deepEqual(['arg:0', 'arg:1'].map((p) => [result.sockets.lone[p].label, result.sockets.lone[p].missing]),
     [['Type', true], ['?', true]]);
-  assert.deepEqual(result.errors, [
-    'congrArg (floor): wire its `add 0 k = k` socket; the factory cannot fill it in',
-    'Eq.refl (level 2): wire its `Type` socket; the factory cannot fill it in',
-    'Eq.refl (level 1): wire its socket; the factory cannot fill it in',
-  ]);
-  assert.deepEqual(result.missing.map((m) => [m.node, m.port, m.level]), [[congr.id, 'arg:5', 0], ['lone', 'arg:0', 2], ['lone', 'arg:1', 1]]);
+  assert.deepEqual(result.errors, ['congrArg (floor): wire its `add 0 k = k` socket']);
+  assert.deepEqual(result.missing.map((m) => [m.node, m.port, m.level]), [[congr.id, 'arg:5', 0]]);
   assert.equal(result.status, 'unfinished');
   assert.equal(result.definition, undefined);
   assert.ok(!analysis.core.names().includes(result.name));
@@ -90,6 +86,12 @@ test('an input nothing determines shows as a hole, with an error', () => {
   assert.ifError(run.error);
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match((run.stdout + run.stderr).trim(), /^<stdin>:\d+:\d+: warning: declaration uses `sorry`$/);
+
+  floor.wires.push(proof);
+  const next = analyzeWorkspace(ws).floors[1];
+  assert.deepEqual(next.missing, [{ node: 'lone', port: 'arg:1', level: 1, text: 'Eq.refl (level 1): wire its socket' }]);
+  assert.equal(next.status, 'unfinished');
+  assert.equal(next.definition, undefined);
 });
 
 test('a missing statement is not replaced by a guessed declaration', () => {
@@ -99,7 +101,7 @@ test('a missing statement is not replaced by a guessed declaration', () => {
   floor.wires = floor.wires.filter((w) => w.to.node !== root.id || w.to.port !== 'resultType');
   const { status, lean, missing } = analyzeWorkspace(ws).floors[0];
   assert.equal(status, 'unfinished');
-  assert.ok(missing.some((m) => m.node === root.id && m.port === 'resultType'));
+  assert.ok(missing.some((m) => m.node === root.id && m.port === 'resultType' && m.text.endsWith('wire its type socket')));
   assert.equal(lean, undefined);
 });
 

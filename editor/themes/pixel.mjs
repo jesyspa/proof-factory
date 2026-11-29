@@ -228,9 +228,7 @@ const drawers = {
     }
     // A blueprinted block's own output, capped inside the wall.
     if (it.role === 'seal') return R({ x: it.x - 4 * U, y: it.y - U, w: 8 * U, h: 3 * U }, 'gate seal', { 'data-gate': 'seal' });
-    // The port in a blueprint's wall where its value leaves.
-    const r = box({ x: it.x - 7 * U, y: it.y - 5 * U, w: 14 * U, h: 10 * U });
-    return `<g class="gate">${R(r, 'gatetag', { 'data-gate': it.role })}${frame(r, 'gateedge')}</g>`;
+    return '';
   },
   // A port whose connection continues on a hidden level above: a stub up
   // from it, capped with a chevron per level.

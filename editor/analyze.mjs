@@ -44,8 +44,8 @@ function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => und
     };
     switch (t.tag) {
       case 'var': return [holes.has(t) ? '?' : t.hint === 'unused' ? '_' : t.hint, atom];
-      case 'sort': return [['Prop', 'Type', 'Type 1'][t.level] ?? `Sort ${t.level}`, t.level < 2 ? atom : call];
-      case 'sortAny': return ['Sort', atom];
+      case 'sort': return [['Prop', 'Type'][t.level] ?? `Type ${t.level - 1}`, t.level < 2 ? atom : call];
+      case 'sortAny': return ['type', atom];
       case 'const': return [t.name === 'Nat.zero' ? '0' : t.name, atom];
       case 'pi': {
         const dependent = occurs(t.v, t.body);
@@ -629,8 +629,7 @@ function analyzeFloor(core, floor) {
     c.record.error ??= message;
   }
 
-  let unwired = 0;
-  // Each socket still missing a value: [node, port, record, whether automation can fill it in].
+  // Keep all gaps for checker and export decisions, even those omitted from Problems.
   const gaps = [];
   for (const { nodeId, port, spec, record, hole: h, wire, value, capped } of entries) {
     const node = nodes.get(nodeId);
@@ -644,7 +643,8 @@ function analyzeFloor(core, floor) {
     if (value) {
       result.wireKinds[wire.id] = wireKind(value.type);
       if (spec.accepts && spec.accepts(zonk(value.type)) === false) {
-        const message = `Expected ${spec.label ? show(spec.label) : 'something else'}, got ${show(value.type)}`;
+        const expected = type?.tag === 'sortAny' ? 'a type' : type ? show(type) : 'something else';
+        const message = `Expected ${expected}, got ${show(value.type)}`;
         result.wireErrors[wire.id] ??= message;
         record.error ??= message;
       }
@@ -652,8 +652,7 @@ function analyzeFloor(core, floor) {
     if (h && !value) {
       if (hasHole(h)) {
         record.missing = true;
-        record.error ??= `Cannot be inferred from the other inputs or where the output goes; wire it`;
-        gaps.push([nodeId, port, record, true]);
+        gaps.push({ nodeId, port, record, inferable: true, anyType: type?.tag === 'sortAny' });
       } else {
         // The socket shows the value the checker filled in.
         record.forced = true;
@@ -662,7 +661,7 @@ function analyzeFloor(core, floor) {
         result.automation[nodeId] = (result.automation[nodeId] ?? 0) + 1;
       }
     }
-    if (record.missing && !h) { unwired++; gaps.push([nodeId, port, record, false]); }
+    if (record.missing && !h) gaps.push({ nodeId, port, record, anyType: type?.tag === 'sortAny' });
   }
   for (const { id, port, value } of outlets) {
     (result.outlets[id] ??= {})[port] = {
@@ -701,18 +700,25 @@ function analyzeFloor(core, floor) {
   }
   placeOnLevels(floor, nodes, result, fieldDeps);
 
-  // One problem per missing socket, naming its block and level, so the
-  // interface can lead the player to it: sockets that need a wire of their
-  // own first, then those the checker could fill in once it knows more.
-  gaps.sort((a, b) => a[3] - b[3]);
-  for (const [nodeId, port, record, waiting] of gaps) {
+  // Start with ordinary wiring (including arguments such as a Build's proof).
+  // Leave out implicit plumbing and inputs that another socket or the outlet
+  // can constrain. If no ordinary gaps remain, offer the next sockets to wire.
+  const steps = [[], [], []];
+  for (const gap of gaps) {
+    const { nodeId, port, record, inferable } = gap;
+    const plumbing = record.implicit || port.startsWith('type:') ||
+      (nodes.get(nodeId).kind === 'match' && (port === 'motive' || port.startsWith('index:')));
+    const dependent = Object.values(result.deps[nodeId] ?? {}).some((on) => on.includes(port));
+    steps[!inferable ? 0 : plumbing ? 2 : dependent ? 1 : 0].push(gap);
+  }
+  for (const { nodeId, port, record, anyType } of steps.find((step) => step.length) ?? []) {
+    const node = nodes.get(nodeId);
     const level = record.level ?? 0;
-    const where = `${blockName(nodes.get(nodeId), port)} (${level ? `level ${level}` : 'floor'})`;
-    const type = record.label && record.label !== '?' ? `\`${record.label}\` ` : '';
-    const text = !waiting ? `${where}: wire its ${type}socket`
-      : unwired ? `${where}: its ${type}socket cannot be filled in yet; wiring the sockets above may settle it`
-        : `${where}: wire its ${type}socket; the factory cannot fill it in`;
-    result.missing.push({ node: nodeId, port, level, waiting, text });
+    const where = `${blockName(node, port)} (${level ? `level ${level}` : 'floor'})`;
+    const type = anyType ? 'type ' : record.label && record.label !== '?' ? `\`${record.label}\` `
+      : port === 'result' && node.kind !== 'floor' ? 'result ' : '';
+    const text = `${where}: wire its ${type}socket`;
+    result.missing.push({ node: nodeId, port, level, text });
     result.errors.push(text);
   }
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;

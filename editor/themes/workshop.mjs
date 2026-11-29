@@ -119,15 +119,13 @@ const drawers = {
   route: (it) => `<path class="route" d="${poly(it.points)}"/>`,
   internal: (it) => `<path class="internal" d="${poly(it.points)}"/>`,
   riser: (it) => `<path class="riser" d="${poly([it.from, it.to])}"/>`,
-  // A capture gate in a side wall, the hopper where a Match's band takes or
-  // gives its value, the seal on a blueprinted block's own output, or the
-  // port in a blueprint's wall where its value leaves.
+  // A side-wall capture, a Match hopper, or the seal on a blueprinted block's output.
   gate(it) {
     if (it.role === 'capture') return rect({ x: it.x - 4, y: it.y - 7, w: 8, h: 14 }, { class: 'gate capture', rx: 2, 'data-gate': 'capture' });
     if (it.role === 'dispatch' || it.role === 'collect') return rect({ x: it.x - 9, y: it.y - 6, w: 18, h: 12 }, { class: 'gate band', rx: 3, 'data-gate': it.role });
     // A blueprinted block's own output, capped inside the wall.
     if (it.role === 'seal') return rect({ x: it.x - 8, y: it.y - 3, w: 16, h: 6 }, { class: 'gate seal', rx: 2, 'data-gate': 'seal' });
-    return rect({ x: it.x - 14, y: it.y - 7, w: 28, h: 14 }, { class: 'gate blueprint', rx: 5, 'data-gate': it.role });
+    return '';
   },
   // A port whose connection continues on a hidden level above: a stub up
   // from it, capped with a chevron per level.
