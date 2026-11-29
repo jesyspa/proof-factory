@@ -50,7 +50,7 @@ export function normalize(t, fuel = { n: 2000 }) {
 
 // `projection(name)` gives a structure projection's family and field index,
 // to show its applications in dot notation as Lean prints them.
-function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => undefined, projection = () => undefined } = {}) {
+function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix }) {
   const wrap = ([s, p], min) => (p < min ? `(${s})` : s);
   const bind = (scope, v, type) => new Map(scope).set(v, type);
   function pp(t, scope) {
@@ -90,7 +90,10 @@ function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => und
           const name = field.family.projections[field.index].slice(field.family.name.length + 1);
           return [[`${show(value, atom)}.${name}`, ...rest.map((a) => show(a, atom))].join(' '), rest.length ? call : atom];
         }
-        return logicNotation(head, args, show) ?? [[show(head, call), ...args.map((a) => show(a, atom))].join(' '), call];
+        const notation = logicNotation(head, args, show);
+        if (notation) return notation;
+        const visible = head.tag === 'const' ? args.slice(hiddenPrefix(head.name)) : args;
+        return visible.length ? [[show(head, call), ...visible.map((a) => show(a, atom))].join(' '), call] : pp(head, scope);
       }
       default: return [`<${t.tag}>`, atom];
     }
@@ -180,7 +183,15 @@ function analyzeFloor(core, floor) {
   const projection = (name) => {
     try { return core.declaration(name).projection; } catch { return undefined; }
   };
-  const show = (t) => pretty(zonk(t), { holes: U.holes, selfName: floor.name, sortOf, projection });
+  const show = (t, explicit = false) => pretty(zonk(t), {
+    holes: U.holes, selfName: floor.name, sortOf, projection,
+    hiddenPrefix: (name) => explicit ? 0 : implicitInfo(core, name)?.skip ?? 0,
+  });
+  // Keep differences in implicit arguments visible when they explain a fault.
+  const compare = (a, b) => {
+    const labels = [show(a), show(b)];
+    return labels[0] === labels[1] ? [show(a, true), show(b, true)] : labels;
+  };
   const binders = new Map();
   const memo = new Map();
   const reads = new Map();
@@ -713,9 +724,10 @@ function analyzeFloor(core, floor) {
   // Failures are described once solving is done, with everything it found.
   solver.finish(dataflowRank(floor));
   for (const [c, stuck] of failures) {
+    const [expected, actual] = c.agree ? compare(c.agree, c.expected) : compare(c.expected, c.actual);
     const message = c.agree
-      ? `Inferred ${show(c.agree)}, but the wire carries ${show(c.expected)}`
-      : `Expected ${show(c.expected)}, got ${show(c.actual)}${stuck ? ' (could not be unified)' : ''}`;
+      ? `Inferred ${expected}, but the wire carries ${actual}`
+      : `Expected ${expected}, got ${actual}${stuck ? ' (could not be unified)' : ''}`;
     if (c.wire) result.wireErrors[c.wire.id] ??= message;
     c.record.error ??= message;
   }
@@ -727,7 +739,10 @@ function analyzeFloor(core, floor) {
     // A socket that takes anything still shows the type solving found for it.
     const type = spec.label ? zonk(spec.label) : gap && !hasHole(zonk(gap.type)) ? zonk(gap.type) : null;
     // An unrestricted socket takes its label from the wire once connected.
-    record.label = value && (!type || hasSortAny(type)) ? show(value.type) : type ? show(type) : '';
+    const labelType = value && (!type || hasSortAny(type)) ? value.type : type;
+    record.label = labelType ? show(labelType) : '';
+    // Raised-input hints still compare types with their implicit arguments.
+    if (labelType) record.typeKey = show(labelType, true);
     // An arm's result type applies the motive to the constructor term, whose
     // holes the motive may drop.
     const settled = type && node.kind === 'arm' && port === 'result' ? normalize(type) : type;
@@ -762,6 +777,7 @@ function analyzeFloor(core, floor) {
   for (const { id, port, value } of outlets) {
     (result.outlets[id] ??= {})[port] = {
       label: hasHole(value.type) && zonk(value.type).tag === 'var' ? '' : show(value.type),
+      ...(port.startsWith('dock:') && { typeKey: show(value.type, true) }),
       kind: wireKind(value.type),
     };
   }
