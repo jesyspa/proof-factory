@@ -14,7 +14,6 @@ svg .gridline { stroke:var(--grid); opacity:.6; fill:none }
 /* Zones: thick top band (parameters) and bottom band (result), thin side walls. */
 svg .zone { fill:#293c32; fill-opacity:.68; stroke:var(--edge); stroke-width:2.5 }
 svg .zone.floor { fill:#25352c; stroke-width:3.5 }
-svg .zone.statement { fill:#2a2f3f; fill-opacity:.45; stroke:#c4b7e4 }
 svg .zone.lambda { fill:#2b3a40; stroke:#9fc3cf }
 svg .zone.blueprint, svg .zone.pi { fill:#30364a; stroke:#c4b7e4 }
 svg .zone.arm { fill:#343b2d; stroke:#c4c49b }
@@ -22,13 +21,11 @@ svg .zone.match { fill:#26332b; fill-opacity:.85; stroke:#d9b98c; stroke-width:3
 svg .zone.echo { fill:none; stroke-width:1.2; stroke-dasharray:6 6; opacity:.55; pointer-events:none }
 svg .band { fill:#3a5144; stroke:none; cursor:move }
 svg .band.floor { fill:#33493d; cursor:default }
-svg .band.statement { fill:#3f3a58 }
 svg .band.lambda { fill:#36515a }
 svg .band.blueprint, svg .band.pi { fill:#45405e }
 svg .band.arm { fill:#4a4f37 }
 svg .band.match { fill:#5a4a33 }
 svg .outerwall { fill:#2f2a3d; fill-opacity:.8; stroke:#c4b7e4; stroke-width:5; cursor:move }
-svg .outerwall.statement { cursor:default; fill-opacity:.35 }
 svg .wallgap { fill:#232d26; stroke:#c4b7e4; stroke-width:1 }
 svg .zonetitle { fill:#e9e4d0; font:750 12px system-ui,sans-serif }
 svg .selected.zone, svg .selected.outerwall, svg .selected.dock { stroke:var(--note); stroke-width:3.5 }

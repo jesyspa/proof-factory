@@ -20,15 +20,13 @@ svg .board.floor { fill:#1a1929; stroke:#6c66a8; stroke-width:2 }
 svg .board.match { fill:#1b1a2a; stroke:#6c66a8 }
 svg .board.arm { fill:#201f33; stroke:#3f3c63 }
 svg .board.lambda { fill:#1c2230; stroke:#4f7f8a }
-svg .board.blueprint, svg .board.pi, svg .board.statement { fill:#221e36; stroke:var(--type); stroke-width:1.3; stroke-dasharray:6 4 }
+svg .board.blueprint, svg .board.pi { fill:#221e36; stroke:var(--type); stroke-width:1.3; stroke-dasharray:6 4 }
 svg .board.echo { fill:none; stroke:#4b4874; stroke-width:1; stroke-dasharray:2 5; pointer-events:none }
 svg .rail { fill:#27263f; stroke:none; cursor:move }
 svg .rail.floor { fill:#25243b; cursor:default }
 svg .rail.match { fill:#2b2946 }
 svg .rail.arm { fill:none }
-svg .rail.statement { fill:#2a2444 }
 svg .casing { fill:#191827; stroke:var(--type); stroke-width:2.2; cursor:move }
-svg .casing.statement { cursor:default; fill-opacity:.5 }
 svg .slotcut { fill:#16161f; stroke:none }
 svg .boardname { font:700 14px ui-monospace,monospace; fill:#f1effb }
 svg .caption { font:700 9px ui-monospace,monospace; letter-spacing:.14em; fill:var(--muted) }

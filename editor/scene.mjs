@@ -16,12 +16,12 @@
 import { SIZES, abstracted, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
 import { routeNets } from './route.mjs';
 
-const LAYER = { zone: 0, route: 1, wire: 2, fault: 2.5, block: 3, port: 4, mark: 5 };
+const LAYER = { floor: -1, zone: 0, route: 1, wire: 2, fault: 2.5, block: 3, port: 4, mark: 5 };
 
 export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const A = analysis;
-  // Locked statement trees are fitted to the theme's staged header, without
-  // moving the saved blocks or enlarging the player's floor.
+  // Fit locked statement trees to the theme's staged header without
+  // moving the saved blocks.
   if (floor.nodes.some((n) => n.kind === 'floor' && n.locked)) {
     floor = { ...floor, nodes: floor.nodes.map((n) => n.locked ? { ...n } : n) };
   }
@@ -219,7 +219,6 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     });
   }
 
-  // Keep the locked statement's machinery from sizing the player's floor.
   // The header is staged by level, highest level first, so what a dock's
   // type depends on enters left of it; within a level docks keep binder
   // order. When all levels fit in one row of the floor's usual width, each
@@ -287,10 +286,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   let playResultX = playWidth / 2;
   const nesting = (id) => { let d = 0; for (let z = parent(id); z != null; z = parent(z)) d++; return d; };
   const containers = floor.nodes.filter((n) => isZone(n) || n.kind === 'match').sort((a, b) => nesting(b.id) - nesting(a.id));
-  function fitContents(z, { w, h }, include = () => true) {
+  function fitContents(z, { w, h }, lockedOnly = false) {
     const bottom = z.kind === 'match' ? M.match.bottom : M.zone.bottom;
     for (const c of floor.nodes) {
-      if (parent(c.id) !== z.id || !include(c)) continue;
+      if (parent(c.id) !== z.id || (lockedOnly && !c.locked)) continue;
       const b = footprint(c);
       // Room below for the outlet and its label.
       w = Math.max(w, b.x + b.w + M.zone.pad - z.x);
@@ -348,7 +347,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   // The imported model has no theme widths or analysis levels. Fit its
   // disjoint locked type trees to the actual side sockets. Reuse space on
   // different levels, or put a tree on a lower row if two would overlap.
-  function fitStatementTypes(n) {
+  function fitStatementTypes(n, edge = 0) {
     const into = new Map(), children = new Map(), occupied = [];
     for (const { from, to } of floor.wires) {
       if (from.port === 'out') (into.get(to.node) ?? into.set(to.node, []).get(to.node)).push(from.node);
@@ -386,7 +385,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const outletX = L ? L.bpX : walled(src) ? bpOutletX(outerOf(rectOf(src)), lane(src.x + src.resultX)) : lane(src.x + (src.resultX ?? src.w / 2));
       const minDX = Math.ceil((n.x + M.zone.pad + pitch - left) / pitch) * pitch;
       // If even the leftmost spot is tight, use spare room in the current
-      // header stage or footer. Never widen the play floor for a type.
+      // header stage or footer.
       const need = Math.ceil((outletX + minDX + 3 * pitch - x) / pitch) * pitch;
       if (need > 0) {
         const next = dock && packedDocks.find((d) => d.level === dock.level && d.x > dock.x);
@@ -400,7 +399,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         else playResultX += shift;
         x += shift;
       }
-      const maxDX = Math.max(minDX, Math.floor((x - 3 * pitch - outletX) / pitch) * pitch);
+      const rightDX = Math.floor((n.x + playWidth - M.zone.pad - right) / pitch) * pitch;
+      const nearDX = Math.max(minDX, Math.floor((x - 3 * pitch - outletX) / pitch) * pitch);
+      let maxDX = nearDX;
+      if (edge && lo <= 1) maxDX = (edge > 0) === (port === 'resultType') ? Math.max(minDX, rightDX) : minDX;
       const gapX = 2 * pitch, gapY = 4 * pitch, height = bottom - top;
       const peers = occupied.filter((b) => lo <= b.hi && b.lo <= hi);
       const firstY = n.y + M.zone.header + 3 * pitch;
@@ -416,6 +418,20 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         }
         if (cy < y || (cy === y && candidate > dx)) { dx = candidate; y = cy; }
       }
+      // Keep the result in reach on the ground floor. If the preferred
+      // position would grow the floor, try other rows and both sides of peers.
+      const lastY = n.y + SIZES.floor.h - M.zone.bottom - M.zone.pad - M.port.h - height;
+      if (y > lastY) {
+        const columns = [dx, minDX, rightDX, ...peers.flatMap((b) => [Math.floor((b.left - gapX - right) / pitch) * pitch,
+          Math.ceil((b.right + gapX - left) / pitch) * pitch])];
+        for (const cx of columns.filter((c) => minDX <= c && c <= rightDX).sort((a, b) => Math.abs(a - maxDX) - Math.abs(b - maxDX))) {
+          const others = peers.filter((b) => left + cx < b.right + gapX && b.left < right + cx + gapX);
+          const rows = [firstY, Math.min(baseY, lastY), ...others.flatMap((b) => [b.bottom + gapY, b.top - gapY - height])];
+          const cy = rows.filter((r) => r >= firstY && r <= lastY && others.every((b) => r >= b.bottom + gapY || r + height + gapY <= b.top))
+            .sort((a, b) => Math.abs(a - baseY) - Math.abs(b - baseY))[0];
+          if (cy !== undefined) { dx = cx; y = cy; break; }
+        }
+      }
       function move(c) {
         c.x += dx;
         c.y += y - top;
@@ -425,39 +441,70 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       occupied.push({ left: left + dx, right: right + dx, top: y, bottom: y + height, lo, hi });
     }
   }
-  if (fixedFloor) fitStatementTypes(fixedFloor);
-  for (const z of containers) {
-    spread(z.id);
-    fitted.set(z.id, fitContents(z, z === fixedFloor ? { w: playWidth, h: SIZES.floor.h } : z));
+  function fit() {
+    for (const z of containers) {
+      spread(z.id);
+      fitted.set(z.id, fitContents(z, z === fixedFloor ? { w: playWidth, h: SIZES.floor.h } : z));
+    }
+    spread(null);
   }
-  spread(null);
+  if (fixedFloor) {
+    const locked = floor.nodes.filter((n) => n.locked);
+    const positions = () => ({ nodes: locked.map(({ x, y }) => ({ x, y })), docks: packedDocks.map(({ x }) => x), result: playResultX });
+    const restore = ({ nodes, docks, result }) => {
+      locked.forEach((n, i) => Object.assign(n, nodes[i]));
+      packedDocks.forEach((d, i) => { d.x = docks[i]; });
+      playResultX = result;
+      for (const map of [layouts, shifts, placed, fitted]) map.clear();
+    };
+    const original = positions();
+    fitStatementTypes(fixedFloor);
+    fit();
+    const bounds = { w: playWidth, h: SIZES.floor.h };
+    const statementHeight = () => fitContents(fixedFloor, bounds, true).h;
+    let height = statementHeight();
+    if (height > bounds.h) {
+      // If the trees crowd each other around the sockets, try putting
+      // input and result types on opposite sides before growing the floor.
+      const width = fitted.get(fixedFloor.id).w;
+      let best = positions();
+      let kept = false;
+      for (const edge of [1, -1]) {
+        restore(original);
+        fitStatementTypes(fixedFloor, edge);
+        fit();
+        const h = statementHeight();
+        kept = h < height && fitted.get(fixedFloor.id).w <= width;
+        if (kept) { height = h; best = positions(); }
+        if (height <= bounds.h) break;
+      }
+      if (!kept) { restore(best); fit(); }
+    }
+  } else fit();
 
-  function frames(n, level, item, upperRect = item.rect, stagesAt = null) {
-    emit(LAYER.zone, level, stagesAt ? { ...item, stages: stagesAt(level) } : item);
-    const top = Math.max(contentMax.get(n.id) ?? level, n.kind === 'floor' ? maxLevel : level);
+  function frames(n, level, item, stagesAt) {
+    const root = n.kind === 'floor';
+    const layer = root ? LAYER.floor : LAYER.zone;
+    emit(layer, level, stagesAt ? { ...item, stages: stagesAt(level) } : item);
+    const top = Math.max(contentMax.get(n.id) ?? level, root ? maxLevel : level);
     for (let l = level + 1; l <= top; l++) {
-      const echo = !(n.kind === 'floor' && l === 1);
-      emit(LAYER.zone, l, { ...item, rect: upperRect, stages: stagesAt?.(l), role: n.kind === 'floor' ? 'statement' : item.role, echo, resizable: false,
-        outer: echo ? null : outerOf(upperRect), title: echo ? '' : `∀ ${floor.name}` });
+      // Only nested zones become echoes above their own level. The floor
+      // has the same frame on every level, including in the expanded view.
+      emit(layer, l, root ? { ...item, stages: stagesAt?.(l), resizable: false }
+        : { ...item, echo: true, resizable: false, outer: null, title: '' });
     }
   }
 
   function zone(n) {
     const level = levelOf(n.id);
-    const upper = rectOf(n);
+    const r = rectOf(n);
     const compact = n === fixedFloor;
     const sockets = A.sockets[n.id] ?? {};
     const docks = compact ? packedDocks : dockLayout(n, level);
-    let r = upper, resultX = n.resultX;
-    let stagesAt = null;
-    if (compact) {
-      const size = fitContents(n, { w: playWidth, h: SIZES.floor.h }, (c) => levelOf(c.id) === level);
-      r = { x: n.x, y: n.y, ...size };
-      resultX = playResultX;
-      stagesAt = (l) => packed.stagesAt(l).map((st) => ({ level: st.level, x0: n.x + st.x0, x1: n.x + st.x1 }));
-    }
+    const resultX = compact ? playResultX : n.resultX;
+    const stagesAt = compact ? (l) => packed.stagesAt(l).map((st) => ({ level: st.level, x0: n.x + st.x0, x1: n.x + st.x1 })) : null;
     const outer = walled(n) ? outerOf(r) : null;
-    boxes.set(n.id, compact && (view.focus > level || view.expanded) ? outerOf(upper) : outer ?? r);
+    boxes.set(n.id, outer ?? r);
     const role = n.kind === 'lambda' && n.blueprint ? 'blueprint' : n.kind;
     // Names from Lean only: λ, blueprint and Π zones are told apart by their walls.
     const title = { floor: floor.name, arm: n.ctor }[n.kind] ?? '';
@@ -499,7 +546,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     }
     if (n.kind !== 'arm') {
       frames(n, level, { type: 'zone', id: n.id, role, rect: r, outer, header: H, bottom: M.zone.bottom, title, gaps,
-        selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: !compact }, upper, stagesAt);
+        selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: !compact }, stagesAt);
     }
     const rx = lane(r.x + resultX);
     const ry = r.y + r.h - M.zone.result;
@@ -512,11 +559,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       // The output's type plugs into the output's left side, wired
       // internally into it. On the type's own level the output's type shows
       // in a slot where the output is, so the type is linked to it there too.
-      const ux = rx, uy = compact ? upper.y + upper.h - M.zone.result : ry;
+      const ux = rx, uy = ry;
       const half = Math.max(resultW, 14) / 2;
       const rec = sockets.resultType;
       const tx = ux - half - 6 - M.port.h / 2;
-      socket(n.id, 'resultType', tx, uy, rec, level, { label: '', w: 18, edge: 'left', origin: { x: tx, y: ry } });
+      socket(n.id, 'resultType', tx, uy, rec, level, { label: '', w: 18, edge: 'left' });
       const tl = rec?.level ?? level + 1;
       emit(LAYER.route, tl, { type: 'internal', points: [{ x: ux - half - 6, y: uy }, { x: ux - half, y: uy }] });
       const typeLabel = sockets.result?.label ?? '';
