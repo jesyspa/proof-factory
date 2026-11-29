@@ -671,6 +671,7 @@ assert.ok(await boardFits(), 'Solving widened the floor for hidden inferred labe
 if (out) await page.screenshot({ path: join(out, 'records-solved.png') });
 
 await page.click('#level-free');
+await page.click('#file-toggle');
 await page.click('#example');
 await page.locator('#board [data-select]').first().waitFor();
 await page.click('[data-palette="built"]');

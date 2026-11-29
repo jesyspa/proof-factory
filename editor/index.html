@@ -15,19 +15,17 @@
 <header class="bar">
   <span class="brand">Proof Factory</span>
   <button id="campaign" title="Choose a campaign level">Campaign</button>
-  <nav id="floors" aria-label="Floors"></nav>
   <span id="level-title" class="level-title" hidden></span>
-  <span id="free-tools" class="tools-group">
-    <button id="new-floor">New floor</button>
-    <button id="delete-floor">Delete floor</button>
-  </span>
   <span class="spacer"></span>
-  <span id="file-tools" class="tools-group">
-    <button id="download">Download</button>
-    <label class="button">Load<input id="load" type="file" accept=".json,application/json" hidden></label>
-    <button id="example">Example</button>
-    <button id="clear">Clear</button>
-  </span>
+  <div id="file-tools">
+    <button id="file-toggle" aria-expanded="false" aria-controls="file-actions">File <span aria-hidden="true">▾</span></button>
+    <div id="file-actions" hidden>
+      <button id="download">Download</button>
+      <button id="load-file">Load</button><input id="load" type="file" accept=".json,application/json" hidden>
+      <button id="example">Example</button>
+      <button id="clear">Clear</button>
+    </div>
+  </div>
   <span id="level-tools" class="tools-group" hidden>
     <button id="level-next" hidden>Next level</button>
     <button id="level-list">Levels</button>
@@ -43,23 +41,27 @@
 <div class="layout">
   <aside id="palette" aria-label="Palette" title="Palette (P)" aria-keyshortcuts="P"></aside>
   <main>
+    <nav id="floors" aria-label="Floors">
+      <div id="floor-tabs"></div>
+      <button id="new-floor" class="square" title="New floor" aria-label="New floor">+</button>
+    </nav>
     <div class="bar tools">
       <span class="levels" role="group" aria-label="Focused level">
-        <button id="level-down" title="Focus one level lower">▼</button>
+        <button id="level-down" class="square" title="Focus one level lower">▼</button>
         <span id="level-name" class="level"></span>
-        <button id="level-up" title="Focus one level higher">▲</button>
+        <button id="level-up" class="square" title="Focus one level higher">▲</button>
         <button id="expand" title="Show every level at once, or contract back to the focused one">All levels</button>
       </span>
       <span class="levels" role="group" aria-label="Zoom">
-        <button id="zoom-out" title="Zoom out">−</button>
+        <button id="zoom-out" class="square" title="Zoom out">−</button>
         <span id="zoom-level" class="zoom"></span>
-        <button id="zoom-in" title="Zoom in: from 125% blocks show their internals">+</button>
-        <button id="fit-floor" title="Fit floor" aria-label="Fit floor">⛶</button>
+        <button id="zoom-in" class="square" title="Zoom in: from 125% blocks show their internals">+</button>
+        <button id="fit-floor" class="square" title="Fit floor" aria-label="Fit floor">⛶</button>
         <button id="open" title="Zoom in on the selected block alone (or double-click it)">Open block</button>
       </span>
       <button id="add-dock" title="Add an input to the selected floor, λ or Π zone">Add input</button>
-      <button id="fit-zone" title="Fit selected zone" aria-label="Fit selected zone">Fit</button>
-      <button id="blueprint" title="Toggle blueprint on the selected block or λ zone. It abstracts every unwired input; click a socket to toggle that input">Blueprint</button>
+      <button id="fit-zone" title="Fit selected zone">Fit zone</button>
+      <button id="blueprint" aria-pressed="false" title="Toggle blueprint on the selected block or λ zone. It abstracts every unwired input; click a socket to toggle that input">Blueprint</button>
       <button id="build" title="Place the selected function-valued outlet back on the floor as a block">Build from outlet</button>
       <button id="delete" title="Delete the selection">Delete</button>
     </div>

@@ -100,7 +100,7 @@ export function drawScene(scene, theme) {
 const shared = {
   machineControls({ id, rect: { x, y, w, h }, controls }) {
     const body = controls.map((c) => c.action
-      ? `<button${attr({ 'data-machine': id, 'data-action': c.action, 'aria-label': c.label, 'aria-pressed': c.pressed, 'aria-disabled': c.disabled ? 'true' : undefined })}>${esc(c.text ?? c.label)}</button>`
+      ? `<button${attr({ class: /^[+−]$/.test(c.text ?? '') ? 'square' : undefined, 'data-machine': id, 'data-action': c.action, title: c.label, 'aria-label': c.label, 'aria-pressed': c.pressed, 'aria-disabled': c.disabled ? 'true' : undefined })}>${esc(c.text ?? c.label)}</button>`
       : `<span class="arity">${esc(c.text)}</span>`).join('');
     return `<foreignObject${attr({ x, y, width: w, height: h })}><div xmlns="http://www.w3.org/1999/xhtml" class="machine-controls">${body}</div></foreignObject>`;
   },
