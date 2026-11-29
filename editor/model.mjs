@@ -112,11 +112,13 @@ export function subtree(floor, id) {
   return ids;
 }
 
-// The innermost zone containing a point.
+// The innermost zone containing a point. A level's statement zones are
+// locked and take no new blocks, so a block placed under one of them stays
+// on the floor.
 export function zoneAt(floor, x, y, exclude = new Set()) {
   let best = null;
   for (const n of floor.nodes) {
-    if (!isZone(n) || exclude.has(n.id)) continue;
+    if (!isZone(n) || n.locked || exclude.has(n.id)) continue;
     if (x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h) {
       if (!best || n.w * n.h < best.w * best.h) best = n;
     }

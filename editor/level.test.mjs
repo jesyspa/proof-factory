@@ -66,3 +66,11 @@ test('the statement of a level cannot be edited', () => {
   model.addWire(floor, dock('hp'), { node: and.id, port: 'arg:3' });
   assert.ok(!chapter.solved(i, analyzeWorkspace(workspace)));
 });
+
+test('a block placed under a statement zone lands on the floor', () => {
+  const chapter = chapters[0];
+  const floor = chapter.workspace(chapter.index.get('both_ways')).floors.at(-1);
+  const pi = floor.nodes.find((n) => n.kind === 'pi');
+  const zone = model.placeNode(floor, { kind: 'lambda' }, pi.x + pi.w / 2, pi.y + pi.h / 2);
+  assert.equal(zone.zone, model.rootOf(floor).id);
+});
