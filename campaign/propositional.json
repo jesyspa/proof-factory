@@ -76,7 +76,7 @@
     {
       "id": "match_nested",
       "title": "Match inside Match",
-      "intro": "An arm is a small floor, so it can hold a Match of its own.",
+      "intro": "An arm is a small workspace, so it can hold a Match of its own.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ (q ∧ r)) : (p ∧ q) ∧ r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -194,7 +194,7 @@
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "Proof by contrapositive proves `p → q` by proving `¬q → ¬p` instead. The Backwards level showed the other direction, which needs no axiom."
+      "outro": "Proof by contrapositive proves `p → q` by proving `¬q → ¬p` instead. The Backwards job showed the other direction, which needs no axiom."
     },
     {
       "id": "de_morgan",

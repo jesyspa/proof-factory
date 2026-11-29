@@ -51,7 +51,7 @@
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
-      "outro": "This is the floor you built for `q ∧ p` from `p ∧ q`, with `Prod.mk` in place of `And.intro`.\n\nA pair of values has the same shape as a proof of an “and”.\n\nLean's library calls this function `Prod.swap`."
+      "outro": "This is the machine you built for `q ∧ p` from `p ∧ q`, with `Prod.mk` in place of `And.intro`.\n\nA pair of values has the same shape as a proof of an “and”.\n\nLean's library calls this function `Prod.swap`."
     },
     {
       "id": "swap_swap",
@@ -71,7 +71,7 @@
       "statement": "(α β γ : Type) (f : α × β → γ) (a : α) (b : β) : γ",
       "allows": { "constants": ["Prod.mk", "swap"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "f (Prod.mk a b)",
-      "outro": "This conversion is called currying, after the logician Haskell Curry.\n\nAny function that takes a pair can be rewritten to take two inputs one after the other; the next level goes back the other way."
+      "outro": "This conversion is called currying, after the logician Haskell Curry.\n\nAny function that takes a pair can be rewritten to take two inputs one after the other; the next job goes back the other way."
     },
     {
       "id": "uncurry",
@@ -116,7 +116,7 @@
     {
       "id": "safe_pred",
       "title": "Nothing below zero",
-      "intro": "Zero has no predecessor, so `pred` from the Naturals chapter had to return 0 for it. Return an `Option Nat` instead: no value at zero, and the predecessor otherwise.",
+      "intro": "Zero has no predecessor, so `pred` from the Naturals shift had to return 0 for it. Return an `Option Nat` instead: no value at zero, and the predecessor otherwise.",
       "kind": "def",
       "statement": "(n : Nat) : Option Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -141,7 +141,7 @@
       "statement": "(α β : Type) (f : α → β) (o : Option α) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match o with\n  | Option.none => Option.none\n  | Option.some a => Option.some (f a)",
-      "outro": "Lean's library calls this `Option.map`.\n\nLists have a `map` too, as the next chapter shows."
+      "outro": "Lean's library calls this `Option.map`.\n\nLists have a `map` too, as the next shift shows."
     },
     {
       "id": "distribute",
@@ -151,7 +151,7 @@
       "statement": "(α β γ : Type) (x : α × (β ⊕ γ)) : α × β ⊕ α × γ",
       "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match x with\n  | Prod.mk a s =>\n    match s with\n    | Sum.inl b => Sum.inl (Prod.mk a b)\n    | Sum.inr c => Sum.inr (Prod.mk a c)",
-      "outro": "Read with `∧` for `×` and `∨` for `⊕`, this floor proves that `p ∧ (q ∨ r)` implies `(p ∧ q) ∨ (p ∧ r)`.\n\nPrograms on these types and proofs in logic are built the same way.\n\nIn the final chapter, lists hold any number of values."
+      "outro": "Read with `∧` for `×` and `∨` for `⊕`, this machine proves that `p ∧ (q ∨ r)` implies `(p ∧ q) ∨ (p ∧ r)`.\n\nPrograms on these types and proofs in logic are built the same way.\n\nNext, lists hold any number of values."
     }
   ]
 }
