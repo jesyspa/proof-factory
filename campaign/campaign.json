@@ -1,4 +1,4 @@
 {
   "title": "First Shifts",
-  "chapters": ["propositional.json", "predicate.json", "naturals.json", "lists.json"]
+  "chapters": ["implication.json", "propositional.json", "predicate.json", "naturals.json", "lists.json"]
 }

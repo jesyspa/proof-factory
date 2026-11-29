@@ -1,25 +1,15 @@
 {
   "id": "Propositional",
   "title": "Propositional logic",
-  "intro": "Propositions are claims, and proofs of them travel through pipes.",
+  "intro": "Lean's library supplies ready-made machines. They make and take apart proofs of “and”, “or” and “not”.",
   "levels": [
-    {
-      "id": "deliver",
-      "title": "Delivery",
-      "intro": "The output asks for `p`, so only an input tagged `p` can supply it. Drag from that input to lay a pipe to the output.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (hp : p) (hq : q) : p",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "hp",
-      "outro": "In Lean, the floor's inputs are parameters like `(hp : p) (hq : q)`, and using one is just writing its name: `hp`."
-    },
     {
       "id": "trivial_truth",
       "title": "Free sample",
-      "intro": "The machines in the palette on the left make proofs. `True.intro` makes a proof of `True` out of nothing. Click a machine, then click the floor to place it.",
+      "intro": "Library machines appear in the palette on the left, and you place them like a λ zone. `True.intro` makes a proof of `True` out of nothing.",
       "kind": "theorem",
       "statement": ": True",
-      "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "True.intro",
       "outro": "Machines in the palette are Lean constants; a machine with no sockets is just its name, `True.intro`."
     },
@@ -29,7 +19,7 @@
       "intro": "`p ∧ q` reads “p and q”. `And.intro` makes a proof of it from a proof of each side.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
-      "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "And.intro hp hq",
       "outro": "In Lean, feeding a machine's sockets is writing the arguments after its name: `And.intro hp hq`."
     },
@@ -39,7 +29,7 @@
       "intro": "A pipe can split: one proof may feed as many sockets as you like.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p ∧ p",
-      "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "And.intro hp hp",
       "outro": "In Lean, splitting a pipe means writing the same name twice: `And.intro hp hp`."
     },
@@ -49,19 +39,9 @@
       "intro": "`And.left` and `And.right` take a proof of `p ∧ q` apart into its two sides.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : p",
-      "allows": { "constants": ["True.intro", "And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "allows": { "constants": ["True.intro", "And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "And.left h",
       "outro": "`And.left h` extracts the left proof from `h`, and `And.right h` extracts the right."
-    },
-    {
-      "id": "swap",
-      "title": "Swap",
-      "intro": "One machine's output can feed another machine's socket.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
-      "allows": { "constants": ["True.intro", "And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "And.intro (And.right h) (And.left h)",
-      "outro": "When one application feeds another, Lean puts the inner ones in parentheses: `And.intro (And.right h) (And.left h)`."
     },
     {
       "id": "either_left",
@@ -69,49 +49,9 @@
       "intro": "`p ∨ q` reads “p or q”, and a proof of one side is enough. `Or.inl` makes it from a proof of the left side, and `Or.inr` from the right.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Or.inl hp",
       "outro": "Once `Or.inl` is connected to `p ∨ q`, the factory works out `q` from the goal, just as Lean infers `q` when you write `Or.inl hp`."
-    },
-    {
-      "id": "modus_ponens",
-      "title": "Build",
-      "intro": "A proof of `p → q` is a function: it turns a proof of `p` into a proof of `q`. To use an input that carries a function, select it, press Build, and click the floor.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "h hp",
-      "outro": "In Lean, applying an input function looks just like applying a constant: `h hp`."
-    },
-    {
-      "id": "swap_named",
-      "title": "λ zone",
-      "intro": "A λ zone is a small floor inside this one. Add input gives it inputs, and values wired into them from outside can be used inside.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
-      "solution": "(fun hp hq => And.intro hq hp) (And.left h) (And.right h)",
-      "outro": "Lean writes a λ zone that gets its inputs on the spot as a `fun` applied to them: `(fun hp hq => And.intro hq hp) (And.left h) (And.right h)`. Next you will leave the inputs open, so the zone itself becomes a function."
-    },
-    {
-      "id": "both_ways",
-      "title": "Blueprint",
-      "intro": "Blueprint turns a λ zone into a function: its inputs stay open, and its outlet carries the whole zone. A function from proofs of `p` to proofs of `q` is exactly a proof of `p → q`.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (hp : p) (hq : q) : (p → q) ∧ (q → p)",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "And.intro (fun _ => hq) (fun _ => hp)",
-      "outro": "A blueprinted λ zone outputs a function, which Lean writes as an inner `fun`: `And.intro (fun _ => hq) (fun _ => hp)`."
-    },
-    {
-      "id": "assume",
-      "title": "If, then",
-      "intro": "Here the output itself is an implication: `p → q → p` reads “if p, then if q, then p”.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) : p → q → p",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "fun hp _ => hp",
-      "outro": "A function delivered to the output is a `fun`, and `_` names an input you do not use: `fun hp _ => hp`."
     },
     {
       "id": "match_and",
