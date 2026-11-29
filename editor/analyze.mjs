@@ -535,6 +535,20 @@ function analyzeFloor(core, floor) {
           const known = whnf(zonk(t));
           return known.tag === 'pi' ? known : whnf(provisional(t));
         };
+        if (readType(f.type).tag !== 'pi' && f.term.tag === 'match') {
+          // With no function type supplied by the destination, a complete
+          // non-indexed Match can still return the same function type in every arm.
+          const source = wiresTo.get(`${node.id}/fn`)?.from.node;
+          const arms = floor.nodes.filter((a) => a.kind === 'arm' && a.match === source);
+          if (!f.term.indices.length && arms.length) {
+            const types = arms.map((a) => zonk(armBody(a).type));
+            const [type] = types;
+            if (whnf(type).tag === 'pi' && types.every((t, j) => determined(t) &&
+              !armFields(arms[j]).fields.some((v) => occurs(v, t)) && convertible(t, type))) {
+              U.unify(f.type, type);
+            }
+          }
+        }
         const total = arity(f.type, readType);
         if (!total || U.isHole(f.term)) return { term: f.term, type: hole() };
         const count = Number.isInteger(node.applyCount) ? Math.max(1, Math.min(node.applyCount, total)) : total;
@@ -730,7 +744,7 @@ function analyzeFloor(core, floor) {
     const f = armFields(armNode);
     const expected = app(motive, ...f.indices, f.ctorTerm);
     armInfo.set(armNode.id, { ...f, expected });
-    return input(armNode.id, 'result', exact(expected)).term;
+    return input(armNode.id, 'result', exact(expected));
   }
 
   function matchValue(m) {
@@ -741,7 +755,7 @@ function analyzeFloor(core, floor) {
     for (const ctor of ctors) {
       if (!arms.some((a) => a.ctor === ctor)) throw new Error(`Missing arm for ${ctor}`);
     }
-    const built = arms.map((a) => ({ ctor: a.ctor, fields: armFields(a).fields, body: armBody(a) }));
+    const built = arms.map((a) => ({ ctor: a.ctor, fields: armFields(a).fields, body: armBody(a).term }));
     return { term: match(scrutinee.term, indices, motive, built), type: app(motive, ...indices, scrutinee.term) };
   }
 
