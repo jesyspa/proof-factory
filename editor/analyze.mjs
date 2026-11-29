@@ -91,7 +91,7 @@ class Abort extends Error {}
 
 class UnwiredScrutinee extends Error {
   constructor(node) {
-    super('Wire the scrutinee: its type gives the arms');
+    super('Wire a proof or value into the Match\'s top socket: its type decides the arms');
     this.node = node;
   }
 }
@@ -699,6 +699,18 @@ function analyzeFloor(core, floor) {
     });
   }
   placeOnLevels(floor, nodes, result, fieldDeps);
+  // Until a Match's output is wired, its arms' result types are unknown and
+  // print as holes applied to the arm's fields. Show a plain `?` instead.
+  const pendingMatches = new Set();
+  for (const id of armInfo.keys()) {
+    const match = nodes.get(id).match;
+    if (!unsolvedMotive(match)) continue;
+    pendingMatches.add(match);
+    const record = result.sockets[id]?.result;
+    if (record && !record.forced) record.label = '?';
+    if (result.outlets[match]?.out) result.outlets[match].out.label = '';
+  }
+  const reported = new Set();
 
   // Start with ordinary wiring (including arguments such as a Build's proof).
   // Leave out implicit plumbing and inputs that another socket or the outlet
@@ -714,6 +726,14 @@ function analyzeFloor(core, floor) {
   for (const { nodeId, port, record, anyType } of steps.find((step) => step.length) ?? []) {
     const node = nodes.get(nodeId);
     const level = record.level ?? 0;
+    if (node.kind === 'arm' && port === 'result' && pendingMatches.has(node.match)) {
+      if (reported.has(node.match)) continue;
+      reported.add(node.match);
+      const text = `Match (${level ? `level ${level}` : 'floor'}): wire its output first; that tells each arm what to deliver`;
+      result.missing.push({ node: node.match, port: 'out', level, text });
+      result.errors.push(text);
+      continue;
+    }
     const where = `${blockName(node, port)} (${level ? `level ${level}` : 'floor'})`;
     const type = anyType ? 'type ' : record.label && record.label !== '?' ? `\`${record.label}\` `
       : port === 'result' && node.kind !== 'floor' ? 'result ' : '';

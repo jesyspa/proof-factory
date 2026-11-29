@@ -56,7 +56,7 @@
     {
       "id": "match_and",
       "title": "One arm, two inputs",
-      "intro": "Match takes a proof apart into what its constructor was given. `And.intro` is the only constructor of `p ∧ q`, so a Match on one has a single arm, with an input for each half.",
+      "intro": "Match takes a proof apart into what its constructor was given. Wire a proof into the Match's top socket. `And.intro` is the only constructor of `p ∧ q`, so a Match on one has a single arm, with an input for each half.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },

@@ -345,7 +345,7 @@ await page.emulateMedia({ colorScheme: 'dark' });
 await startFromMenu(3, 3, 'Looking inside');
 const unwired = await place('match', 300, 290);
 await wire(`${unwired}|out`, await result());
-const scrutineeProblems = page.locator('#problems li', { hasText: 'Wire the scrutinee' });
+const scrutineeProblems = page.locator('#problems li', { hasText: "Match's top socket" });
 assert.equal(await scrutineeProblems.count(), 1, await page.textContent('#problems'));
 if (out) await page.screenshot({ path: join(out, 'unwired-match.png') });
 await place('match', 600, 290);
