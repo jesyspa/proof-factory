@@ -33,7 +33,34 @@ export const implicitArguments = new Map([
   ['Option.none', { arity: 1, skip: 1 }],
   ['Option.some', { arity: 2, skip: 1 }],
 ]);
-const implicit = implicitArguments;
+
+// The implicit arguments of a prelude constant, or of a constructor of a
+// declared inductive: Lean makes its family's parameters implicit, and needs
+// a parameter named when no field mentions it (`Tree.leaf (α := Nat)`).
+export function implicitInfo(core, name) {
+  const known = implicitArguments.get(name);
+  if (known) return known;
+  let entry;
+  try { entry = core.declaration(name); } catch { return undefined; }
+  const { family } = entry;
+  if (entry.kind !== 'constructor' || !family.declared || !family.parameters) return undefined;
+  if (!entry.implicit) {
+    const hints = [];
+    for (let t = family.type; hints.length < family.parameters; t = t.body) hints.push(t.v.hint);
+    const params = [];
+    let t = entry.type;
+    for (; params.length < family.parameters; t = t.body) params.push(t.v);
+    const domains = [];
+    for (; t.tag === 'pi'; t = t.body) domains.push(t.domain);
+    const named = params.flatMap((v, i) => domains.some((d) => occurs(v, d)) ? [] : [[i, hints[i]]]);
+    entry.implicit = { arity: family.parameters + entry.fields, skip: family.parameters, result: family.name,
+      ...(named.length ? { named } : {}) };
+  }
+  return entry.implicit;
+}
+
+// Constants a declared inductive introduces take their arguments as written.
+const declaredExplicitly = (entry) => Boolean(entry.declared || entry.family?.declared);
 
 const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'List', 'And', 'Or', 'Iff', 'True', 'True.intro', 'False',
   'Unit', 'Unit.unit', 'Bool', 'Bool.false', 'Bool.true', 'Prod', 'Sum', 'Option', 'Classical.em']);
@@ -80,6 +107,46 @@ export function printDefinition(core, name, options) {
   return printChecked(core, d, options);
 }
 
+// A declared inductive as a Lean `inductive` command. Its parameters keep
+// their names, which named arguments (`(α := Nat)`) refer to.
+export function printInductive(core, name) {
+  const family = core.declaration(name);
+  if (!family.declared) throw new Error(`Not a declared inductive: ${name}`);
+  const ctors = [...family.constructors.values()];
+  const { render, extend, fresh, typeOf } = printer(core, name, [family.type, ...ctors.map((c) => c.type)]);
+  let scope = new Map();
+  let type = family.type;
+  const params = [];
+  const vars = [];
+  for (let i = 0; i < family.parameters; i++, type = type.body) {
+    const v = ident(type.v.hint);
+    params.push(` (${v} : ${render(type.domain, scope, 2)})`);
+    scope = extend(scope, type.v, v);
+    typeOf.set(type.v, type.domain);
+    vars.push(type.v);
+  }
+  const lines = ctors.map(({ name: ctor, type: signature }) => {
+    const values = new Map();
+    for (const v of vars) {
+      values.set(signature.v, v);
+      signature = signature.body;
+    }
+    // Named fields print as binders, as the declaration wrote them.
+    signature = substitute(signature, values);
+    let inner = scope;
+    const fields = [];
+    for (; signature.tag === 'pi' && signature.v.hint !== 'unused'; signature = signature.body) {
+      const v = fresh(signature.v.hint, inner);
+      fields.push(` (${v} : ${render(signature.domain, inner, 4)})`);
+      typeOf.set(signature.v, signature.domain);
+      inner = extend(inner, signature.v, v);
+    }
+    const short = ctor.slice(name.length + 1);
+    return `  | ${ident(short)}${fields.join('')} : ${render(signature, inner, 4)}`;
+  });
+  return `inductive ${global(name)}${params.join('')} : ${render(type, scope, 2)} where\n${lines.map((l) => `${l}\n`).join('')}`;
+}
+
 export function printDraft(core, draft, options) {
   return printChecked(core, core.checkDraft(draft), options);
 }
@@ -88,10 +155,46 @@ export function printDraft(core, draft, options) {
 // rest stay a `fun` and the type keeps its arrows and ∀s as written.
 function printChecked(core, d, { keepParameterNames = false, arity = Infinity } = {}) {
   const { name } = d;
+  const { fresh, extend, typeOf, printed, chain, render } = printer(core, name, [d.type, d.body]);
+  const keyword = d.theorem ? 'theorem' : 'def';
+  let { body, type } = d;
+  let scope = new Map();
+  const parameters = [];
+  const binders = [];
+  while (body.tag === 'lam' && binders.length < arity) {
+    type = core.whnf(type);
+    const v = fresh(body.v.hint, scope);
+    const [binder, hint, outer, domain] = [body.v, body.v.hint, scope, render(type.domain, scope, 2)];
+    parameters.push(() => ` (${keepParameterNames || printed.has(binder) ? v : fresh(hint, outer, false)} : ${domain})`);
+    if (binders.length === d.decreasing) chain.add(body.v);
+    binders.push({ v: body.v, domain: type.domain });
+    typeOf.set(body.v, type.domain);
+    scope = extend(scope, body.v, v);
+    type = instantiate(type, body.v);
+    body = body.body;
+  }
+  // Lean tries structural recursion first, but caps its candidate search at
+  // ten per inductive group. Pin the checked argument if that search may be cut off.
+  let termination = '';
+  if (binders.length > 10 && d.decreasing !== undefined) {
+    const { v, domain } = binders[d.decreasing];
+    const isNat = core.whnf(domain).name === 'Nat';
+    const candidates = binders.filter((binder, i) => (!isNat || core.whnf(binder.domain).name === 'Nat') &&
+      anyTerm(body, (t) => t.tag === 'self' && t.args[i] !== binder.v));
+    if (candidates.length > 10) termination = `\ntermination_by structural ${render(v, scope)}`;
+  }
+  const [typeText, bodyText] = [render(type, scope, 2), render(body, scope, 2, 0, type)];
+  return `${keyword} ${global(name)}${parameters.map((p) => p()).join('')} : ${typeText} :=\n  ${bodyText}${termination}\n`;
+}
+
+// The rendering state for one declaration: `name` is what Self prints as,
+// and `terms` are scanned for names a binder must not shadow.
+function printer(core, name, terms) {
+  const implicit = { get: (n) => implicitInfo(core, n), has: (n) => Boolean(implicitInfo(core, n)) };
   const ownName = name.split('.').at(-1);
   const reserved = new Set([ownName, 'id']);
   const reserve = (n) => reserved.add(n.split('.')[0]);
-  for (const term of [d.type, d.body]) anyTerm(term, (t) => {
+  for (const term of terms) anyTerm(term, (t) => {
     if (t.tag === 'const') {
       reserve(t.name);
       // Lean warns about a local named like a constructor of its type.
@@ -182,7 +285,8 @@ function printChecked(core, d, { keepParameterNames = false, arity = Infinity } 
         if (info.named && !(expected && spine(core.whnf(expected))[0].name === info.result)) {
           prefix = info.named.map(([i, n]) => `(${n} := ${show(localEta(args[i]) ?? args[i])})`);
         }
-      } else if (info || (!explicit.has(head.name) && core.declaration(head.name).kind !== 'definition' &&
+      } else if (info || (!explicit.has(head.name) && !declaredExplicitly(core.declaration(head.name)) &&
+        core.declaration(head.name).kind !== 'definition' &&
         core.whnf(core.declaration(head.name).type).tag === 'pi')) {
         fn = `@${fn}`;
       }
@@ -375,33 +479,5 @@ function printChecked(core, d, { keepParameterNames = false, arity = Infinity } 
     }
   }
 
-  const keyword = d.theorem ? 'theorem' : 'def';
-  let { body, type } = d;
-  let scope = new Map();
-  const parameters = [];
-  const binders = [];
-  while (body.tag === 'lam' && binders.length < arity) {
-    type = core.whnf(type);
-    const v = fresh(body.v.hint, scope);
-    const [binder, hint, outer, domain] = [body.v, body.v.hint, scope, render(type.domain, scope, 2)];
-    parameters.push(() => ` (${keepParameterNames || printed.has(binder) ? v : fresh(hint, outer, false)} : ${domain})`);
-    if (binders.length === d.decreasing) chain.add(body.v);
-    binders.push({ v: body.v, domain: type.domain });
-    typeOf.set(body.v, type.domain);
-    scope = extend(scope, body.v, v);
-    type = instantiate(type, body.v);
-    body = body.body;
-  }
-  // Lean tries structural recursion first, but caps its candidate search at
-  // ten per inductive group. Pin the checked argument if that search may be cut off.
-  let termination = '';
-  if (binders.length > 10 && d.decreasing !== undefined) {
-    const { v, domain } = binders[d.decreasing];
-    const isNat = core.whnf(domain).name === 'Nat';
-    const candidates = binders.filter((binder, i) => (!isNat || core.whnf(binder.domain).name === 'Nat') &&
-      anyTerm(body, (t) => t.tag === 'self' && t.args[i] !== binder.v));
-    if (candidates.length > 10) termination = `\ntermination_by structural ${render(v, scope)}`;
-  }
-  const [typeText, bodyText] = [render(type, scope, 2), render(body, scope, 2, 0, type)];
-  return `${keyword} ${global(name)}${parameters.map((p) => p()).join('')} : ${typeText} :=\n  ${bodyText}${termination}\n`;
+  return { fresh, extend, typeOf, printed, chain, render };
 }

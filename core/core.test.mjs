@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CheckError } from './checker.mjs';
-import { printDefinition } from './lean.mjs';
+import { printDefinition, printInductive } from './lean.mjs';
 import { leanCore } from './prelude.mjs';
 import { leanAccepts } from './run-lean.mjs';
 import { Prop, Type, Type1, app, arm, constant, lam, match, pi, self, variable } from './terms.mjs';
@@ -426,4 +426,43 @@ test('prints programs on Unit, Bool, Prod, Sum and Option, and classical proofs,
   assert.match(source, /: β × α :=/);
   assert.match(source, /: β ⊕ α :=/);
   leanAccepts(source);
+});
+
+test('declares new inductives, with Lean\'s elimination rule and strict positivity, and prints them as Lean accepts', () => {
+  const core = leanCore();
+  const declare = (name, type, parameters, ctors) => core.addInductive({ name, type, parameters, declared: true,
+    constructors: Object.entries(ctors).map(([ctor, signature]) => ({ name: `${name}.${ctor}`, type: signature })) });
+  const all = (hint, domain, body) => {
+    const v = variable(hint);
+    return pi(v, domain, body(v));
+  };
+  // Le n m: n is a parameter, m an index.
+  const le = (n, m) => C('Le', n, m);
+  declare('Le', all('n', nat, () => arrow(nat, Prop)), 1, {
+    refl: all('n', nat, (n) => le(n, n)),
+    step: all('n', nat, (n) => all('m', nat, (m) => all('h', le(n, m), () => le(n, succ(m))))),
+  });
+  const tree = (A) => C('Tree', A);
+  declare('Tree', all('α', Type, () => Type), 1, {
+    leaf: all('α', Type, (A) => tree(A)),
+    node: all('α', Type, (A) => all('left', tree(A), () => all('value', A, () => all('right', tree(A), () => tree(A))))),
+  });
+  declare('Wrap', all('p', Prop, () => Prop), 1, { mk: all('p', Prop, (p) => all('h', p, () => C('Wrap', p))) });
+  assert.deepEqual(['Le', 'Tree', 'Wrap'].map((n) => core.declaration(n).elimination), ['prop', 'any', 'any']);
+
+  assert.throws(() => declare('Bad', Type, 0, { mk: all('f', arrow(C('Bad'), nat), () => C('Bad')) }), /left of an arrow/);
+  assert.throws(() => declare('Bad', all('α', Type, () => Type), 1, { mk: all('α', Type, () => C('Bad', nat)) }), /own parameters/);
+  assert.throws(() => declare('Bad', Type, 0, { mk: all('t', Type, () => C('Bad')) }), /too large/);
+  assert.throws(() => declare('Bad', Type, 0, { mk: all('xs', C('List', C('Bad')), () => C('Bad')) }), /only appear as a field/);
+  assert.throws(() => core.declaration('Bad'), /Unknown constant/);
+
+  // le_succ (n) : Le n (succ n) := Le.step n n (Le.refl n), and a leaf at Nat.
+  const n = variable('n');
+  core.addDefinition(definition('le_succ', [[n, nat]], le(n, succ(n)), C('Le.step', n, n, C('Le.refl', n))));
+  core.addDefinition(definition('empty', [], eq(tree(nat), C('Tree.leaf', nat), C('Tree.leaf', nat)), refl(tree(nat), C('Tree.leaf', nat))));
+  const source = [...['Le', 'Tree', 'Wrap'].map((name) => printInductive(core, name)),
+    ...['le_succ', 'empty'].map((name) => printDefinition(core, name))].join('\n');
+  assert.match(source, /\| node \(left : Tree α\) \(value : α\) \(right : Tree α\) : Tree α/);
+  assert.match(source, /Tree\.leaf \(α := Nat\)/);
+  leanAccepts(`namespace Declared\n\n${source}\nend Declared\n`, { warnings: true });
 });

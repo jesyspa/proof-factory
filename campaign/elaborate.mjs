@@ -2,8 +2,8 @@
 // infers what the text leaves out: implicit arguments, binder types without
 // annotation, match motives and indices. Those become holes, `{ tag: 'hole' }`,
 // which the editor fills in the same way as an unwired forced input.
-import { implicitArguments } from '../core/lean.mjs';
-import { Prop, Type, app, arm, constant, lam, match, pi, self, variable } from '../core/terms.mjs';
+import { implicitInfo } from '../core/lean.mjs';
+import { Prop, Type, anyTerm, app, arm, constant, lam, match, pi, self, variable } from '../core/terms.mjs';
 import { parseSolution, parseStatement } from './solution.mjs';
 
 export const hole = () => ({ tag: 'hole' });
@@ -17,7 +17,7 @@ function preludeSignature(core) {
     try { type = core.declaration(name).type; } catch { return undefined; }
     const hints = [];
     for (; type.tag === 'pi'; type = type.body) hints.push(type.v.hint);
-    return { hints, skip: implicitArguments.get(name)?.skip ?? 0 };
+    return { hints, skip: implicitInfo(core, name)?.skip ?? 0 };
   };
 }
 
@@ -128,9 +128,60 @@ function elaborateLevel(level, { signature, ctorFields, ctorFamily }) {
   return { name: level.id, docks, resultType, body: term(parseSolution(level.solution), scope) };
 }
 
+// Declares a chapter's inductive types in the core, in order. Each is
+// { name, signature, constructors }: `signature` is the Lean text after the
+// type's name, as in `inductive Tree (α : Type) : Type`, its binders being
+// the parameters. `constructors` maps each constructor's short name to the
+// text after it, as in `| node (l : Tree α) (x : α) (r : Tree α) : Tree α`.
+// The text must state every type: Lean would infer what a hole stands for.
+export function declareTypes(core, types = []) {
+  for (const { name, signature, constructors } of types) {
+    const prelude = preludeSignature(core);
+    const binderTypes = (parsed, scope, into) => parsed.binders.map(({ name: hint, type }) => {
+      const domain = elaborateClosed(type, scope);
+      const v = variable(hint);
+      scope.set(hint, v);
+      into.push([v, domain]);
+      return v;
+    });
+    const family = parseStatement(signature);
+    const term = elaborator({
+      signature: (n) => (n === name ? { hints: family.parameters, skip: 0 } : prelude(n)),
+      ctorFields: (n) => core.declaration(n).fields,
+      ctorFamily: (n) => core.declaration(n).family,
+    });
+    const elaborateClosed = (ast, scope) => {
+      const t = term(ast, scope);
+      if (anyTerm(t, isHole)) throw new Error(`${name}: state every type in its declaration`);
+      return t;
+    };
+    const close = (binders, body) => binders.reduceRight((b, [v, domain]) => pi(v, domain, b), body);
+    // Each signature gets its own parameter variables.
+    const withParameters = (build) => {
+      const scope = new Map();
+      const binders = [];
+      binderTypes(family, scope, binders);
+      return close(binders, build(scope, binders));
+    };
+    const type = withParameters((scope) => elaborateClosed(family.type, scope));
+    const ctors = Object.entries(constructors).map(([short, text]) => ({
+      name: `${name}.${short}`,
+      type: withParameters((scope) => {
+        const parsed = parseStatement(text);
+        const fields = [];
+        binderTypes(parsed, scope, fields);
+        return close(fields, elaborateClosed(parsed.type, scope));
+      }),
+    }));
+    core.addInductive({ name, type, parameters: family.parameters.length, constructors: ctors, declared: true });
+  }
+}
+
 // Elaborates every level of a chapter in order; later levels see earlier
 // ones as constants whose arguments are all explicit.
+// The chapter's own types are declared in the core first.
 export function elaborateChapter(chapter, core) {
+  declareTypes(core, chapter.types);
   const prelude = preludeSignature(core);
   const earlier = new Map();
   const signature = (name) => earlier.get(name) ?? prelude(name);

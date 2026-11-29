@@ -97,7 +97,8 @@ export class Chapter {
     const { noInfer } = this.chapter.levels[i];
     if (noInfer) own.noInfer = noInfer;
     else delete own.noInfer;
-    return { version: VERSION, floors: [...earlier, own] };
+    const { types } = this.chapter;
+    return { version: VERSION, ...(types ? { types } : {}), floors: [...earlier, own] };
   }
 
   // The level's type, as the checker sees the reference solution.

@@ -1,4 +1,4 @@
-import { app, constant, instantiate, pi, resolveSelf, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, constant, instantiate, pi, resolveSelf, spine, substitute, variable } from './terms.mjs';
 
 export class CheckError extends Error {
   name = 'CheckError';
@@ -32,14 +32,17 @@ export class Core {
     this.#declarations.set(entry.name, entry);
   }
 
-  // These signatures describe existing Lean inductives; the kernel does not
-  // introduce new inductives or check positivity/universe-polymorphic schemas.
-  addInductive({ name, type, parameters, elimination = 'any', constructors }) {
+  // Without `declared`, these signatures describe existing Lean inductives
+  // and are trusted. A declared inductive is a new Lean declaration: its
+  // constructors must return the family at its own parameters, mention it
+  // only strictly positively, and take fields that fit its sort. Its
+  // elimination then follows Lean's rule unless given.
+  addInductive({ name, type, parameters, elimination, constructors, declared = false }) {
     this.#sort(this.infer(type));
     const arity = this.#arity(type);
     requireTerm(Number.isInteger(parameters) && parameters >= 0 && parameters <= arity, `Invalid parameters of ${name}`);
-    requireTerm(elimination === 'prop' || elimination === 'any', `Invalid elimination of ${name}`);
-    const family = { kind: 'inductive', name, type, parameters, arity, elimination, constructors: new Map() };
+    requireTerm(elimination === undefined || elimination === 'prop' || elimination === 'any', `Invalid elimination of ${name}`);
+    const family = { kind: 'inductive', name, type, parameters, arity, elimination: elimination ?? 'any', constructors: new Map(), declared };
     this.#insert(family);
     try {
       for (const { name: ctor, type: signature } of constructors) {
@@ -50,11 +53,69 @@ export class Core {
         this.#insert(entry);
         family.constructors.set(ctor, entry);
       }
+      if (declared) {
+        const subsingleton = [...family.constructors.values()].map((entry) => this.#checkConstructor(family, entry));
+        const large = this.#resultSort(type) > 0 || (subsingleton.length <= 1 && subsingleton.every(Boolean));
+        family.elimination = elimination ?? (large ? 'any' : 'prop');
+      }
     } catch (error) {
       for (const ctor of family.constructors.keys()) this.#declarations.delete(ctor);
       this.#declarations.delete(name);
       throw error;
     }
+  }
+
+  // Checks a declared constructor's signature. Returns whether it would let
+  // a Prop family eliminate into any sort: every field is a proof or appears
+  // among the result's indices.
+  #checkConstructor(family, { name, type }) {
+    const mentions = (t) => anyTerm(t, (x) => x.tag === 'const' && x.name === family.name);
+    let scope = new Map();
+    let expected = family.type;
+    let signature = type;
+    const params = [];
+    for (let i = 0; i < family.parameters; i++) {
+      const [want, have] = [this.whnf(expected), this.whnf(signature)];
+      this.#expect(have.domain, want.domain, `Parameter ${i + 1} of ${name}`, scope);
+      const v = variable(have.v.hint);
+      scope = bind(scope, v, have.domain);
+      params.push(v);
+      expected = instantiate(want, v);
+      signature = instantiate(have, v);
+    }
+    const sort = this.#resultSort(expected, scope);
+    const ownIndices = (args) => args.slice(0, family.parameters).every((a, i) => a === params[i]) &&
+      !args.slice(family.parameters).some(mentions);
+    // The family at its own parameters, possibly under binders that do not mention it.
+    const recursive = (t, s) => {
+      t = this.whnf(t);
+      if (t.tag === 'pi') {
+        requireTerm(!mentions(t.domain), `${name}: ${family.name} must not appear left of an arrow in a field`);
+        const v = variable(t.v.hint);
+        return recursive(instantiate(t, v), bind(s, v, t.domain));
+      }
+      const [head, args] = spine(t);
+      if (head.tag === 'const' && head.name === family.name) {
+        requireTerm(args.length === family.arity && ownIndices(args), `${name}: a field must use ${family.name} at its own parameters`);
+      } else {
+        requireTerm(!mentions(t), `${name}: ${family.name} may only appear as a field's type`);
+      }
+    };
+    const fields = [];
+    for (let t = this.whnf(signature); t.tag === 'pi'; t = this.whnf(signature)) {
+      recursive(t.domain, scope);
+      const fieldSort = this.#sort(this.infer(t.domain, scope));
+      requireTerm(sort === 0 || fieldSort <= sort, `${name}: a field is too large for ${family.name}`);
+      const v = variable(t.v.hint);
+      scope = bind(scope, v, t.domain);
+      fields.push({ v, proof: fieldSort === 0 });
+      signature = instantiate(t, v);
+    }
+    const [head, args] = spine(this.whnf(signature));
+    requireTerm(head.tag === 'const' && head.name === family.name && args.length === family.arity && ownIndices(args),
+      `${name} must return ${family.name} at its own parameters`);
+    const indices = args.slice(family.parameters);
+    return fields.every(({ v, proof }) => proof || indices.includes(v));
   }
 
   // An axiom is a trusted constant with no value, like Lean's Classical.em.
@@ -187,6 +248,17 @@ export class Core {
         });
       default: return false;
     }
+  }
+
+  // The sort at the end of a Π telescope.
+  #resultSort(type, scope = new Map()) {
+    let t = this.whnf(type);
+    while (t.tag === 'pi') {
+      const v = variable(t.v.hint);
+      scope = bind(scope, v, t.domain);
+      t = this.whnf(instantiate(t, v));
+    }
+    return this.#sort(t);
   }
 
   #arity(term) {
