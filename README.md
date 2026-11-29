@@ -35,9 +35,9 @@ HOST=127.0.0.1 PORT=8000 ORIGIN=https://playtest.example.org \
   DATA_DIR="$HOME/.proof-factory-playtest" node playtest-server.mjs
 ```
 
-Set `ORIGIN` to the public HTTPS origin and point a reverse proxy at the Node server. Allow request bodies up to 4 MiB and send playtesters to `/editor/`. For local testing, omit `ORIGIN` and open `http://localhost:8000/editor/`; tab capture requires HTTPS or localhost. The feedback button needs a browser that supports tab sharing: select the Proof Factory tab, annotate the screenshot, and review it before sending.
+Set `ORIGIN` to the public HTTPS origin and point a reverse proxy at the Node server. Allow request bodies up to 4 MiB and send playtesters to `/editor/`. For local testing, omit `ORIGIN` and open `http://localhost:8000/editor/`; tab capture requires HTTPS or localhost. Where supported, select the Proof Factory tab to capture it. If tab sharing is unavailable or declined, feedback uses an image of the board instead. Review and annotate the image before sending, or send text only if no image could be captured.
 
-Let playtesters know that the server logs campaign solves (floor, elapsed time and edits since opening the level), debounced floor diagnostics and JavaScript errors, linked by a random ID stored in the browser. Feedback includes the screenshot and current floor; contact is optional. Events go to `DATA_DIR/events.jsonl`, with submitted screenshots saved alongside as PNG files. Keep this directory private and decide when to delete the files. The app does not log IP addresses; review your proxy's access logs separately. Plain static hosting shows no feedback button and sends no playtest data.
+Let playtesters know that the server logs campaign solves (floor, elapsed time and edits since opening the level), debounced floor diagnostics and JavaScript errors, linked by a random ID stored in the browser. Feedback includes the current floor and any captured image; contact is optional. Events go to `DATA_DIR/events.jsonl`, with submitted screenshots saved alongside as PNG files. Keep this directory private and decide when to delete the files. The app does not log IP addresses; review your proxy's access logs separately. Plain static hosting shows no feedback button and sends no playtest data.
 
 ## Tests
 

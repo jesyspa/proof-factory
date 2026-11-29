@@ -107,6 +107,53 @@ try {
   const saved = records.at(-1);
   assert.equal(saved.text, 'This wire was easy to find.');
   assert.deepEqual(await readFile(join(dataDir, saved.screenshotFile)), Buffer.from(annotated.split(',')[1], 'base64'));
+  // A refused tab share falls back to the editor board, with active theme styles.
+  await page.selectOption('#theme', 'pixel');
+  await page.evaluate(() => {
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      throw new DOMException('Refused', 'NotAllowedError');
+    };
+  });
+  await page.locator('#feedback-open').click();
+  await canvas.waitFor();
+  assert.equal(await page.locator('#feedback-status').textContent(), 'Board screenshot');
+  const boardPreview = await canvas.evaluate((el) => {
+    const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+    // The Pixel theme's floor fill comes from a CSS rule, not an SVG attribute.
+    let floorPixels = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] === 22 && pixels[i + 1] === 25 && pixels[i + 2] === 37 && pixels[i + 3] === 255) floorPixels++;
+    }
+    return { floorPixels, png: el.toDataURL() };
+  });
+  assert.ok(boardPreview.floorPixels > 100, 'The fallback image includes the active theme’s floor');
+  await page.locator('#feedback-text').fill('Feedback with board image');
+  const boardFeedback = posted('feedback');
+  await page.locator('#feedback-send').click();
+  assert.equal((await report(await boardFeedback)).screenshot, boardPreview.png);
+  await page.locator('#feedback-dialog').waitFor({ state: 'hidden' });
+
+  // A browser that cannot share tabs gets no display picker. Simulate the board
+  // also being unavailable and confirm that text-only feedback reaches disk.
+  await page.evaluate(() => {
+    navigator.mediaDevices.setCaptureHandleConfig = undefined;
+    window.capturePrompted = false;
+    navigator.mediaDevices.getDisplayMedia = () => { window.capturePrompted = true; };
+    document.querySelector('#board > svg').removeAttribute('width');
+  });
+  await page.locator('#feedback-open').click();
+  assert.equal(await page.locator('#feedback-status').textContent(), 'Screenshot unavailable');
+  assert.ok(await canvas.isHidden());
+  assert.equal(await page.evaluate(() => window.capturePrompted), false);
+  await page.locator('#feedback-text').fill('Feedback without an image');
+  const textFeedback = posted('feedback');
+  await page.locator('#feedback-send').click();
+  assert.equal((await report(await textFeedback)).screenshot, undefined);
+  await page.locator('#feedback-dialog').waitFor({ state: 'hidden' });
+  const last = JSON.parse((await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').at(-1));
+  assert.equal(last.text, 'Feedback without an image');
+  assert.equal(last.screenshotFile, undefined);
+
   await page.reload();
   await page.locator('#feedback-open').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('proof-factory-playtest-id')), solution.browserId);
@@ -126,4 +173,4 @@ try {
 } finally {
   await staticEditor.close();
 }
-console.log('Playtest capture, persistence, telemetry, and static mode passed');
+console.log('Playtest tab and board capture, text-only feedback, telemetry, and static mode passed');
