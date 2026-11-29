@@ -3,26 +3,18 @@ import { constants, lstatSync, mkdirSync } from 'node:fs';
 import { open, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer } from 'node:http';
-import { extname, join, resolve } from 'node:path';
+import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const defaultDataDir = join(homedir(), '.proof-factory-playtest');
-const staticFiles = new Set([
-  '/editor/index.html', '/editor/editor.css', '/editor/app.mjs', '/editor/playtest.mjs',
-  '/editor/playtest-feedback.mjs', '/editor/playtest-feedback.css',
-  '/editor/analyze.mjs', '/editor/import.mjs', '/editor/level.mjs', '/editor/model.mjs',
-  '/editor/scene.mjs', '/editor/route.mjs', '/editor/examples/induction.json',
-  '/editor/themes/index.mjs', '/editor/themes/svg.mjs', '/editor/themes/pixelfont.mjs',
-  '/editor/themes/workshop.mjs', '/editor/themes/workshop.css',
-  '/editor/themes/copper.mjs', '/editor/themes/copper.css',
-  '/editor/themes/pixel.mjs', '/editor/themes/pixel.css',
-  '/core/checker.mjs', '/core/lean.mjs', '/core/notation.mjs', '/core/prelude.mjs',
-  '/core/terms.mjs', '/core/unify.mjs',
-  '/campaign/elaborate.mjs', '/campaign/solution.mjs', '/campaign/campaign.json',
-  '/campaign/propositional.json', '/campaign/predicate.json', '/campaign/naturals.json',
-  '/campaign/lists.json',
-]);
+// Browsers get the editor, core and campaign, but not the Node-only tests and scripts.
+const servedDirs = ['editor', 'core', 'campaign'];
+const nodeOnly = /\.test\.mjs$|\/e2e\/|\/fuzz\.mjs$|\/run-lean\.mjs$/;
+function servable(asset) {
+  const rel = relative(root, join(root, asset));
+  return servedDirs.includes(rel.split(sep)[0]) && Object.hasOwn(media, extname(rel)) && !nodeOnly.test(`/${rel}`);
+}
 const media = {
   '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.json': 'application/json',
 };
@@ -198,7 +190,7 @@ export function createPlaytestServer({ dataDir = defaultDataDir, origin } = {}) 
         return res.end();
       }
       const asset = path === '/editor/' ? '/editor/index.html' : path;
-      if (!staticFiles.has(asset)) throw new RequestError(404, 'Not found');
+      if (!servable(asset)) throw new RequestError(404, 'Not found');
       const file = join(root, asset);
       if (await realpath(file) !== file) throw new RequestError(404, 'Not found');
       let data = await readFile(file);
