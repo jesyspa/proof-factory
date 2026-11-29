@@ -229,11 +229,15 @@ await page.click('#clear');
     ...await center(`[data-out="${step}|out"]`),
   ].map((v) => Math.round(v * 100));
   const beforeWire = await stepGeometry();
+  const stepAt = await state((id) => { const n = window.provingWithPipes.workspace.floors.flatMap((f) => f.nodes).find((m) => m.id === id); return [n.x, n.y]; }, step);
   assert.equal(await state((id) => window.provingWithPipes.view.open.has(id), step), true);
   await shoot('auto-detail-before');
   await wire(`${self}|out`, `${step}|arg:0`);
   assert.equal(await state((id) => window.provingWithPipes.view.open.has(id), step), false);
-  assert.deepEqual(await stepGeometry(), beforeWire, 'auto-detail moved the block or a port');
+  // Once wired, the block closes to a small block at the same top left.
+  const afterWire = await stepGeometry();
+  assert.ok(afterWire[3] < beforeWire[3], 'auto-detail did not close to a small block');
+  assert.deepEqual(await state((id) => { const n = window.provingWithPipes.workspace.floors.flatMap((f) => f.nodes).find((m) => m.id === id); return [n.x, n.y]; }, step), stepAt, 'closing auto-detail moved the block');
   await shoot('auto-detail-after');
   await wire(`${step}|out`, `${succ.id}|result`);
   await wire(`${match}|out`, `${F}|result`);

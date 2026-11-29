@@ -4,7 +4,7 @@
 // wide gold for proofs, thin mint for data, dashed violet for types. Socket
 // types are printed inside the package next to their pin; an outlet's type
 // is printed beside its trace. See svg.mjs for what a theme is.
-import { attr, chevrons, cls, corners, dragLine, esc, poly, rect, stageLink, stagesOf, text, title, wireFault } from './svg.mjs';
+import { attr, chevrons, cls, corners, dragLine, esc, flowPath, poly, rect, stageLink, stagesOf, text, title, wireFault } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 10) => String(s).length * size * 0.6,
@@ -19,6 +19,8 @@ export const metrics = {
   levels: { dx: 40, dy: -40 },
   lane: 12,
   detailScale: 1.25,
+  // Below `below` on screen a block is small: h tall, at least w wide.
+  small: { below: 1.15, w: 48, h: 24, labelSize: 11, nub: 10, gap: 2, hang: 4 },
   scales: [0.6, 0.8, 1, 1.25, 1.5],
 };
 
@@ -65,13 +67,13 @@ function pin(it, dataKey) {
 function packageShape(r, role) {
   const { x, y, w, h } = r;
   if (role === 'ctor') {
-    const c = 10;
+    const c = Math.min(10, h / 3);
     return `M${x + c} ${y} H${x + w - c} L${x + w} ${y + c} V${y + h - c} L${x + w - c} ${y + h} H${x + c} L${x} ${y + h - c} V${y + c} Z`;
   }
-  if (role === 'build') return `M${x} ${y} H${x + w - 14} L${x + w} ${y + h / 2} L${x + w - 14} ${y + h} H${x} Z`;
+  if (role === 'build') { const t = Math.min(14, h / 2); return `M${x} ${y} H${x + w - t} L${x + w} ${y + h / 2} L${x + w - t} ${y + h} H${x} Z`; }
   // An IC with its orientation notch on the left.
-  const m = y + h / 2;
-  return `M${x} ${y} H${x + w} V${y + h} H${x} V${m + 6} A6 6 0 0 0 ${x} ${m - 6} Z`;
+  const m = y + h / 2, n = Math.min(6, h / 4);
+  return `M${x} ${y} H${x + w} V${y + h} H${x} V${m + n} A${n} ${n} 0 0 0 ${x} ${m - n} Z`;
 }
 
 const drawers = {
@@ -115,14 +117,15 @@ const drawers = {
         `<path class="bpedge" d="${top} M${b.x} ${b.y} V${b.y + b.h} H${b.x + b.w} V${b.y}"/>`;
     }
     s += `<path class="${cls('package', role)}" d="${packageShape(r, role)}"${attr({ 'data-select': it.id, 'data-move': it.id })}/>`;
+    if (it.small) s += `<path class="flow" d="${flowPath(it.flow)}"/>`;
     // Self is a miniature of the board it belongs to, rails and all.
-    if (role === 'self') {
+    if (role === 'self' && !it.small) {
       const m = { x: r.x + 10, y: r.y + 10, w: r.w - 20, h: r.h - 20 };
       s += rect(m, { class: 'miniboard', rx: 2 }) + rect({ ...m, h: 10 }, { class: 'minirail', rx: 2 }) +
         rect({ ...m, y: m.y + m.h - 8, h: 8 }, { class: 'minirail', rx: 2 });
     }
     const lx = it.labelX ?? r.x + r.w / 2, ly = it.labelY ?? r.y + r.h / 2 + 5;
-    if (it.label) s += text(lx, ly, it.label, { 'text-anchor': 'middle', class: cls('partname', role) });
+    if (it.label) s += text(lx, ly, it.label, { 'text-anchor': 'middle', class: cls('partname', role, it.small && 'small') });
     return `<g${attr({ class: it.selected && 'selected', 'data-node': it.id })}>${s}</g>`;
   },
   dock(it) {

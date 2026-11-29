@@ -1,7 +1,7 @@
 // Workshop, the default theme: a dark green factory floor. Constants are
 // riveted plates, constructors capsules, Build a hatched frame; belts carry
 // data, pipes proofs, dashed lines types. See svg.mjs for what a theme is.
-import { attr, chevrons, cls, corners, dragLine, emptyMessage, esc, poly, rect, stageLink, stagesOf, text, title, wireFault } from './svg.mjs';
+import { attr, chevrons, cls, corners, dragLine, emptyMessage, esc, flowPath, poly, rect, stageLink, stagesOf, text, title, wireFault } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 11) => String(s).length * size * 0.62,
@@ -24,6 +24,8 @@ export const metrics = {
   // The distance between wire lanes; ports sit on this grid.
   lane: 12,
   detailScale: 1.25,
+  // Below `below` on screen a block is small: h tall, at least w wide.
+  small: { below: 1.15, w: 48, h: 22, labelSize: 11, nub: 10, gap: 2, hang: 4 },
   scales: [0.6, 0.8, 1, 1.25, 1.5],
 };
 
@@ -90,19 +92,20 @@ const drawers = {
     }
     const shape = role === 'ctor' ? { rx: Math.min(r.h / 2, 19) } : role === 'build' ? { rx: 10 } : { rx: 3 };
     s += rect(r, { class: cls('plate', role), 'data-select': it.id, 'data-move': it.id, ...shape });
-    if (role === 'const' || role === 'type') {
+    if (it.small) s += `<path class="flow" d="${flowPath(it.flow)}"/>`;
+    else if (role === 'const' || role === 'type') {
       s += rect({ x: r.x + 5, y: r.y + 5, w: r.w - 10, h: r.h - 10 }, { class: 'inset', rx: 2 });
       for (const [dx, dy] of [[7, 7], [7, r.h - 7], [r.w - 7, 7], [r.w - 7, r.h - 7]]) s += `<circle class="rivet" cx="${r.x + dx}" cy="${r.y + dy}" r="2.2"/>`;
     }
-    if (role === 'build') s += `<path class="buildmark" d="M${r.x + 16} ${r.y + r.h / 2 - 7} l7 7 l-7 7"/>`;
+    if (role === 'build') s += `<path class="buildmark" d="${it.small ? `M${r.x + 9} ${r.y + r.h / 2 - 5} l5 5 l-5 5` : `M${r.x + 16} ${r.y + r.h / 2 - 7} l7 7 l-7 7`}"/>`;
     // Self is a miniature of the floor it belongs to: a header band with
     // its docks, a bottom band with its result.
-    if (role === 'self') {
+    if (role === 'self' && !it.small) {
       const m = { x: r.x + 6, y: r.y + 4, w: r.w - 12, h: r.h - 8 };
       s += rect(m, { class: 'mini', rx: 2 }) + rect({ ...m, h: 7 }, { class: 'miniband', rx: 2 }) +
         rect({ ...m, y: m.y + m.h - 5, h: 5 }, { class: 'miniband', rx: 2 });
     }
-    s += text(it.labelX ?? r.x + r.w / 2, it.labelY ?? r.y + r.h / 2 + 5, it.label, { 'text-anchor': 'middle', class: cls('blocklabel', role) });
+    s += text(it.labelX ?? r.x + r.w / 2, it.labelY ?? r.y + r.h / 2 + 5, it.label, { 'text-anchor': 'middle', class: cls('blocklabel', role, it.small && 'small') });
     return `<g${attr({ class: sel, 'data-node': it.id })}>${s}</g>`;
   },
   dock(it) {
