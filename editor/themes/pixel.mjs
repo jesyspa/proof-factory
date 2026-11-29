@@ -7,7 +7,7 @@
 // concept's hues: amber belts carry data, cyan pipes proofs, dashed violet
 // lines types. Higher levels cast a shadow, as catwalks above the floor.
 // See svg.mjs for what a theme is.
-import { attr, cls, corners, esc, rect, stagesOf, title, wireFault } from './svg.mjs';
+import { attr, cls, corners, esc, rect, stageLink, stagesOf, title, wireFault } from './svg.mjs';
 import { glyphHeight, spritePath, textPath, textWidth } from './pixelfont.mjs';
 
 const U = 2; // canvas units per art pixel
@@ -136,9 +136,10 @@ const drawers = {
     for (const st of stagesOf(it)) {
       const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
       if (st.up > 0) {
-        s += R(b, 'stage above deco');
-        for (let i = 0; i < st.up; i++) s += sprite('up', st.markX - 7, r.y + header - 8 * U - i * 6 * U, 'stagemark deco');
-        if (st.names) s += `<g class="stageinputs deco" aria-label="${esc(st.names)}">${ctext(st.namesX, r.y + header - 6 * U, st.names, { cls: 'dockname' })}</g>`;
+        let g = R(b, 'stage above deco');
+        for (let i = 0; i < st.up; i++) g += sprite('up', st.markX - 7, r.y + header - 8 * U - i * 6 * U, 'stagemark deco');
+        if (st.names) g += `<g class="stageinputs deco" aria-label="${esc(st.names)}">${ctext(st.namesX, r.y + header - 6 * U, st.names, { cls: 'dockname' })}</g>`;
+        s += stageLink(st, b, g);
       } else if (st.up < 0) s += R(b, 'stage below deco');
       if (!st.first) s += R({ x: st.x0 - U, y: r.y + 2 * U, w: 2 * U, h: header - 2 * U }, 'stagecut deco');
     }
