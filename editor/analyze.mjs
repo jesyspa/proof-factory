@@ -1,7 +1,7 @@
 // Converts drawn floors into core terms, labels every socket with its expected
 // type, puts every value on a level by what depends on it, and attributes type
 // errors to the wire or socket at fault. Nothing here draws.
-import { printDefinition } from '../core/lean.mjs';
+import { implicitArguments, printDefinition } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { app, constant, instantiate, lam, match, pi, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
@@ -349,6 +349,11 @@ function analyzeFloor(core, floor) {
       case 'const': {
         const { type } = core.declaration(node.name);
         const r = applySockets(node, type, argPorts(arity(type)));
+        // Inputs Lean takes implicitly; Blueprint leaves them to the checker.
+        for (let i = 0; i < (implicitArguments.get(node.name)?.skip ?? 0); i++) {
+          const record = result.sockets[node.id]?.[`arg:${i}`];
+          if (record) record.implicit = true;
+        }
         return { term: app(constant(node.name), ...r.args), type: r.type };
       }
       case 'sort': return { term: { tag: 'sort', level: node.sort }, type: { tag: 'sort', level: node.sort + 1 } };

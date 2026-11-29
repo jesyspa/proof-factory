@@ -122,3 +122,30 @@ test('wiring a Match scrutinee before its output keeps the docks on their level'
     for (const d of arm.docks) assert.equal(a.outlets[arm.id][`dock:${d.id}`].level, 0, `${arm.ctor} ${d.name}`);
   }
 });
+
+test('Blueprint on a block abstracts only the inputs the player supplies', () => {
+  const chapter = chapters[1];
+  const workspace = chapter.workspace(chapter.index.get('exists_weaken'));
+  const floor = workspace.floors.at(-1);
+  const root = model.rootOf(floor);
+  const intro = model.placeNode(floor, { kind: 'const', name: 'Exists.intro' }, root.x + 100, root.y + 200);
+  const sockets = analyzeWorkspace(workspace).floors.at(-1).sockets[intro.id];
+  model.toggleBlueprint(floor, intro.id, sockets);
+  assert.deepEqual(Object.keys(intro.blueprint.abstract), ['arg:2', 'arg:3']);
+});
+
+test('zoomed out, unwired sockets show their expected types', async () => {
+  const { buildScene } = await import('./scene.mjs');
+  const { themes } = await import('./themes/index.mjs');
+  const chapter = chapters[0];
+  const workspace = chapter.workspace(chapter.index.get('both'));
+  const floor = workspace.floors.at(-1);
+  const root = model.rootOf(floor);
+  const and = model.placeNode(floor, { kind: 'const', name: 'And.intro' }, root.x + 300, root.y + 300);
+  model.addWire(floor, { node: and.id, port: 'out' }, { node: root.id, port: 'result' });
+  const a = analyzeWorkspace(workspace).floors.at(-1);
+  const M = themes[0].metrics;
+  const scene = buildScene(floor, a, { focus: 0, expanded: false, scale: 1, open: new Set() }, null, M);
+  const labels = scene.items.filter((i) => i.type === 'socket' && i.key.startsWith(`${and.id}|`)).map((i) => i.label);
+  assert.deepEqual(labels, ['p', 'q']);
+});

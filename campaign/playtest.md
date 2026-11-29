@@ -62,7 +62,7 @@ This is a design decision. The options:
 - Accept it, and reword these intros as "the factory can work this out; here is what it builds".
 - Or have the checker not infer function-valued and value inputs in the levels that teach them.
 
-### 5. Blueprint on a block abstracts its implicit inputs
+### 5. Blueprint on a block abstracts its implicit inputs (fixed)
 
 Blueprinting Exists.intro before its output is wired abstracts its type and predicate too. Wired into Exists.elim it then reports `Expected (w : α) → P w ∧ Q w → …, got (y : Type) → (z : y → Prop) → y → Exists y z`. Blueprinted blocks also hide their sockets at 100% zoom, so the player cannot click one to un-abstract it.
 
@@ -70,11 +70,13 @@ The old Blueprint intro described a function made from a whole wiring tree. The 
 
 The underlying problem is in `model.mjs::toggleBlueprint`. It skips forced inputs only once they are forced. It should skip every input that can be forced (an implicit argument).
 
-### 6. Socket types are hidden at the default zoom
+**Fixed.** The analysis marks a constant's implicit inputs (`implicit: true`, from `core/lean.mjs::implicitArguments`), and `toggleBlueprint` skips them and a Match's indices as well as forced inputs. Blueprinting Exists.intro now abstracts only `w` and `h`. A capped socket now shows its type at 100% zoom (see 6), so it can be clicked.
+
+### 6. Socket types are hidden at the default zoom (fixed)
 
 At 100% a closed block shows its unwired sockets as `?` and its wired ones as bare nubs. In Assembly the two And.intro sockets both read `?` and cannot be told apart. Or.elim and congrArg have the same problem.
 
-The Assembly intro now tells the player to zoom in or double-click a machine. Showing the types from the start of a level, or on hover in the board rather than only as a tooltip, would help more.
+**Fixed.** Zoomed out, an unwired or blueprint-capped socket shows its expected type, cut at 24 characters (the tooltip has all of it); wired and filled-in sockets stay bare nubs (`scene.mjs::labelFor`). The Assembly intro says so.
 
 ### 7. Notation differs between the floor, the intros and the Lean pane
 
