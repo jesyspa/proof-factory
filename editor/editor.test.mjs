@@ -326,7 +326,11 @@ test('a Match takes its family and arms from its scrutinee\'s type', () => {
   assert.ok(!syncArms(floor, analyzeWorkspace(ws).floors[0].matches));
   floor.wires = floor.wires.filter((w) => w.to.port !== 'scrutinee');
   result = analyzeWorkspace(ws).floors[0];
-  assert.equal(result.nodeErrors[m.id], 'Wire the scrutinee: its type gives the arms');
+  const message = 'Wire the scrutinee: its type gives the arms';
+  assert.deepEqual(result.nodeErrors, { [m.id]: message });
+  const output = floor.wires.find((w) => w.from.node === m.id && w.from.port === 'out');
+  assert.equal(result.wireErrors[output.id], `Source has an error: ${message}`);
+  assert.deepEqual(result.scrutineeErrorWires, new Set([output.id]));
   assert.equal(result.matches[m.id], undefined);
 });
 

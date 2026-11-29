@@ -77,7 +77,7 @@ function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => und
 
 const emptyResult = (name) => ({
   name, sockets: {}, outlets: {}, deps: {}, automation: {}, roles: {}, matches: {}, levels: {}, maxLevel: 1,
-  nodeErrors: {}, wireErrors: {}, wireKinds: {}, wireLevels: {}, errors: [], missing: [],
+  nodeErrors: {}, wireErrors: {}, scrutineeErrorWires: new Set(), wireKinds: {}, wireLevels: {}, errors: [], missing: [],
 });
 
 // What a problem calls a block: its constant's name, or what it is.
@@ -88,6 +88,13 @@ function blockName(node, port) {
 }
 
 class Abort extends Error {}
+
+class UnwiredScrutinee extends Error {
+  constructor(node) {
+    super('Wire the scrutinee: its type gives the arms');
+    this.node = node;
+  }
+}
 
 function analyzeFloor(core, floor) {
   const nodes = new Map(floor.nodes.map((n) => [n.id, n]));
@@ -259,6 +266,7 @@ function analyzeFloor(core, floor) {
         v = valueOf(w.from, spec.exact ? spec.label : undefined);
       } catch (error) {
         result.wireErrors[w.id] = `Source has an error: ${error.message}`;
+        if (error instanceof UnwiredScrutinee) result.scrutineeErrorWires.add(w.id);
         return missing();
       }
       entry.value = v;
@@ -455,7 +463,7 @@ function analyzeFloor(core, floor) {
       let family;
       try { family = head.tag === 'const' ? core.declaration(head.name) : undefined; } catch { /* not a constant */ }
       if (family?.kind !== 'inductive' || actual.length !== family.arity) {
-        if (!wiresTo.has(`${m.id}/scrutinee`)) throw new Error('Wire the scrutinee: its type gives the arms');
+        if (!wiresTo.has(`${m.id}/scrutinee`)) throw new UnwiredScrutinee(m.id);
         throw new Error(`Cannot match on a value of type ${show(scrutinee.type)}`);
       }
       const P = family.parameters;
@@ -588,12 +596,16 @@ function analyzeFloor(core, floor) {
     return { built: 'build', self: 'self', sort: 'type', arrow: 'type' }[node.kind];
   }
 
+  function reportNodeError(node, error) {
+    result.nodeErrors[error instanceof UnwiredScrutinee ? error.node : node] ??= error.message;
+  }
+
   const root = rootOf(floor);
   let definition;
   if (!root) {
     result.errors.push('The floor zone is missing');
   } else {
-    try { definition = memoize('floorValue', () => floorValue(root)); } catch (error) { result.nodeErrors[root.id] = error.message; }
+    try { definition = memoize('floorValue', () => floorValue(root)); } catch (error) { reportNodeError(root.id, error); }
   }
   // Label every socket, including those of blocks nothing reads yet.
   for (const node of floor.nodes) {
@@ -603,7 +615,7 @@ function analyzeFloor(core, floor) {
       if (node.kind === 'arm') armBody(node);
       else if (node.kind !== 'floor') valueOf({ node: node.id, port: 'out' });
     } catch (error) {
-      result.nodeErrors[node.id] ??= error.message;
+      reportNodeError(node.id, error);
     }
   }
 

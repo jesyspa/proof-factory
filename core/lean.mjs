@@ -142,6 +142,12 @@ function printChecked(core, d, { keepParameterNames = false, arity = Infinity } 
         const [type, left, right] = args;
         return at(`(${show(left)} : ${show(type)}) = ${show(right, equality + 1)}`, equality);
       }
+      if (head.name === 'Not' && args.length === 1) {
+        const negated = quantifiedNegation(args[0], scope);
+        // The quantifier's body can consume a following operator, even
+        // under ¬. Group the whole expression in tighter contexts.
+        if (negated) return at(`${negated.prefix}${show(negated.quantified)}`, 0);
+      }
       const notation = logicNotation(head, args, show);
       if (notation) return at(...notation);
       if (head.name === 'Exists' && args.length === 2) {
@@ -180,6 +186,20 @@ function printChecked(core, d, { keepParameterNames = false, arity = Infinity } 
     }
     const text = [fn, ...prefix, ...explicitArgs.map((arg, i) => render(arg, scope, indent, atom, argTypes[i]))].join(' ');
     return min > call && (prefix.length || explicitArgs.length) ? `(${text})` : text;
+  }
+
+  function quantifiedNegation(quantified, scope) {
+    let prefix = '¬';
+    let [head, args] = spine(quantified);
+    while (head.tag === 'const' && head.name === 'Not' && args.length === 1) {
+      prefix += '¬';
+      quantified = args[0];
+      [head, args] = spine(quantified);
+    }
+    const exists = head.tag === 'const' && head.name === 'Exists' && args.length === 2 &&
+      !anyTerm(args[0], (t) => t.tag === 'sorry');
+    const forall = quantified.tag === 'pi' && occurs(quantified.v, quantified.body) && proposition(quantified, scope);
+    if (exists || forall) return { prefix, quantified };
   }
 
   function localEta(term) {

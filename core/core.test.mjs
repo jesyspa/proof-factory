@@ -163,6 +163,26 @@ test('keeps Greek binder names, which Lean accepts, and replaces λ', () => {
   leanAccepts(source);
 });
 
+test('groups a negated quantifier before a following operator and groups negated infix operands', () => {
+  const core = leanCore();
+  const P = variable('P'), q = variable('q'), x = variable('x');
+  const exists = C('Exists', nat, lam(x, nat, app(P, x)));
+  const not = (p) => C('Not', p);
+  const defs = [
+    definition('groupedQuantifier', [[P, arrow(nat, Prop)], [q, Prop]], Prop, and(not(not(exists)), q)),
+    definition('groupedInfix', [[P, arrow(nat, Prop)], [q, Prop]], Prop, not(and(exists, q))),
+  ];
+  const source = defs.map((d) => {
+    core.addDefinition(d);
+    return printDefinition(core, d.name);
+  }).join('\n');
+  assert.match(source, /\(¬¬∃ x, P x\) ∧ q/);
+  assert.match(source, /¬\(\(∃ x, P x\) ∧ q\)/);
+  leanAccepts(`${source}
+example (P : Nat → Prop) (q : Prop) : groupedQuantifier P q = ((¬¬(∃ x, P x)) ∧ q) := rfl
+example (P : Nat → Prop) (q : Prop) : groupedInfix P q = ¬((∃ x, P x) ∧ q) := rfl`);
+});
+
 test('prints necessary implicit arguments and preserves a match motive that captures the scrutinee', () => {
   const core = leanCore();
   const n = variable('Nat'), j = variable('match'), k = variable('Nat');

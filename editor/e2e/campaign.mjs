@@ -6,8 +6,10 @@
 //
 // Uses the browser setup in browser.mjs. The output directory receives a
 // screenshot of each solved level.
-import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Chapter } from '../level.mjs';
 import { openEditor } from './browser.mjs';
 
 const out = process.argv[2];
@@ -310,6 +312,35 @@ const [first, second] = await Promise.all(zones.map((z) => page.locator(`.lv0 [d
 if (first.x + first.width > second.x || second.x + second.width > board.x + board.width) {
   throw new Error('Final inspection does not fit both implication zones side by side');
 }
+
+await page.click('#dialog-buttons button:has-text("Levels")');
+await page.emulateMedia({ colorScheme: 'dark' });
+await startFromMenu(2, 3, 'Looking inside');
+const unwired = await place('match', 300, 290);
+await wire(`${unwired}|out`, await result());
+const scrutineeProblems = page.locator('#problems li', { hasText: 'Wire the scrutinee' });
+assert.equal(await scrutineeProblems.count(), 1, await page.textContent('#problems'));
+if (out) await page.screenshot({ path: join(out, 'unwired-match.png') });
+await place('match', 600, 290);
+assert.equal(await scrutineeProblems.count(), 2, await page.textContent('#problems'));
+
+// Resume the solved floor to compare the statement and To Lean side by side.
+const predicate = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/predicate.json', import.meta.url), 'utf8')));
+const nowhere = predicate.floor(predicate.index.get('not_exists'), { solution: true });
+await state(([levelKey, saved]) => {
+  const key = 'proving-with-pipes-campaign';
+  const progress = JSON.parse(localStorage.getItem(key));
+  progress.current = levelKey;
+  progress.floors[levelKey] = saved;
+  localStorage.setItem(key, JSON.stringify(progress));
+}, [`${predicate.chapter.id}/not_exists`, nowhere]);
+await page.reload();
+await expectDialog('Nowhere');
+await page.click('#dialog-buttons button:has-text("Start")');
+const negated = /: ¬∃ x, P x/;
+assert.match(await page.textContent('#level-statement'), negated);
+assert.match(await page.textContent('#lean'), negated);
+if (out) await page.screenshot({ path: join(out, 'negated-exists.png') });
 
 await close();
 
