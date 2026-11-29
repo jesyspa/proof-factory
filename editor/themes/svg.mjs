@@ -26,7 +26,8 @@ export const text = (x, y, s, a = {}) => `<text${attr({ x, y, ...a })}>${esc(s)}
 export const title = (s) => (s ? `<title>${esc(s)}</title>` : '');
 // n chevrons pointing up, stacked from (x, y) upwards, each w wide and
 // h tall, as path data.
-export function chevrons(x, y, n, w = 10, h = 5) {
+export function chevrons(x, y, n) {
+  const w = 6, h = 3;
   let d = '';
   for (let i = 0; i < n; i++) {
     const b = y - i * (h + 2);
@@ -107,12 +108,12 @@ const shared = {
     const r = it.rect, y = r.y + r.h / 2;
     return stageLink({ level: it.target }, r,
       rect(r, { class: 'arm-stage', rx: 3 }) +
-      `<path class="arm-stage-mark" d="${chevrons(r.x + 12, y + 5, it.rise, 9)}"/>` +
+      `<path class="arm-stage-mark" d="${chevrons(r.x + 12, y + 3, it.rise)}"/>` +
       text(r.x + 22, y + 4, it.name, { class: 'arm-stage-name' }), `Show ${it.name} on canvas level ${it.target}`);
   },
   highlight: (it) => rect({ x: it.x - it.w / 2 - 5, y: it.y - it.h / 2 - 5, w: it.w + 10, h: it.h + 10 }, { class: 'socket-highlight', rx: 6 }),
 };
 export const landing = (r, id) => rect(r, { class: 'landing', 'data-landing': id, rx: 6 });
 
-export const emptyMessage = () => '<text x="40" y="60">Empty workspace. Type a name and press “New floor”.</text>';
+export const emptyMessage = () => '<text x="40" y="60">Empty workspace.</text>';
 export const dragLine = (a, b) => `<path class="drag" d="M${a.x} ${a.y} L${b.x} ${b.y}"/>`;

@@ -43,9 +43,8 @@ end Floors
 
 test('floors named like Lean library constants export Lean that Lean accepts', () => {
   const ws = example();
-  ws.floors[0].name = 'id';
-  for (const n of ws.floors[1].nodes) if (n.name === 'add') n.name = 'id';
-  ws.floors[1].name = 'rfl';
+  model.renameFloor(ws, 0, 'id');
+  model.renameFloor(ws, 1, 'rfl');
   const result = analyzeWorkspace(ws);
   assert.deepEqual(result.floors.map((f) => f.errors), [[], []]);
   assert.match(result.lean, /^def id /m);

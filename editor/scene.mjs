@@ -13,7 +13,7 @@
 // keeps every net whose ends have not moved as it was, so dragging a block
 // reroutes only its own wires; options.dragging names the block being
 // dragged, which gives way to the others (see spread).
-import { SIZES, abstracted, canSetBuildArity, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
+import { SIZES, abstracted, canRenameDock, canSetBuildArity, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
 import { routeNets } from './route.mjs';
 
 // The margin the board keeps around the floor's walls.
@@ -721,10 +721,12 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       }
       const slot = { x: dr.x + nw + 14, y: cy - M.port.h / 2, w: tw, h: M.port.h };
       const inferredType = n.kind === 'lambda' && typedDocks(n, d.id) && !wireInto.has(`${n.id}|type:${d.id}`);
+      const dockTitle = [inferredType && (typeLabel === '?' ? 'Type not yet inferred' : `Inferred type: ${typeLabel}`),
+        canRenameDock(n) && 'Rename input (double-click or F2 after selecting)'].filter(Boolean).join('\n');
       // Ghost outlets remain reachable without mixing their labels into the focused row.
       if (!(compact && visibility(dl) === 'ghost')) emit(LAYER.port, dl, {
         type: 'dock', key: `${n.id}|${d.id}`, rect: dr, slot, name: d.name, typeLabel, kind: out.kind,
-        title: inferredType ? (typeLabel === '?' ? 'Type not yet inferred' : `Inferred type: ${typeLabel}`) : undefined,
+        title: dockTitle,
         fullLabel: typeLabel !== fullType ? `${d.name} : ${fullType}` : undefined,
         selected: selection?.node === n.id && selection.dock === d.id,
       });

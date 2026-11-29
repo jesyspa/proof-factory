@@ -156,7 +156,7 @@ const drawers = {
   // A trace that continues on a hidden level above: a stub to a via,
   // with a chevron per level above it.
   link: (it) => `<g class="${it.kind}"><path class="stub" d="M${it.x} ${it.y} V${it.y - 10}"/><circle class="via" cx="${it.x}" cy="${it.y - 13}" r="3.5"/>` +
-    `<path class="linkmark" d="${chevrons(it.x, it.y - 19, it.n, 9, 4)}"/>${title(it.title ?? 'Continues on a level above')}</g>`,
+    `<path class="linkmark" d="${chevrons(it.x, it.y - 17, it.n)}"/>${title(it.title ?? 'Continues on a level above')}</g>`,
   wireFault: wireFault(trace),
   wire(it) {
     const d = trace(it.points);
@@ -171,6 +171,6 @@ const drawers = {
 const background = (scene) => '<defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle class="dot" cx="10" cy="10" r="1"/></pattern></defs>' +
   rect(scene.frame, { fill: 'url(#dots)', 'data-background': 1 });
 
-const emptyMessage = () => '<text class="silk" x="40" y="60">NO BOARD · Type a name and press “New floor”.</text>';
+const emptyMessage = () => '<text class="silk" x="40" y="60">NO BOARD</text>';
 
 export default { id: 'copper', name: 'Copper', css: 'themes/copper.css', metrics, drawers, background, emptyMessage, dragLine };

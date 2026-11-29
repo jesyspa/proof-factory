@@ -17,10 +17,8 @@
   <button id="campaign" title="Choose a campaign level">Campaign</button>
   <nav id="floors" aria-label="Floors"></nav>
   <span id="level-title" class="level-title" hidden></span>
-  <label class="field"><input id="name" size="10" placeholder="Name" aria-label="Name" autocomplete="off"></label>
   <span id="free-tools" class="tools-group">
     <button id="new-floor">New floor</button>
-    <button id="rename-floor">Rename</button>
     <button id="delete-floor">Delete floor</button>
   </span>
   <span class="spacer"></span>
@@ -43,7 +41,7 @@
   </span>
 </header>
 <div class="layout">
-  <aside id="palette" aria-label="Palette"></aside>
+  <aside id="palette" aria-label="Palette" title="Palette (P)" aria-keyshortcuts="P"></aside>
   <main>
     <div class="bar tools">
       <span class="levels" role="group" aria-label="Focused level">
@@ -63,7 +61,7 @@
       <button id="fit-zone" title="Fit selected zone" aria-label="Fit selected zone">Fit</button>
       <button id="blueprint" title="Toggle blueprint on the selected block or λ zone. It abstracts every unwired input; click a socket to toggle that input">Blueprint</button>
       <button id="build" title="Place the selected function-valued outlet back on the floor as a block">Build from outlet</button>
-      <button id="delete" title="Delete the selection (Delete key)">Delete</button>
+      <button id="delete" title="Delete the selection">Delete</button>
     </div>
     <div class="board-wrap">
       <div id="board" class="board"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg></div>
@@ -92,6 +90,13 @@
     <div id="dialog-buttons" class="buttons"></div>
   </div>
 </div>
+<dialog id="rename" class="dialog" aria-labelledby="rename-title">
+  <form id="rename-form">
+    <h2 id="rename-title"></h2>
+    <input id="rename-name" aria-label="Name" autocomplete="off" spellcheck="false" required autofocus>
+    <div class="buttons"><button id="rename-cancel" type="button">Cancel</button><button type="submit">Save</button></div>
+  </form>
+</dialog>
 <script type="module" src="app.mjs"></script>
 </body>
 </html>

@@ -34,7 +34,10 @@ async function canvasPoint(x, y) {
 }
 
 async function place(key, x, y) {
-  await page.click(`[data-palette="${key}"]`);
+  const item = page.locator(`[data-palette="${key}"]`);
+  const closedGroup = page.locator('details:not([open])').filter({ has: item }).locator('summary');
+  if (await closedGroup.count()) await closedGroup.click();
+  await item.click();
   await page.mouse.click(...await canvasPoint(x, y));
   return (await selected()).node;
 }
@@ -104,16 +107,23 @@ async function open(id) {
   if (!(await state((i) => window.provingWithPipes.view.open.has(i), id))) throw new Error(`Block ${id} did not open`);
 }
 
+async function saveName(name) {
+  await page.fill('#rename-name', name);
+  await page.press('#rename-name', 'Enter');
+}
+
 async function addDock(zone, name) {
   await select(zone);
-  await page.fill('#name', name);
-  await page.click('#add-dock');
+  await page.keyboard.press('i');
+  await page.keyboard.press('F2');
+  await saveName(name);
   return (await selected()).dock;
 }
 
 async function newFloor(name, docks) {
-  await page.fill('#name', name);
   await page.click('#new-floor');
+  await page.locator('#floors .active').dblclick();
+  await saveName(name);
   level = await state(() => window.provingWithPipes.view.focus);
   const floor = (await selected()).node;
   const ids = [];

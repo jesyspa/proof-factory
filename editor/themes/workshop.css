@@ -74,7 +74,7 @@ svg .stagelip { fill:none; stroke:#e9e4d0; stroke-opacity:.7; stroke-width:2; fi
 svg .port.above { filter:drop-shadow(0 3px 2px rgba(0,0,0,.6)) }
 svg .stage.above { fill:#e9e4d0; fill-opacity:.1; pointer-events:none }
 svg .stage.below { fill:#000; fill-opacity:.18; pointer-events:none }
-svg .stagemark { fill:none; stroke:#e9e4d0; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; pointer-events:none }
+svg .stagemark { fill:none; stroke:var(--muted); stroke-width:1.2; stroke-linecap:round; stroke-linejoin:round; pointer-events:none }
 svg .stagecut { fill:none; stroke:var(--edge); stroke-width:2; stroke-dasharray:4 3; pointer-events:none }
 svg .gate { fill:#3c473b; stroke:#a7b2a0; stroke-width:1.5; pointer-events:none }
 svg .gate.capture { fill:#c9c3a6; stroke:#1a271f }
