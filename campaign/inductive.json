@@ -55,7 +55,7 @@
       "id": "next_cycle",
       "title": "Full cycle",
       "kind": "theorem",
-      "intro": "Three steps bring every light back to where it started. Prove it for each light.",
+      "intro": "Three steps bring every light back to where it started. Match on `l`, so that in each arm the light is known and `next` can compute.",
       "statement": "(l : Light) : next (next (next l)) = l",
       "allows": {
         "constants": [
@@ -76,9 +76,9 @@
     },
     {
       "id": "single",
-      "title": "A single leaf",
+      "title": "A one-value tree",
       "kind": "def",
-      "intro": "A `Tree α` is either `Tree.leaf`, holding nothing, or `Tree.node`, holding a left tree, a value of type `α` and a right tree. Make the tree that holds just `x`.",
+      "intro": "A `Tree α` is either `Tree.leaf`, holding nothing, or `Tree.node`, holding a left tree, a value of type `α` and a right tree. Make the tree that holds just `x`: one node whose two subtrees are empty leaves.",
       "statement": "(α : Type) (x : α) : Tree α",
       "allows": {
         "constants": [
@@ -98,7 +98,7 @@
       "id": "mirror",
       "title": "Mirror",
       "kind": "def",
-      "intro": "Make the mirror image of a tree: at every node, swap the left and right subtrees. A node's subtrees are trees too, so Self mirrors them.",
+      "intro": "Make the mirror image of a tree: a leaf stays a leaf, and a node keeps its value but swaps its two subtrees, each mirrored in turn. The subtrees are trees too, so Self mirrors them.",
       "statement": "(α : Type) (t : Tree α) : Tree α",
       "allows": {
         "constants": [
@@ -129,7 +129,7 @@
           "mirror",
           "Eq.refl"
         ],
-        "match": true,
+        "match": false,
         "self": false,
         "blueprint": false,
         "build": false,
@@ -142,7 +142,7 @@
       "id": "tree_map",
       "title": "Map over a tree",
       "kind": "def",
-      "intro": "Apply `f` to every value in a tree and keep its shape.",
+      "intro": "Apply `f` to every value in a tree and keep its shape. Build applies `f` to a node's value, and Self maps each subtree.",
       "statement": "(α β : Type) (f : α → β) (t : Tree α) : Tree β",
       "allows": {
         "constants": [
@@ -162,7 +162,7 @@
       "id": "mirror_mirror",
       "title": "Mirror twice",
       "kind": "theorem",
-      "intro": "Mirroring a tree twice gives the tree back. At a node, fix one subtree at a time with `congrArg`, and chain the two steps with `Eq.trans`.",
+      "intro": "Mirroring a tree twice gives the tree back. At a node, go through the middle tree `Tree.node l x (mirror α (mirror α r))`: `congrArg` fixes one subtree at a time, with a function that blueprints `Tree.node` around the subtree it changes, and `Eq.trans` chains the two steps.",
       "statement": "(α : Type) (t : Tree α) : mirror α (mirror α t) = t",
       "allows": {
         "constants": [
@@ -186,12 +186,10 @@
       "id": "even_four",
       "title": "Four is even",
       "kind": "theorem",
-      "intro": "`Even n` is a proposition with two constructors: `Even.zero` proves `Even Nat.zero`, and `Even.step` turns a proof of `Even n` into one of `Even (n + 2)`. Prove that four is even.",
+      "intro": "`Even n` is a proposition with two constructors: `Even.zero` proves `Even Nat.zero`, and `Even.step` turns a proof of `Even n` into one of `Even (n + 2)`. Prove that four is even: plug proofs into `Even.step`, and the checker works out each `n`.",
       "statement": ": Even (Nat.succ (Nat.succ (Nat.succ (Nat.succ Nat.zero))))",
       "allows": {
         "constants": [
-          "Nat.zero",
-          "Nat.succ",
           "Even.zero",
           "Even.step"
         ],
@@ -222,13 +220,13 @@
         "lambda": false
       },
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))",
-      "outro": "You built this in the Naturals chapter too. Next, prove that its results are even."
+      "outro": "This is the same `double` as in the Naturals chapter. Next, prove that its results are even."
     },
     {
       "id": "even_double",
       "title": "Doubles are even",
       "kind": "theorem",
-      "intro": "Prove that `double n` is even for every `n`. Each `Nat.succ` that `double` adds two of is one `Even.step`.",
+      "intro": "Prove that `double n` is even for every `n`. Match on `n`: zero gives `Even.zero`, and for `Nat.succ k`, `double` adds two successors, so one `Even.step` on the proof Self gives for `k` finishes the arm.",
       "statement": "(n : Nat) : Even (double n)",
       "allows": {
         "constants": [
@@ -251,7 +249,7 @@
       "id": "even_half",
       "title": "Evens are doubles",
       "kind": "theorem",
-      "intro": "Every even number is a double. Match on the proof `h`: an `Even.step` arm gives a smaller proof, and Self turns it into a half to build on.",
+      "intro": "Every even number is a double. Match on the proof `h`: in the `Even.step` arm, Self on the smaller proof gives `∃ k, double k = m`. `Exists.elim` hands you that `k` and its equation, and `Exists.intro` with `Nat.succ k` finishes, lifting the equation through two `Nat.succ` with `congrArg`.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, double k = n",
       "allows": {
         "constants": [
