@@ -20,6 +20,11 @@ const LAYER = { zone: 0, route: 1, wire: 2, fault: 2.5, block: 3, port: 4, mark:
 
 export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const A = analysis;
+  // Locked statement trees are fitted to the theme's staged header, without
+  // moving the saved blocks or enlarging the player's floor.
+  if (floor.nodes.some((n) => n.kind === 'floor' && n.locked)) {
+    floor = { ...floor, nodes: floor.nodes.map((n) => n.locked ? { ...n } : n) };
+  }
   const nodes = nodeMap(floor);
   const maxLevel = Math.max(A.maxLevel ?? 1, view.focus);
   const items = [];
@@ -54,8 +59,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
 
   // A socket or outlet off its host's level rises to its own level, which
   // shows when several levels are shown at once.
-  function riser(p, from, to) {
-    if (view.expanded && from !== to) emit(LAYER.route, Math.max(from, to), { type: 'riser', from: at(p, from), to: at(p, to) }, { raw: true });
+  function riser(p, from, to, origin = p) {
+    if (view.expanded && from !== to) emit(LAYER.route, Math.max(from, to), { type: 'riser', from: at(origin, from), to: at(p, to) }, { raw: true });
   }
   // A port whose own level is above its host's and not shown: its host
   // marks the spot with a link up, one chevron per level it rises.
@@ -78,7 +83,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const fault = wire && A.wireErrors[wire.id];
     const title = fault ?? rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
       rec.forced ? `Filled in automatically: ${rec.label} : ${rec.type}` : rec.missing ? `Unwired: ${rec.label}` : rec.label);
-    riser({ x, y }, host, level);
+    riser({ x, y }, host, level, opts.origin);
     // A type always enters from the level above, so only inputs are marked.
     if (!/^(type:|resultType$)/.test(port)) uplink({ x, y: y - h / 2 }, host, level, kind);
     if (selection?.node === nodeId && selection.socket === port) emit(LAYER.mark, level, { type: 'highlight', x, y, w: Math.max(opts.w ?? portW(label), 18), h });
@@ -275,6 +280,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     if (layouts.has(n.id)) return layouts.get(n.id).box;
     return walled(n) ? outerOf(rectOf(n)) : rectOf(n);
   };
+  const packedDocks = fixedFloor && dockLayout(fixedFloor, 0);
+  const packed = fixedFloor && packDocks(packedDocks);
+  const resultWidth = fixedFloor && portW(A.sockets[fixedFloor.id]?.result?.label ?? '');
+  const playWidth = fixedFloor && Math.max(packed.width, resultWidth + 2 * M.zone.pad);
+  let playResultX = playWidth / 2;
   const nesting = (id) => { let d = 0; for (let z = parent(id); z != null; z = parent(z)) d++; return d; };
   const containers = floor.nodes.filter((n) => isZone(n) || n.kind === 'match').sort((a, b) => nesting(b.id) - nesting(a.id));
   function fitContents(z, { w, h }, include = () => true) {
@@ -335,9 +345,90 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       layouts.set(n.id, at === n ? L : blockLayout(at));
     }
   }
+  // The imported model has no theme widths or analysis levels. Fit its
+  // disjoint locked type trees to the actual side sockets. Reuse space on
+  // different levels, or put a tree on a lower row if two would overlap.
+  function fitStatementTypes(n) {
+    const into = new Map(), children = new Map(), occupied = [];
+    for (const { from, to } of floor.wires) {
+      if (from.port === 'out') (into.get(to.node) ?? into.set(to.node, []).get(to.node)).push(from.node);
+    }
+    for (const c of floor.nodes) {
+      const z = parent(c.id);
+      (children.get(z) ?? children.set(z, []).get(z)).push(c);
+    }
+    const resultX = lane(n.x + playResultX) - resultWidth / 2 - 6 - M.port.h;
+    const types = packedDocks.map((dock) => ({ dock, port: `type:${dock.d.id}`, x: lane(n.x + dock.x) - dock.w / 2 - M.port.h }));
+    types.push({ port: 'resultType', x: resultX });
+    const moved = new Set();
+    for (const type of types) {
+      const { dock, port } = type;
+      let { x } = type;
+      const from = wireInto.get(`${n.id}|${port}`)?.from;
+      const src = nodes.get(from?.node);
+      if (from?.port !== 'out' || !src?.locked || src.zone !== n.id) continue;
+      const trees = new Set();
+      function collect(id) {
+        const c = nodes.get(id);
+        if (!c?.locked || c.zone !== n.id || trees.has(c)) return;
+        trees.add(c);
+        for (const input of into.get(id) ?? []) collect(input);
+      }
+      collect(src.id);
+      if ([...trees].some((c) => moved.has(c))) continue;
+      const block = (c) => !isZone(c) && c.kind !== 'match';
+      const boxes = [...trees].map((c) => block(c) ? blockLayout(c).box : footprint(c));
+      const left = Math.min(...boxes.map((b) => b.x)), right = Math.max(...boxes.map((b) => b.x + b.w));
+      const top = Math.min(...boxes.map((b) => b.y)), bottom = Math.max(...boxes.map((b) => b.y + b.h));
+      const lo = Math.min(...Array.from(trees, (c) => levelOf(c.id)));
+      const hi = Math.max(...Array.from(trees, (c) => Math.max(levelOf(c.id), contentMax.get(c.id) ?? 0)));
+      const L = block(src) ? blockLayout(src) : null;
+      const outletX = L ? L.bpX : walled(src) ? bpOutletX(outerOf(rectOf(src)), lane(src.x + src.resultX)) : lane(src.x + (src.resultX ?? src.w / 2));
+      const minDX = Math.ceil((n.x + M.zone.pad + pitch - left) / pitch) * pitch;
+      // If even the leftmost spot is tight, use spare room in the current
+      // header stage or footer. Never widen the play floor for a type.
+      const need = Math.ceil((outletX + minDX + 3 * pitch - x) / pitch) * pitch;
+      if (need > 0) {
+        const next = dock && packedDocks.find((d) => d.level === dock.level && d.x > dock.x);
+        const edge = dock && packed.stagesAt(dock.level).find((st) => st.x0 <= dock.x && dock.x < st.x1)?.x1;
+        const limit = dock
+          ? Math.min(edge ?? packed.width, next ? next.x - next.w / 2 - next.side : packed.width) - dock.w / 2 - M.port.gap - pitch
+          : playWidth - (M.port.beside ? resultWidth : resultWidth / 2) - M.zone.pad - pitch;
+        const anchor = dock ? dock.x : playResultX;
+        const shift = Math.max(0, Math.min(need, Math.floor((limit - anchor) / pitch) * pitch));
+        if (dock) dock.x += shift;
+        else playResultX += shift;
+        x += shift;
+      }
+      const maxDX = Math.max(minDX, Math.floor((x - 3 * pitch - outletX) / pitch) * pitch);
+      const gapX = 2 * pitch, gapY = 4 * pitch, height = bottom - top;
+      const peers = occupied.filter((b) => lo <= b.hi && b.lo <= hi);
+      const firstY = n.y + M.zone.header + 3 * pitch;
+      const baseY = port === 'resultType' ? Math.max(firstY, SIZES.floor.h + n.y - height - gapY - M.zone.bottom) : firstY;
+      // Try the spot nearest the socket first, then the left edges of
+      // neighboring trees. Prefer fitting on an earlier row to a shorter wire.
+      let dx = maxDX, y = Infinity;
+      for (const candidate of [maxDX, ...peers.map((b) => Math.floor((b.left - gapX - right) / pitch) * pitch)]) {
+        if (candidate < minDX || candidate > maxDX) continue;
+        let cy = baseY;
+        for (const b of peers.filter((b) => left + candidate < b.right + gapX && b.left < right + candidate + gapX).sort((a, b) => a.top - b.top)) {
+          if (cy < b.bottom + gapY && cy + height + gapY > b.top) cy = b.bottom + gapY;
+        }
+        if (cy < y || (cy === y && candidate > dx)) { dx = candidate; y = cy; }
+      }
+      function move(c) {
+        c.x += dx;
+        c.y += y - top;
+        for (const child of children.get(c.id) ?? []) if (child.locked) move(child);
+      }
+      for (const c of trees) { move(c); moved.add(c); }
+      occupied.push({ left: left + dx, right: right + dx, top: y, bottom: y + height, lo, hi });
+    }
+  }
+  if (fixedFloor) fitStatementTypes(fixedFloor);
   for (const z of containers) {
     spread(z.id);
-    fitted.set(z.id, fitContents(z, z));
+    fitted.set(z.id, fitContents(z, z === fixedFloor ? { w: playWidth, h: SIZES.floor.h } : z));
   }
   spread(null);
 
@@ -356,16 +447,13 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const upper = rectOf(n);
     const compact = n === fixedFloor;
     const sockets = A.sockets[n.id] ?? {};
-    const docks = dockLayout(n, level);
+    const docks = compact ? packedDocks : dockLayout(n, level);
     let r = upper, resultX = n.resultX;
     let stagesAt = null;
     if (compact) {
-      const packed = packDocks(docks);
-      const w = Math.max(packed.width, portW(sockets.result?.label ?? '') + 2 * M.zone.pad);
-      const size = fitContents(n, { w, h: SIZES.floor.h }, (c) => levelOf(c.id) === level);
+      const size = fitContents(n, { w: playWidth, h: SIZES.floor.h }, (c) => levelOf(c.id) === level);
       r = { x: n.x, y: n.y, ...size };
-      resultX = w / 2;
-      upper.w = Math.max(upper.w, packed.width);
+      resultX = playResultX;
       stagesAt = (l) => packed.stagesAt(l).map((st) => ({ level: st.level, x0: n.x + st.x0, x1: n.x + st.x1 }));
     }
     const outer = walled(n) ? outerOf(r) : null;
@@ -424,10 +512,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       // The output's type plugs into the output's left side, wired
       // internally into it. On the type's own level the output's type shows
       // in a slot where the output is, so the type is linked to it there too.
-      const ux = rx, uy = ry;
+      const ux = rx, uy = compact ? upper.y + upper.h - M.zone.result : ry;
       const half = Math.max(resultW, 14) / 2;
       const rec = sockets.resultType;
-      socket(n.id, 'resultType', ux - half - 6 - M.port.h / 2, uy, rec, level, { label: '', w: 18, edge: 'left' });
+      const tx = ux - half - 6 - M.port.h / 2;
+      socket(n.id, 'resultType', tx, uy, rec, level, { label: '', w: 18, edge: 'left', origin: { x: tx, y: ry } });
       const tl = rec?.level ?? level + 1;
       emit(LAYER.route, tl, { type: 'internal', points: [{ x: ux - half - 6, y: uy }, { x: ux - half, y: uy }] });
       const typeLabel = sockets.result?.label ?? '';
