@@ -97,7 +97,7 @@ test('a wire leaving its zone is rejected', () => {
   const root = kind(floor, 'floor');
   const result = floor.wires.find((w) => w.to.node === root.id && w.to.port === 'result');
   result.from = { node: succArm.id, port: `dock:${succArm.docks[0].id}` };
-  assert.match(analyzeWorkspace(ws).floors[0].wireErrors[result.id], /stay in its zone/);
+  assert.match(analyzeWorkspace(ws).floors[0].wireErrors[result.id], /not out of one/);
 });
 
 test('a blueprinted block abstracts its capped inputs, and a wire into a cap is a fault', () => {

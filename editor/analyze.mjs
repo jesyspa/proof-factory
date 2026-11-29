@@ -228,7 +228,7 @@ function analyzeFloor(core, floor) {
       const from = nodes.get(w.from.node);
       if (!from) { result.wireErrors[w.id] = 'Source block is gone'; return missing(); }
       if (!withinScope(nodes, socketScope(node, port), outletScope(from, w.from.port))) {
-        result.wireErrors[w.id] = 'A wire must stay in its zone or enter a zone nested inside it';
+        result.wireErrors[w.id] = 'A wire can go into a zone but not out of one: move this block into the zone the wire comes from';
         return missing();
       }
       let v;
