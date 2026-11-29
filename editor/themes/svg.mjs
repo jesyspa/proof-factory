@@ -24,6 +24,23 @@ export const cls = (...xs) => xs.filter(Boolean).join(' ');
 export const rect = (r, a = {}) => `<rect${attr({ x: r.x, y: r.y, width: r.w, height: r.h, ...a })}/>`;
 export const text = (x, y, s, a = {}) => `<text${attr({ x, y, ...a })}>${esc(s)}</text>`;
 export const title = (s) => (s ? `<title>${esc(s)}</title>` : '');
+// n chevrons pointing up, stacked from (x, y) upwards, each w wide and
+// h tall, as path data.
+export function chevrons(x, y, n, w = 10, h = 5) {
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const b = y - i * (h + 2);
+    d += `M${x - w / 2} ${b} L${x} ${b - h} L${x + w / 2} ${b} `;
+  }
+  return d.trim();
+}
+// The parts of a zone's header that its staged docks take, each with how
+// far its level is from the frame's level: up > 0 for a stage on a level
+// above, whose inputs enter there.
+// The last stage reaches the frame's right edge.
+export const stagesOf = (it) => (it.stages ?? []).map((st, i, all) => ({
+  ...st, x1: i === all.length - 1 ? it.rect.x + it.rect.w : Math.min(st.x1, it.rect.x + it.rect.w), first: i === 0, up: st.level - (it.level ?? 0),
+}));
 export const poly = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
 
 // A routed wire: a right-angled polyline whose corners the theme styles.

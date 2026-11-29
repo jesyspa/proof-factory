@@ -114,8 +114,13 @@ svg .slottext { fill:var(--type) }
 svg .route { fill:none; stroke:#7d86aa; stroke-width:2; pointer-events:none }
 svg .internal { fill:none; stroke:var(--type); stroke-width:2; stroke-dasharray:2 4; pointer-events:none }
 svg .riser { fill:none; stroke:#b9c1e0; stroke-width:2; stroke-dasharray:2 2; pointer-events:none }
-svg .drop { fill:none; stroke:currentColor; stroke-width:4; stroke-dasharray:2 2 }
-svg .dropcap { fill:currentColor }
+svg .link { fill:none; stroke:currentColor; stroke-width:4; stroke-dasharray:2 2 }
+svg .linkmark { fill:currentColor }
+svg .gate.seal { fill:#a07cf0 }
+svg .stage.above { fill:#5ec8e0; fill-opacity:.14 }
+svg .stage.below { fill:#000; fill-opacity:.3 }
+svg .stagemark { fill:#c4f2fb }
+svg .stagecut { fill:#7a83a6 }
 svg .gate { pointer-events:none }
 svg .gate.capture { fill:#07080c; stroke:#7d86aa; stroke-width:2 }
 svg .gatetag { fill:#2c2045 }

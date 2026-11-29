@@ -57,6 +57,13 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function riser(p, from, to) {
     if (view.expanded && from !== to) emit(LAYER.route, Math.max(from, to), { type: 'riser', from: at(p, from), to: at(p, to) }, { raw: true });
   }
+  // A port whose own level is above its host's and not shown: its host
+  // marks the spot with a link up, one chevron per level it rises.
+  function uplink(p, from, to, kind) {
+    if (to > from && visibility(to) === 'hidden' && visibility(from) !== 'hidden') {
+      emit(LAYER.wire, from, { type: 'link', x: p.x, y: p.y, n: to - from, kind });
+    }
+  }
 
   function socket(nodeId, port, x, y, rec = {}, host, opts = {}) {
     const level = rec.level ?? host;
@@ -71,6 +78,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const title = rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
       rec.forced ? `Filled in automatically: ${rec.label} : ${rec.type}` : rec.missing ? `Unwired: ${rec.label}` : rec.label);
     riser({ x, y }, host, level);
+    // A type always enters from the level above, so only inputs are marked.
+    if (!/^(type:|resultType$)/.test(port)) uplink({ x, y: y - h / 2 }, host, level, kind);
     if (selection?.node === nodeId && selection.socket === port) emit(LAYER.mark, level, { type: 'highlight', x, y, w: Math.max(opts.w ?? portW(label), 18), h });
     emit(LAYER.port, level, {
       type: 'socket', key, x, y, w: opts.w ?? portW(label), label, kind, title, reach: true, edge: opts.edge,
@@ -134,6 +143,15 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     return { xs, widths: new Map(ports.map((p, i) => [p, widths[i]])), total };
   }
 
+  // Where a blueprint's outlet leaves its wall: at the bottom right corner,
+  // or the left one when the inner output is near the right, so the outlet
+  // never lines up with the output inside, which ends inside the wall.
+  function bpOutletX(box, innerX) {
+    const right = Math.floor((box.x + box.w - M.port.nub) / pitch) * pitch;
+    const left = Math.ceil((box.x + M.port.nub) / pitch) * pitch;
+    return right - innerX >= 2 * pitch ? right : left;
+  }
+
   // A block's size and the place of each of its parts.
   function blockLayout(n) {
     const x = lane(n.x);
@@ -163,7 +181,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       bp = { box, gaps };
     }
     const outY = bp ? bp.box.y + bp.box.h : n.y + h;
-    return { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, w, h, xs, widths, r, bp, box: bp?.box ?? r };
+    const bpX = bp ? bpOutletX(bp.box, outX) : outX;
+    return { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp, box: bp?.box ?? r };
   }
 
   const layouts = new Map();
@@ -175,29 +194,60 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const out = A.outlets[n.id]?.[`dock:${d.id}`] ?? {};
       const nw = M.textW(`${d.name} :`, M.dock.size);
       const tw = portW(out.label || '?');
-      // A typed dock keeps room on its right for its type socket.
+      // A typed dock keeps room on its left for its type socket.
       return { d, out, level: out.level ?? level, nw, tw, w: nw + tw + 24, side: typedDocks(n, d.id) ? M.port.h : 0 };
     });
   }
 
   // Keep the locked statement's machinery from sizing the player's floor.
-  // The docks are packed separately for each level, in binder order.
+  // The header is staged by level, highest level first, so what a dock's
+  // type depends on enters left of it; within a level docks keep binder
+  // order. When all levels fit in one row of the floor's usual width, each
+  // level takes its own stage of that row. Otherwise each level's header
+  // starts with a narrow raised stage for every higher level with inputs,
+  // after the floor's name, and its own docks follow, over the other
+  // levels' places. stagesAt(level) gives the stages a level's header shows.
   const fixedFloor = floor.nodes.find((n) => n.kind === 'floor' && n.locked);
   function packDocks(docks) {
-    const rows = new Map();
-    const widths = new Map();
-    for (const dock of docks) (rows.get(dock.level) ?? rows.set(dock.level, []).get(dock.level)).push(dock);
-    for (const [level, row] of rows) {
-      const rowW = row.reduce((w, dock) => w + dock.w + dock.side, 0) + M.port.gap * (row.length - 1);
-      const width = Math.max(SIZES.floor.w, rowW + 2 * M.zone.pad);
-      widths.set(level, width);
-      let x = (width - rowW) / 2;
+    const levels = [...new Set(docks.map((dock) => dock.level))].sort((a, b) => b - a);
+    const rows = new Map(levels.map((l) => [l, docks.filter((dock) => dock.level === l)]));
+    const rowW = (row) => row.reduce((w, dock) => w + dock.w + dock.side, 0) + M.port.gap * (row.length - 1);
+    const place = (row, x) => {
       for (const dock of row) {
-        dock.x = x + dock.w / 2;
+        dock.x = x + dock.side + dock.w / 2;
         x += dock.w + dock.side + M.port.gap;
       }
+    };
+    const stageGap = 4 * pitch;
+    const fullW = levels.reduce((w, l) => w + rowW(rows.get(l)), 0) + stageGap * (levels.length - 1);
+    if (levels.length < 2 || fullW + 2 * M.zone.pad <= SIZES.floor.w) {
+      const width = Math.max(SIZES.floor.w, fullW + 2 * M.zone.pad);
+      const stages = [];
+      let x = (width - fullW) / 2;
+      for (const l of levels) {
+        stages.push({ level: l, x0: stages.length ? x - stageGap / 2 : 0 });
+        place(rows.get(l), x);
+        x += rowW(rows.get(l)) + stageGap;
+        if (stages.length > 1) stages.at(-2).x1 = stages.at(-1).x0;
+      }
+      if (stages.length) stages.at(-1).x1 = width;
+      return { width, stagesAt: () => (stages.length > 1 ? stages : []) };
     }
-    return widths;
+    const stub = 3 * pitch;
+    const lead = M.textW(`∀ ${floor.name}`, M.zone.titleSize) + 16;
+    const above = (level) => levels.filter((l) => l > level);
+    const width = Math.max(SIZES.floor.w, ...levels.map((l) => lead + above(l).length * stub + rowW(rows.get(l)) + 2 * M.zone.pad));
+    for (const [level, row] of rows) {
+      const start = lead + above(level).length * stub;
+      place(row, start + (width - start - rowW(row)) / 2);
+    }
+    const stagesAt = (level) => {
+      const up = above(level);
+      if (!up.length) return [];
+      return [{ level, x0: 0, x1: lead }, ...up.map((l, i) => ({ level: l, x0: lead + i * stub, x1: lead + (i + 1) * stub })),
+        { level, x0: lead + up.length * stub, x1: width }];
+    };
+    return { width, stagesAt };
   }
 
   // Zones and Matches grow to hold their contents, innermost first. Only the
@@ -271,12 +321,12 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   }
   spread(null);
 
-  function frames(n, level, item, upperRect = item.rect) {
-    emit(LAYER.zone, level, item);
+  function frames(n, level, item, upperRect = item.rect, stagesAt = null) {
+    emit(LAYER.zone, level, stagesAt ? { ...item, stages: stagesAt(level) } : item);
     const top = Math.max(contentMax.get(n.id) ?? level, n.kind === 'floor' ? maxLevel : level);
     for (let l = level + 1; l <= top; l++) {
       const echo = !(n.kind === 'floor' && l === 1);
-      emit(LAYER.zone, l, { ...item, rect: upperRect, role: n.kind === 'floor' ? 'statement' : item.role, echo, resizable: false,
+      emit(LAYER.zone, l, { ...item, rect: upperRect, stages: stagesAt?.(l), role: n.kind === 'floor' ? 'statement' : item.role, echo, resizable: false,
         outer: echo ? null : outerOf(upperRect), title: echo ? '' : `∀ ${floor.name}` });
     }
   }
@@ -288,13 +338,15 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const sockets = A.sockets[n.id] ?? {};
     const docks = dockLayout(n, level);
     let r = upper, resultX = n.resultX;
+    let stagesAt = null;
     if (compact) {
-      const widths = packDocks(docks);
-      const w = Math.max(widths.get(level) ?? SIZES.floor.w, portW(sockets.result?.label ?? '') + 2 * M.zone.pad);
+      const packed = packDocks(docks);
+      const w = Math.max(packed.width, portW(sockets.result?.label ?? '') + 2 * M.zone.pad);
       const size = fitContents(n, { w, h: SIZES.floor.h }, (c) => levelOf(c.id) === level);
       r = { x: n.x, y: n.y, ...size };
       resultX = w / 2;
-      upper.w = Math.max(upper.w, ...widths.values());
+      upper.w = Math.max(upper.w, packed.width);
+      stagesAt = (l) => packed.stagesAt(l).map((st) => ({ level: st.level, x0: n.x + st.x0, x1: n.x + st.x1 }));
     }
     const outer = walled(n) ? outerOf(r) : null;
     boxes.set(n.id, compact && (view.focus > level || view.expanded) ? outerOf(upper) : outer ?? r);
@@ -315,13 +367,18 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         selected: selection?.node === n.id && selection.dock === d.id,
       });
       outlet(n.id, `dock:${d.id}`, cx, r.y + H, out, dl, '');
-      // A dock's type plugs into its side, wired internally into its type
-      // slot, so it stays apart from the value leaving below.
+      // A dock's type plugs into its left side, so it enters from where
+      // what it depends on is, and runs internally under the name into its
+      // type slot, apart from the value leaving below. On the type's own
+      // level the slot shows again, so the type stays next to its socket.
       if (typedDocks(n, d.id)) {
         const rec = sockets[`type:${d.id}`];
-        const sx = dr.x + dr.w + M.port.h / 2;
-        socket(n.id, `type:${d.id}`, sx, cy, rec, dl, { label: '', w: 18, edge: 'right' });
-        emit(LAYER.route, rec?.level ?? dl + 1, { type: 'internal', points: [{ x: dr.x + dr.w, y: cy }, { x: slot.x + slot.w, y: cy }] });
+        const tl = rec?.level ?? dl + 1;
+        const sx = dr.x - M.port.h / 2;
+        socket(n.id, `type:${d.id}`, sx, cy, rec, dl, { label: '', w: 18, edge: 'left' });
+        const under = dr.y + dr.h - 3;
+        emit(LAYER.route, tl, { type: 'internal', points: [{ x: dr.x, y: cy }, { x: dr.x + 4, y: cy }, { x: dr.x + 4, y: under }, { x: slot.x + slot.w / 2, y: under }, { x: slot.x + slot.w / 2, y: slot.y + slot.h }] });
+        emit(LAYER.port, tl, { type: 'slot', x: slot.x + slot.w / 2, y: cy, w: slot.w, label: typeLabel, kind: 'type' });
       }
       if (n.kind === 'lambda' && !abstracted(n, `gap:${d.id}`)) {
         // An argument given in place enters through a gap above its dock.
@@ -334,7 +391,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     }
     if (n.kind !== 'arm') {
       frames(n, level, { type: 'zone', id: n.id, role, rect: r, outer, header: H, bottom: M.zone.bottom, title, gaps,
-        selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: !compact }, upper);
+        selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: !compact }, upper, stagesAt);
     }
     const rx = lane(r.x + resultX);
     const ry = r.y + r.h - M.zone.result;
@@ -344,10 +401,17 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const resultW = Math.min(portW(resultLabel), Math.max(room, M.port.min));
     socket(n.id, 'result', rx, ry, sockets.result, level, { label: resultLabel, w: resultW });
     if (n.kind === 'floor') {
-      // The result's type plugs into the result's side, past a label printed beside it.
-      const reach = M.port.beside && resultLabel ? 7 + M.textW(resultLabel) + 4 : resultW / 2;
-      socket(n.id, 'resultType', (compact ? lane(upper.x + n.resultX) : rx) + reach + M.port.h / 2,
-        upper.y + upper.h - M.zone.result, sockets.resultType, level, { label: '', w: 18, edge: 'right' });
+      // The output's type plugs into the output's left side, wired
+      // internally into it. On the type's own level the output's type shows
+      // in a slot where the output is, so the type is linked to it there too.
+      const ux = rx, uy = ry;
+      const half = Math.max(resultW, 14) / 2;
+      const rec = sockets.resultType;
+      socket(n.id, 'resultType', ux - half - 6 - M.port.h / 2, uy, rec, level, { label: '', w: 18, edge: 'left' });
+      const tl = rec?.level ?? level + 1;
+      emit(LAYER.route, tl, { type: 'internal', points: [{ x: ux - half - 6, y: uy }, { x: ux - half, y: uy }] });
+      const typeLabel = sockets.result?.label ?? '';
+      if (typeLabel) emit(LAYER.port, tl, { type: 'slot', x: ux, y: uy, w: portW(typeLabel), label: typeLabel, kind: 'type' });
     }
     if (n.kind === 'lambda' && !n.blueprint) {
       // Used in place: the result passes through its gap.
@@ -355,9 +419,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       outlet(n.id, 'out', rx, r.y + r.h, A.outlets[n.id]?.out, level);
     }
     if (outer) {
-      // The whole inner zone is the value; only the function leaves.
-      const ox = lane(outer.x + outer.w / 2);
-      emit(LAYER.port, level, { type: 'gate', role: 'value', x: ox, y: outer.y + outer.h - M.outer.bottom / 2 - 2 });
+      // The whole inner zone is the value; only the function leaves, at a
+      // corner of the outer wall away from the inner output.
+      const ox = bpOutletX(outer, rx);
+      emit(LAYER.port, level, { type: 'gate', role: 'value', id: n.id, x: ox, y: outer.y + outer.h - M.outer.bottom / 2 - 2 });
       emit(LAYER.route, level, { type: 'route', points: [{ x: ox, y: outer.y + outer.h - M.outer.bottom / 2 - 2 }, { x: ox, y: outer.y + outer.h - M.port.h / 2 }] });
       outlet(n.id, 'out', ox, outer.y + outer.h, A.outlets[n.id]?.out, level);
     }
@@ -411,7 +476,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function block(n) {
     const L = levelOf(n.id);
     const role = A.roles[n.id] ?? 'const';
-    const { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, w, h, xs, widths, r, bp } = layouts.get(n.id);
+    const { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp } = layouts.get(n.id);
     boxes.set(n.id, bp?.box ?? r);
     const labelX = lanes.length ? r.x + labelW / 2 : r.x + w / 2;
     emit(LAYER.block, L, {
@@ -421,7 +486,12 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     for (const p of ports) socket(n.id, p, xs.get(p), n.y, recs[p], L, { label: labelFor(recs[p], full), w: widths.get(p) });
     // Build's function plugs into a slot on its left side.
     if (n.kind === 'built') socket(n.id, 'fn', (bp?.box ?? r).x, n.y + h / 2, recs.fn, L, { label: '', w: M.block.slot, edge: 'left' });
-    outlet(n.id, 'out', outX, outY, out, L, outLabel);
+    if (bp) {
+      // The block's own output ends at a seal inside the wall; the function
+      // leaves through the outlet at the wall's corner.
+      emit(LAYER.port, L, { type: 'gate', role: 'seal', id: n.id, x: outX, y: n.y + h + 3 });
+      outlet(n.id, 'out', bpX, outY, out, L, outLabel);
+    } else outlet(n.id, 'out', outX, outY, out, L, outLabel);
     // Zoomed in: each type that depends on inputs sits in a slot a level
     // above its port, with internal wiring from the inputs it depends on.
     lanes.forEach((p, i) => {
@@ -467,7 +537,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const kind = A.wireKinds[w.id] ?? A.sockets[w.to.node]?.[w.to.port]?.kind ?? 'belt';
       if (visibility(level) === 'hidden') {
         // The wire runs on a level that is not shown; mark where it comes down.
-        if (visibility(b.level) === 'vivid') emit(LAYER.wire, b.level, { type: 'drop', x: b.x, y: b.y, kind, title: `Wired from level ${level}` }, { raw: true });
+        if (visibility(b.level) === 'vivid' && level > b.level) emit(LAYER.wire, b.level, { type: 'link', x: b.x, y: b.y, n: level - b.level, edge: b.edge, kind, title: `Wired from level ${level}` }, { raw: true });
         continue;
       }
       const net = nets.get(srcKey) ?? nets.set(srcKey, { key: srcKey, kind, level, vis: visibility(level), src: { x: a.x, y: a.y }, from: w.from, targets: [] }).get(srcKey);
@@ -535,6 +605,7 @@ function shift(item, o) {
   for (const k of ['rect', 'outer', 'slot']) out[k] = mv(out[k]);
   if (out.points) out.points = out.points.map(mv);
   if (out.gaps) out.gaps = out.gaps.map(([a, b]) => [a + o.x, b + o.x]);
+  if (out.stages) out.stages = out.stages.map((st) => ({ ...st, x0: st.x0 + o.x, x1: st.x1 + o.x }));
   if (out.bp) out.bp = { box: mv(out.bp.box), gaps: out.bp.gaps.map(([a, b]) => [a + o.x, b + o.x]) };
   if (typeof out.labelX === 'number') out.labelX += o.x;
   if (typeof out.labelY === 'number') out.labelY += o.y;
