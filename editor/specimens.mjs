@@ -126,12 +126,8 @@ export const specimens = [
       wire(s, 'out', succ, 'result');
     }),
   },
-  ...[1, 1.25].map((scale) => ({
-    id: `forced-${scale}`,
-    title: scale === 1 ? 'Forced connections, zoomed out' : 'Forced connections, zoomed in',
-    note: scale === 1 ? 'Inputs the checker fills in are hidden.' : 'Zoomed in, the filled-in inputs show with their values.',
-    view: scale === 1 ? {} : { scale, focus: 1 },
-    workspace: floor('refl', { w: 340, h: 240, docks: [['n', 170]] }, ({ root, place, wire, d, t }) => {
+  ...[1, 1.25].map((scale) => {
+    const workspace = floor('refl', { w: 340, h: 240, docks: [['n', 170]] }, ({ root, place, wire, d, t }) => {
       const eq = place('Eq', 60, -120, 1);
       wire(root, d(root), eq, 'arg:1');
       wire(root, d(root), eq, 'arg:2');
@@ -139,8 +135,17 @@ export const specimens = [
       wire(place('Nat', 40, 76, 1), 'out', root, t(root));
       const r = place('Eq.refl', 110, 120);
       wire(r, 'out', root, 'result');
-    }),
-  })),
+    });
+    const open = scale > 1;
+    const refl = workspace.floors[0].nodes.find((n) => n.name === 'Eq.refl');
+    return {
+      id: `forced-${scale}`,
+      title: open ? 'Forced connections, block opened' : 'Forced connections, block closed',
+      note: open ? 'An opened block shows the filled-in inputs and their values.' : 'Inputs the checker fills in are hidden.',
+      view: open ? { scale, focus: 1, open: new Set([refl.id]) } : {},
+      workspace,
+    };
+  }),
   {
     id: 'blocks',
     title: 'Kinds of block',

@@ -24,7 +24,6 @@ export const metrics = {
   levels: { dx: 30, dy: -30 },
   // The distance between wire lanes; ports sit on this grid.
   lane: 12,
-  detailScale: 1.25,
   // Below `below` on screen a block is small: h tall, at least w wide.
   small: { below: 1.15, w: 48, h: 22, labelSize: 11, nub: 10, gap: 2, hang: 4 },
   scales: [0.6, 0.8, 1, 1.25, 1.5],

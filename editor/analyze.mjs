@@ -67,6 +67,7 @@ function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix }) {
       case 'const': return [t.name === 'Nat.zero' ? '0' : t.name, atom];
       case 'pi': {
         const dependent = occurs(t.v, t.body);
+        if (t.body.tag === 'const' && t.body.name === 'False') return logicNotation({ tag: 'const', name: 'Not' }, [t.domain], show);
         if (dependent && sortOf(t, scope) === 0) return quantifier('∀', t.v, t.domain, t.body);
         const body = wrap(pp(t.body, bind(scope, t.v, t.domain)), arrow);
         const domain = dependent ? `(${t.v.hint} : ${show(t.domain)})` : show(t.domain, arrow + 1);
@@ -436,6 +437,7 @@ function analyzeFloor(core, floor) {
   // Which earlier sockets each socket's type mentions, and which the output's
   // type mentions, read off the signature once solving has filled it in.
   const signatures = [];
+  const trailingCaps = new Set();
   function socketDeps(node, type, ports) {
     type = zonk(type);
     const deps = {};
@@ -456,12 +458,15 @@ function analyzeFloor(core, floor) {
   function applySockets(node, type, ports) {
     signatures.push([node, type, ports]);
     const args = [];
-    for (const port of ports) {
+    for (const [i, port] of ports.entries()) {
       const b = whnf(zonk(type));
       if (b.tag !== 'pi') break;
       const v = input(node.id, port, exact(b.domain), { forcible: inferable(node, port) });
       args.push(v.term);
-      type = U.instantiate(b, v.term);
+      if (ports.slice(i).every((p) => abstracted(node, p))) trailingCaps.add(v.term);
+      // A trailing cap is introduced after all the holes in this signature.
+      // Those holes cannot mention it, so keep them assignable across a Build.
+      type = trailingCaps.has(b.v) ? U.substitute(b.body, new Map([[b.v, v.term]]), false) : U.instantiate(b, v.term);
     }
     return { args, type };
   }
@@ -530,7 +535,16 @@ function analyzeFloor(core, floor) {
         const count = Number.isInteger(node.applyCount) ? Math.max(1, Math.min(node.applyCount, total)) : total;
         const r = applySockets(node, fnType, argPorts(count));
         result.applications[node.id] = { count, total };
-        return { term: app(f.term, ...r.args), type: r.type };
+        let term = f.term;
+        const args = [...r.args];
+        // Inline capped Self arguments so the recursion check sees the actual
+        // decreasing argument at the call, not the temporary binder.
+        let body = term;
+        while (body.tag === 'lam') body = body.body;
+        if (body.tag === 'self') {
+          while (term.tag === 'lam' && args.length) term = U.instantiate(term, args.shift());
+        }
+        return { term: app(term, ...args), type: r.type };
       }
       case 'match': return matchValue(node);
       case 'lambda': {
@@ -920,8 +934,10 @@ function analyzeFloor(core, floor) {
     }
     const location = node.kind === 'floor' && port === 'result' ? 'machine' : canvasFloorName(level);
     const where = `${blockName(node, port)} (${location})`;
-    const type = record.label && record.label !== '?' && record.label !== 'type' ? ` (\`${record.label}\`)` : '';
     const required = !inferable(node, port) && !wiresTo.has(`${nodeId}/${port}`);
+    const type = record.label && record.label !== '?' && record.label !== 'type'
+      ? required ? ` of type \`${record.label}\`` : ` (\`${record.label}\`)`
+      : '';
     const text = `${where}: ${required ? 'this job requires a wire to ' : 'wire '}${socketName(core, floor, node, port)}${type}`;
     result.missing.push({ node: nodeId, port, level, text, ...(required && { required }) });
     result.errors.push(text);
