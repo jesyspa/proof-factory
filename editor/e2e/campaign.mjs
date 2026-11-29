@@ -116,36 +116,26 @@ await page.click('#level-list');
 await page.locator('#menu').waitFor({ state: 'visible' });
 await page.click('#menu-close');
 await page.click('#level-next');
-await expectDialog('Free sample');
-await page.click('#dialog-buttons button:has-text("Start")');
-await expectPalette(['const:True.intro']);
-const intro = await place('const:True.intro', 450, 400);
-await wire(`${intro}|out`, await result(), true);
-await expectSolved('Free sample', 'trivial_truth');
 
-// Assembly: And.intro hp hq. Wiring the inputs the wrong way round checks but
-// proves q ∧ p, which does not solve the level.
-await page.click('#dialog-buttons button:has-text("Next level")');
-await expectDialog('Assembly');
+// Build: applies the dock h to hp.
+await expectDialog('Build');
 await page.click('#dialog-buttons button:has-text("Start")');
-const and = await place('const:And.intro', 400, 420);
-await wire(`${and}|out`, await result());
-await wire(await dock('hq'), `${and}|arg:2`);
-await wire(await dock('hp'), `${and}|arg:3`);
-if (await page.locator('#dialog').isVisible()) throw new Error('A wrong floor solved the level');
-await wire(await dock('hp'), `${and}|arg:2`);
-await wire(await dock('hq'), `${and}|arg:3`);
-await expectSolved('Assembly', 'both');
-await page.click('#dialog-buttons button:has-text("Levels")');
-
-// Modus ponens from the menu: Build applies the dock h to hp.
-await startFromMenu(0, 7, 'Build');
+await expectPalette(['built']);
+const rootId = async () => (await floor()).nodes.find((n) => n.kind === 'floor').id;
+async function build(name, x, y) {
+  const d = (await floor()).nodes.find((n) => n.kind === 'floor').docks.find((k) => k.name === name);
+  await page.click(`[data-dock="${await rootId()}|${d.id}"]`);
+  await page.click('#build');
+  const canvas = await page.locator('#canvas').boundingBox();
+  await page.mouse.click(canvas.x + x, canvas.y + y);
+  return state(() => window.proofFactory.selection.node);
+}
 const h = (await floor()).nodes.find((n) => n.kind === 'floor').docks.find((d) => d.name === 'h');
-await page.click(`[data-dock="${(await floor()).nodes[0].id}|${h.id}"]`);
+await page.click(`[data-dock="${await rootId()}|${h.id}"]`);
 await page.click('#build');
 // The Build lands where the next click goes.
 const built = await state(() => window.proofFactory.selection.node);
-if (built !== (await floor()).nodes[0].id) throw new Error('Build placed a block before the click');
+if (built !== await rootId()) throw new Error('Build placed a block before the click');
 await page.mouse.move(...await center('#canvas'));
 if (!(await page.locator('#overlay .landing').count())) throw new Error('No outline of the zone the Build lands in');
 const canvas = await page.locator('#canvas').boundingBox();
@@ -167,7 +157,7 @@ const lean = await page.textContent('#lean');
 if (!/theorem modus_ponens/.test(lean)) throw new Error(`Reload lost the level's floor:\n${lean}`);
 await page.click('#level-list');
 const solved = await page.locator('#chapters button.solved').count();
-if (solved !== 4) throw new Error(`${solved} levels marked solved, expected 4`);
+if (solved !== 2) throw new Error(`${solved} levels marked solved, expected 2`);
 
 // Check the actual rendered dock labels and result gap at laptop size.
 // Enter each floor from a manual zoom so the check also guards zoom reset.
@@ -197,14 +187,14 @@ for (const key of levels) {
     }
   });
   if (fail) throw new Error(`Level ${key}: ${fail}`);
-  if (out && key === '1/4') await page.screenshot({ path: join(out, 'pipeline.png') });
+  if (out && key === '2/4') await page.screenshot({ path: join(out, 'pipeline.png') });
   await page.click('#zoom-in');
   await page.click('#level-list');
 }
 
 // Blueprint a machine: no λ zone is offered and congrArg's function is not
 // filled in, so the function comes from the Blueprint button on Nat.succ.
-await startFromMenu(2, 8, 'Blueprint a machine');
+await startFromMenu(3, 8, 'Blueprint a machine');
 if ((await page.locator('[data-palette^="lambda"]').count()) !== 0) throw new Error('Blueprint a machine offers a λ zone');
 const congr = await place('const:congrArg', 450, 470);
 await wire(`${congr}|out`, await result());
@@ -225,7 +215,7 @@ await wire(`${succ}|out`, `${congr}|arg:4`);
 await expectSolved('Blueprint a machine', 'succ_congr');
 await page.click('#dialog-buttons button:has-text("Levels")');
 
-// λ zone: a zone used in place, its inputs fed from outside.
+// Helpers for λ zones.
 const node = async (id) => (await floor()).nodes.find((n) => n.id === id);
 async function inside(id, fx, fy) {
   const box = await page.locator(`[data-select="${id}"] >> nth=0`).boundingBox();
@@ -237,45 +227,79 @@ async function addInput(zone) {
   await page.click('#add-dock');
   return (await node(zone)).docks.at(-1).id;
 }
-await startFromMenu(0, 8, 'λ zone');
-if (await page.locator('#blueprint').isVisible()) throw new Error('λ zone offers Blueprint');
-if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
-const left = await place('const:And.left', 250, 300);
-const right = await place('const:And.right', 520, 300);
-const zone = await place('lambda', 300, 420);
-if ((await node(zone)).blueprint) throw new Error('A level placed a blueprinted λ zone');
-const [d1, d2] = [await addInput(zone), await addInput(zone)];
-const pair = await place('const:And.intro', ...await inside(zone, 0.5, 0.55));
-if ((await node(pair)).zone !== zone) throw new Error('And.intro did not land in the λ zone');
-await wire(await dock('h'), `${left}|arg:2`);
-await wire(await dock('h'), `${right}|arg:2`);
-await wire(`${left}|out`, `${zone}|gap:${d1}`);
-await wire(`${right}|out`, `${zone}|gap:${d2}`);
-await wire(`${zone}|dock:${d2}`, `${pair}|arg:2`);
-await wire(`${zone}|dock:${d1}`, `${pair}|arg:3`);
-await wire(`${pair}|out`, `${zone}|result`);
-await wire(`${zone}|out`, await result());
-await expectSolved('λ zone', 'swap_named');
+// Chain: one Build feeds another.
+await startFromMenu(0, 2, 'Chain');
+const step1 = await build('hpq', 250, 330);
+await wire(await dock('hp'), `${step1}|arg:0`);
+const step2 = await build('hqr', 520, 330);
+await wire(`${step1}|out`, `${step2}|arg:0`);
+await wire(`${step2}|out`, await result());
+await expectSolved('Chain', 'chain');
+await page.click('#dialog-buttons button:has-text("Levels")');
 
-// Blueprint: the same zone with its input left open is a function.
+// Blueprint: a λ zone with one open input, delivered as the output p → p.
+await startFromMenu(0, 3, 'Blueprint');
+await expectPalette(['built', 'lambda']);
+if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
+const id = await place('lambda', 300, 360);
+if ((await node(id)).blueprint) throw new Error('A λ zone was placed already blueprinted');
+const x = await addInput(id);
+await page.click('#blueprint');
+if (Object.keys((await node(id)).blueprint?.abstract ?? {}).length !== 1) throw new Error('Blueprint did not open the zone input');
+await wire(`${id}|dock:${x}`, `${id}|result`);
+await wire(`${id}|out`, await result());
+await expectSolved('Blueprint', 'identity');
+await page.click('#dialog-buttons button:has-text("Levels")');
+
+// Composition: Builds of outside functions inside a blueprinted zone.
+await startFromMenu(0, 6, 'Composition');
+const comp = await place('lambda', 120, 300);
+const cx = await addInput(comp);
+await page.click('#blueprint');
+await wire(`${comp}|out`, await result());
+const inner1 = await build('hpq', ...await inside(comp, 0.3, 0.55));
+const inner2 = await build('hqr', ...await inside(comp, 0.7, 0.55));
+for (const b of [inner1, inner2]) if ((await node(b)).zone !== comp) throw new Error('A Build did not land in the λ zone');
+await wire(`${comp}|dock:${cx}`, `${inner1}|arg:0`);
+await wire(`${inner1}|out`, `${inner2}|arg:0`);
+await wire(`${inner2}|out`, `${comp}|result`);
+await expectSolved('Composition', 'compose');
+await page.click('#dialog-buttons button:has-text("Levels")');
+
+// Machine as input: a blueprinted zone feeds a Build's socket.
+await startFromMenu(0, 7, 'Machine as input');
+const hb = await build('h', 520, 480);
+const fz = await place('lambda', 200, 300);
+await addInput(fz);
+await page.click('#blueprint');
+await wire(await dock('hq'), `${fz}|result`);
+await wire(`${fz}|out`, `${hb}|arg:0`);
+await wire(`${hb}|out`, await result());
+await expectSolved('Machine as input', 'feed');
+await page.click('#dialog-buttons button:has-text("Levels")');
+
+// Free sample and Assembly open the palette chapter. Assembly wired the wrong
+// way round checks but proves q ∧ p, which does not solve the level.
+await startFromMenu(1, 0, 'Free sample');
+await expectPalette(['const:True.intro', 'built', 'lambda']);
+const intro = await place('const:True.intro', 450, 400);
+await wire(`${intro}|out`, await result(), true);
+await expectSolved('Free sample', 'trivial_truth');
 await page.click('#dialog-buttons button:has-text("Next level")');
-await expectDialog('Blueprint');
+await expectDialog('Assembly');
 await page.click('#dialog-buttons button:has-text("Start")');
-const both = await place('const:And.intro', 450, 520);
-await wire(`${both}|out`, await result());
-for (const [x, from, port] of [[200, 'hq', 'arg:2'], [560, 'hp', 'arg:3']]) {
-  const z = await place('lambda', x, 330);
-  await addInput(z);
-  await page.click('#blueprint');
-  if (Object.keys((await node(z)).blueprint?.abstract ?? {}).length !== 1) throw new Error('Blueprint did not open the zone input');
-  await wire(await dock(from), `${z}|result`);
-  await wire(`${z}|out`, `${both}|${port}`);
-}
-await expectSolved('Blueprint', 'both_ways');
+const and = await place('const:And.intro', 400, 420);
+await wire(`${and}|out`, await result());
+await wire(await dock('hq'), `${and}|arg:2`);
+await wire(await dock('hp'), `${and}|arg:3`);
+if (await page.locator('#dialog').isVisible()) throw new Error('A wrong floor solved the level');
+await wire(await dock('hp'), `${and}|arg:2`);
+await wire(await dock('hq'), `${and}|arg:3`);
+await expectSolved('Assembly', 'both');
 await page.click('#dialog-buttons button:has-text("Levels")');
 
 // Even when every input is upstairs, the floor names the inputs there.
-await startFromMenu(2, 9, 'Induction');
+await startFromMenu(3, 9, 'Induction');
 const previews = page.locator('.lv0 .stageinputs');
 if ((await previews.allTextContents()).join() !== 'n') throw new Error('Level 0 does not point to n');
 if (await page.locator(`[data-out="${await dock('n')}"]`).count()) throw new Error('The preview exposes a level-1 outlet');
@@ -286,7 +310,7 @@ if (await previews.count()) throw new Error('The floor preview repeats the focus
 if (out) await page.screenshot({ path: join(out, 'induction-level-1.png') });
 
 // Final inspection: two implication proofs side by side at laptop size.
-await startFromMenu(0, 19, 'Final inspection');
+await startFromMenu(1, 13, 'Final inspection');
 const iff = await place('const:Iff.intro', 380, 540);
 await wire(`${iff}|out`, await result());
 const zones = [await place('lambda', 60, 195), await place('lambda', 430, 195)];
@@ -315,7 +339,7 @@ if (first.x + first.width > second.x || second.x + second.width > board.x + boar
 
 await page.click('#dialog-buttons button:has-text("Levels")');
 await page.emulateMedia({ colorScheme: 'dark' });
-await startFromMenu(2, 3, 'Looking inside');
+await startFromMenu(3, 3, 'Looking inside');
 const unwired = await place('match', 300, 290);
 await wire(`${unwired}|out`, await result());
 const scrutineeProblems = page.locator('#problems li', { hasText: 'Wire the scrutinee' });
@@ -345,4 +369,4 @@ if (out) await page.screenshot({ path: join(out, 'negated-exists.png') });
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved eight levels including Final inspection; checked ${levels.length} floor layouts and Induction’s raised input at 1440×900.`);
+console.log(`Solved eleven levels including Final inspection; checked ${levels.length} floor layouts and Induction’s raised input at 1440×900.`);

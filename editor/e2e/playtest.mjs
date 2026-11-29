@@ -46,7 +46,7 @@ try {
     return response.request().postDataJSON();
   };
 
-  await page.locator('[data-level="0/1"]').click();
+  await page.locator('[data-level="1/0"]').click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   const floorError = posted('floor-error');
   const palette = page.locator('[data-palette="const:True.intro"]');

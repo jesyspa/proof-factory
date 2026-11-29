@@ -10,6 +10,8 @@ import { themes } from './themes/index.mjs';
 
 const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, import.meta.url), 'utf8'));
 const chapters = load('campaign.json').chapters.map((file) => new Chapter(load(file)));
+const { Implication: implication, Propositional: propositional, Predicate: predicate, Naturals: naturals, Lists: lists } =
+  Object.fromEntries(chapters.map((c) => [c.chapter.id, c]));
 
 for (const chapter of chapters) {
   const { id, levels } = chapter.chapter;
@@ -48,7 +50,6 @@ for (const chapter of chapters) {
 }
 
 test('campaign floor labels and Lean solutions use the notation from the level text', () => {
-  const [propositional, predicate] = chapters;
   function analyze(chapter, id, solution = false) {
     const workspace = chapter.workspace(chapter.index.get(id), { solution });
     return [analyzeWorkspace(workspace).floors.at(-1), model.rootOf(workspace.floors.at(-1)).id];
@@ -60,7 +61,7 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   assert.match(notExists.lean, /: ¬∃ x, P x :=/);
   const [witness, witRoot] = analyze(predicate, 'witness_both');
   assert.equal(witness.sockets[witRoot].result.label, '∃ x, P x ∧ Q x');
-  assert.match(analyze(propositional, 'deliver', true)[0].lean, /\(hq : q\)/);
+  assert.match(analyze(implication, 'deliver', true)[0].lean, /\(hq : q\)/);
   assert.match(analyze(propositional, 'cases', true)[0].lean, /: r :=[\s\S]*Or\.inr j => hqr j/);
   // Only the statement's explicit binders are inputs: ¬ and ∀ in the output stay as written.
   const [negation, negRoot] = analyze(propositional, 'double_negation', true);
@@ -76,7 +77,6 @@ test('campaign floor labels and Lean solutions use the notation from the level t
 
 test('the floor has the same unwalled outline on every level in every theme', () => {
   const example = model.upgrade(JSON.parse(readFileSync(new URL('examples/induction.json', import.meta.url), 'utf8')));
-  const [propositional, predicate] = chapters;
   for (const workspace of [example, propositional.workspace(propositional.index.get('cases')), predicate.workspace(predicate.index.get('forall_chain'))]) {
     const floor = workspace.floors.at(-1);
     const analysis = analyzeWorkspace(workspace).floors.at(-1);
@@ -100,7 +100,7 @@ test('the floor has the same unwalled outline on every level in every theme', ()
 });
 
 test('the statement of a level cannot be edited', () => {
-  const chapter = chapters[0];
+  const chapter = propositional;
   const i = chapter.index.get('both');
   const floor = chapter.workspace(i).floors.at(-1);
   const root = model.rootOf(floor);
@@ -125,7 +125,7 @@ test('the statement of a level cannot be edited', () => {
 });
 
 test('a block placed under a statement zone lands on the floor', () => {
-  const chapter = chapters[1];
+  const chapter = predicate;
   const floor = chapter.workspace(chapter.index.get('generalize')).floors.at(-1);
   const pi = floor.nodes.find((n) => n.kind === 'pi');
   const zone = model.placeNode(floor, { kind: 'lambda' }, pi.x + pi.w / 2, pi.y + pi.h / 2);
@@ -133,8 +133,8 @@ test('a block placed under a statement zone lands on the floor', () => {
 });
 
 test('a second dock on a narrow λ zone widens it instead of covering the first', () => {
-  const chapter = chapters[0];
-  const floor = chapter.workspace(chapter.index.get('both_ways')).floors.at(-1);
+  const chapter = implication;
+  const floor = chapter.workspace(chapter.index.get('identity')).floors.at(-1);
   const root = model.rootOf(floor);
   const zone = model.placeNode(floor, { kind: 'lambda', blueprint: true }, root.x + 100, root.y + 300);
   const first = model.addDock(floor, zone.id, '', 160);
@@ -154,7 +154,6 @@ test('a def level needs the reference function, not just any term of its type', 
     assert.ok(analysis.floors.at(-1).lean, id);
     return chapter.solved(i, analysis);
   };
-  const [, , naturals, lists] = chapters;
   assert.equal(wrong(naturals, 'plusTwo', 'n'), false);
   assert.equal(wrong(naturals, 'add', 'm'), false);
   assert.equal(wrong(lists, 'append', 'ys'), false);
@@ -162,7 +161,7 @@ test('a def level needs the reference function, not just any term of its type', 
 });
 
 test('wiring a Match scrutinee before its output keeps the docks on their level', () => {
-  const chapter = chapters[0];
+  const chapter = propositional;
   const i = chapter.index.get('cases');
   const workspace = chapter.workspace(i);
   const floor = workspace.floors.at(-1);
@@ -181,7 +180,7 @@ test('wiring a Match scrutinee before its output keeps the docks on their level'
 });
 
 test('Blueprint on a block abstracts only the inputs the player supplies', () => {
-  const chapter = chapters[1];
+  const chapter = predicate;
   const workspace = chapter.workspace(chapter.index.get('exists_weaken'));
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
@@ -194,7 +193,7 @@ test('Blueprint on a block abstracts only the inputs the player supplies', () =>
 test('zoomed out, unwired sockets show their expected types', async () => {
   const { buildScene } = await import('./scene.mjs');
   const { themes } = await import('./themes/index.mjs');
-  const chapter = chapters[0];
+  const chapter = propositional;
   const workspace = chapter.workspace(chapter.index.get('both'));
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
@@ -208,7 +207,6 @@ test('zoomed out, unwired sockets show their expected types', async () => {
 });
 
 test("a level's noInfer inputs need a wire, which the checker would otherwise fill in", () => {
-  const [, predicate, naturals] = chapters;
   const unwire = (chapter, id, block, port) => {
     const i = chapter.index.get(id);
     const workspace = chapter.workspace(i, { solution: true });
@@ -270,7 +268,7 @@ test("an arm's result label stays inside the arm, in every theme", async () => {
 });
 
 test('a statement shows an implication as a locked arrow block, not a Π zone', () => {
-  const chapter = chapters[0];
+  const chapter = implication;
   const floor = chapter.workspace(chapter.index.get('modus_ponens')).floors.at(-1);
   const arrows = floor.nodes.filter((n) => n.kind === 'arrow');
   assert.equal(arrows.length, 1);

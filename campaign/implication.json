@@ -1,0 +1,97 @@
+{
+  "id": "Implication",
+  "title": "Implication",
+  "intro": "Propositions are claims, and proofs of them travel through pipes. A proof of `p → q` is a machine that turns proofs of `p` into proofs of `q`.",
+  "levels": [
+    {
+      "id": "deliver",
+      "title": "Delivery",
+      "intro": "The output asks for `p`, so only an input tagged `p` can supply it. Drag from that input to lay a pipe to the output.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) (hq : q) : p",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "hp",
+      "outro": "In Lean, the floor's inputs are parameters like `(hp : p) (hq : q)`, and using one is just writing its name: `hp`. Next, an input that carries a machine."
+    },
+    {
+      "id": "modus_ponens",
+      "title": "Build",
+      "intro": "A proof of `p → q` is a function: it turns a proof of `p` into a proof of `q`. To use an input that carries a function, select it, press Build, and click the floor.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "h hp",
+      "outro": "In Lean, applying a function is writing the argument after it: `h hp`."
+    },
+    {
+      "id": "chain",
+      "title": "Chain",
+      "intro": "A machine's output can feed another machine's socket.",
+      "kind": "theorem",
+      "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "hqr (hpq hp)",
+      "outro": "When one application feeds another, Lean puts the inner one in parentheses: `hqr (hpq hp)`. So far every machine came from an input. Next you make one."
+    },
+    {
+      "id": "identity",
+      "title": "Blueprint",
+      "intro": "Here the output asks for a machine, so you make one. Click λ zone on the left, then click the floor, to get a small floor of your own. Add input gives it inputs, and Blueprint turns the whole zone into a machine that its outlet carries.",
+      "kind": "theorem",
+      "statement": "(p : Prop) : p → p",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun x => x",
+      "outro": "Lean writes a machine you made as `fun`, then its input, then what it delivers: `fun x => x`."
+    },
+    {
+      "id": "keep",
+      "title": "Keepsake",
+      "intro": "A machine you make can use any proof that reaches its zone, not only its own inputs.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) : q → p",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun _ => hp",
+      "outro": "This machine ignores its input and always delivers `hp`. Lean writes an unused input as `_`: `fun _ => hp`."
+    },
+    {
+      "id": "assume",
+      "title": "If, then",
+      "intro": "`p → q → p` reads “if p, then if q, then p”: a machine that takes a proof of `p`, then a proof of `q`.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) : p → q → p",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun hp _ => hp",
+      "outro": "Lean writes this machine as `fun hp _ => hp`, which is short for `fun hp => fun _ => hp`: given a proof of `p`, it hands back another machine that waits for `q`."
+    },
+    {
+      "id": "compose",
+      "title": "Composition",
+      "intro": "A Build works inside a λ zone too, on any machine that reaches it.",
+      "kind": "theorem",
+      "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun hp => hqr (hpq hp)",
+      "outro": "You joined two machines into one: `fun hp => hqr (hpq hp)`."
+    },
+    {
+      "id": "feed",
+      "title": "Machine as input",
+      "intro": "A socket can ask for a machine. `h` needs a proof of `p → q` before it delivers `r`.",
+      "kind": "theorem",
+      "statement": "(p q r : Prop) (h : (p → q) → r) (hq : q) : r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "h (fun _ => hq)",
+      "outro": "A machine on a wire is a value like any other, so Lean passes it as an argument: `h (fun _ => hq)`."
+    },
+    {
+      "id": "flip",
+      "title": "Flip",
+      "intro": "`p → q → r` and `q → p → r` ask for the same two proofs in a different order.",
+      "kind": "theorem",
+      "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun h hq hp => h hp hq",
+      "outro": "Variables, application and `fun` are the whole λ-calculus, and with `→` alone they already prove things. Next come machines from Lean's library, for “and”, “or” and “not”."
+    }
+  ]
+}
