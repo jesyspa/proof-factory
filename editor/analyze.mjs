@@ -82,7 +82,7 @@ const emptyResult = (name) => ({
 
 // What a problem calls a block: its constant's name, or what it is.
 function blockName(node, port) {
-  if (node.kind === 'floor') return port === 'result' ? 'The result' : 'The statement';
+  if (node.kind === 'floor') return port === 'result' ? 'The output' : 'The statement';
   if (node.kind === 'arm') return `The ${node.ctor} arm`;
   return node.name ?? { self: 'Self', built: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort', arrow: '→' }[node.kind] ?? node.kind;
 }

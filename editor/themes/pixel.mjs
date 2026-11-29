@@ -7,7 +7,7 @@
 // concept's hues: amber belts carry data, cyan pipes proofs, dashed violet
 // lines types. Higher levels cast a shadow, as catwalks above the floor.
 // See svg.mjs for what a theme is.
-import { attr, cls, corners, esc, rect, title } from './svg.mjs';
+import { attr, cls, corners, esc, rect, stagesOf, title } from './svg.mjs';
 import { glyphHeight, spritePath, textPath, textWidth } from './pixelfont.mjs';
 
 const U = 2; // canvas units per art pixel
@@ -67,6 +67,7 @@ const SPRITES = {
   type: ['#######', '#.....#', '#.###.#', '#..#..#', '#..#..#', '#.....#', '#######'],
   auto: ['..ooooo..', '.ooooooo.', 'oo#o#o#oo', 'ooo###ooo', 'oo#####oo', 'ooo###ooo', 'oo#o#o#oo', '.ooooooo.', '..ooooo..'],
   chevron: ['#.....#', '.#...#.', '..#.#..', '...#...'],
+  up: ['...#...', '..#.#..', '.#...#.', '#.....#'],
   funnel: ['...#...', '..#.#..', '.#...#.', '#.....#'],
   grip: ['....#', '...##', '..#.#', '.#..#', '#####'],
 };
@@ -130,6 +131,16 @@ const drawers = {
     const rivets = (y) => `<path class="rivets deco" d="M${r.x + 4 * U} ${snap(y) + U / 2}H${r.x + r.w - 3 * U}"/>`;
     s += rivets(r.y + U * 2) + (bottom ? rivets(r.y + r.h - 3 * U) : '');
     if (sel && !outer) s += frame(r, 'selection');
+    // A staged header: a stage whose inputs enter on a level above is a
+    // raised catwalk with a chevron per level; one on a level below is sunk.
+    for (const st of stagesOf(it)) {
+      const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
+      if (st.up > 0) {
+        s += R(b, 'stage above deco');
+        for (let i = 0; i < st.up; i++) s += sprite('up', (st.x0 + st.x1) / 2 - 7, r.y + header - 8 * U - i * 6 * U, 'stagemark deco');
+      } else if (st.up < 0) s += R(b, 'stage below deco');
+      if (!st.first) s += R({ x: st.x0 - U, y: r.y + 2 * U, w: 2 * U, h: header - 2 * U }, 'stagecut deco');
+    }
     const t = it.title;
     if (role === 'arm') {
       const w = metrics.textW(t) + 6 * U;
@@ -214,12 +225,19 @@ const drawers = {
       return `<g class="gate">${R(r, 'gatetag hopper', { 'data-gate': it.role })}${frame(r, 'gateedge hopper')}` +
         `${sprite(it.role === 'dispatch' ? 'chevron' : 'funnel', it.x - 7, it.y - 4, 'gatemark')}</g>`;
     }
+    // A blueprinted block's own output, capped inside the wall.
+    if (it.role === 'seal') return R({ x: it.x - 4 * U, y: it.y - U, w: 8 * U, h: 3 * U }, 'gate seal', { 'data-gate': 'seal' });
     // The port in a blueprint's wall where its value leaves.
     const r = box({ x: it.x - 7 * U, y: it.y - 5 * U, w: 14 * U, h: 10 * U });
     return `<g class="gate">${R(r, 'gatetag', { 'data-gate': it.role })}${frame(r, 'gateedge')}</g>`;
   },
-  drop: (it) => `<g class="${it.kind}"><path class="drop" d="M${snap(it.x)} ${snap(it.y - 26)}V${snap(it.y - 9)}"/>` +
-    `${R({ x: it.x - 2 * U, y: it.y - 30, w: 4 * U, h: 4 * U }, 'dropcap')}${title(it.title)}</g>`,
+  // A port whose connection continues on a hidden level above: a stub up
+  // from it, capped with a chevron per level.
+  link(it) {
+    let s = `<path class="link" d="M${snap(it.x)} ${snap(it.y)}V${snap(it.y - 12)}"/>`;
+    for (let i = 0; i < it.n; i++) s += sprite('up', it.x - 7, it.y - 22 - i * 6 * U, 'linkmark');
+    return `<g class="${it.kind}">${s}${title(it.title ?? 'Continues on a level above')}</g>`;
+  },
   wire(it) {
     const d = track(it.points);
     let s = `<path class="wire under" d="${d}"/><path class="wire over" d="${d}"/>`;

@@ -1,7 +1,7 @@
 // Workshop, the default theme: a dark green factory floor. Constants are
 // riveted plates, constructors capsules, Build a hatched frame; belts carry
 // data, pipes proofs, dashed lines types. See svg.mjs for what a theme is.
-import { attr, cls, corners, dragLine, emptyMessage, esc, poly, rect, text, title } from './svg.mjs';
+import { attr, chevrons, cls, corners, dragLine, emptyMessage, esc, poly, rect, stagesOf, text, title } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 11) => String(s).length * size * 0.62,
@@ -57,6 +57,14 @@ const drawers = {
     s += rect(r, { class: cls('zone', role, !outer && sel), rx: 3, ...hit });
     s += rect({ x: r.x, y: r.y, w: r.w, h: header }, { class: cls('band', role), rx: 3, ...hit });
     if (bottom) s += rect({ x: r.x, y: r.y + r.h - bottom, w: r.w, h: bottom }, { class: cls('band', role), rx: 3, ...hit });
+    // A staged header: a stage whose inputs enter on a level above is
+    // raised, with a chevron per level; one on a level below is sunk.
+    for (const st of stagesOf(it)) {
+      const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
+      if (st.up > 0) s += rect(b, { class: 'stage above' }) + `<path class="stagemark" d="${chevrons((st.x0 + st.x1) / 2, r.y + header - 8, st.up)}"/>`;
+      else if (st.up < 0) s += rect(b, { class: 'stage below' });
+      if (!st.first) s += `<path class="stagecut" d="M${st.x0} ${r.y + 3} V${r.y + header}"/>`;
+    }
     s += text(r.x + 8, r.y + 15, it.title, { class: 'zonetitle' });
     for (const [x0, x1] of it.gaps ?? []) s += rect({ x: x0, y: outer.y - 1, w: x1 - x0, h: metrics.outer.top + 2 }, { class: 'wallgap' });
     if (it.resizable) s += rect({ x: r.x + r.w - 10, y: r.y + r.h - 10, w: 10, h: 10 }, { class: 'resize', 'data-resize': it.id });
@@ -110,13 +118,18 @@ const drawers = {
   internal: (it) => `<path class="internal" d="${poly(it.points)}"/>`,
   riser: (it) => `<path class="riser" d="${poly([it.from, it.to])}"/>`,
   // A capture gate in a side wall, the hopper where a Match's band takes or
-  // gives its value, or the port in a blueprint's wall where its value leaves.
+  // gives its value, the seal on a blueprinted block's own output, or the
+  // port in a blueprint's wall where its value leaves.
   gate(it) {
     if (it.role === 'capture') return rect({ x: it.x - 4, y: it.y - 7, w: 8, h: 14 }, { class: 'gate capture', rx: 2, 'data-gate': 'capture' });
     if (it.role === 'dispatch' || it.role === 'collect') return rect({ x: it.x - 9, y: it.y - 6, w: 18, h: 12 }, { class: 'gate band', rx: 3, 'data-gate': it.role });
+    // A blueprinted block's own output, capped inside the wall.
+    if (it.role === 'seal') return rect({ x: it.x - 8, y: it.y - 3, w: 16, h: 6 }, { class: 'gate seal', rx: 2, 'data-gate': 'seal' });
     return rect({ x: it.x - 14, y: it.y - 7, w: 28, h: 14 }, { class: 'gate blueprint', rx: 5, 'data-gate': it.role });
   },
-  drop: (it) => `<g class="${it.kind}"><path class="drop" d="M${it.x} ${it.y - 26} V${it.y - 9}"/>${title(it.title)}</g>`,
+  // A port whose connection continues on a hidden level above: a stub up
+  // from it, capped with a chevron per level.
+  link: (it) => `<g class="${it.kind}"><path class="link" d="M${it.x} ${it.y} V${it.y - 12} ${chevrons(it.x, it.y - 15, it.n)}"/>${title(it.title ?? 'Continues on a level above')}</g>`,
   wire(it) {
     const d = curve(it.points);
     let s = `<path class="wire rail" d="${d}"/>`;

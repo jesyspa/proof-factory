@@ -209,4 +209,44 @@ export const specimens = [
       wire(root, d(root), root, 'result');
     }),
   },
+  {
+    id: 'stages',
+    title: 'Staged header',
+    note: 'A statement\'s inputs enter by level, left to right: α on the level above, x on this one. A raised stage with a chevron per level marks inputs that enter above.',
+    workspace: statement(),
+  },
+  {
+    id: 'stages-up',
+    title: 'Types at their ports',
+    note: 'One level up, x\'s type plugs into the left of its dock and the output\'s type into the left of the output, each wired into the type it gives.',
+    view: { focus: 1 },
+    workspace: statement(),
+  },
+  {
+    id: 'level-link',
+    title: 'Paths up a level',
+    note: 'Eq.refl\'s input is wired on the level above. A stub with a chevron per level marks where it goes up.',
+    workspace: floor('same', { w: 300, h: 220, docks: [['n', 150]] }, ({ root, place, wire, d, t }) => {
+      wire(place('Nat', 40, 76, 1), 'out', root, t(root));
+      const eq = place('Eq', 60, -120, 1);
+      wire(root, d(root), eq, 'arg:1');
+      wire(root, d(root), eq, 'arg:2');
+      wire(eq, 'out', root, 'resultType');
+      const r = place('Eq.refl', 100, 120);
+      wire(root, d(root), r, 'arg:1');
+      wire(r, 'out', root, 'result');
+    }),
+  },
 ];
+
+// A level's statement, (α : Type) (x : α) : α, with its floor locked as in
+// a campaign level, so its header is staged.
+function statement() {
+  return floor('pick', { w: 360, h: 220, docks: [['α', 120], ['x', 240]] }, ({ root, place, wire, d, t }) => {
+    wire(place({ kind: 'sort', sort: 1 }, 40, -40, 2), 'out', root, t(root, 0));
+    wire(root, d(root, 0), root, t(root, 1));
+    wire(root, d(root, 0), root, 'resultType');
+    wire(root, d(root, 1), root, 'result');
+    root.locked = true;
+  });
+}

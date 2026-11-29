@@ -4,7 +4,7 @@
 // wide gold for proofs, thin mint for data, dashed violet for types. Socket
 // types are printed inside the package next to their pin; an outlet's type
 // is printed beside its trace. See svg.mjs for what a theme is.
-import { attr, cls, corners, dragLine, esc, poly, rect, text, title } from './svg.mjs';
+import { attr, chevrons, cls, corners, dragLine, esc, poly, rect, stagesOf, text, title } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 10) => String(s).length * size * 0.6,
@@ -77,6 +77,14 @@ const drawers = {
     s += rect(r, { class: cls('board', role, !outer && sel), rx: 4, ...hit });
     s += rect({ x: r.x, y: r.y, w: r.w, h: header }, { class: cls('rail', role), rx: 4, ...hit });
     if (bottom) s += rect({ x: r.x, y: r.y + r.h - bottom, w: r.w, h: bottom }, { class: cls('rail', role), rx: 4, ...hit });
+    // A staged header: a stage whose inputs enter on a level above is a
+    // raised strip with a chevron per level; one on a level below is sunk.
+    for (const st of stagesOf(it)) {
+      const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
+      if (st.up > 0) s += rect(b, { class: 'stage above' }) + `<path class="stagemark" d="${chevrons((st.x0 + st.x1) / 2, r.y + header - 8, st.up)}"/>`;
+      else if (st.up < 0) s += rect(b, { class: 'stage below' });
+      if (!st.first) s += `<path class="stagecut" d="M${st.x0} ${r.y + 2} V${r.y + header}"/>`;
+    }
     if (it.title) s += text(r.x + 12, r.y + 19, it.title, { class: 'boardname' });
     for (const [x0, x1] of it.gaps ?? []) s += rect({ x: x0, y: outer.y - 2, w: x1 - x0, h: metrics.outer.top + 4 }, { class: 'slotcut' });
     if (it.resizable) s += `<path class="resize" data-resize="${esc(it.id)}" d="M${r.x + r.w - 2} ${r.y + r.h - 14} V${r.y + r.h - 2} H${r.x + r.w - 14} Z"/>`;
@@ -129,12 +137,17 @@ const drawers = {
   gate(it) {
     if (it.role === 'capture') return rect({ x: it.x - 6, y: it.y - 6, w: 12, h: 12 }, { class: 'sidepad', rx: 2, 'data-gate': 'capture' });
     if (it.role === 'dispatch' || it.role === 'collect') return `<circle class="via ring" cx="${it.x}" cy="${it.y}" r="6" data-gate="${esc(it.role)}"/>`;
+    // A blueprinted package's own output ends in a terminator inside the casing.
+    if (it.role === 'seal') return rect({ x: it.x - 7, y: it.y - 2, w: 14, h: 4 }, { class: 'terminator', 'data-gate': 'seal' });
     // The blueprint's value leaves through an edge connector in its casing.
     let s = rect({ x: it.x - 10, y: it.y - 7, w: 20, h: 14 }, { class: 'sidepad', rx: 2, 'data-gate': it.role });
     for (const dx of [-6, -2, 2, 6]) s += rect({ x: it.x + dx - 1.4, y: it.y - 6, w: 2.8, h: 12 }, { class: 'contact' });
     return s;
   },
-  drop: (it) => `<g class="${it.kind}"><path class="stub" d="M${it.x} ${it.y - 22} V${it.y - 8}"/><circle class="via" cx="${it.x}" cy="${it.y - 24}" r="4"/>${title(it.title)}</g>`,
+  // A trace that continues on a hidden level above: a stub to a via,
+  // with a chevron per level above it.
+  link: (it) => `<g class="${it.kind}"><path class="stub" d="M${it.x} ${it.y} V${it.y - 10}"/><circle class="via" cx="${it.x}" cy="${it.y - 13}" r="3.5"/>` +
+    `<path class="linkmark" d="${chevrons(it.x, it.y - 19, it.n, 9, 4)}"/>${title(it.title ?? 'Continues on a level above')}</g>`,
   wire(it) {
     const d = trace(it.points);
     let s = `<path class="trace" d="${d}"/>`;

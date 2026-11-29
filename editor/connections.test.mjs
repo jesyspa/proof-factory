@@ -2,12 +2,15 @@
 // ends on the drawn shape of the port it feeds and starts on what it leaves
 // (an outlet, a gate or a junction), each route ends on something drawn, and
 // a Match's flow is one connected track from its scrutinee's socket through
-// the dispatch band, the arms and the collect band to its outlet.
+// the dispatch band, the arms and the collect band to its outlet. A
+// blueprint's outlet never reads as the output of what is inside it: it
+// leaves the wall well to the side of the inner output, and no route joins
+// the two.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { analyzeWorkspace } from './analyze.mjs';
-import { syncArms, upgrade } from './model.mjs';
+import { isZone, syncArms, upgrade } from './model.mjs';
 import { buildScene } from './scene.mjs';
 import { specimens } from './specimens.mjs';
 import { themes } from './themes/index.mjs';
@@ -126,6 +129,19 @@ function check(theme, floor, A, view, label) {
     assert.equal(keys.filter((k) => k.startsWith('gate:')).length, 2, `${label}: Match ${m.id} lacks its dispatch or collect gate`);
     const roots = new Set(keys.filter((k) => shapes.has(k.replace(/^gate:.*/, '')) || k.startsWith('gate:')).map(find));
     assert.equal(roots.size, 1, `${label}: Match ${m.id}'s track falls apart: ${keys.map((k) => `${k}→${find(k)}`).join(', ')}`);
+  }
+
+  // A blueprint's inner output is a λ zone's result socket or a block's seal.
+  const cx = (b) => b.x + b.w / 2;
+  for (const n of floor.nodes.filter((x) => x.blueprint && (x.kind === 'lambda' || !isZone(x)))) {
+    const out = shapes.get(`outlet:${n.id}|out`);
+    if (!out) continue;
+    const seal = gates.findIndex((g) => g.role === 'seal' && g.id === n.id);
+    const innerKey = n.kind === 'lambda' ? `socket:${n.id}|result` : `gate:${seal}`;
+    const inner = n.kind === 'lambda' ? shapes.get(innerKey) : gates[seal]?.box;
+    assert.ok(inner, `${label}: blueprint ${n.id} shows its outlet but not where its inner output ends`);
+    assert.ok(Math.abs(cx(out) - cx(inner)) >= 20, `${label}: blueprint ${n.id}'s outlet lines up with its inner output (${cx(out)} vs ${cx(inner)})`);
+    assert.notEqual(find(innerKey), find(`outlet:${n.id}|out`), `${label}: a route joins blueprint ${n.id}'s inner output to its outlet`);
   }
 }
 
