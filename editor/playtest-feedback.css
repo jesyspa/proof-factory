@@ -39,6 +39,7 @@
 }
 #feedback-dialog .feedback-actions { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px }
 #feedback-dialog .feedback-submit { justify-content:flex-end; margin:0 }
+.feedback-privacy { margin:0; color:var(--note); font-size:.85em }
 #feedback-status { margin:0; color:var(--note) }
 #feedback-status:empty { margin-top:-6px }
 .feedback-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
