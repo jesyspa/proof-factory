@@ -34,7 +34,9 @@ export function normalize(t, fuel = { n: 2000 }) {
   }
 }
 
-function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => undefined } = {}) {
+// `projection(name)` gives a structure projection's family and field index,
+// to show its applications in dot notation as Lean prints them.
+function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => undefined, projection = () => undefined } = {}) {
   const wrap = ([s, p], min) => (p < min ? `(${s})` : s);
   const bind = (scope, v, type) => new Map(scope).set(v, type);
   function pp(t, scope) {
@@ -67,6 +69,12 @@ function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => und
           for (let i = 1; anyTerm(term, (a) => a.hint === name) || [...scope.keys()].some((v) => v.hint === name); i++) name = `x${i}`;
           const v = variable(name);
           return quantifier('∃', v, domain, app(pred, v));
+        }
+        const field = head.tag === 'const' && projection(head.name);
+        if (field && args.length > field.family.parameters) {
+          const [value, ...rest] = args.slice(field.family.parameters);
+          const name = field.family.projections[field.index].slice(field.family.name.length + 1);
+          return [[`${show(value, atom)}.${name}`, ...rest.map((a) => show(a, atom))].join(' '), rest.length ? call : atom];
         }
         return logicNotation(head, args, show) ?? [[show(head, call), ...args.map((a) => show(a, atom))].join(' '), call];
       }
@@ -155,7 +163,10 @@ function analyzeFloor(core, floor) {
   const hasHole = U.hasHole;
   const zonk = (t) => U.zonk(t);
   const determined = (t) => !hasHole(t) && !hasSortAny(t);
-  const show = (t) => pretty(zonk(t), { holes: U.holes, selfName: floor.name, sortOf });
+  const projection = (name) => {
+    try { return core.declaration(name).projection; } catch { return undefined; }
+  };
+  const show = (t) => pretty(zonk(t), { holes: U.holes, selfName: floor.name, sortOf, projection });
   const binders = new Map();
   const memo = new Map();
   const reads = new Map();
@@ -986,7 +997,10 @@ export function analyzeWorkspace(workspace) {
   const mentioned = new Set();
   const mention = (...terms) => {
     for (const term of terms) anyTerm(term, (t) => {
-      if (t.tag === 'const') mentioned.add(core.declaration(t.name).family?.name ?? t.name);
+      if (t.tag === 'const') {
+        const entry = core.declaration(t.name);
+        mentioned.add((entry.family ?? entry.projection?.family)?.name ?? t.name);
+      }
       return false;
     });
   };

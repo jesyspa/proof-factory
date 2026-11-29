@@ -33,14 +33,15 @@ function chapterArity(chapter) {
 function leanSource(chapter) {
   const levels = chapter.levels.map(({ kind, id, statement, solution }) =>
     `${kind} ${id} ${statement} :=\n${solution.split('\n').map((line) => `  ${line}`).join('\n')}\n`);
-  const types = (chapter.types ?? []).map(({ name, signature, constructors }) => `inductive ${name} ${signature} where\n${
-    Object.entries(constructors).map(([ctor, text]) => `  | ${ctor} ${text}\n`).join('')}`);
+  const types = (chapter.types ?? []).map(({ name, signature, constructors, fields }) => fields
+    ? `structure ${name} ${signature} where\n${Object.entries(fields).map(([field, type]) => `  ${field} : ${type}\n`).join('')}`
+    : `inductive ${name} ${signature} where\n${Object.entries(constructors).map(([ctor, text]) => `  | ${ctor} ${text}\n`).join('')}`);
   // A level may offer docks the solution does not need.
   return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${[...types, ...levels].join('\n')}\nend ${chapter.id}\n`;
 }
 
-test('campaign has seven chapters of 8–20 levels with unique ids', () => {
-  assert.equal(chapters.length, 7);
+test('campaign has eight chapters of 8–20 levels with unique ids', () => {
+  assert.equal(chapters.length, 8);
   for (const chapter of chapters) {
     assert.ok(chapter.levels.length >= 8 && chapter.levels.length <= 20, `${chapter.id}: ${chapter.levels.length} levels`);
     const ids = chapter.levels.map((l) => l.id);

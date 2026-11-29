@@ -471,3 +471,53 @@ test('declares new inductives, with Lean\'s elimination rule and strict positivi
   assert.match(source, /Tree\.leaf \(α := Nat\)/);
   leanAccepts(`namespace Declared\n\n${source}\nend Declared\n`, { warnings: true });
 });
+
+test('declares structures with projections and structure eta, and prints them as Lean accepts', () => {
+  const core = leanCore();
+  const all = (hint, domain, body) => {
+    const v = variable(hint);
+    return pi(v, domain, body(v));
+  };
+  // fields(params...) gives [[name, type(earlier fields...)], ...].
+  const structure = (name, type, parameters, fields) => {
+    const telescope = (params, rest, earlier = []) => {
+      if (!rest.length) return C(name, ...params);
+      const [[field, domain], ...more] = rest;
+      return all(field, domain(...earlier), (v) => telescope(params, more, [...earlier, v]));
+    };
+    const ctor = (params, n) => (n ? all(`α${n}`, Type, (A) => ctor([...params, A], n - 1)) :
+      telescope(params, fields(...params)));
+    core.addStructure({ name, type, parameters, constructor: { name: `${name}.mk`, type: ctor([], parameters) },
+      fields: fields(...Array(parameters).fill(nat)).map(([field]) => field) });
+  };
+  const point = C('Point');
+  structure('Point', Type, 0, () => [['x', () => nat], ['y', () => nat]]);
+  structure('Pair', all('α', Type, () => all('β', Type, () => Type)), 2, (A, B) => [['fst', () => A], ['snd', () => B]]);
+  structure('Pos', Type, 0, () => [['n', () => nat], ['ok', (n) => eq(nat, n, n)]]);
+  structure('Machine', Type, 0, () => [['start', () => nat], ['step', () => arrow(nat, nat)]]);
+  assert.throws(() => structure('Bad', Type, 0, () => [['next', () => C('List', C('Bad'))]]));
+  assert.throws(() => structure('Bad', Type, 0, () => [['self', () => C('Bad')]]), /must not mention/);
+  assert.throws(() => core.declaration('Bad'), /Unknown constant/);
+  assert.throws(() => core.declaration('Bad.self'), /Unknown constant/);
+
+  const p = variable('p'), q = variable('q'), A = variable('α'), B = variable('β'), v = variable('v'), m = variable('m');
+  const swap = (t) => C('swap', t);
+  core.addDefinition(definition('swap', [[p, point]], point, C('Point.mk', C('Point.y', p), C('Point.x', p))));
+  core.addDefinition(definition('swap_x', [[p, point]], eq(nat, C('Point.x', swap(p)), C('Point.y', p)), refl(nat, C('Point.y', p))));
+  // Lean proves this by rfl through structure eta.
+  core.addDefinition(definition('swap_swap', [[p, point]], eq(point, swap(swap(p)), p), refl(point, p)));
+  core.addDefinition(definition('first', [[A, Type], [B, Type], [q, C('Pair', A, B)]], A, C('Pair.fst', A, B, q)));
+  core.addDefinition(definition('pos_ok', [[v, C('Pos')]], eq(nat, C('Pos.n', v), C('Pos.n', v)), C('Pos.ok', v)));
+  core.addDefinition(definition('run', [[m, C('Machine')]], nat, C('Machine.step', m, C('Machine.step', m, C('Machine.start', m)))));
+  assert.throws(() => core.check(refl(point, p), eq(point, C('Point.mk', C('Point.x', p), zero), p)));
+
+  const source = [...['Point', 'Pair', 'Pos', 'Machine'].map((name) => printInductive(core, name)),
+    ...['swap', 'swap_x', 'swap_swap', 'first', 'pos_ok', 'run'].map((name) => printDefinition(core, name))].join('\n');
+  assert.match(source, /structure Pair \(α : Type\) \(β : Type\) : Type where\n  fst : α\n  snd : β\n/);
+  assert.match(source, /ok : n = n/);
+  assert.match(source, /Point\.mk p\.y p\.x/);
+  assert.match(source, /\(swap p\)\.x = p\.y/);
+  assert.match(source, /m\.step \(m\.step m\.start\)/);
+  assert.match(source, /:=\n  q\.fst/);
+  leanAccepts(`namespace Structures\n\n${source}\nend Structures\n`, { warnings: true });
+});
