@@ -20,6 +20,18 @@ import { routeNets } from './route.mjs';
 const EDGE = 4;
 const LAYER = { floor: -1, zone: 0, route: 1, wire: 2, fault: 2.5, block: 3, port: 4, mark: 5 };
 
+// The inputs of a level's statement floor that may feed a socket from a
+// raised stage: a Self's argument only from its own input, and not from the
+// input a Match takes apart, which recursion must not pass on unchanged.
+export function stageCandidates(floor, nodeId, port) {
+  const root = floor.nodes.find((n) => n.kind === 'floor' && n.locked);
+  if (!root) return [];
+  if (floor.nodes.find((n) => n.id === nodeId)?.kind !== 'self') return root.docks;
+  const d = root.docks[Number(port.split(':')[1])];
+  const split = d && floor.wires.some((w) => w.from.node === root.id && w.from.port === `dock:${d.id}` && w.to.port === 'scrutinee');
+  return d && !split ? [d] : [];
+}
+
 export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const A = analysis;
   const saved = nodeMap(floor);
@@ -84,12 +96,25 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     w.from.port.startsWith('dock:') && !/^(type:|resultType$)/.test(w.to.port) &&
     (A.outlets[fixedFloor.id]?.[w.from.port]?.level ?? 0) > view.focus;
 
+  // An unwired socket that an input on a raised stage of the focused level
+  // could feed: of the input's type, or of its kind while its type is unknown.
+  const stageCanFeed = (rec, host, nodeId, port) => {
+    if (view.expanded || !fixedFloor || !rec.missing || host !== view.focus || /^(type:|resultType$)/.test(port)) return false;
+    const known = rec.label && rec.label !== '?';
+    return stageCandidates(floor, nodeId, port).some((d) => {
+      const out = A.outlets[fixedFloor.id]?.[`dock:${d.id}`];
+      return out && out.level > host && (known ? out.label === rec.label : out.kind === rec.kind);
+    });
+  };
+
   function socket(nodeId, port, x, y, rec = {}, host, opts = {}) {
     const key = `${nodeId}|${port}`;
     const wire = wireInto.get(key);
     // A socket on a hidden level above its focused host, fed from a raised
-    // stage, shows on its host, where that wire comes down to it.
-    const down = fromStage(wire) && visibility(rec.level ?? host) === 'hidden' && visibility(host) === 'vivid';
+    // stage or still to be wired from one, shows on its host, where that
+    // wire comes down to it.
+    const down = (fromStage(wire) || (!wire && stageCanFeed(rec, host, nodeId, port))) &&
+      visibility(rec.level ?? host) === 'hidden' && visibility(host) === 'vivid';
     const level = down ? host : rec.level ?? host;
     const h = M.port.h;
     // A socket on a side edge takes its wire from that side.
