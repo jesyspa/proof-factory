@@ -16,7 +16,7 @@
     {
       "id": "negate_negate",
       "title": "Case by case",
-      "intro": "To prove something for every `Bool`, Match on it and prove each case. In each arm the factory knows which value it has, so `negate` computes.",
+      "intro": "To prove something for every `Bool`, Match on it and prove each case; ▲ reaches `b`. In each arm the factory knows which value it has, so `negate` computes and `Eq.refl` finishes the case.",
       "kind": "theorem",
       "statement": "(b : Bool) : negate (negate b) = b",
       "allows": { "constants": ["Bool.true", "Bool.false", "negate", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -26,7 +26,7 @@
     {
       "id": "both",
       "title": "Both",
-      "intro": "Make the function that gives `Bool.true` only when both inputs are `Bool.true`. One Match is enough.",
+      "intro": "Make the function that gives `Bool.true` exactly when both inputs are `Bool.true`. One Match is enough.",
       "kind": "def",
       "statement": "(a b : Bool) : Bool",
       "allows": { "constants": ["Bool.true", "Bool.false", "negate"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -36,7 +36,7 @@
     {
       "id": "unit_unique",
       "title": "Only one",
-      "intro": "`Unit` has a single value, `Unit.unit`, so it carries no information. It plays the part for data that `True` plays for propositions.",
+      "intro": "`Unit` has a single value, `Unit.unit`, so it carries no information; it plays the part for data that `True` plays for propositions. Prove that `u` is that value with a Match on `u`, which ▲ reaches.",
       "kind": "theorem",
       "statement": "(u : Unit) : u = Unit.unit",
       "allows": { "constants": ["Unit.unit", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -46,7 +46,7 @@
     {
       "id": "swap",
       "title": "Pairs",
-      "intro": "`α × β` is the type of pairs: a value of `α` next to a value of `β`. `Prod.mk` makes a pair, and a Match on a pair has one arm with an input for each half.",
+      "intro": "`α × β` is the type of pairs: a value of `α` next to a value of `β`. `Prod.mk` makes a pair, and a Match on a pair has one arm with an input for each half. Swap the halves.",
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -56,7 +56,7 @@
     {
       "id": "swap_swap",
       "title": "Swap it back",
-      "intro": "Swapping twice gives back the pair you started with. Match on `x` so that `swap` can see the pair's halves.",
+      "intro": "Swapping twice gives back the pair you started with. Match on `x`, which ▲ reaches, so that the two `swap`s already in the goal can see the pair's halves.",
       "kind": "theorem",
       "statement": "(α β : Type) (x : α × β) : swap β α (swap α β x) = x",
       "allows": { "constants": ["Prod.mk", "swap", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -86,7 +86,7 @@
     {
       "id": "mirror",
       "title": "One or the other",
-      "intro": "`α ⊕ β` holds either a value of `α` or a value of `β`, tagged with which. `Sum.inl` makes one from the left type and `Sum.inr` from the right.",
+      "intro": "`α ⊕ β` holds either a value of `α` or a value of `β`, tagged with which. `Sum.inl` makes one from the left type and `Sum.inr` from the right. Swap the sides.",
       "kind": "def",
       "statement": "(α β : Type) (x : α ⊕ β) : β ⊕ α",
       "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -126,7 +126,7 @@
     {
       "id": "option_map",
       "title": "Inside the box",
-      "intro": "Apply `f` to the value inside an `Option`, if there is one.",
+      "intro": "Apply `f` to the value inside an `Option`, if there is one, and wrap the result again.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (o : Option α) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },

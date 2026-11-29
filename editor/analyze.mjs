@@ -713,13 +713,18 @@ function analyzeFloor(core, floor) {
   // Start with ordinary wiring (including arguments such as a Build's proof).
   // Leave out implicit plumbing and inputs that another socket or the outlet
   // can constrain. If no ordinary gaps remain, offer the next sockets to wire.
+  // A pending Match whose output is wired waits on its scrutinee's type,
+  // so its arms come after the sockets that type depends on.
+  const outputWired = (match) => floor.wires.some((w) => w.from.node === match && w.from.port === 'out');
+  const waiting = (node, port) => node.kind === 'arm' && port === 'result' && pendingMatches.has(node.match) &&
+    outputWired(node.match);
   const steps = [[], [], []];
   for (const gap of gaps) {
     const { nodeId, port, record, inferable } = gap;
     const plumbing = record.implicit || port.startsWith('type:') ||
       (nodes.get(nodeId).kind === 'match' && (port === 'motive' || port.startsWith('index:')));
     const dependent = Object.values(result.deps[nodeId] ?? {}).some((on) => on.includes(port));
-    steps[!inferable ? 0 : plumbing ? 2 : dependent ? 1 : 0].push(gap);
+    steps[waiting(nodes.get(nodeId), port) ? 2 : !inferable ? 0 : plumbing ? 2 : dependent ? 1 : 0].push(gap);
   }
   for (const { nodeId, port, record, anyType } of steps.find((step) => step.length) ?? []) {
     const node = nodes.get(nodeId);
@@ -727,8 +732,11 @@ function analyzeFloor(core, floor) {
     if (node.kind === 'arm' && port === 'result' && pendingMatches.has(node.match)) {
       if (reported.has(node.match)) continue;
       reported.add(node.match);
-      const text = `Match (${level ? `level ${level}` : 'floor'}): wire its output first; that tells each arm what to deliver`;
-      result.missing.push({ node: node.match, port: 'out', level, text });
+      const where = `Match (${level ? `level ${level}` : 'floor'})`;
+      const text = outputWired(node.match)
+        ? `${where}: wire the inputs of the block in its top socket; their types tell each arm what to deliver`
+        : `${where}: wire its output first; that tells each arm what to deliver`;
+      result.missing.push({ node: node.match, port: outputWired(node.match) ? 'scrutinee' : 'out', level, text });
       result.errors.push(text);
       continue;
     }

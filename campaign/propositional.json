@@ -126,7 +126,7 @@
     {
       "id": "modus_tollens",
       "title": "Backwards",
-      "intro": "If `p` leads to `q` and `q` is false, then `p` must be false too. The output `¬p` is a function from `p` to `False`.",
+      "intro": "If `p` leads to `q` and `q` is false, then `p` must be false too. The output `¬p` is a function from `p` to `False`, so blueprint a λ zone whose input is a proof of `p`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -136,7 +136,7 @@
     {
       "id": "excluded_middle",
       "title": "Excluded middle",
-      "intro": "`Classical.em p` proves `p ∨ ¬p`: every proposition is true or false. No machine so far could build this; Lean takes it as an axiom, the law of the excluded middle.",
+      "intro": "`Classical.em p` proves `p ∨ ¬p`: every proposition is true or false. No machine so far could build this, so Lean takes it as an axiom, the law of the excluded middle. Match on it and reach `q` in each case.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -146,7 +146,7 @@
     {
       "id": "not_not_elim",
       "title": "Not not, undone",
-      "intro": "Earlier you turned `p` into `¬¬p`. Going back needs `Classical.em`: if `p` were false, `h` would turn that into a contradiction.",
+      "intro": "Earlier you turned `p` into `¬p → False`. Going back needs `Classical.em`: in the `¬p` case, `h` turns that proof into `False`, and a Match on `False` gives anything.",
       "kind": "theorem",
       "statement": "(p : Prop) (h : ¬¬p) : p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -156,7 +156,7 @@
     {
       "id": "by_contrapositive",
       "title": "Contrapositive",
-      "intro": "`¬q → ¬p` is the contrapositive of `p → q`. Turning it back into `p → q` takes the excluded middle, this time for `q`.",
+      "intro": "`¬q → ¬p` is the contrapositive of `p → q`. Turning it back into `p → q` takes the excluded middle, this time for `q`. A Build of `h` takes a proof of `¬q` and a proof of `p`, and gives `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -166,7 +166,7 @@
     {
       "id": "de_morgan",
       "title": "De Morgan",
-      "intro": "If `p` and `q` are not both true, then one of them is false. Split on `Classical.em p`.",
+      "intro": "If `p` and `q` are not both true, then one of them is false. Split on `Classical.em p`. In the `p` case, build `¬q` as a blueprinted λ zone: from a proof of `q`, `h` reaches `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
