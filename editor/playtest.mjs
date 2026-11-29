@@ -36,8 +36,16 @@ export function setupPlaytest(snapshot) {
   dialog.id = 'privacy-dialog';
   dialog.setAttribute('aria-labelledby', 'privacy-title');
   dialog.innerHTML = `<h2 id="privacy-title">Privacy</h2>
-    <p>This playtest records level solves (including the floor, time and edits), floor diagnostics and JavaScript errors. These records use a random ID stored in your browser.</p>
-    <p>The app does not store IP addresses or accounts. If you send feedback, it includes the current floor and any screenshot you choose to send. Contact details are optional and are only used to reply.</p>
+    <p>The developer reads playtest records to improve the game. Each record includes the server time, a random ID stored in your browser, the level and the floor as built, including any names you typed. JavaScript error records have no floor; errors and feedback may have no level or floor.</p>
+    <p>The server also stores:</p>
+    <ul>
+      <li>For level solves: the time taken and number of edits.</li>
+      <li>For floor problems: diagnostic messages.</li>
+      <li>For JavaScript errors: the error message.</li>
+      <li>For feedback: your text and any contact details or screenshot you choose to send. Contact details are only used to reply.</li>
+    </ul>
+    <p>The app does not store IP addresses, browser or device information, cookies or accounts. IP addresses are kept in memory only for rate limiting. The web server keeps no access logs.</p>
+    <p>Contact the developer at <a href="https://jesyspa.dev">jesyspa.dev</a>.</p>
     <form method="dialog"><button>Close</button></form>`;
   document.body.append(dialog);
   link.addEventListener('click', (event) => { event.preventDefault(); dialog.showModal(); });
