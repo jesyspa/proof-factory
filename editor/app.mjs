@@ -8,10 +8,10 @@ import { buildScene } from './scene.mjs';
 import { themeById, themes } from './themes/index.mjs';
 import * as svgKit from './themes/svg.mjs';
 
-const STORAGE = 'proof-factory-workspace';
+const WORKSPACE_KEY = 'proof-factory-workspace';
 // Campaign progress: { solved: { 'chapter/level': true }, floors: { 'chapter/level': floor }, current? }.
-const PROGRESS = 'proof-factory-campaign';
-const THEME_STORAGE = 'proof-factory-theme';
+const PROGRESS_KEY = 'proof-factory-campaign';
+const THEME_KEY = 'proof-factory-theme';
 const PRELUDE = ['Nat', 'Nat.zero', 'Nat.succ', 'Eq', 'Eq.refl', 'congrArg', 'And', 'And.intro', 'And.left', 'And.right',
   'Or', 'Or.inl', 'Or.inr', 'Exists', 'Exists.intro', 'Exists.elim', 'True', 'True.intro', 'False'];
 
@@ -21,7 +21,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // Campaign text: `code` spans show as code.
 const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 
-let theme = themeById(new URLSearchParams(location.search).get('theme') ?? localStorage.getItem(THEME_STORAGE));
+let theme = themeById(new URLSearchParams(location.search).get('theme') ?? localStorage.getItem(THEME_KEY));
 let workspace = load();
 let current = 0;
 const view = { focus: 0, expanded: false, scale: 1, open: new Set() };
@@ -38,7 +38,7 @@ let progress = loadProgress();
 
 function load() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE));
+    const saved = JSON.parse(localStorage.getItem(WORKSPACE_KEY));
     if (saved?.floors) return model.upgrade(saved);
   } catch { /* fall through to an empty workspace */ }
   return model.emptyWorkspace();
@@ -46,12 +46,12 @@ function load() {
 
 function loadProgress() {
   try {
-    const saved = JSON.parse(localStorage.getItem(PROGRESS));
+    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY));
     if (saved?.solved) return { floors: {}, ...saved };
   } catch { /* fall through to no progress */ }
   return { solved: {}, floors: {} };
 }
-const saveProgress = () => localStorage.setItem(PROGRESS, JSON.stringify(progress));
+const saveProgress = () => localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
 
 const floor = () => workspace.floors[current];
 const floorAnalysis = () => analysis?.floors[current];
@@ -61,7 +61,7 @@ const nodeById = (id) => floor()?.nodes.find((n) => n.id === id);
 function changed({ fitWidth = false } = {}) {
   analysis = analyzeWorkspace(workspace);
   if (floor() && model.syncArms(floor(), floorAnalysis().matches)) analysis = analyzeWorkspace(workspace);
-  if (!level) localStorage.setItem(STORAGE, JSON.stringify(workspace));
+  if (!level) localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspace));
   render({ fitWidth });
   if (level) levelChanged();
 }
@@ -230,7 +230,7 @@ function toggleOpen(id) {
 
 function setTheme(id, redraw = true) {
   theme = themeById(id);
-  localStorage.setItem(THEME_STORAGE, theme.id);
+  localStorage.setItem(THEME_KEY, theme.id);
   // Every theme's stylesheet stays loaded; only the chosen one applies.
   for (const t of themes) {
     let link = document.querySelector(`link[data-theme-css="${t.id}"]`);
