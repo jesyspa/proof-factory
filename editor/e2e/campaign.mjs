@@ -163,15 +163,15 @@ await page.click('#level-list');
 const solved = await page.locator('#chapters button.solved').count();
 if (solved !== 2) throw new Error(`${solved} levels marked solved, expected 2`);
 
-async function expectToolbarFits() {
-  const fits = await page.locator('.tools').evaluate((bar) => {
+async function expectToolbarFits(key) {
+  const { heightDelta, overflow } = await page.locator('.tools').evaluate((bar) => {
     const rows = [...bar.children].filter((el) => el.getClientRects().length).map((el) => {
       const r = el.getBoundingClientRect();
       return r.top + r.height / 2;
     });
-    return bar.scrollWidth === bar.clientWidth && Math.max(...rows) - Math.min(...rows) <= 1;
+    return { overflow: bar.scrollWidth - bar.clientWidth, heightDelta: Math.max(...rows) - Math.min(...rows) };
   });
-  assert.ok(fits, 'The toolbar does not fit on one row at 1440px');
+  assert.ok(overflow === 0 && heightDelta <= 1, `Level ${key}: toolbar does not fit at 1440px (overflow ${overflow}, row delta ${heightDelta})`);
 }
 
 // Check the actual rendered dock labels and result gap at laptop size.
@@ -202,7 +202,7 @@ for (const key of levels) {
     }
   });
   if (fail) throw new Error(`Level ${key}: ${fail}`);
-  await expectToolbarFits();
+  await expectToolbarFits(key);
   if (out && key === '2/4') await page.screenshot({ path: join(out, 'pipeline.png') });
   await page.click('#zoom-in');
   await page.click('#level-list');

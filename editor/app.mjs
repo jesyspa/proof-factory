@@ -11,6 +11,7 @@ import * as model from './model.mjs';
 import { setupPlaytest } from './playtest.mjs';
 import { diagnosticCode } from './playtest-schema.mjs';
 import { buildScene, freeSpot, stageCandidates } from './scene.mjs';
+import { tidyLayout } from './tidy.mjs';
 import { themeById, themes } from './themes/index.mjs';
 import * as svgKit from './themes/svg.mjs';
 
@@ -335,6 +336,16 @@ function fitZone() {
   changed();
 }
 
+const lambdaControls = () => ({ input: !level || allows().lambda, blueprint: !level || allows().blueprint });
+
+function tidyFloor() {
+  if (drag || !floor()) return;
+  const layout = tidyLayout(floor(), floorAnalysis(), view, theme.metrics, { lambdaControls: lambdaControls() });
+  if (!layout) return hint('No tidy layout fits without overlaps or lost wire routes');
+  hint('');
+  if (model.applyLayout(floor(), layout)) changed();
+}
+
 function addDock(id = selection?.node) {
   const zone = nodeById(id);
   if (!zone || !['floor', 'lambda', 'pi'].includes(zone.kind)) return hint('Select a machine, λ or Π zone first');
@@ -452,6 +463,7 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
   renderChrome();
   $('fit-floor').disabled = !floor();
   $('fit-zone').disabled = true;
+  $('tidy').disabled = !floor()?.nodes.some((n) => !n.locked);
   $('formula-tooltip').hidden = true;
   const f = floor();
   if (!f) {
@@ -466,7 +478,7 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     moving: drag.heldSizes && drag.id, heldSizes: drag.heldSizes } : {};
   const board = $('board');
   // The floor fills the board, so it is laid out for the board's size.
-  const options = { ...dragging, lambdaControls: { input: !level || allows().lambda, blueprint: !level || allows().blueprint } };
+  const options = { ...dragging, lambdaControls: lambdaControls() };
   const build = () => buildScene(f, floorAnalysis(),
     { ...view, board: { w: board.clientWidth / view.scale, h: board.clientHeight / view.scale } }, selection, theme.metrics, options);
   if (fitWidth || fitFloor) {
@@ -1113,6 +1125,7 @@ $('open').onclick = () => {
 };
 $('add-dock').onclick = () => addDock();
 $('fit-zone').onclick = fitZone;
+$('tidy').onclick = tidyFloor;
 $('blueprint').onclick = () => blueprint();
 $('build').onclick = build;
 $('delete').onclick = deleteSelection;

@@ -535,9 +535,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function spread(zid) {
     const z = zid == null ? null : nodes.get(zid);
     const zones = floor.nodes.filter((n) => (parent(n.id) ?? null) === zid && (isZone(n) || n.kind === 'match') && n.kind !== 'arm')
-      .map((n) => ({ box: footprint(n), lo: levelOf(n.id), hi: Math.max(levelOf(n.id), contentMax.get(n.id) ?? 0) }));
+      .map((n) => ({ box: footprint(n), locked: n.locked, lo: levelOf(n.id), hi: Math.max(levelOf(n.id), contentMax.get(n.id) ?? 0) }));
     const blocks = floor.nodes.filter((n) => (parent(n.id) ?? null) === zid && !isZone(n) && n.kind !== 'match')
-      .sort((a, b) => (a.id === options.dragging) - (b.id === options.dragging) || a.y - b.y || a.x - b.x);
+      .sort((a, b) => Number(!!b.locked) - Number(!!a.locked) || (a.id === options.dragging) - (b.id === options.dragging) || a.y - b.y || a.x - b.x);
     const placedBoxes = [];
     for (const n of blocks) {
       const L = blockLayout(n);
@@ -548,7 +548,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       // A block over a zone it is not in is on its way in: that zone does not push it.
       const b0 = boxAt();
       const lv = levelOf(n.id);
-      const done = [...zones.filter((zn) => zn.lo <= lv && lv <= zn.hi && !inside({ x: b0.x + b0.w / 2, y: b0.y + Math.min(b0.h / 2, 20) }, zn.box)).map((zn) => zn.box),
+      const done = [...zones.filter((zn) => (!n.locked || zn.locked) && zn.lo <= lv && lv <= zn.hi && !inside({ x: b0.x + b0.w / 2, y: b0.y + Math.min(b0.h / 2, 20) }, zn.box)).map((zn) => zn.box),
         ...placedBoxes.filter((pb) => pb.level === lv).map((pb) => pb.box)];
       if (z) {
         const rise = z.kind === 'arm' ? Math.max(0, ...L.ports.filter((p) => shown(n.id, p, L.full))
@@ -696,12 +696,12 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const preferred = positions();
     fit();
     const bounds = { w: playWidth, h: SIZES.floor.h };
-    const statementHeight = () => fitContents(fixedFloor, bounds, true).h;
-    let height = statementHeight();
+    const statementSize = () => fitContents(fixedFloor, bounds, true);
+    const { w: width, h: initialHeight } = statementSize();
+    let height = initialHeight;
     if (height > bounds.h) {
       // If the trees crowd each other around the sockets, try putting
       // input and result types on opposite sides before growing the floor.
-      const width = fitted.get(fixedFloor.id).w;
       let best = preferred;
       let kept = false;
       for (const edge of [1, -1]) {
@@ -709,14 +709,39 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         fitStatementTypes(fixedFloor, edge);
         const beforeFit = positions();
         fit();
-        const h = statementHeight();
-        kept = h < height && fitted.get(fixedFloor.id).w <= width;
+        const { w, h } = statementSize();
+        kept = h < height && w <= width;
         if (kept) { height = h; best = beforeFit; }
         if (height <= bounds.h) break;
       }
       if (!kept) { restore(best); fit(); }
     }
   } else fit();
+  if (options.measure) {
+    const geometry = new Map(floor.nodes.map((n) => [n.id, footprint(n)]));
+    const clearance = new Map(floor.nodes.map((n) => {
+      const b = geometry.get(n.id);
+      const layout = layouts.get(n.id);
+      // Keep the port terminals out of the adjacent routing corridor.
+      const vertical = layout || n.kind === 'match' || walled(n) ? M.port.h / 2 + (layout?.small ? S.hang : 0) : 0;
+      const side = n.kind === 'built' ? pitch : 0;
+      return [n.id, { x: b.x - side, w: b.w + side, y: b.y - vertical, h: b.h + 2 * vertical }];
+    }));
+    const zones = new Map(containers.map((z) => {
+      const match = z.kind === 'match';
+      const title = match ? M.textW(A.matches[z.id]?.family ?? 'Match', M.zone.titleSize) + 3 * pitch : 0;
+      return [z.id, {
+        size: fitted.get(z.id),
+        width: match ? Math.max(baseSize({ ...z, w: 0, h: 0 }).w, title) : controlsOn(z) ? 168 : 0,
+        top: match ? matchTop(z) + FORK : headerOf(z),
+        bottom: match ? matchBottom(z) + FORK : M.zone.bottom + M.port.h,
+        docks: dockLayout(z, levelOf(z.id)),
+        compact: compactMatch(z),
+      }];
+    }));
+    const positions = new Map(floor.nodes.map((n) => [n.id, placed.get(n.id) ?? n]));
+    return { geometry, clearance, zones, positions };
+  }
   // The floor is the whole board: it fills the board's visible area
   // (view.board, in scene units) and grows past it with its contents.
   // Expanded, every level's frame is the floor's, each shifted, and

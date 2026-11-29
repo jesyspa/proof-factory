@@ -1,5 +1,5 @@
 // Undo and redo in the editor: toolbar #undo/#redo and the keyboard, over
-// place, move, wire, delete, rename, resize, Build count, Number value, and a
+// place, move, wire, delete, rename, resize, Tidy, Build count, Number value, and a
 // locked campaign statement.
 //
 //   node editor/e2e/history.mjs [output-dir]
@@ -108,6 +108,10 @@ const zone = await place('lambda', 500, 120);
 await check('resize', async () => {
   await drag(await center(`[data-resize="${zone}"]`), (([x, y]) => [x + 90, y + 70])(await center(`[data-resize="${zone}"]`)));
 });
+
+const tidied = await check('Tidy', async () => { await page.click('#tidy'); });
+const size = ({ nodes }, id) => nodes.find((n) => n.id === id);
+assert.ok(size(tidied.after, zone).w < size(tidied.before, zone).w, 'Tidy did not shrink the λ zone');
 
 // Number value: the stepper on a Number machine.
 const num = await place('const:0', 80, 400);

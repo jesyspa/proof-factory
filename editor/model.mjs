@@ -431,6 +431,30 @@ export function moveBy(floor, id, dx, dy) {
   }
 }
 
+// Commit a geometry-only edit. The statement and the wiring graph are fixed.
+export function applyLayout(floor, layout) {
+  const nodes = nodeMap(floor);
+  let changed = false;
+  for (const position of layout) {
+    const n = nodes.get(position.id);
+    if (!n || n.locked) continue;
+    for (const key of ['x', 'y', 'w', 'h', 'resultX']) {
+      if (key in position && n[key] !== position[key]) {
+        n[key] = position[key];
+        changed = true;
+      }
+    }
+    const docks = new Map((position.docks ?? []).map(({ id, x }) => [id, x]));
+    for (const d of n.docks ?? []) {
+      if (docks.has(d.id) && d.x !== docks.get(d.id)) {
+        d.x = docks.get(d.id);
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 // Reparents a moved node into the zone under the given point.
 export function settle(floor, id, x, y, sizes = undefined) {
   const node = floor.nodes.find((n) => n.id === id);
