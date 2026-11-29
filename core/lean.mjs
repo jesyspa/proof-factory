@@ -66,9 +66,18 @@ function applyMotive(term, args) {
   return app(term, ...args.slice(i));
 }
 
-export function printDefinition(core, name, { keepParameterNames = false } = {}) {
+export function printDefinition(core, name, options) {
   const d = core.declaration(name);
   if (d.kind !== 'definition') throw new Error(`Not a definition: ${name}`);
+  return printChecked(core, d, options);
+}
+
+export function printDraft(core, draft, options) {
+  return printChecked(core, core.checkDraft(draft), options);
+}
+
+function printChecked(core, d, { keepParameterNames = false } = {}) {
+  const { name } = d;
   const ownName = name.split('.').at(-1);
   const reserved = new Set([ownName, 'id']);
   const reserve = (n) => reserved.add(n.split('.')[0]);
@@ -120,6 +129,12 @@ export function printDefinition(core, name, { keepParameterNames = false } = {})
     if (eta) return render(app(eta, ...args), scope, indent, min, expected);
     let fn, prefix = [], explicitArgs = args, argTypes = [];
     if (head.tag === 'const') {
+      // If an implicit input contains a gap, make the application explicit
+      // rather than asking Lean to infer it or dropping it in notation.
+      const skipped = implicit.get(head.name)?.skip ?? 0;
+      if (args.slice(0, skipped).some((arg) => anyTerm(arg, (t) => t.tag === 'sorry'))) {
+        return at([`@${global(head.name)}`, ...args.map((arg) => show(arg, atom))].join(' '), call);
+      }
       // `=` takes its type from a side, so one side must determine it.
       if (head.name === 'Eq' && args.length === 3 && ambiguous(args[1]) && ambiguous(args[2])) {
         const [type, left, right] = args;
@@ -216,6 +231,7 @@ export function printDefinition(core, name, { keepParameterNames = false } = {})
     const at = (text, precedence) => min > precedence ? `(${text})` : text;
     switch (term.tag) {
       case 'sort': return at(['Prop', 'Type', 'Type 1'][term.level], term.level === 2 ? call : atom);
+      case 'sorry': return `(sorry : ${render(term.type, scope, indent)})`;
       case 'var':
         printed.add(term);
         return scope.get(term);

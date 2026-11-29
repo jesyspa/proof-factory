@@ -59,14 +59,25 @@ export class Core {
 
   addDefinition({ name, type, body }) {
     requireTerm(!this.#declarations.has(name), `Duplicate constant: ${name}`);
+    this.#insert(this.#checkDefinition({ name, type, body }, false));
+  }
+
+  // Drafts use typed placeholders in the body only and never enter the core's
+  // declaration table.
+  checkDraft({ name, type, body }) {
+    requireTerm(!this.#declarations.has(name), `Duplicate constant: ${name}`);
+    return this.#checkDefinition({ name, type, body }, true);
+  }
+
+  #checkDefinition({ name, type, body }, draft) {
     const theorem = this.#sort(this.infer(type)) === 0;
     const parameters = new Map();
     for (let t = body; t.tag === 'lam'; t = t.body) parameters.set(t.v, parameters.size);
-    const recursion = { type, parameters, candidates: undefined };
+    const recursion = { type, parameters, candidates: undefined, draft };
     this.#expect(this.#infer(body, new Map(), recursion, new Map()), type, `Body of ${name}`);
     const decreasing = recursion.candidates?.[0];
     const value = decreasing === undefined ? body : resolveSelf(body, name);
-    this.#insert({ kind: 'definition', name, type, body, value, theorem, decreasing });
+    return { kind: 'definition', name, type, body, value, theorem, decreasing };
   }
 
   infer(term, scope = new Map()) {
@@ -221,6 +232,10 @@ export class Core {
         return { tag: 'sort', level: codomain === 0 ? 0 : Math.max(domain, codomain) };
       }
       case 'const': return this.declaration(term.name).type;
+      case 'sorry':
+        requireTerm(recursion?.draft, 'Sorry is only allowed in draft bodies');
+        this.#sort(this.infer(term.type, scope));
+        return term.type;
       case 'app':
       case 'self': {
         let type;

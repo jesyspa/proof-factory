@@ -1,7 +1,7 @@
 // Converts drawn floors into core terms, labels every socket with its expected
 // type, puts every value on a level by what depends on it, and attributes type
 // errors to the wire or socket at fault. Nothing here draws.
-import { implicitArguments, printDefinition } from '../core/lean.mjs';
+import { implicitArguments, printDefinition, printDraft } from '../core/lean.mjs';
 import { arrow, atom, call, inferBinder, logicNotation } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, self, spine, variable } from '../core/terms.mjs';
@@ -102,6 +102,8 @@ function analyzeFloor(core, floor) {
   const show = (t) => pretty(zonk(t), { holes: U.holes, selfName: floor.name, sortOf });
   const binders = new Map();
   const memo = new Map();
+  const reads = new Map();
+  let computing;
   // Inputs this floor's level teaches, as "<block> <i>" for socket arg:<i> of
   // a constant, Self or Build: the checker leaves them for the player to wire.
   const noInfer = new Set(floor.noInfer ?? []);
@@ -136,6 +138,7 @@ function analyzeFloor(core, floor) {
   }
 
   function memoize(key, compute) {
+    if (computing) reads.get(computing).add(key);
     if (memo.has(key)) {
       const m = memo.get(key);
       if (m === Abort) throw new Error('Wiring cycle');
@@ -143,6 +146,9 @@ function analyzeFloor(core, floor) {
       return m.value;
     }
     memo.set(key, Abort);
+    reads.set(key, new Set());
+    const parent = computing;
+    computing = key;
     try {
       const value = compute();
       memo.set(key, { value });
@@ -150,7 +156,16 @@ function analyzeFloor(core, floor) {
     } catch (error) {
       memo.set(key, { error });
       throw error;
+    } finally {
+      computing = parent;
     }
+  }
+
+  function readBy(key, seen = new Set()) {
+    if (seen.has(key)) return seen;
+    seen.add(key);
+    for (const child of reads.get(key) ?? []) readBy(child, seen);
+    return seen;
   }
 
   const whnf = (t) => { try { return core.whnf(t); } catch { return t; } };
@@ -225,9 +240,8 @@ function analyzeFloor(core, floor) {
         return { term: v, type: spec.label };
       }
       const missing = () => {
-        if (forcible) return { term: entry.hole, type: spec.label ?? hole() };
-        record.missing = true;
-        return { term: hole(), type: spec.label ?? hole() };
+        if (!forcible) record.missing = true;
+        return entry.gap = { term: forcible ? entry.hole : hole(), type: spec.label ?? hole() };
       };
       if (forcible) entry.hole = spec.hole ?? hole();
       if (!w) return missing();
@@ -563,7 +577,7 @@ function analyzeFloor(core, floor) {
   if (!root) {
     result.errors.push('The floor zone is missing');
   } else {
-    try { definition = floorValue(root); } catch (error) { result.nodeErrors[root.id] = error.message; }
+    try { definition = memoize('floorValue', () => floorValue(root)); } catch (error) { result.nodeErrors[root.id] = error.message; }
   }
   // Label every socket, including those of blocks nothing reads yet.
   for (const node of floor.nodes) {
@@ -589,8 +603,7 @@ function analyzeFloor(core, floor) {
   }
 
   let unwired = 0;
-  let unsolved = 0;
-  // Each socket still missing a value: [entry, whether the checker would fill it in].
+  // Each socket still missing a value: [node, port, record, whether automation can fill it in].
   const gaps = [];
   for (const { nodeId, port, spec, record, hole: h, wire, value, capped } of entries) {
     const node = nodes.get(nodeId);
@@ -613,7 +626,6 @@ function analyzeFloor(core, floor) {
       if (hasHole(h)) {
         record.missing = true;
         record.error ??= `Cannot be inferred from the other inputs or where the output goes; wire it`;
-        unsolved++;
         gaps.push([nodeId, port, record, true]);
       } else {
         // The socket shows the value the checker filled in.
@@ -677,10 +689,26 @@ function analyzeFloor(core, floor) {
     result.errors.push(text);
   }
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;
-  if (definition) {
-    definition = { type: normalize(zonk(definition.type)), body: zonk(definition.body) };
-    if (!unwired && !unsolved && !faults && !hasHole(definition.type) && !hasHole(definition.body)) {
-      result.definition = { name: floor.name, ...definition };
+  if (definition && !faults) {
+    const type = zonk(definition.type);
+    if (!gaps.length && determined(type) && determined(definition.body)) {
+      result.definition = { name: floor.name, type: normalize(type), body: zonk(definition.body) };
+    } else if (gaps.length && determined(type)) {
+      const statement = readBy('floorType');
+      const body = readBy('floorValue');
+      const replacements = new Map();
+      for (const { nodeId, port, record, gap } of entries) {
+        const key = `in:${nodeId}/${port}`;
+        if (!record.missing || !body.has(key)) continue;
+        // Never guess a statement or hide a required wire behind unification.
+        // A placeholder's type must stand on its own without other gaps.
+        if (statement.has(key) || !gap || !U.isHole(gap.term) || !determined(gap.type)) return result;
+        replacements.set(gap.term, { tag: 'sorry', type: normalize(zonk(gap.type)) });
+      }
+      const draft = U.zonk(definition.body, replacements);
+      if (determined(draft) && anyTerm(draft, (t) => t.tag === 'sorry')) {
+        result.draft = { name: floor.name, type: normalize(type), body: draft };
+      }
     }
   }
   return result;
@@ -838,6 +866,7 @@ const LEAN_NAMESPACE = 'Floors';
 export function analyzeWorkspace(workspace) {
   const core = leanCore();
   const floors = [];
+  const exported = new Set();
   for (const floor of workspace.floors) {
     let a;
     try {
@@ -845,11 +874,20 @@ export function analyzeWorkspace(workspace) {
     } catch (error) {
       a = { ...emptyResult(floor.name), errors: [error.message] };
     }
+    const { draft } = a;
+    delete a.draft;
+    const missingCount = a.missing.length;
     if (!IDENT.test(floor.name ?? '')) a.errors.unshift(`"${floor.name}" is not a valid name`);
-    else if (a.definition) {
+    else if (a.definition || draft) {
       try {
-        core.addDefinition(a.definition);
-        a.lean = printDefinition(core, floor.name, { keepParameterNames: true });
+        if (exported.has(floor.name)) throw new Error(`Duplicate constant: ${floor.name}`);
+        const options = { keepParameterNames: true };
+        if (draft) a.lean = printDraft(core, draft, options);
+        else {
+          core.addDefinition(a.definition);
+          a.lean = printDefinition(core, floor.name, options);
+        }
+        exported.add(floor.name);
       } catch (error) {
         a.errors.push(error.message);
         if (/Self/.test(error.message)) {
@@ -857,6 +895,9 @@ export function analyzeWorkspace(workspace) {
         }
       }
     }
+    if (!a.lean) delete a.definition;
+    a.status = a.errors.length > missingCount || Object.keys(a.nodeErrors).length || Object.keys(a.wireErrors).length
+      ? 'error' : a.definition ? 'complete' : 'unfinished';
     floors.push(a);
   }
   // Floors may take names Lean's own library declares (id, rfl, absurd), so

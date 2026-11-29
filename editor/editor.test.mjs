@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { leanAccepts } from '../core/run-lean.mjs';
+import { leanAccepts, runLean } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { fuzz } from './fuzz.mjs';
 import * as model from './model.mjs';
@@ -19,6 +19,7 @@ test('saved add and addZero floors convert, check, print, and pass Lean 4.33', (
   const result = analyzeWorkspace(example());
   for (const floor of result.floors) {
     assert.deepEqual([floor.errors, floor.nodeErrors, floor.wireErrors], [[], {}, {}], floor.name);
+    assert.equal(floor.status, 'complete', floor.name);
     assert.ok(floor.lean, floor.name);
   }
   assert.equal(result.lean, `namespace Floors
@@ -63,7 +64,8 @@ test('an input nothing determines shows as a hole, with an error', () => {
   const congr = named(floor, 'congrArg');
   floor.wires = floor.wires.filter((w) => !(w.to.node === congr.id && w.to.port === 'arg:5'));
   floor.nodes.push({ id: 'lone', kind: 'const', name: 'Eq.refl', zone: 'f1', level: 0, x: 0, y: 0 });
-  const result = analyzeWorkspace(ws).floors[1];
+  const analysis = analyzeWorkspace(ws);
+  const result = analysis.floors[1];
   const h = result.sockets[congr.id]['arg:5'];
   assert.equal(h.missing, true);
   assert.match(h.error, /^Cannot be inferred/);
@@ -78,6 +80,39 @@ test('an input nothing determines shows as a hole, with an error', () => {
     'Eq.refl (level 1): wire its socket; the factory cannot fill it in',
   ]);
   assert.deepEqual(result.missing.map((m) => [m.node, m.port, m.level]), [[congr.id, 'arg:5', 0], ['lone', 'arg:0', 2], ['lone', 'arg:1', 1]]);
+  assert.equal(result.status, 'unfinished');
+  assert.equal(result.definition, undefined);
+  assert.ok(!analysis.core.names().includes(result.name));
+  assert.match(result.lean, /congrArg .* \(sorry : add Nat\.zero k = k\)/);
+  const run = runLean(analysis.lean);
+  assert.ifError(run.error);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match((run.stdout + run.stderr).trim(), /^<stdin>:\d+:\d+: warning: declaration uses `sorry`$/);
+});
+
+test('a missing statement is not replaced by a guessed declaration', () => {
+  const ws = example();
+  const floor = ws.floors[0];
+  const root = kind(floor, 'floor');
+  floor.wires = floor.wires.filter((w) => w.to.node !== root.id || w.to.port !== 'resultType');
+  const { status, lean, missing } = analyzeWorkspace(ws).floors[0];
+  assert.equal(status, 'unfinished');
+  assert.ok(missing.some((m) => m.node === root.id && m.port === 'resultType'));
+  assert.equal(lean, undefined);
+});
+
+test('a typed arm gap does not hide an invalid recursive call', () => {
+  const ws = example();
+  const floor = ws.floors[0];
+  const root = kind(floor, 'floor');
+  const recursive = kind(floor, 'self');
+  floor.wires = floor.wires.filter((w) => w.to.node !== arm(floor, 'Nat.zero').id || w.to.port !== 'result');
+  floor.wires.find((w) => w.to.node === recursive.id && w.to.port === 'arg:1').from = {
+    node: root.id, port: `dock:${root.docks[1].id}`,
+  };
+  const result = analyzeWorkspace(ws).floors[0];
+  assert.equal(result.status, 'error');
+  assert.match(result.nodeErrors[recursive.id], /Self needs a smaller constructor field/);
   assert.equal(result.lean, undefined);
 });
 
@@ -93,6 +128,7 @@ test('a mismatched proof is reported on the wire at fault', () => {
   // Eq.refl's a follows from where its proof goes, so the wire into a is at fault.
   const result = analyzeWorkspace(ws).floors[1];
   assert.deepEqual(result.wireErrors, { [zero.id]: 'Inferred add 0 0, but the wire carries Nat.succ 0' });
+  assert.equal(result.status, 'error');
   assert.equal(result.lean, undefined);
 });
 
