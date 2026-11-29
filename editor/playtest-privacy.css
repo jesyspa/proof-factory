@@ -1,0 +1,16 @@
+#privacy-notice {
+  position:fixed; z-index:1000; bottom:20px; left:50%; transform:translateX(-50%);
+  width:min(560px, calc(100% - 40px)); box-sizing:border-box;
+  padding:16px 20px; border:1px solid var(--edge); border-radius:8px;
+  background:var(--panel); color:var(--text); box-shadow:0 8px 32px #0009;
+}
+#privacy-notice p { margin:0 0 12px; line-height:1.45 }
+#privacy-notice div { display:flex; justify-content:flex-end; gap:8px }
+#privacy-dialog {
+  width:min(520px, calc(100% - 48px)); box-sizing:border-box;
+  padding:24px; border:1px solid var(--edge); border-radius:8px;
+  background:var(--panel); color:var(--text); line-height:1.5;
+}
+#privacy-dialog::backdrop { background:rgb(0 0 0 / 65%) }
+#privacy-dialog h2 { margin:0; font-size:1.1rem }
+#privacy-dialog form { text-align:right }

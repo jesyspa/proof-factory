@@ -46,6 +46,17 @@ try {
     return response.request().postDataJSON();
   };
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('#privacy-notice').waitFor();
+  await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: 'before notice' })); });
+  await page.waitForTimeout(200);
+  assert.deepEqual(await page.evaluate(() => performance.getEntriesByType('resource')
+    .map((entry) => new URL(entry.name).pathname).filter((path) => path === '/__playtest')), []);
+  if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/first.png` });
+  await page.locator('#privacy-details').click();
+  if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/details.png` });
+  await page.locator('#privacy-dialog button').click();
+  await page.locator('#privacy-dismiss').click();
   await page.locator('[data-level="1/0"]').click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   const floorError = posted('floor-error');
@@ -169,6 +180,7 @@ try {
   assert.deepEqual(await staticEditor.page.evaluate(() => performance.getEntriesByType('resource')
     .map((entry) => new URL(entry.name).pathname).filter((path) => path === '/__playtest')), []);
   assert.equal(await staticEditor.page.locator('#feedback-open').count(), 0);
+  assert.equal(await staticEditor.page.locator('#privacy-notice, #privacy-dialog, a[href="#privacy"]').count(), 0);
   assert.equal(await staticEditor.page.evaluate(() => localStorage.getItem('proving-with-pipes-playtest-id')), null);
 } finally {
   await staticEditor.close();
