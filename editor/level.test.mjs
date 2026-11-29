@@ -29,7 +29,12 @@ for (const chapter of chapters) {
       assert.ok(workspace.floors.slice(0, -1).every((f) => f.hidden), level.id);
       assert.equal(floor.name, level.id);
       assert.ok(floor.nodes.every((n) => n.locked) && floor.wires.every((w) => w.locked), level.id);
-      assert.ok(!chapter.solved(i, analyzeWorkspace(workspace)), level.id);
+      const analysis = analyzeWorkspace(workspace);
+      const draft = analysis.floors.at(-1);
+      assert.equal(draft.status, 'unfinished', level.id);
+      assert.ok(draft.lean?.includes('(sorry :'), level.id);
+      assert.equal(draft.definition, undefined, level.id);
+      assert.ok(!chapter.solved(i, analysis), level.id);
     });
   });
 

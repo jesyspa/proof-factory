@@ -3,7 +3,7 @@
 // each edit that the model stays consistent, that the analysis and every
 // theme's drawing do not crash, that a save and load round trip analyzes the
 // same, and that a level's statement stays as it was. Every distinct Lean
-// output of a floor that checks is collected and run through Lean 4.33.
+// export is collected and run through Lean 4.33, including draft warnings.
 //
 //   node editor/fuzz.mjs [runs=200] [steps=30] [seed=1]
 //
@@ -170,7 +170,7 @@ function analyzeSynced(workspace, current) {
   return a;
 }
 
-const summary = (a) => JSON.stringify(a.floors.map((f) => [f.errors, f.nodeErrors, f.wireErrors, f.lean ?? null]));
+const summary = (a) => JSON.stringify(a.floors.map((f) => [f.status, f.errors, f.nodeErrors, f.wireErrors, f.lean ?? null]));
 
 export function fuzz({ runs = 200, steps = 30, seed = 1, keep = 0.9, lean = true, log = () => {} } = {}) {
   const r = rng(seed);
@@ -193,7 +193,7 @@ export function fuzz({ runs = 200, steps = 30, seed = 1, keep = 0.9, lean = true
         const done = edit(r, floor, a.floors[current]);
         if (done) history.push(done[0]);
         a = analyzeSynced(workspace, current);
-        // Mostly stay among floors that check, where a wrong Lean output hides.
+        // Mostly stay among floors that export, where a wrong Lean output hides.
         if (before.a.floors[current].lean && !a.floors[current].lean && r.next() < keep) {
           Object.assign(floor, { nodes: before.nodes, wires: before.wires, nextId: before.nextId });
           a = before.a;
@@ -224,8 +224,11 @@ export function fuzz({ runs = 200, steps = 30, seed = 1, keep = 0.9, lean = true
       }
       const loaded = model.upgrade(JSON.parse(JSON.stringify(workspace)));
       if (summary(analyzeWorkspace(loaded)) !== summary(a)) report('a save and load round trip analyses differently');
-      if (start.chapter && start.chapter.solved(start.level, a) && !f.lean) report('solved without Lean output');
-      if (a.lean && !leanSamples.has(a.lean)) leanSamples.set(a.lean, where);
+      if (start.chapter && start.chapter.solved(start.level, a) && f.status !== 'complete') report('solved without a complete floor');
+      if (a.lean && !leanSamples.has(a.lean)) {
+        const drafts = a.floors.filter((f) => f.lean && f.status === 'unfinished').map((f) => f.lean);
+        leanSamples.set(a.lean, { where, drafts });
+      }
     }
     if (problems.length > 50) break;
   }
@@ -235,24 +238,37 @@ export function fuzz({ runs = 200, steps = 30, seed = 1, keep = 0.9, lean = true
 }
 
 // Runs every sample in its own namespace in one Lean process, and blames
-// each error on the sample whose lines it falls in.
+// each diagnostic on the sample whose lines it falls in.
 function checkLean(samples) {
   let source = 'set_option linter.unusedVariables false\n';
   const ranges = [];
   let k = 0;
-  for (const [text, where] of samples) {
+  for (const [text, { where, drafts }] of samples) {
     const first = source.split('\n').length;
     source += `namespace Fuzz${k++}\n${text}\nend Fuzz${k - 1}\n`;
-    ranges.push({ first, last: source.split('\n').length, where, text });
+    // Lean can repeat the warning at one declaration while compiling a
+    // recursive definition, so track the declaration line, not the count.
+    const expected = new Set(drafts.map((draft) => first + text.slice(0, text.indexOf(draft)).split('\n').length));
+    ranges.push({ first, last: source.split('\n').length, where, text, expected, warned: new Set() });
   }
   const run = runLean(source);
   if (run.error) return [{ where: 'lean', message: String(run.error) }];
   const problems = new Map();
-  for (const m of `${run.stdout}${run.stderr}`.matchAll(/^<stdin>:(\d+):\d+: error: (.*)$/gm)) {
-    const line = Number(m[1]);
-    const range = ranges.find((x) => line >= x.first && line < x.last);
-    if (range && !problems.has(range)) problems.set(range, { where: range.where, message: `Lean rejects: ${m[2]}\n${range.text}` });
+  const report = (range, message) => {
+    if (!problems.has(range)) problems.set(range, { where: range.where, message: `${message}\n${range.text}` });
+  };
+  const diagnostics = run.stdout + run.stderr;
+  for (const [, line, severity, message] of diagnostics.matchAll(/^<stdin>:(\d+):\d+: (error|warning): (.*)$/gm)) {
+    const range = ranges.find((x) => Number(line) >= x.first && Number(line) < x.last);
+    if (!range) return [{ where: 'lean', message: diagnostics }];
+    if (severity === 'warning' && message === 'declaration uses `sorry`' && range.expected.has(Number(line))) {
+      range.warned.add(Number(line));
+    } else report(range, `Lean ${severity}: ${message}`);
   }
+  for (const range of ranges) {
+    if (range.warned.size !== range.expected.size) report(range, 'A draft did not produce a sorry warning');
+  }
+  if (run.status !== 0 && !problems.size) return [{ where: 'lean', message: diagnostics || `Lean exited with ${run.status}` }];
   return [...problems.values()];
 }
 

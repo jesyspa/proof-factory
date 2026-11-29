@@ -125,13 +125,14 @@ export class Unifier {
 
   // Fills in solved holes. Binders are kept, not freshened: a solution may
   // mention variables bound around the hole, and variables are identities.
-  zonk(t) {
-    const go = (x) => this.zonk(x);
+  zonk(t, draftGaps) {
+    const go = (x) => this.zonk(x, draftGaps);
     switch (t.tag) {
       case 'var': {
         if (this.solutions.has(t)) return go(this.solutions.get(t));
         const d = this.#delayed.get(t);
-        if (!d) return t;
+        if (!d) return draftGaps?.get(t) ?? t;
+        if (draftGaps) return substitute(go(d.hole), new Map([...d.values].map(([v, x]) => [v, go(x)])));
         const value = go(d.hole);
         if (this.#unknown(value)) return t;
         this.solutions.set(t, this.substitute(value, d.values));

@@ -22,6 +22,7 @@ function rewrite(term, values, owner) {
   }
   switch (term.tag) {
     case 'var': return values.get(term) ?? term;
+    case 'sorry': return { ...term, type: rewrite(term.type, values, owner) };
     case 'pi':
     case 'lam': {
       const scope = new Map(values);
@@ -54,6 +55,7 @@ export const resolveSelf = (term, owner) => rewrite(term, new Map(), owner);
 // arguments, and a match's parts and arm bodies.
 export function children(t) {
   switch (t.tag) {
+    case 'sorry': return [t.type];
     case 'pi': case 'lam': return [t.domain, t.body];
     case 'app': return [t.fn, ...t.args];
     case 'self': return t.args;
