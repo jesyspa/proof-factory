@@ -180,7 +180,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   };
   const short = (label) => (!label ? '?' : label.length > 24 ? `${label.slice(0, 23)}…` : label);
   // Zoomed out, a forced input is hidden unless a wire runs into it.
-  const shown = (id, p, full) => full || !A.sockets[id][p].forced || wireInto.has(`${id}|${p}`);
+  // A Match's index inputs are always read off the scrutinee's type, as Lean
+  // never asks for them, so even a detailed Match shows them only when wired.
+  const shown = (id, p, full) => (full && !p.startsWith('index:')) || !A.sockets[id][p].forced || wireInto.has(`${id}|${p}`);
   // Ordinary connected inputs reduce to nubs; type inputs and the Match's
   // scrutinee keep their labels so their roles stay visible.
   const isTypeSlot = (rec, p) => /^(type:|resultType$|motive$)/.test(p) || (rec.kind === 'type' && p !== 'result');
