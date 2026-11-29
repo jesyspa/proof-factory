@@ -1,0 +1,129 @@
+// Exercises real upload and persistence with a synthetic tab capture stream.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createPlaytestServer } from '../../playtest-server.mjs';
+import { openEditor } from './browser.mjs';
+
+function fakeTabCapture() {
+  let captureHandle;
+  navigator.mediaDevices.setCaptureHandleConfig = (config) => { captureHandle = config.handle; };
+  navigator.mediaDevices.getDisplayMedia = async () => {
+    const tab = document.createElement('canvas');
+    tab.width = 400;
+    tab.height = 240;
+    const ctx = tab.getContext('2d');
+    ctx.fillStyle = '#d7ecff';
+    const stream = tab.captureStream(30);
+    const track = stream.getVideoTracks()[0];
+    track.getSettings = () => ({ displaySurface: 'browser' });
+    track.getCaptureHandle = () => ({ handle: captureHandle, origin: location.origin });
+    const frame = setInterval(() => {
+      if (track.readyState === 'ended') clearInterval(frame);
+      else ctx.fillRect(0, 0, tab.width, tab.height);
+    }, 30);
+    return stream;
+  };
+}
+
+const dataDir = await mkdtemp(join(tmpdir(), 'proof-factory-playtest-'));
+const server = createPlaytestServer({ dataDir });
+let close;
+try {
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  const editor = await openEditor({ server, initScript: fakeTabCapture });
+  close = editor.close;
+  const { page, errors } = editor;
+  const posted = (type) => page.waitForResponse((response) => {
+    const req = response.request();
+    return req.method() === 'POST' && new URL(req.url()).pathname === '/__playtest'
+      && req.postDataJSON().type === type;
+  });
+  const report = async (response) => {
+    assert.ok(response.ok(), `Playtest response: ${response.status()}`);
+    return response.request().postDataJSON();
+  };
+
+  await page.locator('[data-level="0/1"]').click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  const floorError = posted('floor-error');
+  const palette = page.locator('[data-palette="const:True.intro"]');
+  const board = page.locator('#canvas');
+  await palette.click();
+  await board.click({ position: { x: 450, y: 400 } });
+  await palette.click();
+  await board.click({ position: { x: 650, y: 450 } });
+  const diagnostic = await report(await floorError);
+  const currentFloor = await page.evaluate(() => window.proofFactory.workspace.floors.at(-1));
+  assert.deepEqual(diagnostic.floor, currentFloor, 'Report the latest floor from an edit burst');
+  assert.ok(diagnostic.errors.length > 0);
+  assert.equal(diagnostic.floor.wires.filter((wire) => !wire.locked).length, 0);
+  const { block, result } = await page.evaluate(() => {
+    const floor = window.proofFactory.workspace.floors.at(-1);
+    const root = floor.nodes.find((node) => node.kind === 'floor');
+    return { block: window.proofFactory.selection.node, result: `${root.id}|result` };
+  });
+  const solved = posted('solved');
+  await page.locator(`[data-out="${block}|out"]`).click();
+  await page.locator(`[data-in="${result}"]`).click();
+  const solution = await report(await solved);
+  assert.equal(solution.edits, 3);
+  assert.ok(solution.elapsedMs > 0);
+  assert.ok(solution.floor.wires.some((wire) => !wire.locked));
+  assert.deepEqual(solution.level, { chapterId: 'Propositional', levelId: 'trivial_truth' });
+  await page.getByRole('button', { name: 'Stay here' }).click();
+
+  const runtime = posted('runtime-error');
+  await page.evaluate(() => { setTimeout(() => { throw new Error('playtest runtime fixture'); }, 0); });
+  assert.match((await report(await runtime)).message, /playtest runtime fixture/);
+
+  await page.locator('#feedback-open').click();
+  const canvas = page.locator('#feedback-canvas');
+  await canvas.waitFor();
+  const before = await canvas.evaluate((el) => el.toDataURL());
+  const { x, y, width, height } = await canvas.boundingBox();
+  await page.mouse.move(x + width / 4, y + height / 4);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 5 });
+  await page.mouse.up();
+  const annotated = await canvas.evaluate((el) => el.toDataURL());
+  assert.notEqual(annotated, before, 'The stroke must alter the captured image');
+  await page.locator('#feedback-text').fill('This wire was easy to find.');
+  const feedback = posted('feedback');
+  await page.locator('#feedback-send').click();
+  const submission = await report(await feedback);
+  assert.equal(submission.screenshot, annotated);
+  assert.equal(submission.browserId, solution.browserId);
+  assert.deepEqual(submission.level, solution.level);
+  assert.deepEqual(submission.floor, solution.floor);
+  assert.ok(!submission.contact);
+  await page.locator('#feedback-dialog').waitFor({ state: 'hidden' });
+  assert.deepEqual(errors, ['playtest runtime fixture']);
+
+  const records = (await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(records.map((record) => record.type), ['floor-error', 'solved', 'runtime-error', 'feedback']);
+  const saved = records.at(-1);
+  assert.equal(saved.text, 'This wire was easy to find.');
+  assert.deepEqual(await readFile(join(dataDir, saved.screenshotFile)), Buffer.from(annotated.split(',')[1], 'base64'));
+  await page.reload();
+  await page.locator('#feedback-open').waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('proof-factory-playtest-id')), solution.browserId);
+} finally {
+  await close?.();
+  await new Promise((resolve) => server.close(resolve));
+  await rm(dataDir, { recursive: true, force: true });
+}
+
+const staticEditor = await openEditor();
+try {
+  await staticEditor.page.waitForLoadState('networkidle');
+  assert.deepEqual(await staticEditor.page.evaluate(() => performance.getEntriesByType('resource')
+    .map((entry) => new URL(entry.name).pathname).filter((path) => path === '/__playtest')), []);
+  assert.equal(await staticEditor.page.locator('#feedback-open').count(), 0);
+  assert.equal(await staticEditor.page.evaluate(() => localStorage.getItem('proof-factory-playtest-id')), null);
+} finally {
+  await staticEditor.close();
+}
+console.log('Playtest capture, persistence, telemetry, and static mode passed');
