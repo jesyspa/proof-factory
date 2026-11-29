@@ -5,7 +5,7 @@ import { blockLabel } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { constant, spine } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
-import { campaignHTML, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
+import { campaignHTML, canvasFloorName, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { setupPlaytest } from './playtest.mjs';
@@ -177,6 +177,7 @@ function changed({ fitWidth = false, placed, resetHistory = false } = {}) {
 
 const chapterOf = (c) => campaign.chapters[c];
 const levelData = (c = level.c, i = level.i) => chapterOf(c).chapter.levels[i];
+const jobLabel = (c = level.c, i = level.i) => `Job ${i + 1}: ${levelData(c, i).title}`;
 const levelKey = (c, i) => `${chapterOf(c).chapter.id}/${levelData(c, i).id}`;
 const allows = () => levelData().allows;
 const playtest = setupPlaytest(() => ({
@@ -210,16 +211,16 @@ function levelChanged() {
     const { chapter } = chapterOf(level.c);
     // Levels can be played in any order, so the last one need not finish the chapter.
     const unsolved = chapter.levels.filter((_, i) => !progress.solved[levelKey(level.c, i)]).length;
-    const ending = unsolved ? `\n\nLast level of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'level is' : 'levels are'} still unsolved.` :
-      `\n\nChapter complete: ${chapter.title}.`;
+    const ending = unsolved ? `\n\nLast job of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'job is' : 'jobs are'} still unsolved.` :
+      `\n\nShift complete: ${chapter.title}.`;
     const chapterCompleted = firstSolve && !unsolved;
     const outro = levelData().outro + (chapterCompleted || level.i === chapter.levels.length - 1 ? ending : '');
     const afterOutro = (action) => chapterCompleted && playtest
       ? () => playtest.chapterFeedback(chapter.title, action)
       : action;
     showDialog(`Solved: ${levelData().title}`, outro, [
-      ...(next ? [['Next level', afterOutro(() => startLevel(...next))]] : []),
-      ['Levels', afterOutro(openMenu)],
+      ...(next ? [['Next job', afterOutro(() => startLevel(...next))]] : []),
+      ['Jobs', afterOutro(openMenu)],
       ['Stay here', afterOutro(null)],
     ]);
   }
@@ -249,7 +250,7 @@ function startLevel(c, i, { restart = false } = {}) {
   $('board').scrollTo(0, 0);
   const chapter = chapterOf(c).chapter;
   const intro = (i === 0 ? `${chapter.intro}\n\n` : '') + levelData().intro;
-  showDialog(`${chapter.title} · ${i + 1}. ${levelData().title}`, intro, [['Start', null]]);
+  showDialog(`${chapter.title} · ${jobLabel()}`, intro, [['Start', null]]);
 }
 
 function leaveCampaign() {
@@ -269,19 +270,19 @@ async function openMenu() {
   $('menu-title').textContent = campaign.title;
   const next = campaign.chapters.flatMap((ch, c) => ch.chapter.levels.map((_, i) => [c, i])).find(([c, i]) => !progress.solved[levelKey(c, i)]);
   $('chapters').innerHTML = campaign.chapters.map((ch, c) => {
-    const levels = ch.chapter.levels.map((l, i) => {
+    const levels = ch.chapter.levels.map((_, i) => {
       const solved = progress.solved[levelKey(c, i)];
       const isNext = next && next[0] === c && next[1] === i;
-      return `<li><button data-level="${c}/${i}" class="${solved ? 'solved' : ''} ${isNext ? 'next' : ''}" title="${esc(l.title)}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${i + 1}. ${esc(l.title)}</button></li>`;
+      return `<li><button data-level="${c}/${i}" class="${solved ? 'solved' : ''} ${isNext ? 'next' : ''}" title="${esc(jobLabel(c, i))}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${esc(jobLabel(c, i))}</button></li>`;
     }).join('');
-    return `<h3>${c + 1}. ${esc(ch.chapter.title)}</h3><div class="chapter-intro campaign-copy">${campaignHTML(ch.chapter.intro)}</div><ol>${levels}</ol>`;
+    return `<h3>Shift ${c + 1}: ${esc(ch.chapter.title)}</h3><div class="chapter-intro campaign-copy">${campaignHTML(ch.chapter.intro)}</div><ol>${levels}</ol>`;
   }).join('');
   // The one obvious way in: the first unsolved level.
   const start = $('menu-start');
   start.hidden = !next;
   if (next) {
     const solvedAny = Object.keys(progress.solved).length > 0;
-    start.textContent = `${solvedAny ? 'Continue' : 'Start'}: ${chapterOf(next[0]).chapter.levels[next[1]].title}`;
+    start.textContent = `${solvedAny ? 'Continue' : 'Start'}: ${jobLabel(...next)}`;
     start.onclick = () => { $('menu').hidden = true; startLevel(...next); };
   }
   $('menu').hidden = false;
@@ -336,7 +337,7 @@ function fitZone() {
 
 function addDock(id = selection?.node) {
   const zone = nodeById(id);
-  if (!zone || !['floor', 'lambda', 'pi'].includes(zone.kind)) return hint('Select a floor, λ or Π zone first');
+  if (!zone || !['floor', 'lambda', 'pi'].includes(zone.kind)) return hint('Select a machine, λ or Π zone first');
   const last = zone.docks.at(-1);
   const x = last ? last.x + Math.max(130, theme.metrics.textW(`${last.name} : Nat`, 13) + 80) : Math.max(160, zone.w / 2);
   const d = model.addDock(floor(), zone.id, '', x);
@@ -503,7 +504,7 @@ function renderPalette() {
   const section = (title, items) => items.length ? `<h3>${title}</h3>${items.map((item) => button(item, true)).join('')}` : '';
   const constants = (names) => names.map((n) => [`const:${n}`, blockLabel(n)]);
   const markup = !floor() ? '' : level ? [
-    section('Machines', [...constants(allows().constants), ...(allows().numerals ? [NUMBER] : [])]),
+    section('Blocks', [...constants(allows().constants), ...(allows().numerals ? [NUMBER] : [])]),
     section('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
     section('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone']].filter(Boolean)),
   ].join('') : [
@@ -511,7 +512,7 @@ function renderPalette() {
     section('Structure', [['match', 'Match'], ['self', 'Self']]),
     section('Functions', [['built', 'Build'], ['lambda', 'λ zone'], ['pi', 'Π zone'], ['arrow', '→']]),
     section('Numbers', [NUMBER]),
-    section('Earlier floors', workspace.floors.slice(0, current).map((f) => [`const:${f.name}`, f.name])),
+    section('Earlier machines', workspace.floors.slice(0, current).map((f) => [`const:${f.name}`, f.name])),
     `<h3>Constants by type</h3>` + PRELUDE.map(([type, names]) =>
       `<details><summary>${esc(type)}</summary>${constants(names).map((item) => button(item, false)).join('')}</details>`).join(''),
   ].join('');
@@ -527,7 +528,7 @@ function renderChrome() {
   $('floors').hidden = $('file-tools').hidden = !!level;
   if (level) closeFileActions();
   const tabs = level ? '' : workspace.floors.map((f, i) =>
-    `<div class="floor-tab"><button data-floor="${i}" title="${esc(f.name)} (double-click or F2 to rename)" aria-keyshortcuts="F2">${esc(f.name)}</button><button class="square floor-delete" title="Delete ${esc(f.name)}" aria-label="Delete floor ${esc(f.name)}">×</button></div>`).join('');
+    `<div class="floor-tab"><button data-floor="${i}" title="${esc(f.name)} (double-click or F2 to rename)" aria-keyshortcuts="F2">${esc(f.name)}</button><button class="square floor-delete" title="Delete ${esc(f.name)}" aria-label="Delete machine ${esc(f.name)}">×</button></div>`).join('');
   if (tabs !== floorTabsMarkup) $('floor-tabs').innerHTML = floorTabsMarkup = tabs;
   const active = level ? null : floorTab(current);
   if (active !== activeFloorTab) {
@@ -550,13 +551,14 @@ function renderChrome() {
   $('fit-zone').hidden = !!level && !allows().lambda && !allows().match;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
-    $('level-title').textContent = `${chapter.title} · ${level.i + 1}. ${levelData().title}${level.solved ? ' ✓' : ''}`;
-    $('level-heading').textContent = levelData().title;
+    $('level-title').textContent = `${chapter.title} · ${jobLabel()}${level.solved ? ' ✓' : ''}`;
+    $('level-heading').textContent = jobLabel();
     $('level-intro').innerHTML = campaignHTML(levelData().intro);
     $('level-statement').innerHTML = leanHTML(`${levelData().kind} ${levelData().id} ${levelData().statement}`);
   }
   const top = scene?.maxLevel ?? floorAnalysis()?.maxLevel ?? 1;
-  $('level-name').textContent = view.focus === 0 ? 'Floor · 0' : `${canvasLevel[0].toUpperCase()}${canvasLevel.slice(1)} ${view.focus}`;
+  const floorName = canvasFloorName(view.focus);
+  $('level-name').textContent = floorName[0].toUpperCase() + floorName.slice(1);
   $('level-down').disabled = view.focus === 0;
   $('level-up').disabled = view.focus > top;
   $('expand').setAttribute('aria-pressed', String(view.expanded));
@@ -574,7 +576,7 @@ function renderChrome() {
     if (playtest) listedProblems.push({ code, key: text });
   };
   if (f) {
-    if (f.status === 'unfinished') problem('floor-unfinished', 'Floor unfinished', 'unfinished');
+    if (f.status === 'unfinished') problem('floor-unfinished', 'Machine unfinished', 'unfinished');
     const missingTexts = new Set(f.missing.map((m) => m.text));
     // Sockets to wire come first: an unwired socket often causes the
     // checker's errors below it, which then clear once it is wired.
@@ -585,9 +587,9 @@ function renderChrome() {
       const sources = inputSources(f, m);
       const links = sources.map(({ id, name, level: sourceLevel }) => {
         const link = `<button class="goto" data-goto="${esc(`${model.rootOf(floor()).id}|dock:${id}`)}" data-level="${host}">${rich(`\`${name}\``)}</button>`;
-        return !m.required ? link : `${link} on ${sourceLevel ? `${canvasLevel} ${sourceLevel}` : 'the floor'}`;
+        return !m.required ? link : `${link} on ${sourceLevel ? canvasFloorName(sourceLevel) : 'the ground floor'}`;
       });
-      const from = links.length ? `, from ${links.join(' or ')}${m.required ? '' : ' on the step above'}` : '';
+      const from = links.length ? `, from ${links.join(' or ')}${m.required ? '' : ' on the floor above'}` : '';
       // A socket that can be fed from a raised stage shows on its host, under the step.
       const at = sources.some((source) => source.level > host) ? host : m.level;
       const code = m.required ? 'required-wire' : !m.advice ? 'wire-socket' : m.port === 'out' ? 'match-wire-output' : 'match-wire-inputs';
@@ -608,18 +610,18 @@ function renderChrome() {
     }
     analysis.floors.forEach((other, i) => {
       if (other === f || workspace.floors[i].hidden) return;
-      if (other.status === 'unfinished') problem('other-floor-unfinished', esc(`Floor ${other.name} unfinished`), 'gap');
-      else if (other.errors.length || !other.lean) problem('other-floor-invalid', esc(`Floor ${other.name} does not check yet`));
+      if (other.status === 'unfinished') problem('other-floor-unfinished', esc(`Machine ${other.name} unfinished`), 'gap');
+      else if (other.errors.length || !other.lean) problem('other-floor-invalid', esc(`Machine ${other.name} does not check yet`));
     });
   }
   if (floor() && !problems.length) {
-    if (level && !level.solved) problem('statement-not-proved', '✓ Floor checks, but does not prove the statement', 'ok');
-    else problems.push(row(level ? '✓ Level solved' : '✓ Floor checks', 'ok'));
+    if (level && !level.solved) problem('statement-not-proved', '✓ Machine checks, but does not prove the statement', 'ok');
+    else problems.push(row(level ? '✓ Job solved' : '✓ Machine checks', 'ok'));
   }
   $('problems').innerHTML = problems.join('');
   // Don't show only the hidden earlier floors when the current level has no export.
   $('lean').firstChild.innerHTML = leanHTML(level && f && !f.lean
-    ? analysis.rejectedLean ?? (f.status === 'unfinished' ? '-- Floor unfinished' : '-- Floor does not check')
+    ? analysis.rejectedLean ?? (f.status === 'unfinished' ? '-- Machine unfinished' : '-- Machine does not check')
     : analysis?.lean || '');
 }
 
@@ -994,7 +996,7 @@ $('problems').addEventListener('click', (e) => {
 function choosePalette(key) {
   pendingWire = null;
   placing = placing?.key === key ? null : parsePalette(key);
-  hint(placing ? 'Click on the floor to place (Shift keeps placing)' : '');
+  hint(placing ? 'Click in the machine to place (Shift keeps placing)' : '');
   render();
 }
 palette.addEventListener('click', (e) => {
@@ -1005,7 +1007,7 @@ function floorTab(i) { return $('floor-tabs').querySelector(`[data-floor="${i}"]
 
 $('floor-tabs').addEventListener('click', (e) => {
   if (e.target.closest('.floor-delete')) {
-    if (!floor() || !confirm(`Delete floor ${floor().name}?`)) return;
+    if (!floor() || !confirm(`Delete machine ${floor().name}?`)) return;
     workspace.floors.splice(current, 1);
     current = Math.max(0, current - 1);
     selection = null;
@@ -1025,7 +1027,7 @@ function renameFloor(i) {
   const { name: before } = workspace.floors[i];
   const input = document.createElement('input');
   input.value = before;
-  input.setAttribute('aria-label', 'Floor name');
+  input.setAttribute('aria-label', 'Machine name');
   tab.after(input);
   tab.hidden = true;
   const finish = () => {
@@ -1040,7 +1042,7 @@ function renameFloor(i) {
     e.preventDefault();
     const name = input.value.trim();
     if (e.key === 'Enter' && name !== before) {
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) input.setCustomValidity('Not a valid floor name.');
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) input.setCustomValidity('Not a valid machine name.');
       else if (workspace.floors.some((f) => f.name === name) || PRELUDE.some(([, names]) => names.includes(name))) {
         input.setCustomValidity('That name is already in use.');
       }
@@ -1060,8 +1062,8 @@ $('floor-tabs').addEventListener('dblclick', (e) => {
 });
 $('new-floor').onclick = () => {
   let i = workspace.floors.length + 1;
-  while (workspace.floors.some((f) => f.name === `floor${i}`)) i++;
-  model.addFloor(workspace, `floor${i}`);
+  while (workspace.floors.some((f) => f.name === `machine${i}`)) i++;
+  model.addFloor(workspace, `machine${i}`);
   current = workspace.floors.length - 1;
   selection = { node: model.rootOf(floor()).id };
   placing = null;
@@ -1082,7 +1084,7 @@ $('chapters').addEventListener('click', (e) => {
   startLevel(c, i);
 });
 $('level-restart').onclick = () => {
-  if (level && confirm('Start this level again from its statement?')) startLevel(level.c, level.i, { restart: true });
+  if (level && confirm('Start this job again from its statement?')) startLevel(level.c, level.i, { restart: true });
 };
 $('level-free').onclick = leaveCampaign;
 $('level-up').onclick = () => { view.focus++; render(); };
@@ -1156,7 +1158,7 @@ $('load').onchange = async (e) => {
   try {
     const loaded = JSON.parse(await file.text());
     if (level) return;
-    if (!Array.isArray(loaded.floors)) throw new Error('No floors in file');
+    if (!Array.isArray(loaded.floors)) throw new Error('No machines in file');
     workspace = model.upgrade(loaded);
     current = 0;
     selection = null;

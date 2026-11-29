@@ -26,7 +26,7 @@
     {
       "id": "chain",
       "title": "Chain",
-      "intro": "A machine's output can feed another machine's socket.",
+      "intro": "A block's outlet can feed another block's socket.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -91,7 +91,7 @@
       "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun h hq hp => h hp hq",
-      "outro": "Variables, application and `fun` are the whole λ-calculus, and with `→` alone they already prove things. Next come machines from Lean's library, for “and”, “or” and “not”."
+      "outro": "Variables, application and `fun` are the whole λ-calculus, and with `→` alone they already prove things. Next come blocks from Lean's library, for “and”, “or” and “not”."
     }
   ]
 }

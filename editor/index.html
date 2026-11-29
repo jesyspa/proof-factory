@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
-<title>Floor editor · Proving with Pipes</title>
+<title>Hall · Proving with Pipes</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="themes/workshop.css" data-theme-css="workshop">
 <link rel="stylesheet" href="editor.css">
@@ -14,7 +14,7 @@
 <body>
 <header class="bar">
   <span class="brand">Proving with Pipes</span>
-  <button id="campaign" title="Choose a campaign level">Campaign</button>
+  <button id="campaign" title="Choose a campaign job">Campaign</button>
   <span id="level-title" class="level-title" hidden></span>
   <span class="spacer"></span>
   <div id="file-tools">
@@ -27,10 +27,10 @@
     </div>
   </div>
   <span id="level-tools" class="tools-group" hidden>
-    <button id="level-next" hidden>Next level</button>
-    <button id="level-list">Levels</button>
-    <button id="level-restart" title="Start this level again from its statement">Restart level</button>
-    <button id="level-free" title="Leave the campaign for the free editor">Free editor</button>
+    <button id="level-next" hidden>Next job</button>
+    <button id="level-list">Jobs</button>
+    <button id="level-restart" title="Start this job again from its statement">Restart job</button>
+    <button id="level-free">Hall</button>
   </span>
   <span class="tools-group quiet">
     <label class="field">Theme <select id="theme"></select></label>
@@ -41,32 +41,32 @@
 <div class="layout">
   <aside id="palette" aria-label="Palette" title="Palette (P)" aria-keyshortcuts="P"></aside>
   <main>
-    <nav id="floors" aria-label="Floors">
+    <nav id="floors" aria-label="Machines">
       <div id="floor-tabs"></div>
-      <button id="new-floor" class="square" title="New floor" aria-label="New floor">+</button>
+      <button id="new-floor" class="square" title="New machine" aria-label="New machine">+</button>
     </nav>
     <div class="bar tools">
       <span class="levels" role="group" aria-label="Edit history">
         <button id="undo" class="square" title="Undo (Ctrl+Z)" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>↶</button>
         <button id="redo" class="square" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z Meta+Y" disabled>↷</button>
       </span>
-      <span class="levels" role="group" aria-label="Focused level">
-        <button id="level-down" class="square" title="Focus one level lower">▼</button>
+      <span class="levels" role="group" aria-label="Focused floor">
+        <button id="level-down" class="square" title="Focus one floor lower">▼</button>
         <span id="level-name" class="level"></span>
-        <button id="level-up" class="square" title="Focus one level higher">▲</button>
-        <button id="expand" title="Show every level at once, or contract back to the focused one">All levels</button>
+        <button id="level-up" class="square" title="Focus one floor higher">▲</button>
+        <button id="expand" aria-pressed="false">All floors</button>
       </span>
       <span class="levels" role="group" aria-label="Zoom">
         <button id="zoom-out" class="square" title="Zoom out">−</button>
         <span id="zoom-level" class="zoom"></span>
         <button id="zoom-in" class="square" title="Zoom in: from 125% blocks show their internals">+</button>
-        <button id="fit-floor" class="square" title="Fit floor" aria-label="Fit floor">⛶</button>
+        <button id="fit-floor" class="square" title="Fit machine" aria-label="Fit machine">⛶</button>
         <button id="open" title="Zoom in on the selected block alone (or double-click it)">Open block</button>
       </span>
-      <button id="add-dock" title="Add an input to the selected floor, λ or Π zone">Add input</button>
+      <button id="add-dock" title="Add an input to the selected machine, λ or Π zone">Add input</button>
       <button id="fit-zone" title="Fit selected zone">Fit zone</button>
       <button id="blueprint" aria-pressed="false" title="Toggle blueprint on the selected block or λ zone. It abstracts every unwired input; click a socket to toggle that input">Blueprint</button>
-      <button id="build" title="Place the selected function-valued outlet back on the floor as a block">Build from outlet</button>
+      <button id="build" title="Place the selected function-valued outlet back in the machine as a block">Build from outlet</button>
       <button id="delete" title="Delete the selection">Delete</button>
     </div>
     <div class="board-wrap">
@@ -75,7 +75,7 @@
     </div>
   </main>
   <aside class="side">
-    <section id="level-info" hidden><h2 id="level-heading"></h2><div id="level-intro" class="level-intro campaign-copy"></div><h2>Statement</h2><pre id="level-statement" title="The level's statement in Lean: the inputs, then the output's type after the last colon"></pre></section>
+    <section id="level-info" hidden><h2 id="level-heading"></h2><div id="level-intro" class="level-intro campaign-copy"></div><h2>Statement</h2><pre id="level-statement" title="The job's statement in Lean: the inputs, then the output's type after the last colon"></pre></section>
     <section><h2>Problems</h2><ul id="problems" class="problems"></ul></section>
     <section><h2>To Lean</h2><pre id="lean"><code></code></pre></section>
   </aside>
@@ -84,7 +84,7 @@
 <div id="menu" class="overlay" hidden>
   <div class="dialog menu" role="dialog" aria-labelledby="menu-title">
     <h2 id="menu-title">Campaign</h2>
-    <p id="menu-lead">Prove things by building factories. Each level is a floor: wire its inputs through machines to its output.</p>
+    <p id="menu-lead">Build a machine for each job. Wire its inputs through blocks to its output.</p>
     <div id="chapters"></div>
     <div class="buttons"><button id="menu-close">Close</button><button id="menu-start" class="primary"></button></div>
   </div>

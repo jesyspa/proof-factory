@@ -315,8 +315,8 @@ try {
   }, [`${predicate.chapter.id}/witness_both`, witnessFloor]);
   await page.reload();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  const required = page.locator('#problems li', { hasText: /this (level|job) requires a wire/ });
-  assert.match(await required.textContent(), /Exists\.intro.*this (?:level|job) requires a wire.*from a on (?:level|floor) 1/);
+  const required = page.locator('#problems li', { hasText: 'this job requires a wire' });
+  assert.match(await required.textContent(), /Exists\.intro.*this job requires a wire.*from a on floor 1/);
   assert.equal(await required.getByRole('button', { name: 'a', exact: true }).count(), 1);
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/required-wire.png` });
 } finally {

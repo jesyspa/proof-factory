@@ -45,7 +45,7 @@
       "id": "swap",
       "title": "Swap the coordinates",
       "kind": "def",
-      "intro": "Each field comes with a machine that reads it: `Point.x` takes a point and gives its `x`, and `Point.y` gives its `y`. Make the point `p` reflected across the diagonal, with its two coordinates swapped.",
+      "intro": "Each field comes with a block that reads it: `Point.x` takes a point and gives its `x`, and `Point.y` gives its `y`. Make the point `p` reflected across the diagonal, with its two coordinates swapped.",
       "statement": "(p : Point) : Point",
       "allows": {
         "constants": [
@@ -60,7 +60,7 @@
         "lambda": false
       },
       "solution": "Point.mk (Point.y p) (Point.x p)",
-      "outro": "Machines like `Point.x` are called projections. Lean writes `Point.x p` as `p.x`, the field's name after a dot, and so do the types the machine shows, as the next job's statement does."
+      "outro": "Blocks like `Point.x` are called projections. Lean writes `Point.x p` as `p.x`, the field's name after a dot, and so do the types the block shows, as the next job's statement does."
     },
     {
       "id": "step_right",
@@ -164,7 +164,7 @@
         "numerals": true
       },
       "solution": "Counter.mk n (fun k => k + 1)",
-      "outro": "The constructor takes a function like any other value, so a structure can hold machines as well as data. Next, run this counter."
+      "outro": "The constructor takes a function like any other value, so a structure can hold functions as well as other data. Next, run this counter."
     },
     {
       "id": "run_count_up",

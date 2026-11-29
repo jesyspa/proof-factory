@@ -181,7 +181,7 @@
     {
       "id": "equation_chain",
       "title": "Tooling",
-      "intro": "Two machines now do the work of the equality Matches. `Eq.symm` flips an equation, and `Eq.trans` chains two equations when the right side of the first matches the left side of the second.",
+      "intro": "Two library blocks now do the work of the equality Matches. `Eq.symm` flips an equation, and `Eq.trans` chains two equations when the right side of the first matches the left side of the second.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },

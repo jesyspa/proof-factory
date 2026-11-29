@@ -15,6 +15,7 @@
 // dragged, which gives way to the others (see spread).
 import { blockLabel, numeral } from '../core/notation.mjs';
 import { shortLabel } from '../core/short-labels.mjs';
+import { canvasFloorName } from './campaign-text.mjs';
 import { SIZES, abstracted, canRenameDock, canSetBuildArity, canStepNumber, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
 import { routeNets } from './route.mjs';
 
@@ -829,7 +830,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
           if (selection?.node === n.id && selection.outlet === `dock:${d.id}`) emit(LAYER.mark, view.focus, { type: 'highlight', x, y, w, h: M.port.h });
           emit(LAYER.port, view.focus, {
             type: 'outlet', key, x, y, w, label: d.name, kind: out.kind ?? 'belt', reach: true, above: st.level - view.focus,
-            title: `${d.name}${out.label ? ` : ${out.label}` : ''}, an input on level ${st.level}. Wire it from here`,
+            title: `${d.name}${out.label ? ` : ${out.label}` : ''}, an input on ${canvasFloorName(st.level)}. Wire it from here`,
           });
         }
       }
@@ -1034,7 +1035,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       }
       if (visibility(level) === 'hidden') {
         // The wire runs on a level that is not shown; mark where it comes down.
-        if (visibility(b.level) === 'vivid' && level > b.level) emit(LAYER.wire, b.level, { type: 'link', x: b.x, y: b.y, n: level - b.level, edge: b.edge, kind, title: `Wired from level ${level}` }, { raw: true });
+        if (visibility(b.level) === 'vivid' && level > b.level) emit(LAYER.wire, b.level, { type: 'link', x: b.x, y: b.y, n: level - b.level, edge: b.edge, kind, title: `Wired from ${canvasFloorName(level)}` }, { raw: true });
         continue;
       }
       const net = nets.get(srcKey) ?? nets.set(srcKey, { key: srcKey, kind, level, vis: visibility(level), src: { x: a.x, y: a.y }, from: w.from, targets: [] }).get(srcKey);
