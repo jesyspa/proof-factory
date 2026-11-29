@@ -11,7 +11,7 @@ import { themes } from './themes/index.mjs';
 
 const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, import.meta.url), 'utf8'));
 const chapters = load('campaign.json').chapters.map((file) => new Chapter(load(file)));
-const { Implication: implication, Propositional: propositional, Predicate: predicate, Naturals: naturals, Lists: lists } =
+const { Implication: implication, Propositional: propositional, Predicate: predicate, Naturals: naturals, Lists: lists, Data: data } =
   Object.fromEntries(chapters.map((c) => [c.chapter.id, c]));
 
 for (const chapter of chapters) {
@@ -220,7 +220,7 @@ test("a level's noInfer inputs need a wire, which the checker would otherwise fi
     delete loose.floors.at(-1).noInfer;
     return [solved(workspace), solved(loose), analyzeWorkspace(workspace).floors.at(-1).errors];
   };
-  assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['congrArg (level 1): wire its `Nat → Nat` socket']]);
+  assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['congrArg (level 1): wire input 1 (`Nat → Nat`)']]);
   assert.deepEqual(unwire(predicate, 'specialize', 'built', 'arg:0').slice(0, 2), [false, true]);
   assert.deepEqual(unwire(predicate, 'generalize', 'built', 'arg:0').slice(0, 2), [false, true]);
   assert.deepEqual(unwire(predicate, 'witness', 'Exists.intro', 'arg:2').slice(0, 2), [false, true]);
@@ -288,6 +288,33 @@ test("a Match whose output is wired points to the scrutinee's missing inputs, no
   model.syncArms(floor, analyzeWorkspace(workspace).floors.at(-1).matches);
   model.addWire(floor, { node: m.id, port: 'out' }, { node: root.id, port: 'result' });
   const { errors } = analyzeWorkspace(workspace).floors.at(-1);
-  assert.match(errors[0], /^Classical\.em .*: wire its `Prop` socket$/);
+  assert.match(errors[0], /^Classical\.em .*: wire input 1 \(`Prop`\)$/);
   assert.ok(!errors.some((e) => e.includes('output first')), errors.join('; '));
+});
+
+test('Problems distinguishes unresolved Prod.mk inputs even without a resolved type', () => {
+  const workspace = data.workspace(data.index.get('swap'));
+  const floor = workspace.floors.at(-1);
+  const pair = model.placeNode(floor, { kind: 'const', name: 'Prod.mk' }, 200, 300);
+  const { missing } = analyzeWorkspace(workspace).floors.at(-1);
+  assert.deepEqual(missing.filter((m) => m.node === pair.id).map(({ port, text }) => [port, text]), [
+    ['arg:2', 'Prod.mk (floor): wire input 1'],
+    ['arg:3', 'Prod.mk (floor): wire input 2'],
+  ]);
+});
+
+test('a constructor placed inside a λ can move out to the destination arm', () => {
+  const i = propositional.index.get('de_morgan');
+  const workspace = propositional.workspace(i, { solution: true });
+  const floor = workspace.floors.at(-1);
+  const lambda = floor.nodes.find((n) => n.kind === 'lambda');
+  const constructor = floor.nodes.find((n) => n.name === 'Or.inr');
+  const arm = floor.nodes.find((n) => n.id === constructor.zone);
+  const wire = floor.wires.find((w) => w.from.node === constructor.id && w.to.node === arm.id);
+  constructor.zone = lambda.id;
+  const { missing, wireErrors } = analyzeWorkspace(workspace).floors.at(-1);
+  assert.equal(wireErrors[wire.id], 'Move Or.inr from the λ zone (hq) to the Or.inl arm.');
+  assert.ok(!missing.some((m) => m.node === arm.id && m.port === 'result'));
+  constructor.zone = arm.id;
+  assert.ok(propositional.solved(i, analyzeWorkspace(workspace)));
 });
