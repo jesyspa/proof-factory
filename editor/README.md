@@ -46,7 +46,7 @@ A job's statement machine stages its header by floor, highest floor first, so in
 
 ## Zoom
 
-Below the theme's `metrics.small.below` (115%) on screen, a block that is not opened is small (`scene.mjs::smallLayout`): about 48 × 22, with a short label on its left from `core/short-labels.mjs`, its flow as thin lines on its right (each input runs down, the lines join and run on to the output), and its output's type on the outlet below it. Its port pills hang mostly off the block. From 115% it shows the Lean name. Zoomed out, a block shows its sockets as unlabelled ports and hides inputs the checker fills in, unless a wire runs into one. From the theme's `metrics.detailScale` up, or for a block opened with a double-click or "Open block", it shows socket types, filled-in values, and for each type that depends on its inputs a slot one floor above the port, with internal wiring from those inputs.
+Below the theme's `metrics.small.below` (115%) on screen, a block that is not opened is small (`scene.mjs::smallLayout`): about 48 × 22, with a short label on its left from `core/short-labels.mjs`, its flow as thin lines on its right (each input runs down, the lines join and run on to the output), and its output's type on the outlet below it. Its port pills hang mostly off the block. From 115% it shows the Lean name. Zoomed out, a block shows its sockets as unlabelled ports and hides inputs the checker fills in, unless a wire runs into one. Open a block with a double-click or “Open block” to show socket types, checker-filled values, and type dependencies with internal wiring.
 
 ## Forced connections
 

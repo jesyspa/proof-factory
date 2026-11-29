@@ -296,6 +296,31 @@ test('wiring a Match scrutinee before its output keeps the docks on their level'
   }
 });
 
+test('Final inspection can reuse one swap blueprint with two capped Builds', () => {
+  const i = propositional.index.get('and_comm_iff');
+  const workspace = propositional.workspace(i, { solution: true });
+  const floor = workspace.floors.at(-1);
+  const root = model.rootOf(floor);
+  const wrapper = floor.nodes.find((n) => n.kind === 'lambda' && n.docks[0].name === 'swap');
+  const swap = floor.nodes.find((n) => n.id === floor.wires.find((w) => w.to.node === wrapper.id && w.to.port.startsWith('gap:')).from.node);
+  assert.equal(model.deleteNode(floor, wrapper.id), undefined);
+  const intro = model.placeNode(floor, { kind: 'const', name: 'Iff.intro' }, root.x + 200, root.y + 400);
+  const wire = (from, port, to, input) => assert.equal(typeof model.addWire(floor, { node: from.id, port }, { node: to.id, port: input }), 'object');
+  for (const [j, first, second] of [[2, 'p', 'q'], [3, 'q', 'p']]) {
+    const build = model.build(floor, swap.id, 'out', root.x + j * 140, root.y + 240, 0);
+    for (const [k, name] of [first, second].entries()) {
+      const dock = root.docks.find((d) => d.name === name);
+      wire(root, `dock:${dock.id}`, build, `arg:${k}`);
+    }
+    const { sockets } = analyzeWorkspace(workspace).floors.at(-1);
+    assert.ok(model.toggleBlueprint(floor, build.id, sockets[build.id]));
+    assert.deepEqual(Object.keys(build.blueprint.abstract), ['arg:2']);
+    wire(build, 'out', intro, `arg:${j}`);
+  }
+  wire(intro, 'out', root, 'result');
+  assert.ok(propositional.solved(i, analyzeWorkspace(workspace)));
+});
+
 test('a reference application may leave a function at the Build outlet', () => {
   const chapter = new Chapter({ id: 'Partial', levels: [{
     id: 'partial', kind: 'theorem', allows: { constants: [], build: true },
