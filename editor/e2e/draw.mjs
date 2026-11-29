@@ -254,8 +254,8 @@ await page.click('#clear');
   const { 'Nat.zero': zero, 'Nat.succ': succ } = await arms(match);
   await resize(match, 340, 200);
   await resize(succ.id, 360, 160);
-  // The motive is the same family, wired from the blueprint; zoom in on the Match to reach it.
-  await open(match);
+  // A new Match stays open while its motive is still missing.
+  if (!(await state((i) => window.proofFactory.view.open.has(i), match))) throw new Error('The unfinished Match did not stay open');
   await wire(`${P}|out`, `${match}|motive`);
   await wire(`${match}|out`, `${F}|result`);
   // Nat.zero arm: Eq.refl 0.

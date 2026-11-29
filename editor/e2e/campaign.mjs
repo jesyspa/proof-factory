@@ -39,8 +39,15 @@ async function dock(name) {
 }
 const result = async () => `${(await floor()).nodes.find((n) => n.kind === 'floor').id}|result`;
 
-async function wire(from, to) {
-  await drag(await center(`[data-out="${from}"]`), await center(`[data-in="${to}"]`));
+async function wire(from, to, clicks = false) {
+  const a = await center(`[data-out="${from}"]`);
+  const b = await center(`[data-in="${to}"]`);
+  if (clicks) {
+    await page.mouse.click(...a);
+    await page.mouse.move(...b);
+    if (!(await page.locator('#overlay .drag').count())) throw new Error('No preview for the pending wire');
+    await page.mouse.click(...b);
+  } else await drag(a, b);
   const [fn, fp] = from.split('|');
   const [tn, tp] = to.split('|');
   if (!(await floor()).wires.some((w) => w.from.node === fn && w.from.port === fp && w.to.node === tn && w.to.port === tp)) {
@@ -57,7 +64,7 @@ async function place(key, x, y) {
 
 // Starts a level from the menu and dismisses its intro.
 async function startFromMenu(c, i, title) {
-  if (await page.locator('#menu').isHidden()) await page.click('#campaign');
+  if (await page.locator('#menu').isHidden()) await page.locator('#campaign:visible, #level-list:visible').click();
   await page.click(`[data-level="${c}/${i}"]`);
   await expectDialog(title);
   await page.click('#dialog-buttons button:has-text("Start")');
@@ -86,17 +93,28 @@ await page.locator('#menu').waitFor({ state: 'visible' });
 await startFromMenu(0, 0, 'Delivery');
 await expectPalette([]);
 if (await page.locator('#new-floor').isVisible()) throw new Error('Level mode shows floor editing');
-await wire(await dock('hp'), await result());
+if (await page.locator('#level-next').isVisible()) throw new Error('An unsolved level offers Next level');
+const hp = await dock('hp');
+const goal = await result();
+await page.mouse.click(...await center(`[data-out="${hp}"]`));
+await page.keyboard.press('Escape');
+await page.mouse.click(...await center(`[data-in="${goal}"]`));
+if (await page.locator('#dialog').isVisible()) throw new Error('Escape did not cancel the wire');
+await page.mouse.click(...await center(`[data-out="${hp}"]`));
 await expectSolved('Delivery', 'deliver');
 if ((await floor()).wires.filter((w) => w.locked).length !== (await floor()).wires.length - 1) throw new Error('The statement changed');
 
-// Next level from the outro: True.intro alone.
-await page.click('#dialog-buttons button:has-text("Next level")');
+// Staying on a solved floor still leaves campaign navigation in the toolbar.
+await page.click('#dialog-buttons button:has-text("Stay here")');
+await page.click('#level-list');
+await page.locator('#menu').waitFor({ state: 'visible' });
+await page.click('#menu-close');
+await page.click('#level-next');
 await expectDialog('Free sample');
 await page.click('#dialog-buttons button:has-text("Start")');
 await expectPalette(['const:True.intro']);
 const intro = await place('const:True.intro', 450, 400);
-await wire(`${intro}|out`, await result());
+await wire(`${intro}|out`, await result(), true);
 await expectSolved('Free sample', 'trivial_truth');
 
 // Assembly: And.intro hp hq. Wiring the inputs the wrong way round checks but
@@ -127,7 +145,10 @@ if (!(await page.locator('#overlay .landing').count())) throw new Error('No outl
 const canvas = await page.locator('#canvas').boundingBox();
 await page.mouse.click(canvas.x + 380, canvas.y + 330);
 const placed = await state(() => window.proofFactory.selection.node);
+const isOpen = (id) => state((i) => window.proofFactory.view.open.has(i), id);
+if (!await isOpen(placed)) throw new Error('The placed Build did not open');
 await wire(await dock('hp'), `${placed}|arg:0`);
+if (await isOpen(placed)) throw new Error('The Build stayed open after its sockets were filled');
 await wire(`${placed}|out`, await result());
 await expectSolved('Build', 'modus_ponens');
 await page.click('#dialog-buttons button:has-text("Stay here")');
@@ -138,7 +159,7 @@ await expectDialog('Build');
 await page.click('#dialog-buttons button:has-text("Start")');
 const lean = await page.textContent('#lean');
 if (!/theorem modus_ponens/.test(lean)) throw new Error(`Reload lost the level's floor:\n${lean}`);
-await page.click('#campaign');
+await page.click('#level-list');
 const solved = await page.locator('#chapters button.solved').count();
 if (solved !== 4) throw new Error(`${solved} levels marked solved, expected 4`);
 
@@ -172,7 +193,7 @@ for (const key of levels) {
   if (fail) throw new Error(`Level ${key}: ${fail}`);
   if (out && key === '1/4') await page.screenshot({ path: join(out, 'pipeline.png') });
   await page.click('#zoom-in');
-  await page.click('#campaign');
+  await page.click('#level-list');
 }
 
 // Blueprint a machine: no λ zone is offered and congrArg's function is not
