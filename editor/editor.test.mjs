@@ -62,7 +62,7 @@ test('an input nothing determines shows as a hole, with an error', () => {
   assert.equal(result.sockets[congr.id]['arg:2'].label, 'add 0 k');
   assert.deepEqual(['arg:0', 'arg:1'].map((p) => [result.sockets.lone[p].label, result.sockets.lone[p].missing]),
     [['Type', true], ['?', true]]);
-  assert.deepEqual(result.errors, ['3 inputs could not be inferred']);
+  assert.deepEqual(result.errors, ['3 sockets need a wire: the factory cannot fill them in']);
   assert.equal(result.lean, undefined);
 });
 
