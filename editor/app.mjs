@@ -250,7 +250,7 @@ function blueprint() {
 
 function build() {
   const node = selection && nodeById(selection.node);
-  if (!node || node.kind === 'arm' || (node.kind === 'floor' && !selection.dock)) return hint('Select a function-valued block, zone or dock');
+  if (!node || node.kind === 'arm' || (node.kind === 'floor' && !selection.dock)) return hint('Select a function-valued block, zone or input');
   // The Build goes where the player clicks next, as a palette block does,
   // so it can land inside the Match arm or zone that needs it.
   const port = selection.dock ? `dock:${selection.dock}` : 'out';
@@ -356,7 +356,7 @@ function renderChrome() {
   $('palette').innerHTML = !floor() ? '' : level ? [
     nonEmpty('Machines', allows().constants.map((n) => [`const:${n}`, n])),
     nonEmpty('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
-    nonEmpty('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda-bp', 'λ zone']].filter(Boolean)),
+    nonEmpty('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone']].filter(Boolean)),
   ].join('') : [
     section('Constants', PRELUDE.map((n) => [`const:${n}`, n])),
     earlier.length ? section('Earlier floors', earlier.map((n) => [`const:${n}`, n])) : '',
@@ -406,8 +406,6 @@ function parsePalette(key) {
   const [kind, arg] = key.split(/:(.*)/s);
   if (kind === 'const') return { kind, name: arg, key };
   if (kind === 'sort') return { kind, sort: Number(arg), key };
-  // In a level a λ zone is a function: a blueprint over its parameters.
-  if (kind === 'lambda-bp') return { kind: 'lambda', blueprint: true, key };
   return { kind, key };
 }
 

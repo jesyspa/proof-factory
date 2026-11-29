@@ -283,7 +283,7 @@ export function deleteDock(floor, zoneId, dockId) {
   const zone = floor.nodes.find((n) => n.id === zoneId);
   if (!zone) return 'No such zone';
   if (zone.locked) return 'The statement is fixed';
-  if (zone.kind === 'arm') return 'Arm docks are the constructor fields and cannot be removed';
+  if (zone.kind === 'arm') return 'Arm inputs are the constructor fields and cannot be removed';
   zone.docks = zone.docks.filter((x) => x.id !== dockId);
   if (zone.blueprint) delete zone.blueprint.abstract[`gap:${dockId}`];
   const ports = new Set([`dock:${dockId}`, `type:${dockId}`, `gap:${dockId}`]);

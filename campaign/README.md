@@ -31,7 +31,7 @@ A campaign that teaches the basics of Lean on factory floors. It is plain JSON a
 - `lambda`: the λ zone.
 - `blueprint`: the Blueprint button.
 
-The λ zone shows only with `lambda`, so a level with `blueprint` and without `lambda` needs the Blueprint button (Blueprint a machine, Nothing last).
+The λ zone shows only with `lambda`, and the player places it in place; turning it into a function takes the Blueprint button. A level with `blueprint` and without `lambda` blueprints machines only. The editor shows docks to the player as inputs, so titles and prose say input.
 
 ## Solutions
 
@@ -42,6 +42,6 @@ A solution uses only what a floor can express:
 - `fun`, `match` on a single scrutinee with one arm per constructor, and `nomatch`;
 - `_` for an input the checker fills in, like the editor's forced connections.
 
-A constant or Self gets at least its explicit arguments, because a floor cannot leave a machine unapplied. A function on a wire comes from a λ zone or a blueprint. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A leading `fun` adds docks to the floor rather than a λ zone. In Lean an inner `fun` can be either a λ zone or a blueprint, so the test accepts either feature for it.
+A constant or Self gets at least its explicit arguments, because a floor cannot leave a machine unapplied. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A leading `fun` adds docks to the floor rather than a λ zone. An inner `fun` applied to arguments, `(fun x => …) a`, is a λ zone used in place and needs `lambda`. Any other inner `fun` is a function on a wire and needs `blueprint`: a blueprinted machine when its body is one constant or Self whose explicit arguments include each binder once, used nowhere else (`fun x => Nat.succ x`), and otherwise a blueprinted λ zone, which needs `lambda` too.
 
 The test wraps each chapter in a namespace named by its `id` and disables the unused-variable linter, because a level may offer docks its solution does not need.

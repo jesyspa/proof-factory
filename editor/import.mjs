@@ -56,6 +56,8 @@ export function importFloor(def, { arity, locked = false }) {
     if (term.tag === 'match') return matchZone(term, zone, level);
     if (term.tag === 'self') return block({ kind: 'self' }, zone, level, term.args.map((a, i) => [`arg:${i}`, a]), 'Self');
     const [head, args] = spine(term);
+    // A λ applied to arguments is a λ zone used in place.
+    if (head.tag === 'lam') return binderZone(head, zone, level, args);
     if (head.tag === 'const') {
       const n = arity(head.name);
       if (n === undefined) throw new Error(`Unknown constant ${head.name}`);
@@ -148,21 +150,34 @@ export function importFloor(def, { arity, locked = false }) {
     };
   }
 
-  // Consecutive Π or λ binders share one zone. A λ zone is a blueprint: its
-  // value is the function, and its parameters' types are wired or inferred.
-  function binderZone(term, outer, level) {
+  // Consecutive Π or λ binders share one zone. A λ zone applied to `args`
+  // takes them in the gaps above its first docks; the rest of its docks are
+  // abstracted, so a λ zone with no arguments is a blueprint whose value is
+  // the function. Its parameters' types are wired or inferred. Arguments
+  // beyond its docks apply its result with a Build.
+  function binderZone(term, outer, level, args = []) {
     const docks = [];
     let t = term;
     for (; t.tag === term.tag; t = t.body) docks.push({ v: t.v, name: t.v.hint === 'unused' ? 'h' : t.v.hint, type: isHole(t.domain) ? null : t.domain });
     const zone = mark({ id: id(term.tag === 'pi' ? 'p' : 'l'), kind: term.tag === 'pi' ? 'pi' : 'lambda', zone: outer.id, level, x: 0, y: 0, w: 0, h: 0, docks: [], resultX: 0 });
     nodes.push(zone);
     uniqueNames(docks);
+    const applied = args.slice(0, docks.length);
+    const children = [];
+    const gaps = applied.map((a) => {
+      const r = emit(a, outer, level);
+      if (r.tree) children.push(r.tree);
+      return r.src;
+    });
     const parts = fillZone(zone, docks, t, level);
-    if (zone.kind === 'lambda') zone.blueprint = { abstract: Object.fromEntries(zone.docks.map((d) => [`gap:${d.id}`, d.name])) };
+    gaps.forEach((src, i) => wire(src, zone.id, `gap:${zone.docks[i].id}`));
+    const open = zone.docks.slice(applied.length);
+    if (zone.kind === 'lambda' && open.length) zone.blueprint = { abstract: Object.fromEntries(open.map((d) => [`gap:${d.id}`, d.name])) };
     const put = sizeZone(zone, parts, SIZES.lambda.w, SIZES.lambda.h);
     const O = M.outer;
-    const tree = column([], zone.w + 2 * O.side, zone.h + O.top + O.bottom, (x, y) => put(x + O.side, y + O.top));
-    return { src: { node: zone.id, port: 'out' }, tree, node: zone };
+    const tree = column(children, zone.w + 2 * O.side, zone.h + O.top + O.bottom, (x, y) => put(x + O.side, y + O.top));
+    const made = { src: { node: zone.id, port: 'out' }, tree, node: zone };
+    return args.length > applied.length ? applyBuild(made, args.slice(applied.length), outer, level) : made;
   }
 
   function matchZone(term, zone, level) {

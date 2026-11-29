@@ -188,10 +188,22 @@ export function requirements(body, docks, { arity, self }) {
       case 'ident': return head(term, [], scope);
       case 'app': {
         for (const { value } of term.args) walk(value, scope);
-        return head(term.fn, term.args.filter((a) => !a.named), scope);
+        const args = term.args.filter((a) => !a.named);
+        // A fun applied to arguments is a λ zone used in place; any binders
+        // left over make it a function, and extra arguments are a Build.
+        if (term.fn.tag === 'fun') {
+          needs.lambda = true;
+          if (args.length < term.fn.binders.length) needs.blueprint = true;
+          if (args.length > term.fn.binders.length) needs.build = true;
+          return walk(term.fn.body, new Set([...scope, ...term.fn.binders]));
+        }
+        return head(term.fn, args, scope);
       }
       case 'fun':
-        needs.lambda = true;
+        // A function on a wire is a blueprint: of one machine whose inputs
+        // the binders fill directly, or else of a λ zone.
+        needs.blueprint = true;
+        if (!machineBlueprint(term, scope)) needs.lambda = true;
         return walk(term.body, new Set([...scope, ...term.binders]));
       case 'match':
         needs.match = true;
@@ -226,6 +238,17 @@ export function requirements(body, docks, { arity, self }) {
     }
     if (args.length < expected) errors.push(`${fn.name} needs ${expected} arguments, got ${args.length}`);
     if (args.length > expected) needs.build = true;
+  };
+  // `fun xs => c a…` where c is a constant or Self and each binder is one of
+  // its explicit arguments, used nowhere else.
+  const machineBlueprint = (fn, scope) => {
+    const { body, binders } = fn;
+    if (body.tag !== 'app' || body.fn.tag !== 'ident' || scope.has(body.fn.name) || binders.includes(body.fn.name)) return false;
+    const args = body.args.filter((a) => !a.named).map((a) => a.value);
+    const direct = args.filter((a) => a.tag === 'ident' && binders.includes(a.name)).map((a) => a.name);
+    const uses = (t) => (t.tag === 'ident' ? [t.name] : Object.values(t).flat().filter((v) => v && typeof v === 'object').flatMap(uses));
+    const all = args.flatMap(uses);
+    return binders.every((b) => direct.filter((n) => n === b).length === 1 && all.filter((n) => n === b).length === 1);
   };
   walk(body, new Set(docks));
   return { needs, errors };
