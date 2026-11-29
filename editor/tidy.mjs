@@ -10,18 +10,26 @@ const shareView = (a, b) => a.lo <= b.hi + 1 && b.lo <= a.hi + 1;
 // Separate each pair along its existing row or column. The constraints on
 // each axis run in coordinate order, so the earliest possible slots give
 // equal clearance without rearranging the drawing into a new grid.
-function pack(entries, fixed, geometry, origin, limit, gap, pitch) {
+function pack(entries, fixed, geometry, origin, limit, gap, pitch, inArm) {
   const axes = ['x', 'y'];
   const before = new Map(entries.map((entry) => [entry, { x: [], y: [] }]));
+  const coordinate = (r, axis) => axis === 'x' && inArm ? (r.x + end(r, 'x')) / 2 : r[axis];
   const order = Object.fromEntries(axes.map((axis) => [axis, [...entries].sort((a, b) =>
-    geometry.get(a.node.id)[axis] - geometry.get(b.node.id)[axis])]));
+    coordinate(geometry.get(a.node.id), axis) - coordinate(geometry.get(b.node.id), axis))]));
   for (const [i, a] of entries.entries()) for (const b of entries.slice(i + 1)) {
     if (!shareView(a, b)) continue;
     const A = geometry.get(a.node.id), B = geometry.get(b.node.id);
-    const separation = (axis) => (Math.max(A[axis], B[axis]) - Math.min(end(A, axis), end(B, axis))) /
-      Math.max(1, Math.min(end(A, axis) - A[axis], end(B, axis) - B[axis]));
-    const axis = separation('x') > separation('y') ? 'x' : 'y';
-    const [first, second] = A[axis] <= B[axis] ? [a, b] : [b, a];
+    const space = (axis) => Math.max(A[axis], B[axis]) - Math.min(end(A, axis), end(B, axis));
+    const separation = (axis) => space(axis) / Math.max(1, Math.min(end(A, axis) - A[axis], end(B, axis) - B[axis]));
+    // Keep a neighboring column alongside a tall nested frame. Scaling by
+    // the shorter block's height alone would put that column below the frame.
+    const beside = inArm && (container(a.node) || container(b.node)) && space('x') >= 0 && space('y') <= space('x') + pitch;
+    // A tall type-level frame can sit beside the value-level chain instead
+    // of putting a frame-sized gap between the chain and its arm input.
+    const levelColumn = inArm && [a, b].some((frame) => ['lambda', 'pi'].includes(frame.node.kind) &&
+      frame.box.h > 1.5 * frame.box.w && frame.lo !== (frame === a ? b : a).lo);
+    const axis = beside || levelColumn || separation('x') > separation('y') ? 'x' : 'y';
+    const [first, second] = coordinate(A, axis) <= coordinate(B, axis) ? [a, b] : [b, a];
     before.get(second)[axis].push(first);
   }
   const snap = (entry, x) => entry.box.x + Math.ceil((x - entry.box.x) / pitch) * pitch;
@@ -77,6 +85,7 @@ function arrange(floor, analysis, { geometry, clearance, zones }, M, gap) {
     if (!z || z.compact || (n.locked && n !== root)) return;
     const movable = e.children.filter((c) => !c.fixed);
     if (n.kind === 'match') {
+      n.compactArms = true;
       let right = n.x;
       for (const arm of movable.sort((a, b) => a.box.x - b.box.x)) {
         const x = right + gap;
@@ -86,7 +95,7 @@ function arrange(floor, analysis, { geometry, clearance, zones }, M, gap) {
     } else {
       pack(movable, e.children.filter((c) => c.fixed), geometry,
         { x: n.x + gap, y: n.y + z.top + Math.max(gap, 2 * pitch) },
-        { x: n.x + z.size.w - gap, y: n.y + z.size.h - z.bottom - gap }, gap, pitch);
+        { x: n.x + z.size.w - gap, y: n.y + z.size.h - z.bottom - gap }, gap, pitch, n.kind === 'arm');
       for (const c of movable) move(c, c.at.x - c.box.x, c.at.y - c.box.y);
     }
     if (n.locked) return;

@@ -446,7 +446,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       edge = a.x + fitted.get(a.id).w;
     }
   }
-  // Arm sizes are minima; share spare width and align the results above the collector.
+  // Share spare width. Unless the Match was tidied, align the arm results above the collector.
   function stretchArms(m) {
     const arms = sortedArms(m);
     if (!arms.length) return;
@@ -459,7 +459,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       if (dx) slide(a, dx);
       const next = i === arms.length - 1 ? slack : Math.floor(slack * (i + 1) / arms.length / pitch) * pitch;
       const size = fitted.get(a.id);
-      fitted.set(a.id, { w: size.w + next - dx, h: Math.max(size.h, bottom - a.y) });
+      fitted.set(a.id, { w: size.w + next - dx, h: m.compactArms ? size.h : Math.max(size.h, bottom - a.y) });
       dx = next;
     }
   }

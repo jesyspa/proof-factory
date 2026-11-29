@@ -438,7 +438,7 @@ export function applyLayout(floor, layout) {
   for (const position of layout) {
     const n = nodes.get(position.id);
     if (!n || n.locked) continue;
-    for (const key of ['x', 'y', 'w', 'h', 'resultX']) {
+    for (const key of ['x', 'y', 'w', 'h', 'resultX', 'compactArms']) {
       if (key in position && n[key] !== position[key]) {
         n[key] = position[key];
         changed = true;
