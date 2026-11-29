@@ -1,15 +1,41 @@
 # Proving with Pipes
 
-Visual explorations of proof construction as a factory. Browse the [concept art](concept-art/) for illustrated directions, interactive studies, and rendered wiring diagrams.
+A prototype for building Lean proofs and programs as factory floors: blocks wired together on nested zones, checked by a small dependent type checker and exported as Lean 4.
 
-Serve the repository root to view the pages:
+## Map
+
+| directory | what it is |
+| --- | --- |
+| [core/](core/) | The logic: terms, the type checker, unification for implicit arguments, the Lean prelude signatures, and the Lean printer. |
+| [editor/](editor/) | The browser floor editor: workspace model, analysis, layout, themes, campaign levels, the interface, a fuzzer and the end-to-end scripts. |
+| [campaign/](campaign/) | A teaching campaign as JSON chapters, with the parser and elaborator for its reference solutions. |
+| [notes/](notes/) | Dated working notes: the Lean features the floor does not cover yet, and a campaign playtest report. |
+| [concept-art/](concept-art/) | Design explorations and mockups. Snapshots, not kept up to date. |
+| [shared/](shared/) | Stylesheets and a theme switch used by the concept-art pages. |
+
+The agreed floor rules and the design direction are in [design-notes.md](design-notes.md).
+
+## Running the editor
+
+The editor is plain ES modules, which browsers do not load from `file://`, so serve the repository root:
 
 ```sh
 python3 -m http.server 8000
 ```
 
-Open <http://localhost:8000/concept-art/>. The rendered studies are static snapshots, not a proof checker.
+Then open <http://localhost:8000/editor/>. The concept art is at <http://localhost:8000/concept-art/>.
 
-The logic core lives in [core/](core/), the floor editor in [editor/](editor/), and a teaching campaign in [campaign/](campaign/). Run all tests with `node --test`. Mockups in `concept-art/` are design snapshots and are not kept up to date. The agreed floor rules and the design direction are in [design notes](design-notes.md).
+## Tests
+
+The tests need Node and Lean `leanprover/lean4:v4.33.0` through elan; they run Lean on the printed output.
+
+```sh
+node --test                                  # unit tests for core, editor and campaign
+node editor/e2e/draw.mjs [output-dir]        # draws two floors through the interface
+node editor/e2e/campaign.mjs [output-dir]    # plays the first campaign levels
+node editor/fuzz.mjs [runs] [steps] [seed]   # random edits; node --test runs a short one
+```
+
+The end-to-end scripts need Playwright, installed in the project or globally, and the system Chromium; set `CHROMIUM` to use another browser binary. Each serves the repository itself.
 
 See [LICENSE](LICENSE) for licensing.

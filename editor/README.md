@@ -1,6 +1,6 @@
 # Floor editor
 
-A browser editor for drawing definitions as floors. Each floor is converted to a `core/` term, checked, and printed as Lean. The Lean export opens `namespace Floors`, so a floor may share a name with a constant of Lean's library such as `id`. Serve the repository root (`python3 -m http.server 8000`) and open <http://localhost:8000/editor/>. Press "Load example" for `add` and `addZero`.
+A browser editor for drawing definitions as floors. Each floor is converted to a `core/` term, checked, and printed as Lean. The Lean export opens `namespace Floors`, so a floor may share a name with a constant of Lean's library such as `id`. It is plain ES modules, so serve the repository root (`python3 -m http.server 8000`) and open <http://localhost:8000/editor/>. Press "Load example" for `add` and `addZero`.
 
 ## Layers
 
@@ -12,16 +12,17 @@ A browser editor for drawing definitions as floors. Each floor is converted to a
 | `themes/` | The visual layer. Each theme is a module and a stylesheet: metrics for the layout, and one SVG drawer per item type. `svg.mjs` describes the theme interface and the `data-*` attributes and classes that the interface and the end-to-end script rely on; `index.mjs` lists the themes. `workshop` (the default) follows `concept-art/floor-mockups/induction-zoom.html`; `copper` follows `concept-art/designs/design-b.html`, a circuit board with right-angled traces. To add a theme, add its two files and list it in `index.mjs`. |
 | `import.mjs` | Turns core terms into a floor with a simple tree layout. Holes in the term stay unwired for the checker to fill in. |
 | `level.mjs` | Campaign levels as workspaces: the statement fixed and locked, earlier levels as hidden floors, and the win check. |
+| `index.html` | The page: top bar, palette, canvas and side panel. |
 | `editor.css` | Page layout and controls, coloured through variables that each theme's stylesheet sets. |
 | `app.mjs` | The interface: toolbar, palette, pointer and keyboard input, and the theme switch in the top bar (also `?theme=<id>`). It saves the workspace and the chosen theme to localStorage. |
 
-- `examples/induction.json` holds `add` and `addZero`, as drawn through the interface by the end-to-end script. `addZero` builds its statement family `fun j => add 0 j = j` once as a blueprinted λ zone, uses it as the Match motive, and builds it at `n` for the statement.
+- `examples/induction.json` holds `add` and `addZero`, as drawn through the interface by `e2e/draw.mjs`. `addZero` builds its statement family `fun j => add 0 j = j` once as a blueprinted λ zone, uses it as the Match motive, and builds it at `n` for the statement.
 - `level.test.mjs` imports every campaign level's reference solution as a floor, checks that the win check accepts it, and runs Lean on the editor's output for it.
 - `fuzz.mjs` applies random edit sequences through `model.mjs` to the example and to every campaign level, mostly keeping floors that check. After each edit it checks the model's consistency, that a level's statement is unchanged, that analysis and every theme's drawing do not crash, and that a save and load round trip analyses the same. It runs Lean on every distinct output. Run it with `node editor/fuzz.mjs [runs] [steps] [seed]`; `editor.test.mjs` runs a short one.
 - `editor.test.mjs` runs under `node --test`. It checks the example and runs Lean 4.33 on the printed output.
 - `e2e/campaign.mjs` plays the first campaign levels through the interface: it picks them in the menu, wires their solutions, checks the outro and the progress kept over a reload. Run it with `node editor/e2e/campaign.mjs [output-dir]`.
-- `e2e/browser.mjs` holds the server and browser setup the end-to-end scripts share.
-- `e2e/draw.mjs` drives the interface in headless Chromium. It draws both floors from an empty workspace, checks that every theme draws the same interactive parts and that the theme survives a reload, and runs Lean on the To Lean output. Run it with `node editor/e2e/draw.mjs [output-dir]`. The script needs Playwright, installed in the project or globally, and the system Chromium. Set `CHROMIUM` to use a different browser binary. If you give an output directory, it receives screenshots and the drawn JSON.
+- `e2e/browser.mjs` holds the setup both end-to-end scripts share: a static server for the repository root and headless Chromium through Playwright. Playwright must be installed in the project or globally, with the system Chromium; set `CHROMIUM` to use a different browser binary.
+- `e2e/draw.mjs` drives the interface in headless Chromium. It draws both floors from an empty workspace, checks that every theme draws the same interactive parts and that the theme survives a reload, and runs Lean on the To Lean output. Run it with `node editor/e2e/draw.mjs [output-dir]`. If you give an output directory, it receives screenshots and the drawn JSON.
 
 ## Campaign
 
