@@ -158,7 +158,7 @@ function analyzeFloor(core, floor) {
   }
 
   const whnf = (t) => { try { return core.whnf(t); } catch { return t; } };
-  const convertible = (a, b) => { try { return core.convertible(a, b); } catch { return false; } };
+  const convertible = (a, b) => { try { return core.convertible(a, b, U.scope(a, b)); } catch { return false; } };
 
   // Rank of a value whose type is t: 0 for data and proofs, 1 for types and families.
   function rank(t) {

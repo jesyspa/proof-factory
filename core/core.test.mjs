@@ -274,6 +274,10 @@ test('unification solves holes first-order, by patterns, and through delayed sub
   assert.equal(U.unify(opened, eq(nat, k, k)), STUCK);
   assert.equal(U.unify(later, succ(n)), OK);
   assert.ok(core.convertible(U.zonk(opened), eq(nat, succ(k), k)));
+  // Two proofs of one open proposition agree once their variables have types.
+  const Q = variable('Q'), h1 = variable('h1'), h2 = variable('h2');
+  [[Q, Prop], [h1, Q], [h2, Q]].forEach(([v, t]) => types.set(v, t));
+  assert.equal(U.unify(h1, h2), OK);
 });
 
 test('escapes binder names Lean parses as keywords', () => {
