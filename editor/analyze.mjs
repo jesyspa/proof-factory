@@ -653,7 +653,11 @@ function analyzeFloor(core, floor) {
     const where = levels.some((l) => l > 0) ? ` (on level ${levels.join(' and ')})` : '';
     result.errors.push(`${unwired} socket${unwired > 1 ? 's' : ''} not wired yet${where}`);
   }
-  if (unsolved) result.errors.push(`${unsolved} socket${unsolved > 1 ? 's' : ''} need${unsolved > 1 ? '' : 's'} a wire: the factory cannot fill ${unsolved > 1 ? 'them' : 'it'} in`);
+  // Sockets the factory could fill in often wait on an unwired one; say so,
+  // so the player wires that one first.
+  const sockets = `${unsolved} socket${unsolved > 1 ? 's' : ''}`;
+  if (unsolved && unwired) result.errors.push(`${sockets} cannot be filled in yet; wiring the ${unwired > 1 ? 'sockets' : 'socket'} above may settle ${unsolved > 1 ? 'them' : 'it'}`);
+  else if (unsolved) result.errors.push(`${sockets} need${unsolved > 1 ? '' : 's'} a wire: the factory cannot fill ${unsolved > 1 ? 'them' : 'it'} in`);
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;
   if (definition) {
     definition = { type: normalize(zonk(definition.type)), body: zonk(definition.body) };
