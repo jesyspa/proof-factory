@@ -74,3 +74,14 @@ test('a block placed under a statement zone lands on the floor', () => {
   const zone = model.placeNode(floor, { kind: 'lambda' }, pi.x + pi.w / 2, pi.y + pi.h / 2);
   assert.equal(zone.zone, model.rootOf(floor).id);
 });
+
+test('a second dock on a narrow λ zone widens it instead of covering the first', () => {
+  const chapter = chapters[0];
+  const floor = chapter.workspace(chapter.index.get('both_ways')).floors.at(-1);
+  const root = model.rootOf(floor);
+  const zone = model.placeNode(floor, { kind: 'lambda', blueprint: true }, root.x + 100, root.y + 300);
+  const first = model.addDock(floor, zone.id, '', 160);
+  const second = model.addDock(floor, zone.id, '', first.x + 130);
+  assert.equal(second.x - first.x, 130);
+  assert.ok(zone.w >= second.x + 40);
+});

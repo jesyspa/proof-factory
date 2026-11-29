@@ -252,7 +252,9 @@ export function deleteNode(floor, id, matches = {}) {
 export function addDock(floor, zoneId, name, x) {
   const zone = floor.nodes.find((n) => n.id === zoneId);
   if (!zone || zone.locked || !['floor', 'lambda', 'pi'].includes(zone.kind)) return undefined;
-  const d = { id: fresh(floor, 'd'), name: name || letters(new Set(zone.docks.map((q) => q.name))), x: Math.round(Math.min(x, zone.w - 40)) };
+  const d = { id: fresh(floor, 'd'), name: name || letters(new Set(zone.docks.map((q) => q.name))), x: Math.round(x) };
+  // The zone widens for a dock past its right edge rather than stack it on the last one.
+  zone.w = Math.max(zone.w, d.x + 70);
   zone.docks.push(d);
   // A blueprinted zone abstracts a new, unwired input by default.
   if (zone.blueprint) zone.blueprint.abstract[`gap:${d.id}`] = d.name;
