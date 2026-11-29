@@ -241,7 +241,8 @@ function addDock() {
 }
 
 function blueprint() {
-  const node = selection?.node && !selection.dock && nodeById(selection.node);
+  // A selected input of a λ zone, as Add input leaves it, stands for its zone.
+  const node = selection?.node && nodeById(selection.node);
   if (!node || !model.canBlueprint(node)) return hint('Select a block or λ zone to blueprint');
   model.toggleBlueprint(floor(), node.id, floorAnalysis().sockets[node.id]);
   selection = { node: node.id };

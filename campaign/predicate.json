@@ -57,10 +57,10 @@
     {
       "id": "forall_split",
       "title": "Value zones",
-      "intro": "When `∀` sits inside a pair, give each side its own λ zone with an input for `x`.",
+      "intro": "When `∀` sits inside a pair, give each side its own blueprinted λ zone with an input for `x`.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : (∀ x, P x) ∧ (∀ x, Q x)",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "And.intro (fun x => And.left (h x)) (fun x => And.right (h x))",
       "outro": "A λ zone's input can carry a value just as easily as a proof."
     },
@@ -70,7 +70,7 @@
       "intro": "To prove `∃ x, P x`, give `Exists.intro` a witness and a proof that `P` holds of it. Wire `h` on the floor, then press ▲ to wire the witness `a` on level 1.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Exists.intro 2"],
       "solution": "Exists.intro a h",
       "outro": "In Lean, `Exists.intro a h` pairs the witness `a` with its proof `h`, while `P` is inferred from the goal."
@@ -81,7 +81,7 @@
       "intro": "Combine the two proofs about `a` on the floor and pair the result with the witness `a` on level 1.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (a : α) (hp : P a) (hq : Q a) : ∃ x, P x ∧ Q x",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Exists.intro 2"],
       "solution": "Exists.intro a (And.intro hp hq)",
       "outro": "Once you wire `a` on level 1, `Exists.intro` asks specifically for a proof of `P a ∧ Q a` about that witness."
@@ -92,20 +92,20 @@
       "intro": "From `∃ x, P x` you know some value satisfies `P`, without knowing which one. `Exists.elim` proves `Q` when you give it a proof of `∀ x, P x → Q` that works for every value.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (h : ∃ x, P x) (hq : ∀ x, P x → Q) : Q",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Exists.elim h hq",
       "outro": "Like `Or.elim`, `Exists.elim` takes the proof to unpack and a function handling what is inside: `Exists.elim h hq`."
     },
     {
       "id": "exists_weaken",
-      "title": "Blueprint",
-      "intro": "Here you build the function for `Exists.elim` yourself: give a λ zone two inputs, for the witness and its proof. Inside the zone, pair that witness (on level 1) with the half of the proof you need.",
+      "title": "Witness and proof",
+      "intro": "Here you build the function for `Exists.elim` yourself: a blueprinted λ zone with two inputs, for the witness and its proof. Inside the zone, pair that witness (on level 1) with the half of the proof you need.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Exists.intro 2"],
       "solution": "Exists.elim h (fun w hw => Exists.intro w (And.right hw))",
-      "outro": "A λ zone acts as a blueprint, wrapping open wiring into a function (`fun w hw => Exists.intro w (And.right hw)`) that `Exists.elim` can call."
+      "outro": "The blueprint turns the zone into a function of both inputs (`fun w hw => Exists.intro w (And.right hw)`) that `Exists.elim` can call."
     },
     {
       "id": "match_exists",

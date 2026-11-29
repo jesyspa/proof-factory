@@ -86,13 +86,13 @@
     {
       "id": "succ_congr",
       "title": "Blueprint a machine",
-      "intro": "`congrArg` needs `Nat.succ` as a `Nat → Nat` function: place `Nat.succ`, press Blueprint, and wire it to `congrArg` on level 1. Clicking a missing socket in Problems jumps straight to its level.",
+      "intro": "`congrArg` needs `Nat.succ` as a `Nat → Nat` function. Blueprint works on a single machine as well as on a λ zone: place `Nat.succ`, press Blueprint, and wire it to `congrArg` on level 1. Clicking a missing socket in Problems jumps straight to its level.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4"],
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Pressing Blueprint caps a block's open sockets and outputs a function (`fun x => Nat.succ x`) without needing a λ zone."
+      "outro": "Blueprint caps the machine's open sockets and outputs a function, `fun x => Nat.succ x`, without a λ zone."
     },
     {
       "id": "zero_add",
