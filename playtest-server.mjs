@@ -198,7 +198,11 @@ export function createPlaytestServer({ dataDir = defaultDataDir, origin } = {}) 
       if (!staticFiles.has(asset)) throw new RequestError(404, 'Not found');
       const file = join(root, asset);
       if (await realpath(file) !== file) throw new RequestError(404, 'Not found');
-      const data = await readFile(file);
+      let data = await readFile(file);
+      if (asset === '/editor/index.html') {
+        data = Buffer.from(data.toString('utf8').replace('<head>',
+          '<head>\n<meta name="proof-factory-playtest" content="enabled">'));
+      }
       res.writeHead(200, {
         'Content-Type': `${media[extname(file)]}; charset=utf-8`,
         'Content-Length': data.length,

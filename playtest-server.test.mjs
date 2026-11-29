@@ -102,9 +102,15 @@ test('serves editor assets but not storage even under the editor directory', asy
   });
   assert.equal((await post(solved, { origin: url })).status, 403);
   assert.equal((await post(solved, { origin: 'https://playtest.example' })).status, 200);
-  const page = await fetch(`${url}/`);
-  assert.equal(page.url, `${url}/editor/`);
-  assert.match(await page.text(), /src="app\.mjs"/);
+  const marker = /<head>\n<meta name="proof-factory-playtest" content="enabled">/;
+  for (const path of ['/', '/editor', '/editor/', '/editor/index.html']) {
+    const page = await fetch(`${url}${path}`);
+    assert.equal(page.status, 200, path);
+    if (path !== '/editor/index.html') assert.equal(page.url, `${url}/editor/`);
+    assert.match(await page.text(), marker);
+  }
+  const onDisk = await readFile(new URL('./editor/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(onDisk, /proof-factory-playtest/);
   assert.match((await fetch(`${url}/editor/app.mjs`)).headers.get('content-type'), /^text\/javascript/);
   assert.equal((await fetch(`${url}/campaign/campaign.json`)).status, 200);
   for (const path of [`/editor/${basename(dataDir)}/events.jsonl`, '/editor/.%2e/playtest-server.mjs',
