@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createPlaytestServer } from './playtest-server.mjs';
+import { createPlaytestServer, listenOnSocket } from './playtest-server.mjs';
 
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGl0AAAAASUVORK5CYII=';
 const common = {
@@ -196,4 +196,30 @@ test('bounds slow requests', async (t) => {
   const server = createPlaytestServer({ dataDir });
   assert.ok(server.headersTimeout <= 10_000 && server.requestTimeout <= 30_000);
   assert.ok(server.maxConnections > 0 && server.maxHeadersCount > 0);
+});
+
+test('listens on a Unix socket with group access, replacing a stale socket but no other file', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'pf-socket-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const socket = join(dir, 'http.sock');
+  const serve = async () => {
+    const server = createPlaytestServer({ dataDir: dir, origin: 'https://lean.example.org' });
+    await listenOnSocket(server, socket);
+    return server;
+  };
+  const stale = await serve();
+  t.after(() => new Promise((resolve) => stale.close(resolve)));
+  const server = await serve();
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  assert.equal((await stat(socket)).mode & 0o777, 0o660);
+  const status = await new Promise((resolve, reject) => {
+    request({ socketPath: socket, path: '/__playtest' }, (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on('error', reject).end();
+  });
+  assert.equal(status, 200);
+  const file = join(dir, 'plain');
+  await writeFile(file, '');
+  await assert.rejects(listenOnSocket(createPlaytestServer({ dataDir: dir }), file), /not a socket/);
 });
