@@ -265,3 +265,84 @@ test('unification solves holes first-order, by patterns, and through delayed sub
   assert.equal(U.unify(later, succ(n)), OK);
   assert.ok(core.convertible(U.zonk(opened), eq(nat, succ(k), k)));
 });
+
+test('escapes binder names Lean parses as keywords', () => {
+  const core = leanCore();
+  const names = ['at', 'sorry', 'where', 'calc', 'deriving'];
+  const params = names.map((n) => [variable(n), nat]);
+  core.addDefinition(definition('keywords', params, nat, app(lam(variable('x'), nat, params[0][0]), params[4][0])));
+  leanAccepts(printDefinition(core, 'keywords'));
+});
+
+test('gives an equation between implicit-only terms its type', () => {
+  const core = leanCore();
+  const list = C('List', nat), nil = C('List.nil', nat);
+  core.addDefinition(definition('nilEq', [], eq(list, nil, nil), refl(list, nil)));
+  leanAccepts(printDefinition(core, 'nilEq'));
+});
+
+test('rejects Self on a field of a second match on an already matched parameter', () => {
+  // Lean sees the inner match split `Nat.succ k`, whose fields are not smaller.
+  const n = variable('n'), k = variable('k'), k2 = variable('k2');
+  const toNat = lam(variable(), nat, nat);
+  assert.throws(() => leanCore().addDefinition(definition('again', [[n, nat]], nat, match(n, [], toNat, [
+    arm('Nat.zero', [], zero),
+    arm('Nat.succ', [k], match(n, [], toNat, [arm('Nat.zero', [], zero), arm('Nat.succ', [k2], self(k2))])),
+  ]))), { name: CheckError.name, message: /Self needs a smaller constructor field/ });
+});
+
+test('names binders Lean would warn about: used only where printing drops them, or named like constructors', () => {
+  const core = leanCore();
+  const h = variable('h'), y = variable('y'), A = variable('A'), z = variable('zero'), w = variable('w');
+  const falsehood = C('False'), truth = C('True'), or = C('Or', truth, truth);
+  const o = variable('o');
+  // y occurs only in the dropped motive of `nomatch h`; A only in List.nil's dropped argument.
+  const examples = [
+    definition('dropped', [[h, falsehood], [o, or]], truth, match(o, [], lam(w, or, truth), ['Or.inl', 'Or.inr'].map((c) =>
+      arm(c, [y], match(h, [], lam(variable(), falsehood, app(lam(variable(), or, truth), C(c, truth, truth, y))), []))))),
+    definition('implicitOnly', [], pi(A, Type, C('List', A)), lam(A, Type, C('List.nil', A))),
+    definition('ctorName', [], arrow(nat, nat), lam(z, nat, z)),
+  ];
+  leanAccepts(examples.map((d) => {
+    core.addDefinition(d);
+    return printDefinition(core, d.name);
+  }).join('\n'));
+});
+
+test('annotates the motive when an index variable also occurs in the parameters', () => {
+  // Lean would abstract i from `i = i` as a whole, not only from the index.
+  const core = leanCore();
+  const i = variable('i'), h = variable('h'), k = variable('k'), e = variable('e');
+  core.addDefinition(definition('indexInParameter', [[i, nat], [h, eq(nat, i, i)]], eq(nat, i, i),
+    match(h, [i], lam(k, nat, lam(e, eq(nat, i, k), eq(nat, k, k))), [arm('Eq.refl', [], refl(nat, i))])));
+  leanAccepts(printDefinition(core, 'indexInParameter'));
+});
+
+test('avoids the Lean kernel error for an explicit motive on a variable with recursion in its arms', () => {
+  const core = leanCore();
+  const P = variable('P'), w = variable('w'), m = variable('m'), h = variable('h'), y = variable('y'), k = variable('k');
+  const r = variable('r'), goal = app(P, m), toGoal = lam(variable(), nat, goal);
+  const inner = match(w, [], toGoal, [arm('Nat.zero', [], h), arm('Nat.succ', [y], self(y, m, P, h))]);
+  core.addDefinition(definition('offChain', [[w, nat], [m, nat], [P, arrow(nat, Prop)], [h, goal]], goal,
+    app(lam(r, goal, r), match(m, [], toGoal, [arm('Nat.zero', [], h), arm('Nat.succ', [k], inner)]))));
+  // The same motive on the decreasing argument itself must stay visible to Lean.
+  const n = variable('n'), e = variable('e'), j = variable('j'), u = variable('u'), same = eq(nat, n, n);
+  core.addDefinition(definition('onChain', [[n, nat], [e, same]], same, match(n, [], lam(variable(), nat, same), [
+    arm('Nat.zero', [], e),
+    arm('Nat.succ', [j], app(lam(u, eq(nat, j, j), e), self(j, refl(nat, j)))),
+  ])));
+  leanAccepts(['offChain', 'onChain'].map((d) => printDefinition(core, d)).join('\n'));
+});
+
+test('keeps a later match unrefined when a hypothesis an earlier match refined depends on it', () => {
+  // Lean refines h : P m to P (Nat.succ y), so the match on y must not refine y in its arms.
+  const core = leanCore();
+  const P = variable('P'), m = variable('m'), h = variable('h'), y = variable('y'), j = variable('j'), r = variable('r');
+  const goal = C('Exists', nat, P), toGoal = lam(variable(), nat, goal), intro = C('Exists.intro', nat, P, m, h);
+  core.addDefinition(definition('refinedHypothesis', [[P, arrow(nat, Prop)], [m, nat], [h, app(P, m)]], goal,
+    match(m, [], toGoal, [
+      arm('Nat.zero', [], intro),
+      arm('Nat.succ', [y], app(lam(r, goal, r), match(y, [], toGoal, [arm('Nat.zero', [], intro), arm('Nat.succ', [j], intro)]))),
+    ])));
+  leanAccepts(printDefinition(core, 'refinedHypothesis'));
+});

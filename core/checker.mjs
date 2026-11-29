@@ -223,7 +223,7 @@ export class Core {
           requireTerm(recursion, 'Self is only allowed in a definition body');
           requireTerm(term.args.length >= recursion.parameters.size, 'Self must supply the definition parameters');
           // A field may only justify the same position as its original scrutinee.
-          const positions = term.args.flatMap((a, i) => smaller.get(a) === i ? [i] : []);
+          const positions = term.args.flatMap((a, i) => smaller.get(a)?.root === i ? [i] : []);
           requireTerm(positions.length, 'Self needs a smaller constructor field in the matched argument position');
           recursion.candidates = positions.filter((i) => recursion.candidates?.includes(i) ?? true);
           requireTerm(recursion.candidates.length, 'Self calls must decrease the same parameter');
@@ -278,7 +278,11 @@ export class Core {
 
     requireTerm(arms.length === family.constructors.size, `Match needs one arm per constructor of ${family.name}`);
     const seen = new Set();
-    const root = smaller.get(scrutinee) ?? recursion?.parameters.get(scrutinee);
+    // Lean replaces a variable discriminant by the arm's pattern, so a later
+    // match on that variable splits a constructor term, whose fields Lean's
+    // structural recursion does not see as smaller.
+    const known = smaller.get(scrutinee);
+    const root = known ? (known.consumed ? undefined : known.root) : recursion?.parameters.get(scrutinee);
     for (const { ctor, fields, body } of arms) {
       const entry = family.constructors.get(ctor);
       requireTerm(entry && !seen.has(ctor), `Unexpected or duplicate constructor arm: ${ctor}`);
@@ -287,13 +291,14 @@ export class Core {
       let type = params.reduce((t, p) => this.#apply(t, p, 'Constructor parameter'), entry.type);
       let branchScope = scope;
       const branchSmaller = new Map(smaller);
+      for (const d of [...indices, scrutinee]) if (d.tag === 'var') branchSmaller.set(d, { ...smaller.get(d), consumed: true });
       for (const field of fields) {
         const binder = this.whnf(type);
         branchScope = bind(branchScope, field, binder.domain);
         const [fieldHead, fieldArgs] = spine(this.whnf(binder.domain));
         if (root !== undefined && fieldHead.tag === 'const' && fieldHead.name === head.name &&
           fieldArgs.length === family.arity && params.every((p, i) => this.convertible(p, fieldArgs[i], branchScope))) {
-          branchSmaller.set(field, root);
+          branchSmaller.set(field, { root });
         }
         type = instantiate(binder, field);
       }
