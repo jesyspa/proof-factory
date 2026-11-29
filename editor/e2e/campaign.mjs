@@ -473,6 +473,19 @@ for (let i = 0; i < beforeArms.length; i++) {
 assert.ok(Math.abs(afterArms[0].y + afterArms[0].height - afterArms[1].y - afterArms[1].height) < 1);
 if (out) await page.screenshot({ path: join(out, 'match-resized.png') });
 
+await startFromMenu(1, 12, 'Backwards');
+for (const [name, x] of [['p', 290], ['q', 530]]) {
+  const m = await place('match', x, 260);
+  if (name === 'p') await wire(`${m}|out`, await result());
+  await wire(await dock(name), `${m}|scrutinee`);
+  assert.ok(!(await floor()).nodes.some((n) => n.match === m));
+}
+assert.deepEqual(await page.locator('#problems li').allTextContents(), [
+  'Match has no arms: “p” is a proposition, not a proof.',
+  'Match has no arms: “q” is a proposition, not a proof.',
+]);
+if (out) await page.screenshot({ path: join(out, 'match-propositions.png') });
+
 await startFromMenu(1, 11, 'Contradiction');
 const empty = await place('match', 180, 425);
 const falseProof = await build('hnp', 370, 245);
@@ -483,8 +496,8 @@ await expectDialog('Solved: Contradiction');
 const nomatch = /nomatch hnp hp/;
 assert.match(await page.textContent('#dialog-text'), nomatch);
 assert.match(await page.textContent('#lean'), nomatch);
-if (out) await page.screenshot({ path: join(out, 'contradiction.png') });
 await page.click('#dialog-buttons button:has-text("Stay here")');
+if (out) await page.screenshot({ path: join(out, 'contradiction.png') });
 
 async function openArms(input) {
   const from = await dock(input);
