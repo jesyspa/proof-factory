@@ -6,7 +6,7 @@
     {
       "id": "deliver",
       "title": "Delivery",
-      "intro": "Drag a pipe from the input that proves `p` to the result at the bottom.",
+      "intro": "Drag a pipe from the input that proves `p` to the output at the bottom.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     {
       "id": "trivial_truth",
       "title": "Free sample",
-      "intro": "`True` needs no assumptions. Pick `True.intro` from the palette on the left, click the floor to place it, and pipe its output to the result.",
+      "intro": "`True` needs no assumptions. Pick `True.intro` from the palette on the left, click the floor to place it, and pipe it to the output at the bottom.",
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -116,7 +116,7 @@
     {
       "id": "match_and",
       "title": "One arm, two inputs",
-      "intro": "Match takes a proof apart into what its constructor was given. `And.intro` is the only constructor of `p ∧ q`, so matching on `h` gives one arm with an input for each half. Connect Match's output to the result first, then wire `h` into its top band.",
+      "intro": "Match takes a proof apart into what its constructor was given. `And.intro` is the only constructor of `p ∧ q`, so matching on `h` gives one arm with an input for each half. Connect Match's output to the floor's output first, then wire `h` into its top band.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },

@@ -178,7 +178,7 @@
     {
       "id": "iterate",
       "title": "Functions as inputs",
-      "intro": "`iterate f n x` applies `f` to `x` a total of `n` times, returning `x` when `n` is zero. Match on `n`, and use Build in the `Nat.succ` arm to apply `f` once more to Self's result.",
+      "intro": "`iterate f n x` applies `f` to `x` a total of `n` times, returning `x` when `n` is zero. Match on `n`, and use Build in the `Nat.succ` arm to apply `f` once more to Self's output.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
