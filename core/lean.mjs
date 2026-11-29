@@ -1,3 +1,5 @@
+import { CheckError } from './checker.mjs';
+import { arrow, atom, call, equality, inferBinder, logicNotation } from './notation.mjs';
 import { app, constant, instantiate, spine, substitute, variable } from './terms.mjs';
 
 // The core makes all arguments explicit, including these Lean prelude binders.
@@ -76,7 +78,7 @@ function applyMotive(term, args) {
   return app(term, ...args.slice(i));
 }
 
-export function printDefinition(core, name) {
+export function printDefinition(core, name, { keepParameterNames = false } = {}) {
   const d = core.declaration(name);
   if (d.kind !== 'definition') throw new Error(`Not a definition: ${name}`);
   const ownName = name.split('.').at(-1);
@@ -123,26 +125,44 @@ export function printDefinition(core, name) {
     return Boolean(info) && args.length >= info.arity && !info.named && args.slice(info.skip).every(ambiguous);
   }
 
-  const atom = 1024, call = 1023, equality = 50, arrow = 25;
   function application(term, scope, indent, min, expected) {
     const [head, args] = spine(term);
-    const arg = (t) => render(t, scope, indent, atom);
-    let fn, prefix = [], explicitArgs = args;
+    const show = (t, prec = 0) => render(t, scope, indent, prec);
+    const at = (text, prec) => min > prec ? `(${text})` : text;
+    const eta = args.length && localEta(head);
+    if (eta) return render(app(eta, ...args), scope, indent, min, expected);
+    let fn, prefix = [], explicitArgs = args, argTypes = [];
     if (head.tag === 'const') {
+      // `=` takes its type from a side, so one side must determine it.
+      if (head.name === 'Eq' && args.length === 3 && ambiguous(args[1]) && ambiguous(args[2])) {
+        const [type, left, right] = args;
+        return at(`(${show(left)} : ${show(type)}) = ${show(right, equality + 1)}`, equality);
+      }
+      const notation = logicNotation(head, args, show);
+      if (notation) return at(...notation);
+      if (head.name === 'Exists' && args.length === 2) {
+        const [domain, pred] = args;
+        const binder = pred.tag === 'lam' ? pred.v : variable();
+        const body = applyMotive(pred, [binder]);
+        return at(quantifier('∃', binder, domain, body, scope, indent), 0);
+      }
       fn = global(head.name);
       const info = implicit.get(head.name);
       if (info && args.length >= info.arity) {
-        if (head.name === 'Eq' && args.length === 3) {
-          const side = (t) => render(t, scope, indent, equality + 1);
-          // `=` takes its type from a side, so one side must determine it.
-          const left = ambiguous(args[1]) && ambiguous(args[2]) ?
-            `(${render(args[1], scope, indent)} : ${render(args[0], scope, indent)})` : side(args[1]);
-          const text = `${left} = ${side(args[2])}`;
-          return min > equality ? `(${text})` : text;
-        }
         explicitArgs = args.slice(info.skip);
+        // These eliminators determine their branch types from the result and
+        // the scrutinee, so constructor calls in the branches need no hints.
+        if (expected && args.length === info.arity && (head.name === 'Or.elim' || head.name === 'Exists.elim') &&
+            core.convertible(args[2], expected)) {
+          let type = core.declaration(head.name).type;
+          args.forEach((arg, i) => {
+            const binder = core.whnf(type);
+            if (i > info.skip) argTypes[i - info.skip] = binder.domain;
+            type = instantiate(binder, arg);
+          });
+        }
         if (info.named && !(expected && spine(core.whnf(expected))[0].name === info.result)) {
-          prefix = info.named.map(([i, n]) => `(${n} := ${render(args[i], scope, indent)})`);
+          prefix = info.named.map(([i, n]) => `(${n} := ${show(localEta(args[i]) ?? args[i])})`);
         }
       } else if (info || (!explicit.has(head.name) && core.declaration(head.name).kind !== 'definition' &&
         core.whnf(core.declaration(head.name).type).tag === 'pi')) {
@@ -154,8 +174,31 @@ export function printDefinition(core, name) {
     } else {
       fn = render(head, scope, indent, call);
     }
-    const text = [fn, ...prefix, ...explicitArgs.map(arg)].join(' ');
+    const text = [fn, ...prefix, ...explicitArgs.map((arg, i) => render(arg, scope, indent, atom, argTypes[i]))].join(' ');
     return min > call && (prefix.length || explicitArgs.length) ? `(${text})` : text;
+  }
+
+  function localEta(term) {
+    if (term.tag !== 'lam') return;
+    const [fn, args] = spine(term.body);
+    if (fn.tag === 'var' && fn !== term.v && args.length === 1 && args[0] === term.v) return fn;
+  }
+
+  function quantifier(symbol, binder, domain, body, scope, indent) {
+    const v = fresh(binder.hint, scope);
+    typeOf.set(binder, domain);
+    const annotation = inferBinder(binder, body, (x) => scope.has(x)) ? '' : ` : ${render(domain, scope, indent)}`;
+    return `${symbol} ${v}${annotation}, ${render(body, extend(scope, binder, v), indent)}`;
+  }
+
+  function proposition(term, scope) {
+    const locals = new Map([...scope.keys()].filter((v) => typeOf.has(v)).map((v) => [v, typeOf.get(v)]));
+    try {
+      return core.whnf(core.infer(term, locals)).level === 0;
+    } catch (e) {
+      if (!(e instanceof CheckError)) throw e;
+      return false;
+    }
   }
 
   function motive(term, arity, scope, indent) {
@@ -195,6 +238,9 @@ export function printDefinition(core, name) {
         const inner = extend(scope, term.v, v);
         typeOf.set(term.v, term.domain);
         if (term.tag === 'pi') {
+          if (occurs(term.v, term.body) && proposition(term, scope)) {
+            return at(quantifier('∀', term.v, term.domain, term.body, scope, indent), 0);
+          }
           const body = render(term.body, inner, indent, arrow);
           const domain = printed.has(term.v) ? `(${v} : ${render(term.domain, scope, indent)})` :
             render(term.domain, scope, indent, arrow + 1);
@@ -203,8 +249,8 @@ export function printDefinition(core, name) {
         const type = expected && core.whnf(expected);
         const bodyType = type?.tag === 'pi' ? instantiate(type, term.v) : undefined;
         const body = render(term.body, inner, indent, 0, bodyType);
-        const name = printed.has(term.v) ? v : fresh(term.v.hint, scope, false);
-        return at(`fun (${name} : ${render(term.domain, scope, indent)}) => ${body}`, 0);
+        const binder = printed.has(term.v) ? v : '_';
+        return at(`fun (${binder} : ${render(term.domain, scope, indent)}) => ${body}`, 0);
       }
       case 'match': {
         const { indices, scrutinee, arms } = term;
@@ -235,8 +281,12 @@ export function printDefinition(core, name) {
         const onChain = chain.has(scrutinee);
         const opaque = !inferMotive && !onChain && discriminants.some((t) => t.tag === 'var' && occurs(t, term.motive)) &&
           arms.some((a) => some(a.body, (t) => t.tag === 'self'));
-        const rendered = discriminants.map((t) => opaque && t.tag === 'var' ? `id ${render(t, scope, indent, atom)}` :
-          render(t, scope, indent, arrow));
+        // Lean's dependent match on equality can infer the variable RHS
+        // index from the proof without listing it as another discriminant.
+        const omitIndex = inferMotive && indices.length === 1 && familyArgs &&
+          spine(core.whnf(scrutineeType))[0].name === 'Eq';
+        const rendered = (omitIndex ? [scrutinee] : discriminants).map((t) =>
+          opaque && t.tag === 'var' ? `id ${render(t, scope, indent, atom)}` : render(t, scope, indent, arrow));
         // Inside an arm Lean's structural recursion sees a variable discriminant
         // only as the constructor pattern, so print the variables as the arm's
         // constructor term and indices. That keeps the arm well typed if Lean
@@ -280,7 +330,7 @@ export function printDefinition(core, name) {
           const text = render(body, branch, indent + 2, 0, armType);
           for (const [v, t] of outerTypes) typeOf.set(v, t);
           pattern.push(...fields.map((field) => (printed.has(field) ? branch.get(field) : '_')));
-          return `${pad}| ${[...indices.map(() => '_'), pattern.join(' ')].join(', ')} => ${text}`;
+          return `${pad}| ${[...(omitIndex ? [] : indices.map(() => '_')), pattern.join(' ')].join(', ')} => ${text}`;
         });
         if (!arms.length) {
           const n = fresh('impossible', scope);
@@ -301,7 +351,7 @@ export function printDefinition(core, name) {
     type = core.whnf(type);
     const v = fresh(body.v.hint, scope);
     const [binder, hint, outer, domain] = [body.v, body.v.hint, scope, render(type.domain, scope, 2)];
-    parameters.push(() => ` (${printed.has(binder) ? v : fresh(hint, outer, false)} : ${domain})`);
+    parameters.push(() => ` (${keepParameterNames || printed.has(binder) ? v : fresh(hint, outer, false)} : ${domain})`);
     if (binders.length === d.decreasing) chain.add(body.v);
     binders.push({ v: body.v, domain: type.domain });
     typeOf.set(body.v, type.domain);

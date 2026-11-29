@@ -65,9 +65,11 @@ At 100% a closed block shows its unwired sockets as `?` and its wired ones as ba
 
 **Fixed.** Zoomed out, an unwired or blueprint-capped socket shows its expected type, cut at 24 characters (the tooltip has all of it); wired and filled-in sockets stay bare nubs (`scene.mjs::labelFor`). The Assembly intro says so.
 
-### 7. Notation differs between the floor, the intros and the Lean pane
+### 7. Notation differs between the floor, the intros and the Lean pane — fixed
 
-Intros and outros use `∀ x, P x`, `¬p`, `∃ x, P x`, `p ∧ q` and `h t`. The floor and the To Lean pane show different forms:
+Floor labels and To Lean now use the same logical notation as the intros and outros. To Lean also preserves the names of unused top-level docks and leaves out implicit arguments and equality match indices when Lean can infer them.
+
+The playtest found these differences:
 
 | Where | Shows | Instead of |
 | --- | --- | --- |
@@ -79,8 +81,6 @@ Intros and outros use `∀ x, P x`, `¬p`, `∃ x, P x`, `p ∧ q` and `h t`. Th
 | To Lean | `(_hq : q)` | `(hq : q)` |
 | To Lean | `match b, h with \| _, Eq.refl _ =>` | `match h with \| Eq.refl _ =>` |
 | To Lean | `(y : And (P x) ((fun x1 => Q x1) x))` | `(y : P x ∧ Q x)` |
-
-The outros quote the clean forms, so a newcomer comparing the outro with the To Lean pane sees two different programs.
 
 ### 8. Smaller problems
 

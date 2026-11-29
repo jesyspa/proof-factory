@@ -88,19 +88,29 @@ test('prints the logic constants Lean declares with implicit arguments', () => {
   const p = variable('p'), q = variable('q'), h = variable('h'), hp = variable('hp'), hn = variable('hn');
   const a = variable('a'), b = variable('b'), e = variable('e');
   const or = C('Or', p, q), back = C('Or', q, p);
+  const x = variable('x'), y = variable('y');
+  const mixed = C('Iff', arrow(and(or, C('Not', p)), q), and(
+    pi(x, nat, eq(nat, x, x)), C('Exists', nat, lam(y, nat, eq(nat, y, y)))));
   const examples = [
     definition('orSwap', [[p, Prop], [q, Prop], [h, or]], back, C('Or.elim', p, q, back, h,
       lam(hp, p, C('Or.inr', q, p, hp)), lam(hp, q, C('Or.inl', q, p, hp)))),
     definition('iffSelf', [[p, Prop], [q, C('Iff', p, p)], [hp, p]], p, C('Iff.mpr', p, p, q, C('Iff.mp', p, p, q, hp))),
     definition('iffRefl', [[p, Prop]], C('Iff', p, p), C('Iff.intro', p, p, lam(h, p, h), lam(h, p, h))),
     definition('notNot', [[p, Prop], [hp, p]], C('Not', C('Not', p)), lam(hn, C('Not', p), app(hn, hp))),
+    definition('mixed', [[p, Prop], [q, Prop], [h, mixed]], mixed, h),
     definition('loop', [[a, nat], [b, nat], [e, eq(nat, a, b)]], eq(nat, a, a),
       C('Eq.trans', nat, a, b, a, e, C('Eq.symm', nat, a, b, e))),
   ];
-  leanAccepts(examples.map((d) => {
+  const source = examples.map((d) => {
     core.addDefinition(d);
     return printDefinition(core, d.name);
-  }).join('\n'));
+  }).join('\n');
+  leanAccepts(`${source}
+example (p q : Prop)
+    (h : Iff (And (Or p q) (Not p) → q) (And (∀ x : Nat, x = x) (Exists (fun y : Nat => y = y)))) :
+    Iff (And (Or p q) (Not p) → q) (And (∀ x : Nat, x = x) (Exists (fun y : Nat => y = y))) :=
+  mixed p q h
+`);
 });
 
 test('rejects a motive for the wrong scrutinee type', () => {

@@ -42,6 +42,24 @@ for (const chapter of chapters) {
   });
 }
 
+test('campaign floor labels and Lean solutions use the notation from the level text', () => {
+  const [propositional, predicate] = chapters;
+  function analyze(chapter, id, solution = false) {
+    const workspace = chapter.workspace(chapter.index.get(id), { solution });
+    return [analyzeWorkspace(workspace).floors.at(-1), model.rootOf(workspace.floors.at(-1)).id];
+  }
+  const [specialize, specRoot] = analyze(predicate, 'specialize');
+  assert.ok(Object.values(specialize.outlets[specRoot]).some(({ label }) => label === '∀ x, P x'));
+  const [notExists, notRoot] = analyze(predicate, 'not_exists');
+  assert.ok(Object.values(notExists.outlets[notRoot]).some(({ label }) => label === '∀ x, ¬P x'));
+  const [witness, witRoot] = analyze(predicate, 'witness_both');
+  assert.equal(witness.sockets[witRoot].result.label, '∃ x, P x ∧ Q x');
+  assert.match(analyze(propositional, 'deliver', true)[0].lean, /\(hq : q\)/);
+  assert.match(analyze(propositional, 'or_swap', true)[0].lean, /: q ∨ p :=[\s\S]*Or\.inr hp/);
+  const [{ lean }] = analyze(predicate, 'exists_weaken', true);
+  assert.match(lean, /\(hw : P w ∧ Q w\) => Exists\.intro w/);
+});
+
 test('the statement of a level cannot be edited', () => {
   const chapter = chapters[0];
   const i = chapter.index.get('both');

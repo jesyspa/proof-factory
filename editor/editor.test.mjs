@@ -301,8 +301,8 @@ test('an Eq match infers its index and motive, and Eq.refl infers both its input
   assert.equal(floor.sockets.m.motive.label, 'fun b => fun h => b = a');
   assert.equal(floor.sockets.refl['arg:1'].label, 'a');
   assert.equal(result.lean, `theorem symm (a : Nat) (b : Nat) (h : a = b) : b = a :=
-  match b, h with
-  | _, Eq.refl _ => Eq.refl a
+  match h with
+  | Eq.refl _ => Eq.refl a
 `);
   leanAccepts(result.lean);
 });
