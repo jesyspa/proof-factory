@@ -86,7 +86,7 @@
     {
       "id": "succ_congr",
       "title": "Blueprint a machine",
-      "intro": "`congrArg` turns `a = b` into `f a = f b`. Wire its output to the result and the proof `h` into its equality socket. Place `Nat.succ` and press Blueprint while it is selected to turn it into a function on a belt. Press ▲ to wire it into the `Nat → Nat` socket on level 1.",
+      "intro": "`congrArg` turns `a = b` into `f a = f b`. Wire its output to the result and the proof `h` into its equality socket. Place `Nat.succ`, press Blueprint while it is selected to turn it into a function on a belt, and wire that into the `Nat → Nat` socket on level 1 (press ▲).",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": false },
@@ -97,7 +97,7 @@
     {
       "id": "zero_add",
       "title": "Induction",
-      "intro": "`add 0 n` cannot compute until it knows which constructor made `n`. Wire a Match to the result, then press ▲ to wire `n` into the Match. Return to the floor: the zero arm needs `Eq.refl`; the successor arm needs Self's proof fed into `congrArg` to add one to both sides. Press ▲ again to wire the arm's smaller number into Self. The factory can fill in the function once Self has its number.",
+      "intro": "`add 0 n` cannot compute until it knows which constructor made `n`, so wire a Match to the result and press ▲ to wire `n` into it. The zero arm needs `Eq.refl`; the successor arm needs Self's proof fed into `congrArg` to add one to both sides. Press ▲ again to wire the arm's smaller number into Self; the factory fills in the function once Self has its number.",
       "kind": "theorem",
       "statement": "(n : Nat) : add Nat.zero n = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -118,7 +118,7 @@
     {
       "id": "add_assoc",
       "title": "Regrouping",
-      "intro": "Regroup three numbers without changing their sum. Which number is the second input of an `add` on each side? Match on that number on level 1. In the successor arm, use Self with that number made smaller and the other two unchanged, then use `congrArg` with a `Nat.succ` blueprint.",
+      "intro": "Regroup three numbers without changing their sum: Match on the number that is the second input of an `add` on both sides (it is on level 1). In the successor arm, use Self with that number made smaller and the other two unchanged. Then lift Self's proof with `congrArg` and a `Nat.succ` blueprint.",
       "kind": "theorem",
       "statement": "(a b c : Nat) : add (add a b) c = add a (add b c)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -128,7 +128,7 @@
     {
       "id": "add_comm",
       "title": "Order doesn't matter",
-      "intro": "Match on `n` (level 1). In the zero arm, the goal computes to `m = add 0 m`: turn `zero_add` around with `Eq.symm`. In the successor arm, use Self and `congrArg` to swap the smaller sum. Then use `succ_add` backwards to move the successor inside the sum. Join the two equations in order with `Eq.trans`. Drag the arm's bottom-right corner to make room.",
+      "intro": "Match on `n` (level 1); in the zero arm the goal computes to `m = add 0 m`, so turn `zero_add` around with `Eq.symm`. In the successor arm, use Self and `congrArg` to swap the smaller sum, then `succ_add` backwards to move the successor inside, and join the two equations in order with `Eq.trans`. Drag the arm's bottom-right corner to make room.",
       "kind": "theorem",
       "statement": "(m n : Nat) : add m n = add n m",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -138,7 +138,7 @@
     {
       "id": "double_eq_add",
       "title": "Two definitions agree",
-      "intro": "Match on `n` (level 1). In the zero arm both sides are zero. In the successor arm, `double` adds two successors to `double k`. Use `congrArg` twice on Self to reach two successors on `add k k`. Then use `succ_add` backwards under one successor to reach the right-hand side. Join the steps with `Eq.trans`; one `Nat.succ` blueprint can feed several sockets.",
+      "intro": "Match on `n` (level 1); in the zero arm both sides are zero, and in the successor arm `double` adds two successors to `double k`. Use `congrArg` twice on Self to reach two successors on `add k k`, then `succ_add` backwards under one successor to reach the right-hand side. Join the steps with `Eq.trans`; one `Nat.succ` blueprint can feed several sockets.",
       "kind": "theorem",
       "statement": "(n : Nat) : double n = add n n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "double", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -168,7 +168,7 @@
     {
       "id": "iterate",
       "title": "Functions as inputs",
-      "intro": "`iterate` applies `f` to `x` exactly `n` times. Match on `n`: return `x` for zero, and in the successor arm use Self with `f`, the smaller count, and `x`. Select the `f` dock and press Build, then drag the new block into the successor arm. Feed Self's result into Build to apply `f` one more time.",
+      "intro": "`iterate` applies `f` to `x` exactly `n` times: Match on `n`, return `x` for zero, and in the successor arm use Self with `f`, the smaller count and `x`. Select the `f` dock, press Build, and drag the new block into the successor arm. Feed Self's result into Build to apply `f` one more time.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -178,7 +178,7 @@
     {
       "id": "iterate_succ",
       "title": "Final inspection",
-      "intro": "The statement already gives `iterate` the successor function. Prove that iterating it `n` times from `x` gives `add x n`. Match on `n` on level 1. Both sides start at `x` and add one at each step: use `Eq.refl` for zero and lift Self's proof with `congrArg` and a `Nat.succ` blueprint for the successor case.",
+      "intro": "The statement already gives `iterate` the successor function; prove that iterating it `n` times from `x` gives `add x n`. Match on `n` on level 1. Both sides start at `x` and add one at each step: use `Eq.refl` for zero, and lift Self's proof with `congrArg` and a `Nat.succ` blueprint for the successor case.",
       "kind": "theorem",
       "statement": "(n x : Nat) : iterate (fun y => Nat.succ y) n x = add x n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "iterate", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
