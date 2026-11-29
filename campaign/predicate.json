@@ -120,17 +120,17 @@
     {
       "id": "not_exists",
       "title": "Nowhere",
-      "intro": "If nothing satisfies P, then nothing exists that satisfies P.",
+      "intro": "To prove that nothing satisfies P, assume the opposite at dock `he` and aim for `False`. Wire a Match to the result and unpack `he`. Place a Build from the palette inside the arm, feed it `h` and the arm's proof of P w, and let the factory fill in w.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
-      "outro": "¬∃ is an implication like any other ¬, and inside it a Match unpacks the ∃. Next, equality."
+      "outro": "The Match gives you a witness w and proof that P holds for it. But `h` says P fails for every value. Applying it to w and that proof gives `False`. Next, equality."
     },
     {
       "id": "reflexive",
       "title": "Equality",
-      "intro": "a = a is a proposition like any other. Eq.refl proves it from a.",
+      "intro": "Every value equals itself. Place `Eq.refl` and wire its output to the goal a = a. The factory reads a from the goal, so you don't need to wire it on the level above.",
       "kind": "theorem",
       "statement": "(α : Type) (a : α) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -140,27 +140,27 @@
     {
       "id": "symmetric",
       "title": "Turn around",
-      "intro": "A proof of a = b can only be Eq.refl, so a Match on it has one arm. Inside the arm b is a, and the goal b = a becomes a = a.",
+      "intro": "Wire the Match's output to b = a and feed it `h`, the proof of a = b. Its only arm treats b as a, so the arm's result asks for a = a. What proved that on the last floor?",
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match h with\n  | Eq.refl _ => Eq.refl a",
-      "outro": "A Match on a = b has one arm, inside which b is a. In Lean the arm is `| Eq.refl _ =>`. Next, chaining equations."
+      "outro": "Even though the arm is named `Eq.refl`, it still needs a proof at its result. The `Eq.refl` block inside it proves a = a; the Match uses that proof to turn a = b around. Next, chaining equations."
     },
     {
       "id": "transitive",
       "title": "Relay",
-      "intro": "Match on the second equation, and the first one already proves the goal.",
+      "intro": "To get from a to c, use the equation b = c at `hbc` in a Match. Look at the arm's result: which floor dock already proves it?",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hbc : b = c) : a = c",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match hbc with\n  | Eq.refl _ => hab",
-      "outro": "Matching on one equation rewrites the goal so that another proves it. Next, rewriting any property."
+      "outro": "Matching on b = c replaces c with b in the goal. The arm asks for a = b, so the proof at `hab` can be wired straight in. Next, rewriting a property instead of an equation."
     },
     {
       "id": "substitute",
       "title": "Substitution",
-      "intro": "Equal things share every property. The same one-armed Match turns P a into P b.",
+      "intro": "This time the result is P b, not an equation. Match on `h`, the proof of a = b, and compare the arm's result with the proof at `ha`.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -170,18 +170,18 @@
     {
       "id": "congruence",
       "title": "Same in, same out",
-      "intro": "congrArg passes an equation through a function: from a = b it makes f a = f b. The function socket sits on the level above: press ▲ to wire f.",
+      "intro": "Try `congrArg` to turn a = b into f a = f b. On the proof floor, wire its output to the result and feed it the equation from `h`. Then press ▲ and wire the dock `f` into the α → β socket just above `congrArg`.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
       "allows": { "constants": ["Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["congrArg 4"],
       "solution": "congrArg f h",
-      "outro": "congrArg turns a = b into f a = f b. In Lean: `congrArg f h`. Next, the tools you built."
+      "outro": "Applying the same function to both sides preserves equality. In Lean `congrArg f h` uses the function f and the proof h. A Match on h works too: inside the arm both sides are f a. Next, the tools you built."
     },
     {
       "id": "equation_chain",
       "title": "Tooling",
-      "intro": "You have proved symmetry and transitivity, so the factory now stocks them as Eq.symm and Eq.trans.",
+      "intro": "Use `Eq.trans` to join a = b and b = c. Wire its output to the goal and feed it `hab` first. The other dock carries c = b, so try `Eq.symm` to turn it around before joining.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
