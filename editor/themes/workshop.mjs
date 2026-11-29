@@ -1,7 +1,7 @@
 // Workshop, the default theme: a dark green factory floor. Constants are
 // riveted plates, constructors capsules, Build a hatched frame; belts carry
 // data, pipes proofs, dashed lines types. See svg.mjs for what a theme is.
-import { attr, cls, dragLine, emptyMessage, esc, poly, rect, text, title } from './svg.mjs';
+import { attr, cls, corners, dragLine, emptyMessage, esc, poly, rect, text, title } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 11) => String(s).length * size * 0.62,
@@ -19,26 +19,16 @@ export const metrics = {
   bpBlock: { side: 8, top: 12, bottom: 14 },
   match: { top: 50, bottom: 44 },
   dock: { h: 26, size: 13 },
-  capture: { first: 20, step: 20 },
   // Where each level sits when several are shown at once.
   levels: { dx: 30, dy: -30 },
+  // The distance between wire lanes; ports sit on this grid.
+  lane: 12,
   detailScale: 1.25,
   scales: [0.6, 0.8, 1, 1.25, 1.5],
 };
 
-// Wires leave outlets downwards, enter sockets from above, and cross side
-// gates horizontally.
-function curve(points) {
-  let d = `M${points[0].x} ${points[0].y}`;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i];
-    const k = Math.max(24, Math.min(80, Math.hypot(b.x - a.x, b.y - a.y) / 2));
-    const ta = a.dir === 'h' ? [a.side === 'left' ? k : -k, 0] : [0, k];
-    const tb = b.dir === 'h' ? [b.side === 'left' ? -k : k, 0] : [0, -k];
-    d += ` C${a.x + ta[0]} ${a.y + ta[1]} ${b.x + tb[0]} ${b.y + tb[1]} ${b.x} ${b.y}`;
-  }
-  return d;
-}
+// Routed wires turn on rounded corners.
+const curve = (points) => corners(points, 'round', 8);
 
 const autoMark = (x, y) => `<g class="auto" transform="translate(${x} ${y})"><circle r="5.5"/><path d="M-3.2 0H3.2M-1.6 -2.8L1.6 2.8M1.6 -2.8L-1.6 2.8"/></g>`;
 

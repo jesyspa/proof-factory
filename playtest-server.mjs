@@ -12,7 +12,7 @@ const staticFiles = new Set([
   '/editor/index.html', '/editor/editor.css', '/editor/app.mjs', '/editor/playtest.mjs',
   '/editor/playtest-feedback.mjs', '/editor/playtest-feedback.css',
   '/editor/analyze.mjs', '/editor/import.mjs', '/editor/level.mjs', '/editor/model.mjs',
-  '/editor/scene.mjs', '/editor/examples/induction.json',
+  '/editor/scene.mjs', '/editor/route.mjs', '/editor/examples/induction.json',
   '/editor/themes/index.mjs', '/editor/themes/svg.mjs', '/editor/themes/pixelfont.mjs',
   '/editor/themes/workshop.mjs', '/editor/themes/workshop.css',
   '/editor/themes/copper.mjs', '/editor/themes/copper.css',

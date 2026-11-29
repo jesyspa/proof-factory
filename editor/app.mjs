@@ -6,7 +6,7 @@ import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { setupPlaytest } from './playtest.mjs';
-import { buildScene } from './scene.mjs';
+import { buildScene, freeSpot } from './scene.mjs';
 import { themeById, themes } from './themes/index.mjs';
 import * as svgKit from './themes/svg.mjs';
 
@@ -311,7 +311,9 @@ function render({ fitWidth = false } = {}) {
     scene = null;
     return;
   }
-  scene = buildScene(f, floorAnalysis(), view, selection, theme.metrics);
+  // While something is dragged, only the wires whose ends moved are routed again.
+  const dragging = drag && drag.type !== 'wire' && scene ? { previous: scene.routes, dragging: drag.id } : {};
+  scene = buildScene(f, floorAnalysis(), view, selection, theme.metrics, dragging);
   if (fitWidth) {
     const root = f.nodes.find((n) => n.kind === 'floor');
     const box = scene.boxes.get(root.id);
@@ -571,8 +573,15 @@ window.addEventListener('mouseup', (e) => {
     return;
   }
   if (d.type === 'move' && d.moved) {
+    // The block lands where it was drawn, given way to its neighbours, and
+    // moves aside out of a channel of other wires.
+    const f = floor();
+    const shift = scene.shifts.get(d.id);
+    if (shift) model.moveBy(f, d.id, shift.dx, shift.dy);
     const box = scene.boxes.get(d.id);
-    if (box) model.settle(floor(), d.id, box.x + box.w / 2, box.y + Math.min(box.h / 2, 20), scene.sizes);
+    if (box) model.settle(f, d.id, box.x + box.w / 2, box.y + Math.min(box.h / 2, 20), scene.sizes);
+    const nudge = freeSpot(scene, f, d.id, theme.metrics);
+    if (nudge) model.moveBy(f, d.id, nudge.dx, nudge.dy);
   }
   changed();
 });

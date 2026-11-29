@@ -4,7 +4,7 @@
 // wide gold for proofs, thin mint for data, dashed violet for types. Socket
 // types are printed inside the package next to their pin; an outlet's type
 // is printed beside its trace. See svg.mjs for what a theme is.
-import { attr, cls, dragLine, esc, poly, rect, text, title } from './svg.mjs';
+import { attr, cls, corners, dragLine, esc, poly, rect, text, title } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 10) => String(s).length * size * 0.6,
@@ -16,57 +16,14 @@ export const metrics = {
   bpBlock: { side: 10, top: 14, bottom: 18 },
   match: { top: 56, bottom: 50 },
   dock: { h: 26, size: 12 },
-  capture: { first: 22, step: 22 },
   levels: { dx: 40, dy: -40 },
+  lane: 12,
   detailScale: 1.25,
   scales: [0.6, 0.8, 1, 1.25, 1.5],
 };
 
-// Traces run at right angles with chamfered corners. Each end has a direction
-// of travel: down out of an outlet, down into a socket, inwards through a
-// side gate.
-const heading = (p) => (p.dir === 'h' ? { x: p.side === 'left' ? 1 : -1, y: 0 } : { x: 0, y: 1 });
-function route(a, b) {
-  const s = 12;
-  const da = heading(a), db = heading(b);
-  const p = { x: a.x + da.x * s, y: a.y + da.y * s };
-  const q = { x: b.x - db.x * s, y: b.y - db.y * s };
-  const pts = [a, p];
-  if (db.y) {
-    if (q.y >= p.y) {
-      if (da.y) pts.push({ x: p.x, y: (p.y + q.y) / 2 }, { x: q.x, y: (p.y + q.y) / 2 });
-      else pts.push({ x: q.x, y: p.y });
-    } else {
-      // Back up and over: around the side, then down into the socket.
-      const mx = Math.abs(p.x - q.x) > 60 ? (p.x + q.x) / 2 : Math.max(p.x, q.x) + 40;
-      pts.push({ x: mx, y: p.y }, { x: mx, y: q.y }, { x: q.x, y: q.y });
-    }
-  } else if (da.y) {
-    pts.push({ x: p.x, y: q.y });
-  } else {
-    const mx = (p.x + q.x) / 2;
-    pts.push({ x: mx, y: p.y }, { x: mx, y: q.y });
-  }
-  pts.push(q, b);
-  return pts;
-}
-function trace(points) {
-  let pts = [points[0]];
-  for (let i = 1; i < points.length; i++) pts.push(...route(points[i - 1], points[i]).slice(1));
-  pts = pts.filter((p, i) => i === 0 || Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) > 0.5);
-  // Drop points in the middle of a straight run.
-  pts = pts.filter((p, i) => i === 0 || i === pts.length - 1 ||
-    Math.abs((p.x - pts[i - 1].x) * (pts[i + 1].y - p.y) - (p.y - pts[i - 1].y) * (pts[i + 1].x - p.x)) > 0.5);
-  let d = `M${pts[0].x} ${pts[0].y}`;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const [a, p, b] = [pts[i - 1], pts[i], pts[i + 1]];
-    const la = Math.hypot(p.x - a.x, p.y - a.y), lb = Math.hypot(b.x - p.x, b.y - p.y);
-    const c = Math.min(8, la / 2, lb / 2);
-    d += ` L${p.x + (a.x - p.x) * c / la} ${p.y + (a.y - p.y) * c / la} L${p.x + (b.x - p.x) * c / lb} ${p.y + (b.y - p.y) * c / lb}`;
-  }
-  const z = pts.at(-1);
-  return `${d} L${z.x} ${z.y}`;
-}
+// Traces run at right angles with corners cut at 45°.
+const trace = (points) => corners(points, 'cut', 8);
 
 // A pin: the trace's end, a lead to the package edge, and a pad on the edge.
 function pin(it, dataKey) {

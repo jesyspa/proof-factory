@@ -11,7 +11,6 @@ A prototype for building Lean proofs and programs as factory floors: blocks wire
 | [campaign/](campaign/) | A teaching campaign as JSON chapters, with the parser and elaborator for its reference solutions. |
 | [notes/](notes/) | Dated working notes: the Lean features the floor does not cover yet, and a campaign playtest report. |
 | [concept-art/](concept-art/) | Design explorations and mockups. Snapshots, not kept up to date. |
-| [experiments/](experiments/) | Side investigations built on the editor's layers without changing them: [routing/](experiments/routing/) routes a floor's wires in corridors. |
 | [shared/](shared/) | Stylesheets and a theme switch used by the concept-art pages. |
 
 The agreed floor rules and the design direction are in [design-notes.md](design-notes.md).

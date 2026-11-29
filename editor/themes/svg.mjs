@@ -26,6 +26,25 @@ export const text = (x, y, s, a = {}) => `<text${attr({ x, y, ...a })}>${esc(s)}
 export const title = (s) => (s ? `<title>${esc(s)}</title>` : '');
 export const poly = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
 
+// A routed wire: a right-angled polyline whose corners the theme styles.
+// style is 'round' (a quarter curve), 'cut' (a 45° chamfer) or 'step' (two
+// stairs); r is the corner's size, shrunk where a segment is too short.
+export function corners(points, style, r) {
+  let d = `M${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1], b = points[i], c = points[i + 1];
+    const k = Math.min(r, Math.hypot(b.x - a.x, b.y - a.y) / 2, Math.hypot(c.x - b.x, c.y - b.y) / 2);
+    const u = { x: Math.sign(b.x - a.x), y: Math.sign(b.y - a.y) }, v = { x: Math.sign(c.x - b.x), y: Math.sign(c.y - b.y) };
+    const at = (s, t) => `${b.x + u.x * s + v.x * t} ${b.y + u.y * s + v.y * t}`;
+    if (!k || (u.x === v.x && u.y === v.y)) d += ` L${b.x} ${b.y}`;
+    else if (style === 'round') d += ` L${at(-k, 0)} Q${b.x} ${b.y} ${at(0, k)}`;
+    else if (style === 'cut') d += ` L${at(-k, 0)} L${at(0, k)}`;
+    else d += ` L${at(-k, 0)} L${at(-k / 2, 0)} L${at(-k / 2, k / 2)} L${at(0, k / 2)} L${at(0, k)}`;
+  }
+  const z = points.at(-1);
+  return `${d} L${z.x} ${z.y}`;
+}
+
 export function drawScene(scene, theme) {
   // Within a layer the focused level comes last, so where a faint port lies
   // under a focused one, the focused one takes the click.
