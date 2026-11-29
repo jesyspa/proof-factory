@@ -712,12 +712,13 @@ function analyzeFloor(core, floor) {
     const node = nodes.get(nodeId);
     // A socket that takes anything still shows the type solving found for it.
     const type = spec.label ? zonk(spec.label) : gap && !hasHole(zonk(gap.type)) ? zonk(gap.type) : null;
-    // "Some sort" is only a placeholder: a wired socket shows what it carries.
-    record.label = value && type && hasSortAny(type) ? show(value.type) : type ? show(type) : '';
+    // An unrestricted socket takes its label from the wire once connected.
+    record.label = value && (!type || hasSortAny(type)) ? show(value.type) : type ? show(type) : '';
     // An arm's result type applies the motive to the constructor term, whose
     // holes the motive may drop.
-    const settled = type && nodes.get(nodeId).kind === 'arm' && port === 'result' ? normalize(type) : type;
+    const settled = type && node.kind === 'arm' && port === 'result' ? normalize(type) : type;
     record.kind = settled && !hasHole(settled) ? wireKind(settled) : 'belt';
+    if (value && (record.kind === 'type' || port === 'motive')) record.valueLabel = show(value.term);
     if (capped && (!type || !determined(type))) {
       result.nodeErrors[nodeId] ??= `Wire the inputs that ${node.name ?? node.kind}'s ${port} depends on before abstracting it`;
     }

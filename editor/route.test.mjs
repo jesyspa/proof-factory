@@ -4,6 +4,7 @@ import test from 'node:test';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
+import { routeNets } from './route.mjs';
 import { buildScene } from './scene.mjs';
 import workshop from './themes/workshop.mjs';
 
@@ -116,6 +117,23 @@ test('wires keep a lane clear of a block they pass where there is room', () => {
     }
   }
   assert.ok(fl.nodes.length);
+});
+
+test('wires entering side sockets do not run parallel on nearly touching rows', () => {
+  const nets = [200, 208].map((y, i) => ({
+    key: `net${i}`, level: 0, src: { x: 48 + 12 * i, y: 60 }, from: { node: `src${i}`, port: 'out' },
+    targets: [{ wire: `wire${i}`, b: { x: 400 + 48 * i, y, edge: 'left' }, to: { node: `dst${i}`, port: 'fn' } }],
+  }));
+  const nodes = new Map(nets.flatMap((n) => [[n.from.node, { kind: 'const' }], [n.targets[0].to.node, { kind: 'built' }]]));
+  const routed = [...routeNets(nets, { items: [] }, nodes).values()];
+  for (const net of routed) assert.deepEqual(net.failed, []);
+  const rows = (net) => net.chains.flatMap(({ points }) => points.slice(1).flatMap((b, i) => {
+    const a = points[i];
+    return a.y === b.y ? [{ y: a.y, lo: Math.min(a.x, b.x), hi: Math.max(a.x, b.x) }] : [];
+  }));
+  for (const a of rows(routed[0])) for (const b of rows(routed[1])) {
+    if (Math.max(a.lo, b.lo) < Math.min(a.hi, b.hi)) assert.ok(Math.abs(a.y - b.y) >= 11, `${a.y} and ${b.y} crowd each other`);
+  }
 });
 
 test('a block on another level does not push a block placed under it', () => {

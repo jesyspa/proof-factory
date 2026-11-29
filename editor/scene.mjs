@@ -123,7 +123,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const kind = (wire && A.wireKinds[wire.id]) || rec.kind || 'belt';
     const label = opts.label ?? rec.label ?? '';
     const fault = wire && A.wireErrors[wire.id];
-    const title = fault ?? opts.title ?? rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
+    const title = fault ?? opts.title ?? rec.error ?? (rec.valueLabel ? `${rec.valueLabel} : ${rec.label}` : rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
       rec.forced ? `Filled in automatically: ${rec.label} : ${rec.type}` : rec.missing ? `Unwired: ${rec.label}` : rec.label);
     riser({ x, y }, host, level, opts.origin);
     // A type always enters from above. A Match's motive normally fills itself;
@@ -132,7 +132,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     if (selection?.node === nodeId && selection.socket === port) emit(LAYER.mark, level, { type: 'highlight', x, y, w: Math.max(opts.w ?? portW(label), 18), h });
     emit(LAYER.port, level, {
       type: 'socket', key, x, y, w: opts.w ?? portW(label), label, kind, title, reach: true, edge: opts.edge,
-      fullLabel: label && label.endsWith('…') && label !== rec.label ? rec.label : undefined,
+      slot: isTypeSlot(rec, port), seal: opts.seal,
+      fullLabel: label && label.endsWith('…') ? rec.valueLabel ?? rec.label : undefined,
       flags: { missing: rec.missing, error: !!fault || (!!rec.error && !rec.missing), capped: rec.capped, forced: rec.forced },
     });
   }
@@ -162,10 +163,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     raise(isZone(n) || n.kind === 'match' ? n.id : n.zone, Math.max(...levels));
   }
 
-  // Zoomed out, a socket the player still has to deal with (unwired, or
-  // capped by a blueprint) shows its expected type, shortened; a wired or
-  // filled-in socket is a bare nub. The tooltip has the whole type.
-  // A label cut to a width; the tooltip keeps all of it.
+  // Labels fit the reserved width; the tooltip keeps the whole formula.
   const cut = (label, width) => {
     if (M.textW(label) + M.port.pad <= width) return label;
     let n = label.length;
@@ -175,14 +173,21 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const short = (label) => (!label ? '?' : label.length > 24 ? `${label.slice(0, 23)}…` : label);
   // Zoomed out, a forced input is hidden unless a wire runs into it.
   const shown = (id, p, full) => full || !A.sockets[id][p].forced || wireInto.has(`${id}|${p}`);
-  const labelFor = (rec, full) => (full ? rec.label ?? '' : rec.missing || rec.capped ? short(rec.label) : '');
+  // Ordinary connected inputs reduce to nubs; type inputs and the Match's
+  // scrutinee keep their labels so their roles stay visible.
+  const isTypeSlot = (rec, p) => /^(type:|resultType$|motive$)/.test(p) || (rec.kind === 'type' && p !== 'result');
+  const labelFor = (rec, full, p) => {
+    const label = rec.valueLabel ?? rec.label;
+    if (full) return label ?? '';
+    return isTypeSlot(rec, p) || p === 'scrutinee' || rec.missing || rec.capped ? short(label) : '';
+  };
   const nubW = M.port.nub + 6;
 
   // Keep the space set aside on placement, even when solving changes the
   // labels or auto-detail closes. A different socket schema needs a new row.
   function reserve(id, ports, full, outLabel, detail = full) {
     const widths = ports.map((p) => {
-      const label = labelFor(A.sockets[id][p], detail);
+      const label = labelFor(A.sockets[id][p], detail, p);
       return full || label ? formulaW(label) : nubW;
     });
     const outW = formulaW(outLabel);
@@ -229,9 +234,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const out = A.outlets[n.id]?.out;
     const application = A.applications?.[n.id];
     const adjustable = !n.locked && application?.total > 1;
-    const showOut = full || application?.count < application?.total;
-    const { widths: reservedWidths, outW } = reserve(n.id, ports, roomy, showOut ? out?.label ?? '' : '', full);
-    const outLabel = showOut ? cut(out?.label ?? '', outW) : '';
+    const reserveOut = full || application?.count < application?.total;
+    const { widths: reservedWidths, outW } = reserve(n.id, ports, roomy, reserveOut ? out?.label ?? '' : '', full);
     const deps = roomy ? A.deps[n.id] ?? {} : {};
     const lanes = Object.keys(deps).sort((a, b) => (a === 'out') - (b === 'out') || portOrder(a, b));
     const label = { const: n.name, sort: ['Prop', 'Type', 'Type 1'][n.sort], arrow: '→', self: 'Self', built: '' }[n.kind] ?? n.kind;
@@ -239,8 +243,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const probe = row(ports, reservedWidths, 0, 0);
     const faceW = labelW + (deps.out ? outW + 12 : 0) + (adjustable ? 120 : 0);
     const w = Math.ceil(Math.max(faceW, probe.total, outW + 30, M.block.minW) / pitch) * pitch;
+    // Keep an inferred result label from widening a closed block or its zone.
+    const outLabel = cut(out?.label ?? '', Math.min(formulaWidth, reserveOut ? outW : w - M.port.gap));
     // Zoomed in with a dependent result type, the outlet moves right of the label.
-    const outX = deps.out ? Math.floor((x + w - outW / 2 - 8) / pitch) * pitch : lane(x + w / 2);
+    const outX = deps.out ? Math.floor((x + w - Math.max(outW, portW(outLabel)) / 2 - 8) / pitch) * pitch : lane(x + w / 2);
     const h = lanes.length ? M.block.openH + lanes.length * M.block.lane : M.block.h;
     const { xs, widths } = row(ports, reservedWidths, x, w);
     const r = { x, y: n.y, w, h };
@@ -424,12 +430,12 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const intake = row(ports, widths, 0, 0).total + pitch;
     const family = A.matches[z.id]?.family ?? '';
     const title = M.textW(family, M.zone.titleSize) + 3 * pitch;
-    const outlet = detailed(z.id) ? formulaW(A.outlets[z.id]?.out?.label ?? '') + pitch : 0;
+    const outlet = formulaW(A.outlets[z.id]?.out?.label ?? '') + pitch;
     if (compactMatch(z)) return { w: Math.max(intake, title, outlet, 10 * pitch), h: M.match.top };
     if (count === 1 && defaultMatchWidth(z)) {
       return { w: Math.max(intake, title, outlet, SIZES.arm.w + 2 * SIZES.arm.gap), h: z.h };
     }
-    return { w: Math.max(intake, z.w), h: z.h };
+    return { w: Math.max(intake, outlet, z.w), h: z.h };
   }
   function fitContents(z, { w, h }, lockedOnly = false) {
     const bottom = z.kind === 'match' ? M.match.bottom : M.zone.bottom;
@@ -462,7 +468,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   // The block being dragged gives way to the others. Each zone's blocks are placed before the zone
   // is fitted around them, and after the zones inside it are fitted.
   // scene.shifts holds each push, for the interface to keep on drop.
-  const gap = { x: pitch, y: 2 * pitch };
+  const gap = { x: 2 * pitch, y: 2 * pitch + 4 };
   const inside = (p, r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
   function spread(zid) {
     const z = zid == null ? null : nodes.get(zid);
@@ -780,7 +786,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const limit = n.kind === 'arm' ? Math.min(room, formulaWidth) : room;
     const resultLabel = compact ? sockets.result?.label ?? '' : cut(sockets.result?.label ?? '', Math.max(limit, M.port.min));
     const resultW = Math.min(portW(resultLabel), Math.max(room, M.port.min));
-    socket(n.id, 'result', rx, ry, sockets.result, level, { label: resultLabel, w: resultW });
+    // Inside a blueprint the body ends at a recessed result slot, not
+    // another outlet. The same slot accepts and replaces the body wire.
+    socket(n.id, 'result', rx, ry, sockets.result, level, { label: resultLabel, w: resultW, seal: !!outer });
     if (n.kind === 'floor') {
       // The output's type plugs into the output's left side, wired
       // internally into it. On the type's own level the output's type shows
@@ -839,22 +847,18 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const { ports, widths: reservedWidths } = matchPorts(m, recs);
     const { xs, widths } = row(ports, reservedWidths, r.x, r.w);
     for (const p of ports) if (shown(m.id, p, full)) {
-      const label = cut(labelFor(recs[p], full), widths.get(p));
+      const label = cut(labelFor(recs[p], full, p), widths.get(p));
       socket(m.id, p, xs.get(p), r.y, recs[p], level, { label, w: label ? widths.get(p) : nubW });
     }
     const cx = lane(r.x + r.w / 2);
     const dx = xs.get('scrutinee') ?? cx;
     const top = r.y + M.match.top;
     const bottom = r.y + r.h - M.match.bottom;
-    const gy = { dispatch: top - M.match.top / 2 + M.port.h / 4, collect: bottom + M.match.bottom / 2 - M.port.h / 4 };
-    emit(LAYER.route, level, { type: 'route', points: [{ x: dx, y: r.y + M.port.h / 2 }, { x: dx, y: empty ? gy.dispatch : top }] });
-    emit(LAYER.port, level, { type: 'gate', role: 'dispatch', x: dx, y: gy.dispatch });
-    if (!empty) {
-      emit(LAYER.route, level, { type: 'route', points: [{ x: cx, y: bottom }, { x: cx, y: r.y + r.h - M.port.h / 2 }] });
-      emit(LAYER.port, level, { type: 'gate', role: 'collect', x: cx, y: gy.collect });
-    }
+    // The tracks themselves feed the bands; no extra socket at either end.
+    emit(LAYER.route, level, { type: 'route', points: [{ x: dx, y: r.y + M.port.h / 2 }, { x: dx, y: empty ? r.y + M.match.top / 2 : top }] });
+    if (!empty) emit(LAYER.route, level, { type: 'route', points: [{ x: cx, y: bottom }, { x: cx, y: r.y + r.h - M.port.h / 2 }] });
     const out = A.outlets[m.id]?.out;
-    outlet(m.id, 'out', cx, r.y + r.h, out, level, full ? cut(out?.label ?? '', formulaWidth) : '');
+    outlet(m.id, 'out', cx, r.y + r.h, out, level, cut(out?.label ?? '', formulaWidth));
     if (A.nodeErrors[m.id] && !empty) emit(LAYER.mark, level, { type: 'error', x: r.x + 8, y: bottom - 14, text: A.nodeErrors[m.id], advice: A.nodeAdvice?.has(m.id) });
     for (const a of armsOf(m.id)) arm(a, m, { dx, top, cx, bottom });
   }
@@ -870,7 +874,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       selected: isSelected(n.id), bp,
     });
     for (const p of ports) if (shown(n.id, p, full)) {
-      const label = cut(labelFor(recs[p], full), widths.get(p));
+      const label = cut(labelFor(recs[p], full, p), widths.get(p));
       socket(n.id, p, xs.get(p), n.y, recs[p], L, { label, w: label ? widths.get(p) : nubW });
     }
     if (adjustable && visibility(L) === 'vivid') {

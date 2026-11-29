@@ -121,13 +121,12 @@ function check(theme, floor, A, view, label) {
     const level = A.levels[m.id] ?? m.level ?? 0;
     const zone = shown.find((it) => it.type === 'zone' && it.id === m.id && it.level === level && !it.echo);
     if (!zone || zone.vis !== 'vivid') continue;
-    const keys = [`socket:${m.id}|scrutinee`, `outlet:${m.id}|out`, ...gates.map((g, i) => [g, i]).filter(([g]) => on(g, zone.rect, 0) && (g.role === 'dispatch' || g.role === 'collect')).map(([, i]) => `gate:${i}`)];
+    const keys = [`socket:${m.id}|scrutinee`, `outlet:${m.id}|out`];
     for (const a of floor.nodes.filter((n) => n.kind === 'arm' && n.match === m.id)) {
       keys.push(`zone:${a.id}:${level}`);
       if (shapes.has(`socket:${a.id}|result`)) keys.push(`socket:${a.id}|result`);
     }
-    assert.equal(keys.filter((k) => k.startsWith('gate:')).length, 2, `${label}: Match ${m.id} lacks its dispatch or collect gate`);
-    const roots = new Set(keys.filter((k) => shapes.has(k.replace(/^gate:.*/, '')) || k.startsWith('gate:')).map(find));
+    const roots = new Set(keys.filter((k) => shapes.has(k)).map(find));
     assert.equal(roots.size, 1, `${label}: Match ${m.id}'s track falls apart: ${keys.map((k) => `${k}→${find(k)}`).join(', ')}`);
   }
 

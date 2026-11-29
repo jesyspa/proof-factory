@@ -53,7 +53,10 @@ svg .lid { fill:#c4b7e4; stroke:#1a271f; stroke-width:1; pointer-events:none }
 /* Ports, docks and slots. */
 svg .dock { fill:var(--plate); stroke:var(--edge); stroke-width:2; cursor:move }
 svg .port { fill:#23372c; stroke:currentColor; stroke-width:1.7; cursor:crosshair }
-svg .port.hole { stroke-dasharray:3 2; fill:#2b2a22 }
+svg .port.typesocket { fill:#1d2a26; stroke:var(--type); stroke-dasharray:3 2 }
+svg .port.resultseal { fill:#302842; stroke:none }
+svg .seal-stop { fill:#c4b7e4; pointer-events:none }
+svg .port.hole { stroke:currentColor; stroke-dasharray:3 2; fill:#2b2a22 }
 svg .port.bad { stroke:var(--bad) }
 svg .port.capped { fill:#3a3450 }
 svg .port.forced { stroke-dasharray:1 2 }
@@ -74,7 +77,6 @@ svg .stage.below { fill:#000; fill-opacity:.18; pointer-events:none }
 svg .stagemark { fill:none; stroke:#e9e4d0; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; pointer-events:none }
 svg .stagecut { fill:none; stroke:var(--edge); stroke-width:2; stroke-dasharray:4 3; pointer-events:none }
 svg .gate { fill:#3c473b; stroke:#a7b2a0; stroke-width:1.5; pointer-events:none }
-svg .gate.band { fill:#5a4a33; stroke:#d9b98c; stroke-width:2 }
 svg .gate.capture { fill:#c9c3a6; stroke:#1a271f }
 svg .gate.seal { fill:#c4b7e4; stroke:#1a271f }
 
