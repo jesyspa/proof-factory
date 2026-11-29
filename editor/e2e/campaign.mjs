@@ -561,6 +561,40 @@ assert.deepEqual(await state(() => [window.provingWithPipes.view.focus, window.p
 await page.click('#dialog-buttons button:has-text("Stay here")');
 if (out) await page.screenshot({ path: join(out, 'full-cycle-level-0.png') });
 
+// Map over a tree on level 0 only: t and α come down from the step, and
+// Problems points Self's α there.
+await startFromMenu(6, 5, 'Map over a tree');
+await page.click('#zoom-out');
+const map = await place('match', 30, 200);
+await wire(`${map}|out`, await result());
+await wire(await dock('t'), `${map}|scrutinee`);
+const arms = (await floor()).nodes.filter((a) => a.match === map);
+const leafArm = arms.find((a) => a.ctor === 'Tree.leaf'), nodeArm = arms.find((a) => a.ctor === 'Tree.node');
+const empty2 = await place('const:Tree.leaf', ...await inside(leafArm.id, 0.4, 0.5));
+await wire(`${empty2}|out`, `${leafArm.id}|result`);
+const fieldOut = (name) => `${nodeArm.id}|dock:${nodeArm.docks.find((d) => d.name === name).id}`;
+const tnode = await place('const:Tree.node', ...await inside(nodeArm.id, 0.3, 0.8));
+await wire(`${tnode}|out`, `${nodeArm.id}|result`);
+const applied = await build('f', ...await inside(nodeArm.id, 0.45, 0.55));
+await wire(fieldOut('value'), `${applied}|arg:0`);
+await wire(`${applied}|out`, `${tnode}|arg:2`);
+const selves = [];
+for (const [side, port, fx] of [['left', 'arg:1', 0.12], ['right', 'arg:3', 0.75]]) {
+  const self = await place('self', ...await inside(nodeArm.id, fx, 0.4));
+  await wire(await dock('f'), `${self}|arg:2`);
+  await wire(fieldOut(side), `${self}|arg:3`);
+  await wire(`${self}|out`, `${tnode}|${port}`);
+  selves.push(self);
+}
+const alpha = await dock('α');
+assert.ok(await page.locator(`#problems [data-goto="${alpha}"]`).count() >= 1, await page.textContent('#problems'));
+if (out) await page.screenshot({ path: join(out, 'map-alpha.png') });
+for (const self of selves) await wire(alpha, `${self}|arg:0`);
+await expectDialog('Solved: Map over a tree');
+assert.deepEqual(await state(() => [window.provingWithPipes.view.focus, window.provingWithPipes.view.expanded]), [0, false]);
+await page.click('#dialog-buttons button:has-text("Stay here")');
+if (out) await page.screenshot({ path: join(out, 'map-level-0.png') });
+
 // Records: a dependent result raises the fields, not the whole arm.
 await startFromMenu(7, 4, 'Swap twice');
 await page.click('#level-up');
@@ -602,4 +636,4 @@ for (const theme of ['copper', 'pixel']) {
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved fifteen levels; checked ${levels.length} layouts, toolbar fit, raised inputs, and Match arm placement at 1440×900.`);
+console.log(`Solved sixteen levels, Full cycle and Map over a tree from level 0; checked ${levels.length} layouts, toolbar fit, raised inputs, and Match arm placement at 1440×900.`);
