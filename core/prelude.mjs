@@ -48,6 +48,22 @@ export function leanCore() {
     'Iff.intro': propPair(all, (p, q) => arrow(arrow(p, q), arrow(arrow(q, p), call('Iff', p, q)))),
   });
 
+  const typePair = (binder, body) => binder('α', Type, (A) => binder('β', Type, (B) => body(A, B)));
+  inductive('Unit', Type, 0, { 'Unit.unit': constant('Unit') });
+  inductive('Bool', Type, 0, { 'Bool.false': constant('Bool'), 'Bool.true': constant('Bool') });
+  inductive('Prod', typePair(all, () => Type), 2, {
+    'Prod.mk': typePair(all, (A, B) => all('fst', A, () => all('snd', B, () => call('Prod', A, B)))),
+  });
+  inductive('Sum', typePair(all, () => Type), 2, {
+    'Sum.inl': typePair(all, (A, B) => all('val', A, () => call('Sum', A, B))),
+    'Sum.inr': typePair(all, (A, B) => all('val', B, () => call('Sum', A, B))),
+  });
+  const option = (A) => call('Option', A);
+  inductive('Option', arrow(Type, Type), 1, {
+    'Option.none': all('α', Type, (A) => option(A)),
+    'Option.some': all('α', Type, (A) => all('val', A, () => option(A))),
+  });
+
   def('Not', arrow(Prop, Prop), fun('a', Prop, (a) => arrow(a, constant('False'))));
 
   for (const [name, side] of [['And.left', 0], ['And.right', 1]]) {
@@ -59,6 +75,18 @@ export function leanCore() {
         ]);
       })));
   }
+
+  for (const [name, side] of [['Prod.fst', 0], ['Prod.snd', 1]]) {
+    def(name, typePair(all, (A, B) => arrow(call('Prod', A, B), [A, B][side])),
+      typePair(fun, (A, B) => fun('self', call('Prod', A, B), (pair) => {
+        const fields = [variable('fst'), variable('snd')];
+        return match(pair, [], fun('pair', call('Prod', A, B), () => [A, B][side]), [
+          arm('Prod.mk', fields, fields[side]),
+        ]);
+      })));
+  }
+
+  core.addAxiom({ name: 'Classical.em', type: all('p', Prop, (p) => call('Or', p, call('Not', p))) });
 
   for (const [name, side] of [['Iff.mp', 0], ['Iff.mpr', 1]]) {
     const direction = (p, q) => side ? arrow(q, p) : arrow(p, q);

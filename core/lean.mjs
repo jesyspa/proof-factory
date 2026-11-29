@@ -25,10 +25,18 @@ export const implicitArguments = new Map([
   ['Iff.mpr', { arity: 3, skip: 2 }],
   ['Eq.symm', { arity: 4, skip: 3 }],
   ['Eq.trans', { arity: 6, skip: 4 }],
+  ['Prod.mk', { arity: 4, skip: 2 }],
+  ['Prod.fst', { arity: 3, skip: 2 }],
+  ['Prod.snd', { arity: 3, skip: 2 }],
+  ['Sum.inl', { arity: 3, skip: 2, named: [[1, 'β']], result: 'Sum' }],
+  ['Sum.inr', { arity: 3, skip: 2, named: [[0, 'α']], result: 'Sum' }],
+  ['Option.none', { arity: 1, skip: 1 }],
+  ['Option.some', { arity: 2, skip: 1 }],
 ]);
 const implicit = implicitArguments;
 
-const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'List', 'And', 'Or', 'Iff', 'True', 'True.intro', 'False']);
+const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'List', 'And', 'Or', 'Iff', 'True', 'True.intro', 'False',
+  'Unit', 'Unit.unit', 'Bool', 'Bool.false', 'Bool.true', 'Prod', 'Sum', 'Option', 'Classical.em']);
 // Words Lean 4.33's parser (Init only) reads as tokens, so a binder named one
 // fails to parse. Collected by trying each token word as a binder name.
 const keywords = new Set(('Prop Sort StateRefT Type _ abbrev add_decl_doc assert_not_exists assert_not_imported at attribute ' +

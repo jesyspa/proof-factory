@@ -57,6 +57,12 @@ export class Core {
     }
   }
 
+  // An axiom is a trusted constant with no value, like Lean's Classical.em.
+  addAxiom({ name, type }) {
+    this.#sort(this.infer(type));
+    this.#insert({ kind: 'axiom', name, type });
+  }
+
   addDefinition({ name, type, body }) {
     requireTerm(!this.#declarations.has(name), `Duplicate constant: ${name}`);
     this.#insert(this.#checkDefinition({ name, type, body }, false));

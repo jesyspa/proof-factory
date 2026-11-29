@@ -6,6 +6,8 @@ const infix = new Map([
   ['And', [' ∧ ', 2, 35, true]],
   ['Or', [' ∨ ', 2, 30, true]],
   ['Iff', [' ↔ ', 2, 20, false]],
+  ['Prod', [' × ', 2, 35, true]],
+  ['Sum', [' ⊕ ', 2, 30, true]],
 ]);
 
 // Not is a leading parser: its operand extends through applications and equality.

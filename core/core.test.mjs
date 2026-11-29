@@ -388,3 +388,42 @@ test('keeps a later match unrefined when a hypothesis an earlier match refined d
     ])));
   leanAccepts(printDefinition(core, 'refinedHypothesis'));
 });
+
+test('prints programs on Unit, Bool, Prod, Sum and Option, and classical proofs, as Lean accepts', () => {
+  const core = leanCore();
+  const A = variable('α'), B = variable('β'), x = variable('x'), o = variable('o'), d = variable('d');
+  const u = variable('u'), b = variable('b'), p = variable('p'), h = variable('h'), hp = variable('hp'), hn = variable('hn');
+  const [f, s, v, w] = ['fst', 'snd', 'a', 'b'].map((n) => variable(n));
+  const prod = C('Prod', A, B), sum = C('Sum', A, B), bool = C('Bool');
+  const constantly = (domain, result) => lam(variable(), domain, result);
+  const examples = [
+    definition('unitId', [[u, C('Unit')]], C('Unit'), match(u, [], constantly(C('Unit'), C('Unit')), [
+      arm('Unit.unit', [], C('Unit.unit')),
+    ])),
+    definition('negate', [[b, bool]], bool, match(b, [], constantly(bool, bool), [
+      arm('Bool.false', [], C('Bool.true')), arm('Bool.true', [], C('Bool.false')),
+    ])),
+    definition('swap', [[A, Type], [B, Type], [x, prod]], C('Prod', B, A), match(x, [], constantly(prod, C('Prod', B, A)), [
+      arm('Prod.mk', [f, s], C('Prod.mk', B, A, s, f)),
+    ])),
+    definition('swap2', [[A, Type], [B, Type], [x, prod]], C('Prod', B, A),
+      C('Prod.mk', B, A, C('Prod.snd', A, B, x), C('Prod.fst', A, B, x))),
+    definition('mirror', [[A, Type], [B, Type], [x, sum]], C('Sum', B, A), match(x, [], constantly(sum, C('Sum', B, A)), [
+      arm('Sum.inl', [v], C('Sum.inr', B, A, v)), arm('Sum.inr', [w], C('Sum.inl', B, A, w)),
+    ])),
+    definition('getD', [[A, Type], [o, C('Option', A)], [d, A]], A, match(o, [], constantly(C('Option', A), A), [
+      arm('Option.none', [], d), arm('Option.some', [v], v),
+    ])),
+    definition('noneEq', [], eq(C('Option', nat), C('Option.none', nat), C('Option.none', nat)),
+      refl(C('Option', nat), C('Option.none', nat))),
+    definition('dne', [[p, Prop], [h, C('Not', C('Not', p))]], p, C('Or.elim', p, C('Not', p), p, C('Classical.em', p),
+      lam(hp, p, hp), lam(hn, C('Not', p), match(app(h, hn), [], constantly(C('False'), p), [])))),
+  ];
+  const source = examples.map((e) => {
+    core.addDefinition(e);
+    return printDefinition(core, e.name);
+  }).join('\n');
+  assert.match(source, /: β × α :=/);
+  assert.match(source, /: β ⊕ α :=/);
+  leanAccepts(source);
+});

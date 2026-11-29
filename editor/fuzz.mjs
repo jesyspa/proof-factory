@@ -19,7 +19,8 @@ import { drawScene } from './themes/svg.mjs';
 
 const CONSTANTS = ['Nat', 'Nat.zero', 'Nat.succ', 'List', 'List.nil', 'List.cons', 'Eq', 'Eq.refl', 'Eq.symm', 'Eq.trans',
   'congrArg', 'And', 'And.intro', 'And.left', 'And.right', 'Or', 'Or.inl', 'Or.inr', 'Or.elim', 'Iff', 'Iff.intro',
-  'Iff.mp', 'Iff.mpr', 'Exists', 'Exists.intro', 'Exists.elim', 'True', 'True.intro', 'False', 'Not'];
+  'Iff.mp', 'Iff.mpr', 'Exists', 'Exists.intro', 'Exists.elim', 'True', 'True.intro', 'False', 'Not', 'Unit', 'Unit.unit', 'Bool', 'Bool.false', 'Bool.true',
+  'Prod', 'Prod.mk', 'Prod.fst', 'Prod.snd', 'Sum', 'Sum.inl', 'Sum.inr', 'Option', 'Option.none', 'Option.some', 'Classical.em'];
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 
