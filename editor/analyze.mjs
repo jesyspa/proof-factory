@@ -3,7 +3,7 @@
 // errors to the wire or socket at fault. Nothing here draws.
 import { declareTypes } from '../campaign/elaborate.mjs';
 import { implicitInfo, printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
-import { arrow, atom, call, inferBinder, logicNotation } from '../core/notation.mjs';
+import { arrow, atom, call, inferBinder, logicNotation, numeral } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
@@ -13,6 +13,20 @@ import { abstracted, isZone, outletScope, rootOf, socketScope, typedDocks, withi
 const SORT = Object.freeze({ tag: 'sortAny' });
 
 const hasSortAny = (t) => anyTerm(t, (x) => x.tag === 'sortAny');
+
+// Read literal sums without unfolding definitions or expanding numerals into
+// successor chains. An operand with a symbolic value keeps the sum intact.
+function literalSum(t) {
+  if (t.tag === 'const') {
+    if (t.name === 'Nat.zero') return 0n;
+    if (numeral(t.name)) return BigInt(t.name);
+  } else if (t.tag === 'app' && t.fn.name === 'Nat.add' && t.args.length === 2) {
+    const a = literalSum(t.args[0]);
+    if (a === undefined) return;
+    const b = literalSum(t.args[1]);
+    if (b !== undefined) return a + b;
+  }
+}
 
 // Beta-normalizes for display; definitions stay folded.
 export function normalize(t, fuel = { n: 2000 }) {
@@ -840,9 +854,20 @@ function analyzeFloor(core, floor) {
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;
   if (definition) {
     const type = zonk(definition.type);
+    // Materialize inferred indices as decimal literals when possible. The
+    // player's wired arithmetic and the statement keep their written form.
+    const inferredLiterals = new Map();
+    if (!faults) for (const { hole, wire } of entries) {
+      if (!hole || wire) continue;
+      const value = zonk(hole);
+      if (value.tag !== 'app') continue;
+      const n = literalSum(value);
+      if (n !== undefined) inferredLiterals.set(hole, constant(String(n)));
+    }
     if (!gaps.length && determined(type) && determined(definition.body)) {
       if (!faults) {
-        result.definition = { name: floor.name, type: normalize(type), body: zonk(definition.body) };
+        const body = inferredLiterals.size ? U.zonk(definition.body, inferredLiterals) : zonk(definition.body);
+        result.definition = { name: floor.name, type: normalize(type), body };
       } else {
         // Inference still drives socket labels, but the exported program must
         // keep any conflicting values the player actually wired.
@@ -856,7 +881,7 @@ function analyzeFloor(core, floor) {
     } else if (!faults && gaps.length && determined(type)) {
       const statement = readBy('floorType');
       const body = readBy('floorValue');
-      const replacements = new Map();
+      const replacements = inferredLiterals;
       for (const { nodeId, port, record, gap } of entries) {
         const key = `in:${nodeId}/${port}`;
         if (!record.missing || !body.has(key)) continue;

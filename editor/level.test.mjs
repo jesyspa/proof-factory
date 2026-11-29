@@ -413,6 +413,19 @@ test('a constructor placed inside a λ can move out to the destination arm', () 
   assert.ok(propositional.solved(i, analyzeWorkspace(workspace)));
 });
 
+test('To Lean prints inferred literal sums as numerals without changing wired arithmetic', () => {
+  const inductive = chapters.find((c) => c.chapter.id === 'Inductive');
+  const i = inductive.index.get('even_four');
+  const solved = (chapter, index) => analyzeWorkspace(chapter.workspace(index, { solution: true })).lean;
+  const inferred = solved(inductive, i);
+  assert.match(inferred, /Even\.step 2 \(Even\.step 0 Even\.zero\)/);
+  assert.match(inferred, /: Even \(n \+ 2\)/);
+
+  const level = { ...inductive.chapter.levels[i], solution: 'Even.step (0 + 2) (Even.step _ Even.zero)' };
+  const wired = new Chapter({ ...inductive.chapter, levels: [level] });
+  assert.match(solved(wired, 0), /Even\.step \(0 \+ 2\) \(Even\.step 0 Even\.zero\)/);
+});
+
 test('To Lean declares only the chapter types a level uses', () => {
   const inductive = chapters.find((c) => c.chapter.id === 'Inductive');
   const lean = (id) => analyzeWorkspace(inductive.workspace(inductive.index.get(id))).lean;
