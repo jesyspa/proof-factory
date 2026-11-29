@@ -203,6 +203,23 @@
       "outro": "A proof of `Even n` is a chain of steps down to zero, just as a number is a chain of `Nat.succ`.\n\nTypes like `Even` are called inductive predicates."
     },
     {
+      "id": "even_cases",
+      "title": "Case by case",
+      "kind": "theorem",
+      "intro": "Inside each arm of a Match on `h : Even n`, `n` is what the arm's constructor says: `0` in `Even.zero`'s arm and `m + 2` in `Even.step`'s. Inputs that mention `n` change with it.",
+      "statement": "(n : Nat) (h : Even n) (P : Nat → Prop) (Q : Prop) (p : P n) (z : P 0 → Q) (s : ∀ m, P (m + 2) → Q) : Q",
+      "allows": {
+        "constants": [],
+        "match": true,
+        "self": false,
+        "blueprint": false,
+        "build": true,
+        "lambda": false
+      },
+      "solution": "match h with\n  | Even.zero => z p\n  | Even.step m _ => s m p",
+      "outro": "`p` entered each arm as a proof about that arm's `n`: `P 0`, then `P (m + 2)`. Lean refines the context of a Match in the same way."
+    },
+    {
       "id": "two_le_four",
       "title": "Counting steps",
       "intro": "Lean's `m ≤ n` is an inductive predicate like `Even`: `Nat.le.refl` proves `n ≤ n`, and `Nat.le.step` turns a proof of `n ≤ m` into one of `n ≤ m + 1`. Prove `2 ≤ 4`.",

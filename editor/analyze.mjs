@@ -5,9 +5,9 @@ import { declareTypes } from '../campaign/elaborate.mjs';
 import { implicitInfo, printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
 import { arrow, atom, call, inferBinder, logicNotation, numeral } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, self, spine, variable } from '../core/terms.mjs';
+import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, refinement, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
-import { abstracted, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope } from './model.mjs';
+import { abstracted, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope, zonesBetween } from './model.mjs';
 
 // Display-only placeholder for "some sort"; never reaches the core.
 const SORT = Object.freeze({ tag: 'sortAny' });
@@ -103,7 +103,7 @@ function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix }) {
 
 const emptyResult = (name) => ({
   name, sockets: {}, outlets: {}, deps: {}, automation: {}, roles: {}, matches: {}, levels: {}, maxLevel: 1,
-  nodeErrors: {}, nodeAdvice: new Set(), wireErrors: {}, scrutineeErrorWires: new Set(), wireKinds: {}, wireLevels: {}, errors: [], missing: [], applications: {},
+  nodeErrors: {}, nodeAdvice: new Set(), wireErrors: {}, scrutineeErrorWires: new Set(), wireKinds: {}, wireLevels: {}, refinedTypes: {}, errors: [], missing: [], applications: {},
 });
 
 // What a problem calls a block: its constant's name, or what it is.
@@ -358,6 +358,18 @@ function analyzeFloor(core, floor) {
         result.wireErrors[w.id] = `Source has an error: ${error.message}`;
         if (error instanceof ScrutineeError) result.scrutineeErrorWires.add(w.id);
         return missing();
+      }
+      // Inside an arm, the arm's constructor indices replace the matched
+      // index variables in the value and its type, as Lean generalizes them.
+      for (const id of zonesBetween(nodes, destination, source) ?? []) {
+        const zone = nodes.get(id);
+        if (zone?.kind !== 'arm') continue;
+        let values;
+        try { values = armRefinement(zone); } catch { continue; }
+        if (!values.size) continue;
+        const before = v.type;
+        v = { term: U.substitute(v.term, values), type: U.substitute(v.type, values) };
+        (entry.crossings ??= []).push({ arm: id, before, type: v.type });
       }
       entry.value = v;
       if (spec.exact) constrain(1, v.type, spec.label, { wire: w, record });
@@ -672,6 +684,15 @@ function analyzeFloor(core, floor) {
     });
   }
 
+  // The index variables an arm replaces, and by what (terms.mjs::refinement).
+  function armRefinement(armNode) {
+    return memoize(`refine:${armNode.id}`, () => {
+      const { params, actualIndices } = matchHeader(nodes.get(armNode.match));
+      const known = (t) => provisional(t);
+      return refinement(actualIndices.map(known), params.map(known), armFields(armNode).indices);
+    });
+  }
+
   function armBody(armNode) {
     const m = nodes.get(armNode.match);
     const { motive } = motiveOf(m);
@@ -753,7 +774,7 @@ function analyzeFloor(core, floor) {
 
   // Keep all gaps for checker and export decisions, even those omitted from Problems.
   const gaps = [];
-  for (const { nodeId, port, spec, record, hole: h, wire, value, capped, gap, scopeFault } of entries) {
+  for (const { nodeId, port, spec, record, hole: h, wire, value, capped, gap, scopeFault, crossings } of entries) {
     const node = nodes.get(nodeId);
     // A socket that takes anything still shows the type solving found for it.
     const type = spec.label ? zonk(spec.label) : gap && !hasHole(zonk(gap.type)) ? zonk(gap.type) : null;
@@ -772,6 +793,10 @@ function analyzeFloor(core, floor) {
     }
     if (value) {
       result.wireKinds[wire.id] = wireKind(value.type);
+      for (const c of crossings ?? []) {
+        const label = show(c.type);
+        if (label !== show(c.before)) (result.refinedTypes[wire.id] ??= {})[c.arm] = label;
+      }
       if (spec.accepts && spec.accepts(zonk(value.type)) === false) {
         const expected = type?.tag === 'sortAny' ? 'a type' : type ? show(type) : 'something else';
         const message = `Expected ${expected}, got ${show(value.type)}`;

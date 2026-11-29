@@ -456,3 +456,23 @@ test('To Lean declares only the chapter types a level uses', () => {
   assert.deepEqual(declared('mirror_mirror'), ['Tree']);
   assert.deepEqual(declared('even_half'), ['Even']);
 });
+
+test('values entering a Match arm are seen through its refinement, as Lean generalizes them', () => {
+  // Turn around with the floor's b wired into the arm: there it is a.
+  const json = load('predicate.json');
+  const symmetric = json.levels.find((l) => l.id === 'symmetric');
+  symmetric.solution = 'match h with\n  | Eq.refl _ => Eq.refl b';
+  const turned = new Chapter(json);
+  const i = json.levels.indexOf(symmetric);
+  const analysis = analyzeWorkspace(turned.workspace(i, { solution: true }));
+  const floor = analysis.floors.at(-1);
+  assert.deepEqual([...floor.errors, ...Object.values(floor.nodeErrors), ...Object.values(floor.wireErrors)], []);
+  assert.ok(turned.solved(i, analysis));
+  assert.match(floor.lean, /Eq\.refl _ => Eq\.refl a/);
+  leanAccepts(floor.lean, { warnings: true });
+  // The hypothesis hb : P b enters the arm as P a.
+  const back = predicate.chapter.levels.findIndex((l) => l.id === 'substitute_back');
+  const workspace = predicate.workspace(back, { solution: true });
+  const refined = analyzeWorkspace(workspace).floors.at(-1).refinedTypes;
+  assert.deepEqual(Object.values(refined).flatMap((r) => Object.values(r)), ['P a']);
+});

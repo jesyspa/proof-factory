@@ -563,3 +563,36 @@ test('numerals unfold to Nat.succ, and arithmetic prints as Lean notation that L
   assert.match(source[3], /: 2 ≤ 4 :=/);
   leanAccepts(source.join('\n'));
 });
+
+test('refines hypotheses in an arm by the constructor\'s indices, as Lean generalizes them', () => {
+  const core = leanCore();
+  const P = variable('P'), a = variable('a'), b = variable('b'), h = variable('h'), hb = variable('hb');
+  const k = variable('k'), e = variable('e'), r = variable('r');
+  const params = [[P, arrow(nat, Prop)], [a, nat], [b, nat], [h, eq(nat, a, b)], [hb, app(P, b)]];
+  const motive = lam(k, nat, lam(e, eq(nat, a, k), app(P, a)));
+  // The arm sees hb : P a; the core accepts b in the arm as a.
+  core.addDefinition(definition('back', params, app(P, a), match(h, [b], motive, [arm('Eq.refl', [], hb)])));
+  // Without an expected type Lean needs an explicit motive, which does not generalize hb.
+  core.addDefinition(definition('backExplicit', params, app(P, a),
+    app(lam(r, app(P, a), r), match(h, [b], motive, [arm('Eq.refl', [], hb)]))));
+  const t = variable('t');
+  core.addDefinition(definition('backValue', params, eq(nat, a, a),
+    match(h, [b], lam(k, nat, lam(e, eq(nat, a, k), eq(nat, a, a))), [arm('Eq.refl', [], refl(nat, b))])));
+  // An index variable n of Even n is m + 2 in the step arm.
+  const even = (n) => C('Ev', n);
+  core.addInductive({ name: 'Ev', type: arrow(nat, Prop), parameters: 0, declared: true, constructors: [
+    { name: 'Ev.zero', type: even(zero) },
+    { name: 'Ev.step', type: pi(t, nat, arrow(even(t), even(succ(succ(t))))) },
+  ] });
+  const n = variable('n'), ev = variable('ev'), Q = variable('Q'), p = variable('p'), z = variable('z');
+  const s = variable('s'), m = variable('m'), hm = variable('hm'), y = variable('y');
+  core.addDefinition(definition('cases', [[n, nat], [ev, even(n)], [P, arrow(nat, Prop)], [Q, Prop], [p, app(P, n)],
+    [z, arrow(app(P, zero), Q)], [s, pi(y, nat, arrow(app(P, succ(succ(y))), Q))]], Q,
+  match(ev, [n], lam(k, nat, lam(e, even(k), Q)), [
+    arm('Ev.zero', [], app(z, p)),
+    arm('Ev.step', [m, hm], app(s, m, p)),
+  ])));
+  const source = [printInductive(core, 'Ev'), ...['back', 'backExplicit', 'backValue', 'cases'].map((d) => printDefinition(core, d))].join('\n');
+  assert.doesNotMatch(source.split('backValue')[1].split('theorem')[0], /Eq.refl b/);
+  leanAccepts(source);
+});

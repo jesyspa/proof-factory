@@ -74,3 +74,17 @@ export function spine(term) {
   }
   return [term, chunks.reverse().flat()];
 }
+
+// What an arm of a match replaces, as Lean's match does by generalizing: each
+// index that is a variable, absent from the family's parameters and from the
+// other indices, by the constructor's index. Inside the arm the constructor's
+// indices replace these variables in its body, its expected type and every
+// hypothesis's type. A variable scrutinee keeps its name; its type is refined.
+export function refinement(indices, params, ctorIndices) {
+  const values = new Map();
+  for (const [j, t] of indices.entries()) {
+    if (t.tag === 'var' && !params.some((p) => occurs(t, p)) &&
+      !indices.some((u, k) => k !== j && occurs(t, u))) values.set(t, ctorIndices[j]);
+  }
+  return values;
+}

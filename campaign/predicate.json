@@ -158,6 +158,16 @@
       "outro": "Replacing `b` with `a` turns `P b` into `P a`, so equal values share every property."
     },
     {
+      "id": "substitute_back",
+      "title": "Rewrite an input",
+      "intro": "Inside the arm of a Match on `h : a = b`, every input that mentions `b` mentions `a` instead. Watch a wire's type change where it enters the arm.",
+      "kind": "theorem",
+      "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (hb : P b) : P a",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match h with\n  | Eq.refl _ => hb",
+      "outro": "In the arm, `hb` proves `P a`, which is what the arm needs. Lean does the same: a Match on an equation rewrites the inputs that mention its right side."
+    },
+    {
       "id": "congruence",
       "title": "Same in, same out",
       "intro": "`congrArg` applies a function to both sides of an equation, turning `a = b` into `f a = f b`.",

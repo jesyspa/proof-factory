@@ -1044,7 +1044,13 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         if (![...r.ends.values()].includes(i)) emit(LAYER.wire, level, { type: 'wire', net: net.key, points: c.points, kind }, { raw: true });
       });
       for (const j of r.junctions) emit(LAYER.wire, level, { type: 'junction', x: j.x, y: j.y, kind }, { raw: true });
-      for (const g of r.gates) emit(LAYER.port, level, { type: 'gate', role: 'capture', x: g.x, y: g.y }, { raw: true });
+      for (const g of r.gates) {
+        emit(LAYER.port, level, { type: 'gate', role: 'capture', x: g.x, y: g.y }, { raw: true });
+        // Inside a Match arm the value's type is rewritten by the arm's
+        // constructor indices (analyze.mjs refinedTypes): show it at the gate.
+        const label = net.targets.map((t) => A.refinedTypes?.[t.wire]?.[g.zone]).find(Boolean);
+        if (label) emit(LAYER.mark, level, { type: 'refined', x: g.x, y: g.y, side: g.side, label, kind }, { raw: true });
+      }
       for (const t of net.targets) {
         const c = r.ends.get(t.wire);
         let points, hit = null;
