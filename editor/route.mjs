@@ -20,6 +20,8 @@
 //     levels (dashed echoes) do not count.
 // Short nets go first; then every net is ripped up and routed again with the
 // others in place, which removes most crossings the first order caused.
+// If those lanes cannot connect a wire, route it independently against
+// the exact block outlines, without the corridor or zone constraints.
 //
 // routeNets(nets, scene, nodes, options) takes
 //   nets: [{ key, level, vis, src: {x, y}, from: {node, port},
@@ -34,6 +36,7 @@
 import { outletScope, socketScope } from './model.mjs';
 
 const H = 0, V = 1;
+const steps = [[-1, 0, H], [1, 0, H], [0, -1, V], [0, 1, V]];
 
 export const DEFAULTS = {
   pitch: 12,       // distance between lanes
@@ -266,7 +269,6 @@ function routeLevel(nets, level, scene, nodes, o) {
   const prev = new Int32Array(NN * 2).fill(-1);
   const touched = [];
   const isStub = new Uint8Array(NN);
-  const step = [[-1, 0, H], [1, 0, H], [0, -1, V], [0, 1, V]];
   const empty = new Int32Array(NN);
   function search(net, starts, t, alone = false) {
     for (const s of touched) { g[s] = Infinity; prev[s] = -1; }
@@ -294,7 +296,7 @@ function routeLevel(nets, level, scene, nodes, o) {
       const rk = reserved[k];
       // Turning needs both lanes of this node.
       const canTurn = (!useH[k] || useH[k] === id) && (!useV[k] || useV[k] === id);
-      for (const [di, dj, dm] of step) {
+      for (const [di, dj, dm] of steps) {
         const mi = i + di, mj = j + dj;
         if (mi < 0 || mi >= NX || mj < 0 || mj >= NY) continue;
         const m = mj * NX + mi;
@@ -510,14 +512,78 @@ function routeLevel(nets, level, scene, nodes, o) {
       const p = pt(a);
       gates.push({ x: Math.abs(p.x - inner.box.x) < Math.abs(p.x - inner.box.x - inner.box.w) ? inner.box.x : inner.box.x + inner.box.w, y: p.y });
     }
+    // Near a cramped port, even a successful lane search can have a stub
+    // or a long grid step that crosses a block between grid nodes.
+    if (chains.some(({ points }) => points.slice(1).some((b, i) => hitsBlock(points[i], b, blocks)))) {
+      chains.length = junctions.length = gates.length = 0;
+    }
     const ends = new Map();
     net.targets.forEach((t, n) => {
-      const c = chains.findIndex((ch) => ch.end === `dst${n}`);
-      if (c >= 0) ends.set(t.wire, c);
+      const end = `dst${n}`;
+      let c = chains.findIndex((ch) => ch.end === end);
+      if (c < 0) {
+        const points = routeAgainstBlocks(net.src, t.b, blocks, P);
+        if (!points) return;
+        c = chains.length;
+        chains.push({ points, start: 'src', end });
+      }
+      ends.set(t.wire, c);
     });
     result.set(net.key, { chains, junctions, gates, ends, failed: net.targets.filter((t) => !ends.has(t.wire)).map((t) => t.wire) });
   }
   return result;
+}
+
+function hitsBlock(a, b, blocks) {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
+  const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  return blocks.some(({ r }) => x0 < r.x + r.w && x1 > r.x && y0 < r.y + r.h && y1 > r.y);
+}
+
+// The exact terminal and rectangle-edge coordinates form a visibility grid:
+// even a gap narrower than a lane has a path, possibly along its boundary.
+// The two port directions are preferences, so a blocked exit can turn early.
+function routeAgainstBlocks(a, b, blocks, pitch) {
+  if (hitsBlock(a, a, blocks) || hitsBlock(b, b, blocks)) return null;
+  const axis = (values) => [...new Set(values)].sort((x, y) => x - y);
+  const socketX = b.x + (b.edge === 'left' ? -pitch : b.edge === 'right' ? pitch : 0);
+  const socketY = b.y - (b.edge ? 0 : pitch);
+  const xs = axis([a.x, b.x, socketX, ...blocks.flatMap(({ r }) => [r.x, r.x + r.w])]);
+  const ys = axis([a.y, a.y + pitch, b.y, socketY, ...blocks.flatMap(({ r }) => [r.y, r.y + r.h])]);
+  const nx = xs.length;
+  const start = ys.indexOf(a.y) * nx + xs.indexOf(a.x);
+  const end = ys.indexOf(b.y) * nx + xs.indexOf(b.x);
+  const point = (k) => ({ x: xs[k % nx], y: ys[Math.floor(k / nx)] });
+  const distance = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
+  const cost = new Float64Array(2 * nx * ys.length).fill(Infinity);
+  const prev = new Int32Array(cost.length).fill(-1);
+  const queue = new Heap();
+  cost[2 * start + V] = 0;
+  queue.push(2 * start + V, distance(a, b));
+  while (queue.size) {
+    const state = queue.pop(), k = state >> 1;
+    if (k === end) {
+      const points = [];
+      for (let s = state; s !== -1; s = prev[s]) points.push(point(s >> 1));
+      return simplify(points.reverse());
+    }
+    const i = k % nx, j = Math.floor(k / nx), p = point(k);
+    for (const [di, dj, d] of steps) {
+      const x = i + di, y = j + dj;
+      if (x < 0 || x >= nx || y < 0 || y >= ys.length) continue;
+      const m = y * nx + x, q = point(m);
+      if (hitsBlock(p, q, blocks)) continue;
+      const wrongExit = k === start && dj !== 1;
+      const wrongEntry = m === end && (b.edge ? di !== (b.edge === 'left' ? 1 : -1) : dj !== 1);
+      const next = 2 * m + d;
+      const g = cost[state] + distance(p, q) + pitch * ((d !== (state & 1)) + 2 * (wrongExit + wrongEntry));
+      if (g >= cost[next]) continue;
+      cost[next] = g;
+      prev[next] = state;
+      queue.push(next, g + distance(q, b));
+    }
+  }
+  return null;
 }
 
 function span(net) {

@@ -10,7 +10,13 @@ import workshop from './themes/workshop.mjs';
 
 const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, import.meta.url), 'utf8'));
 
-test('every wire of every campaign solution gets a right-angled route that keeps off blocks, at focus levels 0 to 2', () => {
+for (const delta of [0, 8, -8]) test(`campaign wires keep off blocks at focus levels 0 to 2 (size offset ${delta})`, () => {
+  const base = workshop.metrics;
+  const metrics = delta === 0 ? base : {
+    ...base,
+    textW: (s, size) => Math.max(0, base.textW(s, size) + (size === base.block.labelSize ? delta : 0)),
+    block: { ...base.block, minW: base.block.minW + delta, h: base.block.h + delta, openH: base.block.openH + delta },
+  };
   for (const file of load('campaign.json').chapters) {
     const chapter = new Chapter(load(file));
     chapter.chapter.levels.forEach((level, i) => {
@@ -19,27 +25,28 @@ test('every wire of every campaign solution gets a right-angled route that keeps
       const analysis = analyzeWorkspace(workspace).floors.at(-1);
       for (let focus = 0; focus <= Math.min(analysis.maxLevel, 2); focus++) {
         const view = { focus, expanded: false, scale: 1, open: new Set() };
-        const scene = buildScene(floor, analysis, view, null, workshop.metrics);
+        const scene = buildScene(floor, analysis, view, null, metrics);
         const where = `${level.id} at level ${focus}`;
         assert.equal([...scene.routes.values()].reduce((n, r) => n + r.failed.length, 0), 0, where);
         for (const it of scene.items.filter((x) => x.type === 'wire')) {
           // Wires on the faint level may pass under blocks of the focused one.
           const blocks = scene.items.filter((b) => b.type === 'block' && (it.vis === 'vivid' || b.level === it.level)).map((b) => b.bp?.box ?? b.rect);
-          const chain = it.points;
-          for (let k = 1; k < chain.length; k++) {
-            const a = chain[k - 1], b = chain[k];
-            assert.ok(a.x === b.x || a.y === b.y, `${where}: a diagonal segment`);
-            const steps = Math.ceil((Math.abs(b.x - a.x) + Math.abs(b.y - a.y)) / 4);
-            for (let s = 0; s <= steps; s++) {
-              const m = { x: a.x + ((b.x - a.x) * s) / steps, y: a.y + ((b.y - a.y) * s) / steps };
-              assert.ok(!blocks.some((r) => m.x > r.x && m.x < r.x + r.w && m.y > r.y && m.y < r.y + r.h), `${where}: wire ${it.id ?? '(shared)'} over a block at ${JSON.stringify(m)}`);
-            }
-          }
+          assertClear(it.points, blocks, `${where}: wire ${it.id ?? '(shared)'}`);
         }
       }
     });
   }
 });
+
+function assertClear(points, blocks, where) {
+  for (let k = 1; k < points.length; k++) {
+    const a = points[k - 1], b = points[k];
+    assert.ok(a.x === b.x || a.y === b.y, `${where}: a diagonal segment`);
+    const overlap = (u, v, lo, hi) => Math.max(u, v) > lo && Math.min(u, v) < hi;
+    assert.ok(!blocks.some((r) => overlap(a.x, b.x, r.x, r.x + r.w) && overlap(a.y, b.y, r.y, r.y + r.h)),
+      `${where}: segment ${JSON.stringify([a, b])} crosses a block`);
+  }
+}
 
 test('imported type builders feed side sockets from the left without widening the play floor', () => {
   const cases = [
