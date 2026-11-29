@@ -17,6 +17,7 @@ A browser editor for drawing definitions as floors. Each floor is converted to a
 
 - `examples/induction.json` holds `add` and `addZero`, as drawn through the interface by the end-to-end script. `addZero` builds its statement family `fun j => add 0 j = j` once as a blueprinted λ zone, uses it as the Match motive, and builds it at `n` for the statement.
 - `level.test.mjs` imports every campaign level's reference solution as a floor, checks that the win check accepts it, and runs Lean on the editor's output for it.
+- `fuzz.mjs` applies random edit sequences through `model.mjs` to the example and to every campaign level, mostly keeping floors that check. After each edit it checks the model's consistency, that a level's statement is unchanged, that analysis and every theme's drawing do not crash, and that a save and load round trip analyses the same. It runs Lean on every distinct output. Run it with `node editor/fuzz.mjs [runs] [steps] [seed]`; `editor.test.mjs` runs a short one.
 - `editor.test.mjs` runs under `node --test`. It checks the example and runs Lean 4.33 on the printed output.
 - `e2e/campaign.mjs` plays the first campaign levels through the interface: it picks them in the menu, wires their solutions, checks the outro and the progress kept over a reload. Run it with `node editor/e2e/campaign.mjs [output-dir]`.
 - `e2e/browser.mjs` holds the server and browser setup the end-to-end scripts share.
@@ -46,7 +47,7 @@ The analysis reports `sockets[node][port]` as `{ label, kind, level, missing?, e
 
 ## Workspace JSON
 
-`{ version: 3, floors: [{ name, nextId, nodes, wires }] }`. Every floor is one definition, and later floors can use earlier ones as constants. Positions are absolute canvas coordinates set by the player. `model.mjs::upgrade` brings older versions up to date on load.
+`{ version: 3, floors: [{ name, nextId, nodes, wires }] }`. Every floor is one definition, and later floors can use earlier ones as constants. Positions are absolute canvas coordinates set by the player. `model.mjs::upgrade` brings older versions up to date on load, and `repair` puts a damaged floor back in shape: nodes whose zone is missing or part of a cycle move onto the floor, arms without a Match and dangling wires go.
 
 Each node has an `id` and a `kind`:
 

@@ -31,10 +31,65 @@ export function upgrade(workspace) {
   if (version < 2) upgradeBlueprints(workspace);
   // Version 3 takes a Match's family from its scrutinee's type.
   for (const floor of workspace.floors ?? []) {
-    for (const n of floor.nodes) if (n.kind === 'match') delete n.family;
+    for (const n of floor.nodes ?? []) if (n.kind === 'match') delete n.family;
+    repair(floor);
   }
   workspace.version = VERSION;
   return workspace;
+}
+
+const KINDS = new Set([...ZONE_KINDS, 'match', 'const', 'sort', 'self', 'built']);
+
+// Brings a hand-edited or damaged floor back to a shape the editor can work
+// with: a zone chain that ends at the floor (a cycle would hang the layout),
+// arms of existing Matches, docks on every zone, and no dangling wires.
+// Returns whether anything changed.
+export function repair(floor) {
+  const before = JSON.stringify(floor);
+  floor.nodes = (Array.isArray(floor.nodes) ? floor.nodes : []).filter((n) => n && typeof n.id === 'string' && KINDS.has(n.kind));
+  floor.wires = Array.isArray(floor.wires) ? floor.wires : [];
+  if (!Number.isInteger(floor.nextId)) floor.nextId = floor.nodes.length + floor.wires.length + 1;
+  let root = rootOf(floor);
+  if (!root) {
+    root = { id: fresh(floor, 'f'), kind: 'floor', x: 20, y: 60, ...SIZES.floor, docks: [], resultX: SIZES.floor.w / 2 };
+    floor.nodes.unshift(root);
+  }
+  floor.nodes = floor.nodes.filter((n) => n.kind !== 'floor' || n === root);
+  delete root.zone;
+  for (const n of floor.nodes) {
+    if (isZone(n) && !Array.isArray(n.docks)) n.docks = [];
+    for (const key of ['x', 'y', 'w', 'h']) if (key in n && !Number.isFinite(n[key])) n[key] = 0;
+  }
+  let nodes = nodeMap(floor);
+  floor.nodes = floor.nodes.filter((n) => n.kind !== 'arm' || nodes.get(n.match)?.kind === 'match');
+  nodes = nodeMap(floor);
+  for (const n of floor.nodes) {
+    if (n === root || n.kind === 'arm') continue;
+    if (!isZone(nodes.get(n.zone) ?? {})) n.zone = root.id;
+  }
+  // Break cycles: a node whose zone chain does not reach the floor moves onto it.
+  for (const n of floor.nodes) {
+    const seen = new Set([n.id]);
+    for (let z = parentZone(nodes, n); z != null; z = parentZone(nodes, nodes.get(z))) {
+      if (z === root.id) break;
+      if (seen.has(z)) {
+        if (n.kind === 'arm') nodes.get(n.match).zone = root.id;
+        else n.zone = root.id;
+        break;
+      }
+      seen.add(z);
+    }
+  }
+  const port = (p) => p && nodes.has(p.node) && typeof p.port === 'string';
+  const taken = new Set();
+  floor.wires = floor.wires.filter((w) => {
+    if (!w || !port(w.from) || !port(w.to)) return false;
+    const key = `${w.to.node}/${w.to.port}`;
+    if (taken.has(key)) return false;
+    taken.add(key);
+    return true;
+  });
+  return JSON.stringify(floor) !== before;
 }
 
 // Version 1 blueprints were zones; a zone around a single block with capped docks

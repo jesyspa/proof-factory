@@ -6,7 +6,7 @@ import { leanCore } from '../core/prelude.mjs';
 import { app, constant, instantiate, lam, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
-import { VERSION } from './model.mjs';
+import { VERSION, repair } from './model.mjs';
 
 const piArity = (type) => {
   let n = 0;
@@ -98,7 +98,7 @@ export class Chapter {
   // (the player's saved one, or the bare statement, or the reference solution).
   workspace(i, { saved, solution = false } = {}) {
     const earlier = this.dependencies(i).map((j) => ({ ...this.floor(j, { solution: true }), hidden: true }));
-    const own = saved ?? this.floor(i, { solution });
+    const own = saved ? (repair(saved), saved) : this.floor(i, { solution });
     const { noInfer } = this.chapter.levels[i];
     if (noInfer) own.noInfer = noInfer;
     else delete own.noInfer;
