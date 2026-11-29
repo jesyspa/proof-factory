@@ -133,12 +133,22 @@
       "statement": "(m n : Nat) : add m n = add n m",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg (fun x => Nat.succ x) (add_comm m k)) (Eq.symm (succ_add k m))",
-      "outro": "`Eq.symm` flips an equation. `Eq.trans` joins `a = b` and `b = c` into `a = c`. Here the shared middle is `Nat.succ (add k m)`, where `k` is the smaller number from the arm. Next, comparing two definitions."
+      "outro": "`Eq.symm` flips an equation. `Eq.trans` joins `a = b` and `b = c` into `a = c`. Here the shared middle is `Nat.succ (add k m)`, where `k` is the smaller number from the arm. Next, practise just the two equation blocks on their own."
+    },
+    {
+      "id": "chain_equations",
+      "title": "Meet in the middle",
+      "intro": "Both equations point to `b`, but the goal needs a chain from `a` through `b` to `c`. Use `Eq.symm` on the equation pointing from `c` to `b`, then join the two steps with `Eq.trans`.",
+      "kind": "theorem",
+      "statement": "(a b c : Nat) (hab : a = b) (hcb : c = b) : a = c",
+      "allows": { "constants": ["Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.trans hab (Eq.symm hcb)",
+      "outro": "The first proof ends where the second begins: `Eq.trans hab (Eq.symm hcb)`. Next, use that pattern again inside an induction proof."
     },
     {
       "id": "double_eq_add",
       "title": "Two definitions agree",
-      "intro": "Match on `n` (level 1); in the zero arm both sides are zero, and in the successor arm `double` adds two successors to `double k`. Use `congrArg` twice on Self to reach two successors on `add k k`, then `succ_add` backwards under one successor to reach the right-hand side. Join the steps with `Eq.trans`; one `Nat.succ` blueprint can feed several sockets.",
+      "intro": "Match on `n` (level 1); in the zero arm both sides are zero. In the successor arm, use `Eq.trans` to join Self lifted by one `Nat.succ` with `succ_add` turned backwards by `Eq.symm`. Use `congrArg` to lift that whole chain by one more successor; both lifts can share a `Nat.succ` blueprint.",
       "kind": "theorem",
       "statement": "(n : Nat) : double n = add n n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "double", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
