@@ -222,6 +222,7 @@ function json(res, status, body) {
 
 export function createPlaytestServer({
   dataDir = defaultDataDir, origin, maxStorage = 1024 * MiB, trustProxy = false, limits = defaultLimits, now = Date.now,
+  maxActiveSubmissions = 8,
 } = {}) {
   if (origin !== undefined) {
     const url = new URL(origin);
@@ -251,6 +252,9 @@ export function createPlaytestServer({
     }
     if (!totalBytes.has('all', bytes)) throw new RequestError(503, 'Submissions are paused; try again later');
   }
+  // Keep a slot from before the body read until the disk write settles. This
+  // bounds both the upload payloads being processed and the write queue.
+  let activeSubmissions = 0;
   // Serialize appends and retention so neither can overwrite the other's changes.
   let pending = Promise.resolve();
   function retain() {
@@ -312,16 +316,25 @@ export function createPlaytestServer({
         }
         const client = clientOf(req);
         admit(client, Number(req.headers['content-length']) || 0);
-        const body = await readBody(req);
-        admit(client, body.size);
-        clientEvents.take(client, 1);
-        clientBytes.take(client, body.size);
-        totalBytes.take('all', body.size);
-        const event = eventFrom(body.value);
-        const saved = pending.then(() => append(event));
-        pending = saved.catch(() => {});
-        await saved;
-        return json(res, 200, { ok: true });
+        if (activeSubmissions >= maxActiveSubmissions) {
+          res.setHeader('Retry-After', '1');
+          throw new RequestError(503, 'Server is busy; try again later');
+        }
+        activeSubmissions++;
+        try {
+          const body = await readBody(req);
+          admit(client, body.size);
+          clientEvents.take(client, 1);
+          clientBytes.take(client, body.size);
+          totalBytes.take('all', body.size);
+          const event = eventFrom(body.value);
+          const saved = pending.then(() => append(event));
+          pending = saved.catch(() => {});
+          await saved;
+          return json(res, 200, { ok: true });
+        } finally {
+          activeSubmissions--;
+        }
       }
       if (method !== 'GET' && method !== 'HEAD') throw new RequestError(405, 'Method not allowed');
       if (path === '/' || path === '/editor') {
