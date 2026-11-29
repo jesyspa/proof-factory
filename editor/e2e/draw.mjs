@@ -3,50 +3,19 @@
 //
 //   node editor/e2e/draw.mjs [output-dir]
 //
-// Uses Playwright from the project or the global npm root, and the system
-// Chromium (override with CHROMIUM). The output directory receives
+// Uses the browser setup in browser.mjs. The output directory receives
 // screenshots and the drawn workspace as JSON.
-import { execSync, spawnSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { openEditor } from './browser.mjs';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 
-async function playwright() {
-  try {
-    return await import('playwright');
-  } catch {
-    const global = execSync('npm root -g', { encoding: 'utf8' }).trim();
-    return createRequire(join(global, '/'))('playwright');
-  }
-}
-
-function serve() {
-  const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
-  const server = createServer((req, res) => {
-    const path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
-    const file = path.endsWith('/') ? join(path, 'index.html') : path;
-    if (!file.startsWith(root) || !existsSync(file)) { res.writeHead(404).end(); return; }
-    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
-    createReadStream(file).pipe(res);
-  });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
-}
-
-const server = await serve();
-const { chromium } = await playwright();
-const executablePath = process.env.CHROMIUM ?? ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
-const browser = await chromium.launch({ executablePath });
-const page = await browser.newPage({ viewport: { width: 1900, height: 1600 } });
-const errors = [];
-page.on('pageerror', (e) => errors.push(e.message));
-page.on('dialog', (d) => d.accept());
-await page.goto(`http://127.0.0.1:${server.address().port}/editor/`);
+const { page, errors, close } = await openEditor();
+// An empty workspace opens the campaign menu; this script uses the free editor.
+await page.click('#menu-close');
 
 const state = (f, arg) => page.evaluate(f, arg);
 const selected = () => state(() => window.provingWithPipes.selection);
@@ -385,8 +354,7 @@ const problems = await page.textContent('#problems');
 const lean = await page.textContent('#lean');
 const workspace = await state(() => window.provingWithPipes.workspace);
 if (out) writeFileSync(join(out, 'workspace.json'), `${JSON.stringify(workspace, null, 1)}\n`);
-await browser.close();
-server.close();
+await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
 if (!/^def add /.test(lean) || !/theorem addZero /.test(lean)) throw new Error(`Missing Lean output. Problems: ${problems}\n${lean}`);
