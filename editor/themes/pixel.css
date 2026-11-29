@@ -68,7 +68,8 @@ svg .resize { fill:transparent; cursor:nwse-resize }
 svg .grip { fill:#7d86aa }
 
 /* Blocks: constants are riveted machines, constructors stepped capsules,
-   Build a hazard-striped frame, Self a banded purple drum. */
+   Build a hazard-striped frame with a slot on its left,
+   Self a miniature floor in a purple frame. */
 svg .body { fill:#4b526e; cursor:move }
 svg .body.light { fill:#7d86aa }
 svg .body.dark { fill:#171a26 }
@@ -81,12 +82,9 @@ svg .body.buildinner { fill:#4b526e }
 svg .body.self { fill:#56306a }
 svg .body.self.light { fill:#a56cc4 }
 svg .body.self.dark { fill:#1f1027 }
-svg .selfband { fill:#a56cc4 }
 svg .rivet { fill:#b9c1e0 }
 svg .icon { fill:#b9c1e0; pointer-events:none }
 svg .icon.ctor { fill:#a5e8cf }
-svg .icon.build { fill:#e8a33c }
-svg .icon.self { fill:#e0b8f0 }
 svg .bpcase { fill:#2c2045; cursor:move }
 svg .bpinner { fill:#1a1430 }
 svg .lid { fill:#a07cf0 }
@@ -104,7 +102,6 @@ svg .portedge.capped { stroke:#a07cf0 }
 svg .automark { fill:var(--note) }
 svg .autoink { fill:#2a1600 }
 svg .auto { pointer-events:none }
-svg .autonum { fill:var(--note) }
 svg .dock { fill:#0f111a; cursor:move }
 svg .dockedge { fill:none; stroke:#4d5470; stroke-width:2; pointer-events:none }
 svg .dockedge.selection { stroke:var(--note) }
@@ -125,6 +122,8 @@ svg .gatetag { fill:#2c2045 }
 svg .gateedge { fill:none; stroke:#a07cf0; stroke-width:2 }
 svg .gatetext { fill:#e2d6ff }
 svg .gatemark { fill:#e8a33c }
+svg .gatetag.hopper { fill:#3a3122 }
+svg .gateedge.hopper { stroke:#e8a33c }
 
 /* Wires: belts with slats carry data, banded pipes proofs, dashes types. */
 svg .belt { color:var(--belt) }
@@ -161,7 +160,7 @@ svg .drag { stroke:var(--note); stroke-width:2; stroke-dasharray:4 4; fill:none;
 svg .ghost { opacity:.25 }
 svg .ghost * { pointer-events:none }
 svg .ghost.reach .port { pointer-events:auto }
-svg .ghost .porttext, svg .ghost .zonetitle, svg .ghost .gate, svg .ghost .autocount, svg .ghost .blocklabel, svg .ghost .shadow { display:none }
+svg .ghost .porttext, svg .ghost .zonetitle, svg .ghost .gate, svg .ghost .blocklabel, svg .ghost .shadow { display:none }
 svg .dim { opacity:.32 }
-svg .dim .porttext, svg .dim .zonetitle, svg .dim .gate, svg .dim .echo, svg .dim .riser, svg .dim .auto, svg .dim .autocount, svg .dim .shadow { display:none }
+svg .dim .porttext, svg .dim .zonetitle, svg .dim .gate, svg .dim .echo, svg .dim .riser, svg .dim .auto, svg .dim .shadow { display:none }
 svg .dim .wire.marks { display:none; animation:none }

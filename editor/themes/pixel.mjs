@@ -18,7 +18,7 @@ export const metrics = {
   // All text is one size, so the size argument is ignored.
   textW: (s) => textWidth(s) * U,
   port: { h: 20, pad: 12, min: 20, nub: 12, gap: 10 },
-  block: { h: 44, openH: 84, minW: 80, labelSize: 14, slotRow: 28, laneTop: 50, lane: 6 },
+  block: { slot: 24, h: 44, openH: 84, minW: 80, labelSize: 14, slotRow: 28, laneTop: 50, lane: 6 },
   zone: { header: 48, bottom: 32, result: 16, pad: 16, titleSize: 14 },
   outer: { side: 14, top: 32, bottom: 32 },
   bpBlock: { side: 8, top: 14, bottom: 16 },
@@ -64,8 +64,6 @@ function frame(r, c, a = {}) {
 const SPRITES = {
   gear: ['...#...', '.#####.', '.##.##.', '###.###', '.##.##.', '.#####.', '...#...'],
   stamp: ['.#####.', '.#####.', '...#...', '...#...', '#######', '#.....#', '#######'],
-  loop: ['.####..', '#....#.', '#...###', '#....#.', '#......', '#....#.', '.####..'],
-  hook: ['#######', '...#...', '...#...', '..###..', '.#...#.', '.#...#.', '..###..'],
   type: ['#######', '#.....#', '#.###.#', '#..#..#', '#..#..#', '#.....#', '#######'],
   auto: ['..ooooo..', '.ooooooo.', 'oo#o#o#oo', 'ooo###ooo', 'oo#####oo', 'ooo###ooo', 'oo#o#o#oo', '.ooooooo.', '..ooooo..'],
   chevron: ['#.....#', '.#...#.', '..#.#..', '...#...'],
@@ -74,7 +72,7 @@ const SPRITES = {
 };
 const sprite = (name, x, y, c, ch = '#', scale = U) =>
   `<path class="${c}" transform="translate(${snap(x)} ${snap(y)})" d="${spritePath(SPRITES[name], scale, ch)}"/>`;
-const ICON = { const: 'gear', type: 'type', ctor: 'stamp', build: 'hook', self: 'loop' };
+const ICON = { const: 'gear', type: 'type', ctor: 'stamp' };
 
 function autoMark(x, y, scale) {
   const h = (SPRITES.auto.length * scale) / 2;
@@ -85,7 +83,8 @@ function autoMark(x, y, scale) {
 function port(it, dataKey) {
   const { x, y, w, label, kind, flags = {} } = it;
   const h = metrics.port.h;
-  const r = box({ x: x - w / 2, y: y - h / 2, w, h });
+  // Build's function slot is cut into the block's left side.
+  const r = box(it.edge === 'left' ? { x: x - h / 2, y: y - w / 2, w: h, h: w } : { x: x - w / 2, y: y - h / 2, w, h });
   const c = cls('port', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
   let s = rect(r, { class: c, [dataKey]: it.key, 'data-forced': flags.forced && '1' }).replace('/>', `>${title(it.title ?? label)}</rect>`);
   s += frame(r, cls('portedge', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced'));
@@ -171,7 +170,6 @@ const drawers = {
     } else {
       s += ptext(r.x + 5 * U, r.y + 3 * U, t, { cls: cls('zonetitle', role) });
     }
-    if (role === 'match' && bottom) s += ptext(r.x + 5 * U, r.y + r.h - bottom / 2 - TH / 2, 'COLLECT', { cls: 'zonetitle matchtitle' });
     for (const [x0, x1] of it.gaps ?? []) s += R({ x: x0, y: outer.y, w: x1 - x0, h: metrics.outer.top }, 'wallgap deco');
     if (it.resizable) {
       s += rect({ x: r.x + r.w - 12, y: r.y + r.h - 12, w: 12, h: 12 }, { class: 'resize', 'data-resize': it.id });
@@ -202,8 +200,11 @@ const drawers = {
       s += rect(r, { class: 'body build', ...hit });
       s += R({ x: r.x + 3 * U, y: r.y + 3 * U, w: r.w - 6 * U, h: r.h - 6 * U }, 'body buildinner deco');
     } else if (role === 'self') {
+      // A miniature of the floor it belongs to: tiled ground, bevelled bands.
       s += bevel(r, 'body self', hit);
-      s += R({ x: r.x + U, y: r.y + U, w: r.w - 2 * U, h: 3 * U }, 'selfband deco') + R({ x: r.x + U, y: r.y + r.h - 4 * U, w: r.w - 2 * U, h: 3 * U }, 'selfband deco');
+      const m = box({ x: r.x + 3 * U, y: r.y + 3 * U, w: r.w - 6 * U, h: r.h - 6 * U });
+      s += R(m, 'ground deco') + R({ ...m, w: U, x: m.x }, 'wall deco') + R({ ...m, w: U, x: m.x + m.w - U }, 'wall deco');
+      s += bevel({ ...m, h: 5 * U }, 'band deco') + bevel({ ...m, y: m.y + m.h - 4 * U, h: 4 * U }, 'band deco');
     } else {
       s += bevel(r, cls('body', role), hit);
       for (const [dx, dy] of [[2, 2], [-3, 2], [2, -3], [-3, -3]]) {
@@ -215,16 +216,10 @@ const drawers = {
     const cx = it.labelX ?? r.x + r.w / 2, cy = (it.labelY ?? r.y + r.h / 2 + 5) - 5;
     const lw = metrics.textW(it.label), iw = 7 * U, gap = 3 * U;
     const x0 = cx - (lw + iw + gap) / 2;
-    if (ICON[role]) s += sprite(ICON[role], x0, cy - 7, cls('icon', role));
+    if (ICON[role] && it.label) s += sprite(ICON[role], x0, cy - 7, cls('icon', role));
     s += ptext(x0 + iw + gap, cy - 7, it.label, { cls: cls('blocklabel', role) });
-    if (it.auto) s += drawers.badge({ id: it.id, ...it.auto });
     return `<g${attr({ class: it.selected && 'selected', 'data-node': it.id })}>${s}</g>`;
   },
-  // The automation marker with the count of a block's filled-in inputs. The
-  // count is also kept as text for the end-to-end script.
-  badge: (it) => `<g data-auto="${esc(it.id)}">${autoMark(it.x + 5, it.y, U)}` +
-    `<g class="autocount">${ptext(it.x + 16, it.y - TH / 2, it.count, { cls: 'autonum' })}<desc>${esc(it.count)}</desc></g>` +
-    `${title(`${it.count} input${it.count > 1 ? 's' : ''} filled in automatically`)}</g>`,
   dock(it) {
     const r = box(it.rect), sl = box(it.slot);
     let s = rect(r, { class: cls('dock', it.selected && 'selected'), 'data-dock': it.key });
@@ -245,13 +240,15 @@ const drawers = {
   riser: (it) => `<path class="riser" d="${line([it.from, it.to])}"/>`,
   gate(it) {
     if (it.role === 'capture') return R({ x: it.x - 3 * U, y: it.y - 4 * U, w: 6 * U, h: 8 * U }, 'gate capture', { 'data-gate': 'capture' });
-    const label = it.label ?? 'λ';
-    if (label === 'dispatch' || label === 'collect') {
-      return `<g data-gate="${esc(it.role)}" class="gate">${sprite(label === 'dispatch' ? 'chevron' : 'funnel', it.x - 7, it.y - 4, 'gatemark')}</g>`;
+    // A Match's band takes or gives its value through a hopper.
+    if (it.role === 'dispatch' || it.role === 'collect') {
+      const r = box({ x: it.x - 5 * U, y: it.y - 4 * U, w: 10 * U, h: 8 * U });
+      return `<g class="gate">${R(r, 'gatetag hopper', { 'data-gate': it.role })}${frame(r, 'gateedge hopper')}` +
+        `${sprite(it.role === 'dispatch' ? 'chevron' : 'funnel', it.x - 7, it.y - 4, 'gatemark')}</g>`;
     }
-    const w = Math.max(9 * U, textWidth(label) * U + 6 * U);
-    const r = box({ x: it.x - w / 2, y: it.y - 5 * U, w, h: 10 * U });
-    return `<g data-gate="${esc(it.role)}" class="gate">${R(r, 'gatetag')}${frame(r, 'gateedge')}${ctext(it.x, r.y + r.h / 2, label, { cls: 'gatetext' })}</g>`;
+    // The port in a blueprint's wall where its value leaves.
+    const r = box({ x: it.x - 7 * U, y: it.y - 5 * U, w: 14 * U, h: 10 * U });
+    return `<g class="gate">${R(r, 'gatetag', { 'data-gate': it.role })}${frame(r, 'gateedge')}</g>`;
   },
   drop: (it) => `<g class="${it.kind}"><path class="drop" d="M${snap(it.x)} ${snap(it.y - 26)}V${snap(it.y - 9)}"/>` +
     `${R({ x: it.x - 2 * U, y: it.y - 30, w: 4 * U, h: 4 * U }, 'dropcap')}${title(it.title)}</g>`,

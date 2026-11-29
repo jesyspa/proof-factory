@@ -159,9 +159,11 @@ async function deleteWireInto(node, port) {
   }
 }
 
+// The checker fills in count inputs of the block; zoomed out, they stay hidden.
 async function expectAutomation(id, count) {
-  const shown = await page.locator(`[data-auto="${id}"] .autocount`).textContent({ timeout: 1000 }).catch(() => null);
-  if (shown !== (count ? String(count) : null)) throw new Error(`Block ${id} shows ${shown} automatic inputs, expected ${count}`);
+  const filled = (await analysis()).automation[id] ?? 0;
+  if (filled !== count) throw new Error(`Block ${id} has ${filled} automatic inputs, expected ${count}`);
+  if (await page.locator(`[data-node="${id}"] .auto`).count()) throw new Error(`Block ${id} shows a mark for its automatic inputs`);
 }
 
 async function expectLevels(id, expected) {
