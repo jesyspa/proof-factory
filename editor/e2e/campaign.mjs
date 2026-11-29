@@ -316,6 +316,11 @@ if (out) await page.screenshot({ path: join(out, 'induction-level-1.png') });
 await startFromMenu(1, 18, 'Final inspection');
 const iff = await place('const:Iff.intro', 380, 540);
 await wire(`${iff}|out`, await result());
+await page.click('#zoom-out');
+const iffLabels = await page.locator(`.lv0 [data-in^="${iff}|arg:"] + .porttext`).allTextContents();
+assert.deepEqual(iffLabels, ['p ∧ q → q ∧ p', 'q ∧ p → p ∧ q']);
+if (out) await page.screenshot({ path: join(out, 'iff-sockets.png') });
+await page.click('#zoom-in');
 const zones = [await place('lambda', 60, 195), await place('lambda', 430, 195)];
 for (const [i, z] of zones.entries()) {
   const d = await addInput(z);
@@ -330,6 +335,14 @@ for (const [i, z] of zones.entries()) {
   if ((await node(pair)).zone !== z) throw new Error('And.intro did not land in the implication');
   await wire(`${ar}|out`, `${pair}|arg:2`);
   await wire(`${al}|out`, `${pair}|arg:3`);
+  await page.locator(`.lv0 [data-move="${z}"].band`).first().click({ position: { x: 20, y: 8 } });
+  const before = await node(z);
+  await page.click('#fit-zone');
+  const fitted = await node(z);
+  assert.ok(fitted.w > before.w && fitted.h > before.h);
+  assert.deepEqual([fitted.x, fitted.y], [before.x, before.y]);
+  await page.click('#fit-zone');
+  assert.deepEqual(await node(z), fitted);
   if (i === 1 && out) await page.screenshot({ path: join(out, 'final-inspection-floor.png') });
   await wire(`${pair}|out`, `${z}|result`);
 }
@@ -344,12 +357,63 @@ await page.click('#dialog-buttons button:has-text("Levels")');
 await page.emulateMedia({ colorScheme: 'dark' });
 await startFromMenu(3, 3, 'Looking inside');
 const unwired = await place('match', 300, 290);
+assert.equal(await page.locator('.lv0 .link').count(), 0, 'A new Match draws a stray hidden-level link');
+if (out) await page.screenshot({ path: join(out, 'unwired-match.png') });
 await wire(`${unwired}|out`, await result());
 const scrutineeProblems = page.locator('#problems li', { hasText: "Match's top socket" });
 assert.equal(await scrutineeProblems.count(), 1, await page.textContent('#problems'));
-if (out) await page.screenshot({ path: join(out, 'unwired-match.png') });
 await place('match', 600, 290);
 assert.equal(await scrutineeProblems.count(), 2, await page.textContent('#problems'));
+
+// Either way: a captured function enters below the arm's own field outlet.
+await startFromMenu(1, 6, 'Either way');
+const cases = await place('match', 220, 240);
+await wire(`${cases}|out`, await result());
+await wire(await dock('h'), `${cases}|scrutinee`);
+for (const [ctor, name] of [['Or.inl', 'hpr'], ['Or.inr', 'hqr']]) {
+  const arm = (await floor()).nodes.find((a) => a.match === cases && a.ctor === ctor);
+  const input = `${arm.id}|dock:${arm.docks[0].id}`;
+  const machine = await build(name, ...await inside(arm.id, 0.51, 0.62));
+  await wire(input, `${machine}|arg:0`);
+  await wire(`${machine}|out`, `${arm.id}|result`);
+  const title = await page.locator(`.lv0 [data-node="${arm.id}"] .zonetitle`).boundingBox();
+  const dockBox = await page.locator(`.lv0 [data-dock="${arm.id}|${arm.docks[0].id}"]`).boundingBox();
+  assert.ok(title.y + title.height <= dockBox.y, `${ctor} title overlaps its first field`);
+  if (ctor === 'Or.inr') {
+    const [_, outletY] = await center(`.lv0 [data-out="${input}"]`);
+    const gates = await page.locator('.lv0 [data-gate="capture"]').all();
+    const frame = await page.locator(`.lv0 [data-node="${arm.id}"] .zone`).boundingBox();
+    const centers = await Promise.all(gates.map(async (g) => {
+      const b = await g.boundingBox();
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    }));
+    const capture = centers.find(([x, y]) => (Math.abs(x - frame.x) < 2 || Math.abs(x - frame.x - frame.width) < 2)
+      && y > frame.y && y < frame.y + frame.height);
+    assert.ok(capture && capture[1] > outletY + 12, 'The capture lines up with the field outlet');
+  }
+}
+await expectDialog('Solved: Either way');
+await page.click('#dialog-buttons button:has-text("Stay here")');
+if (out) await page.screenshot({ path: join(out, 'either-way.png') });
+const [leftArm, rightArm] = (await floor()).nodes.filter((a) => a.match === cases);
+await page.locator(`.lv0 [data-move="${leftArm.id}"].band`).first().click({ position: { x: 20, y: 8 } });
+await page.click('#fit-zone');
+const grown = await node(leftArm.id);
+assert.ok(grown.w > leftArm.w && grown.h > leftArm.h);
+assert.ok((await node(rightArm.id)).x >= grown.x + grown.w, 'Fit overlaps the adjacent arm');
+if (out) await page.screenshot({ path: join(out, 'either-way-fit.png') });
+
+await startFromMenu(1, 11, 'Contradiction');
+const empty = await place('match', 180, 425);
+const falseProof = await build('hnp', 370, 245);
+await wire(await dock('hp'), `${falseProof}|arg:0`);
+await wire(`${empty}|out`, await result());
+await wire(`${falseProof}|out`, `${empty}|scrutinee`);
+await expectDialog('Solved: Contradiction');
+const nomatch = /nomatch hnp hp/;
+assert.match(await page.textContent('#dialog-text'), nomatch);
+assert.match(await page.textContent('#lean'), nomatch);
+if (out) await page.screenshot({ path: join(out, 'contradiction.png') });
 
 // Resume the solved floor to compare the statement and To Lean side by side.
 const predicate = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/predicate.json', import.meta.url), 'utf8')));
@@ -372,4 +436,4 @@ if (out) await page.screenshot({ path: join(out, 'negated-exists.png') });
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved eleven levels including Final inspection; checked ${levels.length} floor layouts and Induction’s raised input at 1440×900.`);
+console.log(`Solved thirteen levels including Final inspection; checked ${levels.length} floor layouts and Induction’s raised input at 1440×900.`);

@@ -120,8 +120,8 @@
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "nomatch (hnp hp)",
-      "outro": "In Lean, `hnp hp` reaches `False` and `nomatch (hnp hp)` turns that contradiction into any goal."
+      "solution": "nomatch hnp hp",
+      "outro": "In Lean, `hnp hp` reaches `False` and `nomatch hnp hp` turns that contradiction into any goal."
     },
     {
       "id": "modus_tollens",

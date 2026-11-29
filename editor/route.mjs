@@ -304,7 +304,8 @@ function routeLevel(nets, level, scene, nodes, o) {
         // Crossing a wall: only horizontally and inwards, between a zone and
         // its parent, so a value reaches each zone from its own scope and
         // never passes through one arm to reach another.
-        if (ownerOf[k] !== ownerOf[m] && !rk && !rm && (dm !== H || depthOf[m] <= depthOf[k])) continue;
+        const entering = ownerOf[k] !== ownerOf[m] && !rk && !rm;
+        if (entering && (dm !== H || depthOf[m] <= depthOf[k])) continue;
         const turn = dm !== d;
         if (turn && !canTurn) continue;
         const um = dm === H ? useH : useV;
@@ -316,6 +317,10 @@ function routeLevel(nets, level, scene, nodes, o) {
         // wire drops straight from its outlet and turns near where it ends.
         if (dm === H) cost += o.sideways * Math.abs(Y[m] - gy) / P;
         if (soft[m] && !rm) cost += o.band * len;
+        // Leave clear space under the field outlets so a capture coming in
+        // from the side doesn't look like part of a field's wire.
+        const wall = owner[m];
+        if (entering && wall?.n.kind === 'arm' && wall.n.docks.length && Y[m] < wall.inner.y + wall.header + 3 * P) cost += 4 * o.band;
         if (close[m] && !rm) cost += o.hug * len;
         if (di < 0 || dj < 0) cost += o.back * len;
         const other = (dm === H ? useV : useH)[m];

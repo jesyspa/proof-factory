@@ -92,8 +92,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const title = fault ?? rec.error ?? (rec.capped ? `Abstracted by the blueprint: ${rec.label}. Click to wire it instead` :
       rec.forced ? `Filled in automatically: ${rec.label} : ${rec.type}` : rec.missing ? `Unwired: ${rec.label}` : rec.label);
     riser({ x, y }, host, level, opts.origin);
-    // A type always enters from the level above, so only inputs are marked.
-    if (!/^(type:|resultType$)/.test(port)) uplink({ x, y: y - h / 2 }, host, level, kind);
+    // A type always enters from above. A Match's motive normally fills itself;
+    // show a hidden-level link there only when the player actually wires it.
+    if (!/^(type:|resultType$)/.test(port) && (port !== 'motive' || wire)) uplink({ x, y: y - h / 2 }, host, level, kind);
     if (selection?.node === nodeId && selection.socket === port) emit(LAYER.mark, level, { type: 'highlight', x, y, w: Math.max(opts.w ?? portW(label), 18), h });
     emit(LAYER.port, level, {
       type: 'socket', key, x, y, w: opts.w ?? portW(label), label, kind, title, reach: true, edge: opts.edge,
@@ -152,7 +153,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     if (!view.reserved?.has(id)) return { widths, outW };
     const shape = ports.join('|');
     const before = view.reserved.get(id);
-    if (before?.metrics === M && before.shape === shape) return before;
+    if (before?.metrics === M && before.shape === shape) {
+      // Inference can replace a short placeholder with a longer socket label.
+      return { widths: widths.map((w, i) => Math.max(w, before.widths[i])), outW: Math.max(outW, before.outW) };
+    }
     const size = { metrics: M, shape, widths, outW };
     view.reserved.set(id, size);
     return size;
@@ -286,9 +290,12 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     return { width, labels, stagesAt: (level) => staggered(level, width) };
   }
 
-  // Zones and Matches grow to hold their contents, innermost first. Only the
-  // right and bottom edges move; the player places the top-left corner.
+  // Measure containment and the explicit Fit action innermost first, without
+  // changing the stored sizes. The top-left corner stays where it was placed.
   const fitted = new Map();
+  const fitSizes = new Map();
+  const armTitleH = (n) => n.kind === 'arm' && n.docks.length ? 20 : 0;
+  const headerOf = (n) => M.zone.header + armTitleH(n);
   const walled = (n) => (n.kind === 'lambda' && n.blueprint) || n.kind === 'pi';
   const outerOf = (r) => ({ x: r.x - M.outer.side, y: r.y - M.outer.top, w: r.w + 2 * M.outer.side, h: r.h + M.outer.top + M.outer.bottom });
   const rectOf = (n) => ({ x: n.x, y: n.y, ...(fitted.get(n.id) ?? { w: n.w, h: n.h }) });
@@ -313,6 +320,14 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       h = Math.max(h, b.y + b.h + M.port.h + M.zone.pad + bottom - z.y);
     }
     return { w, h };
+  }
+  function workSize(z) {
+    const { w, h } = fitContents(z, SIZES[z.kind]);
+    let width = w;
+    for (const { d, w: dockW } of dockLayout(z, levelOf(z.id))) {
+      width = Math.max(width, lane(z.x + d.x) - z.x + dockW / 2 + M.zone.pad);
+    }
+    return { w: Math.max(z.w, width + 3 * pitch), h: Math.max(z.h, h + 4 * pitch) };
   }
 
   // A block placed where it overlaps its zone's header or a neighbour in the
@@ -344,7 +359,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const done = [...zones.filter((zn) => zn.lo <= lv && lv <= zn.hi && !inside({ x: b0.x + b0.w / 2, y: b0.y + Math.min(b0.h / 2, 20) }, zn.box)).map((zn) => zn.box),
         ...placedBoxes.filter((pb) => pb.level === lv).map((pb) => pb.box)];
       if (z) {
-        const top = z.y + M.zone.header + pitch;
+        const top = z.y + headerOf(z) + pitch;
         if (boxAt().y < top) y += top - boxAt().y;
       }
       for (let guard = 0; guard < 50; guard++) {
@@ -462,6 +477,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     for (const z of containers) {
       spread(z.id);
       fitted.set(z.id, fitContents(z, z === fixedFloor ? { w: playWidth, h: SIZES.floor.h } : z));
+      if (!z.locked) fitSizes.set(z.id, workSize(z));
     }
     spread(null);
   }
@@ -539,10 +555,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     // Names from Lean only: λ, blueprint and Π zones are told apart by their walls.
     const title = { floor: floor.name, arm: n.ctor }[n.kind] ?? '';
     const gaps = [];
-    const H = M.zone.header;
+    const H = headerOf(n);
     for (const { d, out, level: dl, nw, tw, w, x = d.x } of docks) {
       const cx = lane(r.x + x);
-      const cy = r.y + H / 2 + 6;
+      const cy = r.y + armTitleH(n) + M.zone.header / 2 + 6;
       const typeLabel = out.label || '?';
       const dr = { x: cx - w / 2, y: cy - M.dock.h / 2, w, h: M.dock.h };
       const slot = { x: dr.x + nw + 14, y: cy - M.port.h / 2, w: tw, h: M.port.h };
@@ -620,7 +636,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function arm(a, m, flow) {
     const level = levelOf(m.id);
     const { r } = zone(a);
-    frames(a, level, { type: 'zone', id: a.id, role: 'arm', rect: r, header: M.zone.header, bottom: M.zone.bottom, title: a.ctor,
+    frames(a, level, { type: 'zone', id: a.id, role: 'arm', rect: r, header: headerOf(a), bottom: M.zone.bottom, title: a.ctor,
       selected: isSelected(a.id), movable: true, resizable: true });
     const ax = r.x + r.w / 2;
     const { dx, top, cx, bottom } = flow;
@@ -794,7 +810,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const fr = root ? rectOf(root) : { x: 0, y: 0, ...SIZES.floor };
   const x0 = Math.min(offset(0).x, offset(maxLevel).x), y0 = Math.min(offset(0).y, offset(maxLevel).y);
   const frame = { x: fr.x + x0 - EDGE, y: fr.y + y0 - EDGE, w: fr.w + spanX + 2 * EDGE, h: fr.h + spanY + 2 * EDGE };
-  return { items, ports, boxes, routes, shifts, sizes: fitted, offset, maxLevel, frame };
+  return { items, ports, boxes, routes, shifts, sizes: fitted, fitSizes, offset, maxLevel, frame };
 }
 
 function shift(item, o) {

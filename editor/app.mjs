@@ -247,6 +247,30 @@ function deleteSelection() {
   changed();
 }
 
+const selectedFitSize = () => !selection?.socket && scene?.fitSizes.get(selection?.node);
+
+function fitZone() {
+  const size = selectedFitSize();
+  if (!size) return;
+  const f = floor();
+  const n = nodeById(selection.node);
+  Object.assign(n, size);
+  if (n.kind === 'arm') {
+    // Keep the selected arm in place. Slide following arms only when the
+    // extra workspace would cover them.
+    let edge = n.x + n.w;
+    const siblings = f.nodes.filter((a) => a.kind === 'arm' && a.match === n.match && a.x > n.x)
+      .sort((a, b) => a.x - b.x);
+    for (const a of siblings) {
+      const dx = edge + model.SIZES.arm.gap - a.x;
+      if (dx <= 0) break;
+      model.moveBy(f, a.id, dx, 0);
+      edge = a.x + scene.sizes.get(a.id).w;
+    }
+  }
+  changed();
+}
+
 function addDock() {
   const zone = selection && nodeById(selection.node);
   if (!zone || !['floor', 'lambda', 'pi'].includes(zone.kind)) return hint('Select a floor, λ or Π zone first');
@@ -323,6 +347,7 @@ function setTheme(id, redraw = true) {
 
 function render({ fitWidth = false } = {}) {
   renderChrome();
+  $('fit-zone').disabled = true;
   const f = floor();
   if (!f) {
     svg.setAttribute('width', 800);
@@ -353,6 +378,7 @@ function render({ fitWidth = false } = {}) {
     svg.setAttribute('height', Math.floor(h * view.scale));
     svg.innerHTML = `<g id="root" transform="scale(${view.scale}) translate(${-x} ${-y})">${svgKit.drawScene(scene, theme)}<g id="overlay"></g></g>`;
   }
+  $('fit-zone').disabled = !selectedFitSize();
 }
 addEventListener('resize', () => { if (!drag) render(); });
 
@@ -369,6 +395,7 @@ function renderChrome() {
   $('blueprint').hidden = !!level && !allows().blueprint;
   $('build').hidden = !!level && !allows().build;
   $('add-dock').hidden = !!level && !allows().lambda;
+  $('fit-zone').hidden = !!level && !allows().lambda && !allows().match;
   $('name').closest('.field').hidden = !!level && !allows().lambda;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
@@ -728,6 +755,7 @@ $('open').onclick = () => {
   toggleOpen(node.id);
 };
 $('add-dock').onclick = addDock;
+$('fit-zone').onclick = fitZone;
 $('blueprint').onclick = blueprint;
 $('build').onclick = build;
 $('delete').onclick = deleteSelection;
