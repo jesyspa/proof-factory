@@ -76,7 +76,10 @@ export function drawScene(scene, theme) {
   const vivid = (it) => (it.vis === 'vivid' ? 1 : 0);
   const items = scene.items.map((it, i) => [it, i])
     .sort((a, b) => (a[0].layer - b[0].layer) || (vivid(a[0]) - vivid(b[0])) || (a[1] - b[1]));
-  let s = theme.background ? theme.background(scene) : '';
+  // The ground shows only on the floor: outside its frames there is no board.
+  const floors = scene.items.filter((it) => it.type === 'zone' && it.role === 'floor').map((it) => rect(it.rect)).join('');
+  let s = !theme.background ? '' : floors ? `<clipPath id="floor-area">${floors}</clipPath><g clip-path="url(#floor-area)">${theme.background(scene)}</g>`
+    : theme.background(scene);
   for (const [it] of items) {
     const c = cls(it.vis !== 'vivid' && it.vis, it.statement && 'statement', it.reach && 'reach', `lv${Math.min(it.level ?? 0, 3)}`);
     s += `<g class="${c}">${(theme.drawers[it.type] ?? shared[it.type])(it)}</g>`;

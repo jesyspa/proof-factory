@@ -16,6 +16,8 @@
 import { SIZES, abstracted, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
 import { routeNets } from './route.mjs';
 
+// The margin the board keeps around the floor's walls.
+const EDGE = 4;
 const LAYER = { floor: -1, zone: 0, route: 1, wire: 2, fault: 2.5, block: 3, port: 4, mark: 5 };
 
 export function buildScene(floor, analysis, view, selection, M, options = {}) {
@@ -496,6 +498,16 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       if (!kept) { restore(best); fit(); }
     }
   } else fit();
+  // The floor is the whole board: it fills the board's visible area
+  // (view.board, in scene units) and grows past it with its contents.
+  // Expanded, every level's frame is the floor's, each shifted, and
+  // together they fill the board.
+  const root = floor.nodes.find((n) => n.kind === 'floor');
+  const spanX = Math.abs(offset(maxLevel).x - offset(0).x), spanY = Math.abs(offset(maxLevel).y - offset(0).y);
+  if (root && view.board) {
+    const r = rectOf(root);
+    fitted.set(root.id, { w: Math.max(r.w, view.board.w - 2 * EDGE - spanX), h: Math.max(r.h, view.board.h - 2 * EDGE - spanY) });
+  }
 
   function frames(n, level, item, stagesAt) {
     const root = n.kind === 'floor';
@@ -777,14 +789,12 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     return routes;
   }
 
-  let maxX = 1000, maxY = 800;
-  for (const box of boxes.values()) {
-    maxX = Math.max(maxX, box.x + box.w + 200);
-    maxY = Math.max(maxY, box.y + box.h + 200);
-  }
-
-  const top = offset(0);
-  return { items, ports, boxes, routes, shifts, sizes: fitted, offset, maxLevel, size: { w: maxX + top.x + (view.expanded ? maxLevel * M.levels.dx : 0), h: maxY + top.y } };
+  // What the board shows: the floor's frames on every level, and a thin
+  // edge so its walls show whole.
+  const fr = root ? rectOf(root) : { x: 0, y: 0, ...SIZES.floor };
+  const x0 = Math.min(offset(0).x, offset(maxLevel).x), y0 = Math.min(offset(0).y, offset(maxLevel).y);
+  const frame = { x: fr.x + x0 - EDGE, y: fr.y + y0 - EDGE, w: fr.w + spanX + 2 * EDGE, h: fr.h + spanY + 2 * EDGE };
+  return { items, ports, boxes, routes, shifts, sizes: fitted, offset, maxLevel, frame };
 }
 
 function shift(item, o) {
