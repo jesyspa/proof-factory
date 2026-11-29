@@ -1,7 +1,7 @@
 {
   "id": "Predicate",
   "title": "Predicate logic",
-  "intro": "Statements now talk about values through predicates like `P`, where `P a` is a proposition about the value `a`. Values ride belts on level 1, above the proofs about them.",
+  "intro": "Now proofs can talk about values. `a : α` means `a` is a value of type `α`, and `P a` is a claim about that value. `P` is called a predicate because it gives you a claim for each value you put in.",
   "levels": [
     {
       "id": "specialize",
@@ -141,17 +141,17 @@
     {
       "id": "reflexive",
       "title": "Equality",
-      "intro": "Equality is a proposition too, and `Eq.refl` proves that any value equals itself.",
+      "intro": "An equation is a claim that two values are equal. `Eq.refl` proves a value equals itself; the factory can read that value from the equation it needs to prove.",
       "kind": "theorem",
       "statement": "(α : Type) (a : α) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.refl a",
-      "outro": "`Eq.refl` is the only constructor of equality; in Lean, `Eq.refl a` proves `a = a`."
+      "outro": "The factory found the value from the goal `a = a`. In Lean, the proof is `Eq.refl a`."
     },
     {
       "id": "symmetric",
       "title": "Turn around",
-      "intro": "`Eq.refl` is the only way to prove an equation, so a Match on `a = b` has one arm, and inside it `b` is `a`.",
+      "intro": "When you Match a proof of `a = b`, there is only one case: both sides are the same value. The arm is titled `Eq.refl`, and its output uses `a` in place of `b`.",
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -171,7 +171,7 @@
     {
       "id": "substitute",
       "title": "Substitution",
-      "intro": "That rewriting works on any output, not only on equations.",
+      "intro": "Matching an equation can also rewrite a claim about a value. If `a` and `b` are the same, a proof about `a` is also a proof about `b`.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -192,12 +192,12 @@
     {
       "id": "equation_chain",
       "title": "Tooling",
-      "intro": "`Eq.symm` flips an equation and `Eq.trans` chains two. They package what you did with Match in the last few floors.",
+      "intro": "Two machines now do the work of the equality Matches. `Eq.symm` flips an equation, and `Eq.trans` chains two equations when the right side of the first matches the left side of the second.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.trans hab (Eq.symm hcb)",
-      "outro": "So far, values came only as inputs of an unknown type `α`. In the next chapter, you build concrete numbers from constructors, define functions on them, and prove equations about those functions."
+      "outro": "`Eq.trans hab (Eq.symm hcb)` chains `a = b` with `b = c`. The proofs in this chapter work for values of any type. Next you'll build specific numbers, write functions on them, and prove equations about those functions."
     }
   ]
 }
