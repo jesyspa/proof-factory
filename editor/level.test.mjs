@@ -74,8 +74,8 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   const [general, genRoot] = analyze(predicate, 'generalize', true);
   assert.equal(general.sockets[genRoot].result.label, '∀ x, Q x');
   assert.match(general.lean, /: ∀ x, Q x :=\s*fun/);
-  const [{ lean }] = analyze(predicate, 'exists_weaken', true);
-  assert.match(lean, /\(hw : P w ∧ Q w\) => Exists\.intro w/);
+  const [{ lean }] = analyze(predicate, 'match_exists', true);
+  assert.match(lean, /match h with\n  \| Exists\.intro w k => Exists\.intro w \(And\.left k\)/);
   const [option, optionRoot] = analyze(data, 'safe_pred_three');
   const { result, resultType } = option.sockets[optionRoot];
   assert.equal(result.label, 'safe_pred 3 = Option.some 2');
@@ -227,7 +227,7 @@ test('a saved partial Build can feed its residual function into another Build', 
 
 test('Blueprint on a block abstracts only the inputs the player supplies', () => {
   const chapter = predicate;
-  const workspace = chapter.workspace(chapter.index.get('exists_weaken'));
+  const workspace = chapter.workspace(chapter.index.get('match_exists'));
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
   const intro = model.placeNode(floor, { kind: 'const', name: 'Exists.intro' }, root.x + 100, root.y + 200);
