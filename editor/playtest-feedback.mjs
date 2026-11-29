@@ -116,7 +116,7 @@ export function installFeedback({ snapshot, send }) {
   open.id = 'feedback-open';
   open.textContent = 'Send feedback';
   open.setAttribute('aria-haspopup', 'dialog');
-  document.querySelector('header.bar').append(open);
+  document.body.append(open);
 
   const sent = document.createElement('span');
   sent.className = 'feedback-announcement';

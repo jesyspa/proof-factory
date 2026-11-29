@@ -52,6 +52,9 @@ try {
   await page.waitForTimeout(200);
   assert.deepEqual(await page.evaluate(() => performance.getEntriesByType('resource')
     .map((entry) => new URL(entry.name).pathname).filter((path) => path === '/__playtest')), []);
+  const noticeBox = await page.locator('#privacy-notice').boundingBox();
+  const menuBox = await page.locator('#menu .dialog').boundingBox();
+  assert.ok(noticeBox.y + noticeBox.height <= menuBox.y, 'Notice must not cover the menu');
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/first.png` });
   await page.locator('#privacy-details').click();
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/details.png` });
@@ -59,6 +62,7 @@ try {
   await page.locator('#privacy-dismiss').click();
   await page.locator('[data-level="1/0"]').click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
+  if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/campaign.png` });
   const floorError = posted('floor-error');
   const palette = page.locator('[data-palette="const:True.intro"]');
   const board = page.locator('#canvas');
@@ -168,6 +172,10 @@ try {
   await page.reload();
   await page.locator('#feedback-open').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('proof-factory-playtest-id')), solution.browserId);
+  await page.locator('#dialog-buttons button').first().click();
+  await page.selectOption('#theme', 'workshop');
+  await page.locator('#level-free').click();
+  if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/sandbox.png` });
 } finally {
   await close?.();
   await new Promise((resolve) => server.close(resolve));
