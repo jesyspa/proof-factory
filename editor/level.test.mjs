@@ -275,3 +275,17 @@ test('a statement shows an implication as a locked arrow block, not a Π zone', 
   assert.ok(arrows[0].locked);
   assert.ok(!floor.nodes.some((n) => n.kind === 'pi'));
 });
+
+test("a Match whose output is wired points to the scrutinee's missing inputs, not to its output", () => {
+  const workspace = propositional.workspace(propositional.index.get('excluded_middle'));
+  const floor = workspace.floors.at(-1);
+  const root = model.rootOf(floor);
+  const em = model.placeNode(floor, { kind: 'const', name: 'Classical.em' }, root.x + 100, root.y + 150);
+  const m = model.placeNode(floor, { kind: 'match' }, root.x + 300, root.y + 250);
+  model.addWire(floor, { node: em.id, port: 'out' }, { node: m.id, port: 'scrutinee' });
+  model.syncArms(floor, analyzeWorkspace(workspace).floors.at(-1).matches);
+  model.addWire(floor, { node: m.id, port: 'out' }, { node: root.id, port: 'result' });
+  const { errors } = analyzeWorkspace(workspace).floors.at(-1);
+  assert.match(errors[0], /^Classical\.em .*: wire its `Prop` socket$/);
+  assert.ok(!errors.some((e) => e.includes('output first')), errors.join('; '));
+});
