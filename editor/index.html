@@ -13,11 +13,11 @@
 </head>
 <body>
 <header class="bar">
-  <span class="brand">Proving with Pipes · Floor editor</span>
+  <span class="brand">Proving with Pipes</span>
   <button id="campaign" title="Choose a campaign level">Campaign</button>
   <nav id="floors" aria-label="Floors"></nav>
   <span id="level-title" class="level-title" hidden></span>
-  <label class="field">Name <input id="name" size="10" autocomplete="off"></label>
+  <label class="field"><input id="name" size="10" placeholder="Name" aria-label="Name" autocomplete="off"></label>
   <span id="free-tools" class="tools-group">
     <button id="new-floor">New floor</button>
     <button id="rename-floor">Rename</button>
@@ -25,10 +25,10 @@
   </span>
   <span class="spacer"></span>
   <span id="file-tools" class="tools-group">
-    <button id="download">Download JSON</button>
-    <label class="button">Load JSON<input id="load" type="file" accept=".json,application/json" hidden></label>
-    <button id="example">Load example</button>
-    <button id="clear">Clear workspace</button>
+    <button id="download">Download</button>
+    <label class="button">Load<input id="load" type="file" accept=".json,application/json" hidden></label>
+    <button id="example">Example</button>
+    <button id="clear">Clear</button>
   </span>
   <span id="level-tools" class="tools-group" hidden>
     <button id="level-next" hidden>Next level</button>
@@ -36,8 +36,11 @@
     <button id="level-restart" title="Start this level again from its statement">Restart level</button>
     <button id="level-free" title="Leave the campaign for the free editor">Free editor</button>
   </span>
-  <a class="button" href="specimen.html" title="Each element of the floors' visual language, side by side">Visual language</a>
-  <label class="field">Theme <select id="theme"></select></label>
+  <span class="tools-group quiet">
+    <label class="field">Theme <select id="theme"></select></label>
+    <a href="specimen.html">Visual language</a>
+    <a href="https://jesyspa.dev">jesyspa.dev</a>
+  </span>
 </header>
 <div class="layout">
   <aside id="palette" aria-label="Palette"></aside>

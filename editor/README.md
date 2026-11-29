@@ -1,6 +1,6 @@
 # Floor editor
 
-A browser editor for drawing definitions as floors. Each floor is converted to a `core/` term, checked, and printed as Lean. The Lean export opens `namespace Floors`, so a floor may share a name with a constant of Lean's library such as `id`. It is plain ES modules, so serve the repository root (`python3 -m http.server 8000`) and open <http://localhost:8000/editor/>. Press "Load example" for `add` and `addZero`.
+A browser editor for drawing definitions as floors. Each floor is converted to a `core/` term, checked, and printed as Lean. The Lean export opens `namespace Floors`, so a floor may share a name with a constant of Lean's library such as `id`. It is plain ES modules, so serve the repository root (`python3 -m http.server 8000`) and open <http://localhost:8000/editor/>. Press "Example" for `add` and `addZero`.
 
 ## Layers
 

@@ -63,3 +63,11 @@ pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; b
 .menu li button { font-size:.8rem }
 .menu li button.solved { border-color:var(--belt); color:var(--belt) }
 .menu li button.next { border-color:var(--note) }
+
+/* Header extras: theme and outside links, kept quiet beside the actions. */
+.quiet { margin-left:4px; gap:10px; color:var(--muted) }
+.quiet a { color:var(--muted); text-decoration:none }
+.quiet a:hover { color:var(--text); text-decoration:underline }
+/* A level without palette entries gives the board the palette's column. */
+#palette:empty { display:none }
+.layout:has(> #palette:empty) { grid-template-columns:minmax(0,1fr) 420px }
