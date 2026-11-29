@@ -481,7 +481,7 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
   const build = () => buildScene(f, floorAnalysis(),
     { ...view, board: { w: board.clientWidth / view.scale, h: board.clientHeight / view.scale } }, selection, theme.metrics, options);
   if (fitWidth || fitFloor) {
-    // Measure without viewport padding or zoom-dependent detail.
+    // Measure at normal scale without viewport padding.
     const { frame } = buildScene(f, floorAnalysis(), { ...view, scale: 1 }, selection, theme.metrics, options);
     view.scale = Math.min(1, board.offsetWidth / frame.w, fitFloor ? board.offsetHeight / frame.h : Infinity);
     $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
@@ -792,7 +792,7 @@ svg.addEventListener('mousedown', (e) => {
     return;
   }
   const sel = t.dataset.select ?? move;
-  // A double-click zooms in on one block (the board re-renders between clicks).
+  // A double-click toggles the block's detail (the board re-renders between clicks).
   const block = sel && nodeById(sel);
   if (e.detail === 2 && block && !model.isZone(block)) {
     toggleOpen(sel);
@@ -1119,7 +1119,7 @@ $('fit-floor').onclick = () => {
 };
 $('open').onclick = () => {
   const node = selection?.node && nodeById(selection.node);
-  if (!node || model.isZone(node)) return hint('Select a block or Match to zoom in on');
+  if (!node || model.isZone(node)) return hint('Select a block or Match to open');
   toggleOpen(node.id);
 };
 $('add-dock').onclick = () => addDock();

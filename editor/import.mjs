@@ -77,7 +77,7 @@ export function importFloor(def, { arity, locked = false }) {
   }
 
   function applyBuild(fn, args, zone, level) {
-    const made = block({ kind: 'built' }, zone, level, args.map((a, i) => [`arg:${i}`, a]), 'Build');
+    const made = block({ kind: 'built', applyCount: args.length }, zone, level, args.map((a, i) => [`arg:${i}`, a]), 'Build');
     wire(fn.src, made.node.id, 'fn');
     if (fn.tree) made.tree.children.unshift(fn.tree);
     return made;
