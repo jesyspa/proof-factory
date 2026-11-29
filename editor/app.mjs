@@ -5,6 +5,7 @@ import { leanCore } from '../core/prelude.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
+import { setupPlaytest } from './playtest.mjs';
 import { buildScene } from './scene.mjs';
 import { themeById, themes } from './themes/index.mjs';
 import * as svgKit from './themes/svg.mjs';
@@ -104,6 +105,10 @@ const chapterOf = (c) => campaign.chapters[c];
 const levelData = (c = level.c, i = level.i) => chapterOf(c).chapter.levels[i];
 const levelKey = (c, i) => `${chapterOf(c).chapter.id}/${levelData(c, i).id}`;
 const allows = () => levelData().allows;
+const playtest = setupPlaytest(() => ({
+  level: level ? { chapterId: chapterOf(level.c).chapter.id, levelId: levelData().id } : null,
+  floor: floor() ?? null,
+}));
 
 async function loadCampaign() {
   if (campaign) return campaign;
@@ -117,7 +122,9 @@ async function loadCampaign() {
 function levelChanged() {
   const key = levelKey(level.c, level.i);
   progress.floors[key] = floor();
+  playtest?.edit(floorAnalysis());
   if (!level.won && chapterOf(level.c).solved(level.i, analysis)) {
+    playtest?.solved();
     level.won = true;
     progress.solved[key] = true;
     renderChrome();
@@ -138,6 +145,7 @@ function nextLevel(c, i) {
 }
 
 function startLevel(c, i, { restart = false } = {}) {
+  playtest?.leave();
   level = { c, i, won: false };
   const key = levelKey(c, i);
   if (restart) delete progress.floors[key];
@@ -150,6 +158,7 @@ function startLevel(c, i, { restart = false } = {}) {
   analysis = analyzeWorkspace(workspace);
   level.won = chapterOf(c).solved(i, analysis);
   changed({ fitWidth: true });
+  if (!level.won) playtest?.start();
   $('board').scrollTo(0, 0);
   const chapter = chapterOf(c).chapter;
   const intro = (i === 0 ? `${chapter.intro}\n\n` : '') + levelData().intro;
@@ -157,6 +166,7 @@ function startLevel(c, i, { restart = false } = {}) {
 }
 
 function leaveCampaign() {
+  playtest?.leave();
   level = null;
   delete progress.current;
   saveProgress();
