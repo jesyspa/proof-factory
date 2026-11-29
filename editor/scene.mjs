@@ -8,7 +8,7 @@
 // zoomed in, or when it is opened on its own. A zone or Match is drawn at
 // least as large as the player made it, and larger when its contents need it,
 // so an opened block stays inside its arm. Sizes come from the theme's metrics.
-import { abstracted, depth, isZone, nodeMap, outletScope, portOrder, socketScope, typedDocks, zonesBetween } from './model.mjs';
+import { SIZES, abstracted, depth, isZone, nodeMap, outletScope, portOrder, socketScope, typedDocks, zonesBetween } from './model.mjs';
 
 const LAYER = { zone: 0, route: 1, wire: 2, block: 3, port: 4, mark: 5 };
 
@@ -142,6 +142,35 @@ export function buildScene(floor, analysis, view, selection, M) {
   }
   const layouts = new Map(floor.nodes.filter((n) => !isZone(n) && n.kind !== 'match').map((n) => [n.id, blockLayout(n)]));
 
+  function dockLayout(n, level) {
+    return (n.docks ?? []).map((d) => {
+      const out = A.outlets[n.id]?.[`dock:${d.id}`] ?? {};
+      const nw = M.textW(`${d.name} :`, M.dock.size);
+      const tw = portW(out.label || '?');
+      return { d, out, level: out.level ?? level, nw, tw, w: nw + tw + 24 };
+    });
+  }
+
+  // Keep the locked statement's machinery from sizing the player's floor.
+  // The docks are packed separately for each level, in binder order.
+  const fixedFloor = floor.nodes.find((n) => n.kind === 'floor' && n.locked);
+  function packDocks(docks) {
+    const rows = new Map();
+    const widths = new Map();
+    for (const dock of docks) (rows.get(dock.level) ?? rows.set(dock.level, []).get(dock.level)).push(dock);
+    for (const [level, row] of rows) {
+      const rowW = row.reduce((w, dock) => w + dock.w, 0) + M.port.gap * (row.length - 1);
+      const width = Math.max(SIZES.floor.w, rowW + 2 * M.zone.pad);
+      widths.set(level, width);
+      let x = (width - rowW) / 2;
+      for (const dock of row) {
+        dock.x = x + dock.w / 2;
+        x += dock.w + M.port.gap;
+      }
+    }
+    return widths;
+  }
+
   // Zones and Matches grow to hold their contents, innermost first. Only the
   // right and bottom edges move; the player places the top-left corner.
   const fitted = new Map();
@@ -154,52 +183,61 @@ export function buildScene(floor, analysis, view, selection, M) {
   };
   const nesting = (id) => { let d = 0; for (let z = parent(id); z != null; z = parent(z)) d++; return d; };
   const containers = floor.nodes.filter((n) => isZone(n) || n.kind === 'match').sort((a, b) => nesting(b.id) - nesting(a.id));
-  for (const z of containers) {
+  function fitContents(z, { w, h }, include = () => true) {
     const bottom = z.kind === 'match' ? M.match.bottom : M.zone.bottom;
-    let w = z.w, h = z.h;
     for (const c of floor.nodes) {
-      if (c.id === z.id || parent(c.id) !== z.id) continue;
+      if (parent(c.id) !== z.id || !include(c)) continue;
       const b = footprint(c);
       // Room below for the outlet and its label.
       w = Math.max(w, b.x + b.w + M.zone.pad - z.x);
       h = Math.max(h, b.y + b.h + M.port.h + M.zone.pad + bottom - z.y);
     }
-    fitted.set(z.id, { w, h });
+    return { w, h };
   }
+  for (const z of containers) fitted.set(z.id, fitContents(z, z));
 
-  function frames(n, level, item) {
+  function frames(n, level, item, upperRect = item.rect) {
     emit(LAYER.zone, level, item);
     const top = Math.max(contentMax.get(n.id) ?? level, n.kind === 'floor' ? maxLevel : level);
     for (let l = level + 1; l <= top; l++) {
       const echo = !(n.kind === 'floor' && l === 1);
-      emit(LAYER.zone, l, { ...item, role: n.kind === 'floor' ? 'statement' : item.role, echo, resizable: false,
-        outer: echo ? null : outerOf(item.rect), title: echo ? '' : `∀ ${floor.name}` });
+      emit(LAYER.zone, l, { ...item, rect: upperRect, role: n.kind === 'floor' ? 'statement' : item.role, echo, resizable: false,
+        outer: echo ? null : outerOf(upperRect), title: echo ? '' : `∀ ${floor.name}` });
     }
   }
 
   function zone(n) {
     const level = levelOf(n.id);
-    const r = rectOf(n);
+    const upper = rectOf(n);
+    const compact = n === fixedFloor;
     const sockets = A.sockets[n.id] ?? {};
+    const docks = dockLayout(n, level);
+    let r = upper, resultX = n.resultX;
+    if (compact) {
+      const widths = packDocks(docks);
+      const w = Math.max(widths.get(level) ?? SIZES.floor.w, portW(sockets.result?.label ?? '') + 2 * M.zone.pad);
+      const size = fitContents(n, { w, h: SIZES.floor.h }, (c) => levelOf(c.id) === level);
+      r = { x: n.x, y: n.y, ...size };
+      resultX = w / 2;
+      upper.w = Math.max(upper.w, ...widths.values());
+    }
     const outer = walled(n) ? outerOf(r) : null;
-    boxes.set(n.id, outer ?? r);
+    boxes.set(n.id, compact && (view.focus > level || view.expanded) ? outerOf(upper) : outer ?? r);
     const role = n.kind === 'lambda' && n.blueprint ? 'blueprint' : n.kind;
     const title = { floor: floor.name, lambda: n.blueprint ? 'Blueprint λ' : 'λ', pi: 'Π', arm: n.ctor }[n.kind];
     const gaps = [];
     const H = M.zone.header;
-    for (const d of n.docks ?? []) {
-      const out = A.outlets[n.id]?.[`dock:${d.id}`] ?? {};
-      const dl = out.level ?? level;
-      const cx = r.x + d.x;
+    for (const { d, out, level: dl, nw, tw, w, x = d.x } of docks) {
+      const cx = r.x + x;
       const cy = r.y + H / 2 + 6;
-      const name = `${d.name} :`;
       const typeLabel = out.label || '?';
-      const nw = M.textW(name, M.dock.size);
-      const tw = portW(typeLabel);
-      const dr = { x: cx - (nw + tw + 24) / 2, y: cy - M.dock.h / 2, w: nw + tw + 24, h: M.dock.h };
+      const dr = { x: cx - w / 2, y: cy - M.dock.h / 2, w, h: M.dock.h };
       const slot = { x: dr.x + nw + 14, y: cy - M.port.h / 2, w: tw, h: M.port.h };
-      emit(LAYER.port, dl, { type: 'dock', key: `${n.id}|${d.id}`, rect: dr, slot, name: d.name, typeLabel, kind: out.kind,
-        selected: selection?.node === n.id && selection.dock === d.id });
+      // Ghost outlets remain reachable without mixing their labels into the focused row.
+      if (!(compact && visibility(dl) === 'ghost')) emit(LAYER.port, dl, {
+        type: 'dock', key: `${n.id}|${d.id}`, rect: dr, slot, name: d.name, typeLabel, kind: out.kind,
+        selected: selection?.node === n.id && selection.dock === d.id,
+      });
       outlet(n.id, `dock:${d.id}`, cx, r.y + H, out, dl, '');
       // A dock's type sits on the dock, wired internally into its type slot.
       if (typedDocks(n, d.id)) {
@@ -219,12 +257,15 @@ export function buildScene(floor, analysis, view, selection, M) {
     }
     if (n.kind !== 'arm') {
       frames(n, level, { type: 'zone', id: n.id, role, rect: r, outer, header: H, bottom: M.zone.bottom, title, gaps,
-        selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: true });
+        selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: !compact }, upper);
     }
-    const rx = r.x + n.resultX;
+    const rx = r.x + resultX;
     const ry = r.y + r.h - M.zone.result;
     socket(n.id, 'result', rx, ry, sockets.result, level);
-    if (n.kind === 'floor') socket(n.id, 'resultType', rx, ry, sockets.resultType, level);
+    if (n.kind === 'floor') {
+      socket(n.id, 'resultType', compact ? upper.x + n.resultX : rx,
+        upper.y + upper.h - M.zone.result, sockets.resultType, level);
+    }
     if (n.kind === 'lambda' && !n.blueprint) {
       // Used in place: the result passes through its gap.
       emit(LAYER.route, level, { type: 'route', points: [{ x: rx, y: ry + 8 }, { x: rx, y: r.y + r.h - 8 }] });
@@ -390,6 +431,7 @@ export function buildScene(floor, analysis, view, selection, M) {
     maxX = Math.max(maxX, box.x + box.w + 200);
     maxY = Math.max(maxY, box.y + box.h + 200);
   }
+
   const top = offset(0);
   return { items, ports, boxes, sizes: fitted, offset, maxLevel, size: { w: maxX + top.x + (view.expanded ? maxLevel * M.levels.dx : 0), h: maxY + top.y } };
 }

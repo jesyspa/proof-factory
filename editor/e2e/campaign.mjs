@@ -14,6 +14,7 @@ const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 
 const { page, errors, close } = await openEditor();
+await page.setViewportSize({ width: 1440, height: 900 });
 const state = (f, arg) => page.evaluate(f, arg);
 const floor = () => state(() => window.provingWithPipes.workspace.floors.at(-1));
 
@@ -133,7 +134,40 @@ if (!/theorem modus_ponens/.test(lean)) throw new Error(`Reload lost the level's
 await page.click('#campaign');
 const solved = await page.locator('#chapters button.solved').count();
 if (solved !== 4) throw new Error(`${solved} levels marked solved, expected 4`);
+
+// Check the actual rendered dock labels and result gap at laptop size.
+// Enter each floor from a manual zoom so the check also guards zoom reset.
+const levels = await page.locator('#chapters [data-level]').evaluateAll((buttons) => buttons.map((b) => b.dataset.level));
+for (const key of levels) {
+  await page.click(`[data-level="${key}"]`);
+  await page.click('#dialog-buttons button:has-text("Start")');
+  const fail = await state(() => {
+    const board = document.querySelector('#board');
+    const { left, top } = board.getBoundingClientRect();
+    const { workspace, view } = window.provingWithPipes;
+    if (view.scale < 0.8) return `floor shrunk to ${Math.round(view.scale * 100)}%`;
+    const root = workspace.floors.at(-1).nodes.find((n) => n.kind === 'floor');
+    const frame = board.querySelector(`.lv0 [data-node="${root.id}"]`).getBoundingClientRect();
+    if (frame.right > left + board.clientWidth) return 'floor frame wider than the board';
+    const docks = [...board.querySelectorAll(`.lv0 [data-dock^="${root.id}|"]`)].map((el) => el.parentElement);
+    const result = board.querySelector(`.lv0 [data-in="${root.id}|result"]`);
+    if (!result) return 'missing result gap';
+    const bounds = [...docks, result.closest('.lv0')].map((el) => el.getBoundingClientRect());
+    for (const [i, a] of bounds.entries()) {
+      if (a.left < left || a.right > left + board.clientWidth || a.top < top || a.bottom > top + board.clientHeight) {
+        return `${i === docks.length ? 'result' : `dock ${i + 1}`} outside the board`;
+      }
+      if (bounds.slice(0, i).some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)) {
+        return 'overlapping docks or result';
+      }
+    }
+  });
+  if (fail) throw new Error(`Level ${key}: ${fail}`);
+  if (out && key === '1/4') await page.screenshot({ path: join(out, 'pipeline.png') });
+  await page.click('#zoom-in');
+  await page.click('#campaign');
+}
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log('Solved Delivery, Free sample, Assembly and Build through the interface.');
+console.log(`Solved Delivery, Free sample, Assembly and Build; checked ${levels.length} floor layouts at 1440×900.`);
