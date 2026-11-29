@@ -455,7 +455,6 @@ function setTheme(id, redraw = true) {
     link.media = t === theme ? 'all' : 'not all';
   }
   document.documentElement.dataset.theme = theme.id;
-  $('theme').value = theme.id;
   if (redraw) render();
 }
 
@@ -1197,8 +1196,6 @@ $('clear').onclick = () => {
   changed();
 };
 
-$('theme').innerHTML = themes.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
-$('theme').onchange = (e) => setTheme(e.target.value);
 
 // Exposed for inspection in tests and the console; edits go through the UI.
 window.proofFactory = {

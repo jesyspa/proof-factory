@@ -408,34 +408,21 @@ const before = await page.textContent('#lean');
 await page.reload();
 if ((await page.textContent('#lean')) !== before) throw new Error('Reload lost the workspace');
 
-// Themes: each draws the same interactive parts, and the choice survives a reload.
+// Draw Workshop at each level and zoom.
 level = 0;
 await page.click('[data-floor="1"]');
-const parts = () => state(() => ['data-in', 'data-out', 'data-dock', 'data-select', 'data-wire']
-  .map((a) => document.querySelectorAll(`#canvas [${a}]`).length).join());
-const themeIds = await page.locator('#theme option').evaluateAll((os) => os.map((o) => o.value));
-if (themeIds.length < 2) throw new Error(`Expected several themes, got ${themeIds}`);
-const reference = await parts();
-for (const theme of themeIds) {
-  await page.selectOption('#theme', theme);
-  if ((await state(() => window.proofFactory.theme)) !== theme) throw new Error(`Theme ${theme} did not apply`);
-  await page.waitForFunction((t) => document.querySelector(`link[data-theme-css="${t}"]`)?.sheet, theme);
-  if ((await parts()) !== reference) throw new Error(`Theme ${theme} draws ${await parts()} interactive parts, not ${reference}`);
-  for (const l of [0, 1, 2]) {
-    await setLevel(l);
-    await shoot(`theme-${theme}-level-${l}`);
-  }
-  await setLevel(0);
-  await page.click('#expand');
-  await shoot(`theme-${theme}-all-levels`);
-  await page.click('#expand');
-  await page.click('#zoom-in');
-  await shoot(`theme-${theme}-zoomed-in`);
-  await page.click('#zoom-out');
+for (const l of [0, 1, 2]) {
+  await setLevel(l);
+  await shoot(`workshop-level-${l}`);
 }
+await setLevel(0);
+await page.click('#expand');
+await shoot('workshop-all-levels');
+await page.click('#expand');
+await page.click('#zoom-in');
+await shoot('workshop-zoomed-in');
+await page.click('#zoom-out');
 await page.reload();
-if ((await state(() => window.proofFactory.theme)) !== themeIds.at(-1)) throw new Error('Reload lost the theme');
-await page.selectOption('#theme', themeIds[0]);
 
 const problems = await page.textContent('#problems');
 const lean = await page.textContent('#lean');

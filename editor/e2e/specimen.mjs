@@ -7,6 +7,7 @@ import { openEditor } from './browser.mjs';
 const out = process.argv[2];
 const { page, errors, close } = await openEditor();
 try {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark' });
   for (const t of themes) {
     await page.goto(new URL(`specimen.html?theme=${t.id}`, page.url()).href);
