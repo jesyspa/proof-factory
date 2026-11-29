@@ -4,7 +4,7 @@
 const symbols = ['=>', ':=', '(', ')', '|', ',', ':', '→', '∧', '∨', '¬', '↔', '=', '∀', '∃'];
 const keywords = new Set(['fun', 'match', 'with', 'nomatch']);
 
-export function tokenize(source) {
+function tokenize(source) {
   const tokens = [];
   let i = 0;
   while (i < source.length) {

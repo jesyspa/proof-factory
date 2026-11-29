@@ -35,7 +35,7 @@ function rng(seed) {
 }
 
 // The workspaces to start from: { name, workspace, chapter?, level? }.
-export function seeds() {
+function seeds() {
   const out = [{ name: 'example', workspace: read('examples/induction.json') }];
   const campaign = read('../campaign/campaign.json');
   for (const file of campaign.chapters) {
@@ -56,7 +56,7 @@ const statementOf = (floor) => JSON.stringify([
   floor.wires.filter((w) => w.locked),
 ]);
 
-export function invariants(floor) {
+function invariants(floor) {
   const problems = [];
   const nodes = model.nodeMap(floor);
   if (nodes.size !== floor.nodes.length) problems.push('duplicate node ids');
@@ -236,7 +236,7 @@ export function fuzz({ runs = 200, steps = 30, seed = 1, keep = 0.9, lean = true
 
 // Runs every sample in its own namespace in one Lean process, and blames
 // each error on the sample whose lines it falls in.
-export function checkLean(samples) {
+function checkLean(samples) {
   let source = 'set_option linter.unusedVariables false\n';
   const ranges = [];
   let k = 0;
