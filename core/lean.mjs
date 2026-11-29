@@ -31,7 +31,11 @@ const keywords = new Set(('_ abbrev axiom by class coe decreasing_by def derivin
   'for forall from fun have if import in include inductive instance let macro match mutual namespace nomatch ' +
   'opaque open partial prelude private protected public return section show Sort structure syntax termination_by ' +
   'then theorem Type universe variable where with Prop').split(' '));
-const ident = (s) => /^[A-Za-z_][A-Za-z0-9_']*$/.test(s) && !keywords.has(s) ? s : `«${s}»`;
+// Lean's identifier letters: ASCII letters, _, and Greek except λ, Π and Σ.
+const LETTER = "A-Za-z_\\u0391-\\u039f\\u03a1\\u03a2\\u03a4-\\u03ba\\u03bc-\\u03dd";
+const IDENT = new RegExp(`^[${LETTER}][${LETTER}0-9']*$`);
+const NON_IDENT = new RegExp(`[^${LETTER}0-9']`, 'g');
+const ident = (s) => IDENT.test(s) && !keywords.has(s) ? s : `«${s}»`;
 const global = (name) => name.split('.').map(ident).join('.');
 
 function some(term, test) {
@@ -65,7 +69,7 @@ export function printDefinition(core, name) {
     return false;
   });
   function fresh(hint, scope, used = true) {
-    let stem = hint.replace(/[^a-zA-Z0-9_']/g, '_');
+    let stem = hint.replace(NON_IDENT, '_');
     if (!stem || stem === '_') stem = 'x';
     if (!used && !stem.startsWith('_')) stem = `_${stem}`;
     const usedNames = new Set(scope.values());
