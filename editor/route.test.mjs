@@ -41,10 +41,6 @@ for (const delta of [0, 8, -8]) test(`campaign wires keep off blocks at focus le
   }
 });
 
-// Reference layouts where a block sits too close under a zone's inputs for
-// every wire to keep its gap; the router then gives up the gap there.
-const cramped = new Set(['match_nested', 'de_morgan', 'append', 'mirror']);
-
 test('campaign wires leave ports straight and keep clear of other ports and wires', () => {
   const metrics = workshop.metrics;
   let parallel = 0, short = 0;
@@ -57,9 +53,9 @@ test('campaign wires leave ports straight and keep clear of other ports and wire
       const scene = buildScene(floor, analysis, { focus: 0, expanded: false, scale: 1, open: new Set() }, null, metrics);
       const v = wireClearance(scene, floor);
       assert.deepEqual(v.zigzag, [], level.id);
-      if (!cramped.has(level.id)) assert.deepEqual(v.port, [], level.id);
+      assert.deepEqual(v.port, [], level.id);
       // Only ports packed closer than two leads turn sooner.
-      for (const l of v.lead) assert.ok(l.len >= 10 || level.id === 'match_nested', `${level.id}: ${JSON.stringify(l)}`);
+      for (const l of v.lead) assert.ok(l.len >= 10, `${level.id}: ${JSON.stringify(l)}`);
       parallel += v.parallel.length;
       short += v.lead.length;
     });
@@ -132,6 +128,9 @@ test('Tidy shrinks campaign solutions without moving the statement or breaking l
           const scene = buildScene(floor, A, { ...view, focus }, null, metrics, options);
           const failed = [...scene.routes.values()].flatMap((route) => route.failed);
           if (failed.length) failures.push(`${label} level ${focus}: ${failed.join(', ')} unrouted`);
+          if (focus === 0 && ['de_morgan', 'match_nested', 'append', 'mirror', 'tree_map'].includes(id)) {
+            assert.deepEqual(wireClearance(scene, floor).port, [], label);
+          }
           for (const wire of scene.items.filter((item) => item.type === 'wire')) {
             const blocks = scene.items.filter((b) => b.type === 'block' && (wire.vis === 'vivid' || b.level === wire.level));
             assertClear(wire.points, blocks.map((b) => b.bp?.box ?? b.rect), `${label} level ${focus}: ${wire.id ?? '(shared)'}`);

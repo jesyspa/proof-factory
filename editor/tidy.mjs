@@ -1,3 +1,4 @@
+import { wireClearance } from './clearance.mjs';
 import { isZone, rootOf } from './model.mjs';
 import { buildScene } from './scene.mjs';
 
@@ -56,7 +57,7 @@ function pack(entries, fixed, geometry, origin, limit, gap, pitch, inArm) {
   }
 }
 
-function arrange(floor, analysis, { geometry, clearance, zones }, M, gap) {
+function arrange(floor, analysis, { geometry, clearance, zones }, M, gap, room) {
   const root = rootOf(floor);
   const pitch = M.lane ?? 12;
   const snap = (x) => Math.ceil(x / pitch) * pitch;
@@ -93,9 +94,15 @@ function arrange(floor, analysis, { geometry, clearance, zones }, M, gap) {
         right = end(arm.box, 'x');
       }
     } else {
+      const dockCounts = new Map();
+      for (const { level } of z.docks) dockCounts.set(level, (dockCounts.get(level) ?? 0) + 1);
+      const busyArm = n.kind === 'arm' && [...dockCounts.values()].some((count) => count > 1);
+      // Allow the outlets' straight leads, then space for their turns.
+      const inputLanes = n.kind === 'lambda' && z.docks.length ? room.lambda : busyArm ? room.arm : 2;
+      const space = busyArm ? Math.max(gap, room.between * pitch) : gap;
       pack(movable, e.children.filter((c) => c.fixed), geometry,
-        { x: n.x + gap, y: n.y + z.top + Math.max(gap, 2 * pitch) },
-        { x: n.x + z.size.w - gap, y: n.y + z.size.h - z.bottom - gap }, gap, pitch, n.kind === 'arm');
+        { x: n.x + gap, y: n.y + z.top + Math.max(gap, inputLanes * pitch) },
+        { x: n.x + z.size.w - gap, y: n.y + z.size.h - z.bottom - gap }, space, pitch, n.kind === 'arm');
       for (const c of movable) move(c, c.at.x - c.box.x, c.at.y - c.box.y);
     }
     if (n.locked) return;
@@ -130,30 +137,44 @@ export function tidyLayout(floor, analysis, view, metrics, options = {}) {
   const level = (n) => analysis.levels[n.id] ?? n.level ?? 0;
   const peers = floor.nodes.flatMap((a, i) => floor.nodes.slice(i + 1).filter((b) =>
     parent(a) === parent(b) && Math.abs(level(a) - level(b)) <= 1 && !(a.locked && b.locked)).map((b) => [a.id, b.id]));
-  const failed = (draft, focus, expanded) => {
-    const scene = buildScene(draft, analysis, { ...view, focus, expanded }, null, metrics, options);
-    return [...scene.routes.values()].flatMap((r) => r.failed);
-  };
+  const draw = (draft, focus, expanded) => buildScene(draft, analysis, { ...view, focus, expanded }, null, metrics, options);
+  const failed = (scene) => [...scene.routes.values()].flatMap((r) => r.failed);
   const maxLevel = Math.max(view.focus, analysis.maxLevel ?? 0);
   const checks = Array.from({ length: maxLevel + 1 }, (_, focus) => ({ focus, expanded: false }));
   checks.push({ focus: view.focus, expanded: true });
-  for (const gap of [24, 20, 18]) {
+  const inputs = new Set(floor.nodes.filter((n) => n.kind === 'lambda' || n.kind === 'arm')
+    .flatMap((n) => n.docks.map((d) => `${n.id}|dock:${d.id}`)));
+  const profiles = [{ lambda: 4, arm: 4, between: 0 }];
+  if (inputs.size) profiles.push({ lambda: 5, arm: 8, between: 3 }, { lambda: 2, arm: 2, between: 0 });
+  let best = null, bestPorts = Infinity, bestParallel = Infinity;
+  for (const room of profiles) for (const gap of [24, 20, 18]) {
     const candidate = { ...floor, nodes: floor.nodes.map((n) => {
       const { x, y } = positions.get(n.id);
       return n.locked ? n : { ...n, x, y };
     }) };
-    arrange(candidate, analysis, before, metrics, gap);
+    arrange(candidate, analysis, before, metrics, gap, room);
     const measured = measure(candidate);
     if ([...measured.zones].some(([id, z]) => z.size.w > zones.get(id).size.w || z.size.h > zones.get(id).size.h)) continue;
     if (peers.some(([a, b]) => overlaps(measured.geometry.get(a), measured.geometry.get(b)))) continue;
+    const focused = draw(candidate, view.focus, view.expanded);
+    // Prefer keeping the port gap and avoid bundling runs from zone inputs.
+    // A compact candidate can still be useful when the roomier one won't fit.
+    const clearance = inputs.size ? wireClearance(focused, candidate) : null;
+    const ports = clearance?.port.length ?? 0;
+    const parallel = clearance?.parallel.filter(({ nets }) => nets.split(' ').some((key) => inputs.has(key))).length ?? 0;
+    if (ports > bestPorts || (ports === bestPorts && parallel >= bestParallel)) continue;
     if (checks.some((check) => {
       const { focus, expanded } = check;
-      const lost = failed(candidate, focus, expanded);
+      const scene = focus === view.focus && expanded === view.expanded ? focused : draw(candidate, focus, expanded);
+      const lost = failed(scene);
       if (!lost.length) return false;
-      check.before ??= new Set(failed(floor, focus, expanded));
+      check.before ??= new Set(failed(draw(floor, focus, expanded)));
       return lost.some((id) => !check.before.has(id));
     })) continue;
-    return candidate.nodes;
+    if (!ports && !parallel) return candidate.nodes;
+    best = candidate.nodes;
+    bestPorts = ports;
+    bestParallel = parallel;
   }
-  return null;
+  return best;
 }

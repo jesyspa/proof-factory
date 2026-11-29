@@ -157,7 +157,10 @@ export function importFloor(def, { arity, locked = false }) {
     // then sit near the bottom socket without making the floor taller.
     const left = resultType ? resultType.w + GAP.x : 0;
     const w = Math.max(minW, previous + 70, main.w + left + 2 * GAP.pad, 2 * (left + GAP.pad + 60));
-    const top = M.zone.header + GAP.pad;
+    // Leave a routing band between the input outlets and the first row.
+    const inputRoom = zone.kind === 'lambda' && zone.docks.length ? 48
+      : zone.kind === 'arm' && zone.docks.length ? (zone.docks.length > 2 ? 48 : 24) : 0;
+    const top = M.zone.header + GAP.pad + inputRoom;
     const belowBand = top + (band.length ? bandH + GAP.y : 0);
     const resultTop = Math.max(0, ...band.filter(({ x }) => x < left + GAP.pad).map(({ tree }) => tree.h + GAP.x));
     const contentH = Math.max(bandH, body ? belowBand - top + main.h : 0, resultType ? resultTop + resultType.h : 0);
