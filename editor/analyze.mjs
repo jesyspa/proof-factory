@@ -632,7 +632,7 @@ function analyzeFloor(core, floor) {
   placeOnLevels(floor, nodes, result, fieldDeps);
 
   if (unwired) result.errors.push(`${unwired} socket${unwired > 1 ? 's' : ''} not wired yet`);
-  if (unsolved) result.errors.push(`${unsolved} input${unsolved > 1 ? 's' : ''} could not be inferred`);
+  if (unsolved) result.errors.push(`${unsolved} socket${unsolved > 1 ? 's' : ''} need${unsolved > 1 ? '' : 's'} a wire: the factory cannot fill ${unsolved > 1 ? 'them' : 'it'} in`);
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;
   if (definition) {
     definition = { type: normalize(zonk(definition.type)), body: zonk(definition.body) };

@@ -18,6 +18,8 @@ const PRELUDE = ['Nat', 'Nat.zero', 'Nat.succ', 'Eq', 'Eq.refl', 'congrArg', 'An
 const $ = (id) => document.getElementById(id);
 const svg = $('canvas');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// Campaign text: `code` spans show as code.
+const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 
 let theme = themeById(new URLSearchParams(location.search).get('theme') ?? localStorage.getItem(THEME_STORAGE));
 let workspace = load();
@@ -152,7 +154,7 @@ async function openMenu() {
 // buttons: [[label, action or null to just close]].
 function showDialog(title, text, buttons) {
   $('dialog-title').textContent = title;
-  $('dialog-text').textContent = text;
+  $('dialog-text').innerHTML = rich(text);
   $('dialog-buttons').innerHTML = buttons.map(([label], k) => `<button data-choice="${k}">${esc(label)}</button>`).join('');
   $('dialog').hidden = false;
   $('dialog').onclick = (e) => {
@@ -273,7 +275,8 @@ function renderChrome() {
     const chapter = chapterOf(level.c).chapter;
     $('level-title').textContent = `${chapter.title} · ${level.i + 1}. ${levelData().title}${level.won ? ' ✓' : ''}`;
     $('level-heading').textContent = levelData().title;
-    $('level-intro').textContent = levelData().intro;
+    $('level-intro').innerHTML = rich(levelData().intro);
+    $('level-statement').textContent = `${levelData().kind} ${levelData().id} ${levelData().statement}`;
   }
   const top = scene?.maxLevel ?? floorAnalysis()?.maxLevel ?? 1;
   $('level-name').textContent = view.focus === 0 ? 'Floor · 0' : `Level ${view.focus}`;

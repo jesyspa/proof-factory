@@ -6,7 +6,7 @@
     {
       "id": "deliver",
       "title": "Delivery",
-      "intro": "The docks at the top of the floor hold what you may assume: here a proof of p and a proof of q. Run a pipe from the dock whose type matches the goal to the result gap.",
+      "intro": "The docks at the top of the floor hold what you may assume: here a proof of p and a proof of q. Drag a pipe from the dock whose type matches the goal to the result gap at the bottom.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     {
       "id": "trivial_truth",
       "title": "Free sample",
-      "intro": "Some machines need no input. True.intro produces a proof of True from nothing.",
+      "intro": "Some machines need no input. True.intro produces a proof of True from nothing. Pick it in the palette on the left, click the floor to place it, and pipe its output to the result.",
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -26,7 +26,7 @@
     {
       "id": "both",
       "title": "Assembly",
-      "intro": "A machine has one socket per input. And.intro takes a proof of p and a proof of q and produces a proof of p ∧ q.",
+      "intro": "A machine has one socket per input. And.intro takes a proof of p and a proof of q and produces a proof of p ∧ q. Zoom in with + or double-click a machine to see what each socket wants.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
       "allows": { "constants": ["True.intro", "And.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -76,7 +76,7 @@
     {
       "id": "either_right",
       "title": "The other side",
-      "intro": "Or.inr proves p ∨ q from a proof of q. Find the q inside the pair first.",
+      "intro": "Or.inr proves p ∨ r from a proof of r. Find the r inside the pair first.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : q ∧ r) : p ∨ r",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -86,7 +86,7 @@
     {
       "id": "modus_ponens",
       "title": "Build",
-      "intro": "A proof of p → q is a function that turns a proof of p into a proof of q. Build puts such a function on the floor as a block you can feed.",
+      "intro": "A proof of p → q is a function that turns a proof of p into a proof of q. Build puts such a function on the floor as a block you can feed: select the dock h and press Build in the toolbar.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -106,7 +106,7 @@
     {
       "id": "both_ways",
       "title": "λ zone",
-      "intro": "Here the implications sit inside a pair, so they cannot become docks of the floor. A λ zone is a small floor of its own: its premise enters through its header and its result leaves through the gap at the bottom.",
+      "intro": "Here the implications sit inside a pair, so they cannot become docks of the floor. A λ zone is a small floor of its own: its premise enters through a dock in its header and its result leaves through the gap at the bottom. Select a zone and press Add dock to give it a dock.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : (p → q) ∧ (q → p)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
@@ -136,7 +136,7 @@
     {
       "id": "match_or",
       "title": "Match",
-      "intro": "Match splits a proof by how it was made. A proof of p ∨ q came from Or.inl or from Or.inr, so Match has one arm for each, and each arm's dock holds what that constructor was given.",
+      "intro": "Match splits a proof by how it was made. A proof of p ∨ q came from Or.inl or from Or.inr, so Match has one arm for each, and each arm's dock holds what that constructor was given. Wire the Match's output to the result first, so the arms know what to prove.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ q ∨ p ∧ r) : p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },
@@ -186,7 +186,7 @@
     {
       "id": "iff_use",
       "title": "If and only if",
-      "intro": "p ↔ q packs a function each way. Iff.intro packs them, and Iff.mp and Iff.mpr take one back out and apply it.",
+      "intro": "p ↔ q packs a function each way. Iff.intro packs them. Iff.mp takes the one from p to q back out and applies it, and Iff.mpr the one from q to p.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Or.elim", "Iff.intro", "Iff.mp", "Iff.mpr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": true },

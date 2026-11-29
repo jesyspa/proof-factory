@@ -37,6 +37,7 @@ pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; b
 .tools-group { display:inline-flex; gap:6px; align-items:center }
 .level-title { font-weight:700; color:var(--note) }
 .level-intro { margin:0 0 8px; font-size:.9rem; color:var(--muted) }
+.dialog code, .level-intro code { font:.9em ui-monospace,monospace; background:var(--input); padding:0 3px; border-radius:3px }
 .overlay { position:fixed; inset:0; background:rgba(10,14,11,.7); display:flex; align-items:center; justify-content:center; z-index:10 }
 .dialog { background:var(--panel); border:1px solid var(--edge); border-radius:8px; padding:16px 20px; max-width:560px; max-height:85vh; overflow:auto }
 .dialog h2 { margin:0 0 8px; font-size:1.1rem }
