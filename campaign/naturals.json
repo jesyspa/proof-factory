@@ -11,7 +11,7 @@
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Nat.succ (Nat.succ Nat.zero)",
-      "outro": "In Lean this floor is a `def` rather than a `theorem`, and 2 is built as:\n\n```lean\nNat.succ (Nat.succ Nat.zero)\n```"
+      "outro": "This floor defines the number `2` rather than proving a theorem.\n\n```lean\nNat.succ (Nat.succ Nat.zero)\n```"
     },
     {
       "id": "plusTwo",
@@ -41,7 +41,7 @@
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k",
-      "outro": "In Lean, this peels off one `Nat.succ` when there is one:\n\n```lean\nmatch n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k\n```"
+      "outro": "The second arm peels off one `Nat.succ`.\n\n```lean\nmatch n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k\n```"
     },
     {
       "id": "pred_succ",
