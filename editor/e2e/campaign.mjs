@@ -121,6 +121,8 @@ await page.click('#level-next');
 await expectDialog('Build');
 await page.click('#dialog-buttons button:has-text("Start")');
 await expectPalette(['built']);
+assert.equal(await page.locator('[data-palette="built"]').textContent(), 'Build');
+assert.equal(await page.locator('#build').textContent(), 'Build from outlet');
 const rootId = async () => (await floor()).nodes.find((n) => n.kind === 'floor').id;
 async function build(name, x, y) {
   const d = (await floor()).nodes.find((n) => n.kind === 'floor').docks.find((k) => k.name === name);
@@ -149,6 +151,7 @@ if (await isOpen(placed)) throw new Error('The Build stayed open after its socke
 await wire(`${placed}|out`, await result());
 await expectSolved('Build', 'modus_ponens');
 await page.click('#dialog-buttons button:has-text("Stay here")');
+if (out) await page.screenshot({ path: join(out, 'build-controls.png') });
 
 // Progress survives a reload, which resumes the last level.
 await page.reload();
@@ -401,7 +404,13 @@ await page.locator(`.lv0 [data-move="${leftArm.id}"].band`).first().click({ posi
 await page.click('#fit-zone');
 const grown = await node(leftArm.id);
 assert.ok(grown.w > leftArm.w && grown.h > leftArm.h);
-assert.ok((await node(rightArm.id)).x >= grown.x + grown.w, 'Fit overlaps the adjacent arm');
+const armFrame = (id) => page.locator(`[data-node="${id}"] .zone.arm`);
+async function expectSeparateArms(left, right) {
+  const l = await armFrame(left).boundingBox(), r = await armFrame(right).boundingBox();
+  assert.ok(l.x + l.width < r.x, 'Rendered Match arms overlap');
+  return [l, r];
+}
+await expectSeparateArms(leftArm.id, rightArm.id);
 if (out) await page.screenshot({ path: join(out, 'either-way-fit.png') });
 
 await startFromMenu(1, 11, 'Contradiction');
@@ -415,6 +424,85 @@ const nomatch = /nomatch hnp hp/;
 assert.match(await page.textContent('#dialog-text'), nomatch);
 assert.match(await page.textContent('#lean'), nomatch);
 if (out) await page.screenshot({ path: join(out, 'contradiction.png') });
+await page.click('#dialog-buttons button:has-text("Stay here")');
+
+async function openArms(input) {
+  const from = await dock(input);
+  if (!await page.locator(`[data-out="${from}"]`).count()) await page.click('#level-up');
+  const m = await place('match', 45, 230);
+  await wire(from, `${m}|scrutinee`);
+  await wire(`${m}|out`, await result());
+  if (await page.textContent('#level-name') !== 'Floor · 0') await page.click('#level-down');
+  return (await floor()).nodes.filter((a) => a.match === m);
+}
+
+await startFromMenu(6, 3, 'Mirror');
+const [, tree] = await openArms('t');
+const fieldRects = await page.locator(`[data-dock^="${tree.id}|"]`).evaluateAll((els) => els.map((el) => {
+  const { left, right } = el.getBoundingClientRect();
+  return [left, right];
+}));
+assert.equal(fieldRects.length, 3);
+for (let i = 1; i < fieldRects.length; i++) assert.ok(fieldRects[i - 1][1] < fieldRects[i][0]);
+const valueOutlet = page.locator(`[data-out="${tree.id}|dock:${tree.docks[1].id}"]`);
+await valueOutlet.click(); // The middle outlet must take the click at its centre.
+await page.keyboard.press('Escape');
+const self = await place('self', ...await inside(tree.id, 0.1, 0.53));
+assert.match(await page.locator(`[data-goto="${self}|arg:1"]`).textContent(), /wire input t\b/);
+if (out) await page.screenshot({ path: join(out, '04-tree-fields-and-self.png') });
+
+await startFromMenu(6, 6, 'Mirror twice');
+const [leaf, branch] = await openArms('t');
+const [, beforeBranch] = await expectSeparateArms(leaf.id, branch.id);
+const [leafX, leafY] = await inside(leaf.id, 0.77, 0.56);
+const refl = await place('const:Eq.refl', leafX, leafY);
+await wire(`${refl}|out`, `${leaf.id}|result`);
+const [, afterBranch] = await expectSeparateArms(leaf.id, branch.id);
+assert.ok(afterBranch.x > beforeBranch.x, 'Growing an arm did not move its sibling');
+const formula = page.locator(`[data-formula]:has([data-in="${leaf.id}|result"]), [data-formula]:has([data-in="${branch.id}|result"])`).last();
+assert.ok(await formula.count(), 'No full formula on the truncated arm result');
+await page.keyboard.press('Tab');
+await formula.focus();
+assert.equal(await page.locator('#formula-tooltip:visible').textContent(), await formula.getAttribute('data-formula'));
+if (out) await page.screenshot({ path: join(out, '07-full-formula-on-focus.png') });
+const [bx, by] = await inside(branch.id, 0.13, 0.55);
+await page.click('[data-palette="self"]');
+const canvasBox = await page.locator('#canvas').boundingBox();
+await page.mouse.move(canvasBox.x + bx, canvasBox.y + by);
+await page.locator(`#overlay [data-landing="${branch.id}"]`).waitFor();
+if (out) await page.screenshot({ path: join(out, '07-reflow-and-placement.png') });
+await page.mouse.click(canvasBox.x + bx, canvasBox.y + by);
+assert.equal((await node(await state(() => window.proofFactory.selection.node))).zone, branch.id);
+
+await startFromMenu(6, 10, 'Evens are doubles');
+await page.click('#zoom-out');
+const [zero, step] = await openArms('h');
+const recurse = await place('self', ...await inside(step.id, 0.12, 0.52));
+await wire(`${step.id}|dock:${step.docks[1].id}`, `${recurse}|arg:1`);
+const nested = await place('match', ...await inside(step.id, 0.51, 0.68));
+await wire(`${recurse}|out`, `${nested}|scrutinee`);
+const witness = (await floor()).nodes.find((a) => a.match === nested);
+assert.equal(witness.ctor, 'Exists.intro');
+const [, stepBefore] = await expectSeparateArms(zero.id, step.id);
+const witnessBefore = await armFrame(witness.id).boundingBox();
+const growZero = await center(`[data-resize="${zero.id}"]`);
+await drag(growZero, [growZero[0] + 135, growZero[1]]);
+const [, stepAfter] = await expectSeparateArms(zero.id, step.id);
+const witnessAfter = await armFrame(witness.id).boundingBox();
+assert.ok(stepAfter.x > stepBefore.x);
+assert.ok(Math.abs((witnessAfter.x - witnessBefore.x) - (stepAfter.x - stepBefore.x)) < 1, 'Nested arm did not move with its parent');
+const movable = await place('const:congrArg', 110, 82);
+const moveFrom = await center(`[data-move="${movable}"]`);
+const moveTo = [witnessAfter.x + witnessAfter.width * 0.42, witnessAfter.y + witnessAfter.height * 0.57];
+await page.mouse.move(...moveFrom);
+await page.mouse.down();
+await page.mouse.move(...moveTo, { steps: 6 });
+if (out) await page.screenshot({ path: join(out, '11-nested-arm-drag.png') });
+assert.equal(await page.locator('#overlay .landing').getAttribute('data-landing', { timeout: 1000 }), witness.id);
+await page.mouse.up();
+assert.equal((await node(movable)).zone, witness.id);
+const dropped = await page.locator(`[data-move="${movable}"]`).boundingBox();
+assert.ok(dropped.x >= (await armFrame(witness.id).boundingBox()).x, 'Dropped block extends past the arm’s left wall');
 
 // Resume the solved floor to compare the statement and To Lean side by side.
 const predicate = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/predicate.json', import.meta.url), 'utf8')));
@@ -437,4 +525,4 @@ if (out) await page.screenshot({ path: join(out, 'negated-exists.png') });
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved thirteen levels including Final inspection; checked ${levels.length} floor layouts and Induction’s raised input at 1440×900.`);
+console.log(`Solved thirteen levels; checked ${levels.length} layouts, raised inputs, and Match arm placement at 1440×900.`);

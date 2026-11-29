@@ -211,8 +211,8 @@ export function addFloor(workspace, name) {
 }
 
 // template: { kind, name?, sort? }. Returns the new node.
-export function placeNode(floor, template, x, y, level = 0, sizes = undefined) {
-  const node = { id: fresh(floor, template.kind[0]), kind: template.kind, zone: zoneAt(floor, x, y, undefined, sizes), level, x: Math.round(x), y: Math.round(y) };
+export function placeNode(floor, template, x, y, level = 0, zone = zoneAt(floor, x, y)) {
+  const node = { id: fresh(floor, template.kind[0]), kind: template.kind, zone, level, x: Math.round(x), y: Math.round(y) };
   if (template.kind === 'const') node.name = template.name;
   if (template.kind === 'sort') node.sort = template.sort;
   if (template.kind === 'lambda' || template.kind === 'pi') {

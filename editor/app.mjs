@@ -257,22 +257,7 @@ const selectedFitSize = () => !selection?.socket && scene?.fitSizes.get(selectio
 function fitZone() {
   const size = selectedFitSize();
   if (!size) return;
-  const f = floor();
-  const n = nodeById(selection.node);
-  Object.assign(n, size);
-  if (n.kind === 'arm') {
-    // Keep the selected arm in place. Slide following arms only when the
-    // extra workspace would cover them.
-    let edge = n.x + n.w;
-    const siblings = f.nodes.filter((a) => a.kind === 'arm' && a.match === n.match && a.x > n.x)
-      .sort((a, b) => a.x - b.x);
-    for (const a of siblings) {
-      const dx = edge + model.SIZES.arm.gap - a.x;
-      if (dx <= 0) break;
-      model.moveBy(f, a.id, dx, 0);
-      edge = a.x + scene.sizes.get(a.id).w;
-    }
-  }
+  Object.assign(nodeById(selection.node), size);
   changed();
 }
 
@@ -310,16 +295,25 @@ function build() {
   render();
 }
 
-// The zone a block placed or dropped at a model point lands in.
-const landingZone = (m, exclude) => model.zoneAt(floor(), m.x, m.y, exclude, scene.sizes);
+// Hit-test displayed frames, not saved coordinates. Prefer the topmost
+// frame on the focused level when the level views are stacked.
+function landingZone(p, exclude) {
+  const zones = scene.items.filter((it) => it.type === 'zone' && it.role !== 'match' && !it.statement && !exclude?.has(it.id));
+  const contains = ({ x, y, w, h }) => x <= p.x && p.x <= x + w && y <= p.y && p.y <= y + h;
+  const inside = zones.filter((it) => it.role !== 'floor' && contains(it.rect));
+  return inside.findLast((it) => it.vis === 'vivid') ?? inside.at(-1) ?? zones.find((it) => it.role === 'floor' && it.vis === 'vivid');
+}
 
-// Outlines the zone a block will land in, over the drawing.
-function showLanding(zoneId) {
-  const box = zoneId && scene.boxes.get(zoneId);
-  const n = zoneId && nodeById(zoneId);
-  if (!box || !n) return;
-  const o = scene.offset(floorAnalysis().levels[zoneId] ?? n.level ?? 0);
-  $('overlay').innerHTML = svgKit.landing({ x: box.x + o.x, y: box.y + o.y, w: box.w, h: box.h });
+function showLanding(zone) {
+  $('overlay').innerHTML = zone ? svgKit.landing(zone.rect, zone.id) : '';
+}
+
+// The same landing test drives the drag outline and the committed drop.
+function moveLanding(d) {
+  const node = nodeById(d.id), box = scene.boxes.get(d.id);
+  if (!box || node.locked || node.kind === 'arm' || node.kind === 'floor') return;
+  const o = scene.offset(floorAnalysis().levels[d.id] ?? node.level ?? 0);
+  return landingZone({ x: o.x + box.x + box.w / 2, y: o.y + box.y + Math.min(box.h / 2, 20) }, d.excluded);
 }
 
 // Zooming in on one block shows how it works.
@@ -354,6 +348,7 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
   renderChrome();
   $('fit-floor').disabled = !floor();
   $('fit-zone').disabled = true;
+  $('formula-tooltip').hidden = true;
   const f = floor();
   if (!f) {
     svg.setAttribute('width', 800);
@@ -363,7 +358,8 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     return;
   }
   // While something is dragged, only the wires whose ends moved are routed again.
-  const dragging = drag && drag.type !== 'wire' && scene ? { previous: scene.routes, dragging: drag.id } : {};
+  const dragging = drag && drag.type !== 'wire' && scene ? { previous: scene.routes, dragging: drag.id,
+    moving: drag.heldSizes && drag.id, heldSizes: drag.heldSizes } : {};
   const board = $('board');
   // The floor fills the board, so it is laid out for the board's size.
   const build = () => buildScene(f, floorAnalysis(),
@@ -480,9 +476,10 @@ function point(e) {
   const clamp = (v, lo, span) => Math.min(Math.max(v, lo), lo + span);
   return { x: clamp((e.clientX - r.left) / view.scale + x, x, w), y: clamp((e.clientY - r.top) / view.scale + y, y, h) };
 }
-function modelPoint(p) {
-  const o = scene?.offset(view.focus) ?? { x: 0, y: 0 };
-  return { x: p.x - o.x, y: p.y - o.y };
+function positionInZone(p, zone) {
+  const o = scene.offset(zone?.level ?? view.focus);
+  const { dx, dy } = scene.layoutShift(zone?.id);
+  return { x: p.x - o.x - dx, y: p.y - o.y - dy };
 }
 
 function parsePalette(key) {
@@ -521,6 +518,23 @@ function finishWire(a, b) {
 
 const movedWire = (d, e) => Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4;
 
+// Native SVG titles work on hover; show the full formula on keyboard focus too.
+const formulaTooltip = $('formula-tooltip');
+function showFocusedFormula() {
+  const el = document.activeElement;
+  formulaTooltip.hidden = true;
+  if (!el?.matches('svg [data-formula]:focus-visible')) return;
+  const r = el.getBoundingClientRect(), board = $('board').getBoundingClientRect();
+  if (r.bottom < board.top || r.top > board.bottom || r.right < board.left || r.left > board.right) return;
+  formulaTooltip.textContent = el.dataset.formula;
+  formulaTooltip.hidden = false;
+  formulaTooltip.style.left = `${Math.max(8, Math.min(r.left, innerWidth - formulaTooltip.offsetWidth - 8))}px`;
+  formulaTooltip.style.top = `${r.bottom + 6 + formulaTooltip.offsetHeight < innerHeight ? r.bottom + 6 : Math.max(8, r.top - 6 - formulaTooltip.offsetHeight)}px`;
+}
+svg.addEventListener('focusin', showFocusedFormula);
+svg.addEventListener('focusout', () => { formulaTooltip.hidden = true; });
+$('board').addEventListener('scroll', showFocusedFormula);
+
 // A raised stage takes the player to its level, as the level buttons do.
 const focusStage = (el) => { view.focus = Number(el.dataset.stage); render(); };
 svg.addEventListener('mousedown', (e) => {
@@ -530,16 +544,17 @@ svg.addEventListener('mousedown', (e) => {
   const t = e.target;
   hint('');
   if (placing) {
-    const m = modelPoint(p);
+    const zone = landingZone(p);
+    const m = positionInZone(p, zone);
     if (placing.kind === 'build-from') {
-      const b = model.build(floor(), placing.node, placing.port, m.x, m.y, view.focus, landingZone(m));
+      const b = model.build(floor(), placing.node, placing.port, m.x, m.y, view.focus, zone?.id);
       placing = null;
       if (typeof b === 'string') { hint(b); render(); return; }
       selection = { node: b.id };
       changed({ placed: b });
       return;
     }
-    const placed = model.placeNode(floor(), placing, m.x, m.y, view.focus, scene.sizes);
+    const placed = model.placeNode(floor(), placing, m.x, m.y, view.focus, zone?.id);
     selection = { node: placed.id };
     if (!e.shiftKey) placing = null;
     changed({ placed });
@@ -557,7 +572,8 @@ svg.addEventListener('mousedown', (e) => {
   }
   const { resize, dock, wire, move } = t.dataset;
   if (resize) {
-    drag = { type: 'resize', id: resize, last: p };
+    const { w, h } = scene.sizes.get(resize);
+    drag = { type: 'resize', id: resize, start: p, w, h, last: p };
     return;
   }
   if (dock) {
@@ -581,7 +597,13 @@ svg.addEventListener('mousedown', (e) => {
   }
   if (sel) {
     selection = { node: sel };
-    if (move) drag = { type: 'move', id: move, last: p, moved: false };
+    if (move) {
+      drag = { type: 'move', id: move, last: p, moved: false, excluded: model.subtree(floor(), move) };
+      if (block.kind !== 'arm' && block.zone) {
+        const zones = model.zonesBetween(model.nodeMap(floor()), block.zone, model.rootOf(floor()).id) ?? [];
+        drag.heldSizes = new Map(zones.map((id) => [id, scene.sizes.get(id)]));
+      }
+    }
     render();
     return;
   }
@@ -592,7 +614,7 @@ svg.addEventListener('mousedown', (e) => {
 window.addEventListener('mousemove', (e) => {
   if (!drag) {
     if (pendingWire) showWire(pendingWire, point(e));
-    else if (placing && scene && e.target instanceof Element && svg.contains(e.target)) showLanding(landingZone(modelPoint(point(e))));
+    else if (placing && scene) showLanding(e.target instanceof Element && svg.contains(e.target) ? landingZone(point(e)) : null);
     return;
   }
   const p = point(e);
@@ -611,19 +633,15 @@ window.addEventListener('mousemove', (e) => {
   } else if (drag.type === 'resize') {
     // A zone drawn larger than its stored size, to fit its contents, resizes from what is drawn.
     const n = nodeById(drag.id);
-    const drawn = scene.sizes.get(n.id) ?? n;
-    n.w = Math.max(120, drawn.w + dx);
-    n.h = Math.max(80, drawn.h + dy);
+    n.w = Math.max(120, drag.w + p.x - drag.start.x);
+    n.h = Math.max(80, drag.h + p.y - drag.start.y);
   } else if (drag.type === 'dock') {
     const n = nodeById(drag.node);
     const d = n.docks.find((q) => q.id === drag.dock);
     d.x = Math.max(20, Math.min(n.w - 20, d.x + dx));
   }
   render();
-  if (drag.type === 'move') {
-    const box = scene.boxes.get(drag.id);
-    if (box && !nodeById(drag.id).locked) showLanding(landingZone({ x: box.x + box.w / 2, y: box.y + Math.min(box.h / 2, 20) }, model.subtree(f, drag.id)));
-  }
+  if (drag.type === 'move') showLanding(moveLanding(drag));
 });
 
 window.addEventListener('mouseup', (e) => {
@@ -661,8 +679,12 @@ window.addEventListener('mouseup', (e) => {
     const f = floor();
     const shift = scene.shifts.get(d.id);
     if (shift) model.moveBy(f, d.id, shift.dx, shift.dy);
-    const box = scene.boxes.get(d.id);
-    if (box) model.settle(f, d.id, box.x + box.w / 2, box.y + Math.min(box.h / 2, 20), scene.sizes);
+    const zone = moveLanding(d);
+    if (zone) {
+      const from = scene.layoutShift(d.id), to = scene.layoutShift(zone.id);
+      model.moveBy(f, d.id, from.dx - to.dx, from.dy - to.dy);
+      nodeById(d.id).zone = zone.id;
+    }
     const nudge = freeSpot(scene, f, d.id, theme.metrics);
     if (nudge) model.moveBy(f, d.id, nudge.dx, nudge.dy);
   }

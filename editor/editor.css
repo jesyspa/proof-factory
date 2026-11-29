@@ -40,6 +40,8 @@ pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; b
 .socket-highlight { fill:none; stroke:#f5b400; stroke-width:3; pointer-events:none; animation:pulse 1.2s ease-in-out 3 }
 @keyframes pulse { 50% { stroke-opacity:.25 } }
 .landing { fill:#f5b40014; stroke:#f5b400; stroke-width:2.5; stroke-dasharray:8 5; pointer-events:none }
+svg [data-formula]:focus-visible { outline:2px solid var(--note); outline-offset:2px }
+#formula-tooltip { position:fixed; z-index:5; max-width:min(36rem, calc(100vw - 16px)); padding:5px 8px; border:1px solid var(--edge); border-radius:5px; background:var(--panel); color:var(--text); font:.8rem/1.4 ui-monospace,monospace; overflow-wrap:anywhere; pointer-events:none }
 .problems li.ok, .problems li.unfinished { list-style:none; margin-left:-18px }
 .problems li.ok { color:var(--belt) }
 .problems li.unfinished, .problems li.gap { color:var(--note) }
