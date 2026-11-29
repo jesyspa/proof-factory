@@ -3,7 +3,7 @@
 A campaign that teaches the basics of Lean on factory floors. It is plain JSON and does not depend on the editor.
 
 - `campaign.json` names the campaign and lists its chapter files in order.
-- Each chapter file has an `id`, a `title`, an `intro`, optionally its own `types`, and its `levels`. The chapters are implication, which builds and uses functions with `→` alone, propositional logic with its classical levels, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, and types the chapter declares (an enumeration, binary trees and an inductive predicate).
+- Each chapter file has an `id`, a `title`, an `intro`, optionally its own `types`, and its `levels`. The chapters are implication, which builds and uses functions with `→` alone, propositional logic with its classical levels, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, types the chapter declares (an enumeration, binary trees and an inductive predicate), and records: structures for points and for a counter that holds a function.
 - `solution.mjs` parses the Lean subset that solutions use and lists the editor features and constants a solution needs.
 - `elaborate.mjs` declares a chapter's types in the core and turns a level's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as floors.
 - `campaign.test.mjs` checks every level against its allowed features and runs Lean 4.33 on each chapter.
@@ -49,6 +49,14 @@ A chapter's `types` lists inductive types it declares, in order; later types and
 ```
 
 This is `inductive Tree (α : Type) : Type where | leaf : Tree α | node (left : Tree α) (value : α) (right : Tree α) : Tree α`, and constructors are named `Tree.leaf` and `Tree.node` in palettes and solutions. As in Lean, a constructor takes its type's parameters as implicit inputs and its fields as explicit ones, an index can vary from constructor to constructor (`Even (Nat.succ (Nat.succ n))`), and a constructor's result must use the type at its own parameters. The text states every type in full: a field's type mentions the type being declared only as the whole type, at its own parameters (no `Tree α → Nat` fields and no `List (Tree α)`). A `Prop` type with more than one constructor, or with a field that is neither a proof nor an index of the result, can only be matched on to prove something. Match arms that Lean would need to rule out as impossible are dependent pattern matching, which the editor does not cover yet.
+
+A structure gives `fields` instead of `constructors`: an object from each field's name to its type's Lean text, in order. Its signature has parameters only, and its fields do not mention it.
+
+```json
+{ "name": "Point", "signature": ": Type", "fields": { "x": "Nat", "y": "Nat" } }
+```
+
+This is `structure Point : Type where x : Nat y : Nat`, one field per line. Its constructor is `Point.mk`, taking the fields in order, and each field has a projection, `Point.x` and `Point.y`, taking the parameters implicitly and the structure explicitly. A later field's type may name an earlier field, which the projection sees as that field of its input. On the floor the constructor and the projections are machines, and a Match on a structure has one arm. Solutions write `Point.x p`; the editor's labels and To Lean show it as `p.x`.
 
 ## Solutions
 

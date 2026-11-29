@@ -1,4 +1,4 @@
-import { anyTerm, app, constant, instantiate, pi, resolveSelf, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, arm, constant, instantiate, lam, match, pi, resolveSelf, spine, substitute, variable } from './terms.mjs';
 
 export class CheckError extends Error {
   name = 'CheckError';
@@ -61,6 +61,60 @@ export class Core {
     } catch (error) {
       for (const ctor of family.constructors.keys()) this.#declarations.delete(ctor);
       this.#declarations.delete(name);
+      throw error;
+    }
+  }
+
+  // A structure is a declared inductive with one constructor, no indices and
+  // fields that do not mention it. Each field gets a projection `<name>.<field>`
+  // that takes the parameters and the structure, and later field types see
+  // earlier fields as projections of it. `fields` names the constructor's fields.
+  addStructure({ name, type, parameters, constructor, fields }) {
+    this.addInductive({ name, type, parameters, constructors: [constructor], declared: true });
+    const family = this.declaration(name);
+    const ctor = family.constructors.get(constructor.name);
+    const projections = fields.map((field) => `${name}.${field}`);
+    try {
+      requireTerm(family.arity === parameters, `${name}: a structure has no indices`);
+      requireTerm(fields.length === ctor.fields && new Set(fields).size === fields.length, `${name}: name each field once`);
+      for (let t = ctor.type; t.tag === 'pi'; t = t.body) {
+        requireTerm(!anyTerm(t.domain, (x) => x.tag === 'const' && x.name === name), `${name}: a structure's fields must not mention it`);
+      }
+      // Fresh parameters for one projection, and field i's type with the
+      // earlier fields as projections of `value`.
+      const parametersOf = () => {
+        const binders = [];
+        let t = ctor.type;
+        for (let i = 0; i < parameters; i++) {
+          const binder = this.whnf(t);
+          const v = variable(binder.v.hint);
+          binders.push([v, binder.domain]);
+          t = instantiate(binder, v);
+        }
+        const params = binders.map(([v]) => v);
+        const fieldType = (i, value) => {
+          let s = t;
+          for (let j = 0; j < i; j++) s = instantiate(this.whnf(s), app(constant(projections[j]), ...params, value));
+          return this.whnf(s).domain;
+        };
+        return { binders, struct: app(constant(name), ...params), fieldType };
+      };
+      projections.forEach((projection, i) => {
+        const close = (binders, make, body) => binders.reduceRight((inner, [v, domain]) => make(v, domain, inner), body);
+        const value = variable('self');
+        const typed = parametersOf();
+        const type = close(typed.binders, pi, pi(value, typed.struct, typed.fieldType(i, value)));
+        const { binders, struct, fieldType } = parametersOf();
+        const vars = fields.map((f) => variable(f));
+        const [arg, motive] = [variable('self'), variable('self')];
+        const body = close(binders, lam, lam(arg, struct,
+          match(arg, [], lam(motive, struct, fieldType(i, motive)), [arm(constructor.name, vars, vars[i])])));
+        const definition = this.#checkDefinition({ name: projection, type, body }, false);
+        this.#insert({ ...definition, projection: { family, index: i } });
+      });
+      family.projections = projections;
+    } catch (error) {
+      for (const n of [...projections, ...family.constructors.keys(), name]) this.#declarations.delete(n);
       throw error;
     }
   }
@@ -196,7 +250,17 @@ export class Core {
     b = this.whnf(b);
     if (a === b) return true;
     return this.#structural(a, b, scope) || this.#eta(a, b, scope) || this.#eta(b, a, scope) ||
-      this.#irrelevant(a, b, scope);
+      this.#structureEta(a, b, scope) || this.#structureEta(b, a, scope) || this.#irrelevant(a, b, scope);
+  }
+
+  // Lean identifies a structure value s with its constructor applied to
+  // the projections of s.
+  #structureEta(a, b, scope) {
+    const ctor = this.#asConstructor(a);
+    const projections = ctor?.entry.family.projections;
+    if (!projections || this.#asConstructor(b)) return false;
+    const params = ctor.args.slice(0, ctor.entry.family.parameters);
+    return projections.every((p, i) => this.convertible(ctor.args[params.length + i], app(constant(p), ...params, b), scope));
   }
 
   // Lean identifies f with fun x => f x.

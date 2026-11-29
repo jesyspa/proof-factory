@@ -42,6 +42,11 @@ export function implicitInfo(core, name) {
   if (known) return known;
   let entry;
   try { entry = core.declaration(name); } catch { return undefined; }
+  // A projection takes its structure's parameters implicitly.
+  if (entry.projection) {
+    const { parameters } = entry.projection.family;
+    return parameters ? { arity: parameters + 1, skip: parameters } : undefined;
+  }
   const { family } = entry;
   if (entry.kind !== 'constructor' || !family.declared || !family.parameters) return undefined;
   if (!entry.implicit) {
@@ -107,8 +112,9 @@ export function printDefinition(core, name, options) {
   return printChecked(core, d, options);
 }
 
-// A declared inductive as a Lean `inductive` command. Its parameters keep
-// their names, which named arguments (`(α := Nat)`) refer to.
+// A declared inductive as a Lean `inductive` command, or a structure as a
+// `structure` command. Its parameters keep their names, which named
+// arguments (`(α := Nat)`) refer to.
 export function printInductive(core, name) {
   const family = core.declaration(name);
   if (!family.declared) throw new Error(`Not a declared inductive: ${name}`);
@@ -135,6 +141,16 @@ export function printInductive(core, name) {
     signature = substitute(signature, values);
     let inner = scope;
     const fields = [];
+    // A structure's fields keep their names, which are its projections'.
+    if (family.projections) {
+      for (; signature.tag === 'pi'; signature = signature.body) {
+        const v = ident(signature.v.hint);
+        fields.push(`  ${v} : ${render(signature.domain, inner, 4)}`);
+        typeOf.set(signature.v, signature.domain);
+        inner = extend(inner, signature.v, v);
+      }
+      return fields.join('\n');
+    }
     for (; signature.tag === 'pi' && signature.v.hint !== 'unused'; signature = signature.body) {
       const v = fresh(signature.v.hint, inner);
       fields.push(` (${v} : ${render(signature.domain, inner, 4)})`);
@@ -144,7 +160,8 @@ export function printInductive(core, name) {
     const short = ctor.slice(name.length + 1);
     return `  | ${ident(short)}${fields.join('')} : ${render(signature, inner, 4)}`;
   });
-  return `inductive ${global(name)}${params.join('')} : ${render(type, scope, 2)} where\n${lines.map((l) => `${l}\n`).join('')}`;
+  const keyword = family.projections ? 'structure' : 'inductive';
+  return `${keyword} ${global(name)}${params.join('')} : ${render(type, scope, 2)} where\n${lines.map((l) => `${l}\n`).join('')}`;
 }
 
 export function printDraft(core, draft, options) {
@@ -266,6 +283,15 @@ function printer(core, name, terms) {
         const binder = pred.tag === 'lam' ? pred.v : variable();
         const body = applyMotive(pred, [binder]);
         return at(quantifier('∃', binder, domain, body, scope, indent), 0);
+      }
+      // A projection prints as dot notation: `p.x`, then any further arguments.
+      const { projection } = core.declaration(head.name);
+      if (projection && args.length > projection.family.parameters) {
+        const [field, value, ...rest] = [projection.family.projections[projection.index],
+          ...args.slice(projection.family.parameters)];
+        const text = [`${show(value, atom)}.${ident(field.slice(projection.family.name.length + 1))}`,
+          ...rest.map((arg) => show(arg, atom))].join(' ');
+        return rest.length ? at(text, call) : text;
       }
       fn = global(head.name);
       const info = implicit.get(head.name);

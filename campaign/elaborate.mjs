@@ -134,8 +134,15 @@ function elaborateLevel(level, { signature, ctorFields, ctorFamily }) {
 // the parameters. `constructors` maps each constructor's short name to the
 // text after it, as in `| node (l : Tree α) (x : α) (r : Tree α) : Tree α`.
 // The text must state every type: Lean would infer what a hole stands for.
+//
+// A structure has `fields` instead: an object from each field's name to its
+// type's text, as in `structure Point where x : Nat`. Its constructor is
+// `mk`, taking the fields in order, and each field is a projection.
 export function declareTypes(core, types = []) {
-  for (const { name, signature, constructors } of types) {
+  for (const { name, signature, constructors: given, fields } of types) {
+    const parameterNames = parseStatement(signature).parameters;
+    const constructors = fields ? { mk: `${Object.entries(fields).map(([f, t]) => `(${f} : ${t}) `).join('')}: ${
+      [name, ...parameterNames].join(' ')}` } : given;
     const prelude = preludeSignature(core);
     const binderTypes = (parsed, scope, into) => parsed.binders.map(({ name: hint, type }) => {
       const domain = elaborateClosed(type, scope);
@@ -173,7 +180,9 @@ export function declareTypes(core, types = []) {
         return close(fields, elaborateClosed(parsed.type, scope));
       }),
     }));
-    core.addInductive({ name, type, parameters: family.parameters.length, constructors: ctors, declared: true });
+    const parameters = family.parameters.length;
+    if (fields) core.addStructure({ name, type, parameters, constructor: ctors[0], fields: Object.keys(fields) });
+    else core.addInductive({ name, type, parameters, constructors: ctors, declared: true });
   }
 }
 
