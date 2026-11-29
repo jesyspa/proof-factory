@@ -97,7 +97,7 @@
     {
       "id": "map",
       "title": "Map",
-      "intro": "Match on `xs`: leave the empty list empty, and get the new head by wiring `f` and the old head into a Build from the palette. Get the new tail from Self, passing `f` through unchanged. If Self still needs a type after that, use ▲ to find its socket and All levels if the type docks overlap.",
+      "intro": "Match on `xs`: leave the empty list empty, and get the new head by wiring `f` and the old head into a Build from the palette. Get the new tail from Self, passing `f` through unchanged. If Self still needs a type after that, use ▲ to find its socket.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
