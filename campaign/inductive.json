@@ -142,7 +142,7 @@
       "id": "tree_map",
       "title": "Map over a tree",
       "kind": "def",
-      "intro": "Apply `f` to every value in a tree and keep its shape. Build applies `f` to a node's value, and Self maps each subtree. `t` and the type `α` wait on the step at the top of the floor: drag from them to Match on `t` and to give each Self its `α`.",
+      "intro": "Apply `f` to every value in a tree and keep its shape. Build applies `f` to a node's value, and Self maps each subtree. Match on `t`. Each Self also needs the type `α`, which waits on the step at the top of the floor: drag from it to each Self.",
       "statement": "(α β : Type) (f : α → β) (t : Tree α) : Tree β",
       "allows": {
         "constants": [
