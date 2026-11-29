@@ -405,10 +405,17 @@ function printer(core, name, terms) {
         // variables only if abstracting them gives the motive the core checked.
         // Lean abstracts an index variable from the scrutinee's parameters too.
         const vs = discriminants.map(() => variable());
-        const inferMotive = expected && discriminants.every((t) => t.tag === 'var') &&
+        const localMotive = expected && discriminants.every((t) => t.tag === 'var') &&
           new Set(discriminants).size === discriminants.length &&
           (!indices.length || (familyParams && !indices.some((i) => familyParams.some((p) => occurs(i, p))))) &&
           core.convertible(substitute(expected, new Map(discriminants.map((t, i) => [t, vs[i]]))), applyMotive(term.motive, vs));
+        // Lean abstracts even an expression discriminant from the goal. Let
+        // it infer a constant motive only when there is nothing to abstract.
+        const mentionsScrutinee = (type) => type && anyTerm(type, (t) => core.convertible(t, scrutinee));
+        const constantMotive = expected && !indices.length && scrutinee.tag !== 'var' &&
+          core.convertible(expected, applyMotive(term.motive, vs)) && !mentionsScrutinee(expected) &&
+          ![...scope.keys()].some((v) => mentionsScrutinee(typeOf.get(v)));
+        const inferMotive = localMotive || constantMotive;
         const annotation = inferMotive ? '' : `(motive := ${motive(term.motive, discriminants.length, scope, indent)}) `;
         // Lean 4.33 replaces a variable discriminant in an explicit motive too,
         // and its structural recursion then builds an ill-typed term (a kernel
@@ -437,7 +444,7 @@ function printer(core, name, terms) {
         const lines = arms.map(({ ctor, fields, body }) => {
           const entry = core.declaration(ctor);
           const params = entry.family.parameters;
-          let armType, values;
+          let armType = constantMotive ? expected : undefined, values;
           if (familyArgs) {
             const paramArgs = familyArgs.slice(0, params);
             let t = paramArgs.reduce((type, p) => instantiate(core.whnf(type), p), entry.type);

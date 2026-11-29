@@ -187,6 +187,7 @@ test('prints necessary implicit arguments and preserves a match motive that capt
   const core = leanCore();
   const n = variable('Nat'), j = variable('match'), k = variable('Nat');
   const goal = eq(nat, n, n);
+  const f = variable('f'), fn = app(f, n), same = eq(nat, fn, fn);
   const examples = [
     definition('NatAlias', [], Type, nat),
     definition('aliasZero', [], C('NatAlias'), zero),
@@ -194,6 +195,10 @@ test('prints necessary implicit arguments and preserves a match motive that capt
     definition('fixedMotive', [[n, C('NatAlias')]], goal, match(n, [], lam(j, nat, goal), [
       arm('Nat.zero', [], refl(nat, n)),
       arm('Nat.succ', [k], refl(nat, n)),
+    ])),
+    definition('fixedExpressionMotive', [[f, arrow(nat, nat)], [n, nat]], same, match(fn, [], lam(j, nat, same), [
+      arm('Nat.zero', [], refl(nat, fn)),
+      arm('Nat.succ', [k], refl(nat, fn)),
     ])),
   ];
   leanAccepts(examples.map((d) => {

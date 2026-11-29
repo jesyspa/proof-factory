@@ -438,7 +438,9 @@ function renderChrome() {
     // Sockets to wire come first: an unwired socket often causes the
     // checker's errors below it, which then clear once it is wired.
     for (const m of f.missing.slice(0, MISSING_SHOWN)) {
-      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${rich(m.text)}</button>`, 'gap'));
+      const canAbstract = m.port.startsWith('gap:') && !nodeById(m.node)?.blueprint && (!level || allows().blueprint);
+      const alternative = canAbstract ? ' or use Blueprint' : '';
+      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${rich(m.text)}</button>${alternative}`, 'gap'));
     }
     if (f.missing.length > MISSING_SHOWN) problems.push(problem(esc(`${f.missing.length - MISSING_SHOWN} more sockets to wire`), 'gap'));
     for (const text of f.errors) if (!missingTexts.has(text)) problems.push(problem(esc(text)));
