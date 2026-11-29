@@ -160,9 +160,12 @@ async function loadCampaign() {
 function levelChanged() {
   const key = levelKey(level.c, level.i);
   progress.floors[key] = floor();
-  playtest?.edit(floorAnalysis());
-  if (!level.won && chapterOf(level.c).solved(level.i, analysis)) {
-    playtest?.solved();
+  const solved = !level.won && chapterOf(level.c).solved(level.i, analysis);
+  if (playtest && !level.won) {
+    const f = floorAnalysis();
+    playtest.edit(f, { solved, lean: f.definition ? analysis.lean : analysis.rejectedLean });
+  }
+  if (solved) {
     level.won = true;
     progress.solved[key] = true;
     renderChrome();
@@ -555,7 +558,8 @@ function renderChrome() {
   $('problems').innerHTML = floor() ? (problems.length ? problems.join('') : problem(ok, 'ok')) : '';
   // Don't show only the hidden earlier floors when the current level has no export.
   $('lean').firstChild.innerHTML = leanHTML(level && f && !f.lean
-    ? (f.status === 'unfinished' ? '-- Floor unfinished' : '-- Floor does not check') : analysis?.lean || '');
+    ? analysis.rejectedLean ?? (f.status === 'unfinished' ? '-- Floor unfinished' : '-- Floor does not check')
+    : analysis?.lean || '');
 }
 
 // ---------- interaction ----------

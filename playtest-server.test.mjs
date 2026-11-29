@@ -14,7 +14,7 @@ const common = {
   level: { chapterId: 'Propositional', levelId: 'deliver' },
   floor: { nodes: [], wires: [] },
 };
-const solved = { ...common, type: 'solved', elapsedMs: 123.5, edits: 2 };
+const solved = { ...common, type: 'solved', elapsedMs: 123.5, edits: 2, lean: 'def idNat (n : Nat) := n\n' };
 
 async function fixture(t, prefix = join(tmpdir(), 'pf-playtest-'), options = {}) {
   const dataDir = await mkdtemp(prefix);
@@ -38,7 +38,8 @@ test('stores only event data and writes the screenshot separately with private p
   assert.deepEqual(await probe.json(), { enabled: true });
   const events = [
     solved,
-    { ...common, type: 'floor-error', errors: ['a wire has the wrong type'] },
+    { ...common, type: 'floor-error', errors: ['a wire has the wrong type'], lean: 'def wrong : Nat := true\n' },
+    { ...common, type: 'floor-error', errors: ['a wire is missing'] },
     { ...common, type: 'runtime-error', level: null, floor: null, message: 'render failed' },
     { ...common, type: 'feedback', level: null, floor: null, text: 'Hard to see the wire', contact: 'tester@example.net' },
     { ...common, type: 'feedback', text: 'Text only' },
@@ -48,6 +49,7 @@ test('stores only event data and writes the screenshot separately with private p
       ...event,
       level: event.level && { ...event.level, extra: 'discard' },
       ...(event.text !== 'Text only' ? { screenshot: `data:image/png;base64,${png}` } : {}),
+      ...(event.type === 'feedback' || event.type === 'runtime-error' ? { lean: 'discard' } : {}),
       ua: 'untrusted', timestamp: 'untrusted', screenshotFile: '../untrusted.png',
     }, { origin: url, 'user-agent': 'secret', cookie: 'secret', referer: `${url}/secret` });
     assert.equal(response.status, 200, await response.text());
@@ -75,7 +77,8 @@ test('stores only event data and writes the screenshot separately with private p
 test('rejects invalid, cross-origin, and oversized requests without writing files', async (t) => {
   const { dataDir, endpoint, post } = await fixture(t);
   for (const body of [null, { ...solved, browserId: 'bad' }, { ...solved, level: null },
-    { ...solved, floor: [] }, { ...solved, edits: -1 }, { ...common, type: 'floor-error', errors: [1] },
+    { ...solved, floor: [] }, { ...solved, edits: -1 }, { ...solved, lean: {} },
+    { ...common, type: 'floor-error', errors: [1] }, { ...common, type: 'floor-error', errors: [], lean: '\n' },
     { ...common, type: 'feedback', text: 'hello', screenshot: 'data:image/png;base64,ZGF0YQ==' }]) {
     assert.equal((await post(body)).status, 400);
   }
@@ -179,6 +182,10 @@ test('refuses events once the data directory reaches its storage cap', async (t)
   assert.equal(full.status, 507);
   assert.deepEqual(await readFile(join(dataDir, 'events.jsonl')), before);
   assert.deepEqual(await readdir(dataDir), ['events.jsonl']);
+  // The event fits without the source, but the source's encoded bytes count.
+  const capped = await fixture(t, undefined, { maxStorage: size - 1 });
+  assert.equal((await capped.post(solved)).status, 507);
+  assert.equal((await capped.post({ ...solved, lean: undefined })).status, 200);
 });
 
 test('escapes terminal and bidi control characters in the log', async (t) => {

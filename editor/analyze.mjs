@@ -2,7 +2,7 @@
 // type, puts every value on a level by what depends on it, and attributes type
 // errors to the wire or socket at fault. Nothing here draws.
 import { declareTypes } from '../campaign/elaborate.mjs';
-import { implicitInfo, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
+import { implicitInfo, printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
 import { arrow, atom, call, inferBinder, logicNotation } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, self, spine, variable } from '../core/terms.mjs';
@@ -838,11 +838,22 @@ function analyzeFloor(core, floor) {
     result.errors.push(text);
   }
   const faults = Object.keys(result.wireErrors).length + Object.keys(result.nodeErrors).length;
-  if (definition && !faults) {
+  if (definition) {
     const type = zonk(definition.type);
     if (!gaps.length && determined(type) && determined(definition.body)) {
-      result.definition = { name: floor.name, type: normalize(type), body: zonk(definition.body) };
-    } else if (gaps.length && determined(type)) {
+      if (!faults) {
+        result.definition = { name: floor.name, type: normalize(type), body: zonk(definition.body) };
+      } else {
+        // Inference still drives socket labels, but the exported program must
+        // keep any conflicting values the player actually wired.
+        const overrides = new Map(failures.filter(([c]) => c.agree).map(([c]) => [c.agree, zonk(c.expected)]));
+        const candidateType = U.zonk(definition.type, overrides);
+        const body = U.zonk(definition.body, overrides);
+        if (determined(candidateType) && determined(body)) {
+          result.candidate = { name: floor.name, type: normalize(candidateType), body, explicitInputs: overrides.size > 0 };
+        }
+      }
+    } else if (!faults && gaps.length && determined(type)) {
       const statement = readBy('floorType');
       const body = readBy('floorValue');
       const replacements = new Map();
@@ -1033,17 +1044,18 @@ export function analyzeWorkspace(workspace) {
   declareTypes(core, workspace.types);
   // The declared types an exported floor mentions, through constructors too.
   const mentioned = new Set();
-  const mention = (...terms) => {
+  const mention = (names, ...terms) => {
     for (const term of terms) anyTerm(term, (t) => {
       if (t.tag === 'const') {
         const entry = core.declaration(t.name);
-        mentioned.add((entry.family ?? entry.projection?.family)?.name ?? t.name);
+        names.add((entry.family ?? entry.projection?.family)?.name ?? t.name);
       }
       return false;
     });
   };
   const floors = [];
   const exported = new Set();
+  let candidate;
   for (const floor of workspace.floors) {
     let a;
     try {
@@ -1052,7 +1064,9 @@ export function analyzeWorkspace(workspace) {
       a = { ...emptyResult(floor.name), errors: [error.message] };
     }
     const { draft } = a;
+    candidate = a.candidate ?? a.definition;
     delete a.draft;
+    delete a.candidate;
     const missingCount = a.missing.length;
     if (!IDENT.test(floor.name ?? '')) a.errors.unshift(`"${floor.name}" is not a valid name`);
     else if (a.definition || draft) {
@@ -1068,7 +1082,7 @@ export function analyzeWorkspace(workspace) {
         }
         exported.add(floor.name);
         const checked = draft ?? a.definition;
-        mention(checked.type, checked.body);
+        mention(mentioned, checked.type, checked.body);
       } catch (error) {
         a.errors.push(error.message);
         if (/Self/.test(error.message)) {
@@ -1084,12 +1098,28 @@ export function analyzeWorkspace(workspace) {
   // Floors may take names Lean's own library declares (id, rfl, absurd), so
   // the export opens a namespace of its own.
   const defs = floors.map((f) => f.lean).filter(Boolean);
-  // Later types may use earlier ones, so walk the declarations backwards.
   const types = (workspace.types ?? []).map(({ name }) => core.declaration(name));
-  for (const family of [...types].reverse()) {
-    if (mentioned.has(family.name)) mention(...[...family.constructors.values()].map((c) => c.type));
+  function program(definitions, names) {
+    if (!definitions.length) return '';
+    // Later types may use earlier ones, so walk the declarations backwards.
+    for (const family of [...types].reverse()) {
+      if (names.has(family.name)) mention(names, ...[...family.constructors.values()].map((c) => c.type));
+    }
+    const inductives = types.filter((f) => names.has(f.name)).map((f) => printInductive(core, f.name));
+    return `namespace ${LEAN_NAMESPACE}\n\n${[...inductives, ...definitions].join('\n')}\nend ${LEAN_NAMESPACE}\n`;
   }
-  const inductives = types.filter((f) => mentioned.has(f.name)).map((f) => printInductive(core, f.name));
-  if (defs.length) defs.unshift(...inductives);
-  return { floors, core, lean: defs.length ? `namespace ${LEAN_NAMESPACE}\n\n${defs.join('\n')}\nend ${LEAN_NAMESPACE}\n` : '' };
+  const lean = program(defs, mentioned);
+  let rejectedLean;
+  // The campaign floor is last. Export a rejected candidate separately so
+  // neither the checker nor later floors can use it as a checked declaration.
+  if (candidate && !floors.at(-1)?.lean && IDENT.test(candidate.name)) {
+    try {
+      const names = new Set(mentioned);
+      mention(names, candidate.type, candidate.body);
+      const arity = rootOf(workspace.floors.at(-1))?.docks.length;
+      const source = printCandidate(core, candidate, { keepParameterNames: true, arity, explicitInputs: candidate.explicitInputs });
+      if (floors.slice(0, -1).every((f) => f.definition)) rejectedLean = program([...defs, source], names);
+    } catch { /* Some rejected terms cannot be rendered as Lean. */ }
+  }
+  return { floors, core, lean, rejectedLean };
 }

@@ -81,6 +81,7 @@ test('Problems starts with ordinary wiring and defers inferable inputs', () => {
   assert.equal(result.definition, undefined);
   assert.ok(!analysis.core.names().includes(result.name));
   assert.match(result.lean, /congrArg .* \(sorry : add Nat\.zero k = k\)/);
+  assert.equal(analysis.rejectedLean, undefined);
   const run = runLean(analysis.lean);
   assert.ifError(run.error);
   assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -129,10 +130,18 @@ test('a mismatched proof is reported on the wire at fault', () => {
   floor.wires.push({ id: 'wz', from: zero.from, to: { node: 'extra', port: 'arg:0' } });
   zero.from = { node: 'extra', port: 'out' };
   // Eq.refl's a follows from where its proof goes, so the wire into a is at fault.
-  const result = analyzeWorkspace(ws).floors[1];
+  const analysis = analyzeWorkspace(ws);
+  const result = analysis.floors[1];
   assert.deepEqual(result.wireErrors, { [zero.id]: 'Inferred add 0 0, but the wire carries Nat.succ 0' });
   assert.equal(result.status, 'error');
   assert.equal(result.lean, undefined);
+  assert.ok(!analysis.core.names().includes(result.name));
+  assert.match(analysis.rejectedLean, /def add /);
+  assert.match(analysis.rejectedLean, /Eq\.refl Nat \(Nat\.succ Nat\.zero\)/);
+  const run = runLean(analysis.rejectedLean);
+  assert.ifError(run.error);
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /type mismatch/i);
 });
 
 test('a wire leaving its zone is rejected', () => {

@@ -114,6 +114,10 @@ function eventFrom(body) {
     level: level === null ? null : { chapterId: level.chapterId, levelId: level.levelId },
     floor,
   };
+  if ((type === 'solved' || type === 'floor-error') && body.lean !== undefined) {
+    requireField(string(body.lean, maxBody), 'lean');
+    record.lean = body.lean;
+  }
   let png;
   switch (type) {
     case 'solved':
