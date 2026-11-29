@@ -1,4 +1,4 @@
-import { app, instantiate, spine, substitute, variable } from './terms.mjs';
+import { app, constant, instantiate, spine, substitute, variable } from './terms.mjs';
 
 // The core makes all arguments explicit, including these Lean prelude binders.
 // Drop a prefix only on a full application. Some arguments need to be named
@@ -74,6 +74,8 @@ export function printDefinition(core, name) {
     return ident(candidate);
   }
   const extend = (scope, v, printed) => new Map(scope).set(v, printed);
+  // Binder variables are unique objects, so one map holds every binder's type.
+  const typeOf = new Map();
   const occurs = (v, term) => some(term, (t) => t === v);
 
   const atom = 1024, call = 1023, equality = 50, arrow = 25;
@@ -140,6 +142,7 @@ export function printDefinition(core, name) {
         const used = occurs(term.v, term.body);
         const v = fresh(term.v.hint, scope, used);
         const inner = extend(scope, term.v, v);
+        typeOf.set(term.v, term.domain);
         if (term.tag === 'pi') {
           const domain = used ? `(${v} : ${render(term.domain, scope, indent)})` : render(term.domain, scope, indent, arrow + 1);
           return at(`${domain} → ${render(term.body, inner, indent, arrow)}`, arrow);
@@ -165,9 +168,35 @@ export function printDefinition(core, name) {
           new Set(discriminants).size === discriminants.length &&
           core.convertible(substitute(expected, new Map(discriminants.map((t, i) => [t, vs[i]]))), applyMotive(term.motive, vs));
         const annotation = inferMotive ? '' : `(motive := ${motive(term.motive, discriminants.length, scope, indent)}) `;
+        // Inside an arm Lean's structural recursion sees a variable discriminant
+        // only as the constructor pattern, so print the variables as the arm's
+        // constructor term and indices. That keeps the arm well typed if Lean
+        // refines the context: it does when it infers the motive, and nothing
+        // in the context or the motive depends on the discriminants otherwise.
+        const scrutineeType = scrutinee.tag === 'var' && typeOf.get(scrutinee);
+        const familyArgs = scrutineeType && spine(core.whnf(scrutineeType))[1];
+        const dependsOn = (t) => discriminants.some((d) => occurs(d, t));
+        const refine = familyArgs && discriminants.every((t) => t.tag === 'var') &&
+          new Set(discriminants).size === discriminants.length && (inferMotive ||
+            (!dependsOn(term.motive) && ![...scope.keys()].some((v) => typeOf.has(v) && dependsOn(typeOf.get(v)))));
         const pad = ' '.repeat(indent);
         const lines = arms.map(({ ctor, fields, body }) => {
-          const params = core.declaration(ctor).family.parameters;
+          const entry = core.declaration(ctor);
+          const params = entry.family.parameters;
+          let armType;
+          if (familyArgs) {
+            const paramArgs = familyArgs.slice(0, params);
+            let t = paramArgs.reduce((type, p) => instantiate(core.whnf(type), p), entry.type);
+            for (const field of fields) {
+              const binder = core.whnf(t);
+              typeOf.set(field, binder.domain);
+              t = instantiate(binder, field);
+            }
+            const ctorTerm = app(constant(ctor), ...paramArgs, ...fields);
+            const values = [...spine(core.whnf(t))[1].slice(params), ctorTerm];
+            armType = applyMotive(term.motive, values);
+            if (refine) body = substitute(body, new Map(discriminants.map((d, i) => [d, values[i]])));
+          }
           const pattern = implicit.has(ctor) ? [global(ctor), ...(ctor === 'Eq.refl' ? ['_'] : [])] :
             [params ? `@${global(ctor)}` : global(ctor), ...Array(params).fill('_')];
           let branch = scope;
@@ -177,7 +206,7 @@ export function printDefinition(core, name) {
             pattern.push(n);
             branch = extend(branch, field, n);
           }
-          return `${pad}| ${[...indices.map(() => '_'), pattern.join(' ')].join(', ')} => ${render(body, branch, indent + 2)}`;
+          return `${pad}| ${[...indices.map(() => '_'), pattern.join(' ')].join(', ')} => ${render(body, branch, indent + 2, 0, armType)}`;
         });
         if (!arms.length) {
           const n = fresh('impossible', scope);
@@ -199,6 +228,7 @@ export function printDefinition(core, name) {
     const v = fresh(body.v.hint, scope, occurs(body.v, body.body) || occurs(type.v, type.body));
     parameters.push(` (${v} : ${render(type.domain, scope, 2)})`);
     binders.push({ v: body.v, domain: type.domain });
+    typeOf.set(body.v, type.domain);
     scope = extend(scope, body.v, v);
     type = instantiate(type, body.v);
     body = body.body;
