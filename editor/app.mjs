@@ -544,7 +544,7 @@ function renderChrome() {
     for (const text of f.errors) if (!missingTexts.has(text)) problems.push(problem(esc(text)));
     problems.push(...Object.entries(f.nodeErrors).map(([id, text]) => problem(esc(text), f.nodeAdvice.has(id) ? 'advice' : '')));
     for (const [id, text] of Object.entries(f.wireErrors)) {
-      // The Match already reports its missing scrutinee; keep the wire marked on the board.
+      // The Match already reports the scrutinee problem; keep the wire marked on the board.
       if (f.scrutineeErrorWires.has(id)) continue;
       const wire = floor().wires.find((w) => w.id === id);
       const socket = wire && `${wire.to.node}|${wire.to.port}`;

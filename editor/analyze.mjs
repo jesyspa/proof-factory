@@ -163,10 +163,11 @@ function scopeError(floor, nodes, wire, from, source, destination) {
 
 class Abort extends Error {}
 
-class UnwiredScrutinee extends Error {
-  constructor(node) {
-    super('Wire a proof or value into the Match\'s top socket: its type decides the arms');
+class ScrutineeError extends Error {
+  constructor(node, message) {
+    super(message ?? 'Wire a proof or value into the Match\'s top socket: its type decides the arms');
     this.node = node;
+    this.unwired = message === undefined;
   }
 }
 
@@ -355,7 +356,7 @@ function analyzeFloor(core, floor) {
         v = valueOf(w.from, spec.exact ? spec.label : undefined);
       } catch (error) {
         result.wireErrors[w.id] = `Source has an error: ${error.message}`;
-        if (error instanceof UnwiredScrutinee) result.scrutineeErrorWires.add(w.id);
+        if (error instanceof ScrutineeError) result.scrutineeErrorWires.add(w.id);
         return missing();
       }
       entry.value = v;
@@ -555,12 +556,30 @@ function analyzeFloor(core, floor) {
       const spec = { label: null };
       const scrutinee = input(m.id, 'scrutinee', spec);
       spec.label = scrutinee.type;
-      const [head, actual] = spine(whnf(provisional(scrutinee.type)));
+      const scrutineeType = provisional(scrutinee.type);
+      const [head, actual] = spine(whnf(scrutineeType));
       let family;
       try { family = head.tag === 'const' ? core.declaration(head.name) : undefined; } catch { /* not a constant */ }
       if (family?.kind !== 'inductive' || actual.length !== family.arity) {
-        if (!wiresTo.has(`${m.id}/scrutinee`)) throw new UnwiredScrutinee(m.id);
-        throw new Error(`Cannot match on a value of type ${show(scrutinee.type)}`);
+        const wire = wiresTo.get(`${m.id}/scrutinee`);
+        if (!wire) throw new ScrutineeError(m.id);
+        const type = show(scrutineeType);
+        let reason;
+        if (head.tag === 'sort') {
+          reason = `“${show(provisional(scrutinee.term))}” is ${head.level === 0 ? 'a proposition, not a proof' : 'a type, not a value of that type'}`;
+        } else if (head.tag === 'pi') {
+          reason = `“${type}” is a function type, with no constructors to split on`;
+        } else if (U.isHole(head) || head.tag === 'sortAny') {
+          reason = 'the scrutinee’s type is not known yet';
+        } else {
+          reason = `“${type}” is not a known inductive type, so Match cannot determine its constructors`;
+        }
+        const message = `Match has no arms: ${reason}.`;
+        if (!result.wireErrors[wire.id]) {
+          result.wireErrors[wire.id] = message;
+          result.scrutineeErrorWires.add(wire.id);
+        }
+        throw new ScrutineeError(m.id, message);
       }
       const P = family.parameters;
       result.matches[m.id] = {
@@ -694,11 +713,11 @@ function analyzeFloor(core, floor) {
   }
 
   function reportNodeError(node, error) {
-    const unwired = error instanceof UnwiredScrutinee;
-    const id = unwired ? error.node : node;
+    const scrutinee = error instanceof ScrutineeError;
+    const id = scrutinee ? error.node : node;
     if (!result.nodeErrors[id]) {
       result.nodeErrors[id] = error.message;
-      if (unwired) result.nodeAdvice.add(id);
+      if (scrutinee && error.unwired) result.nodeAdvice.add(id);
     }
   }
 
@@ -841,7 +860,8 @@ function analyzeFloor(core, floor) {
   const steps = [[], [], []];
   for (const gap of gaps) {
     const { nodeId, port, record, inferable, scopeFault } = gap;
-    if (scopeFault) continue;
+    const wire = wiresTo.get(`${nodeId}/${port}`);
+    if (scopeFault || (wire && result.scrutineeErrorWires.has(wire.id))) continue;
     const plumbing = record.implicit || port.startsWith('type:') ||
       (nodes.get(nodeId).kind === 'match' && (port === 'motive' || port.startsWith('index:')));
     const dependent = Object.values(result.deps[nodeId] ?? {}).some((on) => on.includes(port));

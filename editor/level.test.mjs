@@ -340,6 +340,23 @@ test("a Match whose output is wired points to the scrutinee's missing inputs, no
   for (const arm of arms) assert.deepEqual([sockets[arm.id].result.label, sockets[arm.id].result.kind], ['q', 'pipe'], arm.ctor);
 });
 
+test('Match explains why opaque proofs and functions cannot split', () => {
+  const workspace = propositional.workspace(propositional.index.get('contradiction'));
+  const floor = workspace.floors.at(-1);
+  const root = model.rootOf(floor);
+  for (const [name, reason] of [
+    ['hp', /“p” is not a known inductive type/],
+    ['hnp', /“¬p” is a function type/],
+  ]) {
+    const dock = root.docks.find((d) => d.name === name);
+    const m = model.placeNode(floor, { kind: 'match' }, root.x + 300, root.y + 250);
+    model.addWire(floor, { node: root.id, port: `dock:${dock.id}` }, { node: m.id, port: 'scrutinee' });
+    const { matches, nodeErrors } = analyzeWorkspace(workspace).floors.at(-1);
+    assert.equal(matches[m.id], undefined);
+    assert.match(nodeErrors[m.id], reason);
+  }
+});
+
 test("a Match's arms take the type its output is wired to, through constructors and λ zones", () => {
   // Each partial solution leaves the arms unwired; every arm must show the type in the comment.
   const cases = [
