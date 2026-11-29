@@ -17,7 +17,7 @@
     {
       "id": "specialize_imp",
       "title": "Two inputs",
-      "intro": "When a proof's type already names a value, the factory reads the value off it, so not every belt needs laying.",
+      "intro": "`∀ x, P x → Q x` takes a value and a proof about that value. A proof of `P a` already tells the factory which value it talks about, so the Build can fill in that value itself.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (a : α) (hp : P a) : Q a",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -27,7 +27,7 @@
     {
       "id": "generalize",
       "title": "Any value",
-      "intro": "A `∀` in the output needs a function that works for any value. The blueprinted λ zone supplies that value on level 1; wire it into the Build of `h`.",
+      "intro": "A `∀` in the output asks for a function that works for any value. Give a blueprinted λ zone one input to stand for that value; the value and its sockets are on level 1.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -38,27 +38,27 @@
     {
       "id": "forall_and",
       "title": "Merge",
-      "intro": "Two `∀`s can merge into one.",
+      "intro": "`∀ x, P x ∧ Q x` asks for a pair of proofs about the same `x`. Both halves of the pair must work for whichever value the function receives.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (hp : ∀ x, P x) (hq : ∀ x, Q x) : ∀ x, P x ∧ Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => And.intro (hp x) (hq x)",
-      "outro": "The λ zone's input `x` splits to feed both Builds: `fun x => And.intro (hp x) (hq x)`."
+      "outro": "Both Builds use the same value, even if the factory fills in both value sockets. Lean spells out each use: `fun x => And.intro (hp x) (hq x)`."
     },
     {
       "id": "forall_chain",
       "title": "Pipeline",
-      "intro": "A `∀` can hold an implication, and its function then takes a value and a proof.",
+      "intro": "You can chain two functions that take a value and a proof. The proof that comes out of the first step still talks about the same value, so the next Build can read the value from it.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q R : α → Prop) (hpq : ∀ x, P x → Q x) (hqr : ∀ x, Q x → R x) (a : α) (hp : P a) : R a",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "hqr a (hpq a hp)",
-      "outro": "Each step takes the value along with the proof: `hqr a (hpq a hp)`."
+      "outro": "Lean writes the value at each step, even when the factory fills it in: `hqr a (hpq a hp)`."
     },
     {
       "id": "forall_split",
       "title": "Value zones",
-      "intro": "A `∀` can also sit inside a pair.",
+      "intro": "`(∀ x, P x) ∧ (∀ x, Q x)` is a pair of functions, not a function that returns a pair. Each half of the output needs its own function.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : (∀ x, P x) ∧ (∀ x, Q x)",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
