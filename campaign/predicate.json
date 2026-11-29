@@ -116,7 +116,7 @@
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match h with\n  | Exists.intro w k => Exists.intro w (And.left k)",
-      "outro": "In Lean, this Match names the witness `w` and its proof `k` directly:\n\n```lean\nmatch h with\n  | Exists.intro w k => …\n```"
+      "outro": "In Lean, this Match names the witness `w` and its proof `k` directly.\n\n```lean\nmatch h with\n  | Exists.intro w k => …\n```"
     },
     {
       "id": "match_exists_build",

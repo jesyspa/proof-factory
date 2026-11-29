@@ -62,7 +62,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "With the head `k` wired in, Blueprint leaves only the tail open:\n\n```lean\nfun r => List.cons k r\n```"
+      "outro": "With the head `k` wired in, Blueprint leaves only the tail open.\n\n```lean\nfun r => List.cons k r\n```"
     },
     {
       "id": "plus",
@@ -142,7 +142,7 @@
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
-      "outro": "In Lean, attaching the head `k` after the reversed tail `j` reads:\n\n```lean\nappend α (reverse α j) (List.cons k List.nil)\n```"
+      "outro": "Reverse `j`, then append the singleton list containing `k`.\n\n```lean\nappend α (reverse α j) (List.cons k List.nil)\n```"
     },
     {
       "id": "reverse_append",
