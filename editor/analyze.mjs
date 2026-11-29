@@ -286,7 +286,7 @@ function analyzeFloor(core, floor) {
       let value;
       if (port.startsWith('dock:')) {
         const dock = node.docks?.find((d) => d.id === port.slice(5));
-        if (!dock) throw new Error('Missing dock');
+        if (!dock) throw new Error('Missing input');
         value = { term: dockVar(dock), type: dockType(node, dock) };
       } else if (port === 'out') {
         value = nodeValue(node);
@@ -503,7 +503,7 @@ function analyzeFloor(core, floor) {
       for (let i = 0; i < entry.fields; i++) {
         const b = whnf(type);
         const dock = armNode.docks[i];
-        if (!dock) throw new Error(`${armNode.ctor} needs ${entry.fields} docks`);
+        if (!dock) throw new Error(`${armNode.ctor} needs ${entry.fields} inputs`);
         const v = dockVar(dock);
         types.push(b.domain);
         fields.push(v);

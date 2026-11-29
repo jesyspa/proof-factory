@@ -61,11 +61,9 @@ for (const chapter of chapters) {
       for (const name of needs.constants) {
         assert.ok(level.allows.constants.includes(name), `${level.id} uses ${name}, which its palette lacks`);
       }
-      for (const feature of ['match', 'self', 'build']) {
+      for (const feature of features) {
         assert.ok(!needs[feature] || level.allows[feature], `${level.id} needs ${feature}`);
       }
-      // An inner λ is either a λ zone or a blueprint; Lean cannot tell them apart.
-      assert.ok(!needs.lambda || level.allows.lambda || level.allows.blueprint, `${level.id} needs a λ zone or blueprint`);
       docks.set(level.id, floor.docks.length);
     }
   });
