@@ -93,13 +93,13 @@ async function expectPalette(keys) {
 await page.locator('#menu').waitFor({ state: 'visible' });
 
 // Delivery, through the menu's Start button: one wire from the dock hp to the result.
-if ((await page.textContent('#menu-start')) !== 'Start: Delivery') throw new Error('The menu offers no start');
+if ((await page.textContent('#menu-start')) !== 'Start: Job 1: Delivery') throw new Error('The menu offers no start');
 await page.click('#menu-start');
 await expectDialog('Delivery');
 await page.click('#dialog-buttons button:has-text("Start")');
 await expectPalette([]);
 if (await page.locator('#new-floor').isVisible()) throw new Error('Level mode shows floor editing');
-if (await page.locator('#level-next').isVisible()) throw new Error('An unsolved level offers Next level');
+if (await page.locator('#level-next').isVisible()) throw new Error('An unsolved level offers Next job');
 const hp = await dock('hp');
 const goal = await result();
 await page.mouse.click(...await center(`[data-out="${hp}"]`));
@@ -145,7 +145,7 @@ await page.mouse.click(canvas.x + 380, canvas.y + 330);
 const placed = await state(() => window.proofFactory.selection.node);
 const isOpen = (id) => state((i) => window.proofFactory.view.open.has(i), id);
 if (!await isOpen(placed)) throw new Error('The placed Build did not open');
-assert.equal(await page.locator(`[data-goto="${placed}|arg:0"]`).textContent(), 'Build (floor): wire input 1 (p)');
+assert.equal(await page.locator(`[data-goto="${placed}|arg:0"]`).textContent(), 'Build (ground floor): wire input 1 (p)');
 await wire(await dock('hp'), `${placed}|arg:0`);
 if (await isOpen(placed)) throw new Error('The Build stayed open after its sockets were filled');
 await wire(`${placed}|out`, await result());
@@ -222,14 +222,14 @@ const abstract = (await floor()).nodes.find((n) => n.id === succ).blueprint?.abs
 if (Object.keys(abstract ?? {}).join() !== 'arg:0') throw new Error(`Blueprint abstracted ${JSON.stringify(abstract)}`);
 // congrArg's output type mentions the function, so its socket is a level up.
 // Problems names it; a click goes to its level and marks it.
-const go = page.locator('#problems [data-goto]', { hasText: 'congrArg (level 1)' });
+const go = page.locator('#problems [data-goto]', { hasText: 'congrArg (floor 1)' });
 if ((await go.count()) !== 1) throw new Error(`Problems: ${await page.textContent('#problems')}`);
 await go.click();
 if ((await state(() => window.proofFactory.view.focus)) !== 1) throw new Error('Problems did not focus level 1');
 if (!(await page.locator(`.socket-highlight`).count())) throw new Error('The missing socket is not marked');
 await wire(`${succ}|out`, `${congr}|arg:4`);
 await expectSolved('Blueprint a machine', 'succ_congr');
-await page.click('#dialog-buttons button:has-text("Levels")');
+await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Helpers for λ zones.
 const node = async (id) => (await floor()).nodes.find((n) => n.id === id);
@@ -257,7 +257,7 @@ const step2 = await build('hqr', 520, 330);
 await wire(`${step1}|out`, `${step2}|arg:0`);
 await wire(`${step2}|out`, await result());
 await expectSolved('Chain', 'chain');
-await page.click('#dialog-buttons button:has-text("Levels")');
+await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Two inputs: change application depth on the Build without replacing it.
 await startFromMenu(2, 1, 'Two inputs');
@@ -277,7 +277,7 @@ await wire(await dock('hp'), `${two}|arg:1`);
 assert.equal(await machineButton(two, 'apply-less').getAttribute('aria-disabled'), 'true');
 await wire(`${two}|out`, await result());
 await expectSolved('Two inputs', 'two-inputs');
-await page.click('#dialog-buttons button:has-text("Levels")');
+await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Blueprint: a λ zone with one open input, delivered as the output p → p.
 await startFromMenu(0, 3, 'Blueprint');
@@ -304,12 +304,12 @@ assert.ok(gripX > inner.x + inner.width && gripX < casing.x + casing.width && gr
 await resizeMachine(id, 66, 38);
 assert.ok((await node(id)).w > beforeResize.w && (await node(id)).h > beforeResize.h);
 if (out) await page.screenshot({ path: join(out, 'blueprint-casing-resized.png') });
-assert.deepEqual(await page.locator(`#problems [data-goto^="${id}|"]`).allTextContents(), ['λ zone (floor): wire result socket']);
+assert.deepEqual(await page.locator(`#problems [data-goto^="${id}|"]`).allTextContents(), ['λ zone (ground floor): wire result socket']);
 assert.equal(await page.locator('[data-gate="value"]').count(), 0, 'The blueprint wall has a second, non-wiring port');
 await wire(`${id}|dock:${x}`, `${id}|result`);
 await wire(`${id}|out`, await result());
 await expectSolved('Blueprint', 'identity');
-await page.click('#dialog-buttons button:has-text("Levels")');
+await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Composition: Builds of outside functions inside a blueprinted zone.
 await startFromMenu(0, 6, 'Composition');
@@ -324,7 +324,7 @@ await wire(`${comp}|dock:${cx}`, `${inner1}|arg:0`);
 await wire(`${inner1}|out`, `${inner2}|arg:0`);
 await wire(`${inner2}|out`, `${comp}|result`);
 await expectSolved('Composition', 'compose');
-await page.click('#dialog-buttons button:has-text("Levels")');
+await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Machine as input: a blueprinted zone feeds a Build's socket.
 await startFromMenu(0, 7, 'Machine as input');
@@ -335,7 +335,7 @@ await wire(await dock('hq'), `${fz}|result`);
 await wire(`${fz}|out`, `${hb}|arg:0`);
 await wire(`${hb}|out`, await result());
 await expectSolved('Machine as input', 'feed');
-await page.click('#dialog-buttons button:has-text("Levels")');
+await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Free sample and Assembly open the palette chapter. Assembly wired the wrong
 // way round checks but proves q ∧ p, which does not solve the level.
@@ -344,7 +344,7 @@ await expectPalette(['const:True.intro', 'built', 'lambda']);
 const intro = await place('const:True.intro', 450, 400);
 await wire(`${intro}|out`, await result(), true);
 await expectSolved('Free sample', 'trivial_truth');
-await page.click('#dialog-buttons button:has-text("Next level")');
+await page.click('#dialog-buttons button:has-text("Next job")');
 await expectDialog('Assembly');
 await page.click('#dialog-buttons button:has-text("Start")');
 const and = await place('const:And.intro', 400, 420);
@@ -355,7 +355,7 @@ if (await page.locator('#dialog').isVisible()) throw new Error('A wrong floor so
 await wire(await dock('hp'), `${and}|arg:2`);
 await wire(await dock('hq'), `${and}|arg:3`);
 await expectSolved('Assembly', 'both');
-await page.click('#dialog-buttons button:has-text("Levels")');
+await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Even when every input is upstairs, the floor's raised stage offers each
 // as an outlet, so it can be wired from level 0.
@@ -410,7 +410,7 @@ if (first.x + first.width > second.x || second.x + second.width > board.x + boar
   throw new Error('Final inspection does not fit both implication zones side by side');
 }
 
-await page.click('#dialog-buttons button:has-text("Levels")');
+await page.click('#dialog-buttons button:has-text("Jobs")');
 await page.emulateMedia({ colorScheme: 'dark' });
 await startFromMenu(3, 3, 'Looking inside');
 const unwired = await place('match', 300, 290);
@@ -505,7 +505,7 @@ async function openArms(input) {
   const m = await place('match', 45, 230);
   await wire(from, `${m}|scrutinee`);
   await wire(`${m}|out`, await result());
-  if (await page.textContent('#level-name') !== 'Floor · 0') await page.click('#level-down');
+  if (await page.textContent('#level-name') !== 'Ground floor') await page.click('#level-down');
   return (await floor()).nodes.filter((a) => a.match === m);
 }
 
@@ -667,7 +667,7 @@ await wire(`${swapMatch}|out`, await result());
 const pointArm = (await floor()).nodes.find((a) => a.match === swapMatch);
 await page.click('#level-down');
 const firstField = pointArm.docks[0];
-await page.getByRole('button', { name: `Show ${firstField.name} on canvas level 1` }).click();
+await page.getByRole('button', { name: `Show ${firstField.name} on floor 1` }).click();
 await page.locator(`.lv1 [data-out="${pointArm.id}|dock:${firstField.id}"]`).waitFor();
 await page.click('#level-down');
 const eq = await place('const:Eq.refl', ...await inside(pointArm.id, 0.53, 0.16));

@@ -130,7 +130,7 @@ async function addDock(zone, name) {
 async function newFloor(name, docks) {
   await page.click('#new-floor');
   await page.locator('#floors [aria-current]').dblclick();
-  const input = page.getByRole('textbox', { name: 'Floor name' });
+  const input = page.getByRole('textbox', { name: 'Machine name' });
   await input.fill(name);
   await input.press('Enter');
   level = await state(() => window.proofFactory.view.focus);
@@ -206,7 +206,7 @@ await page.click('#clear');
   await setLevel(1);
   const nat = await place('const:Nat', 60, 120);
   for (const port of [`type:${m}`, `type:${n}`, 'resultType']) await wire(`${nat}|out`, `${F}|${port}`);
-  assert.equal(await page.locator('#problems .unfinished').textContent(), 'Floor unfinished');
+  assert.equal(await page.locator('#problems .unfinished').textContent(), 'Machine unfinished');
   const draft = runLean(await page.textContent('#lean'));
   assert.ifError(draft.error);
   assert.equal(draft.status, 0, draft.stdout + draft.stderr);
@@ -445,13 +445,13 @@ if (out) writeFileSync(join(out, 'workspace.json'), `${JSON.stringify(workspace,
 await page.click('#new-floor');
 const thirdTab = page.locator('#floors [aria-current]');
 await thirdTab.press('F2');
-const floorName = page.getByRole('textbox', { name: 'Floor name' });
+const floorName = page.getByRole('textbox', { name: 'Machine name' });
 await floorName.fill('add');
 await floorName.press('Enter');
-assert.equal(await floorName.evaluate((input) => input.validity.valid), false, 'Floor names must remain unique');
+assert.equal(await floorName.evaluate((input) => input.validity.valid), false, 'Machine names must remain unique');
 await floorName.press('Escape');
-assert.equal(await thirdTab.textContent(), 'floor3');
-await page.getByRole('button', { name: 'Delete floor floor3' }).click();
+assert.equal(await thirdTab.textContent(), 'machine3');
+await page.getByRole('button', { name: 'Delete machine machine3' }).click();
 assert.equal(await thirdTab.textContent(), 'addZero');
 assert.equal(await page.locator('#floors [data-floor]').count(), 2);
 await close();

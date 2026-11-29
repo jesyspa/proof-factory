@@ -310,7 +310,7 @@ export function deleteNode(floor, id, matches = {}) {
   const node = floor.nodes.find((n) => n.id === id);
   if (!node) return 'No such block';
   if (node.locked) return 'The statement is fixed';
-  if (node.kind === 'floor') return 'Use “Delete floor” to remove the whole floor';
+  if (node.kind === 'floor') return 'Use “Delete machine” to remove the whole machine';
   if (node.kind === 'arm' && matches[node.match]?.ctors.some((c) => c.name === node.ctor)) return 'Delete the Match to remove its arms';
   const ids = subtree(floor, id);
   floor.nodes = floor.nodes.filter((n) => !ids.has(n.id));

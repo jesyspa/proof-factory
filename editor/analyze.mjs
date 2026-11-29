@@ -7,6 +7,7 @@ import { arrow, atom, call, inferBinder, logicNotation, numeral } from '../core/
 import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, refinement, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
+import { canvasFloorName } from './campaign-text.mjs';
 import { abstracted, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope, zonesBetween } from './model.mjs';
 
 // Display-only placeholder for "some sort"; never reaches the core.
@@ -133,7 +134,7 @@ function socketName(core, floor, node, port) {
 }
 
 function zoneName(zone) {
-  if (!zone || zone.kind === 'floor') return 'the floor';
+  if (!zone || zone.kind === 'floor') return 'the machine';
   if (zone.kind === 'arm') return `the ${zone.ctor} arm`;
   const inputs = zone.docks?.map((d) => d.name).filter(Boolean).join(', ');
   return `the ${blockName(zone)}${inputs ? ` (${inputs})` : ''}`;
@@ -745,7 +746,7 @@ function analyzeFloor(core, floor) {
   const root = rootOf(floor);
   let definition;
   if (!root) {
-    result.errors.push('The floor zone is missing');
+    result.errors.push('The machine zone is missing');
   } else {
     try { definition = memoize('floorValue', () => floorValue(root)); } catch (error) { reportNodeError(root.id, error); }
   }
@@ -898,7 +899,7 @@ function analyzeFloor(core, floor) {
     if (node.kind === 'arm' && port === 'result' && pendingMatches.has(node.match)) {
       if (reported.has(node.match)) continue;
       reported.add(node.match);
-      const where = `Match (${level ? `level ${level}` : 'floor'})`;
+      const where = `Match (${canvasFloorName(level)})`;
       const text = outputWired(node.match)
         ? `${where}: wire the inputs of the block in its top socket; their types tell each arm what to deliver`
         : `${where}: wire its output first; that tells each arm what to deliver`;
@@ -906,10 +907,11 @@ function analyzeFloor(core, floor) {
       result.errors.push(text);
       continue;
     }
-    const where = `${blockName(node, port)} (${level ? `level ${level}` : 'floor'})`;
+    const location = node.kind === 'floor' && port === 'result' ? 'machine' : canvasFloorName(level);
+    const where = `${blockName(node, port)} (${location})`;
     const type = record.label && record.label !== '?' && record.label !== 'type' ? ` (\`${record.label}\`)` : '';
     const required = !inferable(node, port) && !wiresTo.has(`${nodeId}/${port}`);
-    const text = `${where}: ${required ? 'this level requires a wire to ' : 'wire '}${socketName(core, floor, node, port)}${type}`;
+    const text = `${where}: ${required ? 'this job requires a wire to ' : 'wire '}${socketName(core, floor, node, port)}${type}`;
     result.missing.push({ node: nodeId, port, level, text, ...(required && { required }) });
     result.errors.push(text);
   }

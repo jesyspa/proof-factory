@@ -49,7 +49,7 @@ export const stagesOf = (it) => (it.stages ?? []).map((st, i, all) => {
 });
 // A raised stage as a control: activating it focuses the stage's level
 // (see app.mjs). The transparent hit rect lies over the decorations.
-export const stageLink = (st, b, inner, label = `Go to level ${st.level}`) =>
+export const stageLink = (st, b, inner, label = `Go to ${st.level ? `floor ${st.level}` : 'the ground floor'}`) =>
   `<g class="stagelink" data-stage="${st.level}" role="button" tabindex="0" aria-label="${esc(label)}">${title(label)}${inner}${rect(b, { class: 'stagehit' })}</g>`;
 // Where a wire stops at a port (A1, a plug on a seat): a bright seat across
 // the port's mouth, and the wire's plug resting on it. An open input shows
@@ -138,7 +138,7 @@ const shared = {
     return stageLink({ level: it.target }, r,
       rect(r, { class: 'arm-stage', rx: 3 }) +
       `<path class="arm-stage-mark" d="${chevrons(r.x + 12, y + 3, it.rise)}"/>` +
-      text(r.x + 22, y + 4, it.name, { class: 'arm-stage-name' }), `Show ${it.name} on canvas level ${it.target}`);
+      text(r.x + 22, y + 4, it.name, { class: 'arm-stage-name' }), `Show ${it.name} on floor ${it.target}`);
   },
   // The rewritten type of a value where it enters a Match arm, just inside
   // the arm's wall above the gate.
@@ -152,5 +152,5 @@ const shared = {
 };
 export const landing = (r, id) => rect(r, { class: 'landing', 'data-landing': id, rx: 6 });
 
-export const emptyMessage = () => '<text x="40" y="60">Empty workspace.</text>';
+export const emptyMessage = () => '<text x="40" y="60">No machines.</text>';
 export const dragLine = (a, b) => `<path class="drag" d="M${a.x} ${a.y} L${b.x} ${b.y}"/>`;

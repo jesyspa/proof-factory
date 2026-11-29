@@ -75,7 +75,7 @@ test('Problems starts with ordinary wiring and defers inferable inputs', () => {
   assert.equal(result.sockets[congr.id]['arg:2'].label, 'add 0 k');
   assert.deepEqual(['arg:0', 'arg:1'].map((p) => [result.sockets.lone[p].label, result.sockets.lone[p].missing]),
     [['Type', true], ['?', true]]);
-  assert.deepEqual(result.errors, ['congrArg (floor): wire input 2 (`add 0 k = k`)']);
+  assert.deepEqual(result.errors, ['congrArg (ground floor): wire input 2 (`add 0 k = k`)']);
   assert.deepEqual(result.missing.map((m) => [m.node, m.port, m.level]), [[congr.id, 'arg:5', 0]]);
   assert.equal(result.status, 'unfinished');
   assert.equal(result.definition, undefined);
@@ -89,7 +89,7 @@ test('Problems starts with ordinary wiring and defers inferable inputs', () => {
 
   floor.wires.push(proof);
   const next = analyzeWorkspace(ws).floors[1];
-  assert.deepEqual(next.missing, [{ node: 'lone', port: 'arg:1', level: 1, text: 'Eq.refl (level 1): wire input 1' }]);
+  assert.deepEqual(next.missing, [{ node: 'lone', port: 'arg:1', level: 1, text: 'Eq.refl (floor 1): wire input 1' }]);
   assert.equal(next.status, 'unfinished');
   assert.equal(next.definition, undefined);
 });
@@ -152,7 +152,7 @@ test('a wire leaving its zone is rejected', () => {
   const result = floor.wires.find((w) => w.to.node === root.id && w.to.port === 'result');
   result.from = { node: succArm.id, port: `dock:${succArm.docks[0].id}` };
   assert.equal(analyzeWorkspace(ws).floors[0].wireErrors[result.id],
-    `${succArm.docks[0].name} in the Nat.succ arm is not visible in the floor.`);
+    `${succArm.docks[0].name} in the Nat.succ arm is not visible in the machine.`);
 });
 
 test('a blueprinted block abstracts its capped inputs, and a wire into a cap is a fault', () => {

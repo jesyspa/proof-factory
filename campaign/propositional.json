@@ -1,17 +1,17 @@
 {
   "id": "Propositional",
   "title": "Propositional logic",
-  "intro": "Lean's library supplies ready-made machines. They make and take apart proofs of “and”, “or” and “not”.",
+  "intro": "Lean's library supplies ready-made blocks. They make and take apart proofs of “and”, “or” and “not”.",
   "levels": [
     {
       "id": "trivial_truth",
       "title": "Free sample",
-      "intro": "Library machines appear in the palette on the left, and you place them like a λ zone. `True.intro` makes a proof of `True` out of nothing.",
+      "intro": "Library blocks appear in the palette on the left, and you place them like a λ zone. `True.intro` makes a proof of `True` out of nothing.",
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "True.intro",
-      "outro": "Machines in the palette are Lean constants; a machine with no sockets is just its name, `True.intro`."
+      "outro": "Library blocks in the palette are Lean constants; a block with no sockets is just its name, `True.intro`."
     },
     {
       "id": "both",
@@ -21,7 +21,7 @@
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "And.intro hp hq",
-      "outro": "In Lean, feeding a machine's sockets is writing the arguments after its name: `And.intro hp hq`."
+      "outro": "In Lean, feeding a block's sockets is writing the arguments after its name: `And.intro hp hq`."
     },
     {
       "id": "twice",
@@ -172,7 +172,7 @@
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "A Match on `Classical.em p` splits the proof into two cases: `p` holds, or it does not. Proofs that use this axiom are called classical, and they can prove things the earlier machines cannot."
+      "outro": "A Match on `Classical.em p` splits the proof into two cases: `p` holds, or it does not. Proofs that use this axiom are called classical, and they can prove things the earlier blocks cannot."
     },
     {
       "id": "not_not_elim",
