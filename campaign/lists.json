@@ -152,16 +152,26 @@
       "statement": "(α : Type) (xs ys : List α) : reverse α (append α xs ys) = append α (reverse α ys) (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "append_nil", "append_assoc"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.symm (append_nil α (reverse α ys))\n  | List.cons h t =>\n    Eq.trans (congrArg (fun r => append α r (List.cons h List.nil)) (reverse_append α t ys))\n      (append_assoc α (reverse α ys) (reverse α t) (List.cons h List.nil))",
-      "outro": "Self swaps the two reversed parts of the smaller join. Adding the one-element list leaves a change of grouping, which `append_assoc` supplies. `Eq.trans` joins the equalities at their shared middle list. Next, use this result to reverse twice."
+      "outro": "Self swaps the two reversed parts of the smaller join. Adding the one-element list leaves a change of grouping, which `append_assoc` supplies. `Eq.trans` joins the equalities at their shared middle list. Next, use this result on a join whose last list has just one element."
+    },
+    {
+      "id": "reverse_append_singleton",
+      "title": "Last becomes first",
+      "intro": "Reverse a list with one extra element at the end: that element should become the head. Use `reverse_append` with `xs` and the one-element list `[h]`; the factory computes the reverse of `[h]` and joins it onto the front of `reverse α xs`.",
+      "kind": "theorem",
+      "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
+      "allows": { "constants": ["List.nil", "List.cons", "reverse_append"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "reverse_append α xs (List.cons h List.nil)",
+      "outro": "`reverse_append α xs (List.cons h List.nil)` moves the last element to the front. Reversing the one-element list leaves it unchanged, so joining it at the front computes to `List.cons h (reverse α xs)`. Next, use this fact to prove that reversing twice restores the original list."
     },
     {
       "id": "reverse_reverse",
       "title": "Final inspection",
-      "intro": "Match on `xs`; the empty arm computes directly. In the nonempty arm, connect `Eq.trans` to the arm result, then wire `reverse_append` into its first proof socket to reverse the join. For the second proof, use `congrArg` and a `List.cons` blueprint to put the original head back on both sides of Self's equality.",
+      "intro": "Match on `xs`; the empty arm computes directly. In the nonempty arm, start the `Eq.trans` chain with `reverse_append_singleton` on the reversed tail and the original head `h`, reaching `List.cons h (reverse α (reverse α t))`. Then use `congrArg` with a `List.cons` blueprint to put `h` back on both sides of Self's equality.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
-      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (reverse_append α (reverse α t) (List.cons h List.nil))\n      (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
+      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (reverse_append_singleton α (reverse α t) h)\n      (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
       "outro": "Reversing the join puts the one-element list back first. That list reverses to itself and joins onto the twice-reversed tail, so all that's left is to use Self on the tail. You've built list functions and proved laws about them with the same tools: Match to split a list, Self for the smaller case, and ordinary blocks to put the results together."
     }
   ]
