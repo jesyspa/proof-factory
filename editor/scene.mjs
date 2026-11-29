@@ -90,10 +90,19 @@ export function buildScene(floor, analysis, view, selection, M) {
     raise(isZone(n) || n.kind === 'match' ? n.id : n.zone, Math.max(...levels));
   }
 
+  // Zoomed out, a socket the player still has to deal with (unwired, or
+  // capped by a blueprint) shows its expected type, shortened; a wired or
+  // filled-in socket is a bare nub. The tooltip has the whole type.
+  const short = (label) => (!label ? '?' : label.length > 24 ? `${label.slice(0, 23)}…` : label);
+  const labelFor = (rec, full) => (full ? rec.label : rec.missing || rec.capped ? short(rec.label) : '');
+
   // Sockets in a row along a block's top edge.
   function row(id, ports, show, x0, width) {
     const recs = A.sockets[id] ?? {};
-    const widths = ports.map((p) => (show(p) ? portW(recs[p].label) : recs[p].missing ? portW('?') : M.port.nub + 6));
+    const widths = ports.map((p) => {
+      const label = show(p) ? recs[p].label : labelFor(recs[p], false);
+      return show(p) || label ? portW(label) : M.port.nub + 6;
+    });
     const total = widths.reduce((a, b) => a + b + M.port.gap, M.port.gap);
     const xs = new Map();
     let x = x0 + (width - total) / 2 + M.port.gap;
@@ -245,7 +254,6 @@ export function buildScene(floor, analysis, view, selection, M) {
       { x: cx, y: m.y + m.h - M.match.bottom - 8 }, { x: cx, y: m.y + m.h - M.match.bottom }] });
   }
 
-  const labelFor = (rec, full) => (full ? rec.label : rec.missing ? '?' : '');
 
   function match(m) {
     const level = levelOf(m.id);

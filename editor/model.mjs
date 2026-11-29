@@ -269,8 +269,9 @@ function abstractName(floor, node, port) {
 }
 
 // Blueprint toggles on a block or λ zone. Turning it on abstracts every
-// unwired input the checker does not fill in; sockets is the analysis'
-// record of the node's sockets.
+// unwired input the player supplies: not an implicit input, a Match index or
+// an input the checker already fills in. sockets is the analysis' record of
+// the node's sockets.
 export function toggleBlueprint(floor, id, sockets = {}) {
   const node = floor.nodes.find((n) => n.id === id);
   if (!node || node.locked || !canBlueprint(node)) return false;
@@ -282,7 +283,7 @@ export function toggleBlueprint(floor, id, sockets = {}) {
     : Object.keys(sockets).filter((p) => abstractable(node, p)).sort(portOrder);
   node.blueprint = { abstract: {} };
   for (const port of inputs) {
-    if (!isWired(floor, node.id, port) && !sockets[port]?.forced) node.blueprint.abstract[port] = abstractName(floor, node, port);
+    if (!isWired(floor, node.id, port) && !sockets[port]?.forced && !sockets[port]?.implicit && !port.startsWith('index:')) node.blueprint.abstract[port] = abstractName(floor, node, port);
   }
   return true;
 }
