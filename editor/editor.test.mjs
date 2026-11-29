@@ -491,7 +491,7 @@ test('a block placed where a zone is drawn larger than stored lands in it', () =
   const [x, y] = [zone.x + zone.w + 20, zone.y + zone.h + 20];
   assert.equal(model.zoneAt(floor, x, y), root.id);
   const sizes = new Map([[zone.id, { w: zone.w + 40, h: zone.h + 40 }]]);
-  assert.equal(model.placeNode(floor, { kind: 'const', name: 'Eq.refl' }, x, y, 0, sizes).zone, zone.id);
+  assert.equal(model.zoneAt(floor, x, y, undefined, sizes), zone.id);
   const b = model.build(floor, root.id, 'out', x, y, 0, zone.id);
   assert.equal(b.zone, zone.id);
 });

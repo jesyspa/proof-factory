@@ -86,7 +86,9 @@ export function drawScene(scene, theme) {
     : theme.background(scene);
   for (const [it] of items) {
     const c = cls(it.vis !== 'vivid' && it.vis, it.statement && 'statement', it.reach && 'reach', `lv${Math.min(it.level ?? 0, 3)}`);
-    s += `<g class="${c}">${(theme.drawers[it.type] ?? shared[it.type])(it)}</g>`;
+    const full = it.vis === 'vivid' && !it.statement ? it.fullLabel : undefined;
+    const focus = full ? { tabindex: 0, role: 'img', 'aria-label': full, 'data-formula': full } : {};
+    s += `<g${attr({ class: c, ...focus })}>${full ? title(full) : ''}${(theme.drawers[it.type] ?? shared[it.type])(it)}</g>`;
   }
   return s;
 }
@@ -96,7 +98,7 @@ export function drawScene(scene, theme) {
 const shared = {
   highlight: (it) => rect({ x: it.x - it.w / 2 - 5, y: it.y - it.h / 2 - 5, w: it.w + 10, h: it.h + 10 }, { class: 'socket-highlight', rx: 6 }),
 };
-export const landing = (r) => rect(r, { class: 'landing', rx: 6 });
+export const landing = (r, id) => rect(r, { class: 'landing', 'data-landing': id, rx: 6 });
 
 export const emptyMessage = () => '<text x="40" y="60">Empty workspace. Type a name and press “New floor”.</text>';
 export const dragLine = (a, b) => `<path class="drag" d="M${a.x} ${a.y} L${b.x} ${b.y}"/>`;
