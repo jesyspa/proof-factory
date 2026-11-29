@@ -209,8 +209,16 @@ function analyzeFloor(core, floor) {
   // a term is needed sooner, as a Match's scrutinee type is, it takes them early.
   const wiredHoles = new Map();
   const provisional = (t) => {
+    // Inference may have solved a wired hole by another hole, as unifying the
+    // type of `h : ¬p ∧ ¬q` with And.left's `?a ∧ ?b` does: read the wire's
+    // value through that hole too.
+    const wired = new Map(wiredHoles);
+    for (const [h, value] of wiredHoles) {
+      const r = zonk(h);
+      if (r !== h && U.isHole(r) && !wired.has(r)) wired.set(r, value);
+    }
     for (let i = 0; i < 20; i++) {
-      const next = U.substitute(zonk(t), wiredHoles, false);
+      const next = U.substitute(zonk(t), wired, false);
       if (next === t || alphaEqual(next, t)) return next;
       t = next;
     }
@@ -513,7 +521,10 @@ function analyzeFloor(core, floor) {
         const spec = { label: null, accepts: (t) => whnf(t).tag === 'pi' };
         const f = input(node.id, 'fn', spec);
         spec.label = f.type;
-        const fnType = whnf(zonk(f.type));
+        // The function's type may wait on implicit inputs (And.left h) and on
+        // the wired types those are inferred from, as a Match's scrutinee may.
+        solver.infer();
+        const fnType = whnf(provisional(f.type));
         if (fnType.tag !== 'pi' || U.isHole(f.term)) return { term: f.term, type: hole() };
         const total = arity(fnType);
         const count = Number.isInteger(node.applyCount) ? Math.max(1, Math.min(node.applyCount, total)) : total;

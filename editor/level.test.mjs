@@ -225,6 +225,19 @@ test('a saved partial Build can feed its residual function into another Build', 
   assert.ok(predicate.solved(i, analysis));
 });
 
+test("Build reads the type of a function whose implicit inputs come from the statement, as And.left h's does", () => {
+  const solution = 'fun hpq => match hpq with\n  | Or.inl hp => And.left h hp\n  | Or.inr hq => And.right h hq';
+  const levels = propositional.chapter.levels.map((l) => (l.id === 'and_not_to_not_or' ? { ...l, solution } : l));
+  const chapter = new Chapter({ ...propositional.chapter, levels });
+  const i = chapter.index.get('and_not_to_not_or');
+  const workspace = chapter.workspace(i, { solution: true });
+  assert.equal(workspace.floors.at(-1).nodes.filter((n) => n.kind === 'built').length, 2);
+  const analysis = analyzeWorkspace(workspace);
+  const floor = analysis.floors.at(-1);
+  assert.deepEqual([floor.errors, floor.nodeErrors, floor.wireErrors], [[], {}, {}]);
+  assert.ok(chapter.solved(i, analysis));
+});
+
 test('Blueprint on a block abstracts only the inputs the player supplies', () => {
   const chapter = predicate;
   const workspace = chapter.workspace(chapter.index.get('match_exists'));
@@ -250,6 +263,19 @@ test('zoomed out, unwired sockets show their expected types', async () => {
   const scene = buildScene(floor, a, { focus: 0, expanded: false, scale: 1, open: new Set() }, null, M);
   const labels = scene.items.filter((i) => i.type === 'socket' && i.key.startsWith(`${and.id}|`)).map((i) => i.label);
   assert.deepEqual(labels, ['p', 'q']);
+});
+
+test("a detailed Match on an equation shows no input for the index it reads off the scrutinee's type", () => {
+  const workspace = predicate.workspace(predicate.index.get('transitive'));
+  const floor = workspace.floors.at(-1);
+  const root = model.rootOf(floor);
+  const m = model.placeNode(floor, { kind: 'match' }, root.x + 300, root.y + 300);
+  model.addWire(floor, { node: root.id, port: `dock:${root.docks.find((d) => d.name === 'hab').id}` }, { node: m.id, port: 'scrutinee' });
+  const a = analyzeWorkspace(workspace).floors.at(-1);
+  assert.ok(a.sockets[m.id]['index:0']);
+  const scene = buildScene(floor, a, { focus: 0, expanded: false, scale: 2, open: new Set([m.id]) }, null, themes[0].metrics);
+  const ports = scene.items.filter((i) => i.type === 'socket' && i.key.startsWith(`${m.id}|`)).map((i) => i.key.split('|')[1]);
+  assert.deepEqual(ports, ['scrutinee']);
 });
 
 test("a level's noInfer inputs need a wire, which the checker would otherwise fill in", () => {
