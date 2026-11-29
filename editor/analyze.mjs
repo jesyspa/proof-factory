@@ -33,7 +33,7 @@ export function normalize(t, fuel = { n: 2000 }) {
   }
 }
 
-export function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => undefined } = {}) {
+function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => undefined } = {}) {
   const wrap = ([s, p], min) => (p < min ? `(${s})` : s);
   const bind = (scope, v, type) => new Map(scope).set(v, type);
   function pp(t, scope) {
@@ -811,7 +811,7 @@ function solve(U, constraints, fail, upstream = () => 0) {
 }
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-export const LEAN_NAMESPACE = 'Floors';
+const LEAN_NAMESPACE = 'Floors';
 
 export function analyzeWorkspace(workspace) {
   const core = leanCore();

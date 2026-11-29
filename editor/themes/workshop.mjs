@@ -1,7 +1,7 @@
 // Workshop, the default theme: a dark green factory floor. Constants are
 // riveted plates, constructors capsules, Build a hatched frame; belts carry
 // data, pipes proofs, dashed lines types. See svg.mjs for what a theme is.
-import { attr, cls, drawScene, dragLine, emptyMessage, esc, poly, rect, text, title } from './svg.mjs';
+import { attr, cls, dragLine, emptyMessage, esc, poly, rect, text, title } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 11) => String(s).length * size * 0.62,

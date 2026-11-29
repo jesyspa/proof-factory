@@ -155,7 +155,7 @@ export function depth(nodes, node) {
 }
 
 // A node with everything inside it: zone contents and a Match's arms.
-export function subtree(floor, id) {
+function subtree(floor, id) {
   const ids = new Set([id]);
   for (let grew = true; grew;) {
     grew = false;
@@ -170,7 +170,7 @@ export function subtree(floor, id) {
 // The innermost zone containing a point. A level's statement zones are
 // locked and take no new blocks, so a block placed under one of them stays
 // on the floor.
-export function zoneAt(floor, x, y, exclude = new Set()) {
+function zoneAt(floor, x, y, exclude = new Set()) {
   let best = null;
   for (const n of floor.nodes) {
     if (!isZone(n) || n.locked || exclude.has(n.id)) continue;
@@ -254,7 +254,7 @@ export function syncArms(floor, matches) {
 
 // A level fixes its statement: locked nodes and wires cannot change, and a
 // locked node takes no new wires, except the floor's result.
-export function wireRefusal(floor, to) {
+function wireRefusal(floor, to) {
   const node = floor.nodes.find((n) => n.id === to.node);
   if (floor.wires.some((w) => w.locked && w.to.node === to.node && w.to.port === to.port)) return 'This wire is part of the statement';
   if (node?.locked && !(node.kind === 'floor' && to.port === 'result')) return 'The statement is fixed';
@@ -316,7 +316,7 @@ export function addDock(floor, zoneId, name, x) {
   return d;
 }
 
-export const isWired = (floor, node, port) => floor.wires.some((w) => w.to.node === node && w.to.port === port);
+const isWired = (floor, node, port) => floor.wires.some((w) => w.to.node === node && w.to.port === port);
 
 function abstractName(floor, node, port) {
   if (node.kind === 'lambda') return node.docks.find((d) => `gap:${d.id}` === port)?.name ?? 'x';

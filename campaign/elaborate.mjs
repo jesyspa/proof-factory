@@ -11,7 +11,7 @@ export const isHole = (t) => t.tag === 'hole';
 
 // signature(name) gives a constant's Π binder hints and how many leading
 // binders Lean makes implicit, or undefined when there is no such constant.
-export function preludeSignature(core) {
+function preludeSignature(core) {
   return (name) => {
     let type;
     try { type = core.declaration(name).type; } catch { return undefined; }
@@ -112,7 +112,7 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
 // and the body of the reference solution. The statement's parameters are
 // docks, and so are the binders of the solution's leading λ, which peel
 // arrows and ∀s (and a ¬, which is an arrow to False) off the statement.
-export function elaborateLevel(level, { signature, ctorFields, ctorFamily }) {
+function elaborateLevel(level, { signature, ctorFields, ctorFamily }) {
   const term = elaborator({ signature, ctorFields, ctorFamily, selfName: level.id });
   const statement = parseStatement(level.statement);
   const scope = new Map();
