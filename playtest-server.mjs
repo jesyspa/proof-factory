@@ -6,6 +6,8 @@ import { homedir } from 'node:os';
 import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { attemptCounters, chapterRatings, problemCodes } from './editor/playtest-schema.mjs';
+import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const defaultDataDir = join(homedir(), '.proving-with-pipes-playtest');
@@ -101,6 +103,15 @@ function screenshot(value) {
   return bytes;
 }
 
+const count = (value) => Number.isSafeInteger(value) && value >= 0;
+const levelId = (value) => string(value, 128) && /^[A-Za-z0-9_-]+$/.test(value);
+
+function countMap(value, keys, field, complete = false) {
+  requireField(object(value) && (!complete || Object.keys(value).length === keys.length)
+    && Object.entries(value).every(([key, n]) => keys.includes(key) && count(n)), field);
+  return value;
+}
+
 function eventFrom(body) {
   requireField(object(body), 'event');
   const { browserId, type, level, floor } = body;
@@ -108,7 +119,14 @@ function eventFrom(body) {
   const nullable = type === 'runtime-error' || type === 'feedback';
   requireField((nullable && level === null) || (object(level)
     && string(level.chapterId, 128) && string(level.levelId, 128)), 'level');
-  requireField((nullable && floor === null) || object(floor), 'floor');
+  const attempt = type === 'level-attempt';
+  const chapterFeedback = type === 'feedback' && body.rating !== undefined;
+  if (attempt || chapterFeedback) {
+    requireField(level && levelId(level.chapterId) && levelId(level.levelId), 'level');
+    requireField(floor === undefined || floor === null, 'floor');
+  } else {
+    requireField((nullable && floor === null) || object(floor), 'floor');
+  }
   const record = {
     timestamp: new Date().toISOString(), browserId, type,
     level: level === null ? null : { chapterId: level.chapterId, levelId: level.levelId },
@@ -122,10 +140,26 @@ function eventFrom(body) {
   switch (type) {
     case 'solved':
       requireField(Number.isFinite(body.elapsedMs) && body.elapsedMs >= 0, 'elapsedMs');
-      requireField(Number.isSafeInteger(body.edits) && body.edits >= 0, 'edits');
+      requireField(count(body.edits), 'edits');
       record.elapsedMs = body.elapsedMs;
       record.edits = body.edits;
       break;
+    case 'level-attempt': {
+      const { outcome, elapsedMs, edits, finalZoom, window } = body;
+      requireField(outcome === 'left' || outcome === 'solved', 'outcome');
+      requireField(count(elapsedMs), 'elapsedMs');
+      requireField(count(edits), 'edits');
+      requireField(Number.isFinite(finalZoom) && finalZoom >= 0, 'finalZoom');
+      requireField(object(window) && count(window.width) && count(window.height), 'window');
+      const counters = countMap(body.counters, attemptCounters, 'counters', true);
+      const problemAppearances = countMap(body.problemAppearances, problemCodes, 'problemAppearances');
+      const remainingProblems = countMap(body.remainingProblems, problemCodes, 'remainingProblems');
+      requireField(outcome === 'left' || Object.keys(remainingProblems).length === 0, 'remainingProblems');
+      delete record.floor;
+      Object.assign(record, { outcome, elapsedMs, edits, finalZoom, counters, problemAppearances,
+        remainingProblems, window: { width: window.width, height: window.height } });
+      break;
+    }
     case 'floor-error':
       requireField(Array.isArray(body.errors) && body.errors.length <= 100
         && body.errors.every((error) => string(error, 2048)), 'errors');
@@ -136,6 +170,15 @@ function eventFrom(body) {
       record.message = body.message;
       break;
     case 'feedback':
+      if (chapterFeedback) {
+        requireField(chapterRatings.includes(body.rating), 'rating');
+        requireField(body.text === undefined || string(body.text, 8192), 'text');
+        requireField(body.contact === undefined && body.screenshot === undefined, 'chapter feedback attachments');
+        record.floor = null;
+        record.rating = body.rating;
+        if (body.text !== undefined) record.text = body.text;
+        break;
+      }
       requireField(string(body.text, 8192), 'text');
       record.text = body.text;
       if (body.contact !== undefined) {
@@ -178,7 +221,7 @@ function json(res, status, body) {
 }
 
 export function createPlaytestServer({
-  dataDir = defaultDataDir, origin, maxStorage = 1024 * MiB, trustProxy = false, limits = defaultLimits, now,
+  dataDir = defaultDataDir, origin, maxStorage = 1024 * MiB, trustProxy = false, limits = defaultLimits, now = Date.now,
 } = {}) {
   if (origin !== undefined) {
     const url = new URL(origin);
@@ -208,8 +251,19 @@ export function createPlaytestServer({
     }
     if (!totalBytes.has('all', bytes)) throw new RequestError(503, 'Submissions are paused; try again later');
   }
-  // Append whole records in sequence so concurrent submissions cannot interleave.
+  // Serialize appends and retention so neither can overwrite the other's changes.
   let pending = Promise.resolve();
+  function retain() {
+    pending = pending.then(async () => {
+      try {
+        await prunePlaytest(dataDir, events, now());
+        used = storageUsed(dataDir);
+      } catch (error) {
+        console.error(`Playtest retention failed (${error.code ?? error.name})`);
+      }
+    });
+  }
+  retain();
   async function append({ record, png }) {
     let line;
     try {
@@ -303,7 +357,8 @@ export function createPlaytestServer({
   const sweep = setInterval(() => {
     for (const limit of [clientEvents, clientBytes, totalBytes]) limit.prune();
   }, 60_000).unref();
-  server.on('close', () => clearInterval(sweep));
+  const retention = setInterval(retain, 60 * 60 * 1000).unref();
+  server.on('close', () => { clearInterval(sweep); clearInterval(retention); });
   return server;
 }
 

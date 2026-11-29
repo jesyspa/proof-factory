@@ -1,7 +1,10 @@
+import { installChapterFeedback, installFeedback } from './playtest-feedback.mjs';
+import { attemptCounters } from './playtest-schema.mjs';
+
 const ENDPOINT = '/__playtest';
 const ID_KEY = 'proving-with-pipes-playtest-id';
 const FLOOR_ERROR_DELAY = 1200;
-const NOTICE_KEY = 'proving-with-pipes-privacy-notice-v2';
+const NOTICE_KEY = 'proving-with-pipes-privacy-notice-v3';
 
 function anonymousId() {
   try {
@@ -17,7 +20,7 @@ function anonymousId() {
   return id;
 }
 
-export function setupPlaytest(snapshot) {
+export function setupPlaytest(snapshot, viewSnapshot) {
   if (!document.querySelector('meta[name="proving-with-pipes-playtest"][content="enabled"]')) return;
   let acknowledged = false;
   try { acknowledged = localStorage.getItem(NOTICE_KEY) === 'seen'; } catch { /* Show the notice again next time. */ }
@@ -36,14 +39,17 @@ export function setupPlaytest(snapshot) {
   dialog.id = 'privacy-dialog';
   dialog.setAttribute('aria-labelledby', 'privacy-title');
   dialog.innerHTML = `<h2 id="privacy-title">Privacy</h2>
-    <p>The developer reads playtest records to improve the game. Each record stores the server timestamp, event type, a random ID stored in your browser, the chapter and level IDs when in a level, and the floor as built when available, including any names you typed. JavaScript error records never include the floor.</p>
+    <p>The developer reads playtest records to improve the game. Records store the server timestamp, event type, a random ID stored in your browser, and the chapter and level IDs when in a level. Solves, floor problems, and general feedback can include the floor as built, including any names you typed.</p>
     <ul>
       <li>For level solves: the To Lean program, time taken, and number of edits.</li>
       <li>For floor problems: diagnostic messages and, when a complete program can be exported, its To Lean text. The developer compares these programs and solves against Lean.</li>
+      <li>Once per level visit, when you solve it or leave it unsolved: time spent, edit count, and the Problems categories still listed if unsolved. The summary includes counts of zone resizes, Tidy and Fit Floor presses, zoom changes, canvas-level switches, Open Block and All Levels toggles, undos and deletes, and how often each category appeared in Problems. It also includes final zoom and browser window size in CSS pixels. It contains no message text or floor.</li>
       <li>For JavaScript errors: the error message.</li>
-      <li>For feedback: your text, any contact details you enter, and any screenshot you send. The screenshot is saved separately; the record stores its generated filename. Contact details are only used to reply.</li>
+      <li>For general feedback: your text, any contact details you enter, and any screenshot you send. The screenshot is saved separately; the record stores its generated filename. Contact details are only used to reply.</li>
+      <li>For optional chapter feedback: your rating and any text you send, without a floor or screenshot.</li>
     </ul>
-    <p>The app does not store IP addresses, browser or device information, cookies or accounts. The playtest server uses IP addresses only in memory for rate limiting and keeps no access logs.</p>
+    <p>Playtest records and their screenshots older than 90 days are deleted automatically.</p>
+    <p>The app does not store IP addresses, browser or device identifiers other than the random ID, cookies or accounts. The playtest server uses IP addresses only in memory for rate limiting and keeps no access logs.</p>
     <p>Contact the developer at <a href="https://jesyspa.dev">jesyspa.dev</a>.</p>
     <form method="dialog"><button>Close</button></form>`;
   document.body.append(dialog);
@@ -52,7 +58,7 @@ export function setupPlaytest(snapshot) {
     const notice = document.createElement('aside');
     notice.id = 'privacy-notice';
     notice.setAttribute('aria-label', 'Playtest privacy notice');
-    notice.innerHTML = `<p>This playtest records your solves, complete To Lean programs, floor diagnostics, and JavaScript errors using a random browser ID. It also records any feedback you send.</p>
+    notice.innerHTML = `<p>This playtest records solves, complete To Lean programs, floor diagnostics, JavaScript errors, and a summary when you solve or leave a level, using a random browser ID. It also records any feedback you send. Records are kept for 90 days.</p>
       <div><button type="button" id="privacy-details">Privacy details</button> <button type="button" id="privacy-dismiss">Got it</button></div>`;
     document.body.prepend(notice);
     const resize = new ResizeObserver(() => {
@@ -92,25 +98,82 @@ export function setupPlaytest(snapshot) {
     runtimeError(event.reason instanceof Error ? event.reason.message : 'Unhandled promise rejection');
   });
 
-  void import('./playtest-feedback.mjs').then(({ installFeedback }) => {
-    installFeedback({ snapshot, send });
-  }).catch(() => runtimeError('Feedback module failed to initialize'));
+  installFeedback({ snapshot, send });
+  const prompt = installChapterFeedback(send);
 
   function flush() {
     clearTimeout(timer);
     if (pending) log(pending);
     pending = undefined;
   }
-  window.addEventListener('pagehide', flush);
+  function observeProblems() {
+    const active = new Map();
+    const counts = {};
+    for (const { code, key } of viewSnapshot().problems) {
+      const identity = `${code}:${key}`;
+      const instances = (active.get(identity) ?? 0) + 1;
+      active.set(identity, instances);
+      counts[code] = (counts[code] ?? 0) + 1;
+      if (instances > (attempt.activeProblems.get(identity) ?? 0)) {
+        attempt.problemAppearances[code] = (attempt.problemAppearances[code] ?? 0) + 1;
+      }
+    }
+    attempt.activeProblems = active;
+    return counts;
+  }
+
+  function start() {
+    const { level, floor } = snapshot();
+    const { focus, zoom } = viewSnapshot();
+    attempt = { level, started: performance.now(), edits: 0, floorJSON: JSON.stringify(floor), reported: '',
+      focus, zoom, counters: Object.fromEntries(attemptCounters.map((key) => [key, 0])),
+      activeProblems: new Map(), problemAppearances: {} };
+    observeProblems();
+  }
+
+  function finish(outcome) {
+    flush();
+    if (!attempt) return;
+    const remainingProblems = outcome === 'left' ? observeProblems() : {};
+    const { started, level, edits, counters, problemAppearances } = attempt;
+    attempt = undefined;
+    log({ type: 'level-attempt', level, outcome, elapsedMs: Math.round(performance.now() - started), edits,
+      counters, problemAppearances, remainingProblems, finalZoom: viewSnapshot().zoom,
+      window: { width: innerWidth, height: innerHeight } });
+  }
+
+  let resume = false;
+  window.addEventListener('pagehide', (event) => {
+    resume = event.persisted && Boolean(attempt);
+    finish('left');
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && resume) start();
+    resume = false;
+  });
+
+  // Count presses even when there is nothing for the commands to change.
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('#tidy, #undo');
+    if (attempt && button) attempt.counters[button.id === 'tidy' ? 'tidyPresses' : 'undos']++;
+  }, true);
 
   return {
-    start() {
-      const { floor } = snapshot();
-      attempt = { started: performance.now(), edits: 0, floorJSON: JSON.stringify(floor), reported: '' };
+    start,
+    leave: () => finish('left'),
+    chapterFeedback(title, after) {
+      if (acknowledged) prompt(title, snapshot().level, after);
+      else after?.();
     },
-    leave() {
-      flush();
-      attempt = undefined;
+    count(key) {
+      if (attempt) attempt.counters[key]++;
+    },
+    viewChanged() {
+      if (!attempt) return;
+      const { focus, zoom } = viewSnapshot();
+      if (focus !== attempt.focus) attempt.counters.canvasLevelSwitches++;
+      if (zoom !== attempt.zoom) attempt.counters.zoomChanges++;
+      Object.assign(attempt, { focus, zoom });
     },
     edit({ errors, nodeErrors, wireErrors }, { solved, lean }) {
       if (!attempt) return;
@@ -123,9 +186,10 @@ export function setupPlaytest(snapshot) {
         flush();
         log({ type: 'solved', ...context, lean,
           elapsedMs: Math.round(performance.now() - attempt.started), edits: attempt.edits });
-        attempt = undefined;
+        finish('solved');
         return;
       }
+      observeProblems();
       const diagnostics = [...new Set([...errors, ...Object.values(nodeErrors), ...Object.values(wireErrors)])]
         .sort().slice(0, 40).map((text) => text.slice(0, 500));
       const signature = JSON.stringify(diagnostics);

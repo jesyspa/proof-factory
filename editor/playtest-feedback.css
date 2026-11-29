@@ -1,5 +1,5 @@
 #feedback-open { position:fixed; right:16px; bottom:16px; z-index:5 }
-#feedback-dialog {
+#feedback-dialog, #chapter-feedback {
   box-sizing:border-box;
   width:min(54rem, calc(100% - 2rem));
   max-height:calc(100% - 2rem);
@@ -10,11 +10,12 @@
   border:1px solid var(--edge);
   border-radius:8px;
 }
-#feedback-dialog::backdrop { background:rgb(0 0 0 / 65%) }
-#feedback-dialog h2 { margin:0 0 8px; font-size:1.1rem }
-#feedback-dialog form { display:grid; gap:6px }
-#feedback-dialog label { color:var(--muted) }
-#feedback-dialog textarea {
+#chapter-feedback { width:min(28rem, calc(100% - 2rem)) }
+:is(#feedback-dialog, #chapter-feedback)::backdrop { background:rgb(0 0 0 / 65%) }
+:is(#feedback-dialog, #chapter-feedback) h2 { margin:0 0 8px; font-size:1.1rem }
+:is(#feedback-dialog, #chapter-feedback) form { display:grid; gap:6px }
+:is(#feedback-dialog, #chapter-feedback) label { color:var(--muted) }
+:is(#feedback-dialog, #chapter-feedback) textarea {
   box-sizing:border-box;
   min-width:0;
   font:inherit;
@@ -38,8 +39,12 @@
   cursor:crosshair;
   touch-action:none;
 }
-#feedback-dialog .feedback-actions { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px }
-#feedback-dialog .feedback-submit { justify-content:flex-end; margin:0 }
+:is(#feedback-dialog, #chapter-feedback) .feedback-actions { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px }
+:is(#feedback-dialog, #chapter-feedback) .feedback-submit { justify-content:flex-end; margin:0 }
+#chapter-feedback fieldset { display:flex; flex-wrap:wrap; gap:6px 16px; margin:0 0 8px; border:1px solid var(--edge) }
+#chapter-feedback fieldset label { display:flex; align-items:center; gap:4px; color:inherit }
+#chapter-feedback input { margin:0 }
+#chapter-feedback-status { margin:0; color:var(--note) }
 .feedback-privacy { margin:0; color:var(--note); font-size:.85em }
 #feedback-status { margin:0; color:var(--note) }
 #feedback-status:empty { margin-top:-6px }
