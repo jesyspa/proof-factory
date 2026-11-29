@@ -60,7 +60,7 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   const [witness, witRoot] = analyze(predicate, 'witness_both');
   assert.equal(witness.sockets[witRoot].result.label, '∃ x, P x ∧ Q x');
   assert.match(analyze(propositional, 'deliver', true)[0].lean, /\(hq : q\)/);
-  assert.match(analyze(propositional, 'cases', true)[0].lean, /: r :=[\s\S]*Or\.inr hq => hqr hq/);
+  assert.match(analyze(propositional, 'cases', true)[0].lean, /: r :=[\s\S]*Or\.inr j => hqr j/);
   // Only the statement's explicit binders are inputs: ¬ and ∀ in the output stay as written.
   const [negation, negRoot] = analyze(propositional, 'double_negation', true);
   assert.deepEqual(model.rootOf(propositional.workspace(propositional.index.get('double_negation')).floors.at(-1)).docks.map((d) => d.name), ['p', 'hp']);
@@ -221,6 +221,7 @@ test("a level's noInfer inputs need a wire, which the checker would otherwise fi
   };
   assert.deepEqual(unwire(naturals, 'succ_congr', 'congrArg', 'arg:4'), [false, true, ['congrArg (level 1): wire its `Nat → Nat` socket']]);
   assert.deepEqual(unwire(predicate, 'specialize', 'built', 'arg:0').slice(0, 2), [false, true]);
+  assert.deepEqual(unwire(predicate, 'generalize', 'built', 'arg:0').slice(0, 2), [false, true]);
   assert.deepEqual(unwire(predicate, 'witness', 'Exists.intro', 'arg:2').slice(0, 2), [false, true]);
 });
 
