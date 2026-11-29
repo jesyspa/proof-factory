@@ -271,7 +271,7 @@
       "id": "even_half",
       "title": "Evens are doubles",
       "kind": "theorem",
-      "intro": "Every even number is a double. Match on the proof `h`: in the `Even.step` arm, Self on the smaller proof gives `∃ k, double k = m`. `Exists.elim` hands you that `k` and its equation, and `Exists.intro` with `k + 1` finishes, adding two to both sides of the equation with `congrArg`.",
+      "intro": "Every even number is a double. Match on the proof `h`: in the `Even.step` arm, Self on the smaller proof gives `∃ k, double k = m`. A second Match unpacks that `k` and its equation, and `Exists.intro` with `k + 1` finishes, adding two to both sides of the equation with `congrArg`.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, double k = n",
       "allows": {
         "constants": [
@@ -282,7 +282,6 @@
           "Even.step",
           "double",
           "Exists.intro",
-          "Exists.elim",
           "Eq.refl",
           "congrArg",
           "Eq.trans"
@@ -294,7 +293,7 @@
         "lambda": true,
         "numerals": true
       },
-      "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    Exists.elim (even_half m h') (fun k hk => Exists.intro (k + 1) (congrArg (fun x => x + 2) hk))",
+      "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (k + 1) (congrArg (fun x => x + 2) hk)",
       "outro": "A Match on a proof of `Even n` also learns what `n` is in each arm: zero, or two more than `m`. Self on the smaller proof is induction on how `n` was shown even.\n\nWith your own types, the same few tools reach any data a program needs."
     }
   ]

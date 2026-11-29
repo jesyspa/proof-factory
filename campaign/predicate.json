@@ -88,35 +88,14 @@
       "outro": "Once you wire `a` on {canvasLevel:1}, `Exists.intro` asks specifically for a proof of `P a ∧ Q a` about that witness."
     },
     {
-      "id": "exists_use",
-      "title": "Somewhere",
-      "intro": "From `∃ x, P x` you know some value satisfies `P`, without knowing which one. `Exists.elim` proves `Q` when you give it a proof of `∀ x, P x → Q` that works for every value.",
-      "kind": "theorem",
-      "statement": "(α : Type) (P : α → Prop) (Q : Prop) (h : ∃ x, P x) (hq : ∀ x, P x → Q) : Q",
-      "allows": { "constants": ["Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "Exists.elim h hq",
-      "outro": "`Exists.elim` takes the proof to unpack and a function handling what is inside: `Exists.elim h hq`."
-    },
-    {
-      "id": "exists_weaken",
-      "title": "Witness and proof",
-      "intro": "`Exists.elim` needs a function that can work with any witness and its proof. A blueprinted λ zone can take both inputs: first the witness, then the proof about it.",
-      "kind": "theorem",
-      "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, Q x",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "noInfer": ["Exists.intro 2"],
-      "solution": "Exists.elim h (fun w hw => Exists.intro w (And.right hw))",
-      "outro": "`Exists.elim` calls the function with a witness `w` and its proof `hw`. The function keeps `w` and keeps only the right half of `hw`: `fun w hw => Exists.intro w (And.right hw)`."
-    },
-    {
       "id": "match_exists",
       "title": "Unpacking",
-      "intro": "Match can also unpack an `∃` proof. Its `Exists.intro` arm gets two inputs: the witness on {canvasLevel:1} and the proof about that witness on the floor.",
+      "intro": "From `∃ x, P x ∧ Q x` you know some value has both properties, without knowing which one. Match unpacks an `∃` proof: its `Exists.intro` arm gets the witness on {canvasLevel:1} and the proof about that witness on the floor.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match h with\n  | Exists.intro w k => Exists.intro w (And.left k)",
-      "outro": "In Lean, this Match names the witness `w` and its proof `k` directly.\n\n```lean\nmatch h with\n  | Exists.intro w k => …\n```"
+      "outro": "In Lean, this Match names the witness `w` and its proof `k`.\n\n```lean\nmatch h with\n  | Exists.intro w k => …\n```"
     },
     {
       "id": "match_exists_build",
@@ -134,7 +113,7 @@
       "intro": "`¬(∃ x, P x)` means that any proof of `∃ x, P x` would lead to `False`. If such a proof gave you a witness with `P` true, it would contradict the input that says `P` is false for every value.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
-      "allows": { "constants": ["Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
       "outro": "Inside the function, an assumed `∃ x, P x` plays the role of the previous floor's input `he`. The contradiction now gives `False` where the previous floor gave `Q`."
     },
