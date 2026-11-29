@@ -124,6 +124,56 @@
       "outro": "In Lean, `hnp hp` reaches `False` and `nomatch (hnp hp)` turns that contradiction into any goal."
     },
     {
+      "id": "modus_tollens",
+      "title": "Backwards",
+      "intro": "If `p` leads to `q` and `q` is false, then `p` must be false too. The output `¬p` is a function from `p` to `False`.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun hp => hnq (h hp)",
+      "outro": "In Lean, `fun hp => hnq (h hp)` sends a proof of `p` through `h` to `q`, then into `hnq` to reach `False`. This argument works backwards from a false conclusion to a false premise."
+    },
+    {
+      "id": "excluded_middle",
+      "title": "Excluded middle",
+      "intro": "`Classical.em p` proves `p ∨ ¬p`: every proposition is true or false. No machine so far could build this; Lean takes it as an axiom, the law of the excluded middle.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
+      "outro": "A Match on `Classical.em p` splits the proof into two cases: `p` holds, or it does not. Proofs that use this axiom are called classical, and they can prove things the earlier machines cannot."
+    },
+    {
+      "id": "not_not_elim",
+      "title": "Not not, undone",
+      "intro": "Earlier you turned `p` into `¬¬p`. Going back needs `Classical.em`: if `p` were false, `h` would turn that into a contradiction.",
+      "kind": "theorem",
+      "statement": "(p : Prop) (h : ¬¬p) : p",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
+      "outro": "In the `¬p` arm, `h hnp` proves `False`, and `nomatch` turns that into `p`. Without `Classical.em`, Lean cannot prove `¬¬p → p`."
+    },
+    {
+      "id": "by_contrapositive",
+      "title": "Contrapositive",
+      "intro": "`¬q → ¬p` is the contrapositive of `p → q`. Turning it back into `p → q` takes the excluded middle, this time for `q`.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
+      "outro": "Proof by contrapositive proves `p → q` by proving `¬q → ¬p` instead. The Backwards level showed the other direction, which needs no axiom."
+    },
+    {
+      "id": "de_morgan",
+      "title": "De Morgan",
+      "intro": "If `p` and `q` are not both true, then one of them is false. Split on `Classical.em p`.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
+      "allows": { "constants": ["And.intro", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
+      "outro": "If `p` holds, a proof of `q` would complete `p ∧ q`, so `q` must be false. This is one of De Morgan's laws; it is the only one that needs `Classical.em`."
+    },
+    {
       "id": "iff_use",
       "title": "If and only if",
       "intro": "`p ↔ q` reads “p if and only if q”, and holds an implication each way. `Iff.mp` uses the one from `p` to `q`, and `Iff.mpr` the one back.",
