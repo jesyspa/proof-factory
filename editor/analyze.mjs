@@ -128,6 +128,8 @@ function analyzeFloor(core, floor) {
   const entries = [];
   const outlets = [];
   const constraints = [];
+  const failures = [];
+  const solver = constraintSolver(U, constraints, (c, stuck) => failures.push([c, stuck]));
   // What each Match and arm needs once solving is done, to place it on levels.
   const matchInfo = new Map();
   const armInfo = new Map();
@@ -407,8 +409,8 @@ function analyzeFloor(core, floor) {
       case 'match': return matchValue(node);
       case 'lambda': {
         // Abstracted docks become binders; the others take their gap's value.
-        // Read expected domains before building the body: Build needs to know
-        // whether a dock carries a function in order to create its sockets.
+        // Read expected domains before building the body: Build and Match
+        // need the types of their inputs in order to create sockets and arms.
         let remaining = expected && provisional(expected);
         const docks = node.docks.map((d) => {
           const open = abstracted(node, `gap:${d.id}`);
@@ -569,6 +571,9 @@ function analyzeFloor(core, floor) {
 
   function floorValue(root) {
     const type = floorType();
+    // Settle implicit types in the statement before using it to read the body.
+    // Wired values still wait until inference has also seen the body.
+    solver.infer();
     const resultType = input(root.id, 'resultType', anySort()).term;
     const body = input(root.id, 'result', exact(resultType)).term;
     return { type, body: root.docks.reduceRight((t, d) => lam(dockVar(d), dockType(root, d), t), body) };
@@ -603,8 +608,7 @@ function analyzeFloor(core, floor) {
   }
 
   // Failures are described once solving is done, with everything it found.
-  const failures = [];
-  solve(U, constraints, (c, stuck) => failures.push([c, stuck]), dataflowRank(floor));
+  solver.finish(dataflowRank(floor));
   for (const [c, stuck] of failures) {
     const message = c.agree
       ? `Inferred ${show(c.agree)}, but the wire carries ${show(c.expected)}`
@@ -836,7 +840,7 @@ function placeOnLevels(floor, nodes, result, fieldDeps) {
 // forcible inputs one at a time, upstream blocks first, solving again after
 // each. A wired value that disagrees with what was inferred from everything
 // upstream of it is blamed on the wire into the input.
-function solve(U, constraints, fail, upstream = () => 0) {
+function constraintSolver(U, constraints, fail) {
   const attempt = (c) => {
     const known = U.solutions.size;
     const r = U.unify(c.actual, c.expected);
@@ -853,22 +857,25 @@ function solve(U, constraints, fail, upstream = () => 0) {
       for (const c of constraints) if (!c.done && c.tier === 1) progress = attempt(c) || progress;
     }
   };
-  infer();
-  const agreements = constraints.filter((c) => c.tier === 2).map((c, i) => [c, i])
-    .sort(([a, i], [b, j]) => upstream(a.nodeId) - upstream(b.nodeId) || i - j).map(([c]) => c);
-  for (let progress = true; progress;) {
-    progress = false;
-    for (const c of agreements) {
-      if (c.done) continue;
-      if (attempt(c)) {
-        progress = true;
-        infer();
+  function finish(upstream) {
+    infer();
+    const agreements = constraints.filter((c) => c.tier === 2).map((c, i) => [c, i])
+      .sort(([a, i], [b, j]) => upstream(a.nodeId) - upstream(b.nodeId) || i - j).map(([c]) => c);
+    for (let progress = true; progress;) {
+      progress = false;
+      for (const c of agreements) {
+        if (c.done) continue;
+        if (attempt(c)) {
+          progress = true;
+          infer();
+        }
       }
     }
+    for (const c of constraints) {
+      if (!c.done && !U.hasHole(c.actual) && !U.hasHole(c.expected)) fail(c, true);
+    }
   }
-  for (const c of constraints) {
-    if (!c.done && !U.hasHole(c.actual) && !U.hasHole(c.expected)) fail(c, true);
-  }
+  return { infer, finish };
 }
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;

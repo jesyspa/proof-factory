@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { leanAccepts, runLean } from '../core/run-lean.mjs';
-import { Prop, app, constant, lam, variable } from '../core/terms.mjs';
+import { Prop, Type, app, arm as matchArm, constant, lam, match, pi, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { fuzz } from './fuzz.mjs';
@@ -188,6 +188,25 @@ test('a blueprinted lambda infers its dock from a result type that unfolds to a 
   assert.deepEqual(result.errors, []);
   assert.equal(result.status, 'complete');
   assert.equal(result.outlets[zone.id][`dock:${zone.docks[0].id}`].label, '¬p');
+});
+
+test('Match can read a lambda dock whose expected type has inferred arguments', () => {
+  const A = variable('A'), P = variable('P'), h = variable('h'), he = variable('he');
+  const x = variable('x'), y = variable('y'), w = variable('w'), hw = variable('hw');
+  const not = (t) => app(constant('Not'), t);
+  const hole = { tag: 'hole' };
+  const floor = importFloor({
+    name: 'notExists', docks: [
+      { v: A, name: 'A', type: Type }, { v: P, name: 'P', type: pi(variable(), A, Prop) },
+      { v: h, name: 'h', type: pi(x, A, not(app(P, x))) },
+    ],
+    resultType: not(app(constant('Exists'), hole, lam(y, hole, app(P, y)))),
+    body: lam(he, hole, match(he, [], hole, [matchArm('Exists.intro', [w, hw], app(h, w, hw))])),
+  }, { arity: (name) => ({ Not: 1, Exists: 2 })[name] });
+  const result = analyzeWorkspace({ floors: [floor] }).floors[0];
+  assert.deepEqual([result.errors, result.nodeErrors, result.wireErrors], [[], {}, {}]);
+  assert.equal(result.status, 'complete');
+  assert.equal(result.matches[kind(floor, 'match').id].family, 'Exists');
 });
 
 test('the dependencies of socket types are read off the signature', () => {
