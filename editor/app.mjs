@@ -459,8 +459,16 @@ function setTheme(id, redraw = true) {
   if (redraw) render();
 }
 
+function setFloorFocus(focus) {
+  const next = Math.max(0, Math.min(focus, topFloor()));
+  if (next === view.focus) return;
+  view.focus = next;
+  pendingWire = null;
+  if (drag?.type === 'wire') drag = null;
+}
+
 function render({ fitWidth = false, fitFloor = false } = {}) {
-  view.focus = Math.min(view.focus, topFloor());
+  setFloorFocus(view.focus);
   renderChrome();
   $('fit-floor').disabled = !floor();
   $('fit-zone').disabled = true;
@@ -726,7 +734,7 @@ svg.addEventListener('focusout', () => { formulaTooltip.hidden = true; });
 $('board').addEventListener('scroll', showFocusedFormula);
 
 // A raised stage takes the player to its level, as the level buttons do.
-const focusStage = (el) => { view.focus = Number(el.dataset.stage); render(); };
+const focusStage = (el) => { setFloorFocus(Number(el.dataset.stage)); render(); };
 svg.addEventListener('mousedown', (e) => {
   if (e.target.closest?.('.stagelink, .machine-controls')) return;
   if (e.button !== 0 || !floor()) return;
@@ -997,7 +1005,7 @@ $('problems').addEventListener('click', (e) => {
   if (!b) return;
   const [node, socket] = b.dataset.goto.split('|');
   const wire = b.dataset.wireError;
-  view.focus = Number(b.dataset.level);
+  setFloorFocus(Number(b.dataset.level));
   const socketLevel = floorAnalysis().sockets[node]?.[socket]?.level;
   if (wire && socketLevel !== undefined && (socketLevel > view.focus || socketLevel < view.focus - 1)) view.expanded = true;
   selection = socket.startsWith('dock:') && nodeById(node)?.kind === 'floor' ? { node, outlet: socket } : { node, socket, wire };
@@ -1099,8 +1107,8 @@ $('level-restart').onclick = () => {
   if (level && confirm('Start this job again from its statement?')) startLevel(level.c, level.i, { restart: true });
 };
 $('level-free').onclick = leaveCampaign;
-$('level-up').onclick = () => { view.focus++; render(); };
-$('level-down').onclick = () => { view.focus = Math.max(0, view.focus - 1); render(); };
+$('level-up').onclick = () => { setFloorFocus(view.focus + 1); render(); };
+$('level-down').onclick = () => { setFloorFocus(view.focus - 1); render(); };
 $('expand').onclick = () => {
   playtest?.count('allLevelsToggles');
   view.expanded = !view.expanded;

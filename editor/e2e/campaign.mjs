@@ -220,6 +220,15 @@ const succ = await place('const:Nat.succ', 250, 330);
 await page.click('#blueprint');
 const abstract = (await floor()).nodes.find((n) => n.id === succ).blueprint?.abstract;
 if (Object.keys(abstract ?? {}).join() !== 'arg:0') throw new Error(`Blueprint abstracted ${JSON.stringify(abstract)}`);
+// A click-to-click wire in progress is cancelled when the floor changes.
+await page.mouse.click(...await center(`[data-out="${succ}|out"]`));
+assert.equal(await page.locator('#overlay .drag').count(), 1);
+await page.keyboard.press(']');
+assert.equal(await state(() => window.proofFactory.view.focus), 1);
+await page.mouse.click(...await center(`[data-in="${congr}|arg:4"]`));
+assert.ok(!(await floor()).wires.some((w) => w.from.node === succ && w.to.node === congr));
+await page.keyboard.press('Escape');
+await page.click('#level-down');
 // congrArg's output type mentions the function, so its socket is a level up.
 // Problems names it; a click goes to its level and marks it.
 const go = page.locator('#problems [data-goto]', { hasText: 'congrArg (floor 1)' });
