@@ -52,7 +52,7 @@ test('campaign has eight chapters of 8–22 levels with unique ids', () => {
       assert.ok(sentences(level.intro) >= 1 && sentences(level.intro) <= 3, `${level.id}: intro has ${sentences(level.intro)} sentences`);
       assert.ok(sentences(level.outro) >= 1 && sentences(level.outro) <= 4, `${level.id}: outro has ${sentences(level.outro)} sentences`);
       assert.ok(['theorem', 'def'].includes(level.kind), `${level.id}: kind ${level.kind}`);
-      assert.deepEqual(Object.keys(level.allows).sort(), ['constants', ...features].sort(), `${level.id}: allows`);
+      assert.deepEqual(Object.keys(level.allows).filter((k) => k !== 'numerals').sort(), ['constants', ...features].sort(), `${level.id}: allows`);
     }
   }
 });
@@ -86,7 +86,7 @@ for (const chapter of chapters) {
       for (const name of needs.constants) {
         assert.ok(level.allows.constants.includes(name), `${level.id} uses ${name}, which its palette lacks`);
       }
-      for (const feature of features) {
+      for (const feature of [...features, 'numerals']) {
         assert.ok(!needs[feature] || level.allows[feature], `${level.id} needs ${feature}`);
       }
       docks.set(level.id, floor.docks.length);
@@ -109,6 +109,10 @@ test('the solution check rejects what a floor cannot express', () => {
   assert.deepEqual(check('(p : Prop) : p = p', 'rfl').errors, ['Unknown name rfl']);
   const { needs } = check('(p q : Prop) (hp : p) (h : p → q) : q ∧ (q → q)', 'And.intro (h hp) (fun x => x)');
   assert.deepEqual([needs.build, needs.lambda, needs.match, [...needs.constants]], [true, true, false, ['And.intro']]);
+  const sums = check('(n : Nat) : n + 2 * n ≤ 3 * n', 'Nat.le.refl').needs;
+  assert.deepEqual([sums.numerals, [...sums.constants]], [false, ['Nat.le.refl']]);
+  const arithmetic = check('(n : Nat) : Nat', 'n + 2 * n').needs;
+  assert.deepEqual([arithmetic.numerals, [...arithmetic.constants].sort()], [true, ['Nat.add', 'Nat.mul']]);
 });
 
 test('a chapter type states its types in full and uses its own parameters', () => {

@@ -1,5 +1,5 @@
 import { CheckError } from './checker.mjs';
-import { arrow, atom, call, equality, inferBinder, logicNotation } from './notation.mjs';
+import { arrow, atom, call, equality, inferBinder, logicNotation, numeral } from './notation.mjs';
 import { anyTerm, app, constant, instantiate, occurs, spine, substitute, variable } from './terms.mjs';
 
 // The core makes all arguments explicit, including these Lean prelude binders.
@@ -32,6 +32,8 @@ export const implicitArguments = new Map([
   ['Sum.inr', { arity: 3, skip: 2, named: [[0, 'α']], result: 'Sum' }],
   ['Option.none', { arity: 1, skip: 1 }],
   ['Option.some', { arity: 2, skip: 1 }],
+  ['Nat.le.refl', { arity: 1, skip: 1 }],
+  ['Nat.le.step', { arity: 3, skip: 2 }],
 ]);
 
 // The implicit arguments of a prelude constant, or of a constructor of a
@@ -67,7 +69,7 @@ export function implicitInfo(core, name) {
 // Constants a declared inductive introduces take their arguments as written.
 const declaredExplicitly = (entry) => Boolean(entry.declared || entry.family?.declared);
 
-const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'List', 'And', 'Or', 'Iff', 'True', 'True.intro', 'False',
+const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'Nat.le', 'List', 'And', 'Or', 'Iff', 'True', 'True.intro', 'False',
   'Unit', 'Unit.unit', 'Bool', 'Bool.false', 'Bool.true', 'Prod', 'Sum', 'Option', 'Classical.em']);
 // Words Lean 4.33's parser (Init only) reads as tokens, so a binder named one
 // fails to parse. Collected by trying each token word as a binder name.
@@ -97,7 +99,7 @@ const LETTER = "A-Za-z_\\u0391-\\u039f\\u03a1\\u03a2\\u03a4-\\u03ba\\u03bc-\\u03
 const IDENT = new RegExp(`^[${LETTER}][${LETTER}0-9']*$`);
 const NON_IDENT = new RegExp(`[^${LETTER}0-9']`, 'g');
 const ident = (s) => IDENT.test(s) && !keywords.has(s) ? s : `«${s}»`;
-const global = (name) => name.split('.').map(ident).join('.');
+const global = (name) => numeral(name) ? name : name.split('.').map(ident).join('.');
 
 // Expose literal motive binders without unfolding declarations in the output.
 function applyMotive(term, args) {

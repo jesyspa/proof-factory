@@ -1,6 +1,8 @@
 // The workspace model: floors of zones, blocks, docks and wires, and the edits
 // the editor makes to them. Nothing here checks terms or draws anything.
 
+import { numeral } from '../core/notation.mjs';
+
 export const VERSION = 3;
 
 const ZONE_KINDS = new Set(['floor', 'lambda', 'pi', 'arm']);
@@ -405,6 +407,18 @@ export function setBuildArity(floor, node, count, total) {
   if (!canSetBuildArity(floor, node, count, total)) return false;
   if (count === total) delete node.applyCount;
   else node.applyCount = count;
+  return true;
+}
+
+// A number block is a numeral constant; stepping it keeps its wires, which
+// still carry a Nat.
+export function canStepNumber(node, delta) {
+  return node.kind === 'const' && !node.locked && numeral(node.name) && Number(node.name) + delta >= 0;
+}
+
+export function stepNumber(node, delta) {
+  if (!canStepNumber(node, delta)) return false;
+  node.name = String(Number(node.name) + delta);
   return true;
 }
 

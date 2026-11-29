@@ -526,3 +526,21 @@ test('an arrow block wired from two types gives their function type, printed as 
   assert.match(result.lean, /\(h : p → q\) : p → q :=/);
   leanAccepts(result.lean);
 });
+
+test('a Number block steps its numeral and keeps its wires, but not below zero or when locked', () => {
+  const ws = { version: 3, floors: [] };
+  const floor = model.addFloor(ws, 'three');
+  const root = model.rootOf(floor);
+  const num = model.placeNode(floor, { kind: 'const', name: '0' }, 60, 200);
+  const type = model.placeNode(floor, { kind: 'const', name: 'Nat' }, 60, 100);
+  model.addWire(floor, { node: num.id, port: 'out' }, { node: root.id, port: 'result' });
+  model.addWire(floor, { node: type.id, port: 'out' }, { node: root.id, port: 'resultType' });
+  assert.equal(model.stepNumber(num, -1), false);
+  for (let i = 0; i < 3; i++) assert.ok(model.stepNumber(num, 1));
+  assert.equal(num.name, '3');
+  const a = analyzeWorkspace(ws).floors[0];
+  assert.deepEqual(a.errors, []);
+  assert.match(a.lean, /def three : Nat :=\n {2}3/);
+  num.locked = true;
+  assert.equal(model.stepNumber(num, 1), false);
+});

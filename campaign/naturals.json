@@ -11,7 +11,7 @@
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Nat.succ (Nat.succ Nat.zero)",
-      "outro": "This floor defines the number `2` rather than proving a theorem.\n\n```lean\nNat.succ (Nat.succ Nat.zero)\n```"
+      "outro": "This floor defines the number `2` rather than proving a theorem.\n\n```lean\nNat.succ (Nat.succ Nat.zero)\n```\n\nLean also writes this number with its digit, `2`, and so do later statements."
     },
     {
       "id": "plusTwo",
@@ -26,9 +26,9 @@
     {
       "id": "plusTwo_two",
       "title": "Running the machine",
-      "intro": "The factory runs functions on concrete inputs, so `plusTwo two` already computes to 4.",
+      "intro": "A number written with digits, like `4`, stands for that many `Nat.succ`s on `Nat.zero`. The factory runs functions on concrete inputs, so `plusTwo two` already computes to `4`.",
       "kind": "theorem",
-      "statement": ": plusTwo two = Nat.succ (Nat.succ (Nat.succ (Nat.succ Nat.zero)))",
+      "statement": ": plusTwo two = 4",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "two", "plusTwo", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl (plusTwo two)",
       "outro": "When both sides of an equation compute to the same value, `Eq.refl` proves it at once."
@@ -99,7 +99,7 @@
       "title": "Induction",
       "intro": "`add` checks its second input, so it cannot compute `add 0 n` until you check whether `n` is zero or a successor.\n\nIn a theorem, Self gives you the same equation for a smaller input. Use ▲ to reach `n`, the successor arm's input, and Self's number socket on {canvasLevel:1}.",
       "kind": "theorem",
-      "statement": "(n : Nat) : add Nat.zero n = n",
+      "statement": "(n : Nat) : add 0 n = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (zero_add k)",
@@ -168,9 +168,9 @@
     {
       "id": "mul_one",
       "title": "Up to computation",
-      "intro": "`mul n 1` computes straight to `add Nat.zero n`, and a theorem in the palette already proves `add Nat.zero n = n`.",
+      "intro": "`mul n 1` computes straight to `add 0 n`, and a theorem in the palette already proves `add 0 n = n`.",
       "kind": "theorem",
-      "statement": "(n : Nat) : mul n (Nat.succ Nat.zero) = n",
+      "statement": "(n : Nat) : mul n 1 = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "mul", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add", "add_comm"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "zero_add n",
       "outro": "The factory treats terms that compute to each other as the same type, so `zero_add` proves `mul n 1 = n` with no induction at all."
@@ -187,13 +187,33 @@
     },
     {
       "id": "iterate_succ",
-      "title": "Final inspection",
+      "title": "Counting up",
       "intro": "Prove that applying `Nat.succ` to `x` a total of `n` times gives `add x n`.",
       "kind": "theorem",
       "statement": "(n x : Nat) : iterate (fun y => Nat.succ y) n x = add x n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "iterate", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun y => Nat.succ y) (iterate_succ k x)",
-      "outro": "Starting at `x` and applying `Nat.succ` at each step is just what `add x n` does.\n\nNext come small data types, such as true-or-false values and pairs, which programs use alongside numbers."
+      "outro": "Starting at `x` and applying `Nat.succ` at each step is just what `add x n` does. Next, meet the addition built into Lean."
+    },
+    {
+      "id": "add_one",
+      "title": "Lean's own plus",
+      "intro": "Lean has addition built in: `m + n` is `Nat.add m n`, defined like your `add` by matching on `n`. On the floor it is a machine labelled `+`. Show that `n + 1` computes to `Nat.succ n`.",
+      "kind": "theorem",
+      "statement": "(n : Nat) : n + 1 = Nat.succ n",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.refl _",
+      "outro": "`1` is `Nat.succ 0`, so `n + 1` takes one successor arm of `Nat.add` and then its zero arm, which returns `n`. Lean writes `n + 1` far more often than `Nat.succ n`, and `m * n` is its multiplication, `Nat.mul`."
+    },
+    {
+      "id": "add_eq_plus",
+      "title": "Final inspection",
+      "intro": "Your `add` and Lean's `+` are built the same way, so they agree on every input. Prove it by induction on `n`.",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : add m n = m + n",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_eq_plus m k)",
+      "outro": "From here on, statements use Lean's `+` and digits for numbers.\n\nNext come small data types, such as true-or-false values and pairs, which programs use alongside numbers."
     }
   ]
 }
