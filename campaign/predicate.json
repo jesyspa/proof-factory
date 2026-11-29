@@ -68,7 +68,7 @@
     {
       "id": "witness",
       "title": "There exists",
-      "intro": "`∃ x, P x` reads “there is an x with P x”. `Exists.intro` proves it from a witness value and a proof that `P` holds of that witness.",
+      "intro": "`∃ x, P x` reads “there is an `x` with `P x`”. `Exists.intro` takes a value on level 1 (the witness) and a proof that `P` holds for that value.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -79,7 +79,7 @@
     {
       "id": "witness_both",
       "title": "Fitting witness",
-      "intro": "The witness has to fit every part of the claim.",
+      "intro": "`∃ x, P x ∧ Q x` asks for one witness that satisfies both claims. The two halves of the proof must talk about that same value.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (a : α) (hp : P a) (hq : Q a) : ∃ x, P x ∧ Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -100,18 +100,18 @@
     {
       "id": "exists_weaken",
       "title": "Witness and proof",
-      "intro": "`Exists.elim`'s function can be one you build yourself.",
+      "intro": "`Exists.elim` needs a function that can work with any witness and its proof. A blueprinted λ zone can take both inputs: first the witness, then the proof about it.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Exists.intro 2"],
       "solution": "Exists.elim h (fun w hw => Exists.intro w (And.right hw))",
-      "outro": "The blueprint turns the zone into a function of both inputs (`fun w hw => Exists.intro w (And.right hw)`) that `Exists.elim` can call."
+      "outro": "`Exists.elim` calls the function with a witness `w` and its proof `hw`. The function keeps `w` and keeps only the right half of `hw`: `fun w hw => Exists.intro w (And.right hw)`."
     },
     {
       "id": "match_exists",
       "title": "Unpacking",
-      "intro": "Match takes an `∃` apart too, into its witness and its proof.",
+      "intro": "Match can also unpack an `∃` proof. Its `Exists.intro` arm gets two inputs: the witness on level 1 and the proof about that witness on the floor.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -131,12 +131,12 @@
     {
       "id": "not_exists",
       "title": "Nowhere",
-      "intro": "`¬` works the same way in front of any proposition, `∃` included.",
+      "intro": "`¬(∃ x, P x)` means that any proof of `∃ x, P x` would lead to `False`. If such a proof gave you a witness with `P` true, it would contradict the input that says `P` is false for every value.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro", "Exists.elim"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
-      "outro": "With `False` in place of `Q`, proving `¬∃ x, P x` from `∀ x, ¬P x` uses the exact same floor you just built."
+      "outro": "Inside the function, an assumed `∃ x, P x` plays the role of the previous floor's input `he`. The contradiction now gives `False` where the previous floor gave `Q`."
     },
     {
       "id": "reflexive",
