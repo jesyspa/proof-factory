@@ -274,17 +274,20 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     return { w, h };
   }
 
-  // Blocks keep free lanes for wires: below their zone's header, and between
-  // neighbours in the same zone, blocks or zones. A block placed closer is
-  // drawn pushed down or right, whichever is less; the block being dragged
-  // gives way to the others. Each zone's blocks are placed before the zone
+  // A block placed where it overlaps its zone's header or a neighbour in the
+  // same zone (a block or a zone), counting the room its ports take, is drawn
+  // pushed down or right, whichever is less; anywhere else it stays where it
+  // was placed. Only what shows on the block's own level counts: a block on
+  // another level, or a zone whose frame does not reach it, is no obstacle.
+  // The block being dragged gives way to the others. Each zone's blocks are placed before the zone
   // is fitted around them, and after the zones inside it are fitted.
   // scene.shifts holds each push, for the interface to keep on drop.
-  const gap = { x: 3 * pitch, y: 5 * pitch };
+  const gap = { x: pitch, y: 2 * pitch };
   const inside = (p, r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
   function spread(zid) {
     const z = zid == null ? null : nodes.get(zid);
-    const zones = floor.nodes.filter((n) => (parent(n.id) ?? null) === zid && (isZone(n) || n.kind === 'match') && n.kind !== 'arm').map((n) => footprint(n));
+    const zones = floor.nodes.filter((n) => (parent(n.id) ?? null) === zid && (isZone(n) || n.kind === 'match') && n.kind !== 'arm')
+      .map((n) => ({ box: footprint(n), lo: levelOf(n.id), hi: Math.max(levelOf(n.id), contentMax.get(n.id) ?? 0) }));
     const blocks = floor.nodes.filter((n) => (parent(n.id) ?? null) === zid && !isZone(n) && n.kind !== 'match')
       .sort((a, b) => (a.id === options.dragging) - (b.id === options.dragging) || a.y - b.y || a.x - b.x);
     const placedBoxes = [];
@@ -296,9 +299,11 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const boxAt = () => ({ x: L.box.x + lane(x) - lane(n.x) - room, y: L.box.y + y - n.y, w: L.box.w + room, h: L.box.h });
       // A block over a zone it is not in is on its way in: that zone does not push it.
       const b0 = boxAt();
-      const done = [...zones.filter((r) => !inside({ x: b0.x + b0.w / 2, y: b0.y + Math.min(b0.h / 2, 20) }, r)), ...placedBoxes];
+      const lv = levelOf(n.id);
+      const done = [...zones.filter((zn) => zn.lo <= lv && lv <= zn.hi && !inside({ x: b0.x + b0.w / 2, y: b0.y + Math.min(b0.h / 2, 20) }, zn.box)).map((zn) => zn.box),
+        ...placedBoxes.filter((pb) => pb.level === lv).map((pb) => pb.box)];
       if (z) {
-        const top = z.y + M.zone.header + 3 * pitch;
+        const top = z.y + M.zone.header + pitch;
         if (boxAt().y < top) y += top - boxAt().y;
       }
       for (let guard = 0; guard < 50; guard++) {
@@ -308,7 +313,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         const right = hit.x + hit.w + gap.x - b.x, down = hit.y + hit.h + gap.y - b.y;
         if (right <= down) x += right; else y += down;
       }
-      placedBoxes.push(boxAt());
+      placedBoxes.push({ box: boxAt(), level: lv });
       const at = x === n.x && y === n.y ? n : { ...n, x, y };
       if (at !== n) shifts.set(n.id, { dx: lane(x) - lane(n.x), dy: y - n.y });
       placed.set(n.id, at);
@@ -628,11 +633,10 @@ function route(nets, scene, nodes, opts) {
   return routed;
 }
 
-// Where a dropped block should go so that it does not sit in a channel of
-// other wires: the nearest offset, in whole lanes, at which the block and the
-// room for its ports keep clear of wires that are not its own and of its
-// neighbours, inside its zone below the header. Null when it is clear where
-// it is, or when nothing near is.
+// Where a dropped block should go so that it does not sit on other wires:
+// the nearest offset, in whole lanes, at which the block keeps off wires that
+// are not its own and off its neighbours, inside its zone below the header.
+// Null when it is clear where it is, or when nothing near is.
 export function freeSpot(scene, floor, id, M) {
   const pitch = M.lane ?? 12;
   const node = floor.nodes.find((n) => n.id === id);
@@ -645,7 +649,7 @@ export function freeSpot(scene, floor, id, M) {
   const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const crosses = ([p, q], r) => Math.max(p.x, q.x) > r.x && Math.min(p.x, q.x) < r.x + r.w && Math.max(p.y, q.y) > r.y && Math.min(p.y, q.y) < r.y + r.h;
   const clear = (dx, dy) => {
-    const r = { x: box.x + dx - pitch, y: box.y + dy - pitch, w: box.w + 2 * pitch, h: box.h + 2 * pitch };
+    const r = { x: box.x + dx, y: box.y + dy, w: box.w, h: box.h };
     if (zone && (r.x < zone.x || r.x + r.w > zone.x + zone.w || r.y < zone.y + M.zone.header)) return false;
     return !segs.some((s) => crosses(s, r)) && !others.some((o) => meets(o, r));
   };

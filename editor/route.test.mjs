@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
+import * as model from './model.mjs';
 import { buildScene } from './scene.mjs';
 import workshop from './themes/workshop.mjs';
 
@@ -37,4 +38,64 @@ test('every wire of every campaign solution gets a right-angled route that keeps
       }
     });
   }
+});
+
+// A floor `f (n : Nat) : Nat` with blocks placed by setup(place, wire, root, dock).
+function small(setup) {
+  const ws = model.emptyWorkspace();
+  const fl = model.addFloor(ws, 'f');
+  const root = fl.nodes[0];
+  model.addDock(fl, root.id, 'n', 200);
+  const place = (name, x, y, level = 0) => model.placeNode(fl, { kind: 'const', name }, x, y, level);
+  const wire = (a, ap, b, bp) => model.addWire(fl, { node: a.id, port: ap }, { node: b.id, port: bp });
+  wire(place('Nat', 40, -120, 1), 'out', root, `type:${root.docks[0].id}`);
+  wire(place('Nat', 140, -120, 1), 'out', root, 'resultType');
+  const before = fl.nodes.length;
+  setup(place, wire, root, `dock:${root.docks[0].id}`);
+  const mine = new Set(fl.nodes.slice(before).map((n) => n.id));
+  const scene = buildScene(fl, analyzeWorkspace(ws).floors[0], { focus: 0, expanded: false, scale: 1, open: new Set() }, null, workshop.metrics);
+  return { fl, scene, shifted: [...scene.shifts.keys()].filter((id) => mine.has(id)) };
+}
+
+test('a block stays where it is placed unless it overlaps a neighbour or its zone header', () => {
+  const free = small((place) => {
+    place('Nat.succ', 100, 160);
+    place('Nat.succ', 100, 160 + workshop.metrics.block.h + 30);
+    place('Nat.succ', 240, 160);
+  });
+  assert.deepEqual(free.shifted, []);
+  const overlapping = small((place) => {
+    place('Nat.succ', 100, 160);
+    place('Nat.succ', 110, 170);
+  });
+  assert.equal(overlapping.shifted.length, 1);
+});
+
+test('wires keep a lane clear of a block they pass where there is room', () => {
+  let obstacle;
+  const { fl, scene } = small((place, wire, root, dock) => {
+    const s = place('Nat.succ', 600, 500);
+    obstacle = place('Nat.succ', 160, 300);
+    wire(root, dock, s, 'arg:0');
+    wire(s, 'out', root, 'result');
+  });
+  const box = scene.boxes.get(obstacle.id);
+  const { pitch, blockPad } = { pitch: workshop.metrics.lane, blockPad: { x: 7, top: 13 } };
+  for (const it of scene.items.filter((x) => x.type === 'wire' && x.vis === 'vivid')) {
+    for (let k = 1; k < it.points.length; k++) {
+      const a = it.points[k - 1], b = it.points[k];
+      const gapX = Math.max(box.x - Math.max(a.x, b.x), Math.min(a.x, b.x) - box.x - box.w);
+      const gapY = Math.max(box.y - Math.max(a.y, b.y), Math.min(a.y, b.y) - box.y - box.h);
+      assert.ok(Math.max(gapX, gapY) >= blockPad.x + pitch, `wire ${it.id} runs ${Math.max(gapX, gapY)} from the block`);
+    }
+  }
+  assert.ok(fl.nodes.length);
+});
+
+test('a block on another level does not push a block placed under it', () => {
+  const { shifted } = small((place) => {
+    place('Nat.succ', 100, 200, 1);
+    place('Nat.succ', 100, 200, 0);
+  });
+  assert.deepEqual(shifted, []);
 });
