@@ -19,6 +19,14 @@ export function tokenize(source) {
   return tokens;
 }
 
+const operators = {
+  '↔': { name: '↔', prec: 20 },
+  '→': { name: '→', prec: 25, right: true },
+  '∨': { name: '∨', prec: 30, right: true },
+  '∧': { name: '∧', prec: 35, right: true },
+  '=': { name: '=', prec: 50 },
+};
+
 const isName = (t) => t !== undefined && !keywords.has(t) && /^[\p{L}_]/u.test(t);
 
 class Parser {
@@ -41,39 +49,51 @@ class Parser {
   done() {
     if (this.i !== this.tokens.length) throw new Error(`Unexpected ${this.peek()} in ${JSON.stringify(this.source)}`);
   }
-  // Types are left to Lean; the parser only finds where they end.
-  skipType() {
-    let depth = 0;
-    while (this.i < this.tokens.length) {
-      const t = this.peek();
-      if (depth === 0 && t === ')') return;
-      if (t === '(') depth++;
-      if (t === ')') depth--;
-      this.i++;
-    }
-  }
+  // Binders with their types: `(p q : Prop)` gives two names sharing one type.
   binderGroup() {
     this.expect('(');
     const names = [];
     while (this.peek() !== ':') names.push(this.name());
     this.expect(':');
-    this.skipType();
+    const type = this.term();
     this.expect(')');
-    return names;
+    return names.map((name) => ({ name, type }));
+  }
+  binders(end) {
+    const binders = [];
+    while (this.peek() !== end) {
+      if (this.peek() === '(') binders.push(...this.binderGroup());
+      else binders.push({ name: this.name() });
+    }
+    this.expect(end);
+    return binders;
   }
 
-  term() {
+  // Lean's precedences: ↔ 20, → 25, ∨ 30, ∧ 35, ¬ 40, = 50. Binders and
+  // match extend as far right as they can.
+  term(min = 0) {
+    let left = this.leading();
+    for (;;) {
+      const op = operators[this.peek()];
+      if (!op || op.prec < min) return left;
+      this.next();
+      left = { tag: 'binop', op: op.name, left, right: this.term(op.right ? op.prec : op.prec + 1) };
+    }
+  }
+  leading() {
     switch (this.peek()) {
       case 'fun': {
         this.next();
-        const binders = [];
-        while (this.peek() !== '=>') {
-          if (this.peek() === '(') binders.push(...this.binderGroup());
-          else binders.push(this.name());
-        }
-        this.expect('=>');
-        return { tag: 'fun', binders, body: this.term() };
+        const binders = this.binders('=>');
+        return { tag: 'fun', binders: binders.map((b) => b.name), types: binders.map((b) => b.type), body: this.term() };
       }
+      case '∀': case '∃': {
+        const quantifier = this.next() === '∀' ? 'forall' : 'exists';
+        return { tag: quantifier, binders: this.binders(','), body: this.term() };
+      }
+      case '¬':
+        this.next();
+        return { tag: 'not', arg: this.term(40) };
       case 'match': {
         this.next();
         const scrutinee = this.term();
@@ -124,14 +144,17 @@ class Parser {
   }
 }
 
-// `(p q : Prop) (hp : p) : p ∧ q` gives the parameter names p, q and hp.
+// `(p q : Prop) (hp : p) : p ∧ q` gives the parameter names p, q and hp,
+// each binder with its type, and the type after the colon.
 export function parseStatement(source) {
   const p = new Parser(source);
-  const parameters = [];
-  while (p.peek() === '(') parameters.push(...p.binderGroup());
+  const binders = [];
+  while (p.peek() === '(') binders.push(...p.binderGroup());
   p.expect(':');
   if (p.i === p.tokens.length) throw new Error(`Missing type in ${JSON.stringify(source)}`);
-  return { parameters };
+  const type = p.term();
+  p.done();
+  return { parameters: binders.map((b) => b.name), binders, type };
 }
 
 export function parseSolution(source) {
