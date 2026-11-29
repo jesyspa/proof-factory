@@ -1,7 +1,7 @@
 {
   "id": "Records",
   "title": "Records",
-  "intro": "A structure is a type whose values all hold the same named fields, like a record.\n\nThis chapter declares two: `Point`, with coordinates `x` and `y`, and `Counter`, whose `step` field holds a function.",
+  "intro": "A structure is a type whose values all hold the same named fields, like a record.\n\nThis shift declares two: `Point`, with coordinates `x` and `y`, and `Counter`, whose `step` field holds a function.",
   "types": [
     {
       "name": "Point",
@@ -39,7 +39,7 @@
         "numerals": true
       },
       "solution": "Point.mk 0 0",
-      "outro": "In Lean the chapter declares `structure Point where`, then one line per field: `x : Nat` and `y : Nat`. `Point.mk` is a constructor like `Prod.mk`, except that its inputs have names. Next, read the fields back."
+      "outro": "In Lean the shift declares `structure Point where`, then one line per field: `x : Nat` and `y : Nat`. `Point.mk` is a constructor like `Prod.mk`, except that its inputs have names. Next, read the fields back."
     },
     {
       "id": "swap",
@@ -60,7 +60,7 @@
         "lambda": false
       },
       "solution": "Point.mk (Point.y p) (Point.x p)",
-      "outro": "Machines like `Point.x` are called projections. Lean writes `Point.x p` as `p.x`, the field's name after a dot, and so do the types the floor shows, as the next level's statement does."
+      "outro": "Machines like `Point.x` are called projections. Lean writes `Point.x p` as `p.x`, the field's name after a dot, and so do the types the machine shows, as the next job's statement does."
     },
     {
       "id": "step_right",

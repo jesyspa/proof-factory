@@ -22,7 +22,7 @@
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (a : α) (hp : P a) : Q a",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "h a hp",
-      "outro": "Lean still takes both arguments in order (`h a hp`), even when the floor can read `a` off `hp`."
+      "outro": "Lean still takes both arguments in order (`h a hp`), even when the factory can read `a` off `hp`."
     },
     {
       "id": "generalize",
@@ -90,7 +90,7 @@
     {
       "id": "match_exists",
       "title": "Unpacking",
-      "intro": "From `∃ x, P x ∧ Q x` you know some value has both properties, without knowing which one. Match unpacks an `∃` proof: its `Exists.intro` arm gets the witness on {canvasLevel:1} and the proof about that witness on the floor.",
+      "intro": "From `∃ x, P x ∧ Q x` you know some value has both properties, without knowing which one. Match unpacks an `∃` proof: its `Exists.intro` arm gets the witness on {canvasLevel:1} and the proof about that witness on the ground floor.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -100,12 +100,12 @@
     {
       "id": "match_exists_build",
       "title": "Build inside a Match",
-      "intro": "An arm's own inputs cannot leave the arm, but the floor's inputs can reach inside it.",
+      "intro": "An arm's own inputs cannot leave the arm, but the machine's inputs can reach inside it.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (he : ∃ x, P x) (h : ∀ x, P x → Q) : Q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match he with\n  | Exists.intro w k => h w k",
-      "outro": "In Lean the Match reads:\n\n```lean\nmatch he with\n  | Exists.intro w k => h w k\n```\n\nThe floor input `h` is applied to the arm's witness `w` and proof `k`."
+      "outro": "In Lean the Match reads:\n\n```lean\nmatch he with\n  | Exists.intro w k => h w k\n```\n\nThe machine input `h` is applied to the arm's witness `w` and proof `k`."
     },
     {
       "id": "not_exists",
@@ -115,7 +115,7 @@
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": ["Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
-      "outro": "Inside the function, an assumed `∃ x, P x` plays the role of the previous floor's input `he`. The contradiction now gives `False` where the previous floor gave `Q`."
+      "outro": "Inside the function, an assumed `∃ x, P x` plays the role of the previous job's input `he`. The contradiction now gives `False` where the previous job gave `Q`."
     },
     {
       "id": "reflexive",
@@ -176,7 +176,7 @@
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.trans hab (Eq.symm hcb)",
-      "outro": "`Eq.trans hab (Eq.symm hcb)` chains `a = b` with `b = c`.\n\nThe proofs in this chapter work for values of any type.\n\nNext you'll build specific numbers, write functions on them, and prove equations about those functions."
+      "outro": "`Eq.trans hab (Eq.symm hcb)` chains `a = b` with `b = c`.\n\nThe proofs in this shift work for values of any type.\n\nNext you'll build specific numbers, write functions on them, and prove equations about those functions."
     }
   ]
 }
