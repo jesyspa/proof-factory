@@ -305,15 +305,15 @@ await wire(await dock('hq'), `${and}|arg:3`);
 await expectSolved('Assembly', 'both');
 await page.click('#dialog-buttons button:has-text("Levels")');
 
-// Even when every input is upstairs, the floor names the inputs there.
+// Even when every input is upstairs, the floor's raised stage offers each
+// as an outlet, so it can be wired from level 0.
 await startFromMenu(3, 9, 'Induction');
-const previews = page.locator('.lv0 .stageinputs');
-if ((await previews.allTextContents()).join() !== 'n') throw new Error('Level 0 does not point to n');
-if (await page.locator(`[data-out="${await dock('n')}"]`).count()) throw new Error('The preview exposes a level-1 outlet');
+const n = await dock('n');
+if ((await page.locator(`.lv0 [data-out="${n}"]`).count()) !== 1) throw new Error('Level 0 does not offer n as an outlet');
 if (out) await page.screenshot({ path: join(out, 'induction-floor.png') });
 await page.click('#level-up');
-await page.locator(`.lv1 [data-out="${await dock('n')}"]`).waitFor();
-if (await previews.count()) throw new Error('The floor preview repeats the focused dock');
+await page.locator(`.lv1 [data-out="${n}"]`).waitFor();
+if ((await page.locator(`[data-out="${n}"]`).count()) !== 1) throw new Error('The raised stage repeats the focused dock');
 if (out) await page.screenshot({ path: join(out, 'induction-level-1.png') });
 
 // Final inspection: two implication proofs side by side at laptop size.
@@ -522,7 +522,32 @@ assert.match(await page.textContent('#level-statement'), negated);
 assert.match(await page.textContent('#lean'), negated);
 if (out) await page.screenshot({ path: join(out, 'negated-exists.png') });
 
+// Full cycle on level 0 only: Problems points the Match's top socket at l on
+// the raised stage, and the wire comes down the step from there.
+await startFromMenu(6, 1, 'Full cycle');
+const cycle = await place('match', 40, 220);
+await wire(`${cycle}|out`, await result());
+const l = await dock('l');
+const pointer = page.locator(`#problems [data-goto="${l}"]`);
+assert.equal(await pointer.count(), 1, await page.textContent('#problems'));
+await pointer.click();
+assert.deepEqual(await state(() => window.provingWithPipes.selection), { node: l.split('|')[0], outlet: l.split('|')[1] });
+await page.locator('.lv0 .socket-highlight').waitFor();
+await wire(l, `${cycle}|scrutinee`);
+const down = (await floor()).wires.find((w) => `${w.from.node}|${w.from.port}` === l && w.to.node === cycle);
+if (out) await page.screenshot({ path: join(out, 'full-cycle-wired.png') });
+assert.equal(await page.locator(`.lv0 [data-wire="${down.id}"]`).count(), 1, 'The wire from the raised stage does not show on level 0');
+await page.click('#zoom-out');
+for (const arm of (await floor()).nodes.filter((a) => a.match === cycle)) {
+  const refl = await place('const:Eq.refl', ...await inside(arm.id, 0.2, 0.45));
+  await wire(`${refl}|out`, `${arm.id}|result`);
+}
+await expectDialog('Solved: Full cycle');
+assert.deepEqual(await state(() => [window.provingWithPipes.view.focus, window.provingWithPipes.view.expanded]), [0, false]);
+await page.click('#dialog-buttons button:has-text("Stay here")');
+if (out) await page.screenshot({ path: join(out, 'full-cycle-level-0.png') });
+
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved thirteen levels; checked ${levels.length} layouts, raised inputs, and Match arm placement at 1440×900.`);
+console.log(`Solved fourteen levels, Full cycle from level 0; checked ${levels.length} layouts, raised inputs, and Match arm placement at 1440×900.`);

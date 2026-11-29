@@ -37,7 +37,7 @@ let current = 0;
 const view = { focus: 0, expanded: false, scale: 1, open: new Set(), reserved: new Map() };
 const autoOpen = new Set();
 let shownFloor;
-let selection = null; // { node } | { wire } | { node, dock }
+let selection = null; // { node } | { wire } | { node, dock } | { node, socket } | { node, outlet }
 let placing = null;
 let pendingWire = null;
 let drag = null;
@@ -241,7 +241,7 @@ function hint(text) {
 function deleteSelection() {
   const f = floor();
   // A socket marked from Problems is not a block selection.
-  if (!f || !selection || selection.socket) return;
+  if (!f || !selection || selection.socket || selection.outlet) return;
   let refused;
   if (selection.wire) refused = model.deleteWire(f, selection.wire);
   else if (selection.dock) refused = model.deleteDock(f, selection.node, selection.dock);
@@ -441,7 +441,9 @@ function renderChrome() {
     for (const m of f.missing.slice(0, MISSING_SHOWN)) {
       const canAbstract = m.port.startsWith('gap:') && !nodeById(m.node)?.blueprint && (!level || allows().blueprint);
       const alternative = canAbstract ? ' or use Blueprint' : '';
-      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${rich(m.text)}</button>${alternative}`, 'gap'));
+      const sources = raisedSources(f, m).map((d) => `<button class="goto" data-goto="${esc(`${model.rootOf(floor()).id}|dock:${d.id}`)}" data-level="${m.level}">${rich(`\`${d.name}\``)}</button>`);
+      const from = sources.length ? `, from ${sources.join(' or ')} on the step above` : '';
+      problems.push(problem(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}">${rich(m.text)}</button>${from}${alternative}`, 'gap'));
     }
     if (f.missing.length > MISSING_SHOWN) problems.push(problem(esc(`${f.missing.length - MISSING_SHOWN} more sockets to wire`), 'gap'));
     for (const text of f.errors) if (!missingTexts.has(text)) problems.push(problem(esc(text)));
@@ -451,7 +453,10 @@ function renderChrome() {
       if (f.scrutineeErrorWires.has(id)) continue;
       const wire = floor().wires.find((w) => w.id === id);
       const socket = wire && `${wire.to.node}|${wire.to.port}`;
-      problems.push(problem(socket ? `<button class="goto" data-goto="${esc(socket)}" data-wire-error="${esc(id)}" data-level="${f.wireLevels[id] ?? f.sockets[wire.to.node]?.[wire.to.port]?.level ?? 0}">${esc(text)}</button>` : esc(text)));
+      // A wire from an input on a raised stage shows on its socket's level.
+      const socketLevel = wire && f.sockets[wire.to.node]?.[wire.to.port]?.level;
+      const fromStage = wire && level && wire.from.port.startsWith('dock:') && nodeById(wire.from.node)?.kind === 'floor' && socketLevel !== undefined;
+      problems.push(problem(socket ? `<button class="goto" data-goto="${esc(socket)}" data-wire-error="${esc(id)}" data-level="${fromStage ? socketLevel : f.wireLevels[id] ?? socketLevel ?? 0}">${esc(text)}</button>` : esc(text)));
     }
     analysis.floors.forEach((other, i) => {
       if (other === f || workspace.floors[i].hidden) return;
@@ -713,7 +718,22 @@ svg.addEventListener('keydown', (e) => {
   if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); focusStage(el); }
 });
 
-// Focus the wire's level for a mismatch, or the socket's level for a gap.
+// A level's inputs that show as outlets on a raised stage at a missing
+// socket's level and could feed it: of its type, or of its kind when its
+// type is still unknown.
+function raisedSources(f, m) {
+  const root = model.rootOf(floor());
+  const rec = f.sockets[m.node]?.[m.port];
+  if (!level || !root?.locked || !rec) return [];
+  const known = rec.label && rec.label !== '?';
+  return root.docks.filter((d) => {
+    const out = f.outlets[root.id]?.[`dock:${d.id}`];
+    return out && out.level > m.level && (known ? out.label === rec.label : out.kind === rec.kind);
+  });
+}
+
+// Focus the wire's level for a mismatch, or the socket's level for a gap;
+// an input on a raised stage is picked out where it shows.
 $('problems').addEventListener('click', (e) => {
   const b = e.target.closest('[data-goto]');
   if (!b) return;
@@ -722,7 +742,7 @@ $('problems').addEventListener('click', (e) => {
   view.focus = Number(b.dataset.level);
   const socketLevel = floorAnalysis().sockets[node]?.[socket]?.level;
   if (wire && socketLevel !== undefined && (socketLevel > view.focus || socketLevel < view.focus - 1)) view.expanded = true;
-  selection = { node, socket, wire };
+  selection = socket.startsWith('dock:') && nodeById(node)?.kind === 'floor' ? { node, outlet: socket } : { node, socket, wire };
   render();
   const at = scene?.ports.get(b.dataset.goto);
   if (at) $('board').scrollTo({ left: (at.x - scene.frame.x) * view.scale - $('board').clientWidth / 2, top: (at.y - scene.frame.y) * view.scale - $('board').clientHeight / 2 });

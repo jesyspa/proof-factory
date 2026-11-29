@@ -86,7 +86,7 @@ function port(it, dataKey) {
   const h = metrics.port.h;
   // A side socket (Build's function slot, a dock's type) is cut into that side.
   const r = box(it.edge ? { x: x - h / 2, y: y - w / 2, w: h, h: w } : { x: x - w / 2, y: y - h / 2, w, h });
-  const c = cls('port', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
+  const c = cls('port', kind, it.above && 'above', flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
   let s = rect(r, { class: c, [dataKey]: it.key, 'data-forced': flags.forced && '1' }).replace('/>', `>${title(it.title ?? label)}</rect>`);
   s += frame(r, cls('portedge', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced'));
   if (label) s += ctext(x, r.y + r.h / 2, label, { cls: 'porttext' });
@@ -138,8 +138,8 @@ const drawers = {
       if (st.up > 0) {
         let g = R(b, 'stage above deco');
         for (let i = 0; i < st.up; i++) g += sprite('up', st.markX - 7, r.y + header - 8 * U - i * 6 * U, 'stagemark deco');
-        if (st.names) g += `<g class="stageinputs deco" aria-label="${esc(st.names)}">${ctext(st.namesX, r.y + header - 6 * U, st.names, { cls: 'dockname' })}</g>`;
-        s += stageLink(st, b, g);
+        // A lip with a shadow below makes the stage a step down to this level.
+        s += stageLink(st, b, g) + R({ x: st.x0, y: r.y + header, w: st.x1 - st.x0, h: 2 * U }, 'stageshadow deco') + R({ x: st.x0, y: r.y + header - U, w: st.x1 - st.x0, h: U }, 'stagelip deco');
       } else if (st.up < 0) s += R(b, 'stage below deco');
       if (!st.first) s += R({ x: st.x0 - U, y: r.y + 2 * U, w: 2 * U, h: header - 2 * U }, 'stagecut deco');
     }

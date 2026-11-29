@@ -120,6 +120,9 @@ svg .stage.above { fill:#5ec8e0; fill-opacity:.14 }
 svg .stage.below { fill:#000; fill-opacity:.3 }
 svg .stagemark { fill:#c4f2fb }
 svg .stagecut { fill:#7a83a6 }
+/* A raised stage's lip, with its shadow on this level. */
+svg .stagelip { fill:#c4f2fb; fill-opacity:.7 }
+svg .stageshadow { fill:#000; fill-opacity:.35 }
 svg .gate { pointer-events:none }
 svg .gate.capture { fill:#07080c; stroke:#7d86aa; stroke-width:2 }
 svg .gatemark { fill:#e8a33c }

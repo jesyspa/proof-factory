@@ -31,7 +31,7 @@ function pin(it, dataKey) {
   const h = metrics.port.h;
   const into = dataKey === 'data-in';
   const end = into ? y - h / 2 : y + h / 2;
-  const c = cls('pin', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
+  const c = cls('pin', kind, it.above && 'above', flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
   let s = `<g class="${c}">`;
   if (it.edge) {
     // Build's function slot or a dock's type: an edge connector cut into that side.
@@ -83,8 +83,8 @@ const drawers = {
       const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
       if (st.up > 0) {
         let g = rect(b, { class: 'stage above' }) + `<path class="stagemark" d="${chevrons(st.markX, r.y + header - 8, st.up)}"/>`;
-        if (st.names) g += text(st.namesX, r.y + header - 7, st.names, { 'text-anchor': 'middle', class: 'stageinputs dockname' });
-        s += stageLink(st, b, g);
+        // A lip with a shadow below makes the stage a step down to this level.
+        s += stageLink(st, b, g) + `<path class="stagelip" d="M${st.x0} ${r.y + header} H${st.x1}"/>`;
       } else if (st.up < 0) s += rect(b, { class: 'stage below' });
       if (!st.first) s += `<path class="stagecut" d="M${st.x0} ${r.y + 2} V${r.y + header}"/>`;
     }
