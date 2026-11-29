@@ -66,7 +66,7 @@ const SPRITES = {
   stamp: ['.#####.', '.#####.', '...#...', '...#...', '#######', '#.....#', '#######'],
   type: ['#######', '#.....#', '#.###.#', '#..#..#', '#..#..#', '#.....#', '#######'],
   auto: ['..ooooo..', '.ooooooo.', 'oo#o#o#oo', 'ooo###ooo', 'oo#####oo', 'ooo###ooo', 'oo#o#o#oo', '.ooooooo.', '..ooooo..'],
-  up: ['...#...', '..#.#..', '.#...#.', '#.....#'],
+  up: ['..##..', '.#..#.', '#....#'],
   grip: ['....#', '...##', '..#.#', '.#..#', '#####'],
 };
 const sprite = (name, x, y, c, ch = '#', scale = U) =>
@@ -138,7 +138,7 @@ const drawers = {
       const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
       if (st.up > 0) {
         let g = R(b, 'stage above deco');
-        for (let i = 0; i < st.up; i++) g += sprite('up', st.markX - 7, r.y + header - 8 * U - i * 6 * U, 'stagemark deco');
+        for (let i = 0; i < st.up; i++) g += sprite('up', st.markX - 3, r.y + header - 12 - i * 6, 'stagemark deco', '#', 1);
         // A lip with a shadow below makes the stage a step down to this level.
         s += stageLink(st, b, g) + R({ x: st.x0, y: r.y + header, w: st.x1 - st.x0, h: 2 * U }, 'stageshadow deco') + R({ x: st.x0, y: r.y + header - U, w: st.x1 - st.x0, h: U }, 'stagelip deco');
       } else if (st.up < 0) s += R(b, 'stage below deco');
@@ -232,7 +232,7 @@ const drawers = {
   // from it, capped with a chevron per level.
   link(it) {
     let s = `<path class="link" d="M${snap(it.x)} ${snap(it.y)}V${snap(it.y - 12)}"/>`;
-    for (let i = 0; i < it.n; i++) s += sprite('up', it.x - 7, it.y - 22 - i * 6 * U, 'linkmark');
+    for (let i = 0; i < it.n; i++) s += sprite('up', it.x - 3, it.y - 16 - i * 6, 'linkmark', '#', 1);
     return `<g class="${it.kind}">${s}${title(it.title ?? 'Continues on a level above')}</g>`;
   },
   wireFault: wireFault(track),
@@ -260,7 +260,7 @@ const background = (scene) => '<defs><pattern id="px-tile" width="16" height="16
   rect(scene.frame, { class: 'backdrop', 'data-background': 1 }) +
   rect(scene.frame, { class: 'tiles deco' });
 
-const emptyMessage = () => ptext(40, 50, 'EMPTY WORKSPACE. Type a name and press "New floor".', { cls: 'zonetitle' });
+const emptyMessage = () => ptext(40, 50, 'EMPTY WORKSPACE.', { cls: 'zonetitle' });
 const dragLine = (a, b) => `<path class="drag" d="M${snap(a.x)} ${snap(a.y)} L${snap(b.x)} ${snap(b.y)}"/>`;
 
 export default { id: 'pixel', name: 'Pixel', css: 'themes/pixel.css', metrics, drawers, background, emptyMessage, dragLine };

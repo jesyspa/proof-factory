@@ -210,6 +210,17 @@ export function addFloor(workspace, name) {
   return floor;
 }
 
+// Earlier floors are available as constants only on the floors that follow them.
+export function renameFloor(workspace, index, name) {
+  const floor = workspace.floors[index];
+  for (const later of workspace.floors.slice(index + 1)) {
+    for (const node of later.nodes) {
+      if (node.kind === 'const' && node.name === floor.name) node.name = name;
+    }
+  }
+  floor.name = name;
+}
+
 // template: { kind, name?, sort? }. Returns the new node.
 export function placeNode(floor, template, x, y, level = 0, zone = zoneAt(floor, x, y)) {
   const node = { id: fresh(floor, template.kind[0]), kind: template.kind, zone, level, x: Math.round(x), y: Math.round(y) };
@@ -315,6 +326,19 @@ export function addDock(floor, zoneId, name, x) {
   // A blueprinted zone abstracts a new, unwired input by default.
   if (zone.blueprint) zone.blueprint.abstract[`gap:${d.id}`] = d.name;
   return d;
+}
+
+export const canRenameDock = (zone) => !!zone && !zone.locked && ['floor', 'lambda', 'pi'].includes(zone.kind);
+
+export function renameDock(floor, id, dockId, name) {
+  const zone = floor.nodes.find((n) => n.id === id);
+  if (!canRenameDock(zone)) return;
+  const dock = zone.docks.find((d) => d.id === dockId);
+  if (!dock) return;
+  dock.name = name;
+  const abstract = zone.blueprint?.abstract;
+  const gap = `gap:${dockId}`;
+  if (abstract && Object.hasOwn(abstract, gap)) abstract[gap] = name;
 }
 
 const isWired = (floor, node, port) => floor.wires.some((w) => w.to.node === node && w.to.port === port);

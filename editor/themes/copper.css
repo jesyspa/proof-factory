@@ -78,13 +78,13 @@ svg .via { fill:#16161f; stroke:var(--type); stroke-width:1.5; pointer-events:no
 svg .sidepad { fill:#16161f; stroke:var(--belt); stroke-width:1.6; pointer-events:none }
 svg .stub { fill:none; stroke:currentColor; stroke-width:2; stroke-dasharray:2 2 }
 svg .terminator { fill:var(--type); pointer-events:none }
-svg .linkmark { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:miter }
+svg .linkmark { fill:none; stroke:currentColor; stroke-width:1.2; stroke-linejoin:miter }
 /* A raised stage's lip casts a shadow on this level; its inputs sit on the lip. */
 svg .stagelip { fill:none; stroke:#b79cf0; stroke-opacity:.8; stroke-width:1.6; filter:drop-shadow(0 3px 2px rgba(0,0,0,.7)); pointer-events:none }
 svg .pin.above .pad { filter:drop-shadow(0 2px 2px rgba(0,0,0,.6)) }
 svg .stage.above { fill:#b79cf0; fill-opacity:.1; pointer-events:none }
 svg .stage.below { fill:#000; fill-opacity:.22; pointer-events:none }
-svg .stagemark { fill:none; stroke:var(--type); stroke-width:1.6; pointer-events:none }
+svg .stagemark { fill:none; stroke:var(--muted); stroke-width:1.2; pointer-events:none }
 svg .stagecut { fill:none; stroke:#6c66a8; stroke-width:1.5; stroke-dasharray:3 3; pointer-events:none }
 
 /* Traces. */

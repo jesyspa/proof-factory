@@ -121,7 +121,7 @@ svg .linkmark { fill:currentColor }
 svg .gate.seal { fill:#a07cf0 }
 svg .stage.above { fill:#5ec8e0; fill-opacity:.14 }
 svg .stage.below { fill:#000; fill-opacity:.3 }
-svg .stagemark { fill:#c4f2fb }
+svg .stagemark { fill:var(--muted) }
 svg .stagecut { fill:#7a83a6 }
 /* A raised stage's lip, with its shadow on this level. */
 svg .stagelip { fill:#c4f2fb; fill-opacity:.7 }

@@ -2,6 +2,7 @@
 // through model.mjs, checking through analyze.mjs, layout through scene.mjs,
 // and drawing through the chosen theme (themes/).
 import { leanCore } from '../core/prelude.mjs';
+import { constant, spine } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { campaignHTML, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
 import { Chapter } from './level.mjs';
@@ -17,17 +18,39 @@ const PROGRESS_KEY = 'proof-factory-campaign';
 const THEME_KEY = 'proof-factory-theme';
 // How many missing sockets Problems lists, each with a button to show it.
 const MISSING_SHOWN = 6;
-// The free editor's palette: every prelude constant, each family's
-// constructors and lemmas after it (Eq, Eq.refl, Eq.symm, …).
+// Group constants by the head of their result type after peeling off inputs.
 const PRELUDE = (() => {
-  const names = leanCore().names();
-  const family = (n) => n.split('.')[0];
-  const order = [...new Set(names.map(family))];
-  return order.flatMap((f) => names.filter((n) => family(n) === f));
+  const core = leanCore();
+  const groups = new Map();
+  for (const name of core.names()) {
+    let type = core.infer(constant(name));
+    while (type.tag === 'pi') type = type.body;
+    const [head] = spine(type);
+    const group = head.tag === 'const' ? head.name : head.tag === 'sort'
+      ? (head.level === 0 ? 'Prop' : 'Type') : 'Depends on inputs';
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(name);
+  }
+  return [...groups].sort(([a], [b]) => a.localeCompare(b));
 })();
 
 const $ = (id) => document.getElementById(id);
 const svg = $('canvas');
+const palette = $('palette');
+const rename = $('rename');
+const renameName = $('rename-name');
+const digits = '1234567890';
+const shortcuts = new Map();
+for (const [id, key, display = key] of [
+  ['build', 'G'], ['blueprint', 'B'], ['add-dock', 'I'], ['delete', 'Delete'],
+  ['level-down', '['], ['level-up', ']'], ['zoom-out', '-'], ['zoom-in', '=', '+ / ='],
+  ['fit-floor', 'F'], ['fit-zone', 'Shift+F'],
+]) {
+  const button = $(id);
+  shortcuts.set(key.toLowerCase(), button);
+  button.title += ` (${display})`;
+  button.setAttribute('aria-keyshortcuts', key);
+}
 // Short problem labels use inline code without paragraph formatting.
 const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 
@@ -43,6 +66,10 @@ let pendingWire = null;
 let drag = null;
 let analysis;
 let scene;
+let paletteMarkup;
+let paletteKeys = [];
+let floorTabsMarkup;
+let renameTarget;
 // The campaign once loaded: { title, chapters: [Chapter] }. In level mode,
 // level = { c, i, won } names the chapter and level being played.
 let campaign = null;
@@ -264,15 +291,54 @@ function fitZone() {
 function addDock(id = selection?.node) {
   const zone = nodeById(id);
   if (!zone || !['floor', 'lambda', 'pi'].includes(zone.kind)) return hint('Select a floor, λ or Π zone first');
-  const name = $('name').value.trim();
   const last = zone.docks.at(-1);
-  const x = last ? last.x + Math.max(130, theme.metrics.textW(`${name || 'x'} : Nat`, 13) + 80) : Math.max(160, zone.w / 2);
-  const d = model.addDock(floor(), zone.id, name, x);
+  const x = last ? last.x + Math.max(130, theme.metrics.textW(`${last.name} : Nat`, 13) + 80) : Math.max(160, zone.w / 2);
+  const d = model.addDock(floor(), zone.id, '', x);
   if (!d) return hint('The statement is fixed');
-  $('name').value = '';
   selection = { node: zone.id, dock: d.id };
   changed();
 }
+
+function editableDock({ node, dock } = selection ?? {}) {
+  const zone = nodeById(node);
+  return model.canRenameDock(zone) ? zone.docks.find((d) => d.id === dock) : undefined;
+}
+
+function openRename(title, target, tab) {
+  renameTarget = { target, tab };
+  $('rename-title').textContent = title;
+  renameName.setCustomValidity('');
+  renameName.value = target.name;
+  rename.showModal();
+  renameName.select();
+}
+
+function renameDock() {
+  const d = editableDock();
+  if (d) openRename('Rename input', d);
+}
+
+$('rename-form').onsubmit = (e) => {
+  e.preventDefault();
+  const { target, tab } = renameTarget;
+  const name = renameName.value.trim();
+  if (!name) renameName.setCustomValidity('Enter a name.');
+  else if (tab !== undefined && name !== target.name) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) renameName.setCustomValidity('Not a valid floor name.');
+    else if (workspace.floors.some((f) => f.name === name) || PRELUDE.some(([, names]) => names.includes(name))) {
+      renameName.setCustomValidity('That name is already in use.');
+    }
+  }
+  if (!renameName.reportValidity()) return;
+  rename.close();
+  if (target.name === name) return;
+  if (tab !== undefined) model.renameFloor(workspace, tab, name);
+  else model.renameDock(floor(), selection.node, target.id, name);
+  changed();
+  if (tab !== undefined) $('floors').querySelector(`[data-floor="${tab}"]`)?.focus();
+};
+renameName.oninput = () => renameName.setCustomValidity('');
+$('rename-cancel').onclick = () => rename.close();
 
 function blueprint(id = selection?.node) {
   const node = nodeById(id);
@@ -385,9 +451,43 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
 }
 addEventListener('resize', () => { if (!drag) render(); });
 
+function renderPalette() {
+  paletteKeys = [];
+  const button = ([key, label], numbered) => {
+    const i = paletteKeys.length;
+    const digit = numbered && i < 2 * digits.length ? digits[i % digits.length] : null;
+    const shortcut = digit && `${i >= digits.length ? 'Shift+' : ''}${digit}`;
+    if (shortcut) paletteKeys.push(key);
+    return `<button${svgKit.attr({ 'data-palette': key, title: shortcut ? `${label} (${shortcut})` : label,
+      'aria-keyshortcuts': shortcut })}>${esc(label)}</button>`;
+  };
+  const section = (title, items) => items.length ? `<h3>${title}</h3>${items.map((item) => button(item, true)).join('')}` : '';
+  const constants = (names) => names.map((n) => [`const:${n}`, n]);
+  const markup = !floor() ? '' : level ? [
+    section('Machines', constants(allows().constants)),
+    section('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
+    section('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone']].filter(Boolean)),
+  ].join('') : [
+    section('Sorts', [['sort:0', 'Prop'], ['sort:1', 'Type']]),
+    section('Structure', [['match', 'Match'], ['self', 'Self']]),
+    section('Functions', [['built', 'Build'], ['lambda', 'λ zone'], ['pi', 'Π zone'], ['arrow', '→']]),
+    section('Earlier floors', constants(workspace.floors.slice(0, current).map((f) => f.name))),
+    `<h3>Constants by type</h3>` + PRELUDE.map(([type, names]) =>
+      `<details><summary>${esc(type)}</summary>${constants(names).map((item) => button(item, false)).join('')}</details>`).join(''),
+  ].join('');
+  if (markup !== paletteMarkup) {
+    const open = new Set([...palette.querySelectorAll('details[open] summary')].map((el) => el.textContent));
+    palette.innerHTML = paletteMarkup = markup;
+    for (const el of palette.querySelectorAll('summary')) el.parentElement.open = open.has(el.textContent);
+  }
+  for (const button of palette.querySelectorAll('button')) button.classList.toggle('active', placing?.key === button.dataset.palette);
+}
+
 function renderChrome() {
-  $('floors').innerHTML = level ? '' : workspace.floors.map((f, i) =>
-    `<button class="${i === current ? 'active' : ''}" data-floor="${i}">${esc(f.name)}</button>`).join('');
+  const tabs = level ? '' : workspace.floors.map((f, i) =>
+    `<button data-floor="${i}" title="${esc(f.name)} (double-click or F2 to rename)" aria-keyshortcuts="F2">${esc(f.name)}</button>`).join('');
+  if (tabs !== floorTabsMarkup) $('floors').innerHTML = floorTabsMarkup = tabs;
+  for (const tab of $('floors').children) tab.classList.toggle('active', Number(tab.dataset.floor) === current);
   // A level offers only the features it allows.
   for (const id of ['free-tools', 'file-tools']) $(id).hidden = !!level;
   $('campaign').hidden = !!level;
@@ -399,7 +499,6 @@ function renderChrome() {
   $('build').hidden = !!level && !allows().build;
   $('add-dock').hidden = !!level && !allows().lambda;
   $('fit-zone').hidden = !!level && !allows().lambda && !allows().match;
-  $('name').closest('.field').hidden = !!level && !allows().lambda;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
     $('level-title').textContent = `${chapter.title} · ${level.i + 1}. ${levelData().title}${level.won ? ' ✓' : ''}`;
@@ -414,21 +513,7 @@ function renderChrome() {
   $('expand').classList.toggle('active', view.expanded);
   $('expand').textContent = view.expanded ? `One ${canvasLevel}` : `All ${canvasLevels}`;
   $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
-  const earlier = workspace.floors.slice(0, current).map((f) => f.name);
-  const section = (title, items) => `<h3>${title}</h3>` + items.map(([key, label]) =>
-    `<button data-palette="${esc(key)}" class="${placing?.key === key ? 'active' : ''}">${esc(label)}</button>`).join('');
-  const nonEmpty = (title, items) => (items.length ? section(title, items) : '');
-  $('palette').innerHTML = !floor() ? '' : level ? [
-    nonEmpty('Machines', allows().constants.map((n) => [`const:${n}`, n])),
-    nonEmpty('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
-    nonEmpty('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone']].filter(Boolean)),
-  ].join('') : [
-    section('Constants', PRELUDE.map((n) => [`const:${n}`, n])),
-    earlier.length ? section('Earlier floors', earlier.map((n) => [`const:${n}`, n])) : '',
-    section('Sorts', [['sort:0', 'Prop'], ['sort:1', 'Type']]),
-    section('Structure', [['match', 'Match'], ['self', 'Self']]),
-    section('Functions', [['built', 'Build'], ['lambda', 'λ zone'], ['pi', 'Π zone'], ['arrow', '→']]),
-  ].join('');
+  renderPalette();
   $('board').classList.toggle('placing', !!placing);
   const problems = [];
   const f = floorAnalysis();
@@ -588,6 +673,11 @@ svg.addEventListener('mousedown', (e) => {
   if (dock) {
     const [node, d] = dock.split('|');
     selection = { node, dock: d };
+    if (e.detail === 2 && editableDock()) {
+      e.preventDefault();
+      renameDock();
+      return;
+    }
     if (!nodeById(node).locked) drag = { type: 'dock', node, dock: d, last: p };
     render();
     return;
@@ -701,15 +791,38 @@ window.addEventListener('mouseup', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+      document.querySelector('dialog[open]') || !$('dialog').hidden ||
+      e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+  if (!$('menu').hidden) {
+    if (e.key === 'Escape') $('menu').hidden = true;
+    return;
+  }
   if (e.key === 'Escape') {
-    if (!$('menu').hidden) $('menu').hidden = true;
     pendingWire = null;
     if (drag?.type === 'wire') drag = null;
     placing = null;
     selection = null;
     render();
-  } else if (!(e.target instanceof HTMLInputElement) && (e.key === 'Delete' || e.key === 'Backspace')) {
-    deleteSelection();
+    return;
+  }
+  if (!floor() || drag) return;
+  const digit = e.shiftKey ? (e.code.match(/^Digit([0-9])$/)?.[1]) : e.key;
+  const index = digit?.length === 1 ? digits.indexOf(digit) : -1;
+  const item = index < 0 ? null : paletteKeys[index + (e.shiftKey ? digits.length : 0)];
+  const key = e.key.toLowerCase();
+  const command = key === '+' ? '=' : e.shiftKey ? `shift+${key}` : key === 'backspace' ? 'delete' : key;
+  const button = shortcuts.get(command);
+  const tab = command === 'f2' && e.target.closest?.('[data-floor]');
+  const dock = command === 'f2' && editableDock();
+  if (item || tab || dock || command === 'p' || (button && !button.hidden && !button.disabled)) {
+    e.preventDefault();
+    if (e.repeat && !['[', ']', '-', '='].includes(command)) return;
+    if (item) choosePalette(item);
+    else if (tab) renameFloor(Number(tab.dataset.floor));
+    else if (dock) renameDock();
+    else if (command === 'p') palette.querySelector('button')?.focus();
+    else button.click();
   }
 });
 
@@ -769,34 +882,37 @@ $('problems').addEventListener('click', (e) => {
   const at = scene?.ports.get(b.dataset.goto);
   if (at) $('board').scrollTo({ left: (at.x - scene.frame.x) * view.scale - $('board').clientWidth / 2, top: (at.y - scene.frame.y) * view.scale - $('board').clientHeight / 2 });
 });
-$('palette').addEventListener('click', (e) => {
-  const key = e.target.closest('[data-palette]')?.dataset.palette;
-  if (!key) return;
+function choosePalette(key) {
   pendingWire = null;
   placing = placing?.key === key ? null : parsePalette(key);
   hint(placing ? 'Click on the floor to place (Shift keeps placing)' : '');
   render();
+}
+palette.addEventListener('click', (e) => {
+  const key = e.target.closest('[data-palette]')?.dataset.palette;
+  if (key) choosePalette(key);
 });
 $('floors').addEventListener('click', (e) => {
   const i = e.target.closest('[data-floor]')?.dataset.floor;
-  if (i === undefined) return;
+  if (i === undefined || Number(i) === current) return;
   current = Number(i);
-  selection = null;
+  selection = placing = null;
   changed();
 });
+function renameFloor(i) {
+  if (!level && workspace.floors[i]) openRename('Rename floor', workspace.floors[i], i);
+}
+$('floors').addEventListener('dblclick', (e) => {
+  const tab = e.target.closest('[data-floor]');
+  if (tab) renameFloor(Number(tab.dataset.floor));
+});
 $('new-floor').onclick = () => {
-  const name = $('name').value.trim() || `floor${workspace.floors.length + 1}`;
-  $('name').value = '';
-  model.addFloor(workspace, name);
+  let i = workspace.floors.length + 1;
+  while (workspace.floors.some((f) => f.name === `floor${i}`)) i++;
+  model.addFloor(workspace, `floor${i}`);
   current = workspace.floors.length - 1;
   selection = { node: model.rootOf(floor()).id };
-  changed();
-};
-$('rename-floor').onclick = () => {
-  const name = $('name').value.trim();
-  if (!floor() || !name) return hint('Type the new name first');
-  floor().name = name;
-  $('name').value = '';
+  placing = null;
   changed();
 };
 $('delete-floor').onclick = () => {
