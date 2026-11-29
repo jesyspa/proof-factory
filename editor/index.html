@@ -64,9 +64,11 @@
       <button id="blueprint" title="Toggle blueprint on the selected block or λ zone. It abstracts every unwired input; click a socket to toggle that input">Blueprint</button>
       <button id="build" title="Place the selected function-valued outlet back on the floor as a block">Build from outlet</button>
       <button id="delete" title="Delete the selection (Delete key)">Delete</button>
-      <span id="hint" class="hint"></span>
     </div>
-    <div id="board" class="board"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="board-wrap">
+      <div id="board" class="board"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      <span id="hint" class="hint" role="status"></span>
+    </div>
   </main>
   <aside class="side">
     <section id="level-info" hidden><h2 id="level-heading"></h2><p id="level-intro" class="level-intro"></p><h2>Statement</h2><pre id="level-statement" title="The level's statement in Lean: the inputs, then the output's type after the last colon"></pre></section>

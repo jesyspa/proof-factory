@@ -48,8 +48,8 @@ export const stagesOf = (it) => (it.stages ?? []).map((st, i, all) => {
 });
 // A raised stage as a control: activating it focuses the stage's level
 // (see app.mjs). The transparent hit rect lies over the decorations.
-export const stageLink = (st, b, inner) =>
-  `<g class="stagelink" data-stage="${st.level}" role="button" tabindex="0" aria-label="Go to level ${st.level}">${title(`Go to level ${st.level}`)}${inner}${rect(b, { class: 'stagehit' })}</g>`;
+export const stageLink = (st, b, inner, label = `Go to level ${st.level}`) =>
+  `<g class="stagelink" data-stage="${st.level}" role="button" tabindex="0" aria-label="${esc(label)}">${title(label)}${inner}${rect(b, { class: 'stagehit' })}</g>`;
 export const poly = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
 
 // A routed wire: a right-angled polyline whose corners the theme styles.
@@ -86,7 +86,7 @@ export function drawScene(scene, theme) {
   let s = !theme.background ? '' : floors ? `<clipPath id="floor-area">${floors}</clipPath><g clip-path="url(#floor-area)">${theme.background(scene)}</g>`
     : theme.background(scene);
   for (const [it] of items) {
-    const c = cls(it.vis !== 'vivid' && it.vis, it.statement && 'statement', it.reach && 'reach', `lv${Math.min(it.level ?? 0, 3)}`);
+    const c = cls(it.vis !== 'vivid' && it.vis, it.statement && 'statement', it.reach && 'reach', it.advice && 'advice', `lv${Math.min(it.level ?? 0, 3)}`);
     const full = it.vis === 'vivid' && !it.statement ? it.fullLabel : undefined;
     const focus = full ? { tabindex: 0, role: 'img', 'aria-label': full, 'data-formula': full } : {};
     s += `<g${attr({ class: c, ...focus })}>${full ? title(full) : ''}${(theme.drawers[it.type] ?? shared[it.type])(it)}</g>`;
@@ -97,6 +97,13 @@ export function drawScene(scene, theme) {
 // Drawers every theme shares, styled in editor.css: a ring around the socket
 // a problem points at, and the outline of the zone a block will land in.
 const shared = {
+  armStage(it) {
+    const r = it.rect, y = r.y + r.h / 2;
+    return stageLink({ level: it.target }, r,
+      rect(r, { class: 'arm-stage', rx: 3 }) +
+      `<path class="arm-stage-mark" d="${chevrons(r.x + 12, y + 5, it.rise, 9)}"/>` +
+      text(r.x + 22, y + 4, it.name, { class: 'arm-stage-name' }), `Show ${it.name} on canvas level ${it.target}`);
+  },
   highlight: (it) => rect({ x: it.x - it.w / 2 - 5, y: it.y - it.h / 2 - 5, w: it.w + 10, h: it.h + 10 }, { class: 'socket-highlight', rx: 6 }),
 };
 export const landing = (r, id) => rect(r, { class: 'landing', 'data-landing': id, rx: 6 });

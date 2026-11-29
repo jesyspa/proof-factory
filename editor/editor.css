@@ -14,18 +14,20 @@ select { font:inherit; color:var(--text); background:var(--button); border:1px s
 input { font:inherit; color:var(--text); background:var(--input); border:1px solid var(--button-edge); border-radius:4px; padding:2px 5px }
 .field { display:inline-flex; gap:5px; align-items:center; color:var(--muted) }
 nav { display:flex; gap:4px }
-.tools { column-gap:6px }
-.tools button { padding-inline:7px }
+.tools { flex-wrap:nowrap; gap:4px; overflow-x:auto; white-space:nowrap; font: .9rem/1.45 system-ui,sans-serif }
+.tools button { padding-inline:5px }
 .levels { display:inline-flex; gap:4px; align-items:center; margin-right:4px }
 .zoom { display:inline-block; min-width:3.5em; text-align:center }
 .level { display:inline-block; min-width:6em; text-align:center; border:1px solid var(--button-edge); border-radius:5px; padding:2px 8px }
-.hint { color:var(--note); font-size:.85rem }
+.hint { position:absolute; bottom:20px; left:10px; max-width:calc(100% - 20px); padding:4px 8px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--note); font-size:.85rem; pointer-events:none }
+.hint:empty { display:none }
 .layout { flex:1; display:grid; grid-template-columns:180px minmax(0,1fr) 420px; min-height:0 }
 #palette { overflow:auto; padding:8px; border-right:1px solid var(--line); background:var(--panel) }
 #palette h3 { font-size:.8rem; color:var(--muted); margin:10px 0 4px; text-transform:uppercase; letter-spacing:.05em }
 #palette button { display:block; width:100%; text-align:left; margin:2px 0; font:600 12px ui-monospace,monospace }
 main { display:flex; flex-direction:column; min-width:0; min-height:0 }
-.board { flex:1; overflow:auto; background:var(--board) }
+.board-wrap { position:relative; display:flex; flex:1; min-height:0 }
+.board { flex:1; min-width:0; overflow:auto; background:var(--board) }
 .board svg { display:block; color:var(--text); user-select:none }
 .board.placing svg { cursor:crosshair }
 .side { overflow:auto; padding:8px 10px; border-left:1px solid var(--line) }
@@ -44,7 +46,13 @@ svg [data-formula]:focus-visible { outline:2px solid var(--note); outline-offset
 #formula-tooltip { position:fixed; z-index:5; max-width:min(36rem, calc(100vw - 16px)); padding:5px 8px; border:1px solid var(--edge); border-radius:5px; background:var(--panel); color:var(--text); font:.8rem/1.4 ui-monospace,monospace; overflow-wrap:anywhere; pointer-events:none }
 .problems li.ok, .problems li.unfinished { list-style:none; margin-left:-18px }
 .problems li.ok { color:var(--belt) }
-.problems li.unfinished, .problems li.gap { color:var(--note) }
+.problems li.unfinished, .problems li.gap, .problems li.advice { color:var(--note) }
+.problems li.advice { list-style-type:'↳  ' }
+svg .advice .nodeerr { fill:var(--note) }
+svg .arm-stage { fill:var(--panel); stroke:var(--muted); stroke-dasharray:3 2 }
+svg .arm-stage-mark { fill:none; stroke:var(--note); stroke-width:1.25; pointer-events:none }
+svg .arm-stage-name { fill:var(--text); font:11px ui-monospace,monospace; pointer-events:none }
+svg .stagelink:hover .arm-stage { stroke:var(--note) }
 .problems button.goto:focus-visible { outline:1px solid currentColor; outline-offset:2px }
 
 /* Campaign: level menu, intro and outro dialogs, level panel. */
