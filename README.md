@@ -11,6 +11,7 @@ A prototype for building Lean proofs and programs as factory floors: blocks wire
 | [campaign/](campaign/) | A teaching campaign as JSON chapters, with the parser and elaborator for its reference solutions. |
 | [notes/](notes/) | Dated working notes: the Lean features the floor does not cover yet, and a campaign playtest report. |
 | [concept-art/](concept-art/) | Design explorations and mockups. Snapshots, not kept up to date. |
+| [experiments/](experiments/) | Side investigations built on the editor's layers without changing them: [routing/](experiments/routing/) routes a floor's wires in corridors. |
 | [shared/](shared/) | Stylesheets and a theme switch used by the concept-art pages. |
 
 The agreed floor rules and the design direction are in [design-notes.md](design-notes.md).
@@ -25,19 +26,6 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000/editor/>. The concept art is at <http://localhost:8000/concept-art/>.
 
-## Hosting a playtest
-
-Run the dependency-free server with Node.js 20 or later:
-
-```sh
-HOST=127.0.0.1 PORT=8000 ORIGIN=https://playtest.example.org \
-  DATA_DIR="$HOME/.proving-with-pipes-playtest" node playtest-server.mjs
-```
-
-Set `ORIGIN` to the public HTTPS origin and point a reverse proxy at the Node server. Allow request bodies up to 4 MiB and send playtesters to `/editor/`. For local testing, omit `ORIGIN` and open `http://localhost:8000/editor/`; tab capture requires HTTPS or localhost. The feedback button needs a browser that supports tab sharing: select the Proving with Pipes tab, annotate the screenshot, and review it before sending.
-
-Let playtesters know that the server logs campaign solves (floor, elapsed time and edits since opening the level), debounced floor diagnostics and JavaScript errors, linked by a random ID stored in the browser. Feedback includes the screenshot and current floor; contact is optional. Events go to `DATA_DIR/events.jsonl`, with submitted screenshots saved alongside as PNG files. Keep this directory private and decide when to delete the files. The app does not log IP addresses; review your proxy's access logs separately. Plain static hosting shows no feedback button and sends no playtest data.
-
 ## Tests
 
 The tests need Node and Lean `leanprover/lean4:v4.33.0` through elan; they run Lean on the printed output.
@@ -46,7 +34,6 @@ The tests need Node and Lean `leanprover/lean4:v4.33.0` through elan; they run L
 node --test                                  # unit tests for core, editor and campaign
 node editor/e2e/draw.mjs [output-dir]        # draws two floors through the interface
 node editor/e2e/campaign.mjs [output-dir]    # plays the first campaign levels
-node editor/e2e/playtest.mjs                 # annotates and submits feedback to the playtest server
 node editor/fuzz.mjs [runs] [steps] [seed]   # random edits; node --test runs a short one
 ```
 
