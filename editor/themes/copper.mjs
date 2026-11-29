@@ -81,8 +81,10 @@ const drawers = {
     // raised strip with a chevron per level; one on a level below is sunk.
     for (const st of stagesOf(it)) {
       const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
-      if (st.up > 0) s += rect(b, { class: 'stage above' }) + `<path class="stagemark" d="${chevrons((st.x0 + st.x1) / 2, r.y + header - 8, st.up)}"/>`;
-      else if (st.up < 0) s += rect(b, { class: 'stage below' });
+      if (st.up > 0) {
+        s += rect(b, { class: 'stage above' }) + `<path class="stagemark" d="${chevrons(st.markX, r.y + header - 8, st.up)}"/>`;
+        if (st.names) s += text(st.namesX, r.y + header - 7, st.names, { 'text-anchor': 'middle', class: 'stageinputs dockname' });
+      } else if (st.up < 0) s += rect(b, { class: 'stage below' });
       if (!st.first) s += `<path class="stagecut" d="M${st.x0} ${r.y + 2} V${r.y + header}"/>`;
     }
     if (it.title) s += text(r.x + 12, r.y + 19, it.title, { class: 'boardname' });

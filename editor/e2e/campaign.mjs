@@ -15,6 +15,7 @@ if (out) mkdirSync(out, { recursive: true });
 
 const { page, errors, close } = await openEditor();
 await page.setViewportSize({ width: 1440, height: 900 });
+await page.emulateMedia({ colorScheme: 'dark' });
 const state = (f, arg) => page.evaluate(f, arg);
 const floor = () => state(() => window.proofFactory.workspace.floors.at(-1));
 
@@ -269,8 +270,48 @@ for (const [x, from, port] of [[200, 'hq', 'arg:2'], [560, 'hp', 'arg:3']]) {
   await wire(`${z}|out`, `${both}|${port}`);
 }
 await expectSolved('Blueprint', 'both_ways');
+await page.click('#dialog-buttons button:has-text("Levels")');
+
+// Even when every input is upstairs, the floor names the inputs there.
+await startFromMenu(2, 9, 'Induction');
+const previews = page.locator('.lv0 .stageinputs');
+if ((await previews.allTextContents()).join() !== 'n') throw new Error('Level 0 does not point to n');
+if (await page.locator(`[data-out="${await dock('n')}"]`).count()) throw new Error('The preview exposes a level-1 outlet');
+if (out) await page.screenshot({ path: join(out, 'induction-floor.png') });
+await page.click('#level-up');
+await page.locator(`.lv1 [data-out="${await dock('n')}"]`).waitFor();
+if (await previews.count()) throw new Error('The floor preview repeats the focused dock');
+if (out) await page.screenshot({ path: join(out, 'induction-level-1.png') });
+
+// Final inspection: two implication proofs side by side at laptop size.
+await startFromMenu(0, 19, 'Final inspection');
+const iff = await place('const:Iff.intro', 380, 540);
+await wire(`${iff}|out`, await result());
+const zones = [await place('lambda', 60, 195), await place('lambda', 430, 195)];
+for (const [i, z] of zones.entries()) {
+  const d = await addInput(z);
+  await page.click('#blueprint');
+  await wire(`${z}|out`, `${iff}|arg:${i + 2}`);
+  const [x, y] = await inside(z, 0.18, 0.5);
+  const ar = await place('const:And.right', x, y);
+  const al = await place('const:And.left', x + 112, y);
+  await wire(`${z}|dock:${d}`, `${ar}|arg:2`);
+  await wire(`${z}|dock:${d}`, `${al}|arg:2`);
+  const pair = await place('const:And.intro', ...await inside(z, 0.19, 0.79));
+  if ((await node(pair)).zone !== z) throw new Error('And.intro did not land in the implication');
+  await wire(`${ar}|out`, `${pair}|arg:2`);
+  await wire(`${al}|out`, `${pair}|arg:3`);
+  if (i === 1 && out) await page.screenshot({ path: join(out, 'final-inspection-floor.png') });
+  await wire(`${pair}|out`, `${z}|result`);
+}
+await expectSolved('Final inspection', 'final-inspection-solved');
+const board = await page.locator('#board').boundingBox();
+const [first, second] = await Promise.all(zones.map((z) => page.locator(`.lv0 [data-node="${z}"]`).boundingBox()));
+if (first.x + first.width > second.x || second.x + second.width > board.x + board.width) {
+  throw new Error('Final inspection does not fit both implication zones side by side');
+}
 
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved Delivery, Free sample, Assembly, Build, Blueprint a machine, λ zone and Blueprint; checked ${levels.length} floor layouts at 1440×900.`);
+console.log(`Solved eight levels including Final inspection; checked ${levels.length} floor layouts and Induction’s raised input at 1440×900.`);
