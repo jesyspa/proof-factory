@@ -105,13 +105,44 @@ export class Core {
     return app(head, ...args);
   }
 
-  convertible(a, b) {
+  // `scope` maps free variables to their types. Proof irrelevance needs it to
+  // see that two terms are proofs of the same proposition.
+  convertible(a, b, scope = new Map()) {
     if (a === b) return true;
     a = this.whnf(a);
     b = this.whnf(b);
     if (a === b) return true;
+    return this.#structural(a, b, scope) || this.#eta(a, b, scope) || this.#eta(b, a, scope) ||
+      this.#irrelevant(a, b, scope);
+  }
+
+  // Lean identifies f with fun x => f x.
+  #eta(a, b, scope) {
+    if (a.tag !== 'lam' || b.tag === 'lam') return false;
+    const v = variable(a.v.hint);
+    return this.convertible(instantiate(a, v), app(b, v), new Map(scope).set(v, a.domain));
+  }
+
+  // Any two proofs of the same proposition are definitionally equal.
+  #irrelevant(a, b, scope) {
+    const proposition = (t) => {
+      try {
+        const type = this.#infer(t, scope, undefined, new Map());
+        const sort = this.whnf(this.#infer(type, scope, undefined, new Map()));
+        return sort.tag === 'sort' && sort.level === 0 ? type : undefined;
+      } catch (error) {
+        if (error instanceof CheckError) return undefined;
+        throw error;
+      }
+    };
+    const pa = proposition(a);
+    const pb = pa && proposition(b);
+    return pb !== undefined && this.convertible(pa, pb, scope);
+  }
+
+  #structural(a, b, scope) {
     if (a.tag !== b.tag) return false;
-    const eq = (x, y) => this.convertible(x, y);
+    const eq = (x, y, s = scope) => this.convertible(x, y, s);
     const eqList = (xs, ys) => xs.length === ys.length && xs.every((x, i) => eq(x, ys[i]));
     switch (a.tag) {
       case 'sort': return a.level === b.level;
@@ -120,7 +151,7 @@ export class Core {
       case 'pi':
       case 'lam': {
         const v = variable();
-        return eq(a.domain, b.domain) && eq(instantiate(a, v), instantiate(b, v));
+        return eq(a.domain, b.domain) && eq(instantiate(a, v), instantiate(b, v), new Map(scope).set(v, a.domain));
       }
       case 'app': return eq(a.fn, b.fn) && eqList(a.args, b.args);
       case 'self': return eqList(a.args, b.args);
@@ -155,8 +186,8 @@ export class Core {
     return t.level;
   }
 
-  #expect(actual, expected, description) {
-    requireTerm(this.convertible(actual, expected), `${description}: type mismatch`);
+  #expect(actual, expected, description, scope) {
+    requireTerm(this.convertible(actual, expected, scope), `${description}: type mismatch`);
   }
 
   #apply(type, arg, description) {
@@ -203,7 +234,7 @@ export class Core {
         for (const [i, arg] of term.args.entries()) {
           const binder = this.whnf(type);
           requireTerm(binder.tag === 'pi', `Argument ${i + 1}: expected a function type`);
-          this.#expect(infer(arg), binder.domain, `Argument ${i + 1}`);
+          this.#expect(infer(arg), binder.domain, `Argument ${i + 1}`, scope);
           type = instantiate(binder, arg);
         }
         return type;
@@ -223,7 +254,7 @@ export class Core {
     const actualIndices = args.slice(family.parameters);
     requireTerm(indices.length === actualIndices.length && indices.every((i, j) => {
       infer(i);
-      return this.convertible(i, actualIndices[j]);
+      return this.convertible(i, actualIndices[j], scope);
     }), 'Match indices do not agree with the scrutinee type');
 
     let indexType = params.reduce((t, p) => this.#apply(t, p, 'Inductive parameter'), family.type);
@@ -233,7 +264,7 @@ export class Core {
       const expected = this.whnf(indexType);
       const binder = this.whnf(motiveType);
       requireTerm(expected.tag === 'pi' && binder.tag === 'pi', 'Motive must accept every index');
-      this.#expect(binder.domain, expected.domain, 'Motive index');
+      this.#expect(binder.domain, expected.domain, 'Motive index', scope);
       const v = variable('index');
       abstractIndices.push(v);
       indexType = instantiate(expected, v);
@@ -241,7 +272,7 @@ export class Core {
     }
     const major = this.whnf(motiveType);
     requireTerm(major.tag === 'pi', 'Motive must accept the scrutinee');
-    this.#expect(major.domain, app(head, ...params, ...abstractIndices), 'Motive scrutinee');
+    this.#expect(major.domain, app(head, ...params, ...abstractIndices), 'Motive scrutinee', scope);
     const level = this.#sort(major.body);
     requireTerm(family.elimination === 'any' || level === 0, `${family.name} can only eliminate into Prop`);
 
@@ -261,17 +292,17 @@ export class Core {
         branchScope = bind(branchScope, field, binder.domain);
         const [fieldHead, fieldArgs] = spine(this.whnf(binder.domain));
         if (root !== undefined && fieldHead.tag === 'const' && fieldHead.name === head.name &&
-          fieldArgs.length === family.arity && params.every((p, i) => this.convertible(p, fieldArgs[i]))) {
+          fieldArgs.length === family.arity && params.every((p, i) => this.convertible(p, fieldArgs[i], branchScope))) {
           branchSmaller.set(field, root);
         }
         type = instantiate(binder, field);
       }
       const [result, ctorArgs] = spine(this.whnf(type));
       requireTerm(result.tag === 'const' && result.name === head.name && ctorArgs.length === family.arity &&
-        params.every((p, i) => this.convertible(p, ctorArgs[i])), `Invalid constructor result for ${ctor}`);
+        params.every((p, i) => this.convertible(p, ctorArgs[i], branchScope)), `Invalid constructor result for ${ctor}`);
       const ctorTerm = app(constant(ctor), ...params, ...fields);
       const expected = app(motive, ...ctorArgs.slice(family.parameters), ctorTerm);
-      this.#expect(this.#infer(body, branchScope, recursion, branchSmaller), expected, `Arm ${ctor}`);
+      this.#expect(this.#infer(body, branchScope, recursion, branchSmaller), expected, `Arm ${ctor}`, branchScope);
     }
     return app(motive, ...indices, scrutinee);
   }
