@@ -12,7 +12,6 @@
 //   data-dock, data-in, data-out         on docks, sockets and outlets
 //   data-forced                          on a socket the checker filled in
 //   data-wire                            on a wire's hit path
-//   data-auto                            on a block's automation count
 //   data-gate                            on a gate (its role)
 // A theme may leave out the drawers in shared below.
 // drawScene wraps each item in a group with the classes ghost, dim, reach

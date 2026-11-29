@@ -41,6 +41,9 @@ svg .package.type { fill:#262141 }
 svg .package.ctor { fill:#1f2733; stroke:var(--belt) }
 svg .package.build { fill:#2a2140; stroke:var(--type); stroke-dasharray:5 3 }
 svg .package.self { fill:#2f1f30; stroke:var(--forced) }
+svg .miniboard { fill:#1a1929; stroke:#6c66a8; stroke-width:1.2; pointer-events:none }
+svg .minirail { fill:#3a3860; pointer-events:none }
+svg .edgeslot { fill:#16161f; stroke:var(--type); stroke-width:1.6; pointer-events:none }
 svg .partname { font:700 14px ui-monospace,monospace; fill:#f6f4ff }
 svg .partname.ctor { fill:#c9f3ea }
 svg .selected .package, svg .selected .bpedge { stroke:var(--note); stroke-width:2.4 }
@@ -93,8 +96,6 @@ svg .drag { stroke:var(--note); stroke-width:1.5; stroke-dasharray:4 3; fill:non
 
 /* Automation: pink solder bridges. */
 svg .auto { pointer-events:none }
-svg .bridge { fill:none; stroke:var(--forced); stroke-width:1.6 }
-svg .autocount { fill:var(--forced); font:700 10px ui-monospace,monospace }
 
 /* Layers: the layer below shows through; other layers fade when all are shown. */
 svg .ghost { opacity:.22 }

@@ -7,9 +7,10 @@ export const metrics = {
   textW: (s, size = 11) => String(s).length * size * 0.62,
   // beside (optional): a zone's result label is printed right of its socket, not on it.
   port: { h: 16, pad: 14, min: 24, nub: 14, gap: 8 },
+  // slot: the length of Build's function slot on its left side.
   // openH: the height of an opened block before its dependency lanes; slotRow
   // and laneTop: where its type slots and the first lane sit below its top.
-  block: { h: 38, openH: 70, minW: 72, labelSize: 13, slotRow: 22, laneTop: 36, lane: 6 },
+  block: { slot: 24, h: 38, openH: 70, minW: 72, labelSize: 13, slotRow: 22, laneTop: 36, lane: 6 },
   // result: how far above the bottom edge a zone's result socket sits.
   // pad: the room a zone keeps around its contents when it grows to fit them.
   zone: { header: 40, bottom: 28, result: 14, pad: 14, titleSize: 12 },
@@ -44,7 +45,8 @@ const autoMark = (x, y) => `<g class="auto" transform="translate(${x} ${y})"><ci
 function port(it, dataKey) {
   const { x, y, w, label, kind, flags = {} } = it;
   const h = metrics.port.h;
-  const r = { x: x - w / 2, y: y - h / 2, w, h };
+  // Build's function slot is cut into the block's left side.
+  const r = it.edge === 'left' ? { x: x - h / 2, y: y - w / 2, w: h, h: w } : { x: x - w / 2, y: y - h / 2, w, h };
   const c = cls('port', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
   let s = rect(r, { class: c, [dataKey]: it.key, 'data-forced': flags.forced && '1', rx: kind === 'pipe' ? 8 : 2 }).replace('/>', `>${title(it.title ?? label)}</rect>`);
   if (label) s += text(x, y + 4, label, { 'text-anchor': 'middle', class: 'porttext' });
@@ -89,14 +91,17 @@ const drawers = {
       s += rect({ x: r.x + 5, y: r.y + 5, w: r.w - 10, h: r.h - 10 }, { class: 'inset', rx: 2 });
       for (const [dx, dy] of [[7, 7], [7, r.h - 7], [r.w - 7, 7], [r.w - 7, r.h - 7]]) s += `<circle class="rivet" cx="${r.x + dx}" cy="${r.y + dy}" r="2.2"/>`;
     }
-    if (role === 'build') s += `<path class="buildmark" d="M${r.x + 10} ${r.y + r.h - 9} l8 -8 l8 8"/>`;
+    if (role === 'build') s += `<path class="buildmark" d="M${r.x + 16} ${r.y + r.h / 2 - 7} l7 7 l-7 7"/>`;
+    // Self is a miniature of the floor it belongs to: a header band with
+    // its docks, a bottom band with its result.
+    if (role === 'self') {
+      const m = { x: r.x + 6, y: r.y + 4, w: r.w - 12, h: r.h - 8 };
+      s += rect(m, { class: 'mini', rx: 2 }) + rect({ ...m, h: 7 }, { class: 'miniband', rx: 2 }) +
+        rect({ ...m, y: m.y + m.h - 5, h: 5 }, { class: 'miniband', rx: 2 });
+    }
     s += text(it.labelX ?? r.x + r.w / 2, it.labelY ?? r.y + r.h / 2 + 5, it.label, { 'text-anchor': 'middle', class: cls('blocklabel', role) });
-    if (it.auto) s += drawers.badge({ id: it.id, ...it.auto });
     return `<g${attr({ class: sel, 'data-node': it.id })}>${s}</g>`;
   },
-  // The automation marker with the count of a block's filled-in inputs.
-  badge: (it) => `<g data-auto="${esc(it.id)}">${autoMark(it.x, it.y)}${text(it.x + 9, it.y + 4, it.count, { class: 'autocount' })}` +
-    `${title(`${it.count} input${it.count > 1 ? 's' : ''} filled in automatically`)}</g>`,
   dock(it) {
     const r = it.rect;
     return `<g>${rect(r, { class: cls('dock', it.selected && 'selected'), rx: 3, 'data-dock': it.key })}` +
@@ -114,11 +119,12 @@ const drawers = {
   route: (it) => `<path class="route" d="${poly(it.points)}"/>`,
   internal: (it) => `<path class="internal" d="${poly(it.points)}"/>`,
   riser: (it) => `<path class="riser" d="${poly([it.from, it.to])}"/>`,
+  // A capture gate in a side wall, the hopper where a Match's band takes or
+  // gives its value, or the port in a blueprint's wall where its value leaves.
   gate(it) {
     if (it.role === 'capture') return rect({ x: it.x - 4, y: it.y - 7, w: 8, h: 14 }, { class: 'gate capture', rx: 2, 'data-gate': 'capture' });
-    const w = Math.max(36, metrics.textW(it.label ?? 'λ') + 16);
-    return rect({ x: it.x - w / 2, y: it.y - 8, w, h: 16 }, { class: 'gate blueprint', rx: 5, 'data-gate': it.role }) +
-      text(it.x, it.y + 4, it.label ?? 'λ', { 'text-anchor': 'middle', class: 'porttext' });
+    if (it.role === 'dispatch' || it.role === 'collect') return rect({ x: it.x - 9, y: it.y - 6, w: 18, h: 12 }, { class: 'gate band', rx: 3, 'data-gate': it.role });
+    return rect({ x: it.x - 14, y: it.y - 7, w: 28, h: 14 }, { class: 'gate blueprint', rx: 5, 'data-gate': it.role });
   },
   drop: (it) => `<g class="${it.kind}"><path class="drop" d="M${it.x} ${it.y - 26} V${it.y - 9}"/>${title(it.title)}</g>`,
   wire(it) {
