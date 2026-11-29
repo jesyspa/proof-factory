@@ -4,7 +4,7 @@
 // wide gold for proofs, thin mint for data, dashed violet for types. Socket
 // types are printed inside the package next to their pin; an outlet's type
 // is printed beside its trace. See svg.mjs for what a theme is.
-import { attr, chevrons, cls, corners, dragLine, esc, poly, rect, stagesOf, text, title } from './svg.mjs';
+import { attr, chevrons, cls, corners, dragLine, esc, poly, rect, stagesOf, text, title, wireFault } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 10) => String(s).length * size * 0.6,
@@ -148,14 +148,11 @@ const drawers = {
   // with a chevron per level above it.
   link: (it) => `<g class="${it.kind}"><path class="stub" d="M${it.x} ${it.y} V${it.y - 10}"/><circle class="via" cx="${it.x}" cy="${it.y - 13}" r="3.5"/>` +
     `<path class="linkmark" d="${chevrons(it.x, it.y - 19, it.n, 9, 4)}"/>${title(it.title ?? 'Continues on a level above')}</g>`,
+  wireFault: wireFault(trace),
   wire(it) {
     const d = trace(it.points);
     let s = `<path class="trace" d="${d}"/>`;
     if (it.id) s += `<path class="hit" data-wire="${esc(it.id)}" d="${it.hit ? trace(it.hit) + ' ' : ''}${d}">${title(it.err)}</path>`;
-    if (it.err) {
-      const a = it.points[0], b = it.points.at(-1);
-      s += text((a.x + b.x) / 2 + 8, (a.y + b.y) / 2, it.err, { class: 'errtext' });
-    }
     return `<g class="${cls(it.kind, it.err && 'bad', it.selected && 'selected')}">${s}</g>`;
   },
   junction: (it) => `<g class="${it.kind}"><circle class="node" cx="${it.x}" cy="${it.y}" r="4"/></g>`,

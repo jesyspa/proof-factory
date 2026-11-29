@@ -89,7 +89,6 @@ svg .bad .rail { stroke:var(--bad) }
 svg .hit { fill:none; stroke:transparent; stroke-width:12; cursor:pointer }
 svg .selected .hit { stroke:rgba(242,203,145,.45) }
 svg .junction { fill:currentColor; pointer-events:none }
-svg .errtext { fill:var(--bad); font-size:11px; paint-order:stroke; stroke:#1d241f; stroke-width:4px }
 svg .nodeerr { fill:var(--bad); font-size:11px }
 svg .drag { stroke:var(--note); stroke-width:2; stroke-dasharray:4 3; fill:none; pointer-events:none }
 

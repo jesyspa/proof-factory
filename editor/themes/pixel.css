@@ -149,7 +149,7 @@ svg .selected .hit { stroke:rgba(255,179,71,.4) }
 svg .junction { fill:currentColor; stroke:#0b0c12; stroke-width:2 }
 svg .junctioncore { fill:#0b0c12 }
 svg .tagback { fill:#0b0c12; fill-opacity:.9 }
-svg .errtext, svg .nodeerr { fill:var(--bad) }
+svg .nodeerr { fill:var(--bad) }
 svg .drag { stroke:var(--note); stroke-width:2; stroke-dasharray:4 4; fill:none; pointer-events:none }
 
 /* Belts and pipes move towards their sockets. */

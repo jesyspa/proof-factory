@@ -34,7 +34,7 @@ const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 let theme = themeById(new URLSearchParams(location.search).get('theme') ?? localStorage.getItem(THEME_KEY));
 let workspace = load();
 let current = 0;
-const view = { focus: 0, expanded: false, scale: 1, open: new Set() };
+const view = { focus: 0, expanded: false, scale: 1, open: new Set(), reserved: new Map() };
 const autoOpen = new Set();
 let shownFloor;
 let selection = null; // { node } | { wire } | { node, dock }
@@ -76,16 +76,23 @@ function changed({ fitWidth = false, placed } = {}) {
     shownFloor = floor();
     pendingWire = drag = null;
     view.open.clear();
+    view.reserved.clear();
     autoOpen.clear();
   }
   analysis = analyzeWorkspace(workspace);
   if (floor() && model.syncArms(floor(), floorAnalysis().matches)) analysis = analyzeWorkspace(workspace);
   // Inferred and abstracted sockets count as filled. A block without inputs
   // stays open until its outlet is used.
+  for (const id of view.reserved.keys()) {
+    if (!nodeById(id)) view.reserved.delete(id);
+  }
   for (const id of autoOpen) {
-    const sockets = Object.values(floorAnalysis().sockets[id] ?? {});
-    if (!nodeById(id) || (sockets.length ? sockets.every((s) => !s.missing)
-      : floor().wires.some((w) => w.from.node === id))) {
+    const a = floorAnalysis();
+    const sockets = Object.values(a.sockets[id] ?? {});
+    const connected = sockets.length ? sockets.every((s) => !s.missing && !s.error)
+      : floor().wires.some((w) => w.from.node === id);
+    if (!nodeById(id) || (connected && !a.nodeErrors[id] &&
+      !floor().wires.some((w) => w.to.node === id && a.wireErrors[w.id]))) {
       autoOpen.delete(id);
       view.open.delete(id);
     }
@@ -93,6 +100,7 @@ function changed({ fitWidth = false, placed } = {}) {
   if (placed && !model.isZone(placed)) {
     autoOpen.add(placed.id);
     view.open.add(placed.id);
+    view.reserved.set(placed.id, null);
   }
   if (!level) localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspace));
   render({ fitWidth });
@@ -380,7 +388,12 @@ function renderChrome() {
       else if (shown.includes(text)) problems.push(`<button class="goto" data-goto="${esc(`${m.node}|${m.port}`)}" data-level="${m.level}" title="Show this socket">${esc(text)}</button>`);
     }
     if (f.missing.length > MISSING_SHOWN) problems.push(esc(`${f.missing.length - MISSING_SHOWN} more sockets without a value`));
-    problems.push(...[...Object.values(f.nodeErrors), ...Object.values(f.wireErrors)].map(esc));
+    problems.push(...Object.values(f.nodeErrors).map(esc));
+    for (const [id, text] of Object.entries(f.wireErrors)) {
+      const wire = floor().wires.find((w) => w.id === id);
+      const socket = wire && `${wire.to.node}|${wire.to.port}`;
+      problems.push(socket ? `<button class="goto" data-goto="${esc(socket)}" data-wire-error="${esc(id)}" data-level="${f.wireLevels[id] ?? f.sockets[wire.to.node]?.[wire.to.port]?.level ?? 0}">${esc(text)}</button>` : esc(text));
+    }
     analysis.floors.forEach((other, i) => {
       if (other !== f && !workspace.floors[i].hidden && (other.errors.length || !other.lean)) problems.push(esc(`Floor ${other.name} does not check yet`));
     });
@@ -599,13 +612,16 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Shows a missing socket: focuses its level, marks it, and scrolls to it.
+// Focus the wire's level for a mismatch, or the socket's level for a gap.
 $('problems').addEventListener('click', (e) => {
   const b = e.target.closest('[data-goto]');
   if (!b) return;
   const [node, socket] = b.dataset.goto.split('|');
+  const wire = b.dataset.wireError;
   view.focus = Number(b.dataset.level);
-  selection = { node, socket };
+  const socketLevel = floorAnalysis().sockets[node]?.[socket]?.level;
+  if (wire && socketLevel !== undefined && (socketLevel > view.focus || socketLevel < view.focus - 1)) view.expanded = true;
+  selection = { node, socket, wire };
   render();
   const at = scene?.ports.get(b.dataset.goto);
   if (at) $('board').scrollTo({ left: at.x * view.scale - $('board').clientWidth / 2, top: at.y * view.scale - $('board').clientHeight / 2 });
