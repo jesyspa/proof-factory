@@ -103,3 +103,22 @@ test('a def level needs the reference function, not just any term of its type', 
   assert.equal(wrong(lists, 'append', 'ys'), false);
   assert.equal(wrong(lists, 'reverse', 'xs'), false);
 });
+
+test('wiring a Match scrutinee before its output keeps the docks on their level', () => {
+  const chapter = chapters[0];
+  const i = chapter.index.get('match_or');
+  const workspace = chapter.workspace(i);
+  const floor = workspace.floors.at(-1);
+  const root = model.rootOf(floor);
+  const h = root.docks.find((d) => d.name === 'h');
+  const m = model.placeNode(floor, { kind: 'match' }, root.x + 100, root.y + 200);
+  model.addWire(floor, { node: root.id, port: `dock:${h.id}` }, { node: m.id, port: 'scrutinee' });
+  let a = analyzeWorkspace(workspace).floors.at(-1);
+  model.syncArms(floor, a.matches);
+  a = analyzeWorkspace(workspace).floors.at(-1);
+  assert.equal(a.outlets[root.id][`dock:${h.id}`].level, 0);
+  assert.equal(a.levels[m.id], 0);
+  for (const arm of floor.nodes.filter((n) => n.kind === 'arm')) {
+    for (const d of arm.docks) assert.equal(a.outlets[arm.id][`dock:${d.id}`].level, 0, `${arm.ctor} ${d.name}`);
+  }
+});

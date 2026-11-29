@@ -13,13 +13,13 @@ Every level played can be solved. The fixes already on main are listed at the en
 
 ## Open problems
 
-### 1. Wiring a Match's scrutinee first makes the docks vanish
+### 1. Wiring a Match's scrutinee first makes the docks vanish (fixed)
 
 In Match (propositional 14) and Contradiction (18), wiring `h` into a new Match before its output is wired moves `h`, and the arms' docks, up to level 1. Until then the Match's motive is unknown and everything depends on it. The player wired a dock into the Match and saw the dock disappear. Each arm's result gap then reads `? (Or.inl (p ∧ q) (p ∧ r) k)`. Wiring the output to the result brings it all back.
 
 *Screenshot:* the Match fills the floor. Its two arms, "Or.inl" and "Or.inr", have no docks, and their result gaps show long red `?` types. The `h` dock at the top of the floor is gone.
 
-The Match intro now tells the player to wire the output first. The real fix belongs in `analyze.mjs::placeOnLevels`: while the motive is unsolved, things should stay on the level they were on.
+**Fixed.** While a Match's motive is unsolved, the analysis no longer counts the scrutinee, the indices or the arms' fields as things the result type depends on, so they stay on their level (`analyze.mjs`, before `placeOnLevels`). The Match intro still suggests wiring the output first, which shows the arms' expected types sooner.
 
 ### 2. The value level is hard to find, and crowded
 
