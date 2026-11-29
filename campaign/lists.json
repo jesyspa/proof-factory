@@ -11,7 +11,7 @@
       "statement": ": List Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "List.cons Nat.zero (List.cons (Nat.succ Nat.zero) List.nil)",
-      "outro": "In Lean `[0, 1]` is `List.cons Nat.zero (List.cons (Nat.succ Nat.zero) List.nil)`, with the element type `Nat` inferred from the goal."
+      "outro": "In Lean, `[0, 1]` is:\n\n```lean\nList.cons Nat.zero (List.cons (Nat.succ Nat.zero) List.nil)\n```\n\nwith the element type `Nat` inferred from the goal."
     },
     {
       "id": "length",
@@ -56,13 +56,13 @@
     {
       "id": "append_nil",
       "title": "Nothing last",
-      "intro": "Blueprint caps only the sockets still open, so a machine can keep the head of a list fixed while its tail varies. The Match arm's head and tail are on level 1; a wire can reach between levels.",
+      "intro": "Blueprint caps only the sockets still open, so a machine can keep the head of a list fixed while its tail varies.\n\nThe Match arm's head and tail are on {canvasLevel:1}; a wire can reach between levels.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "With the head `k` wired in, Blueprint leaves only the tail open: `fun r => List.cons k r`."
+      "outro": "With the head `k` wired in, Blueprint leaves only the tail open:\n\n```lean\nfun r => List.cons k r\n```"
     },
     {
       "id": "plus",
@@ -142,7 +142,7 @@
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
-      "outro": "In Lean, attaching the head `k` after the reversed tail `j` reads `append α (reverse α j) (List.cons k List.nil)`."
+      "outro": "In Lean, attaching the head `k` after the reversed tail `j` reads:\n\n```lean\nappend α (reverse α j) (List.cons k List.nil)\n```"
     },
     {
       "id": "reverse_append",
@@ -172,7 +172,7 @@
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (reverse_append_singleton α (reverse α t) h)\n      (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
-      "outro": "Once the head is back at the front, `congrArg` and Self finish the tail. Across propositions, predicates, numbers and lists, the whole campaign rests on the same few tools: constructors, functions, Match and Self."
+      "outro": "Once the head is back at the front, `congrArg` and Self finish the tail.\n\nAcross propositions, predicates, numbers and lists, the whole campaign rests on the same few tools: constructors, functions, Match and Self."
     }
   ]
 }
