@@ -314,6 +314,29 @@ test("a Match whose output is wired points to the scrutinee's missing inputs, no
   assert.ok(!errors.some((e) => e.includes('output first')), errors.join('; '));
 });
 
+test("a level can require Classical.em's proposition and wire it from the raised stage", () => {
+  const workspace = propositional.workspace(propositional.index.get('excluded_middle'));
+  const floor = workspace.floors.at(-1);
+  floor.noInfer = ['Classical.em 0'];
+  const root = model.rootOf(floor);
+  const em = model.placeNode(floor, { kind: 'const', name: 'Classical.em' }, root.x + 160, root.y + 170);
+  const p = `dock:${root.docks.find((d) => d.name === 'p').id}`;
+  const analyze = () => analyzeWorkspace(workspace).floors.at(-1);
+  const scene = (a) => buildScene(floor, a, { focus: 0, expanded: false, scale: 1, open: new Set() }, null, themes[0].metrics);
+  const before = analyze();
+  assert.equal(before.sockets[em.id]['arg:0'].level, 1);
+  const socket = scene(before).items.find((item) => item.type === 'socket' && item.key === `${em.id}|arg:0`);
+  assert.equal(socket?.vis, 'vivid');
+  assert.equal(socket?.label, 'Prop');
+  assert.ok(socket?.flags.missing);
+
+  model.addWire(floor, { node: root.id, port: p }, { node: em.id, port: 'arg:0' });
+  const after = analyze();
+  assert.deepEqual(after.wireErrors, {});
+  assert.equal(after.outlets[em.id].out.label, 'p ∨ ¬p');
+  assert.equal(scene(after).ports.get(`${em.id}|arg:0`)?.level, 0);
+});
+
 test('Problems distinguishes unresolved Prod.mk inputs even without a resolved type', () => {
   const workspace = data.workspace(data.index.get('swap'));
   const floor = workspace.floors.at(-1);
