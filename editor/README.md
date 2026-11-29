@@ -8,18 +8,19 @@ A browser editor for drawing definitions as floors. Each floor is converted to a
 | --- | --- |
 | `model.mjs` | Workspace data and every edit to it (place, wire, dock, blueprint, build, arms, scopes). No checking, no drawing. |
 | `analyze.mjs` | Converts a workspace to core definitions. Labels each socket with its expected type, fills in forced inputs, places every value on a level, and puts errors on the wire or socket at fault. |
-| `scene.mjs` | Lays a floor out as a list of drawable items from the model, the analysis and the view (focused level, all levels, zoom, opened blocks). Holds no colours or shapes. |
-| `theme.mjs`, `editor.css` | The visual layer: metrics, shapes and SVG for each item type. Replace these two to restyle the editor; keep the `data-*` attributes listed at the top of `theme.mjs`, which the interface and the end-to-end script rely on. |
+| `scene.mjs` | Lays a floor out as a list of drawable items from the model, the analysis, the view (focused level, all levels, zoom, opened blocks) and the theme's metrics. Holds no colours or shapes. A zone or Match is drawn at least as large as the player made it and grows to the right and down to hold its contents, so an opened block stays inside its arm. |
+| `themes/` | The visual layer. Each theme is a module and a stylesheet: metrics for the layout, and one SVG drawer per item type. `svg.mjs` describes the theme interface and the `data-*` attributes and classes that the interface and the end-to-end script rely on; `index.mjs` lists the themes. `workshop` (the default) follows `concept-art/floor-mockups/induction-zoom.html`; `copper` follows `concept-art/designs/design-b.html`, a circuit board with right-angled traces. To add a theme, add its two files and list it in `index.mjs`. |
 | `import.mjs` | Turns core terms into a floor with a simple tree layout. Holes in the term stay unwired for the checker to fill in. |
 | `level.mjs` | Campaign levels as workspaces: the statement fixed and locked, earlier levels as hidden floors, and the win check. |
-| `app.mjs` | The interface: toolbar, palette, pointer and keyboard input. It saves to localStorage on every edit. |
+| `editor.css` | Page layout and controls, coloured through variables that each theme's stylesheet sets. |
+| `app.mjs` | The interface: toolbar, palette, pointer and keyboard input, and the theme switch in the top bar (also `?theme=<id>`). It saves the workspace and the chosen theme to localStorage. |
 
 - `examples/induction.json` holds `add` and `addZero`, as drawn through the interface by the end-to-end script. `addZero` builds its statement family `fun j => add 0 j = j` once as a blueprinted λ zone, uses it as the Match motive, and builds it at `n` for the statement.
 - `level.test.mjs` imports every campaign level's reference solution as a floor, checks that the win check accepts it, and runs Lean on the editor's output for it.
 - `editor.test.mjs` runs under `node --test`. It checks the example and runs Lean 4.33 on the printed output.
 - `e2e/campaign.mjs` plays the first campaign levels through the interface: it picks them in the menu, wires their solutions, checks the outro and the progress kept over a reload. Run it with `node editor/e2e/campaign.mjs [output-dir]`.
 - `e2e/browser.mjs` holds the server and browser setup the end-to-end scripts share.
-- `e2e/draw.mjs` drives the interface in headless Chromium. It draws both floors from an empty workspace and runs Lean on the To Lean output. Run it with `node editor/e2e/draw.mjs [output-dir]`. The script needs Playwright, installed in the project or globally, and the system Chromium. Set `CHROMIUM` to use a different browser binary. If you give an output directory, it receives screenshots and the drawn JSON.
+- `e2e/draw.mjs` drives the interface in headless Chromium. It draws both floors from an empty workspace, checks that every theme draws the same interactive parts and that the theme survives a reload, and runs Lean on the To Lean output. Run it with `node editor/e2e/draw.mjs [output-dir]`. The script needs Playwright, installed in the project or globally, and the system Chromium. Set `CHROMIUM` to use a different browser binary. If you give an output directory, it receives screenshots and the drawn JSON.
 
 ## Campaign
 
@@ -31,11 +32,11 @@ A level is solved when its floor checks and its type is convertible to the type 
 
 Levels follow dependency (`analyze.mjs::placeOnLevels`). The floor's result is on level 0. A socket sits on the level of its block, and one level above any socket or result whose type mentions it. A value sits on the highest level of the sockets it feeds; a block nothing reads yet stays on the level it was placed on. A dock's type socket sits one level above the dock. The analysis reports `levels[node]`, `sockets[node][port].level`, `outlets[node][port].level`, `wireLevels[wire]` (the level of the wire's source) and `maxLevel`.
 
-The view shows one level in focus with the level below faint. "All levels" shows every level, each shifted by `metrics.levels` in `theme.mjs`; "One level" contracts back. A wire whose level is hidden shows as a short drop above its socket. Sockets and outlets on the faint level below still take wires.
+The view shows one level in focus with the level below faint. "All levels" shows every level, each shifted by the theme's `metrics.levels`; "One level" contracts back. Themes leave out labels on faint levels so they cannot cover the focused level's. A wire whose level is hidden shows as a short drop above its socket. Sockets and outlets on the faint level below still take wires.
 
 ## Zoom
 
-Zoomed out, a block shows its sockets as unlabelled ports, hides inputs the checker fills in, and shows the count of filled inputs with the amber ✱. From `metrics.detailScale` up, or for a block opened with a double-click or "Open block", it shows socket types, filled-in values, and for each type that depends on its inputs a slot one level above the port, with internal wiring from those inputs.
+Zoomed out, a block shows its sockets as unlabelled ports, hides inputs the checker fills in, and shows the count of filled inputs with the amber ✱. From the theme's `metrics.detailScale` up, or for a block opened with a double-click or "Open block", it shows socket types, filled-in values, and for each type that depends on its inputs a slot one level above the port, with internal wiring from those inputs.
 
 ## Forced connections
 

@@ -1,0 +1,40 @@
+// What every theme shares: SVG string helpers and the frame that draws a
+// scene's items in layer order.
+//
+// A theme is a module whose default export is
+//   { id, name, css, metrics, drawers, background?, emptyMessage?, dragLine? }
+// css is the theme's stylesheet, relative to editor/. metrics sizes the
+// layout (see workshop.mjs for every field scene.mjs reads). drawers has one
+// function per scene item type returning an SVG string. The interface and
+// the end-to-end script rely on these attributes, which drawers must keep:
+//   data-select, data-move, data-resize  on zones and blocks
+//   data-node                            on the group of a zone or block
+//   data-dock, data-in, data-out         on docks, sockets and outlets
+//   data-forced                          on a socket the checker filled in
+//   data-wire                            on a wire's hit path
+//   data-auto                            on a block's automation count
+//   data-gate                            on a gate (its role)
+// drawScene wraps each item in a group with the classes ghost, dim, reach
+// and lv0–lv3, which interaction relies on as well.
+
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const attr = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== false)
+  .map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
+export const cls = (...xs) => xs.filter(Boolean).join(' ');
+export const rect = (r, a = {}) => `<rect${attr({ x: r.x, y: r.y, width: r.w, height: r.h, ...a })}/>`;
+export const text = (x, y, s, a = {}) => `<text${attr({ x, y, ...a })}>${esc(s)}</text>`;
+export const title = (s) => (s ? `<title>${esc(s)}</title>` : '');
+export const poly = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+
+export function drawScene(scene, theme) {
+  const items = scene.items.map((it, i) => [it, i]).sort((a, b) => (a[0].layer - b[0].layer) || (a[1] - b[1]));
+  let s = theme.background ? theme.background(scene) : '';
+  for (const [it] of items) {
+    const c = cls(it.vis !== 'vivid' && it.vis, it.reach && 'reach', `lv${Math.min(it.level ?? 0, 3)}`);
+    s += `<g class="${c}">${theme.drawers[it.type](it)}</g>`;
+  }
+  return s;
+}
+
+export const emptyMessage = () => '<text x="40" y="60">Empty workspace. Type a name and press “New floor”.</text>';
+export const dragLine = (a, b) => `<path class="drag" d="M${a.x} ${a.y} L${b.x} ${b.y}"/>`;

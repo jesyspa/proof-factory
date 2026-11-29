@@ -1,14 +1,17 @@
-// The visual layer: sizes, shapes and SVG. scene.mjs lays the floor out with
-// these metrics and hands over a list of items; draw() turns them into SVG.
-// Replace this file and editor.css to restyle the editor. Items carry data-*
-// attributes that the interface relies on: data-select, data-move,
-// data-resize, data-dock, data-in, data-out, data-wire, data-node, data-auto.
+// Workshop, the default theme: a dark green factory floor. Constants are
+// riveted plates, constructors capsules, Build a hatched frame; belts carry
+// data, pipes proofs, dashed lines types. See svg.mjs for what a theme is.
+import { attr, cls, drawScene, dragLine, emptyMessage, esc, poly, rect, text, title } from './svg.mjs';
 
 export const metrics = {
   textW: (s, size = 11) => String(s).length * size * 0.62,
   port: { h: 16, pad: 14, min: 24, nub: 14, gap: 8 },
-  block: { h: 38, minW: 72, labelSize: 13, slotRow: 22, lane: 6 },
-  zone: { header: 40, bottom: 26, titleSize: 12 },
+  // openH: the height of an opened block before its dependency lanes; slotRow
+  // and laneTop: where its type slots and the first lane sit below its top.
+  block: { h: 38, openH: 70, minW: 72, labelSize: 13, slotRow: 22, laneTop: 36, lane: 6 },
+  // result: how far above the bottom edge a zone's result socket sits.
+  // pad: the room a zone keeps around its contents when it grows to fit them.
+  zone: { header: 40, bottom: 28, result: 14, pad: 14, titleSize: 12 },
   // The extra wall of a blueprint or Π zone; top and bottom walls are thicker.
   outer: { side: 14, top: 30, bottom: 30 },
   bpBlock: { side: 8, top: 12, bottom: 14 },
@@ -20,14 +23,6 @@ export const metrics = {
   detailScale: 1.25,
   scales: [0.6, 0.8, 1, 1.25, 1.5],
 };
-
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const attr = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== false)
-  .map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
-const cls = (...xs) => xs.filter(Boolean).join(' ');
-const rect = (r, a = {}) => `<rect${attr({ x: r.x, y: r.y, width: r.w, height: r.h, ...a })}/>`;
-const text = (x, y, s, a = {}) => `<text${attr({ x, y, ...a })}>${esc(s)}</text>`;
-const title = (s) => (s ? `<title>${esc(s)}</title>` : '');
 
 // Wires leave outlets downwards, enter sockets from above, and cross side
 // gates horizontally.
@@ -42,7 +37,6 @@ function curve(points) {
   }
   return d;
 }
-const poly = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
 
 const autoMark = (x, y) => `<g class="auto" transform="translate(${x} ${y})"><circle r="5.5"/><path d="M-3.2 0H3.2M-1.6 -2.8L1.6 2.8M1.6 -2.8L-1.6 2.8"/></g>`;
 
@@ -51,7 +45,7 @@ function port(it, dataKey) {
   const h = metrics.port.h;
   const r = { x: x - w / 2, y: y - h / 2, w, h };
   const c = cls('port', kind, flags.missing && 'hole', flags.error && 'bad', flags.capped && 'capped', flags.forced && 'forced');
-  let s = rect(r, { class: c, [dataKey]: it.key, rx: kind === 'pipe' ? 8 : 2 }).replace('/>', `>${title(it.title ?? label)}</rect>`);
+  let s = rect(r, { class: c, [dataKey]: it.key, 'data-forced': flags.forced && '1', rx: kind === 'pipe' ? 8 : 2 }).replace('/>', `>${title(it.title ?? label)}</rect>`);
   if (label) s += text(x, y + 4, label, { 'text-anchor': 'middle', class: 'porttext' });
   // A capped input is closed off by a lid on top.
   if (flags.capped) s += rect({ x: r.x - 3, y: r.y - 4, w: w + 6, h: 6 }, { class: 'lid', rx: 2 });
@@ -120,9 +114,9 @@ const drawers = {
   internal: (it) => `<path class="internal" d="${poly(it.points)}"/>`,
   riser: (it) => `<path class="riser" d="${poly([it.from, it.to])}"/>`,
   gate(it) {
-    if (it.role === 'capture') return rect({ x: it.x - 4, y: it.y - 7, w: 8, h: 14 }, { class: 'gate capture', rx: 2 });
+    if (it.role === 'capture') return rect({ x: it.x - 4, y: it.y - 7, w: 8, h: 14 }, { class: 'gate capture', rx: 2, 'data-gate': 'capture' });
     const w = Math.max(36, metrics.textW(it.label ?? 'λ') + 16);
-    return rect({ x: it.x - w / 2, y: it.y - 8, w, h: 16 }, { class: 'gate blueprint', rx: 5 }) +
+    return rect({ x: it.x - w / 2, y: it.y - 8, w, h: 16 }, { class: 'gate blueprint', rx: 5, 'data-gate': it.role }) +
       text(it.x, it.y + 4, it.label ?? 'λ', { 'text-anchor': 'middle', class: 'porttext' });
   },
   drop: (it) => `<g class="${it.kind}"><path class="drop" d="M${it.x} ${it.y - 26} V${it.y - 9}"/>${title(it.title)}</g>`,
@@ -141,19 +135,8 @@ const drawers = {
   error: (it) => text(it.x, it.y, it.text, { class: 'nodeerr' }),
 };
 
-// Ghost items are the level below showing through; dim ones are other
-// levels when several are shown; reach marks ghost ports that still take wires.
-export function draw(scene) {
-  const items = scene.items.map((it, i) => [it, i]).sort((a, b) => (a[0].layer - b[0].layer) || (a[1] - b[1]));
-  let s = '';
-  for (const [it] of items) {
-    const c = cls(it.vis !== 'vivid' && it.vis, it.reach && 'reach', `lv${Math.min(it.level ?? 0, 3)}`);
-    s += `<g class="${c}">${drawers[it.type](it)}</g>`;
-  }
-  const grid = '<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path class="gridline" d="M24 0H0V24"/></pattern></defs>' +
-    `<rect width="${scene.size.w}" height="${scene.size.h}" fill="url(#grid)" data-background="1"/>`;
-  return grid + s;
-}
+const background = (scene) => '<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path class="gridline" d="M24 0H0V24"/></pattern></defs>' +
+  `<rect width="${scene.size.w}" height="${scene.size.h}" fill="url(#grid)" data-background="1"/>`;
 
-export const emptyMessage = () => '<text x="40" y="60">Empty workspace. Type a name and press “New floor”.</text>';
-export const dragLine = (a, b) => `<path class="drag" d="M${a.x} ${a.y} L${b.x} ${b.y}"/>`;
+const theme = { id: 'workshop', name: 'Workshop', css: 'themes/workshop.css', metrics, drawers, background, emptyMessage, dragLine };
+export default theme;

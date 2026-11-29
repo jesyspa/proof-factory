@@ -200,7 +200,7 @@ await page.click('#clear');
   await setLevel(0);
   await expectAutomation(match, 1);
   // m enters the Nat.succ arm as a captured value, through a gate in its side wall.
-  if (!(await page.locator('.gate.capture').count())) throw new Error('No side gate for the captured m');
+  if (!(await page.locator('[data-gate="capture"]').count())) throw new Error('No side gate for the captured m');
   await setLevel(1);
   await shoot('add-level-1');
   await setLevel(0);
@@ -279,7 +279,7 @@ await page.click('#clear');
   if (await nodeExists(stray)) throw new Error('Delete did not remove the block');
   await setLevel(0);
   const self = await place('self', 1000, 330);
-  await drag(await center(`[data-node="${self}"] .plate`), await canvasPoint(850, 840));
+  await drag(await center(`[data-move="${self}"]`), await canvasPoint(850, 840));
   if ((await nodeOf(self)).zone !== succ.id) throw new Error('Self did not move into the Nat.succ arm');
   await wire(k, `${self}|arg:0`);
   await setLevel(0);
@@ -303,7 +303,7 @@ await page.click('#clear');
   if (await page.locator(`[data-in="${congr}|arg:2"]`).count()) throw new Error('A zoomed-out congrArg shows its filled-in inputs');
   await open(congr);
   await setLevel(1);
-  if (!(await page.locator(`[data-in="${congr}|arg:2"]`).getAttribute('class')).includes('forced')) {
+  if (!await page.locator(`[data-in="${congr}|arg:2"]`).getAttribute('data-forced')) {
     throw new Error('congrArg\'s a₁ socket lacks the automation marker');
   }
   await shoot('addZero-congrArg-level-1');
@@ -349,6 +349,35 @@ if (saved.floors.length !== 2) throw new Error('Downloaded workspace lacks the f
 const before = await page.textContent('#lean');
 await page.reload();
 if ((await page.textContent('#lean')) !== before) throw new Error('Reload lost the workspace');
+
+// Themes: each draws the same interactive parts, and the choice survives a reload.
+level = 0;
+await page.click('[data-floor="1"]');
+const parts = () => state(() => ['data-in', 'data-out', 'data-dock', 'data-select', 'data-wire']
+  .map((a) => document.querySelectorAll(`#canvas [${a}]`).length).join());
+const themeIds = await page.locator('#theme option').evaluateAll((os) => os.map((o) => o.value));
+if (themeIds.length < 2) throw new Error(`Expected several themes, got ${themeIds}`);
+const reference = await parts();
+for (const theme of themeIds) {
+  await page.selectOption('#theme', theme);
+  if ((await state(() => window.proofFactory.theme)) !== theme) throw new Error(`Theme ${theme} did not apply`);
+  await page.waitForFunction((t) => document.querySelector(`link[data-theme-css="${t}"]`)?.sheet, theme);
+  if ((await parts()) !== reference) throw new Error(`Theme ${theme} draws ${await parts()} interactive parts, not ${reference}`);
+  for (const l of [0, 1, 2]) {
+    await setLevel(l);
+    await shoot(`theme-${theme}-level-${l}`);
+  }
+  await setLevel(0);
+  await page.click('#expand');
+  await shoot(`theme-${theme}-all-levels`);
+  await page.click('#expand');
+  await page.click('#zoom-in');
+  await shoot(`theme-${theme}-zoomed-in`);
+  await page.click('#zoom-out');
+}
+await page.reload();
+if ((await state(() => window.proofFactory.theme)) !== themeIds.at(-1)) throw new Error('Reload lost the theme');
+await page.selectOption('#theme', themeIds[0]);
 
 const problems = await page.textContent('#problems');
 const lean = await page.textContent('#lean');

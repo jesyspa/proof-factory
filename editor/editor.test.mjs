@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { analyzeWorkspace } from './analyze.mjs';
 import { syncArms, upgrade } from './model.mjs';
+import { buildScene } from './scene.mjs';
+import { themes } from './themes/index.mjs';
+import { drawScene } from './themes/svg.mjs';
 
 const example = () => JSON.parse(readFileSync(new URL('examples/induction.json', import.meta.url), 'utf8'));
 const named = (floor, name) => floor.nodes.find((n) => n.name === name && !n.blueprint);
@@ -308,4 +311,44 @@ test('a wired index that disagrees with the scrutinee type is reported on its wi
   const ws = symm();
   ws.floors[0].wires.push({ id: 'idx', from: { node: 'f', port: 'dock:a' }, to: { node: 'm', port: 'index:0' } });
   assert.deepEqual(analyzeWorkspace(ws).floors[0].wireErrors, { idx: 'Inferred b, but the wire carries a' });
+});
+
+test('every theme draws the example at each zoom and level view, keeping the interactive attributes', () => {
+  const ws = upgrade(example());
+  const a = analyzeWorkspace(ws);
+  const counts = new Map();
+  for (const theme of themes) {
+    for (const [f, floor] of ws.floors.entries()) {
+      for (const view of [{ scale: 1 }, { scale: 1.5 }, { scale: 1, expanded: true, focus: 1 }]) {
+        const scene = buildScene(floor, a.floors[f], { focus: 0, expanded: false, open: new Set(), ...view }, null, theme.metrics);
+        const svg = drawScene(scene, theme);
+        const key = `${f} ${JSON.stringify(view)}`;
+        const found = ['data-in', 'data-out', 'data-dock', 'data-select', 'data-wire', 'data-resize'].map((d) => svg.split(`${d}=`).length - 1).join();
+        assert.equal(found, counts.get(key) ?? found, `${theme.id} draws different interactive parts for ${key}`);
+        counts.set(key, found);
+      }
+    }
+  }
+});
+
+test('zones and Matches grow to hold opened blocks in every theme', () => {
+  const ws = upgrade(example());
+  const a = analyzeWorkspace(ws);
+  const floor = ws.floors[1];
+  const byId = new Map(floor.nodes.map((n) => [n.id, n]));
+  for (const theme of themes) {
+    const M = theme.metrics;
+    const scene = buildScene(floor, a.floors[1], { focus: 0, expanded: false, scale: M.detailScale, open: new Set() }, null, M);
+    const rect = (n) => ({ x: n.x, y: n.y, ...(scene.sizes.get(n.id) ?? { w: n.w, h: n.h }) });
+    for (const n of floor.nodes) {
+      const host = byId.get(n.kind === 'arm' ? n.match : n.zone);
+      if (!host) continue;
+      const box = scene.boxes.get(n.id) ?? rect(n);
+      const r = rect(host);
+      const bottom = host.kind === 'match' ? M.match.bottom : M.zone.bottom;
+      assert.ok(r.y + r.h - bottom >= box.y + box.h, `${theme.id}: ${n.id} ends above the bottom wall of ${host.id}`);
+      assert.ok(r.x + r.w >= box.x + box.w, `${theme.id}: ${n.id} stays inside ${host.id}`);
+      assert.ok(r.h >= host.h && r.w >= host.w, `${theme.id}: ${host.id} is not drawn smaller than the player made it`);
+    }
+  }
 });
