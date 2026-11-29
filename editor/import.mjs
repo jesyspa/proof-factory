@@ -1,5 +1,6 @@
 // Turns core terms into a floor: blocks, zones and wires, laid out as trees
-// with each value above the socket it feeds. A term may contain holes,
+// with values above their arguments' consumers and type trees to the left
+// of the side sockets they feed. A term may contain holes,
 // `{ tag: 'hole' }`, which stay unwired for the checker to fill in.
 //
 //   importFloor({ name, docks: [{ v, name, type }], resultType, body? }, { arity, locked })
@@ -124,7 +125,7 @@ export function importFloor(def, { arity, locked = false }) {
       const t = type && emit(type, zone, level + 1);
       if (t) {
         wire(t.src, zone.id, `type:${dock.id}`);
-        if (t.tree) inner.push(t.tree);
+        if (t.tree) inner.push({ dock, tree: t.tree });
       }
       scope.set(v, { node: zone.id, port: `dock:${dock.id}` });
     }
@@ -133,21 +134,40 @@ export function importFloor(def, { arity, locked = false }) {
     return { inner, body: body.tree };
   }
 
-  function sizeZone(zone, { inner, body }, minW, minH) {
-    const dockW = zone.docks.length * 130 + 40;
-    const band = column(inner, 0, 0, () => {});
+  function sizeZone(zone, { inner, body, resultType }, minW, minH) {
+    const types = new Map(inner.map(({ dock, tree }) => [dock, tree]));
+    const bandH = Math.max(0, ...inner.map(({ tree }) => tree.h));
+    let right = GAP.pad, previous = -60;
+    const band = [];
+    for (const dock of zone.docks) {
+      const tree = types.get(dock);
+      if (tree) {
+        band.push({ tree, x: right });
+        right += tree.w;
+      }
+      dock.x = Math.round(Math.max(previous + 130, tree ? right + 72 : 0));
+      previous = dock.x;
+      if (tree) right += GAP.x;
+    }
     const main = body ?? leaf;
-    const w = Math.max(minW, dockW, band.w + 2 * GAP.pad, main.w + 2 * GAP.pad);
-    const h = Math.max(minH, M.zone.header + GAP.pad + (inner.length ? band.h + GAP.y : 0) + main.h + GAP.pad + M.zone.bottom + 20);
+    // Give the output type a column beside the proof when it fits. It can
+    // then sit near the bottom socket without making the floor taller.
+    const left = resultType ? resultType.w + GAP.x : 0;
+    const w = Math.max(minW, previous + 70, main.w + left + 2 * GAP.pad, 2 * (left + GAP.pad + 60));
+    const top = M.zone.header + GAP.pad;
+    const belowBand = top + (band.length ? bandH + GAP.y : 0);
+    const resultTop = Math.max(0, ...band.filter(({ x }) => x < left + GAP.pad).map(({ tree }) => tree.h + GAP.x));
+    const contentH = Math.max(bandH, body ? belowBand - top + main.h : 0, resultType ? resultTop + resultType.h : 0);
+    const h = Math.max(minH, top + contentH + M.zone.bottom + 58);
     zone.w = Math.round(w);
     zone.h = Math.round(h);
-    zone.docks.forEach((d, i) => { d.x = Math.round(70 + i * 130); });
     zone.resultX = Math.round(w / 2);
     return (x, y) => {
       zone.x = Math.round(x);
       zone.y = Math.round(y);
-      band.place(x + (w - band.w) / 2, y + M.zone.header + GAP.pad);
-      if (body) body.place(x + (w - main.w) / 2, y + h - M.zone.bottom - 30 - main.h);
+      for (const { tree, x: dx } of band) tree.place(x + dx, y + top);
+      if (resultType) resultType.place(x + GAP.pad, y + h - M.zone.bottom - 58 - resultType.h);
+      if (body) body.place(x + Math.max(left + GAP.pad, (w - main.w) / 2), y + h - M.zone.bottom - 30 - main.h);
     };
   }
 
@@ -196,7 +216,7 @@ export function importFloor(def, { arity, locked = false }) {
     input('motive', term.motive);
     const A = SIZES.arm;
     const arms = term.arms.map(({ ctor, fields, body }) => {
-      const arm = { id: id('a'), kind: 'arm', match: m.id, ctor, x: 0, y: 0, w: 0, h: 0, docks: [], resultX: 0 };
+      const arm = mark({ id: id('a'), kind: 'arm', match: m.id, ctor, x: 0, y: 0, w: 0, h: 0, docks: [], resultX: 0 });
       nodes.push(arm);
       const docks = fields.map((v) => ({ v, name: v.hint }));
       uniqueNames(docks);
@@ -234,11 +254,10 @@ export function importFloor(def, { arity, locked = false }) {
   const statement = fillZone(root, docks, null, 0);
   const resultType = emit(def.resultType, root, 1);
   wire(resultType.src, root.id, 'resultType');
-  if (resultType.tree) statement.inner.push(resultType.tree);
   lock = false;
   const body = def.body ? emit(def.body, root, 0) : { src: null, tree: null };
   wire(body.src, root.id, 'result');
-  const place = sizeZone(root, { inner: statement.inner, body: body.tree }, SIZES.floor.w, SIZES.floor.h);
+  const place = sizeZone(root, { inner: statement.inner, body: body.tree, resultType: resultType.tree }, SIZES.floor.w, SIZES.floor.h);
   place(root.x, root.y);
   return { name: def.name, nextId, nodes, wires };
 }

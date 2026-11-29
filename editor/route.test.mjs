@@ -40,6 +40,32 @@ test('every wire of every campaign solution gets a right-angled route that keeps
   }
 });
 
+test('imported type builders feed side sockets from the left without widening the play floor', () => {
+  const cases = [
+    ['propositional.json', 'cases', 1, false, 3],
+    ['naturals.json', 'zero_add', 2, true, 1],
+    ['lists.json', 'map_append', 1, false, 1],
+  ];
+  for (const [file, id, focus, solution, count] of cases) {
+    const chapter = new Chapter(load(file));
+    const workspace = chapter.workspace(chapter.index.get(id), { solution });
+    const floor = workspace.floors.at(-1), root = model.rootOf(floor);
+    const analysis = analyzeWorkspace(workspace).floors.at(-1);
+    const view = { focus, expanded: false, scale: 1, open: new Set() };
+    const scene = buildScene(floor, analysis, view, null, workshop.metrics);
+    const types = floor.wires.filter(({ from, to }) => from.port === 'out' && to.node === root.id
+      && (to.port.startsWith('type:') || to.port === 'resultType'));
+    const shown = types.map(({ from, to }) => [scene.ports.get(`${from.node}|out`), scene.ports.get(`${to.node}|${to.port}`)])
+      .filter(([src, dst]) => src.level === focus && dst.level === focus);
+    assert.equal(shown.length, count, id);
+    for (const [src, dst] of shown) assert.ok(dst.x - src.x >= workshop.metrics.lane, id);
+    if (!solution) {
+      const play = buildScene(floor, analysis, { ...view, focus: 0 }, null, workshop.metrics);
+      assert.equal(play.boxes.get(root.id).w, model.SIZES.floor.w, id);
+    }
+  }
+});
+
 // A floor `f (n : Nat) : Nat` with blocks placed by setup(place, wire, root, dock).
 function small(setup) {
   const ws = model.emptyWorkspace();
