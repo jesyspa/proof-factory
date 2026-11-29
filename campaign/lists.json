@@ -36,7 +36,7 @@
     {
       "id": "append",
       "title": "Joining",
-      "intro": "Join `xs` onto the front of `ys`.",
+      "intro": "Join the lists with every element of `xs` before every element of `ys`. Think about which list you can peel apart without changing the order.",
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -56,7 +56,7 @@
     {
       "id": "append_nil",
       "title": "Nothing last",
-      "intro": "Blueprint caps only the sockets still open, so a blueprinted machine keeps the values already wired into it.",
+      "intro": "Blueprint caps only the sockets still open, so a machine can keep the head of a list fixed while its tail varies. The Match arm's head and tail are on level 1; a wire can reach between levels.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
@@ -77,7 +77,7 @@
     {
       "id": "length_append",
       "title": "Lengths add up",
-      "intro": "`append`, `length` and `plus` all match on their first input.",
+      "intro": "`append`, `length` and `plus` all match on their first input. Look for the same change on both sides of the equation when the first list grows by one element.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = plus (length α xs) (length α ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length", "append", "plus"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -97,7 +97,7 @@
     {
       "id": "map",
       "title": "Map",
-      "intro": "`map f xs` applies `f` to every element of `xs`.",
+      "intro": "`map f xs` applies `f` to every element of `xs`, changing elements of type `α` into elements of type `β`. If Self needs a type wired in, use Problems to find the socket and look for the type inputs on that level.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -167,7 +167,7 @@
     {
       "id": "reverse_reverse",
       "title": "Final inspection",
-      "intro": "Reversing twice gives back the list you started with.",
+      "intro": "Reversing twice gives back the list you started with. After the first reversal, the original head is last; the second reversal puts it back at the front, before the twice-reversed tail.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
