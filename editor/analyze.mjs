@@ -2,6 +2,7 @@
 // type, puts every value on a level by what depends on it, and attributes type
 // errors to the wire or socket at fault. Nothing here draws.
 import { implicitArguments, printDefinition } from '../core/lean.mjs';
+import { arrow, atom, call, inferBinder, logicNotation } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { app, constant, instantiate, lam, match, pi, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
@@ -43,38 +44,46 @@ export function normalize(t, fuel = { n: 2000 }) {
   }
 }
 
-export function pretty(term, { holes = new Set(), selfName = 'Self' } = {}) {
-  const atom = 1024;
+export function pretty(term, { holes = new Set(), selfName = 'Self', sortOf = () => undefined } = {}) {
   const wrap = ([s, p], min) => (p < min ? `(${s})` : s);
-  function pp(t) {
+  const bind = (scope, v, type) => new Map(scope).set(v, type);
+  function pp(t, scope) {
+    const show = (x, min = 0) => wrap(pp(x, scope), min);
+    const quantifier = (symbol, v, domain, body) => {
+      const annotation = inferBinder(v, body, (x) => !holes.has(x)) ? '' : ` : ${show(domain)}`;
+      return [`${symbol} ${v.hint}${annotation}, ${pp(body, bind(scope, v, domain))[0]}`, 0];
+    };
     switch (t.tag) {
       case 'var': return [holes.has(t) ? '?' : t.hint === 'unused' ? '_' : t.hint, atom];
-      case 'sort': return [['Prop', 'Type', 'Type 1'][t.level] ?? `Sort ${t.level}`, atom];
+      case 'sort': return [['Prop', 'Type', 'Type 1'][t.level] ?? `Sort ${t.level}`, t.level < 2 ? atom : call];
       case 'sortAny': return ['Sort', atom];
       case 'const': return [t.name === 'Nat.zero' ? '0' : t.name, atom];
       case 'pi': {
-        const body = wrap(pp(t.body), 25);
-        if (!occurs(t.v, t.body)) return [`${wrap(pp(t.domain), 26)} → ${body}`, 25];
-        return [`(${t.v.hint} : ${wrap(pp(t.domain), 0)}) → ${body}`, 25];
+        const dependent = occurs(t.v, t.body);
+        if (dependent && sortOf(t, scope) === 0) return quantifier('∀', t.v, t.domain, t.body);
+        const body = wrap(pp(t.body, bind(scope, t.v, t.domain)), arrow);
+        const domain = dependent ? `(${t.v.hint} : ${show(t.domain)})` : show(t.domain, arrow + 1);
+        return [`${domain} → ${body}`, arrow];
       }
-      case 'lam': return [`fun ${t.v.hint} => ${wrap(pp(t.body), 0)}`, 0];
-      case 'match': return [`match ${wrap(pp(t.scrutinee), 0)} …`, 0];
-      case 'self': return [[selfName, ...t.args.map((a) => wrap(pp(a), atom))].join(' '), t.args.length ? 1000 : atom];
+      case 'lam': return [`fun ${t.v.hint} => ${pp(t.body, bind(scope, t.v, t.domain))[0]}`, 0];
+      case 'match': return [`match ${show(t.scrutinee)} …`, 0];
+      case 'self': return [[selfName, ...t.args.map((a) => show(a, atom))].join(' '), t.args.length ? call : atom];
       case 'app': {
         const [head, args] = spine(t);
-        if (head.tag === 'const') {
-          const infix = { Eq: [' = ', 3, 50], And: [' ∧ ', 2, 35], Or: [' ∨ ', 2, 30] }[head.name];
-          if (infix && args.length === infix[1]) {
-            const [l, r] = args.slice(-2);
-            return [`${wrap(pp(l), infix[2] + 1)}${infix[0]}${wrap(pp(r), infix[2] + 1)}`, infix[2]];
-          }
+        if (head.tag === 'const' && head.name === 'Exists' && args.length === 2) {
+          const [domain, pred] = args;
+          if (pred.tag === 'lam') return quantifier('∃', pred.v, domain, pred.body);
+          let name = 'x';
+          for (let i = 1; anyTerm(term, (a) => a.hint === name) || [...scope.keys()].some((v) => v.hint === name); i++) name = `x${i}`;
+          const v = variable(name);
+          return quantifier('∃', v, domain, app(pred, v));
         }
-        return [[wrap(pp(head), 1000), ...args.map((a) => wrap(pp(a), atom))].join(' '), 1000];
+        return logicNotation(head, args, show) ?? [[show(head, call), ...args.map((a) => show(a, atom))].join(' '), call];
       }
       default: return [`<${t.tag}>`, atom];
     }
   }
-  return pp(normalize(term))[0];
+  return pp(normalize(term), new Map())[0];
 }
 
 const emptyResult = (name) => ({
@@ -94,7 +103,7 @@ function analyzeFloor(core, floor) {
   const hasHole = U.hasHole;
   const zonk = (t) => U.zonk(t);
   const determined = (t) => !hasHole(t) && !hasSortAny(t);
-  const show = (t) => pretty(zonk(t), { holes: U.holes, selfName: floor.name });
+  const show = (t) => pretty(zonk(t), { holes: U.holes, selfName: floor.name, sortOf });
   const binders = new Map();
   const memo = new Map();
   // Forcible inputs wait for solving before they take their wired value. Where
@@ -154,16 +163,16 @@ function analyzeFloor(core, floor) {
   }
 
   // Sort level of a type, when it can be read off cheaply.
-  function sortOf(t) {
+  function sortOf(t, scope = new Map()) {
     const x = whnf(zonk(t));
     if (x.tag === 'sort') return x.level + 1;
-    if (x.tag === 'pi') return sortOf(x.body);
+    if (x.tag === 'pi') return sortOf(x.body, new Map(scope).set(x.v, x.domain));
     const [head, args] = spine(x);
     let type;
     if (head.tag === 'const') {
       try { type = core.declaration(head.name).type; } catch { return undefined; }
     } else if (head.tag === 'var') {
-      type = varTypes.get(head);
+      type = scope.get(head) ?? varTypes.get(head);
     }
     if (!type) return undefined;
     for (const a of args) {
@@ -815,7 +824,7 @@ export function analyzeWorkspace(workspace) {
     else if (a.definition) {
       try {
         core.addDefinition(a.definition);
-        a.lean = printDefinition(core, floor.name);
+        a.lean = printDefinition(core, floor.name, { keepParameterNames: true });
       } catch (error) {
         a.errors.push(error.message);
         if (/Self/.test(error.message)) {

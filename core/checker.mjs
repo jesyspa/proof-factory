@@ -64,8 +64,8 @@ export class Core {
     this.#insert({ kind: 'definition', name, type, body, value, theorem, decreasing });
   }
 
-  infer(term) {
-    return this.#infer(term, new Map(), undefined, new Map());
+  infer(term, scope = new Map()) {
+    return this.#infer(term, scope, undefined, new Map());
   }
 
   check(term, type) {
