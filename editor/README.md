@@ -23,6 +23,7 @@ A browser editor for drawing definitions as floors. Each floor is converted to a
 - `fuzz.mjs` applies random edit sequences through `model.mjs` to the example and to every campaign level, mostly keeping floors that check. After each edit it checks the model's consistency, that a level's statement is unchanged, that analysis and every theme's drawing do not crash, and that a save and load round trip analyses the same. It runs Lean on every distinct output. Run it with `node editor/fuzz.mjs [runs] [steps] [seed]`; `editor.test.mjs` runs a short one.
 - `route.test.mjs` routes every campaign solution at focus levels 0 to 2 and checks that every wire gets a route, at right angles, and that none runs over a block.
 - `connections.test.mjs` checks connections on the drawn geometry, in every theme, for the specimens and the example at several views: each wire ends on the drawn shape of its socket and starts on its outlet, a gate or a junction; each route ends on something drawn; each Match is one connected track from its scrutinee's socket through the dispatch band, the arms and the collect band to its outlet; and each blueprint's outlet sits at least 20 units to the side of its inner output (a λ zone's result socket, a block's seal), with no route joining the two.
+- `e2e/levels.mjs` screenshots every campaign level with its reference solution in dark mode at 1440×900: as opened, fitted to the board, and at 100%. Run it with `node editor/e2e/levels.mjs <output-dir> [theme] [level-id...]`.
 - `e2e/specimen.mjs` screenshots the specimen page in dark mode in every theme. Run it with `node editor/e2e/specimen.mjs [output-dir]`.
 - `editor.test.mjs` runs under `node --test`. It checks the example and runs Lean 4.33 on the printed output.
 - `e2e/campaign.mjs` plays the first campaign levels through the interface: it picks them in the menu, wires their solutions, checks the outro and the progress kept over a reload. Run it with `node editor/e2e/campaign.mjs [output-dir]`.
@@ -45,7 +46,7 @@ A level's statement floor stages its header by level, highest level first, so in
 
 ## Zoom
 
-Zoomed out, a block shows its sockets as unlabelled ports and hides inputs the checker fills in, unless a wire runs into one. From the theme's `metrics.detailScale` up, or for a block opened with a double-click or "Open block", it shows socket types, filled-in values, and for each type that depends on its inputs a slot one level above the port, with internal wiring from those inputs.
+Below the theme's `metrics.small.below` (115%) on screen, a block that is not opened is small (`scene.mjs::smallLayout`): about 48 × 22, with a short label on its left from `core/short-labels.mjs`, its flow as thin lines on its right (each input runs down, the lines join and run on to the output), and its output's type on the outlet below it. Its port pills hang mostly off the block. From 115% it shows the Lean name. Zoomed out, a block shows its sockets as unlabelled ports and hides inputs the checker fills in, unless a wire runs into one. From the theme's `metrics.detailScale` up, or for a block opened with a double-click or "Open block", it shows socket types, filled-in values, and for each type that depends on its inputs a slot one level above the port, with internal wiring from those inputs.
 
 ## Forced connections
 

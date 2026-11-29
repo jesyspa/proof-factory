@@ -51,6 +51,12 @@ export const stagesOf = (it) => (it.stages ?? []).map((st, i, all) => {
 // (see app.mjs). The transparent hit rect lies over the decorations.
 export const stageLink = (st, b, inner, label = `Go to level ${st.level}`) =>
   `<g class="stagelink" data-stage="${st.level}" role="button" tabindex="0" aria-label="${esc(label)}">${title(label)}${inner}${rect(b, { class: 'stagehit' })}</g>`;
+// A small block's flow: each input runs down from the top edge, the lines
+// join, and one line runs on down to the output.
+export function flowPath({ xs, outX, y0, y1, joinY }) {
+  const ins = xs.map((x) => `M${x} ${y0} V${joinY} H${outX}`).join(' ');
+  return `${ins} M${outX} ${xs.length ? joinY : joinY + 2} V${y1}`;
+}
 export const poly = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
 
 // A routed wire: a right-angled polyline whose corners the theme styles.
@@ -98,11 +104,11 @@ export function drawScene(scene, theme) {
 // Drawers every theme shares, styled in editor.css: a ring around the socket
 // a problem points at, and the outline of the zone a block will land in.
 const shared = {
-  machineControls({ id, rect: { x, y, w, h }, controls }) {
+  machineControls({ id, rect: { x, y, w, h }, controls, small }) {
     const body = controls.map((c) => c.action
       ? `<button${attr({ class: /^[+−]$/.test(c.text ?? '') ? 'square' : undefined, 'data-machine': id, 'data-action': c.action, title: c.label, 'aria-label': c.label, 'aria-pressed': c.pressed, 'aria-disabled': c.disabled ? 'true' : undefined })}>${esc(c.text ?? c.label)}</button>`
       : `<span class="arity">${esc(c.text)}</span>`).join('');
-    return `<foreignObject${attr({ x, y, width: w, height: h })}><div xmlns="http://www.w3.org/1999/xhtml" class="machine-controls">${body}</div></foreignObject>`;
+    return `<foreignObject${attr({ x, y, width: w, height: h })}><div xmlns="http://www.w3.org/1999/xhtml" class="machine-controls${small ? ' small' : ''}">${body}</div></foreignObject>`;
   },
   armStage(it) {
     const r = it.rect, y = r.y + r.h / 2;

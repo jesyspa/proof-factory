@@ -14,6 +14,7 @@
 // reroutes only its own wires; options.dragging names the block being
 // dragged, which gives way to the others (see spread).
 import { blockLabel, numeral } from '../core/notation.mjs';
+import { shortLabel } from '../core/short-labels.mjs';
 import { SIZES, abstracted, canRenameDock, canSetBuildArity, canStepNumber, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
 import { routeNets } from './route.mjs';
 
@@ -77,6 +78,10 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const isSelected = (id) => selection?.node === id && !selection.dock && !selection.socket && !selection.outlet;
   const levelOf = (id) => A.levels[id] ?? nodes.get(id)?.level ?? 0;
   const detailed = (id) => view.scale >= M.detailScale || view.open.has(id);
+  // Below the theme's namedScale on screen, a block not opened is small: a
+  // short label on its left, its flow as thin lines on its right.
+  const S = M.small;
+  const isSmall = (id) => !!S && view.scale < S.below && !detailed(id);
 
   // A socket or outlet off its host's level rises to its own level, which
   // shows when several levels are shown at once.
@@ -205,12 +210,12 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   }
 
   // Sockets in a row along a block's top edge.
-  function row(ports, widths, x0, width) {
+  function row(ports, widths, x0, width, gap = M.port.gap) {
     // Centres a whole number of lanes apart, the first on the grid.
     const cs = [];
-    widths.forEach((w, i) => cs.push(i ? Math.ceil((cs[i - 1] + widths[i - 1] / 2 + M.port.gap + w / 2) / pitch) * pitch : 0));
+    widths.forEach((w, i) => cs.push(i ? Math.ceil((cs[i - 1] + widths[i - 1] / 2 + gap + w / 2) / pitch) * pitch : 0));
     const span = ports.length ? cs.at(-1) + widths[0] / 2 + widths.at(-1) / 2 : 0;
-    const total = span + 2 * M.port.gap;
+    const total = span + 2 * gap;
     const first = lane(x0 + (width - span) / 2 + (widths[0] ?? 0) / 2);
     const xs = new Map(ports.map((p, i) => [p, first + cs[i]]));
     return { xs, widths: new Map(ports.map((p, i) => [p, widths[i]])), total };
@@ -225,8 +230,48 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     return right - innerX >= 2 * pitch ? right : left;
   }
 
+  // A small block: the short label on the left; on the right the inputs
+  // along the top run down as thin lines that join above the output, and
+  // the Number and Build controls sit at the right end. The output keeps
+  // its type's label, cut to fit a formula's width.
+  function smallLayout(n) {
+    const x = lane(n.x);
+    const recs = A.sockets[n.id] ?? {};
+    const ports = Object.keys(recs).filter((p) => shown(n.id, p, false) && !(n.kind === 'built' && p === 'fn')).sort(portOrder);
+    const out = A.outlets[n.id]?.out;
+    const application = A.applications?.[n.id];
+    const number = n.kind === 'const' && !n.locked && numeral(n.name);
+    const adjustable = (!n.locked && application?.total > 1) || number;
+    const label = { const: n.kind === 'const' && shortLabel(n.name), sort: ['Prop', 'Type', 'Type 1'][n.sort], arrow: '→', self: 'Self', built: '' }[n.kind] ?? n.kind;
+    const labelW = Math.max(label ? M.textW(label, S.labelSize) + 14 : 0, n.kind === 'built' ? 22 : 0);
+    const portWidths = ports.map((p) => { const l = labelFor(recs[p], false, p); return l ? formulaW(l) : S.nub; });
+    const flowW = Math.max(row(ports, portWidths, 0, 0, S.gap).total, 2 * pitch);
+    const controlsW = number ? 40 : adjustable ? 64 : 0;
+    const w = Math.ceil(Math.max(S.w, labelW + flowW + controlsW) / pitch) * pitch;
+    const flow0 = x + labelW, flowEnd = x + w - controlsW;
+    const { xs, widths } = row(ports, portWidths, flow0, flowEnd - flow0, S.gap);
+    const outX = lane((flow0 + flowEnd) / 2);
+    const h = S.h;
+    const r = { x, y: n.y, w, h };
+    const outLabel = cut(out?.label ?? '', formulaWidth);
+    let bp = null;
+    if (n.blueprint) {
+      const B = M.bpBlock;
+      const box = { x: x - B.side, y: n.y - B.top, w: w + 2 * B.side, h: h + B.top + B.bottom };
+      const gaps = ports.filter((p) => !abstracted(n, p)).map((p) => [xs.get(p) - widths.get(p) / 2 - 3, xs.get(p) + widths.get(p) / 2 + 3]);
+      bp = { box, gaps };
+    }
+    // Port pills hang mostly off the block, leaving its face to the label.
+    const outY = (bp ? bp.box.y + bp.box.h : n.y + h) + S.hang;
+    const bpX = bp ? bpOutletX(bp.box, outX) : outX;
+    const flow = { xs: ports.map((p) => xs.get(p)), outX, y0: n.y, y1: n.y + h, joinY: n.y + Math.round(h / 2) };
+    const controls = adjustable ? { x: flowEnd, y: n.y + (h - 18) / 2, w: controlsW - 2, h: 18 } : null;
+    return { full: false, small: true, recs, ports, out, outLabel, deps: {}, lanes: [], label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp, adjustable, number, flow, controls, box: bp?.box ?? r };
+  }
+
   // A block's size and the place of each of its parts.
   function blockLayout(n) {
+    if (isSmall(n.id)) return smallLayout(n);
     const x = lane(n.x);
     const full = detailed(n.id);
     const roomy = full || view.reserved?.has(n.id);
@@ -494,7 +539,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         const rise = z.kind === 'arm' ? Math.max(0, ...L.ports.filter((p) => shown(n.id, p, L.full))
           .map((p) => (L.recs[p].level ?? lv) - lv)) : 0;
         // The highest chevron on an input link extends above the block's socket.
-        const clearance = rise ? Math.max(pitch, M.port.h / 2 + 24 + 7 * (rise - 1)) : pitch;
+        // A small block's sockets hang above it, clear of the header's outlets.
+        const base = L.small ? 2 * pitch : pitch;
+        const clearance = rise ? Math.max(base, M.port.h / 2 + 24 + 7 * (rise - 1) + (L.small ? S.hang : 0)) : base;
         const top = z.y + headerOf(z) + clearance;
         if (boxAt().y < top) y += top - boxAt().y;
         // A drop near an arm's left edge must not leave the block over its sibling.
@@ -870,18 +917,28 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function block(n) {
     const L = levelOf(n.id);
     const role = A.roles[n.id] ?? 'const';
-    const { full, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp, adjustable, number } = layouts.get(n.id);
+    const { full, small, recs, ports, out, outLabel, deps, lanes, label, labelW, outX, outY, bpX, w, h, xs, widths, r, bp, adjustable, number, flow, controls } = layouts.get(n.id);
     boxes.set(n.id, bp?.box ?? r);
-    const labelX = lanes.length || adjustable ? r.x + labelW / 2 : r.x + w / 2;
+    const labelX = lanes.length || adjustable || small ? r.x + labelW / 2 : r.x + w / 2;
     emit(LAYER.block, L, {
-      type: 'block', id: n.id, role, rect: r, label, labelX, labelY: lanes.length ? n.y + h - 10 : n.y + h / 2 + 5,
-      selected: isSelected(n.id), bp,
+      type: 'block', id: n.id, role, rect: r, label, labelX, labelY: lanes.length ? n.y + h - 10 : n.y + h / 2 + (small ? 4 : 5),
+      selected: isSelected(n.id), bp, small, flow,
     });
     for (const p of ports) if (shown(n.id, p, full)) {
       const label = cut(labelFor(recs[p], full, p), widths.get(p));
-      socket(n.id, p, xs.get(p), n.y, recs[p], L, { label, w: label ? widths.get(p) : nubW });
+      socket(n.id, p, xs.get(p), small ? n.y - S.hang : n.y, recs[p], L, { label, w: label ? widths.get(p) : small ? S.nub : nubW });
     }
-    if (number && visibility(L) === 'vivid') {
+    if (small && controls && visibility(L) === 'vivid') {
+      const { count, total } = A.applications?.[n.id] ?? {};
+      emit(LAYER.mark, L, { type: 'machineControls', id: n.id, rect: controls, small: true, controls: number ? [
+        { action: 'number-less', label: 'Count down by one', text: '−', disabled: !canStepNumber(n, -1) },
+        { action: 'number-more', label: 'Count up by one', text: '+' },
+      ] : [
+        { action: 'apply-less', label: 'Apply one fewer input', text: '−', disabled: !canSetBuildArity(floor, n, count - 1, total) },
+        { text: `${count}/${total}` },
+        { action: 'apply-more', label: 'Apply one more input', text: '+', disabled: !canSetBuildArity(floor, n, count + 1, total) },
+      ] });
+    } else if (number && visibility(L) === 'vivid') {
       emit(LAYER.mark, L, { type: 'machineControls', id: n.id, rect: { x: r.x + w - 56, y: r.y + h - 30, w: 50, h: 22 }, controls: [
         { action: 'number-less', label: 'Count down by one', text: '−', disabled: !canStepNumber(n, -1) },
         { action: 'number-more', label: 'Count up by one', text: '+' },

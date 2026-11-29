@@ -70,6 +70,7 @@ svg .grip { fill:#7d86aa }
    Build a hazard-striped frame with a slot on its left,
    Self a miniature floor in a purple frame. */
 svg .body { fill:#4b526e; cursor:move }
+svg .flow { fill:none; stroke:#c9cde0; stroke-width:2; shape-rendering:crispEdges; opacity:.7; pointer-events:none }
 svg .body.light { fill:#7d86aa }
 svg .body.dark { fill:#171a26 }
 svg .body.type { fill:#3b4a6e }

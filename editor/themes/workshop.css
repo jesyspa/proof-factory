@@ -39,6 +39,9 @@ svg .plate.ctor { fill:#4a3f2a; stroke:#e6c17a; stroke-width:2.5 }
 svg .plate.build { fill:#2c2840; stroke:#c4b7e4; stroke-width:2.5; stroke-dasharray:7 3 }
 svg .plate.self { fill:#43303a; stroke:#e0a7bd; stroke-width:2.5 }
 svg .blocklabel.ctor { fill:#f6deb0 }
+svg .blocklabel.small { font-size:11px }
+svg .flow { fill:none; stroke:var(--edge); stroke-width:1.5; stroke-linejoin:round; opacity:.75; pointer-events:none }
+svg .ctor ~ .flow, svg .plate.ctor ~ .flow { stroke:#e6c17a }
 svg .blocklabel.build { fill:#ddd3f5 }
 svg .buildmark { fill:none; stroke:#c4b7e4; stroke-width:2 }
 svg .mini { fill:#25352c; stroke:var(--edge); stroke-width:1.5; pointer-events:none }

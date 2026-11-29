@@ -38,6 +38,8 @@ svg .package { fill:#24233a; stroke:#8f87d6; stroke-width:1.4; cursor:move }
 svg .package.type { fill:#262141 }
 svg .package.ctor { fill:#1f2733; stroke:var(--belt) }
 svg .package.build { fill:#2a2140; stroke:var(--type); stroke-dasharray:5 3 }
+svg .partname.small { font-size:11px }
+svg .flow { fill:none; stroke:#8f87d6; stroke-width:1.2; opacity:.8; pointer-events:none }
 svg .package.self { fill:#2f1f30; stroke:var(--forced) }
 svg .miniboard { fill:#1a1929; stroke:#6c66a8; stroke-width:1.2; pointer-events:none }
 svg .minirail { fill:#3a3860; pointer-events:none }

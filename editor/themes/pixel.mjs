@@ -7,7 +7,7 @@
 // concept's hues: amber belts carry data, cyan pipes proofs, dashed violet
 // lines types. Higher levels cast a shadow, as catwalks above the floor.
 // See svg.mjs for what a theme is.
-import { attr, cls, corners, esc, rect, stageLink, stagesOf, title, wireFault } from './svg.mjs';
+import { attr, cls, corners, esc, flowPath, rect, stageLink, stagesOf, title, wireFault } from './svg.mjs';
 import { glyphHeight, spritePath, textPath, textWidth } from './pixelfont.mjs';
 
 const U = 2; // canvas units per art pixel
@@ -27,6 +27,8 @@ export const metrics = {
   levels: { dx: 32, dy: -32 },
   lane: 12,
   detailScale: 1.25,
+  // Below `below` on screen a block is small: h tall, at least w wide.
+  small: { below: 1.15, w: 48, h: 24, labelSize: 14, nub: 10, gap: 2, hang: 8 },
   // Whole and half multiples keep art pixels on screen pixels.
   scales: [0.5, 0.75, 1, 1.5, 2],
 };
@@ -189,6 +191,8 @@ const drawers = {
       const m = box({ x: r.x + 3 * U, y: r.y + 3 * U, w: r.w - 6 * U, h: r.h - 6 * U });
       s += R(m, 'ground deco') + R({ ...m, w: U, x: m.x }, 'wall deco') + R({ ...m, w: U, x: m.x + m.w - U }, 'wall deco');
       s += bevel({ ...m, h: 5 * U }, 'band deco') + bevel({ ...m, y: m.y + m.h - 4 * U, h: 4 * U }, 'band deco');
+    } else if (it.small) {
+      s += bevel(r, cls('body', role), hit);
     } else {
       s += bevel(r, cls('body', role), hit);
       for (const [dx, dy] of [[2, 2], [-3, 2], [2, -3], [-3, -3]]) {
@@ -196,6 +200,11 @@ const drawers = {
       }
     }
     if (it.selected) s += frame(r, 'selection');
+    if (it.small) {
+      s += `<path class="flow deco" d="${flowPath(it.flow)}"/>`;
+      if (it.label) s += ptext(snap(it.labelX - metrics.textW(it.label) / 2), snap(r.y + r.h / 2) - TH / 2, it.label, { cls: cls('blocklabel', role) });
+      return `<g${attr({ class: it.selected && 'selected', 'data-node': it.id })}>${s}</g>`;
+    }
     // The icon and the name, centred where the layout puts the label.
     const cx = it.labelX ?? r.x + r.w / 2, cy = (it.labelY ?? r.y + r.h / 2 + 5) - 5;
     const lw = metrics.textW(it.label), iw = 7 * U, gap = 3 * U;
