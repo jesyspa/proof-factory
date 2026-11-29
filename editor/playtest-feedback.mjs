@@ -170,7 +170,7 @@ export function installChapterFeedback(send) {
     after = next;
     form.reset();
     status.textContent = '';
-    dialog.querySelector('h2').textContent = `Chapter feedback: ${title}`;
+    dialog.querySelector('h2').textContent = `Hall feedback: ${title}`;
     dialog.showModal();
   };
 }
@@ -209,7 +209,7 @@ export function installFeedback({ snapshot, send }) {
       <textarea id="feedback-text" rows="3" required autofocus></textarea>
       <label for="feedback-contact">Contact (optional)</label>
       <input id="feedback-contact" type="text" autocomplete="email">
-      <p class="feedback-privacy">Sent privately to the developers with the current floor and the image above. Contact details are only used to reply.</p>
+      <p class="feedback-privacy">Sent privately to the developers with the current machine and the image above. Contact details are only used to reply.</p>
       <p id="feedback-status" role="status"></p>
       <div class="feedback-actions feedback-submit">
         <button id="feedback-cancel" type="button">Cancel</button>

@@ -39,14 +39,14 @@ export function setupPlaytest(snapshot, viewSnapshot) {
   dialog.id = 'privacy-dialog';
   dialog.setAttribute('aria-labelledby', 'privacy-title');
   dialog.innerHTML = `<h2 id="privacy-title">Privacy</h2>
-    <p>The developer reads playtest records to improve the game. Records store the server timestamp, event type, a random ID stored in your browser, and the chapter and level IDs when in a level. Solves, floor problems, and general feedback can include the floor as built, including any names you typed.</p>
+    <p>The developer reads playtest records to improve the game. Records store the server timestamp, event type, a random ID stored in your browser, and the hall and job IDs when in a job. Solves, machine problems, and general feedback can include the machine as built, including any names you typed.</p>
     <ul>
-      <li>For level solves: the To Lean program, time taken, and number of edits.</li>
-      <li>For floor problems: diagnostic messages and, when a complete program can be exported, its To Lean text. The developer compares these programs and solves against Lean.</li>
-      <li>Once per level visit, when you solve it or leave it unsolved: time spent, edit count, and the Problems categories still listed if unsolved. The summary includes counts of zone resizes, Tidy and Fit Floor presses, zoom changes, canvas-level switches, Open Block and All Levels toggles, undos and deletes, and how often each category appeared in Problems. It also includes final zoom and browser window size in CSS pixels. It contains no message text or floor.</li>
+      <li>For job solves: the To Lean program, time taken, and number of edits.</li>
+      <li>For machine problems: diagnostic messages and, when a complete program can be exported, its To Lean text. The developer compares these programs and solves against Lean.</li>
+      <li>Once per job visit, when you solve it or leave it unsolved: time spent, edit count, and the Problems categories still listed if unsolved. The summary includes counts of zone resizes, Tidy and Fit Machine presses, zoom changes, floor switches (the ground floor is 0), Open Block and All Levels toggles, undos and deletes, and how often each category appeared in Problems. It also includes final zoom and browser window size in CSS pixels. It contains no message text or machine.</li>
       <li>For JavaScript errors: the error message.</li>
       <li>For general feedback: your text, any contact details you enter, and any screenshot you send. The screenshot is saved separately; the record stores its generated filename. Contact details are only used to reply.</li>
-      <li>For optional chapter feedback: your rating and any text you send, without a floor or screenshot.</li>
+      <li>For optional hall feedback: your rating and any text you send, without a machine or screenshot.</li>
     </ul>
     <p>Playtest records and their screenshots older than 90 days are deleted automatically.</p>
     <p>The app does not store IP addresses, browser or device identifiers other than the random ID, cookies or accounts. The playtest server uses IP addresses only in memory for rate limiting and keeps no access logs.</p>
@@ -58,7 +58,7 @@ export function setupPlaytest(snapshot, viewSnapshot) {
     const notice = document.createElement('aside');
     notice.id = 'privacy-notice';
     notice.setAttribute('aria-label', 'Playtest privacy notice');
-    notice.innerHTML = `<p>This playtest records solves, complete To Lean programs, floor diagnostics, JavaScript errors, and a summary when you solve or leave a level, using a random browser ID. It also records any feedback you send. Records are kept for 90 days.</p>
+    notice.innerHTML = `<p>This playtest records solves, complete To Lean programs, machine diagnostics, JavaScript errors, and a summary when you solve or leave a job, using a random browser ID. It also records any feedback you send. Records are kept for 90 days.</p>
       <div><button type="button" id="privacy-details">Privacy details</button> <button type="button" id="privacy-dismiss">Got it</button></div>`;
     document.body.prepend(notice);
     const resize = new ResizeObserver(() => {
