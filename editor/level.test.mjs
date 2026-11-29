@@ -318,3 +318,12 @@ test('a constructor placed inside a λ can move out to the destination arm', () 
   constructor.zone = arm.id;
   assert.ok(propositional.solved(i, analyzeWorkspace(workspace)));
 });
+
+test('To Lean declares only the chapter types a level uses', () => {
+  const inductive = chapters.find((c) => c.chapter.id === 'Inductive');
+  const lean = (id) => analyzeWorkspace(inductive.workspace(inductive.index.get(id))).lean;
+  const declared = (id) => [...lean(id).matchAll(/^inductive (\w+)/gm)].map((m) => m[1]);
+  assert.deepEqual(declared('next'), ['Light']);
+  assert.deepEqual(declared('mirror_mirror'), ['Tree']);
+  assert.deepEqual(declared('even_half'), ['Even']);
+});
