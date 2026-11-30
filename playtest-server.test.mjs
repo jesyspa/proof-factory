@@ -43,7 +43,7 @@ test('stores only event data and writes the screenshot separately with private p
     solved,
     { ...common, type: 'floor-error', errors: ['a wire has the wrong type'], lean: 'def wrong : Nat := true\n' },
     { ...common, type: 'floor-error', errors: ['a wire is missing'] },
-    { ...common, campaign: 'workshop', type: 'runtime-error', level: null, floor: null, message: 'render failed' },
+    { ...common, campaign: 'cub-fp-2026', type: 'runtime-error', level: null, floor: null, message: 'render failed' },
     { ...common, type: 'feedback', level: null, floor: null, text: 'Hard to see the wire', contact: 'tester@example.net' },
     { ...common, type: 'feedback', text: 'Text only' },
   ];
@@ -220,10 +220,10 @@ test('serves editor assets but not storage even under the editor directory', asy
   const onDisk = await readFile(new URL('./editor/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(onDisk, /proof-factory-playtest/);
   assert.match((await fetch(`${url}/editor/app.mjs`)).headers.get('content-type'), /^text\/javascript/);
-  const workshopPage = await fetch(`${url}/editor?campaign=workshop`);
-  assert.equal(workshopPage.url, `${url}/editor/?campaign=workshop`);
+  const workshopPage = await fetch(`${url}/editor?campaign=cub-fp-2026`);
+  assert.equal(workshopPage.url, `${url}/editor/?campaign=cub-fp-2026`);
   assert.match(await workshopPage.text(), marker);
-  for (const dir of ['campaign', 'campaign/workshop']) {
+  for (const dir of ['campaign', 'campaign/cub-fp-2026']) {
     const manifest = await fetch(`${url}/${dir}/campaign.json`);
     assert.equal(manifest.status, 200, dir);
     for (const file of (await manifest.json()).chapters) {

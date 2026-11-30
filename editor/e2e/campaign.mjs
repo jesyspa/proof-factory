@@ -850,7 +850,7 @@ if (out) await page.screenshot({ path: join(out, 'free-toolbar.png') });
 const mainUrl = page.url();
 const mainProgress = () => state(() => localStorage.getItem('proof-factory-campaign'));
 const savedMain = await mainProgress();
-await page.goto(`${mainUrl}?campaign=workshop`);
+await page.goto(`${mainUrl}?campaign=cub-fp-2026`);
 await page.locator('#menu').waitFor({ state: 'visible' });
 assert.equal(await page.textContent('#menu-title'), 'From wires to lists');
 assert.equal(await page.locator('#chapters h3').count(), 3);

@@ -330,16 +330,16 @@ try {
   assert.equal(counters.canvasLevelSwitches, 2);
   assert.equal(counters.allLevelsToggles, 1);
 
-  await page.goto(`${page.url()}?campaign=workshop`);
+  await page.goto(`${page.url()}?campaign=cub-fp-2026`);
   await page.click('#menu-start');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   const isWorkshopAttempt = ({ level }) => level?.chapterId === 'workshop_wiring';
   const workshopAttempt = posted('level-attempt', isWorkshopAttempt);
   await page.click('#level-free');
-  assert.equal((await report(await workshopAttempt)).campaign, 'workshop');
+  assert.equal((await report(await workshopAttempt)).campaign, 'cub-fp-2026');
   const savedWorkshop = (await readFile(logPath, 'utf8')).trimEnd().split('\n').map(JSON.parse)
     .find((event) => event.type === 'level-attempt' && isWorkshopAttempt(event));
-  assert.equal(savedWorkshop?.campaign, 'workshop');
+  assert.equal(savedWorkshop?.campaign, 'cub-fp-2026');
 } finally {
   await close?.();
   await new Promise((resolve) => server.close(resolve));
