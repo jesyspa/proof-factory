@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attemptCounters, chapterRatings, hintActions, problemCodes } from './editor/playtest-schema.mjs';
+import { attemptCounters, chapterRatings, hintActions, linkCampaigns, problemCodes } from './editor/playtest-schema.mjs';
 import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -116,7 +116,7 @@ function eventFrom(body) {
   requireField(object(body), 'event');
   const { browserId, campaign = 'main', type, level, floor } = body;
   requireField(typeof browserId === 'string' && uuid.test(browserId) && browserId.length === 36, 'browserId');
-  requireField(campaign === 'main' || campaign === 'workshop', 'campaign');
+  requireField(campaign === 'main' || linkCampaigns.includes(campaign), 'campaign');
   const nullable = type === 'runtime-error' || type === 'feedback';
   requireField((nullable && level === null) || (object(level)
     && string(level.chapterId, 128) && string(level.levelId, 128)), 'level');

@@ -11,8 +11,8 @@ import { floorOf, requirements } from './solution.mjs';
 const load = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const campaign = load('campaign.json');
 const chapters = campaign.chapters.map(load);
-const workshop = load('workshop/campaign.json');
-const workshopChapters = workshop.chapters.map((file) => load(`workshop/${file}`));
+const workshop = load('cub-fp-2026/campaign.json');
+const workshopChapters = workshop.chapters.map((file) => load(`cub-fp-2026/${file}`));
 const allChapters = [...chapters, ...workshopChapters];
 const features = ['match', 'self', 'blueprint', 'build', 'lambda'];
 const optional = ['numerals', 'map', 'bind'];
@@ -52,7 +52,7 @@ test('main campaign has nine chapters of 8–22 levels', () => {
   }
 });
 
-test('workshop lists its shifts in order', () => {
+test('the cub-fp-2026 campaign lists its shifts in order', () => {
   assert.deepEqual(workshopChapters.map(({ id }) => id), ['workshop_wiring', 'workshop_numbers', 'workshop_lists']);
 });
 

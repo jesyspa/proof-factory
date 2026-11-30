@@ -7,13 +7,13 @@ import { placePaletteNode, rootOf } from '../model.mjs';
 import { openEditor } from './browser.mjs';
 
 const load = (file) => JSON.parse(readFileSync(new URL(`../../campaign/${file}`, import.meta.url), 'utf8'));
-const workshop = load('workshop/campaign.json').chapters.map((file) => new Chapter(load(`workshop/${file}`)));
+const workshop = load('cub-fp-2026/campaign.json').chapters.map((file) => new Chapter(load(`cub-fp-2026/${file}`)));
 const implication = new Chapter(load('implication.json'));
 const mainLists = new Chapter(load('lists.json'));
 const { page, errors, close } = await openEditor();
 const starts = process.argv.includes('--from-start');
 const main = page.url();
-const link = `${main}?campaign=workshop`;
+const link = `${main}?campaign=cub-fp-2026`;
 const storage = 'proving-with-pipes-campaign';
 const title = page.locator('#dialog-title');
 const button = (text) => page.locator('#dialog-buttons').getByRole('button', { name: text, exact: true });
@@ -90,7 +90,7 @@ try {
     assert.equal(await page.locator('#formula-tooltip:visible').textContent(), 'hp : p');
     assert.match(await page.locator('#lean').textContent(), /\(hp : p\)/);
     assert.ok(await hint.isHidden(), 'The workshop manifest turns Hint off');
-    await page.evaluate((key) => localStorage.removeItem(key), `${storage}-workshop`);
+    await page.evaluate((key) => localStorage.removeItem(key), `${storage}-cub-fp-2026`);
   }
   console.log('Checked the workshop link, stars and names, and that it shows no Hint, with both browser preferences.');
 

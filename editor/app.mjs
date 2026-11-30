@@ -11,14 +11,14 @@ import { applyJobHint, nextJobHint, portKey } from './job-hint.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { setupPlaytest } from './playtest.mjs';
-import { diagnosticCode } from './playtest-schema.mjs';
+import { diagnosticCode, linkCampaigns } from './playtest-schema.mjs';
 import { buildScene, freeSpot, stageCandidates } from './scene.mjs';
 import { tidyLayout } from './tidy.mjs';
 import { themeById, themes } from './themes/index.mjs';
 import * as svgKit from './themes/svg.mjs';
 
 const params = new URLSearchParams(location.search);
-const campaignId = params.get('campaign') === 'workshop' ? 'workshop' : 'main';
+const campaignId = linkCampaigns.includes(params.get('campaign')) ? params.get('campaign') : 'main';
 const WORKSPACE_KEY = 'proving-with-pipes-workspace';
 // Campaign progress: { solved: { 'chapter/level': true }, floors: { 'chapter/level': floor }, current? }.
 const PROGRESS_KEY = campaignId === 'main' ? 'proving-with-pipes-campaign' : `proving-with-pipes-campaign-${campaignId}`;
@@ -199,7 +199,7 @@ const playtest = setupPlaytest(campaignId, () => ({
 
 async function loadCampaign() {
   if (campaign) return campaign;
-  const dir = campaignId === 'main' ? '../campaign/' : '../campaign/workshop/';
+  const dir = campaignId === 'main' ? '../campaign/' : `../campaign/${campaignId}/`;
   const get = async (file) => (await fetch(`${dir}${file}`)).json();
   const index = await get('campaign.json');
   campaign = { title: index.title, stars: index.stars === true, hint: index.hint !== false, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
@@ -1410,8 +1410,8 @@ if (progress.current) {
   loadCampaign().then(() => {
     const at = campaign.chapters.flatMap((ch, c) => ch.chapter.levels.map((_, i) => [c, i])).find(([c, i]) => levelKey(c, i) === progress.current);
     if (at) startLevel(...at);
-    else if (campaignId === 'workshop') openMenu();
+    else if (campaignId !== 'main') openMenu();
   });
-} else if (campaignId === 'workshop' || !workspace.floors.length) {
+} else if (campaignId !== 'main' || !workspace.floors.length) {
   openMenu();
 }

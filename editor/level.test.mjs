@@ -19,7 +19,7 @@ const { Implication: implication, Propositional: propositional, Predicate: predi
 const containerZones = new Chapter(load('fixtures/zones.json'));
 
 test('Hints can finish the campaign floors from their starting layouts', () => {
-  const workshop = load('workshop/campaign.json').chapters.map((file) => new Chapter(load(`workshop/${file}`)));
+  const workshop = load('cub-fp-2026/campaign.json').chapters.map((file) => new Chapter(load(`cub-fp-2026/${file}`)));
   for (const chapter of [...chapters, ...workshop, containerZones]) for (const [i, job] of chapter.chapter.levels.entries()) {
     const workspace = chapter.workspace(i);
     const floor = workspace.floors.at(-1);
@@ -114,7 +114,7 @@ test('An ordinary implementation call remains ordinary without allows.map', () =
 });
 
 test('A different wire into an occupied result gives only output guidance', () => {
-  const chapter = new Chapter(load('workshop/wiring.json'));
+  const chapter = new Chapter(load('cub-fp-2026/wiring.json'));
   const workspace = chapter.workspace(0);
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
