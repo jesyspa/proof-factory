@@ -37,10 +37,11 @@ try {
   const editor = await openEditor({ server, initScript: fakeTabCapture });
   close = editor.close;
   const { page, errors } = editor;
-  const posted = (type) => page.waitForResponse((response) => {
+  const posted = (type, matches = () => true) => page.waitForResponse((response) => {
     const req = response.request();
-    return req.method() === 'POST' && new URL(req.url()).pathname === '/__playtest'
-      && req.postDataJSON().type === type;
+    if (req.method() !== 'POST' || new URL(req.url()).pathname !== '/__playtest') return false;
+    const event = req.postDataJSON();
+    return event.type === type && matches(event);
   });
   const report = async (response) => {
     assert.ok(response.ok(), `Playtest response: ${response.status()}`);
@@ -96,6 +97,7 @@ try {
   assert.equal(solution.edits, 3);
   assert.equal(solution.lean, await page.locator('#lean code').textContent());
   assert.match(solution.lean, /theorem trivial_truth/);
+  assert.equal(solution.campaign, 'main');
   assert.ok(solution.elapsedMs > 0);
   assert.ok(solution.floor.wires.some((wire) => !wire.locked));
   assert.deepEqual(solution.level, { chapterId: 'Propositional', levelId: 'trivial_truth' });
@@ -316,6 +318,17 @@ try {
   assert.match(await required.textContent(), /Exists\.intro.*this job requires a wire.*from a on floor 1/);
   assert.equal(await required.getByRole('button', { name: 'a', exact: true }).count(), 1);
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/required-wire.png` });
+
+  await page.goto(`${page.url()}?campaign=workshop`);
+  await page.click('#menu-start');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  const isWorkshopAttempt = ({ level }) => level?.chapterId === 'workshop_wiring';
+  const workshopAttempt = posted('level-attempt', isWorkshopAttempt);
+  await page.click('#level-free');
+  assert.equal((await report(await workshopAttempt)).campaign, 'workshop');
+  const savedWorkshop = (await readFile(logPath, 'utf8')).trimEnd().split('\n').map(JSON.parse)
+    .find((event) => event.type === 'level-attempt' && isWorkshopAttempt(event));
+  assert.equal(savedWorkshop?.campaign, 'workshop');
 } finally {
   await close?.();
   await new Promise((resolve) => server.close(resolve));

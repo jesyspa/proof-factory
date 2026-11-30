@@ -12,6 +12,7 @@ import { createPlaytestServer, listenOnSocket } from './playtest-server.mjs';
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGl0AAAAASUVORK5CYII=';
 const common = {
   browserId: 'f0e3d28a-488c-4037-bacc-7042cf23efe1',
+  campaign: 'main',
   level: { chapterId: 'Propositional', levelId: 'deliver' },
   floor: { nodes: [], wires: [] },
 };
@@ -42,13 +43,14 @@ test('stores only event data and writes the screenshot separately with private p
     solved,
     { ...common, type: 'floor-error', errors: ['a wire has the wrong type'], lean: 'def wrong : Nat := true\n' },
     { ...common, type: 'floor-error', errors: ['a wire is missing'] },
-    { ...common, type: 'runtime-error', level: null, floor: null, message: 'render failed' },
+    { ...common, campaign: 'workshop', type: 'runtime-error', level: null, floor: null, message: 'render failed' },
     { ...common, type: 'feedback', level: null, floor: null, text: 'Hard to see the wire', contact: 'tester@example.net' },
     { ...common, type: 'feedback', text: 'Text only' },
   ];
   for (const event of events) {
     const response = await post({
       ...event,
+      ...(event === solved ? { campaign: undefined } : {}),
       level: event.level && { ...event.level, extra: 'discard' },
       ...(event.text !== 'Text only' ? { screenshot: `data:image/png;base64,${png}` } : {}),
       ...(event.type === 'feedback' || event.type === 'runtime-error' ? { lean: 'discard' } : {}),
@@ -78,8 +80,8 @@ test('stores only event data and writes the screenshot separately with private p
 
 test('stores only allowlisted attempt counters, problem codes and dimensions', async (t) => {
   const { dataDir, post } = await fixture(t);
-  const { browserId, level } = common;
-  const attempt = { browserId, level, type: 'level-attempt', outcome: 'left', elapsedMs: 123, edits: 2,
+  const { browserId, campaign, level } = common;
+  const attempt = { browserId, campaign, level, type: 'level-attempt', outcome: 'left', elapsedMs: 123, edits: 2,
     counters: Object.fromEntries(attemptCounters.map((key) => [key, 0])), finalZoom: 0.75,
     window: { width: 1440, height: 900 }, problemAppearances: { 'wire-socket': 2 }, remainingProblems: { 'wire-socket': 1 } };
   for (const body of [{ ...attempt, floor: { secret: 'do not log' } },
@@ -175,6 +177,7 @@ test('rejects an upload while all submission slots are occupied and accepts one 
 test('rejects invalid, cross-origin, and oversized requests without writing files', async (t) => {
   const { dataDir, endpoint, post } = await fixture(t);
   for (const body of [null, { ...solved, browserId: 'bad' }, { ...solved, level: null },
+    { ...solved, campaign: 'unknown' }, { ...solved, campaign: null },
     { ...solved, floor: [] }, { ...solved, edits: -1 }, { ...solved, lean: {} },
     { ...common, type: 'floor-error', errors: [1] }, { ...common, type: 'floor-error', errors: [], lean: '\n' },
     { ...common, type: 'feedback', text: 'hello', screenshot: 'data:image/png;base64,ZGF0YQ==' }]) {
@@ -215,7 +218,19 @@ test('serves editor assets but not storage even under the editor directory', asy
   const onDisk = await readFile(new URL('./editor/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(onDisk, /proving-with-pipes-playtest/);
   assert.match((await fetch(`${url}/editor/app.mjs`)).headers.get('content-type'), /^text\/javascript/);
-  assert.equal((await fetch(`${url}/campaign/campaign.json`)).status, 200);
+  const workshopPage = await fetch(`${url}/editor?campaign=workshop`);
+  assert.equal(workshopPage.url, `${url}/editor/?campaign=workshop`);
+  assert.match(await workshopPage.text(), marker);
+  for (const dir of ['campaign', 'campaign/workshop']) {
+    const manifest = await fetch(`${url}/${dir}/campaign.json`);
+    assert.equal(manifest.status, 200, dir);
+    for (const file of (await manifest.json()).chapters) {
+      const shift = await fetch(`${url}/${dir}/${file}`);
+      assert.equal(shift.status, 200, shift.url);
+      assert.match(shift.headers.get('content-type'), /^application\/json/);
+      await shift.json();
+    }
+  }
   for (const path of [`/editor/${basename(dataDir)}/events.jsonl`, '/editor/.%2e/playtest-server.mjs',
     '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/editor.test.mjs']) {
     assert.equal((await fetch(`${url}${path}`)).status, 404, path);

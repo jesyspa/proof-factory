@@ -20,7 +20,7 @@ function anonymousId() {
   return id;
 }
 
-export function setupPlaytest(snapshot, viewSnapshot) {
+export function setupPlaytest(campaign, snapshot, viewSnapshot) {
   if (!document.querySelector('meta[name="proving-with-pipes-playtest"][content="enabled"]')) return;
   let acknowledged = false;
   try { acknowledged = localStorage.getItem(NOTICE_KEY) === 'seen'; } catch { /* Show the notice again next time. */ }
@@ -39,7 +39,7 @@ export function setupPlaytest(snapshot, viewSnapshot) {
   dialog.id = 'privacy-dialog';
   dialog.setAttribute('aria-labelledby', 'privacy-title');
   dialog.innerHTML = `<h2 id="privacy-title">Privacy</h2>
-    <p>The developer reads playtest records to improve the game. Records store the server timestamp, event type, a random ID stored in your browser, and the shift and job IDs when in a job. Solves, machine problems, and general feedback can include the machine as built, including any names you typed.</p>
+    <p>The developer reads playtest records to improve the game. Records store the server timestamp, event type, a random ID stored in your browser, the campaign ID, and the shift and job IDs when in a job. Solves, machine problems, and general feedback can include the machine as built, including any names you typed.</p>
     <ul>
       <li>For job solves: the To Lean program, time taken, and number of edits.</li>
       <li>For machine problems: diagnostic messages and, when a complete program can be exported, its To Lean text. The developer compares these programs and solves against Lean.</li>
@@ -77,7 +77,7 @@ export function setupPlaytest(snapshot, viewSnapshot) {
 
   async function send(record) {
     if (!acknowledged) throw new Error('Privacy notice not acknowledged');
-    const body = JSON.stringify({ ...record, browserId });
+    const body = JSON.stringify({ ...record, browserId, campaign });
     const response = await fetch(ENDPOINT, {
       method: 'POST', credentials: 'omit', redirect: 'error',
       headers: { 'Content-Type': 'application/json' }, body,

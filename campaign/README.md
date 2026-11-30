@@ -1,8 +1,8 @@
 # Campaign
 
-A campaign that teaches the basics of Lean on factory machines. It is plain JSON and does not depend on the editor.
+Campaigns teach Lean on factory machines. They are plain JSON and do not depend on the editor.
 
-- `campaign.json` names the campaign and lists its shift files in order.
+- `campaign.json` names the main campaign and lists its shift files in order. `workshop/campaign.json` uses the same format, with shift paths relative to `workshop/`. Open `/editor/?campaign=workshop` to play it; progress is saved separately.
 - Each shift file has an `id`, a `title`, an `intro`, optionally its own `types`, and its `levels`. The shifts are implication, which builds and uses functions with `→` alone, propositional logic with its classical jobs, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, types the shift declares (an enumeration, binary trees and an inductive predicate), and records: structures for points and for a counter that holds a function.
 - `solution.mjs` parses the Lean subset that solutions use and lists the editor features and constants a solution needs.
 - `elaborate.mjs` declares a shift's types in the core and turns a job's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as machines.
@@ -14,6 +14,7 @@ A campaign that teaches the basics of Lean on factory machines. It is plain JSON
 | --- | --- |
 | `id` | The Lean name of the definition. It is unique within its shift. Later jobs of the same shift can use it as a constant. |
 | `title` | The job's title. |
+| `star` | Optional. Set to `true` to show ★ beside the job's title in the Jobs list and job header. |
 | `intro` | One to three sentences introducing the job's one new idea: what a new machine, connective or tool means, not how to wire the solution. Name an interface control only where the job first needs it. |
 | `kind` | `theorem` or `def`. |
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders, and only they, are the machine's docks: an arrow, `∀` or `¬` in the type stays in the output's type. |

@@ -114,8 +114,9 @@ function countMap(value, keys, field, complete = false) {
 
 function eventFrom(body) {
   requireField(object(body), 'event');
-  const { browserId, type, level, floor } = body;
+  const { browserId, campaign = 'main', type, level, floor } = body;
   requireField(typeof browserId === 'string' && uuid.test(browserId) && browserId.length === 36, 'browserId');
+  requireField(campaign === 'main' || campaign === 'workshop', 'campaign');
   const nullable = type === 'runtime-error' || type === 'feedback';
   requireField((nullable && level === null) || (object(level)
     && string(level.chapterId, 128) && string(level.levelId, 128)), 'level');
@@ -128,7 +129,7 @@ function eventFrom(body) {
     requireField((nullable && floor === null) || object(floor), 'floor');
   }
   const record = {
-    timestamp: new Date().toISOString(), browserId, type,
+    timestamp: new Date().toISOString(), browserId, campaign, type,
     level: level === null ? null : { chapterId: level.chapterId, levelId: level.levelId },
     floor,
   };
@@ -338,7 +339,7 @@ export function createPlaytestServer({
       }
       if (method !== 'GET' && method !== 'HEAD') throw new RequestError(405, 'Method not allowed');
       if (path === '/' || path === '/editor') {
-        res.writeHead(302, { Location: '/editor/' });
+        res.writeHead(302, { Location: `/editor/${req.url.slice(path.length)}` });
         return res.end();
       }
       const asset = path === '/editor/' ? '/editor/index.html' : path;
