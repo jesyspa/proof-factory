@@ -3,6 +3,10 @@
 :root { font: 14px/1.45 var(--ui-font, system-ui, sans-serif); background:var(--page); color:var(--text) }
 * { box-sizing:border-box }
 body { margin:0; height:100vh; display:flex; flex-direction:column }
+/* app.mjs drops .booting once it knows whether the page opens a job, the job
+   menu or the free-play workspace. The animation shows the page anyway if it never does. */
+body.booting { visibility:hidden; animation:reveal 0s 4s forwards }
+@keyframes reveal { to { visibility:visible } }
 .bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 10px; background:var(--panel); border-bottom:1px solid var(--line) }
 .brand { font-weight:800; margin-right:8px }
 .spacer { flex:1 }
