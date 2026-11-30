@@ -543,7 +543,7 @@ function renderPalette() {
     section('Blocks', [...constants(allows().constants), ...(allows().numerals ? [NUMBER] : [])]),
     section('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
     section('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone'],
-      ...Object.entries(CONTAINER_ZONES).filter(([kind]) => allows()[kind])].filter(Boolean)),
+      ...Object.entries(CONTAINER_ZONES).filter(([kind]) => floor().zones?.[kind])].filter(Boolean)),
   ].join('') : [
     section('Sorts', [['sort:0', 'Prop'], ['sort:1', 'Type']]),
     section('Structure', [['match', 'Match'], ['self', 'Self']]),

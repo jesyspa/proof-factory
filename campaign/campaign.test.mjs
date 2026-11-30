@@ -45,8 +45,8 @@ function leanSource(chapter) {
   return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${[...types, ...levels].join('\n')}\nend ${chapter.id}\n`;
 }
 
-test('main campaign has eight chapters of 8–22 levels', () => {
-  assert.equal(chapters.length, 8);
+test('main campaign has nine chapters of 8–22 levels', () => {
+  assert.equal(chapters.length, 9);
   for (const chapter of chapters) {
     assert.ok(chapter.levels.length >= 8 && chapter.levels.length <= 22, `${chapter.id}: ${chapter.levels.length} levels`);
   }
