@@ -85,7 +85,7 @@ let activeFloorTab;
 const past = [], future = [];
 let committed;
 let listedProblems = [];
-// The campaign once loaded: { title, chapters: [Chapter] }. In level mode,
+// The campaign once loaded: { title, stars, chapters: [Chapter] }. In level mode,
 // level = { c, i, upperFloors, solved, won }; won remembers whether this visit earned the outro.
 let campaign = null;
 let level = null;
@@ -188,7 +188,7 @@ const chapterOf = (c) => campaign.chapters[c];
 const levelData = (c = level.c, i = level.i) => chapterOf(c).chapter.levels[i];
 const jobLabel = (c = level.c, i = level.i) => {
   const { title, star } = levelData(c, i);
-  return `Job ${i + 1}: ${title}${star === true ? ' ★' : ''}`;
+  return `Job ${i + 1}: ${title}${campaign.stars && star === true ? ' ★' : ''}`;
 };
 const levelKey = (c, i) => `${chapterOf(c).chapter.id}/${levelData(c, i).id}`;
 const allows = () => levelData().allows;
@@ -202,7 +202,7 @@ async function loadCampaign() {
   const dir = campaignId === 'main' ? '../campaign/' : '../campaign/workshop/';
   const get = async (file) => (await fetch(`${dir}${file}`)).json();
   const index = await get('campaign.json');
-  campaign = { title: index.title, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
+  campaign = { title: index.title, stars: index.stars === true, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
   return campaign;
 }
 

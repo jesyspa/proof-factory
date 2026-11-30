@@ -891,6 +891,7 @@ await page.click('#campaign');
 await page.locator('#menu').waitFor({ state: 'visible' });
 assert.equal(await page.textContent('#menu-title'), 'First Shifts');
 assert.doesNotMatch(await page.textContent('#chapters'), /Chain equations/);
+assert.doesNotMatch(await page.textContent('#chapters'), /★/);
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);

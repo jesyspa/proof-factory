@@ -35,7 +35,6 @@
     {
       "id": "chain_again",
       "title": "Try the step twice",
-      "star": true,
       "intro": "Run `step` twice, starting from `box`. Stop at the first missing value.",
       "kind": "def",
       "statement": "(box : Option Nat) (step : Nat → Option Nat) : Option Nat",
@@ -68,7 +67,6 @@
     {
       "id": "append",
       "title": "Join two lists",
-      "star": true,
       "intro": "Join `xs` and `ys` in that order. Rebuild the fronts of `xs` and deliver `ys` when `xs` runs out.",
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
@@ -102,7 +100,6 @@
     {
       "id": "map_id",
       "title": "Map without changing anything",
-      "star": true,
       "intro": "Prove that mapping the function `fun x => x` gives back `box`. Check the two cases with Match.",
       "kind": "theorem",
       "statement": "(α : Type) (box : Option α) : option_map α α box (fun x => x) = box",
@@ -169,7 +166,6 @@
     {
       "id": "count_twice",
       "title": "Two ticks",
-      "star": true,
       "intro": "Run `tick` twice in nested Bind zones. Return the two readings in order, leaving the final counter unchanged after the second tick.",
       "kind": "def",
       "statement": ": State (Nat × Nat)",
