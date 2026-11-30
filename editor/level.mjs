@@ -84,9 +84,9 @@ export class Chapter {
     return set;
   }
 
-  floor(i, { solution = false } = {}) {
+  floor(i, { solution = false, locked = !solution } = {}) {
     const d = this.defs[i];
-    const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked: !solution });
+    const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked });
     if (!solution) {
       const root = rootOf(floor);
       for (const { x, y, ...template } of this.chapter.levels[i].startingBlocks ?? []) {

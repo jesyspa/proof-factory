@@ -5,6 +5,7 @@ import { printInductive } from '../core/lean.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
+import { applyJobHint, nextJobHint } from './job-hint.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { buildScene } from './scene.mjs';
@@ -14,6 +15,40 @@ const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, im
 const chapters = load('campaign.json').chapters.map((file) => new Chapter(load(file)));
 const { Implication: implication, Propositional: propositional, Predicate: predicate, Naturals: naturals, Lists: lists, Data: data } =
   Object.fromEntries(chapters.map((c) => [c.chapter.id, c]));
+
+test('Hints can finish the campaign floors from their starting layouts', () => {
+  const workshop = load('workshop/campaign.json').chapters.map((file) => new Chapter(load(`workshop/${file}`)));
+  for (const chapter of [...chapters, ...workshop]) for (const [i, job] of chapter.chapter.levels.entries()) {
+    const workspace = chapter.workspace(i);
+    const floor = workspace.floors.at(-1);
+    const ref = chapter.floor(i, { solution: true, locked: true });
+    const starter = model.nodeMap(chapter.floor(i));
+    const label = `${chapter.chapter.id}/${job.id}`;
+    for (let remaining = ref.nextId; ; remaining--) {
+      let analysis = analyzeWorkspace(workspace);
+      if (model.syncArms(floor, analysis.floors.at(-1).matches)) analysis = analyzeWorkspace(workspace);
+      if (chapter.solved(i, analysis)) break;
+      assert.ok(remaining > 0, label);
+      const step = nextJobHint(floor, ref, analysis.floors.at(-1), starter);
+      assert.notEqual(step.kind, 'output', label);
+      applyJobHint(floor, step);
+    }
+  }
+});
+
+test('A different wire into an occupied result gives only output guidance', () => {
+  const chapter = new Chapter(load('workshop/wiring.json'));
+  const workspace = chapter.workspace(0);
+  const floor = workspace.floors.at(-1);
+  const root = model.rootOf(floor);
+  const to = { node: root.id, port: 'result' };
+  model.addWire(floor, { node: root.id, port: `dock:${root.docks[0].id}` }, to);
+  const before = structuredClone(floor);
+  const step = nextJobHint(floor, chapter.floor(0, { solution: true, locked: true }), analyzeWorkspace(workspace).floors.at(-1));
+  assert.deepEqual(step, { kind: 'output', to });
+  applyJobHint(floor, step);
+  assert.deepEqual(floor, before);
+});
 
 // Start from the reference's blocks and proof wires (implicit inputs in the
 // source are already unwired). Apply wired functions using the same Build

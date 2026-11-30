@@ -67,6 +67,11 @@ pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; b
 svg .wire-port.wire-fit { opacity:1 }
 svg .wire-fit .port { stroke:var(--note); stroke-width:2.5; stroke-dasharray:none; filter:drop-shadow(0 0 3px var(--note)) }
 svg .wire-port.wire-miss { filter:opacity(.42) }
+button.hint-focus { outline:2px solid var(--note); outline-offset:2px }
+.job-hint-outline { fill:none; stroke:var(--note); stroke-width:2.5; pointer-events:none }
+.job-hint-ghost .job-hint-outline { fill:var(--panel); fill-opacity:.85; stroke-dasharray:6 4 }
+.job-hint-label { fill:var(--note); font:600 14px system-ui; pointer-events:none }
+.job-hint-wire .drag { fill:none; stroke:var(--note); stroke-width:2.5; stroke-dasharray:6 4; pointer-events:none }
 .output-hint { fill:none; stroke:var(--note); stroke-width:2; stroke-opacity:.65; pointer-events:none; animation:pulse 2.8s ease-in-out infinite }
 @media (prefers-reduced-motion: reduce) { .output-hint { animation:none } }
 .landing { fill:#f5b40014; stroke:#f5b400; stroke-width:2.5; stroke-dasharray:8 5; pointer-events:none }

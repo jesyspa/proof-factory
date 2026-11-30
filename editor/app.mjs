@@ -1,11 +1,12 @@
 // The interface: toolbar, palette, pointer and keyboard input. Edits go
 // through model.mjs, checking through analyze.mjs, layout through scene.mjs,
 // and drawing through the chosen theme (themes/).
-import { blockLabel } from '../core/notation.mjs';
+import { blockLabel, numeral } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { constant, spine } from '../core/terms.mjs';
 import { analyzeWorkspace, wirePreview } from './analyze.mjs';
 import { campaignHTML, canvasFloorName, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
+import { applyJobHint, nextJobHint, portKey } from './job-hint.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
 import { setupPlaytest } from './playtest.mjs';
@@ -87,6 +88,7 @@ let listedProblems = [];
 // level = { c, i, solved, won }; won remembers whether this visit earned the outro.
 let campaign = null;
 let level = null;
+let jobHint = null;
 let progress = loadProgress();
 
 function load() {
@@ -137,6 +139,7 @@ function restoreWorkspace(from, to) {
 
 // Re-checks after every edit. A Match gets its arms once its scrutinee's type is known.
 function changed({ fitWidth = false, placed, resetHistory = false } = {}) {
+  jobHint = null;
   if (shownFloor !== floor()) {
     shownFloor = floor();
     pendingWire = drag = null;
@@ -513,9 +516,11 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     svg.innerHTML = `<g id="root" transform="scale(${view.scale}) translate(${-x} ${-y})">${svgKit.drawScene(scene, theme)}<g id="overlay"></g></g>`;
   }
   if (drag?.type === 'wire' && drag.moved) showWireTargets(drag.port);
+  const hintAt = jobHint && drawJobHint();
   $('fit-zone').disabled = !selectedFitSize();
   if (fitFloor) board.scrollTo(0, 0);
   playtest?.viewChanged();
+  return hintAt;
 }
 addEventListener('resize', () => { if (!drag) render(); });
 
@@ -549,7 +554,10 @@ function renderPalette() {
     palette.innerHTML = paletteMarkup = markup;
     for (const el of palette.querySelectorAll('summary')) el.parentElement.open = open.has(el.textContent);
   }
-  for (const button of palette.querySelectorAll('button')) button.classList.toggle('active', placing?.key === button.dataset.palette);
+  for (const button of palette.querySelectorAll('button')) {
+    button.classList.toggle('active', placing?.key === button.dataset.palette);
+    button.classList.toggle('hint-focus', jobHint?.palette === button.dataset.palette);
+  }
 }
 
 function renderChrome() {
@@ -568,6 +576,10 @@ function renderChrome() {
   // A level offers only the features it allows.
   $('campaign').hidden = !!level;
   $('level-tools').hidden = !level;
+  $('job-hint').hidden = !level;
+  $('job-hint').disabled = !!level?.solved;
+  $('blueprint').classList.toggle('hint-focus', jobHint?.step.kind === 'blueprint');
+  $('add-dock').classList.toggle('hint-focus', jobHint?.step.kind === 'dock');
   $('undo').disabled = !past.length;
   $('redo').disabled = !future.length;
   $('level-next').hidden = !level?.won || !nextLevel(level.c, level.i);
@@ -716,8 +728,12 @@ function wireEnds(a, b) {
   return [endpoint(out), endpoint(into)];
 }
 
+function markWireFits(el, fits, dimOthers) {
+  if (fits || dimOthers) el.closest('.wire-port').classList.add(fits ? 'wire-fit' : 'wire-miss');
+}
+
 // Probe each distinct visible counterpart once, not on every mouse move.
-function showWireTargets(port) {
+function showWireTargets(port, dimOthers = true) {
   const fits = wirePreview(workspace, current);
   const checked = new Map();
   for (const el of svg.querySelectorAll(port.out ? '[data-in]' : '[data-out]')) {
@@ -726,9 +742,131 @@ function showWireTargets(port) {
       const ends = wireEnds(port, wirePort(el));
       checked.set(key, !!ends && fits(...ends));
     }
-    el.closest('.wire-port').classList.add(checked.get(key) ? 'wire-fit' : 'wire-miss');
+    markWireFits(el, checked.get(key), dimOthers);
   }
 }
+
+function centerBoard(at) {
+  const board = $('board');
+  if (at) board.scrollTo({ left: (at.x - scene.frame.x) * view.scale - board.clientWidth / 2,
+    top: (at.y - scene.frame.y) * view.scale - board.clientHeight / 2 });
+}
+
+const hintPort = (end) => scene.items.find((it) => it.key === portKey(end) && it.vis === 'vivid') ??
+  scene.items.find((it) => it.key === portKey(end));
+function hintBox(id) {
+  return scene.items.find((it) => it.id === id && it.vis === 'vivid' && ['block', 'zone'].includes(it.type))?.rect ??
+    scene.items.find((it) => it.id === id && ['block', 'zone'].includes(it.type))?.rect;
+}
+function drawJobHint() {
+  const { step, phase, label, slot } = jobHint;
+  const overlay = $('overlay');
+  overlay.innerHTML = '';
+  const ring = (r) => r ? svgKit.rect(r, { class: 'job-hint-outline', rx: 5 }) : '';
+  const markPort = (end) => {
+    const key = portKey(end);
+    for (const el of svg.querySelectorAll('[data-in], [data-out]')) {
+      if ((el.dataset.in ?? el.dataset.out) === key) markWireFits(el, true, false);
+    }
+  };
+  if (step.kind === 'output') {
+    markPort(step.to);
+    showWireTargets({ into: portKey(step.to) }, false);
+    return hintPort(step.to);
+  }
+  if (step.kind === 'wire') {
+    markPort(step.from);
+    const a = hintPort(step.from), b = hintPort(step.to);
+    if (!a) overlay.innerHTML = ring(hintBox(step.from.node));
+    if (phase === 2) {
+      markPort(step.to);
+      if (!b) overlay.innerHTML += ring(hintBox(step.to.node));
+      const pointAt = (it, end) => it ? scene.ports.get(it.key) : hintBox(end.node);
+      const start = pointAt(a, step.from), end = pointAt(b, step.to);
+      if (start && end) overlay.innerHTML += `<g class="job-hint-wire">${svgKit.dragLine(start, end)}</g>`;
+    }
+    return a ?? hintBox(step.from.node);
+  }
+  if (step.kind === 'blueprint' || step.kind === 'dock') {
+    const box = hintBox(step.node);
+    overlay.innerHTML = ring(box);
+    const action = step.kind === 'blueprint' ? 'Blueprint' : 'Add input';
+    if (phase === 2 && box) overlay.innerHTML += svgKit.text(box.x + 10, box.y + box.h - 10, action, { class: 'job-hint-label' });
+    return box;
+  }
+  if (phase === 1) {
+    const box = hintBox(step.reuse ?? step.zone);
+    overlay.innerHTML = ring(box);
+    return box && { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+  }
+  if (!slot) return;
+  const { dx, dy } = scene.layoutShift(step.zone);
+  const { x, y } = scene.offset(step.ref.level);
+  const box = { ...slot, x: slot.x + dx + x, y: slot.y + dy + y };
+  const { frame } = scene;
+  svg.setAttribute('width', Math.floor(Math.max(frame.w, box.x + box.w - frame.x + 12) * view.scale));
+  svg.setAttribute('height', Math.floor(Math.max(frame.h, box.y + box.h - frame.y + 12) * view.scale));
+  overlay.innerHTML = `<g class="job-hint-ghost">${ring(box)}${svgKit.text(box.x + 12, box.y + 24, label, { class: 'job-hint-label' })}</g>`;
+  return { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+}
+
+function hintBlockSlot({ ref, zone }) {
+  const bounds = scene.boxes.get(zone) ?? nodeById(zone);
+  const M = theme.metrics;
+  const w = ref.w ?? Math.max(220, M.textW(jobHint.label) + 32), h = ref.h ?? 96;
+  const pad = 4 * M.lane;
+  const peers = floor().nodes.filter((n) => n.zone === zone && !n.locked)
+    .map((n) => scene.boxes.get(n.id)).filter(Boolean);
+  const x = bounds.x + pad, y = bounds.y + M.zone.header + pad;
+  const xs = [x, ...peers.map((b) => b.x + b.w + pad)];
+  const ys = [y, ...peers.map((b) => b.y + b.h + pad)].sort((a, b) => a - b);
+  const { dx, dy } = scene.layoutShift(zone);
+  for (const cy of ys) for (const cx of xs) {
+    if (cx + w + pad > bounds.x + bounds.w && cx !== x) continue;
+    if (peers.every((b) => cx + w + pad <= b.x || cx >= b.x + b.w + pad || cy + h + pad <= b.y || cy >= b.y + b.h + pad)) {
+      return { x: cx - dx, y: cy - dy, w, h };
+    }
+  }
+}
+
+$('job-hint').onclick = () => {
+  if (!level || level.solved || drag) return;
+  pendingWire = placing = null;
+  hint('');
+  if (!jobHint) {
+    const chapter = chapterOf(level.c);
+    level.hintReference ??= chapter.floor(level.i, { solution: true, locked: true });
+    level.hintStarter ??= model.nodeMap(chapter.floor(level.i));
+    const step = nextJobHint(floor(), level.hintReference, floorAnalysis(), level.hintStarter);
+    const { ref } = step;
+    const number = ref?.kind === 'const' && numeral(ref.name);
+    const labels = { built: 'Build', lambda: 'λ zone', pi: 'Π zone', match: 'Match', self: 'Self', arrow: '→' };
+    const label = ref?.kind === 'const' ? blockLabel(ref.name) : ref?.kind === 'sort' ? ['Prop', 'Type'][ref.sort] : labels[ref?.kind];
+    const key = ref?.kind === 'const' ? number ? 'const:0' : `const:${ref.name}` : ref?.kind;
+    jobHint = { step, phase: 1, label, palette: step.kind === 'block' && !step.reuse ? key : null };
+  } else if (jobHint.step.kind !== 'output' && ++jobHint.phase === 3) {
+    const { step, slot } = jobHint;
+    const placed = applyJobHint(floor(), step, slot && { x: slot.x, y: slot.y });
+    if (placed) selection = { node: placed.id };
+    changed({ placed });
+    return;
+  }
+  const { step, phase } = jobHint;
+  const a = floorAnalysis();
+  setFloorFocus(step.to ? (a.sockets[step.to.node]?.[step.to.port]?.level ?? a.levels[step.to.node] ?? 0)
+    : step.kind === 'block' ? step.ref.level : a.levels[step.node] ?? 0);
+  let at = render();
+  if (step.kind === 'wire' && (!hintPort(step.from) || (phase === 2 && !hintPort(step.to)))) {
+    view.expanded = true;
+    if (phase === 2) view.open.add(step.to.node);
+    at = render();
+  }
+  if (step.kind === 'block' && phase === 2) {
+    jobHint.slot = hintBlockSlot(step);
+    at = drawJobHint();
+  }
+  centerBoard(at);
+};
 
 function finishWire(a, b) {
   const ends = wireEnds(a, b);
@@ -770,6 +908,10 @@ svg.addEventListener('mousedown', (e) => {
   const p = point(e);
   const t = e.target;
   hint('');
+  if (jobHint) {
+    jobHint = null;
+    render();
+  }
   if (placing) {
     const zone = landingZone(p);
     const m = positionInZone(p, zone);
@@ -960,6 +1102,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Escape') {
+    jobHint = null;
     pendingWire = null;
     if (drag?.type === 'wire') drag = null;
     placing = null;
@@ -1046,10 +1189,10 @@ $('problems').addEventListener('click', (e) => {
   if (wire && socketLevel !== undefined && (socketLevel > view.focus || socketLevel < view.focus - 1)) view.expanded = true;
   selection = socket.startsWith('dock:') && nodeById(node)?.kind === 'floor' ? { node, outlet: socket } : { node, socket, wire };
   render();
-  const at = scene?.ports.get(b.dataset.goto);
-  if (at) $('board').scrollTo({ left: (at.x - scene.frame.x) * view.scale - $('board').clientWidth / 2, top: (at.y - scene.frame.y) * view.scale - $('board').clientHeight / 2 });
+  centerBoard(scene?.ports.get(b.dataset.goto));
 });
 function choosePalette(key) {
+  jobHint = null;
   pendingWire = null;
   placing = placing?.key === key ? null : parsePalette(key);
   hint(placing ? 'Click in the machine to place (Shift keeps placing)' : '');
