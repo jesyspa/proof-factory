@@ -105,6 +105,9 @@ export function corners(points, style, r) {
 // appearance of healthy branches or intercepting clicks on the net.
 export const wireFault = (path) => (it) => `<path class="wire-fault${it.selected ? ' selected' : ''}" d="${it.hit ? path(it.hit) + ' ' : ''}${path(it.points)}"/>`;
 
+const outputHint = ({ x, y, w }, h) => rect({ x: x - w / 2 - 3, y: y - h / 2 - 3, w: w + 6, h: h + 6 },
+  { class: 'output-hint', rx: 5, 'aria-hidden': 'true' });
+
 export function drawScene(scene, theme) {
   // Within a layer the focused level comes last, so where a faint port lies
   // under a focused one, the focused one takes the click.
@@ -116,10 +119,12 @@ export function drawScene(scene, theme) {
   let s = !theme.background ? '' : floors ? `<clipPath id="floor-area">${floors}</clipPath><g clip-path="url(#floor-area)">${theme.background(scene)}</g>`
     : theme.background(scene);
   for (const [it] of items) {
-    const c = cls(it.vis !== 'vivid' && it.vis, it.statement && 'statement', it.reach && 'reach', it.advice && 'advice', `lv${Math.min(it.level ?? 0, 3)}`);
+    const port = it.type === 'socket' || it.type === 'outlet';
+    const c = cls(it.vis !== 'vivid' && it.vis, it.statement && 'statement', it.reach && 'reach', it.advice && 'advice', port && 'wire-port', `lv${Math.min(it.level ?? 0, 3)}`);
     const full = it.vis === 'vivid' && !it.statement ? it.fullLabel : undefined;
     const focus = full ? { tabindex: 0, role: 'img', 'aria-label': full, 'data-formula': full } : {};
-    s += `<g${attr({ class: c, ...focus })}>${full ? title(full) : ''}${(theme.drawers[it.type] ?? shared[it.type])(it)}</g>`;
+    const hint = it.outputHint ? outputHint(it, theme.metrics.port.h) : '';
+    s += `<g${attr({ class: c, ...focus })}>${full ? title(full) : ''}${hint}${(theme.drawers[it.type] ?? shared[it.type])(it)}</g>`;
   }
   return s;
 }

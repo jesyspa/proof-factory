@@ -64,6 +64,11 @@ pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; b
 .wire-fault.selected { stroke-width:6 }
 .socket-highlight { fill:none; stroke:#f5b400; stroke-width:3; pointer-events:none; animation:pulse 1.2s ease-in-out 3 }
 @keyframes pulse { 50% { stroke-opacity:.25 } }
+svg .wire-port.wire-fit { opacity:1 }
+svg .wire-fit .port { stroke:var(--note); stroke-width:2.5; stroke-dasharray:none; filter:drop-shadow(0 0 3px var(--note)) }
+svg .wire-port.wire-miss { filter:opacity(.42) }
+.output-hint { fill:none; stroke:var(--note); stroke-width:2; stroke-opacity:.65; pointer-events:none; animation:pulse 2.8s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .output-hint { animation:none } }
 .landing { fill:#f5b40014; stroke:#f5b400; stroke-width:2.5; stroke-dasharray:8 5; pointer-events:none }
 svg [data-formula]:focus-visible { outline:2px solid var(--note); outline-offset:2px }
 .machine-controls { display:flex; align-items:center; gap:4px; height:100%; white-space:nowrap }

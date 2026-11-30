@@ -4,7 +4,7 @@
 import { blockLabel } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { constant, spine } from '../core/terms.mjs';
-import { analyzeWorkspace } from './analyze.mjs';
+import { analyzeWorkspace, wirePreview } from './analyze.mjs';
 import { campaignHTML, canvasFloorName, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
@@ -512,6 +512,7 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     svg.setAttribute('height', Math.floor(h * view.scale));
     svg.innerHTML = `<g id="root" transform="scale(${view.scale}) translate(${-x} ${-y})">${svgKit.drawScene(scene, theme)}<g id="overlay"></g></g>`;
   }
+  if (drag?.type === 'wire' && drag.moved) showWireTargets(drag.port);
   $('fit-zone').disabled = !selectedFitSize();
   if (fitFloor) board.scrollTo(0, 0);
   playtest?.viewChanged();
@@ -704,13 +705,35 @@ function showWire(port, p) {
   $('overlay').innerHTML = start ? (theme.dragLine ?? svgKit.dragLine)(start, p) : '';
 }
 
-function finishWire(a, b) {
+function wireEnds(a, b) {
   const out = a?.out ?? b?.out;
   const into = a?.into ?? b?.into;
-  if (!out || !into || out === into) return false;
-  const [fn, fp] = out.split('|');
-  const [tn, tp] = into.split('|');
-  const refused = model.addWire(floor(), { node: fn, port: fp }, { node: tn, port: tp });
+  if (!out || !into || out === into) return;
+  const endpoint = (key) => {
+    const [node, port] = key.split('|');
+    return { node, port };
+  };
+  return [endpoint(out), endpoint(into)];
+}
+
+// Probe each distinct visible counterpart once, not on every mouse move.
+function showWireTargets(port) {
+  const fits = wirePreview(workspace, current);
+  const checked = new Map();
+  for (const el of svg.querySelectorAll(port.out ? '[data-in]' : '[data-out]')) {
+    const key = el.dataset.in ?? el.dataset.out;
+    if (!checked.has(key)) {
+      const ends = wireEnds(port, wirePort(el));
+      checked.set(key, !!ends && fits(...ends));
+    }
+    el.closest('.wire-port').classList.add(checked.get(key) ? 'wire-fit' : 'wire-miss');
+  }
+}
+
+function finishWire(a, b) {
+  const ends = wireEnds(a, b);
+  if (!ends) return false;
+  const refused = model.addWire(floor(), ...ends);
   if (typeof refused === 'string') {
     hint(refused);
     render();
@@ -836,8 +859,11 @@ window.addEventListener('mousemove', (e) => {
   const p = point(e);
   const f = floor();
   if (drag.type === 'wire') {
-    drag.moved ||= movedWire(drag, e);
-    if (drag.moved) pendingWire = null;
+    if (!drag.moved && movedWire(drag, e)) {
+      drag.moved = true;
+      pendingWire = null;
+      showWireTargets(drag.port);
+    }
     showWire(pendingWire ?? drag.port, p);
     return;
   }
@@ -909,6 +935,12 @@ window.addEventListener('mouseup', (e) => {
     if (nudge) model.moveBy(f, d.id, nudge.dx, nudge.dy);
   }
   changed();
+});
+
+window.addEventListener('blur', () => {
+  if (drag?.type !== 'wire') return;
+  drag = pendingWire = null;
+  render();
 });
 
 window.addEventListener('keydown', (e) => {
