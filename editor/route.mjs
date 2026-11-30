@@ -1,5 +1,5 @@
-// Corridor routing: lays a floor's wires in lanes (design-notes.md § Showing
-// the information). scene.mjs calls it once blocks, zones and ports are placed.
+// Corridor routing: lays a floor's wires in lanes. scene.mjs calls it once
+// blocks, zones and ports are placed.
 //   - Wires run on lanes `pitch` apart, horizontally or vertically, so wires
 //     that travel together form parallel lanes in the channels between blocks.
 //     Lanes sit on multiples of the pitch, plus a column through every port.

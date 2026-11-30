@@ -1,8 +1,7 @@
-// Measures how well a scene's wires keep clear (design-notes.md § Showing
-// the information): each wire leaves and enters its ports straight for at
-// least `lead`, keeps `gap` from ports and blocks it does not connect to,
-// and runs at least `apart` from parallel wires of other outlets. Only the
-// focused level counts. Returns the offending places by kind.
+// Measures how well a scene's wires keep clear: each wire leaves and enters
+// its ports straight for at least `lead`, keeps `gap` from ports and blocks it
+// does not connect to, and runs at least `apart` from parallel wires of other
+// outlets. Only the focused level counts. Returns the offending places by kind.
 export function wireClearance(scene, floor, { lead = 22, gap = 8, apart = 18 } = {}) {
   const own = new Map(); // net key → port keys it connects
   for (const w of floor.wires) {
