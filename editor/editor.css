@@ -31,11 +31,11 @@ input { font:inherit; color:var(--text); background:var(--input); border:1px sol
 .tools { flex-wrap:nowrap; gap:2px; padding-inline:4px; overflow-x:auto; white-space:nowrap }
 .tools, .machine-controls { font:12px/1.2 system-ui,sans-serif }
 .tools button, .machine-controls button { height:22px; padding:0 5px }
-.tools button { padding-inline:4px }
+.tools button { padding-inline:3px }
 .square { min-width:22px; padding-inline:0; text-align:center }
 .tools .square, .machine-controls .square { width:22px; padding-inline:0 }
 .tools .square { flex:none }
-.levels { display:inline-flex; gap:4px; align-items:center }
+.levels { display:inline-flex; gap:2px; align-items:center }
 .zoom, .level, .machine-controls .arity { text-align:center; font-variant-numeric:tabular-nums }
 .zoom { min-width:3.5em }
 .level { min-width:6em; padding-inline:4px }
