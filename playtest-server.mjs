@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attemptCounters, chapterRatings, problemCodes } from './editor/playtest-schema.mjs';
+import { attemptCounters, chapterRatings, hintActions, problemCodes } from './editor/playtest-schema.mjs';
 import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -154,10 +154,12 @@ function eventFrom(body) {
       requireField(object(window) && count(window.width) && count(window.height), 'window');
       const counters = countMap(body.counters, attemptCounters, 'counters', true);
       const problemAppearances = countMap(body.problemAppearances, problemCodes, 'problemAppearances');
+      const hintPressActions = countMap(body.hintActions, hintActions, 'hintActions');
+      requireField(Object.values(hintPressActions).reduce((a, n) => a + n, 0) === counters.hintPresses, 'hintActions');
       const remainingProblems = countMap(body.remainingProblems, problemCodes, 'remainingProblems');
       requireField(outcome === 'left' || Object.keys(remainingProblems).length === 0, 'remainingProblems');
       delete record.floor;
-      Object.assign(record, { outcome, elapsedMs, edits, finalZoom, counters, problemAppearances,
+      Object.assign(record, { outcome, elapsedMs, edits, finalZoom, counters, hintActions: hintPressActions, problemAppearances,
         remainingProblems, window: { width: window.width, height: window.height } });
       break;
     }

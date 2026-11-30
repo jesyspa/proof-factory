@@ -85,7 +85,7 @@ let activeFloorTab;
 const past = [], future = [];
 let committed;
 let listedProblems = [];
-// The campaign once loaded: { title, stars, chapters: [Chapter] }. In level mode,
+// The campaign once loaded: { title, stars, hint, chapters: [Chapter] }. In level mode,
 // level = { c, i, upperFloors, solved, won }; won remembers whether this visit earned the outro.
 let campaign = null;
 let level = null;
@@ -202,7 +202,7 @@ async function loadCampaign() {
   const dir = campaignId === 'main' ? '../campaign/' : '../campaign/workshop/';
   const get = async (file) => (await fetch(`${dir}${file}`)).json();
   const index = await get('campaign.json');
-  campaign = { title: index.title, stars: index.stars === true, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
+  campaign = { title: index.title, stars: index.stars === true, hint: index.hint !== false, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
   return campaign;
 }
 
@@ -580,7 +580,7 @@ function renderChrome() {
   // A level offers only the features it allows.
   $('campaign').hidden = !!level;
   $('level-tools').hidden = !level;
-  $('job-hint').hidden = !level;
+  $('job-hint').hidden = !level || !campaign.hint;
   $('job-hint').disabled = !!level?.solved;
   $('blueprint').classList.toggle('hint-focus', jobHint?.step.kind === 'blueprint');
   $('add-dock').classList.toggle('hint-focus', jobHint?.step.kind === 'dock');
@@ -837,9 +837,10 @@ function hintBlockSlot({ ref, zone }) {
 }
 
 $('job-hint').onclick = () => {
-  if (!level || level.solved || drag) return;
+  if (!level || !campaign.hint || level.solved || drag) return;
   pendingWire = placing = null;
   hint('');
+  const first = !jobHint;
   if (!jobHint) {
     const chapter = chapterOf(level.c);
     level.hintReference ??= chapter.hintFloor(level.i);
@@ -853,12 +854,14 @@ $('job-hint').onclick = () => {
     jobHint = { step, phase: 1, label, palette: step.kind === 'block' && !step.reuse ? key : null };
   } else if (!['output', 'socket'].includes(jobHint.step.kind) && ++jobHint.phase === 3) {
     const { step, slot } = jobHint;
+    playtest?.hintPressed('apply');
     const placed = applyJobHint(floor(), step, slot && { x: slot.x, y: slot.y });
     if (placed) selection = { node: placed.id };
     changed({ placed });
     return;
   }
   const { step, phase } = jobHint;
+  playtest?.hintPressed(['output', 'socket'].includes(step.kind) ? 'output' : first ? 'highlight' : 'preview');
   const a = floorAnalysis();
   setFloorFocus(step.to ? (a.sockets[step.to.node]?.[step.to.port]?.level ?? a.levels[step.to.node] ?? 0)
     : step.kind === 'block' ? step.ref.level : a.levels[step.node] ?? 0);

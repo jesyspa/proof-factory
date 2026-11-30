@@ -1,4 +1,4 @@
-// Replay the workshop and opening shift through the editor's checker and Hint UI.
+// Check the workshop shows stars and no Hint, then replay main-campaign jobs through Hint.
 // Run with: node editor/e2e/workshop.mjs [--from-start]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,6 +9,8 @@ import { openEditor } from './browser.mjs';
 const load = (file) => JSON.parse(readFileSync(new URL(`../../campaign/${file}`, import.meta.url), 'utf8'));
 const workshop = load('workshop/campaign.json').chapters.map((file) => new Chapter(load(`workshop/${file}`)));
 const implication = new Chapter(load('implication.json'));
+const workshopLists = workshop.at(-1);
+const mainLists = new Chapter(load('lists.json'));
 const { page, errors, close } = await openEditor();
 const starts = process.argv.includes('--from-start');
 const main = page.url();
@@ -88,17 +90,10 @@ try {
     await label.focus();
     assert.equal(await page.locator('#formula-tooltip:visible').textContent(), 'hp : p');
     assert.match(await page.locator('#lean').textContent(), /\(hp : p\)/);
-    await hint.click();
-    assert.ok(await page.locator('.hint-focus[data-palette="built"]').isVisible());
-    await hint.click();
-    assert.match(await page.locator('#overlay .job-hint-ghost').textContent(), /Build/);
+    assert.ok(await hint.isHidden(), 'The workshop manifest turns Hint off');
     await page.evaluate((key) => localStorage.removeItem(key), `${storage}-workshop`);
   }
-  if (starts) await playFromStart(link, 30);
-  else await replay(workshop, link, `${storage}-workshop`);
-  await page.locator('#level-list').click();
-  assert.equal(await page.locator('#chapters button.solved').count(), 30);
-  console.log(`${starts ? 'Played' : 'Replayed'} all 30 workshop jobs; checked link, stars, names and hints with both browser preferences.`);
+  console.log('Checked the workshop link, stars and names, and that it shows no Hint, with both browser preferences.');
 
   if (starts) await playFromStart(main, implication.chapter.levels.length);
   else await replay([implication], main, storage);
@@ -106,9 +101,9 @@ try {
   assert.equal(await page.locator('#chapters button.solved').count(), implication.chapter.levels.length);
   console.log(`${starts ? 'Played' : 'Replayed'} all ${implication.chapter.levels.length} Implication jobs.`);
 
-  const lists = workshop.at(-1);
+  const lists = mainLists;
   for (const [i, job] of lists.chapter.levels.entries()) {
-    if (i < lists.index.get('append_nil')) continue;
+    if (i < lists.index.get('append_nil') || !workshopLists.index.has(job.id)) continue;
     const saved = lists.hintFloor(i);
     const root = rootOf(saved);
     const gap = saved.wires.findLast((w) => !w.locked && w.to.node !== root.id);
@@ -116,7 +111,7 @@ try {
     // An extra palette part breaks exact correspondence but should not
     // send Hint back to the already connected floor output.
     placePaletteNode(saved, { kind: 'const', name: job.allows.constants[0] }, root.x + 100, root.y + 120, 0, root.id);
-    await openSaved(`${storage}-workshop`, link, `${lists.chapter.id}/${job.id}`, saved);
+    await openSaved(storage, main, `${lists.chapter.id}/${job.id}`, saved);
     await hint.click();
     await fitInput(gap.to).first().waitFor({ timeout: 5000 }).catch(() => {
       throw new Error(`${job.id}: Hint did not show the open socket`);
@@ -133,7 +128,7 @@ try {
   const delivery = alternate.wires.find((w) => w.to.node === arm.id && w.to.port === 'result');
   alternate.wires = alternate.wires.filter((w) => w !== delivery);
   // Leave the player's alternate proof unwired in the empty arm, not an empty floor.
-  await openSaved(`${storage}-workshop`, link, `${lists.chapter.id}/${job.id}`, alternate);
+  await openSaved(storage, main, `${lists.chapter.id}/${job.id}`, alternate);
   const before = await floor();
   await hint.click();
   await fitInput(delivery.to).first().waitFor({ timeout: 5000 });
@@ -144,7 +139,7 @@ try {
   await fitOutput(delivery.from).first().click();
   await page.locator(`[data-in="${delivery.to.node}|${delivery.to.port}"]`).first().click();
   assert.equal(await title.textContent(), `Solved: ${job.title}`);
-  console.log('Checked partial off-reference floors for workshop jobs 21–30, including a different proof of the empty-list case.');
+  console.log('Checked partial off-reference floors for main Lists jobs shared with the workshop from append_nil, including a different proof of the empty-list case.');
 } finally {
   await close();
 }

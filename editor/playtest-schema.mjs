@@ -1,7 +1,10 @@
 export const attemptCounters = [
   'zoneResizes', 'tidyPresses', 'fitFloorPresses', 'zoomChanges', 'canvasLevelSwitches',
-  'openBlockToggles', 'allLevelsToggles', 'undos', 'deletes',
+  'openBlockToggles', 'allLevelsToggles', 'undos', 'deletes', 'hintPresses',
 ];
+
+// What a Hint press did: showed the next step, previewed it, applied it, or showed only the floor output or socket.
+export const hintActions = ['highlight', 'preview', 'apply', 'output'];
 
 // Problem labels can contain player names and inferred terms. Persist only these codes.
 export const problemCodes = [
