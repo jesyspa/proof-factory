@@ -393,7 +393,7 @@ async function resizeMachine(id, dx, dy) {
 await startFromMenu(0, implicationIndex('chain'), 'Chain');
 const step1 = await build('hpq', 250, 330);
 await wire(await dock('hp'), `${step1}|arg:0`);
-assert.ok(!await isOpen(step1), 'The Build stayed open after its sockets were filled');
+assert.ok(await isOpen(step1), 'The Build closed itself once its sockets were filled');
 const step2 = await build('hqr', 520, 330);
 await wire(`${step1}|out`, `${step2}|arg:0`);
 await wire(`${step2}|out`, await result());

@@ -69,7 +69,6 @@ let theme = themeById(params.get('theme') ?? localStorage.getItem(THEME_KEY));
 let workspace = load();
 let current = 0;
 const view = { focus: 0, expanded: false, scale: 1, open: new Set(), reserved: new Map() };
-const autoOpen = new Set();
 let shownFloor;
 let selection = null; // { node } | { wire } | { node, dock } | { node, socket } | { node, outlet }
 let placing = null;
@@ -147,31 +146,18 @@ function changed({ fitWidth = false, placed, resetHistory = false } = {}) {
     pendingWire = drag = null;
     view.open.clear();
     view.reserved.clear();
-    autoOpen.clear();
   }
   analysis = analyzeWorkspace(workspace);
   if (floor() && model.syncArms(floor(), floorAnalysis().matches)) analysis = analyzeWorkspace(workspace);
-  // Inferred and abstracted sockets count as filled. A block without inputs
-  // stays open until its outlet is used.
   for (const id of view.reserved.keys()) {
     if (!nodeById(id)) view.reserved.delete(id);
-  }
-  for (const id of autoOpen) {
-    const a = floorAnalysis();
-    const sockets = Object.values(a.sockets[id] ?? {});
-    const connected = sockets.length ? sockets.every((s) => !s.missing && !s.error)
-      : floor().wires.some((w) => w.from.node === id);
-    if (!nodeById(id) || (connected && !a.nodeErrors[id] &&
-      !floor().wires.some((w) => w.to.node === id && a.wireErrors[w.id]))) {
-      autoOpen.delete(id);
-      view.open.delete(id);
-    }
   }
   // In a campaign λ zone, the compact sockets leave room for several
   // machines without hiding any input that still needs a wire.
   const compactMachine = level && placed?.kind === 'const' && hasValueGaps(nodeById(placed.zone) ?? {});
+  // A placed block opens to show its sockets and stays open until the player
+  // closes it, so wiring it never changes its size.
   if (placed && !model.isZone(placed) && !compactMachine) {
-    autoOpen.add(placed.id);
     view.open.add(placed.id);
     view.reserved.set(placed.id, null);
   }
@@ -445,7 +431,6 @@ function moveLanding(d) {
 // Opening a block shows how it works.
 function toggleOpen(id) {
   playtest?.count('openBlockToggles');
-  autoOpen.delete(id);
   if (view.open.has(id)) view.open.delete(id);
   else view.open.add(id);
   render();

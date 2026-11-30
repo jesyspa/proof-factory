@@ -240,11 +240,10 @@ await page.click('#clear');
   assert.equal(await state((id) => window.proofFactory.view.open.has(id), step), true);
   await shoot('auto-detail-before');
   await wire(`${self}|out`, `${step}|arg:0`);
-  assert.equal(await state((id) => window.proofFactory.view.open.has(id), step), false);
-  // Once wired, the block closes to a small block at the same top left.
-  const afterWire = await stepGeometry();
-  assert.ok(afterWire[3] < beforeWire[3], 'auto-detail did not close to a small block');
-  assert.deepEqual(await state((id) => { const n = window.proofFactory.workspace.floors.flatMap((f) => f.nodes).find((m) => m.id === id); return [n.x, n.y]; }, step), stepAt, 'closing auto-detail moved the block');
+  // Once wired, the block stays open, in the same place and at the same size.
+  assert.equal(await state((id) => window.proofFactory.view.open.has(id), step), true);
+  assert.deepEqual(await stepGeometry(), beforeWire, 'wiring the placed block changed its geometry');
+  assert.deepEqual(await state((id) => { const n = window.proofFactory.workspace.floors.flatMap((f) => f.nodes).find((m) => m.id === id); return [n.x, n.y]; }, step), stepAt, 'wiring the placed block moved it');
   await shoot('auto-detail-after');
   await wire(`${step}|out`, `${succ.id}|result`, { miss: 10 });
   await wire(`${match}|out`, `${F}|result`);
@@ -348,7 +347,11 @@ await page.click('#clear');
   await expectLevels(congr, { 'arg:0': 2, 'arg:1': 2, 'arg:2': 1, 'arg:3': 1, 'arg:4': 1, 'arg:5': 0 });
   const a1 = (await analysis()).sockets[congr]['arg:2'];
   if (!a1.forced || a1.label !== 'add 0 k') throw new Error(`congrArg's a₁: ${JSON.stringify(a1)}`);
-  // Zoom leaves checker-filled inputs hidden; Open block reveals them.
+  // Zoom leaves a closed block's checker-filled inputs hidden; Open block
+  // reveals them. The placed congrArg is still open, so close it first.
+  await select(congr);
+  await page.click('#open');
+  assert.equal(await state((id) => window.proofFactory.view.open.has(id), congr), false);
   await setLevel(1);
   const forced = page.locator(`[data-in="${congr}|arg:2"]`);
   assert.equal(await forced.count(), 0);
