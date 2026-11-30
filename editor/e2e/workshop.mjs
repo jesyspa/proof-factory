@@ -9,7 +9,6 @@ import { openEditor } from './browser.mjs';
 const load = (file) => JSON.parse(readFileSync(new URL(`../../campaign/${file}`, import.meta.url), 'utf8'));
 const workshop = load('workshop/campaign.json').chapters.map((file) => new Chapter(load(`workshop/${file}`)));
 const implication = new Chapter(load('implication.json'));
-const workshopLists = workshop.at(-1);
 const mainLists = new Chapter(load('lists.json'));
 const { page, errors, close } = await openEditor();
 const starts = process.argv.includes('--from-start');
@@ -103,15 +102,19 @@ try {
 
   const lists = mainLists;
   for (const [i, job] of lists.chapter.levels.entries()) {
-    if (i < lists.index.get('append_nil') || !workshopLists.index.has(job.id)) continue;
+    if (i < lists.index.get('append_nil')) continue;
     const saved = lists.hintFloor(i);
     const root = rootOf(saved);
     const gap = saved.wires.findLast((w) => !w.locked && w.to.node !== root.id);
     saved.wires = saved.wires.filter((w) => w !== gap);
     // An extra palette part breaks exact correspondence but should not
     // send Hint back to the already connected floor output.
-    placePaletteNode(saved, { kind: 'const', name: job.allows.constants[0] }, root.x + 100, root.y + 120, 0, root.id);
+    // A part the job already needs is no longer extra: Hint rightly helps wire it, so use an unneeded one.
+    const extra = job.allows.constants.find((name) => !saved.nodes.some((n) => !n.locked && n.name === name));
+    if (extra) placePaletteNode(saved, { kind: 'const', name: extra }, root.x + 100, root.y + 120, 0, root.id);
     await openSaved(storage, main, `${lists.chapter.id}/${job.id}`, saved);
+    // Lean infers this job's removed input, so the floor is still solved and Hint has nothing to add.
+    if (await hint.isDisabled()) { assert.equal(job.id, 'reverse_append_singleton'); continue; }
     await hint.click();
     await fitInput(gap.to).first().waitFor({ timeout: 5000 }).catch(() => {
       throw new Error(`${job.id}: Hint did not show the open socket`);
@@ -139,7 +142,7 @@ try {
   await fitOutput(delivery.from).first().click();
   await page.locator(`[data-in="${delivery.to.node}|${delivery.to.port}"]`).first().click();
   assert.equal(await title.textContent(), `Solved: ${job.title}`);
-  console.log('Checked partial off-reference floors for main Lists jobs shared with the workshop from append_nil, including a different proof of the empty-list case.');
+  console.log('Checked partial off-reference floors for main Lists jobs from append_nil, including a different proof of the empty-list case.');
 } finally {
   await close();
 }
