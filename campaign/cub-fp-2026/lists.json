@@ -79,7 +79,7 @@
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.cons", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
-      "startingBlocks": [{ "kind": "built", "x": 340, "y": 225 }],
+      "startingBlocks": [{ "kind": "built", "x": 340, "y": 225, "level": 1 }],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons x rest => congrArg (fun r => List.cons (f x) r) (map_append α β f rest ys)",
       "outro": "Build supplies `f x` before Blueprint leaves the rest open. Lean writes the resulting function as `fun r => List.cons (f x) r`."
     },

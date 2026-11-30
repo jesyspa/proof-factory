@@ -89,7 +89,7 @@
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
-      "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200 }, { "kind": "const", "name": "congrArg", "x": 470, "y": 320 }],
+      "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }, { "kind": "const", "name": "congrArg", "x": 470, "y": 320 }],
       "noInfer": ["congrArg 4"],
       "solution": "congrArg (fun x => Nat.succ x) h",
       "outro": "Blueprint caps only open sockets, so the open input of `Nat.succ` becomes `x` in Lean. The proof is `congrArg (fun x => Nat.succ x) h`."
