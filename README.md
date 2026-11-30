@@ -9,12 +9,9 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 | [core/](core/) | The logic: terms, the type checker, unification for implicit arguments, the Lean prelude signatures, and the Lean printer. |
 | [editor/](editor/) | The browser machine editor: workspace model, analysis, layout, themes, campaign jobs, the interface, a fuzzer and the end-to-end scripts. |
 | [campaign/](campaign/) | A teaching campaign as JSON shifts, with the parser and elaborator for its reference solutions. |
-| [notes/](notes/) | Dated working notes: the Lean features the machine does not cover yet, and a campaign playtest report. |
-| [concept-art/](concept-art/) | Design explorations and mockups. Snapshots, not kept up to date. |
-| [shared/](shared/) | Stylesheets and a theme switch used by the concept-art pages. |
 | [next/](next/) | The rewrite's non-visual base in TypeScript: the machine graph and the elaborator, decoupled from layout and drawing. |
 
-The agreed machine rules and the design direction are in [design-notes.md](design-notes.md).
+Working rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## Running the editor
 
@@ -24,7 +21,7 @@ The editor is plain ES modules, which browsers do not load from `file://`, so se
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000/editor/>. The concept art is at <http://localhost:8000/concept-art/>.
+Then open <http://localhost:8000/editor/>.
 
 ## Hosting a playtest
 
@@ -57,6 +54,9 @@ The tests need Node and Lean `leanprover/lean4:v4.33.0` through elan; they run L
 node --test                                  # unit tests for core, editor and campaign
 node editor/e2e/draw.mjs [output-dir]        # draws two machines through the interface
 node editor/e2e/campaign.mjs [output-dir]    # plays the first campaign jobs
+node editor/e2e/workshop.mjs                 # the link-only campaign, and main jobs replayed through Hint
+node editor/e2e/levels.mjs <output-dir>      # screenshots every job with its reference solution
+node editor/e2e/history.mjs [output-dir]     # undo and redo
 node editor/e2e/playtest.mjs                 # annotates and submits feedback to the playtest server
 node editor/fuzz.mjs [runs] [steps] [seed]   # random edits; node --test runs a short one
 ```
