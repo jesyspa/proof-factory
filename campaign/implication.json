@@ -69,7 +69,7 @@
     {
       "id": "identity",
       "title": "Blueprint",
-      "intro": "Press Blueprint on the λ zone to turn it into a machine you can ship on a pipe. Deliver a machine that passes a proof of `p` straight through.",
+      "intro": "The λ zone is a workbench with its own input and result. Blueprint it and wire the blueprint to the floor output. Inside the zone, pass the proof of `p` from its input straight through to its result.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },

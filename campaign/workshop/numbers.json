@@ -85,7 +85,7 @@
     {
       "id": "succ_congr",
       "title": "Equal in, equal out",
-      "intro": "`congrArg` uses `h` to prove that the same machine gives equal outputs for `a` and `b`. Blueprint `Nat.succ` to deliver that proof for the two successors.",
+      "intro": "Start with the proof `a = b`. If you run the same function on equal inputs, its outputs are equal too. `congrArg` needs that proof and a function: leave the input of `Nat.succ` open when you Blueprint it.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },

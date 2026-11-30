@@ -29,7 +29,7 @@
       "id": "append_nil",
       "title": "Nothing at the end",
       "star": true,
-      "intro": "Deliver a proof that joining `xs` to an empty list leaves `xs` unchanged. The same first item goes back on both sides of Self's equation.",
+      "intro": "Prove that appending an empty list leaves `xs` unchanged by matching on `xs`. In the empty arm, both sides compute to the same list; in the nonempty arm, Self proves the equation for the rest. Lift that proof with `congrArg` and a `List.cons` blueprint that keeps the first item fixed.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.cons", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -74,7 +74,7 @@
     {
       "id": "map_append",
       "title": "Transform before or after joining",
-      "intro": "A blueprint can keep the output of Build fixed just like an input. Prove that transforming the two lists before joining gives the same result as transforming after joining.",
+      "intro": "Prove that mapping over a join is the same as mapping each list before joining. Match on `xs` and use Self for the rest in the nonempty arm. Use Build to get `f x`, and wire it into `List.cons` before making the blueprint for `congrArg`.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.cons", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
