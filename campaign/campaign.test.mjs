@@ -4,6 +4,7 @@ import test from 'node:test';
 import { implicitInfo } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
+import { analyzeWorkspace } from '../editor/analyze.mjs';
 import { Chapter } from '../editor/level.mjs';
 import { declareTypes } from './elaborate.mjs';
 import { floorOf, requirements } from './solution.mjs';
@@ -72,6 +73,23 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
       assert.deepEqual(Object.keys(level.allows).filter((k) => !optional.includes(k)).sort(), ['constants', ...features].sort(), `${level.id}: allows`);
       for (const k of optional) assert.ok(level.allows[k] === undefined || typeof level.allows[k] === 'boolean', `${level.id}: allows.${k}`);
     }
+  }
+});
+
+test('starting blocks start on the floor the reference solution uses them on', () => {
+  for (const chapter of allChapters) {
+    const ch = new Chapter(chapter);
+    chapter.levels.forEach((level, i) => {
+      if (!level.startingBlocks) return;
+      const workspace = ch.workspace(i, { solution: true, locked: true });
+      const floor = workspace.floors.at(-1);
+      const levels = analyzeWorkspace(workspace).floors.at(-1).levels;
+      for (const block of level.startingBlocks) {
+        const used = floor.nodes.filter((n) => !n.locked && n.kind === block.kind && (block.name === undefined || n.name === block.name))
+          .map((n) => levels[n.id] ?? 0);
+        if (used.length) assert.ok(used.includes(block.level ?? 0), `${level.id}: ${block.name ?? block.kind} starts on floor ${block.level ?? 0}, the solution uses it on ${[...new Set(used)]}`);
+      }
+    });
   }
 });
 

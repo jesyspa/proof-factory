@@ -108,8 +108,8 @@ export class Chapter {
     const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked, zones: this.zones[i] });
     if (!solution) {
       const root = rootOf(floor);
-      for (const { x, y, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
-        placePaletteNode(floor, template, root.x + x, root.y + y, 0, root.id);
+      for (const { x, y, level = 0, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
+        placePaletteNode(floor, template, root.x + x, root.y + y, level, root.id);
       }
     }
     return floor;

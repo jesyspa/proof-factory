@@ -20,7 +20,7 @@ Campaigns teach Lean on factory machines. They are plain JSON and do not depend 
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders, and only they, are the machine's docks: an arrow, `∀` or `¬` in the type stays in the output's type. |
 | `allows` | The editor features the job enables, listed below. |
 | `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. |
-| `startingBlocks` | Optional. An array of unwired, editable palette blocks for a fresh or restarted job in `editor/`. Each entry has a `kind` (e.g. `built` or `lambda`) and `x` and `y` in canvas units relative to the floor’s top-left corner. A λ zone starts with its usual single input and no blueprint. A saved floor takes precedence. |
+| `startingBlocks` | Optional. An array of unwired, editable palette blocks for a fresh or restarted job in `editor/`. Each entry has a `kind` (e.g. `built` or `lambda`) and `x` and `y` in canvas units relative to the floor’s top-left corner. An optional `level` puts the block on that floor (default 0); a block that the reference solution uses above the ground floor starts on the same floor. A λ zone starts with its usual single input and no blueprint. A saved floor takes precedence. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Up to four sentences shown after the job is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last job's outro closes the shift. |
 
