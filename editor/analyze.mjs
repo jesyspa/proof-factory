@@ -8,7 +8,7 @@ import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, refinement, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
 import { canvasFloorName } from './campaign-text.mjs';
-import { abstracted, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope, zonesBetween } from './model.mjs';
+import { abstracted, addWire, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope, zonesBetween } from './model.mjs';
 
 // Display-only placeholder for "some sort"; never reaches the core.
 const SORT = Object.freeze({ tag: 'sortAny' });
@@ -1174,6 +1174,27 @@ const LEAN_NAMESPACE = 'Floors';
 
 // A workspace's `types` are inductive declarations, as a campaign chapter
 // gives them, that its floors may use.
+// A wire has to be read by the checker, not just free of reported faults.
+export const wireFits = (analysis, id) => Object.hasOwn(analysis.wireKinds, id) && !Object.hasOwn(analysis.wireErrors, id);
+
+export function wirePreview(workspace, index) {
+  const floor = workspace.floors[index];
+  // Use exactly the declarations available to this floor, not its own old
+  // definition or definitions from later floors.
+  const { core } = analyzeWorkspace({ ...workspace, floors: workspace.floors.slice(0, index) });
+  return (from, to) => {
+    // addWire replaces an existing wire and advances the id on this copy.
+    const trial = { ...floor };
+    const wire = addWire(trial, from, to);
+    if (typeof wire === 'string') return false;
+    try {
+      return wireFits(analyzeFloor(core, trial), wire.id);
+    } catch {
+      return false;
+    }
+  };
+}
+
 export function analyzeWorkspace(workspace) {
   const core = leanCore();
   declareTypes(core, workspace.types);

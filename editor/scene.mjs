@@ -15,6 +15,7 @@
 // dragged, which gives way to the others (see spread).
 import { blockLabel, numeral } from '../core/notation.mjs';
 import { shortLabel } from '../core/short-labels.mjs';
+import { wireFits } from './analyze.mjs';
 import { canvasFloorName } from './campaign-text.mjs';
 import { SIZES, abstracted, canRenameDock, canSetBuildArity, canStepNumber, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
 import { routeNets } from './route.mjs';
@@ -142,6 +143,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     emit(LAYER.port, level, {
       type: 'socket', key, x, y, w: opts.w ?? portW(label), label, kind, title, reach: true, edge: opts.edge,
       slot: isTypeSlot(rec, port), seal: opts.seal, wired: !!wire,
+      outputHint: port === 'result' && nodes.get(nodeId)?.kind === 'floor' && !(wire && wireFits(A, wire.id)),
       fullLabel: label && label.endsWith('…') ? rec.valueLabel ?? rec.label : undefined,
       flags: { missing: rec.missing, error: !!fault || (!!rec.error && !rec.missing), capped: rec.capped, forced: rec.forced },
     });

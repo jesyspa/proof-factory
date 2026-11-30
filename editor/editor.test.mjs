@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { leanAccepts, runLean } from '../core/run-lean.mjs';
 import { Prop, Type, app, arm as matchArm, constant, lam, match, pi, variable } from '../core/terms.mjs';
-import { analyzeWorkspace } from './analyze.mjs';
+import { analyzeWorkspace, wirePreview } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { checkLean, fuzz } from './fuzz.mjs';
 import * as model from './model.mjs';
@@ -312,6 +312,12 @@ test('a wire into a forced input must agree with the inferred value', () => {
   const succ = arm(floor, 'Nat.succ');
   const congr = named(floor, 'congrArg').id;
   const k = { node: succ.id, port: `dock:${succ.docks[0].id}` };
+  const fits = wirePreview(ws, 1);
+  const saved = structuredClone(floor);
+  assert.ok(fits(k, { node: congr, port: 'arg:3' }));
+  // Both sockets expect Nat, but only one agrees with the inferred term.
+  assert.ok(!fits(k, { node: congr, port: 'arg:2' }));
+  assert.deepEqual(floor, saved);
   floor.wires.push({ id: 'agree', from: k, to: { node: congr, port: 'arg:3' } });
   let result = analyzeWorkspace(ws);
   assert.deepEqual([result.floors[1].wireErrors, result.floors[1].automation[congr]], [{}, 3]);
