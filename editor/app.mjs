@@ -769,10 +769,12 @@ function drawJobHint() {
       if ((el.dataset.in ?? el.dataset.out) === key) markWireFits(el, true, false);
     }
   };
-  if (step.kind === 'output') {
+  if (step.kind === 'output' || step.kind === 'socket') {
     markPort(step.to);
     showWireTargets({ into: portKey(step.to) }, false);
-    return hintPort(step.to);
+    const port = hintPort(step.to);
+    if (!port) overlay.innerHTML = ring(hintBox(step.to.node));
+    return port ?? hintBox(step.to.node);
   }
   if (step.kind === 'wire') {
     markPort(step.from);
@@ -835,7 +837,7 @@ $('job-hint').onclick = () => {
   hint('');
   if (!jobHint) {
     const chapter = chapterOf(level.c);
-    level.hintReference ??= chapter.floor(level.i, { solution: true, locked: true });
+    level.hintReference ??= chapter.hintFloor(level.i);
     level.hintStarter ??= model.nodeMap(chapter.floor(level.i));
     const step = nextJobHint(floor(), level.hintReference, floorAnalysis(), level.hintStarter);
     const { ref } = step;
@@ -844,7 +846,7 @@ $('job-hint').onclick = () => {
     const label = ref?.kind === 'const' ? blockLabel(ref.name) : ref?.kind === 'sort' ? ['Prop', 'Type'][ref.sort] : labels[ref?.kind];
     const key = ref?.kind === 'const' ? number ? 'const:0' : `const:${ref.name}` : ref?.kind;
     jobHint = { step, phase: 1, label, palette: step.kind === 'block' && !step.reuse ? key : null };
-  } else if (jobHint.step.kind !== 'output' && ++jobHint.phase === 3) {
+  } else if (!['output', 'socket'].includes(jobHint.step.kind) && ++jobHint.phase === 3) {
     const { step, slot } = jobHint;
     const placed = applyJobHint(floor(), step, slot && { x: slot.x, y: slot.y });
     if (placed) selection = { node: placed.id };
@@ -856,9 +858,10 @@ $('job-hint').onclick = () => {
   setFloorFocus(step.to ? (a.sockets[step.to.node]?.[step.to.port]?.level ?? a.levels[step.to.node] ?? 0)
     : step.kind === 'block' ? step.ref.level : a.levels[step.node] ?? 0);
   let at = render();
-  if (step.kind === 'wire' && (!hintPort(step.from) || (phase === 2 && !hintPort(step.to)))) {
+  const revealSocket = step.to && (step.kind === 'socket' || (step.kind === 'wire' && phase === 2)) && !hintPort(step.to);
+  if (revealSocket || (step.kind === 'wire' && !hintPort(step.from))) {
     view.expanded = true;
-    if (phase === 2) view.open.add(step.to.node);
+    if (revealSocket || (step.kind === 'wire' && phase === 2)) view.open.add(step.to.node);
     at = render();
   }
   if (step.kind === 'block' && phase === 2) {

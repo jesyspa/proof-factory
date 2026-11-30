@@ -6,6 +6,7 @@ import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
+import { blockBlueprintReference } from './job-hint.mjs';
 import { VERSION, placePaletteNode, repair, rootOf } from './model.mjs';
 
 const piArity = (type) => {
@@ -94,6 +95,12 @@ export class Chapter {
       }
     }
     return floor;
+  }
+
+  hintFloor(i) {
+    const floor = this.floor(i, { solution: true, locked: true });
+    const { blueprint, lambda } = this.chapter.levels[i].allows;
+    return blueprint && !lambda ? blockBlueprintReference(floor) : floor;
   }
 
   // The workspace for level i: hidden earlier levels, then the level's floor
