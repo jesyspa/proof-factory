@@ -16,13 +16,13 @@
     {
       "id": "build",
       "title": "Build",
-      "intro": "The Build block runs the machine on the input marked `p → q`. Use it to deliver a proof of `q`.",
+      "intro": "The Build block is function application: it runs the machine on the input marked `p → q` on a proof of `p`. Use it to deliver a proof of `q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "built", "x": 470, "y": 300 }],
       "solution": "h hp",
-      "outro": "Lean writes `h hp` to run `h` on `hp`."
+      "outro": "Lean writes `h hp` to apply `h` to `hp`. A proof of `p → q` is a function that turns proofs of `p` into proofs of `q`."
     },
     {
       "id": "chain",
@@ -44,7 +44,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "startingBlocks": [{ "kind": "lambda", "x": 360, "y": 220 }],
       "solution": "fun x => x",
-      "outro": "Lean writes `fun x => x` for a machine with input `x` and result `x`."
+      "outro": "Blueprint turns the zone into a function on a wire: Lean writes it as `fun x => x`. A proof of `p → p` is exactly such a function."
     },
     {
       "id": "keep",
@@ -65,19 +65,19 @@
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hp => hqr (hpq hp)",
-      "outro": "Lean writes the whole chain inside the function: `fun hp => hqr (hpq hp)`."
+      "outro": "Lean writes the whole chain inside the function: `fun hp => hqr (hpq hp)`. Proving an implication means building a function."
     },
     {
       "id": "same",
       "title": "Same number",
-      "intro": "The `Eq.refl` block takes a number and proves it equals itself. Deliver a proof of `a = a`.\n\nProofs travel on the {canvasLevel:0}, and the numbers they talk about travel one floor up, on {canvasLevel:1}: press ▲ to go up and wire `a` into `Eq.refl` there, then ▼ to come back.",
+      "intro": "The `Eq.refl` block takes a number and proves it equals itself, like Lean’s `rfl`. Deliver a proof of `a = a`.\n\nProofs travel on the {canvasLevel:0}, and the numbers they talk about travel one floor up, on {canvasLevel:1}: press ▲ to go up and wire `a` into `Eq.refl` there, then ▼ to come back.",
       "kind": "theorem",
       "statement": "(a : Nat) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Eq.refl 1"],
       "startingBlocks": [{ "kind": "const", "name": "Eq.refl", "x": 470, "y": 300 }],
       "solution": "Eq.refl a",
-      "outro": "In Lean, `Eq.refl a` proves `a = a`."
+      "outro": "In Lean, `Eq.refl a` proves `a = a`. `rfl` is the same proof with `a` left for Lean to work out from the goal."
     },
     {
       "id": "flip",

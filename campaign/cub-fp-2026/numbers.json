@@ -29,18 +29,18 @@
       "id": "plusTwo_two",
       "title": "Check the finished machines",
       "star": true,
-      "intro": "Run `two` and `plusTwo` together. Deliver a proof that their result is four. As with `a = a`, the numbers this proof talks about go on {canvasLevel:1}.",
+      "intro": "`Eq.refl` proves any equation that holds by computation, as `rfl` does, but it takes the number explicitly. Run `two` through `plusTwo` and deliver a proof that the result is four. As with `a = a`, the numbers this proof talks about go on {canvasLevel:1}.",
       "kind": "theorem",
       "statement": ": plusTwo two = 4",
       "allows": { "constants": ["two", "plusTwo", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Eq.refl 1"],
       "solution": "Eq.refl (plusTwo two)",
-      "outro": "`Eq.refl (plusTwo two)` works because running `plusTwo two` gives `4`."
+      "outro": "`Eq.refl (plusTwo two)` proves `plusTwo two = plusTwo two`, and Lean accepts it as `plusTwo two = 4` because running `plusTwo two` gives `4`. With `rfl`, Lean works out the number from the goal, so you would not write it."
     },
     {
       "id": "pred",
       "title": "Take one step back",
-      "intro": "Feed `n` into Match to open a branch for zero and another for `Nat.succ`. Deliver one less than `n`, leaving zero at zero.",
+      "intro": "Match is pattern matching, Lean’s `match … with`. Feed `n` into Match to open a branch for zero and another for `Nat.succ`. Deliver one less than `n`, leaving zero at zero.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -51,14 +51,14 @@
     {
       "id": "add",
       "title": "Call the same machine",
-      "intro": "Self runs the machine you are building with a smaller input. Match on `n` and deliver the sum of `m` and `n`.",
+      "intro": "Self is the recursive call: it runs the machine you are building on a smaller input. Match on `n` and deliver the sum of `m` and `n`.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "self", "x": 300, "y": 150 }],
       "noInfer": ["Self 0", "Self 1"],
       "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
-      "outro": "Lean writes Self as `add m k`: keep `m`, and use the smaller `k` in place of `n`.\n\n```lean\nmatch n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)\n```"
+      "outro": "Match with Self is a recursive function. Lean writes Self as `add m k`: keep `m`, and use the smaller `k` in place of `n`.\n\n```lean\nmatch n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)\n```"
     },
     {
       "id": "double",
@@ -70,7 +70,7 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ", "plusTwo"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => plusTwo (double k)",
-      "outro": "The Lean call `double k` handles the smaller input; `plusTwo` adds two to its result.\n\n```lean\nmatch n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => plusTwo (double k)\n```"
+      "outro": "The recursive call `double k` handles the smaller input; `plusTwo` adds two to its result.\n\n```lean\nmatch n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => plusTwo (double k)\n```"
     },
     {
       "id": "add_succ",
@@ -80,7 +80,7 @@
       "statement": "(m n : Nat) : add m (Nat.succ n) = Nat.succ (add m n)",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
-      "outro": "In Lean, `Eq.refl _` lets the goal supply the value: either side computes to `Nat.succ (add m n)`."
+      "outro": "In Lean, `Eq.refl _` lets the goal supply the value, as `rfl` does: either side computes to `Nat.succ (add m n)`."
     },
     {
       "id": "succ_congr",
@@ -92,19 +92,19 @@
       "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }, { "kind": "const", "name": "congrArg", "x": 470, "y": 320 }],
       "noInfer": ["congrArg 4"],
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Blueprint caps only open sockets, so the open input of `Nat.succ` becomes `x` in Lean. The proof is `congrArg (fun x => Nat.succ x) h`."
+      "outro": "Blueprint makes a `fun` and caps only open sockets, so the open input of `Nat.succ` becomes `x` in Lean. The proof is `congrArg (fun x => Nat.succ x) h`."
     },
     {
       "id": "zero_add",
       "title": "Adding to zero",
       "star": true,
-      "intro": "Deliver a proof that adding `n` to zero gives back `n`. Match on `n` and use Self for the smaller proof.",
+      "intro": "Deliver a proof that adding `n` to zero gives back `n`. This is a proof by induction: Match on `n` for the cases, and Self gives the induction hypothesis for the smaller number.",
       "kind": "theorem",
       "statement": "(n : Nat) : add 0 n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)",
-      "outro": "Calling Self for a smaller proof is induction; in Lean, `zero_add k` supplies that proof.\n\n```lean\nmatch n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)\n```"
+      "outro": "In a theorem, Match with Self is a proof by induction, and Self is the induction hypothesis: in Lean, `zero_add k` supplies it.\n\n```lean\nmatch n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)\n```"
     }
   ]
 }
