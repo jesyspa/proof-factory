@@ -50,7 +50,7 @@ function port(it, dataKey) {
 }
 
 const drawers = {
-  zone(it) {
+  zone(it, drawStage = stageLink) {
     const { rect: r, role, outer, header, bottom } = it;
     const sel = it.selected ? 'selected' : '';
     const hit = it.echo ? {} : { 'data-select': it.id, 'data-move': it.movable ? it.id : undefined };
@@ -70,9 +70,10 @@ const drawers = {
     for (const st of stagesOf(it)) {
       const b = { x: st.x0, y: r.y, w: st.x1 - st.x0, h: header };
       if (st.up > 0) {
-        let g = rect(b, { class: 'stage above' }) + `<path class="stagemark" d="${chevrons(st.markX, r.y + header - 8, st.up)}"/>`;
+        const g = rect(b, { class: 'stage above' }) + (drawStage === stageLink
+          ? `<path class="stagemark" d="${chevrons(st.markX, r.y + header - 8, st.up)}"/>` : '');
         // A lip with a shadow below makes the stage a step down to this level.
-        s += stageLink(st, b, g) + `<path class="stagelip" d="M${st.x0} ${r.y + header} H${st.x1}"/>`;
+        s += drawStage(st, b, g) + `<path class="stagelip" d="M${st.x0} ${r.y + header} H${st.x1}"/>`;
       } else if (st.up < 0) s += rect(b, { class: 'stage below' });
       if (!st.first) s += `<path class="stagecut" d="M${st.x0} ${r.y + 3} V${r.y + header}"/>`;
     }
@@ -141,11 +142,11 @@ const drawers = {
   },
   // A port whose connection continues on a hidden level above: a stub up
   // from it, capped with a chevron per level.
-  link({ x, y, n, kind, target, title: description }) {
+  link({ x, y, n, kind, target, title: description }, drawStage = stageLink) {
     const mark = `<path class="link" d="M${x} ${y} V${y - 12} ${chevrons(x, y - 15, n)}"/>`;
     const h = 21 + (n - 1) * 5;
     return `<g class="${kind}">${target === undefined ? mark + title(description ?? 'Continues on a level above')
-      : stageLink({ level: target }, { x: x - 7, y: y - h, w: 14, h }, mark, description)}</g>`;
+      : drawStage({ level: target }, { x: x - 7, y: y - h, w: 14, h }, mark, description)}</g>`;
   },
   wireFault: wireFault(curve),
   wire(it) {

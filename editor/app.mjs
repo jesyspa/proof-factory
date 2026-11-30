@@ -86,7 +86,7 @@ const past = [], future = [];
 let committed;
 let listedProblems = [];
 // The campaign once loaded: { title, chapters: [Chapter] }. In level mode,
-// level = { c, i, solved, won }; won remembers whether this visit earned the outro.
+// level = { c, i, upperFloors, solved, won }; won remembers whether this visit earned the outro.
 let campaign = null;
 let level = null;
 let jobHint = null;
@@ -111,7 +111,8 @@ const saveProgress = () => localStorage.setItem(PROGRESS_KEY, JSON.stringify(pro
 
 const floor = () => workspace.floors[current];
 const floorAnalysis = () => analysis?.floors[current];
-const topFloor = () => floorAnalysis()?.maxLevel ?? 1;
+const hasFloorControls = () => !level || level.upperFloors;
+const topFloor = () => hasFloorControls() ? (floorAnalysis()?.maxLevel ?? 1) : 0;
 const nodeById = (id) => floor()?.nodes.find((n) => n.id === id);
 
 // Commit completed edits, including automatic Match arms. Workspace snapshots
@@ -246,7 +247,7 @@ function nextLevel(c, i) {
 
 function startLevel(c, i, { restart = false } = {}) {
   playtest?.leave();
-  level = { c, i, won: false };
+  level = { c, i, upperFloors: chapterOf(c).needsUpperFloors(i), won: false };
   const key = levelKey(c, i);
   if (restart) delete progress.floors[key];
   workspace = chapterOf(c).workspace(i, { saved: progress.floors[key] && structuredClone(progress.floors[key]) });
@@ -514,7 +515,8 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     const { x, y, w, h } = scene.frame;
     svg.setAttribute('width', Math.floor(w * view.scale));
     svg.setAttribute('height', Math.floor(h * view.scale));
-    svg.innerHTML = `<g id="root" transform="scale(${view.scale}) translate(${-x} ${-y})">${svgKit.drawScene(scene, theme)}<g id="overlay"></g></g>`;
+    const drawing = svgKit.drawScene(scene, theme, { stageLinks: hasFloorControls() });
+    svg.innerHTML = `<g id="root" transform="scale(${view.scale}) translate(${-x} ${-y})">${drawing}<g id="overlay"></g></g>`;
   }
   if (drag?.type === 'wire' && drag.moved) showWireTargets(drag.port);
   const hintAt = jobHint && drawJobHint();
@@ -598,6 +600,7 @@ function renderChrome() {
     $('level-intro').innerHTML = campaignHTML(levelData().intro);
     $('level-statement').innerHTML = leanHTML(`${levelData().kind} ${levelData().id} ${levelData().statement}`);
   }
+  $('floor-controls').hidden = !hasFloorControls();
   const floorName = canvasFloorName(view.focus);
   $('level-name').textContent = floorName[0].toUpperCase() + floorName.slice(1);
   $('level-down').disabled = view.focus === 0;
@@ -862,7 +865,7 @@ $('job-hint').onclick = () => {
   let at = render();
   const revealSocket = step.to && (step.kind === 'socket' || (step.kind === 'wire' && phase === 2)) && !hintPort(step.to);
   if (revealSocket || (step.kind === 'wire' && !hintPort(step.from))) {
-    view.expanded = true;
+    view.expanded = hasFloorControls();
     if (revealSocket || (step.kind === 'wire' && phase === 2)) view.open.add(step.to.node);
     at = render();
   }
@@ -1191,7 +1194,7 @@ $('problems').addEventListener('click', (e) => {
   const wire = b.dataset.wireError;
   setFloorFocus(Number(b.dataset.level));
   const socketLevel = floorAnalysis().sockets[node]?.[socket]?.level;
-  if (wire && socketLevel !== undefined && (socketLevel > view.focus || socketLevel < view.focus - 1)) view.expanded = true;
+  if (wire && socketLevel !== undefined && (socketLevel > view.focus || socketLevel < view.focus - 1)) view.expanded = hasFloorControls();
   selection = socket.startsWith('dock:') && nodeById(node)?.kind === 'floor' ? { node, outlet: socket } : { node, socket, wire };
   render();
   centerBoard(scene?.ports.get(b.dataset.goto));
@@ -1294,6 +1297,7 @@ $('level-free').onclick = leaveCampaign;
 $('level-up').onclick = () => { setFloorFocus(view.focus + 1); render(); };
 $('level-down').onclick = () => { setFloorFocus(view.focus - 1); render(); };
 $('expand').onclick = () => {
+  if (!hasFloorControls()) return;
   playtest?.count('allLevelsToggles');
   view.expanded = !view.expanded;
   render();
