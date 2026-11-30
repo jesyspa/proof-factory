@@ -12,6 +12,8 @@ import { join } from 'node:path';
 import { Chapter } from '../level.mjs';
 import { openEditor } from './browser.mjs';
 
+const implication = JSON.parse(readFileSync(new URL('../../campaign/implication.json', import.meta.url), 'utf8'));
+const implicationIndex = (id) => implication.levels.findIndex((level) => level.id === id);
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 
@@ -107,7 +109,7 @@ await page.keyboard.press('Escape');
 await page.mouse.click(...await center(`[data-in="${goal}"]`));
 if (await page.locator('#dialog').isVisible()) throw new Error('Escape did not cancel the wire');
 await page.mouse.click(...await center(`[data-out="${hp}"]`));
-await expectSolved('Delivery', 'deliver');
+await expectSolved('Delivery', 'first_delivery');
 if ((await floor()).wires.filter((w) => w.locked).length !== (await floor()).wires.length - 1) throw new Error('The statement changed');
 
 // Staying on a solved floor still leaves campaign navigation in the toolbar.
@@ -116,6 +118,21 @@ await page.click('#level-list');
 await page.locator('#menu').waitFor({ state: 'visible' });
 await page.click('#menu-close');
 await page.click('#level-next');
+
+await expectDialog('Pick the proof');
+await page.click('#dialog-buttons button:has-text("Start")');
+await wire(await dock('hq'), await result());
+assert.ok(await page.locator('#dialog').isHidden(), 'A proof of q must not fill an order for p');
+await wire(await dock('hp'), await result());
+await expectSolved('Pick the proof', 'deliver');
+await page.click('#dialog-buttons button:has-text("Next job")');
+
+await expectDialog('Ship a machine');
+await page.click('#dialog-buttons button:has-text("Start")');
+await expectPalette([]);
+await wire(await dock('h'), await result());
+await expectSolved('Ship a machine', 'deliver_machine');
+await page.click('#dialog-buttons button:has-text("Next job")');
 
 // A pre-placed block is editable. Reload keeps the edit; Restart restores the block.
 async function restartStarter(kind, title, shot) {
@@ -214,7 +231,7 @@ const lean = await page.textContent('#lean');
 if (!/theorem modus_ponens/.test(lean)) throw new Error(`Reload lost the level's floor:\n${lean}`);
 await page.click('#level-list');
 const solved = await page.locator('#chapters button.solved').count();
-if (solved !== 2) throw new Error(`${solved} levels marked solved, expected 2`);
+if (solved !== 4) throw new Error(`${solved} levels marked solved, expected 4`);
 
 async function expectToolbarFits(key) {
   const { heightDelta, overflow } = await page.locator('.tools').evaluate((bar) => {
@@ -330,7 +347,7 @@ async function resizeMachine(id, dx, dy) {
   await board.evaluate((el, pos) => el.scrollTo(...pos), scroll);
 }
 // Chain: one Build feeds another.
-await startFromMenu(0, 2, 'Chain');
+await startFromMenu(0, implicationIndex('chain'), 'Chain');
 const step1 = await build('hpq', 250, 330);
 await wire(await dock('hp'), `${step1}|arg:0`);
 assert.ok(!await isOpen(step1), 'The Build stayed open after its sockets were filled');
@@ -361,8 +378,8 @@ await expectSolved('Two inputs', 'two-inputs');
 await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Blueprint: a λ zone with one open input, delivered as the output p → p.
-await startFromMenu(0, 3, 'Blueprint');
-await expectPalette(['built', 'lambda']);
+await startFromMenu(0, implicationIndex('identity'), 'Blueprint');
+await expectPalette(['lambda']);
 if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
 const id = await restartStarter('lambda', 'Blueprint', 'identity');
 if ((await node(id)).blueprint) throw new Error('A λ zone was placed already blueprinted');
@@ -393,7 +410,7 @@ await expectSolved('Blueprint', 'identity');
 await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Composition: Builds of outside functions inside a blueprinted zone.
-await startFromMenu(0, 6, 'Composition');
+await startFromMenu(0, implicationIndex('compose'), 'Composition');
 const comp = await place('lambda', 120, 300);
 const cx = await firstInput(comp);
 await machineButton(comp, 'blueprint').click();
@@ -408,7 +425,7 @@ await expectSolved('Composition', 'compose');
 await page.click('#dialog-buttons button:has-text("Jobs")');
 
 // Machine as input: a blueprinted zone feeds a Build's socket.
-await startFromMenu(0, 7, 'Machine as input');
+await startFromMenu(0, implicationIndex('feed'), 'Machine as input');
 const hb = await build('h', 520, 480);
 const fz = await place('lambda', 200, 300);
 await machineButton(fz, 'blueprint').click();
@@ -800,28 +817,30 @@ await page.locator('#menu').waitFor({ state: 'visible' });
 assert.equal(await page.textContent('#menu-title'), 'From wires to lists');
 assert.equal(await page.locator('#chapters h3').count(), 3);
 assert.equal(await page.locator('#chapters button.solved').count(), 0);
-assert.match(await page.textContent('[data-level="0/0"]'), /Pass it through ★$/);
-assert.doesNotMatch(await page.textContent('[data-level="1/0"]'), /★/);
+assert.match(await page.textContent('[data-level="0/2"]'), /Chain ★$/);
+assert.doesNotMatch(await page.textContent('[data-level="0/0"]'), /★/);
+await startFromMenu(0, 2, 'Chain');
+assert.match(await page.textContent('#level-title'), /Chain ★$/);
+assert.match(await page.textContent('#level-heading'), /Chain ★$/);
+await page.click('#level-list');
 await page.click('#menu-start');
-await expectDialog('Pass it through');
+await expectDialog('Delivery');
 await page.click('#dialog-buttons button:has-text("Start")');
-assert.match(await page.textContent('#level-title'), /Pass it through ★$/);
-assert.match(await page.textContent('#level-heading'), /Pass it through ★$/);
 if (out) await page.screenshot({ path: join(out, 'workshop-job.png') });
 await wire(await dock('hp'), await result());
-await expectSolved('Pass it through', 'workshop-solved');
+await expectSolved('Delivery', 'workshop-solved');
 await page.reload();
-await expectDialog('Pass it through');
+await expectDialog('Delivery');
 await page.click('#dialog-buttons button:has-text("Start")');
 await page.click('#level-list');
-assert.deepEqual(await page.locator('#chapters button.solved').allTextContents(), ['✓ Job 1: Pass it through ★']);
+assert.deepEqual(await page.locator('#chapters button.solved').allTextContents(), ['✓ Job 1: Delivery']);
 assert.equal(await mainProgress(), savedMain);
 await page.goto(mainUrl);
 await page.click('#campaign');
 await page.locator('#menu').waitFor({ state: 'visible' });
 assert.equal(await page.textContent('#menu-title'), 'First Shifts');
-assert.doesNotMatch(await page.textContent('#chapters'), /Pass it through|★/);
+assert.doesNotMatch(await page.textContent('#chapters'), /Chain equations/);
 await close();
 
 if (errors.length) throw new Error(`Page errors: ${errors.join('; ')}`);
-console.log(`Solved sixteen levels, Full cycle and Map over a tree from level 0; checked ${levels.length} layouts, toolbar fit, raised inputs, Match arm placement at 1440×900, and the link-only workshop.`);
+console.log(`Solved campaign jobs, including Full cycle and Map over a tree from level 0; checked ${levels.length} layouts, toolbar fit, raised inputs, Match arm placement at 1440×900, and the link-only workshop.`);

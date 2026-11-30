@@ -166,7 +166,7 @@
     {
       "id": "excluded_middle",
       "title": "Excluded middle",
-      "intro": "`Classical.em` takes a proposition and says that it holds or it does not. This is the law of excluded middle, which Lean accepts as an axiom.\n\n```lean\nClassical.em p : p ∨ ¬p\n```\n\nWire `p` from the raised step into the `Prop` socket, then prove `q` in both cases.",
+      "intro": "`Classical.em` takes a proposition and says that it holds or it does not. This is the law of excluded middle, which Lean accepts as an axiom.\n\n```lean\nClassical.em p : p ∨ ¬p\n```\n\nPress ▲ to reach {canvasLevel:1}, where `p` goes into the `Prop` socket; then prove `q` in both cases.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
