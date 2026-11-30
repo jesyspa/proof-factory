@@ -12,7 +12,7 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons x rest => Nat.succ (length α rest)",
-      "outro": "The empty arm delivers `Nat.zero`. The other arm counts one more than Self: `Nat.succ (length α rest)`."
+      "outro": "The empty arm delivers `Nat.zero`. The other arm counts one more than the recursive call: `Nat.succ (length α rest)`. Lists support recursive functions just as numbers do."
     },
     {
       "id": "append",
@@ -29,7 +29,7 @@
       "id": "append_nil",
       "title": "Nothing at the end",
       "star": true,
-      "intro": "Prove that appending an empty list leaves `xs` unchanged by matching on `xs`. In the empty arm, both sides compute to the same list; in the nonempty arm, Self proves the equation for the rest. Lift that proof with `congrArg` and a `List.cons` blueprint that keeps the first item fixed.",
+      "intro": "Prove that appending an empty list leaves `xs` unchanged, by induction on `xs`. In the empty arm, both sides compute to the same list; in the nonempty arm, Self gives the induction hypothesis for the rest. Lift that proof with `congrArg` and a `List.cons` blueprint that keeps the first item fixed.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.cons", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -40,13 +40,13 @@
     {
       "id": "map",
       "title": "Transform each item",
-      "intro": "Use Build to run the function arriving on input `f` on each item. Deliver the transformed list in the same order.",
+      "intro": "Use Build to apply the function arriving on input `f` to each item. Deliver the transformed list in the same order.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "built", "x": 340, "y": 200 }, { "kind": "const", "name": "List.nil", "x": 550, "y": 200 }],
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.cons (f x) (map α β f rest)",
-      "outro": "Build on the item `x` reads `f x` in Lean, and `List.cons (f x) (map α β f rest)` puts it in front of the transformed rest. The empty arm delivers `List.nil`."
+      "outro": "Build on the item `x` is the application `f x` in Lean, and `List.cons (f x) (map α β f rest)` puts it in front of the transformed rest. The empty arm delivers `List.nil`."
     },
     {
       "id": "length_map",
@@ -57,7 +57,7 @@
       "allows": { "constants": ["Nat.succ", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "noInfer": ["congrArg 4"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons x rest => congrArg (fun n => Nat.succ n) (length_map α β f rest)",
-      "outro": "Each side counts one more item in the nonempty arm. The same `fun n => Nat.succ n` blueprint adds one to both sides of Self's equation."
+      "outro": "Each side counts one more item in the nonempty arm. The same `fun n => Nat.succ n` blueprint adds one to both sides of the induction hypothesis."
     },
     {
       "id": "append_assoc",
@@ -114,12 +114,12 @@
       "allows": { "constants": ["List.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "self", "x": 340, "y": 225 }],
       "solution": "match xs with\n  | List.nil => acc\n  | List.cons x rest => revAcc α rest (List.cons x acc)",
-      "outro": "Self takes the updated list in `revAcc α rest (List.cons x acc)`. The empty arm delivers `acc` without calling Self."
+      "outro": "The recursive call takes the updated list in `revAcc α rest (List.cons x acc)`. The empty arm delivers `acc` without calling Self."
     },
     {
       "id": "revAcc_spec",
       "title": "Check the collected list",
-      "intro": "Prove that the collecting wire delivers `xs` reversed in front of `acc`. Self can check the shorter list with an updated `acc`, just as in `revAcc`.",
+      "intro": "Prove that the collecting wire delivers `xs` reversed in front of `acc`. Self gives the induction hypothesis for the shorter list with an updated `acc`, just as in `revAcc`.",
       "kind": "theorem",
       "statement": "(α : Type) (xs acc : List α) : revAcc α xs acc = append α (reverse α xs) acc",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "Eq.symm", "Eq.trans", "reverse", "append_assoc"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
