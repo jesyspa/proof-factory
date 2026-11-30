@@ -38,7 +38,7 @@
     {
       "id": "identity",
       "title": "Blueprint",
-      "intro": "The Blueprint button turns the λ zone into a machine you can ship on a wire. Deliver a machine that passes a proof of `p` straight through.",
+      "intro": "A λ zone is a little workbench with its own input and result, like a Lean `fun`. Blueprint the zone and wire the blueprint to the floor output. Then, inside the zone, send its `p` input straight through to its result.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
