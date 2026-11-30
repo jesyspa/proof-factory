@@ -96,6 +96,13 @@ async function expectPalette(keys) {
   if (shown.join() !== keys.join()) throw new Error(`Palette ${shown.join()}, expected ${keys.join()}`);
 }
 
+const focus = () => state(() => window.provingWithPipes.view.focus);
+async function expectGroundOnly() {
+  assert.ok(await page.locator('#floor-controls').isHidden());
+  assert.equal(await page.locator('#canvas .stagelink').count(), 0);
+  assert.equal(await focus(), 0);
+}
+
 // A fresh browser has no workspace, so the campaign menu opens.
 await page.locator('#menu').waitFor({ state: 'visible' });
 
@@ -105,6 +112,7 @@ await page.click('#menu-start');
 await expectDialog('Delivery');
 await page.click('#dialog-buttons button:has-text("Start")');
 await expectPalette([]);
+await expectGroundOnly();
 if (await page.locator('#new-floor').isVisible()) throw new Error('Level mode shows floor editing');
 if (await page.locator('#level-next').isVisible()) throw new Error('An unsolved level offers Next job');
 assert.equal(await dockText('hp'), 'p');
@@ -130,6 +138,7 @@ await page.click('#level-next');
 
 await expectDialog('Pick the proof');
 await page.click('#dialog-buttons button:has-text("Start")');
+await expectGroundOnly();
 assert.equal(await dockText('hq'), 'q');
 assert.equal(await raisedText('p'), 'p');
 assert.equal(await raisedText('q'), 'q');
@@ -142,6 +151,7 @@ await page.click('#dialog-buttons button:has-text("Next job")');
 await expectDialog('Ship a machine');
 await page.click('#dialog-buttons button:has-text("Start")');
 await expectPalette([]);
+await expectGroundOnly();
 await wire(await dock('h'), await result());
 await expectSolved('Ship a machine', 'deliver_machine');
 await page.click('#dialog-buttons button:has-text("Next job")');
@@ -193,6 +203,11 @@ async function build(name, x, y) {
 }
 const isOpen = (id) => state((i) => window.provingWithPipes.view.open.has(i), id);
 const placed = await restartStarter('built', 'Build', 'modus_ponens');
+await expectGroundOnly();
+await page.keyboard.press(']');
+await page.keyboard.press('[');
+await page.mouse.click(...await center('.lv0 .stage.above'));
+await expectGroundOnly();
 assert.equal(await dockText('h'), 'p → q');
 await wire(await dock('h'), `${placed}|fn`);
 assert.equal(await page.locator(`[data-goto="${placed}|arg:0"]`).textContent(), 'Build (ground floor): wire input 1 (p)');
@@ -294,6 +309,12 @@ for (const key of levels) {
 // Blueprint a machine: no λ zone is offered and congrArg's function is not
 // filled in, so the function comes from the Blueprint button on Nat.succ.
 await startFromMenu(3, 8, 'Blueprint a machine');
+assert.ok(await page.locator('#floor-controls').isVisible());
+assert.equal(await focus(), 0);
+await page.click('#level-up');
+assert.equal(await focus(), 1);
+await page.click('#level-down');
+assert.equal(await focus(), 0);
 if ((await page.locator('[data-palette^="lambda"]').count()) !== 0) throw new Error('Blueprint a machine offers a λ zone');
 const congr = await place('const:congrArg', 450, 470);
 await wire(`${congr}|out`, await result());
@@ -817,6 +838,10 @@ await page.click('#level-free');
 await page.click('#file-toggle');
 await page.click('#example');
 await page.locator('#board [data-select]').first().waitFor();
+assert.ok(await page.locator('#floor-controls').isVisible());
+await page.click('#level-up');
+assert.ok(await focus() > 0);
+await page.click('#level-down');
 await page.click('[data-palette="built"]');
 await page.locator('#hint').waitFor();
 await expectToolbarFits();

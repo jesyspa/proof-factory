@@ -274,9 +274,8 @@ try {
   await page.keyboard.press('Control+Shift+z');
   await page.locator('#fit-floor').click();
   await page.locator('#zoom-out').click();
-  await page.locator('#level-up').click();
-  await page.locator('#level-down').click();
-  await page.locator('#expand').click();
+  await page.keyboard.press(']');
+  await page.keyboard.press('[');
   const leftAttempt = posted('level-attempt');
   await page.locator('#level-free').click();
   const left = await report(await leftAttempt);
@@ -286,8 +285,8 @@ try {
   assert.ok(left.finalZoom > 0);
   assert.equal(left.counters.fitFloorPresses, 1);
   assert.ok(left.counters.zoomChanges >= 1);
-  assert.equal(left.counters.canvasLevelSwitches, 2);
-  assert.equal(left.counters.allLevelsToggles, 1);
+  assert.equal(left.counters.canvasLevelSwitches, 0);
+  assert.equal(left.counters.allLevelsToggles, 0);
   assert.equal(left.counters.openBlockToggles, 1);
   assert.equal(left.counters.deletes, 1);
   assert.equal(left.counters.undos, 1);
@@ -318,6 +317,14 @@ try {
   assert.match(await required.textContent(), /Exists\.intro.*this job requires a wire.*from a on floor 1/);
   assert.equal(await required.getByRole('button', { name: 'a', exact: true }).count(), 1);
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/required-wire.png` });
+  await page.locator('#level-up').click();
+  await page.locator('#level-down').click();
+  await page.locator('#expand').click();
+  const upperAttempt = posted('level-attempt');
+  await page.locator('#level-free').click();
+  const { counters } = await report(await upperAttempt);
+  assert.equal(counters.canvasLevelSwitches, 2);
+  assert.equal(counters.allLevelsToggles, 1);
 
   await page.goto(`${page.url()}?campaign=workshop`);
   await page.click('#menu-start');

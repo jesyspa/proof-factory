@@ -108,7 +108,8 @@ export const wireFault = (path) => (it) => `<path class="wire-fault${it.selected
 const outputHint = ({ x, y, w }, h) => rect({ x: x - w / 2 - 3, y: y - h / 2 - 3, w: w + 6, h: h + 6 },
   { class: 'output-hint', rx: 5, 'aria-hidden': 'true' });
 
-export function drawScene(scene, theme) {
+export function drawScene(scene, theme, { stageLinks = true } = {}) {
+  const drawStage = stageLinks ? stageLink : (_stage, _bounds, inner) => inner;
   // Within a layer the focused level comes last, so where a faint port lies
   // under a focused one, the focused one takes the click.
   const vivid = (it) => (it.vis === 'vivid' ? 1 : 0);
@@ -124,7 +125,7 @@ export function drawScene(scene, theme) {
     const full = it.vis === 'vivid' && !it.statement ? it.fullLabel : undefined;
     const focus = full ? { tabindex: 0, role: 'img', 'aria-label': full, 'data-formula': full } : {};
     const hint = it.outputHint ? outputHint(it, theme.metrics.port.h) : '';
-    s += `<g${attr({ class: c, ...focus })}>${full ? title(full) : ''}${hint}${(theme.drawers[it.type] ?? shared[it.type])(it)}</g>`;
+    s += `<g${attr({ class: c, ...focus })}>${full ? title(full) : ''}${hint}${(theme.drawers[it.type] ?? shared[it.type])(it, drawStage)}</g>`;
   }
   return s;
 }
@@ -138,9 +139,9 @@ const shared = {
       : `<span class="arity">${esc(c.text)}</span>`).join('');
     return `<foreignObject${attr({ x, y, width: w, height: h })}><div xmlns="http://www.w3.org/1999/xhtml" class="machine-controls${small ? ' small' : ''}">${body}</div></foreignObject>`;
   },
-  armStage(it) {
+  armStage(it, drawStage) {
     const r = it.rect, y = r.y + r.h / 2;
-    return stageLink({ level: it.target }, r,
+    return drawStage({ level: it.target }, r,
       rect(r, { class: 'arm-stage', rx: 3 }) +
       `<path class="arm-stage-mark" d="${chevrons(r.x + 12, y + 3, it.rise)}"/>` +
       text(r.x + 22, y + 4, it.label, { class: 'arm-stage-name' }), `Show ${it.fullLabel ?? it.label} on floor ${it.target}`);

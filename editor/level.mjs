@@ -124,9 +124,9 @@ export class Chapter {
 
   // The workspace for level i: hidden earlier levels, then the level's floor
   // (the player's saved one, the starting floor, or the reference solution).
-  workspace(i, { saved, solution = false } = {}) {
+  workspace(i, { saved, solution = false, locked = !solution } = {}) {
     const earlier = this.dependencies(i).map((j) => ({ ...this.floor(j, { solution: true }), hidden: true }));
-    const own = saved ? (repair(saved), saved) : this.floor(i, { solution });
+    const own = saved ? (repair(saved), saved) : this.floor(i, { solution, locked });
     if (Object.keys(this.zones[i]).length) own.zones = this.zones[i];
     else delete own.zones;
     const { noInfer } = this.chapter.levels[i];
@@ -134,6 +134,15 @@ export class Chapter {
     else delete own.noInfer;
     const { types } = this.chapter;
     return { version: VERSION, ...(types ? { types } : {}), floors: [...earlier, own] };
+  }
+
+  needsUpperFloors(i) {
+    // The statement is built upstairs even when all of the player's work is on the ground floor.
+    const workspace = this.workspace(i, { solution: true, locked: true });
+    const floor = workspace.floors.at(-1);
+    const a = analyzeWorkspace(workspace).floors.at(-1);
+    return floor.nodes.some((n) => !n.locked && a.levels[n.id] > 0) ||
+      floor.wires.some((w) => !w.locked && a.wireLevels[w.id] > 0);
   }
 
   // The level's type, as the checker sees the reference solution.
