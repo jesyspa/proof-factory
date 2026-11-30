@@ -170,10 +170,12 @@ test("Final inspection's swap input fits inside its λ zone", () => {
   const workspace = propositional.workspace(propositional.index.get('and_comm_iff'), { solution: true });
   const floor = workspace.floors.at(-1);
   const analysis = analyzeWorkspace(workspace).floors.at(-1);
+  const wrapper = floor.nodes.find((n) => n.kind === 'lambda' && n.docks.some((d) => d.name === 'swap'));
+  const key = `${wrapper.id}|${wrapper.docks.find((d) => d.name === 'swap').id}`;
   for (const theme of themes) {
     const scene = buildScene(floor, analysis, { open: new Set(), scale: 1, focus: 0 }, null, theme.metrics);
-    const dock = scene.items.find((it) => it.type === 'dock' && it.name === 'swap');
-    const zone = scene.items.find((it) => it.type === 'zone' && it.id === dock.key.split('|')[0]);
+    const dock = scene.items.find((it) => it.type === 'dock' && it.key === key);
+    const zone = scene.items.find((it) => it.type === 'zone' && it.id === wrapper.id);
     assert.ok(dock.rect.x + dock.rect.w <= zone.rect.x + zone.rect.w, theme.id);
   }
 });

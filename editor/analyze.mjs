@@ -51,7 +51,7 @@ export function normalize(t, fuel = { n: 2000 }) {
 
 // `projection(name)` gives a structure projection's family and field index,
 // to show its applications in dot notation as Lean prints them.
-function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix }) {
+function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix, onVariable }) {
   const wrap = ([s, p], min) => (p < min ? `(${s})` : s);
   const bind = (scope, v, type) => new Map(scope).set(v, type);
   function pp(t, scope) {
@@ -61,7 +61,9 @@ function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix }) {
       return [`${symbol} ${v.hint}${annotation}, ${pp(body, bind(scope, v, domain))[0]}`, 0];
     };
     switch (t.tag) {
-      case 'var': return [holes.has(t) ? '?' : t.hint === 'unused' ? '_' : t.hint, atom];
+      case 'var':
+        if (!scope.has(t) && !holes.has(t) && t.hint !== 'unused') onVariable?.(t);
+        return [holes.has(t) ? '?' : t.hint === 'unused' ? '_' : t.hint, atom];
       case 'sort': return [['Prop', 'Type'][t.level] ?? `Type ${t.level - 1}`, t.level < 2 ? atom : call];
       case 'sortAny': return ['type', atom];
       case 'const': return [t.name === 'Nat.zero' ? '0' : t.name, atom];
@@ -186,8 +188,8 @@ function analyzeFloor(core, floor) {
   const projection = (name) => {
     try { return core.declaration(name).projection; } catch { return undefined; }
   };
-  const show = (t, explicit = false) => pretty(zonk(t), {
-    holes: U.holes, selfName: floor.name, sortOf, projection,
+  const show = (t, explicit = false, onVariable) => pretty(zonk(t), {
+    holes: U.holes, selfName: floor.name, sortOf, projection, onVariable,
     hiddenPrefix: (name) => explicit ? 0 : implicitInfo(core, name)?.skip ?? 0,
   });
   // Keep differences in implicit arguments visible when they explain a fault.
@@ -819,13 +821,16 @@ function analyzeFloor(core, floor) {
 
   // Keep all gaps for checker and export decisions, even those omitted from Problems.
   const gaps = [];
+  // Retain a binder's name if a floor formula refers to it.
+  const namedInFormulas = new Set();
+  const showFormula = (t) => show(t, false, (v) => namedInFormulas.add(v));
   for (const { nodeId, port, spec, record, hole: h, wire, value, capped, gap, scopeFault, crossings } of entries) {
     const node = nodes.get(nodeId);
     // A socket that takes anything still shows the type solving found for it.
     const type = spec.label ? zonk(spec.label) : gap && !hasHole(zonk(gap.type)) ? zonk(gap.type) : null;
     // An unrestricted socket takes its label from the wire once connected.
     const labelType = value && (!type || hasSortAny(type)) ? value.type : type;
-    record.label = labelType ? show(labelType) : '';
+    record.label = labelType ? showFormula(labelType) : '';
     // Raised-input hints still compare types with their implicit arguments.
     if (labelType) record.typeKey = show(labelType, true);
     // An arm's result type applies the motive to the constructor term, whose
@@ -857,7 +862,7 @@ function analyzeFloor(core, floor) {
         // The socket shows the value the checker filled in.
         record.forced = true;
         record.type = record.label;
-        record.label = show(h);
+        record.label = showFormula(h);
         result.automation[nodeId] = (result.automation[nodeId] ?? 0) + 1;
       }
     }
@@ -865,10 +870,13 @@ function analyzeFloor(core, floor) {
   }
   for (const { id, port, value } of outlets) {
     (result.outlets[id] ??= {})[port] = {
-      label: hasHole(value.type) && zonk(value.type).tag === 'var' ? '' : show(value.type),
+      label: hasHole(value.type) && zonk(value.type).tag === 'var' ? '' : showFormula(value.type),
       ...(port.startsWith('dock:') && { typeKey: show(value.type, true) }),
       kind: wireKind(value.type),
     };
+  }
+  for (const { id, port, value } of outlets) {
+    if (port.startsWith('dock:') && namedInFormulas.has(value.term)) result.outlets[id][port].namedInFormula = true;
   }
 
   for (const [node, type, ports] of signatures) socketDeps(node, type, ports);

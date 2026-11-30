@@ -17,7 +17,7 @@ import { blockLabel, numeral } from '../core/notation.mjs';
 import { shortLabel } from '../core/short-labels.mjs';
 import { wireFits } from './analyze.mjs';
 import { canvasFloorName } from './campaign-text.mjs';
-import { SIZES, abstracted, canRenameDock, canSetBuildArity, canStepNumber, depth, isZone, nodeMap, portOrder, typedDocks } from './model.mjs';
+import { SIZES, abstracted, canRenameDock, canSetBuildArity, canStepNumber, depth, isZone, nodeMap, portOrder, typedDocks, withinScope } from './model.mjs';
 import { routeNets } from './route.mjs';
 
 // The margin the board keeps around the floor's walls.
@@ -325,13 +325,27 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const shifts = new Map();
   const placed = new Map();
 
+  const inputDocks = floor.nodes.flatMap((n) => (n.docks ?? []).map((d) => ({
+    zone: n.id, d, out: A.outlets[n.id]?.[`dock:${d.id}`] ?? {},
+  })));
+  const dockNames = new Map();
+  // Compare inputs that can be used together. Sibling arms never share inputs.
+  for (const { zone, d, out } of inputDocks) {
+    const nameNeeded = out.namedInFormula || inputDocks.some((other) => other.d !== d &&
+      ((out.label || '?') === (other.out.label || '?') || (out.typeKey && out.typeKey === other.out.typeKey)) &&
+      (withinScope(nodes, zone, other.zone) || withinScope(nodes, other.zone, zone)));
+    if (nameNeeded) dockNames.set(d, d.name);
+  }
+  const withName = (name, type) => name ? `${name} : ${type}` : type;
   function dockLayout(n, level) {
     return (n.docks ?? []).map((d) => {
       const out = A.outlets[n.id]?.[`dock:${d.id}`] ?? {};
-      const nw = M.textW(`${d.name} :`, M.dock.size);
-      const tw = n.kind === 'arm' ? formulaW(out.label || '?') : portW(out.label || '?');
+      const name = dockNames.get(d);
+      const type = out.label || '?';
+      const nw = name ? M.textW(`${name} :`, M.dock.size) + 2 : 0;
+      const tw = n.kind === 'arm' ? formulaW(type) : portW(type);
       // A typed dock keeps room on its left for its type socket.
-      return { d, out, level: out.level ?? level, nw, tw, w: nw + tw + 24, side: typedDocks(n, d.id) ? M.port.h : 0 };
+      return { d, out, name, type, level: out.level ?? level, nw, tw, w: nw + tw + 24, side: typedDocks(n, d.id) ? M.port.h : 0 };
     });
   }
 
@@ -346,11 +360,14 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   function packDocks(docks) {
     const levels = [...new Set(docks.map((dock) => dock.level))].sort((a, b) => b - a);
     const rows = new Map(levels.map((l) => [l, docks.filter((dock) => dock.level === l)]));
-    // A raised stage holds a chevron per level and each of its level's
-    // inputs as an outlet labelled with its name.
+    // A raised stage holds a chevron and an outlet for each input on its level.
     const labels = new Map(levels.map((l) => {
-      const inputs = rows.get(l).map(({ d, out }) => ({ d, out, w: portW(d.name) }));
-      return [l, { inputs, namesW: 2 * pitch + inputs.reduce((w, i) => w + i.w + M.port.gap, -M.port.gap) }];
+      const inputs = rows.get(l).map(({ d, out, name, type }) => {
+        const full = name || type;
+        const w = formulaW(full);
+        return { d, out, full, description: withName(name, type), label: cut(full, w), w };
+      });
+      return [l, { inputs, stageW: 2 * pitch + inputs.reduce((w, i) => w + i.w + M.port.gap, -M.port.gap) }];
     }));
     const rowW = (row) => row.reduce((w, dock) => w + dock.w + dock.side, 0) + M.port.gap * (row.length - 1);
     const place = (row, x) => {
@@ -364,7 +381,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       let x = lead;
       return levels.filter((l) => l > level).map((l) => {
         const x0 = x;
-        x += labels.get(l).namesW + 2 * pitch;
+        x += labels.get(l).stageW + 2 * pitch;
         return { level: l, x0, x1: x };
       });
     };
@@ -792,8 +809,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     // its inputs are outlets on the stage's lip, so a wire can come down the
     // step from them to this level.
     const raisedInputs = (st) => {
-      const { inputs, namesW } = packed.labels.get(st.level);
-      let x = n.x + (st.x0 + st.x1 - namesW) / 2;
+      const { inputs, stageW } = packed.labels.get(st.level);
+      let x = n.x + (st.x0 + st.x1 - stageW) / 2;
       const markX = x + pitch;
       x += 2 * pitch;
       return { markX, inputs: inputs.map((i) => {
@@ -814,24 +831,24 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const title = { floor: floor.name, arm: n.ctor }[n.kind] ?? '';
     const gaps = [];
     const H = headerOf(n);
-    for (const { d, out, level: dl, nw, tw, w, x = d.x } of docks) {
+    for (const { d, out, name, type, level: dl, nw, tw, w, x = d.x } of docks) {
       const cx = lane(r.x + x);
       const cy = n.kind === 'arm' ? r.y + ARM_TITLE + M.dock.h / 2 + 2 : r.y + dockInset(n) + M.zone.header / 2 + 6;
-      const fullType = out.label || '?';
-      const typeLabel = cut(fullType, tw);
+      const typeLabel = cut(type, tw);
       const dr = { x: cx - w / 2, y: cy - M.dock.h / 2, w, h: M.dock.h };
       if (n.kind === 'arm' && level <= view.focus && dl > view.focus && visibility(dl) === 'hidden') {
-        emit(LAYER.port, view.focus, { type: 'armStage', rect: dr, target: dl, rise: dl - view.focus, name: d.name });
+        emit(LAYER.port, view.focus, { type: 'armStage', rect: dr, target: dl, rise: dl - view.focus,
+          label: name || typeLabel, fullLabel: !name && typeLabel !== type ? type : undefined });
       }
-      const slot = { x: dr.x + nw + 14, y: cy - M.port.h / 2, w: tw, h: M.port.h };
+      const slot = { x: dr.x + nw + 12, y: cy - M.port.h / 2, w: tw, h: M.port.h };
       const inferredType = n.kind === 'lambda' && typedDocks(n, d.id) && !wireInto.has(`${n.id}|type:${d.id}`);
       const dockTitle = [inferredType && (typeLabel === '?' ? 'Type not yet inferred' : `Inferred type: ${typeLabel}`),
         canRenameDock(n) && 'Rename input (double-click or F2 after selecting)'].filter(Boolean).join('\n');
       // Ghost outlets remain reachable without mixing their labels into the focused row.
       if (!(compact && visibility(dl) === 'ghost')) emit(LAYER.port, dl, {
-        type: 'dock', key: `${n.id}|${d.id}`, rect: dr, slot, name: d.name, typeLabel, kind: out.kind,
+        type: 'dock', key: `${n.id}|${d.id}`, rect: dr, slot, name, typeLabel, kind: out.kind,
         title: dockTitle,
-        fullLabel: typeLabel !== fullType ? `${d.name} : ${fullType}` : undefined,
+        fullLabel: typeLabel !== type ? withName(name, type) : undefined,
         selected: selection?.node === n.id && selection.dock === d.id,
       });
       outlet(n.id, `dock:${d.id}`, cx, r.y + H, out, dl, '');
@@ -843,7 +860,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         const rec = sockets[`type:${d.id}`];
         const tl = rec?.level ?? dl + 1;
         const sx = dr.x - M.port.h / 2;
-        socket(n.id, `type:${d.id}`, sx, cy, rec, dl, { label: '', w: 18, edge: 'left', title: n.kind === 'lambda' ? `Type of ${d.name}` : undefined });
+        socket(n.id, `type:${d.id}`, sx, cy, rec, dl, { label: '', w: 18, edge: 'left', title: n.kind === 'lambda' ? (name ? `Type of ${name}` : 'Input type') : undefined });
         const under = dr.y + dr.h - 3;
         emit(LAYER.route, tl, { type: 'internal', points: [{ x: dr.x, y: cy }, { x: dr.x + 4, y: cy }, { x: dr.x + 4, y: under }, { x: slot.x + slot.w / 2, y: under }, { x: slot.x + slot.w / 2, y: slot.y + slot.h }] });
         emit(LAYER.port, tl, { type: 'slot', x: slot.x + slot.w / 2, y: cy, w: slot.w, label: typeLabel, kind: 'type' });
@@ -855,22 +872,23 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         const width = portW(label);
         if (outer) gaps.push([cx - width / 2, cx + width / 2]);
         const rec = sockets[`gap:${d.id}`];
-        socket(n.id, `gap:${d.id}`, cx, gy, rec, level, { label, w: width, title: `Value for ${d.name}` });
+        socket(n.id, `gap:${d.id}`, cx, gy, rec, level, { label, w: width, title: name ? `Value for ${name}` : 'Input value' });
         emit(LAYER.route, rec?.level ?? level, { type: 'route', points: [{ x: cx, y: gy + 8 }, { x: cx, y: dr.y }] });
       }
     }
     if (shownRaised(view.focus)) {
       for (const st of packed.stagesAt(view.focus)) {
         if (st.level <= view.focus) continue;
-        for (const { d, out, x, w } of raisedInputs(st).inputs) {
+        for (const { d, out, x, w, label, full, description } of raisedInputs(st).inputs) {
           const key = `${n.id}|dock:${d.id}`;
           const y = r.y + headerOf(n);
           // The dock's own outlet is on a hidden level; wires leave from here.
           ports.set(key, { x, y: y + M.port.h / 2, level: st.level, stage: view.focus });
           if (selection?.node === n.id && selection.outlet === `dock:${d.id}`) emit(LAYER.mark, view.focus, { type: 'highlight', x, y, w, h: M.port.h });
           emit(LAYER.port, view.focus, {
-            type: 'outlet', key, x, y, w, label: d.name, kind: out.kind ?? 'belt', reach: true, above: st.level - view.focus,
-            title: `${d.name}${out.label ? ` : ${out.label}` : ''}, an input on ${canvasFloorName(st.level)}. Wire it from here`,
+            type: 'outlet', key, x, y, w, label, kind: out.kind ?? 'belt', reach: true, above: st.level - view.focus,
+            title: `${description}, an input on ${canvasFloorName(st.level)}`,
+            fullLabel: label !== full ? full : undefined,
           });
         }
       }

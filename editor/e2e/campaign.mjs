@@ -43,6 +43,11 @@ async function dock(name) {
   return `${root.id}|dock:${root.docks.find((d) => d.name === name).id}`;
 }
 const result = async () => `${(await floor()).nodes.find((n) => n.kind === 'floor').id}|result`;
+async function dockText(name) {
+  const key = (await dock(name)).replace('|dock:', '|');
+  return (await page.locator(`[data-dock="${key}"] ~ text`).allTextContents()).join(' ');
+}
+const raisedText = async (name) => page.locator(`.lv0 [data-out="${await dock(name)}"] + .porttext`).textContent();
 
 async function wire(from, to, clicks = false) {
   const a = await center(`[data-out="${from}"]`);
@@ -102,6 +107,10 @@ await page.click('#dialog-buttons button:has-text("Start")');
 await expectPalette([]);
 if (await page.locator('#new-floor').isVisible()) throw new Error('Level mode shows floor editing');
 if (await page.locator('#level-next').isVisible()) throw new Error('An unsolved level offers Next job');
+assert.equal(await dockText('hp'), 'p');
+assert.equal(await raisedText('p'), 'p');
+assert.match(await page.textContent('#lean'), /\(hp : p\)/);
+if (out) await page.screenshot({ path: join(out, 'deliver-start.png') });
 const hp = await dock('hp');
 const goal = await result();
 await page.mouse.click(...await center(`[data-out="${hp}"]`));
@@ -121,6 +130,9 @@ await page.click('#level-next');
 
 await expectDialog('Pick the proof');
 await page.click('#dialog-buttons button:has-text("Start")');
+assert.equal(await dockText('hq'), 'q');
+assert.equal(await raisedText('p'), 'p');
+assert.equal(await raisedText('q'), 'q');
 await wire(await dock('hq'), await result());
 assert.ok(await page.locator('#dialog').isHidden(), 'A proof of q must not fill an order for p');
 await wire(await dock('hp'), await result());
@@ -181,6 +193,7 @@ async function build(name, x, y) {
 }
 const isOpen = (id) => state((i) => window.proofFactory.view.open.has(i), id);
 const placed = await restartStarter('built', 'Build', 'modus_ponens');
+assert.equal(await dockText('h'), 'p → q');
 await wire(await dock('h'), `${placed}|fn`);
 assert.equal(await page.locator(`[data-goto="${placed}|arg:0"]`).textContent(), 'Build (ground floor): wire input 1 (p)');
 const buildInput = `[data-in="${placed}|arg:0"]`;
@@ -819,13 +832,12 @@ assert.equal(await page.locator('#chapters h3').count(), 3);
 assert.equal(await page.locator('#chapters button.solved').count(), 0);
 assert.match(await page.textContent('[data-level="0/2"]'), /Chain ★$/);
 assert.doesNotMatch(await page.textContent('[data-level="0/0"]'), /★/);
-await startFromMenu(0, 2, 'Chain');
-assert.match(await page.textContent('#level-title'), /Chain ★$/);
-assert.match(await page.textContent('#level-heading'), /Chain ★$/);
-await page.click('#level-list');
 await page.click('#menu-start');
 await expectDialog('Delivery');
 await page.click('#dialog-buttons button:has-text("Start")');
+assert.equal(await dockText('hp'), 'p');
+assert.equal(await raisedText('p'), 'p');
+assert.match(await page.textContent('#lean'), /\(hp : p\)/);
 if (out) await page.screenshot({ path: join(out, 'workshop-job.png') });
 await wire(await dock('hp'), await result());
 await expectSolved('Delivery', 'workshop-solved');
@@ -834,6 +846,20 @@ await expectDialog('Delivery');
 await page.click('#dialog-buttons button:has-text("Start")');
 await page.click('#level-list');
 assert.deepEqual(await page.locator('#chapters button.solved').allTextContents(), ['✓ Job 1: Delivery']);
+await startFromMenu(0, 1, 'Build');
+assert.equal(await dockText('h'), 'p → q');
+assert.equal(await raisedText('p'), 'p');
+assert.equal(await raisedText('q'), 'q');
+if (out) await page.screenshot({ path: join(out, 'workshop-build.png') });
+const workshopBuild = (await floor()).nodes.find((n) => n.kind === 'built').id;
+await wire(await dock('h'), `${workshopBuild}|fn`);
+await wire(await dock('hp'), `${workshopBuild}|arg:0`);
+await wire(`${workshopBuild}|out`, await result());
+await expectSolved('Build', 'workshop-build-solved');
+await page.click('#dialog-buttons button:has-text("Jobs")');
+await startFromMenu(0, 2, 'Chain');
+assert.match(await page.textContent('#level-title'), /Chain ★$/);
+assert.match(await page.textContent('#level-heading'), /Chain ★$/);
 assert.equal(await mainProgress(), savedMain);
 await page.goto(mainUrl);
 await page.click('#campaign');
