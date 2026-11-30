@@ -43,7 +43,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
     <ul>
       <li>For job solves: the To Lean program, time taken, and number of edits.</li>
       <li>For machine problems: diagnostic messages and, when a complete program can be exported, its To Lean text. The developer compares these programs and solves against Lean.</li>
-      <li>Once per job visit, when you solve it or leave it unsolved: time spent, edit count, and the Problems categories still listed if unsolved. The summary includes counts of zone resizes, Tidy and Fit Machine presses, zoom changes, floor switches (the ground floor is 0), Open Block and All Levels toggles, undos and deletes, and how often each category appeared in Problems. It also includes final zoom and browser window size in CSS pixels. It contains no message text or machine.</li>
+      <li>Once per job visit, when you solve it or leave it unsolved: time spent, edit count, and the Problems categories still listed if unsolved. The summary includes counts of zone resizes, Tidy and Fit Machine presses, zoom changes, floor switches (the ground floor is 0), Open Block and All Levels toggles, undos and deletes, Hint presses and what each did (showed a step, previewed it, applied it, or showed only the output), and how often each category appeared in Problems. It also includes final zoom and browser window size in CSS pixels. It contains no message text or machine.</li>
       <li>For JavaScript errors: the error message.</li>
       <li>For general feedback: your text, any contact details you enter, and any screenshot you send. The screenshot is saved separately; the record stores its generated filename. Contact details are only used to reply.</li>
       <li>For optional shift feedback: your rating and any text you send, without a machine or screenshot.</li>
@@ -127,7 +127,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
     const { focus, zoom } = viewSnapshot();
     attempt = { level, started: performance.now(), edits: 0, floorJSON: JSON.stringify(floor), reported: '',
       focus, zoom, counters: Object.fromEntries(attemptCounters.map((key) => [key, 0])),
-      activeProblems: new Map(), problemAppearances: {} };
+      activeProblems: new Map(), problemAppearances: {}, hintActions: {} };
     observeProblems();
   }
 
@@ -135,10 +135,10 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
     flush();
     if (!attempt) return;
     const remainingProblems = outcome === 'left' ? observeProblems() : {};
-    const { started, level, edits, counters, problemAppearances } = attempt;
+    const { started, level, edits, counters, problemAppearances, hintActions } = attempt;
     attempt = undefined;
     log({ type: 'level-attempt', level, outcome, elapsedMs: Math.round(performance.now() - started), edits,
-      counters, problemAppearances, remainingProblems, finalZoom: viewSnapshot().zoom,
+      counters, hintActions, problemAppearances, remainingProblems, finalZoom: viewSnapshot().zoom,
       window: { width: innerWidth, height: innerHeight } });
   }
 
@@ -167,6 +167,11 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
     },
     count(key) {
       if (attempt) attempt.counters[key]++;
+    },
+    hintPressed(action) {
+      if (!attempt) return;
+      attempt.counters.hintPresses++;
+      attempt.hintActions[action] = (attempt.hintActions[action] ?? 0) + 1;
     },
     viewChanged() {
       if (!attempt) return;

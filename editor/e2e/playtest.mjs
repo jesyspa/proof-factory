@@ -266,6 +266,8 @@ try {
       `${theme}: ${result.matched} of ${result.faults} fault-color pixels match the screen`);
     await page.locator('#feedback-cancel').click();
   }
+  await page.locator('#job-hint').click();
+  await page.locator('#job-hint').click();
   await page.locator('[data-palette="const:And.intro"]').click();
   await board.click({ position: { x: 400, y: 350 } });
   await page.locator('#open').click();
@@ -290,6 +292,8 @@ try {
   assert.equal(left.counters.openBlockToggles, 1);
   assert.equal(left.counters.deletes, 1);
   assert.equal(left.counters.undos, 1);
+  assert.equal(left.counters.hintPresses, 2);
+  assert.equal(Object.values(left.hintActions).reduce((a, n) => a + n, 0), 2);
   assert.ok(Object.keys(left.remainingProblems).length);
   const logPath = join(dataDir, 'events.jsonl');
   const savedAttempts = (await readFile(logPath, 'utf8')).trimEnd().split('\n').map(JSON.parse)

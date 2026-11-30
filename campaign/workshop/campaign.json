@@ -1,5 +1,6 @@
 {
   "title": "From wires to lists",
   "stars": true,
+  "hint": false,
   "chapters": ["wiring.json", "numbers.json", "lists.json"]
 }

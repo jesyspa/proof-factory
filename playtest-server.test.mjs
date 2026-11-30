@@ -82,9 +82,11 @@ test('stores only allowlisted attempt counters, problem codes and dimensions', a
   const { dataDir, post } = await fixture(t);
   const { browserId, campaign, level } = common;
   const attempt = { browserId, campaign, level, type: 'level-attempt', outcome: 'left', elapsedMs: 123, edits: 2,
-    counters: Object.fromEntries(attemptCounters.map((key) => [key, 0])), finalZoom: 0.75,
-    window: { width: 1440, height: 900 }, problemAppearances: { 'wire-socket': 2 }, remainingProblems: { 'wire-socket': 1 } };
+    counters: { ...Object.fromEntries(attemptCounters.map((key) => [key, 0])), hintPresses: 2 }, finalZoom: 0.75,
+    window: { width: 1440, height: 900 }, hintActions: { highlight: 1, apply: 1 }, problemAppearances: { 'wire-socket': 2 }, remainingProblems: { 'wire-socket': 1 } };
   for (const body of [{ ...attempt, floor: { secret: 'do not log' } },
+    { ...attempt, hintActions: { 'private player name': 2 } },
+    { ...attempt, hintActions: { highlight: 1 } },
     { ...attempt, problemAppearances: { 'private player name': 1 } },
     { ...attempt, remainingProblems: { 'wire-socket': 'private player name' } }]) {
     assert.equal((await post(body)).status, 400);
