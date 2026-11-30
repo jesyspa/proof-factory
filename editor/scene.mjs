@@ -17,6 +17,7 @@ import { blockLabel, numeral } from '../core/notation.mjs';
 import { shortLabel } from '../core/short-labels.mjs';
 import { wireFits } from './analyze.mjs';
 import { canvasFloorName } from './campaign-text.mjs';
+import { CONTAINER_ZONES, hasValueGaps, isContainerZone } from './container-zones.mjs';
 import { SIZES, abstracted, canRenameDock, canSetBuildArity, canStepNumber, depth, isZone, nodeMap, portOrder, typedDocks, withinScope } from './model.mjs';
 import { routeNets } from './route.mjs';
 
@@ -420,7 +421,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const fitSizes = new Map();
   const armTitleH = (n) => n.kind === 'arm' && n.docks.length ? 20 : 0;
   const controlsOn = (n) => n.kind === 'lambda' && !n.locked && (options.lambdaControls?.input || options.lambdaControls?.blueprint);
-  const dockInset = (n) => armTitleH(n) + (controlsOn(n) ? 26 : 0);
+  const dockInset = (n) => armTitleH(n) + (controlsOn(n) ? 26 : isContainerZone(n) ? 22 : 0);
   // An arm's header is only as tall as its title and its inputs.
   const ARM_TITLE = M.zone.titleSize + 8;
   const armHeader = (n) => (n.docks.length ? ARM_TITLE + M.dock.h + 6 : ARM_TITLE + 4);
@@ -513,7 +514,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const w = Math.max(z.w, ...armDocks(z, levelOf(z.id)).map((d) => d.x + d.w / 2 + M.zone.pad));
       return { w, h: z.h };
     }
-    if (z.kind === 'lambda' || z.kind === 'pi') {
+    if (hasValueGaps(z) || z.kind === 'pi') {
       const w = Math.max(z.w, ...dockLayout(z, levelOf(z.id)).map(({ d, w }) =>
         lane(z.x + d.x) - z.x + w / 2 + M.zone.pad));
       return { w, h: z.h };
@@ -827,8 +828,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const outer = walled(n) ? outerOf(r) : null;
     boxes.set(n.id, outer ?? r);
     const role = n.kind === 'lambda' && n.blueprint ? 'blueprint' : n.kind;
-    // Names from Lean only: λ, blueprint and Π zones are told apart by their walls.
-    const title = { floor: floor.name, arm: n.ctor }[n.kind] ?? '';
+    const title = { floor: floor.name, arm: n.ctor, ...CONTAINER_ZONES }[n.kind] ?? '';
     const gaps = [];
     const H = headerOf(n);
     for (const { d, out, name, type, level: dl, nw, tw, w, x = d.x } of docks) {
@@ -865,14 +865,16 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
         emit(LAYER.route, tl, { type: 'internal', points: [{ x: dr.x, y: cy }, { x: dr.x + 4, y: cy }, { x: dr.x + 4, y: under }, { x: slot.x + slot.w / 2, y: under }, { x: slot.x + slot.w / 2, y: slot.y + slot.h }] });
         emit(LAYER.port, tl, { type: 'slot', x: slot.x + slot.w / 2, y: cy, w: slot.w, label: typeLabel, kind: 'type' });
       }
-      if (n.kind === 'lambda' && !abstracted(n, `gap:${d.id}`)) {
+      if (hasValueGaps(n) && !abstracted(n, `gap:${d.id}`)) {
         // An argument given in place enters through a gap above its dock.
         const gy = outer ? outer.y : r.y;
-        const label = 'value';
+        const container = isContainerZone(n);
+        const label = container ? 'container' : 'value';
         const width = portW(label);
         if (outer) gaps.push([cx - width / 2, cx + width / 2]);
         const rec = sockets[`gap:${d.id}`];
-        socket(n.id, `gap:${d.id}`, cx, gy, rec, level, { label, w: width, title: name ? `Value for ${name}` : 'Input value' });
+        socket(n.id, `gap:${d.id}`, cx, gy, rec, level, { label, w: width,
+          title: container ? rec?.label || label : name ? `Value for ${name}` : 'Input value' });
         emit(LAYER.route, rec?.level ?? level, { type: 'route', points: [{ x: cx, y: gy + 8 }, { x: cx, y: dr.y }] });
       }
     }
@@ -927,7 +929,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const typeLabel = sockets.result?.label ?? '';
       if (typeLabel) emit(LAYER.port, tl, { type: 'slot', x: ux, y: uy, w: portW(typeLabel), label: typeLabel, kind: 'type' });
     }
-    if (n.kind === 'lambda' && !n.blueprint) {
+    if (hasValueGaps(n) && !n.blueprint) {
       // Used in place: the result passes through its gap.
       emit(LAYER.route, level, { type: 'route', points: [{ x: rx, y: ry + 8 }, { x: rx, y: r.y + r.h - 8 }] });
       outlet(n.id, 'out', rx, r.y + r.h, A.outlets[n.id]?.out, level);

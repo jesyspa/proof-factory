@@ -6,6 +6,7 @@ import { leanCore } from '../core/prelude.mjs';
 import { constant, spine } from '../core/terms.mjs';
 import { analyzeWorkspace, wirePreview } from './analyze.mjs';
 import { campaignHTML, canvasFloorName, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
+import { CONTAINER_ZONES, hasValueGaps } from './container-zones.mjs';
 import { applyJobHint, nextJobHint, portKey } from './job-hint.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';
@@ -167,7 +168,7 @@ function changed({ fitWidth = false, placed, resetHistory = false } = {}) {
   }
   // In a campaign λ zone, the compact sockets leave room for several
   // machines without hiding any input that still needs a wire.
-  const compactMachine = level && placed?.kind === 'const' && nodeById(placed.zone)?.kind === 'lambda';
+  const compactMachine = level && placed?.kind === 'const' && hasValueGaps(nodeById(placed.zone) ?? {});
   if (placed && !model.isZone(placed) && !compactMachine) {
     autoOpen.add(placed.id);
     view.open.add(placed.id);
@@ -539,7 +540,8 @@ function renderPalette() {
   const markup = !floor() ? '' : level ? [
     section('Blocks', [...constants(allows().constants), ...(allows().numerals ? [NUMBER] : [])]),
     section('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
-    section('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone']].filter(Boolean)),
+    section('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone'],
+      ...Object.entries(CONTAINER_ZONES).filter(([kind]) => allows()[kind])].filter(Boolean)),
   ].join('') : [
     section('Sorts', [['sort:0', 'Prop'], ['sort:1', 'Type']]),
     section('Structure', [['match', 'Match'], ['self', 'Self']]),
@@ -588,7 +590,7 @@ function renderChrome() {
   $('blueprint').hidden = !!level && !allows().blueprint;
   $('build').hidden = !!level && !allows().build;
   $('add-dock').hidden = !!level && !allows().lambda;
-  $('fit-zone').hidden = !!level && !allows().lambda && !allows().match;
+  $('fit-zone').hidden = !!level && !allows().lambda && !allows().match && !allows().map && !allows().bind;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
     $('level-title').textContent = `${chapter.title} · ${jobLabel()}${level.solved ? ' ✓' : ''}`;
@@ -620,7 +622,7 @@ function renderChrome() {
     // Sockets to wire come first: an unwired socket often causes the
     // checker's errors below it, which then clear once it is wired.
     for (const m of f.missing.slice(0, MISSING_SHOWN)) {
-      const canAbstract = m.port.startsWith('gap:') && !nodeById(m.node)?.blueprint && (!level || allows().blueprint);
+      const canAbstract = m.port.startsWith('gap:') && nodeById(m.node)?.kind === 'lambda' && !nodeById(m.node)?.blueprint && (!level || allows().blueprint);
       const alternative = canAbstract ? ' or use Blueprint' : '';
       const host = hostLevel(f, m);
       const sources = inputSources(f, m);
@@ -842,7 +844,7 @@ $('job-hint').onclick = () => {
     const step = nextJobHint(floor(), level.hintReference, floorAnalysis(), level.hintStarter);
     const { ref } = step;
     const number = ref?.kind === 'const' && numeral(ref.name);
-    const labels = { built: 'Build', lambda: 'λ zone', pi: 'Π zone', match: 'Match', self: 'Self', arrow: '→' };
+    const labels = { built: 'Build', lambda: 'λ zone', pi: 'Π zone', match: 'Match', self: 'Self', arrow: '→', ...CONTAINER_ZONES };
     const label = ref?.kind === 'const' ? blockLabel(ref.name) : ref?.kind === 'sort' ? ['Prop', 'Type'][ref.sort] : labels[ref?.kind];
     const key = ref?.kind === 'const' ? number ? 'const:0' : `const:${ref.name}` : ref?.kind;
     jobHint = { step, phase: 1, label, palette: step.kind === 'block' && !step.reuse ? key : null };

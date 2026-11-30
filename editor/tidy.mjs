@@ -1,4 +1,5 @@
 import { wireClearance } from './clearance.mjs';
+import { CONTAINER_ZONES, hasValueGaps, isContainerZone } from './container-zones.mjs';
 import { isZone, rootOf } from './model.mjs';
 import { buildScene } from './scene.mjs';
 
@@ -27,7 +28,7 @@ function pack(entries, fixed, geometry, origin, limit, gap, pitch, inArm) {
     const beside = inArm && (container(a.node) || container(b.node)) && space('x') >= 0 && space('y') <= space('x') + pitch;
     // A tall type-level frame can sit beside the value-level chain instead
     // of putting a frame-sized gap between the chain and its arm input.
-    const levelColumn = inArm && [a, b].some((frame) => ['lambda', 'pi'].includes(frame.node.kind) &&
+    const levelColumn = inArm && [a, b].some((frame) => (hasValueGaps(frame.node) || frame.node.kind === 'pi') &&
       frame.box.h > 1.5 * frame.box.w && frame.lo !== (frame === a ? b : a).lo);
     const axis = beside || levelColumn || separation('x') > separation('y') ? 'x' : 'y';
     const [first, second] = coordinate(A, axis) <= coordinate(B, axis) ? [a, b] : [b, a];
@@ -98,7 +99,7 @@ function arrange(floor, analysis, { geometry, clearance, zones }, M, gap, room) 
       for (const { level } of z.docks) dockCounts.set(level, (dockCounts.get(level) ?? 0) + 1);
       const busyArm = n.kind === 'arm' && [...dockCounts.values()].some((count) => count > 1);
       // Allow the outlets' straight leads, then space for their turns.
-      const inputLanes = n.kind === 'lambda' && z.docks.length ? room.lambda : busyArm ? room.arm : 2;
+      const inputLanes = hasValueGaps(n) && z.docks.length ? room.lambda : busyArm ? room.arm : 2;
       const space = busyArm ? Math.max(gap, room.between * pitch) : gap;
       pack(movable, e.children.filter((c) => c.fixed), geometry,
         { x: n.x + gap, y: n.y + z.top + Math.max(gap, inputLanes * pitch) },
@@ -106,7 +107,7 @@ function arrange(floor, analysis, { geometry, clearance, zones }, M, gap, room) 
       for (const c of movable) move(c, c.at.x - c.box.x, c.at.y - c.box.y);
     }
     if (n.locked) return;
-    let dockEdge = gap;
+    let dockEdge = gap + (isContainerZone(n) ? M.textW(CONTAINER_ZONES[n.kind], M.zone.titleSize) : 0);
     const docks = new Map();
     for (const { d, w, side } of [...z.docks].sort((a, b) => a.d.x - b.d.x)) {
       const cx = snap(n.x + dockEdge + side + w / 2) - n.x;
@@ -142,7 +143,7 @@ export function tidyLayout(floor, analysis, view, metrics, options = {}) {
   const maxLevel = Math.max(view.focus, analysis.maxLevel ?? 0);
   const checks = Array.from({ length: maxLevel + 1 }, (_, focus) => ({ focus, expanded: false }));
   checks.push({ focus: view.focus, expanded: true });
-  const inputs = new Set(floor.nodes.filter((n) => n.kind === 'lambda' || n.kind === 'arm')
+  const inputs = new Set(floor.nodes.filter((n) => hasValueGaps(n) || n.kind === 'arm')
     .flatMap((n) => n.docks.map((d) => `${n.id}|dock:${d.id}`)));
   const profiles = [{ lambda: 4, arm: 4, between: 0 }];
   if (inputs.size) profiles.push({ lambda: 5, arm: 8, between: 3 }, { lambda: 2, arm: 2, between: 0 });

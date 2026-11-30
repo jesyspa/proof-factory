@@ -9,10 +9,13 @@ export interface Dock { v: Var; name: string; type: Term }
 export interface LevelTerms { name: string; docks: Dock[]; resultType: Term; body: Term }
 export interface Level {
   id: string; title: string; kind: 'theorem' | 'def'; statement: string; solution: string;
-  allows: { constants: string[]; match?: boolean; self?: boolean; build?: boolean; lambda?: boolean; blueprint?: boolean; numerals?: boolean };
+  allows: { constants: string[]; match?: boolean; self?: boolean; build?: boolean; lambda?: boolean; blueprint?: boolean; numerals?: boolean; map?: boolean; bind?: boolean };
   noInfer?: string[];
 }
-export interface Chapter { id: string; title: string; types?: DeclaredType[]; levels: Level[] }
+export interface Chapter {
+  id: string; title: string; types?: DeclaredType[]; levels: Level[];
+  zones?: Partial<Record<'map' | 'bind', Record<string, string>>>;
+}
 
 export function hole(): Hole;
 export function isHole(t: Term): t is Hole;

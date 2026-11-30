@@ -2,17 +2,18 @@
 // the editor makes to them. Nothing here checks terms or draws anything.
 
 import { numeral } from '../core/notation.mjs';
+import { CONTAINER_ZONES, isContainerZone } from './container-zones.mjs';
 
 export const VERSION = 3;
 
-const ZONE_KINDS = new Set(['floor', 'lambda', 'pi', 'arm']);
+const ZONE_KINDS = new Set(['floor', 'lambda', 'pi', 'arm', ...Object.keys(CONTAINER_ZONES)]);
 export const isZone = (node) => ZONE_KINDS.has(node.kind);
 // Zones whose docks get their types from `type:<dock>` sockets the player wires.
 export const typedDocks = (node, dockId) => node.kind === 'floor' || node.kind === 'pi' ||
   (node.kind === 'lambda' && abstracted(node, `gap:${dockId}`));
 
 // Blueprint is a toggle on a block or λ zone. These are the inputs it can abstract.
-export const canBlueprint = (node) => !['floor', 'arm', 'sort', 'pi'].includes(node.kind);
+export const canBlueprint = (node) => !isContainerZone(node) && !['floor', 'arm', 'sort', 'pi'].includes(node.kind);
 export const abstractable = (node, port) => node.kind === 'lambda' ? port.startsWith('gap:') :
   port === 'fn' || port === 'scrutinee' || port === 'motive' || /^(arg|index):/.test(port);
 export const abstracted = (node, port) => !!node.blueprint && Object.hasOwn(node.blueprint.abstract ?? {}, port);
@@ -22,6 +23,8 @@ export const SIZES = {
   floor: { w: 960, h: 700 },
   lambda: { w: 240, h: 220 },
   pi: { w: 240, h: 220 },
+  map: { w: 240, h: 220 },
+  bind: { w: 240, h: 220 },
   match: { w: 560, h: 360 },
   arm: { w: 240, h: 220, gap: 20, top: 70 },
 };
@@ -60,6 +63,11 @@ export function repair(floor) {
   delete root.zone;
   for (const n of floor.nodes) {
     if (isZone(n) && !Array.isArray(n.docks)) n.docks = [];
+    if (isContainerZone(n)) {
+      n.docks = n.docks.slice(0, 1);
+      if (!n.docks[0]?.id) n.docks = [itemDock(floor)];
+      delete n.blueprint;
+    }
     for (const key of ['x', 'y', 'w', 'h']) if (key in n && !Number.isFinite(n[key])) n[key] = 0;
   }
   let nodes = nodeMap(floor);
@@ -223,13 +231,16 @@ export function renameFloor(workspace, index, name) {
   floor.name = name;
 }
 
+const itemDock = (floor) => ({ id: fresh(floor, 'd'), name: letters(usedNames(floor)), x: 120 });
+
 // template: { kind, name?, sort? }. Returns the new node.
 export function placeNode(floor, template, x, y, level = 0, zone = zoneAt(floor, x, y)) {
   const node = { id: fresh(floor, template.kind[0]), kind: template.kind, zone, level, x: Math.round(x), y: Math.round(y) };
   if (template.kind === 'const') node.name = template.name;
   if (template.kind === 'sort') node.sort = template.sort;
-  if (template.kind === 'lambda' || template.kind === 'pi') {
-    Object.assign(node, { ...SIZES[template.kind], docks: [], resultX: SIZES[template.kind].w / 2 });
+  if (template.kind === 'lambda' || template.kind === 'pi' || isContainerZone(node)) {
+    const size = SIZES[template.kind];
+    Object.assign(node, { ...size, docks: isContainerZone(node) ? [itemDock(floor)] : [], resultX: size.w / 2 });
   }
   if (template.kind === 'match') Object.assign(node, { w: SIZES.match.w, h: SIZES.match.h });
   // A λ zone placed as a blueprint is a function: new parameters are abstracted.
@@ -304,6 +315,7 @@ export function deleteDock(floor, zoneId, dockId) {
   if (!zone) return 'No such zone';
   if (zone.locked) return 'The statement is fixed';
   if (zone.kind === 'arm') return 'Arm inputs are the constructor fields and cannot be removed';
+  if (isContainerZone(zone)) return 'The item input cannot be removed';
   zone.docks = zone.docks.filter((x) => x.id !== dockId);
   if (zone.blueprint) delete zone.blueprint.abstract[`gap:${dockId}`];
   const ports = new Set([`dock:${dockId}`, `type:${dockId}`, `gap:${dockId}`]);
@@ -337,7 +349,7 @@ export function addDock(floor, zoneId, name, x) {
   return d;
 }
 
-export const canRenameDock = (zone) => !!zone && !zone.locked && ['floor', 'lambda', 'pi'].includes(zone.kind);
+export const canRenameDock = (zone) => !!zone && !zone.locked && (isContainerZone(zone) || ['floor', 'lambda', 'pi'].includes(zone.kind));
 
 export function renameDock(floor, id, dockId, name) {
   const zone = floor.nodes.find((n) => n.id === id);

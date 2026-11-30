@@ -187,16 +187,32 @@ export function floorOf(statement, solution) {
 // Lists the editor features a floor body needs and the constants it uses.
 // `arity(name)` gives a constant's explicit argument count, or undefined if
 // no such constant exists; `self` is the level's own name and dock count.
-export function requirements(body, docks, { arity, self }) {
-  const needs = { constants: new Set(), match: false, self: false, blueprint: false, build: false, lambda: false, numerals: false };
+// `zones` lists the enabled implementations and their container/callback order.
+export function requirements(body, docks, { arity, self, zones = {} }) {
+  const needs = { constants: new Set(), match: false, self: false, blueprint: false, build: false, lambda: false, numerals: false, map: false, bind: false };
   const errors = [];
   const walk = (term, scope) => {
     switch (term.tag) {
       case 'hole': return;
       case 'ident': return head(term, [], scope);
       case 'app': {
-        for (const { value } of term.args) walk(value, scope);
         const args = term.args.filter((a) => !a.named);
+        if (term.fn.tag === 'ident' && !scope.has(term.fn.name) && term.fn.name !== self?.name &&
+            args.length === arity(term.fn.name) && args.slice(0, -2).every(({ value }) => value.tag === 'hole') &&
+            term.args.every(({ named, value }) => !named || value.tag === 'hole')) {
+          for (const [kind, ops] of Object.entries(zones)) {
+            const op = ops.find(({ name }) => name === term.fn.name);
+            if (!op) continue;
+            const fn = args.at(op.first ? -1 : -2)?.value;
+            if (fn?.tag !== 'fun' || fn.types[0]) continue;
+            needs[kind] = true;
+            walk(args.at(op.first ? -2 : -1).value, scope);
+            const [binder, ...binders] = fn.binders;
+            const inner = binders.length ? { ...fn, binders, types: fn.types.slice(1) } : fn.body;
+            return walk(inner, new Set([...scope, binder]));
+          }
+        }
+        for (const { value } of term.args) walk(value, scope);
         // A fun applied to arguments is a λ zone used in place; any binders
         // left over make it a function, and extra arguments are a Build.
         if (term.fn.tag === 'fun') {

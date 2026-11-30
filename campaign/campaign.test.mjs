@@ -4,6 +4,7 @@ import test from 'node:test';
 import { implicitInfo } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
+import { Chapter } from '../editor/level.mjs';
 import { declareTypes } from './elaborate.mjs';
 import { floorOf, requirements } from './solution.mjs';
 
@@ -14,6 +15,7 @@ const workshop = load('workshop/campaign.json');
 const workshopChapters = workshop.chapters.map((file) => load(`workshop/${file}`));
 const allChapters = [...chapters, ...workshopChapters];
 const features = ['match', 'self', 'blueprint', 'build', 'lambda'];
+const optional = ['numerals', 'map', 'bind'];
 
 // A constant's explicit arguments are its Π binders minus the ones Lean
 // makes implicit. Each chapter's core has the chapter's own types.
@@ -67,7 +69,8 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
       assert.ok(sentences(level.intro) >= 1 && sentences(level.intro) <= 3, `${level.id}: intro has ${sentences(level.intro)} sentences`);
       assert.ok(sentences(level.outro) >= 1 && sentences(level.outro) <= 4, `${level.id}: outro has ${sentences(level.outro)} sentences`);
       assert.ok(['theorem', 'def'].includes(level.kind), `${level.id}: kind ${level.kind}`);
-      assert.deepEqual(Object.keys(level.allows).filter((k) => k !== 'numerals').sort(), ['constants', ...features].sort(), `${level.id}: allows`);
+      assert.deepEqual(Object.keys(level.allows).filter((k) => !optional.includes(k)).sort(), ['constants', ...features].sort(), `${level.id}: allows`);
+      for (const k of optional) assert.ok(level.allows[k] === undefined || typeof level.allows[k] === 'boolean', `${level.id}: allows.${k}`);
     }
   }
 });
@@ -85,23 +88,24 @@ test('logical connective palettes include all and only the relevant proof machin
   }
 });
 
-for (const chapter of allChapters) {
+for (const chapter of [...allChapters, load('fixtures/zones.json')]) {
   test(`${chapter.id}: solutions use only what their level allows`, () => {
+    const zones = chapter.zones && new Chapter(chapter).zones;
     const docks = new Map();
     const constantArity = chapterArity(chapter);
-    for (const level of chapter.levels) {
+    for (const [i, level] of chapter.levels.entries()) {
       const floor = floorOf(level.statement, level.solution);
       const arity = (name) => docks.get(name) ?? constantArity(name);
       for (const name of level.allows.constants) {
         assert.ok(arity(name) !== undefined, `${level.id}: palette constant ${name} is neither in the prelude nor an earlier level`);
       }
       const { needs, errors } = requirements(floor.body, floor.docks,
-        { arity, self: { name: level.id, arity: floor.docks.length } });
+        { arity, self: { name: level.id, arity: floor.docks.length }, zones: zones?.[i] });
       assert.deepEqual(errors, [], level.id);
       for (const name of needs.constants) {
         assert.ok(level.allows.constants.includes(name), `${level.id} uses ${name}, which its palette lacks`);
       }
-      for (const feature of [...features, 'numerals']) {
+      for (const feature of [...features, ...optional]) {
         assert.ok(!needs[feature] || level.allows[feature], `${level.id} needs ${feature}`);
       }
       docks.set(level.id, floor.docks.length);
