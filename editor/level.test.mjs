@@ -107,7 +107,11 @@ for (const chapter of chapters) {
       const floor = workspace.floors.at(-1);
       assert.ok(workspace.floors.slice(0, -1).every((f) => f.hidden), level.id);
       assert.equal(floor.name, level.id);
-      assert.ok(floor.nodes.every((n) => n.locked) && floor.wires.every((w) => w.locked), level.id);
+      const statement = importFloor({ ...chapter.defs[i], body: undefined }, { arity: chapter.arity, locked: true });
+      assert.deepEqual(floor.nodes.filter((n) => n.locked), statement.nodes, level.id);
+      assert.deepEqual(floor.wires, statement.wires, level.id);
+      assert.deepEqual(floor.nodes.filter((n) => !n.locked).map((n) => n.kind),
+        (level.startingBlocks ?? []).map((b) => b.kind), level.id);
       const analysis = analyzeWorkspace(workspace);
       const draft = analysis.floors.at(-1);
       assert.equal(draft.status, 'unfinished', level.id);
