@@ -85,7 +85,7 @@
     {
       "id": "succ_congr",
       "title": "Equal in, equal out",
-      "intro": "Start with the proof `a = b`. If you run the same function on equal inputs, its outputs are equal too. `congrArg` needs that proof and a function: leave the input of `Nat.succ` open when you Blueprint it.",
+      "intro": "Start with the proof `a = b`: running the same function on equal inputs gives equal outputs. `congrArg` needs that proof and a function. The `Nat.succ` block is on {canvasLevel:1}: leave its input open when you Blueprint it.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },

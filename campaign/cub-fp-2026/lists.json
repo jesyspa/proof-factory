@@ -74,7 +74,7 @@
     {
       "id": "map_append",
       "title": "Transform before or after joining",
-      "intro": "Prove that mapping over a join is the same as mapping each list before joining. Match on `xs` and use Self for the rest in the nonempty arm. Use Build to get `f x`, and wire it into `List.cons` before making the blueprint for `congrArg`.",
+      "intro": "Prove that mapping over a join is the same as mapping each list before joining. Match on `xs` and use Self for the induction hypothesis on the rest. The Build block is on {canvasLevel:1}: use it to get `f x`, and wire it into `List.cons` before making the blueprint for `congrArg`.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.cons", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
