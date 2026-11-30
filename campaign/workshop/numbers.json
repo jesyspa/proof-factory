@@ -1,17 +1,110 @@
 {
   "id": "workshop_numbers",
   "title": "Numbers",
-  "intro": "Carry natural numbers on wires.",
+  "intro": "Put numbers on the factory’s wires. Build machines that work on them, then certify what those machines deliver.",
   "levels": [
     {
-      "id": "pass_number",
-      "title": "Same number",
-      "intro": "Return the natural number that arrives at the input.",
+      "id": "two",
+      "title": "Count from zero",
+      "intro": "`Nat.zero` supplies zero and `Nat.succ` adds one to the number it receives. Deliver two at the output.",
+      "kind": "def",
+      "statement": ": Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "startingBlocks": [{ "kind": "const", "name": "Nat.zero", "x": 340, "y": 150 }, { "kind": "const", "name": "Nat.succ", "x": 340, "y": 250 }],
+      "solution": "Nat.succ (Nat.succ Nat.zero)",
+      "outro": "Lean writes the two steps as `Nat.succ (Nat.succ Nat.zero)`, or just `2`."
+    },
+    {
+      "id": "plusTwo",
+      "title": "Count from the input",
+      "intro": "This time a number arrives at input `n`. Deliver a number two higher than the one that came in.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "n",
-      "outro": "The result is the same number as the input."
+      "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 340, "y": 200 }],
+      "solution": "Nat.succ (Nat.succ n)",
+      "outro": "Lean names the input in the definition, and the finished machine is available as `plusTwo`.\n\n```lean\ndef plusTwo (n : Nat) : Nat := Nat.succ (Nat.succ n)\n```"
+    },
+    {
+      "id": "plusTwo_two",
+      "title": "Check the finished machines",
+      "star": true,
+      "intro": "Run `two` and `plusTwo` together. Deliver a proof that their result is four.",
+      "kind": "theorem",
+      "statement": ": plusTwo two = 4",
+      "allows": { "constants": ["two", "plusTwo", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Eq.refl 1"],
+      "solution": "Eq.refl (plusTwo two)",
+      "outro": "`Eq.refl (plusTwo two)` works because running `plusTwo two` gives `4`."
+    },
+    {
+      "id": "pred",
+      "title": "Take one step back",
+      "intro": "Feed `n` into Match to open a branch for zero and another for `Nat.succ`. Deliver one less than `n`, leaving zero at zero.",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "startingBlocks": [{ "kind": "match", "x": 170, "y": 160 }],
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k",
+      "outro": "Lean names the number inside `Nat.succ` as `k`.\n\n```lean\nmatch n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k\n```"
+    },
+    {
+      "id": "add",
+      "title": "Call the same machine",
+      "intro": "Self runs the machine you are building with a smaller input. Match on `n` and deliver the sum of `m` and `n`.",
+      "kind": "def",
+      "statement": "(m n : Nat) : Nat",
+      "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "startingBlocks": [{ "kind": "self", "x": 300, "y": 150 }],
+      "noInfer": ["Self 0", "Self 1"],
+      "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
+      "outro": "Lean writes Self as `add m k`: keep `m`, and use the smaller `k` in place of `n`.\n\n```lean\nmatch n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)\n```"
+    },
+    {
+      "id": "double",
+      "title": "Double the delivery",
+      "star": true,
+      "intro": "Use Match and Self again to deliver twice the input `n`. Your `plusTwo` machine is in the palette.",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "plusTwo"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 0"],
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => plusTwo (double k)",
+      "outro": "The Lean call `double k` handles the smaller input; `plusTwo` adds two to its result.\n\n```lean\nmatch n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => plusTwo (double k)\n```"
+    },
+    {
+      "id": "add_succ",
+      "title": "Run one step",
+      "intro": "`add` can take a step as soon as it sees `Nat.succ` on its second input, even if the number inside is unknown. Deliver a proof that the two sides agree.",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : add m (Nat.succ n) = Nat.succ (add m n)",
+      "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.refl _",
+      "outro": "In Lean, `Eq.refl _` lets the goal supply the value: either side computes to `Nat.succ (add m n)`."
+    },
+    {
+      "id": "succ_congr",
+      "title": "Equal in, equal out",
+      "intro": "`congrArg` uses `h` to prove that the same machine gives equal outputs for `a` and `b`. Blueprint `Nat.succ` to deliver that proof for the two successors.",
+      "kind": "theorem",
+      "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
+      "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200 }, { "kind": "const", "name": "congrArg", "x": 470, "y": 320 }],
+      "noInfer": ["congrArg 4"],
+      "solution": "congrArg (fun x => Nat.succ x) h",
+      "outro": "Blueprint caps only open sockets, so the open input of `Nat.succ` becomes `x` in Lean. The proof is `congrArg (fun x => Nat.succ x) h`."
+    },
+    {
+      "id": "zero_add",
+      "title": "Adding to zero",
+      "star": true,
+      "intro": "Deliver a proof that adding `n` to zero gives back `n`. Match on `n` and use Self for the smaller proof.",
+      "kind": "theorem",
+      "statement": "(n : Nat) : add 0 n = n",
+      "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 0"],
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)",
+      "outro": "Calling Self for a smaller proof is induction; in Lean, `zero_add k` supplies that proof.\n\n```lean\nmatch n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)\n```"
     }
   ]
 }
