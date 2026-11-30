@@ -55,12 +55,10 @@ export class Chapter {
     this.defs = elaborateChapter(chapter, this.core);
     this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
     this.zones = chapter.levels.map(({ allows, id }, i) => Object.fromEntries(
-      Object.keys(CONTAINER_ZONES).filter((kind) => allows[kind]).map((kind) => {
-        const entries = Object.entries(chapter.zones?.[kind] ?? {});
-        if (!entries.length) throw new Error(`${id}: no implementations for ${kind} zones`);
-        return [kind, entries.map(([family, name]) => {
+      Object.keys(CONTAINER_ZONES).filter((kind) => allows[kind]).flatMap((kind) => {
+        const implementations = Object.entries(chapter.zones?.[kind] ?? {}).flatMap(([family, name]) => {
           const j = this.index.get(name);
-          if (j !== undefined && j >= i) throw new Error(`${id}: ${name} is not an earlier job`);
+          if (j !== undefined && j >= i) return [];
           const def = this.defs[j];
           const type = def ? def.docks.reduceRight((body, d) => pi(d.v, d.type, body), def.resultType)
             : this.core.declaration(name).type;
@@ -68,8 +66,9 @@ export class Chapter {
           if (first === undefined || this.arity(name) !== 4) {
             throw new Error(`${id}: ${name} has the wrong signature for a ${family} ${kind} zone`);
           }
-          return { family, name, first };
-        })];
+          return [{ family, name, first }];
+        });
+        return implementations.length ? [[kind, implementations]] : [];
       })));
   }
 

@@ -44,6 +44,25 @@ test('Hints can finish the campaign floors from their starting layouts', () => {
   }
 });
 
+test('Container zones unlock strictly after their implementation jobs', () => {
+  const data = load('functors-monads.json');
+  data.levels.find(({ id }) => id === 'option_bind').allows.bind = true;
+  data.levels.find(({ id }) => id === 'state_bind').allows.bind = true;
+  const chapter = new Chapter(data);
+  for (const [id, expected] of [
+    ['option_bind', []],
+    ['chain_option', ['option_bind']],
+    ['all_pairs', ['option_bind', 'list_bind']],
+    ['state_bind', ['option_bind', 'list_bind']],
+    ['count_twice', ['option_bind', 'list_bind', 'state_bind']],
+  ]) {
+    const workspace = chapter.workspace(chapter.index.get(id));
+    const implementations = workspace.floors.at(-1).zones?.bind;
+    assert.deepEqual(implementations?.map(({ name }) => name), expected.length ? expected : undefined, id);
+    for (const name of expected) assert.ok(workspace.floors.some((floor) => floor.hidden && floor.name === name), id);
+  }
+});
+
 test('Container zones select the implementation, transform types, and export to Lean', () => {
   const chapter = containerZones;
   for (const [id, signatures] of [
@@ -206,11 +225,13 @@ for (const chapter of chapters) {
       assert.deepEqual(floor.nodes.filter((n) => !n.locked).map((n) => n.kind),
         (level.startingBlocks ?? []).map((b) => b.kind), level.id);
       const analysis = analyzeWorkspace(workspace);
-      const draft = analysis.floors.at(-1);
+      assert.equal(analysis.floors.at(-1).definition, undefined, level.id);
+      assert.ok(!chapter.solved(i, analysis), level.id);
+      // An unwired starter Match has no scrutinee type yet. Check that the
+      // statement itself exports as an unfinished draft without starters.
+      const draft = analyzeWorkspace(chapter.workspace(i, { saved: statement })).floors.at(-1);
       assert.equal(draft.status, 'unfinished', level.id);
       assert.ok(draft.lean?.includes('(sorry :'), level.id);
-      assert.equal(draft.definition, undefined, level.id);
-      assert.ok(!chapter.solved(i, analysis), level.id);
     });
   });
 
