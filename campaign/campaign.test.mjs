@@ -10,6 +10,9 @@ import { floorOf, requirements } from './solution.mjs';
 const load = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const campaign = load('campaign.json');
 const chapters = campaign.chapters.map(load);
+const workshop = load('workshop/campaign.json');
+const workshopChapters = workshop.chapters.map((file) => load(`workshop/${file}`));
+const allChapters = [...chapters, ...workshopChapters];
 const features = ['match', 'self', 'blueprint', 'build', 'lambda'];
 
 // A constant's explicit arguments are its Π binders minus the ones Lean
@@ -40,14 +43,26 @@ function leanSource(chapter) {
   return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${[...types, ...levels].join('\n')}\nend ${chapter.id}\n`;
 }
 
-test('campaign has eight chapters of 8–22 levels with unique ids', () => {
+test('main campaign has eight chapters of 8–22 levels', () => {
   assert.equal(chapters.length, 8);
   for (const chapter of chapters) {
     assert.ok(chapter.levels.length >= 8 && chapter.levels.length <= 22, `${chapter.id}: ${chapter.levels.length} levels`);
+  }
+});
+
+test('workshop lists its shifts in order', () => {
+  assert.deepEqual(workshopChapters.map(({ id }) => id), ['workshop_wiring', 'workshop_numbers', 'workshop_lists']);
+});
+
+test('shifts and jobs have unique ids and valid job metadata', () => {
+  assert.equal(new Set(allChapters.map(({ id }) => id)).size, allChapters.length);
+  for (const chapter of allChapters) {
+    assert.ok(chapter.levels.length > 0, `${chapter.id} has no jobs`);
     const ids = chapter.levels.map((l) => l.id);
     assert.equal(new Set(ids).size, ids.length, `${chapter.id} repeats an id`);
     for (const level of chapter.levels) {
       assert.ok(level.title, `${level.id} has no title`);
+      assert.ok(level.star === undefined || typeof level.star === 'boolean', `${level.id}: star must be a boolean`);
       const sentences = (text) => text.match(/[.!?](\s|$)/g)?.length ?? 0;
       assert.ok(sentences(level.intro) >= 1 && sentences(level.intro) <= 3, `${level.id}: intro has ${sentences(level.intro)} sentences`);
       assert.ok(sentences(level.outro) >= 1 && sentences(level.outro) <= 4, `${level.id}: outro has ${sentences(level.outro)} sentences`);
@@ -58,7 +73,7 @@ test('campaign has eight chapters of 8–22 levels with unique ids', () => {
 });
 
 test('logical connective palettes include all and only the relevant proof machines', () => {
-  for (const { levels } of chapters) {
+  for (const { levels } of allChapters) {
     for (const { id, statement, solution, allows } of levels) {
       const proof = `${statement}\n${solution}`;
       const expected = [
@@ -70,7 +85,7 @@ test('logical connective palettes include all and only the relevant proof machin
   }
 });
 
-for (const chapter of chapters) {
+for (const chapter of allChapters) {
   test(`${chapter.id}: solutions use only what their level allows`, () => {
     const docks = new Map();
     const constantArity = chapterArity(chapter);

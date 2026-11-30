@@ -15,9 +15,11 @@ import { tidyLayout } from './tidy.mjs';
 import { themeById, themes } from './themes/index.mjs';
 import * as svgKit from './themes/svg.mjs';
 
+const params = new URLSearchParams(location.search);
+const campaignId = params.get('campaign') === 'workshop' ? 'workshop' : 'main';
 const WORKSPACE_KEY = 'proof-factory-workspace';
 // Campaign progress: { solved: { 'chapter/level': true }, floors: { 'chapter/level': floor }, current? }.
-const PROGRESS_KEY = 'proof-factory-campaign';
+const PROGRESS_KEY = campaignId === 'main' ? 'proof-factory-campaign' : `proof-factory-campaign-${campaignId}`;
 const THEME_KEY = 'proof-factory-theme';
 // How many missing sockets Problems lists, each with a button to show it.
 const MISSING_SHOWN = 6;
@@ -61,7 +63,7 @@ for (const [id, key, display = key] of [
 // Short problem labels use inline code without paragraph formatting.
 const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 
-let theme = themeById(new URLSearchParams(location.search).get('theme') ?? localStorage.getItem(THEME_KEY));
+let theme = themeById(params.get('theme') ?? localStorage.getItem(THEME_KEY));
 let workspace = load();
 let current = 0;
 const view = { focus: 0, expanded: false, scale: 1, open: new Set(), reserved: new Map() };
@@ -179,17 +181,21 @@ function changed({ fitWidth = false, placed, resetHistory = false } = {}) {
 
 const chapterOf = (c) => campaign.chapters[c];
 const levelData = (c = level.c, i = level.i) => chapterOf(c).chapter.levels[i];
-const jobLabel = (c = level.c, i = level.i) => `Job ${i + 1}: ${levelData(c, i).title}`;
+const jobLabel = (c = level.c, i = level.i) => {
+  const { title, star } = levelData(c, i);
+  return `Job ${i + 1}: ${title}${star === true ? ' ★' : ''}`;
+};
 const levelKey = (c, i) => `${chapterOf(c).chapter.id}/${levelData(c, i).id}`;
 const allows = () => levelData().allows;
-const playtest = setupPlaytest(() => ({
+const playtest = setupPlaytest(campaignId, () => ({
   level: level ? { chapterId: chapterOf(level.c).chapter.id, levelId: levelData().id } : null,
   floor: floor() ?? null,
 }), () => ({ problems: listedProblems, focus: view.focus, zoom: view.scale }));
 
 async function loadCampaign() {
   if (campaign) return campaign;
-  const get = async (file) => (await fetch(`../campaign/${file}`)).json();
+  const dir = campaignId === 'main' ? '../campaign/' : '../campaign/workshop/';
+  const get = async (file) => (await fetch(`${dir}${file}`)).json();
   const index = await get('campaign.json');
   campaign = { title: index.title, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
   return campaign;
@@ -1217,7 +1223,8 @@ if (progress.current) {
   loadCampaign().then(() => {
     const at = campaign.chapters.flatMap((ch, c) => ch.chapter.levels.map((_, i) => [c, i])).find(([c, i]) => levelKey(c, i) === progress.current);
     if (at) startLevel(...at);
+    else if (campaignId === 'workshop') openMenu();
   });
-} else if (!workspace.floors.length) {
+} else if (campaignId === 'workshop' || !workspace.floors.length) {
   openMenu();
 }
