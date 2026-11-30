@@ -47,7 +47,6 @@
     {
       "id": "chain",
       "title": "Chain",
-      "star": true,
       "intro": "Use the machines marked `p → q` and `q → r` to deliver a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
@@ -111,7 +110,6 @@
     {
       "id": "compose",
       "title": "Composition",
-      "star": true,
       "intro": "Use `p → q` and `q → r` to deliver one machine that turns a proof of `p` into a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
@@ -132,7 +130,6 @@
     {
       "id": "feed",
       "title": "Machine as input",
-      "star": true,
       "intro": "Use the input marked `q` to make a `p → q` machine. Run `(p → q) → r` on it to deliver a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : (p → q) → r) (hq : q) : r",
@@ -143,7 +140,6 @@
     {
       "id": "flip",
       "title": "Flip",
-      "star": true,
       "intro": "Deliver a machine that takes a `p → q → r` machine, then proofs of `q` and `p`. Give the two proofs to the supplied machine in the order it needs to deliver a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
