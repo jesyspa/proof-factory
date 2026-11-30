@@ -365,7 +365,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const inputs = rows.get(l).map(({ d, out, name, type }) => {
         const full = name || type;
         const w = formulaW(full);
-        return { d, out, full, description: withName(name, type), label: cut(full, w), w };
+        return { d, out, full, description: withName(d.name, type), label: cut(full, w), w };
       });
       return [l, { inputs, stageW: 2 * pitch + inputs.reduce((w, i) => w + i.w + M.port.gap, -M.port.gap) }];
     }));
@@ -848,7 +848,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       if (!(compact && visibility(dl) === 'ghost')) emit(LAYER.port, dl, {
         type: 'dock', key: `${n.id}|${d.id}`, rect: dr, slot, name, typeLabel, kind: out.kind,
         title: dockTitle,
-        fullLabel: typeLabel !== type ? withName(name, type) : undefined,
+        fullLabel: !name || typeLabel !== type ? withName(d.name, type) : undefined,
         selected: selection?.node === n.id && selection.dock === d.id,
       });
       outlet(n.id, `dock:${d.id}`, cx, r.y + H, out, dl, '');
