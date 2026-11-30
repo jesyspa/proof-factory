@@ -14,14 +14,14 @@ svg .gridline { stroke:var(--grid); opacity:.6; fill:none }
 /* Zones: thick top band (parameters) and bottom band (result), thin side walls. */
 svg .zone { fill:#293c32; fill-opacity:.68; stroke:var(--edge); stroke-width:2.5 }
 svg .zone.floor { fill:#25352c; stroke-width:3.5 }
-svg .zone.lambda { fill:#2b3a40; stroke:#9fc3cf }
+svg .zone.lambda, svg .zone.map, svg .zone.bind { fill:#2b3a40; stroke:#9fc3cf }
 svg .zone.blueprint, svg .zone.pi { fill:#293b4b; stroke:#8cbcf0 }
 svg .zone.arm { fill:#343b2d; stroke:#c4c49b }
 svg .zone.match { fill:#26332b; fill-opacity:.85; stroke:#d9b98c; stroke-width:3 }
 svg .zone.echo { fill:none; stroke-width:1.2; stroke-dasharray:6 6; opacity:.55; pointer-events:none }
 svg .band { fill:#3a5144; stroke:none; cursor:move }
 svg .band.floor { fill:#33493d; cursor:default }
-svg .band.lambda { fill:#36515a }
+svg .band.lambda, svg .band.map, svg .band.bind { fill:#36515a }
 svg .band.blueprint, svg .band.pi { fill:#38536b }
 svg .band.arm { fill:#4a4f37 }
 svg .band.match { fill:#5a4a33 }

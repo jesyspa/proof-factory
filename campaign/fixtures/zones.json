@@ -1,0 +1,52 @@
+{
+  "id": "ContainerZones",
+  "types": [{ "name": "Crate", "signature": "(α : Type) : Type", "fields": { "item": "α" } }],
+  "zones": {
+    "map": { "Crate": "crate_map", "Option": "option_map", "List": "list_map" },
+    "bind": { "Option": "option_bind" }
+  },
+  "levels": [
+    {
+      "id": "crate_map", "kind": "def",
+      "statement": "(α β : Type) (f : α → β) (box : Crate α) : Crate β",
+      "allows": { "constants": ["Crate.mk", "Crate.item"], "build": true },
+      "solution": "Crate.mk (f (Crate.item box))"
+    },
+    {
+      "id": "option_map", "kind": "def",
+      "statement": "(α β : Type) (box : Option α) (f : α → β) : Option β",
+      "allows": { "constants": ["Option.some", "Option.none"], "build": true, "match": true },
+      "solution": "match box with\n| Option.none => Option.none\n| Option.some x => Option.some (f x)"
+    },
+    {
+      "id": "option_bind", "kind": "def",
+      "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
+      "allows": { "constants": ["Option.none"], "build": true, "match": true },
+      "solution": "match box with\n| Option.none => Option.none\n| Option.some x => f x"
+    },
+    {
+      "id": "list_map", "kind": "def",
+      "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
+      "allows": { "constants": ["List.nil", "List.cons"], "build": true, "match": true, "self": true },
+      "solution": "match xs with\n| List.nil => List.nil\n| List.cons x rest => List.cons (f x) (list_map α β f rest)"
+    },
+    {
+      "id": "map_crate", "kind": "def",
+      "statement": "(box : Crate Nat) : Crate (Option Nat)",
+      "allows": { "constants": ["Option.some"], "map": true },
+      "solution": "crate_map _ _ (fun x => Option.some x) box"
+    },
+    {
+      "id": "map_into_bind", "kind": "def",
+      "statement": "(box : Option Nat) : Option Nat",
+      "allows": { "constants": ["Nat.succ", "Option.some"], "map": true, "bind": true },
+      "solution": "option_bind _ _ (option_map _ _ box (fun x => Nat.succ x)) (fun y => Option.some y)"
+    },
+    {
+      "id": "map_list", "kind": "def",
+      "statement": "(xs : List Nat) : List Nat",
+      "allows": { "constants": ["Nat.succ"], "map": true },
+      "solution": "list_map _ _ (fun x => Nat.succ x) xs"
+    }
+  ]
+}

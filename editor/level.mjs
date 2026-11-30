@@ -3,8 +3,9 @@
 // floor may use come first, built from their reference solutions and hidden.
 import { elaborateChapter } from '../campaign/elaborate.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { anyTerm, app, constant, instantiate, lam, variable } from '../core/terms.mjs';
+import { anyTerm, app, constant, instantiate, lam, pi, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
+import { CONTAINER_ZONES, containerFirst } from './container-zones.mjs';
 import { importFloor } from './import.mjs';
 import { blockBlueprintReference } from './job-hint.mjs';
 import { VERSION, placePaletteNode, repair, rootOf } from './model.mjs';
@@ -53,6 +54,23 @@ export class Chapter {
     this.core = leanCore();
     this.defs = elaborateChapter(chapter, this.core);
     this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
+    this.zones = chapter.levels.map(({ allows, id }, i) => Object.fromEntries(
+      Object.keys(CONTAINER_ZONES).filter((kind) => allows[kind]).map((kind) => {
+        const entries = Object.entries(chapter.zones?.[kind] ?? {});
+        if (!entries.length) throw new Error(`${id}: no implementations for ${kind} zones`);
+        return [kind, entries.map(([family, name]) => {
+          const j = this.index.get(name);
+          if (j !== undefined && j >= i) throw new Error(`${id}: ${name} is not an earlier job`);
+          const def = this.defs[j];
+          const type = def ? def.docks.reduceRight((body, d) => pi(d.v, d.type, body), def.resultType)
+            : this.core.declaration(name).type;
+          const first = containerFirst(kind, family, type);
+          if (first === undefined || this.arity(name) !== 4) {
+            throw new Error(`${id}: ${name} has the wrong signature for a ${family} ${kind} zone`);
+          }
+          return { family, name, first };
+        })];
+      })));
   }
 
   arity = (name) => {
@@ -73,7 +91,8 @@ export class Chapter {
         visit(k, this.mentions(k));
       }
     };
-    visit(i, [...this.mentions(i), ...this.chapter.levels[i].allows.constants]);
+    const implementations = Object.values(this.zones[i]).flat().map(({ name }) => name);
+    visit(i, [...this.mentions(i), ...this.chapter.levels[i].allows.constants, ...implementations]);
     return [...needed].sort((a, b) => a - b);
   }
 
@@ -87,7 +106,7 @@ export class Chapter {
 
   floor(i, { solution = false, locked = !solution } = {}) {
     const d = this.defs[i];
-    const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked });
+    const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked, zones: this.zones[i] });
     if (!solution) {
       const root = rootOf(floor);
       for (const { x, y, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
@@ -108,6 +127,8 @@ export class Chapter {
   workspace(i, { saved, solution = false } = {}) {
     const earlier = this.dependencies(i).map((j) => ({ ...this.floor(j, { solution: true }), hidden: true }));
     const own = saved ? (repair(saved), saved) : this.floor(i, { solution });
+    if (Object.keys(this.zones[i]).length) own.zones = this.zones[i];
+    else delete own.zones;
     const { noInfer } = this.chapter.levels[i];
     if (noInfer) own.noInfer = noInfer;
     else delete own.noInfer;

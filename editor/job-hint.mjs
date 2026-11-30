@@ -1,3 +1,4 @@
+import { isContainerZone } from './container-zones.mjs';
 import { abstracted, addDock, addWire, fresh, nodeMap, rootOf, usedNames, letters } from './model.mjs';
 
 export const portKey = ({ node, port }) => `${node}|${port}`;
@@ -143,8 +144,9 @@ export function nextJobHint(floor, ref, analysis, starter = new Map()) {
     if (step) return step;
     const r = nodes.get(id);
     const inputs = incoming.get(id) ?? [];
-    // Build learns its argument sockets from the function before taking inputs.
-    for (const w of [...inputs.filter((w) => w.to.port === 'fn'), ...inputs.filter((w) => w.to.port !== 'fn')]) {
+    // Build needs its function first; a Map or Bind needs its container first.
+    const first = (w) => w.to.port === 'fn' || (isContainerZone(r) && w.to.port.startsWith('gap:'));
+    for (const w of [...inputs.filter(first), ...inputs.filter((w) => !first(w))]) {
       const step = follow(w);
       if (step) return step;
     }

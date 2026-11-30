@@ -3,7 +3,7 @@
 Campaigns teach Lean on factory machines. They are plain JSON and do not depend on the editor.
 
 - `campaign.json` names the main campaign and lists its shift files in order. `workshop/campaign.json` uses the same format, with shift paths relative to `workshop/`. Open `/editor/?campaign=workshop` to play it; progress is saved separately.
-- Each shift file has an `id`, a `title`, an `intro`, optionally its own `types`, and its `levels`. The shifts are implication, which builds and uses functions with `→` alone, propositional logic with its classical jobs, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, types the shift declares (an enumeration, binary trees and an inductive predicate), and records: structures for points and for a counter that holds a function.
+- Each shift file has an `id`, a `title`, an `intro`, optionally its own `types` and `zones`, and its `levels`. The shifts are implication, which builds and uses functions with `→` alone, propositional logic with its classical jobs, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, types the shift declares (an enumeration, binary trees and an inductive predicate), and records: structures for points and for a counter that holds a function.
 - `solution.mjs` parses the Lean subset that solutions use and lists the editor features and constants a solution needs.
 - `elaborate.mjs` declares a shift's types in the core and turns a job's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as machines.
 - `campaign.test.mjs` checks every job against its allowed features and runs Lean 4.33 on each shift.
@@ -33,10 +33,28 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `self`: Self, the recursive call.
 - `build`: Build, which applies a function-valued wire.
 - `lambda`: the λ zone.
+- `map`, `bind` (optional, default false): Map and Bind zones, configured by the shift's `zones`.
 - `blueprint`: the Blueprint button.
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
 The λ zone shows only with `lambda`, and the player places it in place; turning it into a function takes the Blueprint button. A job with `blueprint` and without `lambda` blueprints machines only. The editor shows docks to the player as inputs, so titles and prose say input.
+
+## Container zones
+
+Set `zones` on the shift to map a zone kind and a unary type constructor to an implementation constant:
+
+```json
+"zones": {
+  "map": { "List": "list_map" },
+  "bind": { "Option": "option_bind" }
+}
+```
+
+A Map or Bind zone takes `F α` and exposes one item `x : α` inside. Map's inner result wants `β`; Bind's wants `F β`. Both deliver `F β`. Wire the container to select `F`; each mapping applies only to its named type, including a type from this shift's `types`. No typeclass is involved.
+
+Each implementation is a prelude constant or an earlier job. Its first two arguments are `α β : Type`, followed by the container `F α` and a callback (in either order). The callback's type is `α → β` for Map or `α → F β` for Bind, and the implementation returns `F β`. An enabled zone can use its implementations without listing them in `allows.constants`.
+
+Write the reference as a saturated call with inferred item types and an unannotated `fun` in the callback position, for example `option_bind _ _ box (fun x => Option.some x)`. Omit implicit type arguments. This imports as a zone when the job enables that kind, so Hint places the zone and wires its container and body. Other calls import as ordinary blocks. See `fixtures/zones.json` for a test-only shift.
 
 ## Types
 

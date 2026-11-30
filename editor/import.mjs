@@ -9,6 +9,7 @@
 // node and wire of the statement (the docks' types and the result type)
 // is marked locked, so a level can fix it.
 import { occurs, spine } from '../core/terms.mjs';
+import { containerArgs, hasValueGaps } from './container-zones.mjs';
 import { SIZES } from './model.mjs';
 
 // The room the layout leaves for blocks and walls. Positions are model data,
@@ -24,7 +25,7 @@ const GAP = { x: 40, y: 70, pad: 30 };
 
 const isHole = (t) => t.tag === 'hole';
 
-export function importFloor(def, { arity, locked = false }) {
+export function importFloor(def, { arity, locked = false, zones = {} }) {
   const nodes = [];
   const wires = [];
   let nextId = 1;
@@ -61,6 +62,14 @@ export function importFloor(def, { arity, locked = false }) {
     // A λ applied to arguments is a λ zone used in place.
     if (head.tag === 'lam') return binderZone(head, zone, level, args);
     if (head.tag === 'const') {
+      if (!lock && args.length === 4 && args.slice(0, 2).every(isHole)) {
+        for (const [kind, entries] of Object.entries(zones)) {
+          const op = entries.find((op) => op.name === head.name);
+          if (!op) continue;
+          const [container, fn] = containerArgs(op.first, ...args.slice(2));
+          if (fn.tag === 'lam' && isHole(fn.domain)) return containerZone(kind, container, fn, zone, level);
+        }
+      }
       const n = arity(head.name);
       if (n === undefined) throw new Error(`Unknown constant ${head.name}`);
       const own = args.slice(0, n);
@@ -158,7 +167,7 @@ export function importFloor(def, { arity, locked = false }) {
     const left = resultType ? resultType.w + GAP.x : 0;
     const w = Math.max(minW, previous + 70, main.w + left + 2 * GAP.pad, 2 * (left + GAP.pad + 60));
     // Leave a routing band between the input outlets and the first row.
-    const inputRoom = zone.kind === 'lambda' && zone.docks.length ? 48
+    const inputRoom = hasValueGaps(zone) && zone.docks.length ? 48
       : zone.kind === 'arm' && zone.docks.length ? (zone.docks.length > 2 ? 48 : 24) : 0;
     const top = M.zone.header + GAP.pad + inputRoom;
     const belowBand = top + (band.length ? bandH + GAP.y : 0);
@@ -206,6 +215,20 @@ export function importFloor(def, { arity, locked = false }) {
     const tree = column(children, zone.w + 2 * O.side, zone.h + O.top + O.bottom, (x, y) => put(x + O.side, y + O.top));
     const made = { src: { node: zone.id, port: 'out' }, tree, node: zone };
     return args.length > applied.length ? applyBuild(made, args.slice(applied.length), outer, level) : made;
+  }
+
+  function containerZone(kind, container, fn, outer, level) {
+    const zone = { id: id(kind[0]), kind, zone: outer.id, level, docks: [] };
+    nodes.push(zone);
+    const intake = emit(container, outer, level);
+    const docks = [{ v: fn.v, name: fn.v.hint }];
+    uniqueNames(docks);
+    const parts = fillZone(zone, docks, fn.body, level);
+    wire(intake.src, zone.id, `gap:${zone.docks[0].id}`);
+    const put = sizeZone(zone, parts, SIZES[kind].w, SIZES[kind].h);
+    zone.docks[0].x = Math.round(zone.w / 2);
+    const tree = column(intake.tree ? [intake.tree] : [], zone.w, zone.h, put);
+    return { src: { node: zone.id, port: 'out' }, tree, node: zone };
   }
 
   function matchZone(term, zone, level) {
@@ -269,5 +292,5 @@ export function importFloor(def, { arity, locked = false }) {
   wire(body.src, root.id, 'result');
   const place = sizeZone(root, { inner: statement.inner, body: body.tree, resultType: resultType.tree }, SIZES.floor.w, SIZES.floor.h);
   place(root.x, root.y);
-  return { name: def.name, nextId, nodes, wires };
+  return { name: def.name, nextId, nodes, wires, ...(Object.keys(zones).length && { zones }) };
 }

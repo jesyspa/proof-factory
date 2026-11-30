@@ -8,6 +8,7 @@ import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, refinement, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
 import { canvasFloorName } from './campaign-text.mjs';
+import { CONTAINER_ZONES, containerArgs, isContainerZone } from './container-zones.mjs';
 import { abstracted, addWire, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope, zonesBetween } from './model.mjs';
 
 // Display-only placeholder for "some sort"; never reaches the core.
@@ -114,7 +115,7 @@ const emptyResult = (name) => ({
 function blockName(node, port) {
   if (node.kind === 'floor') return port === 'result' ? 'The output' : 'The statement';
   if (node.kind === 'arm') return `The ${node.ctor} arm`;
-  return node.name ?? { self: 'Self', built: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort', arrow: '→' }[node.kind] ?? node.kind;
+  return node.name ?? { self: 'Self', built: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort', arrow: '→', ...CONTAINER_ZONES }[node.kind] ?? node.kind;
 }
 
 function socketName(core, floor, node, port) {
@@ -129,7 +130,7 @@ function socketName(core, floor, node, port) {
   if (kind === 'type' || kind === 'gap') {
     const dock = node.docks.find((d) => d.id === id);
     const name = dock?.name || `input ${node.docks.indexOf(dock) + 1}`;
-    return kind === 'type' ? `type socket for ${name}` : `value socket for ${name}`;
+    return kind === 'type' ? `type socket for ${name}` : isContainerZone(node) ? 'container socket' : `value socket for ${name}`;
   }
   if (kind === 'index') return `index socket ${Number(id) + 1}`;
   return { fn: 'function socket', scrutinee: 'top socket', motive: 'motive socket',
@@ -404,6 +405,8 @@ function analyzeFloor(core, floor) {
         // As in Lean, a parameter's type may be left to inference.
         const port = `type:${dock.id}`;
         type = input(zone.id, port, anySort(), { forcible: !wiresTo.has(`${zone.id}/${port}`) }).term;
+      } else if (isContainerZone(zone)) {
+        type = containerHeader(zone).item;
       } else if (zone.kind === 'lambda') {
         type = input(zone.id, `gap:${dock.id}`, anything()).type;
       } else {
@@ -498,6 +501,37 @@ function analyzeFloor(core, floor) {
     return n;
   }
 
+  function containerHeader(zone, expected) {
+    return memoize(`container:${zone.id}`, () => {
+      const ops = floor.zones?.[zone.kind];
+      if (!ops?.length) throw new Error(`${CONTAINER_ZONES[zone.kind]} is not enabled on this machine`);
+      const port = `gap:${zone.docks[0].id}`;
+      const spec = anything();
+      const arg = input(zone.id, port, spec);
+      solver.infer();
+      const [inHead, inArgs] = spine(whnf(provisional(arg.type)));
+      const [outHead, outArgs] = expected ? spine(whnf(provisional(expected))) : [null, []];
+      const family = (head, args) => head?.tag === 'const' && args.length === 1 && ops.find((op) => op.family === head.name);
+      const fromContext = family(outHead, outArgs);
+      const op = family(inHead, inArgs) || fromContext || (ops.length === 1 ? ops[0] : undefined);
+      const item = hole(), delivered = op && op === fromContext ? outArgs[0] : hole();
+      const record = result.sockets[zone.id][port];
+      const wire = wiresTo.get(`${zone.id}/${port}`);
+      if (!op) {
+        if (wire && !U.isHole(inHead)) {
+          result.wireErrors[wire.id] ??= `Expected ${ops.map(({ family }) => `${family} ?`).join(' or ')}, got ${show(arg.type)}`;
+        }
+        return { arg, item, delivered };
+      }
+      const F = (t) => app(constant(op.family), t);
+      spec.label = F(item);
+      if (wire && !result.wireErrors[wire.id]) constrain(1, arg.type, spec.label, { wire, record });
+      // Make the element available before inspecting a Match or Build inside.
+      solver.infer();
+      return { op, arg, item, delivered, output: F(delivered) };
+    });
+  }
+
   function innerValue(node, expected) {
     switch (node.kind) {
       case 'const': {
@@ -568,6 +602,15 @@ function analyzeFloor(core, floor) {
         return { term: app(term, ...args), type: r.type };
       }
       case 'match': return matchValue(node);
+      case 'map': case 'bind': {
+        const { op, arg, item, delivered, output } = containerHeader(node, expected);
+        const dock = node.docks[0];
+        const type = dockType(node, dock);
+        const body = input(node.id, 'result', exact(node.kind === 'map' ? delivered : output ?? hole()));
+        if (!op) return { term: hole(), type: hole() };
+        const fn = lam(dockVar(dock), type, body.term);
+        return { term: app(constant(op.name), item, delivered, ...containerArgs(op.first, arg.term, fn)), type: output };
+      }
       case 'lambda': {
         // Abstracted docks become binders; the others take their gap's value.
         // Read expected domains before building the body: Build and Match

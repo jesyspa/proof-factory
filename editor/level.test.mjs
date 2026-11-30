@@ -16,9 +16,11 @@ const chapters = load('campaign.json').chapters.map((file) => new Chapter(load(f
 const { Implication: implication, Propositional: propositional, Predicate: predicate, Naturals: naturals, Lists: lists, Data: data } =
   Object.fromEntries(chapters.map((c) => [c.chapter.id, c]));
 
+const containerZones = new Chapter(load('fixtures/zones.json'));
+
 test('Hints can finish the campaign floors from their starting layouts', () => {
   const workshop = load('workshop/campaign.json').chapters.map((file) => new Chapter(load(`workshop/${file}`)));
-  for (const chapter of [...chapters, ...workshop]) for (const [i, job] of chapter.chapter.levels.entries()) {
+  for (const chapter of [...chapters, ...workshop, containerZones]) for (const [i, job] of chapter.chapter.levels.entries()) {
     const workspace = chapter.workspace(i);
     const floor = workspace.floors.at(-1);
     const ref = chapter.hintFloor(i);
@@ -40,6 +42,56 @@ test('Hints can finish the campaign floors from their starting layouts', () => {
       applyJobHint(floor, step);
     }
   }
+});
+
+test('Container zones select the implementation, transform types, and export to Lean', () => {
+  const chapter = containerZones;
+  for (const [id, signatures] of [
+    ['map_crate', { map: ['Crate Nat', 'Nat', 'Option Nat', 'Crate (Option Nat)'] }],
+    ['map_into_bind', { map: ['Option Nat', 'Nat', 'Nat', 'Option Nat'], bind: ['Option Nat', 'Nat', 'Option Nat', 'Option Nat'] }],
+    ['map_list', { map: ['List Nat', 'Nat', 'Nat', 'List Nat'] }],
+  ]) {
+    const i = chapter.index.get(id);
+    const workspace = chapter.workspace(i, { solution: true, locked: true });
+    const floor = workspace.floors.at(-1);
+    const analysis = analyzeWorkspace(workspace);
+    assert.ok(chapter.solved(i, analysis), analysis.floors.at(-1).errors.join('\n'));
+    const a = analysis.floors.at(-1);
+    const scene = buildScene(floor, a, { focus: 0, expanded: false, open: new Set() }, null, themes[0].metrics);
+    for (const [kind, labels] of Object.entries(signatures)) {
+      const zone = floor.nodes.find((n) => n.kind === kind);
+      assert.ok(zone, `${id}: missing ${kind} zone`);
+      const [{ id: dock }] = zone.docks;
+      assert.deepEqual([a.sockets[zone.id][`gap:${dock}`].label, a.outlets[zone.id][`dock:${dock}`].label,
+        a.sockets[zone.id].result.label, a.outlets[zone.id].out.label], labels);
+      assert.equal(scene.items.find((item) => item.type === 'zone' && item.id === zone.id && !item.echo).title,
+        kind === 'map' ? 'Map zone' : 'Bind zone');
+    }
+    leanAccepts(analysis.lean);
+  }
+});
+
+test('A bind result cannot deliver a bare item, and its dock cannot escape', () => {
+  const chapter = containerZones;
+  const workspace = chapter.workspace(chapter.index.get('map_into_bind'), { solution: true });
+  const floor = workspace.floors.at(-1);
+  const bind = floor.nodes.find((n) => n.kind === 'bind');
+  const item = { node: bind.id, port: `dock:${bind.docks[0].id}` };
+  const bare = model.addWire(floor, item, { node: bind.id, port: 'result' });
+  assert.match(analyzeWorkspace(workspace).floors.at(-1).wireErrors[bare.id], /Expected Option Nat, got Nat/);
+  const outside = model.addWire(floor, item, { node: model.rootOf(floor).id, port: 'result' });
+  assert.match(analyzeWorkspace(workspace).floors.at(-1).wireErrors[outside.id], /not visible/);
+});
+
+test('An ordinary implementation call remains ordinary without allows.map', () => {
+  const chapter = structuredClone(containerZones.chapter);
+  const level = chapter.levels.find((l) => l.id === 'map_crate');
+  level.allows = { constants: ['crate_map', 'Option.some'], lambda: true, blueprint: true };
+  const legacy = new Chapter(chapter);
+  const floor = legacy.floor(legacy.index.get(level.id), { solution: true });
+  assert.ok(floor.nodes.some((n) => n.kind === 'const' && n.name === 'crate_map'));
+  assert.ok(floor.nodes.some((n) => n.kind === 'lambda'));
+  assert.ok(!floor.nodes.some((n) => n.kind === 'map'));
 });
 
 test('A different wire into an occupied result gives only output guidance', () => {
