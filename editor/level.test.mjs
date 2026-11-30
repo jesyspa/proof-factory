@@ -21,7 +21,8 @@ test('Hints can finish the campaign floors from their starting layouts', () => {
   for (const chapter of [...chapters, ...workshop]) for (const [i, job] of chapter.chapter.levels.entries()) {
     const workspace = chapter.workspace(i);
     const floor = workspace.floors.at(-1);
-    const ref = chapter.floor(i, { solution: true, locked: true });
+    const ref = chapter.hintFloor(i);
+    if (!job.allows.lambda) assert.ok(ref.nodes.every((n) => n.locked || n.kind !== 'lambda'), job.id);
     const starter = model.nodeMap(chapter.floor(i));
     const label = `${chapter.chapter.id}/${job.id}`;
     for (let remaining = ref.nextId; ; remaining--) {
@@ -30,7 +31,12 @@ test('Hints can finish the campaign floors from their starting layouts', () => {
       if (chapter.solved(i, analysis)) break;
       assert.ok(remaining > 0, label);
       const step = nextJobHint(floor, ref, analysis.floors.at(-1), starter);
-      assert.notEqual(step.kind, 'output', label);
+      assert.ok(step.kind !== 'output' && step.kind !== 'socket', label);
+      if (step.kind === 'blueprint' && step.ref.kind === 'const') {
+        const toggle = structuredClone(floor);
+        assert.ok(model.toggleBlueprint(toggle, step.node, analysis.floors.at(-1).sockets[step.node]), label);
+        assert.deepEqual(Object.keys(model.nodeMap(toggle).get(step.node).blueprint.abstract), Object.keys(step.ref.blueprint.abstract), label);
+      }
       applyJobHint(floor, step);
     }
   }

@@ -12,6 +12,32 @@ function translatePort(port, from, to) {
   return d && `${kind}:${d.id}`;
 }
 
+// A source-level `fun` can describe a partial application on jobs that
+// provide Blueprint but no λ tool. Use the same board shape players can make.
+export function blockBlueprintReference(floor) {
+  for (const zone of floor.nodes.filter((n) => !n.locked && n.kind === 'lambda' && n.docks.length === 1)) {
+    const [dock] = zone.docks;
+    if (!abstracted(zone, `gap:${dock.id}`)) continue;
+    const inside = floor.nodes.filter((n) => n.zone === zone.id);
+    if (inside.some((n) => n.kind !== 'const' && n.kind !== 'built')) continue;
+    const incoming = floor.wires.filter((w) => w.to.node === zone.id);
+    if (incoming.length !== 1 || incoming[0].to.port !== 'result' || incoming[0].from.port !== 'out') continue;
+    const block = inside.find((n) => n.id === incoming[0].from.node);
+    if (block?.kind !== 'const' || block.blueprint) continue;
+    const outgoing = floor.wires.filter((w) => w.from.node === zone.id);
+    const binders = outgoing.filter((w) => w.from.port !== 'out');
+    const input = binders[0];
+    if (binders.length !== 1 || input.from.port !== `dock:${dock.id}` || input.to.node !== block.id || !input.to.port.startsWith('arg:')) continue;
+    if (floor.wires.some((w) => w.from.node === block.id && w !== incoming[0])) continue;
+    block.blueprint = { abstract: { [input.to.port]: dock.name } };
+    for (const n of inside) n.zone = zone.zone;
+    floor.nodes = floor.nodes.filter((n) => n !== zone);
+    floor.wires = floor.wires.filter((w) => w !== input && w !== incoming[0]).map((w) =>
+      w.from.node === zone.id ? { ...w, from: { node: block.id, port: 'out' } } : w);
+  }
+  return floor;
+}
+
 const caps = (n) => Object.keys(n.blueprint?.abstract ?? {}).sort();
 function samePart(n, r) {
   return n.kind === r.kind && n.name === r.name && n.sort === r.sort && n.ctor === r.ctor &&
@@ -71,7 +97,15 @@ export function nextJobHint(floor, ref, analysis, starter = new Map()) {
   const root = rootOf(floor);
   const output = { kind: 'output', to: { node: root.id, port: 'result' } };
   const match = correspondence(floor, ref, starter);
-  if (!match) return output;
+  if (!match) {
+    // The checker knows what the player's own graph still needs. Follow one
+    // of its open inputs without replacing a wire or guessing a new block.
+    const occupied = new Set(floor.wires.map((w) => portKey(w.to)));
+    const gap = analysis.missing.find(({ node, port, advice }) =>
+      !advice && !occupied.has(portKey({ node, port })));
+    return gap && portKey(gap) !== portKey(output.to)
+      ? { kind: 'socket', to: { node: gap.node, port: gap.port } } : output;
+  }
   const { mapped, spare } = match;
   const nodes = nodeMap(ref);
   const into = new Map(floor.wires.map((w) => [portKey(w.to), w]));
@@ -87,7 +121,7 @@ export function nextJobHint(floor, ref, analysis, starter = new Map()) {
     if (!n) return r.kind === 'arm' ? output : { kind: 'block', ref: r, zone: mapped.get(r.zone).id,
       reuse: spare.find((p) => samePart(p, r))?.id };
     if (r.kind === 'lambda' && n.docks.length < r.docks.length) return { kind: 'dock', ref: r, node: n.id };
-    if (r.blueprint && !n.blueprint) return { kind: 'blueprint', ref: r, node: n.id };
+    if (r.kind !== 'const' && r.blueprint && !n.blueprint) return { kind: 'blueprint', ref: r, node: n.id };
   }
   function follow({ from, to }) {
     const id = from.node;
@@ -114,6 +148,7 @@ export function nextJobHint(floor, ref, analysis, starter = new Map()) {
       const step = follow(w);
       if (step) return step;
     }
+    if (r.kind === 'const' && r.blueprint && !mapped.get(id).blueprint) return { kind: 'blueprint', ref: r, node: mapped.get(id).id };
     if (r.kind === 'match') {
       for (const arm of ref.nodes.filter((a) => a.match === id)) {
         const step = visit(arm.id);
@@ -170,7 +205,7 @@ export function applyJobHint(floor, step, position) {
         return { ...d, name, id: fresh(floor, 'd') };
       });
     }
-    if (ref.blueprint) copyBlueprint(floor, ref, node);
+    if (ref.kind !== 'const' && ref.blueprint) copyBlueprint(floor, ref, node);
     floor.nodes.push(node);
     return node;
   }
