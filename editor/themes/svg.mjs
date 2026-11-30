@@ -143,7 +143,7 @@ const shared = {
     return stageLink({ level: it.target }, r,
       rect(r, { class: 'arm-stage', rx: 3 }) +
       `<path class="arm-stage-mark" d="${chevrons(r.x + 12, y + 3, it.rise)}"/>` +
-      text(r.x + 22, y + 4, it.name, { class: 'arm-stage-name' }), `Show ${it.name} on floor ${it.target}`);
+      text(r.x + 22, y + 4, it.label, { class: 'arm-stage-name' }), `Show ${it.fullLabel ?? it.label} on floor ${it.target}`);
   },
   // The rewritten type of a value where it enters a Match arm, just inside
   // the arm's wall above the gate.

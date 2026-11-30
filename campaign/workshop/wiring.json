@@ -6,7 +6,7 @@
     {
       "id": "deliver",
       "title": "Delivery",
-      "intro": "The input `hp` carries a proof of `p`. Deliver it straight to the output.",
+      "intro": "The input marked `p` carries a proof of `p`. Deliver it straight to the output.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     {
       "id": "build",
       "title": "Build",
-      "intro": "The Build block runs the machine carried by `h`, which turns a proof of `p` into a proof of `q`. Deliver a proof of `q`.",
+      "intro": "The Build block runs the machine on the input marked `p → q`. Use it to deliver a proof of `q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -28,7 +28,7 @@
       "id": "chain",
       "title": "Chain",
       "star": true,
-      "intro": "Use the machines from `hpq` and `hqr` to deliver a proof of `r`.",
+      "intro": "Use the machines marked `p → q` and `q → r` to deliver a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -49,7 +49,7 @@
     {
       "id": "keep",
       "title": "Keep",
-      "intro": "A wire from an outside input can feed a λ zone. Deliver a machine that takes a proof of `q` and always gives back `hp`.",
+      "intro": "A wire from an outside input can feed a λ zone. Deliver a machine that takes a proof of `q` and always returns the proof on the input marked `p`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -60,7 +60,7 @@
       "id": "compose",
       "title": "Compose",
       "star": true,
-      "intro": "Use `hpq` and `hqr` to deliver one machine that turns a proof of `p` into a proof of `r`.",
+      "intro": "Use `p → q` and `q → r` to deliver one machine that turns a proof of `p` into a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -82,7 +82,7 @@
     {
       "id": "flip",
       "title": "Flip an equation",
-      "intro": "The `Eq.symm` block swaps the sides of an equation. Use the proof on `h` to deliver a proof of `b = a`.",
+      "intro": "The `Eq.symm` block swaps the sides of an equation. Use the proof of `a = b` to deliver a proof of `b = a`.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.symm"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },

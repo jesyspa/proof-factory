@@ -6,7 +6,7 @@
     {
       "id": "first_delivery",
       "title": "Delivery",
-      "intro": "`p` is a claim, and the input `hp` carries proof of it. Drag a pipe from `hp` to the output socket marked `p`.",
+      "intro": "`p` is a claim, and the input marked `p` carries proof of it. Drag a pipe from that input to the output socket marked `p`.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     {
       "id": "deliver",
       "title": "Pick the proof",
-      "intro": "`hp` carries a proof of `p`, and `hq` carries a proof of `q`. Deliver the proof the output asks for.",
+      "intro": "The inputs carry proofs of two different claims, `p` and `q`. Deliver the proof the output asks for.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -26,7 +26,7 @@
     {
       "id": "deliver_machine",
       "title": "Ship a machine",
-      "intro": "`h` carries a `p → q` machine: feed it a proof of `p` and it gives you a proof of `q`. Ship the machine itself to the output without running it.",
+      "intro": "The input marked `p → q` carries a machine: feed it a proof of `p` and it gives you a proof of `q`. Ship the machine itself to the output without running it.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) : p → q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -36,7 +36,7 @@
     {
       "id": "modus_ponens",
       "title": "Build",
-      "intro": "The Build block on the floor runs the machine you pipe into its left socket. Run `h` on `hp` to deliver a proof of `q`.",
+      "intro": "The Build block on the floor runs the machine you pipe into its left socket. Run `p → q` on `p` to deliver a proof of `q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -48,7 +48,7 @@
       "id": "chain",
       "title": "Chain",
       "star": true,
-      "intro": "Use the machines from `hpq` and `hqr` to deliver a proof of `r`.",
+      "intro": "Use the machines marked `p → q` and `q → r` to deliver a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -58,7 +58,7 @@
     {
       "id": "two_sockets",
       "title": "Two sockets",
-      "intro": "The machine from `h` needs two proofs, first `p` and then `q`. Feed both sockets on the Build to deliver a proof of `r`.",
+      "intro": "The machine marked `p → q → r` needs two proofs, first `p` and then `q`. Feed both sockets on the Build to deliver a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → q → r) (hp : p) (hq : q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -80,7 +80,7 @@
     {
       "id": "keep",
       "title": "Keepsake",
-      "intro": "You can run a pipe from outside the λ zone into it. Deliver a machine that takes a proof of `q` but always gives back `hp`.",
+      "intro": "You can run a pipe from outside the λ zone into it. Deliver a machine that takes a proof of `q` but always returns the proof on the input marked `p`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -101,7 +101,7 @@
     {
       "id": "build_inside",
       "title": "Build inside",
-      "intro": "A Build inside a λ zone can run a machine from outside it. Use `h` to ship a machine that takes proofs of `p` and `q` and gives back a proof of `r`.",
+      "intro": "A Build inside a λ zone can run a machine from outside it. Use `p → r` to ship a machine that takes proofs of `p` and `q` and gives back a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → r) : p → q → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -112,7 +112,7 @@
       "id": "compose",
       "title": "Composition",
       "star": true,
-      "intro": "Use `hpq` and `hqr` to deliver one machine that turns a proof of `p` into a proof of `r`.",
+      "intro": "Use `p → q` and `q → r` to deliver one machine that turns a proof of `p` into a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -122,7 +122,7 @@
     {
       "id": "machine_socket",
       "title": "Machine socket",
-      "intro": "A socket can ask for a machine instead of a plain proof: `h` wants a `p → q` machine. Run `h` on the machine from `hpq` to deliver a proof of `r`.",
+      "intro": "A socket can ask for a machine instead of a plain proof. Run `(p → q) → r` on `p → q` to deliver a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : (p → q) → r) (hpq : p → q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -133,7 +133,7 @@
       "id": "feed",
       "title": "Machine as input",
       "star": true,
-      "intro": "Use the proof from `hq` to make the machine that `h` needs. Run `h` to deliver a proof of `r`.",
+      "intro": "Use the input marked `q` to make a `p → q` machine. Run `(p → q) → r` on it to deliver a proof of `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : (p → q) → r) (hq : q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },

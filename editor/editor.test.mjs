@@ -424,6 +424,16 @@ test('a wired index that disagrees with the scrutinee type is reported on its wi
   assert.deepEqual(analyzeWorkspace(ws).floors[0].wireErrors, { idx: 'Inferred b, but the wire carries a' });
 });
 
+test('equal-type inputs remain distinguishable on the floor and inside a Match arm', () => {
+  const ws = example();
+  const floor = ws.floors[0];
+  const analysis = analyzeWorkspace(ws).floors[0];
+  const scene = buildScene(floor, analysis, { focus: 0, open: new Set() }, null, themes[0].metrics);
+  const names = (node) => scene.items.filter((it) => it.type === 'dock' && it.key.startsWith(`${node.id}|`) && it.typeLabel === 'Nat').map((it) => it.name);
+  assert.deepEqual(names(kind(floor, 'floor')), ['m', 'n']);
+  assert.deepEqual(names(arm(floor, 'Nat.succ')), ['k']);
+});
+
 test('every theme draws the example at each zoom and level view, keeping the interactive attributes', () => {
   const ws = upgrade(example());
   const a = analyzeWorkspace(ws);
