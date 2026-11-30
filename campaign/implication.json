@@ -16,7 +16,7 @@
     {
       "id": "modus_ponens",
       "title": "Build",
-      "intro": "A proof of `p → q` takes a proof of `p` and delivers a proof of `q`.\n\nThis time the factory already has that function in the input `h`; use it through the Build.",
+      "intro": "The input `h` carries a machine that turns a proof of `p` into a proof of `q`, but a machine in a pipe can't run: a Build runs it.\n\nWire `h` into the socket on the Build's left side, and the Build becomes that machine, with a socket on top for a proof of `p` and an outlet underneath for the proof of `q`. Feed it `hp`, and send its outlet to the output.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
