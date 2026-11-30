@@ -1406,12 +1406,19 @@ window.proofFactory = {
 setTheme(theme.id, false);
 changed();
 // Resume the level last played, or offer the campaign on an empty workspace.
+// The page stays hidden until it knows which, so it never shows the free-play
+// workspace on the way to a job. It shows again before a job or the menu
+// focuses its first button, since hidden buttons cannot take focus.
+const reveal = () => document.body.classList.remove('booting');
 if (progress.current) {
   loadCampaign().then(() => {
     const at = campaign.chapters.flatMap((ch, c) => ch.chapter.levels.map((_, i) => [c, i])).find(([c, i]) => levelKey(c, i) === progress.current);
+    reveal();
     if (at) startLevel(...at);
     else if (campaignId !== 'main') openMenu();
-  });
+  }, reveal);
 } else if (campaignId !== 'main' || !workspace.floors.length) {
-  openMenu();
+  loadCampaign().then(() => { reveal(); openMenu(); }, reveal);
+} else {
+  reveal();
 }

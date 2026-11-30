@@ -251,9 +251,18 @@ await expectSolved('Build', 'modus_ponens');
 await page.click('#dialog-buttons button:has-text("Stay here")');
 if (out) await page.screenshot({ path: join(out, 'build-controls.png') });
 
-// Progress survives a reload, which resumes the last level.
-await page.reload();
+// Progress survives a reload, which resumes the last level. While the
+// campaign loads, the page stays hidden instead of showing the free-play
+// workspace, and the job's Start button then has focus.
+const slowCampaign = async (route) => { await new Promise((r) => setTimeout(r, 300)); await route.continue(); };
+await page.route('**/campaign/*.json', slowCampaign);
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => window.proofFactory);
+assert.equal(await state(() => window.proofFactory.level), null, 'The campaign loaded before the check');
+assert.equal(await page.locator('#floors').isVisible(), false, 'The free-play floor tabs show while a job loads');
 await expectDialog('Build');
+await page.unroute('**/campaign/*.json', slowCampaign);
+assert.equal(await state(() => document.activeElement.textContent), 'Start');
 await page.click('#dialog-buttons button:has-text("Start")');
 const lean = await page.textContent('#lean');
 if (!/theorem modus_ponens/.test(lean)) throw new Error(`Reload lost the level's floor:\n${lean}`);
