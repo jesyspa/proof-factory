@@ -6,7 +6,7 @@ import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
-import { VERSION, repair } from './model.mjs';
+import { VERSION, placePaletteNode, repair, rootOf } from './model.mjs';
 
 const piArity = (type) => {
   let n = 0;
@@ -86,11 +86,18 @@ export class Chapter {
 
   floor(i, { solution = false } = {}) {
     const d = this.defs[i];
-    return importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked: !solution });
+    const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked: !solution });
+    if (!solution) {
+      const root = rootOf(floor);
+      for (const { x, y, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
+        placePaletteNode(floor, template, root.x + x, root.y + y, 0, root.id);
+      }
+    }
+    return floor;
   }
 
   // The workspace for level i: hidden earlier levels, then the level's floor
-  // (the player's saved one, or the bare statement, or the reference solution).
+  // (the player's saved one, the starting floor, or the reference solution).
   workspace(i, { saved, solution = false } = {}) {
     const earlier = this.dependencies(i).map((j) => ({ ...this.floor(j, { solution: true }), hidden: true }));
     const own = saved ? (repair(saved), saved) : this.floor(i, { solution });

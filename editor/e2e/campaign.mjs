@@ -117,7 +117,31 @@ await page.locator('#menu').waitFor({ state: 'visible' });
 await page.click('#menu-close');
 await page.click('#level-next');
 
-// Build: applies the dock h to hp.
+// A pre-placed block is editable. Reload keeps the edit; Restart restores the block.
+async function restartStarter(kind, title, shot) {
+  const start = await floor();
+  const starters = start.nodes.filter((n) => !n.locked);
+  assert.deepEqual(starters.map((n) => n.kind), [kind]);
+  assert.ok(start.wires.every((w) => w.locked));
+  const { id } = starters[0];
+  if (out) await page.screenshot({ path: join(out, `${shot}-start.png`) });
+  const part = kind === 'lambda' ? '.band' : '.plate';
+  await page.locator(`.lv0 ${part}[data-move="${id}"]`).first().click({ position: { x: 20, y: kind === 'lambda' ? 45 : 8 } });
+  await page.keyboard.press('Delete');
+  const edited = await floor();
+  assert.deepEqual(edited.nodes, start.nodes.filter((n) => n.id !== id));
+  await page.reload();
+  await expectDialog(title);
+  await page.click('#dialog-buttons button:has-text("Start")');
+  assert.deepEqual(await floor(), edited);
+  await page.click('#level-restart');
+  await expectDialog(title);
+  await page.click('#dialog-buttons button:has-text("Start")');
+  assert.deepEqual(await floor(), start);
+  return id;
+}
+
+// Build: apply the dock h to hp with the pre-placed block.
 await expectDialog('Build');
 await page.click('#dialog-buttons button:has-text("Start")');
 await expectPalette(['built']);
@@ -128,26 +152,21 @@ async function build(name, x, y) {
   const d = (await floor()).nodes.find((n) => n.kind === 'floor').docks.find((k) => k.name === name);
   await page.click(`[data-dock="${await rootId()}|${d.id}"]`);
   await page.click('#build');
+  // The Build lands where the next click goes.
+  assert.equal(await state(() => window.provingWithPipes.selection.node), await rootId());
   const canvas = await page.locator('#canvas').boundingBox();
+  await page.mouse.move(canvas.x + x, canvas.y + y);
+  assert.ok(await page.locator('#overlay .landing').count(), 'No outline of the zone the Build lands in');
   await page.mouse.click(canvas.x + x, canvas.y + y);
-  return state(() => window.provingWithPipes.selection.node);
+  const placed = await state(() => window.provingWithPipes.selection.node);
+  assert.ok(await isOpen(placed), 'The placed Build did not open');
+  return placed;
 }
-const h = (await floor()).nodes.find((n) => n.kind === 'floor').docks.find((d) => d.name === 'h');
-await page.click(`[data-dock="${await rootId()}|${h.id}"]`);
-await page.click('#build');
-// The Build lands where the next click goes.
-const built = await state(() => window.provingWithPipes.selection.node);
-if (built !== await rootId()) throw new Error('Build placed a block before the click');
-await page.mouse.move(...await center('#canvas'));
-if (!(await page.locator('#overlay .landing').count())) throw new Error('No outline of the zone the Build lands in');
-const canvas = await page.locator('#canvas').boundingBox();
-await page.mouse.click(canvas.x + 380, canvas.y + 330);
-const placed = await state(() => window.provingWithPipes.selection.node);
 const isOpen = (id) => state((i) => window.provingWithPipes.view.open.has(i), id);
-if (!await isOpen(placed)) throw new Error('The placed Build did not open');
+const placed = await restartStarter('built', 'Build', 'modus_ponens');
+await wire(await dock('h'), `${placed}|fn`);
 assert.equal(await page.locator(`[data-goto="${placed}|arg:0"]`).textContent(), 'Build (ground floor): wire input 1 (p)');
 await wire(await dock('hp'), `${placed}|arg:0`);
-if (await isOpen(placed)) throw new Error('The Build stayed open after its sockets were filled');
 await wire(`${placed}|out`, await result());
 await expectSolved('Build', 'modus_ponens');
 await page.click('#dialog-buttons button:has-text("Stay here")');
@@ -280,6 +299,7 @@ async function resizeMachine(id, dx, dy) {
 await startFromMenu(0, 2, 'Chain');
 const step1 = await build('hpq', 250, 330);
 await wire(await dock('hp'), `${step1}|arg:0`);
+assert.ok(!await isOpen(step1), 'The Build stayed open after its sockets were filled');
 const step2 = await build('hqr', 520, 330);
 await wire(`${step1}|out`, `${step2}|arg:0`);
 await wire(`${step2}|out`, await result());
@@ -310,7 +330,7 @@ await page.click('#dialog-buttons button:has-text("Jobs")');
 await startFromMenu(0, 3, 'Blueprint');
 await expectPalette(['built', 'lambda']);
 if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
-const id = await place('lambda', 300, 360);
+const id = await restartStarter('lambda', 'Blueprint', 'identity');
 if ((await node(id)).blueprint) throw new Error('A λ zone was placed already blueprinted');
 assert.equal((await node(id)).docks.length, 1);
 const x = await firstInput(id);

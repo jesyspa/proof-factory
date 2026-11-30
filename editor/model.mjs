@@ -238,6 +238,13 @@ export function placeNode(floor, template, x, y, level = 0, zone = zoneAt(floor,
   return node;
 }
 
+export function placePaletteNode(floor, template, x, y, level, zone) {
+  const node = placeNode(floor, template, x, y, level, zone);
+  // Keep the initial input’s vertical feed to the right of the header controls.
+  if (node.kind === 'lambda') addDock(floor, node.id, '', 174);
+  return node;
+}
+
 // Gives each Match an arm per constructor of its scrutinee's family, once
 // the analysis knows that family. matches: { [id]: { family, ctors: [{ name, fields }] } }.
 export function syncArms(floor, matches) {

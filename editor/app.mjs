@@ -752,9 +752,7 @@ svg.addEventListener('mousedown', (e) => {
       changed({ placed: b });
       return;
     }
-    const placed = model.placeNode(floor(), placing, m.x, m.y, view.focus, zone?.id);
-    // Keep the initial input’s vertical feed to the right of the header controls.
-    if (placed.kind === 'lambda') model.addDock(floor(), placed.id, '', 174);
+    const placed = model.placePaletteNode(floor(), placing, m.x, m.y, view.focus, zone?.id);
     selection = { node: placed.id };
     if (!e.shiftKey) placing = null;
     changed({ placed });
@@ -1104,7 +1102,7 @@ $('chapters').addEventListener('click', (e) => {
   startLevel(c, i);
 });
 $('level-restart').onclick = () => {
-  if (level && confirm('Start this job again from its statement?')) startLevel(level.c, level.i, { restart: true });
+  if (level && confirm('Restart this job? Your floor changes will be lost.')) startLevel(level.c, level.i, { restart: true });
 };
 $('level-free').onclick = leaveCampaign;
 $('level-up').onclick = () => { setFloorFocus(view.focus + 1); render(); };
