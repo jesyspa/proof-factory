@@ -70,7 +70,7 @@
     {
       "id": "same",
       "title": "Same number",
-      "intro": "The `Eq.refl` block takes a number and proves it equals itself. Deliver a proof of `a = a`.",
+      "intro": "The `Eq.refl` block takes a number and proves it equals itself. Deliver a proof of `a = a`.\n\nProofs travel on the {canvasLevel:0}, and the numbers they talk about travel one floor up, on {canvasLevel:1}: press ▲ to go up and wire `a` into `Eq.refl` there, then ▼ to come back.",
       "kind": "theorem",
       "statement": "(a : Nat) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },

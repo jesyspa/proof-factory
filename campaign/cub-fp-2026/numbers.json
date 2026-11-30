@@ -29,7 +29,7 @@
       "id": "plusTwo_two",
       "title": "Check the finished machines",
       "star": true,
-      "intro": "Run `two` and `plusTwo` together. Deliver a proof that their result is four.",
+      "intro": "Run `two` and `plusTwo` together. Deliver a proof that their result is four. As with `a = a`, the numbers this proof talks about go on {canvasLevel:1}.",
       "kind": "theorem",
       "statement": ": plusTwo two = 4",
       "allows": { "constants": ["two", "plusTwo", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
