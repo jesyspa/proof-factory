@@ -119,21 +119,24 @@ svg .stagelink:hover .arm-stage { stroke:var(--note) }
 #rename input { width:min(18rem, 75vw) }
 .dialog > p { margin:0 0 12px }
 .dialog .buttons { display:flex; gap:8px; justify-content:flex-end; margin-top:10px }
-.menu { max-width:760px; width:90vw; display:flex; flex-direction:column; overflow:hidden }
-#chapters { overflow:auto; min-height:0 }
-#menu-lead { margin:0 0 4px }
-.menu .buttons .primary, .dialog .buttons .primary { border-color:var(--note); font-weight:600 }
+.menu { max-width:580px; width:90vw; display:flex; flex-direction:column; overflow:hidden }
+#chapters { overflow:auto; min-height:0; padding:2px }
+.dialog .buttons .primary { background:var(--note); border-color:var(--note); color:var(--page); font-weight:700 }
+.dialog .buttons .primary:focus-visible { outline-color:var(--page) }
+.dialog .buttons { flex-wrap:wrap }
+#dialog.stacked .dialog { width:min(300px, 92vw) }
+#dialog.stacked .buttons { flex-direction:column; gap:4px }
+#dialog.stacked .buttons button { text-align:left }
+#dialog-text:empty { display:none }
+#dialog-text a { color:var(--belt) }
 .menu h3 { margin:12px 0 2px; font-size:.95rem }
-.menu .chapter-intro { margin:0 0 6px; font-size:.85rem; color:var(--muted) }
+.wiring-help { display:block; width:100%; max-width:390px }
+.wiring-help .porttext { fill:var(--text) }
 .menu ol { margin:0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:4px }
 .menu li button { font-size:.8rem }
 .menu li button.solved { border-color:var(--belt); color:var(--belt) }
 .menu li button.next { border-color:var(--note) }
-
-/* Header extras: theme and outside links, kept quiet beside the actions. */
-.quiet { margin-left:4px; gap:10px; color:var(--muted) }
-.quiet a { color:var(--muted); text-decoration:none }
-.quiet a:hover { color:var(--text); text-decoration:underline }
+.menu li button[aria-current] { outline:1px solid var(--note) }
 /* A level without palette entries gives the board the palette's column. */
 #palette:empty { display:none }
 .layout:has(> #palette:empty) { grid-template-columns:minmax(0,1fr) 420px }
@@ -148,4 +151,3 @@ svg .stagelink:focus-visible .stagehit { stroke:currentColor; stroke-width:2; st
 .refined-type.pipe rect { stroke:var(--pipe) }
 .refined-type.type rect { stroke:var(--type); stroke-dasharray:4 2 }
 .refined-type text { fill:var(--text); font-size:11px; font-family:ui-monospace, monospace }
-.lean-mode { font-size:.75rem; margin-left:6px }

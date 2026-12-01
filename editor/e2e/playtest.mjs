@@ -37,6 +37,17 @@ try {
   const editor = await openEditor({ server, initScript: fakeTabCapture });
   close = editor.close;
   const { page, errors } = editor;
+  const button = (name) => page.locator('#dialog-buttons').getByRole('button', { name, exact: true });
+  const openMenu = () => page.click('#player-menu');
+  async function openLevel(key) {
+    await openMenu();
+    await button('Levels').click();
+    await page.click(`[data-level="${key}"]`);
+  }
+  async function leaveLevel() {
+    await openMenu();
+    await button('Sandbox').click();
+  }
   const posted = (type, matches = () => true) => page.waitForResponse((response) => {
     const req = response.request();
     if (req.method() !== 'POST' || new URL(req.url()).pathname !== '/__playtest') return false;
@@ -55,8 +66,8 @@ try {
   assert.deepEqual(await page.evaluate(() => performance.getEntriesByType('resource')
     .map((entry) => new URL(entry.name).pathname).filter((path) => path === '/__playtest')), []);
   const noticeBox = await page.locator('#privacy-notice').boundingBox();
-  const menuBox = await page.locator('#menu .dialog').boundingBox();
-  assert.ok(noticeBox.y + noticeBox.height <= menuBox.y, 'Notice must not cover the menu');
+  const welcomeBox = await page.locator('#dialog .dialog').boundingBox();
+  assert.ok(noticeBox.y + noticeBox.height <= welcomeBox.y, 'Notice must not cover the welcome dialog');
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/first.png` });
   await page.locator('#privacy-details').click();
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/details.png` });
@@ -68,8 +79,15 @@ try {
     solved: Object.fromEntries(keys.map((key) => [key, true])),
   })), chapter.levels.slice(1).map(({ id }) => `${chapter.id}/${id}`));
   await page.reload();
-  await page.locator('[data-level="1/0"]').click();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await button('Sandbox').click();
+  await openMenu();
+  await button('About').click();
+  await button('Privacy').click();
+  await page.locator('#privacy-dialog[open] button').click();
+  assert.equal(await page.locator('#dialog-title').textContent(), 'About Proof Factory');
+  await button('Back').click();
+  await button('Close').click();
+  await openLevel('1/0');
   if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/campaign.png` });
   const floorError = posted('floor-error');
   const palette = page.locator('[data-palette="const:True.intro"]');
@@ -84,6 +102,9 @@ try {
   assert.ok(diagnostic.errors.length > 0);
   assert.equal(diagnostic.lean, undefined);
   assert.equal(diagnostic.floor.wires.filter((wire) => !wire.locked).length, 0);
+  await openMenu();
+  await button('Levels').click();
+  await page.click('#menu-close');
   const { block, result } = await page.evaluate(() => {
     const floor = window.proofFactory.workspace.floors.at(-1);
     const root = floor.nodes.find((node) => node.kind === 'floor');
@@ -207,10 +228,8 @@ try {
   await page.reload();
   await page.locator('#feedback-open').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('proof-factory-playtest-id')), solution.browserId);
-  await page.locator('#dialog-buttons button').first().click();
-  await page.locator('#level-list').click();
-  await page.locator('[data-level="1/1"]').click();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('heading', { name: /Free sample$/ }).waitFor();
+  await openLevel('1/1');
   const { root, hp } = await page.evaluate(() => {
     const floor = window.proofFactory.workspace.floors.at(-1);
     const node = floor.nodes.find((n) => n.kind === 'floor');
@@ -279,7 +298,7 @@ try {
   await page.keyboard.press(']');
   await page.keyboard.press('[');
   const leftAttempt = posted('level-attempt');
-  await page.locator('#level-free').click();
+  await leaveLevel();
   const left = await report(await leftAttempt);
   assert.equal(left.outcome, 'left');
   assert.equal(left.edits, 5);
@@ -313,10 +332,11 @@ try {
     const progress = JSON.parse(localStorage.getItem('proof-factory-campaign'));
     progress.floors[key] = floor;
     progress.current = key;
+    progress.mode = 'campaign';
     localStorage.setItem('proof-factory-campaign', JSON.stringify(progress));
   }, [`${predicate.chapter.id}/witness_both`, witnessFloor]);
   await page.reload();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.locator('#level-heading').waitFor({ state: 'visible' });
   const required = page.locator('#problems li', { hasText: 'this job requires a wire' });
   assert.match(await required.textContent(), /Exists\.intro.*this job requires a wire.*from a on floor 1/);
   assert.equal(await required.getByRole('button', { name: 'a', exact: true }).count(), 1);
@@ -325,18 +345,19 @@ try {
   await page.locator('#level-down').click();
   await page.locator('#expand').click();
   const upperAttempt = posted('level-attempt');
-  await page.locator('#level-free').click();
+  await leaveLevel();
   const { counters } = await report(await upperAttempt);
   assert.equal(counters.canvasLevelSwitches, 2);
   assert.equal(counters.allLevelsToggles, 1);
 
   await page.goto(`${page.url()}?campaign=cub-fp-2026`);
-  await page.click('#menu-start');
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await button('Play level').click();
   const isWorkshopAttempt = ({ level }) => level?.chapterId === 'workshop_wiring';
   const workshopAttempt = posted('level-attempt', isWorkshopAttempt);
-  await page.click('#level-free');
-  assert.equal((await report(await workshopAttempt)).campaign, 'cub-fp-2026');
+  await leaveLevel();
+  const student = await report(await workshopAttempt);
+  assert.equal(student.campaign, 'cub-fp-2026');
+  assert.equal(student.browserId, solution.browserId);
   const savedWorkshop = (await readFile(logPath, 'utf8')).trimEnd().split('\n').map(JSON.parse)
     .find((event) => event.type === 'level-attempt' && isWorkshopAttempt(event));
   assert.equal(savedWorkshop?.campaign, 'cub-fp-2026');
@@ -352,7 +373,11 @@ try {
   assert.deepEqual(await staticEditor.page.evaluate(() => performance.getEntriesByType('resource')
     .map((entry) => new URL(entry.name).pathname).filter((path) => path === '/__playtest')), []);
   assert.equal(await staticEditor.page.locator('#feedback-open').count(), 0);
-  assert.equal(await staticEditor.page.locator('#privacy-notice, #privacy-dialog, a[href="#privacy"]').count(), 0);
+  assert.equal(await staticEditor.page.locator('#privacy-notice, #privacy-dialog').count(), 0);
+  await staticEditor.page.getByRole('button', { name: 'Sandbox', exact: true }).click();
+  await staticEditor.page.click('#player-menu');
+  await staticEditor.page.getByRole('button', { name: 'About', exact: true }).click();
+  assert.equal(await staticEditor.page.getByRole('button', { name: 'Privacy', exact: true }).count(), 0);
   assert.equal(await staticEditor.page.evaluate(() => localStorage.getItem('proof-factory-playtest-id')), null);
 } finally {
   await staticEditor.close();

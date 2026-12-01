@@ -21,6 +21,11 @@ const hint = page.locator('#job-hint');
 const floor = () => page.evaluate(() => window.proofFactory.workspace.floors.at(-1));
 const fitInput = ({ node, port }) => page.locator(`.wire-fit [data-in="${node}|${port}"]`);
 const fitOutput = ({ node, port }) => page.locator(`.wire-fit [data-out="${node}|${port}"]`);
+async function openLevels() {
+  await page.click('#player-menu');
+  await button('Levels').click();
+  await page.locator('#menu').waitFor({ state: 'visible' });
+}
 
 async function openSaved(storageKey, url, key, saved) {
   await page.evaluate(({ storageKey, key, saved }) => {
@@ -28,7 +33,8 @@ async function openSaved(storageKey, url, key, saved) {
     localStorage.setItem(storageKey, JSON.stringify({ solved: {}, ...progress, current: key, floors: { ...progress.floors, [key]: saved } }));
   }, { storageKey, key, saved });
   await page.goto(url);
-  await button('Start').click();
+  await page.locator('#level-heading').waitFor({ state: 'visible' });
+  assert.ok(await page.locator('#dialog').isHidden());
 }
 
 async function replay(chapters, url, storageKey) {
@@ -54,15 +60,15 @@ async function replay(chapters, url, storageKey) {
 
 async function playFromStart(url, count) {
   await page.goto(url);
-  await page.locator('#menu-start').click();
+  await button('Campaign (recommended)').click();
+  await button('Play level').click();
   for (let i = 0; i < count; i++) {
-    const name = await title.textContent();
-    await button('Start').click();
+    const name = await page.locator('#level-heading').textContent();
     for (let presses = 0; presses < 180 && !(await button('Stay here').isVisible()); presses++) {
       await hint.evaluate((b) => b.click());
     }
     assert.ok(await button('Stay here').isVisible(), `${name}: Hint stalled; ${await page.locator('#problems').textContent()}`);
-    await button(i === count - 1 ? 'Stay here' : 'Next job').click();
+    await button(i === count - 1 ? 'Stay here' : 'Next level').click();
   }
 }
 
@@ -71,14 +77,17 @@ try {
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
     await page.goto(link);
-    await page.locator('#chapters [data-level]').last().waitFor();
-    assert.equal(await page.locator('#menu-title').textContent(), 'From wires to lists');
+    await button('Play level').waitFor();
+    assert.equal(await title.textContent(), 'Level 1: Delivery');
+    await button('Play level').click();
+    await openLevels();
+    assert.equal(await page.locator('#menu-title').textContent(), 'Levels · From wires to lists');
     const expectedStars = workshop.flatMap(({ chapter }, c) => chapter.levels.flatMap((l, i) => l.star ? [`${c}/${i}`] : []));
     assert.deepEqual(await page.locator('#chapters [data-level]').evaluateAll((buttons) =>
       buttons.filter((b) => b.textContent.endsWith('★')).map((b) => b.dataset.level)), expectedStars);
     await page.locator('[data-level="0/2"]').click();
-    assert.match(await title.textContent(), /Chain ★$/);
-    await button('Start').click();
+    assert.match(await page.locator('#level-heading').textContent(), /Chain ★$/);
+    assert.ok(await page.locator('#dialog').isHidden());
     const root = rootOf(await floor());
     const hp = root.docks.find((d) => d.name === 'hp');
     const dock = page.locator(`[data-dock="${root.id}|${hp.id}"]`);
@@ -96,7 +105,7 @@ try {
 
   if (starts) await playFromStart(main, implication.chapter.levels.length);
   else await replay([implication], main, storage);
-  await page.locator('#level-list').click();
+  await openLevels();
   assert.equal(await page.locator('#chapters button.solved').count(), implication.chapter.levels.length);
   console.log(`${starts ? 'Played' : 'Replayed'} all ${implication.chapter.levels.length} Implication jobs.`);
 

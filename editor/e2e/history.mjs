@@ -20,6 +20,11 @@ await page.emulateMedia({ colorScheme: 'dark' });
 const state = (f, arg) => page.evaluate(f, arg);
 const floor = () => state(() => JSON.parse(JSON.stringify(window.proofFactory.workspace.floors.at(-1) ?? null)));
 const selected = () => state(() => window.proofFactory.selection);
+async function openLevel(key) {
+  await page.click('#player-menu');
+  await page.getByRole('button', { name: 'Levels', exact: true }).click();
+  await page.click(`[data-level="${key}"]`);
+}
 const nodeOf = async (id) => (await floor()).nodes.find((n) => n.id === id);
 const enabled = async (sel) => (await page.locator(sel).getAttribute('aria-disabled')) !== 'true' && !(await page.locator(sel).isDisabled());
 
@@ -71,7 +76,7 @@ async function check(name, act) {
 }
 
 // ---------- free editor ----------
-await page.click('#menu-close');
+await page.getByRole('button', { name: 'Sandbox', exact: true }).click();
 await page.click('#file-toggle');
 await page.click('#clear');
 assert.ok(!(await enabled('#undo')), 'Undo is active on a cleared workspace');
@@ -147,10 +152,7 @@ assert.ok((await enabled('#undo')) && (await enabled('#redo')));
 if (out) await page.screenshot({ path: join(out, 'history-dark.png') });
 
 // ---------- locked campaign statement ----------
-await page.click('#campaign');
-await page.click('[data-level="0/0"]');
-await page.locator('#dialog').waitFor({ state: 'visible' });
-await page.click('#dialog-buttons button:has-text("Start")');
+await openLevel('0/0');
 assert.ok(!(await enabled('#undo')), 'A fresh level has history');
 const fresh = await floor();
 const root = fresh.nodes.find((n) => n.kind === 'floor');
@@ -167,10 +169,7 @@ assert.deepEqual(await floor(), fresh, 'Undo broke the locked statement');
 assert.ok((await floor()).wires.every((w) => w.locked), 'Undo unlocked a statement wire');
 
 // Build count, in a level where Build has two inputs.
-await page.click('#level-list');
-await page.click('[data-level="2/1"]');
-await page.locator('#dialog').waitFor({ state: 'visible' });
-await page.click('#dialog-buttons button:has-text("Start")');
+await openLevel('2/1');
 assert.ok(!(await enabled('#undo')), 'A new level has history');
 const lvl = await floor();
 const top = lvl.nodes.find((n) => n.kind === 'floor');

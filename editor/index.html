@@ -14,7 +14,6 @@
 <body class="booting">
 <header class="bar">
   <span class="brand">Proof Factory</span>
-  <button id="campaign" title="Choose a campaign job">Campaign</button>
   <span id="level-title" class="level-title" hidden></span>
   <span class="spacer"></span>
   <div id="file-tools">
@@ -26,16 +25,8 @@
       <button id="clear">Clear</button>
     </div>
   </div>
-  <span id="level-tools" class="tools-group" hidden>
-    <button id="level-next" hidden>Next job</button>
-    <button id="level-list">Jobs</button>
-    <button id="level-restart">Restart job</button>
-    <button id="level-free">Hall</button>
-  </span>
-  <span class="tools-group quiet">
-    <a href="specimen.html">Visual language</a>
-    <a href="https://jesyspa.dev">jesyspa.dev</a>
-  </span>
+  <button id="player-menu" aria-haspopup="dialog">Menu</button>
+  <button id="help" aria-haspopup="dialog">Help</button>
 </header>
 <div class="layout">
   <aside id="palette" aria-label="Palette" title="Palette (P)" aria-keyshortcuts="P"></aside>
@@ -78,16 +69,15 @@
   <aside class="side">
     <section id="level-info" hidden><h2 id="level-heading"></h2><div id="level-intro" class="level-intro campaign-copy"></div><h2>Statement</h2><pre id="level-statement" title="The job's statement in Lean: the inputs, then the output's type after the last colon"></pre></section>
     <section><h2>Problems</h2><ul id="problems" class="problems"></ul></section>
-    <section><h2>To Lean <select id="lean-mode" class="lean-mode" aria-label="Lean proof style"><option value="term">Term</option><option value="tactic">Tactics</option></select></h2><pre id="lean"><code></code></pre></section>
+    <section><h2>To Lean</h2><pre id="lean"><code></code></pre></section>
   </aside>
 </div>
 <div id="formula-tooltip" hidden aria-hidden="true"></div>
 <div id="menu" class="overlay" hidden>
   <div class="dialog menu" role="dialog" aria-labelledby="menu-title">
-    <h2 id="menu-title">Campaign</h2>
-    <p id="menu-lead">Build a machine for each job. Wire its inputs through blocks to its output.</p>
+    <h2 id="menu-title">Levels</h2>
     <div id="chapters"></div>
-    <div class="buttons"><button id="menu-close">Close</button><button id="menu-start" class="primary"></button></div>
+    <div class="buttons"><button id="menu-close">Close</button></div>
   </div>
 </div>
 <div id="dialog" class="overlay" hidden>
