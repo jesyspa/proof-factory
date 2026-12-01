@@ -99,8 +99,8 @@ export class Shift {
 
   private reference(i: number): Definition | null {
     if (!this.references.has(i)) {
-      const r = this.check(i, this.machine(i, { solution: true })).machines.at(-1)!;
-      this.references.set(i, r.elaboration.definition && !r.elaboration.errors.length ? r.elaboration.definition : null);
+      const { verdict } = this.check(i, this.machine(i, { solution: true })).machines.at(-1)!;
+      this.references.set(i, verdict.definition && !verdict.errors.length ? verdict.definition : null);
     }
     return this.references.get(i)!;
   }
@@ -111,10 +111,10 @@ export class Shift {
   }
 
   solved(i: number, result: WorkspaceResult): boolean {
-    const last = result.machines.at(-1);
+    const verdict = result.machines.at(-1)?.verdict;
     const expected = this.expectedType(i);
-    const definition = last?.elaboration.definition;
-    if (!definition || !last.lean || last.elaboration.errors.length || !expected) return false;
+    if (!verdict?.definition || !verdict.lean || verdict.errors.length || !expected) return false;
+    const { definition } = verdict;
     const { kind, id } = this.level(i);
     const { core } = result;
     try {

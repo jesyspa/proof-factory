@@ -123,17 +123,17 @@ export class Game {
   recompute() {
     for (let round = 0; ; round++) {
       this.result = this.shift.check(this.i, this.machine);
-      const elab = this.result.machines.at(-1)!.elaboration;
-      if (round < 4 && syncArms(this.result.core, this.machine, elab)) continue;
+      const { analysis, problems } = this.result.machines.at(-1)!;
+      if (round < 4 && syncArms(this.result.core, this.machine, analysis)) continue;
       const { pins, docks } = this.presentation;
       for (const id of Object.keys(pins)) if (!this.machine.nodes.some(n => n.id === id)) delete pins[id];
       repairDocks(this.machine, docks);
-      this.scene = buildScene(this.machine, elab, this.result.core, this.presentation);
+      this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation);
       // Connecting another consumer can change a producer's deck. The wire
       // stays, but it can no longer be a physical joint.
       let changed = false;
       for (const w of this.machine.wires) if (docks[w.id] === true && !this.sameDeck(w)) { delete docks[w.id]; changed = true; }
-      if (changed) this.scene = buildScene(this.machine, elab, this.result.core, this.presentation);
+      if (changed) this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation);
       break;
     }
     this.solved = this.shift.solved(this.i, this.result);
@@ -237,9 +237,9 @@ export class Game {
 
   // The Lean for the machine, or why there is none.
   lean(): { text: string; ok: boolean } {
-    const last = this.result.machines.at(-1)!;
-    const errors = last.elaboration.errors;
-    if (last.lean) return { text: this.result.lean, ok: true };
+    const { verdict, problems: errors } = this.result.machines.at(-1)!;
+    if (verdict.lean) return { text: this.result.lean, ok: true };
+    // Explain a failed export with the same diagnostics shown in Problems.
     if (errors.length) return { text: `-- This machine has errors:\n${errors.map((e) => `-- ${e.message}`).join('\n')}\n${this.result.rejectedLean ?? ''}`, ok: false };
     return { text: '-- This machine is not finished: some inputs are not wired yet.', ok: false };
   }

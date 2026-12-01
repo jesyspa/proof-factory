@@ -16,9 +16,8 @@ export function renderJob(game: Game, el: HTMLElement) {
 }
 
 export function renderCheck(game: Game, el: HTMLElement) {
-  const elab = game.result.machines.at(-1)!.elaboration;
-  const errors = elab.errors;
-  const missing = [...elab.sockets.values()].flat().filter((s) => s.missing).length;
+  const { analysis, problems: errors } = game.result.machines.at(-1)!;
+  const missing = [...analysis.sockets.values()].flat().filter((s) => s.missing).length;
   let html = '';
   if (game.solved) {
     const outro = game.job.outro;

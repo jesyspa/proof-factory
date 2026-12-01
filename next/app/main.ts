@@ -108,7 +108,7 @@ async function main() {
     }
     const li = (e.target as Element).closest<HTMLElement>('[data-error]');
     if (li) {
-      const at = game.result.machines.at(-1)!.elaboration.errors[Number(li.dataset.error)]?.at;
+      const at = game.result.machines.at(-1)!.problems[Number(li.dataset.error)]?.at;
       if (at?.kind === 'wire') view.selected = { kind: 'wire', id: at.wire };
       else if (at && 'node' in at) view.selected = { kind: 'node', id: at.node };
       ctx.draw();

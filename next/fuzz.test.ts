@@ -17,8 +17,8 @@ test('an unwired input whose value inference found is not a fault Lean can see',
   const i = workspace.machines.findIndex((m) => m.name === 'specialize');
   const machine = structuredClone(workspace.machines[i]);
   machine.wires = machine.wires.filter((w) => w.id !== 'w27');
-  const elaboration = elaborateWorkspace({ ...workspace, machines: [...workspace.machines.slice(0, i), machine] }).machines.at(-1)!.elaboration;
-  assert.deepEqual(elaboration.errors.map((e) => e.message), ['Wire this input']);
-  assert.ok(elaboration.candidate);
-  assert.equal(comparable(machine, elaboration), false);
+  const { analysis, verdict } = elaborateWorkspace({ ...workspace, machines: [...workspace.machines.slice(0, i), machine] }).machines.at(-1)!;
+  assert.deepEqual(verdict.errors.map((e) => e.message), ['Wire this input']);
+  assert.ok(verdict.candidate);
+  assert.equal(comparable(machine, analysis, verdict.errors), false);
 });

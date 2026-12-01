@@ -2,17 +2,30 @@
 // after it, and prints the checked ones as a Lean program.
 import { declareTypes } from '../campaign/elaborate.mjs';
 import { resultGraph } from '../campaign/result-graph.mjs';
-import type { Core, InductiveEntry } from '../core/checker.mjs';
+import type { Core, Definition, InductiveEntry } from '../core/checker.mjs';
 import { printCandidate, printDefinition, printInductive } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { anyTerm } from '../core/terms.mjs';
 import type { Term } from '../core/terms.mjs';
 import { elaborateMachine } from './elaborate.ts';
-import type { Elaboration } from './elaborate.ts';
+import type { BoardAnalysis, ElabError } from './elaborate.ts';
 import { rootOf } from './graph.ts';
 import type { Machine, Workspace } from './graph.ts';
 
-export interface MachineResult { elaboration: Elaboration; lean?: string }
+export interface ProofVerdict {
+  definition?: Definition;
+  candidate?: Definition;
+  errors: ElabError[];
+  lean?: string;
+}
+
+export interface MachineResult {
+  analysis: BoardAnalysis;
+  verdict: ProofVerdict;
+  // Diagnostics shown by the editor, including loose faults when neither
+  // graph elaborates to a definition. These do not decide the verdict.
+  problems: ElabError[];
+}
 export interface WorkspaceResult {
   core: Core;
   machines: MachineResult[];
@@ -53,32 +66,32 @@ function mention(core: Core, names: Set<string>, ...terms: Term[]) {
 }
 
 function append({ core, mentioned, machines }: Compilation, machine: Machine, resultOnly: boolean) {
-  const elaboration = elaborateMachine(core, machine);
-  if (resultOnly) {
-    const graph = resultGraph(machine, rootOf(machine));
-    if (graph !== machine) {
-      const checked = elaborateMachine(core, graph);
-      // Keep socket labels and editing advice for loose blocks, without
-      // letting them affect the checked definition or report failure on success.
-      if (checked.definition || elaboration.definition) elaboration.errors = checked.errors;
-      elaboration.definition = checked.definition;
-      elaboration.candidate = checked.candidate;
-    }
-  }
-  const r: MachineResult = { elaboration };
-  if (!IDENT.test(machine.name)) elaboration.errors.push({ at: { kind: 'machine' }, message: `"${machine.name}" is not a valid name` });
-  else if (elaboration.definition) {
+  const board = elaborateMachine(core, machine);
+  const graph = resultOnly ? resultGraph(machine, rootOf(machine)) : machine;
+  const checked = graph === machine ? board : elaborateMachine(core, graph);
+  const { definition: boardDefinition, candidate: _boardCandidate, ...analysis } = board;
+  const { definition, candidate, errors } = checked;
+  const verdict: ProofVerdict = { definition, candidate, errors: [...errors] };
+  const problemErrors = definition || boardDefinition ? errors : analysis.errors;
+  let publicationError: ElabError | undefined;
+  if (!IDENT.test(machine.name)) publicationError = { at: { kind: 'machine' }, message: `"${machine.name}" is not a valid name` };
+  else if (definition) {
     try {
-      core.addDefinition(elaboration.definition);
-      r.lean = printDefinition(core, machine.name, options(machine));
-      mention(core, mentioned, elaboration.definition.type, elaboration.definition.body);
+      core.addDefinition(definition);
+      verdict.lean = printDefinition(core, machine.name, options(machine));
+      mention(core, mentioned, definition.type, definition.body);
     } catch (error) {
-      elaboration.errors.push({ at: { kind: 'machine' }, message: error instanceof Error ? error.message : String(error) });
-      elaboration.candidate = elaboration.definition;
-      delete elaboration.definition;
+      publicationError = { at: { kind: 'machine' }, message: error instanceof Error ? error.message : String(error) };
+      verdict.candidate = definition;
+      delete verdict.definition;
     }
   }
-  machines.push(r);
+  const problems = [...problemErrors];
+  if (publicationError) {
+    verdict.errors.push(publicationError);
+    problems.push(publicationError);
+  }
+  machines.push({ analysis, verdict, problems });
 }
 
 function finish({ core, typeNames, machines, mentioned }: Compilation, last?: Machine): WorkspaceResult {
@@ -92,10 +105,10 @@ function finish({ core, typeNames, machines, mentioned }: Compilation, last?: Ma
     const inductives = types.filter((f) => names.has(f.name)).map((f) => printInductive(core, f.name));
     return `namespace ${NAMESPACE}\n\n${[...inductives, ...definitions].join('\n')}\nend ${NAMESPACE}\n`;
   };
-  const defs = machines.flatMap((m) => (m.lean ? [m.lean] : []));
+  const defs = machines.flatMap(({ verdict }) => (verdict.lean ? [verdict.lean] : []));
   const result: WorkspaceResult = { core, machines, lean: program(defs, mentioned) };
-  const candidate = machines.at(-1)?.elaboration.candidate;
-  if (last && candidate && machines.slice(0, -1).every((m) => m.lean)) {
+  const candidate = machines.at(-1)?.verdict.candidate;
+  if (last && candidate && machines.slice(0, -1).every((m) => m.verdict.lean)) {
     try {
       const names = new Set(mentioned);
       mention(core, names, candidate.type, candidate.body);
@@ -121,9 +134,9 @@ export function prepareWorkspace(prerequisites: Workspace): (own: Machine) => Wo
   for (const machine of prerequisites.machines) append(prefix, machine, false);
   return (own) => {
     const core = prefix.core.fork();
-    const machines = prefix.machines.map(({ elaboration: { metas, ...report }, lean }) => {
-      const [store, copy] = metas.fork(core, report);
-      return { elaboration: { ...copy, metas: store }, ...(lean !== undefined ? { lean } : {}) };
+    const machines = prefix.machines.map(({ analysis: { metas, ...analysis }, ...report }) => {
+      const [store, copy] = metas.fork(core, { analysis, ...report });
+      return { ...copy, analysis: { ...copy.analysis, metas: store } };
     });
     const state = { ...prefix, core, machines, mentioned: new Set(prefix.mentioned) };
     append(state, own, true);
