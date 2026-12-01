@@ -1,11 +1,14 @@
-// Drawing blocks and zones from a scene.
+// Blocks and zones, drawn from a scene in one of three tiers:
+// far: each block with its name filling it;
+// closed: name plate, and every input's and the output's type on a tag in the
+//   block's wall, no interior;
+// open: the interior as well: the values automation fills, on studs.
 import { G } from '../layout.ts';
-import type { NodeView, Row } from '../layout.ts';
-import { box, chamfer, outletPlug, rect, socketPlug } from './kit.ts';
-import type { PlugState } from './kit.ts';
-import { fitText, worldSize } from './text.ts';
+import type { NodeView, Row, Scene, WireView } from '../layout.ts';
+import { housing, inlet, outletCut, plate, rect, sideMouth, stud, tag, wallMouth } from './kit.ts';
+import type { Carry, PlugState, Slot } from './kit.ts';
 import type { Palette } from './theme.ts';
-import { enclosure, terraceStep, zoneWalls } from './walls.ts';
+import { buildPlot, enclosure, ENCLOSURE, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
 import type { Tier } from '../camera.ts';
 
 export interface Selection { kind: 'node' | 'wire'; id: string }
@@ -18,6 +21,15 @@ export interface RenderOpts {
   blueprintTool: boolean;
   interactive: boolean; // false for the faded layer of a cross-fade
 }
+// What the drawing needs to know about the scene's wires.
+export interface Wiring {
+  scene: Scene;
+  into: Map<string, Carry>; // `node|socket key` to what the wire into it carries
+  intoType: Map<string, string>; // `node|socket key` to the type of the value wired into it
+  from: Map<string, Carry>; // `node|outlet key` to what the wires out of it carry
+  lift: (id: string) => number; // how many decks a node stands above its zone's floor
+  wireLift: (w: WireView) => number; // how many decks a wire runs above the floor it crosses
+}
 
 export type DeckState = 'normal' | 'grey' | 'ghost' | 'hidden';
 // Deck n in focus: deck n-1 is opaque grey, deck n+1 translucent.
@@ -27,117 +39,210 @@ export function deckState(deck: number, focus: number | null): DeckState {
   if (deck === focus + 1) return 'ghost';
   return 'hidden';
 }
+const GHOST = '.35';
+const NP = ' pointer-events="none"';
 
 const socketState = (r: Row): PlugState => (r.error ? 'error' : r.capped ? 'sealed' : r.wired ? 'lit' : r.missing ? 'missing' : 'open');
+const slotOf = (r: Row | undefined): Slot => (!r ? null : r.error ? 'error' : r.wired ? 'wired' : r.filled && !r.missing ? 'fixed' : 'open');
 const attr = (id: string, key: string, kind: 'socket' | 'outlet' | 'bp') => `data-${kind}="${id}|${key}"`;
 const portKeyOf = (r: Row) => (r.outlet?.kind === 'port' ? `port:${r.outlet.port}` : 'out');
-
-function rowText(r: Row, x: number, y: number, w: number, o: RenderOpts, tier: Tier): string {
-  const { scale, P } = o;
-  const typeText = r.type ?? r.filled;
-  if (tier === 'open' && (r.label || typeText)) {
-    // Zoomed in: the name above, the whole type below.
-    const fs = worldSize(7, scale);
-    return fitText(r.label, x, y - fs * 0.62, w, { size: 7, scale, fill: P.text, bold: true })
-      + fitText(typeText ?? '', x, y + fs * 0.7, w, { size: 7, scale, fill: r.error ? P.err : P.text });
-  }
-  const line = r.label && typeText ? `${r.label} : ${typeText}` : r.label || typeText || '';
-  return fitText(line, x, y, w, { size: 15, scale, fill: r.error ? P.err : P.text });
-}
+// A filled-in socket the player did not wire: automation fixed it.
+const forced = (r: Row) => !!r.filled && !r.wired && !r.missing && !r.capped && !r.error;
+// A plug's hit area, so the pointer finds it.
+const hit = (x: number, y: number, attrs: string, body: string, title = '') => `<g ${attrs}>${rect(x - 15, y - 15, 30, 30, 'transparent')}${title ? `<title>${title}</title>` : ''}${body}</g>`;
+const ring = (x: number, y: number, P: Palette) => `<rect x="${x - 13}" y="${y - 13}" width="26" height="26" fill="none" stroke="${P.select}" stroke-width="3"${NP}/>`;
 
 function bpToggle(v: NodeView, r: Row, x: number, y: number, o: RenderOpts): string {
   if (!o.blueprintTool || !r.socket || v.locked || !o.interactive) return '';
-  const on = r.capped;
-  return `<g ${attr(v.id, r.key, 'bp')} class="bp">${rect(x - 14, y - 14, 28, 28, 'transparent')}<path d="M${x},${y - 8} L${x + 8},${y} L${x},${y + 8} L${x - 8},${y} Z" fill="${on ? o.P.blue : 'none'}" stroke="${o.P.blue}" stroke-width="2.5" pointer-events="none"/></g>`;
+  return `<g ${attr(v.id, r.key, 'bp')} class="bp">${rect(x - 14, y - 14, 28, 28, 'transparent')}<path d="M${x},${y - 9} L${x + 9},${y} L${x},${y + 9} L${x - 9},${y} Z" fill="${r.capped ? o.P.blue : o.P.tag[0]}" stroke="${o.P.blue}" stroke-width="2.5"${NP}/></g>`;
 }
 
-function ports(v: NodeView, o: RenderOpts, tier: Tier): string {
+// ---- blocks ----
+
+// A block's input: its inlet in the top edge, a sleeve down to its row, and
+// the type tag on that row left of the sleeve.
+function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, roof: boolean): string {
+  const { P } = o;
+  const carry = W.into.get(`${v.id}|${r.key}`) ?? null;
   let out = '';
-  const zoneLike = v.isZone && v.kind !== 'match';
-  const wrap = (state: DeckState, g: string) => (state === 'ghost' ? `<g opacity=".35" pointer-events="none">${g}</g>` : g);
-  for (const r of v.rows) {
-    const state = deckState(r.deck, o.focus);
-    if (state === 'hidden') continue;
-    let g = '';
-    if (state === 'grey') {
-      if (r.text) g += rect(r.text.x - 6, r.text.y - 12, r.text.w + 12, 24, o.P.grey);
-    } else {
-      if (r.socket) g += socketPlug(r.at.x, r.at.y, socketState(r), o.P, attr(v.id, r.key, 'socket'));
-      if (r.text && tier !== 'far') g += rowText(r, r.text.x, r.text.y, r.text.w - (r.socket && !zoneLike ? 22 : 0), o, tier);
-      if (r.outAt) g += outletPlug(r.outAt.x, r.outAt.y, o.P, attr(v.id, portKeyOf(r), 'outlet'), o.wiring === `${v.id}|${portKeyOf(r)}`);
-      if (r.socket && r.text) g += bpToggle(v, r, zoneLike ? r.text.x + r.text.w - 6 : v.x + v.w - 20, r.text.y, o);
+  if (r.enter === 'right') {
+    // Build's intake: an amber collar in its left side.
+    out += sideMouth(r.at.x, r.at.y, P, r.error ? P.err : P.build);
+  } else {
+    const t = r.text;
+    if (t && tier !== 'far') {
+      const cy = t.y + t.h / 2;
+      // At the closed tier a socket automation fills shows only its inlet.
+      if (!forced(r) || tier === 'open') {
+        out += rect(r.at.x - 7, r.at.y + 16, 14, cy - r.at.y - 16 + 6, P.mach[2], ` stroke="${P.out}" stroke-width="1.5"${NP}`);
+        out += rect(t.x + t.w, cy - 3, r.at.x - 7 - t.x - t.w, 6, P.out, NP);
+        const known = r.type && r.type !== '…' ? r.type : (W.intoType.get(`${v.id}|${r.key}`) ?? r.type ?? '…');
+        out += forced(r) ? stud(r.filled!, t, P, o.scale) : tag(known, t, P, o.scale, { bad: !!r.error });
+      }
+      out += bpToggle(v, r, t.x + t.w - 12, cy, o);
     }
-    out += wrap(state, g);
+    out += inlet(r.at.x, r.at.y, socketState(r), carry, P, roof);
   }
-  for (const r of v.right) {
-    const state = deckState(r.deck, o.focus);
-    if (state === 'hidden') continue;
-    let g = socketPlug(r.at.x, r.at.y, socketState(r), o.P, attr(v.id, r.key, 'socket'));
-    if (r.text && tier !== 'far') g += rowText(r, r.text.x, r.text.y, r.text.w, o, tier);
-    out += wrap(state, g);
+  return hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), out, r.error ? esc(r.error) : '');
+}
+const esc = (s: string) => s.replace(/[<&"]/g, '');
+
+function blockOutput(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring, F: number): string {
+  const { P } = o;
+  if (!v.out) return '';
+  const { at } = v.out;
+  const carry = W.from.get(`${v.id}|out`) ?? null;
+  const active = o.wiring === `${v.id}|out`;
+  if (v.out.exit === 'right') return hit(at.x, at.y, attr(v.id, 'out', 'outlet'), sideMouth(at.x + ENCLOSURE, at.y, P, P.blue) + (active ? ring(at.x, at.y, P) : ''));
+  let out = '';
+  const k = v.rows.filter((r) => r.enter === 'down').length;
+  if (tier !== 'far' && v.kind !== 'build') {
+    const t = { x: v.x + 10, y: v.y + G.HH + k * G.RH + 3, w: at.x - 14 - v.x - 10, h: G.RH - 6 };
+    const cy = t.y + t.h / 2;
+    out += rect(at.x - 7, cy - 6, 14, at.y - F - cy + 6, P.mach[2], ` stroke="${P.out}" stroke-width="1.5"${NP}`) + rect(t.x + t.w, cy - 3, 8, 6, P.out, NP);
+    out += tag(v.out.type ?? '…', t, P, o.scale);
   }
-  return out;
+  out += outletCut(at.x, at.y, carry, P, F);
+  return out + hit(at.x, at.y, attr(v.id, 'out', 'outlet'), active ? ring(at.x, at.y, P) : '');
 }
 
-const fillOf = (v: NodeView, P: Palette) => ({ const: P.mach[0], ctor: P.mach[1], sort: P.tag[0], arrow: P.mach[0], self: P.mach[2], build: P.mach[0] } as Record<string, string>)[v.kind] ?? P.mach[0];
+const builtName = (v: NodeView, W: Wiring) => {
+  const w = W.scene.wires.find((x) => x.wire.to.node === v.id && x.wire.to.port.kind === 'fn');
+  const src = w && W.scene.byId.get(w.wire.from.node);
+  if (!w || !src) return '';
+  const p = w.wire.from.port;
+  if (p.kind === 'port' && 'ports' in src.node) return src.node.ports.find((q) => q.id === p.port)?.name ?? '';
+  return src.kind === 'lambda' ? 'λ' : src.title;
+};
 
-// A zone or Match: walls, header and the port column; drawZonePlugs adds the plugs.
-export function drawZone(v: NodeView, o: RenderOpts, tier: Tier): string {
+// A block: housing, name plate, inputs and output. Build is a plot with the
+// built function standing in it.
+export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string {
+  const { P } = o;
+  const state = deckState(v.deck, o.focus);
+  if (state === 'hidden') return '';
+  const attrs = `data-node="${v.id}"${o.interactive && state !== 'ghost' ? '' : NP}`;
+  const sel = o.selected?.kind === 'node' && o.selected.id === v.id;
+  const b = { x: v.x, y: v.y, w: v.w, h: v.h };
+  const ch = v.kind === 'ctor' ? 12 : 0;
+  if (state === 'grey') return `<g ${attrs}>${housing(b, { ...P, mach: [P.grey, P.grey, P.greyEdge], roof: [P.grey, P.grey] }, { ch, stroke: P.greyEdge })}</g>`;
+  const lift = W.lift(v.id);
+  const tall = v.rows.some((r) => r.deck > v.deck);
+  const F = tall ? 18 : 11;
+  let out = '';
+  if (lift > 0 && state !== 'ghost') out += rect(v.x + 3 + 2 * lift, v.y + 5 + 2 * lift, v.w, v.h, P.shadow, NP);
+  if (v.blueprint) out += enclosure(b, P);
+  out += `<g ${attrs}${v.unused ? ' opacity=".65"' : ''}>`;
+  const stroke = v.error ? P.err : sel ? P.select : undefined;
+  if (v.kind === 'build') {
+    out += buildPlot(b, P, sel, !!v.error);
+    const name = builtName(v, W);
+    if (name) {
+      const inner = { x: v.x + 18, y: v.y + 14, w: v.w - 36, h: v.h - 28 };
+      out += housing(inner, P) + plate(name, tier === 'far' ? inner : { x: inner.x + 8, y: inner.y + 6, w: inner.w - 16, h: G.HH - 12 }, P, o.scale, { maxPx: tier === 'far' ? 40 : 24 });
+    }
+  } else {
+    const top = v.rows.filter((r) => r.enter === 'down');
+    out += housing(b, P, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) });
+    const name = v.title;
+    if (tier === 'far') out += plate(name, { x: v.x + 10, y: v.y + 10, w: v.w - 20, h: v.h - 20 - F }, P, o.scale, { ch, maxPx: 48 });
+    else {
+      const right = top.length ? top[0].at.x - 16 : v.x + v.w - 10;
+      out += plate(name, { x: v.x + 10, y: v.y + 6, w: right - v.x - 10, h: G.HH - 10 }, P, o.scale, { ch: ch && 8, align: 'start', maxPx: 24 });
+    }
+  }
+  if (v.error) out += `<title>${esc(v.error)}</title>`;
+  out += '</g>';
+  for (const r of v.rows) out += blockInput(v, r, o, tier, W, tall && r.deck > v.deck);
+  out += blockOutput(v, o, tier, W, v.kind === 'build' ? 4 : F);
+  return state === 'ghost' ? `<g opacity="${GHOST}"${NP}>${out}</g>` : out;
+}
+
+// ---- zones ----
+
+// A zone or Match: floor, walls, terraces, and a Match's bands.
+export function drawZone(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id;
-  const floor = P.floor[Math.min(2, v.depth > 1 ? 2 : v.depth > 0 ? 1 : 0)];
-  const attrs = `data-node="${v.id}"${o.interactive ? '' : ' pointer-events="none"'}`;
+  const attrs = `data-node="${v.id}"${o.interactive ? '' : NP}`;
   let out = '';
   if (v.blueprint) out += enclosure(v, P);
-  out += zoneWalls(v, floor, P, v.kind === 'match' ? (v.interior?.y ?? v.y + G.HH) - v.y : G.HH, v.kind === 'match' ? G.HH : G.BW, attrs, sel, !!v.error);
-  // The terraces: raised steps, highest deck first, under everything on the floor.
+  if (v.kind === 'match') {
+    const band = (v.interior?.y ?? v.y + G.HH) - v.y;
+    out += `<g ${attrs}>${rect(v.x, v.y, v.w, v.h, P.floor[0], ` stroke="${v.error ? P.err : sel ? P.select : P.out}" stroke-width="${sel || v.error ? 4 : 2.5}"`)}</g>`;
+    const scr = v.rows.find((r) => r.key === 'scrutinee') ?? v.rows.at(-1);
+    const arms = W.scene.nodes.filter((a) => a.kind === 'arm' && 'match' in a.node && a.node.match === v.id);
+    out += matchBands(v, band, G.HH, P, { x: scr?.at.x ?? v.x + v.w / 2, y: v.y + band - 32 }, arms, v.out?.at);
+    if (tier !== 'far') out += plate('Match', { x: v.x + G.W, y: v.y + 6, w: Math.min(140, v.w - G.W - 10), h: G.HH - 12 }, P, o.scale, { maxPx: 22 });
+    return out;
+  }
+  out += zoneWalls(v, v.deck, P, G.HH, G.BW, G.SW, attrs, sel, !!v.error);
   for (const t of v.terraces) {
     const state = deckState(t.deck, o.focus);
-    if (state !== 'hidden') out += `<g${state === 'ghost' ? ' opacity=".35"' : ''}>${terraceStep(t.x, t.y, t.w, t.h, P)}</g>`;
+    if (state !== 'hidden') out += `<g${state === 'ghost' ? ` opacity="${GHOST}"` : ''}>${terrace(t, t.deck, P)}</g>`;
   }
-  const label = v.kind === 'arm' ? `case ${v.title}` : v.kind === 'machine' ? 'Machine' : v.title;
-  out += fitText(label, v.x + 14, v.y + G.HH / 2, v.w - 70, { size: 18, scale: o.scale, fill: P.textOn, bold: true, extra: ' pointer-events="none"' });
-  if (v.deck > 0) out += fitText(`deck ${v.deck}`, v.x + v.w - (v.kind === 'lambda' ? 52 : 14), v.y + G.HH / 2, 70, { size: 14, scale: o.scale, anchor: 'end', fill: P.textOn, extra: ' pointer-events="none"' });
+  const label = v.kind === 'arm' ? v.title : v.kind === 'lambda' ? 'λ' : v.kind === 'pi' ? 'Π' : '';
+  if (label) out += plate(label, { x: v.x + 12, y: v.y + 4, w: Math.min(label.length > 1 ? 180 : 44, v.w - 60), h: 24 }, P, o.scale, { ch: v.kind === 'arm' ? 8 : 0, align: 'start', maxPx: 22 });
   return out;
 }
 
-// A λ zone's button for another input, at the end of its header over the input column.
-function addInput(v: NodeView, o: RenderOpts): string {
-  const x = v.x + v.w - 26, y = v.y + G.HH / 2;
-  return `<g data-addport="${v.id}" class="add-input"><title>Add an input</title>${box(x - 13, y - 13, 26, 26, o.P.mach[0], o.P.out)}`
-    + `<path d="M${x - 7},${y} H${x + 7} M${x},${y - 7} V${y + 7}" stroke="${o.P.text}" stroke-width="3" pointer-events="none"/></g>`;
-}
-
-// A zone's plugs and their labels. They are drawn after the wires, so a wire
-// passing close by neither hides a label nor takes the pointer from a plug.
-export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier): string {
-  let out = ports(v, o, tier);
-  if (v.out) out += outletPlug(v.out.at.x, v.out.at.y, o.P, attr(v.id, 'out', 'outlet'), o.wiring === `${v.id}|out`);
+// A zone's ports: each input a mouth in the top wall or a terrace step, with
+// its type tag on the left whose slot takes the type; the result a mouth in
+// the bottom wall. Drawn after the wires, so their lips cover the wires.
+export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string {
+  const { P } = o;
+  let out = '';
+  const wrap = (deck: number, g: string) => {
+    const s = deckState(deck, o.focus);
+    return s === 'hidden' ? '' : s === 'ghost' ? `<g opacity="${GHOST}"${NP}>${g}</g>` : g;
+  };
+  const right = (key: string) => v.right.find((r) => r.key === key);
+  for (const r of v.rows) {
+    if (v.kind === 'match') {
+      out += wrap(r.deck, blockInput(v, r, o, tier, W, false));
+      continue;
+    }
+    let g = '';
+    if (r.socket?.kind === 'gap') g += hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), inlet(r.at.x, r.at.y, socketState(r), W.into.get(`${v.id}|${r.key}`) ?? null, { ...P, mach: P.wall }));
+    if (r.outAt) {
+      const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
+      g += wallMouth(r.outAt.x, r.outAt.y, P, carry, !!carry);
+      const tr = right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
+      const box = { x: r.outAt.x - G.OPEN / 2 - G.TAG, y: r.outAt.y - 15, w: G.TAG - 6, h: 30 };
+      let t = rect(box.x + box.w, r.outAt.y - 3, G.OPEN / 2 - 4, 6, P.out, NP);
+      if (tier !== 'far') t += tag(r.type ?? '…', box, P, o.scale, { slot: tr ? slotOf(tr) : null, bad: !!r.error });
+      else if (tr) t += rect(box.x, box.y, 12, box.h, P.hole, NP);
+      g += tr ? hit(tr.at.x, tr.at.y, attr(v.id, tr.key, 'socket'), '') + t : t;
+      g += hit(r.outAt.x, r.outAt.y, attr(v.id, portKeyOf(r), 'outlet'), o.wiring === `${v.id}|${portKeyOf(r)}` ? ring(r.outAt.x, r.outAt.y, P) : '');
+      if (tr) g += bpToggle(v, tr, box.x + box.w - 12, r.outAt.y, o);
+    }
+    out += wrap(r.deck, g);
+  }
+  // The result, in the bottom wall, its type tag on its left.
+  const res = right('result');
+  if (res) {
+    const rt = right('resultType');
+    const box = { x: res.at.x - G.OPEN / 2 - G.TAG, y: res.at.y, w: G.TAG - 6, h: G.BW };
+    let g = inlet(res.at.x, res.at.y, socketState(res), W.into.get(`${v.id}|result`) ?? null, { ...P, mach: P.wall });
+    if (tier !== 'far') g += tag(res.type ?? '…', box, P, o.scale, { slot: rt ? slotOf(rt) : null, bad: !!res.error });
+    if (v.blueprint) g += stopper(res.at.x, v.y + v.h, P);
+    out += wrap(res.deck, hit(res.at.x, res.at.y, attr(v.id, 'result', 'socket'), g, res.error ? esc(res.error) : ''));
+    if (rt) out += wrap(rt.deck, hit(rt.at.x, rt.at.y + G.BW / 2, attr(v.id, 'resultType', 'socket'), ''));
+  }
+  if (v.out && v.kind !== 'match') {
+    const { at } = v.out, active = o.wiring === `${v.id}|out`;
+    const body = v.out.exit === 'right' ? sideMouth(at.x + ENCLOSURE / 2, at.y, P, P.blue) : wallMouth(at.x, at.y, P, W.from.get(`${v.id}|out`) ?? null, W.from.has(`${v.id}|out`));
+    out += hit(at.x, at.y, attr(v.id, 'out', 'outlet'), body + (active ? ring(at.x, at.y, P) : ''));
+  } else if (v.out) {
+    out += blockOutput({ ...v, kind: 'build' }, o, tier, W, 4);
+  }
   if (v.kind === 'lambda' && !v.locked && o.interactive && tier !== 'far') out += addInput(v, o);
   return out;
 }
 
-// A block: body, header with the name, sockets and the outlet.
-export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier): string {
-  const { P } = o;
-  const state = deckState(v.deck, o.focus);
-  if (state === 'hidden') return '';
-  const attrs = `data-node="${v.id}"${o.interactive && state !== 'ghost' ? '' : ' pointer-events="none"'}`;
-  const sel = o.selected?.kind === 'node' && o.selected.id === v.id;
-  const stroke = v.error ? P.err : sel ? P.select : P.out;
-  if (state === 'grey') return `<g ${attrs}>${box(v.x, v.y, v.w, v.h, P.grey, P.out)}</g>`;
-  let out = '';
-  if (v.blueprint) out += enclosure(v, P);
-  const fill = fillOf(v, P);
-  out += `<g ${attrs}>`;
-  out += v.kind === 'ctor' ? chamfer(v.x, v.y, v.w, v.h, 10, fill, stroke) : box(v.x, v.y, v.w, v.h, fill, stroke, v.unused ? ' opacity=".6"' : '');
-  const ink = v.kind === 'sort' ? P.tag[1] : P.text;
-  if (v.kind === 'build') out += rect(v.x + 2, v.y + 2, v.w - 4, G.HH - 4, P.build, ' pointer-events="none"');
-  out += fitText(v.title, v.x + 14, v.y + G.HH / 2, v.w - (v.deck > 0 ? 56 : 24), { size: 19, scale: o.scale, fill: v.kind === 'build' ? '#fff' : ink, bold: true, extra: ' pointer-events="none"' });
-  if (v.deck > 0) out += fitText(`${v.deck}`, v.x + v.w - 34, v.y + G.HH / 2, 20, { size: 14, scale: o.scale, anchor: 'end', fill: ink, extra: ' pointer-events="none"' });
-  if (v.error) out += `<title>${v.error.replace(/[<&]/g, '')}</title>`;
-  out += '</g>';
-  if (tier !== 'far') out += ports(v, o, tier);
-  if (v.out) out += outletPlug(v.out.at.x, v.out.at.y, P, attr(v.id, 'out', 'outlet'), o.wiring === `${v.id}|out`);
-  return state === 'ghost' ? `<g opacity=".35" pointer-events="none">${out}</g>` : out;
+// A λ zone's button for another input, at the end of its top wall.
+function addInput(v: NodeView, o: RenderOpts): string {
+  const x = v.x + v.w - 28, y = v.y + G.HH / 2;
+  return `<g data-addport="${v.id}" class="add-input"><title>Add an input</title>${rect(x - 14, y - 14, 28, 28, o.P.mach[0], ` stroke="${o.P.out}" stroke-width="2"`)}`
+    + `<path d="M${x - 7},${y} H${x + 7} M${x},${y - 7} V${y + 7}" stroke="${o.P.text}" stroke-width="3"${NP}/></g>`;
 }
