@@ -63,6 +63,16 @@ export class Metas {
     this.core = core;
   }
 
+  // Copy the report along with the store whose variables it refers to.
+  fork<T>(core: Core, report: T): [Metas, T] {
+    const [metas, types, trail, copy] = structuredClone([this.#metas, this.types, this.#trail, report] as const);
+    const store = new Metas(core);
+    for (const [v, meta] of metas) store.#metas.set(v, meta);
+    for (const [v, type] of types) store.types.set(v, type);
+    store.#trail.push(...trail);
+    return [store, copy];
+  }
+
   // Grows with every assignment that is kept; callers compare it to see progress.
   get assignments() {
     return this.#trail.length;

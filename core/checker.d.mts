@@ -22,6 +22,7 @@ export type Entry = InductiveEntry | ConstructorEntry | DefinitionEntry | AxiomE
 export interface Definition { name: string; type: Term; body: Term }
 
 export class Core {
+  fork(): Core;
   declaration(name: string): Entry;
   names(): string[];
   addInductive(spec: { name: string; type: Term; parameters: number; elimination?: 'prop' | 'any';
