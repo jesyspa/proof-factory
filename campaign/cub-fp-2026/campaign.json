@@ -1,6 +1,6 @@
 {
   "title": "From wires to lists",
-  "intro": "Each job is a machine with an output to fill. Inputs supply what you start with; blocks make or transform what you have. A wire carries something from an input or a block to a socket that needs its type.",
+  "intro": "Build machines for proofs and programs in Lean, starting with a proof on a wire and working up to functions on lists.",
   "stars": true,
   "hint": false,
   "chapters": ["wiring.json", "numbers.json", "lists.json"]

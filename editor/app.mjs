@@ -5,6 +5,7 @@ import { blockLabel, numeral } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { constant, spine } from '../core/terms.mjs';
 import { analyzeWorkspace, wirePreview } from './analyze.mjs';
+import { machineExample } from './campaign-intro.mjs';
 import { campaignHTML, canvasFloorName, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
 import { CONTAINER_ZONES, hasValueGaps } from './container-zones.mjs';
 import { applyJobHint, nextJobHint, portKey } from './job-hint.mjs';
@@ -290,14 +291,15 @@ async function enterCampaign(back = playerMenu) {
   const next = Object.keys(progress.solved).length && firstUnsolved();
   if (next) return startLevel(...next);
   const first = levelData(0, 0);
-  const text = [campaign.intro ?? chapterOf(0).chapter.intro, first.intro].filter(Boolean).join('\n\n');
-  showDialog(jobLabel(0, 0), text, [['Play level', () => startLevel(0, 0)], ['Back', back]], { primary: true, boardBackdrop: true });
+  showDialog(jobLabel(0, 0), campaign.intro ?? chapterOf(0).chapter.intro,
+    [['Play level', () => startLevel(0, 0)], ['Back', back]], { primary: true, boardBackdrop: true });
+  $('dialog-text').insertAdjacentHTML('beforeend', machineExample(theme) + campaignHTML(first.intro));
 }
 
 function welcome() {
-  showDialog('Proof Factory', 'Build Lean proofs in Campaign, or experiment with machines in Sandbox.', [
-    ['Campaign (recommended)', () => enterCampaign(welcome)], ['Sandbox', leaveCampaign],
-  ], { primary: true, boardBackdrop: true });
+  showDialog('Welcome to Proof Factory',
+    'Build machines that prove statements and compute results. Learn one topic at a time in the Campaign, or explore freely in the Sandbox.',
+    [['Campaign (recommended)', () => enterCampaign(welcome)], ['Sandbox', leaveCampaign]], { primary: true, boardBackdrop: true });
 }
 
 function playerMenu() {
@@ -324,14 +326,14 @@ function about() {
 }
 
 function help() {
-  showDialog('Help · Wiring', '**Drag** from an outlet to a socket. Or click the outlet, then click the socket.', [['Close', null]]);
-  $('dialog-text').insertAdjacentHTML('beforeend', `<svg class="wiring-help" viewBox="0 0 310 94" role="img" aria-label="A p outlet connected by a pipe to a p socket">
+  showDialog('Help · Wiring', 'Drag from an outlet to a socket. Or click the outlet, then click the socket.', [['Close', null]]);
+  $('dialog-text').insertAdjacentHTML('beforeend', `<svg class="wiring-help" viewBox="0 0 310 94" role="img" aria-label="A wire carrying a proof of p from an outlet to a socket">
     <rect class="zone floor" x="2" y="2" width="306" height="90" rx="4"/>
     <path d="M78 32v19h150v11" class="link pipe"/>
     <rect class="port pipe" x="63" y="17" width="30" height="15" rx="6"/>
     <rect class="port pipe" x="213" y="62" width="30" height="15" rx="6"/>
     <text class="porttext" x="78" y="28" text-anchor="middle">p</text><text class="porttext" x="228" y="73" text-anchor="middle">p</text>
-    <text x="110" y="28">Outlet</text><text x="149" y="73">Socket</text>
+    <text x="110" y="28">Outlet</text><text x="138" y="45">Wire</text><text x="149" y="73">Socket</text>
   </svg>`);
 }
 

@@ -1,5 +1,5 @@
 {
   "title": "First Shifts",
-  "intro": "Each job is a machine with an output to fill. Inputs supply what you start with; blocks make or transform what you have. A wire carries something from an input or a block to a socket that needs its type.",
+  "intro": "Build machines for proofs and programs in Lean, from your first wire to recursive functions.",
   "chapters": ["implication.json", "propositional.json", "predicate.json", "naturals.json", "data.json", "lists.json", "inductive.json", "records.json", "functors-monads.json"]
 }
