@@ -1,5 +1,5 @@
-// Wires. A belt carries a value and shows its direction with chevrons; a
-// pipe carries a type and is dashed.
+// Wires, drawn along their routed orthogonal paths. A belt carries a value and
+// shows its direction with chevrons; a pipe carries a type and is dashed.
 import type { Pt, WireView } from '../layout.ts';
 import { fitText } from './text.ts';
 import type { Palette } from './theme.ts';
@@ -21,14 +21,42 @@ export function curve(a: Pt, b: Pt): { d: string; at: (t: number) => { p: Pt; an
   return { d: `M${n(a.x)},${n(a.y)} C${n(c1.x)},${n(c1.y)} ${n(c2.x)},${n(c2.y)} ${n(b.x)},${n(b.y)}`, at };
 }
 
+// An orthogonal path with its corners rounded, and the point and heading at a
+// fraction of its length.
+export function polyline(pts: Pt[]): { d: string; at: (t: number) => { p: Pt; angle: number } } {
+  const R = 10;
+  let d = `M${n(pts[0].x)},${n(pts[0].y)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i], q = pts[i + 1];
+    if (!q) { d += ` L${n(p.x)},${n(p.y)}`; break; }
+    const a = pts[i - 1];
+    const r = Math.min(R, Math.hypot(p.x - a.x, p.y - a.y) / 2, Math.hypot(q.x - p.x, q.y - p.y) / 2);
+    const ux = Math.sign(p.x - a.x), uy = Math.sign(p.y - a.y), vx = Math.sign(q.x - p.x), vy = Math.sign(q.y - p.y);
+    d += ` L${n(p.x - ux * r)},${n(p.y - uy * r)} Q${n(p.x)},${n(p.y)} ${n(p.x + vx * r)},${n(p.y + vy * r)}`;
+  }
+  const lens = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y));
+  const total = lens.reduce((a, b) => a + b, 0);
+  const at = (t: number) => {
+    let k = t * total;
+    for (let i = 0; i < lens.length; i++) {
+      if (k <= lens[i] || i === lens.length - 1) {
+        const a = pts[i], b = pts[i + 1], f = lens[i] ? Math.min(1, k / lens[i]) : 0;
+        return { p: { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }, angle: Math.atan2(b.y - a.y, b.x - a.x) };
+      }
+      k -= lens[i];
+    }
+    return { p: pts[0], angle: 0 };
+  };
+  return { d, at };
+}
+
 export interface WireStyle { scale: number; opacity: number; grey: boolean; interactive: boolean; selected: boolean; detail: boolean; floorShadow: boolean }
 
 // A docked joint: a short straight tunnel with the type on its left.
 function tunnel(w: WireView, P: Palette, s: WireStyle): string {
-  const mid = (w.from.x + w.to.x) / 2;
-  const d = `M${n(w.from.x)},${n(w.from.y)} L${n(mid)},${n(w.from.y)} L${n(mid)},${n(w.to.y)} L${n(w.to.x)},${n(w.to.y)}`;
+  const { d } = polyline(w.path);
   const colour = w.error ? P.err : s.grey ? P.grey : P.belt[1];
-  const label = w.type ? fitText(w.type, w.from.x + 4, Math.min(w.from.y, w.to.y) - 14, 120, { size: 13, scale: s.scale, fill: w.error ? P.err : P.type }) : '';
+  const label = w.type ? fitText(w.type, Math.min(w.from.x, w.to.x) - 128, (w.from.y + w.to.y) / 2, 120, { size: 13, scale: s.scale, fill: w.error ? P.err : P.type }) : '';
   return `<g opacity="${s.opacity}" data-docked="${w.wire.id}"${s.interactive ? '' : ' pointer-events="none"'}>`
     + `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" data-wire="${w.wire.id}"/>`
     + (s.selected ? `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="18" stroke-linecap="round" pointer-events="none"/>` : '')
@@ -38,7 +66,7 @@ function tunnel(w: WireView, P: Palette, s: WireStyle): string {
 
 export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   if (w.wire.docked) return tunnel(w, P, s);
-  const { d, at } = curve(w.from, w.to);
+  const { d, at } = polyline(w.path);
   const pipe = isPipe(w);
   const colour = w.error ? P.err : s.grey ? P.grey : pipe ? P.pipe[0] : P.belt[0];
   const width = pipe ? 4 : 6;
@@ -53,7 +81,7 @@ export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   out += `<path d="${d}" fill="none" stroke="${P.out}" stroke-width="${width + 3}" stroke-linecap="round" pointer-events="none"/>`;
   out += `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round"${pipe ? ' stroke-dasharray="14 7"' : ''} pointer-events="none"/>`;
   if (s.detail && !pipe) {
-    const len = Math.hypot(w.to.x - w.from.x, w.to.y - w.from.y);
+    const len = w.path.slice(1).reduce((a, p, i) => a + Math.abs(p.x - w.path[i].x) + Math.abs(p.y - w.path[i].y), 0);
     const marks = Math.max(1, Math.min(4, Math.floor(len / 140)));
     for (let i = 1; i <= marks; i++) {
       const { p, angle } = at(i / (marks + 1));

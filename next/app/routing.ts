@@ -1,0 +1,237 @@
+// Wire routing: orthogonal paths through the gutters between blocks. A wire
+// leaves its outlet straight (down, or right from a side outlet), arrives
+// straight (down onto a top socket, or right into a type slot), and between
+// the two takes the shortest path with the fewest bends that keeps clear of
+// every block on its deck. It stays inside the innermost zone holding both
+// ends; a value from an enclosing zone enters a nested zone through its wall.
+import { isZone } from '../graph.ts';
+import type { Node, NodeId } from '../graph.ts';
+import type { Dir, NodeView, Pt, Rect, Scene, WireView } from './layout.ts';
+
+const STUB = 14;
+const MARGIN = 12; // a wire keeps this far from a block's edge
+const BEND = 40; // a bend costs as much as this much length
+
+const container = (n: Node | undefined): NodeId | undefined => (!n || n.kind === 'machine' ? undefined : n.kind === 'arm' ? n.match : n.zone);
+
+function ancestors(nodes: ReadonlyMap<NodeId, Node>, id: NodeId): NodeId[] {
+  const out: NodeId[] = [];
+  for (let z = container(nodes.get(id)); z !== undefined && !out.includes(z); z = container(nodes.get(z))) out.push(z);
+  return out;
+}
+
+// The decks each zone holds something on: its own, its inputs', and every
+// deck of what stands inside it.
+const held = new WeakMap<Scene, Map<NodeId, Set<number>>>();
+function decksHeld(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): Map<NodeId, Set<number>> {
+  let m = held.get(scene);
+  if (m) return m;
+  m = new Map();
+  for (const v of scene.nodes) {
+    const ds = [v.deck, ...v.rows.map((r) => r.deck)];
+    for (const z of [v.id, ...ancestors(nodes, v.id)]) {
+      if (!m.has(z)) m.set(z, new Set());
+      for (const d of ds) m.get(z)!.add(d);
+    }
+  }
+  held.set(scene, m);
+  return m;
+}
+
+// The blocks a wire must keep clear of: every block that holds something on
+// its deck, except the zones it runs inside (and the zone whose port or inner
+// socket it uses).
+export function obstacles(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, wv: WireView): NodeView[] {
+  const { from, to } = wv.wire;
+  const exempt = new Set([...ancestors(nodes, from.node), ...ancestors(nodes, to.node)]);
+  if (from.port.kind === 'port') exempt.add(from.node);
+  const target = nodes.get(to.node);
+  if (target && isZone(target) && to.port.kind !== 'gap') exempt.add(to.node);
+  const decks = decksHeld(scene, nodes);
+  return scene.nodes.filter((v) => !exempt.has(v.id) && (v.deck === wv.deck || !!decks.get(v.id)?.has(wv.deck)));
+}
+
+// The type tags and openings of zone ports, on every deck, except the ones
+// the wire itself leaves or feeds.
+function portTags(scene: Scene, wv: WireView): Rect[] {
+  const { from, to } = wv.wire;
+  const own = new Set([`${from.node}/${from.port.kind === 'port' ? from.port.port : ''}`, `${to.node}/${'port' in to.port ? to.port.port : ''}`]);
+  const out: Rect[] = [];
+  for (const v of scene.nodes) {
+    if (!v.isZone) continue;
+    for (const r of v.rows) {
+      if (r.outlet?.kind !== 'port' || !r.outAt || !r.text || own.has(`${v.id}/${r.outlet.port}`)) continue;
+      const x0 = r.text.x - 14;
+      out.push({ x: x0, y: r.text.y - r.text.h / 2, w: r.outAt.x + 18 - x0, h: r.text.h });
+    }
+  }
+  return out;
+}
+
+// The innermost zone around both ends of a wire: the region it is routed in.
+function region(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, wv: WireView): Rect {
+  const { from, to } = wv.wire;
+  const a = [...(from.port.kind === 'port' ? [from.node] : []), ...ancestors(nodes, from.node)];
+  const b = new Set([...(isZone(nodes.get(to.node)!) && to.port.kind !== 'gap' ? [to.node] : []), ...ancestors(nodes, to.node)]);
+  const z = a.find((id) => b.has(id));
+  const v = z === undefined ? undefined : scene.byId.get(z);
+  return v ? { x: v.x, y: v.y, w: v.w, h: v.h } : { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
+}
+
+const step = (p: Pt, d: Dir, k: number): Pt => (d === 'down' ? { x: p.x, y: p.y + k } : { x: p.x + k, y: p.y });
+
+function simplify(path: Pt[]): Pt[] {
+  const out: Pt[] = [];
+  for (const p of path) {
+    if (out.length && out.at(-1)!.x === p.x && out.at(-1)!.y === p.y) continue;
+    if (out.length >= 2) {
+      const a = out.at(-2)!, b = out.at(-1)!;
+      if ((a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y)) out.pop();
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+// A binary heap of state indices, ordered by the distance each was pushed with.
+function heap() {
+  const a: [number, number][] = [];
+  const less = (i: number, j: number) => a[i][0] < a[j][0];
+  const swap = (i: number, j: number) => { const t = a[i]; a[i] = a[j]; a[j] = t; };
+  return {
+    get size() { return a.length; },
+    push(k: number, d: number) {
+      a.push([d, k]);
+      for (let i = a.length - 1; i > 0 && less(i, (i - 1) >> 1); i = (i - 1) >> 1) swap(i, (i - 1) >> 1);
+    },
+    pop(): number {
+      const top = a[0][1], last = a.pop()!;
+      if (a.length) {
+        a[0] = last;
+        for (let i = 0; ; ) {
+          const l = 2 * i + 1, r = l + 1;
+          let m = i;
+          if (l < a.length && less(l, m)) m = l;
+          if (r < a.length && less(r, m)) m = r;
+          if (m === i) break;
+          swap(i, m); i = m;
+        }
+      }
+      return top;
+    },
+  };
+}
+
+// Dijkstra over the grid of block edges, with a state per point and direction.
+function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect): Pt[] | undefined {
+  const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
+  const inB = (x: number, y: number) => x >= bounds.x && x <= bounds.x + bounds.w && y >= bounds.y && y <= bounds.y + bounds.h;
+  for (const b of blocks) {
+    for (const x of [b.x - MARGIN, b.x + b.w + MARGIN]) if (x >= bounds.x && x <= bounds.x + bounds.w) xs.add(x);
+    for (const y of [b.y - MARGIN, b.y + b.h + MARGIN]) if (y >= bounds.y && y <= bounds.y + bounds.h) ys.add(y);
+  }
+  const X = [...xs].sort((a, b) => a - b), Y = [...ys].sort((a, b) => a - b);
+  const nx = X.length, ny = Y.length;
+  const inside = (x: number, y: number) => blocks.some((b) => x > b.x - MARGIN + 1 && x < b.x + b.w + MARGIN - 1 && y > b.y - MARGIN + 1 && y < b.y + b.h + MARGIN - 1);
+  const hOpen = (i: number, j: number) => !inside((X[i] + X[i + 1]) / 2, Y[j]) && !inside(X[i], Y[j]) && !inside(X[i + 1], Y[j]);
+  const vOpen = (i: number, j: number) => !inside(X[i], (Y[j] + Y[j + 1]) / 2) && !inside(X[i], Y[j]) && !inside(X[i], Y[j + 1]);
+  const si = X.indexOf(start.x), sj = Y.indexOf(start.y), ei = X.indexOf(end.x), ej = Y.indexOf(end.y);
+  if (!inB(start.x, start.y) || !inB(end.x, end.y)) return undefined;
+  const N = nx * ny * 2;
+  const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  const key = (i: number, j: number, h: number) => (i * ny + j) * 2 + h;
+  const open = heap();
+  const s0 = key(si, sj, startH ? 0 : 1);
+  dist[s0] = 0; open.push(s0, 0);
+  let best = -1;
+  while (open.size) {
+    const cur = open.pop();
+    if (done[cur]) continue;
+    done[cur] = 1;
+    const h = cur % 2, cell = (cur - h) / 2, i = Math.floor(cell / ny), j = cell % ny;
+    if (i === ei && j === ej && h === (endH ? 0 : 1)) { best = cur; break; }
+    const go = (i2: number, j2: number, h2: number, len: number) => {
+      const k = key(i2, j2, h2);
+      const d = dist[cur] + len + (h2 !== h ? BEND : 0);
+      if (d < dist[k]) { dist[k] = d; prev[k] = cur; open.push(k, d); }
+    };
+    // Turning in place costs a bend; reaching the end point in the wrong
+    // direction is fixed by turning there.
+    go(i, j, 1 - h, 0);
+    if (i + 1 < nx && hOpen(i, j)) go(i + 1, j, 0, X[i + 1] - X[i]);
+    if (i > 0 && hOpen(i - 1, j)) go(i - 1, j, 0, X[i] - X[i - 1]);
+    if (j + 1 < ny && vOpen(i, j)) go(i, j + 1, 1, Y[j + 1] - Y[j]);
+    if (j > 0 && vOpen(i, j - 1)) go(i, j - 1, 1, Y[j] - Y[j - 1]);
+  }
+  if (best < 0) return undefined;
+  const pts: Pt[] = [];
+  for (let k = best; k >= 0; k = prev[k]) { const cell = (k - (k % 2)) / 2; pts.push({ x: X[Math.floor(cell / ny)], y: Y[cell % ny] }); }
+  return pts.reverse();
+}
+
+const exitOf = (scene: Scene, wv: WireView): Dir => {
+  const v = scene.byId.get(wv.wire.from.node);
+  return wv.wire.from.port.kind === 'out' ? (v?.out?.exit ?? 'down') : 'down';
+};
+const enterOf = (scene: Scene, wv: WireView): Dir => {
+  const v = scene.byId.get(wv.wire.to.node);
+  return [...(v?.rows ?? []), ...(v?.right ?? [])].find((r) => r.socket && r.at.x === wv.to.x && r.at.y === wv.to.y)?.enter ?? 'down';
+};
+
+// Wires from different outlets that share a stretch of one gutter line move
+// apart into parallel lanes; wires from one outlet keep one lane, so a shared
+// wire splits late. The first and last runs stay on their plugs.
+const LANE = 6;
+const crosses = (path: Pt[], blocks: Rect[]) => path.slice(1).some((q, i) => {
+  const p = path[i];
+  const [x0, x1, y0, y1] = [Math.min(p.x, q.x), Math.max(p.x, q.x), Math.min(p.y, q.y), Math.max(p.y, q.y)];
+  return blocks.some((b) => x1 > b.x + 0.5 && x0 < b.x + b.w - 0.5 && y1 > b.y + 0.5 && y0 < b.y + b.h - 0.5);
+});
+function separate(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
+  type Seg = { w: WireView; i: number; horiz: boolean; at: number; lo: number; hi: number; src: string };
+  const segs: Seg[] = [];
+  for (const w of scene.wires) {
+    if (w.wire.docked) continue;
+    const src = `${w.wire.from.node}/${JSON.stringify(w.wire.from.port)}`;
+    for (let i = 1; i + 2 < w.path.length; i++) {
+      const p = w.path[i], q = w.path[i + 1], horiz = p.y === q.y;
+      segs.push({ w, i, horiz, at: horiz ? p.y : p.x, lo: Math.min(horiz ? p.x : p.y, horiz ? q.x : q.y), hi: Math.max(horiz ? p.x : p.y, horiz ? q.x : q.y), src });
+    }
+  }
+  const groups = new Map<string, Seg[]>();
+  for (const s of segs) { const k = `${s.horiz}/${s.at}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
+  for (const g of groups.values()) {
+    const srcs = [...new Set(g.map((s) => s.src))];
+    if (srcs.length < 2) continue;
+    // Only outlets whose stretches overlap another's need a lane of their own.
+    const clash = srcs.filter((a) => g.some((s) => s.src === a && g.some((t) => t.src !== a && t.lo < s.hi && s.lo < t.hi)));
+    const span = Math.min(clash.length - 1, Math.floor((2 * MARGIN - 4) / LANE));
+    clash.forEach((src, k) => {
+      const off = span > 0 ? (Math.min(k, span) - span / 2) * LANE : 0;
+      for (const s of g.filter((t) => t.src === src)) {
+        const [p, q] = [s.w.path[s.i], s.w.path[s.i + 1]];
+        const move = (k: number) => { if (s.horiz) { p.y += k; q.y += k; } else { p.x += k; q.x += k; } };
+        move(off);
+        // A lane that would run into a block stays on the gutter line.
+        if (crosses(s.w.path, obstacles(scene, nodes, s.w))) move(-off);
+      }
+    });
+  }
+}
+
+export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
+  for (const wv of scene.wires) {
+    const exit = exitOf(scene, wv), enter = enterOf(scene, wv);
+    const a = step(wv.from, exit, STUB), b = step(wv.to, enter, -STUB);
+    if (wv.wire.docked) {
+      const mid = (a.y + b.y) / 2;
+      wv.path = simplify([wv.from, a, { x: a.x, y: mid }, { x: b.x, y: mid }, b, wv.to]);
+      continue;
+    }
+    const blocks = [...obstacles(scene, nodes, wv).map((v): Rect => ({ x: v.x, y: v.y, w: v.w, h: v.h })), ...portTags(scene, wv)];
+    const found = search(a, exit === 'right', b, enter === 'right', blocks, region(scene, nodes, wv));
+    const mid = (a.y + b.y) / 2;
+    wv.path = simplify([wv.from, ...(found ?? [a, { x: a.x, y: mid }, { x: b.x, y: mid }, b]), wv.to]).map((p) => ({ ...p }));
+  }
+  separate(scene, nodes);
+}
