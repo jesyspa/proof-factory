@@ -26,9 +26,9 @@ function checkProgram(chapter, id, solution, wins = false) {
 
   const next = new Shift(chapter);
   const nextResult = next.check(i, new Shift(candidate).machine(i, { solution: true }));
-  const { lean, elaboration } = nextResult.machines.at(-1);
-  assert.deepEqual(elaboration.errors, []);
-  assert.ok(lean && nextResult.core.convertible(elaboration.definition.type, next.expectedType(i)));
+  const { verdict } = nextResult.machines.at(-1);
+  assert.deepEqual(verdict.errors, []);
+  assert.ok(verdict.lean && nextResult.core.convertible(verdict.definition.type, next.expectedType(i)));
   assert.equal(next.solved(i, nextResult), wins, 'next');
 }
 
@@ -116,12 +116,14 @@ test('scratch in a used Match arm does not block victory, even when it reads a u
   const nextSnapshot = structuredClone(machine);
   const nextResult = next.check(i, machine);
   assert.ok(next.solved(i, nextResult));
-  assert.deepEqual(nextResult.machines.at(-1).elaboration.errors, []);
-  assert.ok(nextResult.machines.at(-1).elaboration.sockets.get('unwired')[0].missing);
+  const { analysis, verdict, problems } = nextResult.machines.at(-1);
+  assert.deepEqual(verdict.errors, []);
+  assert.deepEqual(problems, []);
+  assert.ok(analysis.sockets.get('unwired')[0].missing);
   assert.deepEqual(machine, nextSnapshot);
   const strict = elaborateWorkspace(next.workspace(i, machine)).machines.at(-1);
-  assert.ok(strict.elaboration.errors.some(({ at }) => at.kind === 'wire' && at.wire === 'scratch'));
-  assert.equal(strict.lean, undefined);
+  assert.ok(strict.verdict.errors.some(({ at }) => at.kind === 'wire' && at.wire === 'scratch'));
+  assert.equal(strict.verdict.lean, undefined);
   leanAccepts(nextResult.lean);
 
   // Deliver the mistyped scratch value into the arm and it becomes blocking.

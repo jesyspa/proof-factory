@@ -3,7 +3,7 @@
 import type { Core } from '../core/checker.mjs';
 import { spine } from '../core/terms.mjs';
 import type { Term } from '../core/terms.mjs';
-import type { Elaboration } from './elaborate.ts';
+import type { BoardAnalysis } from './elaborate.ts';
 import { endKey, isZone, parentZone, portKey, rootOf, samePort } from './graph.ts';
 import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire, Zone, ZonePort } from './graph.ts';
 import type { Implementation } from '../campaign/container-implementations.mjs';
@@ -182,7 +182,7 @@ export function renamePort(m: Machine, zone: NodeId, port: PortId, name: string)
 // Gives each Match an arm per constructor of its scrutinee's family, and
 // drops the arms of constructors it does not have. Returns whether anything
 // changed, so the caller can elaborate again.
-export function syncArms(core: Core, m: Machine, elab: Elaboration): boolean {
+export function syncArms(core: Core, m: Machine, elab: BoardAnalysis): boolean {
   let changed = false;
   for (const match of m.nodes.filter((n) => n.kind === 'match')) {
     const wire = m.wires.find((w) => endKey(w.to) === endKey({ node: match.id, port: { kind: 'scrutinee' } }));

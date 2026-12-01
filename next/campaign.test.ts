@@ -36,9 +36,9 @@ test('a starter cannot silently disappear when its zone has no implementation', 
 for (const { chapter, workspace } of campaignWorkspaces()) {
   test(`${chapter.id}: every reference solution elaborates and Lean accepts it`, () => {
     const result = elaborateWorkspace(workspace);
-    for (const { elaboration, lean } of result.machines) {
-      assert.deepEqual(elaboration.errors, [], elaboration.name);
-      assert.ok(elaboration.definition && lean, elaboration.name);
+    for (const { analysis, verdict } of result.machines) {
+      assert.deepEqual(verdict.errors, [], analysis.name);
+      assert.ok(verdict.definition && verdict.lean, analysis.name);
     }
     leanAccepts(result.lean, { warnings: true });
   });

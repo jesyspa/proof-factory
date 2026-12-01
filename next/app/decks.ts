@@ -2,7 +2,7 @@
 // a type has that type on the deck above it: a value that determines the type
 // of something on deck n sits on deck n+1 or higher. Decks stack over the same
 // floor; layout.ts places a block on deck 1 or higher over what it feeds.
-import type { Elaboration } from '../elaborate.ts';
+import type { BoardAnalysis } from '../elaborate.ts';
 import { isZone, portKey, samePort } from '../graph.ts';
 import type { Machine, NodeId, Port, Socket } from '../graph.ts';
 
@@ -25,7 +25,7 @@ export interface Decks {
 // A zone's `type:p` and `gap:p` sockets sit on the deck of port p.
 const alias = (node: NodeId, p: Port) => (p.kind === 'type' || p.kind === 'gap' ? portDeckKey(node, { kind: 'port', port: p.port }) : portDeckKey(node, p));
 
-export function assignDecks(machine: Machine, elab: Elaboration): Decks {
+export function assignDecks(machine: Machine, elab: BoardAnalysis): Decks {
   const node = new Map<NodeId, number>();
   const port = new Map<string, number>();
   const bump = (m: Map<string, number>, key: string, level: number) => {

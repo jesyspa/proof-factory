@@ -92,34 +92,34 @@ function campaignMachine(name: string, change: (m: Machine) => void) {
   const machine = structuredClone(workspace.machines[i]);
   change(machine);
   const result = elaborateWorkspace({ ...workspace, machines: [...workspace.machines.slice(0, i), machine] });
-  return { machine, elaboration: result.machines.at(-1)!.elaboration };
+  return { machine, ...result.machines.at(-1)! };
 }
 const rewire = (m: Machine, wire: string, from: { node: string; port: { kind: 'out' } }) => { m.wires.find((w) => w.id === wire)!.from = from; };
 
 test('an arm sees a scrutinee that is a local variable replaced by its constructor term', () => {
   // swap_swap's arm proves swap β α (swap α β (Prod.mk a b)) = Prod.mk a b;
   // swap β α (swap α β x) from outside the arm fits there, as in Lean.
-  const { elaboration } = campaignMachine('swap_swap', (m) => rewire(m, 'w34', { node: 'n14', port: { kind: 'out' } }));
-  assert.deepEqual(elaboration.errors, []);
-  assert.ok(elaboration.definition);
+  const { verdict } = campaignMachine('swap_swap', (m) => rewire(m, 'w34', { node: 'n14', port: { kind: 'out' } }));
+  assert.deepEqual(verdict.errors, []);
+  assert.ok(verdict.definition);
 });
 
 test('a block the definition does not use takes the blame for a conflict with one it uses', () => {
   // single := Tree.leaf α, with the same Tree.leaf also wired into an unused
   // Tree.node that wants a Tree Type.
-  const { elaboration } = campaignMachine('single', (m) => {
+  const { analysis } = campaignMachine('single', (m) => {
     rewire(m, 'w16', { node: 'n11', port: { kind: 'out' } });
     rewire(m, 'w13', { node: 'n7', port: { kind: 'out' } });
     rewire(m, 'w15', { node: 'n11', port: { kind: 'out' } });
   });
-  const unused = new Set(elaboration.unused);
-  assert.ok(elaboration.errors.length);
-  for (const { at } of elaboration.errors) assert.ok(at.kind === 'wire' ? ['w13', 'w15', 'w12'].includes(at.wire) : at.kind !== 'machine' && unused.has(at.node), JSON.stringify(at));
+  const unused = new Set(analysis.unused);
+  assert.ok(analysis.errors.length);
+  for (const { at } of analysis.errors) assert.ok(at.kind === 'wire' ? ['w13', 'w15', 'w12'].includes(at.wire) : at.kind !== 'machine' && unused.has(at.node), JSON.stringify(at));
 });
 
 test('Self wired as a parameter type is an error on the wire, not endless unfolding', () => {
-  const { elaboration } = campaignMachine('add_comm', (m) => {
+  const { analysis } = campaignMachine('add_comm', (m) => {
     m.wires.push({ id: 'bad', from: { node: 'n36', port: { kind: 'out' } }, to: { node: 'n31', port: { kind: 'type', port: 'd30' } } });
   });
-  assert.ok(elaboration.errors.some((e) => e.at.kind === 'wire' && e.at.wire === 'bad'), JSON.stringify(elaboration.errors));
+  assert.ok(analysis.errors.some((e) => e.at.kind === 'wire' && e.at.wire === 'bad'), JSON.stringify(analysis.errors));
 });

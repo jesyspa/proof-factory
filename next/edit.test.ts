@@ -16,7 +16,7 @@ test('a player can build `double` from the empty floor: Match, arms, Self, const
   const [zero] = addBlock(m, { kind: 'const', name: 'Nat.zero' }, root.id);
   assert.equal(typeof addWire(m, { node: root.id, port: { kind: 'port', port: root.ports[0].id } }, { node: match, port: { kind: 'scrutinee' } }), 'object');
   let r = shift.check(i, m);
-  assert.ok(syncArms(shift.core, m, r.machines.at(-1)!.elaboration));
+  assert.ok(syncArms(shift.core, m, r.machines.at(-1)!.analysis));
   const arms = m.nodes.filter((n) => n.kind === 'arm');
   assert.deepEqual(arms.map((a) => a.kind === 'arm' && a.ctor).sort(), ['Nat.succ', 'Nat.zero']);
   const succArm = arms.find((a) => a.kind === 'arm' && a.ctor === 'Nat.succ')!, zeroArm = arms.find((a) => a.kind === 'arm' && a.ctor === 'Nat.zero')!;
@@ -32,7 +32,7 @@ test('a player can build `double` from the empty floor: Match, arms, Self, const
   addWire(m, { node: succ2, port: { kind: 'out' } }, { node: succArm.id, port: { kind: 'result' } });
   addWire(m, { node: match, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } });
   r = shift.check(i, m);
-  assert.deepEqual(r.machines.at(-1)!.elaboration.errors, []);
+  assert.deepEqual(r.machines.at(-1)!.verdict.errors, []);
   assert.ok(shift.solved(i, r));
   assert.ok(r.lean.includes('double'));
 });

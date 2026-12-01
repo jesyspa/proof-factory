@@ -43,7 +43,7 @@ export interface OutletInfo { outlet: Outlet; type?: Term }
 // `port`'s type mentions the values of the ports in `on`, all of one node.
 export interface Mention { node: NodeId; port: Port; on: Port[] }
 
-export interface Elaboration {
+export interface BoardAnalysis {
   name: string;
   sockets: Map<NodeId, SocketInfo[]>;
   outlets: Map<NodeId, OutletInfo[]>;
@@ -53,13 +53,16 @@ export interface Elaboration {
   waiting: NodeId[];
   // Nodes whose values the definition does not use.
   unused: NodeId[];
+  metas: Metas;
+}
+
+export interface Elaboration extends BoardAnalysis {
   // The machine as a core definition when it has no errors and no unknowns,
   // with the values the player wired.
   definition?: Definition;
   // A complete machine that has errors, with the values the player wired, so
   // its export can be compared with Lean's verdict.
   candidate?: Definition;
-  metas: Metas;
 }
 
 class Fault extends Error {

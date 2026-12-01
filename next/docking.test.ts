@@ -16,7 +16,7 @@ test('docking and undocking leave the elaboration and the Lean text unchanged', 
   for (const w of eligible) assert.equal(setDocked(m, docks, w.id, true), undefined);
   const during = shift.check(i, m);
   assert.equal(during.lean, before.lean);
-  assert.deepEqual(during.machines.at(-1)!.elaboration.errors, before.machines.at(-1)!.elaboration.errors);
+  assert.deepEqual(during.machines.at(-1)!.problems, before.machines.at(-1)!.problems);
   assert.ok(shift.solved(i, during));
   for (const id of Object.keys(docks)) setDocked(m, docks, id, false);
   assert.equal(shift.check(i, m).lean, before.lean);

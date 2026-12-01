@@ -17,7 +17,7 @@
 import { blockLabel } from '../../core/notation.mjs';
 import type { Core } from '../../core/checker.mjs';
 import type { Term } from '../../core/terms.mjs';
-import type { Elaboration, SocketInfo } from '../elaborate.ts';
+import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { fixedSockets, isAbstracted, isZone, abstractedName, portKey, rootOf, samePort, typedPort } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Port, Socket, Wire, Zone } from '../graph.ts';
 import { show } from '../show.ts';
@@ -145,7 +145,7 @@ interface Shape {
 interface Ctx {
   machine: Machine;
   presentation: Presentation;
-  elab: Elaboration;
+  elab: BoardAnalysis;
   core: Core;
   nodes: Map<NodeId, Node>;
   children: Map<NodeId | undefined, NodeId[]>;
@@ -155,7 +155,7 @@ interface Ctx {
   decks: Decks;
 }
 
-const fmt = (elab: Elaboration, t: Term) => show(elab.metas.instantiate(t), elab.metas.isUnsolved).replace(/\?/g, '…');
+const fmt = (elab: BoardAnalysis, t: Term) => show(elab.metas.instantiate(t), elab.metas.isUnsolved).replace(/\?/g, '…');
 
 function infoOf(ctx: Ctx, id: NodeId, socket: Socket): SocketInfo | undefined {
   return ctx.elab.sockets.get(id)?.find((s) => samePort(s.socket, socket));
@@ -723,7 +723,7 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
 const TYPE_SOCKETS = new Set(['type', 'resultType', 'domain', 'codomain', 'motive', 'index']);
 
 // What a wire carries, from the socket it enters and the type of its value.
-function carries(elab: Elaboration, core: Core, to: Socket, type: Term | undefined): WireView['carries'] {
+function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undefined): WireView['carries'] {
   if (TYPE_SOCKETS.has(to.kind)) return 'type';
   if (!type) return 'data';
   try {
@@ -734,7 +734,7 @@ function carries(elab: Elaboration, core: Core, to: Socket, type: Term | undefin
   } catch { return 'data'; }
 }
 
-export function buildScene(machine: Machine, elab: Elaboration, core: Core, presentation = blankPresentation()): Scene {
+export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation()): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
   for (const n of machine.nodes) {
@@ -745,7 +745,7 @@ export function buildScene(machine: Machine, elab: Elaboration, core: Core, pres
   }
   const errorAt = new Map<string, string>();
   const loose: string[] = [];
-  for (const e of elab.errors) {
+  for (const e of problems) {
     const key = e.at.kind === 'wire' ? `wire:${e.at.wire}` : e.at.kind === 'socket' ? `socket:${e.at.node}/${portKey(e.at.socket)}` : e.at.kind === 'node' ? `node:${e.at.node}` : '';
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) loose.push(e.message);

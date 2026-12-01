@@ -10,7 +10,7 @@ import type { End, Machine, Node, Outlet, Socket, Workspace } from './graph.ts';
 import { show } from './show.ts';
 import { elaborateWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
-import type { Elaboration } from './elaborate.ts';
+import type { BoardAnalysis, ElabError } from './elaborate.ts';
 
 function rng(seed: number) {
   let s = seed >>> 0 || 1;
@@ -33,7 +33,7 @@ const piCount = (t: Term) => {
 // One random edit to the machine; a description, or undefined if none applied.
 function edit(r: Rng, ws: Workspace, result: WorkspaceResult): string | undefined {
   const machine = ws.machines.at(-1)!;
-  const elaboration = result.machines.at(-1)!.elaboration;
+  const elaboration = result.machines.at(-1)!.analysis;
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const sockets: End<Socket>[] = [];
   for (const n of machine.nodes) {
@@ -108,15 +108,15 @@ function edit(r: Rng, ws: Workspace, result: WorkspaceResult): string | undefine
 // definition does not use are the game's, not Lean's, and so is an unwired
 // input whose value inference found. The Lean printer leaves out match
 // motives and indices, so a fault in one does not show.
-export function comparable(machine: Machine, e: Elaboration) {
+export function comparable(machine: Machine, e: BoardAnalysis, errors: readonly ElabError[]) {
   const unused = new Set(e.unused);
   const wires = new Map(machine.wires.map((w) => [w.id, w]));
-  const target = (at: Elaboration['errors'][number]['at']) =>
+  const target = (at: ElabError['at']) =>
     at.kind === 'wire' ? wires.get(at.wire)?.to : at.kind === 'machine' ? undefined : { node: at.node, port: at.kind === 'socket' ? at.socket : undefined };
-  const motive = e.errors.some(({ at }) => ['motive', 'index'].includes(target(at)?.port?.kind ?? ''));
-  const missing = (at: Elaboration['errors'][number]['at']) => at.kind === 'socket' &&
+  const motive = errors.some(({ at }) => ['motive', 'index'].includes(target(at)?.port?.kind ?? ''));
+  const missing = (at: ElabError['at']) => at.kind === 'socket' &&
     !!e.sockets.get(at.node)?.find((s) => endKey({ node: at.node, port: s.socket }) === endKey({ node: at.node, port: at.socket }))?.missing;
-  const usedFault = e.errors.some(({ at }) => { const t = target(at); return !missing(at) && (!t || !unused.has(t.node)); });
+  const usedFault = errors.some(({ at }) => { const t = target(at); return !missing(at) && (!t || !unused.has(t.node)); });
   return usedFault && !motive;
 }
 
@@ -151,10 +151,10 @@ export function fuzz({ runs = 100, edits = 3, seed = 1, only = -1, inspect = (_:
     const where = `${start.name} seed ${seed} run ${run}: ${history.join('; ')}`;
     if (only >= 0) { if (run === only) inspect(result); continue; }
     const last = result.machines.at(-1)!;
-    if (last.lean) {
+    if (last.verdict.lean) {
       counts.accepted++;
       samples.set(result.lean, { where, source: result.lean, accepted: true });
-    } else if (result.rejectedLean && comparable(ws.machines.at(-1)!, last.elaboration)) {
+    } else if (result.rejectedLean && comparable(ws.machines.at(-1)!, last.analysis, last.verdict.errors)) {
       counts.rejected++;
       samples.set(result.rejectedLean, { where, source: result.rejectedLean, accepted: false });
     } else counts.incomplete++;
