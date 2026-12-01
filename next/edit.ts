@@ -1,0 +1,215 @@
+// Edits to a machine: the operations the editor offers, each a function on a
+// Machine that either changes it or says why not. Nothing here draws.
+import type { Core } from '../core/checker.mjs';
+import { spine } from '../core/terms.mjs';
+import type { Term } from '../core/terms.mjs';
+import type { Elaboration } from './elaborate.ts';
+import { endKey, isZone, parentZone, portKey, rootOf, samePort } from './graph.ts';
+import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire, Zone, ZonePort } from './graph.ts';
+import type { Implementation } from './level.ts';
+
+export type Template =
+  | { kind: 'const'; name: string }
+  | { kind: 'sort'; level: number }
+  | { kind: 'match' | 'self' | 'build' | 'arrow' | 'lambda' | 'pi' }
+  // A map or bind zone: the implementation block with a λ zone wired into its function.
+  | { kind: 'map' | 'bind'; impl: Implementation };
+
+export const fresh = (m: Machine, prefix: string): string => {
+  let n = 0;
+  for (const id of [...m.nodes.map((x) => x.id), ...m.wires.map((w) => w.id), ...m.nodes.flatMap((x) => (isZone(x) ? x.ports.map((d) => d.id) : []))]) {
+    const k = /\d+$/.exec(id);
+    if (k) n = Math.max(n, Number(k[0]));
+  }
+  return `${prefix}${n + 1}`;
+};
+
+const nodeMap = (m: Machine) => new Map(m.nodes.map((n) => [n.id, n]));
+
+export const usedNames = (m: Machine): Set<string> => new Set(m.nodes.flatMap((n) => (isZone(n) ? n.ports.map((d) => d.name) : [])));
+
+// A name not yet in use among the machine's inputs, from `hint` or the letters.
+export function freshName(m: Machine, hint?: string, extra: Iterable<string> = []): string {
+  const used = new Set([...usedNames(m), ...extra]);
+  const ok = hint && hint !== 'unused' && hint !== '_' && hint !== 'h';
+  if (ok && !used.has(hint)) return hint;
+  for (const c of 'xyzabcdefghijklmnpqrstuvw') if (!used.has(c)) return c;
+  let i = 1;
+  while (used.has(`x${i}`)) i++;
+  return `x${i}`;
+}
+
+export function newPort(m: Machine, hint?: string): ZonePort {
+  return { id: fresh(m, 'd'), name: freshName(m, hint) };
+}
+
+// Adds the nodes for a palette block inside `zone`. Returns the ids, the
+// block itself first.
+export function addBlock(m: Machine, t: Template, zone: NodeId): NodeId[] {
+  const id = fresh(m, 'n');
+  switch (t.kind) {
+    case 'const': m.nodes.push({ kind: 'const', id, zone, name: t.name }); break;
+    case 'sort': m.nodes.push({ kind: 'sort', id, zone, level: t.level }); break;
+    case 'match': case 'self': case 'build': case 'arrow': m.nodes.push({ kind: t.kind, id, zone }); break;
+    case 'lambda': case 'pi': m.nodes.push({ kind: t.kind, id, zone, ports: [newPort(m)] }); break;
+    case 'map': case 'bind': {
+      m.nodes.push({ kind: 'const', id, zone, name: t.impl.name });
+      const lam = fresh(m, 'n');
+      m.nodes.push({ kind: 'lambda', id: lam, zone, ports: [newPort(m)] });
+      const w = fresh(m, 'w');
+      m.wires.push({ id: w, from: { node: lam, port: { kind: 'out' } }, to: { node: id, port: { kind: 'arg', index: t.impl.first ? 3 : 2 } } });
+      return [id, lam];
+    }
+  }
+  return [id];
+}
+
+// The zones and arms inside node `id`, at any depth, and `id` itself.
+export function subtree(m: Machine, id: NodeId): Set<NodeId> {
+  const nodes = nodeMap(m);
+  const out = new Set<NodeId>();
+  for (const n of m.nodes) {
+    const seen = new Set<NodeId>();
+    for (let z: NodeId | undefined = n.id; z !== undefined && !seen.has(z); z = nodes.get(z) ? parentZone(nodes, nodes.get(z)!) : undefined) {
+      if (z === id) { out.add(n.id); break; }
+      seen.add(z);
+    }
+    if (n.kind === 'arm' && out.has(n.match)) out.add(n.id);
+  }
+  out.add(id);
+  return out;
+}
+
+export const isLocked = (n: Node | undefined) => !!n && 'locked' in n && !!n.locked;
+
+export function removeNode(m: Machine, id: NodeId): string | undefined {
+  const n = m.nodes.find((x) => x.id === id);
+  if (!n) return 'No such block';
+  if (n.kind === 'machine') return 'The machine cannot be removed';
+  const gone = subtree(m, id);
+  if ([...gone].some((g) => isLocked(m.nodes.find((x) => x.id === g)))) return 'The statement is fixed';
+  m.nodes = m.nodes.filter((x) => !gone.has(x.id));
+  m.wires = m.wires.filter((w) => !gone.has(w.from.node) && !gone.has(w.to.node));
+  return undefined;
+}
+
+export function removeWire(m: Machine, id: string): string | undefined {
+  const w = m.wires.find((x) => x.id === id);
+  if (!w) return 'No such wire';
+  if (w.locked) return 'This wire is part of the statement';
+  m.wires = m.wires.filter((x) => x !== w);
+  return undefined;
+}
+
+// Wires an outlet to a socket, replacing what was wired there. Returns the
+// wire, or the reason the edit is refused.
+export function addWire(m: Machine, from: End<Outlet>, to: End<Socket>): Wire | string {
+  const nodes = nodeMap(m);
+  const target = nodes.get(to.node), source = nodes.get(from.node);
+  if (!target || !source) return 'No such block';
+  if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This wire is part of the statement';
+  if (isLocked(target) && !(target.kind === 'machine' && to.port.kind === 'result')) return 'The statement is fixed';
+  if (from.node === to.node && from.port.kind === 'out') return 'A block cannot feed itself';
+  m.wires = m.wires.filter((w) => endKey(w.to) !== endKey(to));
+  const wire: Wire = { id: fresh(m, 'w'), from, to };
+  m.wires.push(wire);
+  return wire;
+}
+
+// Abstracts or applies a socket of a blueprintable node.
+export function toggleBlueprint(m: Machine, id: NodeId, socket: Socket): string | undefined {
+  const n = m.nodes.find((x) => x.id === id);
+  if (!n || !('blueprint' in n) && !['const', 'self', 'build', 'arrow', 'lambda', 'match'].includes(n.kind)) return 'This block has no blueprint';
+  if (isLocked(n)) return 'The statement is fixed';
+  const b = (n as Node & { blueprint?: { abstract: { socket: Socket; name: string }[] } });
+  const at = b.blueprint?.abstract.findIndex((a) => samePort(a.socket, socket)) ?? -1;
+  if (at >= 0) {
+    b.blueprint!.abstract.splice(at, 1);
+    if (!b.blueprint!.abstract.length) delete b.blueprint;
+  } else {
+    if (m.wires.some((w) => endKey(w.to) === endKey({ node: id, port: socket }))) {
+      m.wires = m.wires.filter((w) => endKey(w.to) !== endKey({ node: id, port: socket }));
+    }
+    b.blueprint ??= { abstract: [] };
+    b.blueprint.abstract.push({ socket, name: freshName(m) });
+  }
+  return undefined;
+}
+
+export function addPort(m: Machine, zone: NodeId): ZonePort | string {
+  const z = m.nodes.find((x) => x.id === zone);
+  if (!z || !isZone(z) || z.kind === 'arm') return 'Only a λ or Π zone takes new inputs';
+  if (isLocked(z)) return 'The statement is fixed';
+  const p = newPort(m);
+  z.ports.push(p);
+  return p;
+}
+
+export function removePort(m: Machine, zone: NodeId, port: PortId): string | undefined {
+  const z = m.nodes.find((x) => x.id === zone) as Zone | undefined;
+  if (!z || !isZone(z) || z.kind === 'arm' || isLocked(z)) return 'This input cannot be removed';
+  z.ports = z.ports.filter((p) => p.id !== port);
+  const key = (p: { kind: string; port?: string }) => p.port === port;
+  m.wires = m.wires.filter((w) => !(w.from.node === zone && w.from.port.kind === 'port' && key(w.from.port)) &&
+    !(w.to.node === zone && 'port' in w.to.port && key(w.to.port as { kind: string; port?: string })));
+  if (z.kind === 'lambda' && z.blueprint) z.blueprint.abstract = z.blueprint.abstract.filter((a) => !('port' in a.socket && a.socket.port === port));
+  return undefined;
+}
+
+export function renamePort(m: Machine, zone: NodeId, port: PortId, name: string): string | undefined {
+  const z = m.nodes.find((x) => x.id === zone) as Zone | undefined;
+  if (!z || !isZone(z) || isLocked(z)) return 'This input cannot be renamed';
+  if (!/^[A-Za-z_][A-Za-z0-9_']*$/.test(name)) return 'A name is letters, digits and underscores';
+  const p = z.ports.find((d) => d.id === port);
+  if (p) p.name = name;
+  return undefined;
+}
+
+// Gives each Match an arm per constructor of its scrutinee's family, and
+// drops the arms of constructors it does not have. Returns whether anything
+// changed, so the caller can elaborate again.
+export function syncArms(core: Core, m: Machine, elab: Elaboration): boolean {
+  let changed = false;
+  for (const match of m.nodes.filter((n) => n.kind === 'match')) {
+    const wire = m.wires.find((w) => endKey(w.to) === endKey({ node: match.id, port: { kind: 'scrutinee' } }));
+    if (!wire) continue;
+    const info = elab.outlets.get(wire.from.node)?.find((o) => samePort(o.outlet, wire.from.port));
+    if (!info?.type) continue;
+    let family;
+    try {
+      const head = spine(core.whnf(elab.metas.instantiate(info.type) as Term))[0];
+      const entry = head.tag === 'const' ? core.declaration(head.name) : undefined;
+      if (entry?.kind === 'inductive') family = entry;
+    } catch { continue; }
+    if (!family) continue;
+    const arms = () => m.nodes.filter((n): n is Node & { kind: 'arm' } => n.kind === 'arm' && n.match === match.id);
+    for (const a of arms()) {
+      if (!family.constructors.has(a.ctor) && !isLocked(a)) { for (const g of subtree(m, a.id)) removeNodeRaw(m, g); changed = true; }
+    }
+    for (const ctor of family.constructors.values()) {
+      if (arms().some((a) => a.ctor === ctor.name)) continue;
+      let type: Term = ctor.type;
+      for (let i = 0; i < family.parameters && type.tag === 'pi'; i++) type = type.body;
+      const ports: ZonePort[] = [];
+      const taken = usedNames(m);
+      const base = Number(fresh(m, 'd').slice(1));
+      for (let i = 0; i < ctor.fields && type.tag === 'pi'; i++, type = type.body) {
+        const hint = type.v.hint;
+        const name = hint && hint !== 'unused' && hint !== '_' && !taken.has(hint) ? hint : freshName(m, undefined, taken);
+        taken.add(name);
+        ports.push({ id: `d${base + i}`, name });
+      }
+      const id = fresh(m, 'n');
+      m.nodes.push({ kind: 'arm', id, match: match.id, ctor: ctor.name, ports });
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function removeNodeRaw(m: Machine, id: NodeId) {
+  m.nodes = m.nodes.filter((x) => x.id !== id);
+  m.wires = m.wires.filter((w) => w.from.node !== id && w.to.node !== id);
+}
+
+export { portKey, rootOf };

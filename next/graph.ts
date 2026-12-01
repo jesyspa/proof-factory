@@ -4,10 +4,10 @@
 import type { DeclaredType } from '../campaign/elaborate.mjs';
 
 export type NodeId = string;
-export type DockId = string;
+export type PortId = string;
 export type WireId = string;
 
-export interface Dock { id: DockId; name: string }
+export interface ZonePort { id: PortId; name: string }
 
 // Where a value enters a node.
 export type Socket =
@@ -15,13 +15,13 @@ export type Socket =
   | { kind: 'fn' } // the function a Build applies
   | { kind: 'domain' } | { kind: 'codomain' } // an arrow's two types
   | { kind: 'scrutinee' } | { kind: 'index'; index: number } | { kind: 'motive' }
-  | { kind: 'type'; dock: DockId } // a parameter's type
-  | { kind: 'gap'; dock: DockId } // the argument a λ zone used in place takes
+  | { kind: 'type'; port: PortId } // a parameter's type
+  | { kind: 'gap'; port: PortId } // the argument a λ zone used in place takes
   | { kind: 'result' } // a zone's result
   | { kind: 'resultType' }; // the machine's result type
 
 // Where a value leaves a node: its value, or a zone's parameter.
-export type Outlet = { kind: 'out' } | { kind: 'dock'; dock: DockId };
+export type Outlet = { kind: 'out' } | { kind: 'port'; port: PortId };
 
 export type Port = Socket | Outlet;
 
@@ -31,10 +31,10 @@ export interface Blueprint { abstract: { socket: Socket; name: string }[] }
 interface Placed { id: NodeId; zone: NodeId; locked?: boolean }
 interface Blueprintable extends Placed { blueprint?: Blueprint }
 
-export interface MachineZone { kind: 'machine'; id: NodeId; docks: Dock[]; locked?: boolean }
-export interface LambdaZone extends Blueprintable { kind: 'lambda'; docks: Dock[] }
-export interface PiZone extends Placed { kind: 'pi'; docks: Dock[] }
-export interface ArmZone { kind: 'arm'; id: NodeId; match: NodeId; ctor: string; docks: Dock[]; locked?: boolean }
+export interface MachineZone { kind: 'machine'; id: NodeId; ports: ZonePort[]; locked?: boolean }
+export interface LambdaZone extends Blueprintable { kind: 'lambda'; ports: ZonePort[] }
+export interface PiZone extends Placed { kind: 'pi'; ports: ZonePort[] }
+export interface ArmZone { kind: 'arm'; id: NodeId; match: NodeId; ctor: string; ports: ZonePort[]; locked?: boolean }
 export interface MatchNode extends Blueprintable { kind: 'match' }
 export interface ConstNode extends Blueprintable { kind: 'const'; name: string }
 export interface SortNode extends Placed { kind: 'sort'; level: number }
@@ -47,7 +47,9 @@ export type Zone = MachineZone | LambdaZone | PiZone | ArmZone;
 export type Node = Zone | MatchNode | ConstNode | SortNode | ArrowNode | SelfNode | BuildNode;
 
 export interface End<P> { node: NodeId; port: P }
-export interface Wire { id: WireId; from: End<Outlet>; to: End<Socket>; locked?: boolean }
+// `docked`: the same edge drawn as a short tunnel between two blocks side by
+// side. Nothing but the drawing reads it.
+export interface Wire { id: WireId; from: End<Outlet>; to: End<Socket>; locked?: boolean; docked?: boolean }
 
 // An input a job teaches, which the elaborator leaves for the player to wire:
 // argument `index` of the constant `block`, or of 'Self' or 'Build'.
@@ -68,7 +70,7 @@ export const isZone = (n: Node): n is Zone => ZONES.has(n.kind);
 export function portKey(p: Port): string {
   switch (p.kind) {
     case 'arg': case 'index': return `${p.kind}:${p.index}`;
-    case 'type': case 'gap': case 'dock': return `${p.kind}:${p.dock}`;
+    case 'type': case 'gap': case 'port': return `${p.kind}:${p.port}`;
     default: return p.kind;
   }
 }
@@ -84,8 +86,8 @@ export const abstractedName = (n: Node, s: Socket) =>
 
 // A λ, Π or machine parameter whose type is a socket: every machine and Π
 // parameter, and a λ parameter the blueprint abstracts instead of applying.
-export const typedDock = (z: Zone, dock: DockId) =>
-  z.kind === 'machine' || z.kind === 'pi' || (z.kind === 'lambda' && isAbstracted(z, { kind: 'gap', dock }));
+export const typedPort = (z: Zone, port: PortId) =>
+  z.kind === 'machine' || z.kind === 'pi' || (z.kind === 'lambda' && isAbstracted(z, { kind: 'gap', port }));
 
 export function parentZone(nodes: ReadonlyMap<NodeId, Node>, n: Node): NodeId | undefined {
   if (n.kind === 'machine') return undefined;
@@ -103,7 +105,7 @@ export function socketScope(n: Node, s: Socket): NodeId | undefined {
   return 'zone' in n ? n.zone : undefined;
 }
 export function outletScope(nodes: ReadonlyMap<NodeId, Node>, n: Node, o: Outlet): NodeId | undefined {
-  return o.kind === 'dock' ? n.id : parentZone(nodes, n);
+  return o.kind === 'port' ? n.id : parentZone(nodes, n);
 }
 
 // The zones a value enters going from zone `outer` into zone `inner`,
@@ -124,9 +126,9 @@ export function zonesBetween(nodes: ReadonlyMap<NodeId, Node>, inner: NodeId | u
 // types and a Match's indices depend on types and are left to elaboration.
 export function fixedSockets(n: Node): Socket[] {
   switch (n.kind) {
-    case 'machine': return [...n.docks.map((d): Socket => ({ kind: 'type', dock: d.id })), { kind: 'resultType' }, { kind: 'result' }];
-    case 'pi': return [...n.docks.map((d): Socket => ({ kind: 'type', dock: d.id })), { kind: 'result' }];
-    case 'lambda': return [...n.docks.map((d): Socket => (typedDock(n, d.id) ? { kind: 'type', dock: d.id } : { kind: 'gap', dock: d.id })), { kind: 'result' }];
+    case 'machine': return [...n.ports.map((d): Socket => ({ kind: 'type', port: d.id })), { kind: 'resultType' }, { kind: 'result' }];
+    case 'pi': return [...n.ports.map((d): Socket => ({ kind: 'type', port: d.id })), { kind: 'result' }];
+    case 'lambda': return [...n.ports.map((d): Socket => (typedPort(n, d.id) ? { kind: 'type', port: d.id } : { kind: 'gap', port: d.id })), { kind: 'result' }];
     case 'arm': return [{ kind: 'result' }];
     case 'match': return [{ kind: 'scrutinee' }, { kind: 'motive' }];
     case 'arrow': return [{ kind: 'domain' }, { kind: 'codomain' }];
@@ -136,8 +138,8 @@ export function fixedSockets(n: Node): Socket[] {
 }
 
 export function outlets(n: Node): Outlet[] {
-  const docks = isZone(n) ? n.docks.map((d): Outlet => ({ kind: 'dock', dock: d.id })) : [];
-  return n.kind === 'machine' || n.kind === 'arm' ? docks : [...docks, { kind: 'out' }];
+  const ports = isZone(n) ? n.ports.map((d): Outlet => ({ kind: 'port', port: d.id })) : [];
+  return n.kind === 'machine' || n.kind === 'arm' ? ports : [...ports, { kind: 'out' }];
 }
 
 // A deep copy, for edits that must not touch the original.

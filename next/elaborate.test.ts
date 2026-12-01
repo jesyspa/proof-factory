@@ -50,7 +50,7 @@ test('a wire into an inferable input that disagrees is the error, on that wire',
   const w = wireInto(m, refl, { kind: 'arg', index: 1 });
   const root = m.nodes.find((n) => n.kind === 'machine')!;
   if (root.kind !== 'machine') throw new Error('no machine');
-  w.from = { node: root.id, port: { kind: 'dock', dock: root.docks[1].id } };
+  w.from = { node: root.id, port: { kind: 'port', port: root.ports[1].id } };
   const e = elaborateMachine(core, m);
   assert.deepEqual(e.errors, [{ at: { kind: 'wire', wire: w.id }, message: 'Inferred a, but the wire carries b' }]);
   assert.equal(e.definition, undefined);
@@ -119,7 +119,7 @@ test('a block the definition does not use takes the blame for a conflict with on
 
 test('Self wired as a parameter type is an error on the wire, not endless unfolding', () => {
   const { elaboration } = campaignMachine('add_comm', (m) => {
-    m.wires.push({ id: 'bad', from: { node: 'n36', port: { kind: 'out' } }, to: { node: 'n31', port: { kind: 'type', dock: 'd30' } } });
+    m.wires.push({ id: 'bad', from: { node: 'n36', port: { kind: 'out' } }, to: { node: 'n31', port: { kind: 'type', port: 'd30' } } });
   });
   assert.ok(elaboration.errors.some((e) => e.at.kind === 'wire' && e.at.wire === 'bad'), JSON.stringify(elaboration.errors));
 });

@@ -4,11 +4,11 @@ import type { Chapter, LevelTerms } from '../campaign/elaborate.mjs';
 import type { Core } from '../core/checker.mjs';
 import { occurs, spine } from '../core/terms.mjs';
 import type { Lam, Pi, Term, Var } from '../core/terms.mjs';
-import type { Blueprint, Dock, LambdaZone, Machine, Node, NodeId, NoInfer, Outlet, Socket, Wire, Workspace, Zone } from './graph.ts';
+import type { Blueprint, ZonePort, LambdaZone, Machine, Node, NodeId, NoInfer, Outlet, Socket, Wire, Workspace, Zone } from './graph.ts';
 
 type Source = { node: NodeId; port: Outlet } | null;
 
-const dockName = (hint: string) => (!hint || hint === '_' || hint === 'unused' ? 'h' : hint);
+const portName = (hint: string) => (!hint || hint === '_' || hint === 'unused' ? 'h' : hint);
 
 // arity(name) is a constant's number of Π binders, or undefined if unknown.
 // With `locked`, the statement's nodes and wires are locked, as a job's are.
@@ -101,33 +101,33 @@ export function importMachine(def: LevelTerms, { arity, locked = false, noInfer 
   // Parameters enter the zone with their types wired inside it.
   function fillZone(zone: Zone, binders: { v: Var; type: Term | null }[], typed: (i: number) => boolean) {
     binders.forEach(({ v, type }, i) => {
-      const dock = zone.docks[i];
-      if (typed(i) && type && type.tag !== 'hole') wire(emit(type, zone.id), zone.id, { kind: 'type', dock: dock.id });
-      scope.set(v, { node: zone.id, port: { kind: 'dock', dock: dock.id } });
+      const port = zone.ports[i];
+      if (typed(i) && type && type.tag !== 'hole') wire(emit(type, zone.id), zone.id, { kind: 'type', port: port.id });
+      scope.set(v, { node: zone.id, port: { kind: 'port', port: port.id } });
     });
   }
 
   // Consecutive Π or λ binders share one zone; a Π stops at an unused binder,
   // which is an arrow. A λ applied to arguments takes them in the gaps of its
-  // first docks and abstracts the rest; extra arguments go to a Build.
+  // first ports and abstracts the rest; extra arguments go to a Build.
   function binderZone(term: Pi | Lam, outer: NodeId, args: readonly Term[]): Source {
     const binders: { v: Var; type: Term }[] = [];
     let t: Term = term;
     for (; t.tag === term.tag && (t.tag === 'lam' || occurs(t.v, t.body)); t = t.body) binders.push({ v: t.v, type: t.domain });
-    const docks: Dock[] = binders.map(({ v }) => ({ id: id('d'), name: dockName(v.hint) }));
-    const applied = args.slice(0, docks.length);
+    const ports: ZonePort[] = binders.map(({ v }) => ({ id: id('d'), name: portName(v.hint) }));
+    const applied = args.slice(0, ports.length);
     let zone: Zone;
-    if (term.tag === 'pi') zone = add({ kind: 'pi', id: id('n'), zone: outer, docks });
+    if (term.tag === 'pi') zone = add({ kind: 'pi', id: id('n'), zone: outer, ports });
     else {
-      const lambda: LambdaZone = add({ kind: 'lambda', id: id('n'), zone: outer, docks });
-      const open = docks.slice(applied.length);
-      if (open.length) lambda.blueprint = { abstract: open.map((d) => ({ socket: { kind: 'gap', dock: d.id }, name: d.name })) } satisfies Blueprint;
+      const lambda: LambdaZone = add({ kind: 'lambda', id: id('n'), zone: outer, ports });
+      const open = ports.slice(applied.length);
+      if (open.length) lambda.blueprint = { abstract: open.map((d) => ({ socket: { kind: 'gap', port: d.id }, name: d.name })) } satisfies Blueprint;
       zone = lambda;
     }
     const gaps = applied.map((a) => emit(a, outer));
     fillZone(zone, binders, (i) => term.tag === 'pi' || i >= applied.length);
     wire(emit(t, zone.id), zone.id, { kind: 'result' });
-    gaps.forEach((src, i) => wire(src, zone.id, { kind: 'gap', dock: docks[i].id }));
+    gaps.forEach((src, i) => wire(src, zone.id, { kind: 'gap', port: ports[i].id }));
     const src = out(zone.id);
     return args.length > applied.length ? applyBuild(src, args.slice(applied.length), outer) : src;
   }
@@ -138,14 +138,14 @@ export function importMachine(def: LevelTerms, { arity, locked = false, noInfer 
     term.indices.forEach((t, j) => wire(emit(t, zone), m.id, { kind: 'index', index: j }));
     wire(emit(term.motive, zone), m.id, { kind: 'motive' });
     for (const { ctor, fields, body } of term.arms) {
-      const arm = add({ kind: 'arm', id: id('n'), match: m.id, ctor, docks: fields.map((v) => ({ id: id('d'), name: dockName(v.hint) })) });
+      const arm = add({ kind: 'arm', id: id('n'), match: m.id, ctor, ports: fields.map((v) => ({ id: id('d'), name: portName(v.hint) })) });
       fillZone(arm, fields.map((v) => ({ v, type: null })), () => false);
       wire(emit(body, arm.id), arm.id, { kind: 'result' });
     }
     return out(m.id);
   }
 
-  const root = add({ kind: 'machine', id: id('n'), docks: def.docks.map((d) => ({ id: id('d'), name: dockName(d.name) })) });
+  const root = add({ kind: 'machine', id: id('n'), ports: def.docks.map((d) => ({ id: id('d'), name: portName(d.name) })) });
   fillZone(root, def.docks.map((d) => ({ v: d.v, type: d.type })), () => true);
   wire(emit(def.resultType, root.id), root.id, { kind: 'resultType' });
   lock = false;
@@ -169,9 +169,9 @@ const piArity = (t: Term) => {
 // A chapter as one workspace: its types, then every job's reference solution
 // as a machine, each a constant to the jobs after it.
 export function importChapter(chapter: Chapter, core: Core, terms: LevelTerms[]): Workspace {
-  const docks = new Map(terms.map((t) => [t.name, t.docks.length]));
+  const ports = new Map(terms.map((t) => [t.name, t.docks.length]));
   const arity = (name: string) => {
-    if (docks.has(name)) return docks.get(name);
+    if (ports.has(name)) return ports.get(name);
     try { return piArity(core.declaration(name).type); } catch { return undefined; }
   };
   return {

@@ -23,6 +23,14 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000/editor/>.
 
+The new editor in `next/app/` is TypeScript, so it needs one build step first, which strips the types into the ignored `next/app/dist/`:
+
+```sh
+node next/app/build.mjs
+```
+
+Then open <http://localhost:8000/next/app/> (add `?campaign=cub-fp-2026` for the link-only campaign). The default deployment and `editor/` are unchanged.
+
 ## Hosting a playtest
 
 Run the dependency-free server with Node.js 20 or later:
@@ -59,6 +67,10 @@ node editor/e2e/levels.mjs <output-dir>      # screenshots every job with its re
 node editor/e2e/history.mjs [output-dir]     # undo and redo
 node editor/e2e/playtest.mjs                 # annotates and submits feedback to the playtest server
 node editor/fuzz.mjs [runs] [steps] [seed]   # random edits; node --test runs a short one
+node next/app/build.mjs                      # before the next/ scripts below
+node next/e2e/play.mjs                       # every job from its reference solution; sample jobs by mouse
+node next/e2e/views.mjs                      # zoom tiers, deck focus, light and dark, undo, text size
+node next/e2e/docking.mjs                    # docking a wire
 ```
 
 The end-to-end scripts need Playwright, installed in the project or globally, and the system Chromium; set `CHROMIUM` to use another browser binary. Each serves the repository itself.
