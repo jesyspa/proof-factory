@@ -11,10 +11,10 @@ import type { WorkspaceResult } from '../workspace.ts';
 import { buildScene } from './layout.ts';
 import type { Pt, Scene } from './layout.ts';
 import { History } from './history.ts';
+import { SaveStore } from './persistence.ts';
+import type { Floor, JobId, Storage } from './persistence.ts';
 
-export interface Progress { solved: Record<string, boolean>; current: [number, number] }
-
-export interface Storage { getItem(k: string): string | null; setItem(k: string, v: string): void }
+export type { Storage } from './persistence.ts';
 
 // The block a campaign's starting-block kind names.
 // A starting map or bind zone takes the family the job's reference solution
@@ -46,9 +46,6 @@ function zonesInReference(shift: Shift, i: number): Map<string, string[]> {
   return used;
 }
 
-// Optional editor geometry keeps older machine-only saves readable.
-type Floor = Machine & { pins?: Record<NodeId, Pt> };
-
 export class Game {
   shifts: Shift[];
   c = 0;
@@ -59,24 +56,24 @@ export class Game {
   solved = false;
   history!: History<Floor>;
   message = '';
-  progress: Progress = { solved: {}, current: [0, 0] };
-
-  private storage: Storage | null;
-  private id: string;
+  private store: SaveStore;
 
   constructor(shifts: Shift[], storage: Storage | null = null, id = 'main') {
     this.shifts = shifts;
-    this.storage = storage;
-    this.id = id;
-    try { const p = JSON.parse(storage?.getItem(this.key('progress')) ?? 'null'); if (p) this.progress = p; } catch { /* a fresh start */ }
-    this.open(...this.progress.current);
+    this.store = new SaveStore(storage, id);
+    const [topic, level] = this.store.current ?? [];
+    const c = shifts.findIndex(s => s.chapter.id === topic);
+    this.open(c, level === undefined ? -1 : shifts[c]?.index.get(level) ?? -1);
   }
 
-  private key = (k: string) => `proving-with-pipes-next:${this.id}:${k}`;
   get shift() { return this.shifts[this.c]; }
   get job() { return this.shift.level(this.i); }
   jobKey = (c = this.c, i = this.i) => `${c}:${i}`;
-  isSolved = (c: number, i: number) => !!this.progress.solved[this.jobKey(c, i)];
+  private get jobId(): JobId { return [this.shift.chapter.id, this.job.id]; }
+  isSolved = (c: number, i: number) => {
+    const shift = this.shifts[c], level = shift?.level(i);
+    return !!level && this.store.won([shift.chapter.id, level.id]);
+  };
 
   start(): Machine {
     const m = this.shift.machine(this.i);
@@ -88,17 +85,29 @@ export class Game {
   }
 
   open(c: number, i: number, fresh = false) {
-    if (c >= this.shifts.length || i >= this.shifts[c].length) { c = 0; i = 0; }
+    if (!this.shifts[c]?.level(i)) { c = 0; i = 0; }
     this.c = c; this.i = i;
-    let saved: Machine | undefined;
-    try { saved = fresh ? undefined : JSON.parse(this.storage?.getItem(this.key(`m:${c}:${i}`)) ?? 'null') ?? undefined; } catch { /* ignore */ }
-    this.machine = saved ?? this.start();
-    repairDocks(this.machine);
-    this.history = new History(this.machine);
     this.message = '';
-    this.progress.current = [c, i];
-    this.recompute();
-    this.save();
+    const saved = fresh ? undefined : this.store.loadBoard(this.jobId);
+    const restored = saved !== undefined && this.restore(saved);
+    if (!restored) {
+      this.machine = this.start();
+      repairDocks(this.machine);
+      this.recompute();
+    }
+    this.history = new History(this.machine);
+    // Opening a fallback floor must not replace an unreadable saved board.
+    if (restored || fresh) this.store.saveBoard(this.jobId, this.machine);
+    this.store.visit(this.jobId);
+  }
+
+  private restore(saved: Floor): boolean {
+    this.machine = saved;
+    try {
+      repairDocks(saved);
+      this.recompute();
+      return true;
+    } catch { return false; }
   }
 
   load(machine: Machine) {
@@ -121,13 +130,12 @@ export class Game {
       break;
     }
     this.solved = this.shift.solved(this.i, this.result);
-    if (this.solved && !this.progress.solved[this.jobKey()]) { this.progress.solved[this.jobKey()] = true; }
+    if (this.solved) this.store.win(this.jobId);
   }
 
   save() {
-    if (!this.storage) return;
-    this.storage.setItem(this.key('progress'), JSON.stringify(this.progress));
-    this.storage.setItem(this.key(`m:${this.c}:${this.i}`), JSON.stringify(this.machine));
+    this.store.saveBoard(this.jobId, this.machine);
+    this.store.visit(this.jobId);
   }
 
   // Runs an edit on a copy. A refusal leaves everything as it was.
