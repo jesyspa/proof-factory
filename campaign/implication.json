@@ -6,7 +6,7 @@
     {
       "id": "first_delivery",
       "title": "Delivery",
-      "intro": "`p` is a claim, and the input marked `p` carries proof of it. Drag a pipe from that input to the output socket marked `p`.",
+      "intro": "`p : Prop` says that `p` is a proposition. The input marked `p` carries `hp : p`, a proof of that proposition. Drag a pipe from that input to the output socket marked `p`.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -26,7 +26,7 @@
     {
       "id": "deliver_machine",
       "title": "Ship a machine",
-      "intro": "The input marked `p → q` carries a machine: feed it a proof of `p` and it gives you a proof of `q`. Ship the machine itself to the output without running it.",
+      "intro": "In Lean, a proof of the implication `p → q` is a function from proofs of `p` to proofs of `q`. The input marked `p → q` carries that function as a machine. Ship the machine itself to the output without running it.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) : p → q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -36,7 +36,7 @@
     {
       "id": "modus_ponens",
       "title": "Build",
-      "intro": "The Build block on the floor runs the machine you pipe into its left socket. Run `p → q` on `p` to deliver a proof of `q`.",
+      "intro": "Build is function application in Lean. The Build on the {canvasLevel:0} takes the function in its left socket and its argument in the next socket.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -57,7 +57,7 @@
     {
       "id": "two_sockets",
       "title": "Two sockets",
-      "intro": "The machine marked `p → q → r` needs two proofs, first `p` and then `q`. Feed both sockets on the Build to deliver a proof of `r`.",
+      "intro": "Arrows group to the right: `p → q → r` means `p → (q → r)`. The Build on the {canvasLevel:0} shows two argument sockets because applying the function to its first proof gives another function.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → q → r) (hp : p) (hq : q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -68,7 +68,7 @@
     {
       "id": "identity",
       "title": "Blueprint",
-      "intro": "The λ zone is a workbench with its own input and result. Blueprint it and wire the blueprint to the floor output. Inside the zone, pass the proof of `p` from its input straight through to its result.",
+      "intro": "The λ zone on the {canvasLevel:0} has its own input, like the bound variable in a Lean `fun` expression. Blueprint turns the zone into a function you can send to the output; here the function must return its input unchanged.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -79,7 +79,7 @@
     {
       "id": "keep",
       "title": "Keepsake",
-      "intro": "You can run a pipe from outside the λ zone into it. Deliver a machine that takes a proof of `q` but always returns the proof on the input marked `p`.",
+      "intro": "A `fun` can use a variable from the surrounding proof: its pipe can enter the λ zone from outside. Deliver a machine that takes a proof of `q` but always returns the proof on the input marked `p`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -95,7 +95,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "startingBlocks": [{ "kind": "lambda", "x": 360, "y": 220 }],
       "solution": "fun hp _ => hp",
-      "outro": "Lean lists both inputs before the result: `fun hp _ => hp`."
+      "outro": "Each zone input binds another argument: `fun hp _ => hp` is short for `fun hp => fun _ => hp`."
     },
     {
       "id": "build_inside",
@@ -145,7 +145,7 @@
       "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun h hq hp => h hp hq",
-      "outro": "In Lean, `fun h hq hp => h hp hq` receives `hq` first but feeds `hp` to `h` first."
+      "outro": "In `fun h hq hp => h hp hq`, the function receives `hq` before `hp` but passes `hp` to `h` first. Next you'll use functions alongside proofs built by Lean's library constructors."
     }
   ]
 }
