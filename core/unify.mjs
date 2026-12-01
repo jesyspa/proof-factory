@@ -228,6 +228,12 @@ export class Unifier {
         lam(vs[i], substitute(this.zonk(type), rename), b), body));
     }
     if (args.some(this.hasHole)) return STUCK;
+    const [rigid, spineArgs] = spine(t);
+    // A rigid application at the very same arguments determines the head.
+    if (!motive && (rigid.tag === 'const' || rigid.tag === 'var') && spineArgs.length >= args.length &&
+      args.every((a, i) => alphaEqual(a, spineArgs[spineArgs.length - args.length + i]))) {
+      return this.#assign(head, app(rigid, ...spineArgs.slice(0, -args.length)));
+    }
     // Miller pattern: a hole applied to distinct local variables.
     const types = args.map((a) => a.tag === 'var' && !this.holes.has(a) ? this.typeOf(a) : undefined);
     if (types.every(Boolean) && new Set(args).size === args.length) {
@@ -253,6 +259,11 @@ export class Unifier {
     if (!this.hasHole(a) && !this.hasHole(b)) {
       try { return this.core.convertible(a, b, this.scope(a, b)) ? OK : FAIL; } catch { return FAIL; }
     }
+    // Compare the expanded body without binding any holes on the other side
+    // to the lambda's local variable.
+    const eta = (expanded, other) => this.#unify(expanded.body, app(other, expanded.v));
+    if (a.tag === 'lam' && b.tag !== 'lam' && !this.hasHole(b)) return eta(a, b);
+    if (b.tag === 'lam' && a.tag !== 'lam' && !this.hasHole(a)) return eta(b, a);
     if (a.tag === b.tag) {
       switch (a.tag) {
         case 'sort': return a.level === b.level ? OK : FAIL;

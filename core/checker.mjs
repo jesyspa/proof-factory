@@ -244,11 +244,16 @@ export class Core {
         args = args.slice(1);
       } else if (head.tag === 'match') {
         const ctor = this.#asConstructor(this.whnf(head.scrutinee));
-        if (!ctor) break;
-        const branch = head.arms.find((a) => a.ctor === ctor.entry.name);
-        if (!branch) break;
-        const fields = ctor.args.slice(ctor.entry.family.parameters);
-        head = substitute(branch.body, new Map(branch.fields.map((v, i) => [v, fields[i]])));
+        // A checked match on True can use True.intro even for a neutral proof.
+        if (!ctor && head.arms.length === 1 && head.arms[0].ctor === 'True.intro' && !head.arms[0].fields.length) {
+          head = head.arms[0].body;
+        } else {
+          if (!ctor) break;
+          const branch = head.arms.find((a) => a.ctor === ctor.entry.name);
+          if (!branch) break;
+          const fields = ctor.args.slice(ctor.entry.family.parameters);
+          head = substitute(branch.body, new Map(branch.fields.map((v, i) => [v, fields[i]])));
+        }
       } else {
         break;
       }
@@ -277,6 +282,10 @@ export class Core {
     const projections = ctor?.entry.family.projections;
     if (!projections || this.#asConstructor(b)) return false;
     const params = ctor.args.slice(0, ctor.entry.family.parameters);
+    if (!projections.length) {
+      try { return this.convertible(this.infer(b, scope), app(constant(ctor.entry.family.name), ...params), scope); }
+      catch (e) { if (e instanceof CheckError) return false; throw e; }
+    }
     return projections.every((p, i) => this.convertible(ctor.args[params.length + i], app(constant(p), ...params, b), scope));
   }
 
@@ -402,7 +411,11 @@ export class Core {
           requireTerm(recursion, 'Self is only allowed in a definition body');
           requireTerm(term.args.length >= recursion.parameters.size, 'Self must supply the definition parameters');
           // A field may only justify the same position as its original scrutinee.
-          const positions = term.args.flatMap((a, i) => smaller.get(this.whnf(a))?.root === i ? [i] : []);
+          const positions = term.args.flatMap((a, i) => {
+            const [head, args] = spine(this.whnf(a));
+            const field = smaller.get(head);
+            return field?.root === i && field.arity === args.length ? [i] : [];
+          });
           requireTerm(positions.length, 'Self needs a smaller constructor field in the matched argument position');
           recursion.candidates = positions.filter((i) => recursion.candidates?.includes(i) ?? true);
           requireTerm(recursion.candidates.length, 'Self calls must decrease the same parameter');
@@ -474,10 +487,15 @@ export class Core {
       for (const field of fields) {
         const binder = this.whnf(type);
         branchScope = bind(branchScope, field, binder.domain);
-        const [fieldHead, fieldArgs] = spine(this.whnf(binder.domain));
+        let result = this.whnf(binder.domain), arity = 0;
+        while (result.tag === 'pi') {
+          arity++;
+          result = this.whnf(result.body);
+        }
+        const [fieldHead, fieldArgs] = spine(result);
         if (root !== undefined && fieldHead.tag === 'const' && fieldHead.name === head.name &&
           fieldArgs.length === family.arity && params.every((p, i) => this.convertible(p, fieldArgs[i], branchScope))) {
-          branchSmaller.set(field, { root });
+          branchSmaller.set(field, { root, arity });
         }
         type = instantiate(binder, field);
       }

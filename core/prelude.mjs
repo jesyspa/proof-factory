@@ -95,6 +95,8 @@ export function leanCore() {
       })));
   }
 
+  core.declaration('Unit').projections = [];
+  core.declaration('Prod').projections = ['Prod.fst', 'Prod.snd'];
   for (const [name, side] of [['Prod.fst', 0], ['Prod.snd', 1]]) {
     def(name, typePair(all, (A, B) => arrow(call('Prod', A, B), [A, B][side])),
       typePair(fun, (A, B) => fun('self', call('Prod', A, B), (pair) => {
