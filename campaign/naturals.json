@@ -6,7 +6,7 @@
     {
       "id": "two",
       "title": "Counting",
-      "intro": "Every natural number is `Nat.zero` with some `Nat.succ`s on top, each adding one. This machine is a definition that makes a number, not a proof: make 2.",
+      "intro": "`Nat` is Lean's inductive type of natural numbers. Its constructors are `Nat.zero` for zero and `Nat.succ` for one more than its input. This job is a `def`: its output should be the number `2`.",
       "kind": "def",
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -31,7 +31,7 @@
       "statement": ": plusTwo two = 4",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "two", "plusTwo", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl (plusTwo two)",
-      "outro": "When both sides of an equation compute to the same value, `Eq.refl` proves it at once."
+      "outro": "The two sides are definitionally equal: Lean can see they are equal just by computing. The proof `Eq.refl (plusTwo two)` supplies the value explicitly; `rfl` lets Lean infer it."
     },
     {
       "id": "pred",
@@ -56,7 +56,7 @@
     {
       "id": "double",
       "title": "Self",
-      "intro": "Self is the same definition you're building, called on a smaller number. Double `n`: when `n` is one more than a smaller number, its double is two more than the smaller number's double.",
+      "intro": "Self is a recursive call to the function you're defining. Here it uses structural recursion: in the `Nat.succ k` arm, `k` is a smaller number you can call it on. Double `n`: when `n` is one more than a smaller number, its double is two more than the smaller number's double.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -86,10 +86,10 @@
     {
       "id": "succ_congr",
       "title": "Blueprint a machine",
-      "intro": "Select a block and press Blueprint to cap its open sockets and turn it into a function. `congrArg` takes that function on {canvasLevel:1}: click its socket in Problems to jump there.\n\nIf two inputs are equal, the same function gives equal outputs.",
+      "intro": "Blueprint on a block makes a Lean function whose parameters are the open sockets. Here `congrArg` asks for a function on {canvasLevel:1}: it takes equal inputs to equal outputs.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
-      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": false },
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4"],
       "solution": "congrArg (fun x => Nat.succ x) h",
       "outro": "Blueprint caps the block's open sockets and outputs a function, `fun x => Nat.succ x`, without a λ zone."
@@ -97,13 +97,13 @@
     {
       "id": "zero_add",
       "title": "Induction",
-      "intro": "`add` checks its second input, so it cannot compute `add 0 n` until you check whether `n` is zero or a successor.\n\nIn a theorem, Self gives you the same equation for a smaller input. Use ▲ to reach `n`, the successor arm's input, and Self's number socket on {canvasLevel:1}.",
+      "intro": "`add` checks its second input, so it cannot compute `add 0 n` until you check whether `n` is zero or a successor.\n\nThis is induction on `n`: in the successor arm, calling Self on the predecessor gives the induction hypothesis. The number inputs and Self's number socket are on {canvasLevel:1}.",
       "kind": "theorem",
       "statement": "(n : Nat) : add 0 n = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (zero_add k)",
-      "outro": "In a theorem, Self is the induction hypothesis: the theorem proved for the smaller input (`zero_add k`).\n\nIn Lean, induction and recursion are the very same mechanism."
+      "outro": "In `zero_add k`, the recursive call proves `add 0 k = k`. Applying `Nat.succ` to both sides gives the equation for the successor case."
     },
     {
       "id": "succ_add",
@@ -173,12 +173,12 @@
       "statement": "(n : Nat) : mul n 1 = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "mul", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add", "add_comm"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "zero_add n",
-      "outro": "The factory treats terms that compute to each other as the same type, so `zero_add` proves `mul n 1 = n` with no induction at all."
+      "outro": "The type of `zero_add n` is definitionally equal to the goal: computing `mul n 1` turns the goal into `add 0 n = n`. You can reuse the proof without a new induction."
     },
     {
       "id": "iterate",
       "title": "Functions as inputs",
-      "intro": "Inputs can be functions too. `iterate f n x` applies `f` to `x`, `n` times over.",
+      "intro": "`iterate` is a higher-order function: one of its inputs is itself a function, `f : Nat → Nat`. The result of `iterate f n x` should be `f` applied `n` times starting from `x`.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
