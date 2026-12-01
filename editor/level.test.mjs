@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { printInductive } from '../core/lean.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
+import { readChapters } from '../next/campaign.ts';
+import { Shift } from '../next/level.ts';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { applyJobHint, nextJobHint } from './job-hint.mjs';
@@ -17,6 +19,27 @@ const { Implication: implication, Propositional: propositional, Predicate: predi
   Object.fromEntries(chapters.map((c) => [c.chapter.id, c]));
 
 const containerZones = new Chapter(load('fixtures/zones.json'));
+
+test('both editors agree on prerequisite order for every authored job', () => {
+  for (const data of [...readChapters(), ...readChapters('cub-fp-2026/')]) {
+    const legacy = new Chapter(data);
+    const next = new Shift(data);
+    for (const [i, level] of data.levels.entries()) {
+      assert.deepEqual(next.dependencies(i), legacy.dependencies(i), `${data.id}/${level.id}`);
+    }
+  }
+});
+
+test('a permitted container implementation brings its own reference dependencies', () => {
+  const data = load('functors-monads.json');
+  const chapter = new Chapter(data);
+  const i = chapter.index.get('all_pairs');
+  // The job uses List bind, not append; append is used by list_bind. Option
+  // bind is permitted by the palette even though the reference does not use it.
+  const expected = ['option_bind', 'append', 'list_bind'];
+  assert.deepEqual(chapter.dependencies(i).map((j) => data.levels[j].id), expected);
+  assert.deepEqual(new Shift(data).dependencies(i).map((j) => data.levels[j].id), expected);
+});
 
 test('Hints can finish the campaign floors from their starting layouts', () => {
   const workshop = load('cub-fp-2026/campaign.json').chapters.map((file) => new Chapter(load(`cub-fp-2026/${file}`)));

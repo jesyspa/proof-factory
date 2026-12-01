@@ -4,11 +4,12 @@
 import { behaviorVerdict } from '../campaign/behavior.mjs';
 import { elaborateChapter } from '../campaign/elaborate.mjs';
 import type { LevelTerms } from '../campaign/elaborate.mjs';
+import { prerequisites } from '../campaign/prerequisites.mjs';
 import { CONTAINER_KINDS } from './campaign-data.ts';
 import type { Chapter, ContainerKind, Level } from './campaign-data.ts';
 import type { Core, Definition } from '../core/checker.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { anyTerm, app, constant, pi, variable } from '../core/terms.mjs';
+import { app, constant, pi, variable } from '../core/terms.mjs';
 import type { Term } from '../core/terms.mjs';
 import { alphaEqual } from '../core/unify.mjs';
 import { Type } from '../core/terms.mjs';
@@ -39,11 +40,6 @@ export function containerFirst(kind: ContainerKind, family: string, type: Term):
   if (alphaEqual(type, signature(fn, F(A)))) return false;
   return undefined;
 }
-
-const constants = (term: Term | undefined, into = new Set<string>()) => {
-  if (term) anyTerm(term, (t) => { if (t.tag === 'const') into.add(t.name); return false; });
-  return into;
-};
 
 export class Shift {
   chapter: Chapter;
@@ -102,29 +98,8 @@ export class Shift {
     try { return piArity(this.core.declaration(name).type); } catch { return undefined; }
   };
 
-  mentions(i: number): Set<string> {
-    const d = this.defs[i];
-    const set = constants(d.body);
-    constants(d.resultType, set);
-    for (const dock of d.docks) constants(dock.type, set);
-    return set;
-  }
-
-  // Earlier jobs that job i reaches through its statement, palette or
-  // solution, and through theirs, in chapter order.
   dependencies(i: number): number[] {
-    const needed = new Set<number>();
-    const visit = (j: number, roots: Iterable<string>) => {
-      for (const name of roots) {
-        const k = this.index.get(name);
-        if (k === undefined || k >= j || needed.has(k)) continue;
-        needed.add(k);
-        visit(k, this.mentions(k));
-      }
-    };
-    const implementations = Object.values(this.zones[i]).flat().map(({ name }) => name);
-    visit(i, [...this.mentions(i), ...this.level(i).allows.constants, ...implementations]);
-    return [...needed].sort((a, b) => a - b);
+    return prerequisites(i, this.index, this.defs, this.level(i).allows.constants, this.zones[i]);
   }
 
   noInfer(i: number) { return parseNoInfer(this.level(i).noInfer); }
