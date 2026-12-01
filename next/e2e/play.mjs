@@ -107,7 +107,7 @@ const connect = async (from, outlet, to, socket) => {
 };
 await connect(em, 'out', root, 'result');
 assert.ok(!(await solved()), 'the goal must not infer the proposition for excluded middle');
-await place(page, 'pi', [1000, 175]);
+await place(page, 'pi', [800, 175]);
 const pi = await findPart('pi');
 assert.ok(pi, 'the player placed a Π zone');
 const binder = (zone) => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id).ports[0].id, zone);

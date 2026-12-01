@@ -69,9 +69,8 @@ function portTags(scene: Scene, wv: WireView): Rect[] {
   for (const v of scene.nodes) {
     if (!v.isZone) continue;
     for (const r of v.rows) {
-      if (r.outlet?.kind !== 'port' || !r.outAt || !r.text || own.has(`${v.id}/${r.outlet.port}`)) continue;
-      const x0 = r.text.x - 14;
-      out.push({ x: x0, y: r.text.y - r.text.h / 2, w: r.outAt.x + 18 - x0, h: r.text.h });
+      if (r.outlet?.kind !== 'port' || !r.outAt || !r.port || own.has(`${v.id}/${r.outlet.port}`)) continue;
+      out.push({ x: r.port.top.x - 2, y: r.port.top.y, w: r.port.top.w + 4, h: r.outAt.y - r.port.top.y });
     }
   }
   return out;

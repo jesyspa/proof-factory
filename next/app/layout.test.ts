@@ -5,6 +5,7 @@ import { Shift } from '../level.ts';
 import { fit, tierOf } from './camera.ts';
 import { portDeckKey } from './decks.ts';
 import { buildScene, G } from './layout.ts';
+import { PORT } from './ports.ts';
 import type { NodeView, Scene } from './layout.ts';
 import { obstacles } from './routing.ts';
 import { addBlock, addWire, syncArms } from '../edit.ts';
@@ -107,7 +108,7 @@ test('flow runs top to bottom: sockets on the top edge, outlets at the bottom, B
           assert.ok(r.outAt && kids.every((k) => k.y > r.outAt!.y), `${at} ${r.key} enters above the floor`);
           if (r.socket?.kind === 'gap') assert.ok(near(r.at.y, v.y) && near(r.at.x, r.outAt!.x), `${at} ${r.key} gap in the top wall`);
           const type = v.right.find((t) => t.key === `type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
-          if (type) assert.ok(near(type.at.y, r.outAt!.y) && type.at.x < r.outAt!.x && type.enter === 'right', `${at} ${r.key} type on the port's left`);
+          if (type) assert.ok(type.at.y < r.outAt!.y && type.at.x < r.outAt!.x && type.enter === 'down', `${at} ${r.key} type socket at the left end of the plate, entered from above`);
         }
       }
     }
@@ -146,8 +147,8 @@ test('hall inputs are terraced: higher decks further top-left, deck n on the edg
     }
     for (const r of ports) {
       const above = v.terraces.find((t) => t.deck === r.deck + 1);
-      if (above) { terraced++; assert.ok(near(above.y + above.h, r.outAt!.y) && r.outAt!.x <= above.x + above.w, `${label} ${v.id} ${r.key} on the edge of terrace ${r.deck + 1}`); }
-      else assert.ok(near(r.outAt!.y, v.y + G.HH), `${label} ${v.id} ${r.key} at the top wall`);
+      if (above) { terraced++; assert.ok(near(above.y + above.h + PORT.REACH, r.outAt!.y) && r.outAt!.x <= above.x + above.w, `${label} ${v.id} ${r.key} on the edge of terrace ${r.deck + 1}`); }
+      else assert.ok(near(r.outAt!.y, v.y + G.HH + PORT.REACH), `${label} ${v.id} ${r.key} at the top wall`);
     }
   }
   assert.ok(terraced > 0);
