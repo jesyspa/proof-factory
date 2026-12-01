@@ -13,7 +13,7 @@ import { leanCore } from '../core/prelude.mjs';
 import type { Term } from '../core/terms.mjs';
 import { importMachine, parseNoInfer } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
-import { elaborateWorkspace } from './workspace.ts';
+import { prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
 const piArity = (t: Term) => {
@@ -29,6 +29,7 @@ export class Shift {
   index: Map<string, number>;
   // Per job: its container zone implementations.
   zones: ContainerImplementations[];
+  private compiled = new Map<number, (own: Machine) => WorkspaceResult>();
   private expected = new Map<number, Term | null>();
   private references = new Map<number, Definition | null>();
 
@@ -76,14 +77,24 @@ export class Shift {
     return importMachine(def, { arity: this.arity, locked, noInfer: this.noInfer(i) });
   }
 
+  private prerequisites(i: number): Workspace {
+    const machines = this.dependencies(i).map((j) => this.machine(j, { solution: true }));
+    return { ...(this.chapter.types ? { types: this.chapter.types } : {}), machines };
+  }
+
   // The earlier machines job i may use, then the player's machine.
   workspace(i: number, own: Machine): Workspace {
-    const earlier = this.dependencies(i).map((j) => this.machine(j, { solution: true }));
-    return { ...(this.chapter.types ? { types: this.chapter.types } : {}), machines: [...earlier, own] };
+    const prefix = this.prerequisites(i);
+    return { ...prefix, machines: [...prefix.machines, own] };
   }
 
   check(i: number, own: Machine): WorkspaceResult {
-    return elaborateWorkspace(this.workspace(i, own), { resultOnly: true });
+    let check = this.compiled.get(i);
+    if (!check) {
+      check = prepareWorkspace(this.prerequisites(i));
+      this.compiled.set(i, check);
+    }
+    return check(own);
   }
 
   private reference(i: number): Definition | null {

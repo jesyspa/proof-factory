@@ -17,6 +17,14 @@ function bind(scope, v, type) {
 export class Core {
   #declarations = new Map();
 
+  // Copy checked declarations together to preserve binder and family identities
+  // within the copy. The new core starts with an empty numeral cache.
+  fork() {
+    const core = new Core();
+    core.#declarations = structuredClone(this.#declarations);
+    return core;
+  }
+
   declaration(name) {
     const entry = this.#declarations.get(name) ?? this.#numeral(name);
     requireTerm(entry, `Unknown constant: ${name}`);
