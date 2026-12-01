@@ -43,12 +43,12 @@ test('resume, wins and boards follow authored IDs across reordered topics and jo
   game.save();
   game.open(0, 1);
   const root = game.machine.nodes[0];
-  assert.equal(game.edit(m => { m.pins = { [root.id]: { x: 150, y: 200 } }; }), undefined);
+  assert.equal(game.edit((_, p) => { p.pins[root.id] = { x: 150, y: 200 }; }), undefined);
 
   const reordered = [b, { ...a, levels: [...a.levels].reverse() }];
   const resumed = new Game(loadShifts(reordered), store);
   assert.deepEqual([resumed.c, resumed.i, resumed.job.id], [1, 0, 'deliver']);
-  assert.deepEqual(resumed.machine.pins, { [root.id]: { x: 150, y: 200 } });
+  assert.deepEqual(resumed.presentation.pins, { [root.id]: { x: 150, y: 200 } });
   assert.equal(resumed.isSolved(1, 1), true);
   assert.equal(resumed.isSolved(0, 0), false);
   resumed.open(0, 0);
@@ -115,4 +115,36 @@ test('broken progress and wrong or incomplete boards do not block opening jobs',
   reopened.open(0, 2);
   assert.deepEqual([reopened.machine.name, reopened.solved], ['chain', false]);
   assert.equal(store.getItem(boardKey('build')), JSON.stringify(first), 'opening a fallback leaves the unreadable save untouched');
+});
+
+test('flat boards restore pins and seams without leaving either on the proof graph', () => {
+  const shifts = loadShifts([load('naturals.json')]);
+  const game = new Game(shifts);
+  const zone = game.machine.nodes[0].id;
+  game.place({ kind: 'const', name: 'Nat.zero' }, zone, { x: 180, y: 200 });
+  const source = game.machine.nodes.at(-1)!.id;
+  game.place({ kind: 'const', name: 'Nat.succ' }, zone, { x: 180, y: 370 });
+  const sink = game.machine.nodes.at(-1)!.id;
+  assert.equal(game.wire({ node: source, port: { kind: 'out' } }, { node: sink, port: { kind: 'arg', index: 0 } }), undefined);
+  const joint = game.machine.wires.at(-1)!;
+  const flat = { ...game.machine, pins: game.presentation.pins,
+    wires: game.machine.wires.map(w => w === joint ? { ...w, docked: true } : w) };
+  const v2 = 'proof-factory-next:v2:["main"]:m:["Naturals","two"]';
+
+  for (const key of ['proof-factory-next:main:m:3:0', v2]) {
+    const store = memory();
+    store.setItem(key, JSON.stringify(flat));
+    const resumed = new Game(shifts, store);
+    assert.deepEqual(resumed.machine, game.machine);
+    assert.deepEqual(resumed.presentation.pins, flat.pins);
+    assert.ok(resumed.scene.wires.some(w => w.wire.id === joint.id && w.docked));
+    if (key !== v2) store.data.delete(key);
+    assert.equal(new Game(shifts, store).presentation.docks[joint.id], true);
+
+    assert.equal(resumed.wire(joint.from, joint.to), undefined);
+    assert.equal(resumed.machine.wires.at(-1)!.id, joint.id, 'the replacement reused the wire ID');
+    assert.equal(resumed.presentation.docks[joint.id], undefined);
+    assert.ok(resumed.undo());
+    assert.equal(resumed.presentation.docks[joint.id], true);
+  }
 });

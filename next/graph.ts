@@ -47,9 +47,7 @@ export type Zone = MachineZone | LambdaZone | PiZone | ArmZone;
 export type Node = Zone | MatchNode | ConstNode | SortNode | ArrowNode | SelfNode | BuildNode;
 
 export interface End<P> { node: NodeId; port: P }
-// `docked`: the same edge drawn as a short tunnel between two blocks side by
-// side. Nothing but the drawing reads it.
-export interface Wire { id: WireId; from: End<Outlet>; to: End<Socket>; locked?: boolean; docked?: boolean }
+export interface Wire { id: WireId; from: End<Outlet>; to: End<Socket>; locked?: boolean }
 
 // An input a job teaches, which the elaborator leaves for the player to wire:
 // argument `index` of the constant `block`, or of 'Self' or 'Build'.

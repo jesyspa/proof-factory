@@ -210,7 +210,7 @@ function separate(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
   type Seg = { w: WireView; i: number; horiz: boolean; at: number; lo: number; hi: number; src: string };
   const segs: Seg[] = [];
   for (const w of scene.wires) {
-    if (w.wire.docked) continue;
+    if (w.docked) continue;
     const src = `${w.wire.from.node}/${JSON.stringify(w.wire.from.port)}`;
     for (let i = 1; i + 2 < w.path.length; i++) {
       const p = w.path[i], q = w.path[i + 1], horiz = p.y === q.y;
@@ -245,7 +245,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     const trunk = trunks.get(key) ?? [];
     const exit = exitOf(scene, wv), enter = enterOf(scene, wv);
     const a = step(wv.from, exit, STUB), b = step(wv.to, enter, -STUB);
-    if (wv.wire.docked) {
+    if (wv.docked) {
       wv.path = [wv.from, wv.to];
       continue;
     }

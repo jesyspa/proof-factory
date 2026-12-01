@@ -62,12 +62,12 @@ export function setupBoard(ctx: Ctx) {
   let drag: Drag | null = null;
 
   const dropAt = (id: string, start: Drag, e: PointerEvent) => {
-    const chain = chainBelow(game.machine, id);
+    const chain = chainBelow(game.machine, game.presentation.docks, id);
     const w = world(e), p = point(e);
     const root = game.scene.nodes[0];
     const zone = zoneAt(game.scene, w.x, w.y, chain) ?? (w.x >= root.x && w.y >= root.y ? root.id : undefined);
     const delta = { x: (p.x - start.x) / view.camera.scale, y: (p.y - start.y) / view.camera.scale };
-    const snap = zone && snapNear(game.machine, game.scene, chain, zone, delta, 20 / view.camera.scale);
+    const snap = zone && snapNear(game.machine, game.presentation.docks, game.scene, chain, zone, delta, 20 / view.camera.scale);
     if (snap) { delta.x += snap.correction.x; delta.y += snap.correction.y; }
     return { chain, zone, delta, joint: snap ? snap.wire : undefined };
   };

@@ -24,6 +24,8 @@ import { show } from '../show.ts';
 import { assignDecks, deckOf, MAX_DECK, portDeck } from './decks.ts';
 import type { Decks } from './decks.ts';
 import { routeWires } from './routing.ts';
+import { blankPresentation } from './board.ts';
+import type { Presentation, Pt } from './board.ts';
 
 export const G = {
   RH: 34, // a text row inside a block
@@ -42,7 +44,7 @@ export const G = {
 } as const;
 
 export type Dir = 'down' | 'right';
-export interface Pt { x: number; y: number }
+export type { Pt } from './board.ts';
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Row {
   key: string;
@@ -84,6 +86,7 @@ export interface NodeView {
 }
 export interface WireView {
   wire: Wire;
+  docked: boolean;
   from: Pt; to: Pt;
   path: Pt[]; // orthogonal, from `from` to `to`
   deck: number;
@@ -141,7 +144,7 @@ interface Shape {
 
 interface Ctx {
   machine: Machine;
-  pins: Record<NodeId, Pt>;
+  presentation: Presentation;
   elab: Elaboration;
   core: Core;
   nodes: Map<NodeId, Node>;
@@ -308,7 +311,7 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; pl
     if (a === undefined || b === undefined || a === b || !set.has(a) || !set.has(b)) continue;
     sources.get(b)!.add(a);
     if (w.to.node === b) feeds.push({ from: a, to: b, key: portKey(w.to.port) });
-    if (w.docked && w.to.node === b && w.from.node === a) dockedFrom.set(b, w);
+    if (ctx.presentation.docks[w.id] === true && w.to.node === b && w.from.node === a) dockedFrom.set(b, w);
   }
   const layer = new Map<NodeId, number>();
   for (let round = 0; round <= ids.length; round++) {
@@ -581,12 +584,12 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   // actual plugs after measuring both blocks, even when inference resized one.
   const placements = [...kidsAt, ...floor];
   const positions = new Map(placements.map(p => [p.id, p]));
-  const incoming = new Map(ctx.machine.wires.filter(w => w.docked && positions.has(w.from.node) && positions.has(w.to.node)).map(w => [w.to.node, w]));
+  const incoming = new Map(ctx.machine.wires.filter(w => ctx.presentation.docks[w.id] === true && positions.has(w.from.node) && positions.has(w.to.node)).map(w => [w.to.node, w]));
   const settled = new Set<NodeId>();
   const resolve = (p: Placement) => {
     if (settled.has(p.id)) return;
     settled.add(p.id);
-    const pin = ctx.pins[p.id];
+    const pin = ctx.presentation.pins[p.id];
     if (pin) { p.x = Math.max(G.SW, pin.x); p.y = Math.max(G.HH, pin.y); }
     const wire = incoming.get(p.id);
     if (!wire) return;
@@ -608,7 +611,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     columns.get(root)!.push(p);
   }
   const occupied: Placement[] = [];
-  const manual = (group: Placement[]) => group.length > 1 || group.some(p => ctx.pins[p.id]);
+  const manual = (group: Placement[]) => group.length > 1 || group.some(p => ctx.presentation.pins[p.id]);
   const groups = [...columns.values()];
   for (const group of groups.filter(manual)) {
     // A wide downstream block may overhang its producer. Keep the whole
@@ -731,7 +734,7 @@ function carries(elab: Elaboration, core: Core, to: Socket, type: Term | undefin
   } catch { return 'data'; }
 }
 
-export function buildScene(machine: Machine, elab: Elaboration, core: Core, pins: Record<NodeId, Pt> = {}): Scene {
+export function buildScene(machine: Machine, elab: Elaboration, core: Core, presentation = blankPresentation()): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
   for (const n of machine.nodes) {
@@ -747,7 +750,7 @@ export function buildScene(machine: Machine, elab: Elaboration, core: Core, pins
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) loose.push(e.message);
   }
-  const ctx: Ctx = { machine, pins, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks: assignDecks(machine, elab) };
+  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks: assignDecks(machine, elab) };
   const root = rootOf(machine);
   if (root) position(ctx, root.id, 40, 40, 0);
   const views = [...ctx.views.values()].sort((a, b) => a.depth - b.depth);
@@ -762,7 +765,7 @@ export function buildScene(machine: Machine, elab: Elaboration, core: Core, pins
     if (!a || !b) continue;
     const err = errorAt.get(`wire:${w.id}`);
     const type = ctx.elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
-    wires.push({ wire: w, from: a, to: b, path: [a, b], deck: w.from.port.kind === 'out' ? from.deck : (fromRow?.deck ?? from.deck), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
+    wires.push({ wire: w, docked: presentation.docks[w.id] === true, from: a, to: b, path: [a, b], deck: w.from.port.kind === 'out' ? from.deck : (fromRow?.deck ?? from.deck), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
   }
   const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, errors: loose };
   routeWires(scene, nodes);

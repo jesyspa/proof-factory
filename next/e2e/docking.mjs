@@ -16,12 +16,11 @@ const wire = await page.evaluate(() => {
   return w.id;
 });
 await page.locator(`[data-wire="${wire}"]`).first().dispatchEvent('dblclick');
-assert.ok(await page.evaluate((id) => window.__next.game.machine.wires.find((w) => w.id === id).docked, wire), 'the wire is docked');
 assert.ok(await page.$(`[data-docked="${wire}"]`), 'drawn as a tunnel');
 assert.equal(await lean(), before, 'the Lean text is unchanged');
 assert.ok(await page.evaluate(() => window.__next.game.solved), 'still solved');
 await page.keyboard.press('Control+z');
-assert.ok(!(await page.evaluate((id) => window.__next.game.machine.wires.find((w) => w.id === id).docked, wire)), 'one undo undocks');
+assert.equal(await page.locator(`[data-docked="${wire}"]`).count(), 0, 'one undo undocks');
 // Start with an empty socket. Snapping is one edit that both wires and
 // positions the pair; pulling the lower block off must not delete that wire.
 await openJob(page, 'two');
@@ -40,7 +39,7 @@ const move = async (id, dx, dy) => {
 const output = await at(page, source, 'outlet', 'out'), input = await at(page, sink, 'socket', 'arg:0');
 await move(sink, output.x - input.x + 5, output.y + 18 - input.y + 3);
 const joint = () => page.evaluate(([a,b]) => window.__next.game.machine.wires.find(w => w.from.node === a && w.to.node === b), [source,sink]);
-assert.ok((await joint())?.docked, 'dropping near an open outlet connects it');
+assert.ok(await page.$(`[data-docked="${(await joint()).id}"]`), 'dropping near an open outlet connects and docks it');
 const joined = await locations();
 const lip = await at(page, sink, 'socket', 'arg:0');
 assert.deepEqual(lip, { x: output.x, y: output.y + 18 }, 'tunnel joins the aligned lips');
@@ -58,9 +57,9 @@ await page.reload(); await ready(page); await view(page, 1);
 assert.deepEqual(await locations(), moved);
 assert.ok(await page.$(`[data-docked="${(await joint()).id}"]`));
 await move(sink, 100, 45);
-assert.equal((await joint()).docked, undefined, 'pulling off leaves an ordinary wire');
+assert.equal(await page.locator(`[data-docked="${(await joint()).id}"]`).count(), 0, 'pulling off leaves an ordinary wire');
 await page.keyboard.press('Control+z');
-assert.ok((await joint()).docked);
+assert.ok(await page.$(`[data-docked="${(await joint()).id}"]`));
 assert.deepEqual(await locations(), moved);
 assert.deepEqual(errors, []);
 await close();

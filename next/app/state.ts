@@ -5,16 +5,18 @@ import type { ContainerKind } from '../../campaign/container-implementations.mjs
 import type { Chapter, Starter } from '../campaign-data.ts';
 import { addBlock, addPort, addWire, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint } from '../edit.ts';
 import type { Template } from '../edit.ts';
-import type { End, Machine, NodeId, Outlet, PortId, Socket } from '../graph.ts';
-import { portKey, rootOf, samePort } from '../graph.ts';
+import type { End, Machine, NodeId, Outlet, PortId, Socket, Wire } from '../graph.ts';
+import { endKey, portKey, rootOf, samePort } from '../graph.ts';
+import { makeBoard } from './board.ts';
+import type { Board, Presentation, Pt } from './board.ts';
 import { chainBelow, repairDocks, setDocked } from './docking.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { buildScene } from './layout.ts';
-import type { Pt, Scene } from './layout.ts';
+import type { Scene } from './layout.ts';
 import { History } from './history.ts';
 import { SaveStore } from './persistence.ts';
-import type { Floor, JobId, Storage } from './persistence.ts';
+import type { JobId, Storage } from './persistence.ts';
 
 export type { Storage } from './persistence.ts';
 
@@ -52,11 +54,11 @@ export class Game {
   shifts: Shift[];
   c = 0;
   i = 0;
-  machine!: Floor;
+  private board!: Board;
   result!: WorkspaceResult;
   scene!: Scene;
   solved = false;
-  history!: History<Floor>;
+  history!: History<Board>;
   message = '';
   private store: SaveStore;
 
@@ -68,6 +70,8 @@ export class Game {
     this.open(c, level === undefined ? -1 : shifts[c]?.index.get(level) ?? -1);
   }
 
+  get machine() { return this.board.machine; }
+  get presentation() { return this.board.presentation; }
   get shift() { return this.shifts[this.c]; }
   get job() { return this.shift.level(this.i); }
   jobKey = (c = this.c, i = this.i) => `${c}:${i}`;
@@ -93,28 +97,26 @@ export class Game {
     const saved = fresh ? undefined : this.store.loadBoard(this.jobId);
     const restored = saved !== undefined && this.restore(saved);
     if (!restored) {
-      this.machine = this.start();
-      repairDocks(this.machine);
+      this.board = makeBoard(this.start());
       this.recompute();
     }
-    this.history = new History(this.machine);
+    this.history = new History(this.board);
     // Opening a fallback floor must not replace an unreadable saved board.
-    if (restored || fresh) this.store.saveBoard(this.jobId, this.machine);
+    if (restored || fresh) this.store.saveBoard(this.jobId, this.board);
     this.store.visit(this.jobId);
   }
 
-  private restore(saved: Floor): boolean {
-    this.machine = saved;
+  private restore(saved: Board): boolean {
+    this.board = saved;
     try {
-      repairDocks(saved);
       this.recompute();
       return true;
     } catch { return false; }
   }
 
   load(machine: Machine) {
-    this.machine = machine;
-    this.history = new History(machine);
+    this.board = makeBoard(machine);
+    this.history = new History(this.board);
     this.recompute();
   }
 
@@ -123,12 +125,15 @@ export class Game {
       this.result = this.shift.check(this.i, this.machine);
       const elab = this.result.machines.at(-1)!.elaboration;
       if (round < 4 && syncArms(this.result.core, this.machine, elab)) continue;
-      this.scene = buildScene(this.machine, elab, this.result.core, this.machine.pins);
+      const { pins, docks } = this.presentation;
+      for (const id of Object.keys(pins)) if (!this.machine.nodes.some(n => n.id === id)) delete pins[id];
+      repairDocks(this.machine, docks);
+      this.scene = buildScene(this.machine, elab, this.result.core, this.presentation);
       // Connecting another consumer can change a producer's deck. The wire
       // stays, but it can no longer be a physical joint.
       let changed = false;
-      for (const w of this.machine.wires) if (w.docked && !this.sameDeck(w)) { delete w.docked; changed = true; }
-      if (changed) this.scene = buildScene(this.machine, elab, this.result.core, this.machine.pins);
+      for (const w of this.machine.wires) if (docks[w.id] === true && !this.sameDeck(w)) { delete docks[w.id]; changed = true; }
+      if (changed) this.scene = buildScene(this.machine, elab, this.result.core, this.presentation);
       break;
     }
     this.solved = this.shift.solved(this.i, this.result);
@@ -136,91 +141,97 @@ export class Game {
   }
 
   save() {
-    this.store.saveBoard(this.jobId, this.machine);
+    this.store.saveBoard(this.jobId, this.board);
     this.store.visit(this.jobId);
   }
 
   // Runs an edit on a copy. A refusal leaves everything as it was.
-  edit(fn: (m: Floor) => string | undefined | void): string | undefined {
-    const copy = structuredClone(this.machine);
-    const refused = fn(copy);
-    if (typeof refused !== 'string') repairDocks(copy);
+  edit(fn: (m: Machine, p: Presentation) => string | undefined | void): string | undefined {
+    const copy = structuredClone(this.board);
+    const refused = fn(copy.machine, copy.presentation);
     this.message = typeof refused === 'string' ? refused : '';
     if (typeof refused === 'string') return refused;
-    if (copy.pins) for (const id of Object.keys(copy.pins)) if (!copy.nodes.some(n => n.id === id)) delete copy.pins[id];
-    this.machine = copy;
+    this.board = copy;
     this.recompute();
-    this.history.push(this.machine);
+    this.history.push(this.board);
     this.save();
     return undefined;
   }
 
-  private sameDeck(w: import('../graph.ts').Wire) {
+  private sameDeck(w: Wire) {
     const source = this.scene.byId.get(w.from.node)?.out;
     const inlet = this.scene.byId.get(w.to.node)?.rows.find(r => r.key === portKey(w.to.port));
     return source && inlet && source.deck === inlet.deck;
   }
 
-  private pin(m: Floor, id: NodeId, zone: NodeId, at: Pt) {
+  private pin(p: Presentation, id: NodeId, zone: NodeId, at: Pt) {
     const parent = this.scene.byId.get(zone)!;
-    (m.pins ??= {})[id] = { x: at.x - parent.x, y: at.y - parent.y };
+    p.pins[id] = { x: at.x - parent.x, y: at.y - parent.y };
   }
 
-  place = (t: Template, zone: NodeId, at?: Pt) => this.edit((m) => {
+  private connect(m: Machine, p: Presentation, from: End<Outlet>, to: End<Socket>) {
+    // A replacement wire can reuse the old ID without inheriting its seam.
+    const old = m.wires.find(w => endKey(w.to) === endKey(to));
+    if (old) delete p.docks[old.id];
+    return addWire(m, from, to);
+  }
+
+  place = (t: Template, zone: NodeId, at?: Pt) => this.edit((m, p) => {
     const [id] = addBlock(m, t, zone);
-    if (at) this.pin(m, id, zone, at);
+    if (at) this.pin(p, id, zone, at);
   });
 
-  drop(id: NodeId, zone: NodeId, delta: Pt, joint?: import('../graph.ts').Wire) {
-    return this.edit(m => {
-      const chain = chainBelow(m, id);
+  drop(id: NodeId, zone: NodeId, delta: Pt, joint?: Wire) {
+    return this.edit((m, p) => {
+      const chain = chainBelow(m, p.docks, id);
       // Breaking a seam keeps the proof wire and the upstream block in place.
-      for (const w of m.wires) if (w.docked && w.to.node === id) {
+      for (const w of m.wires) if (p.docks[w.id] === true && w.to.node === id) {
         const up = this.scene.byId.get(w.from.node)!;
-        if ('zone' in up.node) this.pin(m, up.id, up.node.zone, up);
-        delete w.docked;
+        if ('zone' in up.node) this.pin(p, up.id, up.node.zone, up);
+        delete p.docks[w.id];
       }
       for (const k of chain) {
         const refusal = moveNode(m, k, zone);
         if (refusal) return refusal;
-        const p = this.scene.byId.get(k)!;
-        this.pin(m, k, zone, { x: p.x + delta.x, y: p.y + delta.y });
+        const at = this.scene.byId.get(k)!;
+        this.pin(p, k, zone, { x: at.x + delta.x, y: at.y + delta.y });
       }
       if (!joint) return;
       if (!chain.includes(joint.from.node)) {
         const up = this.scene.byId.get(joint.from.node)!;
-        this.pin(m, up.id, zone, up);
+        this.pin(p, up.id, zone, up);
       }
       const existing = m.wires.find(w => w.from.node === joint.from.node && w.from.port.kind === 'out' && w.to.node === joint.to.node && samePort(w.to.port, joint.to.port));
-      const wire = existing ?? addWire(m, joint.from, joint.to);
+      const wire = existing ?? this.connect(m, p, joint.from, joint.to);
       if (typeof wire === 'string') return wire;
-      return setDocked(m, wire.id, true);
+      return setDocked(m, p.docks, wire.id, true);
     });
   }
-  wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m) => { const w = addWire(m, from, to); return typeof w === 'string' ? w : undefined; });
+  wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m, p) => { const w = this.connect(m, p, from, to); return typeof w === 'string' ? w : undefined; });
   move = (id: NodeId, zone: NodeId) => this.edit((m) => moveNode(m, id, zone));
   remove = (sel: { kind: 'node' | 'wire'; id: string }) => this.edit((m) => (sel.kind === 'node' ? removeNode(m, sel.id) : removeWire(m, sel.id)));
   blueprint = (node: NodeId, socket: Socket) => this.edit((m) => toggleBlueprint(m, node, socket));
   addPort = (zone: NodeId) => this.edit((m) => { const p = addPort(m, zone); return typeof p === 'string' ? p : undefined; });
   removePort = (zone: NodeId, port: PortId) => this.edit((m) => removePort(m, zone, port));
   rename = (zone: NodeId, port: PortId, name: string) => this.edit((m) => renamePort(m, zone, port, name));
-  dock = (wire: string) => this.edit(m => {
-    const w = m.wires.find(w => w.id === wire);
-    if (w && !w.docked && !this.sameDeck(w)) return 'These plugs are on different decks';
-    return setDocked(m, wire, !w?.docked);
+  dock = (id: string) => this.edit((m, p) => {
+    const w = m.wires.find(w => w.id === id);
+    const on = p.docks[id] !== true;
+    if (w && on && !this.sameDeck(w)) return 'These plugs are on different decks';
+    return setDocked(m, p.docks, id, on);
   });
   restart = () => { this.open(this.c, this.i, true); };
 
   undo(): boolean {
-    const m = this.history.undo();
-    if (!m) return false;
-    this.machine = m; this.recompute(); this.save();
+    const board = this.history.undo();
+    if (!board) return false;
+    this.board = board; this.recompute(); this.save();
     return true;
   }
   redo(): boolean {
-    const m = this.history.redo();
-    if (!m) return false;
-    this.machine = m; this.recompute(); this.save();
+    const board = this.history.redo();
+    if (!board) return false;
+    this.board = board; this.recompute(); this.save();
     return true;
   }
 
