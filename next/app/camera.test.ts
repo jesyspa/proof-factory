@@ -14,7 +14,7 @@ test('zooming keeps the world point under the pointer fixed', () => {
 });
 
 test('scale is clamped', () => {
-  assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 100, 0, 0).scale, 4);
+  assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 100, 0, 0).scale, 8);
   assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 0.001, 0, 0).scale, 0.15);
 });
 
@@ -26,8 +26,12 @@ test('tiers: far below 0.42, closed from 0.6 to 1.3, open above 1.8', () => {
   assert.equal(tierOf(1.3), 'closed');
   assert.equal(tierOf(1.8), 'open');
   assert.equal(tierOf(2.2), 'open');
-  assert.deepEqual(tierWeights(0.3), { far: 1, open: 0, closed: 0 });
-  assert.deepEqual(tierWeights(1), { far: 0, open: 0, closed: 1 });
+  assert.equal(tierOf(4.4), 'inside');
+  for (let s = 0.15; s <= 8; s += 0.05) {
+    const weights = Object.values(tierWeights(s));
+    assert.ok(weights.every(w => w >= 0 && w <= 1));
+    assert.ok(Math.abs(weights.reduce((a, b) => a + b) - 1) < 1e-9);
+  }
   const mid = tierWeights(0.5);
   assert.ok(mid.far > 0 && mid.closed > 0 && Math.abs(mid.far + mid.closed + mid.open - 1) < 1e-9);
 });

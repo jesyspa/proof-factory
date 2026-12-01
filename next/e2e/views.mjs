@@ -18,16 +18,22 @@ const smallest = () => page.evaluate(() => {
   const sizes = [...document.querySelectorAll('#board text')].map((t) => Number(t.getAttribute('font-size')) * s);
   return { count: sizes.length, min: Math.min(...sizes) };
 });
-for (const [key, tier] of [['1', 'far'], ['2', 'closed'], ['3', 'open']]) {
+for (const [key, tier] of [['1', 'far'], ['2', 'closed'], ['3', 'open'], ['4', 'inside']]) {
   await page.keyboard.press(key);
   assert.equal(await page.getAttribute('#board', 'data-tier'), tier);
   const { count, min } = await smallest();
   assert.ok(count > 0 && min >= 14, `${tier}: ${count} texts, smallest ${min}px`);
   await page.screenshot({ path: join(shots, `${tier}.png`) });
 }
-// A tier crossfade shows two layers.
-await page.evaluate(() => { const { view, ctx } = window.__next; view.camera = { ...view.camera, scale: 0.5 }; ctx.draw(); });
-assert.equal(await page.$$eval('#board [data-tier]', (e) => e.length), 2);
+// A transition changes the drawing, not the number of interactive targets.
+const sockets = () => page.locator('#board [data-socket]').count();
+const openCount = await sockets();
+for (const scale of [0.51, 1.55, 3.55, 4.4, 8]) {
+  await page.evaluate((scale) => { const { view, ctx } = window.__next; view.camera = { ...view.camera, scale }; ctx.draw(); }, scale);
+  assert.equal(await sockets(), openCount);
+  assert.ok((await smallest()).min >= 14);
+}
+assert.equal(await page.getAttribute('#board', 'data-tier'), 'inside');
 
 // Zoom with the wheel keeps the point under the pointer.
 await page.keyboard.press('2');

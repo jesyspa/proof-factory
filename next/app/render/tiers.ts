@@ -1,6 +1,5 @@
-// The whole scene as SVG, in the tier the camera's scale falls into. Between
-// tiers the two neighbours cross-fade.
-import { tierWeights } from '../camera.ts';
+// Draw each solid and each hit target once; fade only the detail it gains.
+import { tierWeights, tierOf } from '../camera.ts';
 import type { Camera, Tier } from '../camera.ts';
 import type { Scene, WireView } from '../layout.ts';
 import { portKey } from '../../graph.ts';
@@ -33,12 +32,12 @@ function wiring(scene: Scene): Wiring {
 
 function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
   const sel = o.selected;
-  let out = scene.nodes.filter((v) => v.isZone).map((v) => drawZone(v, o, tier, W)).join('');
+  let out = scene.nodes.filter((v) => v.isZone).map((v) => drawZone(v, o, W)).join('');
   const wire = (w: WireView) => {
     const state = deckState(w.deck, o.focus);
     return drawWire(w, o.P, {
       scale: o.scale, opacity: state === 'ghost' ? Number(GHOST) : 1, grey: state === 'grey', interactive: o.interactive,
-      selected: sel?.kind === 'wire' && sel.id === w.wire.id, detail: tier !== 'far',
+      selected: sel?.kind === 'wire' && sel.id === w.wire.id, detail: o.signature,
       lift: state === 'grey' ? 0 : W.wireLift(w),
     });
   };
@@ -52,15 +51,11 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
   return out;
 }
 
-export function renderScene(scene: Scene, cam: Camera, base: Omit<RenderOpts, 'interactive' | 'scale'>): string {
+export function renderScene(scene: Scene, cam: Camera, base: Omit<RenderOpts, 'interactive' | 'scale' | 'signature' | 'automation' | 'inside'>): string {
   const w = tierWeights(cam.scale);
   const W = wiring(scene);
-  const tiers = (['far', 'closed', 'open'] as Tier[]).filter((t) => w[t] > 0.001);
-  const lead = tiers.reduce((a, b) => (w[b] > w[a] ? b : a), tiers[0]);
-  const body = tiers.map((t) => {
-    const o: RenderOpts = { ...base, scale: cam.scale, interactive: t === lead };
-    const inner = layer(scene, o, t, W);
-    return tiers.length === 1 ? `<g data-tier="${t}">${inner}</g>` : `<g data-tier="${t}" opacity="${w[t].toFixed(3)}"${t === lead ? '' : ' pointer-events="none"'}>${inner}</g>`;
-  }).join('');
+  const o = { ...base, scale: cam.scale, interactive: true, signature: 1 - w.far, automation: w.open + w.inside, inside: w.inside };
+  const tier = o.automation ? 'open' : o.signature ? 'closed' : 'far';
+  const body = `<g data-tier="${tierOf(cam.scale)}">${layer(scene, o, tier, W)}</g>`;
   return `${defs(base.P)}<g id="world" transform="scale(${cam.scale}) translate(${-cam.x} ${-cam.y})">${body}</g>`;
 }
