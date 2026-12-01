@@ -1,7 +1,7 @@
 // Docking: a double click turns a wire into a short tunnel, one undo step each.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { openJob, ready, view } from './helpers.mjs';
+import { at, drag, openJob, place, ready, view } from './helpers.mjs';
 
 const { page, errors, close } = await openNext();
 await ready(page);
@@ -22,6 +22,46 @@ assert.equal(await lean(), before, 'the Lean text is unchanged');
 assert.ok(await page.evaluate(() => window.__next.game.solved), 'still solved');
 await page.keyboard.press('Control+z');
 assert.ok(!(await page.evaluate((id) => window.__next.game.machine.wires.find((w) => w.id === id).docked, wire)), 'one undo undocks');
+// Start with an empty socket. Snapping is one edit that both wires and
+// positions the pair; pulling the lower block off must not delete that wire.
+await openJob(page, 'two');
+await view(page, 1);
+await place(page, 'const:Nat.zero', [110, 150]);
+await place(page, 'const:Nat.succ', [330, 310]);
+const [source, sink] = await page.evaluate(() => ['Nat.zero', 'Nat.succ'].map(name => window.__next.game.machine.nodes.find(n => n.name === name).id));
+const locations = () => page.evaluate(ids => ids.map(id => {
+  const { x, y } = window.__next.game.scene.byId.get(id); return [x, y];
+}), [source, sink]);
+assert.deepEqual(await locations(), [[110, 150], [330, 310]], 'palette drops choose positions');
+const move = async (id, dx, dy) => {
+  const p = await at(page, id, 'node');
+  await drag(page, p, { x: p.x + dx, y: p.y + dy });
+};
+const output = await at(page, source, 'outlet', 'out'), input = await at(page, sink, 'socket', 'arg:0');
+await move(sink, output.x - input.x + 5, output.y + 18 - input.y + 3);
+const joint = () => page.evaluate(([a,b]) => window.__next.game.machine.wires.find(w => w.from.node === a && w.to.node === b), [source,sink]);
+assert.ok((await joint())?.docked, 'dropping near an open outlet connects it');
+const joined = await locations();
+const lip = await at(page, sink, 'socket', 'arg:0');
+assert.deepEqual(lip, { x: output.x, y: output.y + 18 }, 'tunnel joins the aligned lips');
+await page.keyboard.press('Control+z');
+assert.equal(await joint(), undefined);
+assert.deepEqual(await locations(), [[110,150],[330,310]]);
+await page.keyboard.press('Control+y');
+await move(source, 270, 70);
+const moved = joined.map(([x, y]) => [x + 270, y + 70]);
+assert.deepEqual(await locations(), moved, 'the downstream block travels with the producer');
+await page.keyboard.press('Control+z');
+assert.deepEqual(await locations(), joined);
+await page.keyboard.press('Control+y');
+await page.reload(); await ready(page); await view(page, 1);
+assert.deepEqual(await locations(), moved);
+assert.ok(await page.$(`[data-docked="${(await joint()).id}"]`));
+await move(sink, 100, 45);
+assert.equal((await joint()).docked, undefined, 'pulling off leaves an ordinary wire');
+await page.keyboard.press('Control+z');
+assert.ok((await joint()).docked);
+assert.deepEqual(await locations(), moved);
 assert.deepEqual(errors, []);
 await close();
 console.log('docking: ok');
