@@ -132,13 +132,14 @@ function heap() {
 }
 
 // Dijkstra over the grid of block edges, with a state per point and direction.
-function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[] = [], margin = MARGIN): Pt[] | undefined {
+function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[] = [], margin = MARGIN, trunk: Pt[][] = []): Pt[] | undefined {
   const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
   const inB = (x: number, y: number) => x >= bounds.x && x <= bounds.x + bounds.w && y >= bounds.y && y <= bounds.y + bounds.h;
   for (const b of [...blocks, ...soft]) {
     for (const x of [b.x - margin, b.x + b.w + margin]) if (x >= bounds.x && x <= bounds.x + bounds.w) xs.add(x);
     for (const y of [b.y - margin, b.y + b.h + margin]) if (y >= bounds.y && y <= bounds.y + bounds.h) ys.add(y);
   }
+  for (const path of trunk) for (const p of path) if (inB(p.x, p.y)) { xs.add(p.x); ys.add(p.y); }
   const X = [...xs].sort((a, b) => a - b), Y = [...ys].sort((a, b) => a - b);
   const nx = X.length, ny = Y.length;
   const inside = (x: number, y: number) => blocks.some((b) => x > b.x - margin + 1 && x < b.x + b.w + margin - 1 && y > b.y - margin + 1 && y < b.y + b.h + margin - 1);
@@ -162,7 +163,15 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
     if (i === ei && j === ej && h === (endH ? 0 : 1)) { best = cur; break; }
     const go = (i2: number, j2: number, h2: number, len: number) => {
       const k = key(i2, j2, h2);
-      const d = dist[cur] + len + (h2 !== h ? BEND : 0);
+      // Give branches from one outlet a modest preference for its existing
+      // runs. Clearance still wins; a long detour does not earn its keep.
+      const shared = len > 0 && trunk.some((path) => path.some((q, k) => {
+        if (!k) return false;
+        const p = path[k - 1];
+        if (h2 === 0) return p.y === Y[j] && q.y === Y[j] && Math.min(p.x, q.x) <= Math.min(X[i], X[i2]) && Math.max(X[i], X[i2]) <= Math.max(p.x, q.x);
+        return p.x === X[i] && q.x === X[i] && Math.min(p.y, q.y) <= Math.min(Y[j], Y[j2]) && Math.max(Y[j], Y[j2]) <= Math.max(p.y, q.y);
+      }));
+      const d = dist[cur] + len * (shared ? 0.8 : 1) + (h2 !== h ? BEND : 0);
       if (d < dist[k]) { dist[k] = d; prev[k] = cur; open.push(k, d); }
     };
     // Turning in place costs a bend; reaching the end point in the wrong
@@ -230,7 +239,10 @@ function separate(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
 }
 
 export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
+  const trunks = new Map<string, Pt[][]>();
   for (const wv of scene.wires) {
+    const key = `${wv.wire.from.node}/${JSON.stringify(wv.wire.from.port)}`;
+    const trunk = trunks.get(key) ?? [];
     const exit = exitOf(scene, wv), enter = enterOf(scene, wv);
     const a = step(wv.from, exit, STUB), b = step(wv.to, enter, -STUB);
     if (wv.wire.docked && Math.abs(wv.from.x - wv.to.x) < 1) {
@@ -243,13 +255,14 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     const blocks = [...hard.map(rect), ...portTags(scene, wv)];
     const bounds = region(scene, nodes, wv);
     const other = others(scene, nodes, wv, hard).map(rect);
-    const around = (barriers: Rect[], margin: number, soft: Rect[] = []) => search(a, exit === 'right', b, enter === 'right', barriers, bounds, soft, margin);
+    const around = (barriers: Rect[], margin: number, soft: Rect[] = []) => search(a, exit === 'right', b, enter === 'right', barriers, bounds, soft, margin, trunk);
     // Keep other decks clear too. In a narrow corridor relax clearance
     // before allowing a projection to cross an object on another deck.
     const all = [...blocks, ...other];
     const found = around(all, MARGIN) ?? around(all, 3) ?? around(blocks, 3, other) ?? around(hard, 1, other);
     const mid = (a.y + b.y) / 2;
     wv.path = simplify([wv.from, ...(found ?? [a, { x: a.x, y: mid }, { x: b.x, y: mid }, b]), wv.to]).map((p) => ({ ...p }));
+    trunk.push(wv.path); trunks.set(key, trunk);
   }
   separate(scene, nodes);
 }

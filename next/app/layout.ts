@@ -10,7 +10,7 @@
 // Decks stack over the same floor. Deck-0 blocks of a zone sit in dependency
 // rows. A block on a higher deck (relative to its zone) sits over what it
 // feeds: just above the socket it feeds, in the same column. The blocks that
-// build an input's type stand on the terrace left of that input: a zone's
+// build an input's type stand on the terrace above its type slot: a zone's
 // inputs enter terraced, higher decks top-left, deck n's inputs on the step
 // between deck n and n+1. Wires are routed orthogonally in the gutters
 // (routing.ts).
