@@ -234,6 +234,7 @@ test('a constructor that can match its indices still needs an arm', () => {
     assert.equal(f.status, 'error');
     assert.match([...f.errors, ...Object.values(f.nodeErrors)].join('\n'), /Missing arm/);
   }
+});
 
 test('a machine may be renamed to a prelude constant', () => {
   const a = machines([level('machine', ': Nat', '0')], { edit: (ws) => renameFloor(ws, 0, 'Bool') });
