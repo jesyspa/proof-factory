@@ -1,0 +1,6 @@
+version = 1
+repo = "proof-factory"
+requires = []
+
+[tests]
+integration = []
