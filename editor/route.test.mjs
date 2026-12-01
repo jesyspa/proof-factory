@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { readChapter as load, readChapters } from '../campaign/read.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { Chapter } from './level.mjs';
@@ -11,8 +11,6 @@ import { buildScene } from './scene.mjs';
 import { tidyLayout } from './tidy.mjs';
 import workshop from './themes/workshop.mjs';
 
-const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, import.meta.url), 'utf8'));
-
 for (const delta of [0, 8, -8]) test(`campaign wires keep off blocks at focus levels 0 to 2 (size offset ${delta})`, () => {
   const base = workshop.metrics;
   const metrics = delta === 0 ? base : {
@@ -20,8 +18,8 @@ for (const delta of [0, 8, -8]) test(`campaign wires keep off blocks at focus le
     textW: (s, size) => Math.max(0, base.textW(s, size) + (size === base.block.labelSize ? delta : 0)),
     block: { ...base.block, minW: base.block.minW + delta, h: base.block.h + delta, openH: base.block.openH + delta },
   };
-  for (const file of load('campaign.json').chapters) {
-    const chapter = new Chapter(load(file));
+  for (const data of readChapters()) {
+    const chapter = new Chapter(data);
     chapter.chapter.levels.forEach((level, i) => {
       const workspace = chapter.workspace(i, { solution: true });
       const floor = workspace.floors.at(-1);
@@ -44,8 +42,8 @@ for (const delta of [0, 8, -8]) test(`campaign wires keep off blocks at focus le
 test('campaign wires leave ports straight and keep clear of other ports and wires', () => {
   const metrics = workshop.metrics;
   let parallel = 0, short = 0;
-  for (const file of load('campaign.json').chapters) {
-    const chapter = new Chapter(load(file));
+  for (const data of readChapters()) {
+    const chapter = new Chapter(data);
     chapter.chapter.levels.forEach((level, i) => {
       const workspace = chapter.workspace(i, { solution: true });
       const floor = workspace.floors.at(-1);
@@ -71,8 +69,8 @@ test('Tidy shrinks campaign solutions without moving the statement or breaking l
   const metrics = workshop.metrics;
   const view = { focus: 0, expanded: false, scale: 1, open: new Set() };
   const failures = [];
-  for (const file of load('campaign.json').chapters) {
-    const chapter = new Chapter(load(file));
+  for (const data of readChapters()) {
+    const chapter = new Chapter(data);
     chapter.chapter.levels.forEach(({ id, allows }, i) => {
       for (const locked of ['de_morgan', 'match_nested', 'even_half'].includes(id) ? [false, true] : [false]) {
         const work = chapter.workspace(i, { solution: true });

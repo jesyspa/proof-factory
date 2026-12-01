@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter as load } from '../campaign.ts';
+import { readChapter as load } from '../../campaign/read.mjs';
 import { addPort } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { elaborateWorkspace } from '../workspace.ts';

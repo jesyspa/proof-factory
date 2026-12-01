@@ -1,60 +1,86 @@
-// Authored campaign data. Canvas placement belongs to the source file, not to
-// the proof or to the next editor's machine graph.
-import { CONTAINER_KINDS } from '../campaign/container-implementations.mjs';
-import type { ContainerKind, ZoneConfigurations } from '../campaign/container-implementations.mjs';
+// @ts-check
+// The authoring format of campaign files: the types of a manifest and a
+// chapter, and the parsers both editors load them through. A parser returns
+// the authored value unchanged or throws with the path of the bad field.
+// Canvas placement belongs to the source file, not to the proof or to either
+// editor's board.
+import { CONTAINER_KINDS } from './container-implementations.mjs';
+import { parseNoInferEntry } from './no-infer.mjs';
 
-export interface StarterPlacement { x: number; y: number; level?: number }
-export type Starter =
-  | { kind: 'const'; name: string }
-  | { kind: 'built' | 'match' | 'self' | 'lambda' | ContainerKind; name?: never };
-export type StartingBlock = Starter & StarterPlacement;
+/** @typedef {import('./container-implementations.mjs').ContainerKind} ContainerKind */
+/** @typedef {import('./container-implementations.mjs').ZoneConfigurations} ZoneConfigurations */
 
-const features = ['match', 'self', 'build', 'lambda', 'pi', 'blueprint', 'numerals', ...CONTAINER_KINDS] as const;
-export type Allows = { constants: string[] } & Partial<Record<(typeof features)[number], boolean>>;
-export type DeclaredType = { name: string; signature: string } & (
-  | { constructors: Record<string, string>; fields?: never }
-  | { fields: Record<string, string>; constructors?: never }
-);
+/** @typedef {{ x: number, y: number, level?: number }} StarterPlacement */
+/**
+ * @typedef {{ kind: 'const', name: string }
+ *   | { kind: 'built' | 'match' | 'self' | 'lambda' | ContainerKind, name?: never }} Starter
+ */
+/** @typedef {Starter & StarterPlacement} StartingBlock */
 
-export interface Level {
-  id: string; title: string; intro: string; outro: string; star?: boolean;
-  kind: 'theorem' | 'def'; statement: string; solution: string;
-  allows: Allows; noInfer?: string[]; startingBlocks?: StartingBlock[];
-}
-export interface Chapter {
-  id: string; title: string; intro: string; levels: Level[]; types?: DeclaredType[];
-  zones?: ZoneConfigurations;
-}
-export interface CampaignManifest {
-  title: string; intro: string; chapters: string[]; stars?: boolean; hint?: boolean;
-}
+const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi', 'blueprint', 'numerals', ...CONTAINER_KINDS]);
+/** @typedef {(typeof features)[number]} Feature */
+/** @typedef {{ constants: string[] } & Partial<Record<Feature, boolean>>} Allows */
+/**
+ * @typedef {{ name: string, signature: string } & (
+ *   | { constructors: Record<string, string>, fields?: never }
+ *   | { fields: Record<string, string>, constructors?: never })} DeclaredType
+ */
+/**
+ * @typedef {{
+ *   id: string, title: string, intro: string, outro: string, star?: boolean,
+ *   kind: 'theorem' | 'def', statement: string, solution: string,
+ *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[],
+ * }} Level
+ */
+/**
+ * @typedef {{
+ *   id: string, title: string, intro: string, levels: Level[], types?: DeclaredType[],
+ *   zones?: ZoneConfigurations,
+ * }} Chapter
+ */
+/**
+ * @typedef {{ title: string, intro: string, chapters: string[], stars?: boolean, hint?: boolean }} CampaignManifest
+ */
 
-function invalid(at: string, message: string): never { throw new Error(`${at}: ${message}`); }
-function object(value: unknown, at: string): Record<string, unknown> {
+/** @param {string} at @param {string} message @returns {never} */
+function invalid(at, message) { throw new Error(`${at}: ${message}`); }
+/** @param {unknown} value @param {string} at @returns {Record<string, unknown>} */
+function object(value, at) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) invalid(at, 'expected an object');
-  return value as Record<string, unknown>;
+  return /** @type {Record<string, unknown>} */ (value);
 }
-function text(value: unknown, at: string): string {
+/** @param {unknown} value @param {string} at @returns {string} */
+function text(value, at) {
   if (typeof value !== 'string' || !value.trim()) invalid(at, 'expected a non-empty string');
   return value;
 }
-function bool(value: unknown, at: string): boolean {
+/** @param {unknown} value @param {string} at @returns {boolean} */
+function bool(value, at) {
   if (typeof value !== 'boolean') invalid(at, 'expected a boolean');
   return value;
 }
-function coordinate(value: unknown, at: string): number {
+/** @param {unknown} value @param {string} at @returns {number} */
+function coordinate(value, at) {
   if (typeof value !== 'number' || !Number.isFinite(value)) invalid(at, 'expected a finite number');
   return value;
 }
-function list<T>(value: unknown, at: string, item: (value: unknown, at: string) => T): T[] {
+/**
+ * @template T
+ * @param {unknown} value @param {string} at
+ * @param {(value: unknown, at: string) => T} item
+ * @returns {T[]}
+ */
+function list(value, at, item) {
   if (!Array.isArray(value)) invalid(at, 'expected an array');
   return value.map((v, i) => item(v, `${at}[${i}]`));
 }
-function stringMap(value: unknown, at: string): Record<string, string> {
+/** @param {unknown} value @param {string} at @returns {Record<string, string>} */
+function stringMap(value, at) {
   return Object.fromEntries(Object.entries(object(value, at)).map(([k, v]) => [k, text(v, `${at}.${k}`)]));
 }
 
-export function parseManifest(value: unknown, at = 'campaign.json'): CampaignManifest {
+/** @param {unknown} value @returns {CampaignManifest} */
+export function parseManifest(value, at = 'campaign.json') {
   const { title, intro, chapters, stars, hint } = object(value, at);
   const files = list(chapters, `${at}.chapters`, (value, path) => {
     const file = text(value, path);
@@ -69,7 +95,8 @@ export function parseManifest(value: unknown, at = 'campaign.json'): CampaignMan
   };
 }
 
-function parseType(value: unknown, at: string): DeclaredType {
+/** @param {unknown} value @param {string} at @returns {DeclaredType} */
+function parseType(value, at) {
   const { name, signature, constructors, fields } = object(value, at);
   const base = { name: text(name, `${at}.name`), signature: text(signature, `${at}.signature`) };
   if (constructors !== undefined && fields === undefined) return { ...base, constructors: stringMap(constructors, `${at}.constructors`) };
@@ -77,9 +104,11 @@ function parseType(value: unknown, at: string): DeclaredType {
   return invalid(at, 'expected exactly one of constructors or fields');
 }
 
-function parseStartingBlock(value: unknown, at: string, allows: Allows): StartingBlock {
+/** @param {unknown} value @param {string} at @param {Allows} allows @returns {StartingBlock} */
+function parseStartingBlock(value, at, allows) {
   const { kind, name, x, y, level } = object(value, at);
-  const placement: StarterPlacement = { x: coordinate(x, `${at}.x`), y: coordinate(y, `${at}.y`) };
+  /** @type {StarterPlacement} */
+  const placement = { x: coordinate(x, `${at}.x`), y: coordinate(y, `${at}.y`) };
   if (level !== undefined) {
     if (typeof level !== 'number' || !Number.isSafeInteger(level) || level < 0) invalid(`${at}.level`, 'expected a non-negative integer');
     placement.level = level;
@@ -98,38 +127,49 @@ function parseStartingBlock(value: unknown, at: string, allows: Allows): Startin
   }
 }
 
-function parseLevel(value: unknown, at: string): Level {
+/** @param {unknown} value @param {string} at @returns {string} */
+function noInferEntry(value, at) {
+  const entry = text(value, at);
+  try {
+    parseNoInferEntry(entry);
+  } catch {
+    invalid(at, 'expected a block and argument index');
+  }
+  return entry;
+}
+
+/** @param {unknown} value @param {string} at @returns {Level} */
+function parseLevel(value, at) {
   const { id, title, intro, outro, star, kind, statement, solution, allows, noInfer, startingBlocks } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
   const a = object(allows, `${at}.allows`);
   for (const k of Object.keys(a)) if (k !== 'constants' && !features.some((f) => f === k)) invalid(`${at}.allows.${k}`, 'unknown palette feature');
-  const palette: Allows = { constants: list(a.constants, `${at}.allows.constants`, text) };
+  /** @type {Allows} */
+  const palette = { constants: list(a.constants, `${at}.allows.constants`, text) };
   for (const k of features) if (a[k] !== undefined) palette[k] = bool(a[k], `${at}.allows.${k}`);
   return {
     id: text(id, `${at}.id`), title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`), outro: text(outro, `${at}.outro`),
     kind, statement: text(statement, `${at}.statement`), solution: text(solution, `${at}.solution`), allows: palette,
     ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }),
-    ...(noInfer === undefined ? {} : { noInfer: list(noInfer, `${at}.noInfer`, (value, path) => {
-      const entry = text(value, path);
-      if (!/^\S+ \d+$/.test(entry) || !Number.isSafeInteger(Number(entry.split(' ')[1]))) invalid(path, 'expected a block and argument index');
-      return entry;
-    }) }),
+    ...(noInfer === undefined ? {} : { noInfer: list(noInfer, `${at}.noInfer`, noInferEntry) }),
     ...(startingBlocks === undefined ? {} : { startingBlocks: list(startingBlocks, `${at}.startingBlocks`, (value, path) => parseStartingBlock(value, path, palette)) }),
   };
 }
 
-export function parseChapter(value: unknown, at: string): Chapter {
+/** @param {unknown} value @param {string} at @returns {Chapter} */
+export function parseChapter(value, at) {
   const { id, title, intro, levels, types, zones } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   const jobs = list(levels, `${at}.levels`, parseLevel);
   if (!jobs.length) invalid(`${at}.levels`, 'expected at least one level');
-  const ids = new Set<string>();
+  const ids = new Set();
   for (const job of jobs) {
     if (ids.has(job.id)) invalid(`${at}.levels`, `duplicate level ${job.id}`);
     ids.add(job.id);
   }
-  const containerZones: Chapter['zones'] = zones === undefined ? undefined : {};
+  /** @type {ZoneConfigurations | undefined} */
+  const containerZones = zones === undefined ? undefined : {};
   if (containerZones) {
     const z = object(zones, `${at}.zones`);
     for (const k of CONTAINER_KINDS) if (z[k] !== undefined) containerZones[k] = stringMap(z[k], `${at}.zones.${k}`);

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { leanAccepts } from '../core/run-lean.mjs';
-import { parseChapter, parseManifest } from './campaign-data.ts';
-import { campaignWorkspaces, readChapter } from './campaign.ts';
+import { parseChapter, parseManifest } from '../campaign/schema.mjs';
+import { readChapter } from '../campaign/read.mjs';
+import { campaignWorkspaces } from './campaign.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
 

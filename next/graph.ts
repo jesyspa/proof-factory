@@ -2,7 +2,7 @@ import type { NoInferRule } from '../campaign/no-infer.mjs';
 // The machine graph: nodes, zone nesting, wires and blueprint flags. It holds
 // no geometry; positions live in a Layout keyed by node id, and nothing here
 // checks terms.
-import type { DeclaredType } from './campaign-data.ts';
+import type { DeclaredType } from '../campaign/schema.mjs';
 
 export type NodeId = string;
 export type PortId = string;

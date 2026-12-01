@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from '../editor/analyze.mjs';
@@ -7,8 +6,7 @@ import { Chapter } from '../editor/level.mjs';
 import { addWire, placePaletteNode, upgrade } from '../editor/model.mjs';
 import { Shift } from '../next/level.ts';
 import { elaborateWorkspace } from '../next/workspace.ts';
-
-const load = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
+import { readChapter as load } from './read.mjs';
 
 // Import the candidate separately so victory is still judged against the job's reference.
 function checkProgram(chapter, id, solution, wins = false) {

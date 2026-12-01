@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter as load } from './campaign.ts';
+import { readChapter as load } from '../campaign/read.mjs';
 import type { Docks } from './app/board.ts';
 import { canDock, chainBelow, repairDocks, setDocked } from './app/docking.ts';
 import { Shift } from './level.ts';

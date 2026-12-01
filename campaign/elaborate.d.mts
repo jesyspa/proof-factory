@@ -1,7 +1,7 @@
 // Types for elaborate.mjs, for the TypeScript code in next/.
 import type { Core } from '../core/checker.mjs';
 import type { Hole, Term, Var } from '../core/terms.mjs';
-import type { Chapter, DeclaredType, Level } from '../next/campaign-data.ts';
+import type { Chapter, DeclaredType, Level } from './schema.mjs';
 
 export interface Dock { v: Var; name: string; type: Term }
 export interface LevelTerms { name: string; docks: Dock[]; resultType: Term; body: Term }

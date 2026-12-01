@@ -2,7 +2,7 @@
 // it. No DOM here; the interaction code calls these and redraws.
 import { CONTAINER_KINDS } from '../../campaign/container-implementations.mjs';
 import type { ContainerKind } from '../../campaign/container-implementations.mjs';
-import type { Chapter, Starter } from '../campaign-data.ts';
+import type { Chapter, Starter } from '../../campaign/schema.mjs';
 import { addBlock, addPort, addWire, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import type { End, Machine, NodeId, Outlet, PortId, Socket, Wire } from '../graph.ts';

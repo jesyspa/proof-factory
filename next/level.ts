@@ -3,7 +3,7 @@
 // use come first as hidden machines built from their reference solutions.
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
-import type { Level } from './campaign-data.ts';
+import type { Level } from '../campaign/schema.mjs';
 import type { Definition } from '../core/checker.mjs';
 import { importMachine } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';

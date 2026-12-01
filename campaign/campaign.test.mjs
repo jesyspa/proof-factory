@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { floorConstant } from '../core/notation.mjs';
 import { implicitInfo, printInductive } from '../core/lean.mjs';
@@ -9,13 +8,11 @@ import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from '../editor/analyze.mjs';
 import { Chapter } from '../editor/level.mjs';
 import { declareTypes } from './elaborate.mjs';
+import { readChapter as load, readChapters } from './read.mjs';
 import { floorOf, requirements } from './solution.mjs';
 
-const load = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
-const campaign = load('campaign.json');
-const chapters = campaign.chapters.map(load);
-const workshop = load('cub-fp-2026/campaign.json');
-const workshopChapters = workshop.chapters.map((file) => load(`cub-fp-2026/${file}`));
+const chapters = readChapters();
+const workshopChapters = readChapters('cub-fp-2026/');
 const allChapters = [...chapters, ...workshopChapters];
 const features = ['match', 'self', 'blueprint', 'build', 'lambda'];
 const optional = ['numerals', 'map', 'bind', 'pi'];

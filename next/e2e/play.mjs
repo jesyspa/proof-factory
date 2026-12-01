@@ -58,6 +58,11 @@ await drag(page, await at(page, s1, 'outlet', 'out'), await at(page, root, 'sock
 assert.ok(await solved(), 'two = succ (succ zero) by hand');
 assert.match(await page.textContent('#lean-text'), /Nat\.succ/);
 
+// Campaign prose renders through campaign/text.mjs: a Lean block shows, highlighted.
+await openJob(page, 'twice');
+assert.equal(await page.textContent('#job .lean-example'), 'p ∧ p');
+assert.equal(await page.locator('#job .lean-example .lean-operator').count(), 1);
+
 // Match, arms and Self: double.
 await openJob(page, 'double');
 await view(page, 0.5);
