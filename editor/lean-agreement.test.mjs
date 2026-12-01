@@ -4,7 +4,7 @@ import { leanAccepts } from '../core/run-lean.mjs';
 import { app, constant, lam, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
-import { addWire, emptyWorkspace, placeNode, renameFloor, rootOf } from './model.mjs';
+import { addWire, emptyWorkspace, placeNode, renameFloor, rootOf, toggleAbstract, toggleBlueprint } from './model.mjs';
 
 const level = (id, statement, solution) => ({ id, statement, solution, allows: { constants: [] } });
 function machines(levels, { types, edit, prepare } = {}) {
@@ -281,4 +281,52 @@ test('a match on a variable generalizes the hypotheses that depend on it, as in 
   exportsToLean(machines([level('natHyp', statement, solution)]));
   exportsToLean(machines([level('natHypNested', '(P : Nat → Type) (n : Nat) (x : P n) (b : Bool) : P n',
     `match b with\n| Bool.false => x\n| Bool.true =>\n  (${solution.replaceAll('\n', '\n  ')})`)]));
+});
+
+test('a Build counts every Π of a machine\'s result type once its inputs are wired', () => {
+  exportsToLean(machines([
+    level('later', '(A : Type) (B : Type) (x : A → B) : A → B', 'x'),
+    level('lateCount', '(f : Nat → Nat → Nat) : Nat', 'later _ _ f 1 2'),
+  ]));
+});
+
+test('a λ inside a call learns its binder type from a later input and rebuilds its Build', () => {
+  exportsToLean(machines([
+    level('apply', '(A : Type) (f : A → Nat) (a : A) : Nat', 'f a'),
+    level('delayedLambda', '(a : Nat → Nat) : Nat', 'apply _ (fun f => f Nat.zero) a'),
+  ]));
+});
+
+test('a capped arrow input takes a binder of an inferred sort', () => {
+  exportsToLean(machines([level('arrowCap', ': Prop → Prop', 'False → True')], {
+    edit(ws) {
+      const f = ws.floors[0], root = rootOf(f);
+      const arrow = f.nodes.find(n => n.kind === 'arrow' && f.wires.some(w => w.from.node === n.id && w.to.node === root.id && w.to.port === 'result'));
+      const displaced = f.wires.find(w => w.to.node === arrow.id && w.to.port === 'arg:0');
+      f.nodes = f.nodes.filter(x => x.id !== displaced.from.node);
+      f.wires = f.wires.filter(w => w !== displaced);
+      toggleBlueprint(f, arrow.id);
+      toggleAbstract(f, arrow.id, 'arg:0');
+    },
+  }));
+});
+
+test('a partly applied blueprint reduces across a hole made outside it', () => {
+  exportsToLean(machines([
+    level('family', '(A : Type) (n : Nat) : Type', 'A'),
+    level('use', '(F : Nat → Type) (x : F 0) : Nat', '0'),
+    level('blueprintBeta', '(x : Nat) : Nat', 'use (family _) x'),
+  ]));
+});
+
+test('a wired input beats inference through a family that erases its argument', () => {
+  const rows = [
+    level('erase', '(n : Nat) : Type', 'Nat'),
+    level('pick', '(n : Nat) (x : erase n) : Nat', 'n'),
+    level('erasedIndex', '(x : erase 0) : Nat', 'pick 1 x'),
+  ];
+  exportsToLean(machines(rows));
+  exportsToLean(machines(rows, { edit: (ws) => { ws.floors[2].noInfer = ['pick 0']; } }));
+  const bad = machines([level('pick', '(n : Nat) (x : List Nat) : Nat', 'n'), level('b', '(x : List Bool) : Nat', 'pick 1 x')]);
+  assert.equal(bad.floors[1].status, 'error');
 });

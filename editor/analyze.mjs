@@ -180,12 +180,38 @@ class ScrutineeError extends Error {
 
 // A name on a block means the machine of that name when there is one; the
 // prelude's constant of the same name is then out of reach, not in conflict.
+// Inputs each exported floor's own block exposes: its docks. The Π's in its
+// result type are applied through a Build, as the importer does.
+const machineDocks = new WeakMap();
+
 function callee(core, name) {
   const machine = floorConstant(name);
   try { core.declaration(machine); return machine; } catch { return name; }
 }
 
+// The wires whose values disagreed with what was inferred, per analysis.
+const conflicts = new WeakMap();
+
+// Inference is optional: a wire the player drew decides its input when the
+// inferred value only differs in a way that conversion erases, as in
+// `erase 0` and `erase 1`. Where taking the wire early removes conflicts, so
+// it does; a real mismatch keeps its message.
 function analyzeFloor(core, floor) {
+  const first = analyzeFloorWith(core, floor, new Set());
+  const count = (r) => Object.keys(r.wireErrors).length + Object.keys(r.nodeErrors).length + r.errors.length;
+  const early = new Set();
+  let best = first, latest = first;
+  for (let round = 0; round < 4; round++) {
+    const before = early.size;
+    for (const id of conflicts.get(latest)) early.add(id);
+    if (early.size === before) break;
+    latest = analyzeFloorWith(core, floor, early);
+    if (count(latest) < count(best)) best = latest;
+  }
+  return best;
+}
+
+function analyzeFloorWith(core, floor, early) {
   const nodes = new Map(floor.nodes.map((n) => [n.id, n]));
   const result = emptyResult(floor.name);
   const vars = new Map();
@@ -356,10 +382,13 @@ function analyzeFloor(core, floor) {
         entry.capped = true;
         if (w) result.wireErrors[w.id] = 'The blueprint caps this input';
         if (!spec.label) throw new Error(`Wire the inputs that ${node.name ?? node.kind}'s ${port} depends on before abstracting it`);
+        // A socket that takes any sort binds a variable of a sort to infer.
+        const type = spec.label === SORT ? hole() : spec.label;
+        entry.binderType = type;
         const v = variable(node.blueprint.abstract[port] || 'x');
-        varTypes.set(v, spec.label);
-        (binders.get(nodeId) ?? binders.set(nodeId, []).get(nodeId)).push({ port, v, type: spec.label });
-        return { term: v, type: spec.label };
+        varTypes.set(v, type);
+        (binders.get(nodeId) ?? binders.set(nodeId, []).get(nodeId)).push({ port, v, type });
+        return { term: v, type };
       }
       const missing = () => {
         if (!forcible) record.missing = true;
@@ -403,6 +432,7 @@ function analyzeFloor(core, floor) {
       if (spec.exact) constrain(1, v.type, spec.label, { wire: w, record });
       if (!forcible) return v;
       wiredHoles.set(entry.hole, v.term);
+      if (early.has(w.id) && !hasHole(v.term)) U.replace(entry.hole, v.term);
       constrain(2, entry.hole, v.term, { wire: w, record, agree: entry.hole, nodeId });
       return { term: entry.hole, type: spec.label };
     });
@@ -475,18 +505,37 @@ function analyzeFloor(core, floor) {
     if (Object.keys(deps).length) result.deps[node.id] = deps;
   }
 
+  // A λ with open binders learns their types from the other inputs, so its
+  // body is built after them: a Build inside needs its function's type.
+  const opensBinders = (node, port) => {
+    const w = wiresTo.get(`${node.id}/${port}`);
+    const from = w && nodes.get(w.from.node);
+    return from?.kind === 'lambda' && from.docks.some((d) => abstracted(from, `gap:${d.id}`));
+  };
+
   function applySockets(node, type, ports, readType = (t) => whnf(zonk(t))) {
     signatures.push([node, type, ports]);
     const args = [];
+    const later = [];
     for (const [i, port] of ports.entries()) {
       const b = readType(type);
       if (b.tag !== 'pi') break;
-      const v = input(node.id, port, exact(b.domain), { forcible: inferable(node, port) });
+      let v;
+      if (opensBinders(node, port) && ports.slice(i + 1).some((p) => wiresTo.has(`${node.id}/${p}`))) {
+        v = { term: hole() };
+        later.push({ port, v, domain: b.domain });
+      } else v = input(node.id, port, exact(b.domain), { forcible: inferable(node, port) });
       args.push(v.term);
       if (ports.slice(i).every((p) => abstracted(node, p))) trailingCaps.add(v.term);
       // Holes created before a trailing cap stay assignable across a Build.
       // A pending substitution, however, can introduce the capped variable.
       type = U.instantiate(b, v.term, trailingCaps.has(b.v) ? 'existing' : undefined);
+    }
+    if (later.length) {
+      solver.infer();
+      for (const { port, v, domain } of later) {
+        U.unify(v.term, input(node.id, port, exact(domain), { forcible: inferable(node, port) }).term);
+      }
     }
     return { args, type };
   }
@@ -552,7 +601,7 @@ function analyzeFloor(core, floor) {
       case 'const': {
         const name = callee(core, node.name);
         const { type } = core.declaration(name);
-        const r = applySockets(node, type, argPorts(arity(type)));
+        const r = applySockets(node, type, argPorts(Math.min(arity(type), machineDocks.get(core)?.get(name) ?? Infinity)));
         // Inputs Lean takes implicitly; Blueprint leaves them to the checker.
         for (let i = 0; i < (implicitInfo(core, name)?.skip ?? 0); i++) {
           const record = result.sockets[node.id]?.[`arg:${i}`];
@@ -925,6 +974,7 @@ function analyzeFloor(core, floor) {
 
   // Failures are described once solving is done, with everything it found.
   solver.finish(dataflowRank(floor));
+  conflicts.set(result, new Set(failures.filter(([c]) => c.agree && c.wire).map(([c]) => c.wire.id)));
   for (const [c, stuck] of failures) {
     const [expected, actual] = c.agree ? compare(c.agree, c.expected) : compare(c.expected, c.actual);
     const message = c.agree
@@ -939,7 +989,7 @@ function analyzeFloor(core, floor) {
   // Retain a binder's name if a floor formula refers to it.
   const namedInFormulas = new Set();
   const showFormula = (t) => show(t, false, (v) => namedInFormulas.add(v));
-  for (const { nodeId, port, spec, record, hole: h, wire, value, capped, gap, scopeFault, crossings } of entries) {
+  for (const { nodeId, port, spec, record, hole: h, wire, value, capped, gap, scopeFault, crossings, binderType } of entries) {
     const node = nodes.get(nodeId);
     // A socket that takes anything still shows the type solving found for it.
     const type = spec.label ? zonk(spec.label) : gap && !hasHole(zonk(gap.type)) ? zonk(gap.type) : null;
@@ -953,7 +1003,7 @@ function analyzeFloor(core, floor) {
     const settled = type && node.kind === 'arm' && port === 'result' ? normalize(type) : type;
     record.kind = settled && !hasHole(settled) ? wireKind(settled) : 'belt';
     if (value && (record.kind === 'type' || port === 'motive')) record.valueLabel = show(value.term);
-    if (capped && (!type || !determined(type))) {
+    if (capped && (!type || !determined(binderType ? zonk(binderType) : type))) {
       result.nodeErrors[nodeId] ??= `Wire the inputs that ${node.name ?? node.kind}'s ${port} depends on before abstracting it`;
     }
     if (value) {
@@ -1377,6 +1427,8 @@ export function analyzeWorkspace(workspace) {
         if (draft) a.lean = printDraft(core, draft, options);
         else {
           core.addDefinition(a.definition);
+          if (!machineDocks.has(core)) machineDocks.set(core, new Map());
+          machineDocks.get(core).set(floorConstant(floor.name), rootOf(floor).docks.length);
           a.lean = printDefinition(core, floorConstant(floor.name), options);
         }
         tacticExports.push(() => draft ? printTacticDraft(core, draft, options) : printTacticDefinition(core, floorConstant(floor.name), options));
