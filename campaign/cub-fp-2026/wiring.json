@@ -1,7 +1,7 @@
 {
   "id": "workshop_wiring",
   "title": "Wiring",
-  "intro": "Route proofs through the factory, then make machines that do the routing for you.",
+  "intro": "The first machines route proofs through the factory. Later jobs deliver functions that can do the routing again on new inputs.",
   "levels": [
     {
       "id": "deliver",
@@ -28,23 +28,24 @@
       "id": "chain",
       "title": "Chain",
       "star": true,
-      "intro": "The output needs `r`, and the proof you start with is `p`. The `p → q` function makes exactly the proof the `q → r` function needs.",
+      "intro": "The output needs `r`, and you start with a proof of `p` and two functions. The first Build can make `q` from `p`. The λ zone is a workspace for the second Build: its input takes that proof of `q` from outside, and its result supplies `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "hqr (hpq hp)",
-      "outro": "In Lean, `hqr (hpq hp)` feeds the result of `hpq hp` into `hqr`."
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "startingBlocks": [{ "kind": "lambda", "x": 470, "y": 230 }],
+      "solution": "(fun x => hqr x) (hpq hp)",
+      "outro": "In Lean, `(fun x => hqr x) (hpq hp)` gives the zone its input immediately. Its output is a proof of `r`, just like `hqr (hpq hp)`."
     },
     {
       "id": "identity",
       "title": "Blueprint",
-      "intro": "The output needs a function `p → p`, not a proof of `p` now. A λ zone has its own input and result: inside this function, the input supplies exactly the proof the result needs. Blueprint turns the zone into a function on a wire.",
+      "intro": "Here the output needs a function `p → p`, not a proof of `p`. In Chain, a wire supplied the λ zone's input right away; Blueprint makes an open input a parameter that a later call can supply. Inside the zone, that same input provides the proof its result needs.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "startingBlocks": [{ "kind": "lambda", "x": 360, "y": 220 }],
       "solution": "fun x => x",
-      "outro": "Blueprint turns the zone into a function on a wire: Lean writes it as `fun x => x`. A proof of `p → p` is exactly such a function."
+      "outro": "The blueprint carries a function on a wire, ready for a Build to run later. In Lean, `fun x => x` takes `x` and returns it unchanged."
     },
     {
       "id": "keep",
@@ -100,7 +101,7 @@
       "allows": { "constants": ["Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "const", "name": "Eq.symm", "x": 290, "y": 230 }, { "kind": "const", "name": "Eq.trans", "x": 520, "y": 405 }],
       "solution": "Eq.trans hab (Eq.symm hcb)",
-      "outro": "In Lean, `Eq.trans hab (Eq.symm hcb)` flips the second proof before joining them. The next shift puts number-making machines on the floor."
+      "outro": "In Lean, `Eq.trans hab (Eq.symm hcb)` flips the second proof before joining them. The next shift introduces blocks that make and change numbers."
     }
   ]
 }

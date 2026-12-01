@@ -23,7 +23,7 @@
       "allows": { "constants": ["List.cons"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "const", "name": "List.cons", "x": 340, "y": 200 }],
       "solution": "match xs with\n  | List.nil => ys\n  | List.cons x rest => List.cons x (append α rest ys)",
-      "outro": "`List.cons x (append α rest ys)` puts the first item back before the joined rest. With `x` wired in, Blueprint leaves only the rest open: `fun r => List.cons x r`. Next comes a proof about lists: the lists it talks about travel on {canvasLevel:1}, and `α` one floor higher, on {canvasLevel:2}."
+      "outro": "`List.cons x (append α rest ys)` puts the first item back before the joined rest. Blueprint keeps the wired `x` and makes the rest a parameter: `fun r => List.cons x r`. Next comes a proof about lists: the lists it talks about travel on {canvasLevel:1}, and `α` one floor higher, on {canvasLevel:2}."
     },
     {
       "id": "append_nil",

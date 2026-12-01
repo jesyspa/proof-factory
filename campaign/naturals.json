@@ -85,8 +85,8 @@
     },
     {
       "id": "succ_congr",
-      "title": "Blueprint a machine",
-      "intro": "You have a proof of `a = b`, and the output needs `Nat.succ a = Nat.succ b`. `congrArg` takes an equality proof and a function on {canvasLevel:1} to apply to both sides. Blueprint on a block makes a function whose parameters are the open sockets.",
+      "title": "Blueprint a block",
+      "intro": "You have a proof of `a = b`, and the output needs `Nat.succ a = Nat.succ b`. `congrArg` takes an equality proof and a function on {canvasLevel:1} to apply to both sides. Blueprint works on a block as well as a λ zone: the open inputs become parameters.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": false },

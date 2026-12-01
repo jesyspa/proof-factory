@@ -64,7 +64,7 @@
       "id": "double",
       "title": "Double the delivery",
       "star": true,
-      "intro": "The output needs twice `n`. Zero stays zero, and one more in `n` means two more in the result. Your `plusTwo` machine is in the palette.",
+      "intro": "The output needs twice `n`. Zero stays zero, and one more in `n` means two more in the result. The palette has a `plusTwo` block.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "plusTwo"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -92,7 +92,7 @@
       "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }, { "kind": "const", "name": "congrArg", "x": 470, "y": 320 }],
       "noInfer": ["congrArg 4"],
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Blueprint makes a `fun` and caps only open sockets, so the open input of `Nat.succ` becomes `x` in Lean. The proof is `congrArg (fun x => Nat.succ x) h`."
+      "outro": "Blueprint turns the open input of `Nat.succ` into the function parameter `x`. The proof is `congrArg (fun x => Nat.succ x) h`."
     },
     {
       "id": "zero_add",
