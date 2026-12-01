@@ -289,8 +289,7 @@ try {
   await page.locator('#job-hint').click();
   await page.locator('[data-palette="const:And.intro"]').click();
   await board.click({ position: { x: 400, y: 350 } });
-  await page.locator('#open').click();
-  await page.locator('#delete').click();
+  await page.getByRole('button', { name: 'Delete selection' }).click();
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+Shift+z');
   await page.locator('#fit-floor').click();
@@ -308,7 +307,7 @@ try {
   assert.ok(left.counters.zoomChanges >= 1);
   assert.equal(left.counters.canvasLevelSwitches, 0);
   assert.equal(left.counters.allLevelsToggles, 0);
-  assert.equal(left.counters.openBlockToggles, 1);
+  assert.equal(left.counters.openBlockToggles, 0);
   assert.equal(left.counters.deletes, 1);
   assert.equal(left.counters.undos, 1);
   assert.equal(left.counters.hintPresses, 2);

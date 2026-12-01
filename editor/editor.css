@@ -57,6 +57,9 @@ main { display:flex; flex-direction:column; min-width:0; min-height:0 }
 .board { flex:1; min-width:0; overflow:auto; background:var(--board) }
 .board svg { display:block; color:var(--text); user-select:none }
 .board.placing svg { cursor:crosshair }
+#selection-actions { position:absolute; z-index:1; display:flex; width:max-content; flex-wrap:wrap; gap:4px; padding:3px; border:1px solid var(--line); border-radius:5px; background:var(--panel); font:12px/1.2 system-ui,sans-serif; }
+#selection-actions button { min-height:26px; padding:2px 6px; }
+#selection-actions svg { display:block; }
 .side { overflow:auto; padding:8px 10px; border-left:1px solid var(--line) }
 .side h2 { font-size:.95rem; margin:6px 0 }
 pre { margin:0; padding:10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); overflow:auto; font-size:.75rem; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere }
@@ -79,7 +82,7 @@ button.hint-focus { outline:2px solid var(--note); outline-offset:2px }
 .output-hint { fill:none; stroke:var(--note); stroke-width:2; stroke-opacity:.65; pointer-events:none; animation:pulse 2.8s ease-in-out infinite }
 @media (prefers-reduced-motion: reduce) { .output-hint { animation:none } }
 .landing { fill:#f5b40014; stroke:#f5b400; stroke-width:2.5; stroke-dasharray:8 5; pointer-events:none }
-svg [data-formula]:focus-visible { outline:2px solid var(--note); outline-offset:2px }
+svg [data-formula]:focus-visible, svg [data-board-select]:focus-visible { outline:2px solid var(--note); outline-offset:2px }
 .machine-controls { display:flex; align-items:center; gap:4px; height:100%; white-space:nowrap }
 .machine-controls .arity { min-width:24px }
 .machine-controls.small { gap:2px }

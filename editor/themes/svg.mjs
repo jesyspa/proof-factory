@@ -108,7 +108,7 @@ export const wireFault = (path) => (it) => `<path class="wire-fault${it.selected
 const outputHint = ({ x, y, w }, h) => rect({ x: x - w / 2 - 3, y: y - h / 2 - 3, w: w + 6, h: h + 6 },
   { class: 'output-hint', rx: 5, 'aria-hidden': 'true' });
 
-export function drawScene(scene, theme, { stageLinks = true } = {}) {
+export function drawScene(scene, theme, { stageLinks = true, selectable = false } = {}) {
   const drawStage = stageLinks ? stageLink : (_stage, _bounds, inner) => inner;
   // Within a layer the focused level comes last, so where a faint port lies
   // under a focused one, the focused one takes the click.
@@ -123,11 +123,27 @@ export function drawScene(scene, theme, { stageLinks = true } = {}) {
     const port = it.type === 'socket' || it.type === 'outlet';
     const c = cls(it.vis !== 'vivid' && it.vis, it.statement && 'statement', it.reach && 'reach', it.advice && 'advice', port && 'wire-port', `lv${Math.min(it.level ?? 0, 3)}`);
     const full = it.vis === 'vivid' && !it.statement ? it.fullLabel : undefined;
-    const focus = full ? { tabindex: 0, role: 'img', 'aria-label': full, 'data-formula': full } : {};
+    const boardTarget = selectable && !it.statement && (it.vis === 'vivid' || it.reach) && selectionTarget(it);
+    const focus = boardTarget ? { tabindex: 0, role: 'button', 'aria-label': boardTarget.label, 'data-board-select': boardTarget.key }
+      : full ? { tabindex: 0, role: 'img', 'aria-label': full } : {};
+    if (full) focus['data-formula'] = full;
     const hint = it.outputHint ? outputHint(it, theme.metrics.port.h) : '';
     s += `<g${attr({ class: c, ...focus })}>${full ? title(full) : ''}${hint}${(theme.drawers[it.type] ?? shared[it.type])(it, drawStage)}</g>`;
   }
   return s;
+}
+
+function selectionTarget(it) {
+  if (it.type === 'wire' && it.id) return { key: `wire:${it.id}`, label: 'Wire' };
+  if (it.type === 'dock') return { key: `dock:${it.key}`, label: it.fullLabel || it.name || 'Input' };
+  if (it.type === 'socket' || it.type === 'outlet') {
+    const name = it.type === 'socket' ? 'Socket' : 'Outlet';
+    const detail = it.fullLabel || it.label || (it.type === 'outlet' ? it.title : '');
+    return { key: `${it.type}:${it.key}`, label: detail ? `${name}: ${detail}` : name };
+  }
+  if (it.type === 'block' || it.type === 'blockEcho' || (it.type === 'zone' && (!it.echo || it.selectOnly))) {
+    return { key: `node:${it.id}`, label: it.label || it.title || ({ built: 'Build', lambda: 'λ zone', pi: 'Π zone', match: 'Match', blueprint: 'Blueprint' })[it.role] || 'Block' };
+  }
 }
 
 // Drawers every theme shares, styled in editor.css: a ring around the socket

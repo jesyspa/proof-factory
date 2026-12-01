@@ -97,21 +97,16 @@ async function resize(id, dx, dy) {
 // Build places its block where the next click goes; click below the selection.
 async function buildBelow(id) {
   const box = await page.locator(`[data-node="${id}"] >> nth=0`).boundingBox();
-  await page.click('#build');
+  await page.locator(`[data-out="${id}|out"]`).first().click();
+  await page.getByRole('button', { name: 'Apply function' }).click();
   await page.mouse.click(box.x + 10, box.y + box.height + 70);
   return (await selected()).node;
 }
 
 async function select(id) {
   await setLevel(await levelOfNode(id));
-  await page.click(`[data-select="${id}"] >> nth=0`, { position: { x: 20, y: 8 }, force: true });
-}
-
-// Double-clicking a block opens its detail.
-async function open(id) {
-  await setLevel(await levelOfNode(id));
-  await page.dblclick(`[data-select="${id}"] >> nth=0`, { position: { x: 20, y: 8 }, force: true });
-  if (!(await state((i) => window.proofFactory.view.open.has(i), id))) throw new Error(`Block ${id} did not open`);
+  await page.locator(`[data-board-select="node:${id}"]`).first().press('Enter');
+  assert.equal((await selected())?.node, id);
 }
 
 async function saveName(name) {
@@ -339,6 +334,7 @@ await page.click('#clear');
   // congrArg's α, β, a₁ and a₂ and Eq.refl's α are filled in. The Match
   // fills in nothing, as its motive is wired.
   await setLevel(0);
+  await page.keyboard.press('Escape');
   await expectAutomation(congr, 4);
   await expectAutomation(refl, 1);
   await expectAutomation(match, 0);
@@ -347,10 +343,7 @@ await page.click('#clear');
   await expectLevels(congr, { 'arg:0': 2, 'arg:1': 2, 'arg:2': 1, 'arg:3': 1, 'arg:4': 1, 'arg:5': 0 });
   const a1 = (await analysis()).sockets[congr]['arg:2'];
   if (!a1.forced || a1.label !== 'add 0 k') throw new Error(`congrArg's a₁: ${JSON.stringify(a1)}`);
-  // Zoom leaves a closed block's checker-filled inputs hidden; Open block
-  // reveals them. The placed congrArg is still open, so close it first.
-  await select(congr);
-  await page.click('#open');
+  // Zoom leaves an unselected block's checker-filled inputs hidden.
   assert.equal(await state((id) => window.proofFactory.view.open.has(id), congr), false);
   await setLevel(1);
   const forced = page.locator(`[data-in="${congr}|arg:2"]`);
@@ -360,7 +353,6 @@ await page.click('#clear');
   assert.equal(await forced.count(), 0);
   await page.click('#zoom-out');
   await select(congr);
-  await page.click('#open');
   await setLevel(1);
   if (!await page.locator(`[data-in="${congr}|arg:2"]`).getAttribute('data-forced')) {
     throw new Error('congrArg\'s a₁ socket lacks the automation marker');
