@@ -1,5 +1,6 @@
 import { CheckError } from './checker.mjs';
 import { arrow, atom, call, equality, inferBinder, isFloorConstant, logicNotation, numeral, shownName } from './notation.mjs';
+import { alphaEqual } from './alpha-equal.mjs';
 import { anyTerm, app, constant, instantiate, lam, occurs, pi, refinement, spine, substitute, variable } from './terms.mjs';
 
 // The core makes all arguments explicit, including these Lean prelude binders.
@@ -474,7 +475,12 @@ function printer(core, name, terms, explicitInputs = false) {
         const constantMotive = expected && !indices.length && scrutinee.tag !== 'var' &&
           core.convertible(expected, applyMotive(term.motive, vs)) && !mentionsScrutinee(expected) &&
           ![...scope.keys()].some((v) => mentionsScrutinee(typeOf.get(v)));
-        const inferMotive = !explicitInputs && (localMotive || constantMotive);
+        // Lean solves the scrutinee's indices against each constructor's, so an
+        // index that is not a variable needs no motive where the goal does not
+        // depend on the discriminants.
+        const solvedMotive = expected && familyArgs && indices.some((i) => i.tag !== 'var') &&
+          arms.length === core.declaration(arms[0].ctor).family.constructors.size && core.convertible(expected, applyMotive(term.motive, vs));
+        const inferMotive = !explicitInputs && (localMotive || constantMotive || solvedMotive);
         // Lean 4.33 replaces a variable discriminant in an explicit motive too,
         // and its structural recursion then builds an ill-typed term (a kernel
         // error) for a recursive call in the arms. Matching on `id x` stops
@@ -485,8 +491,10 @@ function printer(core, name, terms, explicitInputs = false) {
           arms.some((a) => anyTerm(a.body, (t) => t.tag === 'self'));
         // Lean's dependent match on equality can infer the variable RHS
         // index from the proof without listing it as another discriminant.
+        // A discriminant that only agrees with that index by reduction is
+        // written, so that Lean generalizes it too.
         const omitIndex = inferMotive && indices.length === 1 && familyArgs &&
-          spine(core.whnf(scrutineeType))[0].name === 'Eq';
+          spine(core.whnf(scrutineeType))[0].name === 'Eq' && alphaEqual(indices[0], familyArgs[familyArgs.length - 1]);
         // Lean leaves a constructor out only if it can tell the indices are
         // wrong for it; it unifies the scrutinee's type, not a discriminant
         // written for the index, so match on the scrutinee alone.
