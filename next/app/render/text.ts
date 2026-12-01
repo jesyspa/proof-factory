@@ -1,35 +1,59 @@
-// Text that fits its box. No text is ever drawn under MIN_PX on screen: it
-// grows to MIN_PX, and if it still does not fit it is cut, or left out.
+// Text. Names are sans-serif, types monospace. Text fills its box: it grows
+// with the box up to MAX_PX on screen, and is never drawn under MIN_PX. Text
+// that does not fit at MIN_PX is cut; a box too small for three letters shows
+// a greyed line instead.
 export const MIN_PX = 14;
+export const MAX_PX = 26;
 export const FONT = 'system-ui, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", sans-serif';
+export const MONO = 'ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export const textWidth = (s: string, fs: number) => s.length * fs * 0.56;
-
-export interface TextOpts {
-  size: number; // the font size in world units, at least
-  scale: number; // the camera's scale
-  anchor?: 'start' | 'middle' | 'end';
-  bold?: boolean;
-  fill: string;
-  // Grow to fill the box width, up to this multiple of `size`.
-  grow?: number;
-  extra?: string;
-}
+// Average advance per character, in ems.
+const EM = { sans: 0.58, bold: 0.62, mono: 0.61 };
+export const textWidth = (s: string, fs: number, face: keyof typeof EM = 'sans') => [...s].length * fs * EM[face];
 
 // The font size in world units that renders at least MIN_PX on screen.
 export const worldSize = (size: number, scale: number) => Math.max(size, (MIN_PX + 0.3) / scale);
 
-export function fitText(s: string, x: number, y: number, maxW: number, o: TextOpts): string {
-  if (!s) return '';
-  let fs = worldSize(o.size, o.scale);
-  if (o.grow && textWidth(s, fs) < maxW) fs = Math.min(fs * o.grow, Math.max(fs, maxW / (s.length * 0.56)));
+export interface Box { x: number; y: number; w: number; h: number }
+export interface TextOpts {
+  scale: number;
+  fill: string;
+  face?: keyof typeof EM;
+  anchor?: 'start' | 'middle' | 'end';
+  maxPx?: number; // the largest on-screen size
+  fillH?: number; // the share of the box height the letters may take
+  extra?: string;
+}
+
+// Text in a box, left, centre or right aligned, vertically centred.
+export function fitBox(s: string, b: Box, o: TextOpts): string {
+  if (!s || b.w <= 0) return '';
+  const face = o.face ?? 'sans';
+  const lo = (MIN_PX + 0.3) / o.scale, hi = (o.maxPx ?? MAX_PX) / o.scale;
+  let fs = Math.min(hi, b.h * (o.fillH ?? 0.62), b.w / Math.max(1, [...s].length * EM[face]));
   let out = s;
-  if (textWidth(s, fs) > maxW) {
-    const n = Math.floor(maxW / (fs * 0.56)) - 1;
-    if (n < 3) return '';
-    out = `${s.slice(0, n)}…`;
+  if (fs < lo) {
+    fs = lo;
+    const n = Math.floor(b.w / (fs * EM[face])) - 1;
+    if (fs > b.h * 1.05 || (n < 3 && textWidth(s, fs, face) > b.w)) return greyLine(b, o);
+    if (textWidth(s, fs, face) > b.w) out = `${[...s].slice(0, n).join('')}…`;
   }
-  return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${fs.toFixed(2)}" text-anchor="${o.anchor ?? 'start'}" dominant-baseline="central" fill="${o.fill}" font-weight="${o.bold ? 600 : 400}" font-family='${FONT}'${o.extra ?? ''}>${esc(out)}</text>`;
+  const anchor = o.anchor ?? 'start';
+  const x = anchor === 'start' ? b.x : anchor === 'middle' ? b.x + b.w / 2 : b.x + b.w;
+  const family = face === 'mono' ? MONO : FONT;
+  return `<text x="${x.toFixed(1)}" y="${(b.y + b.h / 2).toFixed(1)}" font-size="${fs.toFixed(2)}" text-anchor="${anchor}" dominant-baseline="central" fill="${o.fill}" font-weight="${face === 'bold' ? 600 : 400}" font-family='${family}' pointer-events="none"${o.extra ?? ''}>${esc(out)}</text>`;
+}
+
+// Where text would be but cannot be read: a short greyed line.
+function greyLine(b: Box, o: TextOpts): string {
+  const h = Math.min(b.h * 0.3, 4 / o.scale), w = Math.min(b.w, b.w * 0.8);
+  return `<rect x="${b.x.toFixed(1)}" y="${(b.y + b.h / 2 - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${o.fill}" opacity=".45" pointer-events="none"/>`;
+}
+
+// Text that keeps a size in world units, at least MIN_PX on screen; cut to maxW.
+export function fitText(s: string, x: number, y: number, maxW: number, o: TextOpts & { size: number }): string {
+  const fs = worldSize(o.size, o.scale);
+  return fitBox(s, { x: o.anchor === 'end' ? x - maxW : o.anchor === 'middle' ? x - maxW / 2 : x, y: y - fs, w: maxW, h: fs * 2 }, { ...o, maxPx: fs * o.scale, fillH: 0.5 });
 }

@@ -88,6 +88,7 @@ export interface WireView {
   deck: number;
   error?: string;
   type?: string;
+  carries: 'proof' | 'data' | 'type'; // a proof rides a pipe, data a belt, a type a dashed line
   locked: boolean;
 }
 export interface Scene {
@@ -206,30 +207,40 @@ function shape(ctx: Ctx, id: NodeId): Shape {
   return s;
 }
 
-// A block: sockets spread over the top edge, one text row each below the header.
+// A block: a header with its name plate, then a row per top socket and one
+// for the output. The sockets sit at the right of the top edge, one column
+// each; a socket's type tag hangs on its row, left of the socket's sleeve.
+// The outlet is under the last column, its tag on the output row.
+export const COL = 30;
 function blockShape(ctx: Ctx, n: Node): Shape {
   const socks = socketsOf(ctx, n);
-  let w: number = G.W, h = G.HH + socks.length * G.RH + (socks.length ? 8 : 0);
-  if (n.kind === 'sort') w = 130;
-  if (n.kind === 'const' && !socks.length) w = Math.max(130, Math.min(G.W, charW(title(n), 17) + 60));
   const side = (s: Socket) => n.kind === 'build' && s.kind === 'fn';
   const top = socks.filter((s) => !side(s.socket));
-  const rows = socks.map(({ socket, label }, i): Plug => {
+  const k = top.length;
+  const plateW = n.kind === 'build' ? 60 : charW(title(n), 17) + 24;
+  let w = Math.max(G.W, 12 + plateW + 14 + Math.max(0, k - 1) * COL + 24);
+  if (n.kind === 'sort' && !k) w = 150;
+  const h = G.HH + (k + 1) * G.RH + 16;
+  const colX = (i: number) => w - 24 - (k - 1 - i) * COL;
+  const rows = socks.map(({ socket, label }): Plug => {
     const ti = top.findIndex((t) => t.socket === socket);
     return {
       key: portKey(socket), socket, label,
-      at: side(socket) ? { x: 0, y: G.HH / 2 } : { x: w * (ti + 0.5) / top.length, y: 0 },
+      at: side(socket) ? { x: 0, y: G.HH / 2 } : { x: colX(ti), y: 0 },
       enter: side(socket) ? 'right' : 'down',
-      text: { x: 14, y: G.HH + G.RH * (i + 0.5) + 4, w: w - 28, h: G.RH },
+      ...(side(socket) ? {} : { text: { x: 10, y: G.HH + G.RH * ti + 3, w: colX(ti) - 14 - 10, h: G.RH - 6 } }),
     };
   });
-  return { w, h, rows, right: [], out: outletAt(n, w, h), kids: [], terraces: [] };
+  const out = 'blueprint' in n && n.blueprint ? { at: { x: w, y: h / 2 }, exit: 'right' as Dir } : { at: { x: w - 24, y: h }, exit: 'down' as Dir };
+  return { w, h, rows, right: [], out, kids: [], terraces: [] };
 }
 
-// A Match: its sockets over the dispatch band, the arms side by side, then the collect band.
+// A Match: its sockets over the dispatch band, the scrutinee last so its
+// sleeve runs down into the sorter; the arms side by side, then the collect band.
 function matchShape(ctx: Ctx, n: Node): Shape {
-  const socks = socketsOf(ctx, n);
-  const band = G.HH + socks.length * G.RH;
+  const socks = socketsOf(ctx, n).sort((a, b) => Number(a.socket.kind === 'scrutinee') - Number(b.socket.kind === 'scrutinee'));
+  const k = socks.length;
+  const band = G.HH + k * G.RH + 34;
   const arms = ctx.children.get(n.id) ?? [];
   let x: number = G.PAD, armH = 0;
   const kids = arms.map((a) => {
@@ -241,9 +252,10 @@ function matchShape(ctx: Ctx, n: Node): Shape {
   });
   const w = Math.max(G.W, arms.length ? x - G.GAPX / 2 + G.PAD : G.W);
   const h = band + G.GAPY / 2 + Math.max(armH, 40) + G.GAPY / 2 + G.HH;
+  const colX = (i: number) => G.W - 24 - (k - 1 - i) * COL;
   const rows = socks.map(({ socket, label }, i): Plug => ({
-    key: portKey(socket), socket, label, at: { x: Math.min(w, G.W) * (i + 0.5) / socks.length, y: 0 }, enter: 'down',
-    text: { x: 14, y: G.HH + G.RH * (i + 0.5), w: Math.min(w, G.W) - 28, h: G.RH },
+    key: portKey(socket), socket, label, at: { x: colX(i), y: 0 }, enter: 'down',
+    text: { x: 10, y: G.HH + G.RH * i + 3, w: colX(i) - 24, h: G.RH - 6 },
   }));
   return { w, h, rows, right: [], out: outletAt(n, w, h), kids, interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [] };
 }
@@ -254,10 +266,12 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; pl
   const index = new Map(ids.map((k, i) => [k, i]));
   const sources = new Map<NodeId, Set<NodeId>>(ids.map((k) => [k, new Set()]));
   const dockedFrom = new Map<NodeId, Wire>();
+  const feeds: { from: NodeId; to: NodeId; key: string }[] = [];
   for (const w of ctx.machine.wires) {
     const a = childOf(ctx, zone, w.from.node), b = childOf(ctx, zone, w.to.node);
     if (a === undefined || b === undefined || a === b || !set.has(a) || !set.has(b)) continue;
     sources.get(b)!.add(a);
+    if (w.to.node === b) feeds.push({ from: a, to: b, key: portKey(w.to.port) });
     if (w.docked && w.to.node === b && w.from.node === a) dockedFrom.set(b, w);
   }
   const layer = new Map<NodeId, number>();
@@ -287,8 +301,12 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; pl
         const sock = s.rows.find((r) => r.key === portKey(d.to.port));
         if (ox !== undefined && sock) return ox - sock.at.x;
       }
-      const xs = [...sources.get(id)!].map(outX).filter((v): v is number => v !== undefined);
-      return xs.length ? xs.reduce((p, q) => p + q, 0) / xs.length - s.w / 2 : Infinity;
+      // Each socket under the outlet that feeds it, on average.
+      const xs = feeds.filter((f) => f.to === id).map((f) => {
+        const ox = outX(f.from), sock = s.rows.find((r) => r.key === f.key);
+        return ox === undefined ? undefined : ox - (sock && sock.enter === 'down' ? sock.at.x : s.w / 2);
+      }).filter((v): v is number => v !== undefined);
+      return xs.length ? xs.reduce((p, q) => p + q, 0) / xs.length : Infinity;
     };
     row.sort((a, b) => want(a) - want(b) || index.get(a)! - index.get(b)!);
     if (ri > 0) y += row.every((id) => dockedFrom.has(id)) ? G.DOCK : G.GAPY;
@@ -418,17 +436,24 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     const s = size(ctx, p.id), ds = decksIn(ctx, p.id), m = 2 * G.STUB + 12;
     return boxes.every((b) => ![...ds].some((d) => b.decks.has(d)) || b.x + b.w + 8 <= p.x || p.x + s.w + 8 <= b.x || b.y + b.h + m <= p.y || p.y + s.h + m <= b.y);
   });
-  const settle = (ids: NodeId[], target: Pt, enter: Dir) => {
+  const settle = (ids: NodeId[], target: Pt, enter: Dir, over?: { x: number; w: number }) => {
     const s = flow(ctx, z.id, ids);
     const x0 = enter === 'down' ? target.x - s.w / 2 : target.x - 2 * G.STUB - 8 - s.w;
     const y0 = target.y - (enter === 'down' ? 2 * G.STUB + 8 : G.STUB + 8) - s.h;
-    // Over what it feeds if that place is free on its deck, else the nearest free place above or beside it.
-    const tries = [...Array.from({ length: 16 }, (_, k) => [0, -k]), ...Array.from({ length: 24 }, (_, k) => [[-k - 1, 0], [k + 1, 0], [-k - 1, -k - 1], [k + 1, -k - 1]]).flat()];
-    {
-      for (const [i, j] of tries) {
-        const pl = s.place.map((p) => ({ id: p.id, x: x0 + p.x + i * (G.W / 2), y: y0 + p.y + j * (G.RH * 2) }));
-        if (fits(pl)) { for (const p of pl) { floor.push(p); where.set(p.id, p); boxes.push({ ...p, ...size(ctx, p.id), decks: decksIn(ctx, p.id) }); keepOut(p); } return; }
-      }
+    // Over what it feeds if that place is free on its deck, else the nearest
+    // free place above it that still stands over it, else beside it.
+    const tries: number[][] = [];
+    if (over && ids.every((id) => !isZone(ctx.nodes.get(id)!))) {
+      const dxs: number[] = [];
+      for (let dx = over.x + 24 - (x0 + s.w); dx <= over.x + over.w - 24 - x0; dx += 20) dxs.push(dx);
+      dxs.sort((a, b) => Math.abs(a) - Math.abs(b));
+      for (let j = 0; j < 16; j++) for (const dx of dxs) tries.push([dx, -j * G.RH * 2]);
+    }
+    for (let k = 0; k < 16; k++) tries.push([0, -k * G.RH * 2]);
+    for (let k = 1; k <= 24; k++) for (const [i, j] of [[-k, 0], [k, 0], [-k, -k], [k, -k]]) tries.push([i * G.W / 2, j * G.RH * 2]);
+    for (const [dx, dy] of tries) {
+      const pl = s.place.map((p) => ({ id: p.id, x: x0 + p.x + dx, y: y0 + p.y + dy }));
+      if (fits(pl)) { for (const p of pl) { floor.push(p); where.set(p.id, p); boxes.push({ ...p, ...size(ctx, p.id), decks: decksIn(ctx, p.id) }); keepOut(p); } return; }
     }
     for (const p of s.place) { const q = { id: p.id, x: x0 + p.x, y: y0 + p.y }; floor.push(q); where.set(p.id, q); }
   };
@@ -436,7 +461,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     const c = where.get(st.consumer as NodeId)!;
     const cs = shape(ctx, st.consumer as NodeId);
     const plug = cs.rows.find((r) => r.key === st.key);
-    settle(st.ids, plug ? { x: c.x + plug.at.x, y: c.y + plug.at.y } : { x: c.x + cs.w / 2, y: c.y }, plug?.enter ?? 'down');
+    settle(st.ids, plug ? { x: c.x + plug.at.x, y: c.y + plug.at.y } : { x: c.x + cs.w / 2, y: c.y }, plug?.enter ?? 'down', { x: c.x, w: cs.w });
   }
   // Keep the floor clear of the ports and inside the left wall.
   const lift = (dx: number, dy: number) => { for (const p of floor) { p.x += dx; p.y += dy; } for (const b of boxes) { b.x += dx; b.y += dy; } };
@@ -547,6 +572,20 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   for (const k of s.kids) position(ctx, k.id, x + k.x, y + k.y, depth + 1);
 }
 
+const TYPE_SOCKETS = new Set(['type', 'resultType', 'domain', 'codomain', 'motive', 'index']);
+
+// What a wire carries, from the socket it enters and the type of its value.
+function carries(elab: Elaboration, core: Core, to: Socket, type: Term | undefined): WireView['carries'] {
+  if (TYPE_SOCKETS.has(to.kind)) return 'type';
+  if (!type) return 'data';
+  try {
+    const t = elab.metas.instantiate(type);
+    if (core.whnf(t).tag === 'sort') return 'type';
+    const s = core.whnf(core.infer(t, elab.metas.scope(t)));
+    return s.tag === 'sort' && s.level === 0 ? 'proof' : 'data';
+  } catch { return 'data'; }
+}
+
 export function buildScene(machine: Machine, elab: Elaboration, core: Core): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
@@ -578,7 +617,7 @@ export function buildScene(machine: Machine, elab: Elaboration, core: Core): Sce
     if (!a || !b) continue;
     const err = errorAt.get(`wire:${w.id}`);
     const type = ctx.elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
-    wires.push({ wire: w, from: a, to: b, path: [a, b], deck: w.from.port.kind === 'out' ? from.deck : (fromRow?.deck ?? from.deck), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), locked: !!w.locked });
+    wires.push({ wire: w, from: a, to: b, path: [a, b], deck: w.from.port.kind === 'out' ? from.deck : (fromRow?.deck ?? from.deck), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
   }
   const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, errors: loose };
   routeWires(scene, nodes);

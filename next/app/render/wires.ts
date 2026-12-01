@@ -1,30 +1,24 @@
-// Wires, drawn along their routed orthogonal paths. A belt carries a value and
-// shows its direction with chevrons; a pipe carries a type and is dashed.
+// Wires along their routed orthogonal paths. Their texture says what they
+// carry: a proof rides a pipe (smooth, with collars), data a belt (slats),
+// a type a thin dashed line. Belts and pipes show their direction with faint
+// chevrons. A run on a deck above the floor it crosses stands on posts and
+// casts a shadow there, so it reads as passing over that floor.
 import type { Pt, WireView } from '../layout.ts';
-import { fitText } from './text.ts';
+import { n, rect, WIDTH } from './kit.ts';
 import type { Palette } from './theme.ts';
 
-const TYPE_SOCKETS = new Set(['type', 'resultType', 'domain', 'codomain', 'motive', 'index']);
-export const isPipe = (w: WireView) => TYPE_SOCKETS.has(w.wire.to.port.kind);
+const NP = ' pointer-events="none"';
 
-const n = (v: number) => v.toFixed(1);
-
-export function curve(a: Pt, b: Pt): { d: string; at: (t: number) => { p: Pt; angle: number } } {
-  const dx = Math.max(46, Math.abs(b.x - a.x) / 2);
-  const c1 = { x: a.x + dx, y: a.y }, c2 = { x: b.x - dx, y: b.y };
-  const at = (t: number) => {
-    const u = 1 - t;
-    const p = { x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y };
-    const d = { x: 3 * u * u * (c1.x - a.x) + 6 * u * t * (c2.x - c1.x) + 3 * t * t * (b.x - c2.x), y: 3 * u * u * (c1.y - a.y) + 6 * u * t * (c2.y - c1.y) + 3 * t * t * (b.y - c2.y) };
-    return { p, angle: Math.atan2(d.y, d.x) };
-  };
-  return { d: `M${n(a.x)},${n(a.y)} C${n(c1.x)},${n(c1.y)} ${n(c2.x)},${n(c2.y)} ${n(b.x)},${n(b.y)}`, at };
+// A bezier for the wire being drawn by the player.
+export function curve(a: Pt, b: Pt): { d: string } {
+  const dy = Math.max(46, Math.abs(b.y - a.y) / 2);
+  return { d: `M${n(a.x)},${n(a.y)} C${n(a.x)},${n(a.y + dy)} ${n(b.x)},${n(b.y - dy)} ${n(b.x)},${n(b.y)}` };
 }
 
 // An orthogonal path with its corners rounded, and the point and heading at a
-// fraction of its length.
-export function polyline(pts: Pt[]): { d: string; at: (t: number) => { p: Pt; angle: number } } {
-  const R = 10;
+// distance along it.
+export function polyline(pts: Pt[]): { d: string; total: number; at: (k: number) => { p: Pt; angle: number } } {
+  const R = 12;
   let d = `M${n(pts[0].x)},${n(pts[0].y)}`;
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i], q = pts[i + 1];
@@ -36,8 +30,7 @@ export function polyline(pts: Pt[]): { d: string; at: (t: number) => { p: Pt; an
   }
   const lens = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y));
   const total = lens.reduce((a, b) => a + b, 0);
-  const at = (t: number) => {
-    let k = t * total;
+  const at = (k: number) => {
     for (let i = 0; i < lens.length; i++) {
       if (k <= lens[i] || i === lens.length - 1) {
         const a = pts[i], b = pts[i + 1], f = lens[i] ? Math.min(1, k / lens[i]) : 0;
@@ -47,50 +40,86 @@ export function polyline(pts: Pt[]): { d: string; at: (t: number) => { p: Pt; an
     }
     return { p: pts[0], angle: 0 };
   };
-  return { d, at };
+  return { d, total, at };
 }
 
-export interface WireStyle { scale: number; opacity: number; grey: boolean; interactive: boolean; selected: boolean; detail: boolean; floorShadow: boolean }
+export interface WireStyle {
+  scale: number; opacity: number; grey: boolean; interactive: boolean; selected: boolean;
+  detail: boolean; // texture and chevrons, not at far zoom
+  lift: number; // how many decks the run stands above the floor it crosses
+}
 
-// A docked joint: a short straight tunnel with the type on its left.
+const stroke = (d: string, colour: string, width: number, extra = '') => `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${n(width)}" stroke-linejoin="round"${extra}${NP}/>`;
+
+// Posts and a shadow under a raised run.
+function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: boolean): string {
+  const dx = 3 + 2 * lift, dy = 5 + 2 * lift;
+  let out = stroke(path.d, P.shadow, posts ? width + 2 : 2, ` transform="translate(${dx} ${dy})" stroke-linecap="butt"`);
+  if (!posts) return out;
+  const count = Math.floor(path.total / 160);
+  for (let i = 1; i <= count; i++) {
+    const { p } = path.at((i * path.total) / (count + 1));
+    out += `<path d="M${n(p.x)},${n(p.y)} l${dx},${dy}" stroke="${P.out}" stroke-width="3"${NP}/>` + rect(p.x + dx - 3, p.y + dy - 2, 6, 4, P.out, NP);
+  }
+  return out;
+}
+
+// Faint chevrons along the run, pointing downstream.
+function chevrons(path: ReturnType<typeof polyline>, half: number, colour: string, opacity: number): string {
+  const marks = Math.max(1, Math.floor(path.total / 70));
+  let out = '';
+  for (let i = 1; i <= marks; i++) {
+    const k = (i * path.total) / (marks + 1);
+    if (k < 18 || path.total - k < 18) continue;
+    const { p, angle } = path.at(k);
+    const s = half - 1.5;
+    out += `<path d="M${n(-s * 0.7)},${n(-s)} L${n(s * 0.5)},0 L${n(-s * 0.7)},${n(s)}" transform="translate(${n(p.x)} ${n(p.y)}) rotate(${n(angle * 180 / Math.PI)})" fill="none" stroke="${colour}" stroke-width="2" stroke-linecap="square" opacity="${opacity}"${NP}/>`;
+  }
+  return out;
+}
+
+// A docked joint: a short covered tunnel between the outlet and the socket,
+// with a hood at each end.
 function tunnel(w: WireView, P: Palette, s: WireStyle): string {
-  const { d } = polyline(w.path);
-  const colour = w.error ? P.err : s.grey ? P.grey : P.belt[1];
-  const label = w.type ? fitText(w.type, Math.min(w.from.x, w.to.x) - 128, (w.from.y + w.to.y) / 2, 120, { size: 13, scale: s.scale, fill: w.error ? P.err : P.type }) : '';
-  return `<g opacity="${s.opacity}" data-docked="${w.wire.id}"${s.interactive ? '' : ' pointer-events="none"'}>`
-    + `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" data-wire="${w.wire.id}"/>`
-    + (s.selected ? `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="18" stroke-linecap="round" pointer-events="none"/>` : '')
-    + `<path d="${d}" fill="none" stroke="${P.out}" stroke-width="14" stroke-linecap="round" pointer-events="none"/>`
-    + `<path d="${d}" fill="none" stroke="${colour}" stroke-width="9" stroke-linecap="round" pointer-events="none"/>${label}</g>`;
+  const a = w.path[0], b = w.path.at(-1)!;
+  // The tunnel reaches a little into both faces it joins.
+  const d = `M${n(a.x)},${n(a.y - 6)} L${n(a.x)},${n((a.y + b.y) / 2)} L${n(b.x)},${n((a.y + b.y) / 2)} L${n(b.x)},${n(b.y + 10)}`;
+  const hood = (p: Pt) => rect(p.x - 21, p.y - 6, 42, 12, P.out, NP) + rect(p.x - 19, p.y - 4, 38, 8, P.wall[0], NP) + rect(p.x - 19, p.y - 4, 38, 2, P.wall[1], NP);
+  const edge = w.error ? P.err : s.selected ? P.select : P.out;
+  return `<g opacity="${s.opacity}" data-docked="${w.wire.id}"${s.interactive ? '' : NP}>`
+    + `<path d="${d}" fill="none" stroke="transparent" stroke-width="30" data-wire="${w.wire.id}"/>`
+    + stroke(d, edge, 32, ' stroke-linecap="butt"') + stroke(d, s.grey ? P.grey : P.wall[2], 28, ' stroke-linecap="butt"')
+    + stroke(d, P.hole, 12, ' stroke-linecap="butt"') + hood({ x: a.x, y: a.y }) + hood({ x: b.x, y: b.y }) + '</g>';
 }
 
 export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   if (w.wire.docked) return tunnel(w, P, s);
-  const { d, at } = polyline(w.path);
-  const pipe = isPipe(w);
-  const colour = w.error ? P.err : s.grey ? P.grey : pipe ? P.pipe[0] : P.belt[0];
-  const width = pipe ? 4 : 6;
-  const attrs = `data-wire="${w.wire.id}"`;
+  const path = polyline(w.path);
+  const { d } = path;
+  const kind = w.carries;
+  const width = WIDTH[kind];
+  const edge = w.error ? P.err : P.out;
   let out = '';
-  // A run on a higher deck casts its shadow on the floor below, so it reads
-  // as passing over this floor, not as leaving it.
-  if (s.floorShadow) out += `<path d="${d}" transform="translate(7 9)" fill="none" stroke="${P.shadow}" stroke-width="${width + 2}" stroke-linecap="round" pointer-events="none"/>`;
-  out += `<g opacity="${s.opacity}"${s.interactive ? '' : ' pointer-events="none"'}>`;
-  out += `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" ${attrs}/>`;
-  if (s.selected) out += `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="${width + 6}" stroke-linecap="round" pointer-events="none"/>`;
-  out += `<path d="${d}" fill="none" stroke="${P.out}" stroke-width="${width + 3}" stroke-linecap="round" pointer-events="none"/>`;
-  out += `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round"${pipe ? ' stroke-dasharray="14 7"' : ''} pointer-events="none"/>`;
-  if (s.detail && !pipe) {
-    const len = w.path.slice(1).reduce((a, p, i) => a + Math.abs(p.x - w.path[i].x) + Math.abs(p.y - w.path[i].y), 0);
-    const marks = Math.max(1, Math.min(4, Math.floor(len / 140)));
-    for (let i = 1; i <= marks; i++) {
-      const { p, angle } = at(i / (marks + 1));
-      out += `<path d="M-5,-5 L3,0 L-5,5" transform="translate(${n(p.x)} ${n(p.y)}) rotate(${n(angle * 180 / Math.PI)})" fill="none" stroke="${P.tag[0]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8" pointer-events="none"/>`;
+  if (s.lift > 0) out += raised(path, width, s.lift, P, kind !== 'type' && s.detail);
+  out += `<g opacity="${s.opacity}"${s.interactive ? '' : NP}>`;
+  out += `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" data-wire="${w.wire.id}"/>`;
+  if (s.selected) out += stroke(d, P.select, width + 8, ' stroke-linecap="round"');
+  if (kind === 'type') {
+    out += stroke(d, w.error ? P.err : s.grey ? P.grey : P.type, width, ' stroke-dasharray="8 5"');
+  } else {
+    out += stroke(d, edge, width + 3);
+    if (s.grey) out += stroke(d, P.grey, width);
+    else if (kind === 'proof') {
+      out += stroke(d, P.pipe[0], width);
+      if (s.detail) out += stroke(d, P.pipe[1], 2.5) + stroke(d, P.pipe[2], width, ' stroke-dasharray="2.5 30"') + chevrons(path, width / 2, P.pipe[2], 0.8);
+    } else {
+      out += stroke(d, P.belt[0], width);
+      if (s.detail) out += stroke(d, P.belt[1], width - 3, ' stroke-dasharray="2 4"') + chevrons(path, width / 2, P.tag[0], 0.55);
     }
   }
   if (w.error) {
-    const { p } = at(0.5);
-    out += `<g transform="translate(${n(p.x)} ${n(p.y)})" pointer-events="none"><circle r="10" fill="${P.err}" stroke="${P.out}" stroke-width="2"/><path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="#fff" stroke-width="2.5"/></g>`;
+    const { p } = path.at(path.total / 2);
+    out += `<g transform="translate(${n(p.x)} ${n(p.y)})"${NP}><rect x="-10" y="-10" width="20" height="20" fill="${P.err}" stroke="${P.out}" stroke-width="2"/><path d="M-4.5,-4.5 L4.5,4.5 M4.5,-4.5 L-4.5,4.5" stroke="#fff" stroke-width="2.5"/></g>`;
   }
   return `${out}</g>`;
 }
