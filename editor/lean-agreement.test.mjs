@@ -274,3 +274,11 @@ test('a Match index wired to a term that only reduces to the written one is the 
     },
   }));
 });
+
+test('a match on a variable generalizes the hypotheses that depend on it, as in Lean', () => {
+  const statement = '(P : Nat → Type) (n : Nat) (x : P n) : P n';
+  const solution = 'match n with\n| Nat.zero => x\n| Nat.succ _ => x';
+  exportsToLean(machines([level('natHyp', statement, solution)]));
+  exportsToLean(machines([level('natHypNested', '(P : Nat → Type) (n : Nat) (x : P n) (b : Bool) : P n',
+    `match b with\n| Bool.false => x\n| Bool.true =>\n  (${solution.replaceAll('\n', '\n  ')})`)]));
+});

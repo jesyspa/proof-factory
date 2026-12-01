@@ -665,3 +665,15 @@ test('refines hypotheses in an arm by the constructor\'s indices, as Lean genera
   assert.doesNotMatch(source.split('backValue')[1].split('theorem')[0], /Eq.refl b/);
   leanAccepts(source);
 });
+
+test('a match on a variable generalizes hypotheses that depend on it when the motive abstracts it', () => {
+  const core = leanCore();
+  const P = variable('P'), n = variable('n'), x = variable('x'), m = variable('m'), k = variable('k');
+  core.addDefinition(definition('natHyp', [[P, arrow(nat, Prop)], [n, nat], [x, app(P, n)]], app(P, n),
+    match(n, [], lam(m, nat, app(P, m)), [arm('Nat.zero', [], x), arm('Nat.succ', [k], x)])));
+  leanAccepts(printDefinition(core, 'natHyp'));
+  // A motive that keeps the scrutinee does not generalize the hypothesis.
+  core.addDefinition(definition('natKeep', [[P, arrow(nat, Prop)], [n, nat], [x, app(P, n)]], app(P, n),
+    match(n, [], lam(m, nat, app(P, n)), [arm('Nat.zero', [], x), arm('Nat.succ', [k], x)])));
+  leanAccepts(printDefinition(core, 'natKeep'));
+});
