@@ -62,6 +62,7 @@ export class Core {
     this.#insert(family);
     try {
       for (const { name: ctor, type: signature } of constructors) {
+        requireTerm(!declared || ctor !== `${name}.rec`, `${ctor} conflicts with Lean's generated recursor`);
         this.#sort(this.infer(signature));
         const fields = this.#arity(signature) - parameters;
         requireTerm(fields >= 0, `Missing parameters of ${ctor}`);
@@ -401,7 +402,7 @@ export class Core {
           requireTerm(recursion, 'Self is only allowed in a definition body');
           requireTerm(term.args.length >= recursion.parameters.size, 'Self must supply the definition parameters');
           // A field may only justify the same position as its original scrutinee.
-          const positions = term.args.flatMap((a, i) => smaller.get(a)?.root === i ? [i] : []);
+          const positions = term.args.flatMap((a, i) => smaller.get(this.whnf(a))?.root === i ? [i] : []);
           requireTerm(positions.length, 'Self needs a smaller constructor field in the matched argument position');
           recursion.candidates = positions.filter((i) => recursion.candidates?.includes(i) ?? true);
           requireTerm(recursion.candidates.length, 'Self calls must decrease the same parameter');

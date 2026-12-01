@@ -316,6 +316,10 @@ function analyzeFloor(core, floor) {
 
   const exact = (T) => ({ label: T, exact: true });
   const anySort = () => ({ label: SORT, accepts: (t) => whnf(t).tag === 'sort' });
+  function piSort(domain, codomain) {
+    const [a, b] = [whnf(provisional(domain)), whnf(provisional(codomain))];
+    return a.tag === 'sort' && b.tag === 'sort' && a.level > b.level && b.level !== 0 ? a : codomain;
+  }
   const anything = () => ({ label: null });
 
   function socketRecord(nodeId, port, record) {
@@ -402,9 +406,9 @@ function analyzeFloor(core, floor) {
   function dockType(zone, dock) {
     return memoize(`dock:${zone.id}/${dock.id}`, () => {
       let type;
-      if (typedDocks(zone, dock.id)) {
+      const port = `type:${dock.id}`;
+      if (typedDocks(zone, dock.id) || (zone.kind === 'lambda' && wiresTo.has(`${zone.id}/${port}`))) {
         // As in Lean, a parameter's type may be left to inference.
-        const port = `type:${dock.id}`;
         type = input(zone.id, port, anySort(), { forcible: !wiresTo.has(`${zone.id}/${port}`) }).term;
       } else if (isContainerZone(zone)) {
         type = containerHeader(zone).item;
@@ -550,7 +554,7 @@ function analyzeFloor(core, floor) {
         // The function type of two types: a Π whose binder nothing uses.
         const domain = input(node.id, 'arg:0', anySort());
         const codomain = input(node.id, 'arg:1', anySort());
-        return { term: pi(variable('unused'), domain.term, codomain.term), type: codomain.type };
+        return { term: pi(variable('unused'), domain.term, codomain.term), type: piSort(domain.type, codomain.type) };
       }
       case 'self': {
         result.usesSelf = true;
@@ -619,7 +623,8 @@ function analyzeFloor(core, floor) {
         let remaining = expected && provisional(expected);
         const docks = node.docks.map((d) => {
           const open = abstracted(node, `gap:${d.id}`);
-          const arg = open ? null : input(node.id, `gap:${d.id}`, anything());
+          const annotated = wiresTo.has(`${node.id}/type:${d.id}`);
+          const arg = open ? null : input(node.id, `gap:${d.id}`, annotated ? exact(dockType(node, d)) : anything());
           if (open) {
             socketRecord(node.id, `gap:${d.id}`, { label: '', capped: true });
             const w = wiresTo.get(`${node.id}/gap:${d.id}`);
@@ -647,7 +652,8 @@ function analyzeFloor(core, floor) {
       case 'pi': {
         const docks = node.docks.map((d) => ({ v: dockVar(d), type: dockType(node, d) }));
         const body = input(node.id, 'result', anySort());
-        return { term: docks.reduceRight((t, d) => pi(d.v, d.type, t), body.term), type: body.type };
+        const type = node.docks.reduceRight((t, d) => piSort(input(node.id, `type:${d.id}`, anySort()).type, t), body.type);
+        return { term: docks.reduceRight((t, d) => pi(d.v, d.type, t), body.term), type };
       }
       default: throw new Error(`No value for ${node.kind}`);
     }
@@ -1221,7 +1227,7 @@ function constraintSolver(U, constraints, fail) {
   return { infer, finish };
 }
 
-const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const validFloorName = (name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name ?? '') && name !== '_root_';
 const LEAN_NAMESPACE = 'Floors';
 
 // A workspace's `types` are inductive declarations, as a campaign chapter
@@ -1277,7 +1283,7 @@ export function analyzeWorkspace(workspace) {
     delete a.draft;
     delete a.candidate;
     const missingCount = a.missing.length;
-    if (!IDENT.test(floor.name ?? '')) a.errors.unshift(`"${floor.name}" is not a valid name`);
+    if (!validFloorName(floor.name)) a.errors.unshift(`"${floor.name}" is not a valid name`);
     else if (a.definition || draft) {
       try {
         if (exported.has(floor.name)) throw new Error(`Duplicate constant: ${floor.name}`);
@@ -1323,7 +1329,7 @@ export function analyzeWorkspace(workspace) {
   let rejectedLean;
   // The campaign floor is last. Export a rejected candidate separately so
   // neither the checker nor later floors can use it as a checked declaration.
-  if (candidate && !floors.at(-1)?.lean && IDENT.test(candidate.name)) {
+  if (candidate && !floors.at(-1)?.lean && validFloorName(candidate.name)) {
     try {
       const names = new Set(mentioned);
       mention(names, candidate.type, candidate.body);

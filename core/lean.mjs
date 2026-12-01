@@ -59,7 +59,7 @@ export function implicitInfo(core, name) {
     for (; params.length < family.parameters; t = t.body) params.push(t.v);
     const domains = [];
     for (; t.tag === 'pi'; t = t.body) domains.push(t.domain);
-    const named = params.flatMap((v, i) => domains.some((d) => occurs(v, d)) ? [] : [[i, hints[i]]]);
+    const named = params.flatMap((v, i) => domains.some((d) => occurs(v, core.whnf(d))) ? [] : [[i, hints[i]]]);
     entry.implicit = { arity: family.parameters + entry.fields, skip: family.parameters, result: family.name,
       ...(named.length ? { named } : {}) };
   }
@@ -290,7 +290,14 @@ function printer(core, name, terms, explicitInputs = false) {
         // under ¬. Group the whole expression in tighter contexts.
         if (negated) return at(`${negated.prefix}${show(negated.quantified)}`, 0);
       }
-      const notation = logicNotation(head, args, show);
+      const isNat = (type) => type?.tag === 'const' && type.name === 'Nat';
+      const natAlias = (type) => type && !isNat(type) && isNat(core.whnf(type));
+      if (numeral(head.name) && natAlias(expected)) return `(${head.name} : Nat)`;
+      const aliasOperand = ['Nat.add', 'Nat.mul', 'Nat.le', 'Nat.lt'].includes(head.name) && args.some((arg) => {
+        try { return natAlias(arg.tag === 'sorry' ? arg.type : core.infer(arg, typeOf)); }
+        catch (e) { if (!(e instanceof CheckError)) throw e; return false; }
+      });
+      const notation = !aliasOperand && logicNotation(head, args, show);
       if (notation) return at(...notation);
       if (head.name === 'Exists' && args.length === 2) {
         const [domain, pred] = args;
@@ -323,7 +330,10 @@ function printer(core, name, terms, explicitInputs = false) {
           });
         }
         if (info.named && !(expected && spine(core.whnf(expected))[0].name === info.result)) {
-          prefix = info.named.map(([i, n]) => `(${n} := ${show(localEta(args[i]) ?? args[i])})`);
+          prefix = info.named.map(([i, n]) => `(${ident(n)} := ${show(localEta(args[i]) ?? args[i])})`);
+        }
+        if (head.name === 'List.nil' && !(expected && spine(core.whnf(expected))[0].name === 'List')) {
+          prefix = [`(α := ${show(args[0])})`];
         }
       } else if (info || (!explicit.has(head.name) && !declaredExplicitly(core.declaration(head.name)) &&
         core.declaration(head.name).kind !== 'definition' &&
@@ -474,7 +484,7 @@ function printer(core, name, terms, explicitInputs = false) {
         const omitIndex = inferMotive && indices.length === 1 && familyArgs &&
           spine(core.whnf(scrutineeType))[0].name === 'Eq';
         const rendered = (omitIndex ? [scrutinee] : discriminants).map((t) =>
-          opaque && t.tag === 'var' ? `id ${render(t, scope, indent, atom)}` : render(t, scope, indent, arrow));
+          opaque && t.tag === 'var' ? `_root_.id ${render(t, scope, indent, atom)}` : render(t, scope, indent, arrow));
         // Inside an arm Lean's structural recursion sees a variable discriminant
         // only as the constructor pattern, so print the variables as the arm's
         // constructor term and indices. That keeps the arm well typed if Lean
@@ -556,7 +566,8 @@ function printer(core, name, terms, explicitInputs = false) {
             outerTypes.push([v, t]);
             typeOf.set(v, substitute(t, new Map(discriminants.map((d, i) => [d, values[i]]))));
           }
-          const pattern = implicit.has(ctor) ? [global(ctor), ...(ctor === 'Eq.refl' ? ['_'] : [])] :
+          const info = implicit.get(ctor);
+          const pattern = info && info.skip <= params ? [global(ctor), ...(ctor === 'Eq.refl' ? ['_'] : [])] :
             [params ? `@${global(ctor)}` : global(ctor), ...Array(params).fill('_')];
           if (onChain) for (const field of fields) chain.add(field);
           let branch = scope;
