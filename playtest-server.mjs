@@ -12,14 +12,19 @@ import { prunePlaytest } from './playtest-retention.mjs';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const defaultDataDir = join(homedir(), '.proving-with-pipes-playtest');
 // Browsers get the editor, core and campaign, but not the Node-only tests and scripts.
+// Of next/ they get only the new editor's page, stylesheet and built scripts.
 const servedDirs = ['editor', 'core', 'campaign'];
 const nodeOnly = /\.test\.mjs$|\/e2e\/|\/fuzz\.mjs$|\/run-lean\.mjs$/;
+const nextApp = /^next\/app\/(index\.html|style\.css|dist\/.+\.js)$/;
 function servable(asset) {
   const rel = relative(root, join(root, asset));
-  return servedDirs.includes(rel.split(sep)[0]) && Object.hasOwn(media, extname(rel)) && !nodeOnly.test(`/${rel}`);
+  if (nextApp.test(rel.split(sep).join('/'))) return true;
+  return servedDirs.includes(rel.split(sep)[0]) && Object.hasOwn(media, extname(rel)) && extname(rel) !== '.js'
+    && !nodeOnly.test(`/${rel}`);
 }
 const media = {
-  '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.json': 'application/json',
+  '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript',
+  '.json': 'application/json',
 };
 const MiB = 1024 * 1024;
 const maxBody = 4 * MiB;
@@ -344,7 +349,11 @@ export function createPlaytestServer({
         res.writeHead(302, { Location: `/editor/${req.url.slice(path.length)}` });
         return res.end();
       }
-      const asset = path === '/editor/' ? '/editor/index.html' : path;
+      if (path === '/next/app') {
+        res.writeHead(302, { Location: `/next/app/${req.url.slice(path.length)}` });
+        return res.end();
+      }
+      const asset = path === '/editor/' ? '/editor/index.html' : path === '/next/app/' ? '/next/app/index.html' : path;
       if (!servable(asset)) throw new RequestError(404, 'Not found');
       const file = join(root, asset);
       if (await realpath(file) !== file) throw new RequestError(404, 'Not found');

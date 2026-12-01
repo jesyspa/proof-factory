@@ -4,11 +4,13 @@ import { parseOutlet, parseSocket, plugAt } from './wire.ts';
 import { zoneAt } from './zones.ts';
 import type { Ctx } from '../view.ts';
 
-export const fitCamera = (ctx: Ctx) => {
+// Fits the floor to the board. A job opens at a readable scale, top left,
+// rather than shrinking a big floor to nothing; Fit (`whole`) shows all of it.
+export const fitCamera = (ctx: Ctx, whole = false) => {
   const { clientWidth: w, clientHeight: h } = ctx.svg;
   const s = ctx.game.scene;
   const c = fit(s.w, s.h, w, h);
-  // Start at a readable scale, top left, rather than shrinking a big floor to nothing.
+  if (whole) { const m = fit(s.w + 40, s.h + 40, w, h); ctx.view.camera = { ...m, x: m.x - 20, y: m.y - 20 }; return; }
   const scale = Math.max(0.55, Math.min(1, c.scale));
   ctx.view.camera = scale > c.scale ? { scale, x: -20 / scale, y: -10 / scale } : { ...c, x: -20 / c.scale, y: -10 / c.scale };
 };
@@ -140,7 +142,7 @@ export function setupKeys(ctx: Ctx, extra: { theme(): void; toggleBlueprint(): v
     else if (k === '1') zoomTo(PRESET.far);
     else if (k === '2') zoomTo(PRESET.closed);
     else if (k === '3') zoomTo(PRESET.open);
-    else if (k === '0') { fitCamera(ctx); ctx.draw(); }
+    else if (k === '0') { fitCamera(ctx, true); ctx.draw(); }
     else if (k === ']') focusDeck(view.focus === null ? 0 : view.focus + 1);
     else if (k === '[') focusDeck(view.focus === null || view.focus === 0 ? null : view.focus - 1);
     else if (k === 'b') extra.toggleBlueprint();

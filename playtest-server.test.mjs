@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -233,8 +234,17 @@ test('serves editor assets but not storage even under the editor directory', asy
       await shift.json();
     }
   }
+  for (const path of ['/next/app', '/next/app/', '/next/app/style.css']) {
+    assert.equal((await fetch(`${url}${path}`)).status, 200, path);
+  }
+  assert.equal((await fetch(`${url}/next/app`)).url, `${url}/next/app/`);
+  // The new editor's scripts exist once `node next/app/build.mjs` has run.
+  if (existsSync(new URL('./next/app/dist/app/main.js', import.meta.url))) {
+    assert.match((await fetch(`${url}/next/app/dist/app/main.js`)).headers.get('content-type'), /^text\/javascript/);
+  }
   for (const path of [`/editor/${basename(dataDir)}/events.jsonl`, '/editor/.%2e/playtest-server.mjs',
-    '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/editor.test.mjs']) {
+    '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/editor.test.mjs', '/next/app/main.ts',
+    '/next/package.json', '/next/e2e/play.mjs', '/next/app/build.mjs', '/next/app/dist/../main.ts']) {
     assert.equal((await fetch(`${url}${path}`)).status, 404, path);
   }
 });

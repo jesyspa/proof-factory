@@ -2,8 +2,10 @@
 import type { Game } from '../state.ts';
 import { esc } from '../render/text.ts';
 
+// The campaign names a level of the board with {canvasLevel}; this editor calls it a deck.
+const words = (s: string) => s.replace(/\{canvasLevel(?::(\d+)|(s))?\}/g, (_, n, plural) => (n ? `deck ${n}` : plural ? 'decks' : 'deck'));
 // `code` spans and paragraphs, nothing else.
-export const inline = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+export const inline = (s: string) => esc(words(s)).replace(/`([^`]+)`/g, '<code>$1</code>');
 export const paragraphs = (s: string) => s.split(/\n\n+/).filter((p) => !p.startsWith('```')).map((p) => `<p>${inline(p)}</p>`).join('');
 
 export function renderJob(game: Game, el: HTMLElement) {

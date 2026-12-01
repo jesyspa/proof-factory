@@ -12,7 +12,7 @@ import { show } from '../show.ts';
 import { assignDecks, deckOf, portDeckKey } from './decks.ts';
 import type { Decks } from './decks.ts';
 
-export const G = { RH: 34, HH: 44, W: 220, LW: 132, PAD: 22, GAPX: 64, GAPY: 24, RIGHT: 120, ARM_GAP: 22 } as const;
+export const G = { RH: 34, HH: 44, W: 220, LW: 168, PAD: 22, GAPX: 64, GAPY: 24, RIGHT: 120, ARM_GAP: 22 } as const;
 
 export interface Pt { x: number; y: number }
 export interface Row {

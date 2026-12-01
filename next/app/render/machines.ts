@@ -64,12 +64,16 @@ function ports(v: NodeView, o: RenderOpts, tier: Tier): string {
       g += rect(v.x + 4, y - 12, zoneLike ? G.LW - 8 : v.w - 8, 24, o.P.grey);
     } else if (zoneLike) {
       if (r.socket) g += socketPlug(r.at.x, y, socketState(r), o.P, attr(v.id, r.key, 'socket'));
-      g += rowText(r, r.at.x + (r.socket ? 14 : 12), y, G.LW - 38 - (r.at.x - v.x), o, tier);
+      // The label runs up to the outlet, or to the blueprint toggle before it.
+      const tx = r.at.x + (r.socket ? 14 : 12);
+      if (tier !== 'far') g += rowText(r, tx, y, v.x + G.LW - (v.kind === 'lambda' && r.socket ? 54 : 18) - tx, o, tier);
       if (r.outAt) g += outletPlug(r.outAt.x, r.outAt.y, o.P, attr(v.id, portKeyOf(r), 'outlet'), o.wiring === `${v.id}|${portKeyOf(r)}`);
       if (v.kind === 'lambda' && r.socket) g += bpToggle(v, r, v.x + G.LW - 38, y - 10, o);
     } else {
       if (r.socket) g += socketPlug(r.at.x, y, socketState(r), o.P, attr(v.id, r.key, 'socket'));
-      g += rowText(r, r.at.x + 14, y, v.w - 58, o, tier);
+      // A Match's sockets sit in its left column, beside its arms.
+      if (v.kind !== 'match') g += rowText(r, r.at.x + 14, y, v.w - 58, o, tier);
+      else if (tier !== 'far') g += rowText(r, r.at.x + 14, y, G.LW - 22, o, tier);
       g += bpToggle(v, r, v.x + v.w - 20, y, o);
     }
     out += state === 'ghost' ? `<g opacity=".35" pointer-events="none">${g}</g>` : g;
@@ -86,7 +90,7 @@ function ports(v: NodeView, o: RenderOpts, tier: Tier): string {
 
 const fillOf = (v: NodeView, P: Palette) => ({ const: P.mach[0], ctor: P.mach[1], sort: P.tag[0], arrow: P.mach[0], self: P.mach[2], build: P.mach[0] } as Record<string, string>)[v.kind] ?? P.mach[0];
 
-// A zone or Match: walls, header, the port column and the plugs.
+// A zone or Match: walls, header and the port column; drawZonePlugs adds the plugs.
 export function drawZone(v: NodeView, o: RenderOpts, tier: Tier): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id;
@@ -97,9 +101,15 @@ export function drawZone(v: NodeView, o: RenderOpts, tier: Tier): string {
   out += zoneWalls(v, floor, P, G.HH, G.LW, attrs, sel, !!v.error);
   const label = v.kind === 'arm' ? `case ${v.title}` : v.kind === 'machine' ? 'Machine' : v.title;
   out += fitText(label, v.x + 14, v.y + G.HH / 2, v.w - 70, { size: 18, scale: o.scale, fill: P.textOn, bold: true, extra: ' pointer-events="none"' });
-  if (v.out) out += outletPlug(v.out.at.x, v.out.at.y, P, attr(v.id, 'out', 'outlet'), o.wiring === `${v.id}|out`);
   if (v.deck > 0) out += fitText(`deck ${v.deck}`, v.x + v.w - 46, v.y + G.HH / 2, 70, { size: 14, scale: o.scale, anchor: 'end', fill: P.textOn, extra: ' pointer-events="none"' });
-  out += ports(v, o, tier);
+  return out;
+}
+
+// A zone's plugs and their labels. They are drawn after the wires, so a wire
+// passing close by neither hides a label nor takes the pointer from a plug.
+export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier): string {
+  let out = ports(v, o, tier);
+  if (v.out) out += outletPlug(v.out.at.x, v.out.at.y, o.P, attr(v.id, 'out', 'outlet'), o.wiring === `${v.id}|out`);
   return out;
 }
 
@@ -119,7 +129,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier): string {
   out += v.kind === 'ctor' ? chamfer(v.x, v.y, v.w, v.h, 10, fill, stroke) : box(v.x, v.y, v.w, v.h, fill, stroke, v.unused ? ' opacity=".6"' : '');
   const ink = v.kind === 'sort' ? P.tag[1] : P.text;
   if (v.kind === 'build') out += rect(v.x + 2, v.y + 2, v.w - 4, G.HH - 4, P.build, ' pointer-events="none"');
-  out += fitText(v.title, v.x + 14, v.y + G.HH / 2, v.w - 56, { size: 19, scale: o.scale, fill: v.kind === 'build' ? '#fff' : ink, bold: true, extra: ' pointer-events="none"' });
+  out += fitText(v.title, v.x + 14, v.y + G.HH / 2, v.w - (v.deck > 0 ? 56 : 24), { size: 19, scale: o.scale, fill: v.kind === 'build' ? '#fff' : ink, bold: true, extra: ' pointer-events="none"' });
   if (v.deck > 0) out += fitText(`${v.deck}`, v.x + v.w - 34, v.y + G.HH / 2, 20, { size: 14, scale: o.scale, anchor: 'end', fill: ink, extra: ' pointer-events="none"' });
   if (v.error) out += `<title>${v.error.replace(/[<&]/g, '')}</title>`;
   out += '</g>';
