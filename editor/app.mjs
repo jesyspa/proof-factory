@@ -651,8 +651,10 @@ function renderChrome() {
   // Don't show only the hidden earlier floors when the current level has no export.
   $('lean').firstChild.innerHTML = leanHTML(level && f && !f.lean
     ? analysis.rejectedLean ?? (f.status === 'unfinished' ? '-- Machine unfinished' : '-- Machine does not check')
-    : analysis?.lean || '');
+    : ($('lean-mode').value === 'tactic' ? analysis?.leanTactic : analysis?.lean) || '');
 }
+
+$('lean-mode').addEventListener('change', renderChrome);
 
 // ---------- interaction ----------
 

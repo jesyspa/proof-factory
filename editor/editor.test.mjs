@@ -39,6 +39,9 @@ theorem addZero (n : Nat) : add Nat.zero n = n :=
 end Floors
 `);
   leanAccepts(result.lean);
+  assert.ok(result.leanTactic.includes(result.floors[0].lean));
+  assert.match(result.leanTactic, /induction n with\n  \| zero =>\n    rfl\n  \| succ k ih =>\n    exact congrArg .* ih\n/);
+  leanAccepts(result.leanTactic);
 });
 
 test('floors named like Lean library constants export Lean that Lean accepts', () => {

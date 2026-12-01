@@ -131,6 +131,14 @@ if ((await floor()).wires.filter((w) => w.locked).length !== (await floor()).wir
 
 // Staying on a solved floor still leaves campaign navigation in the toolbar.
 await page.click('#dialog-buttons button:has-text("Stay here")');
+const proofStyle = page.getByLabel('Lean proof style');
+assert.equal(await proofStyle.inputValue(), 'term');
+const termLean = await page.textContent('#lean');
+assert.match(termLean, /:=\n  hp\n/);
+await proofStyle.selectOption('tactic');
+assert.match(await page.textContent('#lean'), /:= by\n  exact hp\n/);
+await proofStyle.selectOption('term');
+assert.equal(await page.textContent('#lean'), termLean);
 await page.click('#level-list');
 await page.locator('#menu').waitFor({ state: 'visible' });
 await page.click('#menu-close');

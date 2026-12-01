@@ -148,3 +148,4 @@ svg .stagelink:focus-visible .stagehit { stroke:currentColor; stroke-width:2; st
 .refined-type.pipe rect { stroke:var(--pipe) }
 .refined-type.type rect { stroke:var(--type); stroke-dasharray:4 2 }
 .refined-type text { fill:var(--text); font-size:11px; font-family:ui-monospace, monospace }
+.lean-mode { font-size:.75rem; margin-left:6px }
