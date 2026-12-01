@@ -1,13 +1,14 @@
 // Authored campaign data. Canvas placement belongs to the source file, not to
 // the proof or to the next editor's machine graph.
+import { CONTAINER_KINDS } from '../campaign/container-implementations.mjs';
+import type { ContainerKind, ZoneConfigurations } from '../campaign/container-implementations.mjs';
+
 export interface StarterPlacement { x: number; y: number; level?: number }
 export type Starter =
   | { kind: 'const'; name: string }
   | { kind: 'built' | 'match' | 'self' | 'lambda' | ContainerKind; name?: never };
 export type StartingBlock = Starter & StarterPlacement;
 
-export const CONTAINER_KINDS = ['map', 'bind'] as const;
-export type ContainerKind = (typeof CONTAINER_KINDS)[number];
 const features = ['match', 'self', 'build', 'lambda', 'pi', 'blueprint', 'numerals', ...CONTAINER_KINDS] as const;
 export type Allows = { constants: string[] } & Partial<Record<(typeof features)[number], boolean>>;
 export type DeclaredType = { name: string; signature: string } & (
@@ -22,7 +23,7 @@ export interface Level {
 }
 export interface Chapter {
   id: string; title: string; intro: string; levels: Level[]; types?: DeclaredType[];
-  zones?: Partial<Record<ContainerKind, Record<string, string>>>;
+  zones?: ZoneConfigurations;
 }
 export interface CampaignManifest {
   title: string; intro: string; chapters: string[]; stars?: boolean; hint?: boolean;

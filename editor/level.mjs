@@ -2,12 +2,11 @@
 // docks, their types and the result type are locked. Earlier levels the
 // floor may use come first, built from their reference solutions and hidden.
 import { behaviorVerdict } from '../campaign/behavior.mjs';
+import { resolveContainerImplementations } from '../campaign/container-implementations.mjs';
 import { elaborateChapter } from '../campaign/elaborate.mjs';
 import { prerequisites } from '../campaign/prerequisites.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { pi } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
-import { CONTAINER_ZONES, containerFirst } from './container-zones.mjs';
 import { importFloor } from './import.mjs';
 import { blockBlueprintReference } from './job-hint.mjs';
 import { VERSION, placePaletteNode, repair, rootOf } from './model.mjs';
@@ -24,22 +23,7 @@ export class Chapter {
     this.core = leanCore();
     this.defs = elaborateChapter(chapter, this.core);
     this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
-    this.zones = chapter.levels.map(({ allows, id }, i) => Object.fromEntries(
-      Object.keys(CONTAINER_ZONES).filter((kind) => allows[kind]).flatMap((kind) => {
-        const implementations = Object.entries(chapter.zones?.[kind] ?? {}).flatMap(([family, name]) => {
-          const j = this.index.get(name);
-          if (j !== undefined && j >= i) return [];
-          const def = this.defs[j];
-          const type = def ? def.docks.reduceRight((body, d) => pi(d.v, d.type, body), def.resultType)
-            : this.core.declaration(name).type;
-          const first = containerFirst(kind, family, type);
-          if (first === undefined || this.arity(name) !== 4) {
-            throw new Error(`${id}: ${name} has the wrong signature for a ${family} ${kind} zone`);
-          }
-          return [{ family, name, first }];
-        });
-        return implementations.length ? [[kind, implementations]] : [];
-      })));
+    this.zones = resolveContainerImplementations(chapter, this.core, this.defs, this.index);
   }
 
   arity = (name) => {

@@ -20,14 +20,30 @@ const { Implication: implication, Propositional: propositional, Predicate: predi
 
 const containerZones = new Chapter(load('fixtures/zones.json'));
 
-test('both editors agree on prerequisite order for every authored job', () => {
-  for (const data of [...readChapters(), ...readChapters('cub-fp-2026/')]) {
+test('both editors agree on prerequisites and container implementations for every job', () => {
+  for (const data of [...readChapters(), ...readChapters('cub-fp-2026/'), containerZones.chapter]) {
     const legacy = new Chapter(data);
     const next = new Shift(data);
     for (const [i, level] of data.levels.entries()) {
-      assert.deepEqual(next.dependencies(i), legacy.dependencies(i), `${data.id}/${level.id}`);
+      const at = `${data.id}/${level.id}`;
+      assert.deepEqual(next.dependencies(i), legacy.dependencies(i), at);
+      assert.deepEqual(next.zones[i], legacy.zones[i], at);
     }
   }
+});
+
+test('container discovery preserves argument order and requires four explicit inputs', () => {
+  const data = load('fixtures/zones.json');
+  const i = data.levels.findIndex(({ id }) => id === 'map_crate');
+  assert.deepEqual(new Chapter(data).zones[i].map, [
+    { family: 'Crate', name: 'crate_map', first: false },
+    { family: 'Option', name: 'option_map', first: true },
+    { family: 'List', name: 'list_map', first: false },
+  ]);
+  const crateMap = data.levels.find(({ id }) => id === 'crate_map');
+  crateMap.statement = '(α β : Type) (f : α → β) : Crate α → Crate β';
+  crateMap.solution = 'fun box => Crate.mk (f (Crate.item box))';
+  assert.throws(() => new Chapter(data), /ContainerZones\/map_crate.*crate_map must have four explicit inputs/);
 });
 
 test('a permitted container implementation brings its own reference dependencies', () => {

@@ -6,7 +6,7 @@ import type { Term } from '../core/terms.mjs';
 import type { Elaboration } from './elaborate.ts';
 import { endKey, isZone, parentZone, portKey, rootOf, samePort } from './graph.ts';
 import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire, Zone, ZonePort } from './graph.ts';
-import type { Implementation } from './level.ts';
+import type { Implementation } from '../campaign/container-implementations.mjs';
 
 export type Template =
   | { kind: 'const'; name: string }
