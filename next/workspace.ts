@@ -1,6 +1,7 @@
 // Elaborates a workspace's machines in order, each a constant to the ones
 // after it, and prints the checked ones as a Lean program.
 import { declareTypes } from '../campaign/elaborate.mjs';
+import type { NoInferRule } from '../campaign/no-infer.mjs';
 import { resultGraph } from '../campaign/result-graph.mjs';
 import type { Core, Definition, InductiveEntry } from '../core/checker.mjs';
 import { printCandidate, printDefinition, printInductive } from '../core/lean.mjs';
@@ -65,10 +66,10 @@ function mention(core: Core, names: Set<string>, ...terms: Term[]) {
   });
 }
 
-function append({ core, mentioned, machines }: Compilation, machine: Machine, resultOnly: boolean) {
-  const board = elaborateMachine(core, machine);
+function append({ core, mentioned, machines }: Compilation, machine: Machine, resultOnly: boolean, noInfer: readonly NoInferRule[] = []) {
+  const board = elaborateMachine(core, machine, noInfer);
   const graph = resultOnly ? resultGraph(machine, rootOf(machine)) : machine;
-  const checked = graph === machine ? board : elaborateMachine(core, graph);
+  const checked = graph === machine ? board : elaborateMachine(core, graph, noInfer);
   const { definition: boardDefinition, candidate: _boardCandidate, ...analysis } = board;
   const { definition, candidate, errors } = checked;
   const verdict: ProofVerdict = { definition, candidate, errors: [...errors] };
@@ -122,16 +123,18 @@ function finish({ core, typeNames, machines, mentioned }: Compilation, last?: Ma
 export function elaborateWorkspace(workspace: Workspace, { resultOnly = false } = {}): WorkspaceResult {
   const state = start(workspace.types);
   for (const [i, machine] of workspace.machines.entries()) {
-    append(state, machine, resultOnly && i === workspace.machines.length - 1);
+    append(state, machine, resultOnly && i === workspace.machines.length - 1, workspace.noInfer?.[machine.name]);
   }
   return finish(state, workspace.machines.at(-1));
 }
 
 // Compile the fixed prefix once. No part of the stored checker or reports is
 // exposed to callers, and only the player machine uses result-only checking.
+// The player machine takes its rules from `prerequisites.noInfer` by name.
 export function prepareWorkspace(prerequisites: Workspace): (own: Machine) => WorkspaceResult {
   const prefix = start(prerequisites.types);
-  for (const machine of prerequisites.machines) append(prefix, machine, false);
+  const rules = (m: Machine) => prerequisites.noInfer?.[m.name];
+  for (const machine of prerequisites.machines) append(prefix, machine, false, rules(machine));
   return (own) => {
     const core = prefix.core.fork();
     const machines = prefix.machines.map(({ analysis: { metas, ...analysis }, ...report }) => {
@@ -139,7 +142,7 @@ export function prepareWorkspace(prerequisites: Workspace): (own: Machine) => Wo
       return { ...copy, analysis: { ...copy.analysis, metas: store } };
     });
     const state = { ...prefix, core, machines, mentioned: new Set(prefix.mentioned) };
-    append(state, own, true);
+    append(state, own, true, rules(own));
     return finish(state, own);
   };
 }

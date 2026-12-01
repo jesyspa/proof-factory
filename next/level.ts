@@ -5,7 +5,7 @@ import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
 import type { Level } from './campaign-data.ts';
 import type { Definition } from '../core/checker.mjs';
-import { importMachine, parseNoInfer } from './import.ts';
+import { importMachine } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
 import { prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
@@ -17,19 +17,20 @@ export class Shift extends ChapterJobs {
   get length() { return this.chapter.levels.length; }
   level(i: number): Level { return this.chapter.levels[i]; }
 
-  noInfer(i: number) { return parseNoInfer(this.level(i).noInfer); }
-
   // Job i as a machine. The statement is locked; the body is empty, or the
   // reference solution with `solution`.
   machine(i: number, { solution = false, locked = !solution }: { solution?: boolean; locked?: boolean } = {}): Machine {
     const d = this.defs[i];
     const def: LevelTerms = solution ? d : { ...d, body: { tag: 'hole' } };
-    return importMachine(def, { arity: this.arity, locked, noInfer: this.noInfer(i) });
+    return importMachine(def, { arity: this.arity, locked });
   }
 
+  // The earlier machines job i may use, with the rules of those jobs and of job i.
   private prerequisites(i: number): Workspace {
-    const machines = this.dependencies(i).map((j) => this.machine(j, { solution: true }));
-    return { ...(this.chapter.types ? { types: this.chapter.types } : {}), machines };
+    const jobs = this.dependencies(i);
+    const machines = jobs.map((j) => this.machine(j, { solution: true }));
+    const noInfer = Object.fromEntries([...jobs, i].map((j) => [this.defs[j].name, this.noInferRules[j]]));
+    return { ...(this.chapter.types ? { types: this.chapter.types } : {}), machines, noInfer };
   }
 
   // The earlier machines job i may use, then the player's machine.

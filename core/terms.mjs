@@ -32,7 +32,8 @@ export const variable = (hint = 'x') => {
   births.set(v, ++clock);
   return v;
 };
-export const bornBefore = (a, b) => births.get(a) < births.get(b);
+/** @param {Var} a @param {Var} b */
+export const bornBefore = (a, b) => /** @type {number} */ (births.get(a)) < /** @type {number} */ (births.get(b));
 /** @param {string} name @returns {Const} */
 export const constant = (name) => ({ tag: 'const', name });
 /** @param {Var} v @param {Term} domain @param {Term} body @returns {Pi} */

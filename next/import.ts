@@ -1,11 +1,12 @@
 // Turns core terms into a machine graph, without layout. Holes in a term,
 // `{ tag: 'hole' }`, stay unwired for the elaborator to fill in.
 import type { LevelTerms } from '../campaign/elaborate.mjs';
+import { parseNoInfer } from '../campaign/no-infer.mjs';
 import type { Chapter } from './campaign-data.ts';
 import type { Core } from '../core/checker.mjs';
 import { occurs, spine } from '../core/terms.mjs';
 import type { Lam, Pi, Term, Var } from '../core/terms.mjs';
-import type { Blueprint, ZonePort, LambdaZone, Machine, Node, NodeId, NoInfer, Outlet, Socket, Wire, Workspace, Zone } from './graph.ts';
+import type { Blueprint, ZonePort, LambdaZone, Machine, Node, NodeId, Outlet, Socket, Wire, Workspace, Zone } from './graph.ts';
 
 type Source = { node: NodeId; port: Outlet } | null;
 
@@ -13,8 +14,8 @@ const portName = (hint: string) => (!hint || hint === '_' || hint === 'unused' ?
 
 // arity(name) is a constant's number of Π binders, or undefined if unknown.
 // With `locked`, the statement's nodes and wires are locked, as a job's are.
-export function importMachine(def: LevelTerms, { arity, locked = false, noInfer }:
-  { arity: (name: string) => number | undefined; locked?: boolean; noInfer?: NoInfer[] }): Machine {
+export function importMachine(def: LevelTerms, { arity, locked = false }:
+  { arity: (name: string) => number | undefined; locked?: boolean }): Machine {
   const nodes: Node[] = [];
   const wires: Wire[] = [];
   let next = 1;
@@ -151,15 +152,8 @@ export function importMachine(def: LevelTerms, { arity, locked = false, noInfer 
   wire(emit(def.resultType, root.id), root.id, { kind: 'resultType' });
   lock = false;
   wire(emit(def.body, root.id), root.id, { kind: 'result' });
-  return { name: def.name, nodes, wires, ...(noInfer?.length ? { noInfer } : {}) };
+  return { name: def.name, nodes, wires };
 }
-
-// `"congrArg 4"` is argument 4 of congrArg.
-export const parseNoInfer = (entries: readonly string[] = []): NoInfer[] =>
-  entries.map((e) => {
-    const [block, index] = e.split(' ');
-    return { block, index: Number(index) };
-  });
 
 const piArity = (t: Term) => {
   let n = 0;
@@ -177,6 +171,7 @@ export function importChapter(chapter: Chapter, core: Core, terms: LevelTerms[])
   };
   return {
     ...(chapter.types ? { types: chapter.types } : {}),
-    machines: terms.map((t, i) => importMachine(t, { arity, locked: true, noInfer: parseNoInfer(chapter.levels[i].noInfer) })),
+    machines: terms.map((t) => importMachine(t, { arity, locked: true })),
+    noInfer: Object.fromEntries(terms.map((t, i) => [t.name, parseNoInfer(chapter.levels[i].noInfer)])),
   };
 }

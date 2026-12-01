@@ -6,6 +6,7 @@ import { leanCore } from '../core/prelude.mjs';
 import { behaviorVerdict } from './behavior.mjs';
 import { resolveContainerImplementations } from './container-implementations.mjs';
 import { elaborateChapter } from './elaborate.mjs';
+import { parseNoInfer, showNoInferRule } from './no-infer.mjs';
 import { prerequisites } from './prerequisites.mjs';
 
 /** @typedef {import('../next/campaign-data.ts').Chapter} Chapter */
@@ -14,6 +15,7 @@ import { prerequisites } from './prerequisites.mjs';
 /** @typedef {import('../core/terms.mjs').Term} Term */
 /** @typedef {import('./elaborate.mjs').LevelTerms} LevelTerms */
 /** @typedef {import('./container-implementations.mjs').ContainerImplementations} ContainerImplementations */
+/** @typedef {import('./no-infer.mjs').NoInferRule} NoInferRule */
 
 /** @param {Term} t */
 const piArity = (t) => {
@@ -35,6 +37,20 @@ export class ChapterJobs {
     this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
     /** @type {ContainerImplementations[]} Per job. */
     this.zones = resolveContainerImplementations(chapter, this.core, this.defs, this.index);
+    /** @type {NoInferRule[][]} Per job: the inputs the checker leaves for the player to wire. */
+    this.noInferRules = chapter.levels.map(({ id, noInfer }, i) => {
+      const at = `${chapter.id}/${id}`;
+      const rules = parseNoInfer(noInfer);
+      for (const rule of rules) {
+        const { block, index } = rule;
+        const entry = `${at}: noInfer "${showNoInferRule(rule)}"`;
+        // Build applies a function of any arity, so only its index's form is checked.
+        const arity = block === 'build' ? Infinity : block === 'self' ? this.defs[i].docks.length : this.arity(block.const);
+        if (arity === undefined) throw new Error(`${entry} names an unknown constant`);
+        if (index >= arity) throw new Error(`${entry} is past the block's ${arity} inputs`);
+      }
+      return rules;
+    });
     chapter.levels.forEach(({ id, startingBlocks }, i) => {
       const at = `${chapter.id}/${id}`;
       for (const [n, starter] of (startingBlocks ?? []).entries()) {
