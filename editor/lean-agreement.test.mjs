@@ -213,3 +213,25 @@ test('motive inference abstracts discriminants inside a nested match', () => {
     '(P : Nat → Type) (b : Bool) (x : P 0) (y : P 1) : P (match b with | Bool.false => 0 | Bool.true => 1)',
     'match b with | Bool.false => x | Bool.true => y')]));
 });
+
+const flag = { name: 'Flag', signature: ': Nat → Type', constructors: { low: ': Flag Nat.zero', high: ': Flag (Nat.succ Nat.zero)' } };
+
+test('a constructor whose indices cannot match is left out, as in Lean, including every arm', () => {
+  exportsToLean(machines([level('impossibleEq', '(h : 0 = 1) : Nat', 'nomatch h')]));
+  exportsToLean(machines([level('impossibleSucc', '(n : Nat) (h : Nat.succ n = 0) : Nat', 'nomatch h')]));
+  exportsToLean(machines([level('impossibleCycle', '(n : Nat) (h : Nat.succ n = n) : Nat', 'nomatch h')]));
+  exportsToLean(machines([level('flagOnly', '(v : Flag 0) : Nat', 'match v with | Flag.low => 0')], { types: [flag] }));
+  exportsToLean(machines([level('flagHigh', '(v : Flag 1) : Nat', 'match v with | Flag.high => 1')], { types: [flag] }));
+});
+
+test('a constructor that can match its indices still needs an arm', () => {
+  for (const [statement, solution, types] of [
+    ['(a b : Nat) (h : a = b) : Nat', 'nomatch h'],
+    ['(n : Nat) (v : Flag n) : Nat', 'match v with | Flag.low => 0', [flag]],
+    ['(n : Nat) (h : Nat.succ n = Nat.succ 0) : Nat', 'nomatch h'],
+  ]) {
+    const f = machines([level('open', statement, solution)], { types }).floors[0];
+    assert.equal(f.status, 'error');
+    assert.match([...f.errors, ...Object.values(f.nodeErrors)].join('\n'), /Missing arm/);
+  }
+});

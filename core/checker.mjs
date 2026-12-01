@@ -383,6 +383,42 @@ export class Core {
     return n;
   }
 
+  // Whether no value of the family has these indices, which Lean decides by
+  // solving the constructor's indices against the actual ones: variables are
+  // free to take any value and are solved one at a time, and two different
+  // constructors, or a variable under a constructor of itself, cannot be equal.
+  // Anything else that cannot be solved counts as possible.
+  unreachable(actual, ctorIndices) {
+    const solved = new Map();
+    const resolve = (t) => {
+      t = this.whnf(t);
+      while (t.tag === 'var' && solved.has(t)) t = this.whnf(solved.get(t));
+      return t;
+    };
+    const inside = (v, t) => {
+      t = resolve(t);
+      const c = this.#asConstructor(t);
+      return c ? c.args.some((a) => resolve(a) === v || inside(v, a)) : false;
+    };
+    const queue = actual.map((a, i) => [a, ctorIndices[i]]);
+    while (queue.length) {
+      const [a, b] = queue.pop();
+      const [x, y] = [resolve(a), resolve(b)];
+      if (x === y) continue;
+      if (x.tag === 'var' || y.tag === 'var') {
+        const [v, t] = x.tag === 'var' ? [x, y] : [y, x];
+        if (!inside(v, t)) solved.set(v, t);
+        else return true;
+        continue;
+      }
+      const [cx, cy] = [this.#asConstructor(x), this.#asConstructor(y)];
+      if (!cx || !cy) continue;
+      if (cx.entry !== cy.entry) return true;
+      queue.push(...cx.args.map((arg, i) => [arg, cy.args[i]]));
+    }
+    return false;
+  }
+
   #asConstructor(term) {
     const [head, args] = spine(term);
     const entry = head.tag === 'const' && this.declaration(head.name);
@@ -494,7 +530,6 @@ export class Core {
     const level = this.#sort(major.body);
     requireTerm(family.elimination === 'any' || level === 0, `${family.name} can only eliminate into Prop`);
 
-    requireTerm(arms.length === family.constructors.size, `Match needs one arm per constructor of ${family.name}`);
     const seen = new Set();
     // Lean replaces a variable discriminant by the arm's pattern, so a later
     // match on that variable splits a constructor term, whose fields Lean's
@@ -539,6 +574,17 @@ export class Core {
         expected = substitute(expected, values);
       }
       this.#expect(this.#infer(armBody, branchScope, recursion, branchSmaller), expected, `Arm ${ctor}`, branchScope);
+    }
+    // Lean leaves out the arms of constructors that cannot have these indices.
+    for (const [ctor, entry] of family.constructors) {
+      if (seen.has(ctor)) continue;
+      let type = params.reduce((t, p) => this.#apply(t, p, 'Constructor parameter'), entry.type);
+      for (let i = 0; i < entry.fields; i++) {
+        const binder = this.whnf(type);
+        type = instantiate(binder, variable('field'));
+      }
+      const ctorIndices = spine(this.whnf(type))[1].slice(family.parameters);
+      requireTerm(this.unreachable(actualIndices, ctorIndices), `Missing arm for ${ctor}`);
     }
     return app(motive, ...indices, scrutinee);
   }
