@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { leanAccepts } from '../core/run-lean.mjs';
+import { app, constant, lam, variable } from '../core/terms.mjs';
+import { analyzeWorkspace } from './analyze.mjs';
+import { Chapter } from './level.mjs';
+import { addWire, emptyWorkspace, placeNode, renameFloor, rootOf } from './model.mjs';
+
+const level = (id, statement, solution) => ({ id, statement, solution, allows: { constants: [] } });
+function machines(levels, { types, edit, prepare } = {}) {
+  const chapter = new Chapter({ levels, types });
+  prepare?.(chapter);
+  const ws = { ...emptyWorkspace(), types, floors: levels.map((_, i) => chapter.floor(i, { solution: true })) };
+  edit?.(ws);
+  return analyzeWorkspace(ws);
+}
+function exportsToLean(a) {
+  for (const f of a.floors) assert.equal(f.status, 'complete', JSON.stringify([f.errors, f.wireErrors, f.nodeErrors]));
+  leanAccepts(a.lean, { warnings: true });
+}
+
+const underTrue = (t) => `And.left (And.intro True.intro (Eq.refl (${t})))`;
+
+test('export preserves a constructor parameter erased from its field type', () => {
+  const types = [{ name: 'Tag', signature: '(n : Nat) : Type',
+    constructors: { mk: '(x : (fun (_ : Nat) => Nat) n) : Tag n' } }];
+  exportsToLean(machines([level('phantom', ': True', underTrue('Tag.mk (n := Nat.zero) Nat.zero'))], { types }));
+});
+
+test('export quotes keyword constructor arguments', () => {
+  const types = [{ name: 'Tag', signature: '(theorem : Type) : Type', constructors: { mk: ': Tag theorem' } }];
+  exportsToLean(machines([level('kw', ': True', underTrue('Tag.mk (theorem := Nat)'))], { types }));
+});
+
+test('export preserves a List.nil carrier learned outside the exported expression', () => {
+  exportsToLean(machines([level('lostCarrier', '(h : List Nat) : True', underTrue('List.nil'))], {
+    edit(ws) {
+      const f = ws.floors[0], root = rootOf(f);
+      const eq = placeNode(f, { kind: 'const', name: 'Eq' }, 0, 0, 0, root.id);
+      const nil = f.nodes.find(n => n.name === 'List.nil');
+      addWire(f, { node: root.id, port: `dock:${root.docks[0].id}` }, { node: eq.id, port: 'arg:1' });
+      addWire(f, { node: nil.id, port: 'out' }, { node: eq.id, port: 'arg:2' });
+    },
+  }));
+});
+
+test('a partly ambiguous product can be used as an equality operand', () => {
+  const pair = 'Prod.mk List.nil 0';
+  exportsToLean(machines([level('pairEq', `: ${pair} = ${pair}`, `Eq.refl (${pair})`)], {
+    edit(ws) {
+      const f = ws.floors[0], root = rootOf(f);
+      const nat = placeNode(f, { kind: 'const', name: 'Nat' }, 0, 0, 0, root.id);
+      for (const n of f.nodes.filter(n => n.name === 'List.nil')) {
+        addWire(f, { node: nat.id, port: 'out' }, { node: n.id, port: 'arg:0' });
+      }
+    },
+  }));
+});
+
+test('the reserved root qualifier is not a declaration name', () => {
+  const a = machines([level('machine', ': Nat', '0')], { edit: (ws) => renameFloor(ws, 0, '_root_') });
+  assert.equal(a.floors[0].status, 'error');
+  assert.match(a.floors[0].errors.join('\n'), /not a valid name/);
+  assert.equal(a.rejectedLean, undefined);
+});
+
+test('an earlier floor cannot shadow the generated match helper', () => {
+  exportsToLean(machines([level('id', ': Nat', '0'), level('capture', '(w : Nat) (m : Nat) : m = m', `match m with
+    | Nat.zero => Eq.refl m
+    | Nat.succ k => match w with
+      | Nat.zero => Eq.refl m
+      | Nat.succ y => capture y m`)], {
+    prepare(chapter) {
+      const d = chapter.defs[1], m = d.docks[1].v, nat = constant('Nat');
+      d.body.motive = lam(variable('i'), nat, app(constant('Eq'), nat, m, m));
+    },
+  }));
+});
+
+const leDocks = '(n : Nat) (m : Nat) (h : n ≤ m)';
+const leMatch = (z, s) => `match h with | Nat.le.refl => ${z} | Nat.le.step k h2 => ${s}`;
+
+test('Nat.le Match prints its implicit predecessor field as a pattern', () => {
+  exportsToLean(machines([level('leProp', `${leDocks} : True`, leMatch('True.intro', 'True.intro'))]));
+});
+
+test('Nat.le Match cannot eliminate into data, even in a draft', () => {
+  for (const zero of ['0', '_']) {
+    const a = machines([level('leData', `${leDocks} : Nat`, leMatch(zero, '1'))]);
+    const f = a.floors[0];
+    assert.equal(f.status, 'error');
+    assert.match([...f.errors, ...Object.values(f.nodeErrors), ...Object.values(f.wireErrors)].join('\n'), /only eliminate into Prop/);
+    assert.equal(f.lean, undefined);
+  }
+});
+
+test('a declared constructor cannot take the generated recursor name', () => {
+  const types = [{ name: 'R', signature: ': Type', constructors: { rec: ': R' } }];
+  assert.throws(() => machines([level('makeR', ': R', 'R.rec')], { types }), /generated recursor/);
+});
+
+const alias = level('Alias', ': Type', 'Nat');
+test('fixed Nat addition elaborates with an alias operand, even in a draft', () => {
+  const levels = [alias, level('plusAlias', '(x : Alias) (y : Nat) : Nat', 'x + y')];
+  exportsToLean(machines(levels));
+  const draft = machines(levels, { edit(ws) {
+    const f = ws.floors[1], n = f.nodes.find(n => n.name === 'Nat.add');
+    f.wires = f.wires.filter(w => w.to.node !== n.id || w.to.port !== 'arg:1');
+  } });
+  assert.equal(draft.floors[1].status, 'unfinished');
+  assert.match(draft.lean, /sorry/);
+  leanAccepts(draft.lean, { warnings: true });
+});
+
+test('a numeral retains its Nat type when returned at an alias type', () => {
+  exportsToLean(machines([alias, level('oneAlias', ': Alias', '1')]));
+});
+
+for (const [id, solution] of [['arrowSort', 'Type → Nat'], ['piSort', '∀ (A : Type), A']]) {
+  test(`${id} includes the domain universe`, () => {
+    exportsToLean(machines([level(id, ': Type', solution)], { edit(ws) {
+      const f = ws.floors[0], root = rootOf(f);
+      const w = f.wires.find(w => w.to.node === root.id && w.to.port === 'resultType');
+      f.nodes.find(n => n.id === w.from.node).sort = 2;
+    } }));
+  });
+}
+
+test('an applied lambda uses its wired binder annotation', () => {
+  const bad = machines([level('bad', ': Nat', '(fun (b : Bool) => 0) Nat.zero')]);
+  assert.equal(bad.floors[0].status, 'error');
+  exportsToLean(machines([level('nilArg', ': Nat', '(fun (xs : List Nat) => 0) List.nil')]));
+});
+
+test('dependent pattern inference renames the synthesized binder domains', () => {
+  exportsToLean(machines([
+    level('use', '(F : ∀ (A : Type), A → Type) (A : Type) (a : A) (x : F A a) : Nat', '0'),
+    level('patternDep', '(G : ∀ (A : Type), A → Type) (A : Type) (a : A) (x : G A a) : Nat', 'use _ A a x'),
+  ]));
+});
+
+for (const [id, arg] of [['natBeta', '((fun (x : Nat) => x) k)'], ['natAddZero', '(Nat.add k 0)']]) {
+  test(`structural recursion recognizes ${arg} as the smaller field`, () => {
+    exportsToLean(machines([level(id, '(n : Nat) : Nat', `match n with
+      | Nat.zero => 0 | Nat.succ k => ${id} ${arg}`)]));
+  });
+}
+
+test('motive inference abstracts discriminants inside a nested match', () => {
+  exportsToLean(machines([level('nestedMotive',
+    '(P : Nat → Type) (b : Bool) (x : P 0) (y : P 1) : P (match b with | Bool.false => 0 | Bool.true => 1)',
+    'match b with | Bool.false => x | Bool.true => y')]));
+});

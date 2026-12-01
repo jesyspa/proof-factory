@@ -34,6 +34,8 @@ function abstractOver(t, targets) {
     case 'pi': case 'lam': return { ...t, domain: go(t.domain), body: go(t.body) };
     case 'app': return app(go(t.fn), ...t.args.map(go));
     case 'self': return { ...t, args: t.args.map(go) };
+    case 'match': return { ...t, scrutinee: go(t.scrutinee), indices: t.indices.map(go), motive: go(t.motive),
+      arms: t.arms.map((arm) => ({ ...arm, body: go(arm.body) })) };
     default: return t;
   }
 }
@@ -230,8 +232,9 @@ export class Unifier {
     const types = args.map((a) => a.tag === 'var' && !this.holes.has(a) ? this.typeOf(a) : undefined);
     if (types.every(Boolean) && new Set(args).size === args.length) {
       const fresh = args.map((a) => variable(a.hint));
-      const body = substitute(t, new Map(args.map((a, i) => [a, fresh[i]])));
-      return this.#assign(head, fresh.reduceRight((b, v, i) => lam(v, types[i], b), body));
+      const rename = new Map(args.map((a, i) => [a, fresh[i]]));
+      const body = substitute(t, rename);
+      return this.#assign(head, fresh.reduceRight((b, v, i) => lam(v, substitute(this.zonk(types[i]), rename), b), body));
     }
     return STUCK;
   }

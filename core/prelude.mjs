@@ -80,7 +80,7 @@ export function leanCore() {
   inductive('Nat.le', arrow(Nat, arrow(Nat, Prop)), 1, {
     'Nat.le.refl': all('n', Nat, (n) => le(n, n)),
     'Nat.le.step': all('n', Nat, (n) => all('m', Nat, (m) => arrow(le(n, m), le(n, succ(m))))),
-  });
+  }, 'prop');
   def('Nat.lt', arrow(Nat, arrow(Nat, Prop)), fun('n', Nat, (n) => fun('m', Nat, (m) => le(succ(n), m))));
 
   def('Not', arrow(Prop, Prop), fun('a', Prop, (a) => arrow(a, constant('False'))));
