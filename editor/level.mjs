@@ -3,8 +3,9 @@
 // floor may use come first, built from their reference solutions and hidden.
 import { behaviorVerdict } from '../campaign/behavior.mjs';
 import { elaborateChapter } from '../campaign/elaborate.mjs';
+import { prerequisites } from '../campaign/prerequisites.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { anyTerm, pi } from '../core/terms.mjs';
+import { pi } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { CONTAINER_ZONES, containerFirst } from './container-zones.mjs';
 import { importFloor } from './import.mjs';
@@ -16,12 +17,6 @@ const piArity = (type) => {
   for (; type.tag === 'pi'; type = type.body) n++;
   return n;
 };
-
-// The constants a term mentions.
-function constants(term, into = new Set()) {
-  if (term) anyTerm(term, (t) => { if (t.tag === 'const') into.add(t.name); return false; });
-  return into;
-}
 
 export class Chapter {
   constructor(chapter) {
@@ -53,29 +48,8 @@ export class Chapter {
     try { return piArity(this.core.declaration(name).type); } catch { return undefined; }
   };
 
-  // Earlier levels that level i reaches through its statement, palette or
-  // solution, and through theirs, in chapter order.
   dependencies(i) {
-    const needed = new Set();
-    const visit = (j, roots) => {
-      for (const name of roots) {
-        const k = this.index.get(name);
-        if (k === undefined || k >= j || needed.has(k)) continue;
-        needed.add(k);
-        visit(k, this.mentions(k));
-      }
-    };
-    const implementations = Object.values(this.zones[i]).flat().map(({ name }) => name);
-    visit(i, [...this.mentions(i), ...this.chapter.levels[i].allows.constants, ...implementations]);
-    return [...needed].sort((a, b) => a - b);
-  }
-
-  mentions(i) {
-    const d = this.defs[i];
-    const set = constants(d.body);
-    constants(d.resultType, set);
-    for (const dock of d.docks) constants(dock.type, set);
-    return set;
+    return prerequisites(i, this.index, this.defs, this.chapter.levels[i].allows.constants, this.zones[i]);
   }
 
   floor(i, { solution = false, locked = !solution } = {}) {
