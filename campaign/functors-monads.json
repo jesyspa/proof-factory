@@ -62,7 +62,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "map": true, "bind": true },
       "startingBlocks": [{ "kind": "map", "x": 230, "y": 145 }, { "kind": "bind", "x": 230, "y": 425 }],
       "solution": "option_bind _ _ (option_map _ _ box (fun x => change x)) (fun y => step y)",
-      "outro": "Both calls in Lean produce an `Option`, but `change x` is a `β` and `step y` is an `Option γ`.\n\n```lean\noption_bind _ _ (option_map _ _ box (fun x => change x)) (fun y => step y)\n```"
+      "outro": "Both calls in Lean produce an `Option`, but `change x` is a `β` and `step y` is an `Option γ`.\n\n```lean\noption_bind _ _ (option_map _ _ box (fun x => change x)) (fun y => step y)\n```\n\nOne Bind with `fun x => step (change x)` does the same work in a single step."
     },
     {
       "id": "append",
