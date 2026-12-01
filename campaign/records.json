@@ -39,13 +39,13 @@
         "numerals": true
       },
       "solution": "Point.mk 0 0",
-      "outro": "In Lean the shift declares `structure Point where`, then one line per field: `x : Nat` and `y : Nat`. `Point.mk` is a constructor like `Prod.mk`, except that its inputs have names. Next, read the fields back."
+      "outro": "In Lean the shift declares `structure Point where`, then one line per field: `x : Nat` and `y : Nat`. Like `Prod.mk`, `Point.mk` takes one value for each field. Next, read the fields back."
     },
     {
       "id": "swap",
       "title": "Swap the coordinates",
       "kind": "def",
-      "intro": "Each field comes with a block that reads it: `Point.x` takes a point and gives its `x`, and `Point.y` gives its `y`. Make the point `p` reflected across the diagonal, with its two coordinates swapped.",
+      "intro": "Each field comes with a projection, a Lean function that reads that field: `Point.x` takes a point and gives its `x`, and `Point.y` gives its `y`. Make the point `p` reflected across the diagonal, with its two coordinates swapped.",
       "statement": "(p : Point) : Point",
       "allows": {
         "constants": [
@@ -60,7 +60,7 @@
         "lambda": false
       },
       "solution": "Point.mk (Point.y p) (Point.x p)",
-      "outro": "Blocks like `Point.x` are called projections. Lean writes `Point.x p` as `p.x`, the field's name after a dot, and so do the types the block shows, as the next job's statement does."
+      "outro": "`p.x` is Lean's dot notation for `Point.x p`. You will see the same notation on the machine."
     },
     {
       "id": "step_right",
@@ -109,7 +109,7 @@
       "id": "swap_swap",
       "title": "Swap twice",
       "kind": "theorem",
-      "intro": "Swapping twice gives back `p`. A Match on a structure has one arm, with an input for each field: Match on `p`, which ▲ reaches, and in the arm `swap` computes on the `Point.mk`.",
+      "intro": "Swapping twice gives back `p`. Pattern matching on a structure has just one case, because there is only one constructor. The arm has an input for each field.",
       "statement": "(p : Point) : swap (swap p) = p",
       "allows": {
         "constants": [
@@ -123,7 +123,7 @@
         "lambda": false
       },
       "solution": "match p with\n  | Point.mk a b => Eq.refl _",
-      "outro": "There is also a shortcut: Lean treats every point as the `Point.mk` of its own fields, `Point.mk p.x p.y`, so here `Eq.refl` would work even without the Match.\n\nA Match on a structure is the way to get all its fields at once, as inputs."
+      "outro": "Lean also has an eta rule for structures: rebuilding `Point.mk p.x p.y` gives a point definitionally equal to `p`. That is why `Eq.refl` works here even without the Match.\n\nA Match on a structure is the way to get all its fields at once, as inputs."
     },
     {
       "id": "run_twice",
@@ -149,7 +149,7 @@
       "id": "count_up",
       "title": "Count up",
       "kind": "def",
-      "intro": "Make the counter that starts at `n` and adds one at each step. Its `step` input wants a function: place `+` with `1` in its second input, select it and press Blueprint, which caps its open input and turns it into a function.",
+      "intro": "Make the counter that starts at `n` and adds one at each step. The `step` field holds the function itself: a blueprint of `+` with its second input fixed at `1` stands for `fun k => k + 1`.",
       "statement": "(n : Nat) : Counter",
       "allows": {
         "constants": [
