@@ -79,6 +79,7 @@ try {
     await page.goto(link);
     await button('Play level').waitFor();
     assert.equal(await title.textContent(), 'Level 1: Delivery');
+    await page.getByRole('img', { name: /Nat\.succ block/ }).waitFor();
     await button('Play level').click();
     await openLevels();
     assert.equal(await page.locator('#menu-title').textContent(), 'Levels · From wires to lists');

@@ -113,9 +113,10 @@ async function expectGroundOnly() {
 }
 
 // Two clicks from a fresh public visit to Delivery.
-await expectDialog('Proving with Pipes');
+await expectDialog('Welcome to Proving with Pipes');
 await button('Campaign (recommended)').click();
 await expectDialog('Level 1: Delivery');
+await page.getByRole('img', { name: /Nat\.succ block/ }).waitFor();
 assert.equal(await state(() => document.activeElement.textContent), 'Play level');
 await button('Play level').click();
 assert.ok(await page.locator('#dialog').isHidden());

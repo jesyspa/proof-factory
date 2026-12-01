@@ -136,6 +136,11 @@ svg .stagelink:hover .arm-stage { stroke:var(--note) }
 .menu h3 { margin:12px 0 2px; font-size:.95rem }
 .wiring-help { display:block; width:100%; max-width:390px }
 .wiring-help .porttext { fill:var(--text) }
+.machine-example { width:min(100%, 318px); margin-inline:auto; text-align:center }
+.machine-example svg { display:block; width:100%; pointer-events:none }
+.machine-example .callouts path { stroke:var(--edge); stroke-dasharray:2 3 }
+.machine-example .callouts text { fill:var(--text); font:600 14px system-ui,sans-serif }
+.machine-example figcaption { margin-top:.3rem; font-size:.9rem; color:var(--muted) }
 .menu ol { margin:0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:4px }
 .menu li button { font-size:.8rem }
 .menu li button.solved { border-color:var(--belt); color:var(--belt) }
