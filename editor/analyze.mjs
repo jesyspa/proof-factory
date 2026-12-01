@@ -394,7 +394,9 @@ function analyzeFloor(core, floor) {
         try { values = armRefinement(zone); } catch { continue; }
         if (!values.size) continue;
         const before = v.type;
-        v = { term: U.substitute(v.term, values), type: U.substitute(provisional(v.type), values) };
+        // Self's argument keeps the variable it decreases.
+        const term = node.kind === 'self' && values.has(v.term) && !hasHole(v.term) ? v.term : U.substitute(v.term, values);
+        v = { term, type: U.substitute(provisional(v.type), values) };
         (entry.crossings ??= []).push({ arm: id, before, type: v.type });
       }
       entry.value = v;
@@ -808,14 +810,24 @@ function analyzeFloor(core, floor) {
   function armRefinement(armNode) {
     return memoize(`refine:${armNode.id}`, () => {
       const m = nodes.get(armNode.match);
-      const { params, actualIndices } = matchHeader(m);
+      const { params, actualIndices, scrutinee } = matchHeader(m);
       // The discriminants are the wired indices, as the export prints them.
       const { indices } = motiveOf(m);
       const known = actualIndices.map((a, j) => {
         const wired = provisional(indices[j]);
         return hasHole(wired) ? provisional(a) : wired;
       });
-      return core.refine(known, params.map(provisional), armFields(armNode).indices);
+      const values = core.refine(known, params.map(provisional), armFields(armNode).indices);
+      // A variable scrutinee on which a hypothesis depends is replaced by the
+      // arm's constructor too, as the core checks the arm (Core.generalizesScrutinee).
+      const f = armFields(armNode);
+      const motive = provisional(motiveOf(m).motive);
+      const dependent = [...varTypes].some(([v, t]) => v !== scrutinee.term && occurs(scrutinee.term, provisional(t)));
+      if (dependent && core.generalizesScrutinee(scrutinee.term, hasHole(motive) ? constant('_') : motive,
+        params.map(provisional), actualIndices.map(provisional))) {
+        values.set(scrutinee.term, f.ctorTerm);
+      }
+      return values;
     });
   }
 

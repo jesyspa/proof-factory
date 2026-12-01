@@ -1,5 +1,5 @@
 import { numeral, shownName } from './notation.mjs';
-import { anyTerm, app, arm, constant, instantiate, lam, match, occurs, pi, resolveSelf, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, arm, constant, instantiate, lam, match, occurs, pi, resolveSelf, spine, substitute, substituteKeepingSelf, variable } from './terms.mjs';
 
 export class CheckError extends Error {
   name = 'CheckError';
@@ -457,6 +457,14 @@ export class Core {
     return values;
   }
 
+  // Whether the arms of a match on this variable see it replaced by the
+  // constructor: a hypothesis depends on it, and neither the motive, the
+  // family's parameters nor the indices mention it.
+  generalizesScrutinee(scrutinee, motive, params, indices) {
+    return scrutinee.tag === 'var' && !occurs(scrutinee, motive) &&
+      !params.some((p) => occurs(scrutinee, p)) && !indices.some((i) => occurs(scrutinee, i));
+  }
+
   #asConstructor(term) {
     const [head, args] = spine(term);
     const entry = head.tag === 'const' && this.declaration(head.name);
@@ -606,9 +614,14 @@ export class Core {
       // As Lean generalizes them, the arm sees index variables replaced.
       const values = this.refine(indices, params, ctorArgs.slice(family.parameters));
       let armBody = body;
-      if (values.size) {
-        branchScope = new Map([...branchScope].filter(([v]) => !values.has(v)).map(([v, t]) => [v, substitute(t, values)]));
-        armBody = substitute(body, values);
+      // As Lean generalizes the hypotheses that depend on a variable scrutinee,
+      // they see the constructor in its place. The goal does so only when the
+      // motive abstracts the scrutinee.
+      const scrutineeValues = [...scope.values()].some((t) => occurs(scrutinee, t)) && this.generalizesScrutinee(scrutinee, motive, params, indices) ? new Map([[scrutinee, ctorTerm]]) : new Map();
+      if (values.size || scrutineeValues.size) {
+        const all = new Map([...values, ...scrutineeValues]);
+        branchScope = new Map([...branchScope].filter(([v]) => !values.has(v)).map(([v, t]) => [v, substitute(t, all)]));
+        armBody = substituteKeepingSelf(body, all, new Set(scrutineeValues.keys()));
         expected = substitute(expected, values);
       }
       this.#expect(this.#infer(armBody, branchScope, recursion, branchSmaller), expected, `Arm ${ctor}`, branchScope);

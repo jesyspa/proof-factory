@@ -41,8 +41,8 @@ export const self = (...args) => ({ tag: 'self', args });
 
 // Substitution also freshens binding sites: unfolding can insert a term from
 // another invocation of the very same binder.
-/** @param {Term} term @param {ReadonlyMap<Var, Term>} values @param {SelfReplacement} [owner] @returns {Term} */
-function rewrite(term, values, owner) {
+/** @param {Term} term @param {ReadonlyMap<Var, Term>} values @param {SelfReplacement} [owner] @param {ReadonlySet<Term>} [keep] @returns {Term} */
+function rewrite(term, values, owner, keep) {
   /** @param {Var} v @param {Map<Var, Term>} scope */
   function bind(v, scope) {
     const fresh = variable(v.hint);
@@ -51,25 +51,25 @@ function rewrite(term, values, owner) {
   }
   switch (term.tag) {
     case 'var': return values.get(term) ?? term;
-    case 'sorry': return { ...term, type: rewrite(term.type, values, owner) };
+    case 'sorry': return { ...term, type: rewrite(term.type, values, owner, keep) };
     case 'pi':
     case 'lam': {
       const scope = new Map(values);
       const v = bind(term.v, scope);
-      return { ...term, v, domain: rewrite(term.domain, values, owner), body: rewrite(term.body, scope, owner) };
+      return { ...term, v, domain: rewrite(term.domain, values, owner, keep), body: rewrite(term.body, scope, owner, keep) };
     }
-    case 'app': return app(rewrite(term.fn, values, owner), ...term.args.map((a) => rewrite(a, values, owner)));
+    case 'app': return app(rewrite(term.fn, values, owner, keep), ...term.args.map((a) => rewrite(a, values, owner, keep)));
     case 'self': {
-      const args = term.args.map((a) => rewrite(a, values, owner));
+      const args = term.args.map((a) => (keep?.has(a) ? a : rewrite(a, values, owner, keep)));
       return owner ? owner(args) : self(...args);
     }
     case 'match': return match(
-      rewrite(term.scrutinee, values, owner),
-      term.indices.map((i) => rewrite(i, values, owner)),
-      rewrite(term.motive, values, owner),
+      rewrite(term.scrutinee, values, owner, keep),
+      term.indices.map((i) => rewrite(i, values, owner, keep)),
+      rewrite(term.motive, values, owner, keep),
       term.arms.map(({ ctor, fields, body }) => {
         const scope = new Map(values);
-        return arm(ctor, fields.map((v) => bind(v, scope)), rewrite(body, scope, owner));
+        return arm(ctor, fields.map((v) => bind(v, scope)), rewrite(body, scope, owner, keep));
       }),
     );
     default: return term;
@@ -78,6 +78,10 @@ function rewrite(term, values, owner) {
 
 /** @param {Term} term @param {ReadonlyMap<Var, Term>} values */
 export const substitute = (term, values) => rewrite(term, values);
+// Substitution that leaves a variable alone where it is an argument of Self,
+// so that the recursion still sees the variable it decreases.
+/** @param {Term} term @param {ReadonlyMap<Var, Term>} values @param {ReadonlySet<Term>} keep */
+export const substituteKeepingSelf = (term, values, keep) => rewrite(term, values, undefined, keep);
 /** @param {Binder} binder @param {Term} value */
 export const instantiate = (binder, value) => substitute(binder.body, new Map([[binder.v, value]]));
 /** @param {Term} term @param {SelfReplacement} replacement */
