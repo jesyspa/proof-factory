@@ -1,5 +1,6 @@
 // The page: loads a campaign, makes the game, and wires the interface.
 import type { Chapter } from '../../campaign/elaborate.mjs';
+import { openingDeck } from './decks.ts';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
 import { fitCamera, setupBoard, setupKeys, zoomPreset } from './interact/drag.ts';
@@ -49,7 +50,7 @@ async function main() {
       svg.dataset.scale = view.camera.scale.toFixed(3);
     },
     refresh() {
-      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); fitCamera(ctx); view.focus = 0; view.selected = null; view.wiring = null; }
+      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); fitCamera(ctx); view.focus = openingDeck(game.machine, game.scene.decks); view.selected = null; view.wiring = null; }
       $('level-title').textContent = `Job ${game.i + 1}: ${game.job.title}`;
       renderJob(game, $('job'));
       renderCheck(game, $('check'));

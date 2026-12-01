@@ -31,9 +31,9 @@ export const G = {
   BW: 26, // a zone's bottom wall
   SW: 12, // a zone's side wall
   W: 220, // a standard block
-  PAD: 28, // a zone's inner margin
-  GAPX: 56, // the vertical gutter between blocks in a row
-  GAPY: 60, // the horizontal gutter between rows
+  PAD: 20, // a zone's inner margin
+  GAPX: 36, // the vertical gutter between blocks in a row
+  GAPY: 36, // the horizontal gutter between rows
   DOCK: 18, // the gap under a docked block
   STEP: 56, // the least height of a terrace step
   TAG: 132, // a port's type tag, left of its opening
@@ -103,11 +103,13 @@ export interface Scene {
 
 const charW = (s: string, fs: number) => s.length * fs * 0.56;
 // A type tag's text is TYPE_FS world units high, so it reads at 14 px from
-// scale 0.6 (camera.ts, CLOSED_START), and a tag is as wide as its type.
+// scale 0.6 (camera.ts, CLOSED_START).
 export const TYPE_FS = 24;
 const TAG_CHAR = TYPE_FS * 0.61; // a monospace character on a type tag
 export const WT = 34; // a type tag in a block's wall
-const typeW = (s: string) => Math.ceil([...s].length * TAG_CHAR) + 16;
+// A long instantiated type can change on every edit. Keep its label within
+// a standard tile rather than pushing the rest of the row off the floor.
+const typeW = (s: string) => Math.min(148, Math.ceil([...s].length * TAG_CHAR) + 16);
 const shortCtor = (name: string) => name.split('.').at(-1)!;
 
 function title(n: Node): string {
@@ -215,7 +217,7 @@ function shape(ctx: Ctx, id: NodeId): Shape {
 }
 
 // A block. Each top socket is an inlet in the top edge with its type tag in
-// the wall on its left, as wide as the type; the outlet is under the last
+// the wall on its left; the outlet is under the last
 // inlet, its tag in the bottom wall on its left. The name plate stands
 // between them; at the open tier the value automation fills hangs under its
 // socket's tag.
@@ -226,7 +228,10 @@ function blockShape(ctx: Ctx, n: Node): Shape {
   const side = (s: Socket) => n.kind === 'build' && s.kind === 'fn';
   const top = socks.filter((s) => !side(s.socket));
   const k = top.length;
-  const tagW = top.map((t) => Math.max(48, typeW(socketType(ctx, n, t.socket))));
+  const tagW = top.map((t) => {
+    const width = typeW(socketType(ctx, n, t.socket));
+    return Math.max(48, infoOf(ctx, n.id, t.socket)?.inferable ? Math.min(width, 68) : width);
+  });
   const outType = ctx.elab.outlets.get(n.id)?.find((o) => o.outlet.kind === 'out')?.type;
   const outW = n.kind === 'build' ? 0 : Math.max(48, typeW(outType ? fmt(ctx.elab, outType) : '…'));
   const plateW = n.kind === 'build' ? 60 : charW(title(n), 17) + 24;
@@ -234,7 +239,7 @@ function blockShape(ctx: Ctx, n: Node): Shape {
   const span = tagW.reduce((a, t) => a + t + 2 * MOUTH + 4, 0);
   let w = Math.max(G.W, 12 + plateW + 14 + Math.max(0, k - 1) * COL + 24, span + 24, outW + 24 + MOUTH + 10);
   if (n.kind === 'sort' && !k) w = Math.max(150, outW + 24 + MOUTH + 10);
-  const h = k ? 128 : G.HH + G.RH + 16;
+  const h = k ? 128 : G.HH + G.RH + 8;
   const colX: number[] = [];
   for (let i = k - 1, x = w - 24; i >= 0; i--) { colX[i] = x; x -= tagW[i] + 2 * MOUTH + 4; }
   const rows = socks.map(({ socket, label }): Plug => {
@@ -320,8 +325,13 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; pl
   const rowsOf = byLayer.filter((c) => c && c.length);
   const place: Placement[] = [];
   const at = new Map<NodeId, Placement>();
-  let y = 0, w = 0;
-  for (const [ri, row] of rowsOf.entries()) {
+  let h = 0, w = 0;
+  const width = Math.max(4 * G.W + G.GAPX, ...ids.map((id) => shape(ctx, id).w));
+  // Park loose blocks after placing the connected graph. Adding an unwired
+  // block must not take an established consumer's spot in a later row.
+  const unused = new Set(ctx.elab.unused);
+  for (const loose of [false, true]) for (const layer of rowsOf) {
+    const row = layer.filter((id) => unused.has(id) === loose);
     const outX = (q: NodeId) => { const p = at.get(q); const s = shape(ctx, q); return p ? p.x + (s.out?.at.x ?? s.w / 2) : undefined; };
     const want = (id: NodeId) => {
       const s = shape(ctx, id);
@@ -339,21 +349,31 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; pl
       return xs.length ? xs.reduce((p, q) => p + q, 0) / xs.length : Infinity;
     };
     row.sort((a, b) => want(a) - want(b) || index.get(a)! - index.get(b)!);
-    if (ri > 0) y += row.every((id) => dockedFrom.has(id)) ? G.DOCK : G.GAPY;
-    let cursor = 0, rowH = 0;
     for (const id of row) {
       const s = shape(ctx, id);
       const pref = want(id);
-      const x = Math.max(cursor, Number.isFinite(pref) ? pref : cursor);
+      const left = Math.max(0, Math.min(Number.isFinite(pref) ? pref : 0, width - s.w));
+      const gap = dockedFrom.has(id) ? G.DOCK : G.GAPY;
+      const top = Math.max(0, ...[...sources.get(id)!].flatMap((q) => at.has(q) ? [at.get(q)!.y + shape(ctx, q).h + gap] : []));
+      // A tall zone does not reserve the entire row below it. Pack the
+      // next block at the first free height downstream of its producers.
+      const xs = new Set([0, left, ...place.map((p) => p.x + shape(ctx, p.id).w + G.GAPX)]);
+      let x = left, y = Infinity;
+      for (const col of xs) {
+        if (col + s.w > width) continue;
+        let cy = top;
+        for (const p of [...place].sort((a, b) => a.y - b.y)) {
+          const box = shape(ctx, p.id);
+          if (col < p.x + box.w + G.GAPX && p.x < col + s.w + G.GAPX && cy < p.y + box.h + gap && p.y < cy + s.h + gap) cy = p.y + box.h + gap;
+        }
+        if (cy < y || (cy === y && Math.abs(col - left) < Math.abs(x - left))) { x = col; y = cy; }
+      }
       const p = { id, x, y };
       place.push(p); at.set(id, p);
-      cursor = x + s.w + G.GAPX;
-      rowH = Math.max(rowH, s.h);
-      w = Math.max(w, x + s.w);
+      w = Math.max(w, x + s.w); h = Math.max(h, y + s.h);
     }
-    y += rowH;
   }
-  return { w, h: y, place };
+  return { w, h, place };
 }
 
 interface Stack { consumer: NodeId | 'self'; key: string; ids: NodeId[] }
@@ -423,13 +443,18 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const kidsAt: Placement[] = [];
   const groupEnd: number[] = [];
   let x: number = G.PAD;
+  let previousPortX = -Infinity;
   const gx = (p: string) => (z.kind === 'lambda' && !typed.has(p));
   for (let d = D; d >= 0; d--) {
+    x = G.PAD;
     for (const p of z.ports.filter((q) => prel(q.id) === d)) {
       const s = stackShape.get(p.id);
-      const left = s ? s.w + 2 * G.STUB + 8 : 0;
       const TAG = portTag(p.id);
+      // Type work stands above its port, not in a second bay beside it.
+      const left = Math.max(G.STUB + 2, (s?.w ?? 0) - TAG - G.OPEN);
+      x = Math.max(x, previousPortX + G.OPEN - left - TAG - G.OPEN / 2);
       const px = x + left + TAG + G.OPEN / 2;
+      previousPortX = px;
       const py = G.HH + ys[d];
       // The tag hangs under the step, clear of the wall or terrace above.
       const tag = { x: px - G.OPEN / 2 - TAG + 14, y: py + G.RH / 2, w: TAG - 18, h: G.RH };
@@ -438,12 +463,12 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
       if (gx(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 } });
       rows.push(plug);
       if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, label: `${p.name} type`, at: { x: px - G.OPEN / 2 - TAG, y: py }, enter: 'right' });
-      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: px - G.OPEN / 2 - TAG - 2 * G.STUB - s.w + q.x, y: py - G.STUB - 16 - s.h + q.y });
+      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - G.STUB - 16 - s.h + q.y });
       x = px + G.OPEN / 2 + G.GAPX / 2;
     }
     groupEnd[d] = x;
   }
-  const portsEnd = z.ports.length ? x - G.GAPX / 2 + G.PAD : 0;
+  const portsEnd = z.ports.length ? Math.max(...groupEnd) - G.GAPX / 2 + G.PAD : 0;
   const floorTop = G.HH + (z.ports.length ? ys[0] + G.GAPY : G.GAPY * 0.75);
 
   // The floor: rows of the deck-0 children, then the stacks over them.
@@ -488,6 +513,16 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     }
     for (let k = 0; k < 16; k++) tries.push([0, -k * G.RH * 2]);
     for (let k = 1; k <= 24; k++) for (const [i, j] of [[-k, 0], [k, 0], [-k, -k], [k, -k]]) tries.push([i * G.W / 2, j * G.RH * 2]);
+    if (!over) {
+      // Put result-type work beside or below the proof, without translating
+      // existing value blocks to make room. Prefer a square hall to a strip.
+      const right = Math.max(G.PAD, ...floor.map((p) => p.x + size(ctx, p.id).w));
+      const bottom = Math.max(floorTop, ...floor.map((p) => p.y + size(ctx, p.id).h));
+      const xs = [G.PAD, Math.max(G.PAD, x0), right + G.GAPX];
+      const ys = [floorTop, Math.max(floorTop, y0), bottom + 4 * G.STUB + 12];
+      const score = ([x, y]: number[]) => Math.max(Math.max(right, x + s.w), Math.max(bottom, y + s.h) * 0.85);
+      tries.unshift(...xs.flatMap((x) => ys.map((y) => [x, y])).sort((a, b) => score(a) - score(b)).map(([x, y]) => [x - x0, y - y0]));
+    }
     for (const [clear, [dx, dy]] of [...tries.map((t) => [true, t] as const), ...tries.map((t) => [false, t] as const)]) {
       const pl = s.place.map((p) => ({ id: p.id, x: x0 + p.x + dx, y: y0 + p.y + dy }));
       if (fits(pl, clear)) { for (const p of pl) { floor.push(p); where.set(p.id, p); boxes.push({ ...p, ...size(ctx, p.id), decks: decksIn(ctx, p.id) }); keepOut(p); } return; }
@@ -515,17 +550,35 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const fs = feeder && shape(ctx, feeder.id);
   let rx = fs?.out ? feeder!.x + fs.out.at.x : (e.maxX + G.PAD) / 2;
   const RTAG = tagW(infoOf(ctx, z.id, { kind: 'result' })?.expected);
-  rx = Math.max(rx, G.PAD + RTAG + G.OPEN / 2 + (selfStacks.length ? G.W : 0));
+  rx = Math.max(rx, G.PAD + RTAG + G.OPEN / 2 + G.STUB);
   let ry = e.maxY + G.GAPY;
   const resultAt = () => ({ x: rx, y: ry });
   const typeAt = () => ({ x: rx - G.OPEN / 2 - RTAG, y: ry });
-  for (const st of selfStacks) settle(st.ids, st.key === 'result' ? resultAt() : typeAt(), st.key === 'result' ? 'down' : 'right');
+  let shelfEnd = portsEnd;
+  for (const st of selfStacks) {
+    const stack = flow(ctx, z.id, st.ids);
+    // A deep hall already has an upper landing beside the input terraces.
+    // Use it for the result type if the stack fits there in both dimensions.
+    const extra = Math.max(0, G.HH + stack.h + G.GAPY + G.STUB - floorTop);
+    const shelfWidth = portsEnd + stack.w + G.STUB;
+    const besideWidth = e.maxX + G.GAPX + stack.w;
+    if (st.key === 'resultType' && floor.length && extra < stack.h / 2 && (e.maxY + extra) * 0.85 < besideWidth && shelfWidth < Math.max(e.maxX + G.W, e.maxY * 0.85)) {
+      lift(0, extra); ry += extra;
+      for (const p of stack.place) kidsAt.push({ id: p.id, x: portsEnd + p.x + G.STUB, y: G.HH + G.STUB + p.y });
+      shelfEnd = shelfWidth;
+      continue;
+    }
+    // Keep result-type construction in the hall. It can sit above the
+    // result tag since its last segment enters the wall from the left.
+    const anchor = st.key === 'result' ? resultAt() : typeAt();
+    settle(st.ids, { x: Math.max(G.PAD + stack.w / 2, anchor.x), y: Math.max(floorTop + stack.h + 2 * G.STUB + 8, anchor.y) }, 'down');
+  }
   e = extent();
   if (floor.length && e.minY < floorTop) { lift(0, floorTop - e.minY); ry += floorTop - e.minY; e = extent(); }
   if (floor.length && e.minX < G.PAD) { const dx = G.PAD - e.minX; lift(dx, 0); rx += dx; e = extent(); }
   ry = Math.max(ry, e.maxY + G.GAPY);
   // The floor leaves room to build on: a machine at least two blocks wide.
-  const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 260, portsEnd, e.maxX + G.PAD, rx + G.OPEN / 2 + G.TAG / 2 + G.PAD);
+  const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 260, shelfEnd + G.PAD, e.maxX + G.PAD, rx + G.OPEN / 2 + G.TAG / 2 + G.PAD);
   if (z.kind === 'machine') ry = Math.max(ry, 360);
   const h = ry + G.BW;
   const tag = { x: rx - G.OPEN / 2 - RTAG + 14, y: ry - G.RH / 2, w: RTAG - 18, h: G.RH };

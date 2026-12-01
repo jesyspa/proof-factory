@@ -132,16 +132,16 @@ function heap() {
 }
 
 // Dijkstra over the grid of block edges, with a state per point and direction.
-function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[] = []): Pt[] | undefined {
+function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[] = [], margin = MARGIN): Pt[] | undefined {
   const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
   const inB = (x: number, y: number) => x >= bounds.x && x <= bounds.x + bounds.w && y >= bounds.y && y <= bounds.y + bounds.h;
   for (const b of [...blocks, ...soft]) {
-    for (const x of [b.x - MARGIN, b.x + b.w + MARGIN]) if (x >= bounds.x && x <= bounds.x + bounds.w) xs.add(x);
-    for (const y of [b.y - MARGIN, b.y + b.h + MARGIN]) if (y >= bounds.y && y <= bounds.y + bounds.h) ys.add(y);
+    for (const x of [b.x - margin, b.x + b.w + margin]) if (x >= bounds.x && x <= bounds.x + bounds.w) xs.add(x);
+    for (const y of [b.y - margin, b.y + b.h + margin]) if (y >= bounds.y && y <= bounds.y + bounds.h) ys.add(y);
   }
   const X = [...xs].sort((a, b) => a - b), Y = [...ys].sort((a, b) => a - b);
   const nx = X.length, ny = Y.length;
-  const inside = (x: number, y: number) => blocks.some((b) => x > b.x - MARGIN + 1 && x < b.x + b.w + MARGIN - 1 && y > b.y - MARGIN + 1 && y < b.y + b.h + MARGIN - 1);
+  const inside = (x: number, y: number) => blocks.some((b) => x > b.x - margin + 1 && x < b.x + b.w + margin - 1 && y > b.y - margin + 1 && y < b.y + b.h + margin - 1);
   const hOpen = (i: number, j: number) => !inside((X[i] + X[i + 1]) / 2, Y[j]) && !inside(X[i], Y[j]) && !inside(X[i + 1], Y[j]);
   const vOpen = (i: number, j: number) => !inside(X[i], (Y[j] + Y[j + 1]) / 2) && !inside(X[i], Y[j]) && !inside(X[i], Y[j + 1]);
   const over = (x: number, y: number) => (soft.some((b) => x > b.x - MARGIN + 1 && x < b.x + b.w + MARGIN - 1 && y > b.y - MARGIN + 1 && y < b.y + b.h + MARGIN - 1) ? OVER : 1);
@@ -241,7 +241,13 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     const hard = obstacles(scene, nodes, wv);
     const rect = (v: NodeView): Rect => ({ x: v.x, y: v.y, w: v.w, h: v.h });
     const blocks = [...hard.map(rect), ...portTags(scene, wv)];
-    const found = search(a, exit === 'right', b, enter === 'right', blocks, region(scene, nodes, wv), others(scene, nodes, wv, hard).map(rect));
+    const bounds = region(scene, nodes, wv);
+    const other = others(scene, nodes, wv, hard).map(rect);
+    const around = (barriers: Rect[], margin: number, soft: Rect[] = []) => search(a, exit === 'right', b, enter === 'right', barriers, bounds, soft, margin);
+    // Keep other decks clear too. In a narrow corridor relax clearance
+    // before allowing a projection to cross an object on another deck.
+    const all = [...blocks, ...other];
+    const found = around(all, MARGIN) ?? around(all, 3) ?? around(blocks, 3, other) ?? around(hard, 1, other);
     const mid = (a.y + b.y) / 2;
     wv.path = simplify([wv.from, ...(found ?? [a, { x: a.x, y: mid }, { x: b.x, y: mid }, b]), wv.to]).map((p) => ({ ...p }));
   }
