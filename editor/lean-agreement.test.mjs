@@ -234,4 +234,15 @@ test('a constructor that can match its indices still needs an arm', () => {
     assert.equal(f.status, 'error');
     assert.match([...f.errors, ...Object.values(f.nodeErrors)].join('\n'), /Missing arm/);
   }
+
+test('a machine may be renamed to a prelude constant', () => {
+  const a = machines([level('machine', ': Nat', '0')], { edit: (ws) => renameFloor(ws, 0, 'Bool') });
+  exportsToLean(a);
+  assert.match(a.lean, /def Bool : Nat/);
+});
+
+test('a prelude constructor stays reachable beside a machine named like its family', () => {
+  const a = machines([level('Bool', ': Nat', '0'), level('pick', ': Nat', 'match Bool.true with | Bool.false => 0 | Bool.true => 1')]);
+  exportsToLean(a);
+  assert.match(a.lean, /_root_\.Bool\.true/);
 });

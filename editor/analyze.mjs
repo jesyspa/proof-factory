@@ -5,7 +5,7 @@ import { declareTypes } from '../campaign/elaborate.mjs';
 import { resultGraph } from '../campaign/result-graph.mjs';
 import { printTacticDefinition, printTacticDraft } from '../core/lean-tactics.mjs';
 import { implicitInfo, printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
-import { arrow, atom, call, inferBinder, logicNotation, numeral } from '../core/notation.mjs';
+import { arrow, atom, call, floorConstant, inferBinder, logicNotation, numeral, shownName } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, refinement, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
@@ -69,7 +69,7 @@ function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix, onVar
         return [holes.has(t) ? '?' : t.hint === 'unused' ? '_' : t.hint, atom];
       case 'sort': return [['Prop', 'Type'][t.level] ?? `Type ${t.level - 1}`, t.level < 2 ? atom : call];
       case 'sortAny': return ['type', atom];
-      case 'const': return [t.name === 'Nat.zero' ? '0' : t.name, atom];
+      case 'const': return [t.name === 'Nat.zero' ? '0' : shownName(t.name), atom];
       case 'pi': {
         const dependent = occurs(t.v, t.body);
         if (t.body.tag === 'const' && t.body.name === 'False') return logicNotation({ tag: 'const', name: 'Not' }, [t.domain], show);
@@ -126,7 +126,7 @@ function socketName(core, floor, node, port) {
     if (node.kind === 'arrow') return id === '0' ? 'domain socket' : 'codomain socket';
     const name = node.kind === 'self' && rootOf(floor)?.docks[Number(id)]?.name;
     if (name) return `input \`${name}\``;
-    const skip = node.kind === 'const' ? implicitInfo(core, node.name)?.skip ?? 0 : 0;
+    const skip = node.kind === 'const' ? implicitInfo(core, callee(core, node.name))?.skip ?? 0 : 0;
     return Number(id) < skip ? `implicit input ${Number(id) + 1}` : `input ${Number(id) - skip + 1}`;
   }
   if (kind === 'type' || kind === 'gap') {
@@ -176,6 +176,13 @@ class ScrutineeError extends Error {
     this.node = node;
     this.unwired = message === undefined;
   }
+}
+
+// A name on a block means the machine of that name when there is one; the
+// prelude's constant of the same name is then out of reach, not in conflict.
+function callee(core, name) {
+  const machine = floorConstant(name);
+  try { core.declaration(machine); return machine; } catch { return name; }
 }
 
 function analyzeFloor(core, floor) {
@@ -541,14 +548,15 @@ function analyzeFloor(core, floor) {
   function innerValue(node, expected) {
     switch (node.kind) {
       case 'const': {
-        const { type } = core.declaration(node.name);
+        const name = callee(core, node.name);
+        const { type } = core.declaration(name);
         const r = applySockets(node, type, argPorts(arity(type)));
         // Inputs Lean takes implicitly; Blueprint leaves them to the checker.
-        for (let i = 0; i < (implicitInfo(core, node.name)?.skip ?? 0); i++) {
+        for (let i = 0; i < (implicitInfo(core, name)?.skip ?? 0); i++) {
           const record = result.sockets[node.id]?.[`arg:${i}`];
           if (record) record.implicit = true;
         }
-        return { term: app(constant(node.name), ...r.args), type: r.type };
+        return { term: app(constant(name), ...r.args), type: r.type };
       }
       case 'sort': return { term: { tag: 'sort', level: node.sort }, type: { tag: 'sort', level: node.sort + 1 } };
       case 'arrow': {
@@ -615,7 +623,7 @@ function analyzeFloor(core, floor) {
         const body = input(node.id, 'result', exact(node.kind === 'map' ? delivered : output ?? hole()));
         if (!op) return { term: hole(), type: hole() };
         const fn = lam(dockVar(dock), type, body.term);
-        return { term: app(constant(op.name), item, delivered, ...containerArgs(op.first, arg.term, fn)), type: output };
+        return { term: app(constant(callee(core, op.name)), item, delivered, ...containerArgs(op.first, arg.term, fn)), type: output };
       }
       case 'lambda': {
         // Abstracted docks become binders; the others take their gap's value.
@@ -860,7 +868,7 @@ function analyzeFloor(core, floor) {
   function role(node) {
     if (node.kind === 'const') {
       try {
-        return { constructor: 'ctor', inductive: 'type' }[core.declaration(node.name).kind] ?? 'const';
+        return { constructor: 'ctor', inductive: 'type' }[core.declaration(callee(core, node.name)).kind] ?? 'const';
       } catch { return 'const'; }
     }
     return { built: 'build', self: 'self', sort: 'type', arrow: 'type' }[node.kind];
@@ -1072,7 +1080,7 @@ function analyzeFloor(core, floor) {
     if (!gaps.length && determined(type) && determined(definition.body)) {
       if (!faults) {
         const body = inferredLiterals.size ? U.zonk(definition.body, inferredLiterals) : zonk(definition.body);
-        result.definition = { name: floor.name, type: normalize(type), body };
+        result.definition = { name: floorConstant(floor.name), type: normalize(type), body };
       } else {
         // Inference still drives socket labels, but the exported program must
         // keep any conflicting values the player actually wired.
@@ -1080,7 +1088,7 @@ function analyzeFloor(core, floor) {
         const candidateType = U.zonk(definition.type, overrides);
         const body = U.zonk(definition.body, overrides);
         if (determined(candidateType) && determined(body)) {
-          result.candidate = { name: floor.name, type: normalize(candidateType), body, explicitInputs: overrides.size > 0 };
+          result.candidate = { name: floorConstant(floor.name), type: normalize(candidateType), body, explicitInputs: overrides.size > 0 };
         }
       }
     } else if (!faults && gaps.length && determined(type)) {
@@ -1097,7 +1105,7 @@ function analyzeFloor(core, floor) {
       }
       const draft = U.zonk(definition.body, replacements);
       if (determined(draft) && anyTerm(draft, (t) => t.tag === 'sorry')) {
-        result.draft = { name: floor.name, type: normalize(type), body: draft };
+        result.draft = { name: floorConstant(floor.name), type: normalize(type), body: draft };
       }
     }
   }
@@ -1323,6 +1331,7 @@ export function analyzeWorkspace(workspace) {
   };
   const floors = [];
   const exported = new Set();
+  const declaredTypes = new Set((workspace.types ?? []).flatMap(({ name }) => [name, ...core.declaration(name).constructors.keys()]));
   const tacticExports = [];
   let candidate;
   for (const [i, floor] of workspace.floors.entries()) {
@@ -1335,16 +1344,16 @@ export function analyzeWorkspace(workspace) {
     if (!validFloorName(floor.name)) a.errors.unshift(`"${floor.name}" is not a valid name`);
     else if (a.definition || draft) {
       try {
-        if (exported.has(floor.name)) throw new Error(`Duplicate constant: ${floor.name}`);
+        if (exported.has(floor.name) || declaredTypes.has(floor.name)) throw new Error(`Duplicate constant: ${floor.name}`);
         // The floor's docks are the parameters; a function delivered to the
         // output stays a `fun`.
         const options = { keepParameterNames: true, arity: rootOf(floor)?.docks.length };
         if (draft) a.lean = printDraft(core, draft, options);
         else {
           core.addDefinition(a.definition);
-          a.lean = printDefinition(core, floor.name, options);
+          a.lean = printDefinition(core, floorConstant(floor.name), options);
         }
-        tacticExports.push(() => draft ? printTacticDraft(core, draft, options) : printTacticDefinition(core, floor.name, options));
+        tacticExports.push(() => draft ? printTacticDraft(core, draft, options) : printTacticDefinition(core, floorConstant(floor.name), options));
         exported.add(floor.name);
         const checked = draft ?? a.definition;
         mention(mentioned, checked.type, checked.body);
@@ -1378,7 +1387,7 @@ export function analyzeWorkspace(workspace) {
   let rejectedLean;
   // The campaign floor is last. Export a rejected candidate separately so
   // neither the checker nor later floors can use it as a checked declaration.
-  if (candidate && !floors.at(-1)?.lean && validFloorName(candidate.name)) {
+  if (candidate && !floors.at(-1)?.lean && validFloorName(shownName(candidate.name))) {
     try {
       const names = new Set(mentioned);
       mention(names, candidate.type, candidate.body);

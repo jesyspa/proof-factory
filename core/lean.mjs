@@ -1,5 +1,5 @@
 import { CheckError } from './checker.mjs';
-import { arrow, atom, call, equality, inferBinder, logicNotation, numeral } from './notation.mjs';
+import { arrow, atom, call, equality, inferBinder, isFloorConstant, logicNotation, numeral, shownName } from './notation.mjs';
 import { anyTerm, app, constant, instantiate, lam, occurs, pi, refinement, spine, substitute, variable } from './terms.mjs';
 
 // The core makes all arguments explicit, including these Lean prelude binders.
@@ -99,7 +99,7 @@ const LETTER = "A-Za-z_\\u0391-\\u039f\\u03a1\\u03a2\\u03a4-\\u03ba\\u03bc-\\u03
 const IDENT = new RegExp(`^[${LETTER}][${LETTER}0-9']*$`);
 const NON_IDENT = new RegExp(`[^${LETTER}0-9']`, 'g');
 const ident = (s) => IDENT.test(s) && !keywords.has(s) ? s : `«${s}»`;
-const global = (name) => numeral(name) ? name : name.split('.').map(ident).join('.');
+const globalName = (name) => numeral(name) ? name : shownName(name).split('.').map(ident).join('.');
 
 // Expose literal motive binders without unfolding declarations in the output.
 function applyMotive(term, args) {
@@ -163,7 +163,7 @@ export function printInductive(core, name) {
     return `  | ${ident(short)}${fields.join('')} : ${render(signature, inner, 4)}`;
   });
   const keyword = family.projections ? 'structure' : 'inductive';
-  return `${keyword} ${global(name)}${params.join('')} : ${render(type, scope, 2)} where\n${lines.map((l) => `${l}\n`).join('')}`;
+  return `${keyword} ${globalName(name)}${params.join('')} : ${render(type, scope, 2)} where\n${lines.map((l) => `${l}\n`).join('')}`;
 }
 
 export function printDraft(core, draft, options) {
@@ -216,16 +216,20 @@ export function printChecked(core, d, { keepParameterNames = false, arity = Infi
   const tactic = d.theorem && proof ? proof({ core, state, binders, scope, body, type, decreasing: d.decreasing }) : undefined;
   if (tactic && !tactic.recursive) termination = '';
   const bodyText = tactic ? tactic.text : render(body, scope, 2, 0, type);
-  return `${keyword} ${global(name)}${parameters.map((p) => p()).join('')} : ${typeText} :=${tactic ? ' by\n' : '\n'}  ${bodyText}${termination}\n`;
+  return `${keyword} ${globalName(name)}${parameters.map((p) => p()).join('')} : ${typeText} :=${tactic ? ' by\n' : '\n'}  ${bodyText}${termination}\n`;
 }
 
 // The rendering state for one declaration: `name` is what Self prints as,
 // and `terms` are scanned for names a binder must not shadow.
 function printer(core, name, terms, explicitInputs = false) {
+  // The export sits in a namespace whose machines may share a bare name with
+  // a prelude constant; only the machine is then reachable unqualified.
+  const machines = new Set(core.names().filter(isFloorConstant).map(shownName));
+  const global = (name) => !isFloorConstant(name) && machines.has(name.split('.')[0]) ? `_root_.${globalName(name)}` : globalName(name);
   const implicit = { get: (n) => implicitInfo(core, n), has: (n) => Boolean(implicitInfo(core, n)) };
-  const ownName = name.split('.').at(-1);
+  const ownName = shownName(name).split('.').at(-1);
   const reserved = new Set([ownName, 'id']);
-  const reserve = (n) => reserved.add(n.split('.')[0]);
+  const reserve = (n) => reserved.add(shownName(n).split('.')[0]);
   for (const term of terms) anyTerm(term, (t) => {
     if (t.tag === 'const') {
       reserve(t.name);

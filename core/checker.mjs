@@ -1,4 +1,4 @@
-import { numeral } from './notation.mjs';
+import { numeral, shownName } from './notation.mjs';
 import { anyTerm, app, arm, constant, instantiate, lam, match, pi, refinement, resolveSelf, spine, substitute, variable } from './terms.mjs';
 
 export class CheckError extends Error {
@@ -27,7 +27,7 @@ export class Core {
 
   declaration(name) {
     const entry = this.#declarations.get(name) ?? this.#numeral(name);
-    requireTerm(entry, `Unknown constant: ${name}`);
+    requireTerm(entry, `Unknown constant: ${shownName(name)}`);
     return entry;
   }
 
@@ -52,7 +52,7 @@ export class Core {
   }
 
   #insert(entry) {
-    requireTerm(!this.#declarations.has(entry.name), `Duplicate constant: ${entry.name}`);
+    requireTerm(!this.#declarations.has(entry.name), `Duplicate constant: ${shownName(entry.name)}`);
     this.#declarations.set(entry.name, entry);
   }
 
@@ -155,7 +155,7 @@ export class Core {
     const params = [];
     for (let i = 0; i < family.parameters; i++) {
       const [want, have] = [this.whnf(expected), this.whnf(signature)];
-      this.#expect(have.domain, want.domain, `Parameter ${i + 1} of ${name}`, scope);
+      this.#expect(have.domain, want.domain, `Parameter ${i + 1} of ${shownName(name)}`, scope);
       const v = variable(have.v.hint);
       scope = bind(scope, v, have.domain);
       params.push(v);
@@ -204,14 +204,14 @@ export class Core {
   }
 
   addDefinition({ name, type, body }) {
-    requireTerm(!this.#declarations.has(name), `Duplicate constant: ${name}`);
+    requireTerm(!this.#declarations.has(name), `Duplicate constant: ${shownName(name)}`);
     this.#insert(this.#checkDefinition({ name, type, body }, false));
   }
 
   // Drafts use typed placeholders in the body only and never enter the core's
   // declaration table.
   checkDraft({ name, type, body }) {
-    requireTerm(!this.#declarations.has(name), `Duplicate constant: ${name}`);
+    requireTerm(!this.#declarations.has(name), `Duplicate constant: ${shownName(name)}`);
     return this.#checkDefinition({ name, type, body }, true);
   }
 

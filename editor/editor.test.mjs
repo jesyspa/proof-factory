@@ -1,3 +1,4 @@
+import { floorConstant } from '../core/notation.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -82,7 +83,7 @@ test('Problems starts with ordinary wiring and defers inferable inputs', () => {
   assert.deepEqual(result.missing.map((m) => [m.node, m.port, m.level]), [[congr.id, 'arg:5', 0]]);
   assert.equal(result.status, 'unfinished');
   assert.equal(result.definition, undefined);
-  assert.ok(!analysis.core.names().includes(result.name));
+  assert.ok(!analysis.core.names().includes(floorConstant(result.name)));
   assert.match(result.lean, /congrArg .* \(sorry : add Nat\.zero k = k\)/);
   assert.equal(analysis.rejectedLean, undefined);
   const run = runLean(analysis.lean);
@@ -138,7 +139,7 @@ test('a mismatched proof is reported on the wire at fault', () => {
   assert.deepEqual(result.wireErrors, { [zero.id]: 'Inferred add 0 0, but the wire carries Nat.succ 0' });
   assert.equal(result.status, 'error');
   assert.equal(result.lean, undefined);
-  assert.ok(!analysis.core.names().includes(result.name));
+  assert.ok(!analysis.core.names().includes(floorConstant(result.name)));
   assert.match(analysis.rejectedLean, /def add /);
   assert.match(analysis.rejectedLean, /Eq\.refl Nat \(Nat\.succ Nat\.zero\)/);
   const run = runLean(analysis.rejectedLean);

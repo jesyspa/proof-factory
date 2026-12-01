@@ -20,6 +20,17 @@ const infix = new Map([
   ['Nat.lt', [' < ', 2, equality]],
 ]);
 
+// A machine's definition lives in the core under a name no prelude, declared
+// type or player-written name can take, since ':' is not an identifier
+// character. Everything the player sees uses the bare name.
+const FLOOR = 'floor:';
+/** @param {string} name */
+export const floorConstant = (name) => `${FLOOR}${name}`;
+/** @param {string} name */
+export const isFloorConstant = (name) => name.startsWith(FLOOR);
+/** @param {string} name @returns {string} */
+export const shownName = (name) => isFloorConstant(name) ? name.slice(FLOOR.length) : name;
+
 // A numeral is a constant named by its decimal digits; see Core.declaration.
 /** @param {string} name */
 export const numeral = (name) => /^(0|[1-9][0-9]*)$/.test(name);
@@ -29,7 +40,7 @@ export const numeral = (name) => /^(0|[1-9][0-9]*)$/.test(name);
 // A numeral's name is already how Lean writes it.
 const arithmetic = new Set(['Nat.add', 'Nat.mul', 'Nat.le', 'Nat.lt']);
 /** @param {string} name @returns {string} */
-export const blockLabel = (name) => (arithmetic.has(name) && infix.get(name)?.[0].trim()) || name;
+export const blockLabel = (name) => (arithmetic.has(name) && infix.get(name)?.[0].trim()) || shownName(name);
 
 // Not is a leading parser: its operand extends through applications and equality.
 /**

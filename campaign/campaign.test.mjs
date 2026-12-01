@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { floorConstant } from '../core/notation.mjs';
 import { implicitInfo, printInductive } from '../core/lean.mjs';
 import { printTacticDefinition } from '../core/lean-tactics.mjs';
 import { leanCore } from '../core/prelude.mjs';
@@ -143,11 +144,11 @@ for (const chapter of allChapters) {
     const source = (chapter.types ?? []).map(({ name }) => printInductive(ch.core, name));
     for (const [i, level] of chapter.levels.entries()) {
       const { core, floors } = analyzeWorkspace(ch.workspace(i, { solution: true }));
-      const text = printTacticDefinition(core, level.id, { arity: ch.defs[i].docks.length, keepParameterNames: true });
+      const text = printTacticDefinition(core, floorConstant(level.id), { arity: ch.defs[i].docks.length, keepParameterNames: true });
       if (level.kind === 'def') assert.equal(text, floors.at(-1).lean, level.id);
       else {
         assert.match(text, / := by\n/, level.id);
-        if (core.declaration(level.id).decreasing !== undefined) assert.match(text, /\binduction /, level.id);
+        if (core.declaration(floorConstant(level.id)).decreasing !== undefined) assert.match(text, /\binduction /, level.id);
         assert.doesNotMatch(text, /\bsorry\b/, level.id);
       }
       source.push(text);
