@@ -1,5 +1,5 @@
 import { numeral, shownName } from './notation.mjs';
-import { anyTerm, app, arm, constant, instantiate, lam, match, pi, refinement, resolveSelf, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, arm, constant, instantiate, lam, match, occurs, pi, resolveSelf, spine, substitute, variable } from './terms.mjs';
 
 export class CheckError extends Error {
   name = 'CheckError';
@@ -419,6 +419,44 @@ export class Core {
     return false;
   }
 
+  // What an arm of a match replaces, as Lean's match does by solving the
+  // constructor's indices against the scrutinee's: a variable index absent from
+  // the family's parameters and the other indices is replaced by the
+  // constructor's index, and where both sides are applications of the same
+  // constructor (`Nat.succ b` against `Nat.succ a`) their arguments are solved
+  // in turn. Returns the variables the arm replaces, and by what.
+  refine(actual, params, ctorIndices) {
+    const solved = new Map();
+    const resolve = (t) => {
+      t = this.whnf(t);
+      while (t.tag === 'var' && solved.has(t)) t = this.whnf(solved.get(t));
+      return t;
+    };
+    const queue = actual.map((a, j) => [a, ctorIndices[j], j]);
+    while (queue.length) {
+      const [a, b, top] = queue.shift();
+      const x = resolve(a);
+      const y = resolve(b);
+      if (x === y) continue;
+      if (x.tag === 'var') {
+        const free = !params.some((p) => occurs(x, p)) &&
+          !(top !== undefined && actual.some((u, k) => k !== top && occurs(x, u)));
+        if (free && !occurs(x, y)) solved.set(x, top === undefined ? y : b);
+        continue;
+      }
+      const [cx, cy] = [this.#asConstructor(x), this.#asConstructor(y)];
+      if (!cx || !cy || cx.entry !== cy.entry) continue;
+      queue.push(...cx.args.map((arg, i) => [arg, cy.args[i], undefined]));
+    }
+    const values = new Map();
+    for (const v of solved.keys()) {
+      let t = solved.get(v);
+      for (let i = 0; i < solved.size; i++) t = substitute(t, solved);
+      values.set(v, t);
+    }
+    return values;
+  }
+
   #asConstructor(term) {
     const [head, args] = spine(term);
     const entry = head.tag === 'const' && this.declaration(head.name);
@@ -566,7 +604,7 @@ export class Core {
       const ctorTerm = app(constant(ctor), ...params, ...fields);
       let expected = app(motive, ...ctorArgs.slice(family.parameters), ctorTerm);
       // As Lean generalizes them, the arm sees index variables replaced.
-      const values = refinement(indices, params, ctorArgs.slice(family.parameters));
+      const values = this.refine(indices, params, ctorArgs.slice(family.parameters));
       let armBody = body;
       if (values.size) {
         branchScope = new Map([...branchScope].filter(([v]) => !values.has(v)).map(([v, t]) => [v, substitute(t, values)]));

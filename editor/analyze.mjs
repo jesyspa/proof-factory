@@ -7,7 +7,7 @@ import { printTacticDefinition, printTacticDraft } from '../core/lean-tactics.mj
 import { implicitInfo, printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
 import { arrow, atom, call, floorConstant, inferBinder, logicNotation, numeral, shownName } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, refinement, self, spine, variable } from '../core/terms.mjs';
+import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
 import { canvasFloorName } from './campaign-text.mjs';
 import { CONTAINER_ZONES, containerArgs, isContainerZone } from './container-zones.mjs';
@@ -394,7 +394,7 @@ function analyzeFloor(core, floor) {
         try { values = armRefinement(zone); } catch { continue; }
         if (!values.size) continue;
         const before = v.type;
-        v = { term: U.substitute(v.term, values), type: U.substitute(v.type, values) };
+        v = { term: U.substitute(v.term, values), type: U.substitute(provisional(v.type), values) };
         (entry.crossings ??= []).push({ arm: id, before, type: v.type });
       }
       entry.value = v;
@@ -807,9 +807,15 @@ function analyzeFloor(core, floor) {
   // The index variables an arm replaces, and by what (terms.mjs::refinement).
   function armRefinement(armNode) {
     return memoize(`refine:${armNode.id}`, () => {
-      const { params, actualIndices } = matchHeader(nodes.get(armNode.match));
-      const known = (t) => provisional(t);
-      return refinement(actualIndices.map(known), params.map(known), armFields(armNode).indices);
+      const m = nodes.get(armNode.match);
+      const { params, actualIndices } = matchHeader(m);
+      // The discriminants are the wired indices, as the export prints them.
+      const { indices } = motiveOf(m);
+      const known = actualIndices.map((a, j) => {
+        const wired = provisional(indices[j]);
+        return hasHole(wired) ? provisional(a) : wired;
+      });
+      return core.refine(known, params.map(provisional), armFields(armNode).indices);
     });
   }
 
@@ -838,7 +844,10 @@ function analyzeFloor(core, floor) {
     const m = nodes.get(armNode.match);
     const { motive } = motiveOf(m);
     const f = armFields(armNode);
-    const expected = app(motive, ...f.indices, f.ctorTerm);
+    // As Lean's match solves the indices, the arm's goal sees them replaced.
+    let refined = new Map();
+    try { refined = armRefinement(armNode); } catch { /* the arm's constructor does not fit */ }
+    const expected = U.substitute(app(motive, ...f.indices, f.ctorTerm), refined);
     armInfo.set(armNode.id, { ...f, expected });
     return input(armNode.id, 'result', exact(expected));
   }
@@ -1079,7 +1088,12 @@ function analyzeFloor(core, floor) {
     }
     if (!gaps.length && determined(type) && determined(definition.body)) {
       if (!faults) {
-        const body = inferredLiterals.size ? U.zonk(definition.body, inferredLiterals) : zonk(definition.body);
+        // A Match index the player wired is the discriminant Lean sees, even
+        // where it only agrees with the scrutinee type's index by reduction.
+        const wiredIndices = new Map(entries.filter((e) => e.hole && e.value && e.port.startsWith('index:') &&
+          nodes.get(e.nodeId).kind === 'match').map((e) => [e.hole, provisional(e.value.term)]));
+        const replacements = new Map([...inferredLiterals, ...wiredIndices]);
+        const body = replacements.size ? U.zonk(definition.body, replacements) : zonk(definition.body);
         result.definition = { name: floorConstant(floor.name), type: normalize(type), body };
       } else {
         // Inference still drives socket labels, but the exported program must

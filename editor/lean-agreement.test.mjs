@@ -247,3 +247,30 @@ test('a prelude constructor stays reachable beside a machine named like its fami
   exportsToLean(a);
   assert.match(a.lean, /_root_\.Bool\.true/);
 });
+
+const eqArm = 'match h with\n| Eq.refl _ => ';
+test('a match on an equation between constructor applications solves them, as in Lean', () => {
+  exportsToLean(machines([level('computedEq', '(a b : Nat) (h : Nat.succ a = Nat.succ b) : a = b', `${eqArm}Eq.refl a`)]));
+  exportsToLean(machines([level('computedDeep', '(P : Nat → Type) (a b : Nat) (h : Nat.succ (Nat.succ a) = Nat.succ (Nat.succ b)) (x : P b) : P a',
+    `${eqArm}x`)]));
+});
+
+test('nested matches on equations carry their refinements through, whatever the wire order', () => {
+  const solution = `${eqArm}\n  (match h2 with\n  | Eq.refl _ => x)`;
+  const statement = '(P : Nat → Type) (a b c : Nat) (h : a = b) (h2 : b = c) (x : P c) : P a';
+  exportsToLean(machines([level('nestedEq', statement, solution)]));
+  exportsToLean(machines([level('nestedEqShuffled', statement, solution)], {
+    edit(ws) { ws.floors[0].wires.reverse(); ws.floors[0].nodes.reverse(); },
+  }));
+});
+
+test('a Match index wired to a term that only reduces to the written one is the discriminant', () => {
+  exportsToLean(machines([level('eqWired', '(P : Nat → Type) (a b : Nat) (h : a = Nat.add b 0) (x : P b) : P a', `${eqArm}x`)], {
+    edit(ws) {
+      const f = ws.floors[0], root = rootOf(f);
+      const match = f.nodes.find((n) => n.kind === 'match');
+      const dock = root.docks.find((d) => d.name === 'b');
+      addWire(f, { node: root.id, port: `dock:${dock.id}` }, { node: match.id, port: 'index:0' });
+    },
+  }));
+});
