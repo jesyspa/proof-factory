@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter as load, readChapters } from '../campaign.ts';
+import { readChapter as load, readChapters } from '../../campaign/read.mjs';
 import { Shift } from '../level.ts';
 import { fit, tierOf } from './camera.ts';
 import { portDeckKey } from './decks.ts';

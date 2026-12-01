@@ -1,6 +1,7 @@
 // The interface: toolbar, palette, pointer and keyboard input. Edits go
 // through model.mjs, checking through analyze.mjs, layout through scene.mjs,
 // and drawing through the chosen theme (themes/).
+import { parseChapter, parseManifest } from '../campaign/schema.mjs';
 import { blockLabel, numeral } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { constant, spine } from '../core/terms.mjs';
@@ -184,8 +185,9 @@ async function loadCampaign() {
   if (campaign) return campaign;
   const dir = campaignId === 'main' ? '../campaign/' : `../campaign/${campaignId}/`;
   const get = async (file) => (await fetch(`${dir}${file}`)).json();
-  const index = await get('campaign.json');
-  campaign = { title: index.title, intro: index.intro, stars: index.stars === true, hint: index.hint !== false, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
+  const index = parseManifest(await get('campaign.json'));
+  const chapters = await Promise.all(index.chapters.map(async (file) => new Chapter(parseChapter(await get(file), file))));
+  campaign = { title: index.title, intro: index.intro, stars: index.stars === true, hint: index.hint !== false, chapters };
   return campaign;
 }
 

@@ -28,6 +28,12 @@ svg#board.placing { cursor: copy; }
 aside h2 { font-size: 17px; margin: 4px 0; }
 aside p { margin: 6px 0; }
 aside code { background: var(--btn); padding: 0 3px; border-radius: 2px; }
+.prose code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; }
+.prose .lean-example { background: var(--bg); border: 1px solid var(--line); padding: 6px 8px; overflow: auto; margin: 6px 0; font-size: 14px; }
+.prose .lean-example code { background: none; padding: 0; }
+.lean-keyword, .lean-operator { color: var(--accent); }
+.lean-sort, .lean-number, .lean-name { color: var(--good); }
+.lean-comment { color: var(--quiet); }
 .shift { color: var(--quiet); margin: 0; }
 .statement, #lean-text { background: var(--bg); border: 1px solid var(--line); padding: 6px 8px; overflow: auto; white-space: pre-wrap; font: 14px/1.4 ui-monospace, "DejaVu Sans Mono", monospace; margin: 6px 0; }
 #lean-text.draft { color: var(--quiet); }

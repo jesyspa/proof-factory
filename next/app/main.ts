@@ -1,5 +1,5 @@
 // The page: loads a campaign, makes the game, and wires the interface.
-import { parseChapter, parseManifest } from '../campaign-data.ts';
+import { parseChapter, parseManifest } from '../../campaign/schema.mjs';
 import { openingDeck } from './decks.ts';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';

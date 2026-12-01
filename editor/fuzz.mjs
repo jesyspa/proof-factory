@@ -9,6 +9,7 @@
 //
 // `fuzz(options)` returns the problems found; editor.test.mjs runs a short one.
 import { readFileSync } from 'node:fs';
+import { readChapters } from '../campaign/read.mjs';
 import { runLean } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
@@ -38,9 +39,8 @@ function rng(seed) {
 // The workspaces to start from: { name, workspace, chapter?, level? }.
 function seeds() {
   const out = [{ name: 'example', workspace: read('examples/induction.json') }];
-  const campaign = read('../campaign/campaign.json');
-  for (const file of campaign.chapters) {
-    const chapter = new Chapter(read(`../campaign/${file}`));
+  for (const data of readChapters()) {
+    const chapter = new Chapter(data);
     chapter.chapter.levels.forEach((level, i) => {
       out.push({ name: `${level.id} (statement)`, workspace: chapter.workspace(i), chapter, level: i });
       out.push({ name: `${level.id} (solution)`, workspace: chapter.workspace(i, { solution: true }), chapter, level: i });

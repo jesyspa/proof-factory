@@ -9,7 +9,7 @@ import { elaborateChapter } from './elaborate.mjs';
 import { parseNoInfer, showNoInferRule } from './no-infer.mjs';
 import { prerequisites } from './prerequisites.mjs';
 
-/** @typedef {import('../next/campaign-data.ts').Chapter} Chapter */
+/** @typedef {import('./schema.mjs').Chapter} Chapter */
 /** @typedef {import('../core/checker.mjs').Core} Core */
 /** @typedef {import('../core/checker.mjs').Definition} Definition */
 /** @typedef {import('../core/terms.mjs').Term} Term */

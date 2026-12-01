@@ -1,18 +1,18 @@
 // The side panel: the job's text, the check, and the menu.
 import type { Game } from '../state.ts';
 import { esc } from '../render/text.ts';
+import { campaignHTML } from '../../../campaign/text.mjs';
+import type { BoardWords } from '../../../campaign/text.mjs';
 
 // The campaign names a level of the board with {canvasLevel}; this editor calls it a deck.
-const words = (s: string) => s.replace(/\{canvasLevel(?::(\d+)|(s))?\}/g, (_, n, plural) => (n ? `deck ${n}` : plural ? 'decks' : 'deck'));
-// `code` spans and paragraphs, nothing else.
-export const inline = (s: string) => esc(words(s)).replace(/`([^`]+)`/g, '<code>$1</code>');
-export const paragraphs = (s: string) => s.split(/\n\n+/).filter((p) => !p.startsWith('```')).map((p) => `<p>${inline(p)}</p>`).join('');
+const decks: BoardWords = { level: 'deck', levels: 'decks', name: (n) => `deck ${n}` };
+const prose = (s: string) => `<div class="prose">${campaignHTML(s, decks)}</div>`;
 
 export function renderJob(game: Game, el: HTMLElement) {
   const job = game.job;
   const j = game.shifts[game.c].chapter;
   el.innerHTML = `<h2>Job ${game.i + 1}: ${esc(job.title)}</h2><p class="shift">${esc(j.title)}</p>`
-    + `<pre class="statement" aria-label="Statement">${esc(job.statement)}</pre>${paragraphs(job.intro)}`;
+    + `<pre class="statement" aria-label="Statement">${esc(job.statement)}</pre>${prose(job.intro)}`;
 }
 
 export function renderCheck(game: Game, el: HTMLElement) {
@@ -22,7 +22,7 @@ export function renderCheck(game: Game, el: HTMLElement) {
   if (game.solved) {
     const outro = game.job.outro;
     const last = game.c === game.shifts.length - 1 && game.i === game.shift.length - 1;
-    html += `<div class="solved" role="status">Solved!</div>${outro ? paragraphs(outro) : ''}${last ? '' : '<button id="next-job">Next job</button>'}`;
+    html += `<div class="solved" role="status">Solved!</div>${outro ? prose(outro) : ''}${last ? '' : '<button id="next-job">Next job</button>'}`;
   } else if (errors.length) {
     html += `<div class="bad" role="status">${errors.length} problem${errors.length === 1 ? '' : 's'}</div><ul class="errors">${errors.map((e, i) => `<li data-error="${i}">${esc(e.message)}</li>`).join('')}</ul>`;
   } else if (missing) {

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inferable, parseNoInfer } from '../campaign/no-infer.mjs';
+import { readChapter as load, readChapters } from '../campaign/read.mjs';
 import { printInductive } from '../core/lean.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
-import { readChapters } from '../next/campaign.ts';
 import { Shift } from '../next/level.ts';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
@@ -14,8 +14,7 @@ import * as model from './model.mjs';
 import { buildScene } from './scene.mjs';
 import { themes } from './themes/index.mjs';
 
-const load = (file) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, import.meta.url), 'utf8'));
-const chapters = load('campaign.json').chapters.map((file) => new Chapter(load(file)));
+const chapters = readChapters().map((c) => new Chapter(c));
 const { Implication: implication, Propositional: propositional, Predicate: predicate, Naturals: naturals, Lists: lists, Data: data } =
   Object.fromEntries(chapters.map((c) => [c.chapter.id, c]));
 
@@ -86,7 +85,7 @@ test('a permitted container implementation brings its own reference dependencies
 });
 
 test('Hints can finish the campaign floors from their starting layouts', () => {
-  const workshop = load('cub-fp-2026/campaign.json').chapters.map((file) => new Chapter(load(`cub-fp-2026/${file}`)));
+  const workshop = readChapters('cub-fp-2026/').map((c) => new Chapter(c));
   for (const chapter of [...chapters, ...workshop, containerZones]) for (const [i, job] of chapter.chapter.levels.entries()) {
     const workspace = chapter.workspace(i);
     const floor = workspace.floors.at(-1);

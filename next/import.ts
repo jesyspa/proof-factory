@@ -2,7 +2,7 @@
 // `{ tag: 'hole' }`, stay unwired for the elaborator to fill in.
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { parseNoInfer } from '../campaign/no-infer.mjs';
-import type { Chapter } from './campaign-data.ts';
+import type { Chapter } from '../campaign/schema.mjs';
 import type { Core } from '../core/checker.mjs';
 import { occurs, spine } from '../core/terms.mjs';
 import type { Lam, Pi, Term, Var } from '../core/terms.mjs';

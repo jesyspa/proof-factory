@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter as load } from './campaign.ts';
+import { readChapter as load } from '../campaign/read.mjs';
 import { addBlock, addWire, moveNode, removeNode, syncArms } from './edit.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
