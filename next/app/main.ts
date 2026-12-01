@@ -30,7 +30,7 @@ async function main() {
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    focus: null, selected: null, wiring: null, placing: null, blueprintTool: false, preview: null, moving: null,
+    focus: 0, selected: null, wiring: null, placing: null, blueprintTool: false, preview: null, moving: null,
   };
   const svg = $<HTMLElement>('board') as unknown as SVGSVGElement;
 
@@ -49,7 +49,7 @@ async function main() {
       svg.dataset.scale = view.camera.scale.toFixed(3);
     },
     refresh() {
-      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); fitCamera(ctx); view.focus = null; view.selected = null; view.wiring = null; }
+      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); fitCamera(ctx); view.focus = 0; view.selected = null; view.wiring = null; }
       $('level-title').textContent = `Job ${game.i + 1}: ${game.job.title}`;
       renderJob(game, $('job'));
       renderCheck(game, $('check'));

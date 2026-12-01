@@ -54,6 +54,7 @@ export interface Row {
   enter: Dir; // the way a wire arrives at the socket: down onto a top edge, or right into a left side
   outAt?: Pt; // a port's outlet, on its terrace step
   text?: Rect; // where the row's label and type are written
+  tag?: Rect; // a block socket's type tag in the top wall
   wired: boolean;
   capped: boolean; // abstracted by a blueprint
   missing: boolean;
@@ -73,7 +74,7 @@ export interface NodeView {
   isZone: boolean;
   rows: Row[]; // sockets on the top edge (a Build's function on its left), or a zone's ports
   right: Row[]; // a zone's own sockets: its ports' types, its result type and its result
-  out?: { at: Pt; exit: Dir; outlet: Outlet; type?: string; deck: number };
+  out?: { at: Pt; exit: Dir; outlet: Outlet; type?: string; deck: number; tag?: Rect }; // tag: a block's output type tag in its bottom wall
   interior?: Rect; // where a zone's blocks stand, or a Match's arms
   terraces: Terrace[]; // a zone's raised steps, highest deck first
   blueprint: boolean;
@@ -101,7 +102,12 @@ export interface Scene {
 }
 
 const charW = (s: string, fs: number) => s.length * fs * 0.56;
-const TAG_CHAR = 15 * 0.61; // a monospace character on a type tag at game size
+// A type tag's text is TYPE_FS world units high, so it reads at 14 px from
+// scale 0.6 (camera.ts, CLOSED_START), and a tag is as wide as its type.
+export const TYPE_FS = 24;
+const TAG_CHAR = TYPE_FS * 0.61; // a monospace character on a type tag
+export const WT = 34; // a type tag in a block's wall
+const typeW = (s: string) => Math.ceil([...s].length * TAG_CHAR) + 16;
 const shortCtor = (name: string) => name.split('.').at(-1)!;
 
 function title(n: Node): string {
@@ -120,12 +126,12 @@ function title(n: Node): string {
 }
 
 // Geometry of one node in its own coordinates, before it is placed.
-interface Plug { key: string; socket?: Socket; outlet?: Outlet; port?: string; label: string; at: Pt; enter: Dir; outAt?: Pt; text?: Rect }
+interface Plug { key: string; socket?: Socket; outlet?: Outlet; port?: string; label: string; at: Pt; enter: Dir; outAt?: Pt; text?: Rect; tag?: Rect }
 interface Placement { id: NodeId; x: number; y: number }
 interface Shape {
   w: number; h: number;
   rows: Plug[]; right: Plug[];
-  out?: { at: Pt; exit: Dir };
+  out?: { at: Pt; exit: Dir; tag?: Rect };
   kids: Placement[];
   interior?: Rect;
   terraces: { level: number; r: Rect }[]; // level relative to the zone
@@ -208,32 +214,55 @@ function shape(ctx: Ctx, id: NodeId): Shape {
   return s;
 }
 
-// A block: a header with its name plate, then a row per top socket and one
-// for the output. The sockets sit at the right of the top edge, one column
-// each; a socket's type tag hangs on its row, left of the socket's sleeve.
-// The outlet is under the last column, its tag on the output row.
+// A block. Each top socket is an inlet in the top edge with its type tag in
+// the wall on its left, as wide as the type; the outlet is under the last
+// inlet, its tag in the bottom wall on its left. The name plate stands
+// between them; at the open tier the value automation fills hangs under its
+// socket's tag.
 export const COL = 30;
+const MOUTH = 13; // from an inlet's centre to its tag
 function blockShape(ctx: Ctx, n: Node): Shape {
   const socks = socketsOf(ctx, n);
   const side = (s: Socket) => n.kind === 'build' && s.kind === 'fn';
   const top = socks.filter((s) => !side(s.socket));
   const k = top.length;
+  const tagW = top.map((t) => Math.max(48, typeW(socketType(ctx, n, t.socket))));
+  const outType = ctx.elab.outlets.get(n.id)?.find((o) => o.outlet.kind === 'out')?.type;
+  const outW = n.kind === 'build' ? 0 : Math.max(48, typeW(outType ? fmt(ctx.elab, outType) : '…'));
   const plateW = n.kind === 'build' ? 60 : charW(title(n), 17) + 24;
-  let w = Math.max(G.W, 12 + plateW + 14 + Math.max(0, k - 1) * COL + 24);
-  if (n.kind === 'sort' && !k) w = 150;
-  const h = G.HH + (k + 1) * G.RH + 16;
-  const colX = (i: number) => w - 24 - (k - 1 - i) * COL;
+  // Inlets from the right edge leftwards, each tag left of its inlet.
+  const span = tagW.reduce((a, t) => a + t + 2 * MOUTH + 4, 0);
+  let w = Math.max(G.W, 12 + plateW + 14 + Math.max(0, k - 1) * COL + 24, span + 24, outW + 24 + MOUTH + 10);
+  if (n.kind === 'sort' && !k) w = Math.max(150, outW + 24 + MOUTH + 10);
+  const h = k ? 128 : G.HH + G.RH + 16;
+  const colX: number[] = [];
+  for (let i = k - 1, x = w - 24; i >= 0; i--) { colX[i] = x; x -= tagW[i] + 2 * MOUTH + 4; }
   const rows = socks.map(({ socket, label }): Plug => {
     const ti = top.findIndex((t) => t.socket === socket);
+    if (side(socket)) return { key: portKey(socket), socket, label, at: { x: 0, y: G.HH / 2 }, enter: 'right' };
+    const x = colX[ti];
     return {
-      key: portKey(socket), socket, label,
-      at: side(socket) ? { x: 0, y: G.HH / 2 } : { x: colX(ti), y: 0 },
-      enter: side(socket) ? 'right' : 'down',
-      ...(side(socket) ? {} : { text: { x: 10, y: G.HH + G.RH * ti + 3, w: colX(ti) - 14 - 10, h: G.RH - 6 } }),
+      key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down',
+      tag: { x: x - MOUTH - tagW[ti], y: 3, w: tagW[ti], h: WT },
+      text: { x: x - MOUTH - tagW[ti], y: 3 + WT + 4, w: tagW[ti], h: G.RH - 8 },
     };
   });
-  const out = 'blueprint' in n && n.blueprint ? { at: { x: w, y: h / 2 }, exit: 'right' as Dir } : { at: { x: w - 24, y: h }, exit: 'down' as Dir };
+  const blue = 'blueprint' in n && n.blueprint;
+  const ox = w - 24;
+  const tag = outW ? { tag: { x: ox - MOUTH - outW, y: h - SOUTH_FACE - WT + 9, w: outW, h: WT } } : {};
+  const out = blue ? { at: { x: w, y: h / 2 }, exit: 'right' as Dir, ...tag } : { at: { x: ox, y: h }, exit: 'down' as Dir, ...tag };
   return { w, h, rows, right: [], out, kids: [], terraces: [] };
+}
+const SOUTH_FACE = 11;
+
+// The type a socket shows: what it expects, or the type of what is wired into it.
+function socketType(ctx: Ctx, n: Node, socket: Socket): string {
+  const t = infoOf(ctx, n.id, socket)?.expected;
+  const s = t ? fmt(ctx.elab, t) : '…';
+  if (s !== '…') return s;
+  const w = ctx.machine.wires.find((x) => x.to.node === n.id && samePort(x.to.port, socket));
+  const o = w && ctx.elab.outlets.get(w.from.node)?.find((q) => samePort(q.outlet, w.from.port))?.type;
+  return o ? fmt(ctx.elab, o) : s;
 }
 
 // A Match: its sockets over the dispatch band, the scrutinee last so its
@@ -388,7 +417,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     ys[d] = d === D ? need : Math.max(ys[d + 1] + G.STEP, need && ys[d + 1] + G.RH + 2 * G.STUB + need);
   }
   // A port's type tag is wide enough for its type at game size.
-  const tagW = (t: Term | undefined) => Math.max(G.TAG, t ? Math.ceil(fmt(ctx.elab, t).length * TAG_CHAR) + 30 : 0);
+  const tagW = (t: Term | undefined) => Math.max(G.TAG, t ? typeW(fmt(ctx.elab, t)) + 34 : 0);
   const portTag = (p: string) => tagW(ctx.elab.outlets.get(z.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p)?.type);
   const rows: Plug[] = [], right: Plug[] = [];
   const kidsAt: Placement[] = [];
@@ -532,7 +561,8 @@ function rowFor(ctx: Ctx, n: Node, p: Plug, ox: number, oy: number, deck: number
   const base = {
     key: p.key, label: p.label, at: shift(p.at), enter: p.enter,
     ...(p.outlet ? { outlet: p.outlet } : {}), ...(p.outAt ? { outAt: shift(p.outAt) } : {}),
-    ...(p.text ? { text: { ...p.text, x: p.text.x + ox, y: p.text.y + oy } } : {}), deck,
+    ...(p.text ? { text: { ...p.text, x: p.text.x + ox, y: p.text.y + oy } } : {}),
+    ...(p.tag ? { tag: { ...p.tag, x: p.tag.x + ox, y: p.tag.y + oy } } : {}), deck,
   };
   if (!p.socket) return { ...base, wired: false, capped: false, missing: false };
   const socket = p.socket;
@@ -542,7 +572,7 @@ function rowFor(ctx: Ctx, n: Node, p: Plug, ox: number, oy: number, deck: number
   const capped = isAbstracted(n, socket);
   return {
     ...base, socket, label: capped ? (abstractedName(n, socket) ?? p.label) : p.label,
-    ...(info?.expected ? { type: fmt(ctx.elab, info.expected) } : {}),
+    ...(info?.expected || wire ? { type: socketType(ctx, n, socket) } : {}),
     wired: !!wire, capped, missing: !!info?.missing && !wire,
     ...(info?.filled ? { filled: fmt(ctx.elab, info.filled) } : {}),
     ...(err ? { error: err } : {}),
@@ -576,7 +606,8 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   for (const p of s.right) view.right.push(rowFor(ctx, n, p, x, y, plugDeck(p)));
   if (s.out) {
     const outType = ctx.elab.outlets.get(id)?.find((o) => o.outlet.kind === 'out')?.type;
-    view.out = { at: { x: x + s.out.at.x, y: y + s.out.at.y }, exit: s.out.exit, outlet: { kind: 'out' }, deck, ...(outType ? { type: fmt(ctx.elab, outType) } : {}) };
+    const tag = s.out.tag && { ...s.out.tag, x: s.out.tag.x + x, y: s.out.tag.y + y };
+    view.out = { at: { x: x + s.out.at.x, y: y + s.out.at.y }, exit: s.out.exit, outlet: { kind: 'out' }, deck, ...(tag ? { tag } : {}), ...(outType ? { type: fmt(ctx.elab, outType) } : {}) };
   }
   for (const k of s.kids) position(ctx, k.id, x + k.x, y + k.y, depth + 1);
 }
