@@ -26,7 +26,8 @@ const THEME_KEY = 'proving-with-pipes-theme';
 // How many missing sockets Problems lists, each with a button to show it.
 const MISSING_SHOWN = 6;
 const HISTORY_LIMIT = 60;
-// Group constants by the head of their result type after peeling off inputs.
+// A namespace keeps a family's constructors, projections and eliminators together.
+const family = (name) => name.includes('.') ? name.split('.')[0] : null;
 const PRELUDE = (() => {
   const core = leanCore();
   const groups = new Map();
@@ -34,8 +35,8 @@ const PRELUDE = (() => {
     let type = core.infer(constant(name));
     while (type.tag === 'pi') type = type.body;
     const [head] = spine(type);
-    const group = head.tag === 'const' ? head.name : head.tag === 'sort'
-      ? (head.level === 0 ? 'Prop' : 'Type') : 'Depends on inputs';
+    const group = family(name) ?? (head.tag === 'const' ? head.name : head.tag === 'sort'
+      ? (head.level === 0 ? 'Prop' : 'Type') : 'Depends on inputs');
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(name);
   }
@@ -174,7 +175,7 @@ const chapterOf = (c) => campaign.chapters[c];
 const levelData = (c = level.c, i = level.i) => chapterOf(c).chapter.levels[i];
 const jobLabel = (c = level.c, i = level.i) => {
   const { title, star } = levelData(c, i);
-  return `Job ${i + 1}: ${title}${campaign.stars && star === true ? ' ★' : ''}`;
+  return `Level ${i + 1}: ${title}${campaign.stars && star === true ? ' ★' : ''}`;
 };
 const levelKey = (c, i) => `${chapterOf(c).chapter.id}/${levelData(c, i).id}`;
 const allows = () => levelData().allows;
@@ -188,7 +189,7 @@ async function loadCampaign() {
   const dir = campaignId === 'main' ? '../campaign/' : `../campaign/${campaignId}/`;
   const get = async (file) => (await fetch(`${dir}${file}`)).json();
   const index = await get('campaign.json');
-  campaign = { title: index.title, stars: index.stars === true, hint: index.hint !== false, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
+  campaign = { title: index.title, intro: index.intro, stars: index.stars === true, hint: index.hint !== false, chapters: (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c)) };
   return campaign;
 }
 
@@ -218,10 +219,9 @@ function levelChanged() {
       ? () => playtest.chapterFeedback(chapter.title, action)
       : action;
     showDialog(`Solved: ${levelData().title}`, outro, [
-      ...(next ? [['Next job', afterOutro(() => startLevel(...next))]] : []),
-      ['Jobs', afterOutro(openMenu)],
+      ...(next ? [['Next level', afterOutro(() => startLevel(...next))]] : []),
       ['Stay here', afterOutro(null)],
-    ]);
+    ], { primary: !!next });
   }
   saveProgress();
 }
@@ -242,20 +242,19 @@ function startLevel(c, i, { restart = false } = {}) {
   selection = null;
   placing = null;
   progress.current = key;
+  progress.mode = 'campaign';
   analysis = analyzeWorkspace(workspace);
   level.won = chapterOf(c).solved(i, analysis);
   changed({ fitWidth: true, resetHistory: true });
   if (!level.won) playtest?.start();
   $('board').scrollTo(0, 0);
-  const chapter = chapterOf(c).chapter;
-  const intro = (i === 0 ? `${chapter.intro}\n\n` : '') + levelData().intro;
-  showDialog(`${chapter.title} · ${jobLabel()}`, intro, [['Start', null]]);
+  $('player-menu').focus({ preventScroll: true });
 }
 
 function leaveCampaign() {
   playtest?.leave();
   level = null;
-  delete progress.current;
+  progress.mode = 'sandbox';
   saveProgress();
   workspace = load();
   current = 0;
@@ -266,38 +265,94 @@ function leaveCampaign() {
 
 async function openMenu() {
   await loadCampaign();
-  $('menu-title').textContent = campaign.title;
-  const next = campaign.chapters.flatMap((ch, c) => ch.chapter.levels.map((_, i) => [c, i])).find(([c, i]) => !progress.solved[levelKey(c, i)]);
+  $('menu-title').textContent = `Levels · ${campaign.title}`;
+  const next = firstUnsolved();
   $('chapters').innerHTML = campaign.chapters.map((ch, c) => {
     const levels = ch.chapter.levels.map((_, i) => {
       const solved = progress.solved[levelKey(c, i)];
       const isNext = next && next[0] === c && next[1] === i;
-      return `<li><button data-level="${c}/${i}" class="${solved ? 'solved' : ''} ${isNext ? 'next' : ''}" title="${esc(jobLabel(c, i))}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${esc(jobLabel(c, i))}</button></li>`;
+      const current = levelKey(c, i) === progress.current;
+      const { title, star } = levelData(c, i);
+      return `<li><button data-level="${c}/${i}" class="${solved ? 'solved' : ''} ${isNext ? 'next' : ''}" ${current ? 'aria-current="true"' : ''} title="${esc(jobLabel(c, i))}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${esc(title)}${campaign.stars && star ? ' ★' : ''}</button></li>`;
     }).join('');
-    return `<h3>Shift ${c + 1}: ${esc(ch.chapter.title)}</h3><div class="chapter-intro campaign-copy">${campaignHTML(ch.chapter.intro)}</div><ol>${levels}</ol>`;
+    return `<h3>${esc(ch.chapter.title)}</h3><ol>${levels}</ol>`;
   }).join('');
-  // The one obvious way in: the first unsolved level.
-  const start = $('menu-start');
-  start.hidden = !next;
-  if (next) {
-    const solvedAny = Object.keys(progress.solved).length > 0;
-    start.textContent = `${solvedAny ? 'Continue' : 'Start'}: ${jobLabel(...next)}`;
-    start.onclick = () => { $('menu').hidden = true; startLevel(...next); };
-  }
   $('menu').hidden = false;
-  if (next) start.focus();
+  ($('chapters').querySelector('[aria-current]') ?? $('chapters').querySelector('.next') ?? $('menu-close')).focus();
+}
+
+function findLevel(predicate) {
+  return campaign.chapters.flatMap((ch, c) => ch.chapter.levels.map((_, i) => [c, i]))
+    .find(([c, i]) => predicate(levelKey(c, i)));
+}
+const firstUnsolved = () => findLevel(key => !progress.solved[key]);
+const savedLevel = () => findLevel(key => key === progress.current);
+
+async function enterCampaign(back = playerMenu) {
+  await loadCampaign();
+  const saved = savedLevel();
+  if (saved) return startLevel(...saved);
+  const next = Object.keys(progress.solved).length && firstUnsolved();
+  if (next) return startLevel(...next);
+  const first = levelData(0, 0);
+  const text = [campaign.intro ?? chapterOf(0).chapter.intro, first.intro].filter(Boolean).join('\n\n');
+  showDialog(jobLabel(0, 0), text, [['Play level', () => startLevel(0, 0)], ['Back', back]], { primary: true });
+}
+
+function welcome() {
+  showDialog('Proving with Pipes', 'Build Lean proofs in Campaign, or experiment with machines in Sandbox.', [
+    ['Campaign (recommended)', () => enterCampaign(welcome)], ['Sandbox', leaveCampaign],
+  ], { primary: true });
+}
+
+function playerMenu() {
+  const next = level?.won && nextLevel(level.c, level.i);
+  showDialog('Menu', '', [
+    ...(level ? [['Resume level', null]] : [[progress.current ? 'Resume campaign' : 'Start campaign', () => enterCampaign()]]),
+    ...(next ? [['Next level', () => startLevel(...next)]] : []),
+    ['Levels', openMenu],
+    ...(level ? [
+      ['Sandbox', leaveCampaign],
+      ['Restart level…', () => showDialog('Restart this level?', 'The wires and blocks on this board will be reset.', [
+        ['Cancel', playerMenu], ['Restart', () => startLevel(level.c, level.i, { restart: true })],
+      ])],
+    ] : []),
+    ['About', about], ['Close', null],
+  ], { stacked: true });
+}
+
+function about() {
+  const buttons = [['Back', playerMenu]];
+  if (playtest) buttons.unshift(['Privacy', () => { about(); playtest.showPrivacy(); }]);
+  showDialog('About Proving with Pipes', '', buttons);
+  $('dialog-text').innerHTML = '<a href="https://jesyspa.dev">jesyspa.dev</a>';
+}
+
+function help() {
+  showDialog('Help · Wiring', '**Drag** from an outlet to a socket. Or click the outlet, then click the socket.', [['Close', null]]);
+  $('dialog-text').insertAdjacentHTML('beforeend', `<svg class="wiring-help" viewBox="0 0 310 94" role="img" aria-label="A p outlet connected by a pipe to a p socket">
+    <rect class="zone floor" x="2" y="2" width="306" height="90" rx="4"/>
+    <path d="M78 32v19h150v11" class="link pipe"/>
+    <rect class="port pipe" x="63" y="17" width="30" height="15" rx="6"/>
+    <rect class="port pipe" x="213" y="62" width="30" height="15" rx="6"/>
+    <text class="porttext" x="78" y="28" text-anchor="middle">p</text><text class="porttext" x="228" y="73" text-anchor="middle">p</text>
+    <text x="110" y="28">Outlet</text><text x="149" y="73">Socket</text>
+  </svg>`);
 }
 
 // buttons: [[label, action or null to just close]].
-function showDialog(title, text, buttons) {
+function showDialog(title, text, buttons, { primary = false, stacked = false } = {}) {
+  const opener = document.activeElement;
   $('dialog-title').textContent = title;
   $('dialog-text').innerHTML = campaignHTML(text);
-  $('dialog-buttons').innerHTML = buttons.map(([label], k) => `<button data-choice="${k}">${esc(label)}</button>`).join('');
+  $('dialog').classList.toggle('stacked', stacked);
+  $('dialog-buttons').innerHTML = buttons.map(([label], k) => `<button data-choice="${k}"${primary && !k ? ' class="primary"' : ''}>${esc(label)}</button>`).join('');
   $('dialog').hidden = false;
   $('dialog').onclick = (e) => {
     const k = e.target.closest('[data-choice]')?.dataset.choice;
     if (k === undefined) return;
     $('dialog').hidden = true;
+    (opener?.closest('.overlay') ? $('player-menu') : opener)?.focus({ preventScroll: true });
     buttons[k][1]?.();
   };
   $('dialog-buttons').querySelector('button')?.focus();
@@ -524,8 +579,11 @@ function renderPalette() {
   };
   const section = (title, items) => items.length ? `<h3>${title}</h3>${items.map((item) => button(item, true)).join('')}` : '';
   const constants = (names) => names.map((n) => [`const:${n}`, blockLabel(n)]);
+  const groups = level ? Map.groupBy(allows().constants, family) : null;
   const markup = !floor() ? '' : level ? [
-    section('Blocks', [...constants(allows().constants), ...(allows().numerals ? [NUMBER] : [])]),
+    section('Blocks', [...constants(groups.get(null) ?? []), ...(allows().numerals ? [NUMBER] : [])]),
+    ...[...groups].filter(([name]) => name).map(([name, names]) =>
+      `<details open><summary>${esc(name)}</summary>${constants(names).map((item) => button(item, true)).join('')}</details>`),
     section('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
     section('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone'],
       ...Object.entries(CONTAINER_ZONES).filter(([kind]) => floor().zones?.[kind])].filter(Boolean)),
@@ -535,13 +593,13 @@ function renderPalette() {
     section('Functions', [['built', 'Build'], ['lambda', 'λ zone'], ['pi', 'Π zone'], ['arrow', '→']]),
     section('Numbers', [NUMBER]),
     section('Earlier machines', workspace.floors.slice(0, current).map((f) => [`const:${f.name}`, f.name])),
-    `<h3>Constants by type</h3>` + PRELUDE.map(([type, names]) =>
+    `<h3>Constants</h3>` + PRELUDE.map(([type, names]) =>
       `<details><summary>${esc(type)}</summary>${constants(names).map((item) => button(item, false)).join('')}</details>`).join(''),
   ].join('');
   if (markup !== paletteMarkup) {
-    const open = new Set([...palette.querySelectorAll('details[open] summary')].map((el) => el.textContent));
+    const expanded = new Map([...palette.querySelectorAll('details > summary')].map((el) => [el.textContent, el.parentElement.open]));
     palette.innerHTML = paletteMarkup = markup;
-    for (const el of palette.querySelectorAll('summary')) el.parentElement.open = open.has(el.textContent);
+    for (const el of palette.querySelectorAll('summary')) el.parentElement.open = expanded.get(el.textContent) ?? el.parentElement.open;
   }
   for (const button of palette.querySelectorAll('button')) {
     button.classList.toggle('active', placing?.key === button.dataset.palette);
@@ -563,15 +621,12 @@ function renderChrome() {
     activeFloorTab = active;
   }
   // A level offers only the features it allows.
-  $('campaign').hidden = !!level;
-  $('level-tools').hidden = !level;
   $('job-hint').hidden = !level || !campaign.hint;
   $('job-hint').disabled = !!level?.solved;
   $('blueprint').classList.toggle('hint-focus', jobHint?.step.kind === 'blueprint');
   $('add-dock').classList.toggle('hint-focus', jobHint?.step.kind === 'dock');
   $('undo').disabled = !past.length;
   $('redo').disabled = !future.length;
-  $('level-next').hidden = !level?.won || !nextLevel(level.c, level.i);
   $('level-title').hidden = !level;
   $('level-info').hidden = !level;
   $('blueprint').hidden = !!level && !allows().blueprint;
@@ -645,16 +700,14 @@ function renderChrome() {
   }
   if (floor() && !problems.length) {
     if (level && !level.solved) problem('statement-not-proved', '✓ Machine checks, but does not prove the statement', 'ok');
-    else problems.push(row(level ? '✓ Job solved' : '✓ Machine checks', 'ok'));
+    else problems.push(row(level ? '✓ Level solved' : '✓ Machine checks', 'ok'));
   }
   $('problems').innerHTML = problems.join('');
   // Don't show only the hidden earlier floors when the current level has no export.
   $('lean').firstChild.innerHTML = leanHTML(level && f && !f.lean
     ? analysis.rejectedLean ?? (f.status === 'unfinished' ? '-- Machine unfinished' : '-- Machine does not check')
-    : ($('lean-mode').value === 'tactic' ? analysis?.leanTactic : analysis?.lean) || '');
+    : analysis?.lean || '');
 }
-
-$('lean-mode').addEventListener('change', renderChrome);
 
 // ---------- interaction ----------
 
@@ -1267,12 +1320,9 @@ $('new-floor').onclick = () => {
   changed();
   floorTab(current)?.focus();
 };
-$('campaign').onclick = $('level-list').onclick = openMenu;
-$('level-next').onclick = () => {
-  const next = level?.won && nextLevel(level.c, level.i);
-  if (next) startLevel(...next);
-};
-$('menu-close').onclick = () => { $('menu').hidden = true; };
+$('player-menu').onclick = playerMenu;
+$('help').onclick = help;
+$('menu-close').onclick = () => { $('menu').hidden = true; $('player-menu').focus(); };
 $('chapters').addEventListener('click', (e) => {
   const choice = e.target.closest('[data-level]')?.dataset.level;
   if (!choice) return;
@@ -1280,10 +1330,6 @@ $('chapters').addEventListener('click', (e) => {
   const [c, i] = choice.split('/').map(Number);
   startLevel(c, i);
 });
-$('level-restart').onclick = () => {
-  if (level && confirm('Restart this job? Your floor changes will be lost.')) startLevel(level.c, level.i, { restart: true });
-};
-$('level-free').onclick = leaveCampaign;
 $('level-up').onclick = () => { setFloorFocus(view.focus + 1); render(); };
 $('level-down').onclick = () => { setFloorFocus(view.focus - 1); render(); };
 $('expand').onclick = () => {
@@ -1392,20 +1438,14 @@ window.provingWithPipes = {
 };
 setTheme(theme.id, false);
 changed();
-// Resume the level last played, or offer the campaign on an empty workspace.
-// The page stays hidden until it knows which, so it never shows the free-play
-// workspace on the way to a job. It shows again before a job or the menu
-// focuses its first button, since hidden buttons cannot take focus.
+// A class link enters its campaign even if Sandbox was last open.
 const reveal = () => document.body.classList.remove('booting');
-if (progress.current) {
+if (campaignId !== 'main' || (progress.current && progress.mode !== 'sandbox')) {
   loadCampaign().then(() => {
-    const at = campaign.chapters.flatMap((ch, c) => ch.chapter.levels.map((_, i) => [c, i])).find(([c, i]) => levelKey(c, i) === progress.current);
     reveal();
-    if (at) startLevel(...at);
-    else if (campaignId !== 'main') openMenu();
+    enterCampaign();
   }, reveal);
-} else if (campaignId !== 'main' || !workspace.floors.length) {
-  loadCampaign().then(() => { reveal(); openMenu(); }, reveal);
 } else {
   reveal();
+  if (!workspace.floors.length && progress.mode !== 'sandbox') welcome();
 }

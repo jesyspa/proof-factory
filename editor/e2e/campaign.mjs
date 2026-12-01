@@ -22,6 +22,16 @@ await page.setViewportSize({ width: 1440, height: 900 });
 await page.emulateMedia({ colorScheme: 'dark' });
 const state = (f, arg) => page.evaluate(f, arg);
 const floor = () => state(() => window.provingWithPipes.workspace.floors.at(-1));
+const button = (name) => page.locator('#dialog-buttons').getByRole('button', { name, exact: true });
+async function openMenu() {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expectDialog('Menu');
+}
+async function openLevels() {
+  await openMenu();
+  await button('Levels').click();
+  await page.locator('#menu').waitFor({ state: 'visible' });
+}
 
 async function center(selector) {
   const box = await page.locator(selector).boundingBox();
@@ -72,12 +82,11 @@ async function place(key, x, y) {
   return state(() => window.provingWithPipes.selection.node);
 }
 
-// Starts a level from the menu and dismisses its intro.
 async function startFromMenu(c, i, title) {
-  if (await page.locator('#menu').isHidden()) await page.locator('#campaign:visible, #level-list:visible').click();
+  if (await page.locator('#menu').isHidden()) await openLevels();
   await page.click(`[data-level="${c}/${i}"]`);
-  await expectDialog(title);
-  await page.click('#dialog-buttons button:has-text("Start")');
+  assert.ok(await page.locator('#dialog').isHidden());
+  assert.ok((await page.textContent('#level-heading')).includes(title));
 }
 
 async function expectDialog(text) {
@@ -103,18 +112,20 @@ async function expectGroundOnly() {
   assert.equal(await focus(), 0);
 }
 
-// A fresh browser has no workspace, so the campaign menu opens.
-await page.locator('#menu').waitFor({ state: 'visible' });
-
-// Delivery, through the menu's Start button: one wire from the dock hp to the result.
-if ((await page.textContent('#menu-start')) !== 'Start: Job 1: Delivery') throw new Error('The menu offers no start');
-await page.click('#menu-start');
-await expectDialog('Delivery');
-await page.click('#dialog-buttons button:has-text("Start")');
+// Two clicks from a fresh public visit to Delivery.
+await expectDialog('Proving with Pipes');
+await button('Campaign (recommended)').click();
+await expectDialog('Level 1: Delivery');
+assert.equal(await state(() => document.activeElement.textContent), 'Play level');
+await button('Play level').click();
+assert.ok(await page.locator('#dialog').isHidden());
+assert.equal(await page.textContent('#level-heading'), 'Level 1: Delivery');
 await expectPalette([]);
 await expectGroundOnly();
 if (await page.locator('#new-floor').isVisible()) throw new Error('Level mode shows floor editing');
-if (await page.locator('#level-next').isVisible()) throw new Error('An unsolved level offers Next job');
+await openMenu();
+assert.ok(await button('Next level').isHidden(), 'An unsolved level offers Next level');
+await button('Resume level').click();
 assert.equal(await dockText('hp'), 'p');
 assert.equal(await raisedText('p'), 'p');
 assert.match(await page.textContent('#lean'), /\(hp : p\)/);
@@ -129,23 +140,20 @@ await page.mouse.click(...await center(`[data-out="${hp}"]`));
 await expectSolved('Delivery', 'first_delivery');
 if ((await floor()).wires.filter((w) => w.locked).length !== (await floor()).wires.length - 1) throw new Error('The statement changed');
 
-// Staying on a solved floor still leaves campaign navigation in the toolbar.
-await page.click('#dialog-buttons button:has-text("Stay here")');
-const proofStyle = page.getByLabel('Lean proof style');
-assert.equal(await proofStyle.inputValue(), 'term');
-const termLean = await page.textContent('#lean');
-assert.match(termLean, /:=\n  hp\n/);
-await proofStyle.selectOption('tactic');
-assert.match(await page.textContent('#lean'), /:= by\n  exact hp\n/);
-await proofStyle.selectOption('term');
-assert.equal(await page.textContent('#lean'), termLean);
-await page.click('#level-list');
-await page.locator('#menu').waitFor({ state: 'visible' });
+// Staying on a solved floor leaves navigation in Menu and only term export.
+await button('Stay here').click();
+assert.equal(await page.getByLabel('Lean proof style').count(), 0);
+assert.equal(await page.getByRole('option', { name: 'Tactics' }).count(), 0);
+assert.match(await page.textContent('#lean'), /:=\n  hp\n/);
+await openLevels();
+assert.equal(await page.textContent('#menu-title'), 'Levels · First Shifts');
+assert.equal(await page.locator('#chapters [aria-current="true"]').textContent(), '✓ Delivery');
 await page.click('#menu-close');
-await page.click('#level-next');
-
-await expectDialog('Pick the proof');
-await page.click('#dialog-buttons button:has-text("Start")');
+assert.equal(await state(() => document.activeElement.id), 'player-menu');
+await openMenu();
+await button('Next level').click();
+assert.ok(await page.locator('#dialog').isHidden());
+assert.match(await page.textContent('#level-heading'), /Pick the proof$/);
 await expectGroundOnly();
 assert.equal(await dockText('hq'), 'q');
 assert.equal(await raisedText('p'), 'p');
@@ -154,15 +162,13 @@ await wire(await dock('hq'), await result());
 assert.ok(await page.locator('#dialog').isHidden(), 'A proof of q must not fill an order for p');
 await wire(await dock('hp'), await result());
 await expectSolved('Pick the proof', 'deliver');
-await page.click('#dialog-buttons button:has-text("Next job")');
-
-await expectDialog('Ship a machine');
-await page.click('#dialog-buttons button:has-text("Start")');
+await button('Next level').click();
+assert.match(await page.textContent('#level-heading'), /Ship a machine$/);
 await expectPalette([]);
 await expectGroundOnly();
 await wire(await dock('h'), await result());
 await expectSolved('Ship a machine', 'deliver_machine');
-await page.click('#dialog-buttons button:has-text("Next job")');
+await button('Next level').click();
 
 // A pre-placed block is editable. Reload keeps the edit; Restart restores the block.
 async function restartStarter(kind, title, shot) {
@@ -178,19 +184,20 @@ async function restartStarter(kind, title, shot) {
   const edited = await floor();
   assert.deepEqual(edited.nodes, start.nodes.filter((n) => n.id !== id));
   await page.reload();
-  await expectDialog(title);
-  await page.click('#dialog-buttons button:has-text("Start")');
+  await page.locator('#level-heading').waitFor({ state: 'visible' });
+  assert.ok((await page.textContent('#level-heading')).includes(title));
+  assert.ok(await page.locator('#dialog').isHidden());
   assert.deepEqual(await floor(), edited);
-  await page.click('#level-restart');
-  await expectDialog(title);
-  await page.click('#dialog-buttons button:has-text("Start")');
+  await openMenu();
+  await button('Restart level…').click();
+  await expectDialog('Restart this level?');
+  await button('Restart').click();
   assert.deepEqual(await floor(), start);
   return id;
 }
 
 // Build: apply the dock h to hp with the pre-placed block.
-await expectDialog('Build');
-await page.click('#dialog-buttons button:has-text("Start")');
+assert.match(await page.textContent('#level-heading'), /Build$/);
 await expectPalette(['built']);
 assert.equal(await page.locator('[data-palette="built"]').textContent(), 'Build');
 assert.equal(await page.locator('#build').textContent(), 'Build from outlet');
@@ -259,22 +266,23 @@ await expectSolved('Build', 'modus_ponens');
 await page.click('#dialog-buttons button:has-text("Stay here")');
 if (out) await page.screenshot({ path: join(out, 'build-controls.png') });
 
-// Progress survives a reload, which resumes the last level. While the
-// campaign loads, the page stays hidden instead of showing the free-play
-// workspace, and the job's Start button then has focus.
-const slowCampaign = async (route) => { await new Promise((r) => setTimeout(r, 300)); await route.continue(); };
-await page.route('**/campaign/*.json', slowCampaign);
+// Reload resumes the last level without an intro. While it loads, the
+// free-play workspace stays hidden; Menu takes focus once the level opens.
+const { promise: campaignReady, resolve: releaseCampaign } = Promise.withResolvers();
+const holdCampaign = async (route) => { await campaignReady; await route.continue(); };
+await page.route('**/campaign/campaign.json', holdCampaign);
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.provingWithPipes);
 assert.equal(await state(() => window.provingWithPipes.level), null, 'The campaign loaded before the check');
-assert.equal(await page.locator('#floors').isVisible(), false, 'The free-play floor tabs show while a job loads');
-await expectDialog('Build');
-await page.unroute('**/campaign/*.json', slowCampaign);
-assert.equal(await state(() => document.activeElement.textContent), 'Start');
-await page.click('#dialog-buttons button:has-text("Start")');
+assert.equal(await page.locator('#floors').isVisible(), false, 'The free-play floor tabs show while a level loads');
+releaseCampaign();
+await page.locator('#level-heading').waitFor({ state: 'visible' });
+await page.unroute('**/campaign/campaign.json', holdCampaign);
+assert.ok(await page.locator('#dialog').isHidden());
+assert.equal(await state(() => document.activeElement.id), 'player-menu');
 const lean = await page.textContent('#lean');
 if (!/theorem modus_ponens/.test(lean)) throw new Error(`Reload lost the level's floor:\n${lean}`);
-await page.click('#level-list');
+await openLevels();
 const solved = await page.locator('#chapters button.solved').count();
 if (solved !== 4) throw new Error(`${solved} levels marked solved, expected 4`);
 
@@ -294,7 +302,6 @@ async function expectToolbarFits(key) {
 const levels = await page.locator('#chapters [data-level]').evaluateAll((buttons) => buttons.map((b) => b.dataset.level));
 for (const key of levels) {
   await page.click(`[data-level="${key}"]`);
-  await page.click('#dialog-buttons button:has-text("Start")');
   const fail = await state(() => {
     const board = document.querySelector('#board');
     const { left, top } = board.getBoundingClientRect();
@@ -320,7 +327,7 @@ for (const key of levels) {
   await expectToolbarFits(key);
   if (out && key === '2/4') await page.screenshot({ path: join(out, 'pipeline.png') });
   await page.click('#zoom-in');
-  await page.click('#level-list');
+  await openLevels();
 }
 
 // Blueprint a machine: no λ zone is offered and congrArg's function is not
@@ -377,7 +384,7 @@ assert.deepEqual(await state(() => window.provingWithPipes.selection), { node: c
 await page.click('#level-down');
 await wire(`${succ}|out`, `${congr}|arg:4`);
 await expectSolved('Blueprint a machine', 'succ_congr');
-await page.click('#dialog-buttons button:has-text("Jobs")');
+await button('Stay here').click();
 
 // Helpers for λ zones.
 const node = async (id) => (await floor()).nodes.find((n) => n.id === id);
@@ -406,7 +413,7 @@ const step2 = await build('hqr', 520, 330);
 await wire(`${step1}|out`, `${step2}|arg:0`);
 await wire(`${step2}|out`, await result());
 await expectSolved('Chain', 'chain');
-await page.click('#dialog-buttons button:has-text("Jobs")');
+await button('Stay here').click();
 
 // Two inputs: change application depth on the Build without replacing it.
 await startFromMenu(2, 1, 'Two inputs');
@@ -426,7 +433,7 @@ await wire(await dock('hp'), `${two}|arg:1`);
 assert.equal(await machineButton(two, 'apply-less').getAttribute('aria-disabled'), 'true');
 await wire(`${two}|out`, await result());
 await expectSolved('Two inputs', 'two-inputs');
-await page.click('#dialog-buttons button:has-text("Jobs")');
+await button('Stay here').click();
 
 // Blueprint: a λ zone with one open input, delivered as the output p → p.
 await startFromMenu(0, implicationIndex('identity'), 'Blueprint');
@@ -458,7 +465,7 @@ assert.equal(await page.locator('[data-gate="value"]').count(), 0, 'The blueprin
 await wire(`${id}|dock:${x}`, `${id}|result`);
 await wire(`${id}|out`, await result());
 await expectSolved('Blueprint', 'identity');
-await page.click('#dialog-buttons button:has-text("Jobs")');
+await button('Stay here').click();
 
 // Composition: Builds of outside functions inside a blueprinted zone.
 await startFromMenu(0, implicationIndex('compose'), 'Composition');
@@ -473,7 +480,7 @@ await wire(`${comp}|dock:${cx}`, `${inner1}|arg:0`);
 await wire(`${inner1}|out`, `${inner2}|arg:0`);
 await wire(`${inner2}|out`, `${comp}|result`);
 await expectSolved('Composition', 'compose');
-await page.click('#dialog-buttons button:has-text("Jobs")');
+await button('Stay here').click();
 
 // Machine as input: a blueprinted zone feeds a Build's socket.
 await startFromMenu(0, implicationIndex('feed'), 'Machine as input');
@@ -484,7 +491,7 @@ await wire(await dock('hq'), `${fz}|result`);
 await wire(`${fz}|out`, `${hb}|arg:0`);
 await wire(`${hb}|out`, await result());
 await expectSolved('Machine as input', 'feed');
-await page.click('#dialog-buttons button:has-text("Jobs")');
+await button('Stay here').click();
 
 // Free sample and Assembly open the palette chapter. Assembly wired the wrong
 // way round checks but proves q ∧ p, which does not solve the level.
@@ -493,9 +500,8 @@ await expectPalette(['const:True.intro', 'built', 'lambda']);
 const intro = await place('const:True.intro', 450, 400);
 await wire(`${intro}|out`, await result(), true);
 await expectSolved('Free sample', 'trivial_truth');
-await page.click('#dialog-buttons button:has-text("Next job")');
-await expectDialog('Assembly');
-await page.click('#dialog-buttons button:has-text("Start")');
+await button('Next level').click();
+assert.match(await page.textContent('#level-heading'), /Assembly$/);
 const and = await place('const:And.intro', 400, 420);
 await wire(`${and}|out`, await result());
 await wire(await dock('hq'), `${and}|arg:2`);
@@ -504,7 +510,7 @@ if (await page.locator('#dialog').isVisible()) throw new Error('A wrong floor so
 await wire(await dock('hp'), `${and}|arg:2`);
 await wire(await dock('hq'), `${and}|arg:3`);
 await expectSolved('Assembly', 'both');
-await page.click('#dialog-buttons button:has-text("Jobs")');
+await button('Stay here').click();
 
 // Even when every input is upstairs, the floor's raised stage offers each
 // as an outlet, so it can be wired from level 0.
@@ -564,7 +570,7 @@ if (first.x + first.width > second.x || second.x + second.width > board.x + boar
   throw new Error('Final inspection does not fit both implication zones side by side');
 }
 
-await page.click('#dialog-buttons button:has-text("Jobs")');
+await button('Stay here').click();
 await page.emulateMedia({ colorScheme: 'dark' });
 await startFromMenu(3, 3, 'Looking inside');
 const unwired = await place('match', 300, 290);
@@ -744,8 +750,7 @@ await state(([levelKey, saved]) => {
   localStorage.setItem(key, JSON.stringify(progress));
 }, [`${predicate.chapter.id}/not_exists`, nowhere]);
 await page.reload();
-await expectDialog('Nowhere');
-await page.click('#dialog-buttons button:has-text("Start")');
+await page.getByRole('heading', { name: /Nowhere$/ }).waitFor();
 const negated = /: ¬∃ x, P x/;
 assert.match(await page.textContent('#level-statement'), negated);
 assert.match(await page.textContent('#lean'), negated);
@@ -851,7 +856,8 @@ await page.click('#dialog-buttons button:has-text("Stay here")');
 assert.ok(await boardFits(), 'Solving widened the floor for inferred labels');
 if (out) await page.screenshot({ path: join(out, 'records-solved.png') });
 
-await page.click('#level-free');
+await openMenu();
+await button('Sandbox').click();
 await page.click('#file-toggle');
 await page.click('#example');
 await page.locator('#board [data-select]').first().waitFor();
@@ -868,15 +874,15 @@ const mainUrl = page.url();
 const mainProgress = () => state(() => localStorage.getItem('proving-with-pipes-campaign'));
 const savedMain = await mainProgress();
 await page.goto(`${mainUrl}?campaign=cub-fp-2026`);
-await page.locator('#menu').waitFor({ state: 'visible' });
-assert.equal(await page.textContent('#menu-title'), 'From wires to lists');
+await expectDialog('Level 1: Delivery');
+await button('Play level').click();
+await openLevels();
+assert.equal(await page.textContent('#menu-title'), 'Levels · From wires to lists');
 assert.equal(await page.locator('#chapters h3').count(), 3);
 assert.equal(await page.locator('#chapters button.solved').count(), 0);
 assert.match(await page.textContent('[data-level="0/2"]'), /Chain ★$/);
 assert.doesNotMatch(await page.textContent('[data-level="0/0"]'), /★/);
-await page.click('#menu-start');
-await expectDialog('Delivery');
-await page.click('#dialog-buttons button:has-text("Start")');
+await page.click('#menu-close');
 assert.equal(await dockText('hp'), 'p');
 assert.equal(await raisedText('p'), 'p');
 assert.match(await page.textContent('#lean'), /\(hp : p\)/);
@@ -884,10 +890,10 @@ if (out) await page.screenshot({ path: join(out, 'workshop-job.png') });
 await wire(await dock('hp'), await result());
 await expectSolved('Delivery', 'workshop-solved');
 await page.reload();
-await expectDialog('Delivery');
-await page.click('#dialog-buttons button:has-text("Start")');
-await page.click('#level-list');
-assert.deepEqual(await page.locator('#chapters button.solved').allTextContents(), ['✓ Job 1: Delivery']);
+await page.getByRole('heading', { name: 'Level 1: Delivery' }).waitFor();
+assert.ok(await page.locator('#dialog').isHidden());
+await openLevels();
+assert.deepEqual(await page.locator('#chapters button.solved').allTextContents(), ['✓ Delivery']);
 await startFromMenu(0, 1, 'Build');
 assert.equal(await dockText('h'), 'p → q');
 assert.equal(await raisedText('p'), 'p');
@@ -898,15 +904,19 @@ await wire(await dock('h'), `${workshopBuild}|fn`);
 await wire(await dock('hp'), `${workshopBuild}|arg:0`);
 await wire(`${workshopBuild}|out`, await result());
 await expectSolved('Build', 'workshop-build-solved');
-await page.click('#dialog-buttons button:has-text("Jobs")');
+await button('Stay here').click();
 await startFromMenu(0, 2, 'Chain');
 assert.match(await page.textContent('#level-title'), /Chain ★$/);
 assert.match(await page.textContent('#level-heading'), /Chain ★$/);
 assert.equal(await mainProgress(), savedMain);
 await page.goto(mainUrl);
-await page.click('#campaign');
-await page.locator('#menu').waitFor({ state: 'visible' });
-assert.equal(await page.textContent('#menu-title'), 'First Shifts');
+assert.ok(await page.locator('#level-heading').isHidden(), 'Sandbox should persist on the public URL');
+await openMenu();
+await button('Resume campaign').click();
+await page.getByRole('heading', { name: /Swap twice$/ }).waitFor();
+assert.ok(await page.locator('#dialog').isHidden());
+await openLevels();
+assert.equal(await page.textContent('#menu-title'), 'Levels · First Shifts');
 assert.doesNotMatch(await page.textContent('#chapters'), /Chain equations/);
 assert.doesNotMatch(await page.textContent('#chapters'), /★/);
 await close();

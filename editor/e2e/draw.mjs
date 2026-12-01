@@ -15,8 +15,8 @@ const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 
 const { page, errors, close } = await openEditor();
-// An empty workspace opens the campaign menu; this script uses the free editor.
-await page.click('#menu-close');
+// This script builds from an empty Sandbox.
+await page.getByRole('button', { name: 'Sandbox', exact: true }).click();
 
 const state = (f, arg) => page.evaluate(f, arg);
 const selected = () => state(() => window.provingWithPipes.selection);

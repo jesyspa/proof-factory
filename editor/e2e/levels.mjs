@@ -28,8 +28,7 @@ try {
       localStorage.setItem('proving-with-pipes-theme', theme);
     }, { key, floor, theme });
     await page.reload();
-    await page.waitForSelector('#dialog:not([hidden]) [data-choice]');
-    await page.click('#dialog [data-choice="0"]');
+    await page.locator('#level-heading').waitFor({ state: 'visible' });
     await page.waitForTimeout(200);
     const name = `${String(c).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}-${id}`;
     await page.screenshot({ path: join(out, `${name}.png`) });

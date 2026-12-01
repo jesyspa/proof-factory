@@ -31,10 +31,6 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
   stylesheet.rel = 'stylesheet';
   stylesheet.href = new URL('./playtest-privacy.css', import.meta.url);
   document.head.append(stylesheet);
-  const link = document.createElement('a');
-  link.href = '#privacy';
-  link.textContent = 'Privacy';
-  document.querySelector('a[href="https://jesyspa.dev"]').after(link);
   const dialog = document.createElement('dialog');
   dialog.id = 'privacy-dialog';
   dialog.setAttribute('aria-labelledby', 'privacy-title');
@@ -53,7 +49,6 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
     <p>Contact the developer at <a href="https://jesyspa.dev">jesyspa.dev</a>.</p>
     <form method="dialog"><button>Close</button></form>`;
   document.body.append(dialog);
-  link.addEventListener('click', (event) => { event.preventDefault(); dialog.showModal(); });
   if (!acknowledged) {
     const notice = document.createElement('aside');
     notice.id = 'privacy-notice';
@@ -159,6 +154,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
   }, true);
 
   return {
+    showPrivacy: () => dialog.showModal(),
     start,
     leave: () => finish('left'),
     chapterFeedback(title, after) {
