@@ -23,7 +23,16 @@ export const Type1 = Object.freeze({ tag: 'sort', level: 2 });
 
 // Variables are identities, not names; hints are only for the printer.
 /** @returns {Var} */
-export const variable = (hint = 'x') => Object.freeze({ tag: 'var', hint });
+// Variables are told apart by identity; their birth order says which holes
+// were made before a binder and so cannot mention it.
+const births = new WeakMap();
+let clock = 0;
+export const variable = (hint = 'x') => {
+  const v = Object.freeze({ tag: 'var', hint });
+  births.set(v, ++clock);
+  return v;
+};
+export const bornBefore = (a, b) => births.get(a) < births.get(b);
 /** @param {string} name @returns {Const} */
 export const constant = (name) => ({ tag: 'const', name });
 /** @param {Var} v @param {Term} domain @param {Term} body @returns {Pi} */

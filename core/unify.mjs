@@ -1,7 +1,7 @@
 // Unification with holes, as Lean infers implicit arguments. Holes are
 // variables with no binder; a solution may mention any local variable.
 import { alphaEqual } from './alpha-equal.mjs';
-import { anyTerm, app, instantiate, lam, spine, substitute, variable } from './terms.mjs';
+import { anyTerm, app, bornBefore, instantiate, lam, spine, substitute, variable } from './terms.mjs';
 
 export { alphaEqual };
 
@@ -159,6 +159,9 @@ export class Unifier {
     this.solutions.set(h, term);
   }
 
+  // Whether every unsolved hole in a λ's body predates its binder.
+  #outside = (lam) => !anyVar(this.zonk(lam.body), (x) => this.#unknown(x) && !bornBefore(x, lam.v));
+
   #whnf(t) {
     try { return this.core.whnf(t); } catch { return t; }
   }
@@ -288,6 +291,13 @@ export class Unifier {
     // solution could mention the variable that reduction substitutes away.
     const blocked = (h, xs) => (h.tag === 'lam' && xs.length && this.hasHole(h.body)) ||
       (h.tag === 'match' && this.hasHole(h));
+    // A λ applied to arguments does reduce when only holes made before its
+    // binder remain: they cannot mention the bound variable, so substituting
+    // the argument leaves them assignable.
+    const beta = (h, xs, t) => (h.tag === 'lam' && xs.length && this.hasHole(h.body) && this.#outside(h)
+      ? app(this.instantiate(h, xs[0], 'existing'), ...xs.slice(1)) : t);
+    const ba = beta(ha, xa, a), bb = beta(hb, xb, b);
+    if (ba !== a || bb !== b) return this.#unify(ba, bb);
     if (blocked(ha, xa) || blocked(hb, xb)) return STUCK;
     const wa = this.#whnf(a);
     const wb = this.#whnf(b);
