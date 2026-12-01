@@ -208,7 +208,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
       const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
       g += wallMouth(r.outAt.x, r.outAt.y, P, carry, !!carry);
       const tr = right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
-      const box = { x: r.outAt.x - G.OPEN / 2 - G.TAG, y: r.outAt.y - 15, w: G.TAG - 6, h: 30 };
+      const box = r.text ? { x: r.text.x - 14, y: r.outAt.y - 15, w: r.text.w + 12, h: 30 } : { x: r.outAt.x - G.OPEN / 2 - G.TAG, y: r.outAt.y - 15, w: G.TAG - 6, h: 30 };
       let t = rect(box.x + box.w, r.outAt.y - 3, G.OPEN / 2 - 4, 6, P.out, NP);
       if (tier !== 'far') t += tag(r.type ?? '…', box, P, o.scale, { slot: tr ? slotOf(tr) : null, bad: !!r.error });
       else if (tr) t += rect(box.x, box.y, 12, box.h, P.hole, NP);
@@ -222,7 +222,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
   const res = right('result');
   if (res) {
     const rt = right('resultType');
-    const box = { x: res.at.x - G.OPEN / 2 - G.TAG, y: res.at.y, w: G.TAG - 6, h: G.BW };
+    const box = res.text ? { x: res.text.x - 14, y: res.at.y, w: res.text.w + 12, h: G.BW } : { x: res.at.x - G.OPEN / 2 - G.TAG, y: res.at.y, w: G.TAG - 6, h: G.BW };
     let g = inlet(res.at.x, res.at.y, socketState(res), W.into.get(`${v.id}|result`) ?? null, { ...P, mach: P.wall });
     if (tier !== 'far') g += tag(res.type ?? '…', box, P, o.scale, { slot: rt ? slotOf(rt) : null, bad: !!res.error });
     if (v.blueprint) g += stopper(res.at.x, v.y + v.h, P);

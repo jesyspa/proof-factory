@@ -37,4 +37,6 @@ test('presets and fit', () => {
   assert.equal(c.scale, 0.3);
   const f = fit(2000, 1000, 800, 600);
   assert.ok(f.scale <= 0.4);
+  // Between far and closed, fit takes far rather than a cross-fade.
+  assert.deepEqual(tierWeights(fit(1000, 1000, 450, 450).scale), tierWeights(0.3));
 });

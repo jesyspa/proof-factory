@@ -101,6 +101,7 @@ export interface Scene {
 }
 
 const charW = (s: string, fs: number) => s.length * fs * 0.56;
+const TAG_CHAR = 15 * 0.61; // a monospace character on a type tag at game size
 const shortCtor = (name: string) => name.split('.').at(-1)!;
 
 function title(n: Node): string {
@@ -386,6 +387,9 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     // A step's type stacks stand below the step above, whose inputs feed them.
     ys[d] = d === D ? need : Math.max(ys[d + 1] + G.STEP, need && ys[d + 1] + G.RH + 2 * G.STUB + need);
   }
+  // A port's type tag is wide enough for its type at game size.
+  const tagW = (t: Term | undefined) => Math.max(G.TAG, t ? Math.ceil(fmt(ctx.elab, t).length * TAG_CHAR) + 30 : 0);
+  const portTag = (p: string) => tagW(ctx.elab.outlets.get(z.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p)?.type);
   const rows: Plug[] = [], right: Plug[] = [];
   const kidsAt: Placement[] = [];
   const groupEnd: number[] = [];
@@ -395,16 +399,17 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     for (const p of z.ports.filter((q) => prel(q.id) === d)) {
       const s = stackShape.get(p.id);
       const left = s ? s.w + 2 * G.STUB + 8 : 0;
-      const px = x + left + G.TAG + G.OPEN / 2;
+      const TAG = portTag(p.id);
+      const px = x + left + TAG + G.OPEN / 2;
       const py = G.HH + ys[d];
       // The tag hangs under the step, clear of the wall or terrace above.
-      const tag = { x: px - G.OPEN / 2 - G.TAG + 14, y: py + G.RH / 2, w: G.TAG - 18, h: G.RH };
+      const tag = { x: px - G.OPEN / 2 - TAG + 14, y: py + G.RH / 2, w: TAG - 18, h: G.RH };
       const plug: Plug = { key: `port:${p.id}`, outlet: { kind: 'port', port: p.id }, port: p.id, label: p.name, at: { x: px, y: py }, enter: 'down', outAt: { x: px, y: py }, text: tag };
       // A λ used in place takes its argument through a gap in the top wall.
       if (gx(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 } });
       rows.push(plug);
-      if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, label: `${p.name} type`, at: { x: px - G.OPEN / 2 - G.TAG, y: py }, enter: 'right' });
-      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: px - G.OPEN / 2 - G.TAG - 2 * G.STUB - s.w + q.x, y: py - G.STUB - 16 - s.h + q.y });
+      if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, label: `${p.name} type`, at: { x: px - G.OPEN / 2 - TAG, y: py }, enter: 'right' });
+      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: px - G.OPEN / 2 - TAG - 2 * G.STUB - s.w + q.x, y: py - G.STUB - 16 - s.h + q.y });
       x = px + G.OPEN / 2 + G.GAPX / 2;
     }
     groupEnd[d] = x;
@@ -480,10 +485,11 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const feeder = floor.find((p) => uses.get(p.id)?.some((u) => u.to === 'self' && u.key === 'result'));
   const fs = feeder && shape(ctx, feeder.id);
   let rx = fs?.out ? feeder!.x + fs.out.at.x : (e.maxX + G.PAD) / 2;
-  rx = Math.max(rx, G.PAD + G.TAG + G.OPEN / 2 + (selfStacks.length ? G.W : 0));
+  const RTAG = tagW(infoOf(ctx, z.id, { kind: 'result' })?.expected);
+  rx = Math.max(rx, G.PAD + RTAG + G.OPEN / 2 + (selfStacks.length ? G.W : 0));
   let ry = e.maxY + G.GAPY;
   const resultAt = () => ({ x: rx, y: ry });
-  const typeAt = () => ({ x: rx - G.OPEN / 2 - G.TAG, y: ry });
+  const typeAt = () => ({ x: rx - G.OPEN / 2 - RTAG, y: ry });
   for (const st of selfStacks) settle(st.ids, st.key === 'result' ? resultAt() : typeAt(), st.key === 'result' ? 'down' : 'right');
   e = extent();
   if (floor.length && e.minY < floorTop) { lift(0, floorTop - e.minY); ry += floorTop - e.minY; e = extent(); }
@@ -493,7 +499,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 260, portsEnd, e.maxX + G.PAD, rx + G.OPEN / 2 + G.TAG / 2 + G.PAD);
   if (z.kind === 'machine') ry = Math.max(ry, 360);
   const h = ry + G.BW;
-  const tag = { x: rx - G.OPEN / 2 - G.TAG + 14, y: ry - G.RH / 2, w: G.TAG - 18, h: G.RH };
+  const tag = { x: rx - G.OPEN / 2 - RTAG + 14, y: ry - G.RH / 2, w: RTAG - 18, h: G.RH };
   if (z.kind === 'machine') right.push({ key: 'resultType', socket: { kind: 'resultType' }, label: 'result type', at: typeAt(), enter: 'right' });
   right.push({ key: 'result', socket: { kind: 'result' }, label: 'result', at: resultAt(), enter: 'down', text: tag });
   const terraces: Shape['terraces'] = [];
