@@ -173,3 +173,28 @@ test('wires are orthogonal and never pass through a block on their deck', () => 
     }
   }
 });
+
+// Decks may stack, but the reference solutions have room to spare, so the
+// layout keeps every block clear of blocks on other decks too, and every
+// wire clear of every block but its own ends and their zones.
+test('reference solutions stack nothing: no block or wire over a block on another deck', () => {
+  for (const { s, label } of every()) {
+    const up = (v: NodeView) => { const out = new Set<string>(); for (let n = v.node; n.kind !== 'machine'; ) { const z = n.kind === 'arm' ? n.match : n.zone; out.add(z); n = s.byId.get(z)!.node; } return out; };
+    const clear = (r: { x: number; y: number; w: number; h: number }, v: NodeView) => r.x + r.w <= v.x + 0.5 || v.x + v.w <= r.x + 0.5 || r.y + r.h <= v.y + 0.5 || v.y + v.h <= r.y + 0.5;
+    for (const a of s.nodes) for (const b of s.nodes) {
+      if (a.id < b.id && !up(a).has(b.id) && !up(b).has(a.id)) assert.ok(clear(a, b), `${label} ${a.id}/${b.id} overlap`);
+    }
+    for (const w of s.wires) {
+      const ends = [w.wire.from.node, w.wire.to.node].map((id) => s.byId.get(id)!);
+      const skip = new Set([...ends.map((v) => v.id), ...ends.flatMap((v) => [...up(v)])]);
+      for (const v of s.nodes) {
+        if (skip.has(v.id) || v.node.kind === 'machine') continue;
+        for (let i = 0; i + 1 < w.path.length; i++) {
+          const p = w.path[i], q = w.path[i + 1];
+          const seg = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(p.x - q.x), h: Math.abs(p.y - q.y) };
+          assert.ok(clear(seg, v), `${label} wire ${w.wire.id} crosses ${v.id} ${v.kind}`);
+        }
+      }
+    }
+  }
+});

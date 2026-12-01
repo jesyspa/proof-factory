@@ -8,7 +8,7 @@ import { defs } from './kit.ts';
 import type { Carry } from './kit.ts';
 import { deckState, drawBlock, drawZone, drawZonePlugs } from './machines.ts';
 import type { RenderOpts, Wiring } from './machines.ts';
-import { drawWire } from './wires.ts';
+import { drawWire, isSeam } from './wires.ts';
 
 function wiring(scene: Scene): Wiring {
   const into = new Map<string, Carry>(), from = new Map<string, Carry>(), intoType = new Map<string, string>();
@@ -44,11 +44,11 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
     });
   };
   // Wires on lower decks first, so a raised run passes over them.
-  out += scene.wires.filter((w) => !w.wire.docked).sort((a, b) => a.deck - b.deck).map(wire).join('');
+  out += scene.wires.filter((w) => !isSeam(w)).sort((a, b) => a.deck - b.deck).map(wire).join('');
   // Lower decks first, so a block on a higher deck stands over what it feeds.
   out += scene.nodes.filter((v) => !v.isZone).sort((a, b) => a.deck - b.deck).map((v) => drawBlock(v, o, tier, W)).join('');
   // A docked joint's tunnel covers the faces it joins.
-  out += scene.wires.filter((w) => w.wire.docked).map(wire).join('');
+  out += scene.wires.filter(isSeam).map(wire).join('');
   out += scene.nodes.filter((v) => v.isZone).map((v) => drawZonePlugs(v, o, tier, W)).join('');
   return out;
 }

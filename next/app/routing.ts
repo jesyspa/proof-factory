@@ -2,7 +2,8 @@
 // leaves its outlet straight (down, or right from a side outlet), arrives
 // straight (down onto a top socket, or right into a type slot), and between
 // the two takes the shortest path with the fewest bends that keeps clear of
-// every block on its deck. It stays inside the innermost zone holding both
+// every block on its deck, and goes round blocks on other decks too unless
+// that is a long way round. It stays inside the innermost zone holding both
 // ends; a value from an enclosing zone enters a nested zone through its wall.
 import { isZone } from '../graph.ts';
 import type { Node, NodeId } from '../graph.ts';
@@ -11,6 +12,7 @@ import type { Dir, NodeView, Pt, Rect, Scene, WireView } from './layout.ts';
 const STUB = 14;
 const MARGIN = 12; // a wire keeps this far from a block's edge
 const BEND = 40; // a bend costs as much as this much length
+const OVER = 6; // a run over or under a block on another deck costs this many times its length
 
 const container = (n: Node | undefined): NodeId | undefined => (!n || n.kind === 'machine' ? undefined : n.kind === 'arm' ? n.match : n.zone);
 
@@ -49,6 +51,13 @@ export function obstacles(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, wv: Wi
   if (target && isZone(target) && to.port.kind !== 'gap') exempt.add(to.node);
   const decks = decksHeld(scene, nodes);
   return scene.nodes.filter((v) => !exempt.has(v.id) && (v.deck === wv.deck || !!decks.get(v.id)?.has(wv.deck)));
+}
+
+// The blocks on other decks a wire may cross, but would rather go round.
+function others(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, wv: WireView, hard: NodeView[]): NodeView[] {
+  const { from, to } = wv.wire;
+  const skip = new Set([from.node, to.node, ...ancestors(nodes, from.node), ...ancestors(nodes, to.node), ...hard.map((v) => v.id)]);
+  return scene.nodes.filter((v) => !skip.has(v.id) && v.node.kind !== 'machine');
 }
 
 // The type tags and openings of zone ports, on every deck, except the ones
@@ -123,10 +132,10 @@ function heap() {
 }
 
 // Dijkstra over the grid of block edges, with a state per point and direction.
-function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect): Pt[] | undefined {
+function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[] = []): Pt[] | undefined {
   const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
   const inB = (x: number, y: number) => x >= bounds.x && x <= bounds.x + bounds.w && y >= bounds.y && y <= bounds.y + bounds.h;
-  for (const b of blocks) {
+  for (const b of [...blocks, ...soft]) {
     for (const x of [b.x - MARGIN, b.x + b.w + MARGIN]) if (x >= bounds.x && x <= bounds.x + bounds.w) xs.add(x);
     for (const y of [b.y - MARGIN, b.y + b.h + MARGIN]) if (y >= bounds.y && y <= bounds.y + bounds.h) ys.add(y);
   }
@@ -135,6 +144,7 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
   const inside = (x: number, y: number) => blocks.some((b) => x > b.x - MARGIN + 1 && x < b.x + b.w + MARGIN - 1 && y > b.y - MARGIN + 1 && y < b.y + b.h + MARGIN - 1);
   const hOpen = (i: number, j: number) => !inside((X[i] + X[i + 1]) / 2, Y[j]) && !inside(X[i], Y[j]) && !inside(X[i + 1], Y[j]);
   const vOpen = (i: number, j: number) => !inside(X[i], (Y[j] + Y[j + 1]) / 2) && !inside(X[i], Y[j]) && !inside(X[i], Y[j + 1]);
+  const over = (x: number, y: number) => (soft.some((b) => x > b.x - MARGIN + 1 && x < b.x + b.w + MARGIN - 1 && y > b.y - MARGIN + 1 && y < b.y + b.h + MARGIN - 1) ? OVER : 1);
   const si = X.indexOf(start.x), sj = Y.indexOf(start.y), ei = X.indexOf(end.x), ej = Y.indexOf(end.y);
   if (!inB(start.x, start.y) || !inB(end.x, end.y)) return undefined;
   const N = nx * ny * 2;
@@ -158,10 +168,10 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
     // Turning in place costs a bend; reaching the end point in the wrong
     // direction is fixed by turning there.
     go(i, j, 1 - h, 0);
-    if (i + 1 < nx && hOpen(i, j)) go(i + 1, j, 0, X[i + 1] - X[i]);
-    if (i > 0 && hOpen(i - 1, j)) go(i - 1, j, 0, X[i] - X[i - 1]);
-    if (j + 1 < ny && vOpen(i, j)) go(i, j + 1, 1, Y[j + 1] - Y[j]);
-    if (j > 0 && vOpen(i, j - 1)) go(i, j - 1, 1, Y[j] - Y[j - 1]);
+    if (i + 1 < nx && hOpen(i, j)) go(i + 1, j, 0, (X[i + 1] - X[i]) * over((X[i] + X[i + 1]) / 2, Y[j]));
+    if (i > 0 && hOpen(i - 1, j)) go(i - 1, j, 0, (X[i] - X[i - 1]) * over((X[i] + X[i - 1]) / 2, Y[j]));
+    if (j + 1 < ny && vOpen(i, j)) go(i, j + 1, 1, (Y[j + 1] - Y[j]) * over(X[i], (Y[j] + Y[j + 1]) / 2));
+    if (j > 0 && vOpen(i, j - 1)) go(i, j - 1, 1, (Y[j] - Y[j - 1]) * over(X[i], (Y[j] + Y[j - 1]) / 2));
   }
   if (best < 0) return undefined;
   const pts: Pt[] = [];
@@ -191,7 +201,7 @@ function separate(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
   type Seg = { w: WireView; i: number; horiz: boolean; at: number; lo: number; hi: number; src: string };
   const segs: Seg[] = [];
   for (const w of scene.wires) {
-    if (w.wire.docked) continue;
+    if (w.wire.docked && Math.abs(w.from.x - w.to.x) < 1) continue;
     const src = `${w.wire.from.node}/${JSON.stringify(w.wire.from.port)}`;
     for (let i = 1; i + 2 < w.path.length; i++) {
       const p = w.path[i], q = w.path[i + 1], horiz = p.y === q.y;
@@ -223,13 +233,15 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
   for (const wv of scene.wires) {
     const exit = exitOf(scene, wv), enter = enterOf(scene, wv);
     const a = step(wv.from, exit, STUB), b = step(wv.to, enter, -STUB);
-    if (wv.wire.docked) {
+    if (wv.wire.docked && Math.abs(wv.from.x - wv.to.x) < 1) {
       const mid = (a.y + b.y) / 2;
       wv.path = simplify([wv.from, a, { x: a.x, y: mid }, { x: b.x, y: mid }, b, wv.to]);
       continue;
     }
-    const blocks = [...obstacles(scene, nodes, wv).map((v): Rect => ({ x: v.x, y: v.y, w: v.w, h: v.h })), ...portTags(scene, wv)];
-    const found = search(a, exit === 'right', b, enter === 'right', blocks, region(scene, nodes, wv));
+    const hard = obstacles(scene, nodes, wv);
+    const rect = (v: NodeView): Rect => ({ x: v.x, y: v.y, w: v.w, h: v.h });
+    const blocks = [...hard.map(rect), ...portTags(scene, wv)];
+    const found = search(a, exit === 'right', b, enter === 'right', blocks, region(scene, nodes, wv), others(scene, nodes, wv, hard).map(rect));
     const mid = (a.y + b.y) / 2;
     wv.path = simplify([wv.from, ...(found ?? [a, { x: a.x, y: mid }, { x: b.x, y: mid }, b]), wv.to]).map((p) => ({ ...p }));
   }

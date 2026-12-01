@@ -431,17 +431,20 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     if (s.out?.exit === 'down') boxes.push({ x: p.x + s.out.at.x - 16, y: p.y + s.out.at.y - 8, w: 32, h: 2 * G.STUB + 8, decks: everyDeck });
   };
   floor.forEach(keepOut);
-  const fits = (pl: Placement[]) => pl.every((p) => {
+  // Free on the decks it holds; with `clear`, free on every deck, so
+  // nothing stands over or under it.
+  const fits = (pl: Placement[], clear: boolean) => pl.every((p) => {
     // Room for the wires into its top and out of its bottom, too.
     const s = size(ctx, p.id), ds = decksIn(ctx, p.id), m = 2 * G.STUB + 12;
-    return boxes.every((b) => ![...ds].some((d) => b.decks.has(d)) || b.x + b.w + 8 <= p.x || p.x + s.w + 8 <= b.x || b.y + b.h + m <= p.y || p.y + s.h + m <= b.y);
+    return boxes.every((b) => (!clear && ![...ds].some((d) => b.decks.has(d))) || b.x + b.w + 8 <= p.x || p.x + s.w + 8 <= b.x || b.y + b.h + m <= p.y || p.y + s.h + m <= b.y);
   });
   const settle = (ids: NodeId[], target: Pt, enter: Dir, over?: { x: number; w: number }) => {
     const s = flow(ctx, z.id, ids);
     const x0 = enter === 'down' ? target.x - s.w / 2 : target.x - 2 * G.STUB - 8 - s.w;
     const y0 = target.y - (enter === 'down' ? 2 * G.STUB + 8 : G.STUB + 8) - s.h;
-    // Over what it feeds if that place is free on its deck, else the nearest
-    // free place above it that still stands over it, else beside it.
+    // Over what it feeds if that place is free, else the nearest free place
+    // above it that still stands over it, else beside it; a place free on
+    // every deck first, then one free on its own decks.
     const tries: number[][] = [];
     if (over && ids.every((id) => !isZone(ctx.nodes.get(id)!))) {
       const dxs: number[] = [];
@@ -451,9 +454,9 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     }
     for (let k = 0; k < 16; k++) tries.push([0, -k * G.RH * 2]);
     for (let k = 1; k <= 24; k++) for (const [i, j] of [[-k, 0], [k, 0], [-k, -k], [k, -k]]) tries.push([i * G.W / 2, j * G.RH * 2]);
-    for (const [dx, dy] of tries) {
+    for (const [clear, [dx, dy]] of [...tries.map((t) => [true, t] as const), ...tries.map((t) => [false, t] as const)]) {
       const pl = s.place.map((p) => ({ id: p.id, x: x0 + p.x + dx, y: y0 + p.y + dy }));
-      if (fits(pl)) { for (const p of pl) { floor.push(p); where.set(p.id, p); boxes.push({ ...p, ...size(ctx, p.id), decks: decksIn(ctx, p.id) }); keepOut(p); } return; }
+      if (fits(pl, clear)) { for (const p of pl) { floor.push(p); where.set(p.id, p); boxes.push({ ...p, ...size(ctx, p.id), decks: decksIn(ctx, p.id) }); keepOut(p); } return; }
     }
     for (const p of s.place) { const q = { id: p.id, x: x0 + p.x, y: y0 + p.y }; floor.push(q); where.set(p.id, q); }
   };
