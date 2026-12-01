@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
 import { at, drag, openJob, place, ready, view } from './helpers.mjs';
 
+const DOCK = 26; // layout.ts G.DOCK
 const { page, errors, close } = await openNext();
 await ready(page);
 await openJob(page, 'two');
@@ -37,12 +38,12 @@ const move = async (id, dx, dy) => {
   await drag(page, p, { x: p.x + dx, y: p.y + dy });
 };
 const output = await at(page, source, 'outlet', 'out'), input = await at(page, sink, 'socket', 'arg:0');
-await move(sink, output.x - input.x + 5, output.y + 18 - input.y + 3);
+await move(sink, output.x - input.x + 5, output.y + DOCK - input.y + 3);
 const joint = () => page.evaluate(([a,b]) => window.__next.game.machine.wires.find(w => w.from.node === a && w.to.node === b), [source,sink]);
 assert.ok(await page.$(`[data-docked="${(await joint()).id}"]`), 'dropping near an open outlet connects and docks it');
 const joined = await locations();
 const lip = await at(page, sink, 'socket', 'arg:0');
-assert.deepEqual(lip, { x: output.x, y: output.y + 18 }, 'tunnel joins the aligned lips');
+assert.deepEqual(lip, { x: output.x, y: output.y + DOCK }, 'tunnel joins the aligned lips');
 await page.keyboard.press('Control+z');
 assert.equal(await joint(), undefined);
 assert.deepEqual(await locations(), [[104,152],[328,312]]);
