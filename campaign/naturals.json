@@ -16,7 +16,7 @@
     {
       "id": "plusTwo",
       "title": "A function",
-      "intro": "A definition with an input is a function. Make one that adds 2.",
+      "intro": "This definition has a number input `n`, and the output needs the number two greater than `n`. Each `Nat.succ` adds one, whether its input comes from the job or from another block.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "two"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -36,7 +36,7 @@
     {
       "id": "pred",
       "title": "Looking inside",
-      "intro": "Match works on numbers too: a number is either `Nat.zero` or `Nat.succ` of a smaller number. Subtract one, and leave 0 at 0.",
+      "intro": "You have a number `n`, and the output needs its predecessor, with zero staying zero. A Match on `n` has a `Nat.zero` arm with no inputs and a `Nat.succ` arm that already supplies the smaller number.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -56,7 +56,7 @@
     {
       "id": "double",
       "title": "Self",
-      "intro": "Self is a recursive call to the function you're defining. Here it uses structural recursion: in the `Nat.succ k` arm, `k` is a smaller number you can call it on. Double `n`: when `n` is one more than a smaller number, its double is two more than the smaller number's double.",
+      "intro": "You have `n`, and the output needs twice that number. In the zero arm the answer is zero; in the `Nat.succ k` arm it is two more than twice `k`. Self calls the function you're defining on a structurally smaller input, here `k`.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -86,7 +86,7 @@
     {
       "id": "succ_congr",
       "title": "Blueprint a machine",
-      "intro": "Blueprint on a block makes a Lean function whose parameters are the open sockets. Here `congrArg` asks for a function on {canvasLevel:1}: it takes equal inputs to equal outputs.",
+      "intro": "You have a proof of `a = b`, and the output needs `Nat.succ a = Nat.succ b`. `congrArg` takes an equality proof and a function on {canvasLevel:1} to apply to both sides. Blueprint on a block makes a function whose parameters are the open sockets.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": false },

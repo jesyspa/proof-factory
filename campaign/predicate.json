@@ -6,7 +6,7 @@
     {
       "id": "specialize",
       "title": "For all",
-      "intro": "`∀ x, P x` reads “for every x, P x”. A proof is a dependent function: its result type `P a` depends on the argument `a`.\n\nOn {canvasLevel:1}, a belt carries the argument itself; the proof that Build returns travels on the {canvasLevel:0}.",
+      "intro": "You have a value `a` and a proof of `∀ x, P x`, read “for every `x`, `P x`”. The output needs `P a` specifically: the universal proof is a function whose result type depends on the value it receives.\n\nOn {canvasLevel:1}, a wire carries the argument itself; the proof that Build returns travels on the {canvasLevel:0}.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, P x) (a : α) : P a",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -17,7 +17,7 @@
     {
       "id": "specialize_imp",
       "title": "Two inputs",
-      "intro": "`∀ x, P x → Q x` takes a value and a proof about that value. A proof of `P a` already tells the factory which value it talks about, so the Build can fill in that value itself.",
+      "intro": "You have a proof of `P a`, and the output needs `Q a`. The function `∀ x, P x → Q x` takes a value and a proof about that value. The proof of `P a` already tells Build which value it talks about.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (a : α) (hp : P a) : Q a",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -27,7 +27,7 @@
     {
       "id": "generalize",
       "title": "Any value",
-      "intro": "A `∀` in the output asks for a function that works for any value. The blueprinted λ zone’s input stands for that value; the value and its sockets are on {canvasLevel:1}.",
+      "intro": "You have a function that proves `P x ∧ Q x` for any `x`; the output needs a function that proves just `Q x`. Inside a blueprinted λ zone, the input supplies the arbitrary `x` on {canvasLevel:1} that both functions talk about.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -68,7 +68,7 @@
     {
       "id": "witness",
       "title": "There exists",
-      "intro": "`∃ x, P x` reads “there is an `x` with `P x`”.\n\n`Exists.intro` takes a value on {canvasLevel:1} (the witness) and a proof that `P` holds for that value.",
+      "intro": "You have a value `a` and a proof of `P a`. The output needs `∃ x, P x`, read “there is an `x` with `P x`”. `Exists.intro` takes a value on {canvasLevel:1} (the witness) and a proof about that value.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -90,7 +90,7 @@
     {
       "id": "match_exists",
       "title": "Unpacking",
-      "intro": "From `∃ x, P x ∧ Q x` you know some value has both properties, without knowing which one. When proving another proposition, Match can unpack an `∃` proof: its `Exists.intro` arm gets the witness on {canvasLevel:1} and the proof about that witness on the {canvasLevel:0}.",
+      "intro": "You have `∃ x, P x ∧ Q x`, and the output needs `∃ x, P x`. You don't know the witness from the outside, but Match can unpack it when proving another proposition: its `Exists.intro` arm gets the witness on {canvasLevel:1} and both properties as a conjunction on the {canvasLevel:0}.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -120,7 +120,7 @@
     {
       "id": "reflexive",
       "title": "Equality",
-      "intro": "An equation is a claim that two values are equal. `Eq.refl` proves a value equals itself; the factory can read that value from the equation it needs to prove.",
+      "intro": "You have a value `a`, but the output needs a proof of `a = a`, not the value itself. `Eq.refl` proves a value equals itself; here the factory can read that value from the required equation.",
       "kind": "theorem",
       "statement": "(α : Type) (a : α) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -130,7 +130,7 @@
     {
       "id": "symmetric",
       "title": "Turn around",
-      "intro": "When you Match a proof of `a = b`, there is only one case: both sides are the same value. The arm is titled `Eq.refl`, and its output uses `a` in place of `b`.",
+      "intro": "You have a proof of `a = b`, and the output needs `b = a`. A Match on equality has just one case, `Eq.refl`: inside that arm `b` is replaced by `a`, so the arm needs a proof of `a = a`.",
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -170,7 +170,7 @@
     {
       "id": "congruence",
       "title": "Same in, same out",
-      "intro": "`congrArg` applies a function to both sides of an equation, turning `a = b` into `f a = f b`.",
+      "intro": "You have `a = b` and a function `f`; the output needs `f a = f b`. `congrArg` takes those two ingredients and applies the same function to both sides of the equation.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
       "allows": { "constants": ["Eq.refl", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },

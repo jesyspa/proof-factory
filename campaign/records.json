@@ -25,7 +25,7 @@
       "id": "origin",
       "title": "The origin",
       "kind": "def",
-      "intro": "`Point` has two fields, `x` and `y`, both `Nat`. Its one constructor, `Point.mk`, takes them in that order. Make the point whose coordinates are both zero: a Number block starts at `0`.",
+      "intro": "The output needs a `Point` with both coordinates zero. `Point.mk` takes the coordinates `x` and `y` in that order, both of type `Nat`. A Number block starts at `0`.",
       "statement": ": Point",
       "allows": {
         "constants": [
@@ -45,7 +45,7 @@
       "id": "swap",
       "title": "Swap the coordinates",
       "kind": "def",
-      "intro": "Each field comes with a projection, a Lean function that reads that field: `Point.x` takes a point and gives its `x`, and `Point.y` gives its `y`. Make the point `p` reflected across the diagonal, with its two coordinates swapped.",
+      "intro": "You have a point `p`, and the output needs a point whose `x` is `p.y` and whose `y` is `p.x`. Each field has a projection that reads it: `Point.x` supplies the first coordinate and `Point.y` the second.",
       "statement": "(p : Point) : Point",
       "allows": {
         "constants": [
@@ -129,7 +129,7 @@
       "id": "run_twice",
       "title": "Step twice",
       "kind": "def",
-      "intro": "A field can hold a function. A `Counter` has a number `start` and a function `step`: apply the step twice, beginning at the start. `Counter.step` takes a counter, then the number to step.",
+      "intro": "You have a counter `c`, and the output needs its reading after two steps. The counter supplies the starting number and the step function. `Counter.step` takes the counter first and then the number to advance.",
       "statement": "(c : Counter) : Nat",
       "allows": {
         "constants": [

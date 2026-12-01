@@ -6,7 +6,7 @@
     {
       "id": "length",
       "title": "Count the items",
-      "intro": "Match on `xs` opens an empty arm and an arm with the first item and the rest. Deliver the count of items in `xs`. A type travels one floor above its values, so `α` and Self's `α` socket are on {canvasLevel:1}.",
+      "intro": "You have a list `xs`, and the output needs its item count. Match has an empty arm and an arm with the first item and the rest; a nonempty list has one more item than its rest. A type travels one floor above its values, so `α` and Self's `α` socket are on {canvasLevel:1}.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -17,7 +17,7 @@
     {
       "id": "append",
       "title": "Join two lists",
-      "intro": "The `List.cons` block puts an item back at the front of a list. Match on `xs` and deliver all its items followed by `ys`.",
+      "intro": "You have `xs` and `ys`, and the output needs all items of `xs` followed by `ys`. When `xs` is empty, nothing goes before `ys`; otherwise `List.cons` can put the first item of `xs` back in front of the joined rest.",
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.cons"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -29,7 +29,7 @@
       "id": "append_nil",
       "title": "Nothing at the end",
       "star": true,
-      "intro": "Prove that appending an empty list leaves `xs` unchanged, by induction on `xs`. In the empty arm, both sides compute to the same list; in the nonempty arm, Self gives the induction hypothesis for the rest. Lift that proof with `congrArg` and a `List.cons` blueprint that keeps the first item fixed.",
+      "intro": "The output needs a proof that appending an empty list leaves `xs` unchanged. The empty case computes directly; in the nonempty case, Self gives an equality for the rest, but the arm needs an equality with the same first item on both sides. A `List.cons` blueprint with the first item fixed is a function that puts it back.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.cons", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -40,7 +40,7 @@
     {
       "id": "map",
       "title": "Transform each item",
-      "intro": "Use Build to apply the function arriving on input `f` to each item. Deliver the transformed list in the same order.",
+      "intro": "You have a list of `α` values and a function `f : α → β`. The output needs a list of `β` values in the same order, with each item replaced by its result under `f`.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
@@ -86,7 +86,7 @@
     {
       "id": "reverse",
       "title": "Turn the list around",
-      "intro": "Use `append` to put an item at the back by joining a one-item list. Deliver `xs` with its items in reverse order.",
+      "intro": "The output needs the items of `xs` in reverse order. In the nonempty case, the first item now belongs after the reversed rest; `append` can join a one-item list at the end.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "append"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },

@@ -34,7 +34,7 @@
       "id": "next",
       "title": "Traffic light",
       "kind": "def",
-      "intro": "`Light` is an inductive type with just three values, an enumeration. Its constructors `Light.red`, `Light.amber` and `Light.green` take no inputs. Make the function that gives the light after each one: red turns green, green turns amber, amber turns red.",
+      "intro": "You have a `Light`, and the output needs the next light: red turns green, green turns amber, and amber turns red. Each of the three constructors takes no inputs, so each case already tells you which light you have.",
       "statement": "(l : Light) : Light",
       "allows": {
         "constants": [
@@ -78,7 +78,7 @@
       "id": "single",
       "title": "A one-value tree",
       "kind": "def",
-      "intro": "A `Tree α` is either `Tree.leaf`, holding nothing, or `Tree.node`, holding a left tree, a value of type `α` and a right tree. Make the tree that holds just `x`: one node whose two subtrees are empty leaves.",
+      "intro": "You have one value `x`, and the output needs a tree holding just that value. A `Tree.node` holds a left tree, a value, and a right tree; `Tree.leaf` is the empty tree for either side.",
       "statement": "(α : Type) (x : α) : Tree α",
       "allows": {
         "constants": [
@@ -186,7 +186,7 @@
       "id": "even_four",
       "title": "Four is even",
       "kind": "theorem",
-      "intro": "`Even` is an inductive predicate indexed by a natural number: its constructors give proofs at particular indices. `Even.zero` proves `Even 0`, and `Even.step` takes a number `n` and a proof of `Even n` to a proof of `Even (n + 2)`. Prove that four is even.",
+      "intro": "The output needs `Even 4`. `Even` is indexed by a number, so each constructor proves it at a particular number: `Even.zero` proves `Even 0`, and `Even.step` takes a number `n` and a proof of `Even n` to `Even (n + 2)`.",
       "statement": ": Even 4",
       "allows": {
         "constants": [

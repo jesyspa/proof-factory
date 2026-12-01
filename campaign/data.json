@@ -6,7 +6,7 @@
     {
       "id": "negate",
       "title": "True or false",
-      "intro": "`Bool` is data, not a proposition: its two constructors, `Bool.true` and `Bool.false`, take no arguments. Make the function that swaps them.",
+      "intro": "You have a `Bool` value `b`, and the output needs its opposite: true for false, false for true. `Bool` is data, not a proposition; its constructors `Bool.true` and `Bool.false` take no arguments.",
       "kind": "def",
       "statement": "(b : Bool) : Bool",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -46,7 +46,7 @@
     {
       "id": "swap",
       "title": "Pairs",
-      "intro": "`α × β` is the type of pairs: a value of `α` next to a value of `β`. `Prod.mk` makes a pair, and a Match on a pair has one arm with an input for each half. The inputs `α β : Type` are the types of the halves; swap the halves for any choice of those types.",
+      "intro": "You have a pair `α × β`, and the output needs `β × α`: the same two values, with the second now first. Match has one arm with an input for each half, and `Prod.mk` makes a new pair.",
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -86,7 +86,7 @@
     {
       "id": "mirror",
       "title": "One or the other",
-      "intro": "`α ⊕ β` holds either a value of `α` or a value of `β`, tagged with which. `Sum.inl` makes one from the left type and `Sum.inr` from the right. Swap the sides.",
+      "intro": "You have `α ⊕ β`, a value tagged as either an `α` on the left or a `β` on the right. The output needs `β ⊕ α`, so the value stays the same but its tag changes. `Sum.inl` tags a left value and `Sum.inr` tags a right value.",
       "kind": "def",
       "statement": "(α β : Type) (x : α ⊕ β) : β ⊕ α",
       "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -106,7 +106,7 @@
     {
       "id": "with_default",
       "title": "Maybe a value",
-      "intro": "`Option α` holds either a value of `α` or nothing at all. `Option.some` wraps a value, and `Option.none` stands for no value. Get the value out, or `d` if there is none.",
+      "intro": "You have an `Option α` and a fallback value `d : α`; the output needs a plain `α`. The `Option.some` case already carries a value, and the empty `Option.none` case can use `d`.",
       "kind": "def",
       "statement": "(α : Type) (o : Option α) (d : α) : α",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },

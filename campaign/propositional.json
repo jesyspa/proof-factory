@@ -6,7 +6,7 @@
     {
       "id": "trivial_truth",
       "title": "Free sample",
-      "intro": "Library blocks appear in the palette on the left, and you place them like a λ zone. `True.intro` is the constructor for `True`: it needs no arguments to make a proof.",
+      "intro": "The output needs a proof of `True`, and there is no proof input this time. The palette has `True.intro`, a constructor that makes that proof without any arguments.",
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -16,7 +16,7 @@
     {
       "id": "both",
       "title": "Assembly",
-      "intro": "`p ∧ q` reads “p and q”. Its constructor `And.intro` takes a proof of each side; the projections `And.left` and `And.right` recover the left and right proofs.",
+      "intro": "You have separate proofs of `p` and `q`; the output needs one proof of `p ∧ q`, read “p and q”. Its constructor `And.intro` takes a proof of each side.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -26,7 +26,7 @@
     {
       "id": "twice",
       "title": "Splitter",
-      "intro": "A pipe can split: one proof may feed as many sockets as you like.\n\n```lean\np ∧ p\n```",
+      "intro": "The output needs `p ∧ p`, so both sides need a proof of `p`. You have one such proof, and a wire can branch to feed more than one socket.\n\n```lean\np ∧ p\n```",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -36,7 +36,7 @@
     {
       "id": "left_part",
       "title": "Disassembly",
-      "intro": "`And.left` and `And.right` take a proof of `p ∧ q` apart into its two sides.",
+      "intro": "You have one proof of `p ∧ q`, but the output needs just `p`. The projections `And.left` and `And.right` recover the left and right proofs, respectively.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -46,7 +46,7 @@
     {
       "id": "either_left",
       "title": "One will do",
-      "intro": "`p ∨ q` reads “p or q”, and a proof of one side is enough. `Or.inl` makes it from a proof of the left side, and `Or.inr` from the right.",
+      "intro": "You have a proof of `p`; the output needs `p ∨ q`, read “p or q”. One side is enough: `Or.inl` takes a proof of the left side, and `Or.inr` takes a proof of the right.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -56,7 +56,7 @@
     {
       "id": "match_and",
       "title": "One arm, two inputs",
-      "intro": "Match is Lean's pattern matching: each arm handles one constructor and names the arguments it carries. The proof to inspect goes in the top socket. `And.intro` is the only constructor of `p ∧ q`, so a Match on one has a single arm, with an input for each half.",
+      "intro": "You have `p ∧ q`, and the output needs the same proofs in the opposite order, `q ∧ p`. Match opens one arm per constructor of the proof it inspects. `And.intro` is the only constructor here, so its arm has both proofs available.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -66,7 +66,7 @@
     {
       "id": "cases",
       "title": "Either way",
-      "intro": "`p ∨ q` has two constructors, `Or.inl` and `Or.inr`, so a Match on it has two arms. Each arm must deliver the output on its own.",
+      "intro": "The output needs `r` whichever proof the `p ∨ q` input contains. Match has two arms, one with a proof of `p` and one with a proof of `q`. Each arm has an outside function that can turn its proof into `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -86,7 +86,7 @@
     {
       "id": "explosion",
       "title": "Empty crate",
-      "intro": "`False` is the proposition with no proof at all. It has no constructors, so a Match on `False` has no arms.",
+      "intro": "The output needs a proof of `p`, and the only proof input is `False`. `False` has no constructors, so a Match on that input has no cases left to handle.",
       "kind": "theorem",
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -96,7 +96,7 @@
     {
       "id": "not_elim",
       "title": "Not",
-      "intro": "`¬p` reads “not p”, and it means `p → False`: a function that turns any proof of `p` into a proof of `False`.",
+      "intro": "You have proofs of `p` and `¬p`, and the output needs `False`. `¬p` reads “not p” and means `p → False`: the proof of `p` is exactly the argument it needs.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -166,7 +166,7 @@
     {
       "id": "excluded_middle",
       "title": "Excluded middle",
-      "intro": "`Classical.em` takes a proposition and says that it holds or it does not. This is Lean's theorem of excluded middle, proved using classical axioms.\n\n```lean\nClassical.em p : p ∨ ¬p\n```\n\nPress ▲ to reach {canvasLevel:1}: the input marked `Prop` carries the proposition `p` itself, not a proof of it.",
+      "intro": "`Classical.em`, Lean's classical theorem of excluded middle, takes a proposition and says that it holds or it does not.\n\n```lean\nClassical.em p : p ∨ ¬p\n```\n\nThe input marked `Prop` on {canvasLevel:1} carries `p` itself, which is what `Classical.em` needs. The output needs `q`, and you have a function to get it in either case.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -210,7 +210,7 @@
     {
       "id": "iff_use",
       "title": "If and only if",
-      "intro": "`p ↔ q` reads “p if and only if q”, and holds an implication each way. `Iff.intro` pairs the two implications into a proof; `Iff.mp` uses the forward implication and `Iff.mpr` the reverse.",
+      "intro": "You have `p ↔ q` and a proof of `q`; the output needs `p`. “If and only if” holds an implication each way: `Iff.mp` uses the forward direction, `Iff.mpr` the reverse, and `Iff.intro` pairs both directions into a proof.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
