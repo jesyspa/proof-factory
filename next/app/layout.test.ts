@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { Chapter } from '../../campaign/elaborate.mjs';
+import { readChapter as load, readChapters } from '../campaign.ts';
 import { Shift } from '../level.ts';
 import { fit, tierOf } from './camera.ts';
 import { portDeckKey } from './decks.ts';
@@ -12,8 +11,7 @@ import { addBlock, addWire, syncArms } from '../edit.ts';
 import { rootOf } from '../graph.ts';
 import type { Machine } from '../graph.ts';
 
-const load = (f: string) => JSON.parse(readFileSync(new URL(`../../campaign/${f}`, import.meta.url), 'utf8')) as Chapter;
-const chapters = (dir: string) => (load(`${dir}campaign.json` as string) as unknown as { chapters: string[] }).chapters.map((f) => new Shift(load(`${dir}${f}`)));
+const chapters = (dir: string) => readChapters(dir).map((c) => new Shift(c));
 const main = chapters('');
 
 const scene = (shift: Shift, i: number, solution = true) => {

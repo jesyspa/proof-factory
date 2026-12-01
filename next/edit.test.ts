@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { Chapter } from '../campaign/elaborate.mjs';
+import { readChapter as load } from './campaign.ts';
 import { addBlock, addWire, moveNode, removeNode, syncArms } from './edit.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
-
-const load = (f: string) => JSON.parse(readFileSync(new URL(`../campaign/${f}`, import.meta.url), 'utf8')) as Chapter;
 
 test('a player can build `double` from the empty floor: Match, arms, Self, constants', () => {
   const shift = new Shift(load('naturals.json'));

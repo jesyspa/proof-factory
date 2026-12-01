@@ -1,5 +1,5 @@
 // The page: loads a campaign, makes the game, and wires the interface.
-import type { Chapter } from '../../campaign/elaborate.mjs';
+import { parseChapter, parseManifest } from '../campaign-data.ts';
 import { openingDeck } from './decks.ts';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
@@ -19,11 +19,19 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const params = new URLSearchParams(location.search);
 const campaignId = ['main', 'cub-fp-2026'].includes(params.get('campaign') ?? '') ? params.get('campaign')! : 'main';
 const dir = campaignId === 'main' ? '../../campaign/' : `../../campaign/${campaignId}/`;
-const get = async (file: string) => (await fetch(`${dir}${file}`)).json();
+async function get(file: string): Promise<unknown> {
+  try {
+    const response = await fetch(`${dir}${file}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } catch (cause) {
+    throw new Error(`${campaignId}/${file}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+  }
+}
 
 async function main() {
-  const index = await get('campaign.json');
-  const chapters = await Promise.all((index.chapters as string[]).map((f) => get(f))) as Chapter[];
+  const index = parseManifest(await get('campaign.json'), `${campaignId}/campaign.json`);
+  const chapters = await Promise.all(index.chapters.map(async (file) => parseChapter(await get(file), `${campaignId}/${file}`)));
   const game = new Game(loadShifts(chapters), localStorage, campaignId);
   $('campaign-title').textContent = index.title;
 

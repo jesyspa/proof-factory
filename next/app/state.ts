@@ -1,6 +1,7 @@
 // The game: the job being played, its machine, and everything computed from
 // it. No DOM here; the interaction code calls these and redraws.
-import type { Chapter } from '../../campaign/elaborate.mjs';
+import { CONTAINER_KINDS } from '../campaign-data.ts';
+import type { Chapter, ContainerKind, Starter } from '../campaign-data.ts';
 import { addBlock, addPort, addWire, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import type { End, Machine, NodeId, Outlet, PortId, Socket } from '../graph.ts';
@@ -20,28 +21,28 @@ export type { Storage } from './persistence.ts';
 // A starting map or bind zone takes the family the job's reference solution
 // uses at that place: the k-th starting zone of a kind gets the k-th
 // implementation of that kind in the reference.
-function startTemplate(shift: Shift, i: number, b: { kind: string; name?: string }, used: Map<string, string[]>): Template | undefined {
+function startTemplate(shift: Shift, i: number, b: Starter, used: Map<ContainerKind, string[]>): Template {
   switch (b.kind) {
-    case 'const': return b.name ? { kind: 'const', name: b.name } : undefined;
+    case 'const': return { kind: 'const', name: b.name };
     case 'built': return { kind: 'build' };
     case 'match': case 'self': case 'lambda': return { kind: b.kind };
     case 'map': case 'bind': {
       const impls = shift.zones[i][b.kind] ?? [];
       const name = used.get(b.kind)?.shift();
       const impl = impls.find((x) => x.name === name) ?? impls[0];
-      return impl && { kind: b.kind, impl };
+      return { kind: b.kind, impl };
     }
-    default: return undefined;
   }
 }
 
-function zonesInReference(shift: Shift, i: number): Map<string, string[]> {
-  const used = new Map<string, string[]>();
-  const kinds = Object.entries(shift.zones[i]);
+function zonesInReference(shift: Shift, i: number): Map<ContainerKind, string[]> {
+  const used = new Map<ContainerKind, string[]>();
+  const zones = shift.zones[i];
+  const kinds = CONTAINER_KINDS.filter((kind) => zones[kind]?.length);
   if (!kinds.length) return used;
   for (const n of shift.machine(i, { solution: true }).nodes) {
     if (n.kind !== 'const') continue;
-    for (const [kind, impls] of kinds) if (impls!.some((x) => x.name === n.name)) used.set(kind, [...(used.get(kind) ?? []), n.name]);
+    for (const kind of kinds) if (zones[kind]?.some((x) => x.name === n.name)) used.set(kind, [...(used.get(kind) ?? []), n.name]);
   }
   return used;
 }
@@ -78,9 +79,9 @@ export class Game {
   start(): Machine {
     const m = this.shift.machine(this.i);
     const root = rootOf(m)!;
-    const blocks = ((this.job as unknown as { startingBlocks?: { kind: string; name?: string }[] }).startingBlocks) ?? [];
-    const used = zonesInReference(this.shift, this.i);
-    for (const b of blocks) { const t = startTemplate(this.shift, this.i, b, used); if (t) addBlock(m, t, root.id); }
+    const blocks = this.job.startingBlocks ?? [];
+    const used = blocks.some(({ kind }) => kind === 'map' || kind === 'bind') ? zonesInReference(this.shift, this.i) : new Map<ContainerKind, string[]>();
+    for (const b of blocks) addBlock(m, startTemplate(this.shift, this.i, b, used), root.id);
     return m;
   }
 

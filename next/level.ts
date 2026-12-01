@@ -3,7 +3,9 @@
 // use come first as hidden machines built from their reference solutions.
 import { behaviorVerdict } from '../campaign/behavior.mjs';
 import { elaborateChapter } from '../campaign/elaborate.mjs';
-import type { Chapter as ChapterData, Level, LevelTerms } from '../campaign/elaborate.mjs';
+import type { LevelTerms } from '../campaign/elaborate.mjs';
+import { CONTAINER_KINDS } from './campaign-data.ts';
+import type { Chapter, ContainerKind, Level } from './campaign-data.ts';
 import type { Core, Definition } from '../core/checker.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { anyTerm, app, constant, pi, variable } from '../core/terms.mjs';
@@ -15,8 +17,6 @@ import type { Machine, Workspace } from './graph.ts';
 import { elaborateWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
-export type ContainerKind = 'map' | 'bind';
-export const CONTAINER_KINDS: readonly ContainerKind[] = ['map', 'bind'];
 // A container zone: a constant taking the container and a function, with the
 // item types first. `first` says the container comes before the function.
 export interface Implementation { family: string; name: string; first: boolean }
@@ -46,7 +46,7 @@ const constants = (term: Term | undefined, into = new Set<string>()) => {
 };
 
 export class Shift {
-  chapter: ChapterData;
+  chapter: Chapter;
   core: Core;
   defs: LevelTerms[];
   index: Map<string, number>;
@@ -55,12 +55,13 @@ export class Shift {
   private expected = new Map<number, Term | null>();
   private references = new Map<number, Definition | null>();
 
-  constructor(chapter: ChapterData) {
+  constructor(chapter: Chapter) {
     this.chapter = chapter;
     this.core = leanCore();
     this.defs = elaborateChapter(chapter, this.core);
     this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
-    this.zones = chapter.levels.map(({ allows, id }, i) => {
+    this.zones = chapter.levels.map(({ allows, id, startingBlocks }, i) => {
+      const at = `${chapter.id}/${id}`;
       const zones: Partial<Record<ContainerKind, Implementation[]>> = {};
       for (const kind of CONTAINER_KINDS) {
         if (!allows[kind]) continue;
@@ -69,13 +70,24 @@ export class Shift {
           const j = this.index.get(name);
           if (j !== undefined && j >= i) continue;
           const def = j === undefined ? undefined : this.defs[j];
+          if (this.arity(name) !== 4) throw new Error(`${at}: ${name} must be a four-argument constant for a ${family} ${kind} zone`);
           const type = def ? def.docks.reduceRight((body: Term, d) => pi(d.v, d.type, body), def.resultType)
             : this.core.declaration(name).type;
           const first = containerFirst(kind, family, type);
-          if (first === undefined || this.arity(name) !== 4) throw new Error(`${id}: ${name} has the wrong signature for a ${family} ${kind} zone`);
+          if (first === undefined) throw new Error(`${at}: ${name} has the wrong signature for a ${family} ${kind} zone`);
           list.push({ family, name, first });
         }
         if (list.length) zones[kind] = list;
+      }
+      for (const [n, starter] of (startingBlocks ?? []).entries()) {
+        const { kind } = starter;
+        if ((kind === 'map' || kind === 'bind') && !zones[kind]?.length)
+          throw new Error(`${at}: startingBlocks[${n}] has no available ${kind} implementation`);
+        if (kind === 'const') {
+          const j = this.index.get(starter.name);
+          if (this.arity(starter.name) === undefined || (j !== undefined && j >= i))
+            throw new Error(`${at}: startingBlocks[${n}] names unavailable constant ${starter.name}`);
+        }
       }
       return zones;
     });

@@ -1,8 +1,37 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { leanAccepts } from '../core/run-lean.mjs';
-import { campaignWorkspaces } from './campaign.ts';
+import { parseChapter, parseManifest } from './campaign-data.ts';
+import { campaignWorkspaces, readChapter } from './campaign.ts';
+import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
+
+test('manifest validation identifies the bad entry before fetching chapters', () => {
+  assert.throws(() => parseManifest({ title: 'Shifts', intro: 'Start here', chapters: ['../other.json'] }), /campaign\.json\.chapters\[0\].*relative/);
+});
+
+test('invalid starters report the topic, level and field', () => {
+  const chapter = readChapter('implication.json');
+  const i = chapter.levels.findIndex((l) => l.id === 'modus_ponens');
+  const at = /implication\.json \(Implication\).*\(modus_ponens\)\.startingBlocks\[0\]/;
+  for (const [block, field] of [
+    [{ kind: 'const', x: 0, y: 0 }, 'name'],
+    [{ kind: 'built', x: '0', y: 0 }, 'x'],
+    [{ kind: 'built', x: 0, y: 0, level: -1 }, 'level'],
+    [{ kind: 'build', x: 0, y: 0 }, 'kind'],
+  ] as const) {
+    const levels = chapter.levels.map((l, j) => j === i ? { ...l, startingBlocks: [block] } : l);
+    assert.throws(() => parseChapter({ ...chapter, levels }, 'implication.json'), new RegExp(`${at.source}\\.${field}:`));
+  }
+});
+
+test('a starter cannot silently disappear when its zone has no implementation', () => {
+  const chapter = readChapter('implication.json');
+  const level = chapter.levels.find((l) => l.id === 'modus_ponens')!;
+  level.allows.bind = true;
+  level.startingBlocks = [{ kind: 'bind', x: 0, y: 0 }];
+  assert.throws(() => new Shift(chapter), /Implication\/modus_ponens.*startingBlocks\[0\].*no available bind/);
+});
 
 for (const { chapter, workspace } of campaignWorkspaces()) {
   test(`${chapter.id}: every reference solution elaborates and Lean accepts it`, () => {

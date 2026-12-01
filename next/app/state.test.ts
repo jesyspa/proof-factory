@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { Chapter } from '../../campaign/elaborate.mjs';
+import { readChapter as load } from '../campaign.ts';
 import { addPort } from '../edit.ts';
 import { Game, loadShifts } from './state.ts';
-
-const load = (f: string) => JSON.parse(readFileSync(new URL(`../../campaign/${f}`, import.meta.url), 'utf8')) as Chapter;
 
 test('a starting bind zone takes the family the job works on', () => {
   const chapter = load('functors-monads.json');
