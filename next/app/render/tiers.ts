@@ -20,7 +20,8 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier): string {
       floorShadow: w.deck > (o.focus ?? 0) && state !== 'ghost',
     });
   }).join('');
-  out += scene.nodes.filter((v) => !v.isZone).map((v) => drawBlock(v, o, tier)).join('');
+  // Lower decks first, so a block on a higher deck stands over what it feeds.
+  out += scene.nodes.filter((v) => !v.isZone).sort((a, b) => a.deck - b.deck).map((v) => drawBlock(v, o, tier)).join('');
   out += scene.nodes.filter((v) => v.isZone).map((v) => drawZonePlugs(v, o, tier)).join('');
   return out;
 }

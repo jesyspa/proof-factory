@@ -54,36 +54,27 @@ function bpToggle(v: NodeView, r: Row, x: number, y: number, o: RenderOpts): str
 function ports(v: NodeView, o: RenderOpts, tier: Tier): string {
   let out = '';
   const zoneLike = v.isZone && v.kind !== 'match';
+  const wrap = (state: DeckState, g: string) => (state === 'ghost' ? `<g opacity=".35" pointer-events="none">${g}</g>` : g);
   for (const r of v.rows) {
     const state = deckState(r.deck, o.focus);
     if (state === 'hidden') continue;
-    const y = r.at.y;
     let g = '';
-    if (r.deck > 0 && zoneLike) g += terraceStep(v.x, y - G.RH / 2 + 2, r.at.x - v.x, G.RH - 4, o.P);
     if (state === 'grey') {
-      g += rect(v.x + 4, y - 12, zoneLike ? G.LW - 8 : v.w - 8, 24, o.P.grey);
-    } else if (zoneLike) {
-      if (r.socket) g += socketPlug(r.at.x, y, socketState(r), o.P, attr(v.id, r.key, 'socket'));
-      // The label runs up to the outlet, or to the blueprint toggle before it.
-      const tx = r.at.x + (r.socket ? 14 : 12);
-      if (tier !== 'far') g += rowText(r, tx, y, v.x + G.LW - (v.kind === 'lambda' && r.socket ? 54 : 18) - tx, o, tier);
-      if (r.outAt) g += outletPlug(r.outAt.x, r.outAt.y, o.P, attr(v.id, portKeyOf(r), 'outlet'), o.wiring === `${v.id}|${portKeyOf(r)}`);
-      if (v.kind === 'lambda' && r.socket) g += bpToggle(v, r, v.x + G.LW - 38, y - 10, o);
+      if (r.text) g += rect(r.text.x - 6, r.text.y - 12, r.text.w + 12, 24, o.P.grey);
     } else {
-      if (r.socket) g += socketPlug(r.at.x, y, socketState(r), o.P, attr(v.id, r.key, 'socket'));
-      // A Match's sockets sit in its left column, beside its arms.
-      if (v.kind !== 'match') g += rowText(r, r.at.x + 14, y, v.w - 58, o, tier);
-      else if (tier !== 'far') g += rowText(r, r.at.x + 14, y, G.LW - 22, o, tier);
-      g += bpToggle(v, r, v.x + v.w - 20, y, o);
+      if (r.socket) g += socketPlug(r.at.x, r.at.y, socketState(r), o.P, attr(v.id, r.key, 'socket'));
+      if (r.text && tier !== 'far') g += rowText(r, r.text.x, r.text.y, r.text.w - (r.socket && !zoneLike ? 22 : 0), o, tier);
+      if (r.outAt) g += outletPlug(r.outAt.x, r.outAt.y, o.P, attr(v.id, portKeyOf(r), 'outlet'), o.wiring === `${v.id}|${portKeyOf(r)}`);
+      if (r.socket && r.text) g += bpToggle(v, r, zoneLike ? r.text.x + r.text.w - 6 : v.x + v.w - 20, r.text.y, o);
     }
-    out += state === 'ghost' ? `<g opacity=".35" pointer-events="none">${g}</g>` : g;
+    out += wrap(state, g);
   }
   for (const r of v.right) {
     const state = deckState(r.deck, o.focus);
     if (state === 'hidden') continue;
-    const g = socketPlug(r.at.x, r.at.y, socketState(r), o.P, attr(v.id, r.key, 'socket'))
-      + fitText(r.label, r.at.x - 16, r.at.y, 96, { size: 14, scale: o.scale, anchor: 'end', fill: r.error ? o.P.err : o.P.text });
-    out += state === 'ghost' ? `<g opacity=".35" pointer-events="none">${g}</g>` : g;
+    let g = socketPlug(r.at.x, r.at.y, socketState(r), o.P, attr(v.id, r.key, 'socket'));
+    if (r.text && tier !== 'far') g += rowText(r, r.text.x, r.text.y, r.text.w, o, tier);
+    out += wrap(state, g);
   }
   return out;
 }
@@ -98,16 +89,21 @@ export function drawZone(v: NodeView, o: RenderOpts, tier: Tier): string {
   const attrs = `data-node="${v.id}"${o.interactive ? '' : ' pointer-events="none"'}`;
   let out = '';
   if (v.blueprint) out += enclosure(v, P);
-  out += zoneWalls(v, floor, P, G.HH, G.LW, attrs, sel, !!v.error);
+  out += zoneWalls(v, floor, P, v.kind === 'match' ? (v.interior?.y ?? v.y + G.HH) - v.y : G.HH, v.kind === 'match' ? G.HH : G.BW, attrs, sel, !!v.error);
+  // The terraces: raised steps, highest deck first, under everything on the floor.
+  for (const t of v.terraces) {
+    const state = deckState(t.deck, o.focus);
+    if (state !== 'hidden') out += `<g${state === 'ghost' ? ' opacity=".35"' : ''}>${terraceStep(t.x, t.y, t.w, t.h, P)}</g>`;
+  }
   const label = v.kind === 'arm' ? `case ${v.title}` : v.kind === 'machine' ? 'Machine' : v.title;
   out += fitText(label, v.x + 14, v.y + G.HH / 2, v.w - 70, { size: 18, scale: o.scale, fill: P.textOn, bold: true, extra: ' pointer-events="none"' });
-  if (v.deck > 0) out += fitText(`deck ${v.deck}`, v.x + v.w - 46, v.y + G.HH / 2, 70, { size: 14, scale: o.scale, anchor: 'end', fill: P.textOn, extra: ' pointer-events="none"' });
+  if (v.deck > 0) out += fitText(`deck ${v.deck}`, v.x + v.w - (v.kind === 'lambda' ? 52 : 14), v.y + G.HH / 2, 70, { size: 14, scale: o.scale, anchor: 'end', fill: P.textOn, extra: ' pointer-events="none"' });
   return out;
 }
 
 // A λ zone's button for another input, at the end of its header over the input column.
 function addInput(v: NodeView, o: RenderOpts): string {
-  const x = v.x + G.LW - 22, y = v.y + G.HH / 2;
+  const x = v.x + v.w - 26, y = v.y + G.HH / 2;
   return `<g data-addport="${v.id}" class="add-input"><title>Add an input</title>${box(x - 13, y - 13, 26, 26, o.P.mach[0], o.P.out)}`
     + `<path d="M${x - 7},${y} H${x + 7} M${x},${y - 7} V${y + 7}" stroke="${o.P.text}" stroke-width="3" pointer-events="none"/></g>`;
 }
