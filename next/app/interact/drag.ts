@@ -60,7 +60,13 @@ export function setupBoard(ctx: Ctx) {
   type Drag = { kind: 'pan' | 'wire' | 'palette' | 'move'; x: number; y: number; moved: boolean; id?: string };
   let drag: Drag | null = null;
 
+  let zoomFrame = 0;
+  let targetScale = view.camera.scale;
+  let lastFrame = view.camera;
+
   svg.addEventListener('pointerdown', (e) => {
+    cancelAnimationFrame(zoomFrame);
+    zoomFrame = 0;
     if (e.button !== 0) return;
     const t = e.target as Element;
     const p = point(e);
@@ -150,8 +156,23 @@ export function setupBoard(ctx: Ctx) {
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
     const p = point(e);
-    view.camera = zoomAt(view.camera, Math.exp(-e.deltaY * 0.0015), p.x, p.y);
-    ctx.draw();
+    const start = view.camera;
+    const from = zoomFrame && lastFrame === start ? targetScale : start.scale;
+    cancelAnimationFrame(zoomFrame);
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? svg.clientHeight : 1;
+    targetScale = zoomAt({ ...start, scale: from }, Math.exp(-e.deltaY * unit * 0.0015), p.x, p.y).scale;
+    const begin = performance.now();
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 110;
+    lastFrame = start;
+    const tick = (now: number) => {
+      zoomFrame = 0;
+      if (view.camera !== lastFrame) return; // A preset, pan or new job takes precedence.
+      const t = Math.min(1, (Math.max(0, now - begin) + 10) / duration);
+      view.camera = lastFrame = zoomAt(start, (targetScale / start.scale) ** (1 - (1 - t) ** 3), p.x, p.y);
+      ctx.draw();
+      if (t < 1) zoomFrame = requestAnimationFrame(tick);
+    };
+    tick(begin);
   }, { passive: false });
 }
 
@@ -174,6 +195,7 @@ export function setupKeys(ctx: Ctx, extra: { theme(): void; toggleBlueprint(): v
     else if (k === '1') zoomTo(PRESET.far);
     else if (k === '2') zoomTo(PRESET.closed);
     else if (k === '3') zoomTo(PRESET.open);
+    else if (k === '4') zoomTo(PRESET.inside);
     else if (k === '0') { fitCamera(ctx, true); ctx.draw(); }
     else if (k === ']') focusDeck(view.focus === null ? 0 : view.focus + 1);
     else if (k === '[') focusDeck(view.focus === null || view.focus === 0 ? null : view.focus - 1);

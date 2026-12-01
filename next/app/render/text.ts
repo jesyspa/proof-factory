@@ -32,7 +32,7 @@ export function fitBox(s: string, b: Box, o: TextOpts): string {
   if (!s || b.w <= 0) return '';
   const face = o.face ?? 'sans';
   const lo = (MIN_PX + 0.3) / o.scale, hi = (o.maxPx ?? MAX_PX) / o.scale;
-  let fs = Math.min(hi, b.h * (o.fillH ?? 0.62), b.w / Math.max(1, [...s].length * EM[face]));
+  let fs = Math.min(hi, b.h * (o.fillH ?? 0.62), b.w / ([...s].length * EM[face]));
   let out = s;
   if (fs < lo) {
     fs = lo;
@@ -44,6 +44,33 @@ export function fitBox(s: string, b: Box, o: TextOpts): string {
   const x = anchor === 'start' ? b.x : anchor === 'middle' ? b.x + b.w / 2 : b.x + b.w;
   const family = face === 'mono' ? MONO : FONT;
   return `<text x="${x.toFixed(1)}" y="${(b.y + b.h / 2).toFixed(1)}" font-size="${fs.toFixed(2)}" text-anchor="${anchor}" dominant-baseline="central" fill="${o.fill}" font-weight="${face === 'bold' ? 600 : 400}" font-family='${family}' pointer-events="none"${o.extra ?? ''}>${esc(out)}</text>`;
+}
+
+// At inspection scale a long type can use the depth of its chamber as well
+// as its width. Prefer whole words, but allow a long identifier to wrap.
+export function fitLines(s: string, b: Box, o: TextOpts): string {
+  const face = o.face ?? 'mono';
+  const fs = Math.min((o.maxPx ?? MAX_PX) / o.scale, b.h * (o.fillH ?? 0.62));
+  if (textWidth(s, fs, face) <= b.w) return fitBox(s, b, o);
+  for (let rows = 2; rows <= Math.floor(b.h * o.scale / (MIN_PX + 0.3)); rows++) {
+    const size = Math.min(fs, b.h / (rows * 1.18));
+    if (size * o.scale < MIN_PX + 0.3) break;
+    const cols = Math.floor(b.w / (size * EM[face]));
+    if (cols < 2) continue;
+    const chars = [...s], lines: string[] = [];
+    for (let i = 0; i < chars.length && lines.length <= rows;) {
+      let end = Math.min(chars.length, i + cols);
+      if (end < chars.length) {
+        const space = chars.slice(i, end + 1).lastIndexOf(' ');
+        if (space > 0) end = i + space;
+      }
+      lines.push(chars.slice(i, end).join(''));
+      i = end;
+      while (chars[i] === ' ') i++;
+    }
+    if (lines.length <= rows) return lines.map((line, i) => fitBox(line, { ...b, h: b.h / rows, y: b.y + (i + (rows - lines.length) / 2) * b.h / rows }, { ...o, maxPx: size * o.scale, fillH: 1 })).join('');
+  }
+  return fitBox(s, b, o);
 }
 
 // Where text would be but cannot be read: a short greyed line.

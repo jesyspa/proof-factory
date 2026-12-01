@@ -4,7 +4,7 @@
 // chevrons. A run on a deck above the floor it crosses stands on posts and
 // casts a shadow there, so it reads as passing over that floor.
 import type { Pt, WireView } from '../layout.ts';
-import { n, rect, WIDTH } from './kit.ts';
+import { fade, n, rect, WIDTH } from './kit.ts';
 import type { Palette } from './theme.ts';
 
 const NP = ' pointer-events="none"';
@@ -45,7 +45,7 @@ export function polyline(pts: Pt[]): { d: string; total: number; at: (k: number)
 
 export interface WireStyle {
   scale: number; opacity: number; grey: boolean; interactive: boolean; selected: boolean;
-  detail: boolean; // texture and chevrons, not at far zoom
+  detail: number; // visibility of texture, posts and chevrons
   lift: number; // how many decks the run stands above the floor it crosses
 }
 
@@ -53,16 +53,17 @@ const stroke = (d: string, colour: string, width: number, extra = '') => `<path 
 
 // Posts and a shadow under a raised run, the shadow the further off the
 // higher the run. Drawn outside a translucent deck's fade.
-function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: boolean, dashed: boolean): string {
+function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: number, dashed: boolean): string {
   const dx = 6 + 4 * lift, dy = 9 + 5 * lift;
   let out = stroke(path.d, P.shadow, dashed ? width : width + 4, ` transform="translate(${dx} ${dy})" stroke-linecap="butt"${dashed ? ' stroke-dasharray="8 5"' : ''}`);
   if (!posts) return out;
+  let feet = '';
   const count = Math.floor(path.total / 160);
   for (let i = 1; i <= count; i++) {
     const { p } = path.at((i * path.total) / (count + 1));
-    out += `<path d="M${n(p.x)},${n(p.y)} l${dx},${dy}" stroke="${P.out}" stroke-width="3"${NP}/>` + rect(p.x + dx - 3, p.y + dy - 2, 6, 4, P.out, NP);
+    feet += `<path d="M${n(p.x)},${n(p.y)} l${dx},${dy}" stroke="${P.out}" stroke-width="3"${NP}/>` + rect(p.x + dx - 3, p.y + dy - 2, 6, 4, P.out, NP);
   }
-  return out;
+  return out + fade(posts, feet);
 }
 
 // Faint chevrons along the run, pointing downstream.
@@ -107,7 +108,7 @@ export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   const width = WIDTH[kind];
   const edge = w.error ? P.err : P.out;
   let out = '';
-  if (s.lift > 0) out += raised(path, width, s.lift, P, kind !== 'type' && s.detail, kind === 'type');
+  if (s.lift > 0) out += raised(path, width, s.lift, P, kind !== 'type' ? s.detail : 0, kind === 'type');
   out += `<g opacity="${s.opacity}"${s.interactive ? '' : NP}>`;
   out += `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" data-wire="${w.wire.id}"/>`;
   if (s.selected) out += stroke(d, P.select, width + 8, ' stroke-linecap="round"');
@@ -118,10 +119,10 @@ export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
     if (s.grey) out += stroke(d, P.grey, width);
     else if (kind === 'proof') {
       out += stroke(d, P.pipe[0], width);
-      if (s.detail) out += stroke(d, P.pipe[1], 2.5) + stroke(d, P.pipe[2], width, ' stroke-dasharray="2.5 30"') + chevrons(path, width / 2, P.pipe[2], 0.8);
+      if (s.detail) out += fade(s.detail, stroke(d, P.pipe[1], 2.5) + stroke(d, P.pipe[2], width, ' stroke-dasharray="2.5 30"') + chevrons(path, width / 2, P.pipe[2], 0.8));
     } else {
       out += stroke(d, P.belt[0], width);
-      if (s.detail) out += stroke(d, P.belt[1], width - 3, ' stroke-dasharray="2 4"') + chevrons(path, width / 2, P.tag[0], 0.55);
+      if (s.detail) out += fade(s.detail, stroke(d, P.belt[1], width - 3, ' stroke-dasharray="2 4"') + chevrons(path, width / 2, P.tag[0], 0.55));
     }
   }
   if (w.error) {

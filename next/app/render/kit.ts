@@ -4,11 +4,12 @@
 // a mouth cut into the edge, a lip of wall over the wire that enters it, and
 // a pale type tag fused to the mouth's left jamb.
 import type { Palette } from './theme.ts';
-import { fitBox, textWidth } from './text.ts';
+import { esc, fitBox, fitLines, textWidth } from './text.ts';
 import type { Box } from './text.ts';
 
 export const n = (v: number) => v.toFixed(1);
 const NP = ' pointer-events="none"';
+export const fade = (amount: number, svg: string) => amount <= 0 ? '' : amount >= 1 ? svg : `<g opacity="${amount.toFixed(3)}">${svg}</g>`;
 
 export const rect = (x: number, y: number, w: number, h: number, fill: string, extra = '') =>
   w > 0 && h > 0 ? `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${fill}"${extra}/>` : '';
@@ -61,7 +62,7 @@ export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: nu
 export type Slot = 'wired' | 'open' | 'fixed' | 'error' | null;
 
 // A pale type tag. With a slot, the slot is its left end.
-export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Slot; bad?: boolean; quiet?: boolean } = {}): string {
+export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Slot; bad?: boolean; quiet?: boolean; inside?: number } = {}): string {
   const [bg, ink, edge] = P.tag;
   const bad = o.bad || o.slot === 'error';
   let out = rect(b.x, b.y, b.w, b.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${NP}${o.quiet ? ' opacity=".7"' : ''}`);
@@ -74,7 +75,19 @@ export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Sl
     if (o.slot === 'fixed') out += rect(b.x + 4, b.y + b.h / 2 - 2, 4, 4, P.wall[1], NP);
     tx += sw + 2;
   }
-  return out + fitBox(s, { x: tx, y: b.y + 1, w: b.x + b.w - 5 - tx, h: b.h - 2 }, { scale, fill: bad ? P.err : ink, face: 'mono', maxPx: 22, fillH: 0.72 });
+  const depth = o.inside ?? 0;
+  const content = { x: tx, y: b.y + 1, w: b.x + b.w - 5 - tx, h: b.h - 2 };
+  const type = { scale, fill: bad ? P.err : ink, face: 'mono' as const, maxPx: 24, fillH: 0.72 };
+  // The cover recedes to expose the type contact at the left of the chamber.
+  const lip = 3 * depth, contact = 4 * depth;
+  if (depth) {
+    out += fade(depth, rect(content.x - 2, b.y + 2, content.w + 3, b.h - 4, P.stud[0], NP)
+      + rect(content.x - 1, b.y + 3.5, content.w + 1, b.h - 6, bg, NP)
+      + rect(content.x - 5, b.y + b.h / 2 - 1, 7, 2, P.type, NP));
+  }
+  const inner = { x: content.x + contact, y: content.y + lip, w: content.w - contact, h: content.h - 2 * lip };
+  const label = depth ? fitLines(s, inner, type) : fitBox(s, inner, type);
+  return `<g class="type-tag"><title>${esc(s)}</title>${rect(b.x, b.y, b.w, b.h, 'transparent')}${out}${label}</g>`;
 }
 
 // A forced value, filled in by automation: an engraved stud.
@@ -94,14 +107,21 @@ export type PlugState = 'open' | 'lit' | 'sealed' | 'error' | 'missing';
 
 // An inlet on a machine's top edge at (x, y): a mouth cut into the edge, the
 // incoming wire's end inside it, and a lip on the machine's side over it.
-export function inlet(x: number, y: number, state: PlugState, carry: Carry | null, P: Palette, roof = false): string {
+export function inlet(x: number, y: number, state: PlugState, carry: Carry | null, P: Palette, roof = false, inside = 0): string {
   const m = carry === 'type' ? 5 : 9, col = roof ? P.roof : P.mach;
   let out = rect(x - m - 1, y - 1, 2 * m + 2, 17, P.out, NP) + rect(x - m, y, 2 * m, 15, P.hole, NP);
   if (state === 'lit' && carry) out += stub(x, y, y + 12, carry, P);
   if (state === 'error') out += rect(x - m, y, 2 * m, 15, P.err, ` opacity=".55"${NP}`) + (carry ? stub(x, y, y + 12, carry, P, true) : '');
   if (state === 'missing') out += rect(x - 3, y + 3, 6, 6, 'none', ` stroke="${P.tag[0]}" stroke-width="2"${NP}`);
   if (state === 'sealed') out += rect(x - m + 1, y + 1, 2 * m - 2, 12, P.blue, ` stroke="${P.blueHi}" stroke-width="1.5"${NP}`);
-  out += rect(x - m - 3, y + 10, 2 * m + 6, 8, P.out, NP) + rect(x - m - 2, y + 11, 2 * m + 4, 6, col[0], NP) + rect(x - m - 2, y + 11, 2 * m + 4, 1.5, col[1], NP);
+  // Open the lip from its centre, keeping both jambs on the same anchors.
+  const lip = (x0: number, w: number) => rect(x0, y + 10, w, 8, P.out, NP) + rect(x0 + 1, y + 11, w - 2, 6, col[0], NP) + rect(x0 + 1, y + 11, w - 2, 1.5, col[1], NP);
+  if (inside) {
+    out += rect(x - m, y + 9, 2 * m, 9, P.hole, NP);
+    if (carry) out += stub(x, y + 8, y + 18, carry, P, state === 'error');
+    const width = m + 3 - (m - 1) * inside;
+    out += lip(x - m - 3, width) + lip(x + m + 3 - width, width);
+  } else out += lip(x - m - 3, 2 * m + 6);
   return out;
 }
 
