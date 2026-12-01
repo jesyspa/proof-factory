@@ -1,6 +1,6 @@
 // @ts-check
 import { Type, app, constant, pi, variable } from '../core/terms.mjs';
-import { alphaEqual } from '../core/unify.mjs';
+import { alphaEqual } from '../core/alpha-equal.mjs';
 
 export const CONTAINER_KINDS = Object.freeze(/** @type {const} */ (['map', 'bind']));
 /** @typedef {typeof CONTAINER_KINDS[number]} ContainerKind */

@@ -10,7 +10,7 @@
 import type { Core } from '../core/checker.mjs';
 import { anyTerm, app, instantiate as instantiateBinder, lam as rawLam, pi as rawPi, spine, substitute as rawSubstitute, variable } from '../core/terms.mjs';
 import type { Binder, Term, Var } from '../core/terms.mjs';
-import { alphaEqual } from '../core/unify.mjs';
+import { alphaEqual } from '../core/alpha-equal.mjs';
 
 export const OK = 'ok';
 export const FAIL = 'fail';
