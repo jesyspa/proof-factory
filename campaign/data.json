@@ -6,7 +6,7 @@
     {
       "id": "negate",
       "title": "True or false",
-      "intro": "`Bool` has two values, `Bool.true` and `Bool.false`, and no inputs to either. Make the function that swaps them.",
+      "intro": "`Bool` is data, not a proposition: its two constructors, `Bool.true` and `Bool.false`, take no arguments. Make the function that swaps them.",
       "kind": "def",
       "statement": "(b : Bool) : Bool",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -16,7 +16,7 @@
     {
       "id": "negate_negate",
       "title": "Case by case",
-      "intro": "To prove something for every `Bool`, Match on it and prove each case; ▲ reaches `b`. In each arm the factory knows which value it has, so `negate` computes and `Eq.refl` finishes the case.",
+      "intro": "A Match on `b` gives a proof by cases. In each arm the goal uses that arm's constructor in place of `b`, so `negate` can compute.",
       "kind": "theorem",
       "statement": "(b : Bool) : negate (negate b) = b",
       "allows": { "constants": ["Bool.true", "Bool.false", "negate", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -36,17 +36,17 @@
     {
       "id": "unit_unique",
       "title": "Only one",
-      "intro": "`Unit` has a single value, `Unit.unit`, so it carries no information; it plays the part for data that `True` plays for propositions. Prove that `u` is that value with a Match on `u`, which ▲ reaches.",
+      "intro": "`Unit` has a single value, `Unit.unit`, so it carries no information; it plays the part for data that `True` plays for propositions. Consider what a proof by cases looks like for a type with just one constructor.",
       "kind": "theorem",
       "statement": "(u : Unit) : u = Unit.unit",
       "allows": { "constants": ["Unit.unit", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match u with\n  | Unit.unit => Eq.refl Unit.unit",
-      "outro": "A Match on `u` has one arm, where `u` is `Unit.unit`. A function that returns `Unit` gives back no information, so programs return it when they only matter for an effect, such as printing."
+      "outro": "A Match on `u` has one arm, where `u` is `Unit.unit`. A printing action, for example, returns `Unit` when only the effect of running it matters."
     },
     {
       "id": "swap",
       "title": "Pairs",
-      "intro": "`α × β` is the type of pairs: a value of `α` next to a value of `β`. `Prod.mk` makes a pair, and a Match on a pair has one arm with an input for each half. Swap the halves.",
+      "intro": "`α × β` is the type of pairs: a value of `α` next to a value of `β`. `Prod.mk` makes a pair, and a Match on a pair has one arm with an input for each half. The inputs `α β : Type` are the types of the halves; swap the halves for any choice of those types.",
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -56,7 +56,7 @@
     {
       "id": "swap_swap",
       "title": "Swap it back",
-      "intro": "Swapping twice gives back the pair you started with. Match on `x`, which ▲ reaches, so that the two `swap`s already in the goal can see the pair's halves.",
+      "intro": "Swapping twice gives back the pair you started with. Once the constructor of `x` is visible, the two calls to `swap` in the goal can compute.",
       "kind": "theorem",
       "statement": "(α β : Type) (x : α × β) : swap β α (swap α β x) = x",
       "allows": { "constants": ["Prod.mk", "swap", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -76,10 +76,10 @@
     {
       "id": "uncurry",
       "title": "Taking a pair apart",
-      "intro": "`Prod.fst` gives a pair's first half and `Prod.snd` its second, without a Match. Use them to feed a two-input function from one pair.",
+      "intro": "The projections `Prod.fst` and `Prod.snd` return a pair's first and second components without a Match. Use them to feed a two-input function from one pair.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → β → γ) (x : α × β) : γ",
-      "allows": { "constants": ["Prod.mk", "Prod.fst", "Prod.snd"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Prod.mk", "Prod.fst", "Prod.snd"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "f (Prod.fst x) (Prod.snd x)",
       "outro": "In Lean, `Prod.fst x` is the same as a Match on `x` that keeps the first input.\n\n`curry` and `uncurry` together show that the two ways of taking two inputs are interchangeable."
     },
@@ -101,7 +101,7 @@
       "statement": "(α β γ : Type) (f : α → γ) (g : β → γ) (x : α ⊕ β) : γ",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match x with\n  | Sum.inl a => f a\n  | Sum.inr b => g b",
-      "outro": "This is `Or.elim` for data.\n\nLean's library calls it `Sum.elim`."
+      "outro": "This is case analysis on a sum, just as a proof by cases handles both sides of `p ∨ q`.\n\nLean's library calls it `Sum.elim`."
     },
     {
       "id": "with_default",
@@ -116,12 +116,12 @@
     {
       "id": "safe_pred",
       "title": "Nothing below zero",
-      "intro": "Zero has no predecessor, so `pred` from the Naturals shift had to return 0 for it. Return an `Option Nat` instead: no value at zero, and the predecessor otherwise.",
+      "intro": "Zero has no predecessor; the earlier `pred : Nat → Nat` returned `0` in that case. Return an `Option Nat` instead: no value at zero, and the predecessor otherwise.",
       "kind": "def",
       "statement": "(n : Nat) : Option Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match n with\n  | Nat.zero => Option.none\n  | Nat.succ k => Option.some k",
-      "outro": "Returning an `Option` makes a function honest about inputs it cannot handle. Whoever uses the result must Match on it and handle `Option.none`."
+      "outro": "The type `Option Nat` distinguishes a missing predecessor from the predecessor `0`. A caller can keep the `Option`, or handle the missing case to get a number out."
     },
     {
       "id": "safe_pred_three",
@@ -146,7 +146,7 @@
     {
       "id": "distribute",
       "title": "Final inspection",
-      "intro": "A pair whose second half is a sum is either a pair with a `β` or a pair with a `γ`. Match on the pair, then on its second half.",
+      "intro": "A pair whose second half is a sum carries a value of `α` in either case. In the output type, `α × β ⊕ α × γ` means `(α × β) ⊕ (α × γ)`: the tag belongs to the whole pair.",
       "kind": "def",
       "statement": "(α β γ : Type) (x : α × (β ⊕ γ)) : α × β ⊕ α × γ",
       "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
