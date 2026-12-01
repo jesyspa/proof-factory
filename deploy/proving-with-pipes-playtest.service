@@ -1,0 +1,12 @@
+[Unit]
+Description=Proving with Pipes playtest server (lean.jesyspa.dev)
+
+[Service]
+WorkingDirectory=%h/apps/proving-with-pipes-release/current
+Environment=SOCKET=/run/www-sites/lean/http.sock ORIGIN=https://lean.jesyspa.dev DATA_DIR=%h/apps/proving-with-pipes-data
+ExecStart=/opt/bots/bin/run-reported --source proving-with-pipes-playtest --title "proving-with-pipes playtest server crashed" -- /usr/bin/node playtest-server.mjs
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,6 @@
+version = 1
+repo = "proving-with-pipes"
+requires = []
+
+[tests]
+integration = []
