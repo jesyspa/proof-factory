@@ -1,20 +1,49 @@
+// @ts-check
+/** @typedef {import('./term-types.mjs').Sort} Sort */
+/** @typedef {import('./term-types.mjs').Var} Var */
+/** @typedef {import('./term-types.mjs').Const} Const */
+/** @typedef {import('./term-types.mjs').Pi} Pi */
+/** @typedef {import('./term-types.mjs').Lam} Lam */
+/** @typedef {import('./term-types.mjs').App} App */
+/** @typedef {import('./term-types.mjs').Arm} Arm */
+/** @typedef {import('./term-types.mjs').Match} Match */
+/** @typedef {import('./term-types.mjs').Self} Self */
+/** @typedef {import('./term-types.mjs').Sorry} Sorry */
+/** @typedef {import('./term-types.mjs').Hole} Hole */
+/** @typedef {import('./term-types.mjs').Term} Term */
+/** @typedef {import('./term-types.mjs').Binder} Binder */
+/** @typedef {(args: readonly Term[]) => Term} SelfReplacement */
+
+/** @type {Sort} */
 export const Prop = Object.freeze({ tag: 'sort', level: 0 });
+/** @type {Sort} */
 export const Type = Object.freeze({ tag: 'sort', level: 1 });
+/** @type {Sort} */
 export const Type1 = Object.freeze({ tag: 'sort', level: 2 });
 
 // Variables are identities, not names; hints are only for the printer.
+/** @returns {Var} */
 export const variable = (hint = 'x') => Object.freeze({ tag: 'var', hint });
+/** @param {string} name @returns {Const} */
 export const constant = (name) => ({ tag: 'const', name });
+/** @param {Var} v @param {Term} domain @param {Term} body @returns {Pi} */
 export const pi = (v, domain, body) => ({ tag: 'pi', v, domain, body });
+/** @param {Var} v @param {Term} domain @param {Term} body @returns {Lam} */
 export const lam = (v, domain, body) => ({ tag: 'lam', v, domain, body });
+/** @param {Term} fn @param {Term[]} args @returns {Term} */
 export const app = (fn, ...args) => args.length ? { tag: 'app', fn, args } : fn;
+/** @param {Term} scrutinee @param {readonly Term[]} indices @param {Term} motive @param {readonly Arm[]} arms @returns {Match} */
 export const match = (scrutinee, indices, motive, arms) => ({ tag: 'match', scrutinee, indices, motive, arms });
+/** @param {string} ctor @param {readonly Var[]} fields @param {Term} body @returns {Arm} */
 export const arm = (ctor, fields, body) => ({ ctor, fields, body });
+/** @param {Term[]} args @returns {Self} */
 export const self = (...args) => ({ tag: 'self', args });
 
 // Substitution also freshens binding sites: unfolding can insert a term from
 // another invocation of the very same binder.
+/** @param {Term} term @param {ReadonlyMap<Var, Term>} values @param {SelfReplacement} [owner] @returns {Term} */
 function rewrite(term, values, owner) {
+  /** @param {Var} v @param {Map<Var, Term>} scope */
   function bind(v, scope) {
     const fresh = variable(v.hint);
     scope.set(v, fresh);
@@ -47,13 +76,18 @@ function rewrite(term, values, owner) {
   }
 }
 
+/** @param {Term} term @param {ReadonlyMap<Var, Term>} values */
 export const substitute = (term, values) => rewrite(term, values);
+/** @param {Binder} binder @param {Term} value */
 export const instantiate = (binder, value) => substitute(binder.body, new Map([[binder.v, value]]));
+/** @param {Term} term @param {SelfReplacement} replacement */
 export const replaceSelf = (term, replacement) => rewrite(term, new Map(), replacement);
+/** @param {Term} term @param {string} owner */
 export const resolveSelf = (term, owner) => replaceSelf(term, (args) => app(constant(owner), ...args));
 
 // A term's immediate subterms: binder domains and bodies, functions and
 // arguments, and a match's parts and arm bodies.
+/** @param {Term} t @returns {readonly Term[]} */
 export function children(t) {
   switch (t.tag) {
     case 'sorry': return [t.type];
@@ -64,10 +98,14 @@ export function children(t) {
     default: return [];
   }
 }
+/** @param {Term} t @param {(t: Term) => boolean} test @returns {boolean} */
 export const anyTerm = (t, test) => test(t) || children(t).some((c) => anyTerm(c, test));
+/** @param {Var} v @param {Term} t */
 export const occurs = (v, t) => anyTerm(t, (x) => x === v);
 
+/** @param {Term} term @returns {[Term, Term[]]} */
 export function spine(term) {
+  /** @type {(readonly Term[])[]} */
   const chunks = [];
   while (term.tag === 'app') {
     chunks.push(term.args);
@@ -81,7 +119,9 @@ export function spine(term) {
 // other indices, by the constructor's index. Inside the arm the constructor's
 // indices replace these variables in its body, its expected type and every
 // hypothesis's type. A variable scrutinee keeps its name; its type is refined.
+/** @param {readonly Term[]} indices @param {readonly Term[]} params @param {readonly Term[]} ctorIndices */
 export function refinement(indices, params, ctorIndices) {
+  /** @type {Map<Var, Term>} */
   const values = new Map();
   for (const [j, t] of indices.entries()) {
     if (t.tag === 'var' && !params.some((p) => occurs(t, p)) &&

@@ -4,7 +4,7 @@ import { CheckError } from './checker.mjs';
 import { printDefinition, printInductive } from './lean.mjs';
 import { leanCore } from './prelude.mjs';
 import { leanAccepts } from './run-lean.mjs';
-import { Prop, Type, Type1, app, arm, constant, lam, match, pi, self, variable } from './terms.mjs';
+import { Prop, Type, Type1, app, arm, constant, lam, match, occurs, pi, replaceSelf, self, substitute, variable } from './terms.mjs';
 
 const C = (name, ...args) => app(constant(name), ...args);
 const nat = C('Nat');
@@ -63,6 +63,26 @@ function addZero(base = refl(nat, zero)) {
     arm('Nat.succ', [k], C('congrArg', nat, nat, C('add', zero, k), k, lam(x, nat, succ(x)), self(k))),
   ]));
 }
+
+test('substitution and Self replacement preserve Match arm binder identity', () => {
+  const bound = variable('x'), field = variable('x'), free = variable('x');
+  const term = lam(bound, nat, match(bound, [bound], nat, [arm('Nat.succ', [field], self(bound, field, free))]));
+  // Inserting the original field from another invocation must not capture it.
+  const subst = substitute(term, new Map([[free, field]]));
+  const rewritten = replaceSelf(subst, (args) => C('recursiveCall', ...args));
+  const matchBody = rewritten.body;
+  const [branch] = matchBody.arms;
+  assert.notStrictEqual(rewritten.v, bound);
+  assert.notStrictEqual(branch.fields[0], field);
+  assert.strictEqual(matchBody.scrutinee, rewritten.v);
+  assert.strictEqual(matchBody.indices[0], rewritten.v);
+  assert.equal(branch.body.fn.name, 'recursiveCall');
+  assert.strictEqual(branch.body.args[0], rewritten.v);
+  assert.strictEqual(branch.body.args[1], branch.fields[0]);
+  assert.strictEqual(branch.body.args[2], field);
+  assert.ok(occurs(field, rewritten));
+  assert.ok(!occurs(free, rewritten));
+});
 
 test('A–F type-check and compile together in Lean 4.33', () => {
   const core = leanCore();
