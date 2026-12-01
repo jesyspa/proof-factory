@@ -15,7 +15,7 @@ export interface View {
   placing: Template | null;
   blueprintTool: boolean;
   preview: { from: { x: number; y: number }; to: { x: number; y: number } } | null;
-  moving: { id: string; to: { x: number; y: number } } | null; // a block dragged towards another zone
+  moving: { chain: string[]; delta: { x: number; y: number }; snap: boolean } | null;
 }
 
 export interface Ctx {

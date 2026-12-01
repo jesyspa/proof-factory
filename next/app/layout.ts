@@ -141,6 +141,7 @@ interface Shape {
 
 interface Ctx {
   machine: Machine;
+  pins: Record<NodeId, Pt>;
   elab: Elaboration;
   core: Core;
   nodes: Map<NodeId, Node>;
@@ -576,6 +577,57 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   e = extent();
   if (floor.length && e.minY < floorTop) { lift(0, floorTop - e.minY); ry += floorTop - e.minY; e = extent(); }
   if (floor.length && e.minX < G.PAD) { const dx = G.PAD - e.minX; lift(dx, 0); rx += dx; e = extent(); }
+  // Pins use the containing hall's coordinates. Resolve seams from the
+  // actual plugs after measuring both blocks, even when inference resized one.
+  const placements = [...kidsAt, ...floor];
+  const positions = new Map(placements.map(p => [p.id, p]));
+  const incoming = new Map(ctx.machine.wires.filter(w => w.docked && positions.has(w.from.node) && positions.has(w.to.node)).map(w => [w.to.node, w]));
+  const settled = new Set<NodeId>();
+  const resolve = (p: Placement) => {
+    if (settled.has(p.id)) return;
+    settled.add(p.id);
+    const pin = ctx.pins[p.id];
+    if (pin) { p.x = Math.max(G.SW, pin.x); p.y = Math.max(G.HH, pin.y); }
+    const wire = incoming.get(p.id);
+    if (!wire) return;
+    const up = positions.get(wire.from.node)!;
+    resolve(up);
+    const out = shape(ctx, up.id).out, row = shape(ctx, p.id).rows.find(r => r.key === portKey(wire.to.port));
+    if (out && row) {
+      p.x = up.x + out.at.x - row.at.x + (row.enter === 'right' ? G.DOCK : 0);
+      p.y = up.y + out.at.y - row.at.y + (row.enter === 'down' ? G.DOCK : 0);
+    }
+  };
+  placements.forEach(resolve);
+  const columns = new Map<NodeId, Placement[]>();
+  for (const p of placements) {
+    let root = p.id;
+    const seen = new Set<NodeId>();
+    while (incoming.has(root) && !seen.has(root)) { seen.add(root); root = incoming.get(root)!.from.node; }
+    if (!columns.has(root)) columns.set(root, []);
+    columns.get(root)!.push(p);
+  }
+  const occupied: Placement[] = [];
+  const manual = (group: Placement[]) => group.length > 1 || group.some(p => ctx.pins[p.id]);
+  const groups = [...columns.values()];
+  for (const group of groups.filter(manual)) {
+    // A wide downstream block may overhang its producer. Keep the whole
+    // column inside the walls, without changing its plug alignment.
+    const dx = Math.max(0, G.SW - Math.min(...group.map(p => p.x)));
+    const dy = Math.max(0, G.HH - Math.min(...group.map(p => p.y)));
+    for (const p of group) { p.x += dx; p.y += dy; occupied.push(p); }
+  }
+  if (occupied.length) for (const group of groups.filter(g => !manual(g))) {
+    const [p] = group, s = size(ctx, p.id);
+    for (const q of [...occupied].sort((a, b) => a.y - b.y)) {
+      const t = size(ctx, q.id);
+      if (p.x < q.x + t.w && q.x < p.x + s.w && p.y < q.y + t.h && q.y < p.y + s.h) p.y = q.y + t.h + G.GAPY;
+    }
+    occupied.push(p);
+  }
+  if (occupied.length && feeder && fs?.out) rx = Math.max(G.PAD + RTAG + G.OPEN / 2 + G.STUB, feeder.x + fs.out.at.x);
+  e = extent();
+  if (occupied.length) for (const p of kidsAt) { e.maxX = Math.max(e.maxX, p.x + size(ctx, p.id).w); e.maxY = Math.max(e.maxY, p.y + size(ctx, p.id).h); }
   ry = Math.max(ry, e.maxY + G.GAPY);
   // The floor leaves room to build on: a machine at least two blocks wide.
   const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 260, shelfEnd + G.PAD, e.maxX + G.PAD, rx + G.OPEN / 2 + G.TAG / 2 + G.PAD);
@@ -679,7 +731,7 @@ function carries(elab: Elaboration, core: Core, to: Socket, type: Term | undefin
   } catch { return 'data'; }
 }
 
-export function buildScene(machine: Machine, elab: Elaboration, core: Core): Scene {
+export function buildScene(machine: Machine, elab: Elaboration, core: Core, pins: Record<NodeId, Pt> = {}): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
   for (const n of machine.nodes) {
@@ -695,7 +747,7 @@ export function buildScene(machine: Machine, elab: Elaboration, core: Core): Sce
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) loose.push(e.message);
   }
-  const ctx: Ctx = { machine, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks: assignDecks(machine, elab) };
+  const ctx: Ctx = { machine, pins, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks: assignDecks(machine, elab) };
   const root = rootOf(machine);
   if (root) position(ctx, root.id, 40, 40, 0);
   const views = [...ctx.views.values()].sort((a, b) => a.depth - b.depth);

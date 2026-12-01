@@ -1,6 +1,7 @@
 // Pointer and keyboard input on the board: pan, zoom, select, place, wire.
 import { fit, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { parseOutlet, parseSocket, plugAt } from './wire.ts';
+import { chainBelow, snapNear } from '../docking.ts';
 import { zoneAt } from './zones.ts';
 import type { Ctx } from '../view.ts';
 
@@ -37,7 +38,7 @@ export function setupBoard(ctx: Ctx) {
     const w = world(e);
     const zone = zoneAt(game.scene, w.x, w.y);
     if (!zone) { game.message = 'Drop blocks inside the machine'; ctx.refresh(); return true; }
-    game.place(view.placing, zone);
+    game.place(view.placing, zone, w);
     view.placing = null;
     svg.classList.remove('placing');
     document.querySelectorAll('#palette button.active').forEach((b) => b.classList.remove('active'));
@@ -59,6 +60,17 @@ export function setupBoard(ctx: Ctx) {
 
   type Drag = { kind: 'pan' | 'wire' | 'palette' | 'move'; x: number; y: number; moved: boolean; id?: string };
   let drag: Drag | null = null;
+
+  const dropAt = (id: string, start: Drag, e: PointerEvent) => {
+    const chain = chainBelow(game.machine, id);
+    const w = world(e), p = point(e);
+    const root = game.scene.nodes[0];
+    const zone = zoneAt(game.scene, w.x, w.y, chain) ?? (w.x >= root.x && w.y >= root.y ? root.id : undefined);
+    const delta = { x: (p.x - start.x) / view.camera.scale, y: (p.y - start.y) / view.camera.scale };
+    const snap = zone && snapNear(game.machine, game.scene, chain, zone, delta, 20 / view.camera.scale);
+    if (snap) { delta.x += snap.correction.x; delta.y += snap.correction.y; }
+    return { chain, zone, delta, joint: snap ? snap.wire : undefined };
+  };
 
   let zoomFrame = 0;
   let targetScale = view.camera.scale;
@@ -120,7 +132,8 @@ export function setupBoard(ctx: Ctx) {
       drag.x = p.x; drag.y = p.y;
       ctx.draw();
     } else if (drag.kind === 'move' && drag.moved && drag.id) {
-      view.moving = { id: drag.id, to: world(e) };
+      const { chain, delta, joint } = dropAt(drag.id, drag, e);
+      view.moving = { chain, delta, snap: !!joint };
       ctx.draw();
     } else if (drag.kind === 'wire' && view.preview) {
       view.preview.to = world(e);
@@ -134,9 +147,10 @@ export function setupBoard(ctx: Ctx) {
     if (!d) return;
     if (d.kind === 'move') {
       view.moving = null;
-      const w = world(e);
-      const zone = d.moved && d.id ? zoneAt(game.scene, w.x, w.y) : undefined;
-      if (zone && d.id) game.move(d.id, zone);
+      if (d.moved && d.id) {
+        const { zone, delta, joint } = dropAt(d.id, d, e);
+        if (zone) game.drop(d.id, zone, delta, joint);
+      }
       ctx.refresh();
       return;
     }
@@ -147,6 +161,8 @@ export function setupBoard(ctx: Ctx) {
       } else { view.preview = null; ctx.draw(); } // a click: the outlet stays chosen
     }
   });
+
+  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; view.preview = null; view.wiring = null; ctx.draw(); });
 
   svg.addEventListener('dblclick', (e) => {
     const wid = (e.target as Element).closest('[data-wire]')?.getAttribute('data-wire');

@@ -42,8 +42,11 @@ async function main() {
       const P = PALETTES[view.scheme];
       let preview = '';
       if (view.preview) preview = `<path d="${curve(view.preview.from, view.preview.to).d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
-      const mv = view.moving && game.scene.byId.get(view.moving.id);
-      if (mv && view.moving) preview += `<rect x="${(view.moving.to.x - 20).toFixed(1)}" y="${(view.moving.to.y - 20).toFixed(1)}" width="${mv.w}" height="${mv.h}" fill="${P.select}" fill-opacity=".12" stroke="${P.select}" stroke-width="3" stroke-dasharray="8 6" pointer-events="none"/>`;
+      if (view.moving) for (const id of view.moving.chain) {
+        const mv = game.scene.byId.get(id)!;
+        const { delta, snap } = view.moving;
+        preview += `<rect x="${mv.x + delta.x}" y="${mv.y + delta.y}" width="${mv.w}" height="${mv.h}" fill="${P.select}" fill-opacity=".16" stroke="${P.select}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'} pointer-events="none"/>`;
+      }
       const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: view.blueprintTool });
       svg.innerHTML = body.replace(/<\/g>$/, `${preview}</g>`);
       svg.dataset.tier = tierOf(view.camera.scale);

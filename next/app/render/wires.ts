@@ -80,21 +80,18 @@ function chevrons(path: ReturnType<typeof polyline>, half: number, colour: strin
   return out;
 }
 
-// A docked joint drawn as a seam: its block stands right under the one it
-// joins, so the outlet is over the socket. A docked wire whose ends do not
-// line up (a block docked from two sides can line up with one) is drawn as a
-// plain wire.
-export const isSeam = (w: WireView) => !!w.wire.docked && Math.abs(w.from.x - w.to.x) < 1;
+export const isSeam = (w: WireView) => !!w.wire.docked;
 
 // A docked joint: a short covered tunnel between the outlet and the socket,
 // with a hood at each end.
 function tunnel(w: WireView, P: Palette, s: WireStyle): string {
-  const a = w.path[0], b = w.path.at(-1)!;
+  const a = { x: 0, y: 0 }, b = { x: 0, y: Math.hypot(w.to.x - w.from.x, w.to.y - w.from.y) };
+  const transform = `translate(${n(w.from.x)} ${n(w.from.y)})${w.wire.to.port.kind === 'fn' ? ' rotate(-90)' : ''}`;
   // The tunnel reaches a little into both faces it joins.
   const d = `M${n(a.x)},${n(a.y - 6)} L${n(a.x)},${n((a.y + b.y) / 2)} L${n(b.x)},${n((a.y + b.y) / 2)} L${n(b.x)},${n(b.y + 10)}`;
   const hood = (p: Pt) => rect(p.x - 21, p.y - 6, 42, 12, P.out, NP) + rect(p.x - 19, p.y - 4, 38, 8, P.wall[0], NP) + rect(p.x - 19, p.y - 4, 38, 2, P.wall[1], NP);
   const edge = w.error ? P.err : s.selected ? P.select : P.out;
-  return `<g opacity="${s.opacity}" data-docked="${w.wire.id}"${s.interactive ? '' : NP}>`
+  return `<g transform="${transform}" opacity="${s.opacity}" data-docked="${w.wire.id}"${s.interactive ? '' : NP}>`
     + `<path d="${d}" fill="none" stroke="transparent" stroke-width="30" data-wire="${w.wire.id}"/>`
     + stroke(d, edge, 32, ' stroke-linecap="butt"') + stroke(d, s.grey ? P.grey : P.wall[2], 28, ' stroke-linecap="butt"')
     + stroke(d, P.hole, 12, ' stroke-linecap="butt"') + hood({ x: a.x, y: a.y }) + hood({ x: b.x, y: b.y }) + '</g>';
