@@ -13,7 +13,7 @@
     {
       "id": "option_bind",
       "title": "Continue only with a value",
-      "intro": "Define monadic bind for `Option`, the operation Lean writes `box >>= f`. The step `f` can itself fail: if `box` contains a value, the result is whatever `f` returns for that value; otherwise the result is `Option.none`.",
+      "intro": "You have an `Option` called `box` and a function `f` that can itself return no value. The output needs the result of `f` if `box` contains an item, and `Option.none` if it is empty. This operation is bind, written `box >>= f` in Lean.",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -24,7 +24,7 @@
     {
       "id": "chain_option",
       "title": "Two steps that can fail",
-      "intro": "Start with `box`, then run `f` and `g` in order. A Bind zone calls the bind you just defined: its input inside the zone is the bound value, and its body is the function passed to bind.",
+      "intro": "You have `box` and two steps, `f` and `g`; the output needs the result after both, or no value if any step fails. A Bind zone calls the bind you just defined: inside it, the input supplies the item from the box and the result needs the next `Option`.",
       "kind": "def",
       "statement": "(α β γ : Type) (box : Option α) (f : α → Option β) (g : β → Option γ) : Option γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
@@ -56,7 +56,7 @@
     {
       "id": "map_then_bind",
       "title": "Map, then Bind",
-      "intro": "A Map zone calls the map you just defined: its body is a function that returns a plain value, and map wraps the result. Change the item with Map, then try the step with Bind, whose body returns an `Option` instead.",
+      "intro": "You have `box`, a change that returns a plain value, and a step that returns an `Option`. The output needs the step's result after the change, if there is a value to begin with. The Map zone needs a plain result inside because it wraps the value; Bind needs an `Option` inside because the step can fail.",
       "kind": "def",
       "statement": "(α β γ : Type) (box : Option α) (change : α → β) (step : β → Option γ) : Option γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "map": true, "bind": true },
@@ -144,7 +144,7 @@
     {
       "id": "tick",
       "title": "Read and advance the counter",
-      "intro": "Here `State α` represents a state computation as a structure with one field, `run : Nat → α × Nat`. Running it on a counter returns a value paired with the next counter. Make one that returns the old count as its value and increases the counter by one.",
+      "intro": "The output needs a `State Nat`: a computation that takes a counter, returns its old reading as the value, and advances the counter by one. `State` has one field, `run`; the function in that field returns a pair of the value and the next counter.",
       "kind": "def",
       "statement": ": State Nat",
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },

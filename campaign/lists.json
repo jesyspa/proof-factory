@@ -6,7 +6,7 @@
     {
       "id": "nums",
       "title": "A list",
-      "intro": "`List Nat` is the type of lists of natural numbers. Its constructors are `List.nil` for the empty list and `List.cons` to put an element in front. Make `[0, 1]`: in Lean's list notation, the first element is written first.",
+      "intro": "The output needs the list `[0, 1]`, with zero first. `List.nil` supplies the empty list, and `List.cons` puts one element in front of the list it receives.",
       "kind": "def",
       "statement": ": List Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     {
       "id": "length",
       "title": "Length",
-      "intro": "A Match on a list has a `List.nil` arm with no inputs and a `List.cons` arm with two inputs: the head (first element) and the tail (remaining list). As with the predecessor of a number, the tail is structurally smaller, so Self can count its elements.",
+      "intro": "You have a list `xs`, and the output needs its item count. Match has a `List.nil` arm with nothing to count and a `List.cons` arm with a head (first item) and a tail (the rest). Self can count the tail because it is structurally smaller, leaving just the head to count.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -36,7 +36,7 @@
     {
       "id": "append",
       "title": "Joining",
-      "intro": "Join the lists with every element of `xs` before every element of `ys`. Think about which list you can peel apart without changing the order.",
+      "intro": "You have `xs` and `ys`, and the output needs all items of `xs` followed by `ys`. If `xs` is empty, the result is already `ys`; otherwise the first item of `xs` still belongs first.",
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
