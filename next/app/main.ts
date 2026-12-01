@@ -1,0 +1,127 @@
+// The page: loads a campaign, makes the game, and wires the interface.
+import type { Chapter } from '../../campaign/elaborate.mjs';
+import { tierOf } from './camera.ts';
+import { copyLean, renderLean } from './lean-panel.ts';
+import { fitCamera, setupBoard, setupKeys } from './interact/drag.ts';
+import { renderPalette } from './interact/palette.ts';
+import { renderCheck, renderJob, renderMenu } from './interact/panel.ts';
+import { renderScene } from './render/tiers.ts';
+import { curve } from './render/wires.ts';
+import { PALETTES } from './render/theme.ts';
+import type { Scheme } from './render/theme.ts';
+import { Game, loadShifts } from './state.ts';
+import { PRESET, preset } from './camera.ts';
+import type { Ctx, View } from './view.ts';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const params = new URLSearchParams(location.search);
+const campaignId = ['main', 'cub-fp-2026'].includes(params.get('campaign') ?? '') ? params.get('campaign')! : 'main';
+const dir = campaignId === 'main' ? '../../campaign/' : `../../campaign/${campaignId}/`;
+const get = async (file: string) => (await fetch(`${dir}${file}`)).json();
+
+async function main() {
+  const index = await get('campaign.json');
+  const chapters = await Promise.all((index.chapters as string[]).map((f) => get(f))) as Chapter[];
+  const game = new Game(loadShifts(chapters), localStorage, campaignId);
+  $('campaign-title').textContent = index.title;
+
+  const saved = localStorage.getItem('proof-factory-next:scheme');
+  const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const view: View = {
+    camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
+    focus: null, selected: null, wiring: null, placing: null, blueprintTool: false, preview: null,
+  };
+  const svg = $<HTMLElement>('board') as unknown as SVGSVGElement;
+
+  let paletteJob = '';
+  const ctx: Ctx = {
+    game, view, svg,
+    draw() {
+      const P = PALETTES[view.scheme];
+      let preview = '';
+      if (view.preview) preview = `<path d="${curve(view.preview.from, view.preview.to).d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+      const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: view.blueprintTool });
+      svg.innerHTML = body.replace(/<\/g>$/, `${preview}</g>`);
+      svg.dataset.tier = tierOf(view.camera.scale);
+      svg.dataset.scale = view.camera.scale.toFixed(3);
+    },
+    refresh() {
+      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); fitCamera(ctx); view.focus = null; view.selected = null; view.wiring = null; }
+      $('level-title').textContent = `Job ${game.i + 1}: ${game.job.title}`;
+      renderJob(game, $('job'));
+      renderCheck(game, $('check'));
+      renderLean(game, $('lean'));
+      $('undo').toggleAttribute('disabled', !game.history.canUndo);
+      $('redo').toggleAttribute('disabled', !game.history.canRedo);
+      const decks = $('decks');
+      decks.innerHTML = ['All', ...Array.from({ length: game.scene.decks.max + 1 }, (_, n) => `Deck ${n}`)].map((l, n) => `<button data-deck="${n - 1}" class="${(n - 1 === -1 ? view.focus === null : view.focus === n - 1) ? 'active' : ''}">${l}</button>`).join('');
+      $('blueprint').classList.toggle('active', view.blueprintTool);
+      $('blueprint').toggleAttribute('hidden', !game.job.allows.blueprint);
+      document.documentElement.dataset.theme = view.scheme;
+      document.documentElement.dataset.solved = String(game.solved);
+      ctx.draw();
+    },
+  };
+
+  const theme = () => { view.scheme = view.scheme === 'dark' ? 'light' : 'dark'; localStorage.setItem('proof-factory-next:scheme', view.scheme); ctx.refresh(); };
+  const toggleBlueprint = () => { if (game.job.allows.blueprint) { view.blueprintTool = !view.blueprintTool; ctx.refresh(); } };
+  setupBoard(ctx);
+  setupKeys(ctx, { theme, toggleBlueprint });
+
+  const zoom = (s: number) => { view.camera = preset(view.camera, s, svg.clientWidth, svg.clientHeight); ctx.draw(); };
+  $('undo').onclick = () => { if (game.undo()) ctx.refresh(); };
+  $('redo').onclick = () => { if (game.redo()) ctx.refresh(); };
+  $('theme').onclick = theme;
+  $('blueprint').onclick = toggleBlueprint;
+  $('restart').onclick = () => { game.restart(); ctx.refresh(); };
+  $('zoom-far').onclick = () => zoom(PRESET.far);
+  $('zoom-closed').onclick = () => zoom(PRESET.closed);
+  $('zoom-open').onclick = () => zoom(PRESET.open);
+  $('fit').onclick = () => { fitCamera(ctx); ctx.draw(); };
+  $('decks').onclick = (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-deck]');
+    if (!b) return;
+    const n = Number(b.dataset.deck);
+    view.focus = n < 0 ? null : n;
+    ctx.refresh();
+  };
+  $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
+  $('check').onclick = (e) => {
+    if ((e.target as Element).id === 'next-job') {
+      const [c, i] = game.i + 1 < game.shift.length ? [game.c, game.i + 1] : [game.c + 1, 0];
+      game.open(c, i); ctx.refresh();
+    }
+    const li = (e.target as Element).closest<HTMLElement>('[data-error]');
+    if (li) {
+      const at = game.result.machines.at(-1)!.elaboration.errors[Number(li.dataset.error)]?.at;
+      if (at?.kind === 'wire') view.selected = { kind: 'wire', id: at.wire };
+      else if (at && 'node' in at) view.selected = { kind: 'node', id: at.node };
+      ctx.draw();
+    }
+  };
+  const menu = $<HTMLDialogElement>('menu');
+  $('menu-btn').onclick = () => { renderMenu(game, $('menu-list')); menu.showModal(); };
+  $('menu-close').onclick = () => menu.close();
+  $('menu-list').onclick = (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-job]');
+    if (!b) return;
+    const [c, i] = b.dataset.job!.split(':').map(Number);
+    menu.close();
+    game.open(c, i);
+    ctx.refresh();
+  };
+  addEventListener('resize', () => ctx.draw());
+
+  ctx.refresh();
+  (window as unknown as { __next: unknown }).__next = {
+    game, view, ctx,
+    open(c: number, i: number) { game.open(c, i, true); ctx.refresh(); },
+    loadReference() { game.load(game.shift.machine(game.i, { solution: true })); ctx.refresh(); return game.solved; },
+    solved: () => game.solved,
+  };
+  document.body.classList.remove('booting');
+}
+
+main().catch((e) => { document.body.classList.remove('booting'); document.body.insertAdjacentHTML('beforeend', `<pre class="fatal">${String(e?.stack ?? e).replace(/</g, '&lt;')}</pre>`); throw e; });
+export type { Scheme };

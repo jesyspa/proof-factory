@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fit, preset, PRESET, tierOf, tierWeights, toScreen, toWorld, zoomAt } from './camera.ts';
+
+test('zooming keeps the world point under the pointer fixed', () => {
+  const c = { x: 100, y: 50, scale: 1 };
+  const before = toWorld(c, 300, 200);
+  const z = zoomAt(c, 2, 300, 200);
+  const after = toWorld(z, 300, 200);
+  assert.ok(Math.abs(before.x - after.x) < 1e-9 && Math.abs(before.y - after.y) < 1e-9);
+  assert.equal(z.scale, 2);
+  const s = toScreen(z, before.x, before.y);
+  assert.ok(Math.abs(s.x - 300) < 1e-9 && Math.abs(s.y - 200) < 1e-9);
+});
+
+test('scale is clamped', () => {
+  assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 100, 0, 0).scale, 4);
+  assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 0.001, 0, 0).scale, 0.15);
+});
+
+test('tiers: far below 0.36, closed from 0.52 to 1.3, open above 1.8', () => {
+  assert.equal(tierOf(0.3), 'far');
+  assert.equal(tierOf(0.36), 'far');
+  assert.equal(tierOf(0.52), 'closed');
+  assert.equal(tierOf(1), 'closed');
+  assert.equal(tierOf(1.3), 'closed');
+  assert.equal(tierOf(1.8), 'open');
+  assert.equal(tierOf(2.2), 'open');
+  assert.deepEqual(tierWeights(0.3), { far: 1, open: 0, closed: 0 });
+  assert.deepEqual(tierWeights(1), { far: 0, open: 0, closed: 1 });
+  const mid = tierWeights(0.44);
+  assert.ok(mid.far > 0 && mid.closed > 0 && Math.abs(mid.far + mid.closed + mid.open - 1) < 1e-9);
+});
+
+test('presets and fit', () => {
+  const c = preset({ x: 0, y: 0, scale: 1 }, PRESET.far, 800, 600);
+  assert.equal(c.scale, 0.3);
+  const f = fit(2000, 1000, 800, 600);
+  assert.ok(f.scale <= 0.4);
+});

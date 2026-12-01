@@ -3,7 +3,7 @@
     "target": "esnext",
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "lib": ["esnext"],
+    "lib": ["esnext", "dom"],
     "types": ["node"],
     "strict": true,
     "noEmit": true,
@@ -13,5 +13,5 @@
     "rewriteRelativeImportExtensions": false,
     "skipLibCheck": false
   },
-  "include": ["*.ts", "../core/*.d.mts", "../campaign/*.d.mts"]
+  "include": ["*.ts", "app/**/*.ts", "../core/*.d.mts", "../campaign/*.d.mts"]
 }

@@ -42,7 +42,7 @@ export function elaborateWorkspace(workspace: Workspace): WorkspaceResult {
   };
   const mentioned = new Set<string>();
   const machines: MachineResult[] = [];
-  const options = (m: Machine) => ({ keepParameterNames: true, arity: rootOf(m)?.docks.length });
+  const options = (m: Machine) => ({ keepParameterNames: true, arity: rootOf(m)?.ports.length });
   for (const machine of workspace.machines) {
     const elaboration = elaborateMachine(core, machine);
     const r: MachineResult = { elaboration };

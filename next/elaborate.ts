@@ -12,7 +12,7 @@
 import type { Core, Definition } from '../core/checker.mjs';
 import { anyTerm, app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, refinement, self as mkSelf, spine, variable } from '../core/terms.mjs';
 import type { Arm, Term, Var } from '../core/terms.mjs';
-import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, rootOf, socketScope, typedDock, zonesBetween } from './graph.ts';
+import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, rootOf, socketScope, typedPort, zonesBetween } from './graph.ts';
 import type { ArmZone, BuildNode, End, Machine, MatchNode, Node, NodeId, Outlet, Port, Socket, Wire, WireId, Zone } from './graph.ts';
 import { FAIL, Metas, OK, STUCK } from './metas.ts';
 import type { Outcome } from './metas.ts';
@@ -117,11 +117,11 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
 
   // ---------- scopes ----------
 
-  const dockVars = new Map<string, Var>();
-  const dockVar = (zone: NodeId, dock: string, name: string) => {
-    const key = `${zone}/${dock}`;
-    if (!dockVars.has(key)) dockVars.set(key, variable(name || 'x'));
-    return dockVars.get(key)!;
+  const portVars = new Map<string, Var>();
+  const portVar = (zone: NodeId, port: string, name: string) => {
+    const key = `${zone}/${port}`;
+    if (!portVars.has(key)) portVars.set(key, variable(name || 'x'));
+    return portVars.get(key)!;
   };
   const ctxMemo = new Map<NodeId, Var[]>();
   function zoneCtx(id: NodeId | undefined): Var[] {
@@ -130,7 +130,7 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     if (memo) return memo;
     const z = nodes.get(id) as Zone | undefined;
     if (!z) return [];
-    const ctx = [...zoneCtx(parentZone(nodes, z)), ...z.docks.map((d) => dockVar(z.id, d.id, d.name))];
+    const ctx = [...zoneCtx(parentZone(nodes, z)), ...z.ports.map((d) => portVar(z.id, d.id, d.name))];
     ctxMemo.set(id, ctx);
     return ctx;
   }
@@ -140,8 +140,8 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
   const nodeCtx = (n: Node, s: Socket) => {
     let ctx = zoneCtx(socketScope(n, s));
     if (s.kind === 'type' && isZone(n)) {
-      const i = n.docks.findIndex((d) => d.id === s.dock);
-      ctx = ctx.slice(0, ctx.length - n.docks.length + Math.max(0, i));
+      const i = n.ports.findIndex((d) => d.id === s.port);
+      ctx = ctx.slice(0, ctx.length - n.ports.length + Math.max(0, i));
     }
     return [...ctx, ...(caps.get(n.id) ?? [])];
   };
@@ -347,7 +347,7 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     memo.set(key, 'busy');
     try {
       const n = nodes.get(end.node)!;
-      const v = end.port.kind === 'dock' ? dockValue(n as Zone, end.port.dock) : nodeValue(n);
+      const v = end.port.kind === 'port' ? portValue(n as Zone, end.port.port) : nodeValue(n);
       memo.set(key, { value: v });
       (outletInfo.get(n.id) ?? outletInfo.set(n.id, []).get(n.id)!).push({ outlet: end.port, type: v.type });
       return v;
@@ -358,32 +358,32 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     }
   }
 
-  const dockTypes = new Map<string, Term>();
+  const portTypes = new Map<string, Term>();
   const gapValues = new Map<string, Term>();
-  const dockBusy = new Set<string>();
-  function dockValue(z: Zone, dock: string): Val {
-    const d = z.docks.find((x) => x.id === dock);
+  const portBusy = new Set<string>();
+  function portValue(z: Zone, port: string): Val {
+    const d = z.ports.find((x) => x.id === port);
     if (!d) throw new Fault({ kind: 'node', node: z.id }, 'Missing input');
-    const v = dockVar(z.id, d.id, d.name);
-    const key = `${z.id}/${dock}`;
-    let type = dockTypes.get(key);
+    const v = portVar(z.id, d.id, d.name);
+    const key = `${z.id}/${port}`;
+    let type = portTypes.get(key);
     if (!type) {
-      if (dockBusy.has(key)) throw new Fault({ kind: 'node', node: z.id }, 'Wiring cycle');
-      dockBusy.add(key);
+      if (portBusy.has(key)) throw new Fault({ kind: 'node', node: z.id }, 'Wiring cycle');
+      portBusy.add(key);
       if (z.kind === 'arm') throw new Fault({ kind: 'node', node: z.id }, 'The arm’s fields are not known yet');
-      if (typedDock(z, dock)) type = socket(z, { kind: 'type', dock }, 'sort', wiresTo.has(endKey({ node: z.id, port: { kind: 'type', dock } })) ? 'plain' : 'inferable').term;
+      if (typedPort(z, port)) type = socket(z, { kind: 'type', port }, 'sort', wiresTo.has(endKey({ node: z.id, port: { kind: 'type', port } })) ? 'plain' : 'inferable').term;
       else {
-        const gap = socket(z, { kind: 'gap', dock }, undefined, 'plain');
+        const gap = socket(z, { kind: 'gap', port }, undefined, 'plain');
         gapValues.set(key, gap.term);
         type = gap.type;
       }
-      const later = new Set(z.docks.slice(z.docks.indexOf(d)).map((x) => dockVar(z.id, x.id, x.name)));
+      const later = new Set(z.ports.slice(z.ports.indexOf(d)).map((x) => portVar(z.id, x.id, x.name)));
       if (anyTerm(M.instantiate(type), (x) => x.tag === 'var' && later.has(x))) {
         throw new Fault({ kind: 'node', node: z.id }, `The type of ${d.name} uses ${d.name} or an input after it`);
       }
       M.prune(later, type);
-      dockTypes.set(key, type);
-      dockBusy.delete(key);
+      portTypes.set(key, type);
+      portBusy.delete(key);
       M.types.set(v, type);
     }
     return { term: v, type };
@@ -393,7 +393,7 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
   function machineType(): Term {
     if (machineTypeMemo) return machineTypeMemo;
     if (!root) throw new Fault({ kind: 'machine' }, 'The machine zone is missing');
-    const vars = root.docks.map((d) => dockValue(root, d.id).term as Var);
+    const vars = root.ports.map((d) => portValue(root, d.id).term as Var);
     const resultType = socket(root, { kind: 'resultType' }, 'sort', 'plain').term;
     machineTypeMemo = M.pis(vars, resultType);
     resultTypeTerm = resultType;
@@ -426,21 +426,21 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
         return wrap(n, { term: rawPi(variable('unused'), domain.term, codomain.term), type: codomain.type });
       }
       case 'self': {
-        const r = applySignature(n, machineType(), root!.docks.length);
+        const r = applySignature(n, machineType(), root!.ports.length);
         return wrap(n, { term: mkSelf(...r.args), type: r.type });
       }
       case 'build': return buildValue(n);
       case 'match': return matchValue(n);
       case 'lambda': {
-        const docks = n.docks.map((d) => {
-          const open = isAbstracted(n, { kind: 'gap', dock: d.id });
-          const v = dockValue(n, d.id);
+        const ports = n.ports.map((d) => {
+          const open = isAbstracted(n, { kind: 'gap', port: d.id });
+          const v = portValue(n, d.id);
           const arg = open ? undefined : gapValue(n, d.id);
           return { v: v.term as Var, type: v.type, arg };
         });
         const body = socket(n, { kind: 'result' }, undefined, 'plain');
         let term = body.term, type = body.type;
-        for (const d of [...docks].reverse()) {
+        for (const d of [...ports].reverse()) {
           if (d.arg) {
             term = app(M.lam(d.v, d.type, term), d.arg);
             type = M.substitute(type, new Map([[d.v, d.arg]]));
@@ -452,7 +452,7 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
         return { term, type };
       }
       case 'pi': {
-        const vars = n.docks.map((d) => dockValue(n, d.id).term as Var);
+        const vars = n.ports.map((d) => portValue(n, d.id).term as Var);
         const body = socket(n, { kind: 'result' }, 'sort', 'plain');
         return { term: M.pis(vars, body.term), type: body.type };
       }
@@ -460,10 +460,10 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     }
   }
 
-  // A λ gap's value, elaborated along with its dock's type.
-  function gapValue(n: Zone, dock: string): Term {
-    dockValue(n, dock);
-    return gapValues.get(`${n.id}/${dock}`)!;
+  // A λ gap's value, elaborated along with its port's type.
+  function gapValue(n: Zone, port: string): Term {
+    portValue(n, port);
+    return gapValues.get(`${n.id}/${port}`)!;
   }
 
   function buildValue(n: BuildNode): Val {
@@ -573,12 +573,12 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
           // A wired motive that does not fit would make the arms' types ill-formed.
           if (motiveChecked && !motiveChecked.done) return 'stuck';
           let type = params.reduce((ty: Term, x) => M.instantiateBinder(M.whnf(ty) as Term & { tag: 'pi' }, x), ctor.type);
-          if (a.docks.length !== ctor.fields) throw new Fault({ kind: 'node', node: a.id }, `${a.ctor} needs ${ctor.fields} inputs`);
-          const fields = a.docks.map((d) => {
+          if (a.ports.length !== ctor.fields) throw new Fault({ kind: 'node', node: a.id }, `${a.ctor} needs ${ctor.fields} inputs`);
+          const fields = a.ports.map((d) => {
             const b = M.whnf(type) as Term & { tag: 'pi' };
-            const v = dockVar(a.id, d.id, d.name);
+            const v = portVar(a.id, d.id, d.name);
             M.types.set(v, b.domain);
-            dockTypes.set(`${a.id}/${d.id}`, b.domain);
+            portTypes.set(`${a.id}/${d.id}`, b.domain);
             type = M.instantiateBinder(b, v);
             return v;
           });
@@ -658,7 +658,7 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
       const outer = demand;
       demand = false;
       try {
-        if (isZone(n)) for (const d of n.docks) { if (n.kind !== 'arm' || openedArms.has(n.id)) value({ node: n.id, port: { kind: 'dock', dock: d.id } }); }
+        if (isZone(n)) for (const d of n.ports) { if (n.kind !== 'arm' || openedArms.has(n.id)) value({ node: n.id, port: { kind: 'port', port: d.id } }); }
         if (n.kind !== 'arm') value({ node: n.id, port: { kind: 'out' } });
       } catch { /* reported where it arose */ } finally { demand = outer; }
     }
@@ -671,7 +671,7 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     try {
       type = machineType();
       const result = socket(root, { kind: 'result' }, resultTypeTerm!, 'plain');
-      const vars = root.docks.map((d) => dockVar(root.id, d.id, d.name));
+      const vars = root.ports.map((d) => portVar(root.id, d.id, d.name));
       body = M.lams(vars, result.term);
     } catch (e) {
       report(e, { kind: 'machine' });
@@ -768,24 +768,24 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
         } else if (n.kind === 'arm') {
           const info = armExpected.get(n.id);
           if (!info) continue;
-          const docks: Port[] = n.docks.map((d) => ({ kind: 'dock', dock: d.id }));
+          const ports: Port[] = n.ports.map((d) => ({ kind: 'port', port: d.id }));
           info.fields.forEach((_, i) => {
             const t = M.instantiate(M.types.get(info.fields[i])!);
-            add(n.id, docks[i], info.fields.slice(0, i).flatMap((v, j) => (occurs(v, t) ? [docks[j]] : [])));
+            add(n.id, ports[i], info.fields.slice(0, i).flatMap((v, j) => (occurs(v, t) ? [ports[j]] : [])));
           });
           const expected = M.instantiate(info.expected);
-          if (!M.hasMeta(expected)) add(n.id, { kind: 'result' }, info.fields.flatMap((v, j) => (occurs(v, expected) ? [docks[j]] : [])));
+          if (!M.hasMeta(expected)) add(n.id, { kind: 'result' }, info.fields.flatMap((v, j) => (occurs(v, expected) ? [ports[j]] : [])));
         }
         if (isZone(n) && n.kind !== 'arm') {
-          const vars = n.docks.map((d) => dockVar(n.id, d.id, d.name));
-          const docks: Port[] = n.docks.map((d) => ({ kind: 'dock', dock: d.id }));
-          n.docks.forEach((d, i) => {
-            const t = dockTypes.get(`${n.id}/${d.id}`);
-            if (t) add(n.id, docks[i], vars.slice(0, i).flatMap((v, j) => (occurs(v, M.instantiate(t)) ? [docks[j]] : [])));
+          const vars = n.ports.map((d) => portVar(n.id, d.id, d.name));
+          const ports: Port[] = n.ports.map((d) => ({ kind: 'port', port: d.id }));
+          n.ports.forEach((d, i) => {
+            const t = portTypes.get(`${n.id}/${d.id}`);
+            if (t) add(n.id, ports[i], vars.slice(0, i).flatMap((v, j) => (occurs(v, M.instantiate(t)) ? [ports[j]] : [])));
           });
           if (n.kind === 'machine' && resultTypeTerm) {
             const t = M.instantiate(resultTypeTerm);
-            add(n.id, { kind: 'result' }, vars.flatMap((v, j) => (occurs(v, t) ? [docks[j]] : [])));
+            add(n.id, { kind: 'result' }, vars.flatMap((v, j) => (occurs(v, t) ? [ports[j]] : [])));
           }
         }
       } catch { /* no signature to read */ }
@@ -801,7 +801,7 @@ function dataflowRank(machine: Machine) {
   const edge = (to: NodeId, from: NodeId) => (into.get(to) ?? into.set(to, []).get(to)!).push(from);
   const root = rootOf(machine);
   for (const w of machine.wires) {
-    if (w.from.port.kind === 'dock') continue;
+    if (w.from.port.kind === 'port') continue;
     if (w.to.node === root?.id && w.to.port.kind === 'result') continue;
     edge(w.to.node, w.from.node);
   }

@@ -1,6 +1,6 @@
 # next/
 
-The rewrite's non-visual base, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition. Nothing here lays out or draws. It imports `core/` and `campaign/` as they are, typed by the `.d.mts` files beside them.
+The rewrite, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the job layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. It imports `core/` and `campaign/` as they are, typed by the `.d.mts` files beside them.
 
 Node 26 runs the `.ts` files directly. From `next/`:
 
@@ -20,8 +20,25 @@ Write erasable TypeScript only (no enums, namespaces or parameter properties): N
 | `elaborate.ts` | `elaborateMachine(core, machine)`: per-socket expected types, filled inputs, errors on the wire, socket or node at fault, `mentions` (which ports' values each port's type mentions), and the definition. |
 | `workspace.ts` | `elaborateWorkspace`: machines in order, each a constant to later ones, printed as one Lean program; a rejected last machine as `rejectedLean`. |
 | `show.ts` | A small term printer for messages and tests. |
+| `level.ts` | `Shift`: a campaign chapter's jobs on the machine model. A job's floor is a machine with its statement locked; `workspace` puts earlier jobs it uses first; `solved` checks the machine's type against the reference solution's and, for a definition, its values on sample inputs. Map and bind zones are found here (`zones`). |
+| `edit.ts` | The edits a player makes: add a block, wire, delete, blueprint a socket, add or rename an input, and `syncArms`, which gives each Match an arm per constructor of its scrutinee's family. Each returns the reason it refuses, or nothing. |
 | `campaign.ts` | The campaign chapters as workspaces. |
 | `fuzz.ts` | Random edits to the campaign solutions; checks that Lean accepts what the elaborator accepts and rejects what it rejects. `node fuzz.ts [runs] [edits] [seed]`; `fuzz.test.ts` runs a short one. A rejection counts only when a fault is in a block the definition uses, is not an unwired input whose value inference found, and is not in a wired motive or index, which the Lean printer leaves out. |
+
+## The editor (`app/`)
+
+Browsers cannot load `.ts`, so `node next/app/build.mjs` strips the types from what `app/main.ts` imports into `app/dist/` (ignored), and the repository root is the web root: <http://localhost:8000/next/app/>.
+
+| file | what it is |
+| --- | --- |
+| `state.ts`, `history.ts` | `Game`: the job, its machine, the check and the scene; every edit runs on a copy, then is one undo step. Progress is in `localStorage` under `proof-factory-next:`. |
+| `decks.ts` | The deck each block and input sits on, from `Elaboration.mentions` and from which sockets a block feeds: what determines the type of something on deck n sits on n+1 or higher. |
+| `layout.ts` | The scene: boxes, rows, plugs and wires at fixed places, by dependency columns inside each zone. Positions never depend on the decks; docked blocks sit close. |
+| `camera.ts`, `render/` | Zoom around the pointer, and the SVG for the scene in three tiers (far, closed, open) that cross-fade. Text is never drawn under 14 px on screen: it grows, is cut, or is left out. |
+| `docking.ts` | A docked joint is a wire flagged `docked`, drawn as a short tunnel; elaboration and Lean do not see it. Double click a wire, or press `d`, to dock or undock it. |
+| `interact/`, `lean-panel.ts`, `main.ts` | Palette gated by the job, pointer and keyboard input, the check and the Lean export. |
+
+Keys: `1` `2` `3` zoom far, closed, open; `0` fit; `[` `]` deck focus; `b` blueprint tool; `t` light or dark; Delete removes the selection; Ctrl+Z and Ctrl+Y undo and redo.
 
 ## Elaboration
 
@@ -37,4 +54,6 @@ An arm sees each index variable its constructor fixes replaced (`core/terms.mjs:
 
 ## Known gaps
 
-- No `sorry` drafts for machines with missing inputs, and no floors.
+- No `sorry` drafts for machines with missing inputs, and no floors; the editor says the machine is not finished instead of exporting.
+- The editor lays blocks out itself; there is no dragging of blocks or chains, and no corridor routing of wires.
+- Build units do not grow with zoom, and a Match case input's type cannot be edited.

@@ -1,0 +1,150 @@
+// Pointer and keyboard input on the board: pan, zoom, select, place, wire.
+import { fit, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
+import { parseOutlet, parseSocket, plugAt } from './wire.ts';
+import { zoneAt } from './zones.ts';
+import type { Ctx } from '../view.ts';
+
+export const fitCamera = (ctx: Ctx) => {
+  const { clientWidth: w, clientHeight: h } = ctx.svg;
+  const s = ctx.game.scene;
+  const c = fit(s.w, s.h, w, h);
+  // Start at a readable scale, top left, rather than shrinking a big floor to nothing.
+  const scale = Math.max(0.55, Math.min(1, c.scale));
+  ctx.view.camera = scale > c.scale ? { scale, x: -20 / scale, y: -10 / scale } : { ...c, x: -20 / c.scale, y: -10 / c.scale };
+};
+
+export function setupBoard(ctx: Ctx) {
+  const { svg, view, game } = ctx;
+  const point = (e: { clientX: number; clientY: number }) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const world = (e: { clientX: number; clientY: number }) => { const p = point(e); return toWorld(view.camera, p.x, p.y); };
+
+  const place = (e: { clientX: number; clientY: number }) => {
+    if (!view.placing) return false;
+    const w = world(e);
+    const zone = zoneAt(game.scene, w.x, w.y);
+    if (!zone) { game.message = 'Drop blocks inside the machine'; ctx.refresh(); return true; }
+    game.place(view.placing, zone);
+    view.placing = null;
+    svg.classList.remove('placing');
+    document.querySelectorAll('#palette button.active').forEach((b) => b.classList.remove('active'));
+    ctx.refresh();
+    return true;
+  };
+
+  const finishWire = (target: Element | null) => {
+    const from = view.wiring;
+    const sock = plugAt(target, 'socket');
+    if (!from || !sock) return false;
+    const [node, key] = [from.slice(0, from.indexOf('|')), from.slice(from.indexOf('|') + 1)];
+    const outlet = parseOutlet(key), socket = parseSocket(sock.key);
+    view.wiring = null; view.preview = null;
+    if (outlet && socket) game.wire({ node, port: outlet }, { node: sock.node, port: socket });
+    ctx.refresh();
+    return true;
+  };
+
+  type Drag = { kind: 'pan' | 'wire' | 'palette'; x: number; y: number; moved: boolean };
+  let drag: Drag | null = null;
+
+  svg.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const t = e.target as Element;
+    const p = point(e);
+    if (place(e)) { return; }
+    const bp = plugAt(t, 'bp');
+    if (bp) { const s = parseSocket(bp.key); if (s) { game.blueprint(bp.node, s); ctx.refresh(); } return; }
+    const out = plugAt(t, 'outlet');
+    if (out) {
+      view.wiring = `${out.node}|${out.key}`;
+      const o = game.scene.byId.get(out.node);
+      const at = out.key === 'out' ? o?.out?.at : o?.rows.find((r) => r.outAt && `port:${r.outlet?.kind === 'port' ? r.outlet.port : ''}` === out.key)?.outAt;
+      view.preview = at ? { from: at, to: world(e) } : null;
+      drag = { kind: 'wire', x: p.x, y: p.y, moved: false };
+      svg.setPointerCapture(e.pointerId);
+      ctx.draw();
+      return;
+    }
+    if (view.wiring && finishWire(t)) return;
+    const sock = plugAt(t, 'socket');
+    if (sock) {
+      const wire = game.machine.wires.find((w) => w.to.node === sock.node && keyOf(w.to.port) === sock.key);
+      view.selected = wire ? { kind: 'wire', id: wire.id } : null;
+      ctx.draw();
+      return;
+    }
+    const wid = t.closest('[data-wire]')?.getAttribute('data-wire');
+    if (wid) { view.selected = { kind: 'wire', id: wid }; view.wiring = null; view.preview = null; ctx.draw(); return; }
+    const nid = t.closest('[data-node]')?.getAttribute('data-node');
+    if (nid) { view.selected = { kind: 'node', id: nid }; view.wiring = null; view.preview = null; ctx.draw(); return; }
+    view.selected = null; view.wiring = null; view.preview = null;
+    drag = { kind: 'pan', x: p.x, y: p.y, moved: false };
+    svg.setPointerCapture(e.pointerId);
+    ctx.draw();
+  });
+
+  svg.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const p = point(e);
+    if (Math.hypot(p.x - drag.x, p.y - drag.y) > 3) drag.moved = true;
+    if (drag.kind === 'pan') {
+      view.camera = pan(view.camera, p.x - drag.x, p.y - drag.y);
+      drag.x = p.x; drag.y = p.y;
+      ctx.draw();
+    } else if (drag.kind === 'wire' && view.preview) {
+      view.preview.to = world(e);
+      ctx.draw();
+    }
+  });
+
+  svg.addEventListener('pointerup', (e) => {
+    const d = drag;
+    drag = null;
+    if (!d) return;
+    if (d.kind === 'wire') {
+      const target = document.elementFromPoint(e.clientX, e.clientY);
+      if (d.moved) {
+        if (!finishWire(target)) { view.wiring = null; view.preview = null; ctx.draw(); }
+      } else { view.preview = null; ctx.draw(); } // a click: the outlet stays chosen
+    }
+  });
+
+  svg.addEventListener('dblclick', (e) => {
+    const wid = (e.target as Element).closest('[data-wire]')?.getAttribute('data-wire');
+    if (wid) { game.dock(wid); ctx.refresh(); }
+  });
+
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = point(e);
+    view.camera = zoomAt(view.camera, Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+    ctx.draw();
+  }, { passive: false });
+}
+
+const keyOf = (p: import('../../graph.ts').Socket) => ('index' in p ? `${p.kind}:${p.index}` : 'port' in p ? `${p.kind}:${p.port}` : p.kind);
+
+export function setupKeys(ctx: Ctx, extra: { theme(): void; toggleBlueprint(): void }) {
+  const { view, game, svg } = ctx;
+  const zoomTo = (s: number) => { view.camera = preset(view.camera, s, svg.clientWidth, svg.clientHeight); ctx.draw(); };
+  const focusDeck = (n: number | null) => { view.focus = n === null ? null : Math.max(0, Math.min(game.scene.decks.max, n)); ctx.draw(); ctx.refresh(); };
+  addEventListener('keydown', (e) => {
+    const tag = (e.target as HTMLElement).tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const k = e.key;
+    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey ? game.redo() : game.undo()) ctx.refresh(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'Y')) { e.preventDefault(); if (game.redo()) ctx.refresh(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'Delete' || k === 'Backspace') {
+      if (view.selected) { game.remove(view.selected); if (!game.message) view.selected = null; ctx.refresh(); }
+    } else if (k === 'Escape') { view.placing = null; view.wiring = null; view.preview = null; view.selected = null; svg.classList.remove('placing'); ctx.refresh(); }
+    else if (k === '1') zoomTo(PRESET.far);
+    else if (k === '2') zoomTo(PRESET.closed);
+    else if (k === '3') zoomTo(PRESET.open);
+    else if (k === '0') { fitCamera(ctx); ctx.draw(); }
+    else if (k === ']') focusDeck(view.focus === null ? 0 : view.focus + 1);
+    else if (k === '[') focusDeck(view.focus === null || view.focus === 0 ? null : view.focus - 1);
+    else if (k === 'b') extra.toggleBlueprint();
+    else if (k === 'd') { if (view.selected?.kind === 'wire') { game.dock(view.selected.id); ctx.refresh(); } }
+    else if (k === 't') extra.theme();
+  });
+}

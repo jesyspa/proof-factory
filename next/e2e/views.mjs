@@ -1,0 +1,76 @@
+// Deck focus, zoom tiers, light and dark, undo; text never under 14 px.
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openNext } from './browser.mjs';
+import { openJob, ready } from './helpers.mjs';
+
+const { page, errors, close } = await openNext();
+await ready(page);
+const shots = mkdtempSync(join(tmpdir(), 'next-views-'));
+await openJob(page, 'congruence');
+await page.evaluate(() => window.__next.loadReference());
+
+// Text is at least 14 px on screen at every zoom.
+const smallest = () => page.evaluate(() => {
+  const s = Number(document.querySelector('#board').dataset.scale);
+  const sizes = [...document.querySelectorAll('#board text')].map((t) => Number(t.getAttribute('font-size')) * s);
+  return { count: sizes.length, min: Math.min(...sizes) };
+});
+for (const [key, tier] of [['1', 'far'], ['2', 'closed'], ['3', 'open']]) {
+  await page.keyboard.press(key);
+  assert.equal(await page.getAttribute('#board', 'data-tier'), tier);
+  const { count, min } = await smallest();
+  assert.ok(count > 0 && min >= 14, `${tier}: ${count} texts, smallest ${min}px`);
+  await page.screenshot({ path: join(shots, `${tier}.png`) });
+}
+// A tier crossfade shows two layers.
+await page.evaluate(() => { const { view, ctx } = window.__next; view.camera = { ...view.camera, scale: 0.44 }; ctx.draw(); });
+assert.equal(await page.$$eval('#board [data-tier]', (e) => e.length), 2);
+
+// Zoom with the wheel keeps the point under the pointer.
+await page.keyboard.press('2');
+const box = await page.locator('#board').boundingBox();
+const px = box.x + 400, py = box.y + 300;
+const before = await page.evaluate(([x, y]) => { const c = window.__next.view.camera; return { x: x / c.scale + c.x, y: y / c.scale + c.y }; }, [400, 300]);
+await page.mouse.move(px, py);
+await page.mouse.wheel(0, -300);
+const after = await page.evaluate(([x, y]) => { const c = window.__next.view.camera; return { x: x / c.scale + c.x, y: y / c.scale + c.y, scale: c.scale }; }, [400, 300]);
+assert.ok(after.scale > 1 && Math.abs(before.x - after.x) < 0.5 && Math.abs(before.y - after.y) < 0.5, 'wheel zooms around the pointer');
+
+// Deck focus: n-1 opaque grey, n+1 translucent.
+await page.keyboard.press('2');
+await page.click('#decks [data-deck="1"]');
+assert.equal(await page.evaluate(() => window.__next.view.focus), 1);
+const grey = await page.$$eval('#board [data-node] rect[fill], #board [data-node] polygon', (e) => e.length);
+assert.ok(grey > 0);
+assert.ok(await page.$$eval('#board g[opacity=".35"]', (e) => e.length) > 0, 'deck 2 is translucent');
+await page.screenshot({ path: join(shots, 'deck1.png') });
+await page.click('#decks [data-deck="-1"]');
+assert.equal(await page.evaluate(() => window.__next.view.focus), null);
+
+// Light and dark.
+const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+const light = await bg();
+await page.click('#theme');
+assert.notEqual(await bg(), light);
+assert.equal(await page.getAttribute('html', 'data-theme'), 'dark');
+await page.screenshot({ path: join(shots, 'dark.png') });
+await page.click('#theme');
+assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+
+// Undo and redo from the toolbar.
+await openJob(page, 'two');
+assert.ok(await page.isDisabled('#undo'));
+await page.evaluate(() => { const g = window.__next.game; g.place({ kind: 'const', name: 'Nat.zero' }, g.machine.nodes.find((n) => n.kind === 'machine').id); window.__next.ctx.refresh(); });
+const count = () => page.evaluate(() => window.__next.game.machine.nodes.length);
+const n = await count();
+await page.click('#undo');
+assert.equal(await count(), n - 1);
+await page.click('#redo');
+assert.equal(await count(), n);
+
+assert.deepEqual(errors, []);
+await close();
+console.log(`views: ok (screenshots in ${shots})`);
