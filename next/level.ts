@@ -2,25 +2,19 @@
 // inputs, their types and the result type) is locked; earlier jobs it can
 // use come first as hidden machines built from their reference solutions.
 import { behaviorVerdict } from '../campaign/behavior.mjs';
+import { resolveContainerImplementations } from '../campaign/container-implementations.mjs';
+import type { ContainerImplementations } from '../campaign/container-implementations.mjs';
 import { elaborateChapter } from '../campaign/elaborate.mjs';
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { prerequisites } from '../campaign/prerequisites.mjs';
-import { CONTAINER_KINDS } from './campaign-data.ts';
-import type { Chapter, ContainerKind, Level } from './campaign-data.ts';
+import type { Chapter, Level } from './campaign-data.ts';
 import type { Core, Definition } from '../core/checker.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { app, constant, pi, variable } from '../core/terms.mjs';
 import type { Term } from '../core/terms.mjs';
-import { alphaEqual } from '../core/unify.mjs';
-import { Type } from '../core/terms.mjs';
 import { importMachine, parseNoInfer } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
 import { elaborateWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
-
-// A container zone: a constant taking the container and a function, with the
-// item types first. `first` says the container comes before the function.
-export interface Implementation { family: string; name: string; first: boolean }
 
 const piArity = (t: Term) => {
   let n = 0;
@@ -28,26 +22,13 @@ const piArity = (t: Term) => {
   return n;
 };
 
-// The signature `(α β : Type) → F α → (α → β) → F β` (or `(α → F β)` for a
-// bind), in either argument order. Undefined for any other signature.
-export function containerFirst(kind: ContainerKind, family: string, type: Term): boolean | undefined {
-  const A = variable('α'), B = variable('β');
-  const F = (item: Term) => app(constant(family), item);
-  const arrow = (domain: Term, body: Term) => pi(variable('unused'), domain, body);
-  const fn = arrow(A, kind === 'bind' ? F(B) : B);
-  const signature = (a: Term, b: Term) => pi(A, Type, pi(B, Type, arrow(a, arrow(b, F(B)))));
-  if (alphaEqual(type, signature(F(A), fn))) return true;
-  if (alphaEqual(type, signature(fn, F(A)))) return false;
-  return undefined;
-}
-
 export class Shift {
   chapter: Chapter;
   core: Core;
   defs: LevelTerms[];
   index: Map<string, number>;
   // Per job: its container zone implementations.
-  zones: Partial<Record<ContainerKind, Implementation[]>>[];
+  zones: ContainerImplementations[];
   private expected = new Map<number, Term | null>();
   private references = new Map<number, Definition | null>();
 
@@ -56,28 +37,12 @@ export class Shift {
     this.core = leanCore();
     this.defs = elaborateChapter(chapter, this.core);
     this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
-    this.zones = chapter.levels.map(({ allows, id, startingBlocks }, i) => {
+    this.zones = resolveContainerImplementations(chapter, this.core, this.defs, this.index);
+    chapter.levels.forEach(({ id, startingBlocks }, i) => {
       const at = `${chapter.id}/${id}`;
-      const zones: Partial<Record<ContainerKind, Implementation[]>> = {};
-      for (const kind of CONTAINER_KINDS) {
-        if (!allows[kind]) continue;
-        const list: Implementation[] = [];
-        for (const [family, name] of Object.entries(chapter.zones?.[kind] ?? {})) {
-          const j = this.index.get(name);
-          if (j !== undefined && j >= i) continue;
-          const def = j === undefined ? undefined : this.defs[j];
-          if (this.arity(name) !== 4) throw new Error(`${at}: ${name} must be a four-argument constant for a ${family} ${kind} zone`);
-          const type = def ? def.docks.reduceRight((body: Term, d) => pi(d.v, d.type, body), def.resultType)
-            : this.core.declaration(name).type;
-          const first = containerFirst(kind, family, type);
-          if (first === undefined) throw new Error(`${at}: ${name} has the wrong signature for a ${family} ${kind} zone`);
-          list.push({ family, name, first });
-        }
-        if (list.length) zones[kind] = list;
-      }
       for (const [n, starter] of (startingBlocks ?? []).entries()) {
         const { kind } = starter;
-        if ((kind === 'map' || kind === 'bind') && !zones[kind]?.length)
+        if ((kind === 'map' || kind === 'bind') && !this.zones[i][kind]?.length)
           throw new Error(`${at}: startingBlocks[${n}] has no available ${kind} implementation`);
         if (kind === 'const') {
           const j = this.index.get(starter.name);
@@ -85,7 +50,6 @@ export class Shift {
             throw new Error(`${at}: startingBlocks[${n}] names unavailable constant ${starter.name}`);
         }
       }
-      return zones;
     });
   }
 
