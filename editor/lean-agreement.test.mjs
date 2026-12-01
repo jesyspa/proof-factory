@@ -146,6 +146,36 @@ for (const [id, arg] of [['natBeta', '((fun (x : Nat) => x) k)'], ['natAddZero',
   });
 }
 
+test('a neutral proof of True computes like True.intro in a match', () => {
+  exportsToLean(machines([
+    level('proofMatch', '(h : True) : Nat', 'match h with | True.intro => 0'),
+    level('proofMatchZero', '(h : True) : proofMatch h = 0', 'Eq.refl 0'),
+  ]));
+});
+
+test('prelude structures have definitional eta', () => {
+  exportsToLean(machines([
+    level('etaUnit', '(u : Unit) : Unit.unit = u', 'Eq.refl u'),
+    level('etaProd', '(p : Nat × Nat) : Prod.mk (Prod.fst p) (Prod.snd p) = p', 'Eq.refl p'),
+  ]));
+});
+
+test('a saturated recursive function field gives a structurally smaller value', () => {
+  const types = [{ name: 'Bough', signature: ': Type', constructors: { endp: ': Bough', fork: '(f : Nat → Bough) : Bough' } }];
+  exportsToLean(machines([level('descend', '(b : Bough) : Nat',
+    'match b with | Bough.endp => 0 | Bough.fork f => descend (f 0)')], { types }));
+});
+
+test('eta conversion can infer an argument in the expanded side', () => {
+  exportsToLean(machines([level('etaHole', '(F : Nat → Nat → Nat) : F Nat.zero = F Nat.zero',
+    'Eq.refl (fun (n : Nat) => F _ n)')]));
+});
+
+test('a predicate metavariable can take the rigid head at a shared witness', () => {
+  exportsToLean(machines([level('existsHO', '(P : Nat → Prop) (h : P Nat.zero) : True',
+    'And.left (And.intro True.intro (Exists.intro Nat.zero h))')]));
+});
+
 test('motive inference abstracts discriminants inside a nested match', () => {
   exportsToLean(machines([level('nestedMotive',
     '(P : Nat → Type) (b : Bool) (x : P 0) (y : P 1) : P (match b with | Bool.false => 0 | Bool.true => 1)',
