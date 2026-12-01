@@ -50,3 +50,19 @@ test('locked statement blocks cannot be removed or rewired', () => {
   const w = m.wires.find((x) => x.locked);
   if (w) assert.equal(typeof addWire(m, w.from, w.to), 'string');
 });
+
+test('a map or bind zone carries a function: its λ is blueprinted over its input, as in the reference', () => {
+  const shift = new Shift(load('functors-monads.json'));
+  const i = shift.chapter.levels.findIndex((l) => l.id === 'chain_option');
+  for (const lam of shift.machine(i, { solution: true }).nodes.filter((n) => n.kind === 'lambda')) {
+    assert.ok(lam.kind === 'lambda' && lam.blueprint?.abstract.length === 1);
+  }
+  const impl = shift.zones[i].bind![0];
+  for (const kind of ['map', 'bind'] as const) {
+    const m = shift.machine(i);
+    const [, id] = addBlock(m, { kind, impl }, rootOf(m)!.id);
+    const lam = m.nodes.find((n) => n.id === id)!;
+    assert.ok(lam.kind === 'lambda');
+    assert.deepEqual(lam.blueprint?.abstract.map((a) => a.socket), [{ kind: 'gap', port: lam.ports[0].id }]);
+  }
+});

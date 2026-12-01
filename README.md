@@ -29,7 +29,7 @@ The new editor in `next/app/` is TypeScript, so it needs one build step first, w
 node next/app/build.mjs
 ```
 
-Then open <http://localhost:8000/next/app/> (add `?campaign=cub-fp-2026` for the link-only campaign). The default deployment and `editor/` are unchanged.
+Then open <http://localhost:8000/next/app/> (add `?campaign=cub-fp-2026` for the link-only campaign). The playtest server below serves it at the same path once it is built; it sends no playtest data, and `/` still leads to `editor/`.
 
 ## Hosting a playtest
 

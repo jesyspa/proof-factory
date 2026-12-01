@@ -17,14 +17,33 @@ export interface Progress { solved: Record<string, boolean>; current: [number, n
 export interface Storage { getItem(k: string): string | null; setItem(k: string, v: string): void }
 
 // The block a campaign's starting-block kind names.
-function startTemplate(shift: Shift, i: number, b: { kind: string; name?: string }): Template | undefined {
+// A starting map or bind zone takes the family the job's reference solution
+// uses at that place: the k-th starting zone of a kind gets the k-th
+// implementation of that kind in the reference.
+function startTemplate(shift: Shift, i: number, b: { kind: string; name?: string }, used: Map<string, string[]>): Template | undefined {
   switch (b.kind) {
     case 'const': return b.name ? { kind: 'const', name: b.name } : undefined;
     case 'built': return { kind: 'build' };
     case 'match': case 'self': case 'lambda': return { kind: b.kind };
-    case 'map': case 'bind': { const impl = shift.zones[i][b.kind]?.[0]; return impl && { kind: b.kind, impl }; }
+    case 'map': case 'bind': {
+      const impls = shift.zones[i][b.kind] ?? [];
+      const name = used.get(b.kind)?.shift();
+      const impl = impls.find((x) => x.name === name) ?? impls[0];
+      return impl && { kind: b.kind, impl };
+    }
     default: return undefined;
   }
+}
+
+function zonesInReference(shift: Shift, i: number): Map<string, string[]> {
+  const used = new Map<string, string[]>();
+  const kinds = Object.entries(shift.zones[i]);
+  if (!kinds.length) return used;
+  for (const n of shift.machine(i, { solution: true }).nodes) {
+    if (n.kind !== 'const') continue;
+    for (const [kind, impls] of kinds) if (impls!.some((x) => x.name === n.name)) used.set(kind, [...(used.get(kind) ?? []), n.name]);
+  }
+  return used;
 }
 
 export class Game {
@@ -60,7 +79,8 @@ export class Game {
     const m = this.shift.machine(this.i);
     const root = rootOf(m)!;
     const blocks = ((this.job as unknown as { startingBlocks?: { kind: string; name?: string }[] }).startingBlocks) ?? [];
-    for (const b of blocks) { const t = startTemplate(this.shift, this.i, b); if (t) addBlock(m, t, root.id); }
+    const used = zonesInReference(this.shift, this.i);
+    for (const b of blocks) { const t = startTemplate(this.shift, this.i, b, used); if (t) addBlock(m, t, root.id); }
     return m;
   }
 

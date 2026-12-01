@@ -54,8 +54,10 @@ export function addBlock(m: Machine, t: Template, zone: NodeId): NodeId[] {
     case 'lambda': case 'pi': m.nodes.push({ kind: t.kind, id, zone, ports: [newPort(m)] }); break;
     case 'map': case 'bind': {
       m.nodes.push({ kind: 'const', id, zone, name: t.impl.name });
+      // The zone's λ is blueprinted over its input, so it carries the function.
       const lam = fresh(m, 'n');
-      m.nodes.push({ kind: 'lambda', id: lam, zone, ports: [newPort(m)] });
+      const port = newPort(m);
+      m.nodes.push({ kind: 'lambda', id: lam, zone, ports: [port], blueprint: { abstract: [{ socket: { kind: 'gap', port: port.id }, name: port.name }] } });
       const w = fresh(m, 'w');
       m.wires.push({ id: w, from: { node: lam, port: { kind: 'out' } }, to: { node: id, port: { kind: 'arg', index: t.impl.first ? 3 : 2 } } });
       return [id, lam];

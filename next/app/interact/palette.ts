@@ -17,9 +17,13 @@ export function paletteItems(game: Game): { title: string; items: Item[] }[] {
   const functions: Item[] = [];
   if (allows.build) functions.push({ key: 'build', label: 'Build', template: { kind: 'build' } });
   if (allows.lambda) functions.push({ key: 'lambda', label: 'λ zone', template: { kind: 'lambda' } });
+  // One zone per container family the job offers, named by its family when there are several.
   for (const kind of ['map', 'bind'] as const) {
-    const impl = zones[kind]?.[0];
-    if (impl) functions.push({ key: kind, label: kind === 'map' ? 'Map zone' : 'Bind zone', template: { kind, impl } });
+    const impls = zones[kind] ?? [];
+    for (const impl of impls) {
+      const label = `${kind === 'map' ? 'Map' : 'Bind'} zone${impls.length > 1 ? ` (${impl.family})` : ''}`;
+      functions.push({ key: impls.length > 1 ? `${kind}:${impl.family}` : kind, label, template: { kind, impl } });
+    }
   }
   return [
     { title: 'Blocks', items: constants },

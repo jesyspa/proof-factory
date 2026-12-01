@@ -105,11 +105,19 @@ export function drawZone(v: NodeView, o: RenderOpts, tier: Tier): string {
   return out;
 }
 
+// A λ zone's button for another input, at the end of its header over the input column.
+function addInput(v: NodeView, o: RenderOpts): string {
+  const x = v.x + G.LW - 22, y = v.y + G.HH / 2;
+  return `<g data-addport="${v.id}" class="add-input"><title>Add an input</title>${box(x - 13, y - 13, 26, 26, o.P.mach[0], o.P.out)}`
+    + `<path d="M${x - 7},${y} H${x + 7} M${x},${y - 7} V${y + 7}" stroke="${o.P.text}" stroke-width="3" pointer-events="none"/></g>`;
+}
+
 // A zone's plugs and their labels. They are drawn after the wires, so a wire
 // passing close by neither hides a label nor takes the pointer from a plug.
 export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier): string {
   let out = ports(v, o, tier);
   if (v.out) out += outletPlug(v.out.at.x, v.out.at.y, o.P, attr(v.id, 'out', 'outlet'), o.wiring === `${v.id}|out`);
+  if (v.kind === 'lambda' && !v.locked && o.interactive && tier !== 'far') out += addInput(v, o);
   return out;
 }
 
