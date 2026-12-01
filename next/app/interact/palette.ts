@@ -17,6 +17,7 @@ export function paletteItems(game: Game): { title: string; items: Item[] }[] {
   const functions: Item[] = [];
   if (allows.build) functions.push({ key: 'build', label: 'Build', template: { kind: 'build' } });
   if (allows.lambda) functions.push({ key: 'lambda', label: 'λ zone', template: { kind: 'lambda' } });
+  if (allows.pi) functions.push({ key: 'pi', label: 'Π zone', template: { kind: 'pi' } });
   // One zone per container family the job offers, named by its family when there are several.
   for (const kind of ['map', 'bind'] as const) {
     const impls = zones[kind] ?? [];

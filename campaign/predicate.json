@@ -186,7 +186,19 @@
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.trans hab (Eq.symm hcb)",
-      "outro": "`Eq.trans hab (Eq.symm hcb)` chains `a = b` with `b = c`.\n\nThe proofs in this shift work for values of any type.\n\nNext you'll build specific numbers, write functions on them, and prove equations about those functions."
+      "outro": "`Eq.trans hab (Eq.symm hcb)` chains `a = b` with `b = c`. The proofs so far work for values of any type."
+    },
+    {
+      "id": "forall_em",
+      "title": "Build a universal claim",
+      "intro": "You have a predicate `P : Nat → Prop`, and `Classical.em` needs the proposition `∀ n : Nat, P n` itself, not a proof of it. A Π zone makes that proposition on {canvasLevel:1}: its input binds a number `n`, and its result is the claim `P n`. The input's type, `Nat`, travels one floor up on {canvasLevel:2}.",
+      "kind": "theorem",
+      "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
+      "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
+      "startingBlocks": [{ "kind": "const", "name": "Classical.em", "x": 470, "y": 320 }],
+      "noInfer": ["Classical.em 0", "Build 0"],
+      "solution": "Classical.em (∀ (n : Nat), P n)",
+      "outro": "A Π zone builds a statement, `∀ n : Nat, P n`; a λ zone builds a function, such as a proof of that statement. Next you'll work with numbers themselves and prove equations about functions on them."
     }
   ]
 }

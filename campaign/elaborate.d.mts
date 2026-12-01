@@ -9,7 +9,7 @@ export interface Dock { v: Var; name: string; type: Term }
 export interface LevelTerms { name: string; docks: Dock[]; resultType: Term; body: Term }
 export interface Level {
   id: string; title: string; kind: 'theorem' | 'def'; statement: string; solution: string;
-  allows: { constants: string[]; match?: boolean; self?: boolean; build?: boolean; lambda?: boolean; blueprint?: boolean; numerals?: boolean; map?: boolean; bind?: boolean };
+  allows: { constants: string[]; match?: boolean; self?: boolean; build?: boolean; lambda?: boolean; pi?: boolean; blueprint?: boolean; numerals?: boolean; map?: boolean; bind?: boolean };
   noInfer?: string[];
 }
 export interface Chapter {

@@ -17,7 +17,7 @@ const workshop = load('cub-fp-2026/campaign.json');
 const workshopChapters = workshop.chapters.map((file) => load(`cub-fp-2026/${file}`));
 const allChapters = [...chapters, ...workshopChapters];
 const features = ['match', 'self', 'blueprint', 'build', 'lambda'];
-const optional = ['numerals', 'map', 'bind'];
+const optional = ['numerals', 'map', 'bind', 'pi'];
 
 // A constant's explicit arguments are its Π binders minus the ones Lean
 // makes implicit. Each chapter's core has the chapter's own types.
