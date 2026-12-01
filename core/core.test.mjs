@@ -5,6 +5,7 @@ import { printDefinition, printInductive } from './lean.mjs';
 import { leanCore } from './prelude.mjs';
 import { leanAccepts } from './run-lean.mjs';
 import { Prop, Type, Type1, app, arm, constant, lam, match, occurs, pi, replaceSelf, self, substitute, variable } from './terms.mjs';
+import { alphaEqual } from './unify.mjs';
 
 const C = (name, ...args) => app(constant(name), ...args);
 const nat = C('Nat');
@@ -63,6 +64,54 @@ function addZero(base = refl(nat, zero)) {
     arm('Nat.succ', [k], C('congrArg', nat, nat, C('add', zero, k), k, lam(x, nat, succ(x)), self(k))),
   ]));
 }
+
+test('alpha equality compares independent Match terms with arm-local renaming', () => {
+  const build = (hint, step) => {
+    const n = variable(hint), k = variable(hint);
+    return lam(n, nat, match(n, [], lam(variable(), nat, nat), [
+      arm('Nat.zero', [], zero), arm('Nat.succ', [k], step(n, k)),
+    ]));
+  };
+  const a = build('x', (_, k) => k), b = build('y', (_, k) => k), c = build('x', (n) => n);
+  assert.ok(alphaEqual(a, b));
+  assert.ok(!alphaEqual(a, c));
+  assert.ok(!alphaEqual(a, { ...b, body: { ...b.body, indices: [zero] } }));
+  assert.ok(!alphaEqual(a, { ...b, body: { ...b.body, motive: lam(variable(), nat, Prop) } }));
+  assert.ok(!alphaEqual(a, { ...b, body: { ...b.body, arms: [...b.body.arms].reverse() } }));
+
+  const core = leanCore();
+  const source = [['stepA', a], ['stepB', b], ['stepC', c]].map(([name, body]) => {
+    core.addDefinition({ name, type: arrow(nat, nat), body });
+    return printDefinition(core, name);
+  });
+  leanAccepts(`${source.join('\n')}
+example : stepA = stepB := rfl
+example : True := by
+  fail_if_success
+    have : stepA = stepC := rfl
+  trivial`);
+});
+
+test('alpha equality does not confuse sharing, free variables or placeholders with binders', () => {
+  const x = variable('x'), y = variable('x'), free = variable('x');
+  const body = succ(x);
+  assert.ok(!alphaEqual(lam(x, nat, body), lam(y, nat, body)));
+  assert.ok(!alphaEqual(lam(y, nat, body), lam(x, nat, body)));
+  assert.ok(alphaEqual(lam(x, nat, free), lam(y, nat, free)));
+  assert.ok(!alphaEqual(lam(x, nat, x), lam(y, nat, free)));
+  const scope = new Map([[x, y]]);
+  assert.ok(alphaEqual(x, y, scope));
+  assert.ok(!alphaEqual(x, x, scope));
+  assert.ok(!alphaEqual(y, y, scope));
+
+  const hole = { tag: 'hole' }, otherHole = { tag: 'hole' };
+  assert.ok(alphaEqual(lam(x, nat, self(x, hole)), lam(y, nat, self(y, hole))));
+  assert.ok(!alphaEqual(lam(x, nat, self(x, hole)), lam(y, nat, self(y, otherHole))));
+  assert.ok(!alphaEqual(variable('?'), variable('?')));
+  const sorry = { tag: 'sorry', type: app(x, zero) };
+  assert.ok(!alphaEqual(sorry, { ...sorry }));
+  assert.ok(!alphaEqual(lam(x, nat, sorry), lam(y, nat, sorry)));
+});
 
 test('substitution and Self replacement preserve Match arm binder identity', () => {
   const bound = variable('x'), field = variable('x'), free = variable('x');
