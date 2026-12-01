@@ -49,7 +49,7 @@ assert.deepEqual(await locations(), [[104,152],[328,312]]);
 await page.keyboard.press('Control+y');
 await move(source, 270, 70);
 // The producer lands on the 16-unit grid; the blocks docked below keep their offset.
-const moved = [[376, 216], [376, 320]];
+const moved = joined.map(([x, y]) => [x + 272, y + 64]);
 assert.deepEqual(await locations(), moved, 'the downstream block travels with the producer');
 await page.keyboard.press('Control+z');
 assert.deepEqual(await locations(), joined);
