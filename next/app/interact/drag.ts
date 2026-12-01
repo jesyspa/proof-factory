@@ -57,7 +57,7 @@ export function setupBoard(ctx: Ctx) {
     return true;
   };
 
-  type Drag = { kind: 'pan' | 'wire' | 'palette'; x: number; y: number; moved: boolean };
+  type Drag = { kind: 'pan' | 'wire' | 'palette' | 'move'; x: number; y: number; moved: boolean; id?: string };
   let drag: Drag | null = null;
 
   svg.addEventListener('pointerdown', (e) => {
@@ -91,7 +91,14 @@ export function setupBoard(ctx: Ctx) {
     const wid = t.closest('[data-wire]')?.getAttribute('data-wire');
     if (wid) { view.selected = { kind: 'wire', id: wid }; view.wiring = null; view.preview = null; ctx.draw(); return; }
     const nid = t.closest('[data-node]')?.getAttribute('data-node');
-    if (nid) { view.selected = { kind: 'node', id: nid }; view.wiring = null; view.preview = null; ctx.draw(); return; }
+    if (nid) {
+      view.selected = { kind: 'node', id: nid }; view.wiring = null; view.preview = null;
+      // Dragging a block drops it into the zone under the pointer.
+      const n = game.machine.nodes.find((x) => x.id === nid);
+      if (n && 'zone' in n && !n.locked) { drag = { kind: 'move', x: p.x, y: p.y, moved: false, id: nid }; svg.setPointerCapture(e.pointerId); }
+      ctx.draw();
+      return;
+    }
     view.selected = null; view.wiring = null; view.preview = null;
     drag = { kind: 'pan', x: p.x, y: p.y, moved: false };
     svg.setPointerCapture(e.pointerId);
@@ -106,6 +113,9 @@ export function setupBoard(ctx: Ctx) {
       view.camera = pan(view.camera, p.x - drag.x, p.y - drag.y);
       drag.x = p.x; drag.y = p.y;
       ctx.draw();
+    } else if (drag.kind === 'move' && drag.moved && drag.id) {
+      view.moving = { id: drag.id, to: world(e) };
+      ctx.draw();
     } else if (drag.kind === 'wire' && view.preview) {
       view.preview.to = world(e);
       ctx.draw();
@@ -116,6 +126,14 @@ export function setupBoard(ctx: Ctx) {
     const d = drag;
     drag = null;
     if (!d) return;
+    if (d.kind === 'move') {
+      view.moving = null;
+      const w = world(e);
+      const zone = d.moved && d.id ? zoneAt(game.scene, w.x, w.y) : undefined;
+      if (zone && d.id) game.move(d.id, zone);
+      ctx.refresh();
+      return;
+    }
     if (d.kind === 'wire') {
       const target = document.elementFromPoint(e.clientX, e.clientY);
       if (d.moved) {

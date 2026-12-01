@@ -6,6 +6,8 @@ import { elaborateMachine } from '../elaborate.ts';
 import { Shift } from '../level.ts';
 import { portDeckKey } from './decks.ts';
 import { buildScene } from './layout.ts';
+import { addBlock, addWire, syncArms } from '../edit.ts';
+import { rootOf } from '../graph.ts';
 
 const load = (f: string) => JSON.parse(readFileSync(new URL(`../../campaign/${f}`, import.meta.url), 'utf8')) as Chapter;
 const chapters = (dir: string) => (load(`${dir}campaign.json` as string) as unknown as { chapters: string[] }).chapters.map((f) => new Shift(load(`${dir}${f}`)));
@@ -58,4 +60,23 @@ test('the footprint does not depend on the decks', () => {
   const a = buildScene(m, e, shift.core);
   const b = buildScene(m, { ...e, mentions: [] }, shift.core);
   assert.deepEqual(a.nodes.map((v) => [v.id, v.x, v.y, v.w, v.h]), b.nodes.map((v) => [v.id, v.x, v.y, v.w, v.h]));
+});
+
+test('a wiring cycle through an arm still lays every block out at finite places', () => {
+  const shift = new Shift(load('naturals.json'));
+  const i = shift.chapter.levels.findIndex((l) => l.id === 'double');
+  const m = shift.machine(i);
+  const root = rootOf(m)!;
+  const [match] = addBlock(m, { kind: 'match' }, root.id);
+  const [outside] = addBlock(m, { kind: 'const', name: 'Nat.succ' }, root.id);
+  addWire(m, { node: root.id, port: { kind: 'port', port: root.ports[0].id } }, { node: match, port: { kind: 'scrutinee' } });
+  syncArms(shift.core, m, shift.check(i, m).machines.at(-1)!.elaboration);
+  const arm = m.nodes.find((n) => n.kind === 'arm' && n.ctor === 'Nat.succ')!;
+  assert.ok(arm.kind === 'arm');
+  const [inside] = addBlock(m, { kind: 'const', name: 'Nat.succ' }, arm.id);
+  addWire(m, { node: arm.id, port: { kind: 'port', port: arm.ports[0].id } }, { node: outside, port: { kind: 'arg', index: 0 } });
+  addWire(m, { node: outside, port: { kind: 'out' } }, { node: inside, port: { kind: 'arg', index: 0 } });
+  const r = shift.check(i, m).machines.at(-1)!;
+  const scene = buildScene(m, r.elaboration, shift.core);
+  for (const v of scene.nodes) assert.ok([v.x, v.y, v.w, v.h].every(Number.isFinite), `${v.id} ${v.kind}`);
 });

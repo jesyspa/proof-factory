@@ -95,6 +95,18 @@ export function removeNode(m: Machine, id: NodeId): string | undefined {
   return undefined;
 }
 
+// Moves a block, with what is inside it, into another zone. Its wires stay;
+// a wire that no longer reaches its source in scope shows as an error.
+export function moveNode(m: Machine, id: NodeId, zone: NodeId): string | undefined {
+  const n = m.nodes.find((x) => x.id === id);
+  if (!n || !('zone' in n)) return 'This block cannot be moved';
+  if (isLocked(n)) return 'The statement is fixed';
+  if (n.zone === zone) return undefined;
+  if (subtree(m, id).has(zone)) return 'A block cannot go inside itself';
+  n.zone = zone;
+  return undefined;
+}
+
 export function removeWire(m: Machine, id: string): string | undefined {
   const w = m.wires.find((x) => x.id === id);
   if (!w) return 'No such wire';

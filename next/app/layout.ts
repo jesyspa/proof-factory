@@ -228,10 +228,13 @@ function columns(ctx: Ctx, zone: NodeId, kids: NodeId[]): { w: number; h: number
     if (!changed) break;
   }
   const count = Math.max(0, ...layer.values()) + 1;
-  const cols: NodeId[][] = Array.from({ length: kids.length ? count : 0 }, () => []);
+  const byLayer: NodeId[][] = Array.from({ length: kids.length ? count : 0 }, () => []);
   const centre = new Map<NodeId, number>();
   const colH = (c: NodeId[]) => c.reduce((a, id) => a + measure(ctx, id).h, 0) + Math.max(0, c.length - 1) * G.GAPY;
-  for (const k of kids) cols[layer.get(k)!].push(k);
+  for (const k of kids) byLayer[layer.get(k)!].push(k);
+  // A wiring cycle (a wire out of an arm into a block that feeds the arm)
+  // leaves layers empty; they take no room.
+  const cols = byLayer.filter((c) => c.length);
   // Order each column by where its sources sit, to keep wires short.
   let x = 0, maxH = 0;
   const place: Placement[] = [];

@@ -1,7 +1,7 @@
 // The game: the job being played, its machine, and everything computed from
 // it. No DOM here; the interaction code calls these and redraws.
 import type { Chapter } from '../../campaign/elaborate.mjs';
-import { addBlock, addPort, addWire, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint } from '../edit.ts';
+import { addBlock, addPort, addWire, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import type { End, Machine, NodeId, Outlet, PortId, Socket } from '../graph.ts';
 import { rootOf } from '../graph.ts';
@@ -137,6 +137,7 @@ export class Game {
 
   place = (t: Template, zone: NodeId) => this.edit((m) => { addBlock(m, t, zone); });
   wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m) => { const w = addWire(m, from, to); return typeof w === 'string' ? w : undefined; });
+  move = (id: NodeId, zone: NodeId) => this.edit((m) => moveNode(m, id, zone));
   remove = (sel: { kind: 'node' | 'wire'; id: string }) => this.edit((m) => (sel.kind === 'node' ? removeNode(m, sel.id) : removeWire(m, sel.id)));
   blueprint = (node: NodeId, socket: Socket) => this.edit((m) => toggleBlueprint(m, node, socket));
   addPort = (zone: NodeId) => this.edit((m) => { const p = addPort(m, zone); return typeof p === 'string' ? p : undefined; });
