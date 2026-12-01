@@ -1,11 +1,12 @@
 // Jobs on the machine model. A job's floor is a machine whose statement (the
 // inputs, their types and the result type) is locked; earlier jobs it can
 // use come first as hidden machines built from their reference solutions.
+import { behaviorVerdict } from '../campaign/behavior.mjs';
 import { elaborateChapter } from '../campaign/elaborate.mjs';
 import type { Chapter as ChapterData, Level, LevelTerms } from '../campaign/elaborate.mjs';
 import type { Core, Definition } from '../core/checker.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { anyTerm, app, constant, instantiate, lam, pi, variable } from '../core/terms.mjs';
+import { anyTerm, app, constant, pi, variable } from '../core/terms.mjs';
 import type { Term } from '../core/terms.mjs';
 import { alphaEqual } from '../core/unify.mjs';
 import { Type } from '../core/terms.mjs';
@@ -43,32 +44,6 @@ const constants = (term: Term | undefined, into = new Set<string>()) => {
   if (term) anyTerm(term, (t) => { if (t.tag === 'const') into.add(t.name); return false; });
   return into;
 };
-
-const nat = constant('Nat');
-const num = (n: number): Term => (n ? app(constant('Nat.succ'), num(n - 1)) : constant('Nat.zero'));
-const list = (ns: number[]) => ns.reduceRight((tail: Term, n) => app(constant('List.cons'), nat, num(n), tail), app(constant('List.nil'), nat));
-const isConst = (t: Term, name: string) => t.tag === 'const' && t.name === name;
-
-// The k-th set of sample inputs for a definition's binders. Null when a
-// binder takes something other than types, numbers, lists of numbers and
-// functions on numbers.
-function samples(core: Core, type: Term, k: number): Term[] | null {
-  const args: Term[] = [];
-  let t = core.whnf(type);
-  for (let j = 0; t.tag === 'pi'; j++) {
-    const d = core.whnf(t.domain);
-    const pick = (k + j) % 4;
-    if (d.tag === 'sort' && d.level === 1) args.push(nat);
-    else if (isConst(d, 'Nat')) args.push(num([0, 1, 3, 2][pick]));
-    else if (d.tag === 'app' && isConst(d.fn, 'List') && isConst(core.whnf(d.args[0]), 'Nat')) args.push(list([[], [1], [2, 0, 1], [0, 3]][pick]));
-    else if (d.tag === 'pi' && isConst(core.whnf(d.domain), 'Nat') && isConst(core.whnf(d.body), 'Nat')) {
-      const x = variable('x');
-      args.push(lam(x, nat, pick % 2 ? app(constant('Nat.succ'), x) : app(constant('Nat.succ'), app(constant('Nat.succ'), x))));
-    } else return null;
-    t = core.whnf(instantiate(t, args.at(-1)!));
-  }
-  return args;
-}
 
 export class Shift {
   chapter: ChapterData;
@@ -171,30 +146,16 @@ export class Shift {
     return this.expected.get(i)!;
   }
 
-  // A machine wins when it checks and proves the job's statement. Any term
-  // of a def's type would do that, so a def must also compute what the
-  // reference solution computes on a few sample inputs.
   solved(i: number, result: WorkspaceResult): boolean {
     const last = result.machines.at(-1);
     const expected = this.expectedType(i);
     const definition = last?.elaboration.definition;
     if (!definition || !last.lean || last.elaboration.errors.length || !expected) return false;
+    const { kind, id } = this.level(i);
+    const { core } = result;
     try {
-      if (!result.core.convertible(definition.type, expected)) return false;
-      return this.level(i).kind !== 'def' || this.agrees(i, result.core, definition.name);
+      if (!core.convertible(definition.type, expected)) return false;
+      return kind !== 'def' || behaviorVerdict(this.chapter.id, id, core, definition.name, this.reference(i)) === 'passed';
     } catch { return false; }
-  }
-
-  private agrees(i: number, core: Core, name: string): boolean {
-    const ref = this.reference(i);
-    if (!ref) return false;
-    const refName = `${name}.reference`;
-    try { core.declaration(refName); } catch { core.addDefinition({ name: refName, type: ref.type, body: ref.body }); }
-    for (let k = 0; k < 4; k++) {
-      const args = samples(core, ref.type, k);
-      if (!args) return true;
-      if (!core.convertible(app(constant(name), ...args), app(constant(refName), ...args))) return false;
-    }
-    return true;
   }
 }
