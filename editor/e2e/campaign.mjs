@@ -744,8 +744,33 @@ assert.equal((await node(movable)).zone, witness.id);
 const dropped = await page.locator(`[data-move="${movable}"]`).boundingBox();
 assert.ok(dropped.x >= (await armFrame(witness.id).boundingBox()).x, 'Dropped block extends past the arm’s left wall');
 
-// Resume the solved floor to compare the statement and To Lean side by side.
 const predicate = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/predicate.json', import.meta.url), 'utf8')));
+// Excluded middle needs the universal claim itself, not just a matching result.
+await startFromMenu(2, predicate.index.get('forall_em'), 'Build a universal claim');
+const em = (await floor()).nodes.find((n) => !n.locked && n.name === 'Classical.em').id;
+await wire(`${em}|out`, await result());
+assert.ok(await page.locator('#dialog').isHidden(), 'Classical.em solved without a proposition');
+assert.equal(await page.locator(`#problems .gap [data-goto="${em}|arg:0"]`).count(), 1);
+await page.click('#level-up');
+const universal = await place('pi', 220, 280);
+assert.equal((await node(universal)).kind, 'pi');
+await page.click('#add-dock');
+const binder = await firstInput(universal);
+// The domain socket is a floor above the Π body's wiring.
+await page.click('#level-up');
+const natType = await place('const:Nat', 100, 230);
+await wire(`${natType}|out`, `${universal}|type:${binder}`);
+await page.click('#level-down');
+const predicateAtInput = await build('P', ...await inside(universal, 0.3, 0.52));
+assert.equal((await node(predicateAtInput)).zone, universal, 'Build did not land inside Π');
+await wire(`${predicateAtInput}|out`, `${universal}|result`);
+await wire(`${universal}|out`, `${em}|arg:0`);
+assert.ok(await page.locator('#dialog').isHidden(), 'The goal inferred the bound value for P');
+await wire(`${universal}|dock:${binder}`, `${predicateAtInput}|arg:0`);
+await expectSolved('Build a universal claim', 'forall-em');
+await page.click('#dialog-buttons button:has-text("Stay here")');
+
+// Resume the solved floor to compare the statement and To Lean side by side.
 const nowhere = predicate.floor(predicate.index.get('not_exists'), { solution: true });
 await state(([levelKey, saved]) => {
   const key = 'proof-factory-campaign';
