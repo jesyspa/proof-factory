@@ -1,0 +1,5 @@
+{
+  "host_only": true,
+  "managed_units": ["proof-factory-playtest.service"],
+  "description": "Proof Factory playtest server, run from the release hostbot publishes under /opt/bots/lib/proof-factory"
+}

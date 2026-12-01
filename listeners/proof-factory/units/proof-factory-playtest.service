@@ -2,7 +2,7 @@
 Description=Proof Factory playtest server (lean.jesyspa.dev)
 
 [Service]
-WorkingDirectory=%h/apps/proof-factory-release/current
+WorkingDirectory=/opt/bots/lib/proof-factory
 Environment=SOCKET=/run/www-sites/lean/http.sock ORIGIN=https://lean.jesyspa.dev DATA_DIR=%h/apps/proof-factory-data
 ExecStart=/opt/bots/bin/run-reported --source proof-factory-playtest --title "proof-factory playtest server crashed" -- /usr/bin/node playtest-server.mjs
 Restart=on-failure

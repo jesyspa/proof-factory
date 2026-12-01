@@ -2,5 +2,8 @@ version = 1
 repo = "proof-factory"
 requires = []
 
+[install]
+listeners = ["listeners/proof-factory"]
+
 [tests]
 integration = []
