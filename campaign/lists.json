@@ -6,7 +6,7 @@
     {
       "id": "nums",
       "title": "A list",
-      "intro": "`List.nil` is the empty list, and `List.cons` puts one element in front of a list. Make the list `[0, 1]`.",
+      "intro": "`List Nat` is the type of lists of natural numbers. Its constructors are `List.nil` for the empty list and `List.cons` to put an element in front. Make `[0, 1]`: in Lean's list notation, the first element is written first.",
       "kind": "def",
       "statement": ": List Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,12 +16,12 @@
     {
       "id": "length",
       "title": "Length",
-      "intro": "A Match on a list has an arm for `List.nil` and one for `List.cons`, whose inputs are the first element and the rest of the list. Count the elements of `xs`.",
+      "intro": "A Match on a list has a `List.nil` arm with no inputs and a `List.cons` arm with two inputs: the head (first element) and the tail (remaining list). As with the predecessor of a number, the tail is structurally smaller, so Self can count its elements.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)",
-      "outro": "The recursive call `length α j` takes the tail `j` and passes along the element type `α`. That is why the same definition works on lists of any type."
+      "outro": "`length` is polymorphic: `α : Type` stands for any element type. In the pattern `List.cons _ j`, `_` ignores the head and `j` names the tail passed to `length α j`."
     },
     {
       "id": "length_nums",
@@ -56,7 +56,7 @@
     {
       "id": "append_nil",
       "title": "Nothing last",
-      "intro": "Blueprint caps only the sockets still open, so a machine can keep the head of a list fixed while its tail varies.\n\nThe Match arm's head and tail are on {canvasLevel:1}; a wire can reach between floors.",
+      "intro": "Lean lets you partially apply a constructor: `List.cons k` is a function that still needs a tail. A blueprint keeps the wired head `k` and turns the open tail socket into a parameter.\n\nThe Match arm's head and tail are on {canvasLevel:1}; a wire can reach between floors.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
@@ -77,7 +77,7 @@
     {
       "id": "length_append",
       "title": "Lengths add up",
-      "intro": "`append`, `length` and `plus` all match on their first input. Look for the same change on both sides of the equation when the first list grows by one element.",
+      "intro": "`append` and `length` match on their first list, and `plus` matches on its first number. Look for the same change on both sides of the equation when the first list grows by one element.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = plus (length α xs) (length α ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length", "append", "plus"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -87,7 +87,7 @@
     {
       "id": "append_assoc",
       "title": "Regrouping lists",
-      "intro": "`append` matches on its first input.",
+      "intro": "Both ways of grouping the three lists start with `xs`, and `append` matches on its first list.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys zs : List α) : append α (append α xs ys) zs = append α xs (append α ys zs)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "append_nil"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -97,7 +97,7 @@
     {
       "id": "map",
       "title": "Map",
-      "intro": "`map f xs` applies `f` to every element of `xs`, changing elements of type `α` into elements of type `β`. If Self needs a type wired in, use Problems to find the socket and look for the type inputs on that {canvasLevel}.",
+      "intro": "`map α β f xs` applies `f : α → β` to every element of `xs`. Unlike `length`, `map` has two element types: the input list holds values of `α`, and the result holds values of `β`.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -117,7 +117,7 @@
     {
       "id": "map_append",
       "title": "Map over a join",
-      "intro": "A blueprint can capture a computed value, not only an input.",
+      "intro": "A function can capture a computed head as well as an input: in `fun r => List.cons (f k) r`, only the tail `r` is a parameter. The head uses the function `f` and the element `k` from outside the blueprint.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -127,7 +127,7 @@
     {
       "id": "map_map",
       "title": "Two passes, one pass",
-      "intro": "Mapping `f` and then `g` is the same as mapping `fun x => g (f x)` once.",
+      "intro": "`fun x => g (f x)` is function composition: apply `f` first, then `g`. Show that mapping this function once gives the same list as the two separate passes.",
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -162,7 +162,7 @@
       "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "reverse_append"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "reverse_append α xs (List.cons h List.nil)",
-      "outro": "Because the one-element list reverses to itself, `reverse_append` computes straight to `List.cons h (reverse α xs)`, moving `h` from the back to the front."
+      "outro": "`reverse_append` proves an equation whose right side joins the reversed singleton to `reverse α xs`, in that order. That singleton reverses to itself, so the right side reduces to `List.cons h (reverse α xs)`."
     },
     {
       "id": "reverse_reverse",
