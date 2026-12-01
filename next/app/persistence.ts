@@ -55,7 +55,6 @@ const docks = (v: unknown): v is Docks => record(v) && Object.values(v).every(on
 function storedMachine(v: unknown, level: string): v is StoredMachine {
   if (!record(v) || v.name !== level || !Array.isArray(v.nodes) || !v.nodes.every(node) || !uniqueIds(v.nodes) ||
       !Array.isArray(v.wires) || !v.wires.every(wire) || !uniqueIds(v.wires)) return false;
-  if (v.noInfer !== undefined && !(Array.isArray(v.noInfer) && v.noInfer.every(x => record(x) && text(x.block) && natural(x.index)))) return false;
   if (v.pins !== undefined && !pins(v.pins)) return false;
 
   const roots = v.nodes.filter(n => n.kind === 'machine');
@@ -83,7 +82,8 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   const split = record(saved) && 'machine' in saved;
   const graph = split ? saved.machine : saved;
   if (!storedMachine(graph, level)) return undefined;
-  const { pins: oldPins, wires, ...machine } = graph;
+  // Older boards stored their job's noInfer. The job's own rules apply instead.
+  const { pins: oldPins, wires, noInfer: _noInfer, ...machine } = graph as StoredMachine & { noInfer?: unknown };
   const stored = split ? saved.presentation : {
     pins: oldPins ?? {}, docks: Object.fromEntries(wires.filter(w => w.docked).map(w => [w.id, true])),
   };

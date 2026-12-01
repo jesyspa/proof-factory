@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load } from '../campaign.ts';
 import { addPort } from '../edit.ts';
+import type { Wire } from '../graph.ts';
+import { elaborateWorkspace } from '../workspace.ts';
 import { Game, loadShifts } from './state.ts';
 
 test('a starting bind zone takes the family the job works on', () => {
@@ -147,4 +149,30 @@ test('flat boards restore pins and seams without leaving either on the proof gra
     assert.ok(resumed.undo());
     assert.equal(resumed.presentation.docks[joint.id], true);
   }
+});
+
+test("a saved board takes its job's noInfer from the job, not from the board", () => {
+  const shifts = loadShifts([load('predicate.json')]);
+  const shift = shifts[0];
+  const i = shift.index.get('witness')!;
+  const machine = shift.machine(i, { solution: true });
+  const intro = machine.nodes.find(n => n.kind === 'const' && n.name === 'Exists.intro')!;
+  const toWitness = (w: Wire) => w.to.node === intro.id && w.to.port.kind === 'arg' && w.to.port.index === 2;
+  assert.ok(machine.wires.some(toWitness));
+  const unwired = { ...machine, wires: machine.wires.filter(w => !toWitness(w)) };
+  const loose = elaborateWorkspace({ ...shift.workspace(i, unwired), noInfer: {} }, { resultOnly: true });
+  assert.equal(shift.solved(i, loose), true, 'without the rule the checker fills the input in');
+  const key = 'proof-factory-next:v2:["main"]:m:["Predicate","witness"]';
+  for (const stored of [unwired, { ...unwired, noInfer: [] }, { ...unwired, noInfer: 'stale' }]) {
+    const store = memory();
+    store.setItem(key, JSON.stringify(stored));
+    const game = new Game(shifts, store);
+    game.open(0, i);
+    assert.deepEqual(game.machine, unwired, 'the board loads without a noInfer field');
+    assert.equal(game.solved, false, 'the witness still needs a wire');
+  }
+  const game = new Game(shifts);
+  game.open(0, i);
+  game.load(machine);
+  assert.equal(game.solved, true);
 });

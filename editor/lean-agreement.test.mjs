@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseNoInfer } from '../campaign/no-infer.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
 import { app, constant, lam, variable } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
@@ -326,7 +327,7 @@ test('a wired input beats inference through a family that erases its argument', 
     level('erasedIndex', '(x : erase 0) : Nat', 'pick 1 x'),
   ];
   exportsToLean(machines(rows));
-  exportsToLean(machines(rows, { edit: (ws) => { ws.floors[2].noInfer = ['pick 0']; } }));
+  exportsToLean(machines(rows, { edit: (ws) => { ws.floors[2].noInfer = parseNoInfer(['pick 0']); } }));
   const bad = machines([level('pick', '(n : Nat) (x : List Nat) : Nat', 'n'), level('b', '(x : List Bool) : Nat', 'pick 1 x')]);
   assert.equal(bad.floors[1].status, 'error');
 });

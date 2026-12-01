@@ -2,6 +2,7 @@
 // type, puts every value on a level by what depends on it, and attributes type
 // errors to the wire or socket at fault. Nothing here draws.
 import { declareTypes } from '../campaign/elaborate.mjs';
+import { inferable as ruleInferable } from '../campaign/no-infer.mjs';
 import { resultGraph } from '../campaign/result-graph.mjs';
 import { printTacticDefinition, printTacticDraft } from '../core/lean-tactics.mjs';
 import { implicitInfo, printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
@@ -237,13 +238,11 @@ function analyzeFloorWith(core, floor, early) {
   const memo = new Map();
   const reads = new Map();
   let computing;
-  // Inputs this floor's level teaches, as "<block> <i>" for socket arg:<i> of
-  // a constant, Self or Build: the checker leaves them for the player to wire.
-  const noInfer = new Set(floor.noInfer ?? []);
-  const inferable = (node, port) => {
-    const block = { const: node.name, self: 'Self', built: 'Build' }[node.kind];
-    return !(block && port.startsWith('arg:') && noInfer.has(`${block} ${port.slice(4)}`));
-  };
+  // Inputs this floor's job teaches (its parsed noInfer rules, which
+  // level.mjs copies from the job): the checker leaves them for the player to wire.
+  const noInfer = floor.noInfer ?? [];
+  const inferable = (node, port) => !port.startsWith('arg:') ||
+    ruleInferable(noInfer, node.kind === 'built' ? 'build' : node.kind, node.name, Number(port.slice(4)));
   // Forcible inputs wait for solving before they take their wired value. Where
   // a term is needed sooner, as a Match's scrutinee type is, it takes them early.
   const wiredHoles = new Map();

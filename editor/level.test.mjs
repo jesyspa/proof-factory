@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { inferable, parseNoInfer } from '../campaign/no-infer.mjs';
 import { printInductive } from '../core/lean.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
 import { readChapters } from '../next/campaign.ts';
@@ -27,6 +28,36 @@ test('both editors refuse a starting block naming a later job', () => {
   const unavailable = new RegExp(`Implication/${level.id}.*startingBlocks\\[0\\].*unavailable constant ${data.levels[1].id}`);
   assert.throws(() => new Chapter(data), unavailable);
   assert.throws(() => new Shift(data), unavailable);
+});
+
+test("both editors refuse a noInfer entry that names no block input", () => {
+  const data = load('implication.json');
+  const level = data.levels[0];
+  const docks = new Chapter(load('implication.json')).defs[0].docks.length;
+  for (const [entry, error] of [
+    ['Nat.nope 0', 'Nat.nope 0" names an unknown constant'],
+    ['Nat.succ 1', 'past the block\'s 1 inputs'],
+    [`Self ${docks}`, `past the block's ${docks} inputs`],
+    ['Classical.em', 'is not "<block> <input index>"'],
+    ['Build -1', 'is not "<block> <input index>"'],
+  ]) {
+    level.noInfer = [entry];
+    const refused = new RegExp(`${error.replace(/[()<>"]/g, '.')}`);
+    assert.throws(() => new Chapter(data), refused, entry);
+    assert.throws(() => new Shift(data), refused, entry);
+  }
+  level.noInfer = ['Build 3', 'Self 0', 'congrArg 4'];
+  assert.deepEqual(new Chapter(data).noInferRules[0], [
+    { block: 'build', index: 3 }, { block: 'self', index: 0 }, { block: { const: 'congrArg' }, index: 4 }]);
+});
+
+test('noInfer rules leave only the listed input of the listed block uninferable', () => {
+  const rules = parseNoInfer(['congrArg 4', 'Self 1', 'Build 0']);
+  assert.deepEqual([
+    inferable(rules, 'const', 'congrArg', 4), inferable(rules, 'const', 'congrArg', 3), inferable(rules, 'const', 'Eq.refl', 4),
+    inferable(rules, 'self', undefined, 1), inferable(rules, 'self', undefined, 0),
+    inferable(rules, 'build', undefined, 0), inferable(rules, 'match', undefined, 0),
+  ], [false, true, true, false, true, false, true]);
 });
 
 test('container discovery preserves argument order and requires four explicit inputs', () => {
@@ -184,11 +215,11 @@ function rebuildWithBuilds(chapter, i, split) {
     } else if (n.kind === 'built') {
       args = Array.from({ length: reference.applications[n.id].count }, (_, j) => into.get(`arg:${j}`));
     } else {
-      const { allows, noInfer = [] } = chapter.chapter.levels[i];
+      const { allows } = chapter.chapter.levels[i];
       if (!split || !allows.blueprint || !allows.build || n.blueprint) continue;
       const ports = Object.entries(reference.sockets[n.id] ?? {}).filter(([p, rec]) => p.startsWith('arg:') && !rec.implicit);
       const last = ports.at(-1)?.[0];
-      if (!into.has(last) || noInfer.includes(`${n.name ?? 'Self'} ${last.slice(4)}`)) continue;
+      if (!into.has(last) || !inferable(chapter.noInferRules[i], n.kind, n.name, Number(last.slice(4)))) continue;
       args = [into.get(last)];
     }
     if (!args.length) continue;
@@ -726,7 +757,7 @@ test("a Match's arms take the type its output is wired to, through constructors 
 test("a level can require Classical.em's proposition and wire it from the raised stage", () => {
   const workspace = propositional.workspace(propositional.index.get('excluded_middle'));
   const floor = workspace.floors.at(-1);
-  floor.noInfer = ['Classical.em 0'];
+  floor.noInfer = parseNoInfer(['Classical.em 0']);
   const root = model.rootOf(floor);
   const em = model.placeNode(floor, { kind: 'const', name: 'Classical.em' }, root.x + 160, root.y + 170);
   const p = `dock:${root.docks.find((d) => d.name === 'p').id}`;

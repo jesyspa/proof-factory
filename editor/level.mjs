@@ -33,8 +33,9 @@ export class Chapter extends ChapterJobs {
     const own = saved ? (repair(saved), saved) : this.floor(i, { solution, locked });
     if (Object.keys(this.zones[i]).length) own.zones = this.zones[i];
     else delete own.zones;
-    const { noInfer } = this.chapter.levels[i];
-    if (noInfer) own.noInfer = noInfer;
+    // The job's rules replace whatever the saved floor carries.
+    const noInfer = this.noInferRules[i];
+    if (noInfer.length) own.noInfer = noInfer;
     else delete own.noInfer;
     const { types } = this.chapter;
     return { version: VERSION, resultOnly: true, ...(types ? { types } : {}), floors: [...earlier, own] };

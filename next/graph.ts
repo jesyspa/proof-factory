@@ -1,3 +1,4 @@
+import type { NoInferRule } from '../campaign/no-infer.mjs';
 // The machine graph: nodes, zone nesting, wires and blueprint flags. It holds
 // no geometry; positions live in a Layout keyed by node id, and nothing here
 // checks terms.
@@ -49,14 +50,14 @@ export type Node = Zone | MatchNode | ConstNode | SortNode | ArrowNode | SelfNod
 export interface End<P> { node: NodeId; port: P }
 export interface Wire { id: WireId; from: End<Outlet>; to: End<Socket>; locked?: boolean }
 
-// An input a job teaches, which the elaborator leaves for the player to wire:
-// argument `index` of the constant `block`, or of 'Self' or 'Build'.
-export interface NoInfer { block: string; index: number }
-
-export interface Machine { name: string; nodes: Node[]; wires: Wire[]; noInfer?: NoInfer[] }
+// A machine is only the player's graph. Its job's rules, such as noInfer,
+// come from the job each time it is checked, never from a saved board.
+export interface Machine { name: string; nodes: Node[]; wires: Wire[] }
 
 // Earlier machines are constants to later ones. `types` are declared first.
-export interface Workspace { types?: DeclaredType[]; machines: Machine[] }
+// `noInfer` holds each job's inputs the elaborator leaves for the player to
+// wire, by machine name.
+export interface Workspace { types?: DeclaredType[]; machines: Machine[]; noInfer?: Record<string, NoInferRule[]> }
 
 // Geometry, kept apart from the graph. Not used by elaboration.
 export interface Box { x: number; y: number; w?: number; h?: number; level?: number }

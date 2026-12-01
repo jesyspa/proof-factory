@@ -9,6 +9,8 @@
 // not feed inference: it is checked against the inferred value once
 // inference is stuck, and a disagreement is an error on that wire. Only
 // when inference leaves the metavariable open does the wire supply it.
+import { inferable } from '../campaign/no-infer.mjs';
+import type { NoInferRule } from '../campaign/no-infer.mjs';
 import type { Core, Definition } from '../core/checker.mjs';
 import { anyTerm, app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, refinement, self as mkSelf, spine, variable } from '../core/terms.mjs';
 import type { Arm, Term, Var } from '../core/terms.mjs';
@@ -98,7 +100,7 @@ const piCount = (t: Term) => {
   return n;
 };
 
-export function elaborateMachine(core: Core, machine: Machine): Elaboration {
+export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly NoInferRule[] = []): Elaboration {
   const M = new Metas(core);
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const errors: ElabError[] = [];
@@ -114,7 +116,6 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Socket already wired');
     else wiresTo.set(key, w);
   }
-  const noInfer = new Set((machine.noInfer ?? []).map((e) => `${e.block} ${e.index}`));
   const root = rootOf(machine);
   const rank = dataflowRank(machine);
 
@@ -311,10 +312,8 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
     });
   }
 
-  const inferableArg = (n: Node, i: number) => {
-    const block = n.kind === 'const' ? n.name : n.kind === 'self' ? 'Self' : n.kind === 'build' ? 'Build' : undefined;
-    return block && noInfer.has(`${block} ${i}`) ? 'plain' : 'inferable';
-  };
+  const inferableArg = (n: Node, i: number) =>
+    inferable(noInfer, n.kind, n.kind === 'const' ? n.name : undefined, i) ? 'inferable' : 'plain';
 
   // Applies sockets arg:0… to a signature.
   function applySignature(n: Node, type: Term, count: number) {
