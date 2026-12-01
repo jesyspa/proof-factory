@@ -4,7 +4,7 @@ import { tierWeights } from '../camera.ts';
 import type { Camera, Tier } from '../camera.ts';
 import type { Scene } from '../layout.ts';
 import { defs } from './kit.ts';
-import { deckState, drawBlock, drawZone } from './machines.ts';
+import { deckState, drawBlock, drawZone, drawZonePlugs } from './machines.ts';
 import type { RenderOpts } from './machines.ts';
 import { drawWire } from './wires.ts';
 
@@ -21,6 +21,7 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier): string {
     });
   }).join('');
   out += scene.nodes.filter((v) => !v.isZone).map((v) => drawBlock(v, o, tier)).join('');
+  out += scene.nodes.filter((v) => v.isZone).map((v) => drawZonePlugs(v, o, tier)).join('');
   return out;
 }
 

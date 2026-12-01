@@ -78,7 +78,7 @@ async function main() {
   $('zoom-far').onclick = () => zoom(PRESET.far);
   $('zoom-closed').onclick = () => zoom(PRESET.closed);
   $('zoom-open').onclick = () => zoom(PRESET.open);
-  $('fit').onclick = () => { fitCamera(ctx); ctx.draw(); };
+  $('fit').onclick = () => { fitCamera(ctx, true); ctx.draw(); };
   $('decks').onclick = (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-deck]');
     if (!b) return;
