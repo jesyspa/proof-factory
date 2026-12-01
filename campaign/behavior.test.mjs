@@ -21,14 +21,14 @@ function checkProgram(chapter, id, solution, wins = false) {
   const liveResult = analyzeWorkspace(live.workspace(i, { saved: new Chapter(candidate).floor(i, { solution: true }) }));
   const floor = liveResult.floors.at(-1);
   assert.deepEqual(floor.errors, []);
-  assert.ok(floor.lean && liveResult.core.convertible(floor.definition.type, live.expectedType(i)));
+  assert.ok(floor.lean && liveResult.core.convertible(floor.definition.type, live.reference(i).type));
   assert.equal(live.solved(i, liveResult), wins, 'editor');
 
   const next = new Shift(chapter);
   const nextResult = next.check(i, new Shift(candidate).machine(i, { solution: true }));
   const { verdict } = nextResult.machines.at(-1);
   assert.deepEqual(verdict.errors, []);
-  assert.ok(verdict.lean && nextResult.core.convertible(verdict.definition.type, next.expectedType(i)));
+  assert.ok(verdict.lean && nextResult.core.convertible(verdict.definition.type, next.reference(i).type));
   assert.equal(next.solved(i, nextResult), wins, 'next');
 }
 
