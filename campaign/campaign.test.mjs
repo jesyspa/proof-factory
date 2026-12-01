@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { implicitInfo } from '../core/lean.mjs';
+import { implicitInfo, printInductive } from '../core/lean.mjs';
+import { printTacticDefinition } from '../core/lean-tactics.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from '../editor/analyze.mjs';
@@ -133,6 +134,25 @@ for (const chapter of [...allChapters, load('fixtures/zones.json')]) {
   test(`${chapter.id}: Lean 4.33 accepts every reference solution`, () => {
     const source = leanSource(chapter);
     leanAccepts(source);
+  });
+}
+
+for (const chapter of allChapters) {
+  test(`${chapter.id}: Lean 4.33 accepts the tactic exports of the reference solutions`, () => {
+    const ch = new Chapter(chapter);
+    const source = (chapter.types ?? []).map(({ name }) => printInductive(ch.core, name));
+    for (const [i, level] of chapter.levels.entries()) {
+      const { core, floors } = analyzeWorkspace(ch.workspace(i, { solution: true }));
+      const text = printTacticDefinition(core, level.id, { arity: ch.defs[i].docks.length, keepParameterNames: true });
+      if (level.kind === 'def') assert.equal(text, floors.at(-1).lean, level.id);
+      else {
+        assert.match(text, / := by\n/, level.id);
+        if (core.declaration(level.id).decreasing !== undefined) assert.match(text, /\binduction /, level.id);
+        assert.doesNotMatch(text, /\bsorry\b/, level.id);
+      }
+      source.push(text);
+    }
+    leanAccepts(`set_option linter.unusedVariables false\nnamespace ${chapter.id}\n${source.join('\n')}\nend ${chapter.id}\n`);
   });
 }
 

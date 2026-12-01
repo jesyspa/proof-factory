@@ -32,7 +32,7 @@ function rewrite(term, values, owner) {
     case 'app': return app(rewrite(term.fn, values, owner), ...term.args.map((a) => rewrite(a, values, owner)));
     case 'self': {
       const args = term.args.map((a) => rewrite(a, values, owner));
-      return owner === undefined ? self(...args) : app(constant(owner), ...args);
+      return owner ? owner(args) : self(...args);
     }
     case 'match': return match(
       rewrite(term.scrutinee, values, owner),
@@ -49,7 +49,8 @@ function rewrite(term, values, owner) {
 
 export const substitute = (term, values) => rewrite(term, values);
 export const instantiate = (binder, value) => substitute(binder.body, new Map([[binder.v, value]]));
-export const resolveSelf = (term, owner) => rewrite(term, new Map(), owner);
+export const replaceSelf = (term, replacement) => rewrite(term, new Map(), replacement);
+export const resolveSelf = (term, owner) => replaceSelf(term, (args) => app(constant(owner), ...args));
 
 // A term's immediate subterms: binder domains and bodies, functions and
 // arguments, and a match's parts and arm bodies.
