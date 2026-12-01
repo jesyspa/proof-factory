@@ -201,7 +201,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const nubW = M.port.nub + 6;
 
   // Keep the space set aside on placement, even when solving changes the
-  // labels or auto-detail closes. A different socket schema needs a new row.
+  // labels or the player closes the block. A different socket schema needs a
+  // new row.
   function reserve(id, ports, full, outLabel, detail = full) {
     const widths = ports.map((p) => {
       const label = labelFor(A.sockets[id][p], detail, p);
@@ -212,8 +213,14 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const shape = ports.join('|');
     const before = view.reserved.get(id);
     if (before?.metrics === M && before.shape === shape) {
-      // Inference can replace a short placeholder with a longer socket label.
-      return { widths: widths.map((w, i) => Math.max(w, before.widths[i])), outW: Math.max(outW, before.outW) };
+      // Inference can lengthen a label. A socket or outlet the player has
+      // yet to wire grows, so its type stays readable. Once it is wired or
+      // the checker fills it, it keeps its width, and a longer label is cut
+      // to fit with the whole of it in the tooltip.
+      const unwired = (p) => !A.sockets[id][p].forced && !wireInto.has(`${id}|${p}`);
+      const widthsNow = widths.map((w, i) => (unwired(ports[i]) ? Math.max(w, before.widths[i]) : before.widths[i]));
+      const outNow = wiredFrom.has(`${id}|out`) ? before.outW : Math.max(outW, before.outW);
+      return { ...before, widths: widthsNow, outW: outNow };
     }
     const size = { metrics: M, shape, widths, outW };
     view.reserved.set(id, size);

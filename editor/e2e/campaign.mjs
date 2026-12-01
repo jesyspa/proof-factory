@@ -840,7 +840,7 @@ if (out) await page.screenshot({ path: join(out, 'records-placed.png') });
 await wire(`${eq}|out`, `${pointArm.id}|result`);
 await expectDialog('Solved: Swap twice');
 await page.click('#dialog-buttons button:has-text("Stay here")');
-assert.ok(await boardFits(), 'Solving widened the floor for hidden inferred labels');
+assert.ok(await boardFits(), 'Solving widened the floor for inferred labels');
 if (out) await page.screenshot({ path: join(out, 'records-solved.png') });
 
 await page.click('#level-free');
