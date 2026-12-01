@@ -1,7 +1,7 @@
 {
   "id": "FunctorsAndMonads",
   "title": "Functors and monads",
-  "intro": "Map changes the items inside a container. Bind lets each item start another computation in that same kind of container.\n\nYou'll use Bind to handle missing values, gather choices from lists, and carry a counter between steps.",
+  "intro": "Map and Bind zones represent the `map` operation of a functor and the `bind` operation of a monad. Here each zone uses the function you define for its input type, rather than asking Lean to find a typeclass instance.\n\nYou'll use Bind to handle missing values, gather choices from lists, and carry a counter between steps.",
   "types": [
     { "name": "State", "signature": "(α : Type) : Type", "fields": { "run": "Nat → α × Nat" } }
   ],
@@ -13,7 +13,7 @@
     {
       "id": "option_bind",
       "title": "Continue only with a value",
-      "intro": "If `box` contains a value, run the step `f` on it. If `box` is empty, deliver `Option.none`.",
+      "intro": "Define monadic bind for `Option`, the operation Lean writes `box >>= f`. The step `f` can itself fail: if `box` contains a value, the result is whatever `f` returns for that value; otherwise the result is `Option.none`.",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -24,7 +24,7 @@
     {
       "id": "chain_option",
       "title": "Two steps that can fail",
-      "intro": "Start with `box`, then run `f` and `g` in order. Use Bind zones so each step runs only if it gets a value.",
+      "intro": "Start with `box`, then run `f` and `g` in order. A Bind zone calls the bind you just defined: its input inside the zone is the bound value, and its body is the function passed to bind.",
       "kind": "def",
       "statement": "(α β γ : Type) (box : Option α) (f : α → Option β) (g : β → Option γ) : Option γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
@@ -45,7 +45,7 @@
     {
       "id": "option_map",
       "title": "Change a value without failing",
-      "intro": "This time `f` delivers a plain value. Change the item in `box` with `f`, leaving an empty box empty.",
+      "intro": "Recall map from the Data shift: unlike bind, it takes a function `f : α → β` whose result needs wrapping. Define this functor operation for `Option`, leaving an empty box empty.",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → β) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -56,7 +56,7 @@
     {
       "id": "map_then_bind",
       "title": "Map, then Bind",
-      "intro": "Use Map to change a value from `α` to `β`, then Bind to try a step from `β` to `Option γ`. The Map zone makes the `Option` for you; the Bind zone's inside must deliver one.",
+      "intro": "A Map zone calls the map you just defined: its body is a function that returns a plain value, and map wraps the result. Change the item with Map, then try the step with Bind, whose body returns an `Option` instead.",
       "kind": "def",
       "statement": "(α β γ : Type) (box : Option α) (change : α → β) (step : β → Option γ) : Option γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "map": true, "bind": true },
@@ -78,7 +78,7 @@
     {
       "id": "list_bind",
       "title": "Gather a list from each item",
-      "intro": "Apply `f` to each item of `xs` and join the lists it returns, in order. An empty `xs` gives an empty result.",
+      "intro": "Bind for lists is Lean's `List.flatMap`: apply `f` to each item of `xs` and join the lists it returns, in order. An empty `xs` gives an empty result.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
@@ -89,7 +89,7 @@
     {
       "id": "all_pairs",
       "title": "Pair every choice",
-      "intro": "For each `x` in `xs`, pair it with every `y` in `ys`. Put one Bind zone inside another, and deliver a one-item list for each pair.",
+      "intro": "A Bind zone inside another works like a nested `fun`: the inner body can still use the outer value. For each `x` in `xs`, pair it with every `y` in `ys`, in order.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (ys : List β) : List (α × β)",
       "allows": { "constants": ["List.nil", "List.cons", "Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "bind": true },
@@ -100,7 +100,7 @@
     {
       "id": "map_id",
       "title": "Map without changing anything",
-      "intro": "Prove that mapping the function `fun x => x` gives back `box`. Check the two cases with Match.",
+      "intro": "The functor identity law says that mapping the identity function changes nothing. Prove it for `Option`, where that means mapping `fun x => x` gives back `box`.",
       "kind": "theorem",
       "statement": "(α : Type) (box : Option α) : option_map α α box (fun x => x) = box",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -111,7 +111,7 @@
     {
       "id": "pure_bind",
       "title": "Wrap first, then Bind",
-      "intro": "`Option.some` is Option's `pure`: it gives a value without failing. Prove that wrapping `x` and then binding `f` gives the same result as `f x`.",
+      "intro": "`pure` puts a value into a monad; for `Option` it is `Option.some`, which always succeeds. This job is the left identity law for bind. Prove that wrapping `x` and then binding `f` gives the same result as `f x`.",
       "kind": "theorem",
       "statement": "(α β : Type) (x : α) (f : α → Option β) : option_bind α β (Option.some x) f = f x",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -122,7 +122,7 @@
     {
       "id": "bind_pure",
       "title": "Bind, then wrap",
-      "intro": "Prove that binding a step that just wraps its value gives back `box`. This time `box` could be empty, so split on it.",
+      "intro": "The right identity law says that binding `pure` after `box` gives back `box`. This time `box` could be empty, so split on it.",
       "kind": "theorem",
       "statement": "(α : Type) (box : Option α) : option_bind α α box (fun x => Option.some x) = box",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -133,7 +133,7 @@
     {
       "id": "bind_assoc",
       "title": "Regroup two Binds",
-      "intro": "Prove that binding `f` and then `g` gives the same result as binding once with both steps inside. Split on the first input, `box`.",
+      "intro": "Associativity says that grouping two binds differently does not change the result. Prove it whether or not `box` contains a value.",
       "kind": "theorem",
       "statement": "(α β γ : Type) (box : Option α) (f : α → Option β) (g : β → Option γ) : option_bind β γ (option_bind α β box f) g = option_bind α γ box (fun x => option_bind β γ (f x) g)",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -144,7 +144,7 @@
     {
       "id": "tick",
       "title": "Read and advance the counter",
-      "intro": "A `State α` holds a function from a counter to a pair: a value and the next counter. Make one that returns the old count as its value and increases the counter by one.",
+      "intro": "Here `State α` represents a state computation as a structure with one field, `run : Nat → α × Nat`. Running it on a counter returns a value paired with the next counter. Make one that returns the old count as its value and increases the counter by one.",
       "kind": "def",
       "statement": ": State Nat",
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -155,7 +155,7 @@
     {
       "id": "state_bind",
       "title": "Pass the state along",
-      "intro": "Run `first`, then use its returned value to choose the next computation. Run that computation from the state `first` left behind.",
+      "intro": "For this state monad, bind passes two things forward: the value chooses the next computation, and the updated counter becomes its starting state. Define the combined computation.",
       "kind": "def",
       "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -166,7 +166,7 @@
     {
       "id": "count_twice",
       "title": "Two ticks",
-      "intro": "Run `tick` twice in nested Bind zones. Return the two readings in order, leaving the final counter unchanged after the second tick.",
+      "intro": "Run `tick` twice and return the two readings in order. Bind on `State` now uses `state_bind` to pass the counter along; returning the pair without another change to the counter is `pure` for state.",
       "kind": "def",
       "statement": ": State (Nat × Nat)",
       "allows": { "constants": ["tick", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true, "bind": true },
