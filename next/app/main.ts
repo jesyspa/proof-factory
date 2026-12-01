@@ -4,6 +4,7 @@ import { openingDeck } from './decks.ts';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
 import { fitCamera, setupBoard, setupKeys, zoomPreset } from './interact/drag.ts';
+import { handles } from './interact/resize.ts';
 import { renderPalette } from './interact/palette.ts';
 import { renderCheck, renderJob, renderMenu } from './interact/panel.ts';
 import { renderScene } from './render/tiers.ts';
@@ -39,7 +40,7 @@ async function main() {
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    focus: 0, selected: null, wiring: null, placing: null, blueprintTool: false, preview: null, moving: null,
+    focus: 0, selected: null, wiring: null, placing: null, blueprintTool: false, preview: null, resizing: null, moving: null,
   };
   const svg = $<HTMLElement>('board') as unknown as SVGSVGElement;
 
@@ -55,6 +56,12 @@ async function main() {
         const { delta, snap } = view.moving;
         preview += `<rect x="${mv.x + delta.x}" y="${mv.y + delta.y}" width="${mv.w}" height="${mv.h}" fill="${P.select}" fill-opacity=".16" stroke="${P.select}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'} pointer-events="none"/>`;
       }
+      if (view.resizing) {
+        const v = game.scene.byId.get(view.resizing.id);
+        if (v) preview += `<rect x="${v.x}" y="${v.y}" width="${view.resizing.w}" height="${view.resizing.h}" fill="${P.select}" fill-opacity=".1" stroke="${P.select}" stroke-width="3" stroke-dasharray="8 6" pointer-events="none"/>`;
+      }
+      const sel = view.selected?.kind === 'node' ? game.scene.byId.get(view.selected.id) : undefined;
+      if (sel && !view.moving) preview += handles(sel, view.camera.scale, P);
       const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: view.blueprintTool });
       svg.innerHTML = body.replace(/<\/g>$/, `${preview}</g>`);
       svg.dataset.tier = tierOf(view.camera.scale);

@@ -2,7 +2,7 @@
 // solved; a sample of jobs is played with the mouse.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { at, drag, openJob, place, ready, rootId, view } from './helpers.mjs';
+import { at, drag, grow, openJob, place, ready, rootId, view } from './helpers.mjs';
 
 for (const campaign of ['main', 'cub-fp-2026']) {
   const { page, errors, close } = await openNext({ query: `?campaign=${campaign}` });
@@ -44,11 +44,12 @@ assert.ok(await solved(), 'redo puts it back');
 
 // A number from constants: succ (succ zero).
 await openJob(page, 'two');
+await grow(page);
 await view(page);
 root = await rootId(page);
 await place(page, 'const:Nat.succ', [400, 120]);
-await place(page, 'const:Nat.succ', [400, 260]);
-await place(page, 'const:Nat.zero', [400, 380]);
+await place(page, 'const:Nat.succ', [400, 280]);
+await place(page, 'const:Nat.zero', [400, 440]);
 const ids = await page.evaluate(() => window.__next.game.machine.nodes.filter((n) => n.kind === 'const').map((n) => [n.id, n.name]));
 const [s1, s2] = ids.filter(([, name]) => name === 'Nat.succ').map(([id]) => id);
 const [z] = ids.filter(([, name]) => name === 'Nat.zero').map(([id]) => id);
@@ -110,6 +111,7 @@ assert.ok(!(await solved()), 'the goal must not infer the proposition for exclud
 await place(page, 'pi', [800, 175]);
 const pi = await findPart('pi');
 assert.ok(pi, 'the player placed a Π zone');
+await page.evaluate((id) => { window.__next.game.resize(id, 320, 400); window.__next.ctx.refresh(); }, pi);
 const binder = (zone) => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id).ports[0].id, zone);
 const placeInside = async (key, dy) => place(page, key, await page.evaluate(([id, dy]) => {
   const { x, y } = window.__next.game.scene.byId.get(id);
@@ -133,6 +135,7 @@ await openJob(page, await page.evaluate(() => {
   const g = window.__next.game;
   for (let c = 0; c < g.shifts.length; c++) for (let i = 0; i < g.shifts[c].length; i++) if (g.shifts[c].level(i).allows.blueprint && g.shifts[c].level(i).allows.constants.some((n) => g.shifts[c].arity(n) > 0)) return g.shifts[c].level(i).id;
 }));
+await grow(page);
 await page.click('#blueprint');
 const constant = await page.evaluate(() => { const g = window.__next.game; g.place({ kind: 'const', name: g.job.allows.constants.find((n) => g.shift.arity(n) > 0) }, g.machine.nodes.find((n) => n.kind === 'machine').id); window.__next.ctx.refresh(); return g.machine.nodes.at(-1).id; });
 await view(page);

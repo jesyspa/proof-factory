@@ -24,10 +24,10 @@ import { show } from '../show.ts';
 import { assignDecks, deckOf, MAX_DECK, portDeck } from './decks.ts';
 import type { Decks } from './decks.ts';
 import { routeWires } from './routing.ts';
-import { blankPresentation } from './board.ts';
+import { blankPresentation, GRID } from './board.ts';
 import { backPort, extent, plateWidth, frontPort, PORT, reachLeft, reachRight, shiftPort, socketTop } from './ports.ts';
 import type { PortGeom } from './ports.ts';
-import type { Presentation, Pt } from './board.ts';
+import type { Box, Presentation, Pt, ZoneSlots } from './board.ts';
 
 export const G = {
   RH: 34, // a text row inside a block
@@ -84,6 +84,7 @@ export interface NodeView {
   blueprint: boolean;
   locked: boolean;
   unused: boolean;
+  min: { w: number; h: number }; // the least size that keeps its sockets
   error?: string;
 }
 export interface WireView {
@@ -134,6 +135,7 @@ interface Shape {
   kids: Placement[];
   interior?: Rect;
   terraces: { level: number; r: Rect }[]; // level relative to the zone
+  min?: { w: number; h: number };
 }
 
 interface Ctx {
@@ -209,7 +211,8 @@ function shape(ctx: Ctx, id: NodeId): Shape {
   const memo = ctx.shapes.get(id);
   if (memo) return memo;
   const n = ctx.nodes.get(id)!;
-  const s = isZone(n) ? zoneShape(ctx, n) : n.kind === 'match' ? matchShape(ctx, n) : blockShape(ctx, n);
+  const box = known(ctx, id) ? ctx.presentation.boxes[id] : undefined;
+  const s = isZone(n) ? (box ? zoneRigid(ctx, n, box) : zoneShape(ctx, n)) : n.kind === 'match' ? matchShape(ctx, n, box) : blockShape(ctx, n, box);
   ctx.shapes.set(id, s);
   return s;
 }
@@ -221,7 +224,15 @@ function shape(ctx: Ctx, id: NodeId): Shape {
 // socket's tag.
 export const COL = 30;
 const EDGE = 10; // from a block's side to its outermost port
-function blockShape(ctx: Ctx, n: Node): Shape {
+// Ports of a stored box have plates of a fixed width, so a type that changes
+// neither moves a pipe nor widens anything: the plate is sized for this many
+// characters of its type, and the type is cut to it.
+const MAX_CHARS = 10;
+const sized = (chars: number) => 'x'.repeat(Math.max(1, Math.min(MAX_CHARS, chars)));
+const charsOf = (text: string) => Math.max(1, Math.min(MAX_CHARS, [...text].length));
+const fitChars = (room: number) => { let n = MAX_CHARS; while (n > 1 && extent(sized(n)) + 2 > room) n--; return n; };
+const labelled = (g: PortGeom, text: string): PortGeom => ({ ...g, text });
+function blockShape(ctx: Ctx, n: Node, box?: Box): Shape {
   const socks = socketsOf(ctx, n);
   const side = (s: Socket) => n.kind === 'build' && s.kind === 'fn';
   const top = socks.filter((s) => !side(s.socket));
@@ -235,20 +246,30 @@ function blockShape(ctx: Ctx, n: Node): Shape {
   const span = types.reduce((a, t) => a + extent(t) + 2, 0);
   let w = Math.max(G.W, 12 + plateW + 14 + Math.max(0, k - 1) * COL + 24, span + 2 * EDGE, hasOut ? extent(outText) + 2 * EDGE : 0);
   if (n.kind === 'sort' && !k) w = Math.max(150, extent(outText) + 2 * EDGE);
-  const h = k ? 128 : G.HH + G.RH + 8;
+  const autoH = k ? 128 : G.HH + G.RH + 8;
+  let h = autoH;
+  const one = extent(sized(1)) + 2;
+  const min = { w: n.kind === 'sort' && !k ? 150 : Math.max(12 + plateW + 14 + Math.max(0, k - 1) * COL + 24, 2 * EDGE + k * one, hasOut ? one + 2 * EDGE : 0), h: autoH };
+  // Stored: the ports share the width evenly. Otherwise they sit by their types.
+  let shown = types, outShown = outText;
   const colX: number[] = [];
-  for (let i = 0, x = EDGE + (w - 2 * EDGE - span) / 2; i < k; i++) { colX[i] = x + reachLeft(types[i]); x += extent(types[i]) + 2; }
+  if (box) {
+    w = box.w; h = box.h;
+    const step = (w - 2 * EDGE) / Math.max(k, 1), c = fitChars(step);
+    shown = types.map(() => sized(c)); outShown = sized(fitChars(w - 2 * EDGE));
+    for (let i = 0; i < k; i++) colX[i] = EDGE + i * step + (step - extent(shown[i])) / 2 + reachLeft(shown[i]);
+  } else for (let i = 0, x = EDGE + (w - 2 * EDGE - span) / 2; i < k; i++) { colX[i] = x + reachLeft(types[i]); x += extent(types[i]) + 2; }
   const rows = socks.map(({ socket, label }): Plug => {
     const ti = top.findIndex((t) => t.socket === socket);
     if (side(socket)) return { key: portKey(socket), socket, label, at: { x: 0, y: G.HH / 2 }, enter: 'right' };
-    const x = colX[ti], pw = plateWidth(types[ti]);
-    return { key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down', geo: backPort(x, 0, types[ti]), text: { x: x - pw / 2, y: 6, w: pw, h: G.RH - 8 } };
+    const x = colX[ti], pw = plateWidth(shown[ti]);
+    return { key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down', geo: labelled(backPort(x, 0, shown[ti]), types[ti]), text: { x: x - pw / 2, y: 6, w: pw, h: G.RH - 8 } };
   });
   const blue = 'blueprint' in n && n.blueprint;
-  const ox = w - EDGE - reachRight(outText);
-  const tag = hasOut ? { port: frontPort(ox, h, outText, SOUTH_FACE) } : {};
+  const ox = w - EDGE - reachRight(outShown);
+  const tag = hasOut ? { port: labelled(frontPort(ox, h, outShown, SOUTH_FACE), outText) } : {};
   const out = blue ? { at: { x: w, y: h / 2 }, exit: 'right' as Dir, ...tag } : { at: { x: ox, y: h }, exit: 'down' as Dir, ...tag };
-  return { w, h, rows, right: [], out, kids: [], terraces: [] };
+  return { w, h, rows, right: [], out, kids: [], terraces: [], min };
 }
 const SOUTH_FACE = 11;
 
@@ -264,13 +285,26 @@ function socketType(ctx: Ctx, n: Node, socket: Socket): string {
 
 // A Match: its sockets over the dispatch band, the scrutinee last so its
 // sleeve runs down into the sorter; the arms side by side, then the collect band.
-function matchShape(ctx: Ctx, n: Node): Shape {
+function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
   const socks = socketsOf(ctx, n).sort((a, b) => Number(a.socket.kind === 'scrutinee') - Number(b.socket.kind === 'scrutinee'));
   const k = socks.length;
   const types = socks.map((s) => socketType(ctx, n, s.socket));
   const span = types.reduce((a, t) => a + extent(t) + 2, 0);
   const band = G.HH + 34;
   const arms = ctx.children.get(n.id) ?? [];
+  if (box) {
+    // New arms take free room inside; the Match grows once to hold them.
+    placeNew(ctx, n.id, arms, band + G.GAPY / 2, true);
+    const { w, h } = box, c = 8, ext = extent(sized(c)) + 2;
+    const rows = socks.map(({ socket, label }, i): Plug => {
+      const x = w - EDGE - (k - i) * ext + reachLeft(sized(c));
+      return { key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down', geo: labelled(backPort(x, 0, sized(c)), types[i]) };
+    });
+    return {
+      w, h, rows, right: [], out: outletAt(n, w, h), kids: arms.map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y })),
+      interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [], min: { w: Math.max(G.W, k * ext + 2 * EDGE), h: band + G.GAPY + 40 + G.HH },
+    };
+  }
   let x: number = G.PAD, armH = 0;
   const kids = arms.map((a) => {
     const s = shape(ctx, a);
@@ -644,6 +678,141 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   };
 }
 
+// ---- stored geometry ----
+
+// A node has a place once its box has a size. A box of size 0 is only the
+// position a palette drop asked for.
+const known = (ctx: Ctx, id: NodeId) => { const b = ctx.presentation.boxes[id]; return !!b && b.w > 0 && b.h > 0; };
+
+function forget(ctx: Ctx, id: NodeId) {
+  ctx.shapes.delete(id);
+  for (const k of ctx.children.get(id) ?? []) forget(ctx, k);
+}
+
+// Gives a node with no stored place its natural size at `at`, and does the
+// same for what it holds, from the layout the node would get on its own. This
+// is the only time automatic layout decides anything.
+function adopt(ctx: Ctx, id: NodeId, at: Pt) {
+  const n = ctx.nodes.get(id)!;
+  const s = shape(ctx, id);
+  ctx.presentation.boxes[id] = { x: at.x, y: at.y, w: s.w, h: s.h };
+  if (isZone(n)) {
+    const slots: ZoneSlots = { ports: {} };
+    for (const r of s.rows) if (r.port && r.outAt && r.geo) slots.ports[r.port] = { x: r.outAt.x, y: r.outAt.y, chars: charsOf(r.geo.text) };
+    const res = s.right.find((r) => r.key === 'result');
+    if (res?.geo) slots.result = { x: res.at.x, chars: charsOf(res.geo.text) };
+    ctx.presentation.slots[id] = slots;
+  }
+  for (const k of s.kids) if (!known(ctx, k.id)) adopt(ctx, k.id, { x: k.x, y: k.y });
+  delete ctx.presentation.pins[id];
+  forget(ctx, id);
+}
+
+const apart = (a: Box, b: Box, gap: number) => a.x + a.w + gap <= b.x || b.x + b.w + gap <= a.x || a.y + a.h + gap <= b.y || b.y + b.h + gap <= a.y;
+
+// The first free place on the grid, row by row, for a box of this size in
+// the interior below `top`. With nothing free: past the last sibling on the
+// right (`row`) or under them.
+function freeSpot(parent: Box, top: number, bottom: number, sibs: Box[], size: { w: number; h: number }, row: boolean): Pt {
+  const at = (v: number) => Math.ceil(v / GRID) * GRID;
+  for (let y = at(top); y + size.h + bottom <= parent.h; y += GRID) {
+    for (let x = at(G.SW); x + size.w + G.SW <= parent.w; x += GRID) {
+      if (sibs.every((b) => apart({ x, y, ...size }, b, GRID))) return { x, y };
+    }
+  }
+  if (row) return { x: at(Math.max(G.PAD, ...sibs.map((b) => b.x + b.w + GRID))), y: at(top) };
+  return { x: at(G.SW), y: at(Math.max(top, ...sibs.map((b) => b.y + b.h)) + 2 * GRID) };
+}
+
+// Places the children of `parent` that have no place yet. `grow`: a Match
+// takes its arms in a row and gets room for them, once.
+function placeNew(ctx: Ctx, parent: NodeId, ids: NodeId[], top: number, grow: boolean) {
+  const pb = ctx.presentation.boxes[parent];
+  for (const id of ids) {
+    if (known(ctx, id)) continue;
+    const pending = ctx.presentation.boxes[id];
+    const s = shape(ctx, id);
+    const sibs = (ctx.children.get(parent) ?? []).filter((k) => k !== id && known(ctx, k)).map((k) => ctx.presentation.boxes[k]);
+    const at = pending ? { x: pending.x, y: pending.y } : freeSpot(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, grow);
+    adopt(ctx, id, at);
+    const b = ctx.presentation.boxes[id];
+    if (grow) { pb.w = Math.max(pb.w, b.x + b.w + G.PAD); pb.h = Math.max(pb.h, b.y + b.h + G.GAPY / 2 + G.HH); }
+  }
+}
+
+// A zone as the player left it: the box, the input slots on its top wall, the
+// result in its bottom wall, and every child where it stands.
+function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
+  const zdeck = deckOf(ctx.decks, z.id);
+  const prel = (p: string) => Math.max(0, portDeck(ctx.decks, z.id, { kind: 'port', port: p }) - zdeck);
+  const typed = new Set(z.ports.filter((p) => typedPort(z, p.id)).map((p) => p.id));
+  const sl = (ctx.presentation.slots[z.id] ??= { ports: {} });
+  for (const id of Object.keys(sl.ports)) if (!z.ports.some((p) => p.id === id)) delete sl.ports[id];
+  const portText = (p: string) => {
+    const t = ctx.elab.outlets.get(z.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p)?.type;
+    return t ? fmt(ctx.elab, t) : '…';
+  };
+
+  // A new input takes the first free slot on its step of the wall.
+  for (const p of z.ports) {
+    if (sl.ports[p.id]) continue;
+    const d = prel(p.id), chars = charsOf(portText(p.id));
+    const others = z.ports.filter((q) => q.id !== p.id && sl.ports[q.id]);
+    const step = others.find((q) => prel(q.id) === d);
+    const higher = others.filter((q) => prel(q.id) > d).map((q) => sl.ports[q.id].y + G.STEP);
+    const y = step ? sl.ports[step.id].y : higher.length ? Math.min(...higher) : G.HH + PORT.REACH;
+    const L = reachLeft(sized(chars)), R = reachRight(sized(chars));
+    let x = Math.ceil((G.PAD + G.STUB + 2 + L) / GRID) * GRID;
+    const busy = (px: number) => others.some((q) => {
+      const o = sl.ports[q.id];
+      return Math.abs(o.y - y) < 2 * PORT.PLATE && px - L - 8 < o.x + reachRight(sized(o.chars)) && o.x - reachLeft(sized(o.chars)) - 8 < px + R;
+    });
+    while (busy(x)) x += GRID;
+    sl.ports[p.id] = { x, y, chars };
+    box.w = Math.max(box.w, x + R + G.PAD);
+  }
+  const ports = z.ports.map((p) => sl.ports[p.id]);
+  const portsBottom = Math.max(G.HH, ...ports.map((q) => q.y + 6 + PORT.PLATE));
+  placeNew(ctx, z.id, ctx.children.get(z.id) ?? [], portsBottom + G.PAD, false);
+  const rtext = infoOf(ctx, z.id, { kind: 'result' })?.expected;
+  if (!sl.result) sl.result = { x: Math.max(G.PAD + reachLeft(sized(MAX_CHARS)), box.w / 2), chars: charsOf(rtext ? fmt(ctx.elab, rtext) : '…') };
+  const rx = sl.result.x, rshown = sized(sl.result.chars);
+  const { w, h } = box;
+  const ry = h - G.BW;
+
+  const rows: Plug[] = [], right: Plug[] = [];
+  for (const p of z.ports) {
+    const { x: px, y: py, chars } = sl.ports[p.id], shown = sized(chars), text = portText(p.id);
+    const geo = labelled(frontPort(px, py, shown, PORT.FACE), text);
+    const plug: Plug = { key: `port:${p.id}`, outlet: { kind: 'port', port: p.id }, port: p.id, geo, label: p.name, at: { x: px, y: py }, enter: 'down', outAt: { x: px, y: py } };
+    if (z.kind === 'lambda' && !typed.has(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 }, geo: labelled(backPort(px, 0, shown), text) });
+    rows.push(plug);
+    if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, geo, label: `${p.name} type`, at: socketTop(geo), enter: 'down' });
+  }
+  const rport = labelled(backPort(rx, ry, rshown), rtext ? fmt(ctx.elab, rtext) : '…');
+  if (z.kind === 'machine') right.push({ key: 'resultType', socket: { kind: 'resultType' }, label: 'result type', at: socketTop(rport), enter: 'down', geo: rport });
+  right.push({ key: 'result', socket: { kind: 'result' }, label: 'result', at: { x: rx, y: ry }, enter: 'down', geo: rport });
+
+  // Terrace k is the step that deck k-1's inputs stand on.
+  const terraces: Shape['terraces'] = [];
+  const D = Math.max(0, ...z.ports.map((p) => prel(p.id)));
+  for (let k = D + 1; k >= 1; k--) {
+    const here = z.ports.filter((p) => prel(p.id) === k - 1).map((p) => sl.ports[p.id]);
+    const hk = Math.max(0, ...here.map((q) => q.y - PORT.REACH - G.HH));
+    if (hk > 0) terraces.push({ level: k, r: { x: G.SW, y: G.HH, w: Math.max(8, Math.max(...here.map((q) => q.x + reachRight(sized(q.chars)))) - G.SW), h: hk } });
+  }
+  const kids = (ctx.children.get(z.id) ?? []).map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y }));
+  return {
+    w, h, rows, right, kids, terraces,
+    ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: outletAt(z, w, h) } : {}),
+    interior: { x: G.SW, y: G.HH, w: w - 2 * G.SW, h: h - G.HH - G.BW },
+    min: {
+      w: Math.max(120, rx + reachRight(rshown) + G.PAD, ...ports.map((q) => q.x + reachRight(sized(q.chars)) + G.PAD)),
+      h: portsBottom + G.GAPY / 2 + G.BW,
+    },
+  };
+}
+
 // The decks a child occupies: its own, its sockets', and for a zone or Match every deck its contents use.
 function decksIn(ctx: Ctx, id: NodeId, into = new Set<number>()): Set<number> {
   into.add(deckOf(ctx.decks, id));
@@ -687,7 +856,7 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   const view: NodeView = {
     id, node: n, x, y, w: s.w, h: s.h, depth, deck, title: title(n), isZone: isZone(n) || n.kind === 'match',
     kind: n.kind, rows: [], right: [], terraces: s.terraces.map((t) => ({ ...t.r, x: t.r.x + x, y: t.r.y + y, deck: deck + t.level })),
-    blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked, unused: ctx.elab.unused.includes(id),
+    blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked, unused: ctx.elab.unused.includes(id), min: s.min ?? { w: s.w, h: s.h },
     ...(s.interior ? { interior: { ...s.interior, x: s.interior.x + x, y: s.interior.y + y } } : {}),
     ...(ctx.errorAt.get(`node:${id}`) ? { error: ctx.errorAt.get(`node:${id}`) } : {}),
   };
@@ -745,7 +914,12 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
   }
   const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks: assignDecks(machine, elab) };
   const root = rootOf(machine);
-  if (root) position(ctx, root.id, 40, 40, 0);
+  if (root) {
+    // The first layout of a board freezes; from then on only the player moves things.
+    if (!known(ctx, root.id)) adopt(ctx, root.id, { x: 40, y: 40 });
+    const b = presentation.boxes[root.id];
+    position(ctx, root.id, b.x, b.y, 0);
+  }
   const views = [...ctx.views.values()].sort((a, b) => a.depth - b.depth);
   const wires: WireView[] = [];
   for (const w of machine.wires) {

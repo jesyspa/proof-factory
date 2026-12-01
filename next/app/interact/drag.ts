@@ -3,6 +3,8 @@ import { fit, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { parseOutlet, parseSocket, plugAt } from './wire.ts';
 import { chainBelow, snapNear } from '../docking.ts';
 import { zoneAt } from './zones.ts';
+import { resized, snapSize } from './resize.ts';
+import type { Edge } from './resize.ts';
 import type { Ctx } from '../view.ts';
 
 // Fits the floor to the board. A job opens at a readable scale, top left,
@@ -58,7 +60,7 @@ export function setupBoard(ctx: Ctx) {
     return true;
   };
 
-  type Drag = { kind: 'pan' | 'wire' | 'palette' | 'move'; x: number; y: number; moved: boolean; id?: string };
+  type Drag = { kind: 'pan' | 'wire' | 'palette' | 'move' | 'resize'; x: number; y: number; moved: boolean; id?: string; edge?: Edge };
   let drag: Drag | null = null;
 
   const dropAt = (id: string, start: Drag, e: PointerEvent) => {
@@ -69,6 +71,11 @@ export function setupBoard(ctx: Ctx) {
     const delta = { x: (p.x - start.x) / view.camera.scale, y: (p.y - start.y) / view.camera.scale };
     const snap = zone && snapNear(game.machine, game.presentation.docks, game.scene, chain, zone, delta, 20 / view.camera.scale);
     if (snap) { delta.x += snap.correction.x; delta.y += snap.correction.y; }
+    else {
+      // Blocks stand on the grid, relative to their zone.
+      const v = game.scene.byId.get(chain[0]), z = zone ? game.scene.byId.get(zone) : undefined;
+      if (v && z) { delta.x = z.x + snapSize(v.x + delta.x - z.x) - v.x; delta.y = z.y + snapSize(v.y + delta.y - z.y) - v.y; }
+    }
     return { chain, zone, delta, joint: snap ? snap.wire : undefined };
   };
 
@@ -83,6 +90,13 @@ export function setupBoard(ctx: Ctx) {
     const t = e.target as Element;
     const p = point(e);
     if (place(e)) { return; }
+    const handle = t.closest('[data-resize]')?.getAttribute('data-resize');
+    if (handle) {
+      const [id, edge] = handle.split('|');
+      drag = { kind: 'resize', x: p.x, y: p.y, moved: false, id, edge: edge as Edge };
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
     const addPort = t.closest('[data-addport]')?.getAttribute('data-addport');
     if (addPort) { game.addPort(addPort); ctx.refresh(); return; }
     const bp = plugAt(t, 'bp');
@@ -131,6 +145,10 @@ export function setupBoard(ctx: Ctx) {
       view.camera = pan(view.camera, p.x - drag.x, p.y - drag.y);
       drag.x = p.x; drag.y = p.y;
       ctx.draw();
+    } else if (drag.kind === 'resize' && drag.moved && drag.id) {
+      const v = game.scene.byId.get(drag.id);
+      if (v) view.resizing = { id: drag.id, ...resized(v, drag.edge!, (p.x - drag.x) / view.camera.scale, (p.y - drag.y) / view.camera.scale) };
+      ctx.draw();
     } else if (drag.kind === 'move' && drag.moved && drag.id) {
       const { chain, delta, joint } = dropAt(drag.id, drag, e);
       view.moving = { chain, delta, snap: !!joint };
@@ -145,6 +163,13 @@ export function setupBoard(ctx: Ctx) {
     const d = drag;
     drag = null;
     if (!d) return;
+    if (d.kind === 'resize') {
+      const r = view.resizing;
+      view.resizing = null;
+      if (d.moved && r) game.resize(r.id, r.w, r.h);
+      ctx.refresh();
+      return;
+    }
     if (d.kind === 'move') {
       view.moving = null;
       if (d.moved && d.id) {
@@ -162,7 +187,7 @@ export function setupBoard(ctx: Ctx) {
     }
   });
 
-  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; view.preview = null; view.wiring = null; ctx.draw(); });
+  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; view.resizing = null; view.preview = null; view.wiring = null; ctx.draw(); });
 
   svg.addEventListener('dblclick', (e) => {
     const wid = (e.target as Element).closest('[data-wire]')?.getAttribute('data-wire');

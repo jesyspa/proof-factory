@@ -81,6 +81,7 @@ node next/app/build.mjs                      # before the next/ scripts below
 node next/e2e/play.mjs                       # every job from its reference solution; sample jobs by mouse
 node next/e2e/views.mjs                      # zoom tiers, deck focus, light and dark, undo, text size
 node next/e2e/docking.mjs                    # docking a wire
+node next/e2e/rigid.mjs                      # stored placement: grid, resize handles, nothing moves on edits
 ```
 
 The end-to-end scripts need Playwright, installed in the project or globally, and the system Chromium; set `CHROMIUM` to use another browser binary. Each serves the repository itself.

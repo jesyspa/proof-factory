@@ -15,6 +15,7 @@ export interface View {
   placing: Template | null;
   blueprintTool: boolean;
   preview: { from: { x: number; y: number }; to: { x: number; y: number } } | null;
+  resizing: { id: string; w: number; h: number } | null;
   moving: { chain: string[]; delta: { x: number; y: number }; snap: boolean } | null;
 }
 

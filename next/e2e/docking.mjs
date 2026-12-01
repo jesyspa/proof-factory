@@ -31,7 +31,7 @@ const [source, sink] = await page.evaluate(() => ['Nat.zero', 'Nat.succ'].map(na
 const locations = () => page.evaluate(ids => ids.map(id => {
   const { x, y } = window.__next.game.scene.byId.get(id); return [x, y];
 }), [source, sink]);
-assert.deepEqual(await locations(), [[110, 150], [330, 310]], 'palette drops choose positions');
+assert.deepEqual(await locations(), [[104, 152], [328, 312]], 'palette drops choose positions');
 const move = async (id, dx, dy) => {
   const p = await at(page, id, 'node');
   await drag(page, p, { x: p.x + dx, y: p.y + dy });
@@ -45,10 +45,11 @@ const lip = await at(page, sink, 'socket', 'arg:0');
 assert.deepEqual(lip, { x: output.x, y: output.y + 18 }, 'tunnel joins the aligned lips');
 await page.keyboard.press('Control+z');
 assert.equal(await joint(), undefined);
-assert.deepEqual(await locations(), [[110,150],[330,310]]);
+assert.deepEqual(await locations(), [[104,152],[328,312]]);
 await page.keyboard.press('Control+y');
 await move(source, 270, 70);
-const moved = joined.map(([x, y]) => [x + 270, y + 70]);
+// The producer lands on the 16-unit grid; the blocks docked below keep their offset.
+const moved = [[376, 216], [376, 320]];
 assert.deepEqual(await locations(), moved, 'the downstream block travels with the producer');
 await page.keyboard.press('Control+z');
 assert.deepEqual(await locations(), joined);
