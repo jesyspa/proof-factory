@@ -621,16 +621,19 @@ function analyzeFloor(core, floor) {
         // Read expected domains before building the body: Build and Match
         // need the types of their inputs in order to create sockets and arms.
         let remaining = expected && provisional(expected);
+        const applied = new Map();
         const docks = node.docks.map((d) => {
           const open = abstracted(node, `gap:${d.id}`);
           const annotated = wiresTo.has(`${node.id}/type:${d.id}`);
-          const arg = open ? null : input(node.id, `gap:${d.id}`, annotated ? exact(dockType(node, d)) : anything());
+          const gap = annotated && !open ? exact(U.substitute(dockType(node, d), applied)) : anything();
+          const arg = open ? null : input(node.id, `gap:${d.id}`, gap);
           if (open) {
             socketRecord(node.id, `gap:${d.id}`, { label: '', capped: true });
             const w = wiresTo.get(`${node.id}/gap:${d.id}`);
             if (w) result.wireErrors[w.id] = 'The blueprint caps this input';
           }
           const v = dockVar(d), type = dockType(node, d);
+          if (arg) applied.set(v, arg.term);
           if (open && remaining) {
             const b = whnf(remaining);
             if (b.tag === 'pi') {
@@ -644,8 +647,19 @@ function analyzeFloor(core, floor) {
         // Applied docks are substituted out of the body's type, so the type the
         // λ must have only hints at the body's: a Match inside learns its motive.
         if (remaining && docks.some((d) => d.arg)) constrain(3, body.type, remaining, {});
-        const term = docks.reduceRight((t, d) => (d.arg ? app(lam(d.v, d.type, t), d.arg.term) : lam(d.v, d.type, t)), body.term);
-        const applied = new Map(docks.filter((d) => d.arg).map((d) => [d.v, d.arg.term]));
+        // Apply consecutive gaps together: a later binder's annotation is
+        // checked after the preceding arguments instantiate its parameters.
+        let term = body.term;
+        let args = [];
+        for (let i = docks.length - 1; i >= 0; i--) {
+          const d = docks[i];
+          if (!d.arg) {
+            term = app(term, ...args);
+            args = [];
+          } else args.unshift(d.arg.term);
+          term = lam(d.v, d.type, term);
+        }
+        term = app(term, ...args);
         const type = docks.reduceRight((t, d) => (d.arg ? t : pi(d.v, d.type, t)), body.type);
         return { term, type: U.substitute(type, applied) };
       }
