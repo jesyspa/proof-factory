@@ -107,7 +107,7 @@ export class Chapter {
     if (noInfer) own.noInfer = noInfer;
     else delete own.noInfer;
     const { types } = this.chapter;
-    return { version: VERSION, ...(types ? { types } : {}), floors: [...earlier, own] };
+    return { version: VERSION, resultOnly: true, ...(types ? { types } : {}), floors: [...earlier, own] };
   }
 
   needsUpperFloors(i) {

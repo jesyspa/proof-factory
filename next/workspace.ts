@@ -1,6 +1,7 @@
 // Elaborates a workspace's machines in order, each a constant to the ones
 // after it, and prints the checked ones as a Lean program.
 import { declareTypes } from '../campaign/elaborate.mjs';
+import { resultGraph } from '../campaign/result-graph.mjs';
 import type { Core, Definition, InductiveEntry } from '../core/checker.mjs';
 import { printCandidate, printDefinition, printInductive } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
@@ -25,7 +26,7 @@ export interface WorkspaceResult {
 const NAMESPACE = 'Floors';
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-export function elaborateWorkspace(workspace: Workspace): WorkspaceResult {
+export function elaborateWorkspace(workspace: Workspace, { resultOnly = false } = {}): WorkspaceResult {
   const core = leanCore();
   declareTypes(core, workspace.types);
   const types = (workspace.types ?? []).map(({ name }) => core.declaration(name) as InductiveEntry);
@@ -43,8 +44,19 @@ export function elaborateWorkspace(workspace: Workspace): WorkspaceResult {
   const mentioned = new Set<string>();
   const machines: MachineResult[] = [];
   const options = (m: Machine) => ({ keepParameterNames: true, arity: rootOf(m)?.ports.length });
-  for (const machine of workspace.machines) {
+  for (const [i, machine] of workspace.machines.entries()) {
     const elaboration = elaborateMachine(core, machine);
+    if (resultOnly && i === workspace.machines.length - 1) {
+      const graph = resultGraph(machine, rootOf(machine));
+      if (graph !== machine) {
+        const checked = elaborateMachine(core, graph);
+        // Keep socket labels and editing advice for loose blocks, without
+        // letting them affect the checked definition or report failure on success.
+        if (checked.definition || elaboration.definition) elaboration.errors = checked.errors;
+        elaboration.definition = checked.definition;
+        elaboration.candidate = checked.candidate;
+      }
+    }
     const r: MachineResult = { elaboration };
     if (!IDENT.test(machine.name)) elaboration.errors.push({ at: { kind: 'machine' }, message: `"${machine.name}" is not a valid name` });
     else if (elaboration.definition) {
