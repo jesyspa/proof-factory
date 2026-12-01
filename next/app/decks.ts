@@ -3,7 +3,7 @@
 // of something on deck n sits on deck n+1 or higher. Decks stack over the same
 // floor; layout.ts places a block on deck 1 or higher over what it feeds.
 import type { Elaboration } from '../elaborate.ts';
-import { isZone, portKey } from '../graph.ts';
+import { isZone, portKey, samePort } from '../graph.ts';
 import type { Machine, NodeId, Port, Socket } from '../graph.ts';
 
 export const MAX_DECK = 3;
@@ -35,8 +35,13 @@ export function assignDecks(machine: Machine, elab: Elaboration): Decks {
     return true;
   };
   const portDeck = (n: NodeId, p: Port) => Math.max(node.get(n) ?? 0, port.get(alias(n, p)) ?? 0);
+  // Signature dependencies describe the inside of a block. Feeding an
+  // ordinary argument (including a dependent index value) does not turn
+  // its source into type machinery. Supplying an actual type does.
+  const ordinaryInput = (id: NodeId, p: Socket) => p.kind === 'arg' &&
+    elab.sockets.get(id)?.find((s) => samePort(s.socket, p))?.expected?.tag !== 'sort';
   // Levels only rise and are capped, so this ends.
-  for (let changed = true, rounds = 0; changed && rounds < 40; rounds++) {
+  for (let changed = true; changed;) {
     changed = false;
     for (const n of machine.nodes) {
       // A block inside a zone stands at least on the zone's deck; an arm on its Match's.
@@ -48,10 +53,19 @@ export function assignDecks(machine: Machine, elab: Elaboration): Decks {
       const base = portDeck(m.node, m.port);
       for (const on of m.on) changed = bump(port, alias(m.node, on), base + 1) || changed;
     }
-    for (const w of machine.wires) {
-      const target = portDeck(w.to.node, w.to.port) + (isTypingSocket(w.to.port) ? 1 : 0);
-      if (w.from.port.kind === 'out') changed = bump(node, w.from.node, target) || changed;
-      else changed = bump(port, portDeckKey(w.from.node, w.from.port), target) || changed;
+    const uses = new Map<string, number>();
+    for (const { from, to } of machine.wires) {
+      const base = node.get(to.node) ?? 0;
+      const target = isTypingSocket(to.port) ? portDeck(to.node, to.port) + 1 : ordinaryInput(to.node, to.port) ? base : portDeck(to.node, to.port);
+      // A shared term lives at its lowest use; a branch to a type socket
+      // must not pull the whole producer chain off the value deck.
+      const key = portDeckKey(from.node, from.port);
+      uses.set(key, Math.min(uses.get(key) ?? Infinity, target));
+    }
+    for (const { from } of machine.wires) {
+      const key = portDeckKey(from.node, from.port), target = uses.get(key)!;
+      if (from.port.kind === 'out') changed = bump(node, from.node, target) || changed;
+      else changed = bump(port, key, target) || changed;
     }
   }
   // Record every port's deck, so readers need no fallback rule.
@@ -63,6 +77,14 @@ export function assignDecks(machine: Machine, elab: Elaboration): Decks {
   let max = 0;
   for (const v of [...node.values(), ...port.values()]) max = Math.max(max, v);
   return { node, port, max };
+}
+
+// Open on the player's work, not the locked statement. With an empty
+// floor or a tie, prefer the lower deck where the result is assembled.
+export function openingDeck(machine: Machine, decks: Decks): number {
+  const counts = Array<number>(decks.max + 1).fill(0);
+  for (const n of machine.nodes) if (!n.locked && n.kind !== 'machine' && n.kind !== 'arm') counts[deckOf(decks, n.id)]++;
+  return counts.indexOf(Math.max(...counts));
 }
 
 export const deckOf = (d: Decks, id: NodeId) => d.node.get(id) ?? 0;

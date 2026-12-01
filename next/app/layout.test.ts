@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Chapter } from '../../campaign/elaborate.mjs';
 import { Shift } from '../level.ts';
+import { fit, tierOf } from './camera.ts';
 import { portDeckKey } from './decks.ts';
 import { buildScene, G } from './layout.ts';
 import type { NodeView, Scene } from './layout.ts';
@@ -15,8 +16,8 @@ const load = (f: string) => JSON.parse(readFileSync(new URL(`../../campaign/${f}
 const chapters = (dir: string) => (load(`${dir}campaign.json` as string) as unknown as { chapters: string[] }).chapters.map((f) => new Shift(load(`${dir}${f}`)));
 const main = chapters('');
 
-const scene = (shift: Shift, i: number) => {
-  const m = shift.machine(i, { solution: true });
+const scene = (shift: Shift, i: number, solution = true) => {
+  const m = shift.machine(i, { solution });
   const r = shift.check(i, m);
   return buildScene(m, r.machines.at(-1)!.elaboration, r.core);
 };
@@ -32,10 +33,10 @@ test('decks: congruence puts its inputs on levels 0, 1 and 2', () => {
   assert.equal(s.decks.max, 3);
 });
 
-const every = function* () {
-  for (const shift of [...main, ...chapters('cub-fp-2026/')]) for (let i = 0; i < shift.length; i++) {
-    const m = shift.machine(i, { solution: true });
-    yield { s: scene(shift, i), m, label: `${shift.chapter.id}/${shift.level(i).id}` };
+const every = function* (variants = [true]) {
+  for (const shift of [...main, ...chapters('cub-fp-2026/')]) for (let i = 0; i < shift.length; i++) for (const solution of variants) {
+    const m = shift.machine(i, { solution });
+    yield { s: scene(shift, i, solution), m, label: `${shift.chapter.id}/${shift.level(i).id} ${solution ? 'reference' : 'start'}` };
   }
 };
 
@@ -177,8 +178,12 @@ test('wires are orthogonal and never pass through a block on their deck', () => 
 // Decks may stack, but the reference solutions have room to spare, so the
 // layout keeps every block clear of blocks on other decks too, and every
 // wire clear of every block but its own ends and their zones.
-test('reference solutions stack nothing: no block or wire over a block on another deck', () => {
-  for (const { s, label } of every()) {
+test('Fit shows every starting and reference hall closed, without overlaps or wires crossing blocks', () => {
+  for (const { s, label } of every([false, true])) {
+    // The e2e browser is 1900 × 1600. Subtract the toolbar and sidebars,
+    // and include the same outer padding as the whole-floor Fit control.
+    const camera = fit(s.w + 40, s.h + 40, 1370, 1558);
+    assert.equal(tierOf(camera.scale), 'closed', `${label}: ${s.w} × ${s.h}`);
     const up = (v: NodeView) => { const out = new Set<string>(); for (let n = v.node; n.kind !== 'machine'; ) { const z = n.kind === 'arm' ? n.match : n.zone; out.add(z); n = s.byId.get(z)!.node; } return out; };
     const clear = (r: { x: number; y: number; w: number; h: number }, v: NodeView) => r.x + r.w <= v.x + 0.5 || v.x + v.w <= r.x + 0.5 || r.y + r.h <= v.y + 0.5 || v.y + v.h <= r.y + 0.5;
     for (const a of s.nodes) for (const b of s.nodes) {
