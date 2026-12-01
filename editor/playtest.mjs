@@ -53,7 +53,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
     const notice = document.createElement('aside');
     notice.id = 'privacy-notice';
     notice.setAttribute('aria-label', 'Playtest privacy notice');
-    notice.innerHTML = `<p>This playtest records solves, complete To Lean programs, machine diagnostics, JavaScript errors, and a summary when you solve or leave a job, using a random browser ID. It also records any feedback you send. Records are kept for 90 days.</p>
+    notice.innerHTML = `<p>This playtest saves what you build, how levels go, and any feedback you send. Records use a random browser ID and are deleted after 90 days.</p>
       <div><button type="button" id="privacy-details">Privacy details</button> <button type="button" id="privacy-dismiss">Got it</button></div>`;
     document.body.prepend(notice);
     const resize = new ResizeObserver(() => {
