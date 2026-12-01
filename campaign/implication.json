@@ -25,13 +25,13 @@
     },
     {
       "id": "deliver_machine",
-      "title": "Ship a machine",
+      "title": "Deliver a function",
       "intro": "In Lean, a proof of the implication `p → q` is a function from proofs of `p` to proofs of `q`. The input carries that function, and the output needs the function itself, not a proof of `q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) : p → q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "h",
-      "outro": "In Lean, `h : p → q` names the machine, and `h` delivers it as is."
+      "outro": "In Lean, `h : p → q` names the function, and `h` delivers it as is."
     },
     {
       "id": "modus_ponens",
@@ -47,12 +47,13 @@
     {
       "id": "chain",
       "title": "Chain",
-      "intro": "You have a proof of `p` and functions `p → q` and `q → r`; the output needs `r`. The first function makes the proof the second needs. Build blocks are available in the palette.",
+      "intro": "The output needs `r`, and you start with a proof of `p` and two functions. The first Build can make `q` from `p`. The λ zone is a workspace for the second Build: its input takes that proof of `q` from outside, and its result supplies `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "hqr (hpq hp)",
-      "outro": "In Lean, `hqr (hpq hp)` feeds the result of `hpq hp` into `hqr`."
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
+      "startingBlocks": [{ "kind": "lambda", "x": 470, "y": 230 }],
+      "solution": "(fun x => hqr x) (hpq hp)",
+      "outro": "In Lean, `(fun x => hqr x) (hpq hp)` gives the zone its input immediately. Its output is a proof of `r`, just like `hqr (hpq hp)`."
     },
     {
       "id": "two_sockets",
@@ -63,18 +64,18 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "built", "x": 470, "y": 300 }],
       "solution": "h hp hq",
-      "outro": "Lean lists the inputs after the machine in socket order: `h hp hq`."
+      "outro": "Lean lists the arguments after the function in socket order: `h hp hq`."
     },
     {
       "id": "identity",
       "title": "Blueprint",
-      "intro": "The output needs a function `p → p`, not a proof of `p` now. A λ zone has its own input and result: inside this function, the input supplies exactly the proof the result needs. Blueprint turns the zone into a function on a wire.",
+      "intro": "Here the output needs a function `p → p`, not a proof of `p`. In Chain, a wire supplied the λ zone's input right away; Blueprint makes an open input a parameter that a later call can supply. Inside the zone, that same input provides the proof its result needs.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "startingBlocks": [{ "kind": "lambda", "x": 360, "y": 220 }],
       "solution": "fun x => x",
-      "outro": "Lean writes `fun x => x` for a machine with input `x` and result `x`."
+      "outro": "The blueprint carries a function on a wire, ready for a Build to run later. In Lean, `fun x => x` takes `x` and returns it unchanged."
     },
     {
       "id": "keep",
@@ -105,7 +106,7 @@
       "statement": "(p q r : Prop) (h : p → r) : p → q → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hp _ => h hp",
-      "outro": "Lean puts the Build in the machine's result: `fun hp _ => h hp`."
+      "outro": "Lean puts the application in the function's body: `fun hp _ => h hp`."
     },
     {
       "id": "compose",
@@ -115,27 +116,27 @@
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hp => hqr (hpq hp)",
-      "outro": "Lean puts the whole chain inside the machine: `fun hp => hqr (hpq hp)`."
+      "outro": "Lean puts the whole chain inside the function: `fun hp => hqr (hpq hp)`."
     },
     {
       "id": "machine_socket",
-      "title": "Machine socket",
+      "title": "Function socket",
       "intro": "The output needs `r`. You have a function `(p → q) → r` whose argument is itself a function, and the `p → q` input already supplies that argument.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : (p → q) → r) (hpq : p → q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "h hpq",
-      "outro": "Lean runs `h` on a machine the same way it runs it on a plain proof: `h hpq`."
+      "outro": "Lean applies `h` to a function the same way it applies `h` to a plain proof: `h hpq`."
     },
     {
       "id": "feed",
-      "title": "Machine as input",
+      "title": "Function as input",
       "intro": "The output needs `r`, and the function `(p → q) → r` needs a `p → q` argument. You don't have that function yet, but you already have the proof of `q` it would need to return.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : (p → q) → r) (hq : q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "h (fun _ => hq)",
-      "outro": "In Lean, `h (fun _ => hq)` runs `h` on the machine you made."
+      "outro": "In Lean, `h (fun _ => hq)` applies `h` to the function you made."
     },
     {
       "id": "flip",

@@ -76,6 +76,12 @@ test('equivalent implementations can win without using the reference constructio
     'option_bind _ _ box (fun x => step (change x))', true);
 });
 
+test('the direct Chain proof still wins in both campaigns', () => {
+  for (const file of ['implication.json', 'cub-fp-2026/wiring.json']) {
+    checkProgram(load(file), 'chain', 'hqr (hpq hp)', true);
+  }
+});
+
 test('scratch in a used Match arm does not block victory, even when it reads a used value', () => {
   const chapter = load('lists.json');
   const live = new Chapter(chapter), next = new Shift(chapter);

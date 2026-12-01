@@ -88,7 +88,10 @@ try {
     await page.locator('[data-level="0/2"]').click();
     assert.match(await page.locator('#level-heading').textContent(), /Chain ★$/);
     assert.ok(await page.locator('#dialog').isHidden());
-    const root = rootOf(await floor());
+    const chain = await floor();
+    const zone = chain.nodes.find((n) => n.kind === 'lambda' && !n.locked);
+    assert.ok(zone && !zone.blueprint, 'Chain starts with an in-place λ zone');
+    const root = rootOf(chain);
     const hp = root.docks.find((d) => d.name === 'hp');
     const dock = page.locator(`[data-dock="${root.id}|${hp.id}"]`);
     assert.deepEqual(await dock.locator('~ text').allTextContents(), ['p']);

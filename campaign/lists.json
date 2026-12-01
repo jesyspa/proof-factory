@@ -62,7 +62,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "With the head `k` wired in, Blueprint leaves only the tail open.\n\n```lean\nfun r => List.cons k r\n```"
+      "outro": "Blueprint keeps the wired head `k` and makes the unwired tail a parameter.\n\n```lean\nfun r => List.cons k r\n```"
     },
     {
       "id": "plus",

@@ -163,11 +163,11 @@ assert.ok(await page.locator('#dialog').isHidden(), 'A proof of q must not fill 
 await wire(await dock('hp'), await result());
 await expectSolved('Pick the proof', 'deliver');
 await button('Next level').click();
-assert.match(await page.textContent('#level-heading'), /Ship a machine$/);
+assert.match(await page.textContent('#level-heading'), /Deliver a function$/);
 await expectPalette([]);
 await expectGroundOnly();
 await wire(await dock('h'), await result());
-await expectSolved('Ship a machine', 'deliver_machine');
+await expectSolved('Deliver a function', 'deliver_machine');
 await button('Next level').click();
 
 // A pre-placed block is editable. Reload keeps the edit; Restart restores the block.
@@ -330,16 +330,16 @@ for (const key of levels) {
   await openLevels();
 }
 
-// Blueprint a machine: no λ zone is offered and congrArg's function is not
+// Blueprint a block: no λ zone is offered and congrArg's function is not
 // filled in, so the function comes from the Blueprint button on Nat.succ.
-await startFromMenu(3, 8, 'Blueprint a machine');
+await startFromMenu(3, 8, 'Blueprint a block');
 assert.ok(await page.locator('#floor-controls').isVisible());
 assert.equal(await focus(), 0);
 await page.click('#level-up');
 assert.equal(await focus(), 1);
 await page.click('#level-down');
 assert.equal(await focus(), 0);
-if ((await page.locator('[data-palette^="lambda"]').count()) !== 0) throw new Error('Blueprint a machine offers a λ zone');
+if ((await page.locator('[data-palette^="lambda"]').count()) !== 0) throw new Error('Blueprint a block offers a λ zone');
 const congr = await place('const:congrArg', 450, 470);
 await wire(`${congr}|out`, await result());
 await wire(await dock('h'), `${congr}|arg:5`);
@@ -383,7 +383,7 @@ await page.click('#level-down');
 await plate.click();
 assert.deepEqual(await state(() => window.provingWithPipes.selection), { node: congr });
 await wire(`${succ}|out`, `${congr}|arg:4`);
-await expectSolved('Blueprint a machine', 'succ_congr');
+await expectSolved('Blueprint a block', 'succ_congr');
 await button('Stay here').click();
 
 // Helpers for λ zones.
@@ -404,14 +404,20 @@ async function resizeMachine(id, dx, dy) {
   await drag([x, y], [x + dx, y + dy]);
   await board.evaluate((el, pos) => el.scrollTo(...pos), scroll);
 }
-// Chain: one Build feeds another.
+// Chain: the first Build feeds an in-place λ zone that houses the second.
 await startFromMenu(0, implicationIndex('chain'), 'Chain');
-const step1 = await build('hpq', 250, 330);
+const chainZone = (await floor()).nodes.find((n) => n.kind === 'lambda' && !n.locked);
+assert.ok(chainZone && !chainZone.blueprint);
+const chainInput = await firstInput(chainZone.id);
+const step1 = await build('hpq', 190, 310);
 await wire(await dock('hp'), `${step1}|arg:0`);
 assert.ok(await isOpen(step1), 'The Build closed itself once its sockets were filled');
-const step2 = await build('hqr', 520, 330);
-await wire(`${step1}|out`, `${step2}|arg:0`);
-await wire(`${step2}|out`, await result());
+const step2 = await build('hqr', ...await inside(chainZone.id, 0.4, 0.55));
+assert.equal((await node(step2)).zone, chainZone.id);
+await wire(`${step1}|out`, `${chainZone.id}|gap:${chainInput}`);
+await wire(`${chainZone.id}|dock:${chainInput}`, `${step2}|arg:0`);
+await wire(`${step2}|out`, `${chainZone.id}|result`);
+await wire(`${chainZone.id}|out`, await result());
 await expectSolved('Chain', 'chain');
 await button('Stay here').click();
 
@@ -486,15 +492,15 @@ await wire(`${inner2}|out`, `${comp}|result`);
 await expectSolved('Composition', 'compose');
 await button('Stay here').click();
 
-// Machine as input: a blueprinted zone feeds a Build's socket.
-await startFromMenu(0, implicationIndex('feed'), 'Machine as input');
+// Function as input: a blueprinted zone feeds a Build's socket.
+await startFromMenu(0, implicationIndex('feed'), 'Function as input');
 const hb = await build('h', 520, 480);
 const fz = await place('lambda', 200, 300);
 await blueprint.click();
 await wire(await dock('hq'), `${fz}|result`);
 await wire(`${fz}|out`, `${hb}|arg:0`);
 await wire(`${hb}|out`, await result());
-await expectSolved('Machine as input', 'feed');
+await expectSolved('Function as input', 'feed');
 await button('Stay here').click();
 
 // Free sample and Assembly open the palette chapter. Assembly wired the wrong

@@ -38,7 +38,7 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `blueprint`: the Blueprint button.
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
-The λ zone shows only with `lambda`, and the player places it in place; turning it into a function takes the Blueprint button. A job with `blueprint` and without `lambda` blueprints machines only. The editor shows docks to the player as inputs, so titles and prose say input.
+The λ zone shows only with `lambda`. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
 
 ## Behavioral cases
 

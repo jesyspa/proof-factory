@@ -105,7 +105,7 @@
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (he : ∃ x, P x) (h : ∀ x, P x → Q) : Q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match he with\n  | Exists.intro w k => h w k",
-      "outro": "In Lean the Match reads:\n\n```lean\nmatch he with\n  | Exists.intro w k => h w k\n```\n\nThe machine input `h` is applied to the arm's witness `w` and proof `k`."
+      "outro": "In Lean the Match reads:\n\n```lean\nmatch he with\n  | Exists.intro w k => h w k\n```\n\nThe function on input `h` is applied to the arm's witness `w` and proof `k`."
     },
     {
       "id": "not_exists",
@@ -198,7 +198,7 @@
       "startingBlocks": [{ "kind": "const", "name": "Classical.em", "x": 470, "y": 320 }],
       "noInfer": ["Classical.em 0", "Build 0"],
       "solution": "Classical.em (∀ (n : Nat), P n)",
-      "outro": "A Π zone builds a statement, `∀ n : Nat, P n`; a λ zone builds a function, such as a proof of that statement. Next you'll work with numbers themselves and prove equations about functions on them."
+      "outro": "A Π zone builds a statement, `∀ n : Nat, P n`; a blueprinted λ zone can deliver a function that proves that statement. Next you'll work with numbers themselves and prove equations about functions on them."
     }
   ]
 }
