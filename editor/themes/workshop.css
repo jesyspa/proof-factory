@@ -13,18 +13,18 @@ svg .gridline { stroke:var(--grid); opacity:.6; fill:none }
 
 /* Zones: thick top band (parameters) and bottom band (result), thin side walls. */
 svg .zone { fill:#293c32; fill-opacity:.68; stroke:var(--edge); stroke-width:2.5 }
-svg .zone.floor { fill:#25352c; stroke-width:3.5 }
+svg :is(.zone.floor,.zone.arm,.zone.match) { fill:#25352c }
+svg .zone.floor { stroke-width:3.5 }
 svg .zone.lambda, svg .zone.map, svg .zone.bind { fill:#2b3a40; stroke:#9fc3cf }
 svg .zone.blueprint, svg .zone.pi { fill:#293b4b; stroke:#8cbcf0 }
-svg .zone.arm { fill:#343b2d; stroke:#c4c49b }
-svg .zone.match { fill:#26332b; fill-opacity:.85; stroke:#d9b98c; stroke-width:3 }
+svg .zone.arm { stroke:#bfaa82 }
+svg .zone.match { fill-opacity:.85; stroke:#d9b98c; stroke-width:3 }
 svg .zone.echo { fill:none; stroke-width:1.2; stroke-dasharray:6 6; opacity:.55; pointer-events:none }
 svg .band { fill:#3a5144; stroke:none; cursor:move }
-svg .band.floor { fill:#33493d; cursor:default }
+svg :is(.band.floor,.band.arm,.band.match) { fill:#33493d }
+svg .band.floor { cursor:default }
 svg .band.lambda, svg .band.map, svg .band.bind { fill:#36515a }
 svg .band.blueprint, svg .band.pi { fill:#38536b }
-svg .band.arm { fill:#4a4f37 }
-svg .band.match { fill:#5a4a33 }
 svg .outerwall { fill:#25394a; fill-opacity:.8; stroke:#8cbcf0; stroke-width:5; cursor:move }
 svg .wallgap { fill:#232d26; stroke:#8cbcf0; stroke-width:1 }
 svg .zonetitle { fill:#e9e4d0; font:750 12px system-ui,sans-serif }
@@ -133,18 +133,15 @@ svg .plug.forced { fill:var(--type) }
     }
 
     & svg .zone { fill:#dfeadf }
-    & svg .zone.floor { fill:#e5eee4 }
+    & svg :is(.zone.floor,.zone.arm,.zone.match) { fill:#e5eee4 }
     & svg :is(.zone.lambda,.zone.map,.zone.bind) { fill:#e1edf2; stroke:#4d7480 }
     & svg :is(.zone.blueprint,.zone.pi) { fill:#e1edf2; stroke:var(--blueprint-edge) }
-    & svg .zone.arm { fill:#e7e5cd; stroke:#6e7351 }
-    & svg .zone.match { fill:#eadfc4; stroke:#856635 }
+    & svg :is(.zone.arm,.zone.match) { stroke:#856635 }
     & svg .zone.echo { fill:none }
     & svg .band { fill:#d1dfd3 }
-    & svg .band.floor { fill:#d9e5d9 }
+    & svg :is(.band.floor,.band.arm,.band.match) { fill:#d9e5d9 }
     & svg :is(.band.lambda,.band.map,.band.bind) { fill:#ccdee4 }
     & svg :is(.band.blueprint,.band.pi) { fill:#c6dce9 }
-    & svg .band.arm { fill:#d7dab9 }
-    & svg .band.match { fill:#e0d1a9 }
     & svg .outerwall { fill:#e1edf2; stroke:var(--blueprint-edge) }
     & svg .wallgap { fill:var(--board); stroke:var(--blueprint-edge) }
     & svg .zonetitle { fill:var(--text) }
