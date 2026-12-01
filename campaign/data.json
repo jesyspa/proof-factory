@@ -125,7 +125,7 @@
     },
     {
       "id": "safe_pred_three",
-      "title": "Three steps back",
+      "title": "One step back from three",
       "intro": "`safe_pred` computes on concrete numbers like any function. Prove what it gives for `3`.",
       "kind": "theorem",
       "statement": ": safe_pred 3 = Option.some 2",

@@ -822,3 +822,21 @@ test('values entering a Match arm are seen through its refinement, as Lean gener
   const refined = analyzeWorkspace(workspace).floors.at(-1).refinedTypes;
   assert.deepEqual(Object.values(refined).flatMap((r) => Object.values(r)), ['P a']);
 });
+
+test('correct alternatives to a reference win, and opposite-argument recursion does not', () => {
+  const wins = (file, id, solution, edit) => {
+    const original = new Chapter(load(file));
+    const json = load(file);
+    const level = json.levels.find((l) => l.id === id);
+    level.solution = solution;
+    edit?.(level);
+    const i = original.index.get(id);
+    const analysis = analyzeWorkspace(new Chapter(json).workspace(i, { solution: true }));
+    return original.solved(i, analysis);
+  };
+  assert.ok(wins('inductive.json', 'double', 'n + n'));
+  assert.ok(wins('functors-monads.json', 'map_then_bind', 'option_bind _ _ box (fun x => step (change x))'));
+  assert.ok(wins('naturals.json', 'zero_add', 'match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (zero_add k)'));
+  assert.ok(!wins('naturals.json', 'add', 'match m with\n  | Nat.zero => n\n  | Nat.succ k => Nat.succ (add k n)'));
+  assert.ok(!wins('lists.json', 'plus', 'match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (plus m k)'));
+});
