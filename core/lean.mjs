@@ -181,9 +181,10 @@ export function printCandidate(core, candidate, options) {
 
 // `arity`, when given, is how many leading λs print as parameters; the
 // rest stay a `fun` and the type keeps its arrows and ∀s as written.
-function printChecked(core, d, { keepParameterNames = false, arity = Infinity, explicitInputs = false } = {}) {
+export function printChecked(core, d, { keepParameterNames = false, arity = Infinity, explicitInputs = false } = {}, proof) {
   const { name } = d;
-  const { fresh, extend, typeOf, printed, chain, render } = printer(core, name, [d.type, d.body], explicitInputs);
+  const state = printer(core, name, [d.type, d.body], explicitInputs);
+  const { fresh, extend, typeOf, printed, chain, render } = state;
   const keyword = d.theorem ? 'theorem' : 'def';
   let { body, type } = d;
   let scope = new Map();
@@ -211,8 +212,11 @@ function printChecked(core, d, { keepParameterNames = false, arity = Infinity, e
       anyTerm(body, (t) => t.tag === 'self' && t.args[i] !== binder.v));
     if (candidates.length > 10) termination = `\ntermination_by structural ${render(v, scope)}`;
   }
-  const [typeText, bodyText] = [render(type, scope, 2), render(body, scope, 2, 0, type)];
-  return `${keyword} ${global(name)}${parameters.map((p) => p()).join('')} : ${typeText} :=\n  ${bodyText}${termination}\n`;
+  const typeText = render(type, scope, 2);
+  const tactic = d.theorem && proof ? proof({ core, state, binders, scope, body, type, decreasing: d.decreasing }) : undefined;
+  if (tactic && !tactic.recursive) termination = '';
+  const bodyText = tactic ? tactic.text : render(body, scope, 2, 0, type);
+  return `${keyword} ${global(name)}${parameters.map((p) => p()).join('')} : ${typeText} :=${tactic ? ' by\n' : '\n'}  ${bodyText}${termination}\n`;
 }
 
 // The rendering state for one declaration: `name` is what Self prints as,
@@ -574,5 +578,5 @@ function printer(core, name, terms, explicitInputs = false) {
     }
   }
 
-  return { fresh, extend, typeOf, printed, chain, render };
+  return { fresh, extend, typeOf, printed, chain, render, ident };
 }
