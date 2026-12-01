@@ -78,6 +78,12 @@ function chevrons(path: ReturnType<typeof polyline>, half: number, colour: strin
   return out;
 }
 
+// A docked joint drawn as a seam: its block stands right under the one it
+// joins, so the outlet is over the socket. A docked wire whose ends do not
+// line up (a block docked from two sides can line up with one) is drawn as a
+// plain wire.
+export const isSeam = (w: WireView) => !!w.wire.docked && Math.abs(w.from.x - w.to.x) < 1;
+
 // A docked joint: a short covered tunnel between the outlet and the socket,
 // with a hood at each end.
 function tunnel(w: WireView, P: Palette, s: WireStyle): string {
@@ -93,7 +99,7 @@ function tunnel(w: WireView, P: Palette, s: WireStyle): string {
 }
 
 export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
-  if (w.wire.docked) return tunnel(w, P, s);
+  if (isSeam(w)) return tunnel(w, P, s);
   const path = polyline(w.path);
   const { d } = path;
   const kind = w.carries;
