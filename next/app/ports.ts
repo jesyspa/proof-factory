@@ -16,7 +16,7 @@ export const PORT = {
   FACE: 12, // a front port's south face, where the hole is
   SOCK: 14, // the type socket's side
   GAP: 2, // between socket and plate, and the rim round both
-  MINW: 36, // the narrowest plate
+  MINW: 24, // the narrowest plate: the hole's width and 2
   REACH: 24, // how far a front port on a terrace step or wall passes the host's south edge
 } as const;
 

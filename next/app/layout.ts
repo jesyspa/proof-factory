@@ -38,7 +38,7 @@ export const G = {
   PAD: 20, // a zone's inner margin
   GAPX: 36, // the vertical gutter between blocks in a row
   GAPY: 36, // the horizontal gutter between rows
-  DOCK: 18, // the gap under a docked block
+  DOCK: 26, // the gap under a docked block, from the output pipe's start
   STEP: 56, // the least height of a terrace step
   TAG: 132, // a port's type tag, left of its opening
   OPEN: 36, // a port's opening
@@ -256,8 +256,9 @@ function blockShape(ctx: Ctx, n: Node, box?: Box): Shape {
   if (box) {
     w = box.w; h = box.h;
     const step = (w - 2 * EDGE) / Math.max(k, 1), c = fitChars(step);
-    shown = types.map(() => sized(c)); outShown = sized(fitChars(w - 2 * EDGE));
-    for (let i = 0; i < k; i++) colX[i] = EDGE + i * step + (step - extent(shown[i])) / 2 + reachLeft(shown[i]);
+    // Pipes stand at the middle of equal slots; each plate is as wide as its own type, centred on its pipe.
+    shown = types.map((t) => sized(Math.min(c, charsOf(t)))); outShown = sized(Math.min(fitChars(w - 2 * EDGE), charsOf(outText)));
+    for (let i = 0; i < k; i++) colX[i] = EDGE + (i + 0.5) * step;
   } else for (let i = 0, x = EDGE + (w - 2 * EDGE - span) / 2; i < k; i++) { colX[i] = x + reachLeft(types[i]); x += extent(types[i]) + 2; }
   const rows = socks.map(({ socket, label }): Plug => {
     const ti = top.findIndex((t) => t.socket === socket);
@@ -267,8 +268,9 @@ function blockShape(ctx: Ctx, n: Node, box?: Box): Shape {
   });
   const blue = 'blueprint' in n && n.blueprint;
   const ox = w - EDGE - reachRight(outShown);
-  const tag = hasOut ? { port: labelled(frontPort(ox, h, outShown, SOUTH_FACE), outText) } : {};
-  const out = blue ? { at: { x: w, y: h / 2 }, exit: 'right' as Dir, ...tag } : { at: { x: ox, y: h }, exit: 'down' as Dir, ...tag };
+  // The output port stands past the south face; its pipe starts under it.
+  const tag = hasOut || !blue ? { port: labelled(frontPort(ox, h + SOUTH_FACE, outShown, SOUTH_FACE), outText) } : {};
+  const out = blue ? { at: { x: w, y: h / 2 }, exit: 'right' as Dir, ...(hasOut ? tag : {}) } : { at: { x: ox, y: h + SOUTH_FACE }, exit: 'down' as Dir, ...tag };
   return { w, h, rows, right: [], out, kids: [], terraces: [], min };
 }
 const SOUTH_FACE = 11;
@@ -295,14 +297,16 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
   if (box) {
     // New arms take free room inside; the Match grows once to hold them.
     placeNew(ctx, n.id, arms, band + G.GAPY / 2, true);
-    const { w, h } = box, c = 8, ext = extent(sized(c)) + 2;
+    // Pipes stand at the middle of equal slots against the right wall; a plate is as wide as its own type and never wider than its slot.
+    const { w, h } = box, one = extent(sized(1)) + 2;
+    const step = Math.min(extent(sized(MAX_CHARS)) + 2, (w - 2 * EDGE) / k), c = fitChars(step);
     const rows = socks.map(({ socket, label }, i): Plug => {
-      const x = w - EDGE - (k - i) * ext + reachLeft(sized(c));
-      return { key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down', geo: labelled(backPort(x, 0, sized(c)), types[i]) };
+      const x = w - EDGE - (k - i - 0.5) * step, shown = sized(Math.min(c, charsOf(types[i])));
+      return { key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down', geo: labelled(backPort(x, 0, shown), types[i]) };
     });
     return {
       w, h, rows, right: [], out: outletAt(n, w, h), kids: arms.map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y })),
-      interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [], min: { w: Math.max(G.W, k * ext + 2 * EDGE), h: band + G.GAPY + 40 + G.HH },
+      interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [], min: { w: Math.max(G.W, k * one + 2 * EDGE), h: band + G.GAPY + 40 + G.HH },
     };
   }
   let x: number = G.PAD, armH = 0;
@@ -916,7 +920,13 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
   const root = rootOf(machine);
   if (root) {
     // The first layout of a board freezes; from then on only the player moves things.
-    if (!known(ctx, root.id)) adopt(ctx, root.id, { x: 40, y: 40 });
+    if (!known(ctx, root.id)) {
+      adopt(ctx, root.id, { x: 40, y: 40 });
+      // Spare room to build in.
+      const r = presentation.boxes[root.id];
+      r.w += 128; r.h += 256;
+      forget(ctx, root.id);
+    }
     const b = presentation.boxes[root.id];
     position(ctx, root.id, b.x, b.y, 0);
   }

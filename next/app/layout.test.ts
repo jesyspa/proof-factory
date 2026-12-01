@@ -97,7 +97,8 @@ test('flow runs top to bottom: sockets on the top edge, outlets at the bottom, B
       if (v.kind === 'match') for (const r of v.rows) assert.ok(near(r.at.y, v.y), `${at} ${r.key} on the top edge`);
       if (v.out) {
         if (v.blueprint) assert.ok(near(v.out.at.x, v.x + v.w) && v.out.exit === 'right', `${at} blueprint outlet on the right`);
-        else assert.ok(near(v.out.at.y, v.y + v.h) && v.out.exit === 'down', `${at} outlet at the bottom`);
+        else if (v.isZone || v.kind === 'match') assert.ok(near(v.out.at.y, v.y + v.h) && v.out.exit === 'down', `${at} outlet at the bottom`);
+        else assert.ok(v.out.at.y > v.y + v.h && v.out.at.y <= v.y + v.h + 24 && v.out.exit === 'down', `${at} outlet past the south face`);
       }
       if (v.isZone && v.kind !== 'match') {
         const result = v.right.find((r) => r.key === 'result')!;
@@ -182,7 +183,8 @@ test('Fit shows every starting and reference hall closed, without overlaps or wi
   for (const { s, label } of every([false, true])) {
     // The e2e browser is 1900 × 1600. Subtract the toolbar and sidebars,
     // and include the same outer padding as the whole-floor Fit control.
-    const camera = fit(s.w + 40, s.h + 40, 1370, 1558);
+    // The root's spare room (+128 × +256, added at the first freeze) is not part of the fitted hall.
+    const camera = fit(s.w + 40 - 128, s.h + 40 - 256, 1370, 1558);
     assert.equal(tierOf(camera.scale), 'closed', `${label}: ${s.w} × ${s.h}`);
     const up = (v: NodeView) => { const out = new Set<string>(); for (let n = v.node; n.kind !== 'machine'; ) { const z = n.kind === 'arm' ? n.match : n.zone; out.add(z); n = s.byId.get(z)!.node; } return out; };
     const clear = (r: { x: number; y: number; w: number; h: number }, v: NodeView) => r.x + r.w <= v.x + 0.5 || v.x + v.w <= r.x + 0.5 || r.y + r.h <= v.y + 0.5 || v.y + v.h <= r.y + 0.5;

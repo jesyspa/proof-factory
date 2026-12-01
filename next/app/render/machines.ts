@@ -89,7 +89,7 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
 }
 const esc = (s: string) => s.replace(/[<&"]/g, '');
 
-function blockOutput(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring, F: number): string {
+function blockOutput(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string {
   const { P } = o;
   if (!v.out) return '';
   const { at } = v.out;
@@ -102,8 +102,7 @@ function blockOutput(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring, F: numbe
     out += fade(o.inside, tag(v.out.type ?? '…', box, P, o.scale, { inside: o.inside }));
   }
   if (v.out.exit === 'right') return out + hit(at.x, at.y, attr(v.id, 'out', 'outlet'), sideMouth(at.x + ENCLOSURE, at.y, P, P.blue) + (active ? ring(at.x, at.y, P) : ''));
-  if (v.kind === 'build') out += outletCut(at.x, at.y, carry, P, F);
-  else out += frontPortSvg(frontPort(at.x, at.y, v.out.type ?? '…', F), at.y, P, { host: F > SOUTH_FACE ? { ...hostOf(P.mach), top: P.roof[0], hi: P.roof[1] } : hostOf(P.mach), slot: 'fixed', carry, scale: o.scale, plate: tier === 'far' ? 0 : o.signature });
+  out += frontPortSvg(v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '…', SOUTH_FACE), at.y, P, { host: hostOf(P.mach), slot: 'fixed', carry, scale: o.scale, plate: tier === 'far' ? 0 : o.signature });
   return out + hit(at.x, at.y, attr(v.id, 'out', 'outlet'), active ? ring(at.x, at.y, P) : '');
 }
 const SOUTH_FACE = 11;
@@ -156,7 +155,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
     out += housing(b, P, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) });
     const name = v.title;
     const topMargin = 8;
-    const outTop = v.out && v.out.exit === 'down' ? v.y + v.h - F - PORT.PLATE : undefined;
+    const outTop = v.out && v.out.exit === 'down' ? v.y + v.h - PORT.PLATE : undefined;
     const y0 = v.y + 8 + (topMargin - 8) * o.signature + (top.some(forced) ? (G.RH - 6) * o.automation : 0);
     const bottom = v.y + v.h - F - 6;
     const y1 = bottom + ((outTop ?? bottom + 4) - 4 - bottom) * o.signature;
@@ -170,7 +169,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
   if (v.error) out += `<title>${esc(v.error)}</title>`;
   out += '</g>';
   for (const r of v.rows) out += blockInput(v, r, o, tier, W, tall && r.deck > v.deck);
-  out += blockOutput(v, o, tier, W, v.kind === 'build' ? 4 : F);
+  out += blockOutput(v, o, tier, W);
   return shade + (state === 'ghost' ? `<g opacity="${GHOST}">${out}</g>` : out);
 }
 
