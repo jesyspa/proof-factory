@@ -2,6 +2,7 @@
 // type, puts every value on a level by what depends on it, and attributes type
 // errors to the wire or socket at fault. Nothing here draws.
 import { declareTypes } from '../campaign/elaborate.mjs';
+import { resultGraph } from '../campaign/result-graph.mjs';
 import { printTacticDefinition, printTacticDraft } from '../core/lean-tactics.mjs';
 import { implicitInfo, printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
 import { arrow, atom, call, inferBinder, logicNotation, numeral } from '../core/notation.mjs';
@@ -1267,6 +1268,23 @@ export function wirePreview(workspace, index) {
   };
 }
 
+function analyzeForWorkspace(core, floor, resultOnly) {
+  const analyze = (graph) => {
+    try { return analyzeFloor(core, graph); }
+    catch (error) { return { ...emptyResult(graph.name), errors: [error.message] }; }
+  };
+  const graph = resultOnly ? resultGraph(floor, rootOf(floor)) : floor;
+  const display = analyze(floor);
+  if (graph === floor) return display;
+  const checked = analyze(graph);
+  // Keep the full board's layout, advice and draft while the result is
+  // unfinished. Only the isolated check can supply a complete definition.
+  const diagnostics = checked.definition || display.definition ? checked : display;
+  const { errors, missing, nodeErrors, nodeAdvice, wireErrors, scrutineeErrorWires, draft } = diagnostics;
+  const { definition, candidate } = checked;
+  return { ...display, errors, missing, nodeErrors, nodeAdvice, wireErrors, scrutineeErrorWires, definition, draft, candidate };
+}
+
 export function analyzeWorkspace(workspace) {
   const core = leanCore();
   declareTypes(core, workspace.types);
@@ -1285,13 +1303,8 @@ export function analyzeWorkspace(workspace) {
   const exported = new Set();
   const tacticExports = [];
   let candidate;
-  for (const floor of workspace.floors) {
-    let a;
-    try {
-      a = analyzeFloor(core, floor);
-    } catch (error) {
-      a = { ...emptyResult(floor.name), errors: [error.message] };
-    }
+  for (const [i, floor] of workspace.floors.entries()) {
+    const a = analyzeForWorkspace(core, floor, workspace.resultOnly === true && i === workspace.floors.length - 1);
     const { draft } = a;
     candidate = a.candidate ?? a.definition;
     delete a.draft;

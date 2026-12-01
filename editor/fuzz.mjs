@@ -224,6 +224,7 @@ export function fuzz({ runs = 200, steps = 30, seed = 1, keep = 0.9, lean = true
         report(`drawing threw: ${error.stack}`);
       }
       const loaded = model.upgrade(JSON.parse(JSON.stringify(workspace)));
+      if (start.chapter) loaded.resultOnly = true;
       if (summary(analyzeWorkspace(loaded)) !== summary(a)) report('a save and load round trip analyses differently');
       if (start.chapter && start.chapter.solved(start.level, a) && f.status !== 'complete') report('solved without a complete floor');
       if (a.lean && !leanSamples.has(a.lean)) {

@@ -32,6 +32,8 @@ export const SIZES = {
 export const emptyWorkspace = () => ({ version: VERSION, floors: [] });
 
 export function upgrade(workspace) {
+  // A workspace opened in the sandbox keeps whole-graph diagnostics.
+  delete workspace.resultOnly;
   const version = workspace.version ?? 1;
   if (version < 2) upgradeBlueprints(workspace);
   // Version 3 takes a Match's family from its scrutinee's type.

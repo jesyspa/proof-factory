@@ -131,11 +131,13 @@ export class Shift {
     return { ...(this.chapter.types ? { types: this.chapter.types } : {}), machines: [...earlier, own] };
   }
 
-  check(i: number, own: Machine): WorkspaceResult { return elaborateWorkspace(this.workspace(i, own)); }
+  check(i: number, own: Machine): WorkspaceResult {
+    return elaborateWorkspace(this.workspace(i, own), { resultOnly: true });
+  }
 
   private reference(i: number): Definition | null {
     if (!this.references.has(i)) {
-      const r = elaborateWorkspace(this.workspace(i, this.machine(i, { solution: true }))).machines.at(-1)!;
+      const r = this.check(i, this.machine(i, { solution: true })).machines.at(-1)!;
       this.references.set(i, r.elaboration.definition && !r.elaboration.errors.length ? r.elaboration.definition : null);
     }
     return this.references.get(i)!;
