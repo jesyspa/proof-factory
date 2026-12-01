@@ -189,7 +189,7 @@ export function floorOf(statement, solution) {
 // no such constant exists; `self` is the level's own name and dock count.
 // `zones` lists the enabled implementations and their container/callback order.
 export function requirements(body, docks, { arity, self, zones = {} }) {
-  const needs = { constants: new Set(), match: false, self: false, blueprint: false, build: false, lambda: false, numerals: false, map: false, bind: false };
+  const needs = { constants: new Set(), match: false, self: false, blueprint: false, build: false, lambda: false, pi: false, numerals: false, map: false, bind: false };
   const errors = [];
   const walk = (term, scope) => {
     switch (term.tag) {
@@ -229,6 +229,15 @@ export function requirements(body, docks, { arity, self, zones = {} }) {
         needs.blueprint = true;
         if (!machineBlueprint(term, scope)) needs.lambda = true;
         return walk(term.body, new Set([...scope, ...term.binders]));
+      case 'forall': {
+        needs.pi = true;
+        const inner = new Set(scope);
+        for (const { name, type } of term.binders) {
+          if (type) walk(type, inner);
+          inner.add(name);
+        }
+        return walk(term.body, inner);
+      }
       case 'match':
         needs.match = true;
         walk(term.scrutinee, scope);

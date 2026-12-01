@@ -599,7 +599,7 @@ function renderSelectionActions() {
   const node = nodeById(selection?.node);
   const nodeSelected = node && !selection.dock && !selection.socket && !selection.outlet;
   $('build').hidden = !canApplyFunction();
-  $('add-dock').hidden = !(nodeSelected && model.canAddDock(node) && (!level || allows().lambda));
+  $('add-dock').hidden = !(nodeSelected && model.canAddDock(node) && (!level || allows()[node.kind]));
   $('blueprint').hidden = !(nodeSelected && !node.locked && model.canBlueprint(node) && (!level || allows().blueprint));
   $('delete').hidden = !canDeleteSelection();
   $('blueprint').setAttribute('aria-pressed', String(!!node?.blueprint));
@@ -645,7 +645,7 @@ function renderPalette() {
     ...[...groups].filter(([name]) => name).map(([name, names]) =>
       `<details open><summary>${esc(name)}</summary>${constants(names).map((item) => button(item, true)).join('')}</details>`),
     section('Structure', [allows().match && ['match', 'Match'], allows().self && ['self', 'Self']].filter(Boolean)),
-    section('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone'],
+    section('Functions', [allows().build && ['built', 'Build'], allows().lambda && ['lambda', 'λ zone'], allows().pi && ['pi', 'Π zone'],
       ...Object.entries(CONTAINER_ZONES).filter(([kind]) => floor().zones?.[kind])].filter(Boolean)),
   ].join('') : [
     section('Sorts', [['sort:0', 'Prop'], ['sort:1', 'Type']]),
@@ -687,7 +687,7 @@ function renderChrome() {
   $('redo').disabled = !future.length;
   $('level-title').hidden = !level;
   $('level-info').hidden = !level;
-  $('fit-zone').hidden = !!level && !allows().lambda && !allows().match && !allows().map && !allows().bind;
+  $('fit-zone').hidden = !!level && !allows().lambda && !allows().pi && !allows().match && !allows().map && !allows().bind;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
     $('level-title').textContent = `${chapter.title} · ${jobLabel()}${level.solved ? ' ✓' : ''}`;

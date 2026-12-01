@@ -33,6 +33,7 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `self`: Self, the recursive call.
 - `build`: Build, which applies a function-valued wire.
 - `lambda`: the λ zone.
+- `pi` (optional, default false): the Π zone for building a dependent function type or universal proposition. In a reference solution, write it as `∀ (x : A), B x`.
 - `map`, `bind` (optional, default false): Map and Bind zones, configured by the shift's `zones`.
 - `blueprint`: the Blueprint button.
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.

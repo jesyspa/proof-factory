@@ -278,11 +278,11 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
   } else if (v.out) {
     out += blockOutput({ ...v, kind: 'build' }, o, tier, W, 4);
   }
-  if (v.kind === 'lambda' && !v.locked && o.interactive && tier !== 'far') out += fade(o.signature, addInput(v, o));
+  if ((v.kind === 'lambda' || v.kind === 'pi') && !v.locked && o.interactive && tier !== 'far') out += fade(o.signature, addInput(v, o));
   return out;
 }
 
-// A λ zone's button for another input, at the end of its top wall.
+// A binder zone's button for another input, at the end of its top wall.
 function addInput(v: NodeView, o: RenderOpts): string {
   const x = v.x + v.w - 28, y = v.y + G.HH / 2;
   return `<g data-addport="${v.id}" class="add-input"><title>Add an input</title>${rect(x - 14, y - 14, 28, 28, o.P.mach[0], ` stroke="${o.P.out}" stroke-width="2"`)}`
