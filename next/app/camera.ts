@@ -44,9 +44,11 @@ export function tierOf(scale: number): Tier {
   return w.far >= w.closed && w.far >= w.open ? 'far' : w.open > w.closed ? 'open' : 'closed';
 }
 
-// A camera showing a w x h scene in a vw x vh viewport, centred.
+// A camera showing a w x h scene in a vw x vh viewport, centred. It stops
+// short of a cross-fade, where two tiers' labels would show over each other.
 export function fit(w: number, h: number, vw: number, vh: number): Camera {
-  const scale = clamp(Math.min(vw / w, vh / h), MIN_SCALE, 1);
+  let scale = clamp(Math.min(vw / w, vh / h), MIN_SCALE, 1);
+  if (scale > FAR_END && scale < CLOSED_START) scale = FAR_END;
   return { scale, x: -(vw / scale - w) / 2, y: -(vh / scale - h) / 2 };
 }
 
