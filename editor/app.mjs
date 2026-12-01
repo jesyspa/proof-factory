@@ -48,6 +48,7 @@ const NUMBER = ['const:0', 'Number'];
 
 const $ = (id) => document.getElementById(id);
 const svg = $('canvas');
+const selectionActions = $('selection-actions');
 const palette = $('palette');
 const rename = $('rename');
 const renameName = $('rename-name');
@@ -153,15 +154,9 @@ function changed({ fitWidth = false, placed, resetHistory = false } = {}) {
   for (const id of view.reserved.keys()) {
     if (!nodeById(id)) view.reserved.delete(id);
   }
-  // In a campaign λ zone, the compact sockets leave room for several
-  // machines without hiding any input that still needs a wire.
-  const compactMachine = level && placed?.kind === 'const' && hasValueGaps(nodeById(placed.zone) ?? {});
-  // A placed block opens to show its sockets and stays open until the player
-  // closes it, so wiring it never changes its size.
-  if (placed && !model.isZone(placed) && !compactMachine) {
-    view.open.add(placed.id);
-    view.reserved.set(placed.id, null);
-  }
+  // Reserve the placed block's socket widths before inference can lengthen labels.
+  const compact = level && placed?.kind === 'const' && hasValueGaps(nodeById(placed.zone) ?? {});
+  if (placed && !model.isZone(placed) && !compact) view.reserved.set(placed.id, null);
   commitWorkspace(resetHistory);
   if (level) level.solved = chapterOf(level.c).solved(level.i, analysis);
   else localStorage.setItem(WORKSPACE_KEY, committed.json);
@@ -366,8 +361,8 @@ function hint(text) {
 
 function deleteSelection() {
   const f = floor();
-  // A socket marked from Problems is not a block selection.
-  if (!f || !selection || selection.socket || selection.outlet) return;
+  if (!f || !canDeleteSelection()) return;
+  const restoreFocus = document.activeElement === $('delete');
   let refused;
   if (selection.wire) refused = model.deleteWire(f, selection.wire);
   else if (selection.dock) refused = model.deleteDock(f, selection.node, selection.dock);
@@ -377,6 +372,15 @@ function deleteSelection() {
   pendingWire = null;
   selection = null;
   changed();
+  if (restoreFocus) svg.focus({ preventScroll: true });
+}
+
+function canDeleteSelection() {
+  if (!selection || !floor()) return false;
+  if (selection.wire) return !model.wireDeleteRefusal(floor().wires.find((w) => w.id === selection.wire));
+  if (selection.socket || selection.outlet) return false;
+  const node = nodeById(selection.node);
+  return !(selection.dock ? model.dockDeleteRefusal(node, selection.dock) : model.nodeDeleteRefusal(node, floorAnalysis().matches));
 }
 
 const selectedFitSize = () => !selection?.socket && scene?.fitSizes.get(selection?.node);
@@ -389,11 +393,9 @@ function fitZone() {
   changed();
 }
 
-const lambdaControls = () => ({ input: !level || allows().lambda, blueprint: !level || allows().blueprint });
-
 function tidyFloor() {
   if (drag || !floor()) return;
-  const layout = tidyLayout(floor(), floorAnalysis(), view, theme.metrics, { lambdaControls: lambdaControls() });
+  const layout = tidyLayout(floor(), floorAnalysis(), view, theme.metrics);
   if (!layout) return hint('No tidy layout fits without overlaps or lost wire routes');
   hint('');
   if (model.applyLayout(floor(), layout)) changed();
@@ -450,16 +452,19 @@ function blueprint(id = selection?.node) {
   changed();
 }
 
+function canApplyFunction() {
+  return !!selection?.outlet && (!level || allows().build) &&
+    floorAnalysis()?.outlets[selection.node]?.[selection.outlet]?.callable;
+}
+
 function build() {
-  const node = selection && nodeById(selection.node);
-  if (!node || node.kind === 'arm' || (node.kind === 'floor' && !selection.dock)) return hint('Select a function-valued block, zone or input');
-  // The Build goes where the player clicks next, as a palette block does,
-  // so it can land inside the Match arm or zone that needs it.
-  const port = selection.dock ? `dock:${selection.dock}` : 'out';
+  if (!canApplyFunction()) return;
+  const { node, outlet: port } = selection;
   pendingWire = null;
-  placing = { kind: 'build-from', node: node.id, port, key: null };
+  placing = { kind: 'build-from', node, port, key: null };
   hint('Click where the Build goes');
   render();
+  svg.focus({ preventScroll: true });
 }
 
 // Hit-test displayed frames, not saved coordinates. Prefer the topmost
@@ -481,14 +486,6 @@ function moveLanding(d) {
   if (!box || node.locked || node.kind === 'arm' || node.kind === 'floor') return;
   const o = scene.offset(floorAnalysis().levels[d.id] ?? node.level ?? 0);
   return landingZone({ x: o.x + box.x + box.w / 2, y: o.y + box.y + Math.min(box.h / 2, 20) }, d.excluded);
-}
-
-// Opening a block shows how it works.
-function toggleOpen(id) {
-  playtest?.count('openBlockToggles');
-  if (view.open.has(id)) view.open.delete(id);
-  else view.open.add(id);
-  render();
 }
 
 // ---------- rendering ----------
@@ -520,6 +517,12 @@ function setFloorFocus(focus) {
 
 function render({ fitWidth = false, fitFloor = false } = {}) {
   setFloorFocus(view.focus);
+  // While moving a block its drawn footprint must stay under the pointer.
+  if (drag?.type !== 'move') {
+    view.open.clear();
+    if (selection?.node) view.open.add(selection.node);
+  }
+  const focused = document.activeElement?.dataset?.boardSelect;
   renderChrome();
   $('fit-floor').disabled = !floor();
   $('fit-zone').disabled = true;
@@ -531,6 +534,7 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     svg.setAttribute('height', 400);
     svg.innerHTML = (theme.emptyMessage ?? svgKit.emptyMessage)();
     scene = null;
+    selectionActions.hidden = true;
     return;
   }
   // While something is dragged, only the wires whose ends moved are routed again.
@@ -538,7 +542,7 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     moving: drag.heldSizes && drag.id, heldSizes: drag.heldSizes } : {};
   const board = $('board');
   // The floor fills the board, so it is laid out for the board's size.
-  const options = { ...dragging, lambdaControls: lambdaControls() };
+  const options = dragging;
   const build = () => buildScene(f, floorAnalysis(),
     { ...view, board: { w: board.clientWidth / view.scale, h: board.clientHeight / view.scale } }, selection, theme.metrics, options);
   if (fitWidth || fitFloor) {
@@ -555,17 +559,73 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     const { x, y, w, h } = scene.frame;
     svg.setAttribute('width', Math.floor(w * view.scale));
     svg.setAttribute('height', Math.floor(h * view.scale));
-    const drawing = svgKit.drawScene(scene, theme, { stageLinks: hasFloorControls() });
+    const drawing = svgKit.drawScene(scene, theme, { stageLinks: hasFloorControls(), selectable: true });
     svg.innerHTML = `<g id="root" transform="scale(${view.scale}) translate(${-x} ${-y})">${drawing}<g id="overlay"></g></g>`;
   }
+  if (focused) (boardTarget(focused) ?? svg).focus({ preventScroll: true });
   if (drag?.type === 'wire' && drag.moved) showWireTargets(drag.port);
   const hintAt = jobHint && drawJobHint();
   $('fit-zone').disabled = !selectedFitSize();
   if (fitFloor) board.scrollTo(0, 0);
+  renderSelectionActions();
   playtest?.viewChanged();
   return hintAt;
 }
 addEventListener('resize', () => { if (!drag) render(); });
+
+const boardTarget = (key) => svg.querySelector(`[data-board-select="${CSS.escape(key)}"]`);
+
+function selectionAnchor() {
+  if (!selection || !scene) return;
+  const { node, wire, dock, outlet } = selection;
+  const matches = (it) => wire ? it.type === 'wire' && it.id === wire
+    : dock ? it.type === 'dock' && it.key === `${node}|${dock}`
+    : outlet ? it.type === 'outlet' && it.key === `${node}|${outlet}`
+    : it.id === node && ['block', 'blockEcho', 'zone'].includes(it.type);
+  const it = scene.items.find((it) => it.vis === 'vivid' && matches(it)) ??
+    scene.items.find((it) => it.reach && matches(it));
+  if (!it) return;
+  if (it.type === 'wire') {
+    const i = Math.floor((it.points.length - 1) / 2);
+    const a = it.points[i], b = it.points[i + 1] ?? a;
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: 0, h: 0 };
+  }
+  if (it.type === 'outlet') return { x: it.x - it.w / 2, y: it.y - 8, w: it.w, h: 16 };
+  const r = it.bp?.box ?? it.rect;
+  return it.type === 'zone' ? { ...r, w: Math.min(r.w, 76), h: it.header, above: true } : r;
+}
+
+function renderSelectionActions() {
+  const node = nodeById(selection?.node);
+  const nodeSelected = node && !selection.dock && !selection.socket && !selection.outlet;
+  $('build').hidden = !canApplyFunction();
+  $('add-dock').hidden = !(nodeSelected && model.canAddDock(node) && (!level || allows().lambda));
+  $('blueprint').hidden = !(nodeSelected && !node.locked && model.canBlueprint(node) && (!level || allows().blueprint));
+  $('delete').hidden = !canDeleteSelection();
+  $('blueprint').setAttribute('aria-pressed', String(!!node?.blueprint));
+  $('blueprint').classList.toggle('hint-focus', jobHint?.step.kind === 'blueprint');
+  $('add-dock').classList.toggle('hint-focus', jobHint?.step.kind === 'dock');
+  const anchor = !placing && !drag && selectionAnchor();
+  if (!anchor || [...selectionActions.children].every((b) => b.hidden)) { selectionActions.hidden = true; return; }
+  const board = $('board');
+  const { clientWidth: width, clientHeight: height } = board;
+  const { x, y } = scene.frame;
+  const { scale } = view;
+  const left = (anchor.x - x) * scale - board.scrollLeft;
+  const top = (anchor.y - y) * scale - board.scrollTop;
+  const right = left + anchor.w * scale, bottom = top + anchor.h * scale;
+  selectionActions.hidden = right < 0 || left > width || bottom < 0 || top > height;
+  if (selectionActions.hidden) return;
+  selectionActions.style.maxWidth = `${Math.max(0, width - 8)}px`;
+  const { offsetWidth: w, offsetHeight: h } = selectionActions;
+  const beside = right + 8 + w <= width ? right + 8 : left - 8 - w;
+  const side = !anchor.above && beside >= 4;
+  const px = side ? beside : left;
+  const py = side ? (top + bottom - h) / 2 : top - h - 8 >= 4 ? top - h - 8 : bottom + 8;
+  selectionActions.style.left = `${Math.max(4, Math.min(px, width - w - 4))}px`;
+  selectionActions.style.top = `${Math.max(4, Math.min(py, height - h - 4))}px`;
+}
+$('board').addEventListener('scroll', renderSelectionActions);
 
 function renderPalette() {
   paletteKeys = [];
@@ -623,15 +683,10 @@ function renderChrome() {
   // A level offers only the features it allows.
   $('job-hint').hidden = !level || !campaign.hint;
   $('job-hint').disabled = !!level?.solved;
-  $('blueprint').classList.toggle('hint-focus', jobHint?.step.kind === 'blueprint');
-  $('add-dock').classList.toggle('hint-focus', jobHint?.step.kind === 'dock');
   $('undo').disabled = !past.length;
   $('redo').disabled = !future.length;
   $('level-title').hidden = !level;
   $('level-info').hidden = !level;
-  $('blueprint').hidden = !!level && !allows().blueprint;
-  $('build').hidden = !!level && !allows().build;
-  $('add-dock').hidden = !!level && !allows().lambda;
   $('fit-zone').hidden = !!level && !allows().lambda && !allows().match && !allows().map && !allows().bind;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
@@ -646,7 +701,6 @@ function renderChrome() {
   $('level-down').disabled = view.focus === 0;
   $('level-up').disabled = view.focus >= topFloor();
   $('expand').setAttribute('aria-pressed', String(view.expanded));
-  $('blueprint').setAttribute('aria-pressed', String(!!nodeById(selection?.node)?.blueprint));
   $('expand').textContent = view.expanded ? `One ${canvasLevel}` : `All ${canvasLevels}`;
   $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
   renderPalette();
@@ -666,7 +720,7 @@ function renderChrome() {
     // checker's errors below it, which then clear once it is wired.
     for (const m of f.missing.slice(0, MISSING_SHOWN)) {
       const canAbstract = m.port.startsWith('gap:') && nodeById(m.node)?.kind === 'lambda' && !nodeById(m.node)?.blueprint && (!level || allows().blueprint);
-      const alternative = canAbstract ? ' or use Blueprint' : '';
+      const alternative = canAbstract ? ' or use To blueprint' : '';
       const host = hostLevel(f, m);
       const sources = inputSources(f, m);
       const links = sources.map(({ id, name, level: sourceLevel }) => {
@@ -837,7 +891,7 @@ function drawJobHint() {
   if (step.kind === 'blueprint' || step.kind === 'dock') {
     const box = hintBox(step.node);
     overlay.innerHTML = ring(box);
-    const action = step.kind === 'blueprint' ? 'Blueprint' : 'Add input';
+    const action = step.kind === 'blueprint' ? 'To blueprint' : 'Add input';
     if (phase === 2 && box) overlay.innerHTML += svgKit.text(box.x + 10, box.y + box.h - 10, action, { class: 'job-hint-label' });
     return box;
   }
@@ -897,7 +951,7 @@ $('job-hint').onclick = () => {
     playtest?.hintPressed('apply');
     const placed = applyJobHint(floor(), step, slot && { x: slot.x, y: slot.y });
     if (placed) selection = { node: placed.id };
-    changed({ placed });
+    changed();
     return;
   }
   const { step, phase } = jobHint;
@@ -905,11 +959,12 @@ $('job-hint').onclick = () => {
   const a = floorAnalysis();
   setFloorFocus(step.to ? (a.sockets[step.to.node]?.[step.to.port]?.level ?? a.levels[step.to.node] ?? 0)
     : step.kind === 'block' ? step.ref.level : a.levels[step.node] ?? 0);
+  if (step.kind === 'dock' || step.kind === 'blueprint') selection = { node: step.node };
   let at = render();
   const revealSocket = step.to && (step.kind === 'socket' || (step.kind === 'wire' && phase === 2)) && !hintPort(step.to);
   if (revealSocket || (step.kind === 'wire' && !hintPort(step.from))) {
     view.expanded = hasFloorControls();
-    if (revealSocket || (step.kind === 'wire' && phase === 2)) view.open.add(step.to.node);
+    if (step.to && (revealSocket || (step.kind === 'wire' && phase === 2))) selection = { node: step.to.node, socket: step.to.port };
     at = render();
   }
   if (step.kind === 'block' && phase === 2) {
@@ -930,6 +985,28 @@ function finishWire(a, b) {
     changed();
   }
   return true;
+}
+
+function choosePort(port, p) {
+  const pending = pendingWire;
+  pendingWire = null;
+  if (finishWire(pending, port)) return;
+  if (pending && (pending.out ?? pending.into) === (port.out ?? port.into)) { render(); return; }
+  if (port.into) {
+    const [node, socket] = port.into.split('|');
+    // Without a pending outlet, clicking a blueprint socket toggles its cap.
+    if (model.toggleAbstract(floor(), node, socket)) {
+      selection = { node };
+      changed();
+      return;
+    }
+  } else {
+    const [node, outlet] = port.out.split('|');
+    selection = { node, outlet };
+  }
+  pendingWire = port;
+  render();
+  if (p) showWire(port, p);
 }
 
 const movedWire = (d, e) => Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4;
@@ -1021,12 +1098,7 @@ svg.addEventListener('mousedown', (e) => {
     return;
   }
   const sel = t.dataset.select ?? move;
-  // A double-click toggles the block's detail (the board re-renders between clicks).
   const block = sel && nodeById(sel);
-  if (e.detail === 2 && block && !model.isZone(block)) {
-    toggleOpen(sel);
-    return;
-  }
   if (sel) {
     selection = { node: sel };
     if (move && !block.locked) {
@@ -1084,28 +1156,10 @@ window.addEventListener('mouseup', (e) => {
   const d = drag;
   drag = null;
   if (d.type === 'wire') {
-    const pending = pendingWire;
-    pendingWire = null;
     if (d.moved || movedWire(d, e)) {
+      pendingWire = null;
       if (!finishWire(d.port, portNear(e, d.port.out ? 'in' : 'out'))) render();
-      return;
-    }
-    if (finishWire(pending, d.port)) return;
-    if (pending && (pending.out ?? pending.into) === (d.port.out ?? d.port.into)) {
-      render();
-      return;
-    }
-    // Without a pending outlet, clicking a blueprint socket toggles its cap.
-    if (d.port.into) {
-      const [node, port] = d.port.into.split('|');
-      if (model.toggleAbstract(floor(), node, port)) {
-        selection = { node };
-        changed();
-        return;
-      }
-    }
-    pendingWire = d.port;
-    showWire(pendingWire, point(e));
+    } else choosePort(d.port, point(e));
     return;
   }
   if (d.type === 'resize') {
@@ -1191,9 +1245,7 @@ svg.addEventListener('click', (e) => {
   if (!node) return;
   hint('');
   pendingWire = placing = null;
-  if (action === 'add-input') addDock(machine);
-  else if (action === 'blueprint') blueprint(machine);
-  else if (action === 'number-less' || action === 'number-more') {
+  if (action === 'number-less' || action === 'number-more') {
     if (!model.stepNumber(node, action === 'number-more' ? 1 : -1)) return;
     selection = { node: machine };
     changed();
@@ -1207,7 +1259,20 @@ svg.addEventListener('click', (e) => {
 });
 svg.addEventListener('keydown', (e) => {
   const el = e.target.closest?.('.stagelink');
-  if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); focusStage(el); }
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const target = e.target.dataset?.boardSelect;
+  if (!el && (!target || placing || drag)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat) return;
+  if (el) return focusStage(el);
+  const colon = target.indexOf(':');
+  const kind = target.slice(0, colon), key = target.slice(colon + 1);
+  if (kind === 'outlet' || kind === 'socket') return choosePort(kind === 'outlet' ? { out: key } : { into: key });
+  const [node, dock] = key.split('|');
+  pendingWire = null;
+  selection = kind === 'wire' ? { wire: key } : kind === 'dock' ? { node, dock } : { node };
+  render();
 });
 
 // Statement inputs that can feed a missing socket from a raised stage, or
@@ -1350,15 +1415,14 @@ $('fit-floor').onclick = () => {
   playtest?.count('fitFloorPresses');
   render({ fitFloor: true });
 };
-$('open').onclick = () => {
-  const node = selection?.node && nodeById(selection.node);
-  if (!node || model.isZone(node)) return hint('Select a block or Match to open');
-  toggleOpen(node.id);
+$('add-dock').onclick = () => {
+  pendingWire = null;
+  addDock();
+  if (selection?.dock) (boardTarget(`dock:${selection.node}|${selection.dock}`) ?? svg).focus({ preventScroll: true });
 };
-$('add-dock').onclick = () => addDock();
 $('fit-zone').onclick = fitZone;
 $('tidy').onclick = tidyFloor;
-$('blueprint').onclick = () => blueprint();
+$('blueprint').onclick = () => { pendingWire = null; blueprint(); };
 $('build').onclick = build;
 $('delete').onclick = deleteSelection;
 $('undo').onclick = () => restoreWorkspace(past, future);

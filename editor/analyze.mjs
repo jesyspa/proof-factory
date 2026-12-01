@@ -938,6 +938,7 @@ function analyzeFloor(core, floor) {
       label: hasHole(value.type) && zonk(value.type).tag === 'var' ? '' : showFormula(value.type),
       ...(port.startsWith('dock:') && { typeKey: show(value.type, true) }),
       kind: wireKind(value.type),
+      callable: whnf(zonk(value.type)).tag === 'pi',
     };
   }
   for (const { id, port, value } of outlets) {

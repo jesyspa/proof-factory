@@ -305,19 +305,26 @@ export function addWire(floor, from, to) {
   return wire;
 }
 
+export const wireDeleteRefusal = (wire) => !wire ? 'No such wire' : wire.locked ? 'This wire is part of the statement' : undefined;
+
 export function deleteWire(floor, id) {
-  if (floor.wires.some((w) => w.id === id && w.locked)) return 'This wire is part of the statement';
+  const refused = wireDeleteRefusal(floor.wires.find((w) => w.id === id));
+  if (refused) return refused;
   floor.wires = floor.wires.filter((w) => w.id !== id);
   return undefined;
 }
 
-// Returns a reason when the edit is refused.
-export function deleteDock(floor, zoneId, dockId) {
-  const zone = floor.nodes.find((n) => n.id === zoneId);
-  if (!zone) return 'No such zone';
+export function dockDeleteRefusal(zone, dockId) {
+  if (!zone?.docks?.some((d) => d.id === dockId)) return 'No such input';
   if (zone.locked) return 'The statement is fixed';
   if (zone.kind === 'arm') return 'Arm inputs are the constructor fields and cannot be removed';
   if (isContainerZone(zone)) return 'The item input cannot be removed';
+}
+
+export function deleteDock(floor, zoneId, dockId) {
+  const zone = floor.nodes.find((n) => n.id === zoneId);
+  const refused = dockDeleteRefusal(zone, dockId);
+  if (refused) return refused;
   zone.docks = zone.docks.filter((x) => x.id !== dockId);
   if (zone.blueprint) delete zone.blueprint.abstract[`gap:${dockId}`];
   const ports = new Set([`dock:${dockId}`, `type:${dockId}`, `gap:${dockId}`]);
@@ -327,21 +334,27 @@ export function deleteDock(floor, zoneId, dockId) {
 
 // matches is the analysis' view of each Match's family; an arm can only be
 // deleted once its constructor no longer belongs to it.
-export function deleteNode(floor, id, matches = {}) {
-  const node = floor.nodes.find((n) => n.id === id);
+export function nodeDeleteRefusal(node, matches = {}) {
   if (!node) return 'No such block';
   if (node.locked) return 'The statement is fixed';
   if (node.kind === 'floor') return 'Use “Delete machine” to remove the whole machine';
   if (node.kind === 'arm' && matches[node.match]?.ctors.some((c) => c.name === node.ctor)) return 'Delete the Match to remove its arms';
+}
+
+export function deleteNode(floor, id, matches = {}) {
+  const refused = nodeDeleteRefusal(floor.nodes.find((n) => n.id === id), matches);
+  if (refused) return refused;
   const ids = subtree(floor, id);
   floor.nodes = floor.nodes.filter((n) => !ids.has(n.id));
   floor.wires = floor.wires.filter((w) => !ids.has(w.from.node) && !ids.has(w.to.node));
   return undefined;
 }
 
+export const canAddDock = (zone) => !!zone && !zone.locked && ['floor', 'lambda', 'pi'].includes(zone.kind);
+
 export function addDock(floor, zoneId, name, x) {
   const zone = floor.nodes.find((n) => n.id === zoneId);
-  if (!zone || zone.locked || !['floor', 'lambda', 'pi'].includes(zone.kind)) return undefined;
+  if (!canAddDock(zone)) return undefined;
   const d = { id: fresh(floor, 'd'), name: name || letters(new Set(zone.docks.map((q) => q.name))), x: Math.round(x) };
   // The zone widens for a dock past its right edge rather than stack it on the last one.
   zone.w = Math.max(zone.w, d.x + 70);

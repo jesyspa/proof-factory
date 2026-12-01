@@ -427,8 +427,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   const fitted = new Map();
   const fitSizes = new Map();
   const armTitleH = (n) => n.kind === 'arm' && n.docks.length ? 20 : 0;
-  const controlsOn = (n) => n.kind === 'lambda' && !n.locked && (options.lambdaControls?.input || options.lambdaControls?.blueprint);
-  const dockInset = (n) => armTitleH(n) + (controlsOn(n) ? 26 : isContainerZone(n) ? 22 : 0);
+  const dockInset = (n) => armTitleH(n) + (isContainerZone(n) ? 22 : 0);
   // An arm's header is only as tall as its title and its inputs.
   const ARM_TITLE = M.zone.titleSize + 8;
   const armHeader = (n) => (n.docks.length ? ARM_TITLE + M.dock.h + 6 : ARM_TITLE + 4);
@@ -772,7 +771,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const title = match ? M.textW(A.matches[z.id]?.family ?? 'Match', M.zone.titleSize) + 3 * pitch : 0;
       return [z.id, {
         size: fitted.get(z.id),
-        width: match ? Math.max(baseSize({ ...z, w: 0, h: 0 }).w, title) : controlsOn(z) ? 168 : 0,
+        width: match ? Math.max(baseSize({ ...z, w: 0, h: 0 }).w, title) : 0,
         top: match ? matchTop(z) + FORK : headerOf(z),
         bottom: match ? matchBottom(z) + FORK : M.zone.bottom + M.port.h,
         docks: dockLayout(z, levelOf(z.id)),
@@ -905,12 +904,6 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     if (n.kind !== 'arm') {
       frames(n, level, { type: 'zone', id: n.id, role, rect: r, outer, header: H, bottom: M.zone.bottom, title, gaps,
         selected: isSelected(n.id), movable: n.kind !== 'floor', resizable: !compact }, stagesAt);
-    }
-    if (controlsOn(n) && visibility(level) === 'vivid') {
-      const controls = [];
-      if (options.lambdaControls.input) controls.push({ action: 'add-input', label: 'Add input' });
-      if (options.lambdaControls.blueprint) controls.push({ action: 'blueprint', label: 'Blueprint', pressed: String(!!n.blueprint) });
-      emit(LAYER.mark, level, { type: 'machineControls', id: n.id, rect: { x: r.x + 8, y: r.y + 10, w: 155, h: 22 }, controls });
     }
     const rx = lane(r.x + resultX);
     const ry = r.y + r.h - M.zone.result;
