@@ -147,6 +147,37 @@ for (const [id, arg] of [['natBeta', '((fun (x : Nat) => x) k)'], ['natAddZero',
   });
 }
 
+const stepIx = { name: 'StepIx', signature: ': Nat → Type', constructors: {
+  stop: '(k : Nat) : StepIx k', bump: '(k : Nat) (child : StepIx (Nat.succ k)) : StepIx k',
+} };
+const oneIx = { name: 'OneIx', signature: ': Nat → Type', constructors: {
+  stop: ': OneIx 0', bump: '(child : OneIx 0) : OneIx 0',
+} };
+
+test('Self cannot decrease an argument whose declared index is computed or fixed', () => {
+  const computed = machines([level('indexNonVarRec', '(n : Nat) (v : StepIx (Nat.succ n)) : Nat',
+    'match v with | StepIx.stop _ => 0 | StepIx.bump k child => indexNonVarRec k child')], { types: [stepIx] });
+  const fixed = machines([level('indexFixedRec', '(v : OneIx 0) : Nat',
+    'match v with | OneIx.stop => 0 | OneIx.bump child => indexFixedRec child')], { types: [oneIx], edit(ws) {
+    const f = ws.floors[0], m = f.nodes.find(n => n.kind === 'match');
+    const zero = placeNode(f, { kind: 'const', name: '0' }, 0, 0, 0, rootOf(f).id);
+    addWire(f, { node: zero.id, port: 'out' }, { node: m.id, port: 'index:0' });
+  } });
+  for (const a of [computed, fixed]) {
+    const f = a.floors[0];
+    assert.equal(f.status, 'error');
+    assert.match([...f.errors, ...Object.values(f.nodeErrors)].join('\n'), /distinct variable indices/);
+  }
+});
+
+test('Self can decrease a variable-index argument, or another argument instead', () => {
+  exportsToLean(machines([level('varRec', '(n : Nat) (v : StepIx n) : Nat',
+    'match v with | StepIx.stop _ => 0 | StepIx.bump k child => varRec (Nat.succ k) child')], { types: [stepIx] }));
+  exportsToLean(machines([level('otherRec', '(v : OneIx 0) (n : Nat) : Nat', `match v with
+    | OneIx.stop => 0 | OneIx.bump child => match n with
+      | Nat.zero => 0 | Nat.succ k => otherRec child k`)], { types: [oneIx] }));
+});
+
 test('a neutral proof of True computes like True.intro in a match', () => {
   exportsToLean(machines([
     level('proofMatch', '(h : True) : Nat', 'match h with | True.intro => 0'),

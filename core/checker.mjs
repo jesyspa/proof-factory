@@ -213,9 +213,27 @@ export class Core {
     for (let t = body; t.tag === 'lam'; t = t.body) parameters.set(t.v, parameters.size);
     const recursion = { type, parameters, candidates: undefined, draft };
     this.#expect(this.#infer(body, new Map(), recursion, new Map()), type, `Body of ${name}`);
-    const decreasing = recursion.candidates?.[0];
+    const decreasing = recursion.candidates && this.#decreasingParameter(type, recursion.candidates);
     const value = decreasing === undefined ? body : resolveSelf(body, name);
     return { kind: 'definition', name, type, body, value, theorem, decreasing };
+  }
+
+  #decreasingParameter(type, candidates) {
+    // Lean chooses a structural argument from the original signature, before
+    // any Match refines its indices. A smaller field alone is not enough.
+    for (let i = 0; i <= candidates.at(-1); i++) {
+      const binder = this.whnf(type);
+      if (candidates.includes(i)) {
+        const [head, args] = spine(this.whnf(binder.domain));
+        const family = head.tag === 'const' && this.declaration(head.name);
+        if (family?.kind === 'inductive') {
+          const indices = args.slice(family.parameters);
+          if (indices.every(t => t.tag === 'var') && new Set(indices).size === indices.length) return i;
+        }
+      }
+      type = binder.body;
+    }
+    throw new CheckError('Self needs a decreasing inductive parameter with distinct variable indices');
   }
 
   infer(term, scope = new Map()) {
