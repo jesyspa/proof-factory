@@ -2,5 +2,8 @@ version = 1
 repo = "proving-with-pipes"
 requires = []
 
+[install]
+listeners = ["listeners/proving-with-pipes"]
+
 [tests]
 integration = []
