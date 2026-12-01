@@ -190,15 +190,18 @@ export function declareTypes(core, types = []) {
 // ones as constants whose arguments are all explicit.
 // The chapter's own types are declared in the core first.
 export function elaborateChapter(chapter, core) {
-  declareTypes(core, chapter.types);
+  try { declareTypes(core, chapter.types); }
+  catch (cause) { throw new Error(`${chapter.id}: ${cause.message}`, { cause }); }
   const prelude = preludeSignature(core);
   const earlier = new Map();
   const signature = (name) => earlier.get(name) ?? prelude(name);
   const ctorFields = (name) => core.declaration(name).fields;
   const ctorFamily = (name) => core.declaration(name).family;
   return chapter.levels.map((level) => {
-    const floor = elaborateLevel(level, { signature, ctorFields, ctorFamily });
-    earlier.set(level.id, { hints: floor.docks.map((d) => d.name), skip: 0 });
-    return floor;
+    try {
+      const floor = elaborateLevel(level, { signature, ctorFields, ctorFamily });
+      earlier.set(level.id, { hints: floor.docks.map((d) => d.name), skip: 0 });
+      return floor;
+    } catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${cause.message}`, { cause }); }
   });
 }

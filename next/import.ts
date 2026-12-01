@@ -1,6 +1,7 @@
 // Turns core terms into a machine graph, without layout. Holes in a term,
 // `{ tag: 'hole' }`, stay unwired for the elaborator to fill in.
-import type { Chapter, LevelTerms } from '../campaign/elaborate.mjs';
+import type { LevelTerms } from '../campaign/elaborate.mjs';
+import type { Chapter } from './campaign-data.ts';
 import type { Core } from '../core/checker.mjs';
 import { occurs, spine } from '../core/terms.mjs';
 import type { Lam, Pi, Term, Var } from '../core/terms.mjs';

@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { Chapter } from '../campaign/elaborate.mjs';
+import { readChapter as load } from './campaign.ts';
 import { canDock, chainBelow, repairDocks, setDocked } from './app/docking.ts';
 import { Shift } from './level.ts';
-
-const load = (f: string) => JSON.parse(readFileSync(new URL(`../campaign/${f}`, import.meta.url), 'utf8')) as Chapter;
 
 test('docking and undocking leave the elaboration and the Lean text unchanged', () => {
   const shift = new Shift(load('naturals.json'));

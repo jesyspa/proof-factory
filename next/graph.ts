@@ -1,7 +1,7 @@
 // The machine graph: nodes, zone nesting, wires and blueprint flags. It holds
 // no geometry; positions live in a Layout keyed by node id, and nothing here
 // checks terms.
-import type { DeclaredType } from '../campaign/elaborate.mjs';
+import type { DeclaredType } from './campaign-data.ts';
 
 export type NodeId = string;
 export type PortId = string;

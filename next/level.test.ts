@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { Chapter } from '../campaign/elaborate.mjs';
+import { parseChapter } from './campaign-data.ts';
+import { readChapters } from './campaign.ts';
 import { Shift } from './level.ts';
 
-const load = (file: string) => JSON.parse(readFileSync(new URL(`../campaign/${file}`, import.meta.url), 'utf8'));
-const shifts = (dir: string) => (load(`${dir}campaign.json`).chapters as string[]).map((f) => new Shift(load(`${dir}${f}`) as Chapter));
-const all = [...shifts(''), ...shifts('cub-fp-2026/'), new Shift(load('fixtures/zones.json') as Chapter)];
+const fixture = 'fixtures/zones.json';
+const zones = JSON.parse(readFileSync(new URL(`../campaign/${fixture}`, import.meta.url), 'utf8'));
+// The zone fixture describes proofs only; it is not shown as a campaign.
+const zoneChapter = parseChapter({ ...zones, title: 'Zones', intro: 'Zones',
+  levels: zones.levels.map((l: object) => ({ ...l, title: 'Zone', intro: 'Zone', outro: 'Zone' })),
+}, fixture);
+const all = [...readChapters(), ...readChapters('cub-fp-2026/'), zoneChapter].map((c) => new Shift(c));
 
 test('every job: the reference solution is solved and the empty floor is not', () => {
   let jobs = 0;
