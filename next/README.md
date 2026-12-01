@@ -1,6 +1,6 @@
 # next/
 
-The rewrite, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the job layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. It imports `core/` and `campaign/` as they are, typed by the `.d.mts` files beside them.
+The rewrite, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the job layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. It imports `core/` and `campaign/` as they are. Modules marked `// @ts-check` are type checked strictly from their own JSDoc; the rest are typed by the `.d.mts` files beside them.
 
 Node 26 runs the `.ts` files directly. From `next/`:
 
