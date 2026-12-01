@@ -1,29 +1,15 @@
 // Unification with holes, as Lean infers implicit arguments. Holes are
 // variables with no binder; a solution may mention any local variable.
+import { alphaEqual } from './alpha-equal.mjs';
 import { anyTerm, app, instantiate, lam, spine, substitute, variable } from './terms.mjs';
+
+export { alphaEqual };
 
 export const OK = 'ok';
 export const FAIL = 'fail';
 export const STUCK = 'stuck';
 
 const anyVar = (t, test) => anyTerm(t, (x) => x.tag === 'var' && test(x));
-
-// Syntactic equality up to renaming of bound variables.
-export function alphaEqual(a, b, renaming = new Map()) {
-  if (a === b) return true;
-  if (a.tag !== b.tag) return false;
-  switch (a.tag) {
-    case 'var': return renaming.get(a) === b;
-    case 'sort': return a.level === b.level;
-    case 'const': return a.name === b.name;
-    case 'pi': case 'lam':
-      return alphaEqual(a.domain, b.domain, renaming) && alphaEqual(a.body, b.body, new Map(renaming).set(a.v, b.v));
-    case 'app': return a.args.length === b.args.length && alphaEqual(a.fn, b.fn, renaming) &&
-      a.args.every((x, i) => alphaEqual(x, b.args[i], renaming));
-    case 'self': return a.args.length === b.args.length && a.args.every((x, i) => alphaEqual(x, b.args[i], renaming));
-    default: return false;
-  }
-}
 
 // Replaces every occurrence of each target by its variable.
 function abstractOver(t, targets) {
