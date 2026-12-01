@@ -216,7 +216,7 @@ function levelChanged() {
     showDialog(`Solved: ${levelData().title}`, outro, [
       ...(next ? [['Next level', afterOutro(() => startLevel(...next))]] : []),
       ['Stay here', afterOutro(null)],
-    ], { primary: !!next });
+    ], { primary: !!next, boardBackdrop: true });
   }
   saveProgress();
 }
@@ -291,13 +291,13 @@ async function enterCampaign(back = playerMenu) {
   if (next) return startLevel(...next);
   const first = levelData(0, 0);
   const text = [campaign.intro ?? chapterOf(0).chapter.intro, first.intro].filter(Boolean).join('\n\n');
-  showDialog(jobLabel(0, 0), text, [['Play level', () => startLevel(0, 0)], ['Back', back]], { primary: true });
+  showDialog(jobLabel(0, 0), text, [['Play level', () => startLevel(0, 0)], ['Back', back]], { primary: true, boardBackdrop: true });
 }
 
 function welcome() {
   showDialog('Proving with Pipes', 'Build Lean proofs in Campaign, or experiment with machines in Sandbox.', [
     ['Campaign (recommended)', () => enterCampaign(welcome)], ['Sandbox', leaveCampaign],
-  ], { primary: true });
+  ], { primary: true, boardBackdrop: true });
 }
 
 function playerMenu() {
@@ -336,11 +336,12 @@ function help() {
 }
 
 // buttons: [[label, action or null to just close]].
-function showDialog(title, text, buttons, { primary = false, stacked = false } = {}) {
+function showDialog(title, text, buttons, { primary = false, stacked = false, boardBackdrop = false } = {}) {
   const opener = document.activeElement;
   $('dialog-title').textContent = title;
   $('dialog-text').innerHTML = campaignHTML(text);
   $('dialog').classList.toggle('stacked', stacked);
+  $('dialog').classList.toggle('board-backdrop', boardBackdrop);
   $('dialog-buttons').innerHTML = buttons.map(([label], k) => `<button data-choice="${k}"${primary && !k ? ' class="primary"' : ''}>${esc(label)}</button>`).join('');
   $('dialog').hidden = false;
   $('dialog').onclick = (e) => {
@@ -542,7 +543,9 @@ function render({ fitWidth = false, fitFloor = false } = {}) {
     moving: drag.heldSizes && drag.id, heldSizes: drag.heldSizes } : {};
   const board = $('board');
   // The floor fills the board, so it is laid out for the board's size.
-  const options = dragging;
+  const compactCircuit = level && !hasFloorControls() && !palette.childElementCount &&
+    !allows().blueprint && f.nodes.every(n => n.locked);
+  const options = { ...dragging, compactCircuit };
   const build = () => buildScene(f, floorAnalysis(),
     { ...view, board: { w: board.clientWidth / view.scale, h: board.clientHeight / view.scale } }, selection, theme.metrics, options);
   if (fitWidth || fitFloor) {

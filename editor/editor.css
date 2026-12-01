@@ -115,6 +115,7 @@ svg .stagelink:hover .arm-stage { stroke:var(--note) }
 .lean-sort, .lean-number, .lean-name { color:var(--belt) }
 .lean-comment { color:var(--muted) }
 .overlay { position:fixed; inset:0; background:rgba(10,14,11,.7); display:flex; align-items:center; justify-content:center; z-index:10 }
+.overlay.board-backdrop { background:color-mix(in srgb, var(--page) 42%, transparent) }
 .dialog { background:var(--panel); border:1px solid var(--edge); border-radius:8px; padding:16px 20px; max-width:560px; max-height:85vh; overflow:auto }
 .dialog h2 { margin:0 0 8px; font-size:1.1rem }
 #rename { color:var(--text) }

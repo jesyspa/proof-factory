@@ -365,6 +365,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   // after the floor's name, and its own docks follow, over the other
   // levels' places.
   const fixedFloor = floor.nodes.find((n) => n.kind === 'floor' && n.locked);
+  const compactCircuit = fixedFloor && options.compactCircuit;
+  const playMinWidth = compactCircuit ? 420 : SIZES.floor.w;
+  const playHeight = compactCircuit ? 340 : SIZES.floor.h;
   function packDocks(docks) {
     const levels = [...new Set(docks.map((dock) => dock.level))].sort((a, b) => b - a);
     const rows = new Map(levels.map((l) => [l, docks.filter((dock) => dock.level === l)]));
@@ -400,8 +403,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     };
     const stageGap = 4 * pitch;
     const fullW = levels.reduce((w, l) => w + rowW(rows.get(l)), 0) + stageGap * (levels.length - 1);
-    if (levels.length < 2 || fullW + 2 * M.zone.pad <= SIZES.floor.w) {
-      const width = Math.max(SIZES.floor.w, fullW + 2 * M.zone.pad, raised(-1).at(-1)?.x1 ?? 0);
+    if (levels.length < 2 || fullW + 2 * M.zone.pad <= playMinWidth) {
+      const width = Math.max(playMinWidth, fullW + 2 * M.zone.pad, raised(-1).at(-1)?.x1 ?? 0);
       const stages = [];
       let x = (width - fullW) / 2;
       for (const l of levels) {
@@ -414,7 +417,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       return { width, labels, stagesAt: (level) => (stages.length > 1 ? stages : staggered(level, width)) };
     }
     const startAt = (level) => raised(level).at(-1)?.x1 ?? lead;
-    const width = Math.max(SIZES.floor.w, startAt(0), ...levels.map((l) => startAt(l) + rowW(rows.get(l)) + 2 * M.zone.pad));
+    const width = Math.max(playMinWidth, startAt(0), ...levels.map((l) => startAt(l) + rowW(rows.get(l)) + 2 * M.zone.pad));
     for (const [level, row] of rows) {
       const start = startAt(level);
       place(row, start + (width - start - rowW(row)) / 2);
@@ -515,7 +518,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     return { ports, widths: reserve(n.id, ports, roomy, '', detailed(n.id)).widths };
   }
   function baseSize(z) {
-    if (z === fixedFloor) return { w: playWidth, h: SIZES.floor.h };
+    if (z === fixedFloor) return { w: playWidth, h: playHeight };
     if (z.kind === 'arm') {
       const w = Math.max(z.w, ...armDocks(z, levelOf(z.id)).map((d) => d.x + d.w / 2 + M.zone.pad));
       return { w, h: z.h };
@@ -676,7 +679,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const gapX = 2 * pitch, gapY = 4 * pitch, height = bottom - top;
       const peers = occupied.filter((b) => lo <= b.hi && b.lo <= hi);
       const firstY = n.y + M.zone.header + 3 * pitch;
-      const baseY = port === 'resultType' ? Math.max(firstY, SIZES.floor.h + n.y - height - gapY - M.zone.bottom) : firstY;
+      const baseY = port === 'resultType' ? Math.max(firstY, playHeight + n.y - height - gapY - M.zone.bottom) : firstY;
       // Try the spot nearest the socket first, then the left edges of
       // neighboring trees. Prefer fitting on an earlier row to a shorter wire.
       let dx = maxDX, y = Infinity;
@@ -690,7 +693,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       }
       // Keep the result in reach on the ground floor. If the preferred
       // position would grow the floor, try other rows and both sides of peers.
-      const lastY = n.y + SIZES.floor.h - M.zone.bottom - M.zone.pad - M.port.h - height;
+      const lastY = n.y + playHeight - M.zone.bottom - M.zone.pad - M.port.h - height;
       if (y > lastY) {
         const columns = [dx, minDX, rightDX, ...peers.flatMap((b) => [Math.floor((b.left - gapX - right) / pitch) * pitch,
           Math.ceil((b.right + gapX - left) / pitch) * pitch])];
@@ -734,7 +737,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     fitStatementTypes(fixedFloor);
     const preferred = positions();
     fit();
-    const bounds = { w: playWidth, h: SIZES.floor.h };
+    const bounds = { w: playWidth, h: playHeight };
     const statementSize = () => fitContents(fixedFloor, bounds, true);
     const { w: width, h: initialHeight } = statementSize();
     let height = initialHeight;
@@ -781,13 +784,13 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     const positions = new Map(floor.nodes.map((n) => [n.id, placed.get(n.id) ?? n]));
     return { geometry, clearance, zones, positions };
   }
-  // The floor is the whole board: it fills the board's visible area
-  // (view.board, in scene units) and grows past it with its contents.
+  // The floor fills the board's visible area and grows with its contents.
+  // Wire-only lessons keep the fitted footprint instead of stretching one circuit.
   // Expanded, every level's frame is the floor's, each shifted, and
   // together they fill the board.
   const root = floor.nodes.find((n) => n.kind === 'floor');
   const spanX = Math.abs(offset(maxLevel).x - offset(0).x), spanY = Math.abs(offset(maxLevel).y - offset(0).y);
-  if (root && view.board) {
+  if (root && view.board && !compactCircuit) {
     const r = rectOf(root);
     fitted.set(root.id, { w: Math.max(r.w, view.board.w - 2 * EDGE - spanX), h: Math.max(r.h, view.board.h - 2 * EDGE - spanY) });
   }
