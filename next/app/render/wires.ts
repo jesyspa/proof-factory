@@ -80,7 +80,7 @@ function chevrons(path: ReturnType<typeof polyline>, half: number, colour: strin
   return out;
 }
 
-export const isSeam = (w: WireView) => !!w.wire.docked;
+export const isSeam = (w: WireView) => w.docked;
 
 // A docked joint: a short covered tunnel between the outlet and the socket,
 // with a hood at each end.

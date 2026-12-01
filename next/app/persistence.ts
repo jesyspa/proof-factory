@@ -1,10 +1,11 @@
 import { isZone, parentZone } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket, Wire, ZonePort } from '../graph.ts';
-import type { Pt } from './layout.ts';
+import type { Board, Docks, Presentation } from './board.ts';
 import { legacyOrder } from './legacy-order.ts';
 
 export type JobId = readonly [topic: string, level: string];
-export type Floor = Machine & { pins?: Record<NodeId, Pt> };
+type StoredWire = Wire & { docked?: boolean };
+type StoredMachine = Omit<Machine, 'wires'> & { wires: StoredWire[]; pins?: Presentation['pins'] };
 export interface Storage { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
 const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -43,14 +44,19 @@ const node = (v: unknown): v is Node => {
     default: return false;
   }
 };
-const wire = (v: unknown): v is Wire => record(v) && text(v.id) && flag(v.locked) && flag(v.docked) &&
+const wire = (v: unknown): v is StoredWire => record(v) && text(v.id) && flag(v.locked) && flag(v.docked) &&
   record(v.from) && text(v.from.node) && outlet(v.from.port) && record(v.to) && text(v.to.node) && socket(v.to.port);
 
-function board(v: unknown, level: string): v is Floor {
+const pins = (v: unknown): v is Presentation['pins'] =>
+  record(v) && Object.values(v).every(p => record(p) && Number.isFinite(p.x) && Number.isFinite(p.y));
+
+const docks = (v: unknown): v is Docks => record(v) && Object.values(v).every(on => on === true);
+
+function storedMachine(v: unknown, level: string): v is StoredMachine {
   if (!record(v) || v.name !== level || !Array.isArray(v.nodes) || !v.nodes.every(node) || !uniqueIds(v.nodes) ||
       !Array.isArray(v.wires) || !v.wires.every(wire) || !uniqueIds(v.wires)) return false;
   if (v.noInfer !== undefined && !(Array.isArray(v.noInfer) && v.noInfer.every(x => record(x) && text(x.block) && natural(x.index)))) return false;
-  if (v.pins !== undefined && !(record(v.pins) && Object.values(v.pins).every(p => record(p) && Number.isFinite(p.x) && Number.isFinite(p.y)))) return false;
+  if (v.pins !== undefined && !pins(v.pins)) return false;
 
   const roots = v.nodes.filter(n => n.kind === 'machine');
   if (roots.length !== 1) return false;
@@ -71,6 +77,21 @@ function board(v: unknown, level: string): v is Floor {
     for (const id of path) rooted.add(id);
   }
   return true;
+}
+
+function decodeBoard(saved: unknown, level: string): Board | undefined {
+  const split = record(saved) && 'machine' in saved;
+  const graph = split ? saved.machine : saved;
+  if (!storedMachine(graph, level)) return undefined;
+  const { pins: oldPins, wires, ...machine } = graph;
+  const stored = split ? saved.presentation : {
+    pins: oldPins ?? {}, docks: Object.fromEntries(wires.filter(w => w.docked).map(w => [w.id, true])),
+  };
+  if (!record(stored) || !pins(stored.pins) || !docks(stored.docks)) return undefined;
+  return {
+    machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) },
+    presentation: { pins: stored.pins, docks: stored.docks },
+  };
 }
 
 export class SaveStore {
@@ -116,17 +137,17 @@ export class SaveStore {
     this.write(`${this.prefix}progress`, { current: job, solved: [...this.wins.values()] });
   }
 
-  loadBoard(job: JobId): Floor | undefined {
+  loadBoard(job: JobId): Board | undefined {
     const key = keyOf(job);
     let saved = this.read(`${this.prefix}m:${key}`);
     // Boards migrate independently of progress, only when opened. Even a
     // corrupt new record takes precedence over a stale positional board.
     const pos = this.legacyPositions.get(key);
     if (saved === undefined && pos !== undefined) saved = this.read(`${this.legacyPrefix}m:${pos}`);
-    return board(saved, job[1]) ? saved : undefined;
+    return decodeBoard(saved, job[1]);
   }
 
-  saveBoard(job: JobId, floor: Floor) { this.write(`${this.prefix}m:${keyOf(job)}`, floor); }
+  saveBoard(job: JobId, board: Board) { this.write(`${this.prefix}m:${keyOf(job)}`, board); }
 
   private read(key: string): unknown {
     try {
