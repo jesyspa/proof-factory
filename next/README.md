@@ -38,7 +38,7 @@ Browsers cannot load `.ts`, so `node next/app/build.mjs` strips the types from w
 | `docking.ts` | A docked joint is a wire flagged `docked`, drawn as a short tunnel; elaboration and Lean do not see it. Double click a wire, or press `d`, to dock or undock it. |
 | `interact/`, `lean-panel.ts`, `main.ts` | Palette gated by the job, pointer and keyboard input, the check and the Lean export. |
 
-Keys: `1` `2` `3` zoom far, closed, open; `0` fit; `[` `]` deck focus; `b` blueprint tool; `t` light or dark; Delete removes the selection; Ctrl+Z and Ctrl+Y undo and redo.
+The `+` on a λ zone's header adds an input. Keys: `1` `2` `3` zoom far, closed, open; `0` fit the whole floor; `[` `]` deck focus; `b` blueprint tool; `t` light or dark; Delete removes the selection; Ctrl+Z and Ctrl+Y undo and redo.
 
 ## Elaboration
 
@@ -57,3 +57,4 @@ An arm sees each index variable its constructor fixes replaced (`core/terms.mjs:
 - No `sorry` drafts for machines with missing inputs, and no floors; the editor says the machine is not finished instead of exporting.
 - The editor lays blocks out itself; there is no dragging of blocks or chains, and no corridor routing of wires.
 - Build units do not grow with zoom, and a Match case input's type cannot be edited.
+- A map or bind zone's container family is fixed when it is placed (the palette has one per family, and a starting zone takes the family of the job's reference solution); it does not follow what is wired into it.

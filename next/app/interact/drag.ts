@@ -15,6 +15,18 @@ export const fitCamera = (ctx: Ctx, whole = false) => {
   ctx.view.camera = scale > c.scale ? { scale, x: -20 / scale, y: -10 / scale } : { ...c, x: -20 / c.scale, y: -10 / c.scale };
 };
 
+// Zooms to a preset scale around the selected block, or else the board's centre.
+export function zoomPreset(ctx: Ctx, scale: number) {
+  const { view, game, svg } = ctx;
+  const sel = view.selected?.kind === 'node' ? game.scene.byId.get(view.selected.id) : undefined;
+  view.camera = preset(view.camera, scale, svg.clientWidth, svg.clientHeight);
+  if (sel) {
+    const s = view.camera.scale;
+    view.camera = { scale: s, x: sel.x + sel.w / 2 - svg.clientWidth / 2 / s, y: sel.y + Math.min(sel.h / 2, 120) - svg.clientHeight / 2 / s };
+  }
+  ctx.draw();
+}
+
 export function setupBoard(ctx: Ctx) {
   const { svg, view, game } = ctx;
   const point = (e: { clientX: number; clientY: number }) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -53,6 +65,8 @@ export function setupBoard(ctx: Ctx) {
     const t = e.target as Element;
     const p = point(e);
     if (place(e)) { return; }
+    const addPort = t.closest('[data-addport]')?.getAttribute('data-addport');
+    if (addPort) { game.addPort(addPort); ctx.refresh(); return; }
     const bp = plugAt(t, 'bp');
     if (bp) { const s = parseSocket(bp.key); if (s) { game.blueprint(bp.node, s); ctx.refresh(); } return; }
     const out = plugAt(t, 'outlet');
@@ -127,7 +141,7 @@ const keyOf = (p: import('../../graph.ts').Socket) => ('index' in p ? `${p.kind}
 
 export function setupKeys(ctx: Ctx, extra: { theme(): void; toggleBlueprint(): void }) {
   const { view, game, svg } = ctx;
-  const zoomTo = (s: number) => { view.camera = preset(view.camera, s, svg.clientWidth, svg.clientHeight); ctx.draw(); };
+  const zoomTo = (s: number) => zoomPreset(ctx, s);
   const focusDeck = (n: number | null) => { view.focus = n === null ? null : Math.max(0, Math.min(game.scene.decks.max, n)); ctx.draw(); ctx.refresh(); };
   addEventListener('keydown', (e) => {
     const tag = (e.target as HTMLElement).tagName;

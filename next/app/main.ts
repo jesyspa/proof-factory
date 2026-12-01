@@ -2,7 +2,7 @@
 import type { Chapter } from '../../campaign/elaborate.mjs';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
-import { fitCamera, setupBoard, setupKeys } from './interact/drag.ts';
+import { fitCamera, setupBoard, setupKeys, zoomPreset } from './interact/drag.ts';
 import { renderPalette } from './interact/palette.ts';
 import { renderCheck, renderJob, renderMenu } from './interact/panel.ts';
 import { renderScene } from './render/tiers.ts';
@@ -10,7 +10,7 @@ import { curve } from './render/wires.ts';
 import { PALETTES } from './render/theme.ts';
 import type { Scheme } from './render/theme.ts';
 import { Game, loadShifts } from './state.ts';
-import { PRESET, preset } from './camera.ts';
+import { PRESET } from './camera.ts';
 import type { Ctx, View } from './view.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -69,7 +69,7 @@ async function main() {
   setupBoard(ctx);
   setupKeys(ctx, { theme, toggleBlueprint });
 
-  const zoom = (s: number) => { view.camera = preset(view.camera, s, svg.clientWidth, svg.clientHeight); ctx.draw(); };
+  const zoom = (s: number) => zoomPreset(ctx, s);
   $('undo').onclick = () => { if (game.undo()) ctx.refresh(); };
   $('redo').onclick = () => { if (game.redo()) ctx.refresh(); };
   $('theme').onclick = theme;
