@@ -1,9 +1,10 @@
 // Campaign levels as workspaces. A level's floor has its statement fixed:
 // docks, their types and the result type are locked. Earlier levels the
 // floor may use come first, built from their reference solutions and hidden.
+import { behaviorVerdict } from '../campaign/behavior.mjs';
 import { elaborateChapter } from '../campaign/elaborate.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { anyTerm, app, constant, instantiate, lam, pi, variable } from '../core/terms.mjs';
+import { anyTerm, pi } from '../core/terms.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { CONTAINER_ZONES, containerFirst } from './container-zones.mjs';
 import { importFloor } from './import.mjs';
@@ -20,32 +21,6 @@ const piArity = (type) => {
 function constants(term, into = new Set()) {
   if (term) anyTerm(term, (t) => { if (t.tag === 'const') into.add(t.name); return false; });
   return into;
-}
-
-const nat = constant('Nat');
-const num = (n) => (n ? app(constant('Nat.succ'), num(n - 1)) : constant('Nat.zero'));
-const list = (ns) => ns.reduceRight((tail, n) => app(constant('List.cons'), nat, num(n), tail), app(constant('List.nil'), nat));
-const isConst = (t, name) => t.tag === 'const' && t.name === name;
-
-// The k-th set of sample inputs for a definition's binders: Nat for a type,
-// small numbers, lists of numbers and functions on numbers. Null when a
-// binder takes something else, such as a proof.
-function samples(core, type, k) {
-  const args = [];
-  for (let t = core.whnf(type), j = 0; t.tag === 'pi'; j++, t = core.whnf(instantiate(t, args.at(-1)))) {
-    const d = core.whnf(t.domain);
-    const pick = (k + j) % 4;
-    const fn = () => {
-      const x = variable('x');
-      return lam(x, nat, pick % 2 ? app(constant('Nat.succ'), x) : app(constant('Nat.succ'), app(constant('Nat.succ'), x)));
-    };
-    if (d.tag === 'sort' && d.level === 1) args.push(nat);
-    else if (isConst(d, 'Nat')) args.push(num([0, 1, 3, 2][pick]));
-    else if (d.tag === 'app' && isConst(d.fn, 'List') && isConst(core.whnf(d.args[0]), 'Nat')) args.push(list([[], [1], [2, 0, 1], [0, 3]][pick]));
-    else if (d.tag === 'pi' && isConst(core.whnf(d.domain), 'Nat') && isConst(core.whnf(d.body), 'Nat')) args.push(fn());
-    else return null;
-  }
-  return args;
 }
 
 export class Chapter {
@@ -164,29 +139,15 @@ export class Chapter {
     return this.references.get(i);
   }
 
-  // A floor wins when it checks and proves the level's statement. Any term
-  // of a def's type would do that, so a def must also compute what the
-  // reference solution computes on a few sample inputs.
   solved(i, analysis) {
     const a = analysis.floors.at(-1);
     const expected = this.expectedType(i);
     if (!a?.definition || !a.lean || a.errors.length || !expected) return false;
+    const { kind, id } = this.chapter.levels[i];
+    const { core } = analysis;
     try {
-      if (!analysis.core.convertible(a.definition.type, expected)) return false;
-      return this.chapter.levels[i].kind !== 'def' || this.agrees(i, analysis.core, a.definition.name);
+      if (!core.convertible(a.definition.type, expected)) return false;
+      return kind !== 'def' || behaviorVerdict(this.chapter.id, id, core, a.definition.name, this.reference(i)) === 'passed';
     } catch { return false; }
-  }
-
-  agrees(i, core, name) {
-    const ref = this.reference(i);
-    if (!ref) return false;
-    const refName = `${name}.reference`;
-    try { core.declaration(refName); } catch { core.addDefinition({ name: refName, type: ref.type, body: ref.body }); }
-    for (let k = 0; k < 4; k++) {
-      const args = samples(core, ref.type, k);
-      if (!args) return true;
-      if (!core.convertible(app(constant(name), ...args), app(constant(refName), ...args))) return false;
-    }
-    return true;
   }
 }

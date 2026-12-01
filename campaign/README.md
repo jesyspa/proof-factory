@@ -16,7 +16,7 @@ Campaigns teach Lean on factory machines. They are plain JSON and do not depend 
 | `title` | The job's title. |
 | `star` | Optional. Set to `true` to mark the job with ★ beside its title in the Jobs list and job header. The mark shows only in a campaign whose `campaign.json` sets `"stars": true`. |
 | `intro` | One to three sentences introducing the job's one new idea: what a new machine, connective or tool means, not how to wire the solution. Name an interface control only where the job first needs it. |
-| `kind` | `theorem` or `def`. |
+| `kind` | `theorem` or `def`. For each `def`, register behavioral cases by shift and job ID in `behavior.mjs`. Both editors require a passing check. |
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. The binders, and only they, are the machine's docks: an arrow, `∀` or `¬` in the type stays in the output's type. |
 | `allows` | The editor features the job enables, listed below. |
 | `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. |
@@ -38,6 +38,10 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
 The λ zone shows only with `lambda`, and the player places it in place; turning it into a function takes the Blueprint button. A job with `blueprint` and without `lambda` blueprints machines only. The editor shows docks to the player as inputs, so titles and prose say input.
+
+## Behavioral cases
+
+Choose inputs that distinguish plausible mistakes from the reference solution: constructor alternatives, unequal values, and callbacks whose results reveal skipped or reordered calls. Compare function-valued fields through their outputs on concrete inputs. Add an open equation only where the job requires a particular reduction and a later proof relies on it. Run `node --test campaign/behavior.test.mjs` for wrong-program regressions in both editors.
 
 ## Container zones
 
