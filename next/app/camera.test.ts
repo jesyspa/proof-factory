@@ -18,17 +18,17 @@ test('scale is clamped', () => {
   assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 0.001, 0, 0).scale, 0.15);
 });
 
-test('tiers: far below 0.36, closed from 0.52 to 1.3, open above 1.8', () => {
+test('tiers: far below 0.42, closed from 0.6 to 1.3, open above 1.8', () => {
   assert.equal(tierOf(0.3), 'far');
-  assert.equal(tierOf(0.36), 'far');
-  assert.equal(tierOf(0.52), 'closed');
+  assert.equal(tierOf(0.42), 'far');
+  assert.equal(tierOf(0.6), 'closed');
   assert.equal(tierOf(1), 'closed');
   assert.equal(tierOf(1.3), 'closed');
   assert.equal(tierOf(1.8), 'open');
   assert.equal(tierOf(2.2), 'open');
   assert.deepEqual(tierWeights(0.3), { far: 1, open: 0, closed: 0 });
   assert.deepEqual(tierWeights(1), { far: 0, open: 0, closed: 1 });
-  const mid = tierWeights(0.44);
+  const mid = tierWeights(0.5);
   assert.ok(mid.far > 0 && mid.closed > 0 && Math.abs(mid.far + mid.closed + mid.open - 1) < 1e-9);
 });
 
@@ -36,7 +36,9 @@ test('presets and fit', () => {
   const c = preset({ x: 0, y: 0, scale: 1 }, PRESET.far, 800, 600);
   assert.equal(c.scale, 0.3);
   const f = fit(2000, 1000, 800, 600);
-  assert.ok(f.scale <= 0.4);
+  assert.ok(f.scale <= 0.42);
   // Between far and closed, fit takes far rather than a cross-fade.
-  assert.deepEqual(tierWeights(fit(1000, 1000, 450, 450).scale), tierWeights(0.3));
+  assert.deepEqual(tierWeights(fit(1000, 1000, 500, 500).scale), tierWeights(0.3));
+  // Where the type tags read at 14 px, fit shows the closed tier.
+  assert.equal(tierOf(fit(1000, 1000, 650, 650).scale), 'closed');
 });

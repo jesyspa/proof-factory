@@ -6,7 +6,7 @@ import type { Scene, WireView } from '../layout.ts';
 import { portKey } from '../../graph.ts';
 import { defs } from './kit.ts';
 import type { Carry } from './kit.ts';
-import { deckState, drawBlock, drawZone, drawZonePlugs } from './machines.ts';
+import { deckState, drawBlock, GHOST, drawZone, drawZonePlugs } from './machines.ts';
 import type { RenderOpts, Wiring } from './machines.ts';
 import { drawWire, isSeam } from './wires.ts';
 
@@ -36,11 +36,10 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
   let out = scene.nodes.filter((v) => v.isZone).map((v) => drawZone(v, o, tier, W)).join('');
   const wire = (w: WireView) => {
     const state = deckState(w.deck, o.focus);
-    if (state === 'hidden') return '';
     return drawWire(w, o.P, {
-      scale: o.scale, opacity: state === 'ghost' ? 0.35 : 1, grey: state === 'grey', interactive: o.interactive && state !== 'ghost',
+      scale: o.scale, opacity: state === 'ghost' ? Number(GHOST) : 1, grey: state === 'grey', interactive: o.interactive,
       selected: sel?.kind === 'wire' && sel.id === w.wire.id, detail: tier !== 'far',
-      lift: state === 'normal' ? W.wireLift(w) : 0,
+      lift: state === 'grey' ? 0 : W.wireLift(w),
     });
   };
   // Wires on lower decks first, so a raised run passes over them.

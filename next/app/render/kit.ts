@@ -74,7 +74,7 @@ export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Sl
     if (o.slot === 'fixed') out += rect(b.x + 4, b.y + b.h / 2 - 2, 4, 4, P.wall[1], NP);
     tx += sw + 2;
   }
-  return out + fitBox(s, { x: tx, y: b.y + 1, w: b.x + b.w - 5 - tx, h: b.h - 2 }, { scale, fill: bad ? P.err : ink, face: 'mono', maxPx: 22, fillH: 0.66 });
+  return out + fitBox(s, { x: tx, y: b.y + 1, w: b.x + b.w - 5 - tx, h: b.h - 2 }, { scale, fill: bad ? P.err : ink, face: 'mono', maxPx: 22, fillH: 0.72 });
 }
 
 // A forced value, filled in by automation: an engraved stud.

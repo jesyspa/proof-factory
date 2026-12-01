@@ -26,7 +26,7 @@ for (const [key, tier] of [['1', 'far'], ['2', 'closed'], ['3', 'open']]) {
   await page.screenshot({ path: join(shots, `${tier}.png`) });
 }
 // A tier crossfade shows two layers.
-await page.evaluate(() => { const { view, ctx } = window.__next; view.camera = { ...view.camera, scale: 0.44 }; ctx.draw(); });
+await page.evaluate(() => { const { view, ctx } = window.__next; view.camera = { ...view.camera, scale: 0.5 }; ctx.draw(); });
 assert.equal(await page.$$eval('#board [data-tier]', (e) => e.length), 2);
 
 // Zoom with the wheel keeps the point under the pointer.
@@ -39,13 +39,13 @@ await page.mouse.wheel(0, -300);
 const after = await page.evaluate(([x, y]) => { const c = window.__next.view.camera; return { x: x / c.scale + c.x, y: y / c.scale + c.y, scale: c.scale }; }, [400, 300]);
 assert.ok(after.scale > 1 && Math.abs(before.x - after.x) < 0.5 && Math.abs(before.y - after.y) < 0.5, 'wheel zooms around the pointer');
 
-// Deck focus: n-1 opaque grey, n+1 translucent.
+// Deck focus: the decks below opaque grey, the decks above translucent.
 await page.keyboard.press('2');
 await page.click('#decks [data-deck="1"]');
 assert.equal(await page.evaluate(() => window.__next.view.focus), 1);
 const grey = await page.$$eval('#board [data-node] rect[fill], #board [data-node] polygon', (e) => e.length);
 assert.ok(grey > 0);
-assert.ok(await page.$$eval('#board g[opacity=".35"]', (e) => e.length) > 0, 'deck 2 is translucent');
+assert.ok(await page.$$eval('#board g[opacity=".5"]', (e) => e.length) > 0, 'deck 2 is translucent');
 await page.screenshot({ path: join(shots, 'deck1.png') });
 await page.click('#decks [data-deck="-1"]');
 assert.equal(await page.evaluate(() => window.__next.view.focus), null);

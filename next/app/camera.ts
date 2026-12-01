@@ -4,8 +4,9 @@ export interface Camera { x: number; y: number; scale: number }
 
 export const MIN_SCALE = 0.15;
 export const MAX_SCALE = 4;
-// Tier edges: far below FAR_END, closed from CLOSED_START to CLOSED_END, open above OPEN_START.
-export const FAR_END = 0.36, CLOSED_START = 0.52, CLOSED_END = 1.3, OPEN_START = 1.8;
+// Tier edges: far below FAR_END, closed from CLOSED_START to CLOSED_END, open
+// above OPEN_START. CLOSED_START is where type tags (layout.ts, TYPE_FS) read at 14 px.
+export const FAR_END = 0.42, CLOSED_START = 0.6, CLOSED_END = 1.3, OPEN_START = 1.8;
 export const PRESET = { far: 0.3, closed: 1, open: 2.2 } as const;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
