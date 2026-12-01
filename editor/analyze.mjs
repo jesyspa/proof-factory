@@ -581,7 +581,7 @@ function analyzeFloor(core, floor) {
           // With no function type supplied by the destination, a complete
           // non-indexed Match can still return the same function type in every arm.
           const source = wiresTo.get(`${node.id}/fn`)?.from.node;
-          const arms = floor.nodes.filter((a) => a.kind === 'arm' && a.match === source);
+          const arms = floor.nodes.filter((a) => a.kind === 'arm' && a.match === source && !armUnreachable(a));
           if (!f.term.indices.length && arms.length) {
             const types = arms.map((a) => zonk(armBody(a).type));
             const [type] = types;
@@ -805,6 +805,27 @@ function analyzeFloor(core, floor) {
     });
   }
 
+  // Lean leaves out the arm of a constructor that cannot have the matched
+  // indices; the arm then delivers nothing and is not part of the term.
+  function armUnreachable(armNode) {
+    return ctorUnreachable(nodes.get(armNode.match), armNode.ctor);
+  }
+
+  function ctorUnreachable(m, ctor) {
+    return memoize(`unreachable:${m.id}/${ctor}`, () => {
+      const { family, params, actualIndices } = matchHeader(m);
+      const entry = core.declaration(ctor);
+      if (!actualIndices.length || entry.family !== family) return false;
+      let type = params.reduce((t, p) => instantiate(whnf(t), p), entry.type);
+      for (let i = 0; i < entry.fields; i++) {
+        const b = whnf(type);
+        type = instantiate(b, variable('field'));
+      }
+      const indices = spine(whnf(type))[1].slice(family.parameters);
+      return core.unreachable(actualIndices.map((t) => provisional(t)), indices);
+    });
+  }
+
   function armBody(armNode) {
     const m = nodes.get(armNode.match);
     const { motive } = motiveOf(m);
@@ -820,9 +841,9 @@ function analyzeFloor(core, floor) {
     const arms = floor.nodes.filter((n) => n.kind === 'arm' && n.match === m.id);
     const ctors = [...family.constructors.keys()];
     for (const ctor of ctors) {
-      if (!arms.some((a) => a.ctor === ctor)) throw new Error(`Missing arm for ${ctor}`);
+      if (!arms.some((a) => a.ctor === ctor) && !ctorUnreachable(m, ctor)) throw new Error(`Missing arm for ${ctor}`);
     }
-    const built = arms.map((a) => ({ ctor: a.ctor, fields: armFields(a).fields, body: armBody(a).term }));
+    const built = arms.filter((a) => !armUnreachable(a)).map((a) => ({ ctor: a.ctor, fields: armFields(a).fields, body: armBody(a).term }));
     return { term: match(scrutinee.term, indices, motive, built), type: app(motive, ...indices, scrutinee.term) };
   }
 
@@ -866,7 +887,7 @@ function analyzeFloor(core, floor) {
     if (!isZone(node) && node.kind !== 'match') result.roles[node.id] = role(node);
     try {
       if (isZone(node)) for (const d of node.docks ?? []) valueOf({ node: node.id, port: `dock:${d.id}` });
-      if (node.kind === 'arm') armBody(node);
+      if (node.kind === 'arm') { if (!armUnreachable(node)) armBody(node); }
       else if (node.kind !== 'floor') valueOf({ node: node.id, port: 'out' });
     } catch (error) {
       reportNodeError(node.id, error);

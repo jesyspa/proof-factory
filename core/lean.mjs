@@ -445,7 +445,7 @@ function printer(core, name, terms, explicitInputs = false) {
         const discriminants = [...indices, scrutinee];
         const type = applyMotive(term.motive, discriminants);
         const ascribe = (text) => `show ${render(type, scope, indent)} from ${text}`;
-        if (!arms.length && !indices.length) {
+        if (!arms.length) {
           const text = `nomatch ${render(scrutinee, scope, indent, arrow)}`;
           return at(expected ? text : ascribe(text), 0);
         }
@@ -483,7 +483,13 @@ function printer(core, name, terms, explicitInputs = false) {
         // index from the proof without listing it as another discriminant.
         const omitIndex = inferMotive && indices.length === 1 && familyArgs &&
           spine(core.whnf(scrutineeType))[0].name === 'Eq';
-        const rendered = (omitIndex ? [scrutinee] : discriminants).map((t) =>
+        // Lean leaves a constructor out only if it can tell the indices are
+        // wrong for it; it unifies the scrutinee's type, not a discriminant
+        // written for the index, so match on the scrutinee alone.
+        const left = !inferMotive && scrutineeType && indices.length &&
+          arms.length < core.declaration(arms[0].ctor).family.constructors.size;
+        const omitted = omitIndex || left;
+        const rendered = (omitted ? [scrutinee] : discriminants).map((t) =>
           opaque && t.tag === 'var' ? `_root_.id ${render(t, scope, indent, atom)}` : render(t, scope, indent, arrow));
         // Inside an arm Lean's structural recursion sees a variable discriminant
         // only as the constructor pattern, so print the variables as the arm's
@@ -529,7 +535,11 @@ function printer(core, name, terms, explicitInputs = false) {
             motiveTerm = peeled.reduceRight((acc, l) => lam(l.v, l.domain, acc), body);
           }
         }
-        const annotation = inferMotive ? '' : `(motive := ${motive(motiveTerm, discriminants.length, scope, indent)}) `;
+        if (left) {
+          const x = variable('x');
+          motiveTerm = lam(x, scrutineeType, applyMotive(term.motive, [...indices, x]));
+        }
+        const annotation = inferMotive ? '' : `(motive := ${motive(motiveTerm, left ? 1 : discriminants.length, scope, indent)}) `;
         const pad = ' '.repeat(indent);
         const lines = arms.map(({ ctor, fields, body }) => {
           const entry = core.declaration(ctor);
@@ -575,12 +585,8 @@ function printer(core, name, terms, explicitInputs = false) {
           const text = render(body, branch, indent + 2, 0, armType);
           for (const [v, t] of outerTypes) typeOf.set(v, t);
           pattern.push(...fields.map((field) => (printed.has(field) ? branch.get(field) : '_')));
-          return `${pad}| ${[...(omitIndex ? [] : indices.map(() => '_')), pattern.join(' ')].join(', ')} => ${text}`;
+          return `${pad}| ${[...(omitted ? [] : indices.map(() => '_')), pattern.join(' ')].join(', ')} => ${text}`;
         });
-        if (!arms.length) {
-          const n = fresh('impossible', scope);
-          lines.push(`${pad}| ${[...indices.map(() => '_'), n].join(', ')} => nomatch ${n}`);
-        }
         const text = `match ${annotation}${rendered.join(', ')} with\n${lines.join('\n')}`;
         if (general.length) return at(`(${text}) ${general.map((g) => render(g, scope, indent, atom)).join(' ')}`, call);
         return at(text, 0);
