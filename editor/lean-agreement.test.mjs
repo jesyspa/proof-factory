@@ -130,6 +130,7 @@ test('an applied lambda uses its wired binder annotation', () => {
   const bad = machines([level('bad', ': Nat', '(fun (b : Bool) => 0) Nat.zero')]);
   assert.equal(bad.floors[0].status, 'error');
   exportsToLean(machines([level('nilArg', ': Nat', '(fun (xs : List Nat) => 0) List.nil')]));
+  exportsToLean(machines([level('depArg', ': Nat', '(fun (A : Type) (x : A) => 0) Nat Nat.zero')]));
 });
 
 test('dependent pattern inference renames the synthesized binder domains', () => {
