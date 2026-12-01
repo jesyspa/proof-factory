@@ -89,6 +89,45 @@ await page.evaluate(() => {
 });
 assert.ok(await solved(), 'double: Match, arms, Self');
 
+// Make a dependent proposition, rather than a proof of it.
+assert.equal(await page.locator('#palette [data-palette="pi"]').count(), 0);
+await openJob(page, 'forall_em');
+await view(page, 0.4);
+root = await rootId(page);
+const findPart = (kind, name) => page.evaluate(([kind, name]) =>
+  window.__next.game.machine.nodes.find((n) => !n.locked && n.kind === kind && (name === undefined || n.name === name))?.id,
+  [kind, name]);
+const em = await findPart('const', 'Classical.em');
+assert.ok(em, 'the job provides Classical.em');
+const connect = async (from, outlet, to, socket) => {
+  const a = await at(page, from, 'outlet', outlet), b = await at(page, to, 'socket', socket);
+  await drag(page, a, b);
+  assert.ok(await page.evaluate(([from, to, socket]) => window.__next.game.machine.wires.some((w) => w.from.node === from && w.to.node === to &&
+    (w.to.port.kind === socket || `${w.to.port.kind}:${w.to.port.port ?? w.to.port.index}` === socket)), [from, to, socket]), `${from} → ${to} ${socket}`);
+};
+await connect(em, 'out', root, 'result');
+assert.ok(!(await solved()), 'the goal must not infer the proposition for excluded middle');
+await place(page, 'pi', [1000, 175]);
+const pi = await findPart('pi');
+assert.ok(pi, 'the player placed a Π zone');
+const binder = (zone) => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id).ports[0].id, zone);
+const placeInside = async (key, dy) => place(page, key, await page.evaluate(([id, dy]) => {
+  const { x, y } = window.__next.game.scene.byId.get(id);
+  return [x + 60, y + dy];
+}, [pi, dy]));
+await placeInside('const:Nat', 76);
+const nat = await findPart('const', 'Nat');
+await connect(nat, 'out', pi, `type:${await binder(pi)}`);
+await placeInside('build', 215);
+const pred = await findPart('build');
+await connect(root, `port:${await binder(root)}`, pred, 'fn');
+await connect(pred, 'out', pi, 'result');
+await connect(pi, 'out', em, 'arg:0');
+assert.ok(!(await solved()), 'the goal must not infer the bound value for P');
+await connect(pi, `port:${await binder(pi)}`, pred, 'arg:0');
+assert.ok(await solved(), 'the Π zone builds the universal proposition');
+assert.match(await page.textContent('#lean-text'), /Classical\.em\s+\(∀/);
+
 // The blueprint tool: toggling a socket caps it.
 await openJob(page, await page.evaluate(() => {
   const g = window.__next.game;
