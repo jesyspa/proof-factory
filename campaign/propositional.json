@@ -6,7 +6,7 @@
     {
       "id": "trivial_truth",
       "title": "Free sample",
-      "intro": "Library blocks appear in the palette on the left, and you place them like a λ zone. `True.intro` makes a proof of `True` out of nothing.",
+      "intro": "Library blocks appear in the palette on the left, and you place them like a λ zone. `True.intro` is the constructor for `True`: it needs no arguments to make a proof.",
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -16,7 +16,7 @@
     {
       "id": "both",
       "title": "Assembly",
-      "intro": "`p ∧ q` reads “p and q”. `And.intro` makes a proof of it from a proof of each side.",
+      "intro": "`p ∧ q` reads “p and q”. Its constructor `And.intro` takes a proof of each side; the projections `And.left` and `And.right` recover the left and right proofs.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -56,7 +56,7 @@
     {
       "id": "match_and",
       "title": "One arm, two inputs",
-      "intro": "Match takes a proof apart into what its constructor was given. Wire a proof into the Match's top socket. `And.intro` is the only constructor of `p ∧ q`, so a Match on one has a single arm, with an input for each half.",
+      "intro": "Match is Lean's pattern matching: each arm handles one constructor and names the arguments it carries. The proof to inspect goes in the top socket. `And.intro` is the only constructor of `p ∧ q`, so a Match on one has a single arm, with an input for each half.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -161,18 +161,18 @@
       "statement": "(p q : Prop) (h : ¬p ∨ ¬q) : ¬(p ∧ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hpq =>\n  match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
-      "outro": "These three directions of De Morgan's laws are constructive: their blueprints use only the proofs supplied as inputs. The remaining direction will use a new axiom."
+      "outro": "These three directions of De Morgan's laws are constructive: their blueprints use only the proofs supplied as inputs. The remaining direction will use classical reasoning."
     },
     {
       "id": "excluded_middle",
       "title": "Excluded middle",
-      "intro": "`Classical.em` takes a proposition and says that it holds or it does not. This is the law of excluded middle, which Lean accepts as an axiom.\n\n```lean\nClassical.em p : p ∨ ¬p\n```\n\nPress ▲ to reach {canvasLevel:1}, where `p` goes into the `Prop` socket; then prove `q` in both cases.",
+      "intro": "`Classical.em` takes a proposition and says that it holds or it does not. This is Lean's theorem of excluded middle, proved using classical axioms.\n\n```lean\nClassical.em p : p ∨ ¬p\n```\n\nPress ▲ to reach {canvasLevel:1}: the input marked `Prop` carries the proposition `p` itself, not a proof of it.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "A Match on `Classical.em p` splits the proof into two cases: `p` holds, or it does not. Proofs that use this axiom are called classical, and they can prove things the earlier blocks cannot."
+      "outro": "A Match on `Classical.em p` splits the proof into two cases: `p` holds, or it does not. This classical case split needs neither a proof nor a refutation of `p` as input."
     },
     {
       "id": "not_not_elim",
@@ -183,7 +183,7 @@
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "In the `¬p` arm, `h hnp` proves `False`, and `nomatch` turns that into `p`. Without `Classical.em`, Lean cannot prove `¬¬p → p`."
+      "outro": "In the `¬p` arm, `h hnp` proves `False`, and `nomatch` turns that into `p`. For an arbitrary proposition `p`, the step from `¬¬p` to `p` is not constructive."
     },
     {
       "id": "by_contrapositive",
@@ -194,7 +194,7 @@
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "Proof by contrapositive proves `p → q` by proving `¬q → ¬p` instead. The Backwards job showed the other direction, which needs no axiom."
+      "outro": "Proof by contrapositive proves `p → q` by proving `¬q → ¬p` instead. The Backwards job showed the other direction, which is constructive."
     },
     {
       "id": "de_morgan",
@@ -210,22 +210,22 @@
     {
       "id": "iff_use",
       "title": "If and only if",
-      "intro": "`p ↔ q` reads “p if and only if q”, and holds an implication each way. `Iff.mp` uses the one from `p` to `q`, and `Iff.mpr` the one back.",
+      "intro": "`p ↔ q` reads “p if and only if q”, and holds an implication each way. `Iff.intro` pairs the two implications into a proof; `Iff.mp` uses the forward implication and `Iff.mpr` the reverse.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
-      "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Iff.mpr h hq",
       "outro": "In Lean, `Iff.mpr h hq` steps backwards across `p ↔ q` from `q` to `p`."
     },
     {
       "id": "and_comm_iff",
       "title": "Final inspection",
-      "intro": "One swap blueprint can give `Iff.intro` both directions if it takes two propositions and a proof.\n\n```lean\n∀ (a b : Prop), a ∧ b → b ∧ a\n```\n\nInside the zone, wire `a` and `b` to `And.left` on {canvasLevel:1} so the proof input can take `a ∧ b`.\n\nBuild twice from the swap blueprint: feed `p, q` to one and `q, p` to the other, then use Blueprint on each Build to cap its remaining proof socket.",
+      "intro": "`∀ (a b : Prop)` reads “for all propositions `a` and `b`”: one swap function can work in either direction.\n\n```lean\n∀ (a b : Prop), a ∧ b → b ∧ a\n```\n\nThe proposition inputs live on {canvasLevel:1}; the type of the proof input depends on both. Blueprint on a Build with an open socket makes a function of its missing argument.",
       "kind": "theorem",
       "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Iff.intro", "Iff.mp", "Iff.mpr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "(fun (swap : ∀ (a b : Prop), a ∧ b → b ∧ a) =>\n  Iff.intro (fun h => swap p q h) (fun h => swap q p h))\n  (fun (a b : Prop) (h : a ∧ b) => And.intro (And.right h) (And.left h))",
-      "outro": "The same blueprint works for either order. In Lean, giving it the name `swap` lets you use it as `swap p q` and `swap q p`.\n\nNext, propositions about individual values: `∀`, `∃` and `=`."
+      "outro": "A swap blueprint that takes the propositions as arguments works in either order. In Lean, `swap p q` is a partial application: it still expects a proof of `p ∧ q`, while `swap q p` expects a proof of `q ∧ p`.\n\nNext, propositions about individual values: `∀`, `∃` and `=`."
     }
   ]
 }
