@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Chapter } from '../campaign/elaborate.mjs';
-import { addBlock, addWire, removeNode, syncArms } from './edit.ts';
+import { addBlock, addWire, moveNode, removeNode, syncArms } from './edit.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
 
@@ -65,4 +65,19 @@ test('a map or bind zone carries a function: its λ is blueprinted over its inpu
     assert.ok(lam.kind === 'lambda');
     assert.deepEqual(lam.blueprint?.abstract.map((a) => a.socket), [{ kind: 'gap', port: lam.ports[0].id }]);
   }
+});
+
+test('a block moves into another zone with its wires, but not into itself', () => {
+  const shift = new Shift(load('naturals.json'));
+  const i = shift.chapter.levels.findIndex((l) => l.id === 'double');
+  const m = shift.machine(i);
+  const root = rootOf(m)!;
+  const [lam] = addBlock(m, { kind: 'lambda' }, root.id);
+  const [succ] = addBlock(m, { kind: 'const', name: 'Nat.succ' }, root.id);
+  addWire(m, { node: root.id, port: { kind: 'port', port: root.ports[0].id } }, { node: succ, port: { kind: 'arg', index: 0 } });
+  assert.equal(moveNode(m, succ, lam), undefined);
+  assert.equal((m.nodes.find((n) => n.id === succ) as { zone: string }).zone, lam);
+  assert.equal(m.wires.filter((w) => w.to.node === succ).length, 1);
+  assert.equal(typeof moveNode(m, lam, lam), 'string');
+  assert.equal(typeof moveNode(m, root.id, lam), 'string');
 });

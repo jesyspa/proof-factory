@@ -30,7 +30,7 @@ async function main() {
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    focus: null, selected: null, wiring: null, placing: null, blueprintTool: false, preview: null,
+    focus: null, selected: null, wiring: null, placing: null, blueprintTool: false, preview: null, moving: null,
   };
   const svg = $<HTMLElement>('board') as unknown as SVGSVGElement;
 
@@ -41,6 +41,8 @@ async function main() {
       const P = PALETTES[view.scheme];
       let preview = '';
       if (view.preview) preview = `<path d="${curve(view.preview.from, view.preview.to).d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+      const mv = view.moving && game.scene.byId.get(view.moving.id);
+      if (mv && view.moving) preview += `<rect x="${(view.moving.to.x - 20).toFixed(1)}" y="${(view.moving.to.y - 20).toFixed(1)}" width="${mv.w}" height="${mv.h}" fill="${P.select}" fill-opacity=".12" stroke="${P.select}" stroke-width="3" stroke-dasharray="8 6" pointer-events="none"/>`;
       const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: view.blueprintTool });
       svg.innerHTML = body.replace(/<\/g>$/, `${preview}</g>`);
       svg.dataset.tier = tierOf(view.camera.scale);
