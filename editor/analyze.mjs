@@ -2,6 +2,7 @@
 // type, puts every value on a level by what depends on it, and attributes type
 // errors to the wire or socket at fault. Nothing here draws.
 import { declareTypes } from '../campaign/elaborate.mjs';
+import { printTacticDefinition, printTacticDraft } from '../core/lean-tactics.mjs';
 import { implicitInfo, printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
 import { arrow, atom, call, inferBinder, logicNotation, numeral } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
@@ -1262,6 +1263,7 @@ export function analyzeWorkspace(workspace) {
   };
   const floors = [];
   const exported = new Set();
+  const tacticExports = [];
   let candidate;
   for (const floor of workspace.floors) {
     let a;
@@ -1287,6 +1289,7 @@ export function analyzeWorkspace(workspace) {
           core.addDefinition(a.definition);
           a.lean = printDefinition(core, floor.name, options);
         }
+        tacticExports.push(() => draft ? printTacticDraft(core, draft, options) : printTacticDefinition(core, floor.name, options));
         exported.add(floor.name);
         const checked = draft ?? a.definition;
         mention(mentioned, checked.type, checked.body);
@@ -1316,6 +1319,7 @@ export function analyzeWorkspace(workspace) {
     return `namespace ${LEAN_NAMESPACE}\n\n${[...inductives, ...definitions].join('\n')}\nend ${LEAN_NAMESPACE}\n`;
   }
   const lean = program(defs, mentioned);
+  let tacticProgram;
   let rejectedLean;
   // The campaign floor is last. Export a rejected candidate separately so
   // neither the checker nor later floors can use it as a checked declaration.
@@ -1328,5 +1332,7 @@ export function analyzeWorkspace(workspace) {
       if (floors.slice(0, -1).every((f) => f.definition)) rejectedLean = program([...defs, source], names);
     } catch { /* Some rejected terms cannot be rendered as Lean. */ }
   }
-  return { floors, core, lean, rejectedLean };
+  return { floors, core, lean, rejectedLean,
+    get leanTactic() { return tacticProgram ??= program(tacticExports.map((print) => print()), mentioned); },
+  };
 }
