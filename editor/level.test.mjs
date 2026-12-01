@@ -20,16 +20,13 @@ const { Implication: implication, Propositional: propositional, Predicate: predi
 
 const containerZones = new Chapter(load('fixtures/zones.json'));
 
-test('both editors agree on prerequisites and container implementations for every job', () => {
-  for (const data of [...readChapters(), ...readChapters('cub-fp-2026/'), containerZones.chapter]) {
-    const legacy = new Chapter(data);
-    const next = new Shift(data);
-    for (const [i, level] of data.levels.entries()) {
-      const at = `${data.id}/${level.id}`;
-      assert.deepEqual(next.dependencies(i), legacy.dependencies(i), at);
-      assert.deepEqual(next.zones[i], legacy.zones[i], at);
-    }
-  }
+test('both editors refuse a starting block naming a later job', () => {
+  const data = load('implication.json');
+  const level = data.levels[0];
+  level.startingBlocks = [{ kind: 'const', name: data.levels[1].id, x: 0, y: 0 }];
+  const unavailable = new RegExp(`Implication/${level.id}.*startingBlocks\\[0\\].*unavailable constant ${data.levels[1].id}`);
+  assert.throws(() => new Chapter(data), unavailable);
+  assert.throws(() => new Shift(data), unavailable);
 });
 
 test('container discovery preserves argument order and requires four explicit inputs', () => {

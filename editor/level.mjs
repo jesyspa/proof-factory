@@ -1,41 +1,13 @@
 // Campaign levels as workspaces. A level's floor has its statement fixed:
 // docks, their types and the result type are locked. Earlier levels the
 // floor may use come first, built from their reference solutions and hidden.
-import { behaviorVerdict } from '../campaign/behavior.mjs';
-import { resolveContainerImplementations } from '../campaign/container-implementations.mjs';
-import { elaborateChapter } from '../campaign/elaborate.mjs';
-import { prerequisites } from '../campaign/prerequisites.mjs';
-import { leanCore } from '../core/prelude.mjs';
+import { ChapterJobs } from '../campaign/jobs.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { blockBlueprintReference } from './job-hint.mjs';
 import { VERSION, placePaletteNode, repair, rootOf } from './model.mjs';
 
-const piArity = (type) => {
-  let n = 0;
-  for (; type.tag === 'pi'; type = type.body) n++;
-  return n;
-};
-
-export class Chapter {
-  constructor(chapter) {
-    this.chapter = chapter;
-    this.core = leanCore();
-    this.defs = elaborateChapter(chapter, this.core);
-    this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
-    this.zones = resolveContainerImplementations(chapter, this.core, this.defs, this.index);
-  }
-
-  arity = (name) => {
-    const i = this.index.get(name);
-    if (i !== undefined) return this.defs[i].docks.length;
-    try { return piArity(this.core.declaration(name).type); } catch { return undefined; }
-  };
-
-  dependencies(i) {
-    return prerequisites(i, this.index, this.defs, this.chapter.levels[i].allows.constants, this.zones[i]);
-  }
-
+export class Chapter extends ChapterJobs {
   floor(i, { solution = false, locked = !solution } = {}) {
     const d = this.defs[i];
     const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked, zones: this.zones[i] });
@@ -77,16 +49,6 @@ export class Chapter {
       floor.wires.some((w) => !w.locked && a.wireLevels[w.id] > 0);
   }
 
-  // The level's type, as the checker sees the reference solution.
-  expectedType(i) {
-    this.expected ??= new Map();
-    if (!this.expected.has(i)) {
-      const a = analyzeWorkspace(this.workspace(i, { solution: true })).floors.at(-1);
-      this.expected.set(i, a.definition && !a.errors.length ? a.definition.type : null);
-    }
-    return this.expected.get(i);
-  }
-
   // The reference solution's definition, as the checker sees it.
   reference(i) {
     this.references ??= new Map();
@@ -99,13 +61,7 @@ export class Chapter {
 
   solved(i, analysis) {
     const a = analysis.floors.at(-1);
-    const expected = this.expectedType(i);
-    if (!a?.definition || !a.lean || a.errors.length || !expected) return false;
-    const { kind, id } = this.chapter.levels[i];
-    const { core } = analysis;
-    try {
-      if (!core.convertible(a.definition.type, expected)) return false;
-      return kind !== 'def' || behaviorVerdict(this.chapter.id, id, core, a.definition.name, this.reference(i)) === 'passed';
-    } catch { return false; }
+    if (!a?.definition || !a.lean || a.errors.length) return false;
+    return this.completes(i, analysis.core, a.definition, this.reference(i));
   }
 }
