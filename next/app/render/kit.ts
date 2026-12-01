@@ -128,7 +128,7 @@ export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id=
 export interface Host { top: string; hi: string; face: string }
 export const hostOf = (c: string[]): Host => ({ top: c[0], hi: c[1], face: c[2] });
 
-export interface PortOpts { host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean }
+export interface PortOpts { host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number }
 
 // The plate and its socket. `plate` fades the content in with the zoom tier.
 function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
@@ -142,9 +142,12 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
   if (slot === 'wired' || slot === 'error') out += rect(s.x + s.w / 2 - 1.5, s.y, 3, inner.h / 2 + 3, slot === 'error' ? P.err : P.type, NP);
   if (slot === 'open') out += rect(inner.x + 2, inner.y + 2, inner.w - 4, 2, edge, NP) + rect(inner.x + 2, inner.y + inner.h - 4, inner.w - 4, 2, edge, NP);
   if (slot === 'fixed') out += rect(s.x + s.w / 2 - 2, s.y + s.h / 2 - 2, 4, 4, P.wall[1], NP);
-  const label = { x: p.x + 5, y: p.y + 1, w: p.w - 10, h: p.h - 2 };
-  const text = fitBox(g.text, label, { scale: o.scale, fill: bad ? P.err : ink, face: 'mono', maxPx: 24, fillH: 0.72 });
-  return `<g class="type-tag"><title>${esc(g.text)}</title>${rect(p.x, p.y, p.w, p.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${o.quiet ? ' opacity=".7"' : ''}${NP}`)}${out}${text}</g>`;
+  const label = { x: p.x + 5, y: p.y + 0.5, w: p.w - 10, h: p.h - 1 };
+  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'mono' as const, maxPx: 24, fillH: 1.05 };
+  // Deep in, the plate shows the type actually wired into the input.
+  const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
+  const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
+  return `<g class="type-tag"><title>${esc(deep ? o.actual! : g.text)}</title>${rect(p.x, p.y, p.w, p.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${o.quiet ? ' opacity=".7"' : ''}${NP}`)}${out}${text}</g>`;
 }
 
 // A front port: a value leaves toward the camera. The top is flush with the

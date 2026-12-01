@@ -728,6 +728,21 @@ function freeSpot(parent: Box, top: number, bottom: number, sibs: Box[], size: {
   return { x: at(G.SW), y: at(Math.max(top, ...sibs.map((b) => b.y + b.h)) + 2 * GRID) };
 }
 
+// The free grid spot nearest to `want` inside the interior, for a drop that
+// would land on a sibling. A drop that is already clear stays where it is.
+function nearestFree(parent: Box, top: number, bottom: number, sibs: Box[], size: { w: number; h: number }, want: Pt): Pt | undefined {
+  const free = (x: number, y: number) => sibs.every((b) => apart({ x, y, ...size }, b, GRID));
+  if (free(want.x, want.y)) return want;
+  let best: Pt | undefined, bd = Infinity;
+  for (let y = Math.ceil(Math.min(top, G.HH + PORT.PLATE) / GRID) * GRID; y + size.h + bottom <= parent.h; y += GRID) {
+    for (let x = Math.ceil(G.SW / GRID) * GRID; x + size.w + G.SW <= parent.w; x += GRID) {
+      const d = (x - want.x) ** 2 + (y - want.y) ** 2;
+      if (d < bd && free(x, y)) { best = { x, y }; bd = d; }
+    }
+  }
+  return best;
+}
+
 // Places the children of `parent` that have no place yet. `grow`: a Match
 // takes its arms in a row and gets room for them, once.
 function placeNew(ctx: Ctx, parent: NodeId, ids: NodeId[], top: number, grow: boolean) {
@@ -737,7 +752,7 @@ function placeNew(ctx: Ctx, parent: NodeId, ids: NodeId[], top: number, grow: bo
     const pending = ctx.presentation.boxes[id];
     const s = shape(ctx, id);
     const sibs = (ctx.children.get(parent) ?? []).filter((k) => k !== id && known(ctx, k)).map((k) => ctx.presentation.boxes[k]);
-    const at = pending ? { x: pending.x, y: pending.y } : freeSpot(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, grow);
+    const at = pending ? nearestFree(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, { x: pending.x, y: pending.y }) ?? freeSpot(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, grow) : freeSpot(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, grow);
     adopt(ctx, id, at);
     const b = ctx.presentation.boxes[id];
     if (grow) { pb.w = Math.max(pb.w, b.x + b.w + G.PAD); pb.h = Math.max(pb.h, b.y + b.h + G.GAPY / 2 + G.HH); }

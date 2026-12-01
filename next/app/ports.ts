@@ -12,7 +12,7 @@
 import type { Box } from './render/text.ts';
 
 export const PORT = {
-  PLATE: 24, // depth of a port's top
+  PLATE: 26, // depth of a port's top
   FACE: 12, // a front port's south face, where the hole is
   SOCK: 14, // the type socket's side
   GAP: 2, // between socket and plate, and the rim round both
@@ -46,7 +46,7 @@ function build(kind: 'front' | 'back', x: number, topY: number, text: string): P
   const w = plateWidth(text);
   const x0 = x - reachLeft(text), x1 = x + reachRight(text);
   const top = { x: x0, y: topY, w: x1 - x0, h: PORT.PLATE };
-  const plate = { x: x - w / 2, y: topY + 3, w, h: PORT.PLATE - 6 };
+  const plate = { x: x - w / 2, y: topY + 1, w, h: PORT.PLATE - 2 };
   const socket = { x: plate.x - PORT.GAP - PORT.SOCK, y: topY + (PORT.PLATE - PORT.SOCK) / 2, w: PORT.SOCK, h: PORT.SOCK };
   return { kind, text, x, top, plate, socket };
 }

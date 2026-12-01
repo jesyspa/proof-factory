@@ -49,6 +49,20 @@ await page.keyboard.press('Control+z');
 const kept = await boxes();
 await page.reload(); await ready(page); await view(page, 0.5);
 assert.deepEqual(await boxes(), kept, 'geometry persists');
+
+// A job opens at the closed tier; a drop on a block lands on the nearest free spot and moves nothing.
+await openJob(page, 'two');
+await openJob(page, 'double');
+assert.equal(await page.evaluate(() => window.__next.ctx.svg.dataset.tier), 'closed', 'jobs open closed');
+const standing = await boxes();
+const first = standing[1];
+await view(page, 1);
+await place(page, 'match', [first[1] + 40, first[2] + 20]);
+const landed = await boxes();
+for (const b of standing) assert.deepEqual(landed.find(([id]) => id === b[0]), b, `${b[0]} stayed`);
+const fresh = landed.at(-1);
+assert.equal((fresh[1] - 40) % 16, 0, 'on the grid');
+for (const b of standing.slice(1)) assert.ok(fresh[1] + fresh[3] <= b[1] || b[1] + b[3] <= fresh[1] || fresh[2] + fresh[4] <= b[2] || b[2] + b[4] <= fresh[2], `clear of ${b[0]}`);
 assert.deepEqual(errors, []);
 await close();
 console.log('rigid: ok');

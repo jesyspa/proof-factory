@@ -81,6 +81,7 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
       out += backPortSvg(g, P, {
         host: roof ? { ...hostOf(P.mach), top: P.roof[0], hi: P.roof[1] } : hostOf(P.mach), slot: 'fixed', carry, bad: !!r.error, quiet: forced(r), scale: o.scale,
         plate: tier === 'far' ? 0 : o.signature, sealed: r.capped, empty: !r.wired && !r.capped && !forced(r),
+        actual: W.intoType.get(`${v.id}|${r.key}`), inside: o.inside,
       });
       out += bpToggle(v, r, g.top.x + g.top.w + 12, g.top.y + g.top.h / 2, o);
     }
@@ -224,7 +225,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
     }
     let g = '';
     if (r.socket?.kind === 'gap' && r.port) {
-      g += hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), backPortSvg(r.port, P, { host: wall, slot: 'fixed', carry: W.into.get(`${v.id}|${r.key}`) ?? null, bad: !!r.error, scale: o.scale, plate: plateAt, empty: !r.wired }));
+      g += hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), backPortSvg(r.port, P, { host: wall, slot: 'fixed', carry: W.into.get(`${v.id}|${r.key}`) ?? null, bad: !!r.error, scale: o.scale, plate: plateAt, empty: !r.wired, actual: W.intoType.get(`${v.id}|${r.key}`), inside: o.inside }));
     } else if (r.outAt && r.port) {
       const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
       const tr = right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
@@ -240,7 +241,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
   if (res && res.port) {
     const rt = right('resultType');
     const carry = W.into.get(`${v.id}|result`) ?? null;
-    let g = backPortSvg(res.port, P, { host: wall, slot: rt ? slotOf(rt) : 'fixed', carry, bad: !!res.error, scale: o.scale, plate: plateAt, sealed: res.capped, empty: !res.wired && !res.capped });
+    let g = backPortSvg(res.port, P, { host: wall, slot: rt ? slotOf(rt) : 'fixed', carry, bad: !!res.error, scale: o.scale, plate: plateAt, sealed: res.capped, empty: !res.wired && !res.capped, actual: W.intoType.get(`${v.id}|result`), inside: o.inside });
     if (v.blueprint) g += stopper(res.at.x, v.y + v.h, P);
     out += wrap(res.deck, hit(res.at.x, res.at.y, attr(v.id, 'result', 'socket'), g, res.error ? esc(res.error) : ''));
     if (rt) out += wrap(rt.deck, hit(rt.at.x, rt.at.y, attr(v.id, 'resultType', 'socket'), ''));

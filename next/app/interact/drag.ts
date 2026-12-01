@@ -1,5 +1,5 @@
 // Pointer and keyboard input on the board: pan, zoom, select, place, wire.
-import { fit, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
+import { CLOSED_START, fit, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { parseOutlet, parseSocket, plugAt } from './wire.ts';
 import { chainBelow, snapNear } from '../docking.ts';
 import { zoneAt } from './zones.ts';
@@ -7,15 +7,20 @@ import { resized, snapSize } from './resize.ts';
 import type { Edge } from './resize.ts';
 import type { Ctx } from '../view.ts';
 
-// Fits the floor to the board. A job opens at a readable scale, top left,
-// rather than shrinking a big floor to nothing; Fit (`whole`) shows all of it.
+// A job opens at the closed tier, framed on the blocks it starts with (the
+// machine itself when it starts empty). Fit (`whole`) shows all of the floor.
 export const fitCamera = (ctx: Ctx, whole = false) => {
   const { clientWidth: w, clientHeight: h } = ctx.svg;
   const s = ctx.game.scene;
-  const c = fit(s.w, s.h, w, h);
   if (whole) { const m = fit(s.w + 40, s.h + 40, w, h); ctx.view.camera = { ...m, x: m.x - 20, y: m.y - 20 }; return; }
-  const scale = Math.max(0.55, Math.min(1, c.scale));
-  ctx.view.camera = scale > c.scale ? { scale, x: -20 / scale, y: -10 / scale } : { ...c, x: -20 / c.scale, y: -10 / c.scale };
+  const root = s.nodes.find((v) => v.node.kind === 'machine') ?? s.nodes[0];
+  const start = s.nodes.filter((v) => v !== root && !v.isZone);
+  const [x0, y0, x1, y1] = (start.length ? start : [root]).reduce((r, v) => [Math.min(r[0], v.x), Math.min(r[1], v.y), Math.max(r[2], v.x + v.w), Math.max(r[3], v.y + v.h)], [Infinity, Infinity, -Infinity, -Infinity]);
+  const scale = Math.max(CLOSED_START, Math.min(PRESET.closed, w / (x1 - x0 + 80), h / (y1 - y0 + 80)));
+  // Centred on the starting blocks, but not past the machine's own corner, and
+  // with the blocks' top left in view when they are too big to show whole.
+  const at = (c: number, lo: number, root: number, view: number) => Math.min(Math.max(c - view / 2 / scale, root - 20 / scale), lo - 20 / scale);
+  ctx.view.camera = { scale, x: at((x0 + x1) / 2, x0, root.x, w), y: at((y0 + y1) / 2, y0, root.y, h) };
 };
 
 // Zooms to a preset scale around the selected block, or else the board's centre.
