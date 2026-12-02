@@ -15,8 +15,12 @@ function translatePort(port, from, to) {
 
 // A source-level `fun` can describe a partial application on jobs that
 // provide Blueprint but no λ tool. Use the same board shape players can make.
-export function blockBlueprintReference(floor) {
+export function blockBlueprintReference(floor, start) {
+  // Keep the zone form when it is already part of the authored start.
+  const kept = start?.nodes.some((n) => !n.locked && n.kind === 'lambda')
+    ? correspondence(start, floor, nodeMap(start))?.mapped : undefined;
   for (const zone of floor.nodes.filter((n) => !n.locked && n.kind === 'lambda' && n.docks.length === 1)) {
+    if (kept?.has(zone.id)) continue;
     const [dock] = zone.docks;
     if (!abstracted(zone, `gap:${dock.id}`)) continue;
     const inside = floor.nodes.filter((n) => n.zone === zone.id);

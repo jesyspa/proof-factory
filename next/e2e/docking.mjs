@@ -27,7 +27,7 @@ await openJob(page, 'two');
 await view(page, 1);
 await place(page, 'const:Nat.zero', [110, 150]);
 await place(page, 'const:Nat.succ', [330, 310]);
-const [source, sink] = await page.evaluate(() => ['Nat.zero', 'Nat.succ'].map(name => window.__next.game.machine.nodes.find(n => n.name === name).id));
+const [source, sink] = await page.evaluate(() => ['Nat.zero', 'Nat.succ'].map(name => window.__next.game.machine.nodes.findLast(n => n.name === name).id));
 const locations = () => page.evaluate(ids => ids.map(id => {
   const { x, y } = window.__next.game.scene.byId.get(id); return [x, y];
 }), [source, sink]);

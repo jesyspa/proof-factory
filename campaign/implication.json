@@ -108,7 +108,7 @@
       "statement": "(p q : Prop) : p → q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "startingBlocks": [{ "kind": "lambda", "x": 360, "y": 220 }],
-      "highlights": ["input", "blueprint"],
+      "highlights": ["input"],
       "solution": "fun hp _ => hp",
       "outro": "Each zone input binds another argument: `fun hp _ => hp` is short for `fun hp => fun _ => hp`."
     },
@@ -119,7 +119,7 @@
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → r) : p → q → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "highlights": ["lambda"],
+      "highlights": ["lambda", "blueprint"],
       "solution": "fun hp _ => h hp",
       "outro": "Lean puts the application in the function's body: `fun hp _ => h hp`."
     },
