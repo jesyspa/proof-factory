@@ -54,7 +54,7 @@ await page.keyboard.press('Control+z');
 assert.deepEqual(await lit(), ['build'], 'undoing the new blocks lights Build again');
 
 // The way up pulses until the player goes up a deck.
-await openJob(page, 'excluded_middle');
+await openJob(page, 'by_contrapositive');
 assert.deepEqual(await lit(), ['deck-up']);
 await page.click('#deck-up');
 assert.deepEqual(await lit(), []);

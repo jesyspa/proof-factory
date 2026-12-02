@@ -272,6 +272,15 @@ if (out) await page.screenshot({ path: join(out, 'build-controls.png') });
 
 // Reload resumes the last level without an intro. While it loads, the
 // free-play workspace stays hidden; Menu takes focus once the level opens.
+// Restore blank player boards for the layout checks that build alternative proofs by hand.
+const propData = JSON.parse(readFileSync(new URL('../../campaign/propositional.json', import.meta.url), 'utf8'));
+const propositional = new Chapter(propData);
+const blank = new Chapter({ ...propData, levels: propData.levels.map(({ start, ...job }) => job) });
+await page.evaluate((floors) => {
+  const key = 'proof-factory-campaign', progress = JSON.parse(localStorage.getItem(key));
+  Object.assign(progress.floors, floors);
+  localStorage.setItem(key, JSON.stringify(progress));
+}, Object.fromEntries(['cases', 'and_comm_iff'].map((id) => [`Propositional/${id}`, blank.floor(blank.index.get(id))])));
 const { promise: campaignReady, resolve: releaseCampaign } = Promise.withResolvers();
 const holdCampaign = async (route) => { await campaignReady; await route.continue(); };
 await page.route('**/campaign/campaign.json', holdCampaign);
@@ -443,9 +452,8 @@ await wire(`${step2}|out`, await result());
 await expectSolved('Chain', 'chain');
 await button('Stay here').click();
 
-// Excluded middle: the first job that needs the floor above highlights the way up.
-const propositional = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/propositional.json', import.meta.url), 'utf8')));
-await startFromMenu(1, propositional.index.get('excluded_middle'), 'Excluded middle');
+// Choosing the proposition for excluded middle highlights the way up.
+await startFromMenu(1, propositional.index.get('by_contrapositive'), 'Prove q from the contrapositive');
 assert.deepEqual(await firstUse(), ['▲']);
 await page.click('#level-up');
 assert.deepEqual(await firstUse(), [], 'Going up a floor ends its highlight');
@@ -579,23 +587,21 @@ await wire(`${hb}|out`, await result());
 await expectSolved('Function as input', 'feed');
 await button('Stay here').click();
 
-// Free sample and Assembly open the palette chapter. Assembly wired the wrong
-// way round checks but proves q ∧ p, which does not solve the level.
-await startFromMenu(1, 0, 'Free sample');
+// Reversing the inputs of And.intro does not prove the requested conjunction.
+await startFromMenu(1, 0, 'Prove True');
 await expectPalette(['const:True.intro', 'built', 'lambda']);
 const intro = await place('const:True.intro', 450, 400);
 await wire(`${intro}|out`, await result(), true);
-await expectSolved('Free sample', 'trivial_truth');
+await expectSolved('Prove True', 'trivial_truth');
 await button('Next level').click();
-assert.match(await page.textContent('#level-heading'), /Assembly$/);
-const and = await place('const:And.intro', 400, 420);
-await wire(`${and}|out`, await result());
+assert.match(await page.textContent('#level-heading'), /Prove both claims$/);
+const and = (await floor()).nodes.find((n) => !n.locked && n.name === 'And.intro').id;
 await wire(await dock('hq'), `${and}|arg:2`);
 await wire(await dock('hp'), `${and}|arg:3`);
 if (await page.locator('#dialog').isVisible()) throw new Error('A wrong floor solved the level');
 await wire(await dock('hp'), `${and}|arg:2`);
 await wire(await dock('hq'), `${and}|arg:3`);
-await expectSolved('Assembly', 'both');
+await expectSolved('Prove both claims', 'both');
 await button('Stay here').click();
 
 // Even when every input is upstairs, the floor's raised stage offers each
@@ -615,7 +621,7 @@ await page.keyboard.press(']');
 assert.equal(await state(() => window.proofFactory.view.focus), topFloor, 'The shortcut must stop at the highest floor');
 
 // Final inspection: two implication proofs side by side at laptop size.
-await startFromMenu(1, propositional.index.get('and_comm_iff'), 'Final inspection');
+await startFromMenu(1, propositional.index.get('and_comm_iff'), 'Swapping a pair preserves the claim');
 const iff = await place('const:Iff.intro', 380, 540);
 await wire(`${iff}|out`, await result());
 await page.click('#zoom-out');
@@ -648,7 +654,7 @@ for (const [i, z] of zones.entries()) {
   if (i === 1 && out) await page.screenshot({ path: join(out, 'final-inspection-floor.png') });
   await wire(`${pair}|out`, `${z}|result`);
 }
-await expectSolved('Final inspection', 'final-inspection-solved');
+await expectSolved('Swapping a pair preserves the claim', 'final-inspection-solved');
 const board = await page.locator('#board').boundingBox();
 const [first, second] = await Promise.all(zones.map((z) => page.locator(`.lv0 [data-node="${z}"]`).boundingBox()));
 if (first.x + first.width > second.x || second.x + second.width > board.x + board.width) {
@@ -668,7 +674,7 @@ await place('match', 600, 290);
 assert.equal(await scrutineeProblems.count(), 2, await page.textContent('#problems'));
 
 // Either way: a captured function enters below the arm's own field outlet.
-await startFromMenu(1, 6, 'Either way');
+await startFromMenu(1, propositional.index.get('cases'), 'Prove a claim in either case');
 const cases = await place('match', 220, 240);
 await wire(`${cases}|out`, await result());
 await wire(await dock('h'), `${cases}|scrutinee`);
@@ -694,7 +700,7 @@ for (const [ctor, name] of [['Or.inl', 'hpr'], ['Or.inr', 'hqr']]) {
     assert.ok(capture && capture[1] > outletY + 12, 'The capture lines up with the field outlet');
   }
 }
-await expectDialog('Solved: Either way');
+await expectDialog('Solved: Prove a claim in either case');
 await page.click('#dialog-buttons button:has-text("Stay here")');
 if (out) await page.screenshot({ path: join(out, 'either-way.png') });
 const [leftArm, rightArm] = (await floor()).nodes.filter((a) => a.match === cases);
@@ -718,7 +724,7 @@ for (let i = 0; i < beforeArms.length; i++) {
 assert.ok(Math.abs(afterArms[0].y + afterArms[0].height - afterArms[1].y - afterArms[1].height) < 1);
 if (out) await page.screenshot({ path: join(out, 'match-resized.png') });
 
-await startFromMenu(1, 12, 'Backwards');
+await startFromMenu(1, propositional.index.get('modus_tollens'), 'Rule out the premise');
 for (const [name, x] of [['p', 290], ['q', 530]]) {
   const m = await place('match', x, 260);
   if (name === 'p') await wire(`${m}|out`, await result());
@@ -731,13 +737,13 @@ assert.deepEqual(await page.locator('#problems li').allTextContents(), [
 ]);
 if (out) await page.screenshot({ path: join(out, 'match-propositions.png') });
 
-await startFromMenu(1, 11, 'Contradiction');
+await startFromMenu(1, propositional.index.get('contradiction'), 'Any claim follows from a contradiction');
 const empty = await place('match', 180, 425);
 const falseProof = await build('hnp', 370, 245);
 await wire(await dock('hp'), `${falseProof}|arg:0`);
 await wire(`${empty}|out`, await result());
 await wire(`${falseProof}|out`, `${empty}|scrutinee`);
-await expectDialog('Solved: Contradiction');
+await expectDialog('Solved: Any claim follows from a contradiction');
 const nomatch = /nomatch hnp hp/;
 assert.match(await page.textContent('#dialog-text'), nomatch);
 assert.match(await page.textContent('#lean'), nomatch);

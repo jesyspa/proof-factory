@@ -228,7 +228,7 @@ try {
   await page.reload();
   await page.locator('#feedback-open').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('proof-factory-playtest-id')), solution.browserId);
-  await page.getByRole('heading', { name: /Free sample$/ }).waitFor();
+  await page.getByRole('heading', { name: /Prove True$/ }).waitFor();
   await openLevel('1/1');
   const { root, hp } = await page.evaluate(() => {
     const floor = window.proofFactory.workspace.floors.at(-1);
