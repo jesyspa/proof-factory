@@ -193,8 +193,8 @@
       "kind": "theorem",
       "statement": "(a b c : Nat) : add (add a b) c = add a (add b c)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
-      "start": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg Nat.succ (add_assoc _ _ _)",
-      "noInfer": ["Self 0", "Self 1", "Self 2"],
+      "start": "match c with\n  | Nat.zero => _\n  | Nat.succ k => _",
+      "noInfer": ["Self 2"],
       "solution": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_assoc a b k)",
       "outro": "Matching on `c` lets the outer `add` on the left and `add b c` on the right reduce together."
     },
@@ -291,7 +291,7 @@
       "kind": "theorem",
       "statement": "(m n : Nat) : add m n = m + n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
-      "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg Nat.succ (add_eq_plus m _)",
+      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
       "noInfer": ["Self 1"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_eq_plus m k)",
       "outro": "From here on, statements use Lean's `+` and digits for numbers.\n\nNext come small data types, such as true-or-false values and pairs, which programs use alongside numbers."
