@@ -15,7 +15,8 @@ body.booting::after { content: "Loading…"; position: fixed; inset: 50% auto au
   .bar { gap: 6px; }
   .bar button { padding-inline: 7px; }
 }
-.group { display: inline-flex; align-items: center; gap: 4px; }
+.group, #decks, .deck-group { display: inline-flex; align-items: center; gap: 4px; }
+#decks { gap: 10px; }
 .quiet { color: var(--quiet); }
 .level-title { font-weight: 600; }
 button { font: inherit; color: inherit; background: var(--btn); border: 1px solid var(--line); border-radius: 3px; padding: 3px 9px; cursor: pointer; min-height: 28px; }

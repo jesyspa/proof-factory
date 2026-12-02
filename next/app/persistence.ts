@@ -53,10 +53,10 @@ const pins = (v: unknown): v is Presentation['pins'] =>
 const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 const plateCapacity = (v: unknown) => natural(v) && v <= 10_000;
 const boxes = (v: unknown): v is Presentation['boxes'] =>
-  record(v) && Object.values(v).every(b => record(b) && finite(b.x) && finite(b.y) && finite(b.w) && finite(b.h) &&
+  record(v) && Object.values(v).every(b => record(b) && finite(b.x) && finite(b.y) && finite(b.w) && finite(b.h) && flag(b.field) &&
     (b.plateChars === undefined || (record(b.plateChars) && Object.values(b.plateChars).every(plateCapacity))));
 const slots = (v: unknown): v is Presentation['slots'] => record(v) && Object.values(v).every(z => record(z) && record(z.ports) &&
-  Object.values(z.ports).every(p => record(p) && finite(p.x) && finite(p.y) && plateCapacity(p.chars)) &&
+  Object.values(z.ports).every(p => record(p) && finite(p.x) && finite(p.y) && plateCapacity(p.chars) && flag(p.field)) &&
   (z.result === undefined || (record(z.result) && finite(z.result.x) && plateCapacity(z.result.chars))));
 
 const docks = (v: unknown): v is Docks => record(v) && Object.values(v).every(on => on === true);
@@ -99,9 +99,11 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   if (!record(stored) || !pins(stored.pins) || !docks(stored.docks)) return undefined;
   // Boards saved before stored geometry have none; the first layout makes it.
   if ((stored.boxes !== undefined && !boxes(stored.boxes)) || (stored.slots !== undefined && !slots(stored.slots))) return undefined;
+  const side = split ? saved.side : undefined;
   return {
     machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) },
     presentation: { boxes: stored.boxes ?? {}, slots: stored.slots ?? {}, pins: stored.pins, docks: stored.docks },
+    ...(record(side) && boxes(side.boxes) && slots(side.slots) && pins(side.pins) ? { side: { boxes: side.boxes, slots: side.slots, pins: side.pins } } : {}),
   };
 }
 

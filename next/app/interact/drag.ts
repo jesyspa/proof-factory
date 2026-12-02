@@ -13,7 +13,15 @@ import type { Ctx } from '../view.ts';
 export const fitCamera = (ctx: Ctx, whole = false) => {
   const { clientWidth: w, clientHeight: h } = ctx.svg;
   const s = ctx.game.scene;
-  if (whole) { const m = fit(s.w + 40, s.h + 40, w, h); ctx.view.camera = { ...m, x: m.x - 20, y: m.y - 20 }; return; }
+  if (whole) {
+    const hallOnly = s.mode === 'side' && ctx.view.focus !== null;
+    const nodes = s.nodes.filter((v) => v.deck === 0);
+    const sw = hallOnly ? Math.max(...nodes.map((v) => v.x + v.w)) + 40 : s.w;
+    const sh = hallOnly ? Math.max(...nodes.map((v) => v.y + v.h)) + 40 : s.h;
+    const m = fit(sw + 40, sh + 40, w, h);
+    ctx.view.camera = { ...m, x: m.x - 20, y: m.y - 20 };
+    return;
+  }
   const root = s.nodes.find((v) => v.node.kind === 'machine') ?? s.nodes[0];
   const start = s.nodes.filter((v) => v !== root && !v.isZone && deckVisible(v.deck, ctx.view.focus));
   const [x0, y0, x1, y1] = (start.length ? start : [root]).reduce((r, v) => [Math.min(r[0], v.x), Math.min(r[1], v.y), Math.max(r[2], v.x + v.w), Math.max(r[3], v.y + v.h)], [Infinity, Infinity, -Infinity, -Infinity]);
@@ -73,14 +81,16 @@ export function setupBoard(ctx: Ctx) {
   const dropAt = (id: string, start: Drag, e: PointerEvent) => {
     const chain = chainBelow(game.machine, game.presentation.docks, id);
     const w = world(e), p = point(e);
-    const root = game.scene.nodes[0];
-    const zone = zoneAt(game.scene, w.x, w.y, chain) ?? (w.x >= root.x && w.y >= root.y ? root.id : undefined);
+    const root = game.scene.nodes[0], n = game.scene.byId.get(id)!.node;
+    const field = game.presentation.boxes[id]?.field && 'zone' in n ? game.scene.fields.find((f) => f.owner === n.zone) : undefined;
+    const zone = field ? (w.x >= field.x && w.y >= field.y ? field.owner : undefined)
+      : zoneAt(game.scene, w.x, w.y, chain) ?? (w.x >= root.x && w.y >= root.y ? root.id : undefined);
     const delta = { x: (p.x - start.x) / view.camera.scale, y: (p.y - start.y) / view.camera.scale };
     const snap = zone && snapNear(game.machine, game.presentation.docks, game.scene, chain, zone, delta, 20 / view.camera.scale);
     if (snap) { delta.x += snap.correction.x; delta.y += snap.correction.y; }
     else {
       // Blocks stand on the grid, relative to their zone.
-      const v = game.scene.byId.get(chain[0]), z = zone ? game.scene.byId.get(zone) : undefined;
+      const v = game.scene.byId.get(chain[0]), z = field ?? (zone ? game.scene.byId.get(zone) : undefined);
       if (v && z) { delta.x = z.x + snapSize(v.x + delta.x - z.x) - v.x; delta.y = z.y + snapSize(v.y + delta.y - z.y) - v.y; }
     }
     return { chain, zone, delta, joint: snap ? snap.wire : undefined };
@@ -235,7 +245,11 @@ const keyOf = (p: import('../../graph.ts').Socket | import('../../graph.ts').Out
 export function setupKeys(ctx: Ctx, extra: { theme(): void; toggleBlueprint(): void }) {
   const { view, game, svg } = ctx;
   const zoomTo = (s: number) => zoomPreset(ctx, s);
-  const focusDeck = (n: number | null) => { view.focus = n === null ? null : Math.max(0, Math.min(game.scene.decks.max, n)); ctx.draw(); ctx.refresh(); };
+  const focusDeck = (n: number | null) => {
+    if (game.deckMode === 'side') return;
+    view.focus = n === null ? null : Math.max(0, Math.min(game.scene.decks.max, n));
+    ctx.refresh();
+  };
   addEventListener('keydown', (e) => {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;

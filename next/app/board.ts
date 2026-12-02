@@ -4,10 +4,10 @@ export interface Pt { x: number; y: number }
 
 export type Docks = Partial<Record<WireId, true>>;
 
-export interface Box { x: number; y: number; w: number; h: number; plateChars?: Record<string, number> }
+export interface Box { x: number; y: number; w: number; h: number; field?: boolean; plateChars?: Record<string, number> }
 // A zone input's place on its top wall (where its pipe starts), and how many
 // characters of its type its plate has room for.
-export interface PortSlot { x: number; y: number; chars: number }
+export interface PortSlot { x: number; y: number; chars: number; field?: boolean }
 export interface ZoneSlots { ports: Record<PortId, PortSlot>; result?: { x: number; chars: number } }
 
 // The 16-unit grid blocks snap to when dragged and resized.
@@ -26,7 +26,11 @@ export interface Presentation {
 }
 
 // One undo and save unit. Only the machine reaches the proof checker.
-export interface Board { machine: Machine; presentation: Presentation }
+export interface Board {
+  machine: Machine;
+  presentation: Presentation; // terraced geometry and the shared docks
+  side?: Omit<Presentation, 'docks'>;
+}
 
 export const blankPresentation = (): Presentation => ({ boxes: {}, slots: {}, pins: {}, docks: {} });
 export const makeBoard = (machine: Machine): Board => ({ machine, presentation: blankPresentation() });

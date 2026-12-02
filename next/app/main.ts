@@ -1,6 +1,6 @@
 // The page: loads a campaign, makes the game, and wires the interface.
 import { parseChapter, parseManifest } from '../campaign-data.ts';
-import { deckVisible, openingDeck } from './decks.ts';
+import { deckVisible } from './decks.ts';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
 import { fitCamera, setupBoard, setupKeys, zoomPreset } from './interact/drag.ts';
@@ -45,6 +45,7 @@ async function main() {
   const svg = $<HTMLElement>('board') as unknown as SVGSVGElement;
 
   let paletteJob = '';
+  let hallCamera: View['camera'] | undefined;
   const ctx: Ctx = {
     game, view, svg,
     draw() {
@@ -72,7 +73,7 @@ async function main() {
       svg.dataset.scale = view.camera.scale.toFixed(3);
     },
     refresh() {
-      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); view.focus = openingDeck(game.machine, game.scene.decks); fitCamera(ctx); view.selected = null; view.wiring = null; }
+      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); view.focus = 0; hallCamera = undefined; fitCamera(ctx); view.selected = null; view.wiring = null; }
       $('level-title').textContent = `Job ${game.i + 1}: ${game.job.title}`;
       renderJob(game, $('job'));
       renderCheck(game, $('check'));
@@ -80,7 +81,13 @@ async function main() {
       $('undo').toggleAttribute('disabled', !game.history.canUndo);
       $('redo').toggleAttribute('disabled', !game.history.canRedo);
       const decks = $('decks');
-      decks.innerHTML = ['All', ...Array.from({ length: game.scene.decks.max + 1 }, (_, n) => `Deck ${n}`)].map((l, n) => `<button data-deck="${n - 1}" class="${(n - 1 === -1 ? view.focus === null : view.focus === n - 1) ? 'active' : ''}">${l}</button>`).join('');
+      const side = game.deckMode === 'side';
+      const button = (attr: string, label: string, active: boolean, enabled = true) => `<button ${attr} aria-pressed="${active}" class="${active ? 'active' : ''}"${enabled ? '' : ' disabled'}>${label}</button>`;
+      const modes = button('data-mode="side"', 'Hall', side) + button('data-mode="terraces"', 'Terraces', !side);
+      const controls = side ? button('data-field', 'Type field', view.focus === null, game.scene.fields.length > 0) :
+        ['All', ...Array.from({ length: game.scene.decks.max + 1 }, (_, n) => `Deck ${n}`)].map((l, n) => button(`data-deck="${n - 1}"`, l, view.focus === (n === 0 ? null : n - 1))).join('');
+      const html = `<span class="deck-group">${modes}</span><span class="deck-group">${controls}</span>`;
+      if (decks.innerHTML !== html) decks.innerHTML = html;
       $('blueprint').classList.toggle('active', view.blueprintTool);
       $('blueprint').toggleAttribute('hidden', !game.job.allows.blueprint);
       document.documentElement.dataset.theme = view.scheme;
@@ -106,11 +113,31 @@ async function main() {
   $('zoom-interior').onclick = () => zoom(PRESET.inside);
   $('fit').onclick = () => { fitCamera(ctx, true); ctx.draw(); };
   $('decks').onclick = (e) => {
-    const b = (e.target as Element).closest<HTMLElement>('[data-deck]');
+    const b = (e.target as Element).closest<HTMLButtonElement>('button');
     if (!b) return;
-    const n = Number(b.dataset.deck);
-    view.focus = n < 0 ? null : n;
+    const { mode, deck, field } = b.dataset;
+    if (mode === 'side' || mode === 'terraces') {
+      if (mode === game.deckMode) return;
+      game.setDeckMode(mode);
+      view.focus = 0;
+      hallCamera = undefined;
+      view.wiring = view.preview = null;
+      fitCamera(ctx);
+    } else if (field !== undefined) {
+      if (view.focus === null) {
+        view.focus = 0;
+        if (hallCamera) view.camera = hallCamera;
+        view.wiring = view.preview = null;
+        view.selected = null;
+      } else {
+        hallCamera = { ...view.camera };
+        view.focus = null;
+        fitCamera(ctx, true);
+      }
+    } else if (deck !== undefined) view.focus = deck === '-1' ? null : Number(deck);
     ctx.refresh();
+    const key = mode ? `[data-mode="${mode}"]` : deck !== undefined ? `[data-deck="${deck}"]` : '[data-field]';
+    $('decks').querySelector<HTMLButtonElement>(key)?.focus();
   };
   $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
   $('check').onclick = (e) => {

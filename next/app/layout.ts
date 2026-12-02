@@ -7,13 +7,9 @@
 // top wall and its result leaves through its bottom wall; a port's type plugs
 // into the port's left, and the value passes straight down.
 //
-// Decks stack over the same floor. Deck-0 blocks of a zone sit in dependency
-// rows. A block on a higher deck (relative to its zone) sits over what it
-// feeds: just above the socket it feeds, in the same column. The blocks that
-// build an input's type stand on the terrace above its type slot: a zone's
-// inputs enter terraced, higher decks top-left, deck n's inputs on the step
-// between deck n and n+1. Wires are routed orthogonally in the gutters
-// (routing.ts).
+// Deck-0 blocks sit in dependency rows. The side view lays out upper decks
+// in a separate field; the terrace view stacks them over what they feed.
+// Wires are routed orthogonally in the gutters (routing.ts).
 import { blockLabel } from '../../core/notation.mjs';
 import type { Core } from '../../core/checker.mjs';
 import type { Term } from '../../core/terms.mjs';
@@ -22,7 +18,7 @@ import { fixedSockets, isAbstracted, isZone, abstractedName, portKey, rootOf, sa
 import type { Machine, Node, NodeId, Outlet, Port, Socket, Wire, Zone } from '../graph.ts';
 import { show } from '../show.ts';
 import { assignDecks, deckOf, MAX_DECK, portDeck } from './decks.ts';
-import type { Decks } from './decks.ts';
+import type { DeckMode, Decks } from './decks.ts';
 import { routeWires } from './routing.ts';
 import { blankPresentation, GRID } from './board.ts';
 import { backPort, plateWidth, frontPort, PORT, reachLeft, reachRight, shiftPort, socketTop, TAG_CHAR } from './ports.ts';
@@ -93,19 +89,24 @@ export interface WireView {
   wire: Wire;
   docked: boolean;
   from: Pt; to: Pt;
-  path: Pt[]; // orthogonal, from `from` to `to`
+  path: Pt[]; // orthogonal, from `from` to `to` for a continuous run
+  link?: { label: string; ends: [LinkEnd, LinkEnd] };
   deck: number;
   error?: string;
   type?: string;
   carries: 'proof' | 'data' | 'type'; // a proof rides a pipe, data a belt, a type a dashed line
   locked: boolean;
 }
+interface LinkEnd { at: Pt; tip: Pt; dir: Dir; deck: number }
+export interface Field extends Rect { owner: NodeId; inputsY?: number }
 export interface Scene {
   nodes: NodeView[]; // outermost first, so inner zones draw over their parents
   byId: Map<NodeId, NodeView>;
   wires: WireView[];
   w: number; h: number;
   decks: Decks;
+  mode: DeckMode;
+  fields: Field[];
   errors: string[]; // errors that sit on no block or wire
 }
 
@@ -151,7 +152,14 @@ interface Ctx {
   views: Map<NodeId, NodeView>;
   errorAt: Map<string, string>;
   decks: Decks;
+  mode: DeckMode;
 }
+
+const splitZone = (ctx: Ctx, id: NodeId) => ctx.mode === 'side' && deckOf(ctx.decks, id) === 0;
+const inField = (ctx: Ctx, id: NodeId) => deckOf(ctx.decks, id) > 0;
+const detached = (ctx: Ctx, n: Node) => n.kind !== 'machine' && n.kind !== 'arm' && splitZone(ctx, n.zone) && inField(ctx, n.id);
+const zoneKids = (ctx: Ctx, z: Zone, field = false) => (ctx.children.get(z.id) ?? []).filter((id) => !splitZone(ctx, z.id) || inField(ctx, id) === field);
+const zonePorts = (ctx: Ctx, z: Zone, field = false) => z.ports.filter((p) => !splitZone(ctx, z.id) || (portDeck(ctx.decks, z.id, { kind: 'port', port: p.id }) > 0) === field);
 
 const fmt = (elab: BoardAnalysis, t: Term) => show(elab.metas.instantiate(t), elab.metas.isUnsolved);
 
@@ -304,7 +312,7 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
   const arms = ctx.children.get(n.id) ?? [];
   if (box) {
     // New arms take free room inside; the Match grows once to hold them.
-    placeNew(ctx, n.id, arms, band + G.GAPY / 2, true);
+    placeNew(ctx, box, arms, band + G.GAPY / 2, true);
     const { w, h } = box, one = slotWidth(sized(1));
     const step = (w - 2 * EDGE) / k;
     const rows = socks.map(({ socket, label }, i): Plug => {
@@ -336,7 +344,7 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
 }
 
 // Dependency rows: a block sits below the blocks that feed it.
-function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; place: Placement[] } {
+function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], limit = 4 * G.W + G.GAPX): { w: number; h: number; place: Placement[] } {
   const set = new Set(ids);
   const index = new Map(ids.map((k, i) => [k, i]));
   const sources = new Map<NodeId, Set<NodeId>>(ids.map((k) => [k, new Set()]));
@@ -367,7 +375,6 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; pl
   const at = new Map<NodeId, Placement>();
   let h = 0, w = 0;
   const rowWidth = (row: NodeId[]) => row.reduce((sum, id) => sum + shape(ctx, id).w + G.GAPX, -G.GAPX);
-  const limit = 4 * G.W + G.GAPX;
   const width = Math.max(Math.min(limit, Math.max(0, ...rowsOf.map(rowWidth))), ...ids.map((id) => shape(ctx, id).w));
   // Park loose blocks after placing the connected graph. Adding an unwired
   // block must not take an established consumer's spot in a later row.
@@ -425,7 +432,8 @@ interface Stack { consumer: NodeId | 'self'; key: string; ids: NodeId[] }
 // A zone: terraced ports along the top, the floor's rows, stacks over what
 // they feed, and the result in the bottom wall.
 function zoneShape(ctx: Ctx, z: Zone): Shape {
-  const kids = ctx.children.get(z.id) ?? [];
+  const kids = zoneKids(ctx, z);
+  const ports = zonePorts(ctx, z);
   const zdeck = deckOf(ctx.decks, z.id);
   const rel = (id: NodeId) => deckOf(ctx.decks, id) - zdeck;
   const prel = (p: string) => portDeck(ctx.decks, z.id, { kind: 'port', port: p }) - zdeck;
@@ -453,7 +461,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   };
   const typed = new Set(z.ports.filter((p) => typedPort(z, p.id)).map((p) => p.id));
   const portStacks = new Map<string, NodeId[]>();
-  for (const p of z.ports) if (typed.has(p.id)) portStacks.set(p.id, grow('self', `type:${p.id}`));
+  for (const p of ports) if (typed.has(p.id)) portStacks.set(p.id, grow('self', `type:${p.id}`));
   const floorIds = kids.filter((k) => !assigned.has(k) && rel(k) <= 0);
   const floorStacks: Stack[] = [];
   for (const c of floorIds) {
@@ -471,20 +479,15 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
 
   // Ports: groups by deck, highest first from the left; each group's
   // openings on the step below the terrace one deck up.
-  const D = Math.max(0, ...z.ports.map((p) => prel(p.id)));
+  const D = Math.max(0, ...ports.map((p) => prel(p.id)));
   const stackShape = new Map<string, ReturnType<typeof flow>>();
   for (const [p, ids] of portStacks) if (ids.length) stackShape.set(p, flow(ctx, z.id, ids));
   const ys: number[] = [];
   for (let d = D; d >= 0; d--) {
-    const need = Math.max(0, ...z.ports.filter((p) => prel(p.id) === d).map((p) => { const s = stackShape.get(p.id); return s ? s.h + G.GAPY : 0; }));
+    const need = Math.max(0, ...ports.filter((p) => prel(p.id) === d).map((p) => { const s = stackShape.get(p.id); return s ? s.h + G.GAPY : 0; }));
     // A step's type stacks stand below the step above, whose inputs feed them.
     ys[d] = d === D ? need : Math.max(ys[d + 1] + G.STEP, need && ys[d + 1] + G.RH + 2 * G.STUB + need);
   }
-  // A port's plate is wide enough for its type at game size.
-  const portText = (p: string) => {
-    const t = ctx.elab.outlets.get(z.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p)?.type;
-    return t ? fmt(ctx.elab, t) : '?';
-  };
   const rows: Plug[] = [], right: Plug[] = [];
   const kidsAt: Placement[] = [];
   const groupEnd: number[] = [];
@@ -493,9 +496,9 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const gx = (p: string) => (z.kind === 'lambda' && !typed.has(p));
   for (let d = D; d >= 0; d--) {
     x = G.PAD;
-    for (const p of z.ports.filter((q) => prel(q.id) === d)) {
+    for (const p of ports.filter((q) => prel(q.id) === d)) {
       const s = stackShape.get(p.id);
-      const text = portText(p.id), L = reachLeft(text), R = reachRight(text);
+      const text = portType(ctx, z, p.id), L = reachLeft(text), R = reachRight(text);
       // Type work stands above its port, not in a second bay beside it.
       const left = Math.max(G.STUB + 2, (s?.w ?? 0) - L - R);
       x = Math.max(x, previousPortX + G.OPEN + G.PORT_GAP - left - L);
@@ -514,8 +517,8 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     }
     groupEnd[d] = x;
   }
-  const portsEnd = z.ports.length ? Math.max(...groupEnd) - G.PORT_GAP + G.PAD : 0;
-  const floorTop = G.HH + (z.ports.length ? ys[0] + PORT.REACH + G.GAPY : G.GAPY * 0.75);
+  const portsEnd = ports.length ? Math.max(...groupEnd) - G.PORT_GAP + G.PAD : 0;
+  const floorTop = G.HH + (ports.length ? ys[0] + PORT.REACH + G.GAPY : G.GAPY * 0.75);
 
   // The floor: rows of the deck-0 children, then the stacks over them.
   const f = flow(ctx, z.id, floorIds);
@@ -752,9 +755,9 @@ function forget(ctx: Ctx, id: NodeId) {
 function adopt(ctx: Ctx, id: NodeId, at: Pt) {
   const n = ctx.nodes.get(id)!;
   const s = shape(ctx, id);
-  ctx.presentation.boxes[id] = { x: at.x, y: at.y, w: s.w, h: s.h };
+  ctx.presentation.boxes[id] = { x: at.x, y: at.y, w: s.w, h: s.h, ...(detached(ctx, n) ? { field: true } : {}) };
   if (isZone(n)) {
-    const slots: ZoneSlots = { ports: {} };
+    const slots: ZoneSlots = (ctx.presentation.slots[id] ??= { ports: {} });
     for (const r of s.rows) if (r.port && r.outAt && r.geo) slots.ports[r.port] = { x: r.outAt.x, y: r.outAt.y, chars: charsOf(r.geo.text) };
     const res = s.right.find((r) => r.key === 'result');
     if (res?.geo) slots.result = { x: res.at.x, chars: charsOf(res.geo.text) };
@@ -798,13 +801,12 @@ function nearestFree(parent: Box, top: number, bottom: number, sibs: Box[], size
 
 // Places the children of `parent` that have no place yet. `grow`: a Match
 // takes its arms in a row and gets room for them, once.
-function placeNew(ctx: Ctx, parent: NodeId, ids: NodeId[], top: number, grow: boolean) {
-  const pb = ctx.presentation.boxes[parent];
+function placeNew(ctx: Ctx, pb: Box, ids: NodeId[], top: number, grow: boolean) {
   for (const id of ids) {
     if (known(ctx, id)) continue;
     const pending = ctx.presentation.boxes[id];
     const s = shape(ctx, id);
-    const sibs = (ctx.children.get(parent) ?? []).filter((k) => k !== id && known(ctx, k)).map((k) => ctx.presentation.boxes[k]);
+    const sibs = ids.filter((k) => k !== id && known(ctx, k)).map((k) => ctx.presentation.boxes[k]);
     const at = pending ? nearestFree(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, { x: pending.x, y: pending.y }) ?? freeSpot(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, grow) : freeSpot(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, grow);
     adopt(ctx, id, at);
     const b = ctx.presentation.boxes[id];
@@ -815,21 +817,19 @@ function placeNew(ctx: Ctx, parent: NodeId, ids: NodeId[], top: number, grow: bo
 // A zone as the player left it: the box, the input slots on its top wall, the
 // result in its bottom wall, and every child where it stands.
 function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
+  const inputs = zonePorts(ctx, z);
+  const children = zoneKids(ctx, z);
   const zdeck = deckOf(ctx.decks, z.id);
   const prel = (p: string) => Math.max(0, portDeck(ctx.decks, z.id, { kind: 'port', port: p }) - zdeck);
   const typed = new Set(z.ports.filter((p) => typedPort(z, p.id)).map((p) => p.id));
   const sl = (ctx.presentation.slots[z.id] ??= { ports: {} });
   for (const id of Object.keys(sl.ports)) if (!z.ports.some((p) => p.id === id)) delete sl.ports[id];
-  const portText = (p: string) => {
-    const t = ctx.elab.outlets.get(z.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p)?.type;
-    return t ? fmt(ctx.elab, t) : '?';
-  };
 
   // A new input takes the first free slot on its step of the wall.
-  for (const p of z.ports) {
+  for (const p of inputs) {
     if (sl.ports[p.id]) continue;
-    const d = prel(p.id), chars = charsOf(portText(p.id));
-    const others = z.ports.filter((q) => q.id !== p.id && sl.ports[q.id]);
+    const d = prel(p.id), chars = charsOf(portType(ctx, z, p.id));
+    const others = inputs.filter((q) => q.id !== p.id && sl.ports[q.id]);
     const step = others.find((q) => prel(q.id) === d);
     const higher = others.filter((q) => prel(q.id) > d).map((q) => sl.ports[q.id].y + G.STEP);
     const y = step ? sl.ports[step.id].y : higher.length ? Math.min(...higher) : G.HH + PORT.REACH;
@@ -843,9 +843,9 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
     sl.ports[p.id] = { x, y, chars };
     box.w = Math.max(box.w, x + R + G.PAD);
   }
-  const ports = z.ports.map((p) => sl.ports[p.id]);
+  const ports = inputs.map((p) => sl.ports[p.id]);
   const portsBottom = Math.max(G.HH, ...ports.map((q) => q.y + 6 + PORT.PLATE));
-  placeNew(ctx, z.id, ctx.children.get(z.id) ?? [], portsBottom + G.PAD, false);
+  placeNew(ctx, box, children, portsBottom + G.PAD, false);
   const rtext = infoOf(ctx, z.id, { kind: 'result' })?.expected;
   if (!sl.result) {
     const text = rtext ? fmt(ctx.elab, rtext) : '?';
@@ -858,8 +858,8 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   const ry = h - G.BW;
 
   const rows: Plug[] = [], right: Plug[] = [];
-  for (const p of z.ports) {
-    const { x: px, y: py, chars } = sl.ports[p.id], shown = sized(chars), text = portText(p.id);
+  for (const p of inputs) {
+    const { x: px, y: py, chars } = sl.ports[p.id], shown = sized(chars), text = portType(ctx, z, p.id);
     const geo = labelled(frontPort(px, py, shown, PORT.FACE), text);
     const plug: Plug = { key: `port:${p.id}`, outlet: { kind: 'port', port: p.id }, port: p.id, geo, label: p.name, at: { x: px, y: py }, enter: 'down', outAt: { x: px, y: py } };
     if (z.kind === 'lambda' && !typed.has(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 }, inlet: labelled(backPort(px, 0, shown), text) });
@@ -872,13 +872,13 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
 
   // Terrace k is the step that deck k-1's inputs stand on.
   const terraces: Shape['terraces'] = [];
-  const D = Math.max(0, ...z.ports.map((p) => prel(p.id)));
+  const D = Math.max(0, ...inputs.map((p) => prel(p.id)));
   for (let k = D + 1; k >= 1; k--) {
-    const here = z.ports.filter((p) => prel(p.id) === k - 1).map((p) => sl.ports[p.id]);
+    const here = inputs.filter((p) => prel(p.id) === k - 1).map((p) => sl.ports[p.id]);
     const hk = Math.max(0, ...here.map((q) => q.y - PORT.REACH - G.HH));
     if (hk > 0) terraces.push({ level: k, r: { x: G.SW, y: G.HH, w: Math.max(8, Math.max(...here.map((q) => q.x + reachRight(sized(q.chars)))) - G.SW), h: hk } });
   }
-  const kids = (ctx.children.get(z.id) ?? []).map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y }));
+  const kids = children.map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y }));
   return {
     w, h, rows, right, kids, terraces,
     ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: outletAt(ctx, z, w, h, box) } : {}),
@@ -960,6 +960,81 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   for (const k of s.kids) position(ctx, k.id, x + k.x, y + k.y, depth + 1);
 }
 
+// Each deck-0 zone with upper-deck contents has its own plot in the field.
+// Local coordinates keep its blocks still when the hall is resized.
+function placeFields(ctx: Ctx): Field[] {
+  const hall = [...ctx.views.values()];
+  const x = hall[0].x + hall[0].w + G.GAPX;
+  let y = hall[0].y;
+  const fields: Field[] = [];
+  for (const owner of hall) {
+    const z = owner.node;
+    if (!isZone(z)) continue;
+    const ids = zoneKids(ctx, z, true), ports = zonePorts(ctx, z, true);
+    if (!ids.length && !ports.length) continue;
+    const slots = ctx.presentation.slots[z.id];
+    const placed = new Set<NodeId>();
+    const stacks = new Map<string, ReturnType<typeof flow>>();
+    if (ids.every((id) => !known(ctx, id)) && ports.every((p) => !slots.ports[p.id])) {
+      const take = (target: NodeId, key?: string): NodeId[] => ctx.machine.wires.flatMap((w) => {
+        const from = w.from.node;
+        if (w.to.node !== target || (key !== undefined && portKey(w.to.port) !== key) || w.from.port.kind !== 'out' || !ids.includes(from) || placed.has(from)) return [];
+        placed.add(from);
+        return [from, ...take(from)];
+      });
+      for (const p of ports) stacks.set(p.id, flow(ctx, z.id, take(z.id, `type:${p.id}`)));
+    }
+    const stackHeight = Math.max(0, ...[...stacks.values()].map((s) => s.h));
+    const py0 = ports.find((p) => slots.ports[p.id]) ? Math.max(...ports.map((p) => slots.ports[p.id]?.y ?? 0))
+      : G.HH + PORT.REACH + (stackHeight ? stackHeight + G.GAPY : 0);
+    let next = Math.max(G.PAD, ...ports.flatMap((p) => {
+      const slot = slots.ports[p.id];
+      return slot ? [slot.x + reachRight(sized(slot.chars)) + G.PORT_GAP] : [];
+    }));
+    for (const p of ports) {
+      const text = portType(ctx, z, p.id);
+      if (!slots.ports[p.id]) {
+        const stack = stacks.get(p.id);
+        const px = next + Math.max(reachLeft(text), (stack?.w ?? 0) - reachRight(text));
+        slots.ports[p.id] = { x: px, y: py0, chars: charsOf(text), field: true };
+        if (stack) for (const q of stack.place) adopt(ctx, q.id, { x: next + q.x, y: G.HH + stackHeight - stack.h + G.GAPY / 3 + q.y });
+        next = px + reachRight(text) + G.PORT_GAP;
+      }
+      const { x: px, y: py, chars } = slots.ports[p.id];
+      const deck = portDeck(ctx.decks, z.id, { kind: 'port', port: p.id });
+      const shown = sized(chars), geo = labelled(frontPort(px, py, shown, PORT.FACE), text);
+      const plug: Plug = { key: `port:${p.id}`, label: p.name, outlet: { kind: 'port', port: p.id }, geo, at: { x: px, y: py }, outAt: { x: px, y: py }, enter: 'down' };
+      if (z.kind === 'lambda' && !typedPort(z, p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 }, geo: labelled(backPort(px, 0, shown), text) });
+      owner.rows.push({ ...rowFor(ctx, z, plug, x, y, deck), type: text });
+      if (typedPort(z, p.id)) owner.right.push(rowFor(ctx, z, { key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, label: `${p.name} type`, geo, at: socketTop(geo), enter: 'down' }, x, y, deck));
+    }
+    const top = ports.length ? py0 + G.GAPY : G.HH + G.GAPY / 2;
+    const floor = ids.filter((id) => !placed.has(id));
+    if (floor.every((id) => !known(ctx, id))) {
+      for (const p of flow(ctx, z.id, floor, 5 * G.W + 2 * G.GAPX).place) adopt(ctx, p.id, { x: G.PAD + p.x, y: top + p.y });
+    }
+    const extent = (): Field => ({
+      owner: z.id, x, y, ...(ports.length && py0 - PORT.REACH > G.HH ? { inputsY: y + py0 - PORT.REACH } : {}),
+      w: Math.max(2 * G.W, next - G.PORT_GAP + G.PAD, ...ids.filter((id) => known(ctx, id)).map((id) => { const b = ctx.presentation.boxes[id]; return b.x + b.w + G.PAD; })),
+      h: Math.max(top + G.BW, ...ids.filter((id) => known(ctx, id)).map((id) => { const b = ctx.presentation.boxes[id]; return b.y + b.h + G.BW + G.GAPY / 2; })),
+    });
+    placeNew(ctx, extent(), ids, top, false);
+    for (const id of ids) {
+      const b = ctx.presentation.boxes[id];
+      position(ctx, id, x + b.x, y + b.y, owner.depth + 1);
+    }
+    const field = extent();
+    fields.push(field);
+    y += field.h + G.GAPY;
+  }
+  return fields;
+}
+
+function portType(ctx: Ctx, z: Zone, id: string): string {
+  const t = ctx.elab.outlets.get(z.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === id)?.type;
+  return t ? fmt(ctx.elab, t) : '?';
+}
+
 const TYPE_SOCKETS = new Set(['type', 'resultType', 'domain', 'codomain', 'motive', 'index']);
 
 // What a wire carries, from the socket it enters and the type of its value.
@@ -974,7 +1049,7 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
-export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation()): Scene {
+export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation(), mode: DeckMode = 'terraces'): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
   for (const n of machine.nodes) {
@@ -990,7 +1065,16 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) loose.push(e.message);
   }
-  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks: assignDecks(machine, elab) };
+  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks: assignDecks(machine, elab), mode };
+  if (mode === 'side') for (const n of machine.nodes) {
+    const box = presentation.boxes[n.id];
+    if (box?.w && !!box.field !== detached(ctx, n)) delete presentation.boxes[n.id];
+    if (isZone(n)) for (const p of n.ports) {
+      const slots = presentation.slots[n.id]?.ports;
+      const slot = slots?.[p.id];
+      if (slot && !!slot.field !== (splitZone(ctx, n.id) && portDeck(ctx.decks, n.id, { kind: 'port', port: p.id }) > 0)) delete slots[p.id];
+    }
+  }
   const root = rootOf(machine);
   if (root) {
     // The first layout of a board freezes; from then on only the player moves things.
@@ -1004,24 +1088,40 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     const b = presentation.boxes[root.id];
     position(ctx, root.id, b.x, b.y, 0);
   }
+  const fields = root && mode === 'side' ? placeFields(ctx) : [];
   const views = [...ctx.views.values()].sort((a, b) => a.depth - b.depth);
   const wires: WireView[] = [];
+  const linkLabels = new Map<string, string>();
   for (const w of machine.wires) {
     const from = ctx.views.get(w.from.node), to = ctx.views.get(w.to.node);
     if (!from || !to) continue;
     const fromRow = w.from.port.kind === 'port' ? from.rows.find((r) => r.outlet && samePort(r.outlet, w.from.port)) : undefined;
     const a = w.from.port.kind === 'out' ? from.out?.at : fromRow?.outAt;
     const sk = portKey(w.to.port);
-    const b = [...to.rows, ...to.right].find((r) => r.key === sk)?.at;
-    if (!a || !b) continue;
+    const target = [...to.rows, ...to.right].find((r) => r.key === sk);
+    if (!a || !target) continue;
+    const b = target.at;
+    const deck = fromRow?.deck ?? from.deck;
+    // Block sockets stay with their block. Zone inputs (and their type
+    // sockets) live with the deck that owns the input.
+    const toDeck = w.to.port.kind === 'type' || w.to.port.kind === 'gap' ? target.deck : to.deck;
+    const crossField = mode === 'side' && (deck === 0) !== (toDeck === 0);
+    const end = (at: Pt, dir: Dir, dk: number, distance: number): LinkEnd => ({ at, dir, deck: dk, tip: dir === 'down' ? { x: at.x, y: at.y + distance } : { x: at.x + distance, y: at.y } });
+    let link: WireView['link'];
+    if (crossField) {
+      const key = `${w.from.node}/${portKey(w.from.port)}`;
+      const label = linkLabels.get(key) ?? `T${linkLabels.size + 1}`;
+      linkLabels.set(key, label);
+      link = { label, ends: [end(a, fromRow ? 'down' : from.out?.exit ?? 'down', deck, 24), end(b, target.enter, toDeck, -24)] };
+    }
     const err = errorAt.get(`wire:${w.id}`);
     const type = ctx.elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
-    wires.push({ wire: w, docked: presentation.docks[w.id] === true, from: a, to: b, path: [a, b], deck: w.from.port.kind === 'out' ? from.deck : (fromRow?.deck ?? from.deck), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
+    wires.push({ wire: w, docked: !link && presentation.docks[w.id] === true, from: a, to: b, path: link ? [] : [a, b], ...(link ? { link } : {}), deck, ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
   }
-  const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, errors: loose };
+  const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, mode, fields, errors: loose };
   routeWires(scene, nodes);
-  scene.w = Math.max(0, ...views.map((v) => v.x + v.w)) + 40;
-  scene.h = Math.max(0, ...views.map((v) => v.y + v.h)) + 40;
+  scene.w = Math.max(0, ...views.map((v) => v.x + v.w), ...fields.map((v) => v.x + v.w)) + 40;
+  scene.h = Math.max(0, ...views.map((v) => v.y + v.h), ...fields.map((v) => v.y + v.h)) + 40;
   return scene;
 }
 

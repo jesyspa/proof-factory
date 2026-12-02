@@ -352,6 +352,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
   const trunks = new Map<string, Pt[][]>(), routes = new Map<WireView, Route>();
   const ports = scene.nodes.map(portsOf);
   for (const wv of scene.wires) {
+    if (wv.link) continue;
     const key = endKey(wv.wire.from);
     const trunk = trunks.get(key) ?? [];
     const exit = exitOf(scene, wv), enter = enterOf(scene, wv);
@@ -361,8 +362,11 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     }
     const hard = obstacles(scene, nodes, wv);
     const blocks = barriers(scene, wv, hard, ports);
-    const zone = region(scene, nodes, wv);
-    const bounds = zone ?? { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
+    const enclosing = region(scene, nodes, wv);
+    const inField = scene.mode === 'side' && wv.deck > 0 && (!enclosing || enclosing.deck === 0);
+    const zone = inField ? undefined : enclosing;
+    const field = inField ? scene.fields.find(f => fits(wv.from.x, wv.from.y, f) && fits(wv.to.x, wv.to.y, f)) : undefined;
+    const bounds = field ?? zone ?? { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
     const other = others(scene, nodes, wv, hard);
     const socket = wv.wire.to.port.kind;
     const lanes = zone && (socket === 'result' || socket === 'resultType') ? wallLanes(zone, [...hard, ...other].filter((v) => v.isZone)) : undefined;

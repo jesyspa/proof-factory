@@ -8,6 +8,7 @@ import type { Template } from '../edit.ts';
 import type { End, Machine, NodeId, Outlet, PortId, Socket, Wire } from '../graph.ts';
 import { endKey, portKey, rootOf, samePort } from '../graph.ts';
 import { GRID, makeBoard } from './board.ts';
+import type { DeckMode } from './decks.ts';
 import type { Board, Presentation, Pt } from './board.ts';
 import { chainBelow, repairDocks, setDocked } from './docking.ts';
 import { Shift } from '../level.ts';
@@ -61,6 +62,7 @@ export class Game {
   history!: History<Board>;
   message = '';
   private store: SaveStore;
+  deckMode: DeckMode = 'side';
 
   constructor(shifts: Shift[], storage: Storage | null = null, id = 'main') {
     this.shifts = shifts;
@@ -71,7 +73,18 @@ export class Game {
   }
 
   get machine() { return this.board.machine; }
-  get presentation() { return this.board.presentation; }
+  get presentation() { return this.geometry(this.board); }
+  private geometry(board: Board): Presentation {
+    if (this.deckMode === 'terraces') return board.presentation;
+    const side = (board.side ??= { boxes: {}, slots: {}, pins: structuredClone(board.presentation.pins) });
+    return { ...side, docks: board.presentation.docks };
+  }
+
+  setDeckMode(mode: DeckMode) {
+    if (mode === this.deckMode) return;
+    this.deckMode = mode;
+    this.recompute();
+  }
   get shift() { return this.shifts[this.c]; }
   get job() { return this.shift.level(this.i); }
   jobKey = (c = this.c, i = this.i) => `${c}:${i}`;
@@ -129,12 +142,12 @@ export class Game {
       const ids = new Set(this.machine.nodes.map(n => n.id));
       for (const table of [pins, boxes, slots] as Record<string, unknown>[]) for (const id of Object.keys(table)) if (!ids.has(id)) delete table[id];
       repairDocks(this.machine, docks);
-      this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation);
+      this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode);
       // Connecting another consumer can change a producer's deck. The wire
       // stays, but it can no longer be a physical joint.
       let changed = false;
       for (const w of this.machine.wires) if (docks[w.id] === true && !this.sameDeck(w)) { delete docks[w.id]; changed = true; }
-      if (changed) this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation);
+      if (changed) this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode);
       break;
     }
     this.solved = this.shift.solved(this.i, this.result);
@@ -149,7 +162,7 @@ export class Game {
   // Runs an edit on a copy. A refusal leaves everything as it was.
   edit(fn: (m: Machine, p: Presentation) => string | undefined | void): string | undefined {
     const copy = structuredClone(this.board);
-    const refused = fn(copy.machine, copy.presentation);
+    const refused = fn(copy.machine, this.geometry(copy));
     this.message = typeof refused === 'string' ? refused : '';
     if (typeof refused === 'string') return refused;
     this.board = copy;
@@ -166,8 +179,8 @@ export class Game {
   }
 
   // A position relative to the zone, on the grid.
-  private at(zone: NodeId, at: Pt, snap = true): Pt {
-    const parent = this.scene.byId.get(zone)!;
+  private at(zone: NodeId, at: Pt, snap = true, field = false): Pt {
+    const parent = (field && this.scene.fields.find((f) => f.owner === zone)) || this.scene.byId.get(zone)!;
     const f = snap ? (v: number) => Math.round(v / GRID) * GRID : Math.round;
     return { x: f(at.x - parent.x), y: f(at.y - parent.y) };
   }
@@ -195,7 +208,8 @@ export class Game {
         const refusal = moveNode(m, k, zone);
         if (refusal) return refusal;
         const v = this.scene.byId.get(k)!;
-        p.boxes[k] = { ...p.boxes[k], ...this.at(zone, { x: v.x + delta.x, y: v.y + delta.y }, false) };
+        const inField = !!p.boxes[k].field;
+        p.boxes[k] = { ...p.boxes[k], ...this.at(zone, { x: v.x + delta.x, y: v.y + delta.y }, false, inField) };
       }
       if (!joint) return;
       const existing = m.wires.find(w => w.from.node === joint.from.node && w.from.port.kind === 'out' && w.to.node === joint.to.node && samePort(w.to.port, joint.to.port));

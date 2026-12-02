@@ -171,30 +171,31 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id;
   const b = { x: v.x, y: v.y, w: v.w, h: v.h };
   const ch = v.kind === 'ctor' ? 12 : 0;
-  if (deckGrey(v.deck, o.focus)) return `<g ${attrs}>${housing(b, { ...P, mach: [P.grey, P.grey, P.greyEdge], roof: [P.grey, P.grey] }, { ch, stroke: P.greyEdge })}</g>`;
-  const rows = v.rows.filter((r) => deckVisible(r.deck, o.focus));
-  const tall = rows.some((r) => r.deck > v.deck);
+  const grey = deckGrey(v.deck, o.focus);
+  const body = grey ? { ...P, mach: [P.grey, P.grey, P.greyEdge] as Palette['mach'], roof: [P.grey, P.grey] as Palette['roof'] } : P;
+  const rows = v.rows.filter((r) => W.scene.mode === 'side' || deckVisible(r.deck, o.focus));
+  const tall = W.scene.mode === 'terraces' && rows.some((r) => r.deck > v.deck);
   const F = tall ? 18 : 11;
   let out = '';
   if (v.blueprint) out += enclosure(b, P);
   out += `<g ${attrs}${v.unused ? ' opacity=".65"' : ''}>`;
   // An empty Build is waiting for its function, not in error.
-  const error = v.error && (v.kind !== 'build' || rows.some((r) => r.key === 'fn' && r.wired));
-  const stroke = error ? P.err : sel ? P.select : undefined;
+  const error = v.kind !== 'build' || rows.some((r) => r.key === 'fn' && r.wired) ? v.error : undefined;
+  const stroke = error ? P.err : sel ? P.select : grey ? P.greyEdge : undefined;
   if (v.kind === 'build') {
-    out += buildPlot(b, P, !!error);
+    out += buildPlot(b, body, !!error);
     const name = builtName(v, W);
     if (name) {
       // The built machine stands under the argument tags.
       const y0 = v.y + 14;
       const inset = 24 - 12 * o.signature - 4 * o.automation;
       const inner = { x: v.x + inset, y: y0, w: v.w - 2 * inset, h: v.y + v.h - 14 - y0 };
-      out += housing(inner, P) + plate(name, { x: inner.x + 6, y: inner.y + 2, w: inner.w - 12, h: inner.h - 14 }, P, o.scale);
+      out += housing(inner, body) + plate(name, { x: inner.x + 6, y: inner.y + 2, w: inner.w - 12, h: inner.h - 14 }, P, o.scale);
     }
     out += buildStakes(b, P, o.scale);
   } else {
     const top = rows.filter((r) => r.enter === 'down');
-    out += housing(b, P, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) });
+    out += housing(b, body, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) });
     const name = v.title;
     const topMargin = 8;
     const outTop = v.out && v.out.exit === 'down' ? v.y + v.h - PORT.PLATE : undefined;
@@ -245,6 +246,7 @@ export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
 // A terrace keeps its south edge at the stored input step. Keep that face
 // even when the upper deck is hidden: it hosts the outlets one deck below.
 function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): string {
+  if (W.scene.mode === 'side' && v.deck === 0) return '';
   const steps = new Map(v.terraces.map((t) => [t.deck, { ...t }]));
   const landings = new Map<number, NodeView[]>();
   const fitsStep = (step: NodeView['terraces'][number] | undefined, { x, y, h }: NodeView) =>
@@ -296,7 +298,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
   const wall = hostOf(P.wall);
   const plateAt = tier === 'far' ? 0 : o.signature;
   for (const r of v.rows) {
-    if (!deckVisible(r.deck, o.focus)) continue;
+    if (!deckVisible(r.deck, o.focus) && !(W.scene.mode === 'side' && v.kind === 'match')) continue;
     if (v.kind === 'match') {
       out += blockInput(v, r, o, tier, W, false);
       continue;

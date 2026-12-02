@@ -3,7 +3,8 @@
 // a type a narrow cable. Belts and pipes show their direction with faint
 // chevrons. Cables are raised; shadows fall farther from higher runs.
 import type { Pt, WireView } from '../layout.ts';
-import { fade, n, rect, WIDTH } from './kit.ts';
+import { fade, n, plate, rect, WIDTH } from './kit.ts';
+import { deckVisible } from '../decks.ts';
 import type { Palette } from './theme.ts';
 
 const NP = ' pointer-events="none"';
@@ -94,6 +95,19 @@ function tunnel(w: WireView, P: Palette, s: WireStyle): string {
     + `<path d="${d}" fill="none" stroke="transparent" stroke-width="30" data-wire="${w.wire.id}"/>`
     + stroke(d, edge, 32, ' stroke-linecap="butt"') + stroke(d, s.grey ? P.grey : P.wall[2], 28, ' stroke-linecap="butt"')
     + stroke(d, P.hole, 12, ' stroke-linecap="butt"') + hood({ x: a.x, y: a.y }) + hood({ x: b.x, y: b.y }) + '</g>';
+}
+
+export function drawLink(w: WireView, P: Palette, s: WireStyle, focus: number | null, showSource: boolean): string {
+  const { label, ends } = w.link!;
+  return ends.map(({ at, tip, dir, deck }, i) => {
+    if ((!i && !showSource) || !deckVisible(deck, focus)) return '';
+    const path = i === 0 ? [at, tip] : [tip, at];
+    const width = Math.max(34, (label.length * 9 + 17) / s.scale), height = Math.max(23, 23 / s.scale);
+    const x = dir === 'down' ? tip.x - width / 2 : tip.x - (i ? width : 0);
+    const y = dir === 'down' ? tip.y - (i ? height : 0) : tip.y - height / 2;
+    return `<g data-link="${label}" data-link-end="${i ? 'socket' : 'outlet'}">${drawWire({ ...w, path }, P, { ...s, lift: 0 })}`
+      + plate(label, { x, y, w: width, h: height }, P, s.scale) + '</g>';
+  }).join('');
 }
 
 export function drawWire(w: WireView, P: Palette, s: WireStyle): string {

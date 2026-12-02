@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openNext } from './browser.mjs';
-import { drag, openJob, ready, view } from './helpers.mjs';
+import { at, drag, openJob, ready, view } from './helpers.mjs';
 
 const { page, errors, close } = await openNext();
 await ready(page);
@@ -57,8 +57,64 @@ await page.mouse.wheel(0, -300);
 const after = await page.evaluate(([x, y]) => { const c = window.__next.view.camera; return { x: x / c.scale + c.x, y: y / c.scale + c.y, scale: c.scale }; }, [400, 300]);
 assert.ok(after.scale > 1 && Math.abs(before.x - after.x) < 0.5 && Math.abs(before.y - after.y) < 0.5, 'wheel zooms around the pointer');
 
+const deckJobs = [['first_delivery', 'delivery'], ['compose', 'composition'], ['transitive', 'relay']];
+for (const [job, title] of deckJobs) {
+  await openJob(page, job);
+  assert.equal(await page.locator('#decks [data-mode="side"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#board [data-type-field], #board [data-floor-deck]').count(), 0);
+  const { high, hall, links } = await page.evaluate(() => {
+    const { scene } = window.__next.game;
+    return {
+      high: scene.nodes.filter(v => v.deck > 0).map(v => v.id),
+      hall: scene.nodes.filter(v => v.deck === 0).map(({ id, x, y }) => [id, x, y]),
+      links: scene.wires.flatMap(w => w.link ? [w.link] : []),
+    };
+  });
+  assert.ok(high.length && links.length, `${title} has type machinery and cross-field connections`);
+  for (const id of high) assert.equal(await page.locator(`#board [data-node="${id}"]`).count(), 0);
+  const checkLinks = async (fieldOpen) => {
+    const expected = new Set(links.filter(l => fieldOpen || l.ends[0].deck === 0).map(l => l.label)).size
+      + links.filter(l => fieldOpen || l.ends[1].deck === 0).length;
+    assert.equal(await page.locator('#board [data-link]').count(), expected);
+    assert.equal(await page.locator('#board [data-link] text').count(), expected, 'stub labels are legible at fit');
+  };
+  await checkLinks(false);
+  await page.screenshot({ path: join(shots, `${title}-hall.png`) });
+  const toggle = page.getByRole('button', { name: 'Type field', exact: true });
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.locator('#board [data-type-field]').count());
+  for (const id of high) assert.equal(await page.locator(`#board [data-node="${id}"]`).count(), 1);
+  await checkLinks(true);
+  for (const key of new Set(links.map(l => l.label))) {
+    assert.equal(await page.locator(`#board [data-link="${key}"][data-link-end="outlet"]`).count(), 1, 'a shared outlet has one label');
+    assert.ok(await page.locator(`#board [data-link="${key}"][data-link-end="socket"]`).count());
+  }
+  assert.deepEqual(await page.evaluate(() => window.__next.game.scene.nodes.filter(v => v.deck === 0).map(({ id, x, y }) => [id, x, y])), hall);
+  await page.screenshot({ path: join(shots, `${title}-field.png`) });
+  await toggle.click();
+  assert.equal(await page.locator('#board [data-type-field]').count(), 0);
+
+  if (job === 'first_delivery') continue;
+  await page.evaluate(() => window.__next.loadReference());
+  const link = await page.evaluate(() => {
+    const { game, ctx } = window.__next;
+    const w = game.scene.wires.find(w => w.link && !w.locked && w.wire.to.port.kind === 'type').wire;
+    game.remove({ kind: 'wire', id: w.id });
+    ctx.refresh();
+    return w;
+  });
+  await toggle.click();
+  const from = await at(page, link.from.node, 'outlet', 'out');
+  const to = await at(page, link.to.node, 'socket', `type:${link.to.port.port}`);
+  await drag(page, from, { ...to, y: to.y + 2 });
+  assert.ok(await page.evaluate(() => window.__next.game.solved), `${title}: reconnect a type socket by dragging`);
+  await toggle.click();
+}
+
 // Focus hides higher contents, but leaves plain terraces to support lower ports.
-for (const [job, title] of [['first_delivery', 'delivery'], ['compose', 'composition'], ['transitive', 'relay']]) {
+await page.getByRole('button', { name: 'Terraces', exact: true }).click();
+for (const [job, title] of deckJobs) {
   await openJob(page, job);
   assert.equal(await page.evaluate(() => window.__next.view.focus), 0);
   const max = await page.evaluate(() => window.__next.game.scene.decks.max);
@@ -78,6 +134,12 @@ for (const [job, title] of [['first_delivery', 'delivery'], ['compose', 'composi
             const { x, y, width, height } = tile.getBBox();
             return v.x >= x && v.y >= y && v.x + v.w <= x + width && v.y + v.h <= y + height;
           })) failures.push(`floor under ${v.id}`);
+        }
+        if (!v.isZone && visible(v.deck)) {
+          if (v.out && !board.querySelector(`[data-outlet="${v.id}|out"]`)) failures.push(`outlet ${v.id}`);
+          for (const r of v.rows.filter(r => r.socket && visible(r.deck))) {
+            if (!board.querySelector(`[data-socket="${v.id}|${r.key}"]`)) failures.push(`socket ${v.id}|${r.key}`);
+          }
         }
         for (const r of v.rows.filter((r) => r.outlet?.kind === 'port')) {
           if (!!board.querySelector(`[data-outlet="${v.id}|port:${r.outlet.port}"]`) !== visible(r.deck)) failures.push(`port ${v.id}|${r.key}`);

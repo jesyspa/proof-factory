@@ -4,11 +4,13 @@ import { deckVisible } from '../decks.ts';
 import type { Camera, Tier } from '../camera.ts';
 import type { NodeView, Scene, WireView } from '../layout.ts';
 import { portKey } from '../../graph.ts';
-import { defs } from './kit.ts';
+import { defs, plate, rect } from './kit.ts';
+import { zoneWalls } from './walls.ts';
+import { G } from '../layout.ts';
 import type { Carry } from './kit.ts';
 import { deckGrey, drawBlock, drawZone, drawZonePlugs } from './machines.ts';
 import type { RenderOpts, Wiring } from './machines.ts';
-import { drawWire, isSeam } from './wires.ts';
+import { drawLink, drawWire, isSeam } from './wires.ts';
 
 function wiring(scene: Scene): Wiring {
   const into = new Map<string, Carry>(), from = new Map<string, Carry>(), intoType = new Map<string, string>();
@@ -40,15 +42,25 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
   const sel = o.selected;
   const nodes = scene.nodes.filter((v) => deckVisible(v.deck, o.focus));
   const zones = nodes.filter((v) => v.isZone);
-  const wires = scene.wires.filter((w) => deckVisible(w.deck, o.focus));
-  let out = zones.map((v) => drawZone(v, o, W)).join('');
+  const wires = scene.wires.filter((w) => w.link || deckVisible(w.deck, o.focus));
+  const sources = new Map<string, WireView>();
+  for (const w of wires) if (w.link && (!sources.has(w.link.label) || sel?.kind === 'wire' && sel.id === w.wire.id)) sources.set(w.link.label, w);
+  let out = '';
+  if (o.focus === null) for (const f of scene.fields) {
+    out += zoneWalls(f, 1, o.P, G.HH, G.BW, G.SW, `data-type-field="${f.owner}"`, false, false);
+    const owner = scene.byId.get(f.owner)!;
+    if (f.inputsY !== undefined) out += rect(f.x + G.SW, f.inputsY - 18, f.w - 2 * G.SW, 18, o.P.wall[0], ' pointer-events="none"');
+    out += plate(owner.title ? `Types · ${owner.title}` : 'Types', { x: f.x + f.w - 184, y: f.y + 3, w: 168, h: 31 }, o.P, o.scale, { maxSize: 20 });
+  }
+  out += zones.map((v) => drawZone(v, o, W)).join('');
   const wire = (w: WireView) => {
     const grey = deckGrey(w.deck, o.focus);
-    return drawWire(w, o.P, {
+    const style = {
       scale: o.scale, opacity: 1, grey, interactive: o.interactive,
       selected: sel?.kind === 'wire' && sel.id === w.wire.id, detail: o.signature,
-      lift: grey ? 0 : W.wireLift(w),
-    });
+      lift: grey || scene.mode === 'side' ? 0 : W.wireLift(w),
+    };
+    return w.link ? drawLink(w, o.P, style, o.focus, sources.get(w.link.label) === w) : drawWire(w, o.P, style);
   };
   // Wires on lower decks first, so a raised run passes over them.
   out += wires.filter((w) => !isSeam(w)).sort((a, b) => a.deck - b.deck).map(wire).join('');
