@@ -405,20 +405,18 @@ async function resizeMachine(id, dx, dy) {
   await drag([x, y], [x + dx, y + dy]);
   await board.evaluate((el, pos) => el.scrollTo(...pos), scroll);
 }
-// Chain: the first Build feeds an in-place λ zone that houses the second.
+// Chain: the pre-placed Build feeds one from the palette.
 await startFromMenu(0, implicationIndex('chain'), 'Chain');
-const chainZone = (await floor()).nodes.find((n) => n.kind === 'lambda' && !n.locked);
-assert.ok(chainZone && !chainZone.blueprint);
-const chainInput = await firstInput(chainZone.id);
-const step1 = await build('hpq', 190, 310);
+const chainStarters = (await floor()).nodes.filter((n) => !n.locked);
+assert.deepEqual(chainStarters.map((n) => n.kind), ['built']);
+if (out) await page.screenshot({ path: join(out, 'chain-start.png') });
+const step1 = chainStarters[0].id;
+await wire(await dock('hpq'), `${step1}|fn`);
 await wire(await dock('hp'), `${step1}|arg:0`);
-assert.ok(await isOpen(step1), 'The Build closed itself once its sockets were filled');
-const step2 = await build('hqr', ...await inside(chainZone.id, 0.4, 0.55));
-assert.equal((await node(step2)).zone, chainZone.id);
-await wire(`${step1}|out`, `${chainZone.id}|gap:${chainInput}`);
-await wire(`${chainZone.id}|dock:${chainInput}`, `${step2}|arg:0`);
-await wire(`${step2}|out`, `${chainZone.id}|result`);
-await wire(`${chainZone.id}|out`, await result());
+const step2 = await build('hqr', 620, 400);
+await wire(`${step1}|out`, `${step2}|arg:0`);
+assert.ok(await isOpen(step2), 'The Build closed itself once its sockets were filled');
+await wire(`${step2}|out`, await result());
 await expectSolved('Chain', 'chain');
 await button('Stay here').click();
 

@@ -90,8 +90,7 @@ try {
     assert.match(await page.locator('#level-heading').textContent(), /Chain ★$/);
     assert.ok(await page.locator('#dialog').isHidden());
     const chain = await floor();
-    const zone = chain.nodes.find((n) => n.kind === 'lambda' && !n.locked);
-    assert.ok(zone && !zone.blueprint, 'Chain starts with an in-place λ zone');
+    assert.deepEqual(chain.nodes.filter((n) => !n.locked).map((n) => n.kind), ['built'], 'Chain starts with one Build');
     const root = rootOf(chain);
     const hp = root.docks.find((d) => d.name === 'hp');
     const dock = page.locator(`[data-dock="${root.id}|${hp.id}"]`);
