@@ -45,6 +45,7 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
     overlay.replaceChildren();
     paletteMark?.classList.remove('job-hint-control');
     paletteMark = null;
+    button.textContent = pending && !inspectOnly(pending.step) ? 'Apply step' : 'Show hint';
     if (!pending) return;
     const { step } = pending;
     const board = svg.getBoundingClientRect();
