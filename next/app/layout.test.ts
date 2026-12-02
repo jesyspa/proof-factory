@@ -27,6 +27,8 @@ test('a lambda result plate shows the wired type even without an expected type',
   const i = shift.chapter.levels.findIndex((l) => l.id === 'compose');
   const m = shift.machine(i, { solution: true });
   const z = m.nodes.find((n) => n.kind === 'lambda')!;
+  // Leave the λ outlet unwired so the machine's result cannot supply its type.
+  m.wires = m.wires.filter((w) => w.from.node !== z.id || w.from.port.kind !== 'out');
   const result = () => {
     const r = shift.check(i, m);
     const { analysis, problems } = r.machines.at(-1)!;
