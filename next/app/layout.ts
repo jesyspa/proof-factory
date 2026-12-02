@@ -1396,7 +1396,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     const err = errorAt.get(`wire:${w.id}`);
     const type = ctx.elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
     const carry = carries(elab, core, tp, type);
-    wires.push({ wire: w, docked, from: a, to: b, path: link ? [] : [a, b], ...(link ? { link } : {}), deck, ...(lift ? { lift } : {}), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: lift && carry === 'type' ? 'data' : carry, locked: !!w.locked });
+    wires.push({ wire: w, docked, from: a, to: b, path: link ? [] : [a, b], ...(link ? { link } : {}), deck, ...(lift ? { lift } : {}), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carry, locked: !!w.locked });
   }
   const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, mode, fields, errors: loose };
   routeWires(scene, nodes);

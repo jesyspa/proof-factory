@@ -3,7 +3,7 @@
 // constructors, rounded ones only on wire bends. Ports are drawn from
 // ports.ts: front ports and hoods with a type plate and socket.
 import type { Palette } from './theme.ts';
-import { esc, fitBox, fitLines, textWidth, worldSize } from './text.ts';
+import { esc, fitBox, fitLines, MIN_PX, textWidth, worldSize } from './text.ts';
 import type { Box } from './text.ts';
 import { TYPE_FS } from '../ports.ts';
 import type { PortGeom } from '../ports.ts';
@@ -138,7 +138,7 @@ export function outletCut(x: number, yb: number, carry: Carry | null, P: Palette
 // Patterns for the deck tiles, blueprint walls and construction ground.
 export const defs = (P: Palette) => `<defs><linearGradient id="gland"><stop stop-color="${P.mach[2]}"/><stop offset=".24" stop-color="${P.mach[1]}"/><stop offset=".46" stop-color="${P.mach[0]}"/><stop offset="1" stop-color="${P.wall[2]}"/></linearGradient>${[['cast-lid', P.mach], ['raised-lid', P.roof]].map(([id, shades]) => `<linearGradient id="${id}" x2=".25" y2="1"><stop stop-color="${shades[1]}"/><stop offset=".3" stop-color="${shades[0]}"/><stop offset="1" stop-color="${shades[0]}"/></linearGradient>`).join('')}${P.floor.map((f, i) => `<pattern id="tiles${i}" width="192" height="192" patternUnits="userSpaceOnUse"><rect width="192" height="192" fill="${f}"/><path d="M0,.5 H192 M0,96.5 H192 M.5,0 V96 M96.5,96 V192" stroke="${P.grid[i]}"/><path d="M3,5 v3 M93,101 v3" stroke="${P.grid[i]}" stroke-width="2"/></pattern>`).join('')}`
 
-  + `<pattern id="build-ground" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="${P.wall[2]}" fill-opacity=".12"/><rect width="5" height="18" fill="${P.wall[2]}" fill-opacity=".23"/></pattern></defs>`;
+  + `<pattern id="build-ground" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="${P.build}" fill-opacity=".12"/><rect width="5" height="18" fill="${P.build}" fill-opacity=".23"/></pattern></defs>`;
 
 // ---- ports ----
 // A port is a top over its host (see ports.ts). The plate holds the type, and
@@ -179,12 +179,12 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
     }
     if (slot === 'open') out += rect(s.x, s.y, 3, s.h, bg, NP) + rect(s.x + s.w - 3, s.y, 3, s.h, bg, NP);
   }
-  const detail = o.plate ?? 1;
+  const detail = Math.min(TYPE_FS, p.h) * o.scale >= MIN_PX ? 1 : (o.plate ?? 1);
   const alert = slot === 'open' || bad;
   if (!detail) return alert ? out : '';
   const pad = p.w < 40 ? 2 : 5;
-  const label = { x: p.x + pad, y: p.y + 2, w: p.w - 2 * pad, h: p.h - 4 };
-  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, anchor: 'middle' as const, compact: true, maxSize: TYPE_FS - 5, fillH: .98 };
+  const label = { x: p.x + pad, y: p.y, w: p.w - 2 * pad, h: p.h };
+  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, anchor: 'middle' as const, compact: true, maxSize: TYPE_FS, fillH: 1 };
   // Deep in, the plate shows the type actually wired into the input.
   const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
   const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);

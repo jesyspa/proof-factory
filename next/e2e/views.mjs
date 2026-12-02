@@ -284,6 +284,15 @@ await page.click('#theme');
 assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
 await page.getByRole('button', { name: 'Resume level' }).click();
 
+// Physical type plates can already be readable in the far tier.
+await openJob(page, 'double');
+await page.evaluate(() => window.__next.loadReference());
+await preset(0.61);
+const natPlates = await page.locator('#board .type-tag text').evaluateAll(texts => texts
+  .filter(t => t.textContent === 'Nat')
+  .map(t => Number(t.getAttribute('font-size')) * 0.61));
+assert.ok(natPlates.length > 0 && natPlates.every(size => size >= 14), 'Double shows readable Nat plates at 61%');
+
 // Undo and redo from the toolbar.
 await openJob(page, 'two');
 await page.evaluate(() => window.__next.loadReference());

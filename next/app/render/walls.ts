@@ -85,7 +85,7 @@ export function buildPlot(f: Frame, P: Palette, error: boolean): string {
 export function buildStakes(f: Frame, P: Palette, scale: number, vacant: boolean, outlet?: Frame): string {
   const { x, y, w, h } = f;
   const post = (px: number, py: number) => rect(px + 2, py + 4, 11, 12, P.shadow, NP)
-    + rect(px, py, 10, 13, P.out, NP) + rect(px + 1, py + 1, 8, 7, P.mach[1], NP)
+    + rect(px, py, 10, 13, P.out, NP) + rect(px + 1, py + 1, 8, 7, P.build, NP)
     + rect(px + 1, py + 8, 8, 4, P.mach[2], NP) + rect(px + 3, py + 3, 4, 3, P.out, NP);
   const signW = vacant ? Math.min(w - 26, Math.max(70, 54 / scale)) : 52;
   const signH = vacant ? Math.min(h - 12, Math.max(22, 19 / scale)) : 18;
@@ -93,8 +93,8 @@ export function buildStakes(f: Frame, P: Palette, scale: number, vacant: boolean
   if (outlet && outlet.x < sign.x + sign.w + 3) sign.y = outlet.y - sign.h - 3;
   return post(x, y) + post(x + w - 10, y) + post(x, y + h - 13) + post(x + w - 10, y + h - 13)
     + rect(sign.x + 8, sign.y + 14, 4, 8, P.out, NP) + rect(sign.x + sign.w - 12, sign.y + 14, 4, 8, P.out, NP)
-    + rect(sign.x, sign.y, sign.w, sign.h, P.plate[0], ` stroke="${P.out}" stroke-width="1.5"${NP}`)
-    + fitBox('Build', { ...sign, x: sign.x + 3, w: sign.w - 6 }, { scale, fill: P.plate[1], face: 'sans', anchor: 'middle', maxSize: 14.5, fillH: 0.9 });
+    + rect(sign.x, sign.y, sign.w, sign.h, P.build, ` stroke="${P.out}" stroke-width="1.5"${NP}`)
+    + fitBox('Build', { ...sign, x: sign.x + 3, w: sign.w - 6 }, { scale, fill: '#211b13', face: 'sans', anchor: 'middle', maxSize: 14.5, fillH: 0.9 });
 }
 
 // A Match: a dispatch band on top and a collect band below, recessed slabs

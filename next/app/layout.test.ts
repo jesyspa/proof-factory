@@ -164,6 +164,21 @@ test('Hall raises only the required upper input and routes its value on the Hall
   assert.deepEqual(raised(), []);
 });
 
+test('raising a Hall input does not turn a type cable into a belt', () => {
+  const game = new Game(main);
+  for (const id of ['keep', 'congruence', 'specialize']) {
+    const c = main.findIndex(s => s.index.has(id));
+    const shift = main[c];
+    game.open(c, shift.index.get(id)!, true);
+    game.load(shift.machine(game.i, { solution: true }));
+    const types = game.scene.wires.filter(w => /^(Prop|Type(?: \d+)?)$/.test(w.type ?? ''));
+    assert.ok(types.length > 0);
+    assert.ok(types.every(w => w.carries === 'type'), `${id}: sorts travel by cable`);
+    if (id === 'keep') assert.ok(types.some(w => w.type === 'Prop' && w.lift));
+    if (id === 'congruence') assert.ok(game.scene.wires.some(w => w.carries === 'data' && w.lift));
+  }
+});
+
 test('a Hall type import enters a lambda below its header in fresh and reference layouts', () => {
   const shift = main.find(s => s.index.has('keep'))!;
   const game = new Game([shift]);
