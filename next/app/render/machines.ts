@@ -16,7 +16,7 @@ import type { Selection, View } from '../view.ts';
 import { backPortSvg, castShadow, fade, frontPortSvg, hostOf, housing, n, plate, rect, SOUTH, stud } from './kit.ts';
 import type { Carry, Slot } from './kit.ts';
 import type { Palette } from './theme.ts';
-import { esc as escapeText, fitBox, textWidth } from './text.ts';
+import { esc as escapeText, fitBox } from './text.ts';
 import { buildPlot, buildStakes, enclosure, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
 import type { Tier } from '../camera.ts';
 
@@ -197,12 +197,13 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
     if (name) {
       // The built machine stands under the argument tags.
       const y0 = v.y + 14;
-      const inset = 24 - 12 * o.signature - 4 * o.automation;
-      const inner = { x: v.x + inset, y: y0, w: v.w - 2 * inset, h: v.y + v.h - 14 - y0 };
+      const inner = { x: v.x + 12, y: y0, w: v.w - 24, h: v.y + v.h - 14 - y0 };
+      const intake = rows.find(r => r.enter === 'right')?.port;
+      const signY = Math.min(inner.y + inner.h / 2, Math.max(inner.y + 2, intake?.face ? intake.face.y + intake.face.h + 2 : inner.y));
       out += housing(inner, body) + roofChannels(inner, v, rows, body, SOUTH)
-        + plate(name, { x: inner.x + 6, y: inner.y + 2, w: inner.w - 12, h: inner.h - SOUTH }, P, o.scale, { maxSize: TYPE_FS + 2 });
+        + plate(name, { x: inner.x + 6, y: signY, w: inner.w - 12, h: inner.y + inner.h - SOUTH - signY }, P, o.scale, { maxSize: TYPE_FS + 2 });
     }
-    out += buildStakes(b, P, o.scale);
+    out += buildStakes(b, P, o.scale, v.out?.exit === 'down' ? v.out.port?.top : undefined);
   } else {
     const top = rows.filter((r) => r.enter === 'down');
     out += housing(b, body, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) }) + roofChannels(b, v, rows, body, F);
@@ -211,7 +212,8 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
     const outTop = v.out && v.out.exit === 'down' ? v.y + v.h - PORT.PLATE : undefined;
     const y0 = v.y + topMargin + (top.some(forced) ? (G.RH - 6) * o.automation : 0);
     const bottom = v.y + v.h - F - (tier === 'far' ? 3 : 6);
-    const y1 = bottom + ((outTop ?? bottom + 4) - 4 - bottom) * o.signature;
+    const sideTop = v.out?.exit === 'right' ? v.out.port?.top.y : undefined;
+    const y1 = Math.min(bottom + ((outTop ?? bottom + 4) - 4 - bottom) * o.signature, sideTop !== undefined && sideTop - y0 >= 28 ? sideTop - 3 : bottom);
     // Budget the letters for the next band before reserving space for its tags,
     // so the name does not first grow large and then shrink as they appear.
     const closedH = (outTop !== undefined ? outTop - 4 : bottom) - v.y - topMargin;
@@ -287,13 +289,16 @@ function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): strin
 }
 
 // A separate nameplate keeps the input identifiable without reading its type.
-function inputName(g: PortGeom, name: string, { P, scale }: RenderOpts): string {
-  const { top, plate: p } = g;
-  const w = Math.min(top.w, Math.max(20, textWidth(name, 24, 'bold') + 8));
-  const x = Math.min(p.x + p.w - w, Math.max(top.x, g.x - w / 2));
-  const y = g.kind === 'front' ? top.y - 25 : top.y + top.h + 1;
-  return rect(x, y, w, 24, P.plate[0], NP)
-    + fitBox(name, { x: x + 4, y, w: w - 8, h: 24 }, { scale, fill: P.plate[1], face: 'bold', anchor: 'middle', maxSize: TYPE_FS - 5, fillH: 1.05 });
+function inputName(r: Row, { P, scale }: RenderOpts): string {
+  const b = r.nameBoard;
+  if (!b) return '';
+  const { x, y, nameW, badge } = b;
+  const show = badge * scale >= 19;
+  const deck = badge * scale >= 55 ? `Deck ${r.deck}` : `D${r.deck}`;
+  return rect(x, y, nameW + (show ? badge : 0), b.h, P.plate[0], NP)
+    + fitBox(r.label, { x: x + 4, y, w: nameW - 8, h: b.h }, { scale, fill: P.plate[1], face: 'bold', anchor: 'middle', maxSize: TYPE_FS - 5, fillH: 1.05 })
+    + (show ? rect(x + nameW, y + 3, 1, b.h - 6, P.wall[1], NP)
+      + fitBox(deck, { x: x + nameW + 2, y, w: badge - 4, h: b.h }, { scale, fill: P.plate[1], face: 'sans', anchor: 'middle', maxSize: 15, fillH: 1 }) : '');
 }
 
 // A zone's ports: each input a front port standing out of the top wall or a
@@ -321,8 +326,8 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
       const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
       const tr = right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
       const body = frontPortSvg(r.port, r.outAt.y, P, { host: wall, slot: slotOf(tr, v.locked), carry, bad: !!r.error && !r.missing, scale: o.scale, plate: plateAt })
-        + fade(plateAt, inputName(r.port, r.label, o));
-      g += portHit(r.port, r.outAt, attr(v.id, portKeyOf(r), 'outlet'), body, o, chosen(o, v.id, portKeyOf(r), 'outlet'), escapeText(`${r.label} : ${r.port.text}`));
+        + fade(plateAt, inputName(r, o));
+      g += portHit(r.port, r.outAt, attr(v.id, portKeyOf(r), 'outlet'), body, o, chosen(o, v.id, portKeyOf(r), 'outlet'), escapeText(`${r.label} : ${r.port.text}${r.nameBoard?.badge ? ` · Deck ${r.deck}` : ''}`));
       if (tr) g += typeHit(r.port, attr(v.id, tr.key, 'socket'));
     }
     out += g;

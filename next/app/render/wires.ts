@@ -166,7 +166,7 @@ export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   const width = WIDTH[kind];
   const edge = w.error ? P.err : P.out;
   let out = '';
-  if (s.lift > 0 || kind === 'type') out += raised(path, width, s.lift, P, kind === 'type' ? 0 : s.detail);
+  if (s.lift > 0 || kind === 'type') out += raised(path, width, s.lift, P, s.detail);
   out += `<g opacity="${s.opacity}"${s.interactive ? '' : NP}>`;
   out += `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" data-wire="${w.wire.id}"/>`;
   if (s.selected) out += stroke(d, P.select, width + 8, ' stroke-linecap="round"');

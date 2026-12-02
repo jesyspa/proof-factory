@@ -133,7 +133,7 @@ export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id=
 export interface Host { top: string; hi: string; face: string }
 export const hostOf = (c: string[]): Host => ({ top: c[0], hi: c[1], face: c[2] });
 
-export interface PortOpts { host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number; fullLabel?: boolean }
+export interface PortOpts { host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number }
 
 // The plate and its socket. `plate` fades the content in with the zoom tier.
 function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
@@ -156,8 +156,7 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
   const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, maxSize: TYPE_FS - 3, fillH: 1.05 };
   // Deep in, the plate shows the type actually wired into the input.
   const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
-  const hidden = o.fullLabel && textWidth(g.text, worldSize(0, o.scale), 'sans') > label.w;
-  const text = hidden ? '' : deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
+  const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
   return `<g class="type-tag"><title>${esc(deep ? o.actual! : g.text)}</title>${rect(p.x, p.y, p.w, p.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${o.quiet ? ' opacity=".7"' : ''}${NP}`)}${out}${text}</g>`;
 }
 
@@ -172,9 +171,10 @@ export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts & {
     // The short coupling shares the routed carrier's axis; no exposed elbow.
     const d = Math.sign(g.x - o.side.x), x = o.side.x;
     const fill = !o.carry ? P.hole : o.carry === 'type' ? P.type : o.carry === 'proof' ? P.pipe[0] : P.belt[0];
-    out += rect(Math.min(x, x + d * 14), o.side.y - 5, 14, 10, P.out, NP)
-      + rect(Math.min(x, x + d * 12), o.side.y - 3.5, 12, 7, fill, NP)
-      + rect(x + d * 8 - 1.5, o.side.y - 5, 3, 10, h.hi, NP);
+    const joint = d > 0 ? top.x : top.x + top.w;
+    out += rect(Math.min(x, joint + d * 14), o.side.y - 5, Math.abs(x - joint) + 14, 10, P.out, NP)
+      + rect(Math.min(x, joint + d * 12), o.side.y - 3.5, Math.abs(x - joint) + 12, 7, fill, NP)
+      + rect(joint + d * 8 - 1.5, o.side.y - 5, 3, 10, h.hi, NP);
   } else {
     out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
     if (o.carry) out += stub(g.x, hole!.y + 2, y + 1, o.carry, P, bad);

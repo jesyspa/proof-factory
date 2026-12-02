@@ -6,7 +6,6 @@ import type { Node, NodeId } from '../graph.ts';
 import { G } from './layout.ts';
 import type { Dir, NodeView, Pt, Rect, Scene, WireView } from './layout.ts';
 import type { PortGeom } from './ports.ts';
-import { textWidth } from './render/text.ts';
 import { ENCLOSURE } from './render/walls.ts';
 
 const STUB = 26; // includes room for the rendered corner to round off
@@ -81,11 +80,7 @@ function portsOf(v: NodeView): Map<string, Rect> {
     if (!rect) continue;
     if (r.socket) ports.set(portKey(r.socket), rect);
     if (r.outlet && r.port?.kind === 'front') ports.set(portKey(r.outlet), rect);
-    if (r.outlet?.kind === 'port' && r.port) {
-      const { top, plate, kind, x } = r.port;
-      const w = Math.min(top.w, Math.max(20, textWidth(r.label, 24, 'bold') + 8));
-      ports.set(`name:${r.key}`, { x: Math.min(plate.x + plate.w - w, Math.max(top.x, x - w / 2)), y: kind === 'front' ? top.y - 25 : top.y + top.h + 1, w, h: 24 });
-    }
+    if (r.nameBoard) ports.set(`name:${r.key}`, r.nameBoard);
     if (r.socket?.kind === 'result' && v.blueprint) ports.set('stopper', { x: r.at.x - 12, y: v.y + v.h, w: 24, h: ENCLOSURE - 2 });
   }
   if ((v.kind === 'lambda' || v.kind === 'pi') && !v.locked) {
@@ -114,7 +109,7 @@ function barriers(scene: Scene, w: WireView, hard: NodeView[], ports: Map<string
     source ??= a; target ??= b;
     const unique: Rect[] = [];
     for (const r of p.values()) {
-      // The outside shelf sits on top of the enclosing wall, above its interior pipes.
+      // The side coupling stands above the interior pipes of its enclosure.
       if (v === enclosing && v.out?.exit === 'right' && r === p.get('out')) continue;
       if (unique.some((q) => sameRect(r, q))) continue;
       unique.push(r);
@@ -401,8 +396,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     const lanes = zone && (socket === 'result' || socket === 'resultType') ? wallLanes(zone, [...hard, ...nearby].filter((v) => v.isZone)) : undefined;
     const imported = inField ? [] : targetScopes.filter((id) => !sourceScopes.includes(id)).flatMap((id) => scene.byId.get(id) ?? []);
     const { bands, gates } = passages(imported);
-    // Outside shelves can reach beyond a tight parent wall. Give their leads
-    // room to turn, and keep imported runs off the enclosure's side band.
+    // Allow room for the first turn when a side port meets a tight wall.
     const sourceSide = exit === 'right' && scene.byId.get(wv.wire.from.node)?.out?.side;
     const targetSide = enter === 'right' && scene.byId.get(wv.wire.to.node)?.rows.find(r => r.key === portKey(wv.wire.to.port))?.side;
     const left = Math.min(frame.x, targetSide ? wv.to.x - STUB : frame.x);
@@ -411,8 +405,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     const bounds = { ...frame, x: left, w: right - left };
     const used = occupiedRuns(previous, wv);
     const clearance = wireClearance(wv);
-    // The outlet lead clears the enclosure before it turns. The intake
-    // elbow sits above the approach and does not extend its length.
+    // Both side leads begin at the rim, not at the centre of the type plate.
     const source = sourceSide ? undefined : blocks.source;
     const launch = sourceSide ? { x: wv.from.x - 16, y: wv.from.y - 7, w: 16, h: 14 } : undefined;
     const target = enter === 'right' && blocks.target && wv.to.y >= blocks.target.y + blocks.target.h ? undefined : blocks.target;

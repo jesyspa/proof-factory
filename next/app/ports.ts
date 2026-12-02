@@ -9,6 +9,7 @@
 // host's roof covers its south edge, so the pipe disappears under the plate.
 // The plate is centred on the pipe. The type socket is at the plate's left
 // end, on the same top, so a type line drops into it from above.
+import { textWidth } from './render/text.ts';
 import type { Box } from './render/text.ts';
 
 export const PORT = {
@@ -65,6 +66,18 @@ export const backPort = (x: number, y: number, text: string): PortGeom => build(
 
 // Painted approach to a back port, and its value drop target above the hood.
 export const pipeLanding = (g: PortGeom): Box => ({ x: g.x - 13, y: g.top.y - 28, w: 26, h: g.top.h + 43 });
+
+// On a terraced input the nameboard also carries the floor number. It starts
+// over the plate, clear of the type cable, and ends before the next port.
+export const nameWidth = (name: string) => Math.max(20, textWidth(name, 24, 'bold') + 8);
+export const DECK_BADGE = 88;
+export function nameBoard(g: PortGeom, name: string, deck?: number) {
+  const y = g.kind === 'front' ? g.top.y - 25 : g.top.y + g.top.h + 1;
+  const nameW = Math.min(g.top.w, nameWidth(name));
+  const badge = deck === undefined ? 0 : Math.max(0, Math.min(DECK_BADGE, g.plate.w - nameW));
+  const x = Math.max(g.top.x, g.x - (nameW + badge) / 2);
+  return { x, y, w: nameW + badge, h: 24, nameW, badge };
+}
 
 // Where a type line enters a port's socket: its top edge, centred.
 export const socketTop = (g: PortGeom) => ({ x: g.socket.x + g.socket.w / 2, y: g.socket.y + 2 });
