@@ -8,8 +8,10 @@ import { Game, loadShifts } from './state.ts';
 
 test('a starting bind zone takes the family the job works on', () => {
   const chapter = load('functors-monads.json');
-  const game = new Game(loadShifts([chapter]), null, 'test');
   const i = chapter.levels.findIndex((l) => l.id === 'all_pairs');
+  delete chapter.levels[i].start;
+  chapter.levels[i].startingBlocks = [{ kind: 'bind', x: 230, y: 145 }];
+  const game = new Game(loadShifts([chapter]), null, 'test');
   game.open(0, i, true);
   const zones = game.machine.nodes.filter((n) => n.kind === 'const' && !n.locked);
   assert.deepEqual(zones.map((n) => n.kind === 'const' && n.name), ['list_bind']);

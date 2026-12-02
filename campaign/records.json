@@ -82,6 +82,7 @@
         "lambda": false,
         "numerals": true
       },
+      "start": "Point.mk (_ + 1) (Point.y p)",
       "solution": "Point.mk (Point.x p + 1) (Point.y p)",
       "outro": "A new point takes each field from somewhere: here `y` is copied from `p` and `x` is computed from it. Next, prove what a projection gives."
     },
