@@ -5,6 +5,7 @@ import type { NodeView, Pt, Rect, Row, Scene, WireView } from './layout.ts';
 import { backPort, frontPort } from './ports.ts';
 import { routeWires } from './routing.ts';
 import { ENCLOSURE } from './render/walls.ts';
+import { CROSSING_CLEARANCE, wireBridges } from './render/wires.ts';
 
 function view(node: Node, rect: Rect, deck = 0): NodeView {
   return { ...rect, id: node.id, node, deck, depth: 0, title: '', kind: node.kind, isZone: node.kind === 'machine', rows: [], right: [], terraces: [], blueprint: false, locked: false, unused: false, min: rect };
@@ -84,11 +85,11 @@ test('side leads point right even when the target is to the left', () => {
 });
 
 test('a side inlet near the hall wall shortens the lead without routing out of bounds', () => {
-  const root = hall(), a = block('source', 380, 140), b = block('target', 20, 550);
+  const root = hall(), a = block('source', 380, 140), b = block('target', 42, 550);
   outlet(a, { x: 450, y: 231 });
-  const socket = inlet(b, { kind: 'fn' }, { x: 20, y: 572 }, true);
+  const socket = inlet(b, { kind: 'fn' }, { x: b.x, y: 572 }, true);
   const path = route([root, a, b], a, b, socket);
-  assert.ok(path.every((p) => p.x >= root.x), JSON.stringify(path));
+  assert.ok(path.every((p) => p.x >= root.interior!.x + 8), JSON.stringify(path));
   assert.equal(path.at(-2)!.y, socket.at.y);
   assert.ok(path.at(-2)!.x <= socket.at.x - 16);
 });
@@ -100,6 +101,58 @@ test('a result wire takes its long cross-hall run near the bottom wall', () => {
   const path = route([root, a], a, root, socket);
   const longRun = path.slice(1).find((q, i) => q.y === path[i].y && Math.abs(q.x - path[i].x) > 500);
   assert.ok(longRun && longRun.y >= 864, JSON.stringify(path));
+});
+
+test('a return run goes around the obstruction without using the bottom wall', () => {
+  const root = hall(), a = block('source', 750, 690), b = block('target', 240, 785);
+  const divider = block('divider', 450, 245);
+  divider.h = 713;
+  outlet(a, { x: 810, y: 781 });
+  const path = route([root, a, b, divider], a, b, inlet(b, { kind: 'fn' }, { x: b.x, y: 815 }, true));
+  assert.ok(avoids(path, divider, 8), JSON.stringify(path));
+  assert.ok(path.every(p => p.y >= 52 && p.y <= 956), JSON.stringify(path));
+});
+
+test('an unrelated horizontal run clears the empty socket landing', () => {
+  const root = hall(), a = block('source', 180, 250), b = block('target', 650, 250);
+  const under = block('under', 440, 346);
+  const empty = inlet(under, { kind: 'arg', index: 0 }, { x: 490, y: 346 });
+  empty.wired = false;
+  outlet(a, { x: 300, y: 300 }, true);
+  const path = route([root, a, b, under], a, b, inlet(b, { kind: 'fn' }, { x: b.x, y: 300 }, true));
+  assert.ok(avoids(path, { x: 479, y: 296, w: 22, h: 24 }, 8), JSON.stringify(path));
+});
+
+// A narrow perpendicular crossing is allowed only on the straight part of
+// both runs. Nearby parallel segments still need independent lanes.
+function assertSeparated(a: Pt[], b: Pt[]): number {
+  const segments = (path: Pt[]) => path.slice(1).map((q, i) => {
+    const p = path[i];
+    return { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(p.x - q.x), h: Math.abs(p.y - q.y) };
+  });
+  let crossings = 0;
+  for (const p of segments(a)) for (const q of segments(b)) {
+    if (!p.h && !q.h && p.x < q.x + q.w && q.x < p.x + p.w) assert.ok(Math.abs(p.y - q.y) >= 16, JSON.stringify([a, b]));
+    if (!p.w && !q.w && p.y < q.y + q.h && q.y < p.y + p.h) assert.ok(Math.abs(p.x - q.x) >= 16, JSON.stringify([a, b]));
+    const [h, v] = p.h ? [q, p] : [p, q];
+    if (h.h || v.w || v.x < h.x || v.x > h.x + h.w || h.y < v.y || h.y > v.y + v.h) continue;
+    crossings++;
+    assert.ok(Math.min(v.x - h.x, h.x + h.w - v.x, h.y - v.y, v.y + v.h - h.y) >= CROSSING_CLEARANCE, JSON.stringify([a, b]));
+  }
+  return crossings;
+}
+
+test('crossings stay off a crossing carrier’s launch and turns', () => {
+  const root = hall(), a = block('source', 440, 52), b = block('target', 440, 630);
+  a.h = 228;
+  const left = block('left', 28, 255), right = block('right', 840, 255);
+  outlet(a, { x: 500, y: 291 });
+  outlet(left, { x: 148, y: 300 }, true);
+  const vertical = wire(a, b, inlet(b, { kind: 'arg', index: 0 }, { x: 500, y: b.y }));
+  const across = wire(left, right, inlet(right, { kind: 'fn' }, { x: right.x, y: 300 }, true));
+  routeAll([root, a, b, left, right], [vertical, across]);
+  assert.equal(assertSeparated(vertical.path, across.path), 1, JSON.stringify([vertical.path, across.path]));
+  assert.equal(wireBridges([vertical, across], () => 0).length, 1);
 });
 
 function sidesOnly(path: Pt[], zone: NodeView, extra = 0): void {
@@ -128,11 +181,7 @@ test('imports into one blueprint cross its side wall once and keep separate gutt
   routeAll([root, a, b, zone, c, d], [far, near]);
   sidesOnly(near.path, zone, ENCLOSURE);
   sidesOnly(far.path, zone, ENCLOSURE);
-  for (const [i, p] of near.path.slice(0, -1).entries()) {
-    const q = near.path[i + 1];
-    const bounds = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(p.x - q.x), h: Math.abs(p.y - q.y) };
-    assert.ok(avoids(far.path, bounds, 1), JSON.stringify([near.path, far.path]));
-  }
+  assertSeparated(near.path, far.path);
   const gutters = [near, far].map(({ path }) => path.slice(1).find((q, i) => q.x === path[i].x && path[i].y < zone.y && q.y > 340 && q.x < zone.x));
   assert.ok(gutters[0] && gutters[1] && Math.abs(gutters[0].x - gutters[1].x) >= 13, JSON.stringify([near.path, far.path]));
 });

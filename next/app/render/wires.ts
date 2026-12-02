@@ -2,6 +2,7 @@
 // carry: a proof rides a pipe (smooth, with collars), data a belt (slats),
 // a type a narrow cable. Belts and pipes show their direction with faint
 // chevrons. Cables are raised; shadows fall farther from higher runs.
+import { endKey } from '../../graph.ts';
 import type { Pt, WireView } from '../layout.ts';
 import { fade, n, plate, rect, shadowAttrs, WIDTH } from './kit.ts';
 import { deckVisible } from '../decks.ts';
@@ -15,16 +16,18 @@ export function curve(a: Pt, b: Pt): { d: string } {
   return { d: `M${n(a.x)},${n(a.y)} C${n(a.x)},${n(a.y + dy)} ${n(b.x)},${n(b.y - dy)} ${n(b.x)},${n(b.y)}` };
 }
 
+const BEND_RADIUS = 12;
+export const CROSSING_CLEARANCE = BEND_RADIUS + 12;
+
 // An orthogonal path with its corners rounded, and the point and heading at a
 // distance along it.
 export function polyline(pts: Pt[]): { d: string; total: number; at: (k: number) => { p: Pt; angle: number } } {
-  const R = 12;
   let d = `M${n(pts[0].x)},${n(pts[0].y)}`;
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i], q = pts[i + 1];
     if (!q) { d += ` L${n(p.x)},${n(p.y)}`; break; }
     const a = pts[i - 1];
-    const r = Math.min(R, Math.hypot(p.x - a.x, p.y - a.y) / 2, Math.hypot(q.x - p.x, q.y - p.y) / 2);
+    const r = Math.min(BEND_RADIUS, Math.hypot(p.x - a.x, p.y - a.y) / 2, Math.hypot(q.x - p.x, q.y - p.y) / 2);
     const ux = Math.sign(p.x - a.x), uy = Math.sign(p.y - a.y), vx = Math.sign(q.x - p.x), vy = Math.sign(q.y - p.y);
     d += ` L${n(p.x - ux * r)},${n(p.y - uy * r)} Q${n(p.x)},${n(p.y)} ${n(p.x + vx * r)},${n(p.y + vy * r)}`;
   }
@@ -97,13 +100,15 @@ export function wireBridges(wires: WireView[], sourceDepth: (w: WireView) => num
   }
   const seen = new Set<string>();
   return horizontal.flatMap(h => vertical.flatMap(v => {
-    if (h.wire === v.wire || h.wire.deck !== v.wire.deck || v.x <= h.left || v.x >= h.right || h.y <= v.top || h.y >= v.bottom) return [];
+    if (h.wire.deck !== v.wire.deck || endKey(h.wire.wire.from) === endKey(v.wire.wire.from)) return [];
+    const hRoom = Math.min(v.x - h.left, h.right - v.x), vRoom = Math.min(h.y - v.top, v.bottom - h.y);
+    if (Math.min(hRoom, vRoom) < CROSSING_CLEARANCE) return [];
     const key = `${h.wire.deck}/${v.x}/${h.y}`;
     if (seen.has(key)) return [];
     seen.add(key);
     const vertical = sourceDepth(v.wire) > sourceDepth(h.wire);
-    const span = vertical ? Math.min(h.y - v.top, v.bottom - h.y) : Math.min(v.x - h.left, h.right - v.x);
-    return [{ wire: vertical ? v.wire : h.wire, at: { x: v.x, y: h.y }, span: Math.min(20, span), vertical }];
+    const span = Math.min(20, (vertical ? vRoom : hRoom) - BEND_RADIUS);
+    return [{ wire: vertical ? v.wire : h.wire, at: { x: v.x, y: h.y }, span, vertical }];
   }));
 }
 

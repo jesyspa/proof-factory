@@ -7,6 +7,7 @@ import { G } from './layout.ts';
 import type { Dir, NodeView, Pt, Rect, Scene, WireView } from './layout.ts';
 import type { PortGeom } from './ports.ts';
 import { ENCLOSURE } from './render/walls.ts';
+import { CROSSING_CLEARANCE } from './render/wires.ts';
 
 const STUB = 26; // includes room for the rendered corner to round off
 const EDGE = 26; // inset of a result wire's hall-side lanes
@@ -14,7 +15,7 @@ const MARGIN = 12; // a wire keeps this far from a block's edge
 const BEND = 40; // a bend costs as much as this much length
 const OVER = 6; // a run over or under a block on another deck costs this many times its length
 const LANE = 16; // leaves a gap between adjacent full-size pipes and belts
-const CROWD = 16; // overlapping a nearby parallel run is worse than a detour
+const CROSS = 4; // prefer a detour around a crossing, not a lap of the hall
 const WALL_TURN = 12; // keep the rendered bend outside a wall crossing
 
 const container = (n: Node | undefined): NodeId | undefined => (!n || n.kind === 'machine' ? undefined : n.kind === 'arm' ? n.match : n.zone);
@@ -78,7 +79,12 @@ function portsOf(v: NodeView): Map<string, Rect> {
   for (const r of [...v.rows, ...v.right]) {
     const rect = r.port ? portRect(r.port) : r.enter === 'right' ? mouth(r.at) : undefined;
     if (!rect) continue;
-    if (r.socket) ports.set(portKey(r.socket), rect);
+    if (r.socket) ports.set(portKey(r.socket), r.inlet ? portRect(r.inlet) : rect);
+    const hood = r.inlet ?? r.port;
+    const forced = r.filled && !r.missing && !r.error && !v.isZone;
+    if (hood?.kind === 'back' && r.socket && r.socket.kind !== 'resultType' && !r.wired && !r.capped && !forced) {
+      ports.set(`landing:${r.key}`, { x: hood.x - 11, y: hood.top.y - 24, w: 22, h: 24 });
+    }
     if (r.outlet && r.port?.kind === 'front') ports.set(portKey(r.outlet), rect);
     if (r.nameBoard) ports.set(`name:${r.key}`, r.nameBoard);
     if (r.socket?.kind === 'result' && v.blueprint) ports.set('stopper', { x: r.at.x - 12, y: v.y + v.h, w: 24, h: ENCLOSURE - 2 });
@@ -238,7 +244,7 @@ function occupancy(X: number[], Y: number[], blocks: Rect[], margin: number): (i
 }
 
 // A* over the grid of block edges, with a state per point and direction.
-function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[], margin: number, trunk: Pt[][], lanes?: ReturnType<typeof wallLanes>, gates: Gate[] = [], used: Runs = { h: [], v: [] }, earlyTurn = false): Pt[] | undefined {
+function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[], margin: number, trunk: Pt[][], lanes?: ReturnType<typeof wallLanes>, gates: Gate[] = [], used = emptyRuns(), earlyTurn = false): Pt[] | undefined {
   const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
   const inB = (x: number, y: number) => fits(x, y, bounds);
   const addEdges = (rects: Rect[], m: number) => {
@@ -253,6 +259,10 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
   addEdges(gates.map((g) => g.strip), 0);
   addEdges(used.h, 0);
   addEdges(used.v, 0);
+  addEdges(used.ends, 0);
+  addEdges(used.turns, 0);
+  xs.add(bounds.x); xs.add(bounds.x + bounds.w);
+  ys.add(bounds.y); ys.add(bounds.y + bounds.h);
   for (const x of lanes?.x ?? []) if (inB(x, bounds.y)) xs.add(x);
   for (const y of lanes?.y ?? []) if (inB(bounds.x, y)) ys.add(y);
   for (const path of trunk) for (const p of path) if (inB(p.x, p.y)) { xs.add(p.x); ys.add(p.y); }
@@ -263,6 +273,8 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
   const softInside = soft.length ? occupancy(X, Y, soft, MARGIN) : () => 0;
   const hUsed = used.h.length ? occupancy(X, Y, used.h, 0) : () => 0;
   const vUsed = used.v.length ? occupancy(X, Y, used.v, 0) : () => 0;
+  const ends = used.ends.length ? occupancy(X, Y, used.ends, 0) : () => 0;
+  const turns = used.turns.length ? occupancy(X, Y, used.turns, 0) : () => 0;
   const wallCost = (axis: number[], lines: number[] | undefined) => axis.map((c) => lines ? 1 + Math.min(1.8, Math.min(...lines.map((l) => Math.abs(l - c))) / 100) : 1);
   const costX = wallCost(X, lanes?.x), costY = wallCost(Y, lanes?.y);
   const hOpen = (i: number, j: number) => !inside(2 * i + 1, 2 * j) && !inside(2 * i, 2 * j) && !inside(2 * i + 2, 2 * j);
@@ -288,8 +300,13 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
       if (len && ((i === si && j === sj && (startH ? j2 === j && i2 < i : i2 === i && j2 < j)) ||
           (i2 === ei && j2 === ej && (endH ? j === j2 && i > i2 : i === i2 && j > j2)))) return;
       if (len && gates.length && !followsGates({ x: X[i], y: Y[j] }, { x: X[i2], y: Y[j2] }, gates)) return;
+      const along = h2 === 0 ? hUsed : vUsed;
+      const across = h2 === 0 ? vUsed : hUsed;
+      if (h2 !== h && (turns(2 * i, 2 * j) || ends(2 * i, 2 * j))) return;
+      if (len && (along(2 * i, 2 * j) || along(i + i2, j + j2) || along(2 * i2, 2 * j2) ||
+          ends(2 * i, 2 * j) || ends(i + i2, j + j2) || ends(2 * i2, 2 * j2))) return;
       const k = key(i2, j2, h2);
-      const occupied = len > 0 && (hUsed(i + i2, j + j2) || vUsed(i + i2, j + j2));
+      const occupied = len > 0 && across(i + i2, j + j2);
       // Give branches from one outlet a modest preference for its existing
       // runs. Clearance still wins; a long detour does not earn its keep.
       const shared = len > 0 && trunk.some((path) => path.some((q, k) => {
@@ -299,7 +316,7 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
         return p.x === X[i] && q.x === X[i] && Math.min(p.y, q.y) <= Math.min(Y[j], Y[j2]) && Math.max(Y[j], Y[j2]) <= Math.max(p.y, q.y);
       }));
       const delay = earlyTurn && h2 === 1 && i === si ? len * 2 : 0;
-      const d = dist[cur] + delay + len * (occupied ? CROWD : shared ? 0.8 : 1) * (h2 === 0 ? costY[j] : costX[i]) + (h2 !== h ? BEND : 0);
+      const d = dist[cur] + delay + len * (occupied ? CROSS : shared ? 0.8 : 1) * (h2 === 0 ? costY[j] : costX[i]) + (h2 !== h ? BEND : 0);
       if (d < dist[k]) { dist[k] = d; prev[k] = cur; open.push(k, d + heuristic(i2, j2)); }
     };
     // Turning in place costs a bend; reaching the end point in the wrong
@@ -347,20 +364,28 @@ function lead(p: Pt, d: Dir, port: Rect | undefined, length: number, exit: boole
 const run = (p: Pt, q: Pt, d: Dir) => d === 'right' ? (p.y === q.y ? q.x - p.x : -Infinity) : (p.x === q.x ? q.y - p.y : -Infinity);
 const wireClearance = (w: WireView) => w.carries === 'type' ? 3 : 8;
 
-type Runs = { h: Rect[]; v: Rect[] };
+type Runs = { h: Rect[]; v: Rect[]; ends: Rect[]; turns: Rect[] };
+const emptyRuns = (): Runs => ({ h: [], v: [], ends: [], turns: [] });
 
-// Penalize both crowding and crossings between unrelated wires. This is a
-// cost, not a barrier: some arrangements have no crossing-free route.
+// A strip blocks parallel traffic and turns, but permits straight crossings
+// away from either end. End caps keep crossings off bends and port leads.
 function occupiedRuns(previous: WireView[], w: WireView): Runs {
-  const runs: Runs = { h: [], v: [] };
+  const runs = emptyRuns();
   const source = endKey(w.wire.from);
   for (const t of previous) {
     if (t.deck !== w.deck || endKey(t.wire.from) === source) continue;
     const gap = w.carries === 'type' && t.carries === 'type' ? LANE / 2 : LANE;
     for (let i = 1; i < t.path.length; i++) {
       const p = t.path[i - 1], q = t.path[i];
-      if (p.y === q.y) runs.h.push({ x: Math.min(p.x, q.x) - gap, y: p.y - gap, w: Math.abs(q.x - p.x) + 2 * gap, h: 2 * gap });
-      else if (p.x === q.x) runs.v.push({ x: p.x - gap, y: Math.min(p.y, q.y) - gap, w: 2 * gap, h: Math.abs(q.y - p.y) + 2 * gap });
+      const horizontal = p.y === q.y;
+      const clear = CROSSING_CLEARANCE;
+      const padX = horizontal ? clear : gap, padY = horizontal ? gap : clear;
+      const strip = (width: number): Rect => horizontal
+        ? { x: Math.min(p.x, q.x), y: p.y - width, w: Math.abs(q.x - p.x), h: 2 * width }
+        : { x: p.x - width, y: Math.min(p.y, q.y), w: 2 * width, h: Math.abs(q.y - p.y) };
+      (horizontal ? runs.h : runs.v).push(strip(gap));
+      runs.turns.push(strip(clear));
+      for (const a of [p, q]) runs.ends.push({ x: a.x - padX, y: a.y - padY, w: 2 * padX, h: 2 * padY });
     }
   }
   return runs;
@@ -369,10 +394,11 @@ function occupiedRuns(previous: WireView[], w: WireView): Runs {
 export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
   const trunks = new Map<string, Pt[][]>(), previous: WireView[] = [];
   const ports = scene.nodes.map(portsOf);
-  // For left-facing intakes, give the upper intake first choice of the
-  // inside lane. The lower intake can then pass outside that turn.
+  // Give the direct approaches first choice of a lane before routing the
+  // function feed across them. Among left-facing intakes, start at the top.
   const intake = (w: WireView) => enterOf(scene, w) === 'right';
-  const ordered = [...scene.wires].sort((a, b) => Number(intake(a)) - Number(intake(b)) || (intake(a) ? a.to.y - b.to.y : 0));
+  const priority = (w: WireView) => intake(w) ? 2 : w.wire.to.port.kind === 'fn' ? 1 : 0;
+  const ordered = [...scene.wires].sort((a, b) => priority(a) - priority(b) || (intake(a) ? a.to.y - b.to.y : 0));
   for (const wv of ordered) {
     if (wv.link) continue;
     const key = endKey(wv.wire.from);
@@ -390,25 +416,23 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     const inField = scene.mode === 'side' && wv.deck > 0 && (!enclosing || enclosing.deck === 0);
     const zone = inField ? undefined : enclosing;
     const field = inField ? scene.fields.find(f => fits(wv.from.x, wv.from.y, f) && fits(wv.to.x, wv.to.y, f)) : undefined;
-    const frame = field ?? zone ?? { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
+    const clearance = wireClearance(wv);
+    const floor = zone?.kind === 'machine' && wv.deck === zone.deck ? zone.interior : undefined;
+    const frame = floor ? { x: floor.x + clearance, y: floor.y + clearance, w: floor.w - 2 * clearance, h: floor.h - 2 * clearance }
+      : field ?? zone ?? { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
     const nearby = others(scene, nodes, wv, hard);
     const other = nearby.map(footprint);
     const socket = wv.wire.to.port.kind;
     const lanes = zone && (socket === 'result' || socket === 'resultType') ? wallLanes(zone, [...hard, ...nearby].filter((v) => v.isZone)) : undefined;
     const imported = inField ? [] : targetScopes.filter((id) => !sourceScopes.includes(id)).flatMap((id) => scene.byId.get(id) ?? []);
     const { bands, gates } = passages(imported);
-    // Allow room for the first turn when a side port meets a tight wall.
-    const sourceSide = exit === 'right' && scene.byId.get(wv.wire.from.node)?.out?.side;
-    const targetSide = enter === 'right' && scene.byId.get(wv.wire.to.node)?.rows.find(r => r.key === portKey(wv.wire.to.port))?.side;
-    const left = Math.min(frame.x, targetSide ? wv.to.x - STUB : frame.x);
-    const right = Math.max(frame.x + frame.w, sourceSide ? wv.from.x + STUB : -Infinity,
+    const left = frame.x;
+    const right = floor ? frame.x + frame.w : Math.max(frame.x + frame.w,
       ...gates.filter(g => g.inward === -1).map(g => g.strip.x + g.strip.w));
-    const bounds = { ...frame, x: left, w: right - left };
+    const bounds = { ...frame, w: right - left };
     const used = occupiedRuns(previous, wv);
-    const clearance = wireClearance(wv);
-    // Both side leads begin at the rim, not at the centre of the type plate.
-    const source = sourceSide ? undefined : blocks.source;
-    const launch = sourceSide ? { x: wv.from.x - 16, y: wv.from.y - 7, w: 16, h: 14 } : undefined;
+    const turns = [...used.turns, ...used.ends];
+    const source = blocks.source;
     const target = enter === 'right' && blocks.target && wv.to.y >= blocks.target.y + blocks.target.h ? undefined : blocks.target;
     const earlyTurn = exit === 'down' && enter === 'right' && imported.length > 0;
     const startEdge = lead(wv.from, exit, source, 0, true), endEdge = lead(wv.to, enter, target, 0, false);
@@ -416,7 +440,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     // two full leads which pass one another and force a doubled-back turn.
     const gap = exit === 'right' ? endEdge.x - startEdge.x : endEdge.y - startEdge.y;
     const cap = exit === enter && gap > 0 ? Math.min(STUB, gap / 2) : STUB;
-    const tryRoute = (minLead: number, margin: number, soft: Rect[] = [], limit = cap, protectLaunch = true) => {
+    const tryRoute = (minLead: number, margin: number, soft: Rect[] = [], limit = cap) => {
       const solid = soft.length ? [] : other;
       const leadAt = (p: Pt, d: Dir, port: Rect | undefined, blocks: Rect[], outgoing: boolean) => {
         const blocked = [...blocks, ...solid];
@@ -426,26 +450,32 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
           if (length < Math.min(first, minLead) || length > limit) continue;
           const q = lead(p, d, port, length, outgoing);
           if (fits(q.x, q.y, bounds) && !crosses(p, q, blocked, margin) && !crosses(p, q, bands) &&
+              !crosses(p, q, d === 'right' ? used.h : used.v) && !crosses(p, q, used.ends) &&
               followsGates(outgoing ? p : q, outgoing ? q : p, gates)) return q;
         }
       };
       const a = leadAt(wv.from, exit, source, blocks.start, true), b = leadAt(wv.to, enter, target, blocks.end, false);
       if (!a || !b) return undefined;
-      return search(a, exit === 'right', b, enter === 'right', [...blocks.all, ...solid, ...bands, ...(launch && protectLaunch ? [launch] : [])], bounds, soft, margin, trunk, lanes, gates, used, earlyTurn);
+      return search(a, exit === 'right', b, enter === 'right', [...blocks.all, ...solid, ...bands], bounds, soft, margin, trunk, lanes, gates, used, earlyTurn);
     };
     const straight = exit === enter && run(wv.from, wv.to, exit) > 0 && followsGates(wv.from, wv.to, gates) &&
-      !crosses(wv.from, wv.to, [...used.h, ...used.v]) &&
+      !crosses(wv.from, wv.to, turns) &&
+      (!floor || fits(wv.from.x, frame.y, bounds) && fits(wv.to.x, frame.y, bounds) && wv.from.y >= frame.y && wv.to.y <= floor.y + floor.h) &&
       !crosses(wv.from, wv.to, [...blocks.all.filter((r) => blocks.start.includes(r) && blocks.end.includes(r)), ...other, ...bands], clearance);
     const found = straight ? [] : tryRoute(STUB, MARGIN) ?? tryRoute(STUB, clearance) ?? tryRoute(14, clearance) ??
-      (launch ? tryRoute(1, 0) ?? tryRoute(1, 0, [], STUB, false) : undefined) ??
       tryRoute(STUB, clearance, other) ?? tryRoute(14, clearance, other) ?? tryRoute(clearance, clearance, other) ??
-      tryRoute(1, 0, other) ?? tryRoute(1, 0, other, STUB) ?? (launch ? tryRoute(1, 0, other, STUB, false) : undefined);
+      tryRoute(1, 0, other) ?? tryRoute(1, 0, other, STUB);
     const a = lead(wv.from, exit, source, STUB, true), b = lead(wv.to, enter, target, STUB, false);
-    const mid = (a.y + b.y) / 2;
-    // A player can put a plug inside another solid object. Keep that wire
-    // visible and editable even when there is no clear lead.
-    const fallback = () => search(a, exit === 'right', b, enter === 'right', hard, bounds, other, 1, trunk, lanes) ??
-      [a, { x: a.x, y: mid }, { x: b.x, y: mid }, b];
+    // A plug can be obstructed or outside the floor itself. Keep that wire
+    // editable, but do not use the wall for a gutter even in the preview.
+    const clamp = ({ x, y }: Pt): Pt => ({ x: Math.max(left, Math.min(right, x)), y: Math.max(frame.y, Math.min(frame.y + frame.h, y)) });
+    const fallback = () => {
+      const p = clamp(a), q = clamp(b), mid = (p.y + q.y) / 2;
+      return [exit === 'right' ? { x: p.x, y: a.y } : { x: a.x, y: p.y },
+        ...(search(p, exit === 'right', q, enter === 'right', hard, bounds, other, 1, trunk, lanes) ??
+          [p, { x: p.x, y: mid }, { x: q.x, y: mid }, q]),
+        enter === 'right' ? { x: q.x, y: b.y } : { x: b.x, y: q.y }];
+    };
     wv.path = simplify([wv.from, ...(found ?? fallback()), wv.to]).map((p) => ({ ...p }));
     if (found) { trunk.push(wv.path); trunks.set(key, trunk); previous.push(wv); }
   }
