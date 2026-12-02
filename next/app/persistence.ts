@@ -56,7 +56,7 @@ const boxes = (v: unknown): v is Presentation['boxes'] =>
   record(v) && Object.values(v).every(b => record(b) && finite(b.x) && finite(b.y) && finite(b.w) && finite(b.h) && flag(b.field) &&
     (b.plateChars === undefined || (record(b.plateChars) && Object.values(b.plateChars).every(plateCapacity))));
 const slots = (v: unknown): v is Presentation['slots'] => record(v) && Object.values(v).every(z => record(z) && record(z.ports) &&
-  Object.values(z.ports).every(p => record(p) && finite(p.x) && finite(p.y) && plateCapacity(p.chars) && flag(p.field)) &&
+  Object.values(z.ports).every(p => record(p) && finite(p.x) && finite(p.y) && plateCapacity(p.chars) && flag(p.field) && flag(p.hallRaised)) &&
   (z.result === undefined || (record(z.result) && finite(z.result.x) && plateCapacity(z.result.chars))));
 
 const docks = (v: unknown): v is Docks => record(v) && Object.values(v).every(on => on === true);

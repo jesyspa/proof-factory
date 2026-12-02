@@ -15,8 +15,8 @@ import type { Core } from '../../core/checker.mjs';
 import type { Term } from '../../core/terms.mjs';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { fixedSockets, isAbstracted, isZone, abstractedName, portKey, rootOf, samePort, typedPort } from '../graph.ts';
-import type { Machine, Node, NodeId, Outlet, Port, Socket, Wire, Zone } from '../graph.ts';
-import { assignDecks, deckOf, MAX_DECK, portDeck } from './decks.ts';
+import type { Machine, Node, NodeId, Outlet, Port, PortId, Socket, Wire, Zone } from '../graph.ts';
+import { assignDecks, deckOf, MAX_DECK, portDeck, portDeckKey } from './decks.ts';
 import type { DeckMode, Decks } from './decks.ts';
 import { routeWires } from './routing.ts';
 import { floorsAbove } from './floors.ts';
@@ -60,6 +60,7 @@ export interface Row {
   side?: Pt; // where the routed pipe enters the horizontal coupling
   inlet?: PortGeom; // a λ gap also has a hood outside the zone
   nameBoard?: ReturnType<typeof nameBoard>;
+  hallRaised?: true;
   wired: boolean;
   capped: boolean; // abstracted by a blueprint
   missing: boolean;
@@ -98,6 +99,7 @@ export interface WireView {
   link?: { label: string; ends: [LinkEnd, LinkEnd] };
   blocked?: { label: string; ends: [Omit<LinkEnd, 'tip'>, Omit<LinkEnd, 'tip'>] };
   deck: number;
+  lift?: number; // a Hall run from a raised input still occupies the Hall's floor
   error?: string;
   type?: string;
   carries: 'proof' | 'data' | 'type'; // a proof rides a pipe, data a belt, a type a dashed line
@@ -160,13 +162,22 @@ interface Ctx {
   errorAt: Map<string, string>;
   decks: Decks;
   mode: DeckMode;
+  hallInputs: ReadonlySet<string>;
 }
 
 const splitZone = (ctx: Ctx, id: NodeId) => ctx.mode === 'side' && deckOf(ctx.decks, id) === 0;
 const inField = (ctx: Ctx, id: NodeId) => deckOf(ctx.decks, id) > 0;
 const detached = (ctx: Ctx, n: Node) => n.kind !== 'machine' && n.kind !== 'arm' && splitZone(ctx, n.zone) && inField(ctx, n.id);
 const zoneKids = (ctx: Ctx, z: Zone, field = false) => (ctx.children.get(z.id) ?? []).filter((id) => !splitZone(ctx, z.id) || inField(ctx, id) === field);
-const zonePorts = (ctx: Ctx, z: Zone, field = false) => z.ports.filter((p) => !splitZone(ctx, z.id) || (portDeck(ctx.decks, z.id, { kind: 'port', port: p.id }) > 0) === field);
+const HALL_STEP = 38;
+const inputDeck = (ctx: Ctx, z: Zone, id: string) => portDeck(ctx.decks, z.id, { kind: 'port', port: id });
+const hallRaised = (ctx: Ctx, z: Zone, id: string) => splitZone(ctx, z.id) && ctx.hallInputs.has(portDeckKey(z.id, { kind: 'port', port: id }));
+const fieldPort = (ctx: Ctx, z: Zone, id: string) => splitZone(ctx, z.id) && inputDeck(ctx, z, id) > 0 && !hallRaised(ctx, z, id);
+const zonePorts = (ctx: Ctx, z: Zone, field = false) => z.ports.filter((p) => !splitZone(ctx, z.id) || fieldPort(ctx, z, p.id) === field);
+const hallFirst = (ctx: Ctx, z: Zone) => zonePorts(ctx, z).sort((a, b) =>
+  (hallRaised(ctx, z, b.id) ? inputDeck(ctx, z, b.id) : 0) - (hallRaised(ctx, z, a.id) ? inputDeck(ctx, z, a.id) : 0));
+const inputChars = (name: string, text: string, badge: boolean) => badge
+  ? Math.max(charsOf(text), Math.ceil((nameWidth(name) + DECK_BADGE - 12) / TAG_CHAR)) : charsOf(text);
 
 const fmt = (elab: BoardAnalysis, t: Term) => elab.metas.show(t).replace(/\?/g, '…');
 
@@ -500,10 +511,11 @@ interface Stack { consumer: NodeId | 'self'; key: string; ids: NodeId[] }
 // they feed, and the result in the bottom wall.
 function zoneShape(ctx: Ctx, z: Zone): Shape {
   const kids = zoneKids(ctx, z);
-  const ports = zonePorts(ctx, z);
+  const ports = hallFirst(ctx, z);
+  const hasRaised = ports.some((p) => hallRaised(ctx, z, p.id));
   const zdeck = deckOf(ctx.decks, z.id);
   const rel = (id: NodeId) => deckOf(ctx.decks, id) - zdeck;
-  const prel = (p: string) => portDeck(ctx.decks, z.id, { kind: 'port', port: p }) - zdeck;
+  const prel = (p: string) => splitZone(ctx, z.id) ? 0 : inputDeck(ctx, z, p) - zdeck;
   // Where each child's value goes: another child, or one of the zone's own sockets.
   const uses = new Map<NodeId, { to: NodeId | 'self'; key: string; node: NodeId }[]>(kids.map((k) => [k, []]));
   for (const w of ctx.machine.wires) {
@@ -569,7 +581,8 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     for (const p of ports.filter((q) => prel(q.id) === d)) {
       const s = stackShape.get(p.id);
       const text = portType(ctx, z, p.id);
-      const cap = deckBadges ? Math.max(charsOf(text), Math.ceil((nameWidth(p.name) + DECK_BADGE - 12) / TAG_CHAR)) : charsOf(text);
+      const raised = hallRaised(ctx, z, p.id);
+      const cap = inputChars(p.name, text, deckBadges || raised);
       const shown = sized(cap), L = reachLeft(shown), R = reachRight(shown);
       // Type work stands above its port, not in a second bay beside it.
       const left = Math.max(G.STUB + 2, (s?.w ?? 0) - L - R);
@@ -577,7 +590,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
       const px = x + left + L;
       previousPortX = px;
       // The port stands out of the step's south edge; its pipe starts under it.
-      const py = G.HH + ys[d] + PORT.REACH;
+      const py = G.HH + ys[d] + PORT.REACH + (raised ? HALL_STEP : 0);
       const geo = labelled(frontPort(px, py, shown, PORT.FACE), text);
       const plug: Plug = { key: `port:${p.id}`, outlet: { kind: 'port', port: p.id }, port: p.id, geo, label: p.name, at: { x: px, y: py }, enter: 'down', outAt: { x: px, y: py } };
       // A λ used in place takes its argument through a gap in the top wall.
@@ -590,7 +603,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     groupEnd[d] = x;
   }
   const portsEnd = ports.length ? Math.max(...groupEnd) - G.PORT_GAP + G.PAD : 0;
-  const floorTop = G.HH + (ports.length ? ys[0] + PORT.REACH + G.GAPY : G.GAPY * 0.75);
+  const floorTop = G.HH + (ports.length ? ys[0] + PORT.REACH + G.GAPY : G.GAPY * 0.75) + (hasRaised ? HALL_STEP : 0);
 
   // The floor: rows of the deck-0 children, then the stacks over them.
   const f = flow(ctx, z.id, floorIds);
@@ -768,11 +781,11 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     if (r.geo) r.geo = shiftPort(r.geo, dx, 0);
     if (r.inlet) r.inlet = shiftPort(r.inlet, dx, 0);
   };
-  for (const r of [...rows, ...right]) movePlug(r, inset);
+  for (const r of [...rows, ...right]) movePlug(r, hasRaised ? 0 : inset);
   rx += inset;
   // Inputs on a flat wall can move toward their consumers if there is no
   // stack above them. Leave them in binder order and keep the plates apart.
-  if (D === 0 && ys[0] === 0) {
+  if (!hasRaised && D === 0 && ys[0] === 0) {
     const leftOf = (r: Plug) => r.geo!.top.x;
     const rightOf = (r: Plug) => leftOf(r) + r.geo!.top.w;
     const gap = G.PORT_GAP + 16; // also clear the blueprint toggles beside the plates
@@ -840,7 +853,10 @@ function adopt(ctx: Ctx, id: NodeId, at: Pt) {
   ctx.presentation.boxes[id] = { x: at.x, y: at.y, w: s.w, h: s.h, ...(detached(ctx, n) ? { field: true } : {}) };
   if (isZone(n)) {
     const slots: ZoneSlots = (ctx.presentation.slots[id] ??= { ports: {} });
-    for (const r of s.rows) if (r.port && r.outAt && r.geo) slots.ports[r.port] = { x: r.outAt.x, y: r.outAt.y, chars: Math.max(charsOf(r.geo.text), Math.round((r.geo.plate.w - 12) / TAG_CHAR)) };
+    for (const r of s.rows) if (r.port && r.outAt && r.geo) slots.ports[r.port] = {
+      x: r.outAt.x, y: r.outAt.y, chars: Math.max(charsOf(r.geo.text), Math.round((r.geo.plate.w - 12) / TAG_CHAR)),
+      ...(hallRaised(ctx, n, r.port) ? { hallRaised: true } : {}),
+    };
     const res = s.right.find((r) => r.key === 'result');
     if (res?.geo) slots.result = { x: res.at.x, chars: charsOf(res.geo.text) };
     ctx.presentation.slots[id] = slots;
@@ -939,7 +955,7 @@ function growRoom(ctx: Ctx, children: NodeId[], box: Box, slots?: ZoneSlots,
 // A zone as the player left it: the box, the input slots on its top wall, the
 // result in its bottom wall, and every child where it stands.
 function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
-  const inputs = zonePorts(ctx, z);
+  const inputs = hallFirst(ctx, z);
   const children = zoneKids(ctx, z);
   const zdeck = deckOf(ctx.decks, z.id);
   const prel = (p: string) => Math.max(0, portDeck(ctx.decks, z.id, { kind: 'port', port: p }) - zdeck);
@@ -952,25 +968,33 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   const highest = Math.max(0, ...inputs.map((p) => prel(p.id)), ...children.map((id) => deckOf(ctx.decks, id) - zdeck));
   for (const p of inputs) {
     const slot = sl.ports[p.id];
-    if (slot && slot.y > G.HH + PORT.REACH && prel(p.id) >= highest) delete sl.ports[p.id];
+    if (slot && !slot.hallRaised && slot.y > G.HH + PORT.REACH && prel(p.id) >= highest) delete sl.ports[p.id];
   }
 
   // A new input takes the first free slot on its step of the wall.
   for (const p of inputs) {
+    const raised = hallRaised(ctx, z, p.id);
     if (sl.ports[p.id]) continue;
-    const d = prel(p.id), chars = charsOf(portType(ctx, z, p.id));
+    const d = prel(p.id), chars = inputChars(p.name, portType(ctx, z, p.id), raised);
     const others = inputs.filter((q) => q.id !== p.id && sl.ports[q.id]);
     const step = others.find((q) => prel(q.id) === d);
     const higher = others.filter((q) => prel(q.id) > d).map((q) => sl.ports[q.id].y + G.STEP);
-    const y = step ? sl.ports[step.id].y : higher.length ? Math.min(...higher) : G.HH + PORT.REACH;
+    const y = splitZone(ctx, z.id) ? G.HH + PORT.REACH + (raised ? HALL_STEP : 0)
+      : step ? sl.ports[step.id].y : higher.length ? Math.min(...higher) : G.HH + PORT.REACH;
     const L = reachLeft(sized(chars)), R = reachRight(sized(chars));
-    let x = Math.ceil((G.PAD + G.STUB + 2 + L) / GRID) * GRID;
+    const raisedEnd = Math.max(G.PAD, ...others.filter(q => sl.ports[q.id].hallRaised)
+      .map(q => { const o = sl.ports[q.id]; return o.x + reachRight(sized(o.chars)) + G.PORT_GAP; }));
+    let x = Math.ceil((raisedEnd + G.STUB + 2 + L) / GRID) * GRID;
     const busy = (px: number) => others.some((q) => {
       const o = sl.ports[q.id];
-      return Math.abs(o.y - y) < 2 * PORT.PLATE && px - L - 8 < o.x + reachRight(sized(o.chars)) && o.x - reachLeft(sized(o.chars)) - 8 < px + R;
+      return (!raised || o.hallRaised) && Math.abs(o.y - y) < 2 * PORT.PLATE && px - L - 8 < o.x + reachRight(sized(o.chars)) && o.x - reachLeft(sized(o.chars)) - 8 < px + R;
     });
     while (busy(x)) x += GRID;
-    sl.ports[p.id] = { x, y, chars };
+    sl.ports[p.id] = { x, y, chars, ...(raised ? { hallRaised: true } : {}) };
+    if (raised) for (const q of others) {
+      const slot = sl.ports[q.id];
+      if (!slot.hallRaised && slot.x - reachLeft(sized(slot.chars)) < x + R + G.PORT_GAP) delete sl.ports[q.id];
+    }
     box.w = Math.max(box.w, x + R + G.PAD);
   }
   const ports = inputs.map((p) => sl.ports[p.id]);
@@ -1003,7 +1027,13 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   // Terrace k is the step that deck k-1's inputs stand on.
   const terraces: Shape['terraces'] = [];
   const D = Math.max(0, ...inputs.map((p) => prel(p.id)));
-  for (let k = D + 1; k >= 1; k--) {
+  if (splitZone(ctx, z.id)) for (const p of inputs) {
+    const q = sl.ports[p.id];
+    if (!q.hallRaised) continue;
+    const text = sized(q.chars), left = reachLeft(text), right = reachRight(text);
+    terraces.push({ level: prel(p.id), r: { x: q.x - left - 6, y: q.y - PORT.REACH - HALL_STEP, w: left + right + 12, h: HALL_STEP } });
+  }
+  else for (let k = D + 1; k >= 1; k--) {
     const here = inputs.filter((p) => prel(p.id) === k - 1).map((p) => sl.ports[p.id]);
     const hk = Math.max(0, ...here.map((q) => q.y - PORT.REACH - G.HH));
     if (hk > 0) terraces.push({ level: k, r: { x: G.SW, y: G.HH, w: Math.max(8, Math.max(...here.map((q) => q.x + reachRight(sized(q.chars)))) - G.SW), h: hk } });
@@ -1080,7 +1110,7 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
     const row = rowFor(ctx, n, p, x, y, plugDeck(p));
     if (p.outlet?.kind === 'port') {
       const info = ctx.elab.outlets.get(id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p.port);
-      Object.assign(row, { label: p.label, outlet: p.outlet, deck: portDeck(ctx.decks, id, p.outlet), ...(info?.type ? { type: fmt(ctx.elab, info.type) } : {}) });
+      Object.assign(row, { label: p.label, outlet: p.outlet, deck: portDeck(ctx.decks, id, p.outlet), ...(isZone(n) && hallRaised(ctx, n, p.outlet.port) ? { hallRaised: true } : {}), ...(info?.type ? { type: fmt(ctx.elab, info.type) } : {}) });
     }
     view.rows.push(row);
   }
@@ -1104,7 +1134,8 @@ export function physicalPorts(v: NodeView): PortGeom[] {
 // docking stays fixed even when a housing needs a shorter type plate.
 function placeSidePorts(ctx: Ctx, views: NodeView[]) {
   const occupied = views.flatMap(physicalPorts);
-  const floors = views.filter(v => v.isZone && !(ctx.mode === 'side' && v.deck === 0)).flatMap(v => floorsAbove(v, views.filter(p => container(p.node) === v.id)));
+  const floors = views.filter(v => v.isZone).flatMap(v => ctx.mode === 'side' && v.deck === 0
+    ? v.terraces : floorsAbove(v, views.filter(p => container(p.node) === v.id)));
   const docks = ctx.machine.wires.filter(w => ctx.presentation.docks[w.id]);
   const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w + 2 && b.x < a.x + a.w + 2 && a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2;
   const candidates = [...views].sort((a, b) => Number(b.kind === 'build') - Number(a.kind === 'build'));
@@ -1248,7 +1279,7 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
-export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation(), mode: DeckMode = 'terraces'): Scene {
+export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation(), mode: DeckMode = 'terraces', requiredInputs: ReadonlySet<PortId> = new Set()): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
   for (const n of machine.nodes) {
@@ -1264,17 +1295,27 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) loose.push(e.message);
   }
-  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks: assignDecks(machine, elab), mode };
+  const decks = assignDecks(machine, elab), root = rootOf(machine);
+  const hallInputs = new Set<string>();
+  const showInput = (id: NodeId, p: Outlet) => {
+    if (p.kind === 'port' && deckOf(decks, id) === 0 && portDeck(decks, id, p) > 0) hallInputs.add(portDeckKey(id, p));
+  };
+  if (mode === 'side') {
+    if (root) for (const port of requiredInputs) showInput(root.id, { kind: 'port', port });
+    // Alternative proofs can bring other inputs into the Hall as soon as
+    // their value is used there.
+    for (const { from, to, locked } of machine.wires) if (!locked && portDeck(decks, to.node, to.port) === 0) showInput(from.node, from.port);
+  }
+  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, mode, hallInputs };
   if (mode === 'side') for (const n of machine.nodes) {
     const box = presentation.boxes[n.id];
     if (box?.w && !!box.field !== detached(ctx, n)) delete presentation.boxes[n.id];
     if (isZone(n)) for (const p of n.ports) {
       const slots = presentation.slots[n.id]?.ports;
       const slot = slots?.[p.id];
-      if (slot && !!slot.field !== (splitZone(ctx, n.id) && portDeck(ctx.decks, n.id, { kind: 'port', port: p.id }) > 0)) delete slots[p.id];
+      if (slot && (!!slot.field !== fieldPort(ctx, n, p.id) || !!slot.hallRaised !== hallRaised(ctx, n, p.id))) delete slots[p.id];
     }
   }
-  const root = rootOf(machine);
   if (root) {
     // The first layout of a board freezes; from then on only the player moves things.
     if (!known(ctx, root.id)) {
@@ -1294,7 +1335,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
   for (const v of views) for (const r of v.rows) {
     if (!r.port || !r.outAt) continue;
     const terraced = mode === 'terraces' && ctx.decks.max > 0 && v.kind === 'machine';
-    r.nameBoard = nameBoard(r.port, r.label, terraced ? r.deck : undefined);
+    r.nameBoard = nameBoard(r.port, r.label, terraced || r.hallRaised ? r.deck : undefined);
   }
   const wires: WireView[] = [];
   const linkLabels = new Map<string, string>();
@@ -1308,10 +1349,12 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     const target = [...to.rows, ...to.right].find((r) => r.key === sk);
     if (!a || !target) continue;
     const b = target.side ?? target.at;
-    const deck = fromRow?.deck ?? from.deck;
-    // Block sockets stay with their block. Zone inputs (and their type
-    // sockets) live with the deck that owns the input.
-    const toDeck = w.to.port.kind === 'type' || w.to.port.kind === 'gap' ? target.deck : to.deck;
+    const deck = fromRow?.hallRaised ? 0 : fromRow?.deck ?? from.deck;
+    // Only the ports located in the side field use their upper deck for routing.
+    const tp = w.to.port;
+    const inHall = isZone(to.node) && (tp.kind === 'type' || tp.kind === 'gap') && hallRaised(ctx, to.node, tp.port);
+    const toDeck = inHall ? 0 : tp.kind === 'type' || tp.kind === 'gap' ? target.deck : to.deck;
+    const lift = fromRow?.hallRaised && toDeck === 0 ? fromRow.deck : 0;
     const crossField = mode === 'side' && (deck === 0) !== (toDeck === 0);
     const docked = !crossField && presentation.docks[w.id] === true;
     const end = (at: Pt, dir: Dir, dk: number, distance: number): LinkEnd => ({ at, dir, deck: dk, tip: dir === 'down' ? { x: at.x, y: at.y + distance } : { x: at.x + distance, y: at.y } });
@@ -1324,7 +1367,8 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     }
     const err = errorAt.get(`wire:${w.id}`);
     const type = ctx.elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
-    wires.push({ wire: w, docked, from: a, to: b, path: link ? [] : [a, b], ...(link ? { link } : {}), deck, ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
+    const carry = carries(elab, core, tp, type);
+    wires.push({ wire: w, docked, from: a, to: b, path: link ? [] : [a, b], ...(link ? { link } : {}), deck, ...(lift ? { lift } : {}), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: lift && carry === 'type' ? 'data' : carry, locked: !!w.locked });
   }
   const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, mode, fields, errors: loose };
   routeWires(scene, nodes);

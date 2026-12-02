@@ -393,7 +393,11 @@ function occupiedRuns(previous: WireView[], w: WireView): Runs {
 
 export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
   const trunks = new Map<string, Pt[][]>(), previous: WireView[] = [];
-  const ports = scene.nodes.map(portsOf);
+  const ports = scene.nodes.map((v) => {
+    const ports = portsOf(v);
+    if (scene.mode === 'side' && v.deck === 0) v.terraces.forEach((f, i) => ports.set(`hall-step:${i}`, f));
+    return ports;
+  });
   let blocked = 0;
   // Give the direct approaches first choice of a lane before routing the
   // function feed across them. Among left-facing intakes, start at the top.
@@ -475,8 +479,9 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
       const key = portKey(wv.wire.to.port);
       const row = [...(sink?.rows ?? []), ...(sink?.right ?? [])].find(r => r.key === key);
       wv.path = [];
+      const deck = scene.mode === 'side' && sink?.deck === 0 ? 0 : row?.deck ?? sink?.deck ?? wv.deck;
       wv.blocked = { label: `W${++blocked}`, ends: [
-        { at: startEdge, dir: exit, deck: wv.deck }, { at: endEdge, dir: enter, deck: row?.deck ?? sink?.deck ?? wv.deck },
+        { at: startEdge, dir: exit, deck: wv.deck }, { at: endEdge, dir: enter, deck },
       ] };
       continue;
     }

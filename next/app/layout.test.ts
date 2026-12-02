@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load, readChapters } from '../../campaign/read.mjs';
 import { Shift } from '../level.ts';
+import { Game } from './state.ts';
 import { portDeckKey } from './decks.ts';
 import type { DeckMode } from './decks.ts';
 import { buildScene, G, physicalPorts } from './layout.ts';
@@ -130,6 +131,27 @@ for (const [job, arity, staleStep, supportedSteps] of [
   const mouth = { ...outlet.top, h: outlet.top.h + outlet.face!.h };
   assert.ok(all.every(f => mouth.x + mouth.w <= f.x || f.x + f.w <= mouth.x || mouth.y + mouth.h <= f.y || f.y + f.h <= mouth.y), 'no raised floor covers the blueprint outlet');
   assert.ok(hall.rows.some((r) => r.label === 'p' && r.deck === 1), 'p still determines a known type one deck below');
+});
+
+test('Hall raises only the required upper input and routes its value on the Hall floor', () => {
+  const shift = main.find(s => s.index.has('congruence'))!;
+  const game = new Game([shift]);
+  game.open(0, shift.index.get('congruence')!);
+  const hall = () => game.scene.byId.get(rootOf(game.machine)!.id)!;
+  const raised = () => hall().rows.filter(r => r.hallRaised);
+  assert.deepEqual(raised().map(r => r.label), ['f']);
+  assert.equal(raised()[0].deck, 1);
+  assert.ok(raised()[0].nameBoard!.badge > 0);
+  const [step] = hall().terraces;
+  assert.equal(hall().terraces.length, 1);
+  assert.ok(step.x < hall().x + G.PORT_GAP && step.w < hall().w / 2);
+  assert.ok(hall().rows.filter(r => !r.hallRaised && r.deck > 0).every(r => r.outAt!.x > hall().x + hall().w));
+  game.load(shift.machine(game.i, { solution: true }));
+  const runs = game.scene.wires.filter(w => w.lift);
+  assert.ok(runs.length > 0);
+  assert.ok(runs.every(w => w.deck === 0 && w.lift === 1 && w.path.length >= 2 && !w.link && w.carries === 'data'));
+  game.setDeckMode('terraces');
+  assert.deepEqual(raised(), []);
 });
 
 const every = function* (variants = [true], mode: DeckMode = 'terraces') {

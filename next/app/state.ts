@@ -66,6 +66,7 @@ export class Game {
   private store: SaveStore;
   readonly hasSavedJob: boolean;
   deckMode: DeckMode = 'side';
+  private openingInputs?: { key: string; ports: ReadonlySet<PortId> };
 
   constructor(shifts: Shift[], storage: Storage | null = null, id = 'main') {
     this.shifts = shifts;
@@ -92,6 +93,17 @@ export class Game {
   }
   get shift() { return this.shifts[this.c]; }
   get job() { return this.shift.level(this.i); }
+  get requiredInputs(): ReadonlySet<PortId> {
+    const key = this.jobKey();
+    if (this.openingInputs?.key !== key) {
+      const reference = this.shift.machine(this.i, { solution: true, locked: true });
+      const root = rootOf(reference)?.id;
+      const ports = new Set(reference.wires.flatMap(({ from, locked }) =>
+        !locked && from.node === root && from.port.kind === 'port' ? [from.port.port] : []));
+      this.openingInputs = { key, ports };
+    }
+    return this.openingInputs.ports;
+  }
   jobKey = (c = this.c, i = this.i) => `${c}:${i}`;
   private get jobId(): JobId { return [this.shift.chapter.id, this.job.id]; }
   isSolved = (c: number, i: number) => {
@@ -157,12 +169,12 @@ export class Game {
       const ids = new Set(this.machine.nodes.map(n => n.id));
       for (const table of [pins, boxes, slots] as Record<string, unknown>[]) for (const id of Object.keys(table)) if (!ids.has(id)) delete table[id];
       repairDocks(this.machine, docks);
-      this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode);
+      this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode, this.requiredInputs);
       // Connecting another consumer can change a producer's deck. The wire
       // stays, but it can no longer be a physical joint.
       let changed = false;
       for (const w of this.machine.wires) if (docks[w.id] === true && !this.sameDeck(w)) { delete docks[w.id]; changed = true; }
-      if (changed) this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode);
+      if (changed) this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode, this.requiredInputs);
       break;
     }
     this.solved = this.shift.solved(this.i, this.result);

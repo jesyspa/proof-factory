@@ -7,7 +7,7 @@ export type Docks = Partial<Record<WireId, true>>;
 export interface Box { x: number; y: number; w: number; h: number; field?: boolean; plateChars?: Record<string, number> }
 // A zone input's place on its top wall (where its pipe starts), and how many
 // characters of its type its plate has room for.
-export interface PortSlot { x: number; y: number; chars: number; field?: boolean }
+export interface PortSlot { x: number; y: number; chars: number; field?: boolean; hallRaised?: boolean }
 export interface ZoneSlots { ports: Record<PortId, PortSlot>; result?: { x: number; chars: number } }
 
 // The 16-unit grid blocks snap to when dragged and resized.

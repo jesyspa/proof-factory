@@ -58,7 +58,7 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
     return {
       scale: o.scale, opacity: 1, grey, interactive: o.interactive,
       selected: sel?.kind === 'wire' && sel.id === w.wire.id, detail: o.signature,
-      lift: grey || scene.mode === 'side' ? 0 : W.wireLift(w),
+      lift: w.lift ?? (grey || scene.mode === 'side' ? 0 : W.wireLift(w)),
     };
   };
   const wire = (w: WireView) => w.link ? drawLink(w, o.P, styleOf(w), o.focus, sources.get(w.link.label) === w) : drawWire(w, o.P, styleOf(w));
