@@ -27,7 +27,8 @@ export type At =
   | { kind: 'node'; node: NodeId }
   | { kind: 'machine' };
 
-export interface ElabError { at: At; message: string }
+export interface ElabError { at: At; message: string; gap?: true }
+export const isGapError = (error: ElabError) => error.gap === true;
 
 export interface SocketInfo {
   socket: Socket;
@@ -65,9 +66,11 @@ export interface Elaboration extends BoardAnalysis {
   // A complete machine that has errors, with the values the player wired, so
   // its export can be compared with Lean's verdict.
   candidate?: Definition;
+  // Preview only: never registered or used as a proof verdict.
+  draft?: Definition;
 }
 
-const UNWIRED_SCRUTINEE = 'Wire a proof or value into the Match’s top socket: its type decides the arms';
+const UNWIRED_SCRUTINEE = "Wire a proof or value into the Match's top socket: its type decides the arms";
 
 // Why a Match cannot split a scrutinee whose type's head is `head`.
 function noArms(head: Term, scrutinee: string, type: string) {
@@ -97,7 +100,7 @@ interface Task {
   kind: 'task';
   step: () => 'done' | 'stuck';
   at: At;
-  waiting: string;
+  pendingMessage: string;
   // The socket whose being unwired explains the wait, and what to say then;
   // with no message the socket's own error is enough.
   unwired?: { socket: Socket; message?: string };
@@ -170,14 +173,14 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   // keeps the demand of the elaboration that made it.
   let demand = true;
   const used = new Set<NodeId>();
-  const task = (at: At, waiting: string, run: () => 'done' | 'stuck', unwired?: Task['unwired']) => {
+  const task = (at: At, pendingMessage: string, run: () => 'done' | 'stuck', unwired?: Task['unwired']) => {
     const d = demand;
     const step = () => {
       const outer = demand;
       demand = d;
       try { return run(); } finally { demand = outer; }
     };
-    const t: Task = { kind: 'task', step, at, waiting, unwired, demanded: d };
+    const t: Task = { kind: 'task', step, at, pendingMessage, unwired, demanded: d };
     constraints.push(t);
     return t;
   };
@@ -257,6 +260,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   const wiredValues = new Map<Var, Term>();
   const brokenWires = new Set<WireId>();
   const socketMetas: { node: Node; info: SocketInfo; meta: Var }[] = [];
+  const gaps: { info: SocketInfo; term: Var; type: Term }[] = [];
 
   type Kind = 'inferable' | 'plain';
   // expected: the socket's type, if known; 'sort' when it takes some type.
@@ -277,9 +281,11 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     }
     const placeholder = (missing: boolean): Val => {
       const m = M.fresh(ctx, 'value');
+      const type = exp ?? M.fresh(ctx, 'type');
       if (missing) info.missing = true;
       else socketMetas.push({ node: n, info, meta: m });
-      return { term: m, type: exp ?? M.fresh(ctx, 'type') };
+      if (!w && expected !== 'sort') gaps.push({ info, term: m, type });
+      return { term: m, type };
     };
     if (!w) return placeholder(!inferable);
     const value = wired(n, s, w);
@@ -319,7 +325,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
 
   // A wired type must be a type: its own type must be a sort.
   function sortCheck(v: Val, at: At) {
-    task(at, 'a type', () => {
+    task(at, 'Waiting for a type', () => {
       const t = M.whnf(v.type);
       const [h] = spine(t);
       if (M.isUnsolved(h)) return 'stuck';
@@ -491,7 +497,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     const args: Term[] = [];
     let type = fn.type;
     const at: At = { kind: 'node', node: n.id };
-    task(at, 'the function’s type', () => {
+    task(at, 'Waiting for the function’s type', () => {
       for (;;) {
         if (n.applyCount !== undefined && args.length >= n.applyCount) break;
         const b = M.whnf(type);
@@ -531,7 +537,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     const p = postponed(m);
     const at: At = { kind: 'node', node: m.id };
     const arms = machine.nodes.filter((a): a is ArmZone => a.kind === 'arm' && a.match === m.id);
-    task(at, 'the scrutinee’s type', () => {
+    task(at, 'Match has no arms: the scrutinee’s type is not known yet.', () => {
       const t = M.whnf(scrutinee.type);
       const [head, actual] = spine(t);
       if (M.isUnsolved(head)) return 'stuck';
@@ -588,7 +594,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       for (const a of arms) {
         const ctor = family.constructors.get(a.ctor);
         if (!ctor) { fail({ kind: 'node', node: a.id }, `${a.ctor} is not a constructor of ${family.name}`); continue; }
-        task({ kind: 'node', node: a.id }, 'the scrutinee’s indices', () => {
+        task({ kind: 'node', node: a.id }, 'Waiting for the scrutinee’s indices', () => {
           if (actualIndices.length && [...params, ...actualIndices].some((t) => M.hasMeta(t))) return 'stuck';
           // A wired motive that does not fit would make the arms' types ill-formed.
           if (motiveChecked && !motiveChecked.done) return 'stuck';
@@ -645,7 +651,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   // family that eliminates only into Prop.
   function motiveCheck(m: MatchNode, motive: Term, ivars: Var[], x: Var, elimination: string): Task {
     const at: At = { kind: 'socket', node: m.id, socket: { kind: 'motive' } };
-    return task(at, 'the motive', () => {
+    return task(at, 'Waiting for the motive', () => {
       const applied = M.whnf(app(motive, ...ivars, x));
       if (M.hasMeta(applied)) return 'stuck';
       let t: Term;
@@ -715,7 +721,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       if (c.unwired.message) fail(c.at, c.unwired.message);
       continue;
     }
-    fail(c.at, `Waiting for ${c.waiting}`);
+    fail(c.at, c.pendingMessage);
   }
   for (const { info, meta } of socketMetas) {
     const v = M.instantiate(meta);
@@ -723,12 +729,16 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     if (M.hasMeta(v)) info.missing = true;
     else info.filled = v;
   }
+  for (const { info, type } of gaps) {
+    if (info.missing && !M.hasMeta(type)) info.expected ??= type;
+  }
   for (const [id, list] of sockets) {
     const n = nodes.get(id)!;
     for (const info of list) {
       if (info.expected) info.expected = M.instantiate(info.expected);
       if (info.missing && !(info.wire && brokenWires.has(info.wire))) {
-        fail({ kind: 'socket', node: n.id, socket: info.socket }, info.inferable ? 'Cannot be inferred: wire it' : 'Wire this input');
+        errors.push({ at: { kind: 'socket', node: n.id, socket: info.socket }, gap: true,
+          message: info.inferable ? 'Cannot be inferred: wire it' : 'Wire this input' });
       }
     }
   }
@@ -747,6 +757,20 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     const complete = !M.hasMeta(def.type) && !M.hasMeta(def.body);
     if (complete && !errors.length) result.definition = def;
     else if (complete) result.candidate = def;
+    else if (!M.hasMeta(def.type) && errors.every(isGapError)) {
+      // Do not guess missing types, or hand Lean a recursive definition
+      // whose termination would depend on placeholders.
+      for (const gap of gaps) {
+        const expected = M.instantiate(gap.type, overrides);
+        if (gap.info.missing && M.hasMeta(gap.term) && !M.hasMeta(expected)) {
+          M.overridesFor(gap.term, { tag: 'sorry', type: expected }, overrides);
+        }
+      }
+      const draft = M.instantiate(body, overrides);
+      if (!M.hasMeta(draft) && anyTerm(draft, (t) => t.tag === 'sorry') && !anyTerm(draft, (t) => t.tag === 'self')) {
+        result.draft = { ...def, body: draft };
+      }
+    }
   }
   return result;
 

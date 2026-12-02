@@ -5,7 +5,8 @@ import { alphaEqual } from '../../core/alpha-equal.mjs';
 import { implicitInfo } from '../../core/lean.mjs';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.mjs';
-import type { At, BoardAnalysis, SocketInfo } from '../elaborate.ts';
+import { isGapError } from '../elaborate.ts';
+import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { portKey, rootOf, samePort } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket, WireId } from '../graph.ts';
 import { deckOf, portDeck } from './decks.ts';
@@ -45,7 +46,7 @@ export interface ProblemInput {
   core: Core;
   machine: Machine;
   analysis: BoardAnalysis;
-  problems: { at: At; message: string }[];
+  problems: ElabError[];
   decks: Decks;
   wireDecks: Map<WireId, number>;
   solved: boolean;
@@ -120,11 +121,13 @@ export function problemList(input: ProblemInput): ProblemList {
   const missing: { n: Node; info: SocketInfo }[] = [];
   const reported = new Set<string>();
   for (const p of problems) {
-    if (p.at.kind !== 'socket') continue;
-    const n = nodes.get(p.at.node);
-    const info = analysis.sockets.get(p.at.node)?.find((s) => samePort(s.socket, (p.at as { socket: Socket }).socket));
-    if (!n || !info?.missing) continue;
-    reported.add(`${n.id}/${portKey(info.socket)}`);
+    const { at } = p;
+    if (!isGapError(p) || at.kind !== 'socket') continue;
+    const n = nodes.get(at.node);
+    const info = analysis.sockets.get(at.node)?.find((s) => samePort(s.socket, at.socket));
+    const key = `${at.node}/${portKey(at.socket)}`;
+    if (!n || !info?.missing || reported.has(key)) continue;
+    reported.add(key);
     missing.push({ n, info });
   }
   const dependent = (n: Node, s: Socket) => analysis.mentions.some((m) => m.node === n.id && m.on.some((p) => samePort(p, s)));
@@ -159,7 +162,7 @@ export function problemList(input: ProblemInput): ProblemList {
   });
 
   for (const p of problems) {
-    if (p.at.kind === 'socket' && reported.has(`${p.at.node}/${portKey(p.at.socket)}`)) continue;
+    if (isGapError(p)) continue;
     const at = p.at;
     const target: Target | undefined =
       at.kind === 'wire' ? { kind: 'wire', wire: at.wire, deck: wireDecks.get(at.wire) ?? 0 }
@@ -169,7 +172,7 @@ export function problemList(input: ProblemInput): ProblemList {
     entries.push({ kind: 'error', text: p.message, target });
   }
 
-  const status: Status = missing.length ? 'unfinished' : problems.length ? 'invalid' : input.solved ? 'solved' : 'unproved';
+  const status: Status = problems.some(p => !isGapError(p)) ? 'invalid' : missing.length ? 'unfinished' : input.solved ? 'solved' : 'unproved';
   return { status, entries, unlisted: Math.max(0, listed.length - MISSING_SHOWN) };
 }
 
