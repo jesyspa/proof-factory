@@ -1,5 +1,5 @@
 // Pointer input on the board: pan, zoom, select, place, wire.
-import { CLOSED_END, CLOSED_START, fit, MIN_SCALE, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
+import { CLOSED_START, fit, MIN_SCALE, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { otherKind, parseOutlet, parseSocket, pendingPlug, plugAt, plugKey, plugNear, wireEnds } from './wire.ts';
 import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
@@ -11,24 +11,35 @@ import { dropClearance } from '../clearance.ts';
 import { zoneAt } from './zones.ts';
 import { resized, snapSize } from './resize.ts';
 import type { Edge } from './resize.ts';
-import type { Row } from '../layout.ts';
+import type { NodeView, Row } from '../layout.ts';
 import type { Ctx } from '../view.ts';
 
-// Frame the inputs and editable starting work, not the detached type field.
-export function fitHallOpening(ctx: Ctx, inputs: readonly Row[]): boolean {
+const READABLE_HALL_SCALE = 0.7;
+
+// Show the whole hall and its result when they fit at reading scale. On a
+// larger hall, prioritize the required inputs and the editable working area.
+export function fitHallOpening(ctx: Ctx, root: NodeView, inputs: readonly Row[]): boolean {
+  const { clientWidth: w, clientHeight: h } = ctx.svg;
+  if (!w || !h) return false;
+  const edgeScale = Math.min(1, w / (root.w + 4), h / (root.h + 4));
+  const paddedScale = Math.min(1, w / (root.w + 24), h / (root.h + 24));
+  const hallScale = Math.min(edgeScale, Math.max(READABLE_HALL_SCALE, paddedScale));
+  if (hallScale >= READABLE_HALL_SCALE) {
+    ctx.view.camera = { scale: hallScale, x: root.x + (root.w - w / hallScale) / 2, y: root.y + (root.h - h / hallScale) / 2 };
+    return true;
+  }
   const plates = (r: Row) => r.port ? [r.port.top, ...(r.port.face ? [r.port.face] : [])] : [];
   const ports = inputs.filter(r => r.outAt).flatMap(plates);
-  const work = ctx.game.scene.nodes.filter(v => !v.locked && v.kind !== 'machine' && deckVisible(v.deck, ctx.view.focus));
+  if (!ports.length) return false;
+  const work = ctx.game.scene.nodes.filter(v => !v.locked && v !== root && deckVisible(v.deck, ctx.view.focus));
   const bounds = [...ports, ...work.flatMap(v => [v, ...v.rows.flatMap(plates), ...(v.out?.port ? [v.out.port.top] : [])])];
-  const { clientWidth: w, clientHeight: h } = ctx.svg;
-  if (!ports.length || !w || !h) return false;
   const left = Math.min(...bounds.map(p => p.x));
   const right = Math.max(...bounds.map(p => p.x + p.w));
   const top = Math.min(...bounds.map(p => p.y));
   const bottom = Math.max(...bounds.map(p => p.y + p.h));
   const sw = right - left + 64, sh = bottom - top + 64;
   const available = Math.min(w / sw, h / sh);
-  const scale = Math.max(MIN_SCALE, Math.min(CLOSED_END, available));
+  const scale = Math.max(MIN_SCALE, Math.min(1, available));
   const width = w / scale, height = h / scale;
   const x = (left + right - width) / 2;
   // Leave building room below the input band when it is the only content.

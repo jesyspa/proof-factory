@@ -164,6 +164,20 @@ test('Hall raises only the required upper input and routes its value on the Hall
   assert.deepEqual(raised(), []);
 });
 
+test('a Hall type import enters a lambda below its header in fresh and reference layouts', () => {
+  const shift = main.find(s => s.index.has('keep'))!;
+  const game = new Game([shift]);
+  game.open(0, shift.index.get('keep')!, true);
+  for (const reference of [false, true]) {
+    if (reference) game.load(shift.machine(game.i, { solution: true, locked: true }));
+    const w = game.scene.wires.find(w => w.deck === 0 && w.wire.to.port.kind === 'type' &&
+      game.scene.byId.get(w.wire.to.node)?.kind === 'lambda')!;
+    assert.ok(w.path.length > 2 && !w.blocked);
+    const room = game.scene.byId.get(w.wire.to.node)!;
+    assert.ok(w.path.at(-2)!.y > room.interior!.y, 'final turn must clear the room header');
+  }
+});
+
 const every = function* (variants = [true], mode: DeckMode = 'terraces') {
   for (const shift of campaigns) for (let i = 0; i < shift.length; i++) for (const solution of variants) {
     const m = shift.machine(i, { solution });
@@ -195,23 +209,43 @@ test('every reference solution lays out inside its zones, without overlapping si
   }
 });
 
-test('no physical port covers another type plate in the reference solutions', () => {
+test('campaign ports stay clear and Hall fallbacks stay within budget', () => {
   const failures = new Map<string, string[]>();
   const missing: string[] = [];
-  for (const mode of ['terraces', 'side'] as const) for (const { s, label } of every([true], mode)) {
+  const hallFallbacks: { chapter: string; label: string; wire: string }[] = [];
+  const checkPorts = (s: Scene, label: string) => {
     const ports = s.nodes.flatMap(v => physicalPorts(v).map(g => ({ v, g })));
     for (const v of s.nodes) {
-      if (v.out?.exit === 'right' && !v.out.port) missing.push(`${mode} ${label} ${v.id} outlet`);
-      if (v.rows.some(r => r.enter === 'right' && !r.port)) missing.push(`${mode} ${label} ${v.id} intake`);
+      if (v.out?.exit === 'right' && !v.out.port) missing.push(`${label} ${v.id} outlet`);
+      if (v.rows.some(r => r.enter === 'right' && !r.port)) missing.push(`${label} ${v.id} intake`);
     }
     for (const [i, { v, g }] of ports.entries()) for (const { v: other, g: p } of ports.slice(i + 1)) {
       const hits = (a: typeof g, b: typeof p) => a.top.x < b.plate.x + b.plate.w && b.plate.x < a.top.x + a.top.w &&
         a.top.y < b.plate.y + b.plate.h && b.plate.y < a.top.y + a.top.h + (a.face?.h ?? 0);
       if (!hits(g, p) && !hits(p, g)) continue;
       if (!failures.has(label)) failures.set(label, []);
-      failures.get(label)!.push(`${mode} ${v.kind}:${v.id} ${g.text} / ${other.kind}:${other.id} ${p.text}`);
+      failures.get(label)!.push(`${v.kind}:${v.id} ${g.text} / ${other.kind}:${other.id} ${p.text}`);
+    }
+  };
+  for (const { s, label } of every()) checkPorts(s, `terraces ${label}`);
+  for (const shifts of [main, chapters('cub-fp-2026/')]) {
+    const game = new Game(shifts);
+    for (const [c, shift] of shifts.entries()) for (let i = 0; i < shift.length; i++) {
+      game.open(c, i, true, false);
+      for (const variant of ['fresh', 'reference']) {
+        if (variant === 'reference') game.load(shift.machine(i, { solution: true, locked: true }));
+        const chapter = shift.chapter.id, label = `${chapter}/${shift.level(i).id} ${variant}`;
+        if (variant === 'reference') checkPorts(game.scene, `Hall ${label}`);
+        // Count a fallback wire once if either of its couplings draws in Hall.
+        for (const w of game.scene.wires) if (w.blocked?.ends.some(end => end.deck === 0)) {
+          hallFallbacks.push({ chapter, label, wire: w.wire.id });
+        }
+      }
     }
   }
+  const priority = hallFallbacks.filter(f => ['Implication', 'Propositional', 'Predicate'].includes(f.chapter)).length;
+  assert.ok(priority === 0 && hallFallbacks.length - priority <= 10,
+    `${priority} Hall fallback wires in logic chapters; ${hallFallbacks.length - priority} elsewhere\n${hallFallbacks.map(f => `${f.label}: ${f.wire}`).join('\n')}`);
   assert.deepEqual([...failures], [], `${failures.size} levels have overlapping plates`);
   assert.deepEqual(missing, [], 'reference side ports must not be hidden just to avoid overlap');
 });

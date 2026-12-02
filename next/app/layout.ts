@@ -405,8 +405,16 @@ function apron(ctx: Ctx, id: NodeId) {
   // Imported carriers get a lane in the initial layout. Unlike a physical
   // hood, that lane is not an overhang of the receiving zone's saved box.
   const node = ctx.nodes.get(id)!;
-  const imports = isZone(node) || node.kind === 'match' ? new Set(ctx.machine.wires.filter(w => w.to.port.kind === 'fn' && childOf(ctx, id, w.to.node) !== undefined && w.from.node !== id && childOf(ctx, id, w.from.node) === undefined).map(w => `${w.from.node}/${portKey(w.from.port)}`)).size : 0;
-  return { left: Math.max(left, imports ? ENCLOSURE + 32 + 16 * imports : 0), right };
+  const hall = splitZone(ctx, id);
+  const imports = isZone(node) || node.kind === 'match' ? new Set(ctx.machine.wires.flatMap(({ from, to }) => {
+    const kind = to.port.kind;
+    if (kind !== 'fn' && !(hall && (kind === 'type' || node.kind === 'match' && kind === 'arg'))) return [];
+    return childOf(ctx, id, to.node) !== undefined && from.node !== id && childOf(ctx, id, from.node) === undefined
+      ? [`${from.node}/${portKey(from.port)}`] : [];
+  })).size : 0;
+  const lane = imports ? ENCLOSURE + 32 + 16 * imports : 0;
+  // Several imports can approach different arms without crossing the whole Match.
+  return { left: Math.max(left, lane), right: hall && node.kind === 'match' && imports > 1 ? lane : right };
 }
 
 // Allow the fitter to slide a side port along the block. The Build pipe
@@ -563,11 +571,18 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const deckBadges = ctx.mode === 'terraces' && ctx.decks.max > 0 && z.kind === 'machine';
   // Leave a turn between the stack's outlet and the nameboard above the input.
   const nameGap = deckBadges ? 24 + G.STUB : 0;
+  // A type cable imported through a side wall needs room above its socket
+  // to turn without crossing the room header or the input nameboard.
+  const importGap = z.kind !== 'machine' && splitZone(ctx, z.id) && ctx.machine.wires.some(({ from, to }) => {
+    const socket = to.port;
+    return to.node === z.id && socket.kind === 'type' && ports.some(p => p.id === socket.port) &&
+      from.node !== z.id && childOf(ctx, z.id, from.node) === undefined;
+  }) ? 76 : 0;
   const ys: number[] = [];
   for (let d = D; d >= 0; d--) {
     const need = Math.max(0, ...ports.filter((p) => prel(p.id) === d).map((p) => { const s = stackShape.get(p.id); return s ? s.h + G.GAPY + nameGap : 0; }));
     // A step's type stacks stand below the step above, whose inputs feed them.
-    ys[d] = d === D ? need : Math.max(ys[d + 1] + G.STEP, need && ys[d + 1] + G.RH + 2 * G.STUB + need);
+    ys[d] = d === D ? Math.max(need, importGap) : Math.max(ys[d + 1] + G.STEP, need && ys[d + 1] + G.RH + 2 * G.STUB + need);
   }
   const rows: Plug[] = [], right: Plug[] = [];
   const kidsAt: Placement[] = [];
@@ -980,7 +995,7 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   const highest = Math.max(0, ...inputs.map((p) => prel(p.id)), ...children.map((id) => deckOf(ctx.decks, id) - zdeck));
   for (const p of inputs) {
     const slot = sl.ports[p.id];
-    if (slot && !slot.hallRaised && slot.y > G.HH + PORT.REACH && prel(p.id) >= highest) delete sl.ports[p.id];
+    if (slot && !splitZone(ctx, z.id) && slot.y > G.HH + PORT.REACH && prel(p.id) >= highest) delete sl.ports[p.id];
   }
 
   // A new input takes the first free slot on its step of the wall.

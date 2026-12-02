@@ -22,7 +22,7 @@ for (const [id, deck, names] of [
   await openJob(page, id);
   assert.equal(await pressed('Hall'), 'true', `${id}: opens in Hall`);
   assert.equal(await page.getByRole('button', { name: 'Type field', exact: true }).getAttribute('aria-pressed'), 'false');
-  const { clipped, upper } = await page.evaluate((names) => {
+  const { clipped, upper, whole } = await page.evaluate((names) => {
     const { game, view, ctx } = window.__next;
     const root = game.scene.nodes[0];
     const { x, y, scale } = view.camera;
@@ -37,8 +37,12 @@ for (const [id, deck, names] of [
       return ![row.port.top, row.port.face].filter(Boolean).every(onScreen);
     });
     const upper = game.scene.nodes.filter(v => v.deck > 0 && ctx.svg.querySelector(`[data-node="${v.id}"]`)).map(v => v.id);
-    return { clipped, upper };
+    const goal = root.right.find(r => r.key === 'result')?.port?.top;
+    const centered = Math.abs((root.x + root.w / 2 - x) * scale - ctx.svg.clientWidth / 2) < 1 &&
+      Math.abs((root.y + root.h / 2 - y) * scale - ctx.svg.clientHeight / 2) < 1;
+    return { clipped, upper, whole: centered && scale >= 0.7 && scale <= 1 && onScreen(root) && !!goal && onScreen(goal) };
   }, names);
+  assert.ok(whole, `${id}: the full Hall and goal are centered at reading scale`);
   assert.deepEqual(clipped, [], `${id}: complete, labelled physical input ports are in the opening view`);
   assert.deepEqual(upper, [], `${id}: upper machinery stays hidden`);
   await page.screenshot({ path: join(shots, `opening-${id}.png`) });
@@ -71,6 +75,17 @@ for (const [id, deck, names] of [
       (root.y + root.h - y) * scale <= ctx.svg.clientHeight;
   }), `${id}: Terraces fits the whole deck`);
 }
+await page.setViewportSize({ width: 1270, height: 900 });
+await openJob(page, 'forall_chain');
+assert.ok(await page.evaluate(() => {
+  const { game, view, ctx } = window.__next;
+  const root = game.scene.nodes[0], { x, y, scale } = view.camera;
+  const band = root.rows.filter(r => ['hpq', 'hqr', 'a', 'hp'].includes(r.label)).map(r => r.port.top);
+  const onScreenX = b => (b.x - x) * scale >= 0 && (b.x + b.w - x) * scale <= ctx.svg.clientWidth;
+  return !onScreenX(root) && band.length === 4 && band.every(b => onScreenX(b) && (b.y - y) * scale >= 0 &&
+    (b.y + b.h - y) * scale < ctx.svg.clientHeight / 2);
+}), 'a narrow board shows all required inputs and leaves working room below');
+await page.setViewportSize({ width: 1440, height: 900 });
 await openJob(page, 'first_delivery');
 assert.equal(await pressed('Hall'), 'true', 'locked upper machinery does not change a ground-only default');
 await page.evaluate(() => {

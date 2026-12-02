@@ -398,20 +398,44 @@ function occupiedRuns(previous: WireView[], w: WireView): Runs {
 }
 
 export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
+  routePass(scene, nodes);
+  const visibleBlocked = () => scene.wires.filter(w => w.blocked?.ends.some(e => e.deck === 0));
+  const blocked = scene.mode === 'side' ? visibleBlocked() : [];
+  if (blocked.length) {
+    // Give the failed carriers first choice of gutter once. Keep the original
+    // arrangement if the retry only moves the blockage to another carrier.
+    const saved = scene.wires.map(w => ({ path: w.path, blocked: w.blocked }));
+    routePass(scene, nodes, new Set(blocked));
+    if (visibleBlocked().length >= blocked.length) scene.wires.forEach((w, i) => Object.assign(w, saved[i]));
+  }
+  let label = 0;
+  for (const w of scene.wires) if (w.blocked) w.blocked.label = `W${++label}`;
+}
+
+function routePass(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, first?: ReadonlySet<WireView>): void {
   const trunks = new Map<string, Pt[][]>(), previous: WireView[] = [];
   const ports = scene.nodes.map((v) => {
     const ports = portsOf(v);
     if (scene.mode === 'side' && v.deck === 0) v.terraces.forEach((f, i) => ports.set(`hall-step:${i}`, f));
     return ports;
   });
-  let blocked = 0;
-  // Give the direct approaches first choice of a lane before routing the
-  // function feed across them. Among left-facing intakes, start at the top.
+  // Preserve aligned Hall result drops before surrounding power runs. Give
+  // imported function feeds a lane out of the Hall inputs before local runs
+  // cross those launches. Among left-facing intakes, start at the top.
   const intake = (w: WireView) => enterOf(scene, w) === 'right';
-  const priority = (w: WireView) => intake(w) ? 2 : w.wire.to.port.kind === 'fn' ? 1 : 0;
+  const priority = (w: WireView) => {
+    if (scene.mode === 'side' && w.deck === 0) {
+      if (w.wire.to.port.kind === 'result' && w.from.x === w.to.x) return -3;
+      if (first?.has(w)) return -2;
+      if (w.wire.to.port.kind === 'fn' && w.wire.from.port.kind === 'port' &&
+          !scopes(nodes, w)[0].includes(ancestors(nodes, w.wire.to.node)[0])) return -1;
+    }
+    return intake(w) ? 2 : w.wire.to.port.kind === 'fn' ? 1 : 0;
+  };
   const ordered = [...scene.wires].sort((a, b) => priority(a) - priority(b) || (intake(a) ? a.to.y - b.to.y : 0));
   for (const wv of ordered) {
-    if (wv.link) continue;
+    if (wv.link || (first && wv.deck !== 0)) continue;
+    wv.blocked = undefined;
     const key = endKey(wv.wire.from);
     const trunk = trunks.get(key) ?? [];
     const exit = exitOf(scene, wv), enter = enterOf(scene, wv);
@@ -478,7 +502,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     };
     const straight = exit === enter && run(wv.from, wv.to, exit) > 0 && followsGates(wv.from, wv.to, gates) &&
       !crosses(wv.from, wv.to, turns) &&
-      (!floor || fits(wv.from.x, frame.y, bounds) && fits(wv.to.x, frame.y, bounds) && wv.from.y >= frame.y && wv.to.y <= floor.y + floor.h) &&
+      (!floor || fits(wv.from.x, frame.y, bounds) && fits(wv.to.x, frame.y, bounds) && wv.from.y >= frame.y && endEdge.y <= floor.y + floor.h) &&
       !crosses(wv.from, wv.to, [...blocks.all.filter((r) => blocks.start.includes(r) && blocks.end.includes(r)), ...other, ...bands], clearance);
     const found = straight ? [] : tryRoute(STUB, MARGIN) ?? tryRoute(STUB, clearance) ?? tryRoute(14, clearance) ??
       tryRoute(STUB, clearance, other) ?? tryRoute(14, clearance, other) ?? tryRoute(clearance, clearance, other) ??
@@ -492,7 +516,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
       const row = [...(sink?.rows ?? []), ...(sink?.right ?? [])].find(r => r.key === key);
       wv.path = [];
       const deck = scene.mode === 'side' && wv.deck === 0 && sink?.deck === 0 ? 0 : row?.deck ?? sink?.deck ?? wv.deck;
-      wv.blocked = { label: `W${++blocked}`, ends: [
+      wv.blocked = { label: '', ends: [
         { at: startEdge, dir: exit, deck: wv.deck }, { at: endEdge, dir: enter, deck },
       ] };
       continue;
