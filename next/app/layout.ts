@@ -394,7 +394,8 @@ function apron(ctx: Ctx, id: NodeId) {
   const { left, right } = sidePortPads(ctx, id);
   // Imported carriers get a lane in the initial layout. Unlike a physical
   // hood, that lane is not an overhang of the receiving zone's saved box.
-  const imports = isZone(ctx.nodes.get(id)!) ? new Set(ctx.machine.wires.filter(w => w.to.port.kind === 'fn' && childOf(ctx, id, w.to.node) !== undefined && w.from.node !== id && childOf(ctx, id, w.from.node) === undefined).map(w => `${w.from.node}/${portKey(w.from.port)}`)).size : 0;
+  const node = ctx.nodes.get(id)!;
+  const imports = isZone(node) || node.kind === 'match' ? new Set(ctx.machine.wires.filter(w => w.to.port.kind === 'fn' && childOf(ctx, id, w.to.node) !== undefined && w.from.node !== id && childOf(ctx, id, w.from.node) === undefined).map(w => `${w.from.node}/${portKey(w.from.port)}`)).size : 0;
   return { left: Math.max(left, imports ? ENCLOSURE + 32 + 16 * imports : 0), right };
 }
 

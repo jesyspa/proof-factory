@@ -257,6 +257,19 @@ test('decks stack: a higher-deck block stands over the block it feeds', () => {
   assert.ok(seen > 0);
 });
 
+test('a Hall import into a Match has one clear gutter past its dispatch wall', () => {
+  const shift = main.find(s => s.chapter.id === 'Propositional')!;
+  const i = shift.chapter.levels.findIndex(l => l.id === 'de_morgan');
+  const s = scene(shift, i, true, 'side');
+  const root = s.nodes[0], match = s.nodes.find(v => v.kind === 'match')!;
+  const w = s.wires.find(w => w.wire.from.node === root.id && w.wire.to.port.kind === 'fn')!;
+  assert.ok(w.path.slice(1).some((q, i) => {
+    const p = w.path[i];
+    return p.x === q.x && p.x >= root.interior!.x + 8 && p.x <= match.x - 26 &&
+      p.y < match.y && q.y > match.interior!.y;
+  }), JSON.stringify(w.path));
+});
+
 test('a terraced input nameboard leaves a clear launch for its type producer', () => {
   const shift = main.find(s => s.chapter.id === 'Implication')!;
   const i = shift.chapter.levels.findIndex(l => l.id === 'first_delivery');
