@@ -7,7 +7,6 @@ import type { Term } from '../core/terms.mjs';
 import { campaignWorkspaces } from './campaign.ts';
 import { endKey, fixedSockets, isZone, outletScope, outlets, socketScope, zonesBetween } from './graph.ts';
 import type { End, Machine, Node, Outlet, Socket, Workspace } from './graph.ts';
-import { show } from './show.ts';
 import { elaborateWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 import type { BoardAnalysis, ElabError } from './elaborate.ts';
@@ -48,11 +47,11 @@ function edit(r: Rng, ws: Workspace, result: WorkspaceResult): string | undefine
     n.id !== to.node && zonesBetween(nodes, socketScope(nodes.get(to.node)!, to.port), outletScope(nodes, n, o)) ? [{ node: n.id, port: o }] : []));
   const typeOf = (e: End<Outlet>) => {
     const t = elaboration.outlets.get(e.node)?.find((o) => endKey({ node: e.node, port: o.outlet }) === endKey(e))?.type;
-    return t && show(t, elaboration.metas.isUnsolved);
+    return t && elaboration.metas.show(t);
   };
   const expectedOf = (e: End<Socket>) => {
     const t = elaboration.sockets.get(e.node)?.find((s) => endKey({ node: e.node, port: s.socket }) === endKey(e))?.expected;
-    return t && show(t, elaboration.metas.isUnsolved);
+    return t && elaboration.metas.show(t);
   };
   const free = machine.wires.filter((w) => !w.locked);
   switch (r.int(6)) {

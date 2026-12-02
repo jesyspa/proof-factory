@@ -6,7 +6,7 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 
 | directory | what it is |
 | --- | --- |
-| [core/](core/) | The logic: terms, the type checker, unification for implicit arguments, the Lean prelude signatures, and the Lean printer. |
+| [core/](core/) | The logic: terms, the type checker, unification for implicit arguments, the Lean prelude signatures, the Lean printer, and the display printer both editors share. |
 | [editor/](editor/) | The browser machine editor: workspace model, analysis, layout, themes, campaign jobs, the interface, a fuzzer and the end-to-end scripts. |
 | [campaign/](campaign/) | A teaching campaign as JSON shifts, with the parser and elaborator for its reference solutions. |
 | [next/](next/) | The rewrite's non-visual base in TypeScript: the machine graph and the elaborator, decoupled from layout and drawing. |

@@ -11,6 +11,8 @@ import type { Core } from '../core/checker.mjs';
 import { anyTerm, app, instantiate as instantiateBinder, lam as rawLam, pi as rawPi, spine, substitute as rawSubstitute, variable } from '../core/terms.mjs';
 import type { Binder, Term, Var } from '../core/terms.mjs';
 import { alphaEqual } from '../core/alpha-equal.mjs';
+import { coreHooks, show, showDifference, sortOf } from '../core/show.mjs';
+import type { ShowHooks } from '../core/show.mjs';
 
 export const OK = 'ok';
 export const FAIL = 'fail';
@@ -94,6 +96,23 @@ export class Metas {
   isUnsolved = (t: Term): t is Var => t.tag === 'var' && this.#metas.get(t)?.solution === undefined && this.#metas.has(t);
   isLocal = (t: Term): t is Var => t.tag === 'var' && this.types.has(t);
   contextOf = (m: Var) => this.#metas.get(m)!.ctx;
+
+  // How labels and messages write a term: unsolved metavariables show as `?`.
+  show = (t: Term): string => show(this.instantiate(t), this.#showHooks());
+  // Two types for a message about how they differ; see showDifference.
+  showDifference = (a: Term, b: Term): [string, string] =>
+    showDifference(this.instantiate(a), this.instantiate(b), this.#showHooks());
+  #showHooks(): ShowHooks {
+    const env = {
+      whnf: (t: Term) => this.whnf(t),
+      typeOf: (head: Term): Term | undefined => {
+        if (head.tag === 'var') return this.types.get(head);
+        if (head.tag !== 'const') return undefined;
+        try { return this.core.declaration(head.name).type; } catch { return undefined; }
+      },
+    };
+    return { ...coreHooks(this.core), isHole: this.isUnsolved, sortOf: (t, scope) => sortOf(t, env, scope) };
+  }
 
   // Fills in solved metavariables, β-reducing where a solution is a λ.
   // `overrides` replace metavariables without assigning them.

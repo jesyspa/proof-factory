@@ -6,8 +6,9 @@ import { inferable as ruleInferable } from '../campaign/no-infer.mjs';
 import { resultGraph } from '../campaign/result-graph.mjs';
 import { printTacticDefinition, printTacticDraft } from '../core/lean-tactics.mjs';
 import { implicitInfo, printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
-import { arrow, atom, call, floorConstant, inferBinder, logicNotation, numeral, shownName } from '../core/notation.mjs';
+import { floorConstant, numeral, shownName } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
+import { coreHooks, normalize, show as showTerm, showDifference, sortOf as sortIn } from '../core/show.mjs';
 import { anyTerm, app, constant, instantiate, lam, match, occurs, pi, self, spine, variable } from '../core/terms.mjs';
 import { FAIL, STUCK, Unifier, alphaEqual } from '../core/unify.mjs';
 import { canvasFloorName } from './campaign-text.mjs';
@@ -26,82 +27,6 @@ function literalSum(t) {
     const b = literalSum(t.args[1]);
     if (b !== undefined) return a + b;
   }
-}
-
-// Beta-normalizes for display; definitions stay folded.
-export function normalize(t, fuel = { n: 2000 }) {
-  if (--fuel.n < 0) return t;
-  const go = (x) => normalize(x, fuel);
-  switch (t.tag) {
-    case 'app': {
-      let fn = go(t.fn);
-      let args = t.args.map(go);
-      while (fn.tag === 'lam' && args.length && fuel.n > 0) {
-        fn = go(instantiate(fn, args[0]));
-        args = args.slice(1);
-      }
-      return app(fn, ...args);
-    }
-    case 'pi': case 'lam': return { ...t, domain: go(t.domain), body: go(t.body) };
-    case 'self': return { ...t, args: t.args.map(go) };
-    default: return t;
-  }
-}
-
-// `projection(name)` gives a structure projection's family and field index,
-// to show its applications in dot notation as Lean prints them.
-// A sort hole, a hole known to stand for some sort, shows as `type`.
-function pretty(term, { holes, isSortHole, selfName, sortOf, projection, hiddenPrefix, onVariable }) {
-  const wrap = ([s, p], min) => (p < min ? `(${s})` : s);
-  const bind = (scope, v, type) => new Map(scope).set(v, type);
-  function pp(t, scope) {
-    const show = (x, min = 0) => wrap(pp(x, scope), min);
-    const quantifier = (symbol, v, domain, body) => {
-      const annotation = inferBinder(v, body, (x) => !holes.has(x)) ? '' : ` : ${show(domain)}`;
-      return [`${symbol} ${v.hint}${annotation}, ${pp(body, bind(scope, v, domain))[0]}`, 0];
-    };
-    switch (t.tag) {
-      case 'var':
-        if (!scope.has(t) && !holes.has(t) && t.hint !== 'unused') onVariable?.(t);
-        return [holes.has(t) ? (isSortHole(t) ? 'type' : '?') : t.hint === 'unused' ? '_' : t.hint, atom];
-      case 'sort': return [['Prop', 'Type'][t.level] ?? `Type ${t.level - 1}`, t.level < 2 ? atom : call];
-      case 'const': return [t.name === 'Nat.zero' ? '0' : shownName(t.name), atom];
-      case 'pi': {
-        const dependent = occurs(t.v, t.body);
-        if (t.body.tag === 'const' && t.body.name === 'False') return logicNotation({ tag: 'const', name: 'Not' }, [t.domain], show);
-        if (dependent && sortOf(t, scope) === 0) return quantifier('∀', t.v, t.domain, t.body);
-        const body = wrap(pp(t.body, bind(scope, t.v, t.domain)), arrow);
-        const domain = dependent ? `(${t.v.hint} : ${show(t.domain)})` : show(t.domain, arrow + 1);
-        return [`${domain} → ${body}`, arrow];
-      }
-      case 'lam': return [`fun ${t.v.hint} => ${pp(t.body, bind(scope, t.v, t.domain))[0]}`, 0];
-      case 'match': return [`match ${show(t.scrutinee)} …`, 0];
-      case 'self': return [[selfName, ...t.args.map((a) => show(a, atom))].join(' '), t.args.length ? call : atom];
-      case 'app': {
-        const [head, args] = spine(t);
-        if (head.tag === 'const' && head.name === 'Exists' && args.length === 2) {
-          const [domain, pred] = args;
-          if (pred.tag === 'lam') return quantifier('∃', pred.v, domain, pred.body);
-          let name = 'x';
-          for (let i = 1; anyTerm(term, (a) => a.hint === name) || [...scope.keys()].some((v) => v.hint === name); i++) name = `x${i}`;
-          const v = variable(name);
-          return quantifier('∃', v, domain, app(pred, v));
-        }
-        const field = head.tag === 'const' && projection(head.name);
-        if (field && args.length > field.family.parameters) {
-          const [value, ...rest] = args.slice(field.family.parameters);
-          const name = field.family.projections[field.index].slice(field.family.name.length + 1);
-          return [[`${show(value, atom)}.${name}`, ...rest.map((a) => show(a, atom))].join(' '), rest.length ? call : atom];
-        }
-        const notation = logicNotation(head, args, show);
-        if (notation) return notation;
-        const visible = head.tag === 'const' ? args.slice(hiddenPrefix(head.name)) : args;
-        return visible.length ? [[show(head, call), ...visible.map((a) => show(a, atom))].join(' '), call] : pp(head, scope);
-      }
-      default: return [`<${t.tag}>`, atom];
-    }
-  }
-  return pp(normalize(term), new Map())[0];
 }
 
 // Whether two analysis records, sockets or outlets, carry the same type.
@@ -247,18 +172,12 @@ function analyzeFloorWith(core, floor, early) {
   const openSortHole = (t) => anyTerm(zonk(t), isSortHole);
   // Holes other than sort holes, which leave a type unsettled.
   const unsettled = (t) => anyTerm(zonk(t), (x) => U.holes.has(x) && !isSortHole(x) && hasHole(x));
-  const projection = (name) => {
-    try { return core.declaration(name).projection; } catch { return undefined; }
-  };
-  const show = (t, explicit = false, onVariable) => pretty(zonk(t), {
-    holes: U.holes, isSortHole, selfName: floor.name, sortOf, projection, onVariable,
-    hiddenPrefix: (name) => explicit ? 0 : implicitInfo(core, name)?.skip ?? 0,
+  const showHooks = (onVariable) => ({
+    ...coreHooks(core), isHole: (v) => U.holes.has(v), isSortHole, selfName: floor.name, sortOf, onVariable,
   });
+  const show = (t, onVariable) => showTerm(zonk(t), showHooks(onVariable));
   // Keep differences in implicit arguments visible when they explain a fault.
-  const compare = (a, b) => {
-    const labels = [show(a), show(b)];
-    return labels[0] === labels[1] ? [show(a, true), show(b, true)] : labels;
-  };
+  const compare = (a, b) => showDifference(zonk(a), zonk(b), showHooks());
   const binders = new Map();
   const memo = new Map();
   const reads = new Map();
@@ -349,24 +268,13 @@ function analyzeFloorWith(core, floor, early) {
 
   // Sort level of a type, when it can be read off cheaply.
   function sortOf(t, scope = new Map()) {
-    const x = whnf(zonk(t));
-    if (x.tag === 'sort') return x.level + 1;
-    if (x.tag === 'pi') return sortOf(x.body, new Map(scope).set(x.v, x.domain));
-    const [head, args] = spine(x);
-    let type;
-    if (head.tag === 'const') {
-      try { type = core.declaration(head.name).type; } catch { return undefined; }
-    } else if (head.tag === 'var') {
-      type = scope.get(head) ?? varTypes.get(head);
-    }
-    if (!type) return undefined;
-    for (const a of args) {
-      const b = whnf(zonk(type));
-      if (b.tag !== 'pi') return undefined;
-      type = instantiate(b, a);
-    }
-    const s = whnf(zonk(type));
-    return s.tag === 'sort' ? s.level : undefined;
+    return sortIn(zonk(t), {
+      whnf: (x) => whnf(zonk(x)),
+      typeOf: (head) => {
+        if (head.tag === 'var') return varTypes.get(head);
+        try { return core.declaration(head.name).type; } catch { return undefined; }
+      },
+    }, scope);
   }
 
   // Proofs ride pipes, data rides belts, and types and families are dashed.
@@ -1016,7 +924,7 @@ function analyzeFloorWith(core, floor, early) {
   const gaps = [];
   // Retain a binder's name if a floor formula refers to it.
   const namedInFormulas = new Set();
-  const showFormula = (t) => show(t, false, (v) => namedInFormulas.add(v));
+  const showFormula = (t) => show(t, (v) => namedInFormulas.add(v));
   for (const { nodeId, port, spec, record, hole: h, wire, value, capped, gap, scopeFault, crossings, binderType } of entries) {
     const node = nodes.get(nodeId);
     // A socket that takes anything still shows the type solving found for it.

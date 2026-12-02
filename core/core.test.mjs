@@ -3,6 +3,7 @@ import test from 'node:test';
 import { CheckError } from './checker.mjs';
 import { printDefinition, printInductive } from './lean.mjs';
 import { leanCore } from './prelude.mjs';
+import { coreHooks, show, showDifference, sortOf } from './show.mjs';
 import { leanAccepts } from './run-lean.mjs';
 import { Prop, Type, Type1, app, arm, constant, lam, match, occurs, pi, replaceSelf, self, substitute, variable } from './terms.mjs';
 import { alphaEqual } from './unify.mjs';
@@ -694,4 +695,38 @@ test('a match on a variable generalizes hypotheses that depend on it when the mo
   core.addDefinition(definition('natKeep', [[P, arrow(nat, Prop)], [n, nat], [x, app(P, n)]], app(P, n),
     match(n, [], lam(m, nat, app(P, n)), [arm('Nat.zero', [], x), arm('Nat.succ', [k], x)])));
   leanAccepts(printDefinition(core, 'natKeep'));
+});
+
+test('shows terms as the board writes them: quantifiers, dot projections, hidden implicits, 0', () => {
+  const core = leanCore();
+  const n = variable('n'), p = variable('p'), x = variable('x'), A = variable('A');
+  const types = new Map([[p, pi(variable(), nat, Prop)]]);
+  const env = {
+    whnf: (t) => { try { return core.whnf(t); } catch { return t; } },
+    typeOf: (head) => head.tag === 'var' ? types.get(head) : core.declaration(head.name).type,
+  };
+  const hooks = { ...coreHooks(core), sortOf: (t, scope) => sortOf(t, env, scope) };
+  // A Prop Π is a ∀; its binder type is left out where `p n` supplies it.
+  assert.equal(show(pi(n, nat, app(p, n)), hooks), '∀ n, p n');
+  assert.equal(show(pi(n, nat, eq(nat, n, zero)), hooks), '∀ n : Nat, n = 0');
+  // A data Π stays an arrow, and without a sort lookup every Π does.
+  assert.equal(show(pi(A, Type, arrow(A, A)), hooks), '(A : Type) → A → A');
+  assert.equal(show(pi(n, nat, app(p, n))), '(n : Nat) → p n');
+  assert.equal(show(C('Exists', nat, lam(x, nat, app(p, x))), hooks), '∃ x, p x');
+  assert.equal(show(C('Exists', nat, p), hooks), '∃ x, p x');
+  assert.equal(show(arrow(app(p, zero), C('False')), hooks), '¬p 0');
+  const pt = variable('pt');
+  core.addStructure({ name: 'Pt', type: Type, parameters: 0, fields: ['x'],
+    constructor: { name: 'Pt.mk', type: arrow(nat, C('Pt')) } });
+  assert.equal(show(succ(C('Pt.x', pt)), hooks), 'Nat.succ pt.x');
+  assert.equal(show(refl(nat, zero), hooks), 'Eq.refl 0');
+  assert.equal(show(refl(nat, zero)), 'Eq.refl Nat 0');
+  // Holes show as `?`, sort holes as `type`, and Self by the floor's name.
+  const h = variable('?'), s = variable('?');
+  const holes = { isHole: (v) => v === h || v === s, isSortHole: (v) => v === s, selfName: 'double' };
+  assert.equal(show(arrow(h, s), holes), '? → type');
+  assert.equal(show(self(zero), holes), 'double 0');
+  // Types that print alike show their implicit arguments.
+  assert.deepEqual(showDifference(refl(nat, zero), refl(nat, succ(zero)), hooks), ['Eq.refl 0', 'Eq.refl (Nat.succ 0)']);
+  assert.deepEqual(showDifference(C('Eq.refl', nat, x), C('Eq.refl', Type, x), hooks), ['Eq.refl Nat x', 'Eq.refl Type x']);
 });
