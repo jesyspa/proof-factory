@@ -96,7 +96,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
       if (job !== game.jobKey()) { job = game.jobKey(); upper = referenceDeck(ctx); }
       const live = highestEditableDeck(game.machine, game.scene.decks);
       const side = game.deckMode === 'side';
-      decks.hidden = !upper && !live && view.focus === 0;
+      decks.hidden = !upper && !live && !game.scene.fields.length && !game.scene.decks.max && view.focus === 0;
       highest = Math.max(upper, game.scene.decks.max);
       hall.setAttribute('aria-pressed', String(side));
       terraces.setAttribute('aria-pressed', String(!side));

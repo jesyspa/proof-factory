@@ -43,7 +43,7 @@ test('a Build wire carrying a dependent proof uses a pipe, not a belt', () => {
   const i = shift.chapter.levels.findIndex((l) => l.id === 'match_exists_build');
   const s = scene(shift, i, true, 'side');
   const h = s.wires.find((w) => w.wire.to.port.kind === 'fn' && w.deck === 0)!;
-  assert.equal(h.type, '(x : α) → P x → Q');
+  assert.equal(h.type, '∀ x, P x → Q');
   assert.equal(h.carries, 'proof');
   assert.equal(s.wires.find((w) => w.wire.to.node === h.wire.to.node && w.type === 'α')?.carries, 'data');
 });

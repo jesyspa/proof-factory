@@ -40,7 +40,8 @@ svg#board.placing { cursor: copy; }
 #formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; pointer-events: none; }
 #board:not(.placing) .value-port { cursor: crosshair; }
 .port-cue { opacity: 0; }
-.value-port[data-drop-ready] > .port-cue { opacity: 0.65; }
+.value-port.wire-fit > .port-cue { opacity: 0.65; }
+#decks [aria-pressed="true"] { border-color: var(--accent); }
 #board:not(.placing) .value-port:hover > .port-cue,
 .value-port[data-wire-active] > .port-cue,
 .value-port[data-wire-over] > .port-cue { opacity: 1; }

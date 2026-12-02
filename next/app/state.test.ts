@@ -189,8 +189,26 @@ test("a saved board takes its job's noInfer from the job, not from the board", (
     assert.deepEqual(game.machine, unwired, 'the board loads without a noInfer field');
     assert.equal(game.solved, false, 'the witness still needs a wire');
   }
-  const game = new Game(shifts);
+  const store = memory();
+  const game = new Game(shifts, store);
   game.open(0, i);
+  game.load(unwired);
+  game.setDeckMode('terraces');
+  game.resize(intro.id, 500, 300);
+  const terraces = structuredClone(game.presentation);
+  game.setDeckMode('side');
+  game.resize(intro.id, 600, 350);
+  const hall = structuredClone(game.presentation);
+  const split = JSON.parse(store.getItem(key)!);
+  split.machine.noInfer = [];
+  store.setItem(key, JSON.stringify(split));
+  const restored = new Game(shifts, store);
+  assert.deepEqual(restored.machine, unwired);
+  assert.equal(restored.solved, false);
+  assert.deepEqual(restored.presentation, hall);
+  restored.setDeckMode('terraces');
+  assert.deepEqual(restored.presentation, terraces);
+
   game.load(machine);
   assert.equal(game.solved, true);
 });

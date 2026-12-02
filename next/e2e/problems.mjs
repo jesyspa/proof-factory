@@ -24,6 +24,10 @@ try {
   ]);
   await check.getByRole('button', { name: /^Classical\.em/ }).click();
   const em = await nodeId("n.kind === 'const' && n.name === 'Classical.em'");
+  assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, focus: null, wiring: null });
+  assert.equal(await page.getByRole('button', { name: 'Type field' }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Terraces' }).click();
+  await check.getByRole('button', { name: /^Classical\.em/ }).click();
   assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, focus: 1, wiring: null });
   assert.equal(await page.textContent('#deck-number'), 'Deck 1');
   await check.getByRole('button', { name: /^The output/ }).click();
