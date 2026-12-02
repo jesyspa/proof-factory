@@ -7,8 +7,8 @@ import type { Implementation } from '../../campaign/container-implementations.mj
 import type { Core } from '../../core/checker.mjs';
 import { isGapError } from '../elaborate.ts';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
-import { portKey, rootOf, samePort } from '../graph.ts';
-import type { Machine, Node, NodeId, Outlet, Socket, WireId } from '../graph.ts';
+import { outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
+import type { Machine, Node, NodeId, Outlet, Socket, Wire, WireId } from '../graph.ts';
 import { deckOf, portDeck } from './decks.ts';
 import type { Decks } from './decks.ts';
 import type { Game } from './state.ts';
@@ -97,6 +97,24 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
   }
 }
 
+function caseScopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, root: NodeId, wire: Wire): string | undefined {
+  const from = nodes.get(wire.from.node), to = nodes.get(wire.to.node);
+  if (!from || !to) return;
+  const socket = wire.to.port;
+  const source = zonesBetween(nodes, outletScope(nodes, from, wire.from.port), root);
+  const dest = zonesBetween(nodes, socketScope(to, socket), root);
+  if (!source || !dest) return;
+  const arm = source.map(id => nodes.get(id)).findLast(n => n?.kind === 'arm' && !dest.includes(n.id));
+  if (arm?.kind !== 'arm') return;
+
+  const destArm = dest.map(id => nodes.get(id)).findLast(n => n?.kind === 'arm');
+  const name = socketName(input.core, input.machine, input.containers ?? new Map(), to, socket);
+  const block = to.kind === 'arm' ? `the ${to.ctor} case` : blockName(to, socket);
+  const location = destArm?.kind === 'arm' && destArm !== to ? ` in the ${destArm.ctor} case` : '';
+  const destination = to.kind === 'machine' && socket.kind === 'result' ? 'the machine output' : `the ${name} on ${block}${location}`;
+  return `A wire from the ${arm.ctor} case cannot feed ${destination}: its source is only available inside its own case.`;
+}
+
 // The socket's type for the message, with `?` for what is not known yet;
 // none when nothing is known or the socket takes a type.
 function typeLabel(analysis: BoardAnalysis, info: SocketInfo): string | undefined {
@@ -170,7 +188,9 @@ export function problemList(input: ProblemInput): ProblemList {
       : at.kind === 'socket' ? { kind: 'socket', node: at.node, socket: at.socket, deck: portDeck(decks, at.node, at.socket) }
       : at.kind === 'node' ? { kind: 'node', node: at.node, deck: deckOf(decks, at.node) }
       : undefined;
-    entries.push({ kind: 'error', text: p.message, target });
+    const wire = p.code === 'wire-scope' && at.kind === 'wire' && machine.wires.find(w => w.id === at.wire);
+    const text = wire && root ? caseScopeMessage(input, nodes, root.id, wire) ?? p.message : p.message;
+    entries.push({ kind: 'error', text, target });
   }
 
   const status: Status = problems.some(p => !isGapError(p)) ? 'invalid' : missing.length ? 'unfinished' : input.solved ? 'solved' : 'unproved';

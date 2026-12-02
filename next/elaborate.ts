@@ -27,7 +27,7 @@ export type At =
   | { kind: 'node'; node: NodeId }
   | { kind: 'machine' };
 
-export interface ElabError { at: At; message: string; gap?: true }
+export interface ElabError { at: At; message: string; gap?: true; code?: 'wire-scope' }
 export const isGapError = (error: ElabError) => error.gap === true;
 
 export interface SocketInfo {
@@ -306,7 +306,11 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     const at: At = { kind: 'wire', wire: w.id };
     if (!from) { fail(at, 'Source block is gone'); brokenWires.add(w.id); return undefined; }
     const path = zonesBetween(nodes, socketScope(n, s), outletScope(nodes, from, w.from.port));
-    if (!path) { fail(at, 'The source is not visible here'); brokenWires.add(w.id); return undefined; }
+    if (!path) {
+      errors.push({ at, message: 'The source is not visible here', code: 'wire-scope' });
+      brokenWires.add(w.id);
+      return undefined;
+    }
     let v: Val;
     try {
       v = value(w.from);
