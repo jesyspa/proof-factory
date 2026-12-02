@@ -8,6 +8,7 @@ Use this map when changing how Proof Factory checks or presents a machine. [desi
 - [Names stay distinct](design/lean.md#name-identity). Internal names are unique even when player and prelude names look the same.
 - [Universes are fixed for now](design/lean.md#universes). Universe polymorphism is future work.
 - [Inference is best effort](design/lean.md#incomplete-boards). On an incomplete board, infer what the wiring determines and leave a hole rather than infer something wrong.
+- [Campaigns show before they ask](design/teaching.md). Show an operation, give a half-built example, then have the player construct one.
 - [Notation is conventional and centralized](design/display.md#notation). Prefer concise Lean notation to spelled-out names, and keep the notation rules in `core/notation.mjs`.
 - [Statements keep their written shape](design/display.md#statements). Only explicit binders become floor inputs.
 - [Socket labels show types](design/display.md#socket-labels). Use the wired values in the type and show holes for unwired dependencies.
