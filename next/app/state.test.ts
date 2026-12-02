@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load } from '../../campaign/read.mjs';
-import { addPort } from '../edit.ts';
+import { addBlock, addPort } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { elaborateWorkspace } from '../workspace.ts';
 import { GRID } from './board.ts';
+import { G } from './layout.ts';
+import { renderScene } from './render/tiers.ts';
+import { PALETTES } from './render/theme.ts';
 import { Game, loadShifts } from './state.ts';
 
 test('a starting bind zone takes the family the job works on', () => {
@@ -333,6 +336,34 @@ test('loading a tight room expands around saved side ports without moving its pa
   assert.ok(expanded.out?.port && part.rows.find(r => r.key === 'fn')?.port, 'both physical ports remain exposed');
   const restoredAgain = new Game(shifts, store);
   assert.deepEqual(restoredAgain.presentation.boxes, restored.presentation.boxes, 'growth is stable on the next load');
+});
+
+test('a saved obstruction keeps its placement and its Hall wire falls back to two couplings', () => {
+  const shifts = loadShifts([load('naturals.json')]);
+  const store = memory();
+  const game = new Game(shifts, store);
+  game.open(0, game.shift.index.get('two')!, true);
+  const machine = game.shift.machine(game.i, { solution: true, locked: true });
+  const root = game.scene.nodes[0].id;
+  const [divider] = addBlock(machine, { kind: 'const', name: 'Nat.zero' }, root);
+  game.load(machine);
+  const result = game.scene.wires.find(w => w.wire.to.node === root && w.wire.to.port.kind === 'result')!;
+  assert.ok(result.path.length > 1);
+  const boxes = game.presentation.boxes, source = boxes[result.wire.from.node], hall = boxes[root];
+  const y = source.y + source.h + 55;
+  hall.h = Math.max(hall.h, y + 200);
+  Object.assign(boxes[divider], { x: G.SW, y, w: hall.w - 2 * G.SW, h: 60 });
+  const before = structuredClone(boxes);
+  game.save();
+
+  const restored = new Game(shifts, store);
+  const blocked = restored.scene.wires.find(w => w.wire.id === result.wire.id)!;
+  assert.ok(restored.solved, 'routing never changes the proof');
+  assert.deepEqual(restored.presentation.boxes, before);
+  assert.deepEqual(blocked.path, []);
+  const svg = renderScene(restored.scene, { x: 0, y: 0, scale: 1 }, { P: PALETTES.light, focus: 0, selected: null, wiring: null });
+  for (const end of ['outlet', 'socket']) assert.ok(svg.includes(`data-wire-coupling="${end}" data-wire="${blocked.wire.id}"`));
+  assert.doesNotMatch(svg, new RegExp(`<path[^>]+data-wire="${blocked.wire.id}"`));
 });
 
 test('a drag cannot put a sibling in the side port footprint', () => {
