@@ -414,6 +414,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
 
 function routePass(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, first?: ReadonlySet<WireView>): void {
   const trunks = new Map<string, Pt[][]>(), previous: WireView[] = [];
+  const smoothing: { wire: WireView; from: Pt; to: Pt; path: Pt[] }[] = [];
   const ports = scene.nodes.map((v) => {
     const ports = portsOf(v);
     if (scene.mode === 'side' && v.deck === 0) v.terraces.forEach((f, i) => ports.set(`hall-step:${i}`, f));
@@ -498,7 +499,21 @@ function routePass(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, first?: Reado
       const attempt = `${a.x},${a.y}|${b.x},${b.y}|${margin}|${!!soft.length}`;
       if (searched.has(attempt)) return undefined;
       searched.add(attempt);
-      return search(a, exit === 'right', b, enter === 'right', [...blocks.all, ...solid, ...bands], bounds, soft, margin, trunk, lanes, gates, used, earlyTurn);
+      const obstacles = [...blocks.all, ...solid, ...bands];
+      const path = search(a, exit === 'right', b, enter === 'right', obstacles, bounds, soft, margin, trunk, lanes, gates, used, earlyTurn);
+      if (!path || wv.carries !== 'data' || exit !== 'down') return path;
+      const clean = simplify([wv.from, ...path, wv.to]);
+      const [launch, turn, jog, level, next] = clean;
+      if (!next || launch.x !== turn.x || turn.y !== jog.y || jog.x !== level.x || level.y !== next.y ||
+          Math.sign(jog.x - turn.x) !== Math.sign(next.x - level.x) ||
+          turn.y - level.y <= 0 || turn.y - level.y >= clearance || level.y - startEdge.y < clearance) return path;
+      // A tiny step back toward the outlet makes a belt kink. Shorten the
+      // launch instead when the longer straight run has full clearance.
+      const flat = { x: turn.x, y: level.y };
+      if (!fits(flat.x, flat.y, bounds) || crosses(flat, level, [...obstacles, ...soft], Math.max(margin, clearance)) ||
+          crosses(flat, level, [...used.h, ...used.v, ...turns]) || !followsGates(flat, level, gates)) return path;
+      smoothing.push({ wire: wv, from: flat, to: level, path: [launch, flat, ...clean.slice(4)] });
+      return path;
     };
     const straight = exit === enter && run(wv.from, wv.to, exit) > 0 && followsGates(wv.from, wv.to, gates) &&
       !crosses(wv.from, wv.to, turns) &&
@@ -523,5 +538,11 @@ function routePass(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, first?: Reado
     }
     wv.path = simplify([wv.from, ...found, wv.to]).map(p => ({ ...p }));
     trunk.push(wv.path); trunks.set(key, trunk); previous.push(wv);
+  }
+  // Keep the original lanes while routing other carriers. Only smooth a
+  // belt once the replacement is known to clear the finished routes.
+  for (const { wire, from, to, path } of smoothing) {
+    const used = occupiedRuns(previous, wire);
+    if (!crosses(from, to, [...used.h, ...used.v, ...used.ends, ...used.turns])) wire.path = path;
   }
 }

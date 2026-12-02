@@ -317,6 +317,10 @@ const consTitleClear = await page.evaluate(() => {
   });
 });
 assert.ok(consTitleClear, 'the fitted cons title clears the pattern ports');
+const scrutineePath = await page.evaluate(() => window.__next.game.scene.wires
+  .find(w => w.deck === 0 && w.wire.to.port.kind === 'scrutinee')?.path);
+assert.equal(scrutineePath?.length, 4, 'the fitted xs belt has one level run near the motive socket');
+assert.equal(scrutineePath[1].y, scrutineePath[2].y);
 await page.setViewportSize({ width: 1900, height: 1600 });
 
 // Undo and redo from the toolbar.
