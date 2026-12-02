@@ -114,6 +114,14 @@ export async function rasterizeBoard(clone, background) {
   return frame;
 }
 
+function sendOnCtrlEnter(form) {
+  form.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.isComposing) return;
+    event.preventDefault();
+    form.requestSubmit();
+  });
+}
+
 export function installChapterFeedback(send) {
   const dialog = document.createElement('dialog');
   dialog.id = 'chapter-feedback';
@@ -152,6 +160,7 @@ export function installChapterFeedback(send) {
     event.preventDefault();
     if (!sending) close();
   });
+  sendOnCtrlEnter(form);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (sending) return;
@@ -217,7 +226,7 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
       <p id="feedback-status" role="status"></p>
       <div class="feedback-actions feedback-submit">
         <button id="feedback-cancel" type="button">Cancel</button>
-        <button id="feedback-send" type="submit" disabled>Send</button>
+        <button id="feedback-send" type="submit" title="Send (Ctrl+Enter)" disabled>Send</button>
       </div>
     </form>`;
   document.body.append(dialog);
@@ -384,6 +393,7 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     capture.focus();
   });
 
+  sendOnCtrlEnter(form);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (sending || !text.value.trim()) return;

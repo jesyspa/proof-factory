@@ -172,7 +172,7 @@ try {
   await page.locator('#feedback-dialog').waitFor();
   assert.equal(await canvas.isHidden(), true);
   await page.locator('#feedback-text').fill('Text only.');
-  await submit('feedback', () => page.locator('#feedback-send').click());
+  await submit('feedback', () => page.keyboard.press('Control+Enter'));
 
   const log = await records();
   assert.deepEqual(log.map(({ type }) => type).sort(), posted.map(({ type }) => type).sort());
