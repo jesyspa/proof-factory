@@ -40,12 +40,20 @@ export function housing(b: Box, P: Palette, o: { ch?: number; tall?: boolean; st
   const c = o.ch ?? 0, F = o.tall ? SOUTH + 7 : SOUTH, top = o.tall ? P.roof : P.mach;
   const { x, y, w, h } = b;
   let out = poly(chamferPts(x, y, w, h, c), P.shadow, NP + shadowAttrs())
-    + outline(b, c, top[0], o.stroke ?? P.out, o.sw ?? 2.5, o.extra ?? '');
+    + outline(b, c, P.mach[0] === P.grey ? P.grey : `url(#${o.tall ? 'raised' : 'cast'}-lid)`, o.stroke ?? P.out, o.sw ?? 2.5, o.extra ?? '');
   out += rect(x + c + 2, y + 2, w - 2 * c - 4, 2, top[1], NP)
     + rect(x + 2, y + c + 2, 1.5, h - F - c - 2, top[1], NP);
   const f = y + h - F, k = Math.min(c, F);
   out += poly([[x + 1.2, f], [x + w - 1.2, f], [x + w - 1.2, y + h - k], [x + w - k, y + h - 1.2], [x + k, y + h - 1.2], [x + 1.2, y + h - k]], P.mach[2], NP);
   out += rect(x + 1.2, f - 1, w - 2.4, 2, P.out, NP);
+  // Recessed louvers in the casting; leave the central output bay clear.
+  for (const edge of [x + c + 7, x + w - c - 31]) {
+    if (w < 100) break;
+    for (let i = 0; i < 3; i++) {
+      out += rect(edge, f + 4 + 4 * i, 24, 2, P.wall[2], NP)
+        + rect(edge, f + 6 + 4 * i, 24, 1, P.mach[0], NP);
+    }
+  }
   if (o.tall) out += rect(x + c + 1, f + F / 2 - 0.5, w - 2 * c - 2, 1.5, P.out, NP);
   return out;
 }
@@ -63,12 +71,14 @@ export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: nu
   const px = o.align === 'start' ? b.x : b.x + (b.w - pw) / 2, py = b.y + (b.h - ph) / 2;
   const c = o.ch ? Math.min(o.ch, ph / 3) : 0;
   return outline({ x: px, y: py, w: pw, h: ph }, c, o.bg ?? P.plate[0], P.out, 1.5, NP)
+    + rect(px + c + 2, py + 1, pw - 2 * c - 4, 1, P.wall[1], ` opacity=".65"${NP}`)
+    + (pad < 8 ? '' : [px + pad / 2, px + pw - pad / 2].map(cx => `<circle cx="${n(cx)}" cy="${n(py + ph / 2)}" r="1.6" fill="${P.wall[1]}"${NP}/>`).join(''))
     + (wrap ? fitLines : fitBox)(s, { x: px + pad, y: py, w: pw - 2 * pad, h: ph }, { scale, fill: o.ink ?? P.plate[1], face: 'bold', anchor: 'middle', maxSize: fs, fillH: 0.7, breakAfter: '.', lineHeight: 1.03 });
 }
 
 // The slot at a tag's left end says where the type comes from: a type line
 // plugged in (wired), one expected (open), fixed by the signature (fixed).
-export type Slot = 'wired' | 'open' | 'fixed' | 'error' | null;
+export type Slot = 'given' | 'wired' | 'open' | 'fixed' | 'error' | null;
 
 // A pale type tag. With a slot, the slot is its left end.
 export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Slot; bad?: boolean; quiet?: boolean; inside?: number } = {}): string {
@@ -105,11 +115,17 @@ export function stud(s: string, b: Box, P: Palette, scale: number, bad = false):
     + fitBox(s, { x: b.x + 5, y: b.y + 1, w: b.w - 10, h: b.h - 2 }, { scale, fill: bad ? P.err : P.stud[1], face: 'mono', maxSize: 20 });
 }
 
+// The bright strip lies on the upper-left shoulder, leaving the opposite edge in shade.
+export function pipeBarrel(d: string, w: number, P: Palette): string {
+  const band = (paint: string, width: number, offset = 0) => `<path d="${d}" fill="none" stroke="${paint}" stroke-width="${n(width)}" stroke-linejoin="round" transform="translate(${offset} ${offset})"${NP}/>`;
+  return band(P.pipe[2], w) + band(P.pipe[0], w * .68, -.8) + band(P.pipe[1], w * .23, -1.6);
+}
+
 // The end of a wire inside a mouth, from y0 to y1, in the wire's style.
 export function stub(x: number, y0: number, y1: number, carry: Carry, P: Palette, bad = false): string {
   const w = WIDTH[carry];
   const fill = carry === 'type' ? P.type : carry === 'proof' ? P.pipe[0] : P.belt[0];
-  return rect(x - w / 2 - 1.5, y0, w + 3, y1 - y0, bad ? P.err : P.out, NP) + rect(x - w / 2, y0, w, y1 - y0, fill, NP);
+  return rect(x - w / 2 - 1.5, y0, w + 3, y1 - y0, bad ? P.err : P.out, NP) + (carry === 'proof' ? pipeBarrel(`M${n(x)},${n(y0)} V${n(y1)}`, w, P) : rect(x - w / 2, y0, w, y1 - y0, fill, NP));
 }
 
 // An outlet cut into a machine's south face at (x, yb): the wire leaves from under the lip.
@@ -120,7 +136,7 @@ export function outletCut(x: number, yb: number, carry: Carry | null, P: Palette
 }
 
 // Patterns for the deck tiles, blueprint walls and construction ground.
-export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id="tiles${i}" width="96" height="96" patternUnits="userSpaceOnUse"><rect width="96" height="96" fill="${f}"/><path d="M96,0 V96 M0,96 H96" stroke="${P.grid[i]}" stroke-width="1.5"/></pattern>`).join('')}`
+export const defs = (P: Palette) => `<defs><linearGradient id="gland"><stop stop-color="${P.mach[2]}"/><stop offset=".24" stop-color="${P.mach[1]}"/><stop offset=".46" stop-color="${P.mach[0]}"/><stop offset="1" stop-color="${P.wall[2]}"/></linearGradient>${[['cast-lid', P.mach], ['raised-lid', P.roof]].map(([id, shades]) => `<linearGradient id="${id}" x2=".25" y2="1"><stop stop-color="${shades[1]}"/><stop offset=".3" stop-color="${shades[0]}"/><stop offset="1" stop-color="${shades[0]}"/></linearGradient>`).join('')}${P.floor.map((f, i) => `<pattern id="tiles${i}" width="192" height="192" patternUnits="userSpaceOnUse"><rect width="192" height="192" fill="${f}"/><path d="M0,.5 H192 M0,96.5 H192 M.5,0 V96 M96.5,96 V192" stroke="${P.grid[i]}"/><path d="M3,5 v3 M93,101 v3" stroke="${P.grid[i]}" stroke-width="2"/></pattern>`).join('')}`
 
   + `<pattern id="build-ground" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="${P.build}" fill-opacity=".12"/><rect width="5" height="18" fill="${P.build}" fill-opacity=".23"/></pattern></defs>`;
 
@@ -143,13 +159,18 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
   let out = rect(s.x - 1, s.y - 1, s.w + 2, s.h + 2, bad ? P.err : P.out, NP);
   const slot = o.slot ?? 'fixed';
   const inner = { x: s.x + 1.5, y: s.y + 1.5, w: s.w - 3, h: s.h - 3 };
-  if (slot === 'fixed') {
+  if (slot === 'given') {
+    const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+    out += `<circle cx="${cx}" cy="${cy}" r="6" fill="${o.host.hi}"${NP}/><circle cx="${cx - .5}" cy="${cy - .8}" r="4.7" fill="${o.host.face}"${NP}/><circle cx="${cx}" cy="${cy}" r="2" fill="${P.type}"${NP}/>`;
+  } else if (slot === 'fixed') {
     out += rect(s.x, s.y, s.w, s.h, o.host.hi, NP)
       + rect(s.x + 2, s.y + 2, s.w - 4, s.h - 4, o.host.top, NP)
-      + rect(s.x, s.y + s.h - 3, s.w, 3, o.host.face, NP);
+      + rect(s.x, s.y + s.h - 3, s.w, 3, o.host.face, NP)
+      + rect(s.x + 4, s.y + 5, s.w - 8, 2, o.host.face, NP);
   } else {
     out += rect(inner.x, inner.y, inner.w, inner.h, P.hole, NP);
-    if (slot === 'wired' || slot === 'error') out += stub(s.x + s.w / 2, s.y, s.y + inner.h / 2 + 3, 'type', P, slot === 'error');
+    if (slot === 'wired' || slot === 'error') out += stub(s.x + s.w / 2, s.y - 1, s.y + inner.h / 2 + 3, 'type', P, slot === 'error')
+      + rect(s.x + 3, s.y + 6, s.w - 6, 5, o.host.hi, NP) + rect(s.x + 3, s.y + 9, s.w - 6, 2, o.host.face, NP);
     if (slot === 'open') out += rect(inner.x + 2, inner.y + 2, inner.w - 4, 2, edge, NP) + rect(inner.x + 2, inner.y + inner.h - 4, inner.w - 4, 2, edge, NP);
   }
   const label = { x: p.x + 6, y: p.y + 2, w: p.w - 12, h: p.h - 4 };
@@ -166,13 +187,18 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
 export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts & { side?: { x: number; y: number } }): string {
   const { top, face, hole } = g, h = o.host;
   const bad = o.bad || o.slot === 'error';
-  let out = castShadow({ ...top, h: top.h + face!.h }, P);
+  // Split the contact shadow at the mouth; a projecting barrel is not on the floor.
+  const bottom = face!.y + face!.h;
+  const channel = o.carry ? WIDTH[o.carry] / 2 + 4 : 0;
+  let out = o.carry ? castShadow({ ...top, w: g.x - channel - top.x - 4, h: bottom - top.y }, P)
+    + castShadow({ x: g.x + channel - 4, y: top.y, w: top.x + top.w - g.x - channel + 4, h: bottom - top.y }, P)
+    : castShadow({ ...top, h: bottom - top.y }, P);
   if (o.side && o.carry) {
     const { x, y: lane } = o.side, d = Math.sign(x - g.x), r = Math.min(7, Math.abs(x - g.x));
     const path = `M${n(g.x)},${n(y - 2)} V${n(lane - r)} Q${n(g.x)},${n(lane)} ${n(g.x + d * r)},${n(lane)} H${n(x + d)}`;
     const fill = o.carry === 'type' ? P.type : o.carry === 'proof' ? P.pipe[0] : P.belt[0];
     const run = (stroke: string, w: number) => `<path d="${path}" fill="none" stroke="${stroke}" stroke-width="${w}"${NP}/>`;
-    out += run(bad ? P.err : P.out, WIDTH[o.carry] + 3) + run(fill, WIDTH[o.carry]);
+    out += run(bad ? P.err : P.out, WIDTH[o.carry] + 3) + (o.carry === 'proof' ? pipeBarrel(path, WIDTH.proof, P) : run(fill, WIDTH[o.carry]));
   }
   out += rect(face!.x, face!.y, face!.w, face!.h, h.face, ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`);
   out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
