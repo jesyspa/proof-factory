@@ -541,9 +541,12 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const D = Math.max(0, ...ports.map((p) => prel(p.id)));
   const stackShape = new Map<string, ReturnType<typeof flow>>();
   for (const [p, ids] of portStacks) if (ids.length) stackShape.set(p, flow(ctx, z.id, ids));
+  const deckBadges = ctx.mode === 'terraces' && ctx.decks.max > 0 && z.kind === 'machine';
+  // Leave a turn between the stack's outlet and the nameboard above the input.
+  const nameGap = deckBadges ? 24 + G.STUB : 0;
   const ys: number[] = [];
   for (let d = D; d >= 0; d--) {
-    const need = Math.max(0, ...ports.filter((p) => prel(p.id) === d).map((p) => { const s = stackShape.get(p.id); return s ? s.h + G.GAPY : 0; }));
+    const need = Math.max(0, ...ports.filter((p) => prel(p.id) === d).map((p) => { const s = stackShape.get(p.id); return s ? s.h + G.GAPY + nameGap : 0; }));
     // A step's type stacks stand below the step above, whose inputs feed them.
     ys[d] = d === D ? need : Math.max(ys[d + 1] + G.STEP, need && ys[d + 1] + G.RH + 2 * G.STUB + need);
   }
@@ -553,7 +556,6 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   let x: number = G.PAD;
   let previousPortX = -Infinity;
   const gx = (p: string) => (z.kind === 'lambda' && !typed.has(p));
-  const deckBadges = ctx.mode === 'terraces' && ctx.decks.max > 0 && z.kind === 'machine';
   for (let d = D; d >= 0; d--) {
     x = G.PAD;
     for (const p of ports.filter((q) => prel(q.id) === d)) {
@@ -574,7 +576,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
       if (gx(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 }, inlet: backPort(px, 0, text) });
       rows.push(plug);
       if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, geo, label: `${p.name} type`, at: socketTop(geo), enter: 'down' });
-      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - PORT.REACH - G.GAPY / 2 - s.h + q.y });
+      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - PORT.REACH - G.GAPY / 2 - nameGap - s.h + q.y });
       x = px + R + G.PORT_GAP;
     }
     groupEnd[d] = x;

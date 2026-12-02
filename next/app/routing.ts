@@ -7,7 +7,7 @@ import { G } from './layout.ts';
 import type { Dir, NodeView, Pt, Rect, Scene, WireView } from './layout.ts';
 import type { PortGeom } from './ports.ts';
 import { ENCLOSURE } from './render/walls.ts';
-import { CROSSING_CLEARANCE } from './render/wires.ts';
+import { crossingClearance } from './render/wires.ts';
 
 const STUB = 26; // includes room for the rendered corner to round off
 const EDGE = 26; // inset of a result wire's hall-side lanes
@@ -378,7 +378,7 @@ function occupiedRuns(previous: WireView[], w: WireView): Runs {
     for (let i = 1; i < t.path.length; i++) {
       const p = t.path[i - 1], q = t.path[i];
       const horizontal = p.y === q.y;
-      const clear = CROSSING_CLEARANCE;
+      const clear = crossingClearance(w, t);
       const padX = horizontal ? clear : gap, padY = horizontal ? gap : clear;
       const strip = (width: number): Rect => horizontal
         ? { x: Math.min(p.x, q.x), y: p.y - width, w: Math.abs(q.x - p.x), h: 2 * width }

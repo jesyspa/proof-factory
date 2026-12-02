@@ -174,6 +174,35 @@ test('crossings stay off a crossing carrier’s launch and turns', () => {
   assert.equal(wireBridges([vertical, across], () => 0).length, 1);
 });
 
+test('narrow type cables cross in a gap too tight for a full-size bridge', () => {
+  const a = block('left', 80, 100), b = block('right', 620, 250);
+  const c = block('top', 310, 80), d = block('bottom', 310, 600);
+  outlet(a, { x: 140, y: 191 });
+  outlet(c, { x: 380, y: 171 });
+  const h = wire(a, b, inlet(b, { kind: 'arg', index: 0 }, { x: 690, y: b.y }));
+  const v = wire(c, d, inlet(d, { kind: 'arg', index: 0 }, { x: 380, y: d.y }));
+  h.path = [h.from, { x: 140, y: 220 }, { x: 398, y: 220 }, { x: 398, y: 250 }, h.to];
+  v.path = [v.from, { x: 380, y: 238 }, { x: 415, y: 238 }, { x: 415, y: 300 }, { x: 380, y: 300 }, v.to];
+  assert.equal(wireBridges([h, v], () => 0).length, 0);
+  h.carries = v.carries = 'type';
+  const [bridge, ...extra] = wireBridges([h, v], () => 0);
+  assert.deepEqual(extra, []);
+  assert.deepEqual(bridge.at, { x: 380, y: 220 });
+  assert.ok(bridge.span <= 6, 'does not paint over the rounded bend');
+});
+
+test('branches from one physical outlet share their launch without a bridge', () => {
+  const root = hall(), a = block('source', 440, 100), b = block('target', 440, 650), c = block('branch', 680, 480);
+  outlet(a, { x: 500, y: 191 });
+  const straight = wire(a, b, inlet(b, { kind: 'arg', index: 0 }, { x: 500, y: b.y }));
+  const branch = wire(a, c, inlet(c, { kind: 'arg', index: 0 }, { x: 740, y: c.y }));
+  routeAll([root, a, b, c], [straight, branch]);
+  assert.equal(straight.path.length, 2);
+  assert.equal(branch.path[1].x, straight.path[1].x);
+  assert.ok(branch.path[1].y > branch.from.y);
+  assert.equal(wireBridges([straight, branch], () => 0).length, 0);
+});
+
 function sidesOnly(path: Pt[], zone: NodeView, extra = 0): void {
   const floor = zone.interior!, x = zone.x - extra, w = zone.w + 2 * extra;
   assert.ok(avoids(path, { x, y: zone.y - extra, w, h: floor.y - zone.y + extra }, 0), JSON.stringify(path));

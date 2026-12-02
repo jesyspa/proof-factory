@@ -19,6 +19,7 @@ export function curve(a: Pt, b: Pt): { d: string } {
 
 const BEND_RADIUS = 12;
 export const CROSSING_CLEARANCE = BEND_RADIUS + 12;
+export const crossingClearance = (a: WireView, b: WireView) => a.carries === 'type' && b.carries === 'type' ? BEND_RADIUS + 5 : CROSSING_CLEARANCE;
 
 // An orthogonal path with its corners rounded, and the point and heading at a
 // distance along it.
@@ -103,7 +104,7 @@ export function wireBridges(wires: WireView[], sourceDepth: (w: WireView) => num
   return horizontal.flatMap(h => vertical.flatMap(v => {
     if (h.wire.deck !== v.wire.deck || endKey(h.wire.wire.from) === endKey(v.wire.wire.from)) return [];
     const hRoom = Math.min(v.x - h.left, h.right - v.x), vRoom = Math.min(h.y - v.top, v.bottom - h.y);
-    if (Math.min(hRoom, vRoom) < CROSSING_CLEARANCE) return [];
+    if (Math.min(hRoom, vRoom) < crossingClearance(h.wire, v.wire)) return [];
     const key = `${h.wire.deck}/${v.x}/${h.y}`;
     if (seen.has(key)) return [];
     seen.add(key);

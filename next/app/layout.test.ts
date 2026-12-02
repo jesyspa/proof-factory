@@ -252,6 +252,18 @@ test('decks stack: a higher-deck block stands over the block it feeds', () => {
   assert.ok(seen > 0);
 });
 
+test('a terraced input nameboard leaves a clear launch for its type producer', () => {
+  const shift = main.find(s => s.chapter.id === 'Implication')!;
+  const i = shift.chapter.levels.findIndex(l => l.id === 'first_delivery');
+  const s = scene(shift, i);
+  const route = s.wires.find(w => w.wire.to.port.kind === 'type')!;
+  assert.ok(route.path.length > 2 && !route.blocked);
+  const socket = route.wire.to.port;
+  assert.equal(socket.kind, 'type');
+  const board = s.byId.get(route.wire.to.node)!.rows.find(r => r.outlet?.kind === 'port' && r.outlet.port === socket.port)!.nameBoard!;
+  assert.ok(route.from.y + 17 <= board.y, 'the producer leaves enough room to turn before the nameboard');
+});
+
 test('hall inputs are terraced: higher decks further top-left, deck n on the edge of terrace n+1', () => {
   let terraced = 0;
   for (const { s, label } of every()) for (const v of s.nodes) {
