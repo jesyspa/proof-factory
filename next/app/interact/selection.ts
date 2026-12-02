@@ -9,30 +9,37 @@ type Rect = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 const gap = 6;
 const overlaps = (a: Rect, b: Rect) => a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top;
 
-// Try the edges of the selected shape first. When a large zone fills the
-// board, also allow the bar inside it, but never over a port.
-export function barPosition(board: Rect, anchor: Rect, ports: Rect[], w: number, h: number) {
-  const minX = board.left + gap, maxX = board.right - w - gap;
-  const minY = board.top + gap, maxY = board.bottom - h - gap;
-  if (maxX < minX || maxY < minY || !overlaps(board, anchor)) return;
-  const clampX = (x: number) => Math.max(minX, Math.min(maxX, x));
-  const clampY = (y: number) => Math.max(minY, Math.min(maxY, y));
-  const valid = (x: number, y: number) => {
-    const r = { left: x, right: x + w, top: y, bottom: y + h };
-    return !ports.some((p) => overlaps(r, p));
-  };
+const box = (x: number, y: number, w: number, h: number): Rect => ({ left: x, right: x + w, top: y, bottom: y + h });
+const clearOf = (r: Rect, ports: Rect[]) => !ports.some(p => overlaps(r, p));
+const contains = (r: Rect, inner: Rect) => r.left <= inner.left && r.right >= inner.right && r.top <= inner.top && r.bottom >= inner.bottom;
+
+// Prefer the edges of the selection. If they are crowded, sweep the free
+// space, including inside large zones. Port edges are where gaps open up.
+function barPosition(board: Rect, anchor: Rect, ports: Rect[], w: number, h: number) {
+  const minX = board.left, maxX = board.right - w;
+  const minY = board.top, maxY = board.bottom - h;
+  if (maxX < minX || maxY < minY) return;
+  const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x));
   const midY = (anchor.top + anchor.bottom - h) / 2;
   const beside = [[anchor.right + gap, midY], [anchor.left - w - gap, midY],
     [anchor.left, anchor.top - h - gap], [anchor.left, anchor.bottom + gap]];
   for (const [px, py] of beside) {
-    const x = clampX(px), y = clampY(py);
-    if (!overlaps({ left: x, right: x + w, top: y, bottom: y + h }, anchor) && valid(x, y)) return { x, y };
+    const x = clamp(Math.round(px), minX, maxX), y = clamp(Math.round(py), minY, maxY);
+    const r = box(x, y, w, h);
+    if (!overlaps(r, anchor) && clearOf(r, ports)) return { x, y };
   }
-  const xs = [anchor.left, anchor.right + gap, anchor.left - w - gap, minX, maxX, ...ports.flatMap(p => [p.left - w - gap, p.right + gap])];
-  const ys = [anchor.top + gap, anchor.top - h - gap, anchor.bottom + gap, minY, maxY, ...ports.flatMap(p => [p.top - h - gap, p.bottom + gap])];
-  for (const py of ys) for (const px of xs) {
-    const x = clampX(px), y = clampY(py);
-    if (valid(x, y)) return { x, y };
+  const leftToRight = ports.toSorted((a, b) => a.left - b.left);
+  const ys = [anchor.top + gap, anchor.top - h - gap, anchor.bottom + gap, minY, ...ports.map(p => Math.ceil(p.bottom))];
+  for (const py of ys) {
+    const y = clamp(Math.round(py), minY, maxY);
+    for (const start of [clamp(Math.round(anchor.left), minX, maxX), minX]) {
+      let x = start;
+      for (const p of leftToRight) {
+        if (p.left >= x + w) break;
+        if (p.right > x && p.top < y + h && p.bottom > y) x = Math.ceil(p.right);
+      }
+      if (x <= maxX) return { x, y };
+    }
   }
 }
 
@@ -140,7 +147,28 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
   };
   less.onclick = () => step(-1); more.onclick = () => step(1);
 
-  return {
+  // Keep the hovered spot stable across redraws. If it becomes unsafe, hide
+  // the list until the pointer leaves that spot rather than moving its targets.
+  let held: Rect | undefined;
+  host.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'touch') held = host.getBoundingClientRect();
+  });
+  function release() {
+    if (!held) return;
+    held = undefined;
+    actions.draw();
+  }
+  window.addEventListener('pointermove', e => {
+    if (held && e.pointerType !== 'touch') {
+      const p = box(e.clientX, e.clientY, 0, 0);
+      if (!contains(held, p)) release();
+    }
+  });
+  window.addEventListener('pointerout', e => {
+    if (e.pointerType !== 'touch' && !e.relatedTarget) release();
+  });
+
+  const actions = {
     renameInput,
     key(k: string) {
       if (view.placing) return false;
@@ -185,15 +213,26 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       const selector = sel.kind === 'wire' ? `[data-wire="${id}"]` : from
         ? `[data-outlet="${CSS.escape(`${sel.id}|${portKey(from.port)}`)}"]` : `[data-node="${id}"]`;
       const anchor = svg.querySelector(selector)?.getBoundingClientRect();
-      if (!anchor) { host.hidden = true; return; }
-      const portEls = svg.querySelectorAll(`[data-socket^="${id}|"], [data-outlet^="${id}|"], [data-addport="${id}"]`);
-      const ports = Array.from(portEls, (p) => p.getBoundingClientRect());
       const board = svg.getBoundingClientRect();
+      const bounds = { left: Math.max(0, board.left), top: Math.max(0, board.top),
+        right: Math.min(document.documentElement.clientWidth, board.right),
+        bottom: Math.min(document.documentElement.clientHeight, board.bottom) };
+      if (!anchor || !overlaps(bounds, anchor)) { host.hidden = true; return; }
+      // A zone's actions can land on its surroundings, including the hall
+      // inputs, the goal and nearby case-arm ports.
+      const ports = Array.from(svg.querySelectorAll('[data-socket], [data-outlet], [data-addport]'), p => p.getBoundingClientRect())
+        .filter(p => overlaps(bounds, p));
       host.hidden = false;
-      const pos = barPosition(board, anchor, ports, host.offsetWidth, host.offsetHeight);
+      const { width, height } = host.getBoundingClientRect();
+      const spot = held && box(held.left, held.top, width, height);
+      if (spot && !(contains(bounds, spot) && clearOf(spot, ports))) { host.hidden = true; return; }
+      const inset = { left: bounds.left + gap, top: bounds.top + gap, right: bounds.right - gap, bottom: bounds.bottom - gap };
+      const pos = spot ? { x: spot.left, y: spot.top }
+        : barPosition(inset, anchor, ports, width, height) ?? barPosition(bounds, anchor, ports, width, height);
       if (!pos) { host.hidden = true; return; }
       host.style.left = `${pos.x - board.left}px`;
       host.style.top = `${pos.y - board.top}px`;
     },
   };
+  return actions;
 }
