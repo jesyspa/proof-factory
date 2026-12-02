@@ -1,27 +1,54 @@
+// @ts-check
 import { app, arm, constant, lam, match, variable } from '../core/terms.mjs';
 
+/** @typedef {import('../core/term-types.mjs').Term} Term */
+/** @typedef {import('../core/term-types.mjs').Var} Var */
+/** @typedef {import('../core/checker.mjs').Core} Core */
+/** @typedef {import('../core/checker.mjs').Definition} Definition */
+/** @typedef {import('../core/checker.mjs').Scope} Scope */
+/**
+ * A closed example applies the player's definition and the reference to the
+ * same arguments; an open equation states two sides about the player's alone.
+ * @typedef {{ args: Term[], observe: (value: Term) => Term }
+ *   | { scope: Scope, equation: (f: Term) => [Term, Term] }} Case
+ */
+
+/** @param {string} name @param {Term[]} args */
 const call = (name, ...args) => app(constant(name), ...args);
+/** @param {Term} type @param {(x: Var) => Term} body */
 const fn = (type, body) => {
   const x = variable();
   return lam(x, type, body(x));
 };
 const nat = constant('Nat'), bool = constant('Bool');
+/** @param {number} n */
 const num = (n) => constant(String(n));
 const [zero, one, two, three, four] = [0, 1, 2, 3, 4].map(num);
 const [no, yes] = ['Bool.false', 'Bool.true'].map(constant);
+/** @param {Term} x */
 const succ = (x) => call('Nat.succ', x);
 const inc = fn(nat, succ);
 const twice = fn(nat, (x) => call('Nat.add', x, x));
+/** @param {Term} a @param {Term} b @param {Term} x @param {Term} y */
 const pair = (a, b, x, y) => call('Prod.mk', a, b, x, y);
+/** @param {Term} a @param {Term} b */
 const pairType = (a, b) => call('Prod', a, b);
+/** @param {Term} a @param {Term} b @param {Term} x */
 const left = (a, b, x) => call('Sum.inl', a, b, x);
+/** @param {Term} a @param {Term} b @param {Term} x */
 const right = (a, b, x) => call('Sum.inr', a, b, x);
+/** @param {Term} a */
 const nil = (a) => call('List.nil', a);
+/** @param {Term} a @param {Term} h @param {Term} t */
 const cons = (a, h, t) => call('List.cons', a, h, t);
+/** @param {Term} a @param {Term[]} xs */
 const list = (a, ...xs) => xs.reduceRight((t, h) => cons(a, h, t), nil(a));
+/** @param {Term} a */
 const none = (a) => call('Option.none', a);
+/** @param {Term} a @param {Term} x */
 const some = (a, x) => call('Option.some', a, x);
 const wrap = fn(nat, (x) => some(nat, succ(x)));
+/** @param {Term} result @param {Term} atZero @param {(k: Var) => Term} atSucc */
 const onNat = (result, atZero, atSucc) => fn(nat, (x) => {
   const k = variable('k');
   return match(x, [], fn(nat, () => result), [
@@ -33,16 +60,26 @@ const isZero = onNat(bool, yes, () => no);
 const xs = list(nat, two, zero, one), ys = list(nat, one, three);
 const flags = list(bool, no, yes, no, no);
 
+/** @param {Term[][]} rows @param {(value: Term) => Term} observe @returns {Case[]} */
 const examples = (rows, observe = (value) => value) => rows.map((args) => ({ args, observe }));
+/** @param {Term[]} types @param {(f: Term, ...vars: Var[]) => [Term, Term]} equation @returns {Case} */
 const open = (types, equation) => {
-  const vars = types.map(() => variable());
-  return { scope: new Map(vars.map((v, i) => [v, types[i]])), equation: (f) => equation(f, ...vars) };
+  /** @type {Map<Var, Term>} */
+  const scope = new Map();
+  const vars = types.map((type) => {
+    const v = variable();
+    scope.set(v, type);
+    return v;
+  });
+  return { scope, equation: (f) => equation(f, ...vars) };
 };
 
 // Closed examples detect numerical errors. Open equations require the
 // reduction direction used by later proofs, without prescribing the term.
 const sums = examples([[zero, zero], [zero, three], [four, zero], [one, three], [two, two]]);
+/** @param {boolean} onLeft */
 const addition = (onLeft) => {
+  /** @param {Term} f @param {Term} x @param {Term} y */
   const add = (f, x, y) => onLeft ? app(f, y, x) : app(f, x, y);
   return [...sums,
     open([nat], (f, x) => [add(f, x, zero), x]),
@@ -79,13 +116,19 @@ const combine = fn(nat, (a) => fn(nat, (b) => call('Nat.add', app(twice, a), b))
 const combinePair = fn(pairType(nat, nat), (p) => app(combine,
   call('Prod.fst', nat, nat, p), call('Prod.snd', nat, nat, p)));
 
+/** @param {Term} a */
 const leaf = (a) => call('Tree.leaf', a);
+/** @param {Term} a @param {Term} l @param {Term} x @param {Term} r */
 const node = (a, l, x, r) => call('Tree.node', a, l, x, r);
+/** @param {Term} a @param {Term} x */
 const single = (a, x) => node(a, leaf(a), x, leaf(a));
 const tree = node(nat, node(nat, leaf(nat), two, single(nat, zero)), three, single(nat, four));
+/** @param {Term} x @param {Term} y */
 const point = (x, y) => call('Point.mk', x, y);
 const points = [[point(one, four)], [point(three, zero)]];
+/** @param {Term} start @param {Term} step */
 const counter = (start, step) => call('Counter.mk', start, step);
+/** @param {Term} s @returns {(c: Term) => Term} */
 const counterAt = (s) => (c) => pair(nat, nat, call('Counter.start', c), call('Counter.step', c, s));
 
 const bindOptions = [
@@ -97,12 +140,15 @@ const chainOptions = [
   [some(nat, one), wrap, tryPred],
 ];
 const expand = onNat(call('List', nat), nil(nat), (k) => list(nat, succ(k), k));
+/** @param {Term} a @param {(s: Var) => Term} run */
 const state = (a, run) => call('State.mk', a, fn(nat, run));
+/** @param {Term} a @param {Term} s @returns {(st: Term) => Term} */
 const runAt = (a, s) => (st) => call('State.run', a, st, s);
 const stateFirst = state(nat, (s) => pair(nat, nat, app(twice, s), succ(s)));
 const stateStep = fn(nat, (x) => state(nat, (s) => pair(nat, nat, call('Nat.add', x, s), app(twice, s))));
 
-const suites = new Map(Object.entries({
+/** @type {Record<string, Record<string, Case[]>>} */
+const suiteTable = {
   Naturals: naturals,
   Lists: lists,
   workshop_numbers: naturals,
@@ -156,32 +202,42 @@ const suites = new Map(Object.entries({
     map_into_bind: examples([[none(nat)], [some(nat, two)]]),
     map_list: examples([[nil(nat)], [xs]]),
   },
-}));
+};
+const suites = new Map(Object.entries(suiteTable));
 
 // Recursive references need a separate name so their Self calls cannot run
 // the player's code. The comparison core already holds the earlier jobs.
+/** @type {WeakMap<Core, Map<Definition, Term>>} */
 const installed = new WeakMap();
+/** @param {Core} core @param {Definition} ref @returns {Term} */
 function installReference(core, ref) {
-  if (!installed.has(core)) installed.set(core, new Map());
-  const refs = installed.get(core);
-  if (!refs.has(ref)) {
+  let refs = installed.get(core);
+  if (!refs) installed.set(core, refs = new Map());
+  let installedRef = refs.get(ref);
+  if (!installedRef) {
     const names = new Set(core.names());
     let name = `${ref.name}.reference`;
     while (names.has(name)) name += '_';
     core.addDefinition({ ...ref, name });
-    refs.set(ref, constant(name));
+    refs.set(ref, installedRef = constant(name));
   }
-  return refs.get(ref);
+  return installedRef;
 }
 
+/**
+ * @param {string} chapter @param {string} job @param {Core} core @param {string} name
+ * @param {Definition | null} reference
+ * @returns {'not-tested' | 'passed' | 'failed'}
+ */
 export function behaviorVerdict(chapter, job, core, name, reference) {
   const suite = suites.get(chapter);
-  const cases = suite && Object.hasOwn(suite, job) && suite[job];
+  const cases = suite && Object.hasOwn(suite, job) ? suite[job] : undefined;
   if (!cases?.length || !reference) return 'not-tested';
   const player = constant(name);
   const ref = installReference(core, reference);
-  for (const { args, observe, scope, equation } of cases) {
-    const [a, b] = equation ? equation(player) : [observe(app(player, ...args)), observe(app(ref, ...args))];
+  for (const c of cases) {
+    const scope = 'scope' in c ? c.scope : undefined;
+    const [a, b] = 'equation' in c ? c.equation(player) : [c.observe(app(player, ...c.args)), c.observe(app(ref, ...c.args))];
     if (!core.convertible(core.infer(a, scope), core.infer(b, scope), scope) || !core.convertible(a, b, scope)) return 'failed';
   }
   return 'passed';

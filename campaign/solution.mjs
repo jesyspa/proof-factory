@@ -3,6 +3,23 @@
 
 import { numeral } from '../core/notation.mjs';
 
+/**
+ * The parsed Lean subset.
+ * @typedef {{ named?: string, value: Ast }} Argument
+ * @typedef {{ ctor: string, fields: string[], body: Ast }} MatchArm
+ * @typedef {{ tag: 'hole' }
+ *   | { tag: 'ident', name: string }
+ *   | { tag: 'app', fn: Ast, args: Argument[] }
+ *   | { tag: 'binop', op: string, left: Ast, right: Ast }
+ *   | { tag: 'not', arg: Ast }
+ *   | { tag: 'forall' | 'exists', binders: { name: string, type?: Ast }[], body: Ast }
+ *   | { tag: 'fun', binders: string[], types: (Ast | undefined)[], body: Ast }
+ *   | { tag: 'match', scrutinee: Ast, arms: MatchArm[] }
+ *   | { tag: 'nomatch', scrutinee: Ast }} Ast
+ * A statement's binders, each with its type, and the type after the colon.
+ * @typedef {{ parameters: string[], binders: { name: string, type: Ast }[], type: Ast }} Statement
+ */
+
 const symbols = ['=>', ':=', '(', ')', '|', ',', ':', '→', '∧', '∨', '×', '⊕', '¬', '↔', '=', '∀', '∃', '+', '*', '≤', '<'];
 const keywords = new Set(['fun', 'match', 'with', 'nomatch']);
 
@@ -160,6 +177,7 @@ class Parser {
 
 // `(p q : Prop) (hp : p) : p ∧ q` gives the parameter names p, q and hp,
 // each binder with its type, and the type after the colon.
+/** @param {string} source @returns {Statement} */
 export function parseStatement(source) {
   const p = new Parser(source);
   const binders = [];
@@ -171,6 +189,7 @@ export function parseStatement(source) {
   return { parameters: binders.map((b) => b.name), binders, type };
 }
 
+/** @param {string} source @returns {Ast} */
 export function parseSolution(source) {
   const p = new Parser(source);
   const term = p.term();
