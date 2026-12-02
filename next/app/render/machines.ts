@@ -6,7 +6,7 @@
 // inside: the chamber of a port and the type carried through it.
 import { deckVisible } from '../decks.ts';
 import { G } from '../layout.ts';
-import { frontPort, PORT } from '../ports.ts';
+import { frontPort, pipeLanding, PORT } from '../ports.ts';
 import type { NodeView, Row, Scene, WireView } from '../layout.ts';
 import type { PortGeom } from '../ports.ts';
 import type { Box } from './text.ts';
@@ -14,8 +14,8 @@ import type { WireStart } from '../interact/wire.ts';
 import { backPortSvg, fade, frontPortSvg, hostOf, housing, outletCut, plate, rect, sideMouth, stud, tag } from './kit.ts';
 import type { Carry, Slot } from './kit.ts';
 import type { Palette } from './theme.ts';
-import { esc as escapeText } from './text.ts';
-import { buildPlot, enclosure, ENCLOSURE, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
+import { esc as escapeText, fitBox, textWidth } from './text.ts';
+import { buildPlot, buildStakes, enclosure, ENCLOSURE, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
 import type { Tier } from '../camera.ts';
 
 export interface Selection { kind: 'node' | 'wire'; id: string }
@@ -44,7 +44,8 @@ export interface Wiring {
 export const deckGrey = (deck: number, focus: number | null) => focus !== null && deck < focus;
 const NP = ' pointer-events="none"';
 
-const slotOf = (r: Row | undefined): Slot => (!r ? null : r.error ? 'error' : r.wired ? 'wired' : r.filled && !r.missing ? 'fixed' : 'open');
+const slotOf = (r: Row | undefined, locked: boolean): Slot =>
+  !r || locked || r.capped ? 'fixed' : r.error && !r.missing ? 'error' : r.wired ? 'wired' : 'open';
 const attr = (id: string, key: string, kind: 'socket' | 'outlet' | 'bp') => `data-${kind}="${id}|${key}"`;
 const portKeyOf = (r: Row) => (r.outlet?.kind === 'port' ? `port:${r.outlet.port}` : 'out');
 // A filled-in socket the player did not wire: automation fixed it.
@@ -57,10 +58,10 @@ const chosen = (o: RenderOpts, id: string, key: string, kind: WireStart['kind'])
 
 // The value port includes the plate and face. A separate painted type socket
 // can take its own wire without stealing the adjacent value plate's hit area.
-function portHit(g: PortGeom, at: { x: number; y: number }, attrs: string, body: string, o: RenderOpts, active: boolean, ready = false, title = ''): string {
+function portHit(g: PortGeom, at: { x: number; y: number }, attrs: string, body: string, o: RenderOpts, active: boolean, title = ''): string {
   const { top } = g;
   const h = top.h + (g.face?.h ?? 0);
-  return valueHit({ ...top, h }, attrs, rect(at.x - 15, at.y - 15, 30, 30, 'transparent') + body, o, active, ready, title || escapeText(g.text));
+  return valueHit({ ...top, h }, attrs, rect(at.x - 15, at.y - 15, 30, 30, 'transparent') + body, o, active, false, title || escapeText(g.text));
 }
 
 function valueHit(b: Box, attrs: string, body: string, o: RenderOpts, active: boolean, ready: boolean, title: string) {
@@ -72,6 +73,14 @@ const typeHit = (g: PortGeom, attrs: string) => {
   const s = g.socket;
   return `<g ${attrs}>${rect(s.x - 1, s.y - 1, s.w + 2, s.h + 2, 'transparent')}</g>`;
 };
+
+function resultHit(g: PortGeom, id: string, body: string, o: RenderOpts, active: boolean, title: string): string {
+  const b = pipeLanding(g), p = g.plate;
+  return `<g ${attr(id, 'result', 'socket')} class="value-port"${active ? ' data-wire-active' : ''}${o.wiring?.kind === 'outlet' ? ' data-drop-ready' : ''}>`
+    + `<title>${title || escapeText(g.text)}</title>${body}`
+    + rect(p.x, p.y, p.w, p.h, 'transparent') + rect(b.x, b.y, b.w, b.h, 'transparent')
+    + rect(b.x, b.y, b.w, g.top.y - b.y, 'none', ` class="port-cue" stroke="${o.P.select}" stroke-width="2" vector-effect="non-scaling-stroke"${NP}`) + '</g>';
+}
 
 function bpToggle(v: NodeView, r: Row, x: number, y: number, o: RenderOpts): string {
   if (!o.blueprintTool || !r.socket || v.locked || !o.interactive) return '';
@@ -86,11 +95,12 @@ function bpToggle(v: NodeView, r: Row, x: number, y: number, o: RenderOpts): str
 function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, roof: boolean): string {
   const { P } = o;
   const carry = W.into.get(`${v.id}|${r.key}`) ?? null;
+  const error = !r.missing && r.error;
   let out = '';
   let target: Box | undefined;
   if (r.enter === 'right') {
     // Build's intake: an amber collar in its left side.
-    out += sideMouth(r.at.x, r.at.y, P, r.error ? P.err : P.build);
+    out += sideMouth(r.at.x, r.at.y, P, error ? P.err : P.build);
     const y = Math.max(v.y, r.at.y - 20);
     target = { x: r.at.x - 20, y, w: 40, h: 40 };
     if (o.inside) out += `<g${NP}>${fade(o.inside, tag(W.intoType.get(`${v.id}|${r.key}`) ?? r.type ?? '?', { x: r.at.x + 10, y: r.at.y - 10, w: Math.min(v.w / 2, 148), h: 20 }, P, o.scale, { inside: o.inside }))}</g>`;
@@ -99,7 +109,7 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
     if (tier === 'open' && t && forced(r)) out += fade(o.automation, stud(r.filled!, t, P, o.scale));
     if (g) {
       out += backPortSvg(g, P, {
-        host: roof ? { ...hostOf(P.mach), top: P.roof[0], hi: P.roof[1] } : hostOf(P.mach), slot: 'fixed', carry, bad: !!r.error, quiet: forced(r), scale: o.scale,
+        host: roof ? { ...hostOf(P.mach), top: P.roof[0], hi: P.roof[1] } : hostOf(P.mach), slot: 'fixed', carry, bad: !!error, quiet: forced(r), scale: o.scale,
         plate: tier === 'far' ? 0 : o.signature, sealed: r.capped, empty: !r.wired && !r.capped && !forced(r),
         actual: W.intoType.get(`${v.id}|${r.key}`), inside: o.inside,
       });
@@ -107,7 +117,7 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
     }
   }
   const attrs = attr(v.id, r.key, 'socket');
-  const title = r.error ? esc(r.error) : escapeText(r.type ?? r.port?.text ?? '');
+  const title = error ? esc(error) : escapeText(r.type ?? r.port?.text ?? '');
   if (v.kind === 'build' && r.port && !target) {
     // Use the entire hood, including its type plate. Stop just below the
     // pipe's anchor, without extending sideways into a neighbouring hood.
@@ -161,9 +171,11 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
   let out = '';
   if (v.blueprint) out += enclosure(b, P);
   out += `<g ${attrs}${v.unused ? ' opacity=".65"' : ''}>`;
-  const stroke = v.error ? P.err : sel ? P.select : undefined;
+  // An empty Build is waiting for its function, not in error.
+  const error = v.error && (v.kind !== 'build' || rows.some((r) => r.key === 'fn' && r.wired));
+  const stroke = error ? P.err : sel ? P.select : undefined;
   if (v.kind === 'build') {
-    out += buildPlot(b, P, sel, !!v.error);
+    out += buildPlot(b, P, !!error);
     const name = builtName(v, W);
     if (name) {
       // The built machine stands under the argument tags.
@@ -172,6 +184,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
       const inner = { x: v.x + inset, y: y0, w: v.w - 2 * inset, h: v.y + v.h - 14 - y0 };
       out += housing(inner, P) + plate(name, { x: inner.x + 6, y: inner.y + 2, w: inner.w - 12, h: inner.h - 14 }, P, o.scale);
     }
+    out += buildStakes(b, P, o.scale);
   } else {
     const top = rows.filter((r) => r.enter === 'down');
     out += housing(b, P, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) });
@@ -188,7 +201,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
     const maxSize = Math.min(26, closedH * 0.6, openH * 0.6);
     out += plate(name, { x: v.x + 10, y: y0, w: v.w - 20, h: y1 - y0 }, P, o.scale, { ch: ch && 8, maxSize });
   }
-  if (v.error) out += `<title>${esc(v.error)}</title>`;
+  if (error) out += `<title>${esc(error)}</title>`;
   out += '</g>';
   for (const r of rows) out += blockInput(v, r, o, tier, W, tall && r.deck > v.deck);
   out += blockOutput(v, o, tier, W);
@@ -255,6 +268,16 @@ function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): strin
   }).join('');
 }
 
+// A separate nameplate keeps the input identifiable without reading its type.
+function inputName(g: PortGeom, name: string, { P, scale }: RenderOpts): string {
+  const { top, plate: p } = g;
+  const w = Math.min(top.w, Math.max(20, textWidth(name, 24, 'bold') + 8));
+  const x = Math.min(p.x + p.w - w, Math.max(top.x, g.x - w / 2));
+  const y = g.kind === 'front' ? top.y - 25 : top.y + top.h + 1;
+  return rect(x, y, w, 24, P.plate[0], NP)
+    + fitBox(name, { x: x + 4, y, w: w - 8, h: 24 }, { scale, fill: P.plate[1], face: 'bold', anchor: 'middle', maxPx: 16, fillH: 1.05 });
+}
+
 // A zone's ports: each input a front port standing out of the top wall or a
 // terrace step, its plate over the pipe and its type socket at the plate's
 // left end; the result a hood north of the bottom wall. Drawn after the
@@ -273,13 +296,19 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
     }
     let g = '';
     if (r.socket?.kind === 'gap' && r.port) {
-      g += hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), backPortSvg(r.port, P, { host: wall, slot: 'fixed', carry: W.into.get(`${v.id}|${r.key}`) ?? null, bad: !!r.error, scale: o.scale, plate: plateAt, empty: !r.wired, actual: W.intoType.get(`${v.id}|${r.key}`), inside: o.inside }));
+      const body = backPortSvg(r.port, P, { host: wall, slot: 'fixed', carry: W.into.get(`${v.id}|${r.key}`) ?? null, bad: !!r.error && !r.missing, scale: o.scale, plate: plateAt, empty: !r.wired, actual: W.intoType.get(`${v.id}|${r.key}`), inside: o.inside });
+      g += hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), body + fade(plateAt, inputName(r.port, r.label, o)));
     } else if (r.outAt && r.port) {
       const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
       const tr = right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
-      const body = frontPortSvg(r.port, r.outAt.y, P, { host: wall, slot: tr ? slotOf(tr) : 'fixed', carry, bad: !!r.error, scale: o.scale, plate: plateAt });
-      g += portHit(r.port, r.outAt, attr(v.id, portKeyOf(r), 'outlet'), body, o, chosen(o, v.id, portKeyOf(r), 'outlet'));
-      if (tr) g += typeHit(r.port, attr(v.id, tr.key, 'socket')) + bpToggle(v, tr, r.port.top.x - 14, r.port.socket.y + r.port.socket.h / 2, o);
+      const { top } = r.port;
+      const body = frontPortSvg(r.port, r.outAt.y, P, { host: wall, slot: slotOf(tr, v.locked), carry, bad: !!r.error && !r.missing, scale: o.scale, plate: plateAt })
+        + fade(plateAt, inputName(r.port, r.label, o));
+      g += portHit(r.port, r.outAt, attr(v.id, portKeyOf(r), 'outlet'), body, o, chosen(o, v.id, portKeyOf(r), 'outlet'), escapeText(`${r.label} : ${r.port.text}`));
+      if (tr && !v.locked) {
+        if (!tr.capped) g += typeHit(r.port, attr(v.id, tr.key, 'socket'));
+        g += bpToggle(v, tr, top.x - 14, r.port.socket.y + r.port.socket.h / 2, o);
+      }
     }
     out += g;
   }
@@ -288,10 +317,12 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
   if (res?.port && deckVisible(res.deck, o.focus)) {
     const rt = right('resultType');
     const carry = W.into.get(`${v.id}|result`) ?? null;
-    let g = backPortSvg(res.port, P, { host: wall, slot: rt ? slotOf(rt) : 'fixed', carry, bad: !!res.error, scale: o.scale, plate: plateAt, sealed: res.capped, empty: !res.wired && !res.capped, actual: W.intoType.get(`${v.id}|result`), inside: o.inside });
+    const error = !res.missing && res.error;
+    let g = backPortSvg(res.port, P, { host: wall, slot: slotOf(rt, v.locked), carry, bad: !!error, scale: o.scale, plate: plateAt, sealed: res.capped, empty: !res.wired && !res.capped, actual: W.intoType.get(`${v.id}|result`), inside: o.inside });
     if (v.blueprint) g += stopper(res.at.x, v.y + v.h, P);
-    out += portHit(res.port, res.at, attr(v.id, 'result', 'socket'), g, o, chosen(o, v.id, 'result', 'socket'), o.wiring?.kind === 'outlet', res.error ? esc(res.error) : '');
-    if (rt && deckVisible(rt.deck, o.focus)) out += typeHit(res.port, attr(v.id, 'resultType', 'socket'));
+    if (res.capped) out += g;
+    else out += resultHit(res.port, v.id, g, o, chosen(o, v.id, 'result', 'socket'), error ? esc(error) : '');
+    if (rt && !v.locked && !rt.capped && deckVisible(rt.deck, o.focus)) out += typeHit(res.port, attr(v.id, 'resultType', 'socket'));
   }
   if (v.out && v.kind !== 'match') {
     const { at } = v.out, active = chosen(o, v.id, 'out', 'outlet');

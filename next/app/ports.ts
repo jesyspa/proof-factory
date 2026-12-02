@@ -63,6 +63,9 @@ export function frontPort(x: number, y: number, text: string, face: number = POR
 // A back port on the host's north edge at y.
 export const backPort = (x: number, y: number, text: string): PortGeom => build('back', x, y - PORT.PLATE, text);
 
+// Painted approach to a back port, and its value drop target above the hood.
+export const pipeLanding = (g: PortGeom): Box => ({ x: g.x - 13, y: g.top.y - 28, w: 26, h: g.top.h + 43 });
+
 // Where a type line enters a port's socket: its top edge, centred.
 export const socketTop = (g: PortGeom) => ({ x: g.socket.x + g.socket.w / 2, y: g.socket.y + 2 });
 

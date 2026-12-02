@@ -1,5 +1,6 @@
 // Zone walls, terraces, the blueprint enclosure, Build's plot and the Match's bands.
 import { n, rect } from './kit.ts';
+import { fitBox } from './text.ts';
 import type { Palette } from './theme.ts';
 
 export interface Frame { x: number; y: number; w: number; h: number }
@@ -52,12 +53,22 @@ export function enclosure(f: Frame, P: Palette): string {
 // the result is seen to stop at the wall and not to leave.
 export const stopper = (x: number, y: number, P: Palette) => rect(x - 12, y, 24, ENCLOSURE - 2, P.out, NP) + rect(x - 10, y + 2, 20, ENCLOSURE - 6, P.blue, NP);
 
-// Build's plot: an amber painted outline with corner marks, no height.
-export function buildPlot(f: Frame, P: Palette, selected: boolean, error: boolean): string {
-  const { x, y, w, h } = f, c = error ? P.err : P.build, m = 18;
-  const corner = (cx: number, cy: number, sx: number, sy: number) => `<path d="M${n(cx + sx * m)},${n(cy)} H${n(cx)} V${n(cy + sy * m)}" fill="none" stroke="${c}" stroke-width="6"${NP}/>`;
-  return `<rect x="${n(x + 2)}" y="${n(y + 2)}" width="${n(w - 4)}" height="${n(h - 4)}" fill="${c}" fill-opacity=".05" stroke="${selected ? P.select : c}" stroke-width="${selected ? 4 : 3.5}" stroke-dasharray="9 7"/>`
-    + corner(x + 1, y + 1, 1, 1) + corner(x + w - 1, y + 1, -1, 1) + corner(x + 1, y + h - 1, 1, -1) + corner(x + w - 1, y + h - 1, -1, -1);
+// Build's site is painted onto the floor; only its stakes and sign stand up.
+export function buildPlot(f: Frame, P: Palette, error: boolean): string {
+  const { x, y, w, h } = f;
+  return rect(x, y, w, h, 'url(#build-ground)', error ? ` stroke="${P.err}" stroke-width="3"` : '');
+}
+
+export function buildStakes(f: Frame, P: Palette, scale: number): string {
+  const { x, y, w, h } = f;
+  const post = (px: number, py: number) => rect(px + 2, py + 4, 11, 12, P.shadow, NP)
+    + rect(px, py, 10, 13, P.out, NP) + rect(px + 1, py + 1, 8, 7, P.build, NP)
+    + rect(px + 1, py + 8, 8, 4, P.plate[0], NP);
+  const sign = { x: x + 12, y: y + h - 24, w: 78, h: 24 };
+  return post(x, y) + post(x + w - 10, y) + post(x, y + h - 13) + post(x + w - 10, y + h - 13)
+    + rect(sign.x + 8, y + h - 4, 4, 8, P.out, NP) + rect(sign.x + sign.w - 12, y + h - 4, 4, 8, P.out, NP)
+    + rect(sign.x, sign.y, sign.w, sign.h, P.build, ` stroke="${P.out}" stroke-width="1.5"${NP}`)
+    + fitBox('Build', { ...sign, x: sign.x + 3, w: sign.w - 6 }, { scale, fill: '#211b13', face: 'sans', anchor: 'middle', maxPx: 15, fillH: 1.05 });
 }
 
 // A Match: a dispatch band on top and a collect band below, recessed slabs

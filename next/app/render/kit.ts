@@ -23,9 +23,9 @@ export const chamferPts = (x: number, y: number, w: number, h: number, c: number
 export const outline = (b: Box, c: number, fill: string, stroke: string, sw = 2.5, extra = '') =>
   poly(chamferPts(b.x, b.y, b.w, b.h, c), fill, ` stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="miter"${extra}`);
 
-// What a wire carries: a proof rides a pipe, data a belt, a type a thin dashed line.
+// What a wire carries: a proof rides a pipe, data a belt, a type a cable.
 export type Carry = 'proof' | 'data' | 'type';
-export const WIDTH: Record<Carry, number> = { proof: 9, data: 11, type: 3 };
+export const WIDTH: Record<Carry, number> = { proof: 9, data: 11, type: 4 };
 
 export const SOUTH = 11; // a machine's south face
 export const TAG_H = 26;
@@ -100,8 +100,8 @@ export function stud(s: string, b: Box, P: Palette, scale: number, bad = false):
 // The end of a wire inside a mouth, from y0 to y1, in the wire's style.
 export function stub(x: number, y0: number, y1: number, carry: Carry, P: Palette, bad = false): string {
   const w = WIDTH[carry];
-  if (carry === 'type') return rect(x - 1.5, y0, 3, y1 - y0, bad ? P.err : P.type, NP);
-  return rect(x - w / 2 - 1, y0, w + 2, y1 - y0, bad ? P.err : P.out, NP) + rect(x - w / 2, y0, w, y1 - y0, carry === 'proof' ? P.pipe[0] : P.belt[0], NP);
+  const fill = carry === 'type' ? P.type : carry === 'proof' ? P.pipe[0] : P.belt[0];
+  return rect(x - w / 2 - 1.5, y0, w + 3, y1 - y0, bad ? P.err : P.out, NP) + rect(x - w / 2, y0, w, y1 - y0, fill, NP);
 }
 
 // An outlet cut into a machine's south face at (x, yb): the wire leaves from under the lip.
@@ -116,9 +116,10 @@ export function sideMouth(x: number, y: number, P: Palette, collar: string): str
   return rect(x - 8, y - 12, 16, 24, P.out, NP) + rect(x - 6, y - 10, 12, 20, collar, NP) + rect(x - 3, y - 7, 6, 14, P.hole, NP);
 }
 
-// Patterns: the floor's tile grid per deck, and the blueprint wall's hatching.
+// Patterns for the deck tiles, blueprint walls and construction ground.
 export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id="tiles${i}" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="${f}"/><path d="M32,0 V32 M0,32 H32" stroke="${P.grid[i]}" stroke-width="1.5"/></pattern>`).join('')}`
-  + `<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${P.blue}"/><rect width="3.5" height="10" fill="${P.blueHi}"/></pattern></defs>`;
+  + `<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${P.blue}"/><rect width="3.5" height="10" fill="${P.blueHi}"/></pattern>`
+  + `<pattern id="build-ground" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="${P.build}" fill-opacity=".12"/><rect width="5" height="18" fill="${P.build}" fill-opacity=".23"/></pattern></defs>`;
 
 // ---- ports ----
 // A port is a top over its host (see ports.ts). The plate holds the type, and
@@ -139,10 +140,15 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
   let out = rect(s.x - 1, s.y - 1, s.w + 2, s.h + 2, bad ? P.err : P.out, NP);
   const slot = o.slot ?? 'fixed';
   const inner = { x: s.x + 1.5, y: s.y + 1.5, w: s.w - 3, h: s.h - 3 };
-  out += rect(inner.x, inner.y, inner.w, inner.h, slot === 'fixed' ? P.wall[0] : P.hole, NP);
-  if (slot === 'wired' || slot === 'error') out += rect(s.x + s.w / 2 - 1.5, s.y, 3, inner.h / 2 + 3, slot === 'error' ? P.err : P.type, NP);
-  if (slot === 'open') out += rect(inner.x + 2, inner.y + 2, inner.w - 4, 2, edge, NP) + rect(inner.x + 2, inner.y + inner.h - 4, inner.w - 4, 2, edge, NP);
-  if (slot === 'fixed') out += rect(s.x + s.w / 2 - 2, s.y + s.h / 2 - 2, 4, 4, P.wall[1], NP);
+  if (slot === 'fixed') {
+    out += rect(s.x, s.y, s.w, s.h, o.host.hi, NP)
+      + rect(s.x + 2, s.y + 2, s.w - 4, s.h - 4, o.host.top, NP)
+      + rect(s.x, s.y + s.h - 3, s.w, 3, o.host.face, NP);
+  } else {
+    out += rect(inner.x, inner.y, inner.w, inner.h, P.hole, NP);
+    if (slot === 'wired' || slot === 'error') out += stub(s.x + s.w / 2, s.y, s.y + inner.h / 2 + 3, 'type', P, slot === 'error');
+    if (slot === 'open') out += rect(inner.x + 2, inner.y + 2, inner.w - 4, 2, edge, NP) + rect(inner.x + 2, inner.y + inner.h - 4, inner.w - 4, 2, edge, NP);
+  }
   const label = { x: p.x + 5, y: p.y + 0.5, w: p.w - 10, h: p.h - 1 };
   const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'mono' as const, maxSize: TYPE_FS, fillH: 1.05 };
   // Deep in, the plate shows the type actually wired into the input.
@@ -171,9 +177,8 @@ export function backPortSvg(g: PortGeom, P: Palette, o: PortOpts & { empty?: boo
   const bad = o.bad || o.slot === 'error';
   let out = '';
   if (o.empty && !o.sealed) {
-    const w = o.carry === 'type' ? 3 : WIDTH.proof, x0 = g.x - w / 2, y1 = top.y - 6;
-    for (let y = y1 - 18; y < y1; y += 6) out += rect(x0, y, w, 3, P.tag[0], ` opacity=".75"${NP}`);
-    out += `<path d="M${n(g.x - 6)},${n(y1 + 1)} L${n(g.x)},${n(y1 + 6)} L${n(g.x + 6)},${n(y1 + 1)}" fill="none" stroke="${P.tag[0]}" stroke-width="2.5" opacity=".75"${NP}/>`;
+    const y = top.y, x = g.x;
+    out += `<path d="M${n(x - 9)},${n(y - 1)} v-21 h18 v21 M${n(x - 4)},${n(y - 11)} l4,4 4,-4" fill="none" stroke="${P.tag[0]}" stroke-width="2.5" opacity=".8"${NP}/>`;
   }
   const stroke = bad ? P.err : o.sealed ? P.blueHi : P.out;
   out += rect(top.x, top.y, top.w, top.h, h.top, ` stroke="${stroke}" stroke-width="${bad || o.sealed ? 2.5 : 1.5}"${NP}`) + rect(top.x, top.y, top.w, top.h, P.shadow, NP);

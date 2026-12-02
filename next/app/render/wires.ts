@@ -1,8 +1,7 @@
 // Wires along their routed orthogonal paths. Their texture says what they
 // carry: a proof rides a pipe (smooth, with collars), data a belt (slats),
-// a type a thin dashed line. Belts and pipes show their direction with faint
-// chevrons. A run on a deck above the floor it crosses stands on posts and
-// casts a shadow there, so it reads as passing over that floor.
+// a type a narrow cable. Belts and pipes show their direction with faint
+// chevrons. Cables are raised; shadows fall farther from higher runs.
 import type { Pt, WireView } from '../layout.ts';
 import { fade, n, rect, WIDTH } from './kit.ts';
 import type { Palette } from './theme.ts';
@@ -53,9 +52,9 @@ const stroke = (d: string, colour: string, width: number, extra = '') => `<path 
 
 // Posts and a shadow under a raised run, the shadow the further off the
 // higher the run. Drawn outside a translucent deck's fade.
-function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: number, dashed: boolean): string {
-  const dx = 6 + 4 * lift, dy = 9 + 5 * lift;
-  let out = stroke(path.d, P.shadow, dashed ? width : width + 4, ` transform="translate(${dx} ${dy})" stroke-linecap="butt"${dashed ? ' stroke-dasharray="8 5"' : ''}`);
+function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: number): string {
+  const dx = 3 + 4 * lift, dy = 5 + 6 * lift;
+  const out = stroke(path.d, P.shadow, width + 3, ` transform="translate(${dx} ${dy})"`);
   if (!posts) return out;
   let feet = '';
   const count = Math.floor(path.total / 160);
@@ -105,12 +104,12 @@ export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   const width = WIDTH[kind];
   const edge = w.error ? P.err : P.out;
   let out = '';
-  if (s.lift > 0) out += raised(path, width, s.lift, P, kind !== 'type' ? s.detail : 0, kind === 'type');
+  if (s.lift > 0 || kind === 'type') out += raised(path, width, s.lift, P, kind === 'type' ? 0 : s.detail);
   out += `<g opacity="${s.opacity}"${s.interactive ? '' : NP}>`;
   out += `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" data-wire="${w.wire.id}"/>`;
   if (s.selected) out += stroke(d, P.select, width + 8, ' stroke-linecap="round"');
   if (kind === 'type') {
-    out += stroke(d, w.error ? P.err : s.grey ? P.grey : P.type, width, ' stroke-dasharray="8 5"');
+    out += stroke(d, edge, width + 3) + stroke(d, s.grey ? P.grey : P.type, width);
   } else {
     out += stroke(d, edge, width + 3);
     if (s.grey) out += stroke(d, P.grey, width);
