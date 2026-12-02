@@ -79,13 +79,13 @@ async function main() {
   const theme = () => { view.scheme = view.scheme === 'dark' ? 'light' : 'dark'; localStorage.setItem('proving-with-pipes-next:scheme', view.scheme); ctx.refresh(); };
   const toolbar = setupToolbar(ctx, $('board-tools'));
   const problems = setupProblems(ctx, $('check'));
-  const hint = setupHint(ctx, $('job-hint'), index.hint !== false);
   const firstUse = setupFirstUse(ctx, $('board-tools'));
   const palette = setupPalette(ctx, $('palette'), $('placing-line'));
   const selection = setupSelection(ctx, $('selection-actions'));
   const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
   const dialog = setupDialog($('dialog'));
   const playtest = setupPlaytest(ctx, $('playtest'), campaignId, dialog);
+  const hint = setupHint(ctx, $('job-hint'), index.hint !== false, playtest.hintPressed);
   const campaign = setupCampaign(ctx, index, dialog, {
     resetBoard() { toolbar.reset(); palette.reset(); renderJob(game, $('job')); },
     changeTheme: theme, visit: playtest.visit, afterOutro: playtest.afterOutro,

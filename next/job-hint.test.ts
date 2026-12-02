@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readChapters } from '../campaign/read.mjs';
+import { Game, loadShifts } from './app/state.ts';
+import { rootOf } from './graph.ts';
+import type { End, Outlet } from './graph.ts';
+import { applyJobHint, blockBlueprintReference, hintSources, nextJobHint } from './job-hint.ts';
+
+const shifts = loadShifts(readChapters());
+for (const [c, shift] of shifts.entries()) {
+  test(`${shift.chapter.id}: hints finish every job from its starting board`, () => {
+    const game = new Game(shifts);
+    for (let i = 0; i < shift.length; i++) {
+      game.open(c, i, true);
+      const { allows } = game.job;
+      let ref = shift.machine(i, { solution: true, locked: true });
+      if (allows.blueprint && !allows.lambda) ref = blockBlueprintReference(ref);
+      const options = { starter: game.start(), zones: shift.zones[i] };
+      for (let remaining = ref.nodes.length * 3 + ref.wires.length; !game.solved; remaining--) {
+        const step = nextJobHint(game.machine, ref, game.result.machines.at(-1)!.analysis, options);
+        assert.ok(step.kind !== 'output' && step.kind !== 'socket' && remaining > 0, game.job.id + ': ' + JSON.stringify(step));
+        assert.equal(game.edit(m => applyJobHint(m, step).error), undefined, game.job.id);
+      }
+    }
+  });
+}
+
+function chain() {
+  const game = new Game(shifts);
+  game.open(0, shifts[0].index.get('chain')!, true);
+  const root = rootOf(game.machine)!;
+  const build = game.machine.nodes.find(n => n.kind === 'build' && !n.locked)!;
+  const input = (name: string): End<Outlet> => ({ node: root.id, port: { kind: 'port', port: root.ports.find(p => p.name === name)!.id } });
+  const next = () => nextJobHint(game.machine, game.shift.machine(game.i, { solution: true, locked: true }), game.analysis, { starter: game.start() });
+  return { game, root, build, input, next };
+}
+
+test('a partly built chain keeps the player’s choice of which Build to wire first', () => {
+  for (const fn of ['hpq', 'hqr']) {
+    const { game, build, input, next } = chain();
+    const to = { node: build.id, port: { kind: 'fn' } } as const;
+    assert.equal(game.wire(input(fn), to), undefined);
+    const initial = game.machine.wires.find(w => w.to.node === build.id)!;
+    for (let remaining = 8; !game.solved; remaining--) {
+      const step = next();
+      assert.ok(step.kind !== 'output' && step.kind !== 'socket' && remaining > 0);
+      assert.equal(game.edit(m => applyJobHint(m, step).error), undefined);
+      assert.deepEqual(game.machine.wires.find(w => w.id === initial.id), initial);
+    }
+  }
+});
+
+test('a different path points to an open socket, then the output when no socket is open', () => {
+  const { game, root, build, input, next } = chain();
+  const to = { node: build.id, port: { kind: 'fn' } } as const;
+  assert.equal(game.wire(input('hp'), to), undefined);
+  assert.equal(game.place({ kind: 'build' }, root.id), undefined);
+  const unwired = game.machine.nodes.find(n => !n.locked && n.kind === 'build' && n.id !== build.id)!;
+  const gap = { ...to, node: unwired.id };
+  assert.deepEqual(next(), { kind: 'socket', to: gap });
+  const beforeProbe = structuredClone(game.machine);
+  assert.deepEqual(hintSources(game.machine, gap, [input('hpq'), input('hp')], m => game.shift.check(game.i, m).machines.at(-1)!.analysis), [input('hpq')]);
+  assert.deepEqual(game.machine, beforeProbe);
+  assert.equal(game.wire(input('hp'), gap), undefined);
+  assert.deepEqual(next(), { kind: 'output', to: { node: root.id, port: { kind: 'result' } } });
+  const before = structuredClone(game.machine);
+  assert.deepEqual(applyJobHint(game.machine, { kind: 'wire', from: input('hpq'), to }), { error: 'This socket is already wired' });
+  assert.deepEqual(game.machine, before);
+});
