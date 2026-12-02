@@ -54,14 +54,15 @@ export function setupBoard(ctx: Ctx) {
     return true;
   };
 
+  const targetKind = () => view.wiring?.kind === 'outlet' ? 'socket' : 'outlet';
   const finishWire = (target: Element | null) => {
-    const from = view.wiring;
-    const sock = plugAt(target, 'socket');
-    if (!from || !sock) return false;
-    const [node, key] = [from.slice(0, from.indexOf('|')), from.slice(from.indexOf('|') + 1)];
-    const outlet = parseOutlet(key), socket = parseSocket(sock.key);
+    const start = view.wiring;
+    const end = plugAt(target, targetKind());
+    if (!start || !end) return false;
+    const [from, to] = start.kind === 'outlet' ? [start, end] : [end, start];
+    const outlet = parseOutlet(from.key), socket = parseSocket(to.key);
     view.wiring = null; view.preview = null;
-    if (outlet && socket) game.wire({ node, port: outlet }, { node: sock.node, port: socket });
+    if (outlet && socket) game.wire({ node: from.node, port: outlet }, { node: to.node, port: socket });
     ctx.refresh();
     return true;
   };
@@ -107,19 +108,20 @@ export function setupBoard(ctx: Ctx) {
     if (addPort) { game.addPort(addPort); ctx.refresh(); return; }
     const bp = plugAt(t, 'bp');
     if (bp) { const s = parseSocket(bp.key); if (s) { game.blueprint(bp.node, s); ctx.refresh(); } return; }
-    const out = plugAt(t, 'outlet');
-    if (out) {
-      view.wiring = `${out.node}|${out.key}`;
-      const o = game.scene.byId.get(out.node);
-      const at = out.key === 'out' ? o?.out?.at : o?.rows.find((r) => r.outAt && `port:${r.outlet?.kind === 'port' ? r.outlet.port : ''}` === out.key)?.outAt;
+    if (finishWire(t)) return;
+    const out = plugAt(t, 'outlet'), sock = plugAt(t, 'socket');
+    const end = out ?? (sock?.key === 'result' ? sock : undefined);
+    if (end) {
+      const o = game.scene.byId.get(end.node);
+      const at = !out ? o?.right.find((r) => r.key === end.key)?.at
+        : end.key === 'out' ? o?.out?.at : o?.rows.find((r) => r.outlet && keyOf(r.outlet) === end.key)?.outAt;
+      view.wiring = { ...end, kind: out ? 'outlet' : 'socket' };
       view.preview = at ? { from: at, to: world(e) } : null;
       drag = { kind: 'wire', x: p.x, y: p.y, moved: false };
       svg.setPointerCapture(e.pointerId);
       ctx.draw();
       return;
     }
-    if (view.wiring && finishWire(t)) return;
-    const sock = plugAt(t, 'socket');
     if (sock) {
       const wire = game.machine.wires.find((w) => w.to.node === sock.node && keyOf(w.to.port) === sock.key);
       view.selected = wire ? { kind: 'wire', id: wire.id } : null;
@@ -162,6 +164,7 @@ export function setupBoard(ctx: Ctx) {
     } else if (drag.kind === 'wire' && view.preview) {
       view.preview.to = world(e);
       ctx.draw();
+      document.elementFromPoint(e.clientX, e.clientY)?.closest(`[data-${targetKind()}]`)?.setAttribute('data-wire-over', '');
     }
   });
 
@@ -189,7 +192,7 @@ export function setupBoard(ctx: Ctx) {
       const target = document.elementFromPoint(e.clientX, e.clientY);
       if (d.moved) {
         if (!finishWire(target)) { view.wiring = null; view.preview = null; ctx.draw(); }
-      } else { view.preview = null; ctx.draw(); } // a click: the outlet stays chosen
+      } else { view.preview = null; ctx.draw(); } // a click: the starting port stays chosen
     }
   });
 
@@ -223,7 +226,7 @@ export function setupBoard(ctx: Ctx) {
   }, { passive: false });
 }
 
-const keyOf = (p: import('../../graph.ts').Socket) => ('index' in p ? `${p.kind}:${p.index}` : 'port' in p ? `${p.kind}:${p.port}` : p.kind);
+const keyOf = (p: import('../../graph.ts').Socket | import('../../graph.ts').Outlet) => ('index' in p ? `${p.kind}:${p.index}` : 'port' in p ? `${p.kind}:${p.port}` : p.kind);
 
 export function setupKeys(ctx: Ctx, extra: { theme(): void; toggleBlueprint(): void }) {
   const { view, game, svg } = ctx;

@@ -23,7 +23,7 @@ export const PORT = {
 // A type's width in a plate at game size: a character is a monospace advance.
 export const TYPE_FS = 24;
 export const TAG_CHAR = TYPE_FS * 0.61;
-export const typeWidth = (s: string) => Math.min(148, Math.ceil([...s].length * TAG_CHAR) + 12);
+export const typeWidth = (s: string) => Math.ceil([...s].length * TAG_CHAR) + 12;
 export const plateWidth = (text: string) => Math.max(PORT.MINW, typeWidth(text));
 
 export interface PortGeom {

@@ -26,13 +26,14 @@ assert.equal(await page.locator(`[data-docked="${wire}"]`).count(), 0, 'one undo
 // positions the pair; pulling the lower block off must not delete that wire.
 await openJob(page, 'two');
 await view(page, 1);
-await place(page, 'const:Nat.zero', [110, 250]);
+await place(page, 'const:Nat.zero', [110, 266]);
 await place(page, 'const:Nat.succ', [330, 410]);
 const [source, sink] = await page.evaluate(() => ['Nat.zero', 'Nat.succ'].map(name => window.__next.game.machine.nodes.find(n => n.name === name).id));
 const locations = () => page.evaluate(ids => ids.map(id => {
   const { x, y } = window.__next.game.scene.byId.get(id); return [x, y];
 }), [source, sink]);
-assert.deepEqual(await locations(), [[104, 248], [328, 408]], 'palette drops choose positions');
+const placed = [[104, 264], [328, 408]];
+assert.deepEqual(await locations(), placed, 'palette drops choose positions');
 const move = async (id, dx, dy) => {
   const p = await at(page, id, 'node');
   await drag(page, p, { x: p.x + dx, y: p.y + dy });
@@ -46,7 +47,7 @@ const lip = await at(page, sink, 'socket', 'arg:0');
 assert.deepEqual(lip, { x: output.x, y: output.y + DOCK }, 'tunnel joins the aligned lips');
 await page.keyboard.press('Control+z');
 assert.equal(await joint(), undefined);
-assert.deepEqual(await locations(), [[104,248],[328,408]]);
+assert.deepEqual(await locations(), placed);
 await page.keyboard.press('Control+y');
 await move(source, 270, 70);
 // The producer lands on the 16-unit grid; the blocks docked below keep their offset.

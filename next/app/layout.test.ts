@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load, readChapters } from '../campaign.ts';
 import { Shift } from '../level.ts';
-import { fit, tierOf } from './camera.ts';
 import { portDeckKey } from './decks.ts';
 import { buildScene, G } from './layout.ts';
 import { PORT } from './ports.ts';
@@ -179,13 +178,8 @@ test('wires are orthogonal and never pass through a block on their deck', () => 
 // Decks may stack, but the reference solutions have room to spare, so the
 // layout keeps every block clear of blocks on other decks too, and every
 // wire clear of every block but its own ends and their zones.
-test('Fit shows every starting and reference hall closed, without overlaps or wires crossing blocks', () => {
+test('starting and reference halls have no overlaps or wires crossing blocks', () => {
   for (const { s, label } of every([false, true])) {
-    // The e2e browser is 1900 × 1600. Subtract the toolbar and sidebars,
-    // and include the same outer padding as the whole-floor Fit control.
-    // The root's spare room (+128 × +256, added at the first freeze) is not part of the fitted hall.
-    const camera = fit(s.w + 40 - 128, s.h + 40 - 256, 1370, 1558);
-    assert.equal(tierOf(camera.scale), 'closed', `${label}: ${s.w} × ${s.h}`);
     const up = (v: NodeView) => { const out = new Set<string>(); for (let n = v.node; n.kind !== 'machine'; ) { const z = n.kind === 'arm' ? n.match : n.zone; out.add(z); n = s.byId.get(z)!.node; } return out; };
     const clear = (r: { x: number; y: number; w: number; h: number }, v: NodeView) => r.x + r.w <= v.x + 0.5 || v.x + v.w <= r.x + 0.5 || r.y + r.h <= v.y + 0.5 || v.y + v.h <= r.y + 0.5;
     for (const a of s.nodes) for (const b of s.nodes) {

@@ -13,6 +13,13 @@ for (const campaign of ['main', 'cub-fp-2026']) {
     for (let c = 0; c < g.shifts.length; c++) for (let i = 0; i < g.shifts[c].length; i++) {
       window.__next.open(c, i);
       if (g.solved) bad.push(`${g.job.id}: empty floor solved`);
+      const { view, ctx } = window.__next;
+      view.focus = null;
+      ctx.draw();
+      for (const tag of ctx.svg.querySelectorAll('.type-tag')) {
+        const type = tag.querySelector('title')?.textContent;
+        if (type !== undefined && tag.textContent.slice(type.length) !== type) bad.push(`${g.job.id}: clipped plate ${type}`);
+      }
       if (!window.__next.loadReference()) bad.push(`${g.job.id}: reference not solved`);
       n++;
     }
@@ -32,13 +39,31 @@ const solved = () => page.evaluate(() => window.__next.game.solved);
 // Job 1: wire the proof straight through.
 await openJob(page, 'modus_ponens').catch(() => {});
 await openJob(page, (await page.evaluate(() => window.__next.game.shifts[0].level(0).id)));
-await view(page);
 let root = await rootId(page);
 const ports = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports.map((p) => p.id));
-await drag(page, await at(page, root, 'outlet', `port:${ports[1]}`), await at(page, root, 'socket', 'result'));
-assert.ok(await solved(), 'job 1 solved by one wire');
+const input = `[data-outlet="${root}|port:${ports[1]}"]`, result = `[data-socket="${root}|result"]`;
+const plateAt = async (selector) => {
+  const { x, y, width, height } = await page.locator(`${selector} .type-tag rect`).first().boundingBox();
+  return { x: x + width / 2, y: y + height / 2 };
+};
+assert.equal(await page.locator(`${input} .type-tag text`).textContent(), 'p');
+const from = await plateAt(input), to = await plateAt(result);
+await page.mouse.move(from.x, from.y);
+assert.equal(await page.locator(`${input} .port-cue`).evaluate((e) => getComputedStyle(e).opacity), '1');
+await page.mouse.down();
+await page.mouse.move(to.x, to.y, { steps: 8 });
+assert.equal(await page.locator(`${result}[data-wire-over]`).count(), 1, 'result highlights under the drag');
+await page.mouse.up();
+assert.ok(await solved(), 'drag from the input plate to the result plate');
 await page.keyboard.press('Control+z');
 assert.ok(!(await solved()), 'undo takes the wire back');
+await drag(page, to, from);
+assert.ok(await solved(), 'drag from the result plate to the input plate');
+await page.keyboard.press('Control+z');
+await page.mouse.click(to.x, to.y);
+await page.mouse.click(from.x, from.y);
+assert.ok(await solved(), 'click the result plate, then the input plate');
+await page.keyboard.press('Control+z');
 await page.keyboard.press('Control+y');
 assert.ok(await solved(), 'redo puts it back');
 

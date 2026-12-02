@@ -5,13 +5,14 @@ import type { Template } from '../edit.ts';
 import type { Game } from './state.ts';
 import type { Scheme } from './render/theme.ts';
 import type { Selection } from './render/machines.ts';
+import type { WireStart } from './interact/wire.ts';
 
 export interface View {
   camera: Camera;
   scheme: Scheme;
   focus: number | null;
   selected: Selection | null;
-  wiring: string | null; // `node|outlet key`
+  wiring: WireStart | null;
   placing: Template | null;
   blueprintTool: boolean;
   preview: { from: { x: number; y: number }; to: { x: number; y: number } } | null;

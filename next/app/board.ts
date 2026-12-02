@@ -4,7 +4,7 @@ export interface Pt { x: number; y: number }
 
 export type Docks = Partial<Record<WireId, true>>;
 
-export interface Box { x: number; y: number; w: number; h: number }
+export interface Box { x: number; y: number; w: number; h: number; plateChars?: Record<string, number> }
 // A zone input's place on its top wall (where its pipe starts), and how many
 // characters of its type its plate has room for.
 export interface PortSlot { x: number; y: number; chars: number }

@@ -25,7 +25,7 @@ import { assignDecks, deckOf, MAX_DECK, portDeck } from './decks.ts';
 import type { Decks } from './decks.ts';
 import { routeWires } from './routing.ts';
 import { blankPresentation, GRID } from './board.ts';
-import { backPort, extent, plateWidth, frontPort, PORT, reachLeft, reachRight, shiftPort, socketTop } from './ports.ts';
+import { backPort, plateWidth, frontPort, PORT, reachLeft, reachRight, shiftPort, socketTop, TAG_CHAR } from './ports.ts';
 import type { PortGeom } from './ports.ts';
 import type { Box, Presentation, Pt, ZoneSlots } from './board.ts';
 
@@ -36,10 +36,11 @@ export const G = {
   SW: 12, // a zone's side wall
   W: 220, // a standard block
   PAD: 20, // a zone's inner margin
-  GAPX: 36, // the vertical gutter between blocks in a row
-  GAPY: 36, // the horizontal gutter between rows
+  GAPX: 72, // the vertical gutter between blocks in a row
+  GAPY: 84, // the horizontal gutter between rows
+  PORT_GAP: 48, // clear space alongside zone inputs
   DOCK: 26, // the gap under a docked block, from the output pipe's start
-  STEP: 56, // the least height of a terrace step
+  STEP: 112, // the least height of a terrace step
   TAG: 132, // a port's type tag, left of its opening
   OPEN: 36, // a port's opening
   STUB: 14, // the straight run a wire leaves an outlet and enters a socket with
@@ -204,8 +205,16 @@ function childOf(ctx: Ctx, zone: NodeId, id: NodeId): NodeId | undefined {
   return undefined;
 }
 
-const outletAt = (n: Node, w: number, h: number): { at: Pt; exit: Dir } =>
-  ('blueprint' in n && n.blueprint ? { at: { x: w, y: h / 2 }, exit: 'right' } : { at: { x: w / 2, y: h }, exit: 'down' });
+const outputType = (ctx: Ctx, n: Node) => {
+  const t = ctx.elab.outlets.get(n.id)?.find((o) => o.outlet.kind === 'out')?.type;
+  return t ? fmt(ctx.elab, t) : '…';
+};
+
+function outletAt(ctx: Ctx, n: Node, w: number, h: number, box?: Box): NonNullable<Shape['out']> {
+  if ('blueprint' in n && n.blueprint) return { at: { x: w, y: h / 2 }, exit: 'right' };
+  const text = outputType(ctx, n), shown = box ? slotText(box, 'out', text, w) : text;
+  return { at: { x: w / 2, y: h }, exit: 'down', port: labelled(frontPort(w / 2, h, shown), text) };
+}
 
 function shape(ctx: Ctx, id: NodeId): Shape {
   const memo = ctx.shapes.get(id);
@@ -224,13 +233,16 @@ function shape(ctx: Ctx, id: NodeId): Shape {
 // socket's tag.
 export const COL = 30;
 const EDGE = 10; // from a block's side to its outermost port
-// Ports of a stored box have plates of a fixed width, so a type that changes
-// neither moves a pipe nor widens anything: the plate is sized for this many
-// characters of its type, and the type is cut to it.
-const MAX_CHARS = 10;
-const sized = (chars: number) => 'x'.repeat(Math.max(1, Math.min(MAX_CHARS, chars)));
-const charsOf = (text: string) => Math.max(1, Math.min(MAX_CHARS, [...text].length));
-const fitChars = (room: number) => { let n = MAX_CHARS; while (n > 1 && extent(sized(n)) + 2 > room) n--; return n; };
+// The first type sets the plate capacity, independent of later inference.
+const sized = (chars: number) => 'x'.repeat(Math.max(1, chars));
+const charsOf = (text: string) => Math.max(1, [...text].length);
+const slotWidth = (text: string) => 2 * reachLeft(text) + 4;
+const slotText = (box: Box, key: string, text: string, room: number) => {
+  const chars = (box.plateChars ??= {});
+  let n = Math.min(chars[key] ??= charsOf(text), Math.max(1, Math.floor(room / TAG_CHAR)));
+  while (n > 1 && slotWidth(sized(n)) > room) n--;
+  return sized(n);
+};
 const labelled = (g: PortGeom, text: string): PortGeom => ({ ...g, text });
 function blockShape(ctx: Ctx, n: Node, box?: Box): Shape {
   const socks = socketsOf(ctx, n);
@@ -238,32 +250,25 @@ function blockShape(ctx: Ctx, n: Node, box?: Box): Shape {
   const top = socks.filter((s) => !side(s.socket));
   const k = top.length;
   const types = top.map((t) => socketType(ctx, n, t.socket));
-  const outType = ctx.elab.outlets.get(n.id)?.find((o) => o.outlet.kind === 'out')?.type;
-  const outText = outType ? fmt(ctx.elab, outType) : '…';
+  const outText = outputType(ctx, n);
   const hasOut = n.kind !== 'build';
   const plateW = n.kind === 'build' ? 60 : charW(title(n), 17) + 24;
   // Back ports along the top edge, left to right, each plate centred on its pipe.
-  const span = types.reduce((a, t) => a + extent(t) + 2, 0);
-  let w = Math.max(G.W, 12 + plateW + 14 + Math.max(0, k - 1) * COL + 24, span + 2 * EDGE, hasOut ? extent(outText) + 2 * EDGE : 0);
-  if (n.kind === 'sort' && !k) w = Math.max(150, extent(outText) + 2 * EDGE);
+  const span = k * Math.max(0, ...types.map(slotWidth));
+  let w = Math.max(G.W, 12 + plateW + 14 + Math.max(0, k - 1) * COL + 24, span + 2 * EDGE, hasOut ? slotWidth(outText) + 2 * EDGE : 0);
+  if (n.kind === 'sort' && !k) w = Math.max(150, slotWidth(outText) + 2 * EDGE);
   const autoH = k ? 128 : G.HH + G.RH + 8;
   let h = autoH;
-  const one = extent(sized(1)) + 2;
+  const one = slotWidth(sized(1));
   const min = { w: n.kind === 'sort' && !k ? 150 : Math.max(12 + plateW + 14 + Math.max(0, k - 1) * COL + 24, 2 * EDGE + k * one, hasOut ? one + 2 * EDGE : 0), h: autoH };
-  // Stored: the ports share the width evenly. Otherwise they sit by their types.
-  let shown = types, outShown = outText;
-  const colX: number[] = [];
-  if (box) {
-    w = box.w; h = box.h;
-    const step = (w - 2 * EDGE) / Math.max(k, 1), c = fitChars(step);
-    // Pipes stand at the middle of equal slots; each plate is as wide as its own type, centred on its pipe.
-    shown = types.map((t) => sized(Math.min(c, charsOf(t)))); outShown = sized(Math.min(fitChars(w - 2 * EDGE), charsOf(outText)));
-    for (let i = 0; i < k; i++) colX[i] = EDGE + (i + 0.5) * step;
-  } else for (let i = 0, x = EDGE + (w - 2 * EDGE - span) / 2; i < k; i++) { colX[i] = x + reachLeft(types[i]); x += extent(types[i]) + 2; }
+  if (box) { w = box.w; h = box.h; }
+  const step = (w - 2 * EDGE) / Math.max(1, k);
+  const shown = box ? types.map((t, i) => slotText(box, portKey(top[i].socket), t, step)) : types;
+  const outShown = box ? slotText(box, 'out', outText, w - 2 * EDGE) : outText;
   const rows = socks.map(({ socket, label }): Plug => {
     const ti = top.findIndex((t) => t.socket === socket);
     if (side(socket)) return { key: portKey(socket), socket, label, at: { x: 0, y: G.HH / 2 }, enter: 'right' };
-    const x = colX[ti], pw = plateWidth(shown[ti]);
+    const x = EDGE + (ti + 0.5) * step, pw = plateWidth(shown[ti]);
     return { key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down', geo: labelled(backPort(x, 0, shown[ti]), types[ti]), text: { x: x - pw / 2, y: 6, w: pw, h: G.RH - 8 } };
   });
   const blue = 'blueprint' in n && n.blueprint;
@@ -291,21 +296,20 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
   const socks = socketsOf(ctx, n).sort((a, b) => Number(a.socket.kind === 'scrutinee') - Number(b.socket.kind === 'scrutinee'));
   const k = socks.length;
   const types = socks.map((s) => socketType(ctx, n, s.socket));
-  const span = types.reduce((a, t) => a + extent(t) + 2, 0);
+  const span = k * Math.max(0, ...types.map(slotWidth));
   const band = G.HH + 34;
   const arms = ctx.children.get(n.id) ?? [];
   if (box) {
     // New arms take free room inside; the Match grows once to hold them.
     placeNew(ctx, n.id, arms, band + G.GAPY / 2, true);
-    // Pipes stand at the middle of equal slots against the right wall; a plate is as wide as its own type and never wider than its slot.
-    const { w, h } = box, one = extent(sized(1)) + 2;
-    const step = Math.min(extent(sized(MAX_CHARS)) + 2, (w - 2 * EDGE) / k), c = fitChars(step);
+    const { w, h } = box, one = slotWidth(sized(1));
+    const step = (w - 2 * EDGE) / k;
     const rows = socks.map(({ socket, label }, i): Plug => {
-      const x = w - EDGE - (k - i - 0.5) * step, shown = sized(Math.min(c, charsOf(types[i])));
+      const x = EDGE + (i + 0.5) * step, shown = slotText(box, portKey(socket), types[i], step);
       return { key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down', geo: labelled(backPort(x, 0, shown), types[i]) };
     });
     return {
-      w, h, rows, right: [], out: outletAt(n, w, h), kids: arms.map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y })),
+      w, h, rows, right: [], out: outletAt(ctx, n, w, h, box), kids: arms.map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y })),
       interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [], min: { w: Math.max(G.W, k * one + 2 * EDGE), h: band + G.GAPY + 40 + G.HH },
     };
   }
@@ -317,14 +321,13 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
     armH = Math.max(armH, s.h);
     return p;
   });
-  const w = Math.max(G.W, span + 2 * EDGE, arms.length ? x - G.GAPX / 2 + G.PAD : G.W);
+  const w = Math.max(G.W, span + 2 * EDGE, slotWidth(outputType(ctx, n)), arms.length ? x - G.GAPX / 2 + G.PAD : G.W);
   const h = band + G.GAPY / 2 + Math.max(armH, 40) + G.GAPY / 2 + G.HH;
-  const colX: number[] = [];
-  for (let i = 0, cx = w - EDGE - span; i < k; i++) { colX[i] = cx + reachLeft(types[i]); cx += extent(types[i]) + 2; }
+  const colX = types.map((_, i) => EDGE + (i + 0.5) * (w - 2 * EDGE) / k);
   const rows = socks.map(({ socket, label }, i): Plug => ({
     key: portKey(socket), socket, label, at: { x: colX[i], y: 0 }, enter: 'down', geo: backPort(colX[i], 0, types[i]),
   }));
-  return { w, h, rows, right: [], out: outletAt(n, w, h), kids, interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [] };
+  return { w, h, rows, right: [], out: outletAt(ctx, n, w, h), kids, interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [] };
 }
 
 // Dependency rows: a block sits below the blocks that feed it.
@@ -464,7 +467,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   for (const [p, ids] of portStacks) if (ids.length) stackShape.set(p, flow(ctx, z.id, ids));
   const ys: number[] = [];
   for (let d = D; d >= 0; d--) {
-    const need = Math.max(0, ...z.ports.filter((p) => prel(p.id) === d).map((p) => { const s = stackShape.get(p.id); return s ? s.h + 2 * G.STUB + 24 : 0; }));
+    const need = Math.max(0, ...z.ports.filter((p) => prel(p.id) === d).map((p) => { const s = stackShape.get(p.id); return s ? s.h + G.GAPY : 0; }));
     // A step's type stacks stand below the step above, whose inputs feed them.
     ys[d] = d === D ? need : Math.max(ys[d + 1] + G.STEP, need && ys[d + 1] + G.RH + 2 * G.STUB + need);
   }
@@ -486,7 +489,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
       const text = portText(p.id), L = reachLeft(text), R = reachRight(text);
       // Type work stands above its port, not in a second bay beside it.
       const left = Math.max(G.STUB + 2, (s?.w ?? 0) - L - R);
-      x = Math.max(x, previousPortX + G.OPEN - left - L);
+      x = Math.max(x, previousPortX + G.OPEN + G.PORT_GAP - left - L);
       const px = x + left + L;
       previousPortX = px;
       // The port stands out of the step's south edge; its pipe starts under it.
@@ -497,13 +500,13 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
       if (gx(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 }, geo: backPort(px, 0, text) });
       rows.push(plug);
       if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, geo, label: `${p.name} type`, at: socketTop(geo), enter: 'down' });
-      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - PORT.REACH - 2 * G.STUB - 10 - s.h + q.y });
-      x = px + R + G.GAPX / 2;
+      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - PORT.REACH - G.GAPY / 2 - s.h + q.y });
+      x = px + R + G.PORT_GAP;
     }
     groupEnd[d] = x;
   }
-  const portsEnd = z.ports.length ? Math.max(...groupEnd) - G.GAPX / 2 + G.PAD : 0;
-  const floorTop = G.HH + (z.ports.length ? ys[0] + PORT.REACH + 6 + PORT.PLATE : G.GAPY * 0.75);
+  const portsEnd = z.ports.length ? Math.max(...groupEnd) - G.PORT_GAP + G.PAD : 0;
+  const floorTop = G.HH + (z.ports.length ? ys[0] + PORT.REACH + G.GAPY : G.GAPY * 0.75);
 
   // The floor: rows of the deck-0 children, then the stacks over them.
   const f = flow(ctx, z.id, floorIds);
@@ -582,7 +585,9 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   // The result: straight under what feeds it, its type tag on its left.
   const feeder = floor.find((p) => uses.get(p.id)?.some((u) => u.to === 'self' && u.key === 'result'));
   const fs = feeder && shape(ctx, feeder.id);
-  let rx = fs?.out ? feeder!.x + fs.out.at.x : (e.maxX + G.PAD) / 2;
+  const floorPorts = rows.filter((r) => r.port && prel(r.port) === 0);
+  const underInputs = floorPorts.length ? (floorPorts[0].at.x + floorPorts.at(-1)!.at.x) / 2 : 0;
+  let rx = fs?.out ? feeder!.x + fs.out.at.x : floor.length ? (e.maxX + G.PAD) / 2 : underInputs;
   const rexp = infoOf(ctx, z.id, { kind: 'result' })?.expected;
   const rtext = rexp ? fmt(ctx.elab, rexp) : '…';
   rx = Math.max(rx, G.PAD + reachLeft(rtext));
@@ -664,7 +669,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   if (occupied.length) for (const p of kidsAt) { e.maxX = Math.max(e.maxX, p.x + size(ctx, p.id).w); e.maxY = Math.max(e.maxY, p.y + size(ctx, p.id).h); }
   ry = Math.max(ry, e.maxY + G.GAPY);
   // The floor leaves room to build on: a machine at least two blocks wide.
-  const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 260, shelfEnd + G.PAD, e.maxX + G.PAD, rx + reachRight(rtext) + G.PAD);
+  const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 260, slotWidth(outputType(ctx, z)), shelfEnd + G.PAD, e.maxX + G.PAD, rx + reachRight(rtext) + G.PAD);
   if (z.kind === 'machine') ry = Math.max(ry, 360);
   const h = ry + G.BW;
   const rport = backPort(rx, ry, rtext);
@@ -673,11 +678,11 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const terraces: Shape['terraces'] = [];
   for (let k = D + 1; k >= 1; k--) {
     const hk = ys[k - 1];
-    if (hk > 0) terraces.push({ level: k, r: { x: G.SW, y: G.HH, w: Math.max(8, groupEnd[k - 1] - G.GAPX / 2 - G.SW), h: hk } });
+    if (hk > 0) terraces.push({ level: k, r: { x: G.SW, y: G.HH, w: Math.max(8, groupEnd[k - 1] - G.PORT_GAP - G.SW), h: hk } });
   }
   return {
     w, h, rows, right, kids: [...kidsAt, ...floor], terraces,
-    ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: outletAt(z, w, h) } : {}),
+    ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: outletAt(ctx, z, w, h) } : {}),
     interior: { x: G.SW, y: G.HH, w: w - 2 * G.SW, h: h - G.HH - G.BW },
   };
 }
@@ -794,7 +799,12 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   const portsBottom = Math.max(G.HH, ...ports.map((q) => q.y + 6 + PORT.PLATE));
   placeNew(ctx, z.id, ctx.children.get(z.id) ?? [], portsBottom + G.PAD, false);
   const rtext = infoOf(ctx, z.id, { kind: 'result' })?.expected;
-  if (!sl.result) sl.result = { x: Math.max(G.PAD + reachLeft(sized(MAX_CHARS)), box.w / 2), chars: charsOf(rtext ? fmt(ctx.elab, rtext) : '…') };
+  if (!sl.result) {
+    const text = rtext ? fmt(ctx.elab, rtext) : '…';
+    const x = Math.max(G.PAD + reachLeft(text), box.w / 2);
+    sl.result = { x, chars: charsOf(text) };
+    box.w = Math.max(box.w, x + reachRight(text) + G.PAD);
+  }
   const rx = sl.result.x, rshown = sized(sl.result.chars);
   const { w, h } = box;
   const ry = h - G.BW;
@@ -823,7 +833,7 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   const kids = (ctx.children.get(z.id) ?? []).map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y }));
   return {
     w, h, rows, right, kids, terraces,
-    ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: outletAt(z, w, h) } : {}),
+    ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: outletAt(ctx, z, w, h, box) } : {}),
     interior: { x: G.SW, y: G.HH, w: w - 2 * G.SW, h: h - G.HH - G.BW },
     min: {
       w: Math.max(120, rx + reachRight(rshown) + G.PAD, ...ports.map((q) => q.x + reachRight(sized(q.chars)) + G.PAD)),
@@ -939,7 +949,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
       adopt(ctx, root.id, { x: 40, y: 40 });
       // Spare room to build in.
       const r = presentation.boxes[root.id];
-      r.w += 128; r.h += 256;
+      r.w += 200; r.h += 304;
       forget(ctx, root.id);
     }
     const b = presentation.boxes[root.id];

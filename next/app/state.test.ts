@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load } from '../campaign.ts';
 import { addPort } from '../edit.ts';
+import { GRID } from './board.ts';
 import { Game, loadShifts } from './state.ts';
 
 test('a starting bind zone takes the family the job works on', () => {
@@ -166,9 +167,9 @@ test('a board without geometry is laid out once and frozen, and edits move nothi
 
   // A drop lands on the grid where it was dropped.
   const root = game.scene.byId.get(zone)!;
-  assert.equal(game.place({ kind: 'const', name: 'Nat.zero' }, zone, { x: root.x + 203, y: root.y + 181 }), undefined);
+  assert.equal(game.place({ kind: 'const', name: 'Nat.zero' }, zone, { x: root.x + 203, y: root.y + root.h - 177 }), undefined);
   const dropped = game.machine.nodes.at(-1)!.id;
-  assert.deepEqual([game.presentation.boxes[dropped].x, game.presentation.boxes[dropped].y], [208, 176]);
+  assert.deepEqual([game.presentation.boxes[dropped].x, game.presentation.boxes[dropped].y], [208, Math.round((root.h - 177) / GRID) * GRID]);
   assert.ok(game.presentation.boxes[dropped].w > 0);
   assert.deepEqual(ids.map(at), placed, 'nothing else moved');
   for (const id of ids) assert.deepEqual(game.presentation.boxes[id], before[id]);

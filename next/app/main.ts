@@ -50,7 +50,11 @@ async function main() {
     draw() {
       const P = PALETTES[view.scheme];
       let preview = '';
-      if (view.preview) preview = `<path d="${curve(view.preview.from, view.preview.to).d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+      if (view.preview) {
+        const { from, to } = view.preview;
+        const path = view.wiring?.kind === 'socket' ? curve(to, from) : curve(from, to);
+        preview = `<path d="${path.d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+      }
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;
         const { delta, snap } = view.moving;
@@ -95,7 +99,7 @@ async function main() {
   $('redo').onclick = () => { if (game.redo()) ctx.refresh(); };
   $('theme').onclick = theme;
   $('blueprint').onclick = toggleBlueprint;
-  $('restart').onclick = () => { game.restart(); ctx.refresh(); };
+  $('restart').onclick = () => { view.wiring = null; view.preview = null; game.restart(); ctx.refresh(); };
   $('zoom-overview').onclick = () => zoom(PRESET.far);
   $('zoom-types').onclick = () => zoom(PRESET.closed);
   $('zoom-values').onclick = () => zoom(PRESET.open);

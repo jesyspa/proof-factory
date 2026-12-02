@@ -396,7 +396,7 @@ export function elaborateMachine(core: Core, machine: Machine): Elaboration {
   function machineType(): Term {
     if (machineTypeMemo) return machineTypeMemo;
     if (!root) throw new Fault({ kind: 'machine' }, 'The machine zone is missing');
-    const vars = root.ports.map((d) => portValue(root, d.id).term as Var);
+    const vars = root.ports.map((d) => value({ node: root.id, port: { kind: 'port', port: d.id } }).term as Var);
     const resultType = socket(root, { kind: 'resultType' }, 'sort', 'plain').term;
     machineTypeMemo = M.pis(vars, resultType);
     resultTypeTerm = resultType;

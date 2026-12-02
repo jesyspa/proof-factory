@@ -51,11 +51,13 @@ const pins = (v: unknown): v is Presentation['pins'] =>
   record(v) && Object.values(v).every(p => record(p) && Number.isFinite(p.x) && Number.isFinite(p.y));
 
 const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const plateCapacity = (v: unknown) => natural(v) && v <= 10_000;
 const boxes = (v: unknown): v is Presentation['boxes'] =>
-  record(v) && Object.values(v).every(b => record(b) && finite(b.x) && finite(b.y) && finite(b.w) && finite(b.h));
+  record(v) && Object.values(v).every(b => record(b) && finite(b.x) && finite(b.y) && finite(b.w) && finite(b.h) &&
+    (b.plateChars === undefined || (record(b.plateChars) && Object.values(b.plateChars).every(plateCapacity))));
 const slots = (v: unknown): v is Presentation['slots'] => record(v) && Object.values(v).every(z => record(z) && record(z.ports) &&
-  Object.values(z.ports).every(p => record(p) && finite(p.x) && finite(p.y) && finite(p.chars)) &&
-  (z.result === undefined || (record(z.result) && finite(z.result.x) && finite(z.result.chars))));
+  Object.values(z.ports).every(p => record(p) && finite(p.x) && finite(p.y) && plateCapacity(p.chars)) &&
+  (z.result === undefined || (record(z.result) && finite(z.result.x) && plateCapacity(z.result.chars))));
 
 const docks = (v: unknown): v is Docks => record(v) && Object.values(v).every(on => on === true);
 

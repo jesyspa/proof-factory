@@ -8,9 +8,12 @@ import { deckVisible } from '../decks.ts';
 import { G } from '../layout.ts';
 import { frontPort, PORT } from '../ports.ts';
 import type { NodeView, Row, Scene, WireView } from '../layout.ts';
+import type { PortGeom } from '../ports.ts';
+import type { WireStart } from '../interact/wire.ts';
 import { backPortSvg, fade, frontPortSvg, hostOf, housing, outletCut, plate, rect, sideMouth, stud, tag } from './kit.ts';
 import type { Carry, Slot } from './kit.ts';
 import type { Palette } from './theme.ts';
+import { esc as escapeText } from './text.ts';
 import { buildPlot, enclosure, ENCLOSURE, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
 import { CLOSED_START, OPEN_START } from '../camera.ts';
 import type { Tier } from '../camera.ts';
@@ -21,7 +24,7 @@ export interface RenderOpts {
   scale: number;
   focus: number | null; // the deck in focus, or null to show every deck
   selected: Selection | null;
-  wiring: string | null; // the outlet a wire is being drawn from, as `node|key`
+  wiring: WireStart | null;
   blueprintTool: boolean;
   interactive: boolean;
   signature: number;
@@ -49,6 +52,22 @@ const forced = (r: Row) => !!r.filled && !r.wired && !r.missing && !r.capped && 
 // A plug's hit area, so the pointer finds it.
 const hit = (x: number, y: number, attrs: string, body: string, title = '') => `<g ${attrs}>${rect(x - 15, y - 15, 30, 30, 'transparent')}${title ? `<title>${title}</title>` : ''}${body}</g>`;
 const ring = (x: number, y: number, P: Palette) => `<rect x="${x - 13}" y="${y - 13}" width="26" height="26" fill="none" stroke="${P.select}" stroke-width="3"${NP}/>`;
+const chosen = (o: RenderOpts, id: string, key: string, kind: WireStart['kind']) =>
+  o.wiring?.node === id && o.wiring.key === key && o.wiring.kind === kind;
+
+// The value port includes the plate and face. A separate painted type socket
+// can take its own wire without stealing the adjacent value plate's hit area.
+function portHit(g: PortGeom, at: { x: number; y: number }, attrs: string, body: string, o: RenderOpts, active: boolean, ready = false, title = ''): string {
+  const { top } = g;
+  const h = top.h + (g.face?.h ?? 0);
+  return hit(at.x, at.y, `${attrs} class="value-port"${active ? ' data-wire-active' : ''}${ready ? ' data-drop-ready' : ''}`, body
+    + rect(top.x, top.y, top.w, h, 'transparent')
+    + rect(top.x, top.y, top.w, h, 'none', ` class="port-cue" stroke="${o.P.select}" stroke-width="3" vector-effect="non-scaling-stroke"${NP}`), title || escapeText(g.text));
+}
+const typeHit = (g: PortGeom, attrs: string) => {
+  const s = g.socket;
+  return `<g ${attrs}>${rect(s.x - 1, s.y - 1, s.w + 2, s.h + 2, 'transparent')}</g>`;
+};
 
 function bpToggle(v: NodeView, r: Row, x: number, y: number, o: RenderOpts): string {
   if (!o.blueprintTool || !r.socket || v.locked || !o.interactive) return '';
@@ -89,7 +108,7 @@ function blockOutput(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string 
   if (!v.out) return '';
   const { at } = v.out;
   const carry = W.from.get(`${v.id}|out`) ?? null;
-  const active = o.wiring === `${v.id}|out`;
+  const active = chosen(o, v.id, 'out', 'outlet');
   let out = '';
   if (o.inside && v.out.exit === 'right' && v.kind === 'build') {
     const w = Math.min(148, at.x - v.x - 18);
@@ -97,8 +116,9 @@ function blockOutput(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string 
     out += fade(o.inside, tag(v.out.type ?? '…', box, P, o.scale, { inside: o.inside }));
   }
   if (v.out.exit === 'right') return out + hit(at.x, at.y, attr(v.id, 'out', 'outlet'), sideMouth(at.x + ENCLOSURE, at.y, P, P.blue) + (active ? ring(at.x, at.y, P) : ''));
-  out += frontPortSvg(v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '…', SOUTH_FACE), at.y, P, { host: hostOf(P.mach), slot: 'fixed', carry, scale: o.scale, plate: tier === 'far' ? 0 : o.signature });
-  return out + hit(at.x, at.y, attr(v.id, 'out', 'outlet'), active ? ring(at.x, at.y, P) : '');
+  const g = v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '…', SOUTH_FACE);
+  out += frontPortSvg(g, at.y, P, { host: hostOf(P.mach), slot: 'fixed', carry, scale: o.scale, plate: tier === 'far' ? 0 : o.signature });
+  return portHit(g, at, attr(v.id, 'out', 'outlet'), out, o, active);
 }
 const SOUTH_FACE = 11;
 
@@ -242,10 +262,9 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
     } else if (r.outAt && r.port) {
       const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
       const tr = right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
-      g += frontPortSvg(r.port, r.outAt.y, P, { host: wall, slot: tr ? slotOf(tr) : 'fixed', carry, bad: !!r.error, scale: o.scale, plate: plateAt });
-      g += tr ? hit(tr.at.x, tr.at.y, attr(v.id, tr.key, 'socket'), '') : '';
-      g += hit(r.outAt.x, r.outAt.y, attr(v.id, portKeyOf(r), 'outlet'), o.wiring === `${v.id}|${portKeyOf(r)}` ? ring(r.outAt.x, r.outAt.y, P) : '');
-      if (tr) g += bpToggle(v, tr, r.port.top.x - 14, r.port.socket.y + r.port.socket.h / 2, o);
+      const body = frontPortSvg(r.port, r.outAt.y, P, { host: wall, slot: tr ? slotOf(tr) : 'fixed', carry, bad: !!r.error, scale: o.scale, plate: plateAt });
+      g += portHit(r.port, r.outAt, attr(v.id, portKeyOf(r), 'outlet'), body, o, chosen(o, v.id, portKeyOf(r), 'outlet'));
+      if (tr) g += typeHit(r.port, attr(v.id, tr.key, 'socket')) + bpToggle(v, tr, r.port.top.x - 14, r.port.socket.y + r.port.socket.h / 2, o);
     }
     out += g;
   }
@@ -256,15 +275,17 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
     const carry = W.into.get(`${v.id}|result`) ?? null;
     let g = backPortSvg(res.port, P, { host: wall, slot: rt ? slotOf(rt) : 'fixed', carry, bad: !!res.error, scale: o.scale, plate: plateAt, sealed: res.capped, empty: !res.wired && !res.capped, actual: W.intoType.get(`${v.id}|result`), inside: o.inside });
     if (v.blueprint) g += stopper(res.at.x, v.y + v.h, P);
-    out += hit(res.at.x, res.at.y, attr(v.id, 'result', 'socket'), g, res.error ? esc(res.error) : '');
-    if (rt && deckVisible(rt.deck, o.focus)) out += hit(rt.at.x, rt.at.y, attr(v.id, 'resultType', 'socket'), '');
+    out += portHit(res.port, res.at, attr(v.id, 'result', 'socket'), g, o, chosen(o, v.id, 'result', 'socket'), o.wiring?.kind === 'outlet', res.error ? esc(res.error) : '');
+    if (rt && deckVisible(rt.deck, o.focus)) out += typeHit(res.port, attr(v.id, 'resultType', 'socket'));
   }
   if (v.out && v.kind !== 'match') {
-    const { at } = v.out, active = o.wiring === `${v.id}|out`;
-    let body: string;
-    if (v.out.exit === 'right') body = sideMouth(at.x + ENCLOSURE / 2, at.y, P, P.blue);
-    else body = frontPortSvg(frontPort(at.x, at.y, v.out.type ?? '…', PORT.FACE), at.y, P, { host: wall, slot: 'fixed', carry: W.from.get(`${v.id}|out`) ?? null, scale: o.scale, plate: plateAt });
-    out += hit(at.x, at.y, attr(v.id, 'out', 'outlet'), body + (active ? ring(at.x, at.y, P) : ''));
+    const { at } = v.out, active = chosen(o, v.id, 'out', 'outlet');
+    if (v.out.exit === 'right') out += hit(at.x, at.y, attr(v.id, 'out', 'outlet'), sideMouth(at.x + ENCLOSURE / 2, at.y, P, P.blue) + (active ? ring(at.x, at.y, P) : ''));
+    else {
+      const g = v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '…', PORT.FACE);
+      const body = frontPortSvg(g, at.y, P, { host: wall, slot: 'fixed', carry: W.from.get(`${v.id}|out`) ?? null, scale: o.scale, plate: plateAt });
+      out += portHit(g, at, attr(v.id, 'out', 'outlet'), body, o, active);
+    }
   } else if (v.out) {
     out += blockOutput(v, o, tier, W);
   }

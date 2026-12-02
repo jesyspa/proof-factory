@@ -17,8 +17,11 @@ export function parseOutlet(key: string): Outlet | undefined {
   return undefined;
 }
 
+export interface PlugRef { node: string; key: string }
+export interface WireStart extends PlugRef { kind: 'socket' | 'outlet' }
+
 // `node|key` on an element, from its closest ancestor with the attribute.
-export function plugAt(el: Element | null, attr: 'socket' | 'outlet' | 'bp'): { node: string; key: string } | undefined {
+export function plugAt(el: Element | null, attr: 'socket' | 'outlet' | 'bp'): PlugRef | undefined {
   const v = el?.closest(`[data-${attr}]`)?.getAttribute(`data-${attr}`);
   if (!v) return undefined;
   const at = v.indexOf('|');
