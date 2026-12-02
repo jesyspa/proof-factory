@@ -8,7 +8,7 @@
 // variable then needs no special care, and a solution found later reaches
 // every copy of the term through ?n.
 import type { Core } from '../core/checker.mjs';
-import { anyTerm, app, instantiate as instantiateBinder, lam as rawLam, pi as rawPi, spine, substitute as rawSubstitute, variable } from '../core/terms.mjs';
+import { anyTerm, app, children, instantiate as instantiateBinder, lam as rawLam, pi as rawPi, spine, substitute as rawSubstitute, variable } from '../core/terms.mjs';
 import type { Binder, Term, Var } from '../core/terms.mjs';
 import { alphaEqual } from '../core/alpha-equal.mjs';
 import { coreHooks, show, showDifference, sortOf } from '../core/show.mjs';
@@ -290,21 +290,37 @@ export class Metas {
     try { return this.core.whnf(this.instantiate(t)); } catch { return t; }
   }
 
-  // The local variables the terms mention, with their types, for core.convertible.
+  // Only free locals belong in the checker's scope; it binds variables itself
+  // as it enters a function or Match arm.
   scope(...terms: Term[]): Map<Var, Term> {
     const scope = new Map<Var, Term>();
-    const visit = (t: Term) => anyTerm(t, (x) => {
-      if (x.tag === 'var' && !scope.has(x)) {
-        const type = this.types.get(x);
-        if (type) {
-          const known = this.instantiate(type);
-          scope.set(x, known);
-          visit(known);
+    const visit = (t: Term, bound: readonly Var[] = []) => {
+      switch (t.tag) {
+        case 'var': {
+          if (bound.includes(t) || scope.has(t)) return;
+          const type = this.types.get(t);
+          if (type) {
+            const known = this.instantiate(type);
+            scope.set(t, known);
+            visit(known);
+          }
+          break;
         }
+        case 'pi': case 'lam':
+          visit(t.domain, bound);
+          visit(t.body, [...bound, t.v]);
+          break;
+        case 'match':
+          visit(t.scrutinee, bound);
+          visit(t.motive, bound);
+          for (const index of t.indices) visit(index, bound);
+          for (const arm of t.arms) visit(arm.body, [...bound, ...arm.fields]);
+          break;
+        default:
+          for (const child of children(t)) visit(child, bound);
       }
-      return false;
-    });
-    terms.forEach(visit);
+    };
+    for (const term of terms) visit(term);
     return scope;
   }
 

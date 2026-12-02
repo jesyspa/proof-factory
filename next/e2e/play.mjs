@@ -2,7 +2,13 @@
 // solved; a sample of jobs is played with the mouse.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { at, drag, openJob, place, ready, rootId, view } from './helpers.mjs';
+import { at, drag, grow, openJob, place, ready, rootId, view } from './helpers.mjs';
+
+const plateAt = async (page, selector) => {
+  const box = await page.locator(`${selector} .type-tag rect`).first().boundingBox();
+  assert.ok(box, `${selector} has a type plate`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
 
 for (const campaign of ['main', 'cub-fp-2026']) {
   const { page, errors, close } = await openNext({ query: `?campaign=${campaign}` });
@@ -14,6 +20,13 @@ for (const campaign of ['main', 'cub-fp-2026']) {
       window.__next.open(c, i);
       if (g.c !== c || g.i !== i) bad.push(`job ${c}:${i} opened ${g.c}:${g.i}`);
       if (g.solved || !document.querySelector('#copy-lean').disabled) bad.push(`${g.job.id}: starting floor complete`);
+      const { view, ctx } = window.__next;
+      view.focus = null;
+      ctx.draw();
+      for (const tag of ctx.svg.querySelectorAll('.type-tag:not([data-side-port] *)')) {
+        const type = tag.querySelector('title')?.textContent;
+        if (type !== undefined && tag.textContent.slice(type.length) !== type) bad.push(`${g.job.id}: clipped plate ${type}`);
+      }
       if (!window.__next.loadReference()) bad.push(`${g.job.id}: reference not solved`);
       n++;
     }
@@ -21,6 +34,34 @@ for (const campaign of ['main', 'cub-fp-2026']) {
   });
   assert.deepEqual(result.bad, [], campaign);
   assert.ok(result.n > 20, `${campaign}: ${result.n} jobs`);
+  await openJob(page, 'identity');
+  await view(page);
+  const [lambda, input] = await page.evaluate(() => {
+    const n = window.__next.game.machine.nodes.find((n) => n.kind === 'lambda' && !n.locked);
+    assertStarter(n);
+    return [n.id, n.ports[0].id];
+    function assertStarter(n) {
+      if (!n?.blueprint || !window.__next.game.machine.wires.some(w => w.from.node === n.id && w.to.node === window.__next.game.machine.nodes[0].id)) {
+        throw new Error('Expected the authored blueprint and output wire');
+      }
+    }
+  });
+  await drag(page, await at(page, lambda, 'outlet', `port:${input}`), await at(page, lambda, 'socket', 'result'));
+  assert.ok(await page.evaluate(() => window.__next.game.solved), `${campaign}: Blueprint solved from its starter by mouse`);
+
+  // Keepsake leaves the right-side blueprint outlet unwired.
+  await openJob(page, 'keep');
+  await view(page);
+  const root = await rootId(page);
+  const [keep, hp] = await page.evaluate(() => {
+    const nodes = window.__next.game.machine.nodes;
+    return [nodes.find(n => n.kind === 'lambda' && !n.locked).id, nodes.find(n => n.kind === 'machine').ports.find(p => p.name === 'hp').id];
+  });
+  await drag(page, await at(page, root, 'outlet', `port:${hp}`), await at(page, keep, 'socket', 'result'));
+  assert.ok(!(await page.evaluate(() => window.__next.game.solved)), 'the blueprint must still deliver its output');
+  const plate = await plateAt(page, `[data-outlet="${keep}|out"][data-side-port]`);
+  await drag(page, plate, await at(page, root, 'socket', 'result'));
+  assert.ok(await page.evaluate(() => window.__next.game.solved), `${campaign}: drag from the right-side type plate`);
   assert.deepEqual(errors, []);
   console.log(`${campaign}: ${result.n} jobs solved from their reference`);
   await close();
@@ -35,11 +76,26 @@ await openJob(page, 'first_delivery');
 await view(page);
 let root = await rootId(page);
 const ports = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports.map((p) => p.id));
-await drag(page, await at(page, root, 'outlet', `port:${ports[1]}`), await at(page, root, 'socket', 'result'));
-assert.ok(await solved(), 'job 1 solved by one wire');
+const proofInput = `[data-outlet="${root}|port:${ports[1]}"]`, result = `[data-socket="${root}|result"]`;
+assert.equal(await page.locator(`${proofInput} .type-tag text`).textContent(), 'p');
+const from = await plateAt(page, proofInput), to = await plateAt(page, result);
+await page.mouse.move(from.x, from.y);
+assert.equal(await page.locator(`${proofInput} .port-cue`).evaluate((e) => getComputedStyle(e).opacity), '1');
+await page.mouse.down();
+await page.mouse.move(to.x, to.y, { steps: 8 });
+assert.equal(await page.locator(`${result}[data-wire-over]`).count(), 1, 'result highlights under the drag');
+await page.mouse.up();
+assert.ok(await solved(), 'drag from the input plate to the result plate');
 await page.getByRole('button', { name: 'Stay here' }).click();
 await page.keyboard.press('Control+z');
 assert.ok(!(await solved()), 'undo takes the wire back');
+await drag(page, to, from);
+assert.ok(await solved(), 'drag from the result plate to the input plate');
+await page.keyboard.press('Control+z');
+await page.mouse.click(to.x, to.y);
+await page.mouse.click(from.x, from.y);
+assert.ok(await solved(), 'click the result plate, then the input plate');
+await page.keyboard.press('Control+z');
 await page.keyboard.press('Control+y');
 assert.ok(await solved(), 'redo puts it back');
 
@@ -55,6 +111,7 @@ assert.ok(await solved(), 'the first Build needs only the supplied proof');
 
 // Finish the prewired number by plugging zero into its open socket.
 await openJob(page, 'two');
+await grow(page);
 await view(page);
 await place(page, 'const:Nat.zero', [400, 120]);
 const { z, inner } = await page.evaluate(() => {
@@ -107,6 +164,8 @@ assert.ok(await solved(), 'double: Match, arms, Self');
 // Make a dependent proposition, rather than a proof of it.
 assert.equal(await page.locator('#palette [data-palette="pi"]').count(), 0);
 await openJob(page, 'forall_em');
+await page.getByRole('button', { name: 'Terraces', exact: true }).click();
+await page.getByRole('button', { name: 'All', exact: true }).click();
 await view(page, 0.4);
 root = await rootId(page);
 const findPart = (kind, name) => page.evaluate(([kind, name]) =>
@@ -114,8 +173,8 @@ const findPart = (kind, name) => page.evaluate(([kind, name]) =>
   [kind, name]);
 const em = await findPart('const', 'Classical.em');
 assert.ok(em, 'the job provides Classical.em');
-const connect = async (from, outlet, to, socket) => {
-  const a = await at(page, from, 'outlet', outlet), b = await at(page, to, 'socket', socket);
+const connect = async (from, outlet, to, socket, target) => {
+  const a = await at(page, from, 'outlet', outlet), b = target ?? await at(page, to, 'socket', socket);
   await drag(page, a, b);
   assert.ok(await page.evaluate(([from, to, socket]) => window.__next.game.machine.wires.some((w) => w.from.node === from && w.to.node === to &&
     (w.to.port.kind === socket || `${w.to.port.kind}:${w.to.port.port ?? w.to.port.index}` === socket)), [from, to, socket]), `${from} → ${to} ${socket}`);
@@ -123,9 +182,10 @@ const connect = async (from, outlet, to, socket) => {
 assert.ok(await page.evaluate(([em, root]) => window.__next.game.machine.wires.some((w) =>
   w.from.node === em && w.to.node === root && w.to.port.kind === 'result'), [em, root]), 'Classical.em delivers to the output');
 assert.ok(!(await solved()), 'the goal must not infer the proposition for excluded middle');
-await place(page, 'pi', [1000, 175]);
+await place(page, 'pi', [800, 175]);
 const pi = await findPart('pi');
 assert.ok(pi, 'the player placed a Π zone');
+await page.evaluate((id) => { window.__next.game.resize(id, 320, 400); window.__next.ctx.refresh(); }, pi);
 const binder = (zone) => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id).ports[0].id, zone);
 const placeInside = async (key, dy) => place(page, key, await page.evaluate(([id, dy]) => {
   const { x, y } = window.__next.game.scene.byId.get(id);
@@ -136,11 +196,14 @@ const nat = await findPart('const', 'Nat');
 await connect(nat, 'out', pi, `type:${await binder(pi)}`);
 await placeInside('build', 215);
 const pred = await findPart('build');
-await connect(root, `port:${await binder(root)}`, pred, 'fn');
+const buildFn = await at(page, pred, 'socket', 'fn');
+await connect(root, `port:${await binder(root)}`, pred, 'fn', { ...buildFn, x: buildFn.x - 7 });
 await connect(pred, 'out', pi, 'result');
 await connect(pi, 'out', em, 'arg:0');
 assert.ok(!(await solved()), 'the goal must not infer the bound value for P');
-await connect(pi, `port:${await binder(pi)}`, pred, 'arg:0');
+// Drop near the top edge of the argument hood, not on its pipe anchor.
+const buildArg = await at(page, pred, 'socket', 'arg:0');
+await connect(pi, `port:${await binder(pi)}`, pred, 'arg:0', { ...buildArg, y: buildArg.y - 9 });
 assert.ok(await solved(), 'the Π zone builds the universal proposition');
 assert.match(await page.textContent('#lean-text'), /Classical\.em\s+\(∀/);
 
@@ -231,15 +294,31 @@ assert.equal((await readNode(lambda)).ports.length, 3);
 await clickAt(lambda, 'node');
 assert.equal(await action('To blueprint').getAttribute('aria-pressed'), 'true');
 assert.equal((await readNode(lambda)).blueprint.abstract.length, 3);
+await page.getByRole('button', { name: 'All', exact: true }).click();
+await view(page);
 const socket = page.locator(`[data-socket="${lambda}|type:${input.slice(5)}"]`);
 await socket.click();
 assert.equal((await readNode(lambda)).blueprint.abstract.length, 2);
-await page.locator(`[data-socket="${lambda}|gap:${input.slice(5)}"]`).click();
+const gap = page.locator(`[data-socket="${lambda}|gap:${input.slice(5)}"]`);
+await gap.click();
 assert.equal((await readNode(lambda)).blueprint.abstract.length, 3);
+assert.equal(await gap.count(), 0, 'a capped λ gap is no longer a wire target');
 await page.keyboard.press('b');
 assert.equal((await readNode(lambda)).blueprint, undefined);
 await page.keyboard.press('Delete');
 assert.equal(await readNode(lambda), undefined);
+
+// A constant's argument can also be capped by clicking its socket.
+await place(page, 'const:And.intro', [480, 200]);
+const andIntro = await findPart('const', 'And.intro');
+await clickAt(andIntro, 'node');
+await action('To blueprint').click();
+const arg0Capped = async () => (await readNode(andIntro)).blueprint.abstract.some(({ socket }) => socket.kind === 'arg' && socket.index === 0);
+assert.equal(await arg0Capped(), false);
+await clickAt(andIntro, 'socket', 'arg:0');
+assert.equal(await arg0Capped(), true);
+await clickAt(andIntro, 'socket', 'arg:0');
+assert.equal(await arg0Capped(), false);
 
 // A Number can reach zero but cannot step below it. The bar still fits on a narrow board.
 await openJob(page, 'origin');

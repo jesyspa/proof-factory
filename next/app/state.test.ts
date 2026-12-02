@@ -4,6 +4,7 @@ import { readChapter as load } from '../../campaign/read.mjs';
 import { addPort } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { elaborateWorkspace } from '../workspace.ts';
+import { GRID } from './board.ts';
 import { Game, loadShifts } from './state.ts';
 
 test('a starting bind zone takes the family the job works on', () => {
@@ -203,8 +204,165 @@ test("a saved board takes its job's noInfer from the job, not from the board", (
     assert.deepEqual(game.machine, unwired, 'the board loads without a noInfer field');
     assert.equal(game.solved, false, 'the witness still needs a wire');
   }
-  const game = new Game(shifts);
+  const store = memory();
+  const game = new Game(shifts, store);
   game.open(0, i);
+  game.load(unwired);
+  game.setDeckMode('terraces');
+  game.resize(intro.id, 500, 300);
+  const terraces = structuredClone(game.presentation);
+  game.setDeckMode('side');
+  game.resize(intro.id, 600, 350);
+  const hall = structuredClone(game.presentation);
+  const split = JSON.parse(store.getItem(key)!);
+  split.machine.noInfer = [];
+  store.setItem(key, JSON.stringify(split));
+  const restored = new Game(shifts, store);
+  assert.deepEqual(restored.machine, unwired);
+  assert.equal(restored.solved, false);
+  assert.deepEqual(restored.presentation, hall);
+  restored.setDeckMode('terraces');
+  assert.deepEqual(restored.presentation, terraces);
+
   game.load(machine);
   assert.equal(game.solved, true);
+});
+
+const boxesOf = (game: Game) => structuredClone(game.presentation.boxes);
+
+test('a board without geometry is laid out once and frozen, and edits move nothing', () => {
+  const chapter = load('implication.json');
+  const store = memory();
+  const game = new Game(loadShifts([chapter]), store, 'rigid');
+  game.open(0, chapter.levels.findIndex((l) => l.id === 'assume'), true);
+  const ids = game.machine.nodes.map(n => n.id);
+  assert.deepEqual(Object.keys(game.presentation.boxes).sort(), [...ids].sort());
+  assert.ok(Object.values(game.presentation.boxes).every(b => b.w > 0 && b.h > 0));
+  const before = boxesOf(game);
+  const at = (id: string) => { const v = game.scene.byId.get(id)!; return [v.x, v.y, v.w, v.h]; };
+  const zone = game.machine.nodes.find(n => n.kind === 'machine')!.id;
+  const placed = ids.map(at);
+
+  // A drop lands on the grid where it was dropped.
+  const root = game.scene.byId.get(zone)!;
+  assert.equal(game.place({ kind: 'const', name: 'Nat.zero' }, zone, { x: root.x + 203, y: root.y + root.h - 177 }), undefined);
+  const dropped = game.machine.nodes.at(-1)!.id;
+  assert.deepEqual([game.presentation.boxes[dropped].x, game.presentation.boxes[dropped].y], [208, Math.round((root.h - 177) / GRID) * GRID]);
+  assert.ok(game.presentation.boxes[dropped].w > 0);
+  assert.deepEqual(ids.map(at), placed, 'nothing else moved');
+  for (const id of ids) assert.deepEqual(game.presentation.boxes[id], before[id]);
+
+  // Wiring and a new input change elaboration, not geometry.
+  const lam = game.machine.nodes.find(n => n.kind === 'lambda')!;
+  {
+    const slots = structuredClone(game.presentation.slots[lam.id]);
+    assert.equal(game.addPort(lam.id), undefined);
+    const now = game.presentation.slots[lam.id];
+    for (const [id, s] of Object.entries(slots.ports)) assert.deepEqual(now.ports[id], s, 'an input keeps its place');
+    const fresh = Object.keys(now.ports).filter(id => !slots.ports[id]);
+    assert.equal(fresh.length, 1);
+    const [a] = fresh.map(id => now.ports[id]);
+    for (const s of Object.values(slots.ports)) assert.ok(a.y !== s.y || Math.abs(a.x - s.x) >= 36, 'the new input takes a free slot');
+    // The zone widens only when the new input finds no free slot on its wall.
+    assert.deepEqual(ids.map(at).map((r, i) => (ids[i] === lam.id ? r.slice(0, 2) : r)), placed.map((r, i) => (ids[i] === lam.id ? r.slice(0, 2) : r)));
+  }
+
+  // Size and undo.
+  assert.equal(game.resize(dropped, 1000, 1000), undefined);
+  assert.deepEqual([game.presentation.boxes[dropped].w, game.presentation.boxes[dropped].h], [1000, 1000]);
+  assert.equal(game.resize(dropped, 1, 1), undefined);
+  const view = game.scene.byId.get(dropped)!;
+  assert.deepEqual([game.presentation.boxes[dropped].w, game.presentation.boxes[dropped].h], [view.min.w, view.min.h], 'not smaller than its sockets');
+  assert.ok(game.undo());
+  assert.equal(game.presentation.boxes[dropped].w, 1000);
+
+  // Persistence.
+  const resumed = new Game(loadShifts([chapter]), store, 'rigid');
+  assert.equal(resumed.job.id, 'assume');
+  assert.deepEqual(resumed.presentation.boxes, game.presentation.boxes);
+  assert.deepEqual(resumed.presentation.slots, game.presentation.slots);
+});
+
+test('a new lambda has room for a Build hood and its approach before resizing', () => {
+  const game = new Game(loadShifts([load('implication.json')]));
+  game.open(0, game.shift.index.get('build_inside')!, true);
+  const root = game.scene.nodes[0];
+  game.place({ kind: 'lambda' }, root.id, { x: root.x + 410, y: root.y + 430 });
+  const room = game.scene.byId.get(game.machine.nodes.at(-1)!.id)!;
+  game.place({ kind: 'build' }, room.id, { x: room.x + 128, y: room.y + 130 });
+  const build = game.scene.byId.get(game.machine.nodes.at(-1)!.id)!;
+  assert.equal(game.wire({ node: root.id, port: root.rows.find(r => r.label === 'h')!.outlet! },
+    { node: build.id, port: { kind: 'fn' } }), undefined);
+  assert.deepEqual(game.scene.byId.get(room.id)!.interior, room.interior, 'no resize on placement or wiring');
+  const fn = game.scene.byId.get(build.id)!.rows.find(r => r.key === 'fn')!;
+  assert.ok(fn.port && fn.port.top.x >= room.interior!.x && fn.port.top.y - 28 >= room.interior!.y);
+  const path = game.scene.wires.at(-1)!.path;
+  assert.equal(path.at(-2)!.x, path.at(-1)!.x, 'the wire enters the hood from the north');
+  assert.ok(path.at(-2)!.y < path.at(-1)!.y);
+});
+
+test('loading a tight room expands around saved side ports without moving its parts', () => {
+  const shifts = loadShifts([load('implication.json')]);
+  const store = memory();
+  const game = new Game(shifts, store);
+  game.open(0, game.shift.index.get('build_inside')!, true);
+  const root = game.scene.nodes[0];
+  game.place({ kind: 'lambda' }, root.id, { x: root.x + 410, y: root.y + 430 });
+  const lambda = game.machine.nodes.at(-1)!.id;
+  game.blueprint(lambda);
+  const room = game.scene.byId.get(lambda)!;
+  game.place({ kind: 'build' }, room.id, { x: room.x + 128, y: room.y + 130 });
+  const build = game.machine.nodes.at(-1)!.id;
+  const key = 'proof-factory-next:v2:["main"]:m:["Implication","build_inside"]';
+  const saved = JSON.parse(store.getItem(key)!);
+  const { boxes } = saved.side;
+  Object.assign(boxes[lambda], { w: 260, h: 220 });
+  Object.assign(boxes[build], { x: 48, y: 54 });
+  boxes[root.id].w = boxes[lambda].x + boxes[lambda].w;
+  store.setItem(key, JSON.stringify(saved));
+  const restored = new Game(shifts, store);
+  const part = restored.scene.byId.get(build)!;
+  const expanded = restored.scene.byId.get(lambda)!;
+  const hall = restored.scene.byId.get(root.id)!;
+  assert.deepEqual([part.x, part.y], [room.x + 48, room.y + 54]);
+  assert.ok(expanded.x < room.x && expanded.y < room.y, 'the room grew north and west');
+  for (const [v, parent] of [[part, expanded], [expanded, hall]]) {
+    const b = v.placement!, r = parent.interior!;
+    assert.ok(b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h);
+  }
+  assert.ok(expanded.out?.port && part.rows.find(r => r.key === 'fn')?.port, 'both physical ports remain exposed');
+  const restoredAgain = new Game(shifts, store);
+  assert.deepEqual(restoredAgain.presentation.boxes, restored.presentation.boxes, 'growth is stable on the next load');
+});
+
+test('a drag cannot put a sibling in the side port footprint', () => {
+  const game = new Game(loadShifts([load('implication.json')]));
+  game.open(0, game.shift.index.get('build_inside')!, true);
+  const root = game.scene.nodes[0];
+  game.place({ kind: 'build' }, root.id, { x: root.x + 430, y: root.y + 590 });
+  const build = game.scene.byId.get(game.machine.nodes.at(-1)!.id)!;
+  game.place({ kind: 'const', name: 'Nat.zero' }, root.id,
+    { x: root.x + 430, y: root.y + 590 });
+  const other = game.scene.byId.get(game.machine.nodes.at(-1)!.id)!;
+  const hood = build.rows.find(r => r.key === 'fn')!.port!;
+  const target = { x: hood.top.x - other.w + 8, y: hood.top.y - other.h - 1 };
+  const delta = { x: target.x - other.x, y: target.y - other.y };
+  assert.ok(game.drop(other.id, root.id, delta), 'refuse a drop on the clear approach, even above the plate');
+  assert.deepEqual(game.presentation.boxes[other.id].x, other.x - root.x, 'the block stays put');
+  assert.equal(game.drop(other.id, root.id, { ...delta, y: delta.y - 80 }), undefined, 'clear of the footprint');
+});
+
+test('a saved board without geometry gets it from the automatic layout once', () => {
+  const shifts = loadShifts([load('naturals.json')]);
+  const game = new Game(shifts, null, 'plain');
+  const zone = game.machine.nodes[0].id;
+  game.place({ kind: 'const', name: 'Nat.zero' }, zone, { x: 180, y: 200 });
+  const store = memory();
+  const old = { ...game.machine, pins: { [game.machine.nodes.at(-1)!.id]: { x: 100, y: 300 } } };
+  store.setItem('proof-factory-next:v2:["main"]:m:["Naturals","two"]', JSON.stringify(old));
+  const resumed = new Game(shifts, store);
+  const pinned = resumed.presentation.boxes[game.machine.nodes.at(-1)!.id];
+  assert.deepEqual([pinned.x, pinned.y], [100, 300]);
+  assert.ok(pinned.w > 0 && Object.keys(resumed.presentation.boxes).length === game.machine.nodes.length);
+  assert.deepEqual(resumed.presentation.pins, {});
 });

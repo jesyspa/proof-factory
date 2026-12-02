@@ -1,12 +1,12 @@
 // Decks: the level each block, socket and input sits on. Everything that has
 // a type has that type on the deck above it: a value that determines the type
-// of something on deck n sits on deck n+1 or higher. Decks stack over the same
-// floor; layout.ts places a block on deck 1 or higher over what it feeds.
+// of something on deck n sits on deck n+1 or higher.
 import type { BoardAnalysis } from '../elaborate.ts';
 import { isZone, portKey, samePort } from '../graph.ts';
 import type { Machine, NodeId, Port, Socket } from '../graph.ts';
 
 export const MAX_DECK = 3;
+export type DeckMode = 'side' | 'terraces';
 
 export const portDeckKey = (node: NodeId, port: Port) => `${node}/${portKey(port)}`;
 
@@ -40,6 +40,18 @@ export function assignDecks(machine: Machine, elab: BoardAnalysis): Decks {
   // its source into type machinery. Supplying an actual type does.
   const ordinaryInput = (id: NodeId, p: Socket) => p.kind === 'arg' &&
     elab.sockets.get(id)?.find((s) => samePort(s.socket, p))?.expected?.tag !== 'sort';
+  const declared = new Set(machine.nodes.filter((n) => n.kind === 'const').map((n) => n.id));
+  const mentions = elab.mentions.filter(({ node: id, port: p }) => {
+    // Constant mentions come from the declaration, not from inference at
+    // this use. A missing argument does not erase a declared dependency.
+    if (declared.has(id)) return true;
+    const type = p.kind === 'port' || p.kind === 'out'
+      ? elab.outlets.get(id)?.find((o) => samePort(o.outlet, p))?.type
+      : elab.sockets.get(id)?.find((s) => samePort(s.socket, p))?.expected;
+    // An unknown type can carry earlier binders as metavariable arguments.
+    // Those describe what it could depend on, not what it actually uses.
+    return type !== undefined && !elab.metas.hasMeta(type);
+  });
   // Levels only rise and are capped, so this ends.
   for (let changed = true; changed;) {
     changed = false;
@@ -49,7 +61,7 @@ export function assignDecks(machine: Machine, elab: BoardAnalysis): Decks {
       if (up !== undefined) changed = bump(node, n.id, node.get(up) ?? 0) || changed;
       if (isZone(n)) for (const p of n.ports) changed = bump(port, portDeckKey(n.id, { kind: 'port', port: p.id }), node.get(n.id) ?? 0) || changed;
     }
-    for (const m of elab.mentions) {
+    for (const m of mentions) {
       const base = portDeck(m.node, m.port);
       for (const on of m.on) changed = bump(port, alias(m.node, on), base + 1) || changed;
     }
@@ -79,13 +91,13 @@ export function assignDecks(machine: Machine, elab: BoardAnalysis): Decks {
   return { node, port, max };
 }
 
-// Open on the player's work, not the locked statement. With an empty
-// floor or a tie, prefer the lower deck where the result is assembled.
+// Open on the player's work, preferring the lower deck on ties.
 export function openingDeck(machine: Machine, decks: Decks): number {
   const counts = Array<number>(decks.max + 1).fill(0);
   for (const n of machine.nodes) if (!n.locked && n.kind !== 'machine' && n.kind !== 'arm') counts[deckOf(decks, n.id)]++;
   return counts.indexOf(Math.max(...counts));
 }
 
+export const deckVisible = (deck: number, focus: number | null) => focus === null || deck <= focus;
 export const deckOf = (d: Decks, id: NodeId) => d.node.get(id) ?? 0;
 export const portDeck = (d: Decks, id: NodeId, p: Port) => Math.max(deckOf(d, id), d.port.get(alias(id, p)) ?? 0);

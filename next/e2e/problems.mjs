@@ -45,12 +45,17 @@ try {
   assert.equal(await page.isDisabled('#copy-lean'), true);
 
   await openJob(page, 'forall_em');
+  await page.getByRole('button', { name: 'Hall', exact: true }).click();
   assert.equal(await status(), 'Machine unfinished');
   assert.deepEqual(await entries(), [
     'Classical.em (deck 1): this job requires a wire to input 1 of type Prop',
   ]);
   await check.getByRole('button', { name: /^Classical\.em/ }).click();
   const em = await nodeId("n.kind === 'const' && n.name === 'Classical.em'");
+  assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, focus: null, wiring: null });
+  assert.equal(await page.getByRole('button', { name: 'Type field' }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Terraces' }).click();
+  await check.getByRole('button', { name: /^Classical\.em/ }).click();
   assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, focus: 1, wiring: null });
   assert.equal(await page.textContent('#deck-number'), 'Deck 1');
 

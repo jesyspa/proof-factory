@@ -27,13 +27,13 @@ export class Shift extends ChapterJobs {
   get length() { return this.chapter.levels.length; }
   level(i: number): Level { return this.chapter.levels[i]; }
 
-  // Job i as a machine. The statement is locked; the body is empty, or the
-  // reference solution with `solution`.
+  // Job i as a machine, with the authored start or the reference solution.
   machine(i: number, { solution = false, locked = !solution }: { solution?: boolean; locked?: boolean } = {}): Machine {
     const d = this.defs[i];
     const start = solution ? undefined : d.start;
     const def: LevelTerms = solution ? d : { ...d, body: start?.body ?? { tag: 'hole' } };
-    return importMachine(def, { arity: this.arity, locked, detached: start?.detached });
+    const { blueprint, lambda } = this.level(i).allows;
+    return importMachine(def, { arity: this.arity, locked, detached: start?.detached, blockBlueprints: solution && blueprint && !lambda });
   }
 
   // The earlier machines job i may use, with the rules of those jobs and of job i.

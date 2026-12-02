@@ -42,7 +42,15 @@ export function plugAt(el: Element | null): Plug | undefined {
 }
 
 // The group's bounds can include a long type tag. Reach extends from the hit area, not the tag.
-export const plugBounds = (el: Element) => (el.querySelector(':scope > rect[fill="transparent"]') ?? el).getBoundingClientRect();
+function hitRects(el: Element) {
+  const hits = [...el.querySelectorAll(':scope > rect[fill="transparent"]')];
+  return (hits.length ? hits : [el]).map(hit => hit.getBoundingClientRect());
+}
+export function plugBounds(el: Element) {
+  const hits = hitRects(el);
+  const x = Math.min(...hits.map(r => r.left)), y = Math.min(...hits.map(r => r.top));
+  return new DOMRect(x, y, Math.max(...hits.map(r => r.right)) - x, Math.max(...hits.map(r => r.bottom)) - y);
+}
 const PORT_REACH = 20;
 
 export function plugNear(svg: SVGSVGElement, { clientX: x, clientY: y }: MouseEvent, want?: PortKind): Plug | undefined {
@@ -52,8 +60,7 @@ export function plugNear(svg: SVGSVGElement, { clientX: x, clientY: y }: MouseEv
   if (direct && (!want || direct.kind === want)) return direct;
   const board = svg.getBoundingClientRect();
   let best: Element | undefined, distance = PORT_REACH, centre = Infinity;
-  for (const el of svg.querySelectorAll(want ? `[data-${want}]` : plugSelector)) {
-    const r = plugBounds(el);
+  for (const el of svg.querySelectorAll(want ? `[data-${want}]` : plugSelector)) for (const r of hitRects(el)) {
     if (!r.width || !r.height || r.right <= board.left || r.left >= board.right || r.bottom <= board.top || r.top >= board.bottom) continue;
     const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
     const c = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2);

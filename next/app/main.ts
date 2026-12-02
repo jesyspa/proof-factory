@@ -1,6 +1,8 @@
 // Load the campaign and connect the page to the game and board.
 import { parseChapter, parseManifest } from '../../campaign/schema.mjs';
 import { tierOf } from './camera.ts';
+import { deckVisible } from './decks.ts';
+import { handles } from './interact/resize.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
 import { setupBoard } from './interact/drag.ts';
 import { setupBoardFocus } from './interact/board-focus.ts';
@@ -47,7 +49,7 @@ async function main() {
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    focus: 0, selected: null, wiring: null, placing: null, preview: null, moving: null,
+    focus: 0, selected: null, wiring: null, placing: null, preview: null, moving: null, resizing: null,
   };
   const svg = $<SVGSVGElement>('board');
 
@@ -56,13 +58,23 @@ async function main() {
     draw(countZoom) {
       const P = PALETTES[view.scheme];
       let preview = '';
-      if (view.preview) preview = `<path d="${curve(view.preview.from, view.preview.to).d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+      if (view.preview) {
+        const { from, to } = view.preview;
+        const path = view.wiring?.startsWith('socket:') ? curve(to, from) : curve(from, to);
+        preview = `<path d="${path.d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+      }
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;
         const { delta, snap } = view.moving;
         preview += `<rect x="${mv.x + delta.x}" y="${mv.y + delta.y}" width="${mv.w}" height="${mv.h}" fill="${P.select}" fill-opacity=".16" stroke="${P.select}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'} pointer-events="none"/>`;
       }
-      const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: false });
+      if (view.resizing) {
+        const v = game.scene.byId.get(view.resizing.id);
+        if (v) preview += `<rect x="${v.x}" y="${v.y}" width="${view.resizing.w}" height="${view.resizing.h}" fill="${P.select}" fill-opacity=".1" stroke="${P.select}" stroke-width="3" stroke-dasharray="8 6" pointer-events="none"/>`;
+      }
+      const sel = view.selected?.kind === 'node' ? game.scene.byId.get(view.selected.id) : undefined;
+      if (sel && deckVisible(sel.deck, view.focus) && !view.moving) preview += handles(sel, view.camera.scale, P);
+      const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring });
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
       markTargets();
       svg.dataset.tier = tierOf(view.camera.scale);

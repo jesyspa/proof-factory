@@ -9,12 +9,13 @@ import type { Template } from '../edit.ts';
 import { isGapError } from '../elaborate.ts';
 import type { End, Machine, NodeId, Outlet, PortId, Socket, Wire } from '../graph.ts';
 import { endKey, outletScope, portKey, rootOf, samePort, zonesBetween } from '../graph.ts';
-import { makeBoard } from './board.ts';
+import { GRID, makeBoard } from './board.ts';
+import type { DeckMode } from './decks.ts';
 import type { Board, Presentation, Pt } from './board.ts';
 import { chainBelow, repairDocks, setDocked } from './docking.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
-import { buildScene } from './layout.ts';
+import { apart, buildScene, G } from './layout.ts';
 import type { Scene } from './layout.ts';
 import { History } from './history.ts';
 import { SaveStore } from './persistence.ts';
@@ -65,6 +66,7 @@ export class Game {
   message = '';
   private store: SaveStore;
   readonly hasSavedJob: boolean;
+  deckMode: DeckMode = 'side';
 
   constructor(shifts: Shift[], storage: Storage | null = null, id = 'main') {
     this.shifts = shifts;
@@ -77,7 +79,18 @@ export class Game {
   }
 
   get machine() { return this.board.machine; }
-  get presentation() { return this.board.presentation; }
+  get presentation() { return this.geometry(this.board); }
+  private geometry(board: Board): Presentation {
+    if (this.deckMode === 'terraces') return board.presentation;
+    const side = (board.side ??= { boxes: {}, slots: {}, pins: structuredClone(board.presentation.pins) });
+    return { ...side, docks: board.presentation.docks };
+  }
+
+  setDeckMode(mode: DeckMode) {
+    if (mode === this.deckMode) return;
+    this.deckMode = mode;
+    this.recompute();
+  }
   get shift() { return this.shifts[this.c]; }
   get job() { return this.shift.level(this.i); }
   jobKey = (c = this.c, i = this.i) => `${c}:${i}`;
@@ -131,8 +144,8 @@ export class Game {
 
   load(machine: Machine) {
     this.board = makeBoard(machine);
-    this.history = new History(this.board);
     this.recompute();
+    this.history = new History(this.board);
   }
 
   recompute() {
@@ -140,15 +153,16 @@ export class Game {
       this.result = this.shift.check(this.i, this.machine);
       const { analysis, problems } = this.result.machines.at(-1)!;
       if (round < 4 && syncArms(this.result.core, this.machine, analysis)) continue;
-      const { pins, docks } = this.presentation;
-      for (const id of Object.keys(pins)) if (!this.machine.nodes.some(n => n.id === id)) delete pins[id];
+      const { pins, docks, boxes, slots } = this.presentation;
+      const ids = new Set(this.machine.nodes.map(n => n.id));
+      for (const table of [pins, boxes, slots] as Record<string, unknown>[]) for (const id of Object.keys(table)) if (!ids.has(id)) delete table[id];
       repairDocks(this.machine, docks);
-      this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation);
+      this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode);
       // Connecting another consumer can change a producer's deck. The wire
       // stays, but it can no longer be a physical joint.
       let changed = false;
       for (const w of this.machine.wires) if (docks[w.id] === true && !this.sameDeck(w)) { delete docks[w.id]; changed = true; }
-      if (changed) this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation);
+      if (changed) this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode);
       break;
     }
     this.solved = this.shift.solved(this.i, this.result);
@@ -163,7 +177,7 @@ export class Game {
   // Runs an edit on a copy. A refusal leaves everything as it was.
   edit(fn: (m: Machine, p: Presentation) => string | undefined | void): string | undefined {
     const copy = structuredClone(this.board);
-    const refused = fn(copy.machine, copy.presentation);
+    const refused = fn(copy.machine, this.geometry(copy));
     this.message = typeof refused === 'string' ? refused : '';
     if (typeof refused === 'string') return refused;
     this.board = copy;
@@ -179,9 +193,11 @@ export class Game {
     return source && inlet && source.deck === inlet.deck;
   }
 
-  private pin(p: Presentation, id: NodeId, zone: NodeId, at: Pt) {
-    const parent = this.scene.byId.get(zone)!;
-    p.pins[id] = { x: at.x - parent.x, y: at.y - parent.y };
+  // A position relative to the zone, on the grid.
+  private at(zone: NodeId, at: Pt, snap = true, field = false): Pt {
+    const parent = (field && this.scene.fields.find((f) => f.owner === zone)?.origin) || this.scene.byId.get(zone)!;
+    const f = snap ? (v: number) => Math.round(v / GRID) * GRID : Math.round;
+    return { x: f(at.x - parent.x), y: f(at.y - parent.y) };
   }
 
   private connect(m: Machine, p: Presentation, from: End<Outlet>, to: End<Socket>) {
@@ -193,35 +209,58 @@ export class Game {
 
   place = (t: Template, zone: NodeId, at?: Pt) => this.edit((m, p) => {
     const [id] = addBlock(m, t, zone);
-    if (at) this.pin(p, id, zone, at);
+    // Size 0: layout gives the block its natural size where it was dropped.
+    if (at) p.boxes[id] = { ...this.at(zone, at), w: 0, h: 0 };
   });
 
+  private canDrop(chain: NodeId[], zone: NodeId, delta: Pt, joint?: Wire) {
+    const moving = new Set(chain);
+    const oldMate = this.machine.wires.find(w => this.presentation.docks[w.id] && w.to.node === chain[0])?.from.node;
+    for (const id of chain) {
+      const v = this.scene.byId.get(id)!;
+      const footprint = id === chain[0] && joint?.to.node !== id ? v.undockedPlacement ?? v.placement : v.placement;
+      const b = footprint ?? v;
+      const target = { x: b.x + delta.x, y: b.y + delta.y, w: b.w, h: b.h };
+      for (const other of this.scene.nodes) {
+        if (moving.has(other.id) || !('zone' in other.node) || other.node.zone !== zone) continue;
+        if (!!this.presentation.boxes[id]?.field !== !!this.presentation.boxes[other.id]?.field) continue;
+        if ((joint?.from.node === id && joint.to.node === other.id) || (joint?.to.node === id && joint.from.node === other.id)) continue;
+        const clearance = other.id === oldMate ? other.undockedPlacement ?? other.placement : other.placement;
+        if ((footprint || clearance) && !apart(target, clearance ?? other)) return false;
+      }
+    }
+    return true;
+  }
+
+  // Moves a block and the blocks docked below it. `delta` is in world units;
+  // the caller snaps it to the grid unless the block snaps to a joint.
   drop(id: NodeId, zone: NodeId, delta: Pt, joint?: Wire) {
     return this.edit((m, p) => {
       const chain = chainBelow(m, p.docks, id);
-      // Breaking a seam keeps the proof wire and the upstream block in place.
-      for (const w of m.wires) if (p.docks[w.id] === true && w.to.node === id) {
-        const up = this.scene.byId.get(w.from.node)!;
-        if ('zone' in up.node) this.pin(p, up.id, up.node.zone, up);
-        delete p.docks[w.id];
-      }
+      if (!this.canDrop(chain, zone, delta, joint)) return 'Leave room for the side ports';
+      for (const w of m.wires) if (p.docks[w.id] === true && w.to.node === id) delete p.docks[w.id];
       for (const k of chain) {
         const refusal = moveNode(m, k, zone);
         if (refusal) return refusal;
-        const at = this.scene.byId.get(k)!;
-        this.pin(p, k, zone, { x: at.x + delta.x, y: at.y + delta.y });
+        const v = this.scene.byId.get(k)!;
+        const inField = !!p.boxes[k].field;
+        p.boxes[k] = { ...p.boxes[k], ...this.at(zone, { x: v.x + delta.x, y: v.y + delta.y }, false, inField) };
       }
       if (!joint) return;
-      if (!chain.includes(joint.from.node)) {
-        const up = this.scene.byId.get(joint.from.node)!;
-        this.pin(p, up.id, zone, up);
-      }
       const existing = m.wires.find(w => w.from.node === joint.from.node && w.from.port.kind === 'out' && w.to.node === joint.to.node && samePort(w.to.port, joint.to.port));
       const wire = existing ?? this.connect(m, p, joint.from, joint.to);
       if (typeof wire === 'string') return wire;
       return setDocked(m, p.docks, wire.id, true);
     });
   }
+
+  // The size the player dragged a node to, not under what its sockets need.
+  resize = (id: NodeId, w: number, h: number) => this.edit((_, p) => {
+    const v = this.scene.byId.get(id), b = p.boxes[id];
+    if (!v || !b) return;
+    b.w = Math.max(v.min.w, Math.round(w));
+    b.h = Math.max(v.min.h, Math.round(h));
+  });
   wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m, p) => { const w = this.connect(m, p, from, to); return typeof w === 'string' ? w : undefined; });
   move = (id: NodeId, zone: NodeId) => this.edit((m) => moveNode(m, id, zone));
   remove = (sel: { kind: 'node' | 'wire'; id: string }) => this.edit((m) => (sel.kind === 'node' ? removeNode(m, sel.id) : removeWire(m, sel.id)));
@@ -257,7 +296,7 @@ export class Game {
       if (target?.kind !== 'machine' && isLocked(target)) return 'The statement is fixed';
       if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return 'The source is not visible here';
       [id] = addBlock(m, { kind: 'build' }, zone);
-      this.pin(p, id, zone, at);
+      p.boxes[id] = { ...this.at(zone, at), w: 0, h: 0 };
       const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
       if (typeof w === 'string') return w;
     });
@@ -290,7 +329,15 @@ export class Game {
     const w = m.wires.find(w => w.id === id);
     const on = p.docks[id] !== true;
     if (w && on && !this.sameDeck(w)) return 'These plugs are on different decks';
-    return setDocked(m, p.docks, id, on);
+    const refused = setDocked(m, p.docks, id, on);
+    if (refused || !on || !w) return refused;
+    // Joining a seam brings the lower block, and what hangs from it, under the upper one.
+    const up = this.scene.byId.get(w.from.node), down = this.scene.byId.get(w.to.node);
+    const row = down?.rows.find(r => r.key === portKey(w.to.port));
+    if (!up?.out || !row) return;
+    const dx = up.out.at.x - row.at.x + (row.enter === 'right' ? G.DOCK : 0);
+    const dy = up.out.at.y - row.at.y + (row.enter === 'down' ? G.DOCK : 0);
+    for (const k of chainBelow(m, p.docks, w.to.node)) { const b = p.boxes[k]; if (b) { b.x = Math.round(b.x + dx); b.y = Math.round(b.y + dy); } }
   });
   restart = () => { this.open(this.c, this.i, true); };
 

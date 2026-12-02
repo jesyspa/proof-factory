@@ -37,8 +37,8 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
   }
   function where(t: Target) {
     if (t.kind === 'wire') {
-      const path = game.scene.wires.find((w) => w.wire.id === t.wire)?.path;
-      return path?.[Math.floor(path.length / 2)];
+      const w = game.scene.wires.find(w => w.wire.id === t.wire);
+      return w?.path[Math.floor(w.path.length / 2)] ?? w?.to;
     }
     const v = game.scene.byId.get(t.node);
     if (!v) return undefined;
