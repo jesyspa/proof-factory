@@ -216,7 +216,12 @@ for (const [job, title] of deckJobs) {
         }
       }
       for (const w of scene.wires) {
-        if (!!board.querySelector(`[data-wire="${w.wire.id}"]`) !== visible(w.deck)) failures.push(`wire ${w.wire.id}`);
+        if (w.blocked) {
+          w.blocked.ends.forEach(({ deck }, i) => {
+            const end = board.querySelector(`[data-wire="${w.wire.id}"][data-wire-coupling="${i ? 'socket' : 'outlet'}"]`);
+            if (!!end !== visible(deck)) failures.push(`coupling ${w.wire.id}/${i}`);
+          });
+        } else if (!!board.querySelector(`[data-wire="${w.wire.id}"]`) !== visible(w.deck)) failures.push(`wire ${w.wire.id}`);
       }
       return failures;
     }, deck);
