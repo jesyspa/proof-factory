@@ -25,6 +25,7 @@ Campaigns teach Lean on factory machines. They are plain JSON and do not depend 
 | `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. `campaign/no-infer.mjs` parses the entries once per chapter, and loading the chapter fails on an entry that names an unknown constant or an input past the block's arity. Both editors read the rules from the job, never from a saved board. |
 | `startingBlocks` | Optional. An array of editable palette blocks for a fresh or restarted job. Each entry has a `kind` (e.g. `built` or `lambda`) and `x` and `y` in canvas units relative to the floor’s top-left corner, which the new editor replaces with its own layout. An optional `level` puts the block on that floor (default 0); a block that the reference solution uses above the ground floor starts on the same floor. A λ zone starts with its usual single input. Three options set it up: `blueprint` starts it as a function, `delivers` wires its output to the job’s output, and `inputType` names the statement input wired as its input’s type. A saved floor takes precedence. |
 | `highlights` | Optional. Controls that pulse until the player uses them: `built`, `lambda`, `match`, `self`, `pi`, `map`, `bind` or `number` for a palette tool, a constant's name for its palette block, `input` or `blueprint` for a λ zone's Add input and To blueprint, and `up` for the button that goes up a floor. The main campaign highlights each tool in the first job whose player has to reach for it, and only the first named block, because highlighting a later one would give the job away. |
+| `start` | Optional. A [partial term](#partial-starts) that supplies editable parts and wires on a fresh board or restart. A saved board takes precedence. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Up to four sentences shown after the job is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last job's outro closes the shift. |
 
@@ -42,7 +43,7 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `blueprint`: the Blueprint button.
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
-The λ zone shows only with `lambda`. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
+The λ tool shows only with `lambda`. A newly placed campaign λ zone starts as a one-input blueprint. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
 
 ## Partial starts
 
@@ -52,7 +53,7 @@ Write `start` in the same language as `solution`, using `_` to leave a socket un
 - `"start": { "detached": "fun (_ : q) => _" }` leaves both the inner result and the job’s result unwired, but supplies the blueprint parameter’s type.
 - `"start": "match n with | Nat.zero => _ | Nat.succ k => Nat.succ (add _ k)"` in the job `add` supplies a Match with two arms, a constant and a recursive Self. The `Nat.zero` arm’s result and Self’s first argument are unwired.
 
-Use the same graph shape in `solution` so Hint can continue from the supplied parts. The checker may fill an unwired socket by inference; use `noInfer` where the player must wire such a socket explicitly.
+Each `start` describes one expression, not a list of free-standing parts or screen coordinates. Keep the supplied parts in the same graph shape in `solution` so Hint can continue from them. For a detached part outside the palette, include its term unchanged in `solution`. The checker may fill an unwired socket by inference; use `noInfer` where the player must wire such a socket explicitly.
 
 ## Behavioral cases
 

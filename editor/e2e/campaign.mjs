@@ -14,6 +14,7 @@ import { openEditor } from './browser.mjs';
 
 const implication = JSON.parse(readFileSync(new URL('../../campaign/implication.json', import.meta.url), 'utf8'));
 const implicationIndex = (id) => implication.levels.findIndex((level) => level.id === id);
+const titleOf = (id) => implication.levels[implicationIndex(id)].title;
 const naturals = JSON.parse(readFileSync(new URL('../../campaign/naturals.json', import.meta.url), 'utf8'));
 const naturalsIndex = (id) => naturals.levels.findIndex((level) => level.id === id);
 const out = process.argv[2];
@@ -472,7 +473,7 @@ await expectSolved('Two inputs', 'two-inputs');
 await button('Stay here').click();
 
 // Ready-made function: deliver the detached blueprint as an argument to h.
-await startFromMenu(0, implicationIndex('ready_made_function'), 'Ready-made function');
+await startFromMenu(0, implicationIndex('ready_made_function'), titleOf('ready_made_function'));
 await expectPalette(['built']);
 const readyStart = await floor();
 const suppliedZone = readyStart.nodes.find((n) => n.kind === 'lambda');
@@ -488,15 +489,15 @@ assert.deepEqual(await floor(), readyStart);
 receiver = await build('h', 685, 380);
 await wire(`${suppliedZone.id}|out`, `${receiver}|arg:0`);
 await wire(`${receiver}|out`, await result());
-await expectSolved('Ready-made function', 'ready-made-function');
+await expectSolved(titleOf('ready_made_function'), 'ready-made-function');
 await button('Next level').click();
-assert.match(await page.textContent('#level-heading'), /Blueprint$/);
+assert.ok((await page.textContent('#level-heading')).endsWith(titleOf('identity')));
 
 // If, then: fresh starters are blueprints, but a saved plain zone stays plain.
-await startFromMenu(0, implicationIndex('assume'), 'If, then');
+await startFromMenu(0, implicationIndex('assume'), titleOf('assume'));
 await expectPalette(['lambda']);
 if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
-const id = await restartStarter('lambda', 'If, then', 'assume');
+const id = await restartStarter('lambda', titleOf('assume'), 'assume');
 assert.ok((await node(id)).blueprint);
 assert.equal((await node(id)).docks.length, 1);
 const selectZone = (zoneId) => page.locator(`[data-board-select="node:${zoneId}"]`).first().press('Enter');
@@ -511,10 +512,10 @@ const blueprint = page.getByRole('button', { name: 'To blueprint' });
 await blueprint.press('Enter');
 assert.equal(await blueprint.getAttribute('aria-pressed'), 'false');
 await page.reload();
-await page.getByRole('heading', { name: /If, then$/ }).waitFor();
+await page.getByRole('heading', { name: new RegExp(`${titleOf('assume')}$`) }).waitFor();
 assert.equal((await node(id)).blueprint, undefined, 'Reload preserves a plain zone');
 for (let i = 0; i < 30 && !(await button('Stay here').isVisible()); i++) await page.locator('#job-hint').evaluate((b) => b.click());
-await expectSolved('If, then', 'assume');
+await expectSolved(titleOf('assume'), 'assume');
 await button('Stay here').click();
 await openMenu();
 await button('Restart level…').click();
@@ -535,22 +536,22 @@ assert.deepEqual(await page.locator(`#problems [data-goto^="${id}|"]`).allTextCo
 assert.equal(await page.locator('[data-gate="value"]').count(), 0, 'The blueprint wall has a second, non-wiring port');
 
 // Blueprint: the zone already delivers p → p, so only its result is open.
-await startFromMenu(0, implicationIndex('identity'), 'Blueprint');
+await startFromMenu(0, implicationIndex('identity'), titleOf('identity'));
 const ready = (await floor()).nodes.find((n) => n.kind === 'lambda' && !n.locked);
 assert.ok(ready.blueprint, 'Blueprint starts with a blueprint');
 if (out) await page.screenshot({ path: join(out, 'identity-start.png') });
 await wire(`${ready.id}|dock:${ready.docks[0].id}`, `${ready.id}|result`);
-await expectSolved('Blueprint', 'identity');
+await expectSolved(titleOf('identity'), 'identity');
 await button('Stay here').click();
 
 // Keepsake: the blueprint's input type is wired, and the player connects the rest.
-await startFromMenu(0, implicationIndex('keep'), 'Keepsake');
+await startFromMenu(0, implicationIndex('keep'), titleOf('keep'));
 const keeper = (await floor()).nodes.find((n) => n.kind === 'lambda' && !n.locked);
 assert.ok(keeper.blueprint, 'Keepsake starts with a blueprint');
 if (out) await page.screenshot({ path: join(out, 'keep-start.png') });
 await wire(await dock('hp'), `${keeper.id}|result`);
 await wire(`${keeper.id}|out`, await result());
-await expectSolved('Keepsake', 'keep');
+await expectSolved(titleOf('keep'), 'keep');
 await button('Stay here').click();
 
 // Composition: Builds of outside functions inside a blueprinted zone.
