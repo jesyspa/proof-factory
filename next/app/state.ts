@@ -176,17 +176,16 @@ export class Game {
   }
 
   // Runs an edit on a copy. A refusal leaves everything as it was.
-  edit(fn: (m: Machine, p: Presentation) => string | undefined | void, placement?: () => NodeId | undefined): string | undefined {
+  edit(fn: (m: Machine, p: Presentation) => string | undefined | void, clearAfterLayout?: () => boolean): string | undefined {
     const copy = structuredClone(this.board);
     const refused = fn(copy.machine, this.geometry(copy));
     this.message = typeof refused === 'string' ? refused : '';
     if (typeof refused === 'string') return refused;
     const previous = this.board;
     this.board = copy;
-    this.recompute(!placement);
-    if (placement) {
-      const id = placement();
-      if (id && !this.clearPlacement(id)) {
+    this.recompute(!clearAfterLayout);
+    if (clearAfterLayout) {
+      if (!clearAfterLayout()) {
         this.board = previous;
         this.recompute();
         return this.message = 'No clear space here';
@@ -249,14 +248,14 @@ export class Game {
     return this.edit((m, p) => {
       [id] = addBlock(m, t, zone);
       if (at) p.boxes[id] = { ...this.at(zone, at), w: 0, h: 0 };
-    }, at ? () => id : undefined);
+    }, at ? () => this.clearPlacement(id) : undefined);
   };
 
   // Moves a block and the blocks docked below it. `delta` is in world units;
   // the caller snaps it to the grid unless the block snaps to a joint.
   drop(id: NodeId, zone: NodeId, delta: Pt, joint?: Wire) {
+    const chain = chainBelow(this.machine, this.presentation.docks, id);
     return this.edit((m, p) => {
-      const chain = chainBelow(m, p.docks, id);
       for (const w of m.wires) if (p.docks[w.id] === true && w.to.node === id) delete p.docks[w.id];
       for (const k of chain) {
         const refusal = moveNode(m, k, zone);
@@ -270,6 +269,11 @@ export class Game {
       const wire = existing ?? this.connect(m, p, joint.from, joint.to);
       if (typeof wire === 'string') return wire;
       return setDocked(m, p.docks, wire.id, true);
+    }, () => {
+      // Moving or undocking can expose a different side shelf than the
+      // one in the drag preview. Check its actual footprint before saving.
+      const field = this.presentation.boxes[id]?.field ? this.scene.fields.find(f => f.owner === zone) : undefined;
+      return dropClearance(this.scene, chain, zone, field)({ x: 0, y: 0 });
     });
   }
 
@@ -326,7 +330,7 @@ export class Game {
       p.boxes[id] = { ...this.at(zone, at), w: 0, h: 0 };
       const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
       if (typeof w === 'string') return w;
-    }, () => id);
+    }, () => !!id && this.clearPlacement(id));
     return refusal ? undefined : id;
   }
 

@@ -81,6 +81,21 @@ const fresh = landed.find(([id]) => !standing.some(([old]) => old === id));
 assert.ok(fresh, 'the second Match landed');
 assert.equal((fresh[1] - 40) % 16, 0, 'on the grid');
 for (const b of standing.slice(1)) assert.ok(fresh[1] + fresh[3] <= b[1] || b[1] + b[3] <= fresh[1] || fresh[2] + fresh[4] <= b[2] || b[2] + b[4] <= fresh[2], `clear of ${b[0]}`);
+// The Build casing fits just inside the left wall, but its intake shelf does not.
+await openJob(page, 'chain');
+await view(page, .5);
+const leftWall = await page.evaluate(() => window.__next.game.scene.nodes[0].interior.x);
+await place(page, 'build', [leftWall + 4, 240]);
+const intake = await page.evaluate(() => {
+  const { scene } = window.__next.game;
+  const v = scene.nodes.filter(v => v.kind === 'build').at(-1);
+  return { id: v.id, x: v.x, shelf: v.rows.find(r => r.key === 'fn').port.top.x };
+});
+assert.ok(intake.shelf >= leftWall && intake.shelf < intake.x, 'the entire side intake landed on the floor');
+const savedPositions = await boxes();
+const gripAt = await at(page, intake.id, 'node');
+await drag(page, gripAt, { x: gripAt.x + (leftWall + 4 - intake.x) * .5, y: gripAt.y });
+assert.deepEqual(await boxes(), savedPositions, 'a move may not put the shelf through the wall');
 assert.deepEqual(errors, []);
 await close();
 console.log('rigid: ok');

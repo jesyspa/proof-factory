@@ -67,7 +67,7 @@ await page.keyboard.press('Control+y');
 await page.reload(); await ready(page); await view(page, 1);
 assert.deepEqual(await locations(), moved);
 assert.ok(await page.$(`[data-docked="${(await joint()).id}"]`));
-await move(sink, 100, 45);
+await move(sink, -100, 45);
 assert.equal(await page.locator(`[data-docked="${(await joint()).id}"]`).count(), 0, 'pulling off leaves an ordinary wire');
 await page.keyboard.press('Control+z');
 assert.ok(await page.$(`[data-docked="${(await joint()).id}"]`));

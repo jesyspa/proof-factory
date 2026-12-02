@@ -151,7 +151,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       if (v && z) { delta.x = z.x + snapSize(v.x + delta.x - z.x) - v.x; delta.y = z.y + snapSize(v.y + delta.y - z.y) - v.y; }
     }
     const onBoard = p.x >= 0 && p.y >= 0 && p.x < svg.clientWidth && p.y < svg.clientHeight;
-    const clear = onBoard && !!zone && dropClearance(game.scene, chain, zone)(delta);
+    const clear = onBoard && !!zone && dropClearance(game.scene, chain, zone, field)(delta);
     return { chain, zone, delta, joint: snap ? snap.wire : undefined, clear };
   };
 
