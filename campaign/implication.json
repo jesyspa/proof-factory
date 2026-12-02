@@ -102,7 +102,7 @@
     {
       "id": "assume",
       "title": "If, then",
-      "intro": "The output needs a function `p → q → p`: it receives two proofs, in that order, and returns the first. Add input gives a λ zone another argument. This zone is not a function yet, so select it and press To blueprint.",
+      "intro": "The output needs a function `p → q → p`: it receives two proofs, in that order, and returns the first. Add input gives a λ zone another argument.",
       "kind": "theorem",
       "statement": "(p q : Prop) : p → q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },

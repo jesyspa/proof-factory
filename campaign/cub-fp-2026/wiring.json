@@ -62,7 +62,7 @@
       "id": "compose",
       "title": "Compose",
       "star": true,
-      "intro": "The output needs one function `p → r`. Its own input supplies `p`, and the two functions outside the λ zone can take it from `p` through `q` to `r`. Place a λ zone from the palette and press To blueprint to make it a function.",
+      "intro": "The output needs one function `p → r`. Its own input supplies `p`, and the two functions outside the λ zone can take it from `p` through `q` to `r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },

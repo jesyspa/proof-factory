@@ -44,7 +44,7 @@ function samePart(n, r) {
   return n.kind === r.kind && n.name === r.name && n.sort === r.sort && n.ctor === r.ctor &&
     (n.kind === 'lambda' ? n.docks.length <= r.docks.length : n.docks?.length === r.docks?.length) &&
     (n.applyCount == null || n.applyCount === r.applyCount) &&
-    (!n.blueprint || (r.blueprint && caps(n).join() === caps(r).map((p) => translatePort(p, r, n)).filter(Boolean).sort().join()));
+    (n.kind === 'lambda' || !n.blueprint || (r.blueprint && caps(n).join() === caps(r).join()));
 }
 
 // Embed the player's partial graph, without looking at coordinates. Wires
@@ -59,7 +59,8 @@ function correspondence(floor, ref, starter) {
   // disconnected part at its delivery spot does not commit them to a path.
   const loose = new Set(parts.filter((n) => {
     const s = starter.get(n.id);
-    return s && samePart(n, s) && samePart(s, n) && s.zone === n.zone && s.x === n.x && s.y === n.y &&
+    return s && samePart(n, s) && samePart(s, n) && !!s.blueprint === !!n.blueprint && caps(s).join() === caps(n).join() &&
+      s.zone === n.zone && s.x === n.x && s.y === n.y &&
       !wires.some(({ from, to }) => from.node === n.id || to.node === n.id) && !parts.some((p) => parent(p) === n.id);
   }).map((n) => n.id));
   const into = new Map(ref.wires.map((w) => [portKey(w.to), w.from]));
@@ -122,7 +123,9 @@ export function nextJobHint(floor, ref, analysis, starter = new Map()) {
     if (!n) return r.kind === 'arm' ? output : { kind: 'block', ref: r, zone: mapped.get(r.zone).id,
       reuse: spare.find((p) => samePart(p, r))?.id };
     if (r.kind === 'lambda' && n.docks.length < r.docks.length) return { kind: 'dock', ref: r, node: n.id };
-    if (r.kind !== 'const' && r.blueprint && !n.blueprint) return { kind: 'blueprint', ref: r, node: n.id };
+    const switchZone = r.kind === 'lambda' && (!!r.blueprint !== !!n.blueprint ||
+      caps(r).map((p) => translatePort(p, r, n)).sort().join() !== caps(n).join());
+    if (switchZone || (r.kind !== 'const' && r.blueprint && !n.blueprint)) return { kind: 'blueprint', ref: r, node: n.id };
   }
   function follow({ from, to }) {
     const id = from.node;
@@ -187,8 +190,19 @@ export function applyJobHint(floor, step, position) {
     if (node.blueprint && !abstracted(step.ref, `gap:${id}`)) delete node.blueprint.abstract[`gap:${dock.id}`];
   } else if (step.kind === 'blueprint') {
     const node = nodeMap(floor).get(step.node);
-    if (!node.blueprint && !floor.wires.some((w) => w.to.node === node.id && abstracted(step.ref, translatePort(w.to.port, node, step.ref)))) {
-      copyBlueprint(floor, step.ref, node);
+    const { ref } = step;
+    if (node.kind === 'lambda') {
+      // A cap swaps an exterior argument socket for an interior type socket.
+      // Do not hide either kind of socket while a player's wire uses it.
+      const hidesWire = floor.wires.some(({ to }) => to.node === node.id && node.docks.some(({ id }) => {
+        const gap = `gap:${id}`;
+        return abstracted(ref, translatePort(gap, node, ref)) ? to.port === gap : to.port === `type:${id}`;
+      }));
+      if (hidesWire) return;
+      if (ref.blueprint) copyBlueprint(floor, ref, node);
+      else delete node.blueprint;
+    } else if (!node.blueprint && !floor.wires.some((w) => w.to.node === node.id && abstracted(ref, translatePort(w.to.port, node, ref)))) {
+      copyBlueprint(floor, ref, node);
     }
   } else if (step.kind === 'block') {
     const { ref, zone, reuse } = step;

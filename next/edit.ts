@@ -11,7 +11,8 @@ import type { Implementation } from '../campaign/container-implementations.mjs';
 export type Template =
   | { kind: 'const'; name: string }
   | { kind: 'sort'; level: number }
-  | { kind: 'match' | 'self' | 'build' | 'arrow' | 'lambda' | 'pi' }
+  | { kind: 'match' | 'self' | 'build' | 'arrow' | 'pi' }
+  | { kind: 'lambda'; blueprint?: boolean }
   // A map or bind zone: the implementation block with a λ zone wired into its function.
   | { kind: 'map' | 'bind'; impl: Implementation };
 
@@ -51,7 +52,13 @@ export function addBlock(m: Machine, t: Template, zone: NodeId): NodeId[] {
     case 'const': m.nodes.push({ kind: 'const', id, zone, name: t.name }); break;
     case 'sort': m.nodes.push({ kind: 'sort', id, zone, level: t.level }); break;
     case 'match': case 'self': case 'build': case 'arrow': m.nodes.push({ kind: t.kind, id, zone }); break;
-    case 'lambda': case 'pi': m.nodes.push({ kind: t.kind, id, zone, ports: [newPort(m)] }); break;
+    case 'lambda': {
+      const port = newPort(m);
+      m.nodes.push({ kind: 'lambda', id, zone, ports: [port],
+        ...(t.blueprint ? { blueprint: { abstract: [{ socket: { kind: 'gap', port: port.id }, name: port.name }] } } : {}) });
+      break;
+    }
+    case 'pi': m.nodes.push({ kind: t.kind, id, zone, ports: [newPort(m)] }); break;
     case 'map': case 'bind': {
       m.nodes.push({ kind: 'const', id, zone, name: t.impl.name });
       // The zone's λ is blueprinted over its input, so it carries the function.
@@ -145,7 +152,8 @@ export function toggleBlueprint(m: Machine, id: NodeId, socket: Socket): string 
       m.wires = m.wires.filter((w) => endKey(w.to) !== endKey({ node: id, port: socket }));
     }
     b.blueprint ??= { abstract: [] };
-    b.blueprint.abstract.push({ socket, name: freshName(m) });
+    const param = n.kind === 'lambda' && socket.kind === 'gap' ? n.ports.find((p) => p.id === socket.port) : undefined;
+    b.blueprint.abstract.push({ socket, name: param?.name ?? freshName(m) });
   }
   return undefined;
 }
@@ -156,6 +164,7 @@ export function addPort(m: Machine, zone: NodeId): ZonePort | string {
   if (isLocked(z)) return 'The statement is fixed';
   const p = newPort(m);
   z.ports.push(p);
+  if (z.kind === 'lambda' && z.blueprint) z.blueprint.abstract.push({ socket: { kind: 'gap', port: p.id }, name: p.name });
   return p;
 }
 
@@ -176,6 +185,10 @@ export function renamePort(m: Machine, zone: NodeId, port: PortId, name: string)
   if (!/^[A-Za-z_][A-Za-z0-9_']*$/.test(name)) return 'A name is letters, digits and underscores';
   const p = z.ports.find((d) => d.id === port);
   if (p) p.name = name;
+  if (z.kind === 'lambda') {
+    const cap = z.blueprint?.abstract.find(({ socket }) => socket.kind === 'gap' && socket.port === port);
+    if (cap) cap.name = name;
+  }
   return undefined;
 }
 

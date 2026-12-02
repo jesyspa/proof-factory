@@ -28,7 +28,8 @@ function startTemplate(shift: Shift, i: number, b: Starter, used: Map<ContainerK
   switch (b.kind) {
     case 'const': return { kind: 'const', name: b.name };
     case 'built': return { kind: 'build' };
-    case 'match': case 'self': case 'lambda': return { kind: b.kind };
+    case 'match': case 'self': return { kind: b.kind };
+    case 'lambda': return { kind: 'lambda', blueprint: true };
     case 'map': case 'bind': {
       const impls = shift.zones[i][b.kind] ?? [];
       const name = used.get(b.kind)?.shift();
@@ -177,7 +178,7 @@ export class Game {
   }
 
   place = (t: Template, zone: NodeId, at?: Pt) => this.edit((m, p) => {
-    const [id] = addBlock(m, t, zone);
+    const [id] = addBlock(m, t.kind === 'lambda' ? { kind: 'lambda', blueprint: true } : t, zone);
     if (at) this.pin(p, id, zone, at);
   });
 
