@@ -19,6 +19,8 @@ for (const [id, deck, names] of [
   ['forall_chain', 1, ['hpq', 'hqr', 'a', 'hp']],
   ['append_assoc', 2, ['α', 'xs', 'ys', 'zs']],
 ]) {
+  // The staged append proof needs a wider board to fit at reading scale.
+  if (id === 'append_assoc') await page.setViewportSize({ width: 2800, height: 1000 });
   await openJob(page, id);
   assert.equal(await pressed('Hall'), 'true', `${id}: opens in Hall`);
   assert.equal(await page.getByRole('button', { name: 'Type field', exact: true }).getAttribute('aria-pressed'), 'false');
