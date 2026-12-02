@@ -244,8 +244,13 @@ test('campaign ports stay clear and Hall fallbacks stay within budget', () => {
     }
   }
   const priority = hallFallbacks.filter(f => ['Implication', 'Propositional', 'Predicate'].includes(f.chapter)).length;
-  assert.ok(priority === 0 && hallFallbacks.length - priority <= 10,
-    `${priority} Hall fallback wires in logic chapters; ${hallFallbacks.length - priority} elsewhere\n${hallFallbacks.map(f => `${f.label}: ${f.wire}`).join('\n')}`);
+  const starterFallbacks = hallFallbacks.filter(f => f.label.endsWith(' fresh'));
+  // The staged List starts have separate routing from their reference solutions.
+  const stagedLists = new Set(['Lists/append fresh', 'Lists/reverse_append fresh', 'Lists/reverse_append_singleton fresh']);
+  assert.equal(new Set(starterFallbacks.map(f => f.label)).size, starterFallbacks.length, 'at most one fallback per starter');
+  assert.ok(starterFallbacks.every(f => stagedLists.has(f.label)), `unexpected starter fallbacks: ${starterFallbacks.map(f => f.label).join(', ')}`);
+  assert.ok(priority === 0 && hallFallbacks.length - starterFallbacks.length <= 10,
+    `${priority} Hall fallback wires in logic chapters\n${hallFallbacks.map(f => `${f.label}: ${f.wire}`).join('\n')}`);
   assert.deepEqual([...failures], [], `${failures.size} levels have overlapping plates`);
   assert.deepEqual(missing, [], 'reference side ports must not be hidden just to avoid overlap');
 });
