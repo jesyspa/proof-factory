@@ -72,7 +72,7 @@ For [dependent Match](../design/lean.md#dependent-match), see `core/terms.mjs::r
 
 ## Known gaps
 
-- Campaign only: no Sandbox, file tools or multi-machine tabs. Playtest logging is off by default; see the [playtest setup](../README.md#hosting-a-playtest).
+- Campaign only: no Sandbox, file tools or multi-machine tabs. Playtest logging and feedback are off by default; see the [playtest setup](../README.md#hosting-a-playtest).
 - The Lean panel shows diagnostics or a rejected program when the machine does not check. It does not generate a `sorry` draft for missing inputs.
 - A Match case input's type cannot be edited.
 - The open tier shows forced values, not how each port's type is built from them.

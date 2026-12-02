@@ -20,10 +20,10 @@ function anonymousId() {
   return id;
 }
 
-/** @param {{ editor?: 'next', privacy?: { key: string, summary: string, details: string }, onAcknowledge?: () => void, feedback?: boolean }} [options] */
+/** @param {{ editor?: 'next', privacy?: { key: string, summary: string, details: string }, onAcknowledge?: () => void, feedback?: { captureBoard: () => () => Promise<HTMLCanvasElement>, host: HTMLElement } }} [options] */
 export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
   if (!document.querySelector('meta[name="proof-factory-playtest"][content="enabled"]')) return;
-  const { editor, privacy, onAcknowledge, feedback = true } = options;
+  const { editor, privacy, onAcknowledge, feedback } = options;
   const noticeKey = privacy?.key ?? NOTICE_KEY;
   let acknowledged = false;
   try { acknowledged = localStorage.getItem(noticeKey) === 'seen'; } catch { /* Show the notice again next time. */ }
@@ -70,6 +70,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
       resize.disconnect();
       document.documentElement.style.removeProperty('--privacy-notice-height');
       notice.remove();
+      if (editor) enableFeedback();
       onAcknowledge?.();
     });
   }
@@ -97,8 +98,12 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
     runtimeError(event.reason instanceof Error ? event.reason.message : 'Unhandled promise rejection');
   });
 
-  if (feedback) installFeedback({ snapshot, send });
-  const prompt = feedback ? installChapterFeedback(send) : undefined;
+  let prompt;
+  function enableFeedback() {
+    installFeedback({ snapshot, send, ...feedback });
+    prompt = installChapterFeedback(send);
+  }
+  if (!editor || acknowledged) enableFeedback();
 
   function flush() {
     clearTimeout(timer);

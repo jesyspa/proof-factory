@@ -67,8 +67,12 @@ try {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await ready(page);
+  assert.equal(await page.locator('#feedback-open').count(), 0);
   await button('Got it').click();
   assert.equal(await page.locator('#privacy-notice').count(), 0);
+  const chapter = JSON.parse(await readFile(new URL('../../campaign/implication.json', import.meta.url), 'utf8'));
+  await page.evaluate((solved) => localStorage.setItem('proof-factory-next:v2:["main"]:progress', JSON.stringify({ solved })),
+    chapter.levels.slice(1).map(({ id }) => [chapter.id, id]));
   await page.reload();
   await ready(page);
   assert.equal(await page.locator('#privacy-notice').count(), 0);
@@ -88,7 +92,7 @@ try {
   await page.locator('#fit').click();
   await page.locator('#zoom-in').click();
   await page.keyboard.press('Control+z');
-  const left = await submit('level-attempt', () => openJob(page, 'first_delivery'));
+  const left = await submit('level-attempt', () => openJob(page, 'chain'));
   assert.equal(left.level.levelId, 'assume');
   assert.equal(left.outcome, 'left');
   assert.equal(left.edits, 2);
@@ -101,6 +105,21 @@ try {
   assert.deepEqual(left.window, { width: 1300, height: 900 });
   assert.equal(left.floor, undefined);
 
+  // A deliberately off-path machine can only get a fallback hint.
+  await page.evaluate(() => {
+    const { game, ctx } = window.__next;
+    const root = game.machine.nodes.find(n => n.kind === 'machine');
+    const build = game.machine.nodes.find(n => n.kind === 'build' && !n.locked);
+    const hp = root.ports.find(p => p.name === 'hp');
+    game.wire({ node: root.id, port: { kind: 'port', port: hp.id } }, { node: build.id, port: { kind: 'fn' } });
+    game.place({ kind: 'build' }, root.id);
+    ctx.refresh();
+  });
+  await hint.click();
+  const fallback = await submit('level-attempt', () => openJob(page, 'first_delivery'));
+  assert.deepEqual(fallback.hintActions, { output: 1 });
+  assert.equal(fallback.counters.hintPresses, 1);
+
   await hint.click();
   const solvedAttempt = submit('level-attempt', () => {}, (e) => e.outcome === 'solved');
   const solved = await submit('solved', () => hint.click());
@@ -110,17 +129,65 @@ try {
   assert.match(solved.lean, /first_delivery/);
   assert.deepEqual((await solvedAttempt).remainingProblems, {});
   await button('Stay here').click();
+  const shift = page.locator('#chapter-feedback');
+  assert.equal(await shift.getByRole('heading').textContent(), `Shift feedback: ${chapter.title}`);
+  await shift.getByRole('radio', { name: 'About right' }).check();
+  await shift.getByRole('textbox').fill('The shift went well.');
+  const rating = await submit('feedback', () => shift.getByRole('button', { name: 'Send feedback' }).click());
+  await shift.waitFor({ state: 'hidden' });
+  assert.deepEqual(rating.level, solved.level);
+  assert.equal(rating.rating, 'about-right');
+  assert.equal(rating.floor, null);
+  assert.equal(rating.screenshot, undefined);
+
   await submit('runtime-error', () => runtimeError('playtest fixture'));
+  await page.setViewportSize({ width: 800, height: 650 });
+  await page.keyboard.press('t');
+  await page.evaluate(() => { navigator.mediaDevices.getDisplayMedia = async () => { throw new Error('Declined'); }; });
+  await page.locator('#feedback-open').click();
+  const canvas = page.locator('#feedback-canvas');
+  await canvas.waitFor();
+  assert.equal(await page.locator('#feedback-status').textContent(), 'Board screenshot');
+  const before = await canvas.evaluate((el) => {
+    const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height);
+    const pixels = new Uint32Array(data.buffer);
+    return { hasShapes: pixels.some((pixel) => pixel !== pixels[0]), png: el.toDataURL() };
+  });
+  assert.ok(before.hasShapes, 'Board capture should not be blank');
+  await canvas.click();
+  assert.notEqual(await canvas.evaluate((el) => el.toDataURL()), before.png);
+  await page.locator('#feedback-undo').click();
+  assert.equal(await canvas.evaluate((el) => el.toDataURL()), before.png);
+  await canvas.click();
+  const annotated = await canvas.evaluate((el) => el.toDataURL());
+  await page.locator('#feedback-text').fill('The marked part was easy.');
+  await page.locator('#feedback-contact').fill('fixture@example.invalid');
+  const feedback = await submit('feedback', () => page.locator('#feedback-send').click());
+  assert.deepEqual(feedback.floor, solved.floor);
+  assert.equal(feedback.screenshot, annotated);
+  await page.locator('#feedback-dialog').waitFor({ state: 'hidden' });
+
+  await page.evaluate(() => { Image.prototype.decode = async () => { throw new Error('Unavailable'); }; });
+  await page.locator('#feedback-open').click();
+  await page.locator('#feedback-dialog').waitFor();
+  assert.equal(await canvas.isHidden(), true);
+  await page.locator('#feedback-text').fill('Text only.');
+  await submit('feedback', () => page.locator('#feedback-send').click());
 
   const log = await records();
   assert.deepEqual(log.map(({ type }) => type).sort(), posted.map(({ type }) => type).sort());
-  for (const { timestamp, ...record } of log) {
+  for (const { timestamp, screenshotFile, ...record } of log) {
     assert.ok(Number.isFinite(Date.parse(timestamp)));
     assert.equal(record.editor, 'next');
     assert.equal(record.browserId, solved.browserId);
     assert.equal(record.campaign, 'main');
-    assert.deepEqual(record, posted.find((sent) => sent.type === record.type
-      && sent.level.levelId === record.level.levelId));
+    const { screenshot, ...sent } = posted.find((sent) => sent.type === record.type
+      && sent.level.levelId === record.level.levelId && sent.text === record.text);
+    assert.deepEqual(record, sent);
+    if (screenshot) {
+      assert.match(screenshotFile, /^[a-f0-9-]+\.png$/);
+      assert.equal((await readFile(join(dataDir, screenshotFile))).toString('base64'), screenshot.split(',')[1]);
+    } else assert.equal(screenshotFile, undefined);
   }
   assert.equal(log.find(({ type }) => type === 'runtime-error').floor, null);
   assert.deepEqual(errors, []);

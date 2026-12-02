@@ -94,6 +94,11 @@ dialog a { color: var(--accent); }
 .dialog-diagram text { fill: var(--ink); font-size: 11px; }
 #privacy-notice, #privacy-dialog { --edge: var(--line); --text: var(--ink); }
 #dialog > #privacy-notice { margin-bottom: 12px; padding-inline: 0; }
+.bar > #feedback-open { position: static; margin-inline-start: auto; }
+#feedback-dialog, #chapter-feedback {
+  --text: var(--ink); --muted: var(--quiet); --note: var(--quiet);
+  --edge: var(--line); --button-edge: var(--line); --board: var(--bg); --input: var(--bg);
+}
 .fatal { color: var(--bad); padding: 12px; white-space: pre-wrap; }
 @media (max-width: 900px) { .layout { grid-template-columns: 150px 1fr; } aside { display: none; } }
 nav#palette button { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
