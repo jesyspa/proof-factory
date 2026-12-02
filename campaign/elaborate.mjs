@@ -19,7 +19,7 @@ import { parseSolution, parseStatement } from './solution.mjs';
 /** @typedef {import('./solution.mjs').Argument} Argument */
 /** @typedef {import('./solution.mjs').Statement} Statement */
 /** @typedef {{ v: Var, name: string, type: Term }} Dock */
-/** @typedef {{ name: string, docks: Dock[], resultType: Term, body: Term }} LevelTerms */
+/** @typedef {{ name: string, docks: Dock[], resultType: Term, body: Term, start?: {body: Term, detached: boolean} }} LevelTerms */
 /** Binder hints, and how many leading binders are implicit. @typedef {{ hints: string[], skip: number }} NameSignature */
 /**
  * @typedef {{
@@ -162,7 +162,7 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
 // and the body of the reference solution. The docks are the statement's
 // explicit binders only. A solution's leading λ is a function on the floor,
 // not more docks, so an arrow, ∀ or ¬ in the result type stays as written.
-/** @param {Pick<Level, 'id' | 'statement' | 'solution'>} level @param {Lookups} lookups @returns {LevelTerms} */
+/** @param {Pick<Level, 'id' | 'statement' | 'solution' | 'start'>} level @param {Lookups} lookups @returns {LevelTerms} */
 function elaborateLevel(level, lookups) {
   const term = elaborator({ ...lookups, selfName: level.id });
   const statement = parseStatement(level.statement);
@@ -176,7 +176,13 @@ function elaborateLevel(level, lookups) {
     scope.set(name, v);
   }
   const resultType = term(statement.type, scope);
-  return { name: level.id, docks, resultType, body: term(parseSolution(level.solution), scope) };
+  const body = term(parseSolution(level.solution), scope);
+  if (level.start === undefined) return { name: level.id, docks, resultType, body };
+  const detached = typeof level.start !== 'string';
+  try {
+    const source = typeof level.start === 'string' ? level.start : level.start.detached;
+    return { name: level.id, docks, resultType, body, start: { body: term(parseSolution(source), scope), detached } };
+  } catch (cause) { throw new Error(`start${detached ? '.detached' : ''}: ${message(cause)}`, { cause }); }
 }
 
 // Declares a chapter's inductive types in the core, in order. Each is
@@ -252,7 +258,7 @@ const message = (cause) => (cause instanceof Error ? cause.message : String(caus
 // ones as constants whose arguments are all explicit.
 // The chapter's own types are declared in the core first.
 /**
- * @param {Pick<Chapter, 'id' | 'types'> & { levels: Pick<Level, 'id' | 'statement' | 'solution'>[] }} chapter
+ * @param {Pick<Chapter, 'id' | 'types'> & { levels: Pick<Level, 'id' | 'statement' | 'solution' | 'start'>[] }} chapter
  * @param {Core} core @returns {LevelTerms[]}
  */
 export function elaborateChapter(chapter, core) {

@@ -30,7 +30,7 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  * @typedef {{
  *   id: string, title: string, intro: string, outro: string, star?: boolean,
  *   kind: 'theorem' | 'def', statement: string, solution: string,
- *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], highlights?: string[],
+ *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, highlights?: string[],
  * }} Level
  */
 /**
@@ -164,9 +164,17 @@ function parseHighlight(value, at, allows) {
   return name;
 }
 
+/** @param {unknown} value @param {string} at @returns {NonNullable<Level['start']>} */
+function parseStart(value, at) {
+  if (typeof value === 'string') return text(value, at);
+  const start = object(value, at);
+  if (Object.keys(start).some((key) => key !== 'detached')) invalid(at, 'expected only detached');
+  return { detached: text(start.detached, `${at}.detached`) };
+}
+
 /** @param {unknown} value @param {string} at @returns {Level} */
 function parseLevel(value, at) {
-  const { id, title, intro, outro, star, kind, statement, solution, allows, noInfer, startingBlocks, highlights } = object(value, at);
+  const { id, title, intro, outro, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
   const a = object(allows, `${at}.allows`);
@@ -179,6 +187,7 @@ function parseLevel(value, at) {
     kind, statement: text(statement, `${at}.statement`), solution: text(solution, `${at}.solution`), allows: palette,
     ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }),
     ...(noInfer === undefined ? {} : { noInfer: list(noInfer, `${at}.noInfer`, noInferEntry) }),
+    ...(start === undefined ? {} : { start: parseStart(start, `${at}.start`) }),
     ...(startingBlocks === undefined ? {} : { startingBlocks: list(startingBlocks, `${at}.startingBlocks`, (value, path) => parseStartingBlock(value, path, palette)) }),
     ...(highlights === undefined ? {} : { highlights: list(highlights, `${at}.highlights`, (value, path) => parseHighlight(value, path, palette)) }),
   };

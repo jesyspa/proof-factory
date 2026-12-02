@@ -44,6 +44,16 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 
 The λ zone shows only with `lambda`. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
 
+## Partial starts
+
+Write `start` in the same language as `solution`, using `_` to leave a socket unwired. A string connects the term to the job’s result. `{ "detached": "…" }` imports the parts and their wires but leaves that last connection for the player. A start cannot already solve the job. The palette controls what the player can add, not what the job can supply.
+
+- `"start": "fun x => _"` connects a blueprint whose inner result is unwired.
+- `"start": { "detached": "fun (_ : q) => _" }` leaves both the inner result and the job’s result unwired, but supplies the blueprint parameter’s type.
+- `"start": "match n with | Nat.zero => _ | Nat.succ k => Nat.succ (add _ k)"` in the job `add` supplies a Match with two arms, a constant and a recursive Self. The `Nat.zero` arm’s result and Self’s first argument are unwired.
+
+Use the same graph shape in `solution` so Hint can continue from the supplied parts. The checker may fill an unwired socket by inference; use `noInfer` where the player must wire such a socket explicitly.
+
 ## Behavioral cases
 
 Choose inputs that distinguish plausible mistakes from the reference solution: constructor alternatives, unequal values, and callbacks whose results reveal skipped or reordered calls. Compare function-valued fields through their outputs on concrete inputs. Add an open equation only where the job requires a particular reduction and a later proof relies on it. Run `node --test campaign/behavior.test.mjs` for wrong-program regressions in both editors.
