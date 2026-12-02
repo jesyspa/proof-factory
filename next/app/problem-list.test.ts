@@ -71,7 +71,6 @@ test('a Match on a predicate explains why it has no arms', () => {
 test('a required wire names its type, and an input on a higher deck is offered', () => {
   const game = job('predicate.json', 'forall_em');
   assert.deepEqual(texts(game), [
-    'The output (machine): wire result socket (`(∀ n, P n) ∨ ¬(∀ n, P n)`)',
     'Classical.em (deck 1): this job requires a wire to input 1 of type `Prop`',
   ]);
 

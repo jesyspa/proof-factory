@@ -19,9 +19,9 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openJob(page, 'specialize');
   assert.match(await page.textContent('.statement'), /^theorem specialize \(α : Type\)/);
-  assert.deepEqual(await page.locator('aside h2').allTextContents(), ['Job 1: For all', 'Statement', 'Problems']);
+  assert.deepEqual(await page.locator('aside h2').allTextContents(), ['Job 1: Prove P at a', 'Statement', 'Problems']);
   await page.getByText('To Lean', { exact: true }).click();
-  assert.match(await page.textContent('#lean-text'), /\(sorry : P a\)/);
+  assert.match(await page.textContent('#lean-text'), /^-- Machine unfinished/);
   assert.equal(await page.isDisabled('#copy-lean'), true);
   assert.equal(await page.evaluate(() => window.__next.solved()), false);
   const help = await page.locator('#help-btn').boundingBox();
@@ -47,15 +47,12 @@ try {
   await openJob(page, 'forall_em');
   assert.equal(await status(), 'Machine unfinished');
   assert.deepEqual(await entries(), [
-    'The output (machine): wire result socket ((∀ n, P n) ∨ ¬(∀ n, P n))',
     'Classical.em (deck 1): this job requires a wire to input 1 of type Prop',
   ]);
   await check.getByRole('button', { name: /^Classical\.em/ }).click();
   const em = await nodeId("n.kind === 'const' && n.name === 'Classical.em'");
   assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, focus: 1, wiring: null });
   assert.equal(await page.textContent('#deck-number'), 'Deck 1');
-  await check.getByRole('button', { name: /^The output/ }).click();
-  assert.equal((await state()).focus, 0, 'the output sits on deck 0');
 
   // A λ zone's unwired value socket points to To blueprint on the selection.
   await openJob(page, 'assume');

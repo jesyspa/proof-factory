@@ -62,6 +62,21 @@ try {
     await page.getByRole('button', { name: 'Stay here' }).click();
   }
 
+  const predicate = await page.evaluate(() => {
+    const shift = window.__next.game.shifts.find(s => s.chapter.id === 'Predicate');
+    return Array.from({ length: shift.length }, (_, i) => shift.level(i).id);
+  });
+  for (const id of predicate) {
+    await openJob(page, id);
+    assert.ok(await page.isDisabled('#copy-lean'), `${id}: fresh board must be unfinished`);
+    for (let remaining = 120; !(await hint.isDisabled()) && remaining > 0; remaining--) {
+      await hint.evaluate(button => button.click());
+    }
+    assert.equal(await page.evaluate(() => window.__next.solved()), true, `${id}: Hint stalled; ${await page.textContent('#check')}`);
+    await page.getByRole('button', { name: 'Stay here' }).click();
+  }
+  console.log(`Played all ${predicate.length} Predicate jobs from their starting boards.`);
+
   await page.setViewportSize({ width: 800, height: 650 });
   await openJob(page, 'chain');
   await page.evaluate(() => {

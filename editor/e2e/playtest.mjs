@@ -322,9 +322,7 @@ try {
 
   const predicate = new Chapter(JSON.parse(await readFile(new URL('../../campaign/predicate.json', import.meta.url), 'utf8')));
   const witness = predicate.index.get('witness_both');
-  const witnessFloor = predicate.floor(witness, { solution: true });
-  const statementNodes = new Set(predicate.floor(witness).nodes.map(({ id }) => id));
-  for (const node of witnessFloor.nodes) if (statementNodes.has(node.id)) node.locked = true;
+  const witnessFloor = predicate.floor(witness);
   const intro = witnessFloor.nodes.find((node) => node.name === 'Exists.intro' && !node.locked);
   witnessFloor.wires = witnessFloor.wires.filter((wire) => wire.to.node !== intro.id || wire.to.port !== 'arg:2');
   await page.evaluate(([key, floor]) => {

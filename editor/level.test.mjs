@@ -607,10 +607,11 @@ test('a saved partial Build can feed its residual function into another Build', 
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
   const dock = (name) => `dock:${root.docks.find((d) => d.name === name).id}`;
-  const first = model.build(floor, root.id, dock('h'), root.x + 100, root.y + 200, 0);
-  const second = model.build(floor, first.id, 'out', root.x + 100, root.y + 350, 0);
+  const first = floor.nodes.find((n) => n.kind === 'built' && !n.locked);
+  const delivery = floor.wires.find((w) => w.from.node === first.id && w.to.node === root.id && w.to.port === 'result');
+  assert.equal(model.deleteWire(floor, delivery.id), undefined);
   assert.ok(model.setBuildArity(floor, first, 1, 2));
-  model.addWire(floor, { node: root.id, port: dock('a') }, { node: first.id, port: 'arg:0' });
+  const second = model.build(floor, first.id, 'out', root.x + 100, root.y + 350, 0);
   model.addWire(floor, { node: root.id, port: dock('hp') }, { node: second.id, port: 'arg:0' });
   model.addWire(floor, { node: second.id, port: 'out' }, { node: root.id, port: 'result' });
   const analysis = analyzeWorkspace(model.upgrade(JSON.parse(JSON.stringify(workspace))));

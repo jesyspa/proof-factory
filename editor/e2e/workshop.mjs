@@ -62,7 +62,12 @@ async function playFromStart(url, count) {
   await page.goto(url);
   await button('Campaign (recommended)').click();
   await button('Play level').click();
+  await finishJobs(count);
+}
+
+async function finishJobs(count) {
   for (let i = 0; i < count; i++) {
+    assert.ok(await button('Stay here').isHidden(), 'Fresh job started solved');
     const name = await page.locator('#level-heading').textContent();
     for (let presses = 0; presses < 180 && !(await button('Stay here').isVisible()); presses++) {
       await hint.evaluate((b) => b.click());
@@ -139,6 +144,11 @@ try {
   await openLevels();
   assert.equal(await page.locator('#chapters button.solved').count(), implication.chapter.levels.length);
   console.log(`${starts ? 'Played' : 'Replayed'} all ${implication.chapter.levels.length} Implication jobs.`);
+
+  const predicate = load('predicate.json');
+  await page.locator('[data-level="2/0"]').click();
+  await finishJobs(predicate.levels.length);
+  console.log(`Played all ${predicate.levels.length} Predicate jobs from their starting boards.`);
 
   const lists = mainLists;
   for (const [i, job] of lists.chapter.levels.entries()) {
