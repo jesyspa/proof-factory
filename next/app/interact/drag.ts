@@ -1,6 +1,9 @@
 // Pointer input on the board: pan, zoom, select, place, wire.
 import { fit, pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { parseOutlet, parseSocket, plugAt } from './wire.ts';
+import { canCap } from '../../edit.ts';
+import { portKey } from '../../graph.ts';
+import type { End, Outlet } from '../../graph.ts';
 import { chainBelow, snapNear } from '../docking.ts';
 import { zoneAt } from './zones.ts';
 import type { Ctx } from '../view.ts';
@@ -28,7 +31,7 @@ export function zoomPreset(ctx: Ctx, scale: number) {
   ctx.draw();
 }
 
-export function setupBoard(ctx: Ctx) {
+export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean) {
   const { svg, view, game } = ctx;
   const point = (e: { clientX: number; clientY: number }) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const world = (e: { clientX: number; clientY: number }) => { const p = point(e); return toWorld(view.camera, p.x, p.y); };
@@ -39,8 +42,15 @@ export function setupBoard(ctx: Ctx) {
     const w = world(e);
     const zone = zoneAt(game.scene, w.x, w.y);
     if (!zone) { game.message = 'Drop blocks inside the machine'; ctx.refresh(); return true; }
-    game.place(view.placing, zone, w);
-    if (!e.shiftKey) view.placing = null;
+    if (view.placing.kind === 'build-from') {
+      const id = game.applyFunction(view.placing.from, zone, w);
+      if (!id) { ctx.refresh(); return true; }
+      view.selected = { kind: 'node', id };
+      view.placing = null;
+    } else {
+      game.place(view.placing, zone, w);
+      if (!e.shiftKey) view.placing = null;
+    }
     ctx.refresh();
     return true;
   };
@@ -59,6 +69,7 @@ export function setupBoard(ctx: Ctx) {
 
   type Drag = { kind: 'pan' | 'wire' | 'palette' | 'move'; x: number; y: number; moved: boolean; id?: string };
   let drag: Drag | null = null;
+  let lastOutletClick: { key: string; at: number; x: number; y: number } | undefined;
 
   const dropAt = (id: string, start: Drag, e: PointerEvent) => {
     const chain = chainBelow(game.machine, game.presentation.docks, id);
@@ -81,14 +92,21 @@ export function setupBoard(ctx: Ctx) {
     if (e.button !== 0) return;
     const t = e.target as Element;
     const p = point(e);
+    const last = lastOutletClick;
+    lastOutletClick = undefined;
     if (place(e)) { return; }
     const addPort = t.closest('[data-addport]')?.getAttribute('data-addport');
     if (addPort) { game.addPort(addPort); ctx.refresh(); return; }
-    const bp = plugAt(t, 'bp');
-    if (bp) { const s = parseSocket(bp.key); if (s) { game.blueprint(bp.node, s); ctx.refresh(); } return; }
     const out = plugAt(t, 'outlet');
-    if (out) {
-      view.wiring = `${out.node}|${out.key}`;
+    const outlet = out && parseOutlet(out.key);
+    if (out && outlet) {
+      const key = `${out.node}|${out.key}`;
+      // Redrawing replaces the hit target between clicks, so native dblclick
+      // cannot reliably identify the same input twice.
+      if (last?.key === key && e.timeStamp - last.at < 450 && Math.hypot(p.x - last.x, p.y - last.y) < 6 &&
+        renameInput({ node: out.node, port: outlet })) return;
+      view.selected = { kind: 'node', id: out.node, outlet };
+      view.wiring = key;
       const o = game.scene.byId.get(out.node);
       const at = out.key === 'out' ? o?.out?.at : o?.rows.find((r) => r.outAt && `port:${r.outlet?.kind === 'port' ? r.outlet.port : ''}` === out.key)?.outAt;
       view.preview = at ? { from: at, to: world(e) } : null;
@@ -100,7 +118,16 @@ export function setupBoard(ctx: Ctx) {
     if (view.wiring && finishWire(t)) return;
     const sock = plugAt(t, 'socket');
     if (sock) {
-      const wire = game.machine.wires.find((w) => w.to.node === sock.node && keyOf(w.to.port) === sock.key);
+      const n = game.machine.nodes.find((x) => x.id === sock.node);
+      const s = parseSocket(sock.key);
+      const cap = n?.kind === 'lambda' && s?.kind === 'type' ? { kind: 'gap' as const, port: s.port } : s;
+      if (n && 'blueprint' in n && n.blueprint && game.canBlueprint(n.id) && cap && canCap(n, cap)) {
+        view.selected = { kind: 'node', id: n.id };
+        game.cap(n.id, cap);
+        ctx.refresh();
+        return;
+      }
+      const wire = game.machine.wires.find((w) => w.to.node === sock.node && portKey(w.to.port) === sock.key);
       view.selected = wire ? { kind: 'wire', id: wire.id } : null;
       ctx.draw();
       return;
@@ -157,14 +184,19 @@ export function setupBoard(ctx: Ctx) {
       const target = document.elementFromPoint(e.clientX, e.clientY);
       if (d.moved) {
         if (!finishWire(target)) { view.wiring = null; view.preview = null; ctx.draw(); }
-      } else { view.preview = null; ctx.draw(); } // a click: the outlet stays chosen
+      } else {
+        if (view.wiring) lastOutletClick = { key: view.wiring, at: e.timeStamp, x: d.x, y: d.y };
+        view.preview = null; ctx.draw();
+      }
     }
   });
 
   svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; view.preview = null; view.wiring = null; ctx.draw(); });
 
   svg.addEventListener('dblclick', (e) => {
-    const wid = (e.target as Element).closest('[data-wire]')?.getAttribute('data-wire');
+    // Pointer capture and redraw can both replace the original click target.
+    const wire = (e.target as Element).closest('[data-wire]') ?? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-wire]');
+    const wid = wire?.getAttribute('data-wire');
     if (wid) { game.dock(wid); ctx.refresh(); }
   });
 
@@ -190,5 +222,3 @@ export function setupBoard(ctx: Ctx) {
     tick(begin);
   }, { passive: false });
 }
-
-const keyOf = (p: import('../../graph.ts').Socket) => ('index' in p ? `${p.kind}:${p.index}` : 'port' in p ? `${p.kind}:${p.port}` : p.kind);

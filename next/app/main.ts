@@ -44,7 +44,7 @@ async function main() {
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    focus: 0, selected: null, wiring: null, placing: null, blueprintTool: false, preview: null, moving: null,
+    focus: 0, selected: null, wiring: null, placing: null, preview: null, moving: null,
   };
   const svg = $<SVGSVGElement>('board');
 
@@ -59,7 +59,7 @@ async function main() {
         const { delta, snap } = view.moving;
         preview += `<rect x="${mv.x + delta.x}" y="${mv.y + delta.y}" width="${mv.w}" height="${mv.h}" fill="${P.select}" fill-opacity=".16" stroke="${P.select}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'} pointer-events="none"/>`;
       }
-      const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: view.blueprintTool });
+      const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: false });
       svg.innerHTML = body.replace(/<\/g>$/, `${preview}</g>`);
       svg.dataset.tier = tierOf(view.camera.scale);
       svg.dataset.scale = view.camera.scale.toFixed(3);
@@ -83,7 +83,7 @@ async function main() {
   const firstUse = setupFirstUse(ctx, $('board-tools'));
   const palette = setupPalette(ctx, $('palette'), $('placing-line'));
   const selection = setupSelection(ctx, $('selection-actions'));
-  const keyboard = setupKeyboard(ctx, { ...toolbar, theme });
+  const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
   const dialog = setupDialog($('dialog'));
   const playtest = setupPlaytest(ctx, $('playtest'), campaignId, dialog);
   const campaign = setupCampaign(ctx, index, dialog, {
@@ -91,7 +91,7 @@ async function main() {
     changeTheme: theme, visit: playtest.visit, afterOutro: playtest.afterOutro,
   }, $('menu-btn'), $('help-btn'));
 
-  setupBoard(ctx);
+  setupBoard(ctx, selection.renameInput);
   $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
   addEventListener('resize', () => ctx.draw());
 

@@ -2,9 +2,11 @@
 // state, and the two ways to redraw.
 import type { Camera } from './camera.ts';
 import type { Template } from '../edit.ts';
+import type { End, Outlet } from '../graph.ts';
 import type { Game } from './state.ts';
 import type { Scheme } from './render/theme.ts';
-import type { Selection } from './render/machines.ts';
+
+export type Selection = { kind: 'node'; id: string; outlet?: Outlet } | { kind: 'wire'; id: string };
 
 export interface View {
   camera: Camera;
@@ -12,8 +14,7 @@ export interface View {
   focus: number | null;
   selected: Selection | null;
   wiring: string | null; // `node|outlet key`
-  placing: Template | null;
-  blueprintTool: boolean;
+  placing: Template | { kind: 'build-from'; from: End<Outlet> } | null;
   preview: { from: { x: number; y: number }; to: { x: number; y: number } } | null;
   moving: { chain: string[]; delta: { x: number; y: number }; snap: boolean } | null;
 }

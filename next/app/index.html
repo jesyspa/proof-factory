@@ -30,13 +30,19 @@
       <div class="group" role="group" aria-label="Zoom">
         <button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-percent"></span><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit" aria-label="Fit machine" title="Fit machine">⛶</button>
       </div>
-      <button id="blueprint" title="Blueprint tool (b)">Blueprint</button>
       <button id="job-hint" hidden>Hint</button>
       <span id="placing-line" class="placing-line" role="status"></span>
     </div>
     <div class="board-surface">
-      <svg id="board" role="application" aria-label="Machine board" xmlns="http://www.w3.org/2000/svg"></svg>
-      <div id="selection-actions" hidden></div>
+      <svg id="board" tabindex="-1" role="application" aria-label="Machine board" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="selection-actions" role="group" aria-label="Selection actions" hidden>
+        <button id="build" type="button" hidden>Apply function</button>
+        <button id="add-dock" type="button" aria-keyshortcuts="I" hidden>Add input</button>
+        <button id="blueprint" type="button" aria-keyshortcuts="B" hidden>To blueprint</button>
+        <button id="step-less" type="button" hidden>−</button>
+        <button id="step-more" type="button" hidden>+</button>
+        <button id="delete" type="button" aria-keyshortcuts="Delete" hidden>Delete</button>
+      </div>
     </div>
   </main>
   <aside>
@@ -49,6 +55,13 @@
   <h2 id="dialog-title"></h2>
   <div id="dialog-text" class="prose"></div>
   <div id="dialog-buttons"></div>
+</dialog>
+<dialog id="rename" aria-labelledby="rename-title">
+  <form>
+    <h2 id="rename-title">Rename input</h2>
+    <input aria-label="Name" autocomplete="off" spellcheck="false" required autofocus>
+    <div><button type="button">Cancel</button> <button type="submit">Save</button></div>
+  </form>
 </dialog>
 <div id="playtest" hidden></div>
 <script type="module" src="dist/app/main.js"></script>

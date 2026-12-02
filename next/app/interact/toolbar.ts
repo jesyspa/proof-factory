@@ -21,7 +21,7 @@ function referenceDeck(ctx: Ctx) {
 export function setupToolbar(ctx: Ctx, el: HTMLElement) {
   const { game, view, svg } = ctx;
   const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
-  const undo = button('undo'), redo = button('redo'), blueprint = button('blueprint');
+  const undo = button('undo'), redo = button('redo');
   const down = button('deck-down'), up = button('deck-up'), all = button('deck-all');
   const readout = el.querySelector<HTMLElement>('#zoom-percent')!;
   const deckNumber = el.querySelector<HTMLElement>('#deck-number')!;
@@ -34,14 +34,8 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
     view.focus = Math.max(0, Math.min(highest, (view.focus ?? lastDeck) + delta));
     ctx.refresh();
   }
-  function toggleBlueprint() {
-    if (!game.job.allows.blueprint) return;
-    view.blueprintTool = !view.blueprintTool;
-    ctx.refresh();
-  }
   undo.onclick = () => { if (game.undo()) ctx.refresh(); };
   redo.onclick = () => { if (game.redo()) ctx.refresh(); };
-  blueprint.onclick = toggleBlueprint;
   down.onclick = () => stepDeck(-1);
   up.onclick = () => stepDeck(1);
   all.onclick = () => { view.focus = view.focus === null ? lastDeck : null; ctx.refresh(); };
@@ -52,7 +46,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
   button('fit').onclick = fit;
 
   return {
-    toggleBlueprint, zoom, fit,
+    zoom, fit,
     shiftDeck(delta: number) {
       if (decks.hidden) return;
       if (delta < 0 && (view.focus === 0 || view.focus === null)) view.focus = null;
@@ -61,7 +55,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
       ctx.refresh();
     },
     reset() {
-      Object.assign(view, { selected: null, placing: null, wiring: null, blueprintTool: false, preview: null, moving: null });
+      Object.assign(view, { selected: null, placing: null, wiring: null, preview: null, moving: null });
       svg.classList.remove('placing');
       view.focus = lastDeck = openingDeck(game.machine, game.scene.decks);
       fitCamera(ctx);
@@ -80,9 +74,6 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
       all.textContent = view.focus === null ? 'One' : 'All';
       undo.disabled = !game.history.canUndo;
       redo.disabled = !game.history.canRedo;
-      blueprint.classList.toggle('active', view.blueprintTool);
-      blueprint.setAttribute('aria-pressed', String(view.blueprintTool));
-      blueprint.hidden = !game.job.allows.blueprint;
     },
     draw() {
       readout.textContent = `${Math.round(view.camera.scale * 100)}%`;

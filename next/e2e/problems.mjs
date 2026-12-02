@@ -12,7 +12,7 @@ try {
   const entries = () => check.locator('.errors li').allTextContents();
   const state = () => page.evaluate(() => {
     const { view } = window.__next;
-    return { selected: view.selected, focus: view.focus, wiring: view.wiring, blueprintTool: view.blueprintTool };
+    return { selected: view.selected, focus: view.focus, wiring: view.wiring };
   });
   const nodeId = (pick) => page.evaluate((pick) => window.__next.game.machine.nodes.find(new Function('n', `return ${pick}`)).id, pick);
 
@@ -24,16 +24,16 @@ try {
   ]);
   await check.getByRole('button', { name: /^Classical\.em/ }).click();
   const em = await nodeId("n.kind === 'const' && n.name === 'Classical.em'");
-  assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, focus: 1, wiring: null, blueprintTool: false });
+  assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, focus: 1, wiring: null });
   assert.equal(await page.textContent('#deck-number'), 'Deck 1');
   await check.getByRole('button', { name: /^The output/ }).click();
   assert.equal((await state()).focus, 0, 'the output sits on deck 0');
 
-  // A λ zone's unwired value socket offers the blueprint tool.
+  // A λ zone's unwired value socket points to To blueprint on the selection.
   await openJob(page, 'assume');
-  await check.getByRole('button', { name: 'Blueprint', exact: true }).click();
-  assert.equal((await state()).blueprintTool, true);
-  assert.equal(await page.getAttribute('#blueprint', 'aria-pressed'), 'true');
+  await check.locator('.gap').filter({ hasText: 'or use To blueprint' }).getByRole('button').first().click();
+  assert.equal(await page.getByRole('button', { name: 'To blueprint', exact: true }).isVisible(), true);
+  assert.equal(await page.getAttribute('#blueprint', 'aria-pressed'), 'false');
 
   // A wire of the wrong type is an error on that wire, and pressing it selects the wire.
   await openJob(page, 'deliver_machine');

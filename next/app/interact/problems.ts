@@ -19,7 +19,7 @@ function entryHTML(e: Entry, i: number) {
     return e.required ? `${link} on deck ${s.deck}` : link;
   });
   const from = links.length ? `, from ${links.join(' or ')}${e.required ? '' : ' on the deck above'}` : '';
-  const alternative = e.blueprint ? ` or use ${button('data-blueprint', 'Blueprint')}` : '';
+  const alternative = e.blueprint ? ' or use To blueprint' : '';
   return `<li class="gap">${button(`data-entry="${i}"`, rich(e.text))}${from}${alternative}</li>`;
 }
 
@@ -73,9 +73,6 @@ export function setupProblems(ctx: Ctx, el: HTMLElement) {
       go(e.target);
       view.selected = null;
       view.wiring = `${root.id}|${portKey(s.outlet)}`;
-    } else if (b.hasAttribute('data-blueprint')) {
-      if (!game.job.allows.blueprint) return;
-      view.blueprintTool = true;
     } else return;
     ctx.refresh();
   };

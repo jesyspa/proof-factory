@@ -57,7 +57,7 @@ export function shortcutItem(sections: Section[], e: { key: string; code: string
   return sections.flatMap((s) => s.items).find((i) => i.shortcut === shortcut);
 }
 
-const same = (a: Template | null, b: Template | null) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: Ctx['view']['placing'], b: Ctx['view']['placing']) => JSON.stringify(a) === JSON.stringify(b);
 
 export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
   const { view } = ctx;
@@ -112,7 +112,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
           : same(item.template, view.placing)));
       }
       ctx.svg.classList.toggle('placing', !!view.placing);
-      line.textContent = view.placing ? PLACING_LINE : '';
+      line.textContent = view.placing?.kind === 'build-from' ? 'Click where the Build goes' : view.placing ? PLACING_LINE : '';
     },
   };
 }
