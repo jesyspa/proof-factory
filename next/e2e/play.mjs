@@ -16,7 +16,7 @@ for (const campaign of ['main', 'cub-fp-2026']) {
       const { view, ctx } = window.__next;
       view.focus = null;
       ctx.draw();
-      for (const tag of ctx.svg.querySelectorAll('.type-tag')) {
+      for (const tag of ctx.svg.querySelectorAll('.type-tag:not([data-side-port] *)')) {
         const type = tag.querySelector('title')?.textContent;
         if (type !== undefined && tag.textContent.slice(type.length) !== type) bad.push(`${g.job.id}: clipped plate ${type}`);
       }
@@ -39,9 +39,9 @@ for (const campaign of ['main', 'cub-fp-2026']) {
   await page.locator(`[data-bp="${lambda}|gap:${input}"]`).click();
   assert.equal(await page.locator(`[data-socket="${lambda}|gap:${input}"]`).count(), 0, 'a capped inlet is not a wire target');
   await drag(page, await at(page, lambda, 'outlet', `port:${input}`), await at(page, lambda, 'socket', 'result'));
-  const side = await at(page, lambda, 'outlet', 'out');
-  // The actual mouth is on the outside of the enclosure, beyond the box edge.
-  await drag(page, { x: side.x + 17 * 0.55, y: side.y }, await at(page, await rootId(page), 'socket', 'result'));
+  const plate = await page.locator(`[data-outlet="${lambda}|out"][data-side-port] .type-tag rect`).first().boundingBox();
+  assert.ok(plate, 'the right-side outlet has a type plate');
+  await drag(page, { x: plate.x + plate.width / 2, y: plate.y + plate.height / 2 }, await at(page, await rootId(page), 'socket', 'result'));
   assert.ok(await page.evaluate(() => window.__next.game.solved), `${campaign}: Blueprint solved from its starter by mouse`);
   assert.deepEqual(errors, []);
   console.log(`${campaign}: ${result.n} jobs solved from their reference`);

@@ -216,7 +216,9 @@ function childOf(ctx: Ctx, zone: NodeId, id: NodeId): NodeId | undefined {
 
 const outputType = (ctx: Ctx, n: Node) => {
   const t = ctx.elab.outlets.get(n.id)?.find((o) => o.outlet.kind === 'out')?.type;
-  return t ? fmt(ctx.elab, t) : '?';
+  if (!t) return '?';
+  const text = fmt(ctx.elab, t);
+  return n.kind === 'lambda' && /^\?( \?)+$/.test(text) ? '?' : text;
 };
 
 function outletAt(ctx: Ctx, n: Node, w: number, h: number, box?: Box): NonNullable<Shape['out']> {
@@ -285,8 +287,9 @@ function blockShape(ctx: Ctx, n: Node, box?: Box): Shape {
   const blue = 'blueprint' in n && n.blueprint;
   const ox = w - EDGE - reachRight(outShown);
   // The output port stands past the south face; its pipe starts under it.
-  const tag = hasOut || !blue ? { port: labelled(frontPort(ox, h + SOUTH_FACE, outShown, SOUTH_FACE), outText) } : {};
-  const out = blue ? { at: { x: w, y: h / 2 }, exit: 'right' as Dir, ...(hasOut ? tag : {}) } : { at: { x: ox, y: h + SOUTH_FACE }, exit: 'down' as Dir, ...tag };
+  const out = blue ? { at: { x: w, y: h / 2 }, exit: 'right' as Dir } : {
+    at: { x: ox, y: h + SOUTH_FACE }, exit: 'down' as Dir, port: labelled(frontPort(ox, h + SOUTH_FACE, outShown, SOUTH_FACE), outText),
+  };
   return { w, h, rows, right: [], out, kids: [], terraces: [], min };
 }
 const SOUTH_FACE = 11;
@@ -901,6 +904,10 @@ function decksIn(ctx: Ctx, id: NodeId, into = new Set<number>()): Set<number> {
 
 const size = (ctx: Ctx, id: NodeId) => { const s = shape(ctx, id); return { w: s.w, h: s.h }; };
 
+// The side connections keep their stored docking datum. Their pipe bends
+// between the south-facing hole and the horizontal approach below the port.
+const sidePort = (at: Pt, x: number, text: string, chars: number) => labelled(frontPort(x, at.y - 14, sized(chars)), text);
+
 function rowFor(ctx: Ctx, n: Node, p: Plug, ox: number, oy: number, deck: number): Row {
   const shift = (q: Pt) => ({ x: q.x + ox, y: q.y + oy });
   const base = {
@@ -919,6 +926,7 @@ function rowFor(ctx: Ctx, n: Node, p: Plug, ox: number, oy: number, deck: number
   return {
     ...base, socket, label: capped ? (abstractedName(n, socket) ?? p.label) : p.label,
     ...(info?.expected || wire ? { type: socketType(ctx, n, socket) } : {}),
+    ...(socket.kind === 'fn' ? { port: sidePort(base.at, base.at.x + (wire && ctx.presentation.docks[wire.id] ? 36 : 4), socketType(ctx, n, socket), 3) } : {}),
     wired: !!wire, capped, missing: !!info?.missing && !wire,
     ...(info?.filled ? { filled: fmt(ctx.elab, info.filled) } : {}),
     ...(err ? { error: err } : {}),
@@ -951,9 +959,11 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   }
   for (const p of s.right) view.right.push(rowFor(ctx, n, p, x, y, plugDeck(p)));
   if (s.out) {
-    const outType = ctx.elab.outlets.get(id)?.find((o) => o.outlet.kind === 'out')?.type;
-    const port = s.out.port && shiftPort(s.out.port, x, y);
-    view.out = { at: { x: x + s.out.at.x, y: y + s.out.at.y }, exit: s.out.exit, outlet: { kind: 'out' }, deck, ...(port ? { port } : {}), ...(outType ? { type: fmt(ctx.elab, outType) } : {}) };
+    const at = { x: x + s.out.at.x, y: y + s.out.at.y };
+    const type = outputType(ctx, n);
+    const docked = ctx.machine.wires.some((w) => w.from.node === id && w.from.port.kind === 'out' && ctx.presentation.docks[w.id]);
+    const port = s.out.exit === 'right' ? sidePort(at, at.x + (docked ? -22 : -7), type, 4) : s.out.port && shiftPort(s.out.port, x, y);
+    view.out = { at, exit: s.out.exit, outlet: { kind: 'out' }, deck, port, type };
   }
   for (const k of s.kids) position(ctx, k.id, x + k.x, y + k.y, depth + 1);
 }
@@ -1094,7 +1104,8 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     const from = ctx.views.get(w.from.node), to = ctx.views.get(w.to.node);
     if (!from || !to) continue;
     const fromRow = w.from.port.kind === 'port' ? from.rows.find((r) => r.outlet && samePort(r.outlet, w.from.port)) : undefined;
-    const a = w.from.port.kind === 'out' ? from.out?.at : fromRow?.outAt;
+    const outlet = w.from.port.kind === 'out' ? from.out : undefined;
+    const a = outlet?.at ?? fromRow?.outAt;
     const sk = portKey(w.to.port);
     const target = [...to.rows, ...to.right].find((r) => r.key === sk);
     if (!a || !target) continue;
@@ -1104,6 +1115,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     // sockets) live with the deck that owns the input.
     const toDeck = w.to.port.kind === 'type' || w.to.port.kind === 'gap' ? target.deck : to.deck;
     const crossField = mode === 'side' && (deck === 0) !== (toDeck === 0);
+    const docked = !crossField && presentation.docks[w.id] === true;
     const end = (at: Pt, dir: Dir, dk: number, distance: number): LinkEnd => ({ at, dir, deck: dk, tip: dir === 'down' ? { x: at.x, y: at.y + distance } : { x: at.x + distance, y: at.y } });
     let link: WireView['link'];
     if (crossField) {
@@ -1114,7 +1126,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     }
     const err = errorAt.get(`wire:${w.id}`);
     const type = ctx.elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
-    wires.push({ wire: w, docked: !link && presentation.docks[w.id] === true, from: a, to: b, path: link ? [] : [a, b], ...(link ? { link } : {}), deck, ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
+    wires.push({ wire: w, docked, from: a, to: b, path: link ? [] : [a, b], ...(link ? { link } : {}), deck, ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
   }
   const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, mode, fields, errors: loose };
   routeWires(scene, nodes);

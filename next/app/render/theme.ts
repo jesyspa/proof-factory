@@ -17,7 +17,7 @@ export const PALETTES: Record<Scheme, Palette> = {
     wall: ['#8f9396', '#a3a7aa', '#75797c'], mach: ['#a4a8ab', '#b9bdbf', '#7f8387'], roof: ['#bfc3c5', '#d2d5d7'],
     plate: ['#35393c', '#efede6'], tag: ['#f4f2eb', '#232628', '#8f8d85'], stud: ['#8b8f93', '#f0eee7'],
     pipe: ['#8794a0', '#a8b3bc', '#6a7681'], belt: ['#4b4f52', '#6e7275', '#383b3e'], type: '#dbd6c6',
-    build: '#cf8526', blue: '#3a72c2', blueHi: '#7fa6dd', err: '#d22f22', ok: '#3f8f4f',
+    build: '#cf8526', blue: '#547396', blueHi: '#7490ad', err: '#d22f22', ok: '#3f8f4f',
     shadow: 'rgba(30,32,34,.22)', grey: '#9a9c9e', greyEdge: '#7c7e80', select: '#1f6feb', text: '#1d2022', textOn: '#f4f2eb',
   },
   dark: {
@@ -25,7 +25,7 @@ export const PALETTES: Record<Scheme, Palette> = {
     wall: ['#4f555a', '#5f666b', '#3a3f43'], mach: ['#596066', '#6a7177', '#40464b'], roof: ['#6e757b', '#80878c'],
     plate: ['#15181a', '#ebe8df'], tag: ['#dcd8cb', '#191b1d', '#77746a'], stud: ['#3f454a', '#e3e0d6'],
     pipe: ['#7a8894', '#97a4af', '#5a6772'], belt: ['#1d2022', '#3d4245', '#141618'], type: '#ded8c6',
-    build: '#e39b3d', blue: '#5b93e2', blueHi: '#8fb6ee', err: '#ff5a48', ok: '#62c27a',
+    build: '#e39b3d', blue: '#314b69', blueHi: '#486688', err: '#ff5a48', ok: '#62c27a',
     shadow: 'rgba(0,0,0,.38)', grey: '#45494c', greyEdge: '#5a5e61', select: '#6aa6ff', text: '#ebe8df', textOn: '#ebe8df',
   },
 };

@@ -23,6 +23,7 @@ export interface TextOpts {
   maxSize?: number; // the largest size in world units
   fillH?: number; // the share of the box height the letters may take
   extra?: string;
+  breakAfter?: string; // preferred separator to retain at a line break
 }
 
 // Text in a box, left, centre or right aligned, vertically centred.
@@ -60,7 +61,8 @@ export function fitLines(s: string, b: Box, o: TextOpts): string {
       let end = Math.min(chars.length, i + cols);
       if (end < chars.length) {
         const space = chars.slice(i, end + 1).lastIndexOf(' ');
-        if (space > 0) end = i + space;
+        const separator = o.breakAfter ? chars.slice(i, end).lastIndexOf(o.breakAfter) + 1 : 0;
+        if (space > 0 || separator > 0) end = i + Math.max(space, separator);
       }
       lines.push(chars.slice(i, end).join(''));
       i = end;

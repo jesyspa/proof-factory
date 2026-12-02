@@ -64,11 +64,11 @@ export function buildStakes(f: Frame, P: Palette, scale: number): string {
   const post = (px: number, py: number) => rect(px + 2, py + 4, 11, 12, P.shadow, NP)
     + rect(px, py, 10, 13, P.out, NP) + rect(px + 1, py + 1, 8, 7, P.build, NP)
     + rect(px + 1, py + 8, 8, 4, P.plate[0], NP);
-  const sign = { x: x + 12, y: y + h - 24, w: 78, h: 24 };
+  const sign = { x: x + 12, y: y + h - 18, w: 52, h: 18 };
   return post(x, y) + post(x + w - 10, y) + post(x, y + h - 13) + post(x + w - 10, y + h - 13)
     + rect(sign.x + 8, y + h - 4, 4, 8, P.out, NP) + rect(sign.x + sign.w - 12, y + h - 4, 4, 8, P.out, NP)
     + rect(sign.x, sign.y, sign.w, sign.h, P.build, ` stroke="${P.out}" stroke-width="1.5"${NP}`)
-    + fitBox('Build', { ...sign, x: sign.x + 3, w: sign.w - 6 }, { scale, fill: '#211b13', face: 'sans', anchor: 'middle', maxPx: 15, fillH: 1.05 });
+    + fitBox('Build', { ...sign, x: sign.x + 3, w: sign.w - 6 }, { scale, fill: '#211b13', face: 'sans', anchor: 'middle', maxSize: 14.5, fillH: 0.9 });
 }
 
 // A Match: a dispatch band on top and a collect band below, recessed slabs

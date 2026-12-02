@@ -3,7 +3,7 @@
 // constructors, rounded ones only on wire bends. Ports are drawn from
 // ports.ts: front ports and hoods with a type plate and socket.
 import type { Palette } from './theme.ts';
-import { esc, fitBox, fitLines, textWidth } from './text.ts';
+import { esc, fitBox, fitLines, textWidth, worldSize } from './text.ts';
 import type { Box } from './text.ts';
 import { TYPE_FS } from '../ports.ts';
 import type { PortGeom } from '../ports.ts';
@@ -46,16 +46,18 @@ export function housing(b: Box, P: Palette, o: { ch?: number; tall?: boolean; st
 
 // A machine's name plate: dark, square (chamfered for a constructor), pale
 // bold letters that fill it. Centred in `b`, as wide as its name needs.
-export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: number; maxSize?: number; ink?: string; bg?: string; align?: 'start' | 'middle' } = {}): string {
+export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: number; maxSize?: number; ink?: string; bg?: string; align?: 'start' | 'middle'; wrap?: boolean } = {}): string {
   if (!s) return '';
   const len = [...s].length;
-  const fs = Math.max(14.3 / scale, Math.min(o.maxSize ?? Infinity, b.h * 0.6, b.w / (len * 0.62 + 1.2)));
-  const pad = fs * 0.55;
-  const ph = Math.min(b.h, fs * 1.6), pw = Math.min(b.w, textWidth(s, fs, 'bold') * 1.04 + 2 * pad);
+  const lo = worldSize(0, scale);
+  const fs = Math.max(lo, Math.min(o.maxSize ?? Infinity, b.h * 0.6, b.w / (len * 0.62 + 1.2)));
+  const pad = Math.max(4, fs * (o.wrap ? 0.28 : 0.55));
+  const wrap = o.wrap && textWidth(s, lo, 'bold') > b.w - 2 * pad;
+  const ph = Math.min(b.h, wrap ? lo * 2.7 : fs * 1.6), pw = Math.min(b.w, textWidth(s, fs, 'bold') * 1.04 + 2 * pad);
   const px = o.align === 'start' ? b.x : b.x + (b.w - pw) / 2, py = b.y + (b.h - ph) / 2;
   const c = o.ch ? Math.min(o.ch, ph / 3) : 0;
   return outline({ x: px, y: py, w: pw, h: ph }, c, o.bg ?? P.plate[0], P.out, 1.5, NP)
-    + fitBox(s, { x: px + pad, y: py, w: pw - 2 * pad, h: ph }, { scale, fill: o.ink ?? P.plate[1], face: 'bold', anchor: 'middle', maxSize: fs, fillH: 0.7 });
+    + (wrap ? fitLines : fitBox)(s, { x: px + pad, y: py, w: pw - 2 * pad, h: ph }, { scale, fill: o.ink ?? P.plate[1], face: 'bold', anchor: 'middle', maxSize: fs, fillH: 0.7, breakAfter: '.' });
 }
 
 // The slot at a tag's left end says where the type comes from: a type line
@@ -111,11 +113,6 @@ export function outletCut(x: number, yb: number, carry: Carry | null, P: Palette
     + (carry ? stub(x, yb - F + 4, yb + 1, carry, P) : '') + rect(x - m - 1, yb - F + 2.5, 2 * m + 2, 3, P.shadow, NP);
 }
 
-// A gap in a side wall at (x, y), for an intake or a blueprint's outlet.
-export function sideMouth(x: number, y: number, P: Palette, collar: string): string {
-  return rect(x - 8, y - 12, 16, 24, P.out, NP) + rect(x - 6, y - 10, 12, 20, collar, NP) + rect(x - 3, y - 7, 6, 14, P.hole, NP);
-}
-
 // Patterns for the deck tiles, blueprint walls and construction ground.
 export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id="tiles${i}" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="${f}"/><path d="M32,0 V32 M0,32 H32" stroke="${P.grid[i]}" stroke-width="1.5"/></pattern>`).join('')}`
   + `<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${P.blue}"/><rect width="3.5" height="10" fill="${P.blueHi}"/></pattern>`
@@ -149,8 +146,8 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
     if (slot === 'wired' || slot === 'error') out += stub(s.x + s.w / 2, s.y, s.y + inner.h / 2 + 3, 'type', P, slot === 'error');
     if (slot === 'open') out += rect(inner.x + 2, inner.y + 2, inner.w - 4, 2, edge, NP) + rect(inner.x + 2, inner.y + inner.h - 4, inner.w - 4, 2, edge, NP);
   }
-  const label = { x: p.x + 5, y: p.y + 0.5, w: p.w - 10, h: p.h - 1 };
-  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'mono' as const, maxSize: TYPE_FS, fillH: 1.05 };
+  const label = { x: p.x + 6, y: p.y + 2, w: p.w - 12, h: p.h - 4 };
+  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'mono' as const, maxSize: TYPE_FS - 3, fillH: 1.05 };
   // Deep in, the plate shows the type actually wired into the input.
   const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
   const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
@@ -159,10 +156,18 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
 
 // A front port: a value leaves toward the camera. The top is flush with the
 // host's; the hole is in the south face, with the pipe coming out of it.
-export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts): string {
+export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts & { side?: { x: number; y: number } }): string {
   const { top, face, hole } = g, h = o.host;
   const bad = o.bad || o.slot === 'error';
-  let out = rect(face!.x, face!.y, face!.w, face!.h, h.face, ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`);
+  let out = '';
+  if (o.side && o.carry) {
+    const { x, y: lane } = o.side, d = Math.sign(x - g.x), r = Math.min(7, Math.abs(x - g.x));
+    const path = `M${n(g.x)},${n(y - 2)} V${n(lane - r)} Q${n(g.x)},${n(lane)} ${n(g.x + d * r)},${n(lane)} H${n(x + d)}`;
+    const fill = o.carry === 'type' ? P.type : o.carry === 'proof' ? P.pipe[0] : P.belt[0];
+    const run = (stroke: string, w: number) => `<path d="${path}" fill="none" stroke="${stroke}" stroke-width="${w}"${NP}/>`;
+    out += run(bad ? P.err : P.out, WIDTH[o.carry] + 3) + run(fill, WIDTH[o.carry]);
+  }
+  out += rect(face!.x, face!.y, face!.w, face!.h, h.face, ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`);
   out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
   if (o.carry) out += stub(g.x, hole!.y + 2, y + 1, o.carry, P, bad);
   out += rect(top.x, top.y, top.w, top.h, h.top, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${NP}`) + rect(top.x + 1, top.y + 1, top.w - 2, 1.5, h.hi, NP);

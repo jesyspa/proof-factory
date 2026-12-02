@@ -92,7 +92,7 @@ function portsOf(v: NodeView): Map<string, Rect> {
     ports.set('add input', { x: v.x + v.w - 42, y: v.y + G.HH / 2 - 14, w: 28, h: 28 });
   }
   if (v.out?.port) ports.set('output plate', portRect(v.out.port));
-  if (v.out?.exit === 'right') ports.set('out', mouth({ x: v.out.at.x + (v.isZone ? ENCLOSURE / 2 : ENCLOSURE), y: v.out.at.y }));
+  if (v.out?.exit === 'right' && !v.out.port) ports.set('out', mouth({ x: v.out.at.x + (v.isZone ? ENCLOSURE / 2 : ENCLOSURE), y: v.out.at.y }));
   else if (v.out?.port) ports.set('out', ports.get('output plate')!);
   return ports;
 }
@@ -103,7 +103,7 @@ const footprint = (v: NodeView): Rect => v.blueprint && v.isZone
   ? { x: v.x - ENCLOSURE, y: v.y - ENCLOSURE, w: v.w + 2 * ENCLOSURE, h: v.h + 2 * ENCLOSURE }
   : v;
 
-function barriers(scene: Scene, w: WireView, hard: NodeView[], ports: Map<string, Rect>[]): Barriers {
+function barriers(scene: Scene, w: WireView, hard: NodeView[], ports: Map<string, Rect>[], enclosing?: NodeView): Barriers {
   const { from, to } = w.wire;
   const all = hard.map(footprint), start = all.filter((_, i) => hard[i].id !== from.node), end = all.filter((_, i) => hard[i].id !== to.node);
   let source: Rect | undefined, target: Rect | undefined;
@@ -114,6 +114,8 @@ function barriers(scene: Scene, w: WireView, hard: NodeView[], ports: Map<string
     source ??= a; target ??= b;
     const unique: Rect[] = [];
     for (const r of p.values()) {
+      // The outside shelf sits on top of the enclosing wall, above its interior pipes.
+      if (v === enclosing && v.out?.exit === 'right' && r === p.get('out')) continue;
       if (unique.some((q) => sameRect(r, q))) continue;
       unique.push(r);
       all.push(r);
@@ -143,9 +145,10 @@ function passages(zones: NodeView[]): { bands: Rect[]; gates: Gate[] } {
     if (!floor || (v.kind !== 'lambda' && v.kind !== 'match' && v.kind !== 'arm' && v.kind !== 'pi')) continue;
     const { x, y, w, h } = footprint(v), bottom = floor.y + floor.h;
     bands.push({ x, y, w, h: floor.y - y }, { x, y: bottom, w, h: y + h - bottom });
+    const outside = v.kind === 'match' ? EDGE : WALL_TURN;
     gates.push(
-      { strip: { x: x - WALL_TURN, y: floor.y, w: floor.x - x + 2 * WALL_TURN, h: floor.h }, inward: 1 },
-      { strip: { x: floor.x + floor.w - WALL_TURN, y: floor.y, w: x + w - floor.x - floor.w + 2 * WALL_TURN, h: floor.h }, inward: -1 },
+      { strip: { x: x - outside, y: floor.y, w: floor.x - x + outside + WALL_TURN, h: floor.h }, inward: 1 },
+      { strip: { x: floor.x + floor.w - WALL_TURN, y: floor.y, w: x + w - floor.x - floor.w + WALL_TURN + outside, h: floor.h }, inward: -1 },
     );
   }
   return { bands, gates };
@@ -240,7 +243,7 @@ function occupancy(X: number[], Y: number[], blocks: Rect[], margin: number): (i
 }
 
 // A* over the grid of block edges, with a state per point and direction.
-function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[], margin: number, trunk: Pt[][], lanes?: ReturnType<typeof wallLanes>, gates: Gate[] = [], used: Runs = { h: [], v: [] }): Pt[] | undefined {
+function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[], margin: number, trunk: Pt[][], lanes?: ReturnType<typeof wallLanes>, gates: Gate[] = [], used: Runs = { h: [], v: [] }, earlyTurn = false): Pt[] | undefined {
   const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
   const inB = (x: number, y: number) => fits(x, y, bounds);
   const addEdges = (rects: Rect[], m: number) => {
@@ -291,7 +294,7 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
           (i2 === ei && j2 === ej && (endH ? j === j2 && i > i2 : i === i2 && j > j2)))) return;
       if (len && gates.length && !followsGates({ x: X[i], y: Y[j] }, { x: X[i2], y: Y[j2] }, gates)) return;
       const k = key(i2, j2, h2);
-      const occupied = len > 0 && (h2 === 0 ? hUsed(i + i2, 2 * j) : vUsed(2 * i, j + j2));
+      const occupied = len > 0 && (hUsed(i + i2, j + j2) || vUsed(i + i2, j + j2));
       // Give branches from one outlet a modest preference for its existing
       // runs. Clearance still wins; a long detour does not earn its keep.
       const shared = len > 0 && trunk.some((path) => path.some((q, k) => {
@@ -300,7 +303,8 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
         if (h2 === 0) return p.y === Y[j] && q.y === Y[j] && Math.min(p.x, q.x) <= Math.min(X[i], X[i2]) && Math.max(X[i], X[i2]) <= Math.max(p.x, q.x);
         return p.x === X[i] && q.x === X[i] && Math.min(p.y, q.y) <= Math.min(Y[j], Y[j2]) && Math.max(Y[j], Y[j2]) <= Math.max(p.y, q.y);
       }));
-      const d = dist[cur] + len * (occupied ? CROWD : shared ? 0.8 : 1) * (h2 === 0 ? costY[j] : costX[i]) + (h2 !== h ? BEND : 0);
+      const delay = earlyTurn && h2 === 1 && i === si ? len * 2 : 0;
+      const d = dist[cur] + delay + len * (occupied ? CROWD : shared ? 0.8 : 1) * (h2 === 0 ? costY[j] : costX[i]) + (h2 !== h ? BEND : 0);
       if (d < dist[k]) { dist[k] = d; prev[k] = cur; open.push(k, d + heuristic(i2, j2)); }
     };
     // Turning in place costs a bend; reaching the end point in the wrong
@@ -349,8 +353,8 @@ const wireClearance = (w: WireView) => w.carries === 'type' ? 3 : 8;
 
 type Runs = { h: Rect[]; v: Rect[] };
 
-// Reserve parallel space for unrelated wires, but permit perpendicular
-// crossings and leave branches from the same outlet free to share a trunk.
+// Penalize both crowding and crossings between unrelated wires. This is a
+// cost, not a barrier: some arrangements have no crossing-free route.
 function occupiedRuns(previous: WireView[], w: WireView): Runs {
   const runs: Runs = { h: [], v: [] };
   const source = endKey(w.wire.from);
@@ -359,8 +363,8 @@ function occupiedRuns(previous: WireView[], w: WireView): Runs {
     const gap = w.carries === 'type' && t.carries === 'type' ? LANE / 2 : LANE;
     for (let i = 1; i < t.path.length; i++) {
       const p = t.path[i - 1], q = t.path[i];
-      if (p.y === q.y) runs.h.push({ x: Math.min(p.x, q.x), y: p.y - gap, w: Math.abs(q.x - p.x), h: 2 * gap });
-      else if (p.x === q.x) runs.v.push({ x: p.x - gap, y: Math.min(p.y, q.y), w: 2 * gap, h: Math.abs(q.y - p.y) });
+      if (p.y === q.y) runs.h.push({ x: Math.min(p.x, q.x) - gap, y: p.y - gap, w: Math.abs(q.x - p.x) + 2 * gap, h: 2 * gap });
+      else if (p.x === q.x) runs.v.push({ x: p.x - gap, y: Math.min(p.y, q.y) - gap, w: 2 * gap, h: Math.abs(q.y - p.y) + 2 * gap });
     }
   }
   return runs;
@@ -369,7 +373,11 @@ function occupiedRuns(previous: WireView[], w: WireView): Runs {
 export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
   const trunks = new Map<string, Pt[][]>(), previous: WireView[] = [];
   const ports = scene.nodes.map(portsOf);
-  for (const wv of scene.wires) {
+  // For left-facing intakes, give the upper intake first choice of the
+  // inside lane. The lower intake can then pass outside that turn.
+  const intake = (w: WireView) => enterOf(scene, w) === 'right';
+  const ordered = [...scene.wires].sort((a, b) => Number(intake(a)) - Number(intake(b)) || (intake(a) ? a.to.y - b.to.y : 0));
+  for (const wv of ordered) {
     if (wv.link) continue;
     const key = endKey(wv.wire.from);
     const trunk = trunks.get(key) ?? [];
@@ -379,10 +387,10 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
       continue;
     }
     const hard = obstacles(scene, nodes, wv);
-    const blocks = barriers(scene, wv, hard, ports);
     const [sourceScopes, targetScopes] = scopes(nodes, wv);
     const common = sourceScopes.find((id) => targetScopes.includes(id));
     const enclosing = common === undefined ? undefined : scene.byId.get(common);
+    const blocks = barriers(scene, wv, hard, ports, enclosing);
     const inField = scene.mode === 'side' && wv.deck > 0 && (!enclosing || enclosing.deck === 0);
     const zone = inField ? undefined : enclosing;
     const field = inField ? scene.fields.find(f => fits(wv.from.x, wv.from.y, f) && fits(wv.to.x, wv.to.y, f)) : undefined;
@@ -395,7 +403,14 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     const { bands, gates } = passages(imported);
     const used = occupiedRuns(previous, wv);
     const clearance = wireClearance(wv);
-    const startEdge = lead(wv.from, exit, blocks.source, 0, true), endEdge = lead(wv.to, enter, blocks.target, 0, false);
+    // The outlet lead clears the enclosure before it turns. The intake
+    // elbow sits above the approach and does not extend its length.
+    const host = scene.byId.get(wv.wire.from.node);
+    const source = exit === 'right' && host?.out?.port
+      ? mouth({ x: wv.from.x + (host.isZone ? ENCLOSURE / 2 : ENCLOSURE), y: wv.from.y }) : blocks.source;
+    const target = enter === 'right' && blocks.target && wv.to.y >= blocks.target.y + blocks.target.h ? undefined : blocks.target;
+    const earlyTurn = exit === 'down' && enter === 'right' && imported.length > 0;
+    const startEdge = lead(wv.from, exit, source, 0, true), endEdge = lead(wv.to, enter, target, 0, false);
     // In a short downstream gap, meet in the middle rather than leaving
     // two full leads which pass one another and force a doubled-back turn.
     const gap = exit === 'right' ? endEdge.x - startEdge.x : endEdge.y - startEdge.y;
@@ -404,24 +419,26 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
       const solid = soft.length ? [] : other;
       const leadAt = (p: Pt, d: Dir, port: Rect | undefined, blocks: Rect[], outgoing: boolean) => {
         const blocked = [...blocks, ...solid];
-        for (const length of [...new Set([limit, Math.min(limit, 14), minLead])]) {
-          if (length < Math.min(limit, minLead) || length > limit) continue;
+        const short = Math.min(limit, 14);
+        const first = outgoing && (earlyTurn || exit === 'right') ? short : limit;
+        for (const length of new Set([first, limit, short, minLead])) {
+          if (length < Math.min(first, minLead) || length > limit) continue;
           const q = lead(p, d, port, length, outgoing);
           if (fits(q.x, q.y, bounds) && !crosses(p, q, blocked, margin) && !crosses(p, q, bands) &&
               followsGates(outgoing ? p : q, outgoing ? q : p, gates)) return q;
         }
       };
-      const a = leadAt(wv.from, exit, blocks.source, blocks.start, true), b = leadAt(wv.to, enter, blocks.target, blocks.end, false);
+      const a = leadAt(wv.from, exit, source, blocks.start, true), b = leadAt(wv.to, enter, target, blocks.end, false);
       if (!a || !b) return undefined;
-      return search(a, exit === 'right', b, enter === 'right', [...blocks.all, ...solid, ...bands], bounds, soft, margin, trunk, lanes, gates, used);
+      return search(a, exit === 'right', b, enter === 'right', [...blocks.all, ...solid, ...bands], bounds, soft, margin, trunk, lanes, gates, used, earlyTurn);
     };
     const straight = exit === enter && run(wv.from, wv.to, exit) > 0 && followsGates(wv.from, wv.to, gates) &&
-      !crosses(wv.from, wv.to, exit === 'right' ? used.h : used.v) &&
+      !crosses(wv.from, wv.to, [...used.h, ...used.v]) &&
       !crosses(wv.from, wv.to, [...blocks.all.filter((r) => blocks.start.includes(r) && blocks.end.includes(r)), ...other, ...bands], clearance);
     const found = straight ? [] : tryRoute(STUB, MARGIN) ?? tryRoute(STUB, clearance) ?? tryRoute(STUB, clearance, other) ??
       tryRoute(14, clearance) ?? tryRoute(14, clearance, other) ?? tryRoute(clearance, clearance, other) ?? tryRoute(1, 0, other) ??
       tryRoute(1, 0, other, STUB);
-    const a = lead(wv.from, exit, blocks.source, STUB, true), b = lead(wv.to, enter, blocks.target, STUB, false);
+    const a = lead(wv.from, exit, source, STUB, true), b = lead(wv.to, enter, target, STUB, false);
     const mid = (a.y + b.y) / 2;
     // A player can put a plug inside another solid object. Keep that wire
     // visible and editable even when there is no clear lead.

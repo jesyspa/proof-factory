@@ -34,7 +34,7 @@ function wire(from: NodeView, to: NodeView, row: Row): WireView {
 }
 
 function routeAll(nodes: NodeView[], wires: WireView[]): void {
-  const s: Scene = { nodes, byId: new Map(nodes.map((v) => [v.id, v])), wires, w: 1000, h: 1000, decks: { node: new Map(), port: new Map(), max: 1 }, errors: [] };
+  const s: Scene = { nodes, byId: new Map(nodes.map((v) => [v.id, v])), wires, w: 1000, h: 1000, decks: { node: new Map(), port: new Map(), max: 1 }, mode: 'terraces', fields: [], errors: [] };
   routeWires(s, new Map(nodes.map((v) => [v.id, v.node])));
 }
 
@@ -128,6 +128,11 @@ test('imports into one blueprint cross its side wall once and keep separate gutt
   routeAll([root, a, b, zone, c, d], [far, near]);
   sidesOnly(near.path, zone, ENCLOSURE);
   sidesOnly(far.path, zone, ENCLOSURE);
+  for (const [i, p] of near.path.slice(0, -1).entries()) {
+    const q = near.path[i + 1];
+    const bounds = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(p.x - q.x), h: Math.abs(p.y - q.y) };
+    assert.ok(avoids(far.path, bounds, 1), JSON.stringify([near.path, far.path]));
+  }
   const gutters = [near, far].map(({ path }) => path.slice(1).find((q, i) => q.x === path[i].x && path[i].y < zone.y && q.y > 340 && q.x < zone.x));
   assert.ok(gutters[0] && gutters[1] && Math.abs(gutters[0].x - gutters[1].x) >= 13, JSON.stringify([near.path, far.path]));
 });
@@ -145,5 +150,7 @@ test('a wire imported into an arm avoids both the Match dispatch band and the ar
   const path = route([root, a, match, arm], a, arm, result);
   sidesOnly(path, match);
   sidesOnly(path, arm);
+  const outsideRun = path.slice(1).find((q, i) => q.x === path[i].x && path[i].y < match.y && q.y > match.interior!.y);
+  assert.ok(outsideRun && (outsideRun.x <= match.x - 26 || outsideRun.x >= match.x + match.w + 26), JSON.stringify(path));
   assert.ok(avoids(path, hood, 8), JSON.stringify(path));
 });
