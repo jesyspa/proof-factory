@@ -101,8 +101,9 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
 // none when nothing is known or the socket takes a type.
 function typeLabel(analysis: BoardAnalysis, info: SocketInfo): string | undefined {
   const t = info.expected && analysis.metas.instantiate(info.expected);
-  if (!t || analysis.metas.isUnsolved(t) || TYPE_SOCKETS.has(info.socket.kind)) return undefined;
-  return analysis.metas.show(t);
+  if (!t || TYPE_SOCKETS.has(info.socket.kind)) return undefined;
+  const label = analysis.metas.show(t);
+  return label === '?' ? undefined : label;
 }
 const TYPE_SOCKETS = new Set<Socket['kind']>(['type', 'resultType', 'domain', 'codomain', 'motive', 'index']);
 

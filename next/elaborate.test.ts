@@ -133,3 +133,11 @@ test('labels write statements as the board does: ∀ for a Prop Π, no implicit 
   assert.equal(e.metas.show(pi(A, Type, A)), '(A : Type) → A');
   assert.equal(e.metas.show(e.definition!.body), 'fun a => fun b => Eq.refl a');
 });
+
+test('labels write an unknown type as ?, whatever it may depend on', () => {
+  const e = elaborateMachine(core, reflMachine());
+  const n = e.metas.local('n', nat);
+  const unknown = e.metas.fresh([]);
+  assert.equal(e.metas.show(app(unknown, n)), '?');
+  assert.equal(e.metas.show(pi(n, nat, app(unknown, n))), 'Nat → ?');
+});

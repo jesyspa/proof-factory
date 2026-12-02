@@ -97,8 +97,9 @@ export class Metas {
   isLocal = (t: Term): t is Var => t.tag === 'var' && this.types.has(t);
   contextOf = (m: Var) => this.#metas.get(m)!.ctx;
 
-  // How labels and messages write a term: unsolved metavariables show as `?`.
-  show = (t: Term): string => show(this.instantiate(t), this.#showHooks());
+  // How labels and messages write a term: an unsolved metavariable shows as `?`
+  // without the variables it may depend on.
+  show = (t: Term): string => show(this.#bare(this.instantiate(t)), this.#showHooks());
   // Two types for a message about how they differ; see showDifference.
   showDifference = (a: Term, b: Term): [string, string] =>
     showDifference(this.instantiate(a), this.instantiate(b), this.#showHooks());
@@ -112,6 +113,21 @@ export class Metas {
       },
     };
     return { ...coreHooks(this.core), isHole: this.isUnsolved, sortOf: (t, scope) => sortOf(t, env, scope) };
+  }
+
+  // An instantiated term with the arguments of unsolved metavariables dropped.
+  #bare(t: Term): Term {
+    const go = (x: Term) => this.#bare(x);
+    switch (t.tag) {
+      case 'pi': case 'lam': return { ...t, domain: go(t.domain), body: go(t.body) };
+      case 'app': {
+        const [head, args] = spine(t);
+        return this.isUnsolved(head) ? head : app(go(head), ...args.map(go));
+      }
+      case 'self': return { ...t, args: t.args.map(go) };
+      case 'match': return { ...t, scrutinee: go(t.scrutinee) };
+      default: return t;
+    }
   }
 
   // Fills in solved metavariables, β-reducing where a solution is a λ.
