@@ -479,7 +479,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
       const key = portKey(wv.wire.to.port);
       const row = [...(sink?.rows ?? []), ...(sink?.right ?? [])].find(r => r.key === key);
       wv.path = [];
-      const deck = scene.mode === 'side' && sink?.deck === 0 ? 0 : row?.deck ?? sink?.deck ?? wv.deck;
+      const deck = scene.mode === 'side' && wv.deck === 0 && sink?.deck === 0 ? 0 : row?.deck ?? sink?.deck ?? wv.deck;
       wv.blocked = { label: `W${++blocked}`, ends: [
         { at: startEdge, dir: exit, deck: wv.deck }, { at: endEdge, dir: enter, deck },
       ] };
