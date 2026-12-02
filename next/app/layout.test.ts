@@ -113,9 +113,14 @@ for (const [job, arity, staleStep, supportedSteps] of [
   const lambda = s.byId.get(id)!;
   assert.ok(lambda.rows.every((r) => r.deck === 0 && r.outAt?.y === lambda.y + G.HH + PORT.REACH));
   assert.deepEqual(lambda.terraces, []);
-  assert.deepEqual(saved.boxes, before);
-
+  for (const [part, box] of Object.entries(before)) if (part !== root.id) {
+    assert.deepEqual(saved.boxes[part], box, `${part} stays where it was saved`);
+  }
+  assert.ok(saved.boxes[root.id].w >= before[root.id].w && saved.boxes[root.id].h >= before[root.id].h);
   const hall = s.byId.get(root.id)!;
+  const b = lambda.placement!, room = hall.interior!;
+  assert.ok(b.x >= room.x && b.y >= room.y && b.x + b.w <= room.x + room.w && b.y + b.h <= room.y + room.h,
+    'the outer room fits the saved blueprint and its outlet');
   const kids = s.nodes.filter((v) => 'zone' in v.node && v.node.zone === root.id);
   const lower = floorsAbove(hall, kids, 0);
   const all = floorsAbove(hall, kids);

@@ -373,30 +373,37 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
 
 // Reserve floor beside the body for a Build hood or a blueprint outlet.
 // Docked neighbours share a tunnel instead of a pair of exposed ports.
-function apron(ctx: Ctx, id: NodeId, undocked = false) {
+function sidePortPads(ctx: Ctx, id: NodeId, undocked = false) {
   const n = ctx.nodes.get(id)!;
   const docked = (incoming: boolean) => ctx.machine.wires.some(w => ctx.presentation.docks[w.id] && (incoming ? w.to.node === id && w.to.port.kind === 'fn' : w.from.node === id && w.from.port.kind === 'out'));
   const span = (text: string) => Math.min(G.W + G.GAPX, reachLeft(text) + reachRight(text));
-  // Imported carriers turn outside the side wall before crossing it. Leave
-  // those lanes even if nothing else stands to the left of the enclosure.
-  const imports = isZone(n) ? new Set(ctx.machine.wires.filter(w => w.to.port.kind === 'fn' && childOf(ctx, id, w.to.node) !== undefined && w.from.node !== id && childOf(ctx, id, w.from.node) === undefined).map(w => `${w.from.node}/${portKey(w.from.port)}`)).size : 0;
+  const takesFn = n.kind === 'build' && (undocked || !docked(true));
+  const type = takesFn ? socketType(ctx, n, { kind: 'fn' }) : '';
+  const drops = 'blueprint' in n && n.blueprint && (undocked || !docked(false));
+  const enclosure = drops ? ENCLOSURE : 0;
   return {
-    left: n.kind === 'build' && (undocked || !docked(true)) ? span(socketType(ctx, n, { kind: 'fn' })) : imports ? ENCLOSURE + 32 + 16 * imports : 0,
-    right: 'blueprint' in n && n.blueprint && (undocked || !docked(false)) ? ENCLOSURE + span(outputType(ctx, n)) : 0,
+    // Reserve room for a short arrow before wiring reveals the function type.
+    left: (takesFn ? span(type === '?' ? 'p → q' : type) : 0) + enclosure,
+    right: drops ? enclosure + span(outputType(ctx, n)) : 0,
+    north: takesFn ? 28 : enclosure,
+    south: drops ? 26 : 0,
   };
+}
+
+function apron(ctx: Ctx, id: NodeId) {
+  const { left, right } = sidePortPads(ctx, id);
+  // Imported carriers get a lane in the initial layout. Unlike a physical
+  // hood, that lane is not an overhang of the receiving zone's saved box.
+  const imports = isZone(ctx.nodes.get(id)!) ? new Set(ctx.machine.wires.filter(w => w.to.port.kind === 'fn' && childOf(ctx, id, w.to.node) !== undefined && w.from.node !== id && childOf(ctx, id, w.from.node) === undefined).map(w => `${w.from.node}/${portKey(w.from.port)}`)).size : 0;
+  return { left: Math.max(left, imports ? ENCLOSURE + 32 + 16 * imports : 0), right };
 }
 
 // Allow the fitter to slide a side port along the block. The Build pipe
 // approaches the hood from the north; the blueprint pipe drops to the south.
 function sideFootprint(ctx: Ctx, id: NodeId, body: Rect, undocked = false): Rect | undefined {
-  const { left, right } = apron(ctx, id, undocked);
+  const { left, right, north, south } = sidePortPads(ctx, id, undocked);
   if (!left && !right) return;
-  const enclosure = right ? ENCLOSURE : 0;
-  // Reserve room for a short arrow before wiring reveals the function type.
-  const west = (left ? Math.max(left, reachLeft('p → q') + reachRight('p → q')) : 0) + enclosure;
-  const north = left ? 28 : enclosure;
-  const south = right ? 26 : 0;
-  return { x: body.x - west, y: body.y - north, w: body.w + west + right, h: body.h + north + south };
+  return { x: body.x - left, y: body.y - north, w: body.w + left + right, h: body.h + north + south };
 }
 
 // Dependency rows: a block sits below the blocks that feed it.
