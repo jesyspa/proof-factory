@@ -22,6 +22,7 @@ for (const campaign of ['main', 'cub-fp-2026']) {
       if (g.solved || !document.querySelector('#copy-lean').disabled) bad.push(`${g.job.id}: starting floor complete`);
       const { view, ctx } = window.__next;
       view.focus = null;
+      view.camera.scale = 1;
       ctx.draw();
       for (const tag of ctx.svg.querySelectorAll('.type-tag:not([data-side-port] *)')) {
         const type = tag.querySelector('title')?.textContent;
