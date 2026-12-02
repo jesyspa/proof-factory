@@ -106,6 +106,7 @@
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → γ) (g : β → γ) (x : α ⊕ β) : γ",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "start": "match x with\n  | Sum.inl a => f a\n  | Sum.inr b => _",
       "solution": "match x with\n  | Sum.inl a => f a\n  | Sum.inr b => g b",
       "outro": "This is case analysis on a sum, just as a proof by cases handles both sides of `p ∨ q`.\n\nLean's library calls it `Sum.elim`."
     },
@@ -148,6 +149,7 @@
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (o : Option α) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "start": "match o with\n  | Option.none => Option.none\n  | Option.some a => _",
       "solution": "match o with\n  | Option.none => Option.none\n  | Option.some a => Option.some (f a)",
       "outro": "Lean's library calls this `Option.map`.\n\nLists have a `map` too, as the next shift shows."
     },

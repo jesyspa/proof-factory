@@ -746,7 +746,10 @@ test('a statement shows an implication as a locked arrow block, not a Π zone', 
 });
 
 test("a Match whose output is wired points to the scrutinee's missing inputs, not to its output", () => {
-  const workspace = propositional.workspace(propositional.index.get('by_contrapositive'));
+  const data = load('propositional.json');
+  const i = data.levels.findIndex(({ id }) => id === 'by_contrapositive');
+  delete data.levels[i].start;
+  const workspace = new Chapter(data).workspace(i);
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
   const em = model.placeNode(floor, { kind: 'const', name: 'Classical.em' }, root.x + 100, root.y + 150);
