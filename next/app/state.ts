@@ -15,7 +15,7 @@ import type { Board, Presentation, Pt } from './board.ts';
 import { chainBelow, repairDocks, setDocked } from './docking.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
-import { buildScene, G } from './layout.ts';
+import { apart, buildScene, G } from './layout.ts';
 import type { Scene } from './layout.ts';
 import { History } from './history.ts';
 import { SaveStore } from './persistence.ts';
@@ -195,7 +195,7 @@ export class Game {
 
   // A position relative to the zone, on the grid.
   private at(zone: NodeId, at: Pt, snap = true, field = false): Pt {
-    const parent = (field && this.scene.fields.find((f) => f.owner === zone)) || this.scene.byId.get(zone)!;
+    const parent = (field && this.scene.fields.find((f) => f.owner === zone)?.origin) || this.scene.byId.get(zone)!;
     const f = snap ? (v: number) => Math.round(v / GRID) * GRID : Math.round;
     return { x: f(at.x - parent.x), y: f(at.y - parent.y) };
   }
@@ -213,11 +213,31 @@ export class Game {
     if (at) p.boxes[id] = { ...this.at(zone, at), w: 0, h: 0 };
   });
 
+  private canDrop(chain: NodeId[], zone: NodeId, delta: Pt, joint?: Wire) {
+    const moving = new Set(chain);
+    const oldMate = this.machine.wires.find(w => this.presentation.docks[w.id] && w.to.node === chain[0])?.from.node;
+    for (const id of chain) {
+      const v = this.scene.byId.get(id)!;
+      const footprint = id === chain[0] && joint?.to.node !== id ? v.undockedPlacement ?? v.placement : v.placement;
+      const b = footprint ?? v;
+      const target = { x: b.x + delta.x, y: b.y + delta.y, w: b.w, h: b.h };
+      for (const other of this.scene.nodes) {
+        if (moving.has(other.id) || !('zone' in other.node) || other.node.zone !== zone) continue;
+        if (!!this.presentation.boxes[id]?.field !== !!this.presentation.boxes[other.id]?.field) continue;
+        if ((joint?.from.node === id && joint.to.node === other.id) || (joint?.to.node === id && joint.from.node === other.id)) continue;
+        const clearance = other.id === oldMate ? other.undockedPlacement ?? other.placement : other.placement;
+        if ((footprint || clearance) && !apart(target, clearance ?? other)) return false;
+      }
+    }
+    return true;
+  }
+
   // Moves a block and the blocks docked below it. `delta` is in world units;
   // the caller snaps it to the grid unless the block snaps to a joint.
   drop(id: NodeId, zone: NodeId, delta: Pt, joint?: Wire) {
     return this.edit((m, p) => {
       const chain = chainBelow(m, p.docks, id);
+      if (!this.canDrop(chain, zone, delta, joint)) return 'Leave room for the side ports';
       for (const w of m.wires) if (p.docks[w.id] === true && w.to.node === id) delete p.docks[w.id];
       for (const k of chain) {
         const refusal = moveNode(m, k, zone);

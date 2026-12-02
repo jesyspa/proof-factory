@@ -15,8 +15,8 @@ export const GRID = 16;
 
 export interface Presentation {
   // Position (relative to the node's zone, or a Match for its arms) and size
-  // of every node. Nothing but the player changes them. A box of size 0 asks
-  // layout for the node's natural size at that position.
+  // of every node. Rooms may grow to keep side ports clear; contained blocks
+  // stay put. A box of size 0 asks layout for the node's natural size.
   boxes: Record<NodeId, Box>;
   // Where each zone's inputs and result sit on its walls.
   slots: Record<NodeId, ZoneSlots>;

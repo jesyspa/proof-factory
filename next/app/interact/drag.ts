@@ -164,7 +164,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (snap) { delta.x += snap.correction.x; delta.y += snap.correction.y; }
     else {
       // Blocks stand on the grid, relative to their zone.
-      const v = game.scene.byId.get(chain[0]), z = field ?? (zone ? game.scene.byId.get(zone) : undefined);
+      const v = game.scene.byId.get(chain[0]), z = field?.origin ?? (zone ? game.scene.byId.get(zone) : undefined);
       if (v && z) { delta.x = z.x + snapSize(v.x + delta.x - z.x) - v.x; delta.y = z.y + snapSize(v.y + delta.y - z.y) - v.y; }
     }
     return { chain, zone, delta, joint: snap ? snap.wire : undefined };

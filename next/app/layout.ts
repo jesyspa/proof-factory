@@ -86,6 +86,8 @@ export interface NodeView {
   locked: boolean;
   unused: boolean;
   min: { w: number; h: number }; // the least size that keeps its sockets
+  placement?: Rect; // body and the space its exposed side ports need
+  undockedPlacement?: Rect; // clearance to restore when breaking a side joint
   error?: string;
 }
 export interface WireView {
@@ -101,7 +103,7 @@ export interface WireView {
   locked: boolean;
 }
 interface LinkEnd { at: Pt; tip: Pt; dir: Dir; deck: number }
-export interface Field extends Rect { owner: NodeId; inputsY?: number }
+export interface Field extends Rect { owner: NodeId; origin: Pt; inputsY?: number }
 export interface Scene {
   nodes: NodeView[]; // outermost first, so inner zones draw over their parents
   byId: Map<NodeId, NodeView>;
@@ -142,6 +144,7 @@ interface Shape {
   interior?: Rect;
   terraces: { level: number; r: Rect }[]; // level relative to the zone
   min?: { w: number; h: number };
+  roomGrew?: boolean;
 }
 
 interface Ctx {
@@ -335,6 +338,7 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
   if (box) {
     // New arms take free room inside; the Match grows once to hold them.
     placeNew(ctx, box, arms, band + G.GAPY / 2, true);
+    const roomGrew = growRoom(ctx, arms, box, undefined, { left: 0, top: band, bottom: G.HH });
     const { w, h } = box, one = slotWidth(sized(1));
     const step = (w - 2 * EDGE) / k;
     const rows = socks.map(({ socket, label }, i): Plug => {
@@ -342,7 +346,8 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
       return { key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down', geo: labelled(backPort(x, 0, shown), types[i]) };
     });
     return {
-      w, h, rows, right: [], out: outletAt(ctx, n, w, h, box), kids: arms.map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y })),
+      w, h, rows, right: [], out: outletAt(ctx, n, w, h, box), roomGrew,
+      kids: arms.map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y })),
       interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [], min: { w: Math.max(G.W, k * one + 2 * EDGE), h: band + G.GAPY + 40 + G.HH },
     };
   }
@@ -367,7 +372,7 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
 
 // Reserve floor beside the body for a Build hood or a blueprint outlet.
 // Docked neighbours share a tunnel instead of a pair of exposed ports.
-function apron(ctx: Ctx, id: NodeId) {
+function apron(ctx: Ctx, id: NodeId, undocked = false) {
   const n = ctx.nodes.get(id)!;
   const docked = (incoming: boolean) => ctx.machine.wires.some(w => ctx.presentation.docks[w.id] && (incoming ? w.to.node === id && w.to.port.kind === 'fn' : w.from.node === id && w.from.port.kind === 'out'));
   const span = (text: string) => Math.min(G.W + G.GAPX, reachLeft(text) + reachRight(text));
@@ -375,9 +380,22 @@ function apron(ctx: Ctx, id: NodeId) {
   // those lanes even if nothing else stands to the left of the enclosure.
   const imports = isZone(n) ? new Set(ctx.machine.wires.filter(w => w.to.port.kind === 'fn' && childOf(ctx, id, w.to.node) !== undefined && w.from.node !== id && childOf(ctx, id, w.from.node) === undefined).map(w => `${w.from.node}/${portKey(w.from.port)}`)).size : 0;
   return {
-    left: n.kind === 'build' && !docked(true) ? span(socketType(ctx, n, { kind: 'fn' })) : imports ? ENCLOSURE + 32 + 16 * imports : 0,
-    right: 'blueprint' in n && n.blueprint && !docked(false) ? ENCLOSURE + span(outputType(ctx, n)) : 0,
+    left: n.kind === 'build' && (undocked || !docked(true)) ? span(socketType(ctx, n, { kind: 'fn' })) : imports ? ENCLOSURE + 32 + 16 * imports : 0,
+    right: 'blueprint' in n && n.blueprint && (undocked || !docked(false)) ? ENCLOSURE + span(outputType(ctx, n)) : 0,
   };
+}
+
+// Allow the fitter to slide a side port along the block. The Build pipe
+// approaches the hood from the north; the blueprint pipe drops to the south.
+function sideFootprint(ctx: Ctx, id: NodeId, body: Rect, undocked = false): Rect | undefined {
+  const { left, right } = apron(ctx, id, undocked);
+  if (!left && !right) return;
+  const enclosure = right ? ENCLOSURE : 0;
+  // Reserve room for a short arrow before wiring reveals the function type.
+  const west = (left ? Math.max(left, reachLeft('p → q') + reachRight('p → q')) : 0) + enclosure;
+  const north = left ? 28 : enclosure;
+  const south = right ? 26 : 0;
+  return { x: body.x - west, y: body.y - north, w: body.w + west + right, h: body.h + north + south };
 }
 
 // Dependency rows: a block sits below the blocks that feed it.
@@ -727,7 +745,10 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   // The floor leaves room to build on: a machine at least two blocks wide.
   const spare = z.kind === 'machine' && !ctx.machine.wires.some(w => w.to.node === z.id && w.to.port.kind === 'result') ? 200 : 0;
   const contentEnd = Math.max(shelfEnd, e.maxX, rx + reachRight(rtext));
-  const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 260, slotWidth(outputType(ctx, z)), contentEnd + G.PAD) + spare;
+  // An empty player λ has a bay for a Build and its wire gutters.
+  const emptyLambda = z.kind === 'lambda' && !z.locked && !placements.length;
+  const minW = z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : emptyLambda ? 400 : 260;
+  const w = Math.max(minW, slotWidth(outputType(ctx, z)), contentEnd + G.PAD) + spare;
   const inset = placements.some((p) => ctx.presentation.pins[p.id]) ? 0 : (w - G.PAD - contentEnd) / 2;
   for (const p of placements) p.x += inset;
   const movePlug = (r: Plug, dx: number) => {
@@ -771,6 +792,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     }
   }
   if (z.kind === 'machine') ry = Math.max(ry, 360);
+  if (emptyLambda) ry = Math.max(ry, 352);
   const h = ry + G.BW;
   const rport = backPort(rx, ry, rtext);
   if (z.kind === 'machine') right.push({ key: 'resultType', socket: { kind: 'resultType' }, label: 'result type', at: typeAt(), enter: 'down', geo: rport });
@@ -817,7 +839,7 @@ function adopt(ctx: Ctx, id: NodeId, at: Pt) {
   forget(ctx, id);
 }
 
-const apart = (a: Box, b: Box, gap: number) => a.x + a.w + gap <= b.x || b.x + b.w + gap <= a.x || a.y + a.h + gap <= b.y || b.y + b.h + gap <= a.y;
+export const apart = (a: Rect, b: Rect, gap = 0) => a.x + a.w + gap <= b.x || b.x + b.w + gap <= a.x || a.y + a.h + gap <= b.y || b.y + b.h + gap <= a.y;
 
 // The first free place on the grid, row by row, for a box of this size in
 // the interior below `top`. With nothing free: past the last sibling on the
@@ -855,12 +877,52 @@ function placeNew(ctx: Ctx, pb: Box, ids: NodeId[], top: number, grow: boolean) 
     if (known(ctx, id)) continue;
     const pending = ctx.presentation.boxes[id];
     const s = shape(ctx, id);
-    const sibs = ids.filter((k) => k !== id && known(ctx, k)).map((k) => ctx.presentation.boxes[k]);
-    const at = pending ? nearestFree(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, { x: pending.x, y: pending.y }) ?? freeSpot(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, grow) : freeSpot(pb, top, grow ? G.HH : G.BW + 2 * G.STUB + G.RH, sibs, s, grow);
-    adopt(ctx, id, at);
+    const sibs = ids.filter((k) => k !== id && known(ctx, k)).map(k => {
+      const b = ctx.presentation.boxes[k];
+      return sideFootprint(ctx, k, b) ?? b;
+    });
+    // Search on the body's grid, not the edge of a variably sized plate.
+    const footprint = sideFootprint(ctx, id, { x: 0, y: 0, w: s.w, h: s.h });
+    const west = footprint ? Math.ceil(-footprint.x / GRID) * GRID : 0;
+    const north = footprint ? Math.ceil(-footprint.y / GRID) * GRID : 0;
+    const size = footprint ? { w: footprint.w + west + footprint.x, h: footprint.h + north + footprint.y } : s;
+    const bottom = grow ? G.HH : G.BW + 2 * G.STUB + G.RH;
+    const want = pending && {
+      x: west ? Math.max(Math.ceil(G.SW / GRID) * GRID, pending.x - west) : pending.x,
+      y: north ? Math.max(Math.ceil(G.HH / GRID) * GRID, pending.y - north) : pending.y,
+    };
+    const at = (want && nearestFree(pb, top, bottom, sibs, size, want)) ?? freeSpot(pb, top, bottom, sibs, size, grow);
+    adopt(ctx, id, { x: at.x + west, y: at.y + north });
     const b = ctx.presentation.boxes[id];
     if (grow) { pb.w = Math.max(pb.w, b.x + b.w + G.PAD); pb.h = Math.max(pb.h, b.y + b.h + G.GAPY / 2 + G.HH); }
   }
+}
+
+// Expand the north or west walls around saved parts without moving them.
+function growRoom(ctx: Ctx, children: NodeId[], box: Box, slots?: ZoneSlots,
+  { left = G.SW as number, top = G.HH as number, bottom = G.BW + G.GAPY / 2 } = {}) {
+  const footprints = children.flatMap(id => {
+    const s = shape(ctx, id); // Fit nested rooms before measuring their outer footprint.
+    const b = ctx.presentation.boxes[id];
+    const n = ctx.nodes.get(id)!;
+    if (n.locked) return [];
+    const footprint = sideFootprint(ctx, id, b) ?? (s.roomGrew || n.kind === 'lambda' ? b : undefined);
+    return footprint ? [footprint] : [];
+  });
+  const dx = Math.ceil(Math.max(0, ...footprints.map(b => left - b.x)) / GRID) * GRID;
+  const dy = Math.ceil(Math.max(0, ...footprints.map(b => top - b.y)) / GRID) * GRID;
+  const w = Math.max(box.w, ...footprints.map(b => b.x + b.w + G.PAD)) + dx;
+  const h = Math.max(box.h, ...footprints.map(b => b.y + b.h + bottom)) + dy;
+  const grew = w > box.w || h > box.h;
+  box.x -= dx; box.y -= dy; box.w = w; box.h = h;
+  if (dx || dy) {
+    for (const id of children) { ctx.presentation.boxes[id].x += dx; ctx.presentation.boxes[id].y += dy; }
+    if (slots) {
+      for (const p of Object.values(slots.ports)) if (!p.field) { p.x += dx; p.y += dy; }
+      if (slots.result) slots.result.x += dx;
+    }
+  }
+  return grew;
 }
 
 // A zone as the player left it: the box, the input slots on its top wall, the
@@ -909,13 +971,8 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
     sl.result = { x, chars: charsOf(rtext) };
     box.w = Math.max(box.w, x + reachRight(rtext) + G.PAD);
   }
+  const roomGrew = growRoom(ctx, children, box, sl);
   const rx = sl.result.x, rshown = sized(sl.result.chars);
-  // Retain a saved blueprint's position. If the enclosing wall was flush
-  // against its right edge, widen the room rather than burying its outlet.
-  for (const id of children) {
-    const pad = apron(ctx, id).right, b = ctx.presentation.boxes[id];
-    if (pad && b) box.w = Math.max(box.w, b.x + b.w + pad + G.PAD);
-  }
   const { w, h } = box;
   const ry = h - G.BW;
 
@@ -942,7 +999,7 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   }
   const kids = children.map((id) => ({ id, x: ctx.presentation.boxes[id].x, y: ctx.presentation.boxes[id].y }));
   return {
-    w, h, rows, right, kids, terraces,
+    w, h, rows, right, kids, terraces, roomGrew,
     ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: outletAt(ctx, z, w, h, box) } : {}),
     interior: { x: G.SW, y: G.HH, w: w - 2 * G.SW, h: h - G.HH - G.BW },
     min: {
@@ -993,8 +1050,11 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   const n = ctx.nodes.get(id)!;
   const s = shape(ctx, id);
   const deck = deckOf(ctx.decks, id);
+  const body = { x, y, w: s.w, h: s.h };
+  const placement = sideFootprint(ctx, id, body);
+  const undockedPlacement = n.kind === 'build' || s.out?.exit === 'right' ? sideFootprint(ctx, id, body, true) : undefined;
   const view: NodeView = {
-    id, node: n, x, y, w: s.w, h: s.h, depth, deck, title: title(n), isZone: isZone(n) || n.kind === 'match',
+    id, node: n, ...body, placement, undockedPlacement, depth, deck, title: title(n), isZone: isZone(n) || n.kind === 'match',
     kind: n.kind, rows: [], right: [], terraces: s.terraces.map((t) => ({ ...t.r, x: t.r.x + x, y: t.r.y + y, deck: deck + t.level })),
     blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked, unused: ctx.elab.unused.includes(id), min: s.min ?? { w: s.w, h: s.h },
     ...(s.interior ? { interior: { ...s.interior, x: s.interior.x + x, y: s.interior.y + y } } : {}),
@@ -1131,19 +1191,29 @@ function placeFields(ctx: Ctx): Field[] {
     if (floor.every((id) => !known(ctx, id))) {
       for (const p of flow(ctx, z.id, floor, 5 * G.W + 2 * G.GAPX).place) adopt(ctx, p.id, { x: G.PAD + p.x, y: top + p.y });
     }
-    const extent = (): Field => ({
-      owner: z.id, x, y, ...(ports.length && py0 - PORT.REACH > G.HH ? { inputsY: y + py0 - PORT.REACH } : {}),
-      w: Math.max(2 * G.W, next - G.PORT_GAP + G.PAD, ...ids.filter((id) => known(ctx, id)).map((id) => { const b = ctx.presentation.boxes[id]; return b.x + b.w + G.PAD; })),
-      h: Math.max(top + G.BW, ...ids.filter((id) => known(ctx, id)).map((id) => { const b = ctx.presentation.boxes[id]; return b.y + b.h + G.BW + G.GAPY / 2; })),
-    });
-    placeNew(ctx, extent(), ids, top, false);
+    const extent = (wrap: boolean): Field => {
+      const footprints = ids.filter(id => known(ctx, id)).map(id => {
+        if (wrap) shape(ctx, id);
+        const b = ctx.presentation.boxes[id];
+        return wrap ? sideFootprint(ctx, id, b) ?? b : b;
+      });
+      const left = wrap ? Math.min(0, ...footprints.map(b => b.x - G.SW)) : 0;
+      const above = wrap ? Math.min(0, ...footprints.map(b => b.y - G.HH)) : 0;
+      return {
+        owner: z.id, origin: { x, y }, x: x + left, y: y + above,
+        ...(ports.length && py0 - PORT.REACH > G.HH ? { inputsY: y + py0 - PORT.REACH } : {}),
+        w: Math.max(2 * G.W, next - G.PORT_GAP + G.PAD, ...footprints.map(b => b.x + b.w + G.PAD)) - left,
+        h: Math.max(top + G.BW, ...footprints.map(b => b.y + b.h + G.BW + G.GAPY / 2)) - above,
+      };
+    };
+    placeNew(ctx, extent(false), ids, top, false);
+    const field = extent(true);
     for (const id of ids) {
       const b = ctx.presentation.boxes[id];
       position(ctx, id, x + b.x, y + b.y, owner.depth + 1);
     }
-    const field = extent();
     fields.push(field);
-    y += field.h + G.GAPY;
+    y = field.y + field.h + G.GAPY;
   }
   return fields;
 }
@@ -1203,6 +1273,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
       if (!machine.wires.some(w => w.to.node === root.id && w.to.port.kind === 'result')) r.h += 304;
       forget(ctx, root.id);
     }
+    shape(ctx, root.id);
     const b = presentation.boxes[root.id];
     position(ctx, root.id, b.x, b.y, 0);
   }

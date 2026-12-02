@@ -18,8 +18,11 @@ export async function at(page, node, kind, key = '') {
     if (!v) throw new Error(`no node ${node}`);
     let p;
     if (kind === 'node') p = { x: v.x + 24, y: v.y + v.h - 18 };
-    else if (kind === 'outlet') p = key === 'out' ? v.out.at : v.rows.find((r) => r.outAt && `port:${r.outlet.port}` === key).outAt;
-    else p = [...v.rows, ...v.right].find((r) => r.key === key)?.at;
+    else if (kind === 'outlet') p = key === 'out' ? v.out.side ?? v.out.at : v.rows.find((r) => r.outAt && `port:${r.outlet.port}` === key).outAt;
+    else {
+      const row = [...v.rows, ...v.right].find((r) => r.key === key);
+      p = row?.side ?? row?.at;
+    }
     if (!p) throw new Error(`no ${kind} ${key} on ${node}`);
     const r = svg.getBoundingClientRect();
     const c = view.camera;
