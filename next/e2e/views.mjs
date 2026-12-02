@@ -301,6 +301,24 @@ for (const label of ['n', 'k', 'Goal']) {
   assert.ok(Number(size) * 0.61 >= 14, `Double shows a readable ${label} label at 61%`);
 }
 
+// In the fitted append proof, the cons title must clear its pattern ports.
+await page.setViewportSize({ width: 1440, height: 900 });
+await openJob(page, 'append_nil');
+await page.evaluate(() => window.__next.loadReference());
+await page.getByRole('button', { name: 'Fit machine' }).click();
+const consTitleClear = await page.evaluate(() => {
+  const title = [...document.querySelectorAll('[data-case-title]')].find(g => g.querySelector('text')?.textContent === 'cons');
+  if (!title) return false;
+  const name = title.getBoundingClientRect();
+  const ports = document.querySelectorAll(`[data-outlet^="${title.dataset.caseTitle}|port:"]`);
+  return ports.length > 0 && [...ports].every(port => {
+    const p = port.getBoundingClientRect();
+    return name.right <= p.left || name.left >= p.right || name.bottom <= p.top || name.top >= p.bottom;
+  });
+});
+assert.ok(consTitleClear, 'the fitted cons title clears the pattern ports');
+await page.setViewportSize({ width: 1900, height: 1600 });
+
 // Undo and redo from the toolbar.
 await openJob(page, 'two');
 await page.evaluate(() => window.__next.loadReference());

@@ -273,10 +273,32 @@ export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
   out += zoneWalls(v, v.deck, P, G.HH, G.BW, G.SW, attrs, sel, !!v.error);
   out += drawDeckFloors(v, o, W);
   const label = v.kind === 'arm' ? v.title : v.kind === 'lambda' ? 'λ' : v.kind === 'pi' ? 'Π' : '';
-  // At the far tier the plate takes the whole top wall, so its name still reads.
   const far = 1 - o.signature;
-  if (label) out += plate(label, { x: v.x + 12, y: v.y + 4 - 2 * far, w: Math.min(label.length > 1 ? 180 + (v.w - 204) * far : 44, v.w - 60), h: 24 + (G.HH - 28) * far }, P, o.scale, { ch: v.kind === 'arm' ? 8 : 0, align: 'start', maxSize: 22 });
+  if (label) {
+    const b = { x: v.x + 12, y: v.y + 4 - 2 * far, w: Math.min(44, v.w - 60), h: 24 + (G.HH - 28) * far };
+    if (v.kind === 'arm') Object.assign(b, caseTitleSlot(v, b, o));
+    out += `<g${v.kind === 'arm' ? ` data-case-title="${v.id}"` : ''}>${plate(label, b, P, o.scale, { ch: v.kind === 'arm' ? 8 : 0, align: 'start', maxSize: 22 })}</g>`;
+  }
   return out;
+}
+
+// Pattern ports are drawn above the header. Find a stretch of header that
+// they do not occupy, including the expanded deck badges at overview scale.
+function caseTitleSlot(v: NodeView, band: Box, o: RenderOpts): Pick<Box, 'x' | 'w'> {
+  const end = v.x + v.w - 12;
+  const blocks = v.rows.filter(r => r.hallRaised || deckVisible(r.deck, o.focus)).flatMap(r => {
+    const badge = overviewInputBadge(r, o.scale);
+    return [r.port?.top, r.inlet?.top, badge ?? r.nameBoard].filter((b): b is Box => !!b && b.y < band.y + band.h + 4 && b.y + b.h > band.y - 4);
+  }).sort((a, b) => a.x - b.x);
+  const desired = textWidth(v.title, worldSize(22, o.scale), 'bold') + 18;
+  let x = band.x, best = { x, w: 0 };
+  for (const b of [...blocks, { x: end, w: 0 }]) {
+    const w = Math.min(end, b.x - 4) - x;
+    if (w >= desired) return { x, w };
+    if (w > best.w) best = { x, w };
+    x = Math.max(x, b.x + b.w + 4);
+  }
+  return best;
 }
 
 function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): string {
@@ -286,14 +308,19 @@ function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): strin
     `<g data-floor-deck="${f.deck}">${terrace(f, f.deck, P, deckVisible(f.deck, focus))}</g>`).join('');
 }
 
+function overviewInputBadge(r: Row, scale: number): Box | undefined {
+  if (!r.nameBoard?.badge || scale >= 0.65 || !r.port) return;
+  const { x, y, w } = r.port.top, h = Math.max(24, 18 / scale);
+  return { x, y: y - h, w, h };
+}
+
 // A separate nameplate keeps the input identifiable without reading its type.
 function inputName(r: Row, { P, scale }: RenderOpts): string {
   const b = r.nameBoard;
   if (!b) return '';
-  // At overview zoom the small type disappears, but the input must still be
-  // identifiable. Its nameboard takes the port's whole width at this tier.
-  if (b.badge && scale < 0.65 && r.port) {
-    const w = r.port.top.w, h = Math.max(24, 18 / scale), x = r.port.top.x, y = r.port.top.y - h;
+  const overview = overviewInputBadge(r, scale);
+  if (overview) {
+    const { x, y, w, h } = overview;
     const badge = `${r.label} · D${r.deck}`;
     const text = textWidth(badge, 14.3 / scale) <= w - 4 ? badge : `${r.label} ${r.deck}`;
     return rect(x, y, w, h, P.plate[0], NP) + fitBox(text, { x: x + 2, y, w: w - 4, h }, { scale, fill: P.plate[1], face: 'sans', anchor: 'middle', maxSize: 16, fillH: 1 });
