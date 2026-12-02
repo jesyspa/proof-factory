@@ -275,6 +275,7 @@ await action('Apply one fewer input').click();
 assert.equal(await page.locator(`[data-socket="${built}|arg:1"]`).count(), 0);
 await action('Apply one more input').click();
 assert.equal(await page.locator(`[data-socket="${built}|arg:1"]`).count(), 1);
+await page.locator('#board').click({ position: { x: 10, y: 10 } });
 await connect(root, await inputKey(root, 'hp'), built, 'arg:1');
 await clickAt(built, 'node');
 assert.equal(await action('Apply one fewer input').isDisabled(), true, 'reducing application cannot hide a wire');

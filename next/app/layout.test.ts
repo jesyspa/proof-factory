@@ -16,12 +16,22 @@ import type { Machine } from '../graph.ts';
 
 const chapters = (dir: string) => readChapters(dir).map((c) => new Shift(c));
 const main = chapters('');
+const campaigns = [...main, ...chapters('cub-fp-2026/')];
 
+// The campaign assertions inspect the same immutable route fixtures.
+const fixtures = new WeakMap<Shift, Map<string, Scene>>();
 const scene = (shift: Shift, i: number, solution = true, mode: DeckMode = 'terraces') => {
+  const cache = fixtures.get(shift) ?? new Map<string, Scene>();
+  fixtures.set(shift, cache);
+  const key = `${i}|${solution}|${mode}`;
+  const known = cache.get(key);
+  if (known) return known;
   const m = shift.machine(i, { solution });
   const r = shift.check(i, m);
   const { analysis, problems } = r.machines.at(-1)!;
-  return buildScene(m, analysis, r.core, problems, undefined, mode);
+  const s = buildScene(m, analysis, r.core, problems, undefined, mode);
+  cache.set(key, s);
+  return s;
 };
 
 test('a lambda result plate shows the wired type even without an expected type', () => {
@@ -133,14 +143,14 @@ for (const [job, arity, staleStep, supportedSteps] of [
 });
 
 const every = function* (variants = [true], mode: DeckMode = 'terraces') {
-  for (const shift of [...main, ...chapters('cub-fp-2026/')]) for (let i = 0; i < shift.length; i++) for (const solution of variants) {
+  for (const shift of campaigns) for (let i = 0; i < shift.length; i++) for (const solution of variants) {
     const m = shift.machine(i, { solution });
     yield { s: scene(shift, i, solution, mode), m, label: `${shift.chapter.id}/${shift.level(i).id} ${solution ? 'reference' : 'start'}` };
   }
 };
 
 test('every reference solution lays out inside its zones, without overlapping siblings on one deck', () => {
-  for (const shift of [...main, ...chapters('cub-fp-2026/')]) for (let i = 0; i < shift.length; i++) {
+  for (const shift of campaigns) for (let i = 0; i < shift.length; i++) {
     const s = scene(shift, i);
     const label = `${shift.chapter.id}/${shift.level(i).id}`;
     for (const v of s.nodes) {

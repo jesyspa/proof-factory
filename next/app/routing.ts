@@ -447,6 +447,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     // two full leads which pass one another and force a doubled-back turn.
     const gap = exit === 'right' ? endEdge.x - startEdge.x : endEdge.y - startEdge.y;
     const cap = exit === enter && gap > 0 ? Math.min(STUB, gap / 2) : STUB;
+    const searched = new Set<string>();
     const tryRoute = (minLead: number, margin: number, soft: Rect[] = [], startLimit = cap, endLimit = startLimit) => {
       const solid = soft.length ? [] : other;
       const leadAt = (p: Pt, d: Dir, port: Rect | undefined, blocks: Rect[], outgoing: boolean) => {
@@ -464,6 +465,11 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
       };
       const a = leadAt(wv.from, exit, source, blocks.start, true), b = leadAt(wv.to, enter, target, blocks.end, false);
       if (!a || !b) return undefined;
+      // A shorter lead can still resolve to the same endpoints. Do not retry
+      // an identical graph search just because the lead limits differ.
+      const attempt = `${a.x},${a.y}|${b.x},${b.y}|${margin}|${!!soft.length}`;
+      if (searched.has(attempt)) return undefined;
+      searched.add(attempt);
       return search(a, exit === 'right', b, enter === 'right', [...blocks.all, ...solid, ...bands], bounds, soft, margin, trunk, lanes, gates, used, earlyTurn);
     };
     const straight = exit === enter && run(wv.from, wv.to, exit) > 0 && followsGates(wv.from, wv.to, gates) &&
