@@ -1,4 +1,4 @@
-# Design material and working notes live outside the repository (AGENTS.md).
+# Settled design decisions belong in design/; working material stays out of git.
 /concept-art/
 /notes/
 /design-notes.md
