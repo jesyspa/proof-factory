@@ -183,8 +183,10 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
   const alert = slot === 'open' || bad;
   if (!detail) return alert ? out : '';
   const pad = p.w < 40 ? 2 : 5;
-  const label = { x: p.x + pad, y: p.y, w: p.w - 2 * pad, h: p.h };
-  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, anchor: 'middle' as const, compact: true, maxSize: TYPE_FS, fillH: 1 };
+  // Leave room for descenders at normal scale. At low zoom fitBox can
+  // enlarge a short label to the readable minimum while it still fits.
+  const label = { x: p.x + pad, y: p.y - 1.5, w: p.w - 2 * pad, h: p.h - 1 };
+  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, anchor: 'middle' as const, compact: true, maxSize: TYPE_FS - 5, fillH: 1 };
   // Deep in, the plate shows the type actually wired into the input.
   const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
   const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
