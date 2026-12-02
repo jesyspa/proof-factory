@@ -53,12 +53,14 @@ test('a stored one-character Build plate grows to show the partially applied fun
   const game = new Game(loadShifts([load('implication.json')]));
   game.open(0, game.shift.index.get('two_sockets')!, true);
   const root = game.machine.nodes.find(n => n.kind === 'machine')!;
-  assert.equal(game.place({ kind: 'build' }, root.id), undefined);
+  game.resize(root.id, 1300, 1000);
+  const hall = game.scene.byId.get(root.id)!;
+  assert.equal(game.place({ kind: 'build' }, root.id, { x: hall.x + 820, y: hall.y + 560 }), undefined);
   const build = game.machine.nodes.findLast(n => n.kind === 'build')!;
   const from = (name: string) => ({ node: root.id, port: { kind: 'port' as const, port: root.ports.find(p => p.name === name)!.id } });
   const box = game.presentation.boxes[build.id];
   assert.equal(game.scene.byId.get(build.id)!.out!.port!.text, '?');
-  box.plateChars = { out: 1 };
+  box.plateChars = { ...box.plateChars, out: 1 };
   const before = { ...box };
   assert.equal(game.wire(from('h'), { node: build.id, port: { kind: 'fn' } }), undefined);
   assert.equal(game.wire(from('hp'), { node: build.id, port: { kind: 'arg', index: 0 } }), undefined);
@@ -390,7 +392,7 @@ test('a drag cannot put a sibling in the side port footprint', () => {
   const delta = { x: target.x - other.x, y: target.y - other.y };
   assert.ok(game.drop(other.id, root.id, delta), 'refuse a drop on the clear approach, even above the plate');
   assert.deepEqual(game.presentation.boxes[other.id].x, other.x - root.x, 'the block stays put');
-  assert.equal(game.drop(other.id, root.id, { ...delta, y: delta.y - 80 }), undefined, 'clear of the footprint');
+  assert.equal(game.drop(other.id, root.id, { x: root.x + 520 - other.x, y: root.y + 840 - other.y }), undefined, 'clear of the footprint');
 });
 
 test('a saved board without geometry gets it from the automatic layout once', () => {
