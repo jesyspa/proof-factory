@@ -1,11 +1,65 @@
+// @ts-check
 import { CheckError } from './checker.mjs';
 import { arrow, atom, call, equality, inferBinder, isFloorConstant, logicNotation, numeral, shownName } from './notation.mjs';
 import { alphaEqual } from './alpha-equal.mjs';
 import { anyTerm, app, constant, instantiate, lam, occurs, pi, refinement, spine, substitute, variable } from './terms.mjs';
+/** @typedef {import('./term-types.mjs').Term} Term */
+/** @typedef {import('./term-types.mjs').Var} Var */
+/** @typedef {import('./term-types.mjs').Pi} Pi */
+/** @typedef {import('./checker.mjs').Core} Core */
+/** @typedef {import('./checker.mjs').Definition} Definition */
+/** @typedef {import('./checker.mjs').Entry} Entry */
+/** @typedef {import('./checker.mjs').ConstructorEntry} ConstructorEntry */
+/** @typedef {{ arity: number, skip: number, named?: [number, string][], result?: string }} ImplicitInfo */
+/** @typedef {{ keepParameterNames?: boolean, arity?: number, explicitInputs?: boolean }} PrintOptions */
+/** The printed name of each variable in scope. @typedef {ReadonlyMap<Var, string>} Names */
+/** A declaration to print: a checked definition, or a candidate the core rejected. @typedef {Definition & { theorem: boolean, decreasing?: number }} Printable */
+/**
+ * Prints a theorem's body as a tactic proof (lean-tactics.mjs), or returns
+ * undefined to print it as a term.
+ * @typedef {(context: ProofContext) => { text: string, recursive: boolean } | undefined} Proof
+ * @typedef {{ core: Core, state: Printer, binders: { v: Var, domain: Term }[], scope: Names, body: Term, type: Term,
+ *   decreasing: number | undefined }} ProofContext
+ * @typedef {ReturnType<typeof printer>} Printer
+ */
+
+// The Π type a declaration's type has at this point.
+/** @param {Term} t @returns {Pi} */
+export function expectPi(t) {
+  if (t.tag !== 'pi') throw new Error(`Expected a Π type, not ${t.tag}`);
+  return t;
+}
+
+// The name of a term's head constant, if its head is a constant.
+/** @param {Term} t */
+const headName = (t) => {
+  const [head] = spine(t);
+  return head.tag === 'const' ? head.name : undefined;
+};
+/** @param {Term} t */
+const isProp = (t) => t.tag === 'sort' && t.level === 0;
+/** @param {Term} t @returns {t is Var} */
+const isVar = (t) => t.tag === 'var';
+
+/** @param {readonly Var[]} keys @param {readonly Term[]} values */
+function bind(keys, values) {
+  /** @type {Map<Var, Term>} */
+  const map = new Map();
+  keys.forEach((k, i) => map.set(k, values[i]));
+  return map;
+}
+
+/** @param {Core} core @param {string} name */
+function constructorOf(core, name) {
+  const entry = core.declaration(name);
+  if (entry.kind !== 'constructor') throw new Error(`Not a constructor: ${name}`);
+  return entry;
+}
 
 // The core makes all arguments explicit, including these Lean prelude binders.
 // Drop a prefix only on a full application. Some arguments need to be named
 // because the remaining arguments don't determine them (e.g. Or.inl's RHS).
+/** @type {Map<string, ImplicitInfo>} */
 export const implicitArguments = new Map([
   ['Eq', { arity: 3, skip: 1 }],
   ['Eq.refl', { arity: 2, skip: 1 }],
@@ -40,35 +94,48 @@ export const implicitArguments = new Map([
 // The implicit arguments of a prelude constant, or of a constructor of a
 // declared inductive: Lean makes its family's parameters implicit, and needs
 // a parameter named when no field mentions it (`Tree.leaf (α := Nat)`).
+/** @type {WeakMap<ConstructorEntry, ImplicitInfo>} */
+const constructorImplicits = new WeakMap();
+
+/** @param {Core} core @param {string} name @returns {ImplicitInfo | undefined} */
 export function implicitInfo(core, name) {
   const known = implicitArguments.get(name);
   if (known) return known;
   let entry;
   try { entry = core.declaration(name); } catch { return undefined; }
   // A projection takes its structure's parameters implicitly.
-  if (entry.projection) {
+  if (entry.kind === 'definition' && entry.projection) {
     const { parameters } = entry.projection.family;
     return parameters ? { arity: parameters + 1, skip: parameters } : undefined;
   }
+  if (entry.kind !== 'constructor') return undefined;
   const { family } = entry;
-  if (entry.kind !== 'constructor' || !family.declared || !family.parameters) return undefined;
-  if (!entry.implicit) {
+  if (!family.declared || !family.parameters) return undefined;
+  let info = constructorImplicits.get(entry);
+  if (!info) {
+    /** @type {string[]} */
     const hints = [];
-    for (let t = family.type; hints.length < family.parameters; t = t.body) hints.push(t.v.hint);
+    for (let t = family.type; hints.length < family.parameters; t = expectPi(t).body) hints.push(expectPi(t).v.hint);
+    /** @type {Var[]} */
     const params = [];
     let t = entry.type;
-    for (; params.length < family.parameters; t = t.body) params.push(t.v);
+    for (; params.length < family.parameters; t = expectPi(t).body) params.push(expectPi(t).v);
+    /** @type {Term[]} */
     const domains = [];
     for (; t.tag === 'pi'; t = t.body) domains.push(t.domain);
+    /** @type {[number, string][]} */
     const named = params.flatMap((v, i) => domains.some((d) => occurs(v, core.whnf(d))) ? [] : [[i, hints[i]]]);
-    entry.implicit = { arity: family.parameters + entry.fields, skip: family.parameters, result: family.name,
+    info = { arity: family.parameters + entry.fields, skip: family.parameters, result: family.name,
       ...(named.length ? { named } : {}) };
+    constructorImplicits.set(entry, info);
   }
-  return entry.implicit;
+  return info;
 }
 
 // Constants a declared inductive introduces take their arguments as written.
-const declaredExplicitly = (entry) => Boolean(entry.declared || entry.family?.declared);
+/** @param {Entry} entry */
+const declaredExplicitly = (entry) =>
+  entry.kind === 'inductive' ? entry.declared : entry.kind === 'constructor' && entry.family.declared;
 
 const explicit = new Set(['Nat', 'Nat.zero', 'Nat.succ', 'Nat.le', 'List', 'And', 'Or', 'Iff', 'True', 'True.intro', 'False',
   'Unit', 'Unit.unit', 'Bool', 'Bool.false', 'Bool.true', 'Prod', 'Sum', 'Option', 'Classical.em']);
@@ -99,16 +166,20 @@ const keywords = new Set(('Prop Sort StateRefT Type _ abbrev add_decl_doc assert
 const LETTER = "A-Za-z_\\u0391-\\u039f\\u03a1\\u03a2\\u03a4-\\u03ba\\u03bc-\\u03dd";
 const IDENT = new RegExp(`^[${LETTER}][${LETTER}0-9']*$`);
 const NON_IDENT = new RegExp(`[^${LETTER}0-9']`, 'g');
+/** @param {string} s */
 const ident = (s) => IDENT.test(s) && !keywords.has(s) ? s : `«${s}»`;
+/** @param {string} name */
 const globalName = (name) => numeral(name) ? name : shownName(name).split('.').map(ident).join('.');
 
 // Expose literal motive binders without unfolding declarations in the output.
+/** @param {Term} term @param {readonly Term[]} args */
 function applyMotive(term, args) {
   let i = 0;
   while (term.tag === 'lam' && i < args.length) term = instantiate(term, args[i++]);
   return app(term, ...args.slice(i));
 }
 
+/** @param {Core} core @param {string} name @param {PrintOptions} [options] */
 export function printDefinition(core, name, options) {
   const d = core.declaration(name);
   if (d.kind !== 'definition') throw new Error(`Not a definition: ${name}`);
@@ -118,27 +189,35 @@ export function printDefinition(core, name, options) {
 // A declared inductive as a Lean `inductive` command, or a structure as a
 // `structure` command. Its parameters keep their names, which named
 // arguments (`(α := Nat)`) refer to.
+/** @param {Core} core @param {string} name */
 export function printInductive(core, name) {
   const family = core.declaration(name);
-  if (!family.declared) throw new Error(`Not a declared inductive: ${name}`);
+  if (family.kind !== 'inductive' || !family.declared) throw new Error(`Not a declared inductive: ${name}`);
   const ctors = [...family.constructors.values()];
   const { render, extend, fresh, typeOf } = printer(core, name, [family.type, ...ctors.map((c) => c.type)]);
+  /** @type {Names} */
   let scope = new Map();
+  /** @type {Term} */
   let type = family.type;
   const params = [];
+  /** @type {Var[]} */
   const vars = [];
-  for (let i = 0; i < family.parameters; i++, type = type.body) {
-    const v = ident(type.v.hint);
-    params.push(` (${v} : ${render(type.domain, scope, 2)})`);
-    scope = extend(scope, type.v, v);
-    typeOf.set(type.v, type.domain);
-    vars.push(type.v);
+  for (let i = 0; i < family.parameters; i++) {
+    const binder = expectPi(type);
+    const v = ident(binder.v.hint);
+    params.push(` (${v} : ${render(binder.domain, scope, 2)})`);
+    scope = extend(scope, binder.v, v);
+    typeOf.set(binder.v, binder.domain);
+    vars.push(binder.v);
+    type = binder.body;
   }
   const lines = ctors.map(({ name: ctor, type: signature }) => {
+    /** @type {Map<Var, Term>} */
     const values = new Map();
     for (const v of vars) {
-      values.set(signature.v, v);
-      signature = signature.body;
+      const binder = expectPi(signature);
+      values.set(binder.v, v);
+      signature = binder.body;
     }
     // Named fields print as binders, as the declaration wrote them.
     signature = substitute(signature, values);
@@ -167,14 +246,16 @@ export function printInductive(core, name) {
   return `${keyword} ${globalName(name)}${params.join('')} : ${render(type, scope, 2)} where\n${lines.map((l) => `${l}\n`).join('')}`;
 }
 
+/** @param {Core} core @param {Definition} draft @param {PrintOptions} [options] */
 export function printDraft(core, draft, options) {
   return printChecked(core, core.checkDraft(draft), options);
 }
 
 // A rejected but complete floor has no checked declaration in the core.
+/** @param {Core} core @param {Definition} candidate @param {PrintOptions} [options] */
 export function printCandidate(core, candidate, options) {
   let theorem = false;
-  try { theorem = core.whnf(core.infer(candidate.type)).level === 0; } catch (error) {
+  try { theorem = isProp(core.whnf(core.infer(candidate.type))); } catch (error) {
     if (!(error instanceof CheckError)) throw error;
   }
   return printChecked(core, { ...candidate, theorem }, options);
@@ -182,25 +263,29 @@ export function printCandidate(core, candidate, options) {
 
 // `arity`, when given, is how many leading λs print as parameters; the
 // rest stay a `fun` and the type keeps its arrows and ∀s as written.
+/** @param {Core} core @param {Printable} d @param {PrintOptions} [options] @param {Proof} [proof] */
 export function printChecked(core, d, { keepParameterNames = false, arity = Infinity, explicitInputs = false } = {}, proof) {
   const { name } = d;
   const state = printer(core, name, [d.type, d.body], explicitInputs);
   const { fresh, extend, typeOf, printed, chain, render } = state;
   const keyword = d.theorem ? 'theorem' : 'def';
   let { body, type } = d;
+  /** @type {Names} */
   let scope = new Map();
+  /** @type {(() => string)[]} */
   const parameters = [];
+  /** @type {{ v: Var, domain: Term }[]} */
   const binders = [];
   while (body.tag === 'lam' && binders.length < arity) {
-    type = core.whnf(type);
+    const piType = expectPi(core.whnf(type));
     const v = fresh(body.v.hint, scope);
-    const [binder, hint, outer, domain] = [body.v, body.v.hint, scope, render(type.domain, scope, 2)];
+    const [binder, hint, outer, domain] = [body.v, body.v.hint, scope, render(piType.domain, scope, 2)];
     parameters.push(() => ` (${keepParameterNames || printed.has(binder) ? v : fresh(hint, outer, false)} : ${domain})`);
     if (binders.length === d.decreasing) chain.add(body.v);
-    binders.push({ v: body.v, domain: type.domain });
-    typeOf.set(body.v, type.domain);
+    binders.push({ v: body.v, domain: piType.domain });
+    typeOf.set(body.v, piType.domain);
     scope = extend(scope, body.v, v);
-    type = instantiate(type, body.v);
+    type = instantiate(piType, body.v);
     body = body.body;
   }
   // Lean tries structural recursion first, but caps its candidate search at
@@ -208,10 +293,10 @@ export function printChecked(core, d, { keepParameterNames = false, arity = Infi
   let termination = '';
   if (binders.length > 10 && d.decreasing !== undefined) {
     const { v, domain } = binders[d.decreasing];
-    const isNat = core.whnf(domain).name === 'Nat';
-    const candidates = binders.filter((binder, i) => (!isNat || core.whnf(binder.domain).name === 'Nat') &&
+    const isNat = headName(core.whnf(domain)) === 'Nat';
+    const candidates = binders.filter((binder, i) => (!isNat || headName(core.whnf(binder.domain)) === 'Nat') &&
       anyTerm(body, (t) => t.tag === 'self' && t.args[i] !== binder.v));
-    if (candidates.length > 10) termination = `\ntermination_by structural ${render(v, scope)}`;
+    if (candidates.length > 10) termination = `\ntermination_by structural ${render(v, scope, 0)}`;
   }
   const typeText = render(type, scope, 2);
   const tactic = d.theorem && proof ? proof({ core, state, binders, scope, body, type, decreasing: d.decreasing }) : undefined;
@@ -222,14 +307,20 @@ export function printChecked(core, d, { keepParameterNames = false, arity = Infi
 
 // The rendering state for one declaration: `name` is what Self prints as,
 // and `terms` are scanned for names a binder must not shadow.
+/** @param {Core} core @param {string} name @param {readonly Term[]} terms */
 function printer(core, name, terms, explicitInputs = false) {
   // The export sits in a namespace whose machines may share a bare name with
   // a prelude constant; only the machine is then reachable unqualified.
   const machines = new Set(core.names().filter(isFloorConstant).map(shownName));
+  /** @param {string} name */
   const global = (name) => !isFloorConstant(name) && machines.has(name.split('.')[0]) ? `_root_.${globalName(name)}` : globalName(name);
-  const implicit = { get: (n) => implicitInfo(core, n), has: (n) => Boolean(implicitInfo(core, n)) };
-  const ownName = shownName(name).split('.').at(-1);
+  const implicit = {
+    /** @param {string} n */ get: (n) => implicitInfo(core, n),
+    /** @param {string} n */ has: (n) => Boolean(implicitInfo(core, n)),
+  };
+  const ownName = shownName(name).replace(/^.*\./, '');
   const reserved = new Set([ownName, 'id']);
+  /** @param {string} n */
   const reserve = (n) => reserved.add(shownName(n).split('.')[0]);
   for (const term of terms) anyTerm(term, (t) => {
     if (t.tag === 'const') {
@@ -237,11 +328,12 @@ function printer(core, name, terms, explicitInputs = false) {
       // Lean warns about a local named like a constructor of its type.
       const entry = core.declaration(t.name);
       const family = entry.kind === 'constructor' ? entry.family : entry.kind === 'inductive' ? entry : undefined;
-      for (const ctor of family?.constructors.keys() ?? []) reserved.add(ctor.split('.').at(-1));
+      for (const ctor of family?.constructors.keys() ?? []) reserved.add(ctor.replace(/^.*\./, ''));
     }
     if (t.tag === 'match') for (const { ctor } of t.arms) reserve(ctor);
     return false;
   });
+  /** @param {string} hint @param {Names} scope */
   function fresh(hint, scope, used = true) {
     let stem = hint.replace(NON_IDENT, '_');
     if (!stem || stem === '_') stem = 'x';
@@ -251,33 +343,47 @@ function printer(core, name, terms, explicitInputs = false) {
     for (let i = 1; reserved.has(candidate) || usedNames.has(ident(candidate)); i++) candidate = `${stem}${i}`;
     return ident(candidate);
   }
+  /** @param {Names} scope @param {Var} v @param {string} printed @returns {Names} */
   const extend = (scope, v, printed) => new Map(scope).set(v, printed);
   // Binder variables are unique objects, so one map holds every binder's type.
+  /** @type {Map<Var, Term>} */
   const typeOf = new Map();
   // Variables the output mentions. A binder whose variable the core term uses
   // only where the printer drops it (a motive, an implicit argument) is unused
   // to Lean, so its name gets an underscore after its scope is printed.
+  /** @type {Set<Var>} */
   const printed = new Set();
   // The decreasing parameter and the fields that matches on it bind.
+  /** @type {Set<Term>} */
   const chain = new Set();
 
   // Whether Lean, without an expected type, cannot infer a printed term's type:
   // the implicit arguments the printer drops follow from no explicit argument.
+  /** @param {Term} term @returns {boolean} */
   function ambiguous(term) {
     if (term.tag === 'lam') return ambiguous(term.body);
     const [head, args] = spine(term);
     if (head.tag === 'lam') return ambiguous(head.body);
-    const info = head.tag === 'const' && head.name !== 'Eq' && implicit.get(head.name);
-    return Boolean(info) && args.length >= info.arity && !info.named && args.slice(info.skip).every(ambiguous);
+    const info = head.tag === 'const' && head.name !== 'Eq' ? implicit.get(head.name) : undefined;
+    return info !== undefined && args.length >= info.arity && !info.named && args.slice(info.skip).every(ambiguous);
   }
 
+  /** @param {Term} term @param {Names} scope @param {number} indent @param {number} min @param {Term} [expected] @returns {string} */
   function application(term, scope, indent, min, expected) {
     const [head, args] = spine(term);
+    /** @param {Term} t */
     const show = (t, prec = 0) => render(t, scope, indent, prec);
+    /** @param {string} text @param {number} prec */
     const at = (text, prec) => min > prec ? `(${text})` : text;
     const eta = args.length && localEta(head);
     if (eta) return render(app(eta, ...args), scope, indent, min, expected);
-    let fn, prefix = [], explicitArgs = args, argTypes = [];
+    /** @type {string} */
+    let fn;
+    /** @type {string[]} */
+    let prefix = [];
+    let explicitArgs = args;
+    /** @type {Term[]} */
+    const argTypes = [];
     if (head.tag === 'const') {
       // Preserve gaps and conflicting wired values even in implicit inputs.
       const skipped = implicit.get(head.name)?.skip ?? 0;
@@ -295,7 +401,9 @@ function printer(core, name, terms, explicitInputs = false) {
         // under ¬. Group the whole expression in tighter contexts.
         if (negated) return at(`${negated.prefix}${show(negated.quantified)}`, 0);
       }
+      /** @param {Term | undefined} type */
       const isNat = (type) => type?.tag === 'const' && type.name === 'Nat';
+      /** @param {Term | undefined} type */
       const natAlias = (type) => type && !isNat(type) && isNat(core.whnf(type));
       if (numeral(head.name) && natAlias(expected)) return `(${head.name} : Nat)`;
       const aliasOperand = ['Nat.add', 'Nat.mul', 'Nat.le', 'Nat.lt'].includes(head.name) && args.some((arg) => {
@@ -311,10 +419,11 @@ function printer(core, name, terms, explicitInputs = false) {
         return at(quantifier('∃', binder, domain, body, scope, indent), 0);
       }
       // A projection prints as dot notation: `p.x`, then any further arguments.
-      const { projection } = core.declaration(head.name);
-      if (projection && args.length > projection.family.parameters) {
-        const [field, value, ...rest] = [projection.family.projections[projection.index],
-          ...args.slice(projection.family.parameters)];
+      const entry = core.declaration(head.name);
+      const projection = entry.kind === 'definition' ? entry.projection : undefined;
+      const field = projection && projection.family.projections?.[projection.index];
+      if (projection && field && args.length > projection.family.parameters) {
+        const [value, ...rest] = args.slice(projection.family.parameters);
         const text = [`${show(value, atom)}.${ident(field.slice(projection.family.name.length + 1))}`,
           ...rest.map((arg) => show(arg, atom))].join(' ');
         return rest.length ? at(text, call) : text;
@@ -329,15 +438,15 @@ function printer(core, name, terms, explicitInputs = false) {
             core.convertible(args[2], expected)) {
           let type = core.declaration(head.name).type;
           args.forEach((arg, i) => {
-            const binder = core.whnf(type);
+            const binder = expectPi(core.whnf(type));
             if (i > info.skip) argTypes[i - info.skip] = binder.domain;
             type = instantiate(binder, arg);
           });
         }
-        if (info.named && !(expected && spine(core.whnf(expected))[0].name === info.result)) {
+        if (info.named && !(expected && headName(core.whnf(expected)) === info.result)) {
           prefix = info.named.map(([i, n]) => `(${ident(n)} := ${show(localEta(args[i]) ?? args[i])})`);
         }
-        if (head.name === 'List.nil' && !(expected && spine(core.whnf(expected))[0].name === 'List')) {
+        if (head.name === 'List.nil' && !(expected && headName(core.whnf(expected)) === 'List')) {
           prefix = [`(α := ${show(args[0])})`];
         }
       } else if (info || (!explicit.has(head.name) && !declaredExplicitly(core.declaration(head.name)) &&
@@ -355,6 +464,7 @@ function printer(core, name, terms, explicitInputs = false) {
     return min > call && (prefix.length || explicitArgs.length) ? `(${text})` : text;
   }
 
+  /** @param {Term} quantified @param {Names} scope */
   function quantifiedNegation(quantified, scope) {
     let prefix = '¬';
     let [head, args] = spine(quantified);
@@ -369,12 +479,14 @@ function printer(core, name, terms, explicitInputs = false) {
     if (exists || forall) return { prefix, quantified };
   }
 
+  /** @param {Term} term */
   function localEta(term) {
     if (term.tag !== 'lam') return;
     const [fn, args] = spine(term.body);
     if (fn.tag === 'var' && fn !== term.v && args.length === 1 && args[0] === term.v) return fn;
   }
 
+  /** @param {string} symbol @param {Var} binder @param {Term} domain @param {Term} body @param {Names} scope @param {number} indent @returns {string} */
   function quantifier(symbol, binder, domain, body, scope, indent) {
     const v = fresh(binder.hint, scope);
     typeOf.set(binder, domain);
@@ -382,17 +494,26 @@ function printer(core, name, terms, explicitInputs = false) {
     return `${symbol} ${v}${annotation}, ${render(body, extend(scope, binder, v), indent)}`;
   }
 
+  // The types of the variables in scope that have one.
+  /** @param {Names} scope @returns {Map<Var, Term>} */
+  const locals = (scope) => new Map([...scope.keys()].flatMap((v) => {
+    const type = typeOf.get(v);
+    return type ? [[v, type]] : [];
+  }));
+
+  /** @param {Term} term @param {Names} scope */
   function proposition(term, scope) {
-    const locals = new Map([...scope.keys()].filter((v) => typeOf.has(v)).map((v) => [v, typeOf.get(v)]));
     try {
-      return core.whnf(core.infer(term, locals)).level === 0;
+      return isProp(core.whnf(core.infer(term, locals(scope))));
     } catch (e) {
       if (!(e instanceof CheckError)) throw e;
       return false;
     }
   }
 
+  /** @param {Term} term @param {number} arity @param {Names} scope @param {number} indent */
   function motive(term, arity, scope, indent) {
+    /** @type {(() => string)[]} */
     const binders = [];
     while (arity && term.tag === 'lam') {
       const v = fresh(term.v.hint, scope);
@@ -416,15 +537,19 @@ function printer(core, name, terms, explicitInputs = false) {
     return [...binders.map((b) => b()), result].join(' → ');
   }
 
+  /** @param {Term} term @param {Names} scope @param {number} indent @param {Term} [expected] @returns {string} */
   function render(term, scope, indent, min = 0, expected) {
+    /** @param {string} text @param {number} precedence */
     const at = (text, precedence) => min > precedence ? `(${text})` : text;
     switch (term.tag) {
       case 'sort': return at(['Prop', 'Type', 'Type 1'][term.level], term.level === 2 ? call : atom);
       case 'sorry': return `(sorry : ${render(term.type, scope, indent)})`;
-      case 'var':
-        if (!scope.has(term)) throw new Error('Cannot print an unbound variable');
+      case 'var': {
+        const shown = scope.get(term);
+        if (shown === undefined) throw new Error('Cannot print an unbound variable');
         printed.add(term);
-        return scope.get(term);
+        return shown;
+      }
       case 'const': case 'app': case 'self': return application(term, scope, indent, min, expected);
       case 'pi': case 'lam': {
         const v = fresh(term.v.hint, scope);
@@ -449,28 +574,31 @@ function printer(core, name, terms, explicitInputs = false) {
         const { indices, scrutinee, arms } = term;
         const discriminants = [...indices, scrutinee];
         const type = applyMotive(term.motive, discriminants);
+        /** @param {string} text */
         const ascribe = (text) => `show ${render(type, scope, indent)} from ${text}`;
         if (!arms.length) {
           const text = `nomatch ${render(scrutinee, scope, indent, arrow)}`;
           return at(expected ? text : ascribe(text), 0);
         }
-        const locals = () => new Map([...scope.keys()].filter((v) => typeOf.has(v)).map((v) => [v, typeOf.get(v)]));
-        let scrutineeType = scrutinee.tag === 'var' && typeOf.get(scrutinee);
+        let scrutineeType = scrutinee.tag === 'var' ? typeOf.get(scrutinee) : undefined;
         if (!scrutineeType && indices.length) {
-          try { scrutineeType = core.infer(scrutinee, locals()); } catch (e) { if (!(e instanceof CheckError)) throw e; }
+          try { scrutineeType = core.infer(scrutinee, locals(scope)); } catch (e) { if (!(e instanceof CheckError)) throw e; }
         }
-        const familyArgs = scrutineeType && spine(core.whnf(scrutineeType))[1];
+        const [familyHead, familyArgs] = scrutineeType ? spine(core.whnf(scrutineeType)) : [];
         const familyParams = familyArgs && familyArgs.slice(0, familyArgs.length - indices.length);
+        // The discriminants, when they are distinct local variables.
+        const discriminantVars = discriminants.every(isVar) && new Set(discriminants).size === discriminants.length ?
+          discriminants : undefined;
         // The expected type gives Lean a motive for a match on distinct local
         // variables only if abstracting them gives the motive the core checked.
         // Lean abstracts an index variable from the scrutinee's parameters too.
         const vs = discriminants.map(() => variable());
-        const localMotive = expected && discriminants.every((t) => t.tag === 'var') &&
-          new Set(discriminants).size === discriminants.length &&
-          (!indices.length || (familyParams && !indices.some((i) => familyParams.some((p) => occurs(i, p))))) &&
-          core.convertible(substitute(expected, new Map(discriminants.map((t, i) => [t, vs[i]]))), applyMotive(term.motive, vs));
+        const localMotive = expected && discriminantVars &&
+          (!indices.length || (familyParams && !indices.some((i) => isVar(i) && familyParams.some((p) => occurs(i, p))))) &&
+          core.convertible(substitute(expected, bind(discriminantVars, vs)), applyMotive(term.motive, vs));
         // Lean abstracts even an expression discriminant from the goal. Let
         // it infer a constant motive only when there is nothing to abstract.
+        /** @param {Term | undefined} type */
         const mentionsScrutinee = (type) => type && anyTerm(type, (t) => core.convertible(t, scrutinee));
         const constantMotive = expected && !indices.length && scrutinee.tag !== 'var' &&
           core.convertible(expected, applyMotive(term.motive, vs)) && !mentionsScrutinee(expected) &&
@@ -479,7 +607,7 @@ function printer(core, name, terms, explicitInputs = false) {
         // index that is not a variable needs no motive where the goal does not
         // depend on the discriminants.
         const solvedMotive = expected && familyArgs && indices.some((i) => i.tag !== 'var') &&
-          arms.length === core.declaration(arms[0].ctor).family.constructors.size && core.convertible(expected, applyMotive(term.motive, vs));
+          arms.length === constructorOf(core, arms[0].ctor).family.constructors.size && core.convertible(expected, applyMotive(term.motive, vs));
         const inferMotive = !explicitInputs && (localMotive || constantMotive || solvedMotive);
         // Lean 4.33 replaces a variable discriminant in an explicit motive too,
         // and its structural recursion then builds an ill-typed term (a kernel
@@ -494,12 +622,13 @@ function printer(core, name, terms, explicitInputs = false) {
         // A discriminant that only agrees with that index by reduction is
         // written, so that Lean generalizes it too.
         const omitIndex = inferMotive && indices.length === 1 && familyArgs &&
-          spine(core.whnf(scrutineeType))[0].name === 'Eq' && alphaEqual(indices[0], familyArgs[familyArgs.length - 1]);
+          familyHead?.tag === 'const' && familyHead.name === 'Eq' && alphaEqual(indices[0], familyArgs[familyArgs.length - 1]);
         // Lean leaves a constructor out only if it can tell the indices are
         // wrong for it; it unifies the scrutinee's type, not a discriminant
-        // written for the index, so match on the scrutinee alone.
+        // written for the index, so match on the scrutinee alone. `left` is
+        // then the scrutinee's type.
         const left = !inferMotive && scrutineeType && indices.length &&
-          arms.length < core.declaration(arms[0].ctor).family.constructors.size;
+          arms.length < constructorOf(core, arms[0].ctor).family.constructors.size ? scrutineeType : undefined;
         const omitted = omitIndex || left;
         const rendered = (omitted ? [scrutinee] : discriminants).map((t) =>
           opaque && t.tag === 'var' ? `_root_.id ${render(t, scope, indent, atom)}` : render(t, scope, indent, arrow));
@@ -508,30 +637,36 @@ function printer(core, name, terms, explicitInputs = false) {
         // constructor term and indices. That keeps the arm well typed if Lean
         // refines the context: it does when it infers the motive, and nothing
         // in the context or the motive depends on the discriminants otherwise.
-        const dependsOn = (t) => discriminants.some((d) => occurs(d, t));
-        const refine = familyArgs && discriminants.every((t) => t.tag === 'var') &&
-          new Set(discriminants).size === discriminants.length && (inferMotive ||
-            (!dependsOn(term.motive) && ![...scope.keys()].some((v) => typeOf.has(v) && dependsOn(typeOf.get(v)))));
+        /** @param {Term} t */
+        const dependsOn = (t) => discriminants.some((d) => isVar(d) && occurs(d, t));
+        // `refine` holds the discriminants when the arms replace them.
+        const refine = familyArgs && discriminantVars && (inferMotive ||
+            (!dependsOn(term.motive) && ![...locals(scope).values()].some(dependsOn))) ? discriminantVars : undefined;
         // Each arm sees the index variables replaced (terms.mjs::refinement).
         // Lean generalizes the hypotheses that depend on them only when it
         // infers the motive; otherwise generalize those the arms use by hand:
         // the motive takes them, each arm binds them, and the match gets them.
         const refined = familyParams ? [...refinement(indices, familyParams, indices).keys()] : [];
+        /** @type {Var[]} */
         let general = [];
+        const generalTypes = locals(scope);
+        /** @param {Var} v */
+        const generalType = (v) => /** @type {Term} */ (typeOf.get(v));
         if (refined.length && !inferMotive) {
-          const vars = [...scope.keys()].filter((v) => typeOf.has(v));
+          /** @type {Var[]} */
           const dependent = [];
-          for (const v of vars) {
-            if ([...refined, ...dependent].some((d) => occurs(d, typeOf.get(v)))) dependent.push(v);
+          for (const [v, type] of generalTypes) {
+            if ([...refined, ...dependent].some((d) => occurs(d, type))) dependent.push(v);
           }
           const needed = new Set(dependent.filter((v) => arms.some((a) => occurs(v, a.body))));
           for (const v of [...dependent].reverse()) {
-            if ([...needed].some((u) => occurs(v, typeOf.get(u)))) needed.add(v);
+            if ([...needed].some((u) => occurs(v, generalType(u)))) needed.add(v);
           }
           general = dependent.filter((v) => needed.has(v));
         }
         let motiveTerm = term.motive;
         if (general.length) {
+          /** @type {import('./term-types.mjs').Lam[]} */
           const peeled = [];
           let body = term.motive;
           while (peeled.length < discriminants.length && body.tag === 'lam') {
@@ -540,53 +675,65 @@ function printer(core, name, terms, explicitInputs = false) {
           }
           if (peeled.length < discriminants.length) general = [];
           else {
-            const rename = new Map(indices.map((t, j) => [t, peeled[j].v]).filter(([t]) => refined.includes(t)));
+            /** @type {Map<Var, Term>} */
+            const rename = new Map();
+            indices.forEach((t, j) => { if (t.tag === 'var' && refined.includes(t)) rename.set(t, peeled[j].v); });
             const fresh = general.map((g) => variable(g.hint));
-            body = general.reduceRight((acc, g, i) => pi(fresh[i], substitute(typeOf.get(g),
-              new Map([...rename, ...general.slice(0, i).map((u, k) => [u, fresh[k]])])), acc), body);
+            body = general.reduceRight((acc, g, i) => pi(fresh[i], substitute(generalType(g),
+              new Map([...rename, ...bind(general.slice(0, i), fresh)])), acc), body);
             motiveTerm = peeled.reduceRight((acc, l) => lam(l.v, l.domain, acc), body);
           }
         }
         if (left) {
           const x = variable('x');
-          motiveTerm = lam(x, scrutineeType, applyMotive(term.motive, [...indices, x]));
+          motiveTerm = lam(x, left, applyMotive(term.motive, [...indices, x]));
         }
         const annotation = inferMotive ? '' : `(motive := ${motive(motiveTerm, left ? 1 : discriminants.length, scope, indent)}) `;
         const pad = ' '.repeat(indent);
         const lines = arms.map(({ ctor, fields, body }) => {
-          const entry = core.declaration(ctor);
+          const entry = constructorOf(core, ctor);
           const params = entry.family.parameters;
-          let armType = constantMotive ? expected : undefined, values;
+          /** @type {Term | undefined} */
+          let armType = constantMotive ? expected : undefined;
+          // The discriminants' values in this arm, when the arm replaces them.
+          /** @type {Map<Var, Term> | undefined} */
+          let replaced;
           if (familyArgs) {
             const paramArgs = familyArgs.slice(0, params);
-            let t = paramArgs.reduce((type, p) => instantiate(core.whnf(type), p), entry.type);
+            let t = paramArgs.reduce((type, p) => instantiate(expectPi(core.whnf(type)), p), entry.type);
             for (const field of fields) {
-              const binder = core.whnf(t);
+              const binder = expectPi(core.whnf(t));
               typeOf.set(field, binder.domain);
               t = instantiate(binder, field);
             }
             const ctorTerm = app(constant(ctor), ...paramArgs, ...fields);
-            values = [...spine(core.whnf(t))[1].slice(params), ctorTerm];
+            const values = [...spine(core.whnf(t))[1].slice(params), ctorTerm];
             armType = applyMotive(term.motive, values);
-            if (refine) body = substitute(body, new Map(discriminants.map((d, i) => [d, values[i]])));
-            const sigma = new Map(refined.map((d) => [d, values[indices.indexOf(d)]]));
+            if (refine) {
+              replaced = bind(refine, values);
+              body = substitute(body, replaced);
+            }
+            /** @type {Map<Var, Term>} */
+            const sigma = new Map();
+            for (const d of refined) sigma.set(d, values[indices.indexOf(d)]);
             if (sigma.size) body = substitute(body, sigma);
             if (general.length) {
               const fresh = general.map((g) => variable(g.hint));
-              const types = general.map((g, i) => substitute(typeOf.get(g),
-                new Map([...sigma, ...general.slice(0, i).map((u, k) => [u, fresh[k]])])));
-              const inner = substitute(body, new Map(general.map((g, i) => [g, fresh[i]])));
+              const types = general.map((g, i) => substitute(generalType(g),
+                new Map([...sigma, ...bind(general.slice(0, i), fresh)])));
+              const inner = substitute(body, bind(general, fresh));
               body = general.reduceRight((acc, g, i) => lam(fresh[i], types[i], acc), inner);
               armType = general.reduceRight((acc, g, i) => pi(fresh[i], types[i], acc), armType);
             }
           }
           // Lean refines the hypotheses too; later matches must see their refined types.
+          /** @type {[Var, Term][]} */
           const outerTypes = [];
-          if (refine) for (const v of scope.keys()) {
+          if (replaced) for (const v of scope.keys()) {
             const t = typeOf.get(v);
             if (!t || !dependsOn(t)) continue;
             outerTypes.push([v, t]);
-            typeOf.set(v, substitute(t, new Map(discriminants.map((d, i) => [d, values[i]]))));
+            typeOf.set(v, substitute(t, replaced));
           }
           const info = implicit.get(ctor);
           const pattern = info && info.skip <= params ? [global(ctor), ...(ctor === 'Eq.refl' ? ['_'] : [])] :
