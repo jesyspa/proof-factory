@@ -1,20 +1,27 @@
-// The page: loads a campaign, makes the game, and wires the interface.
+// Load the campaign and connect the page to the game and board.
 import { parseChapter, parseManifest } from '../../campaign/schema.mjs';
-import { openingDeck } from './decks.ts';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
-import { fitCamera, setupBoard, setupKeys, zoomPreset } from './interact/drag.ts';
+import { setupBoard } from './interact/drag.ts';
+import { setupCampaign } from './interact/campaign.ts';
+import { setupDialog } from './interact/dialog.ts';
+import { setupFirstUse } from './interact/first-use.ts';
+import { setupHint } from './interact/hint.ts';
+import { setupKeyboard } from './interact/keyboard.ts';
 import { renderPalette } from './interact/palette.ts';
-import { renderCheck, renderJob, renderMenu } from './interact/panel.ts';
+import { renderJob } from './interact/panel.ts';
+import { setupPlaytest } from './interact/playtest.ts';
+import { setupProblems } from './interact/problems.ts';
+import { setupSelection } from './interact/selection.ts';
+import { setupToolbar } from './interact/toolbar.ts';
 import { renderScene } from './render/tiers.ts';
 import { curve } from './render/wires.ts';
 import { PALETTES } from './render/theme.ts';
 import type { Scheme } from './render/theme.ts';
 import { Game, loadShifts } from './state.ts';
-import { PRESET } from './camera.ts';
 import type { Ctx, View } from './view.ts';
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
 const params = new URLSearchParams(location.search);
 const campaignId = ['main', 'cub-fp-2026'].includes(params.get('campaign') ?? '') ? params.get('campaign')! : 'main';
@@ -33,17 +40,14 @@ async function main() {
   const index = parseManifest(await get('campaign.json'), `${campaignId}/campaign.json`);
   const chapters = await Promise.all(index.chapters.map(async (file) => parseChapter(await get(file), `${campaignId}/${file}`)));
   const game = new Game(loadShifts(chapters), localStorage, campaignId);
-  $('campaign-title').textContent = index.title;
-
   const saved = localStorage.getItem('proof-factory-next:scheme');
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
     focus: 0, selected: null, wiring: null, placing: null, blueprintTool: false, preview: null, moving: null,
   };
-  const svg = $<HTMLElement>('board') as unknown as SVGSVGElement;
+  const svg = $<SVGSVGElement>('board');
 
-  let paletteJob = '';
   const ctx: Ctx = {
     game, view, svg,
     draw() {
@@ -59,79 +63,46 @@ async function main() {
       svg.innerHTML = body.replace(/<\/g>$/, `${preview}</g>`);
       svg.dataset.tier = tierOf(view.camera.scale);
       svg.dataset.scale = view.camera.scale.toFixed(3);
+      toolbar.draw(); keyboard.draw(); selection.draw(); hint.draw(); firstUse.draw();
     },
     refresh() {
-      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); fitCamera(ctx); view.focus = openingDeck(game.machine, game.scene.decks); view.selected = null; view.wiring = null; }
-      $('level-title').textContent = `Job ${game.i + 1}: ${game.job.title}`;
-      renderJob(game, $('job'));
-      renderCheck(game, $('check'));
-      renderLean(game, $('lean'));
-      $('undo').toggleAttribute('disabled', !game.history.canUndo);
-      $('redo').toggleAttribute('disabled', !game.history.canRedo);
-      const decks = $('decks');
-      decks.innerHTML = ['All', ...Array.from({ length: game.scene.decks.max + 1 }, (_, n) => `Deck ${n}`)].map((l, n) => `<button data-deck="${n - 1}" class="${(n - 1 === -1 ? view.focus === null : view.focus === n - 1) ? 'active' : ''}">${l}</button>`).join('');
-      $('blueprint').classList.toggle('active', view.blueprintTool);
-      $('blueprint').toggleAttribute('hidden', !game.job.allows.blueprint);
+      $('level-title').textContent = campaign.title();
       document.documentElement.dataset.theme = view.scheme;
       document.documentElement.dataset.solved = String(game.solved);
+      toolbar.refresh(); problems.refresh(); hint.refresh(); firstUse.refresh();
+      renderLean(game, $('lean'));
       ctx.draw();
+      playtest.refresh(); campaign.refresh();
     },
   };
 
   const theme = () => { view.scheme = view.scheme === 'dark' ? 'light' : 'dark'; localStorage.setItem('proof-factory-next:scheme', view.scheme); ctx.refresh(); };
-  const toggleBlueprint = () => { if (game.job.allows.blueprint) { view.blueprintTool = !view.blueprintTool; ctx.refresh(); } };
-  setupBoard(ctx);
-  setupKeys(ctx, { theme, toggleBlueprint });
+  const toolbar = setupToolbar(ctx, $('board-tools'));
+  const problems = setupProblems(ctx, $('check'));
+  const hint = setupHint(ctx, $('job-hint'), index.hint !== false);
+  const firstUse = setupFirstUse(ctx, $('board-tools'));
+  const selection = setupSelection(ctx, $('selection-actions'));
+  const keyboard = setupKeyboard(ctx, { ...toolbar, theme });
+  const dialog = setupDialog($('dialog'));
+  const playtest = setupPlaytest(ctx, $('playtest'), campaignId, dialog);
+  const campaign = setupCampaign(ctx, index, dialog, {
+    resetBoard() { toolbar.reset(); renderPalette(ctx, $('palette')); renderJob(game, $('job')); },
+    changeTheme: theme, visit: playtest.visit, afterOutro: playtest.afterOutro,
+  }, $('menu-btn'), $('help-btn'));
 
-  const zoom = (s: number) => zoomPreset(ctx, s);
-  $('undo').onclick = () => { if (game.undo()) ctx.refresh(); };
-  $('redo').onclick = () => { if (game.redo()) ctx.refresh(); };
-  $('theme').onclick = theme;
-  $('blueprint').onclick = toggleBlueprint;
-  $('restart').onclick = () => { game.restart(); ctx.refresh(); };
-  $('zoom-far').onclick = () => zoom(PRESET.far);
-  $('zoom-closed').onclick = () => zoom(PRESET.closed);
-  $('zoom-open').onclick = () => zoom(PRESET.open);
-  $('fit').onclick = () => { fitCamera(ctx, true); ctx.draw(); };
-  $('decks').onclick = (e) => {
-    const b = (e.target as Element).closest<HTMLElement>('[data-deck]');
-    if (!b) return;
-    const n = Number(b.dataset.deck);
-    view.focus = n < 0 ? null : n;
-    ctx.refresh();
-  };
+  setupBoard(ctx);
   $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
-  $('check').onclick = (e) => {
-    if ((e.target as Element).id === 'next-job') {
-      const [c, i] = game.i + 1 < game.shift.length ? [game.c, game.i + 1] : [game.c + 1, 0];
-      game.open(c, i); ctx.refresh();
-    }
-    const li = (e.target as Element).closest<HTMLElement>('[data-error]');
-    if (li) {
-      const at = game.result.machines.at(-1)!.problems[Number(li.dataset.error)]?.at;
-      if (at?.kind === 'wire') view.selected = { kind: 'wire', id: at.wire };
-      else if (at && 'node' in at) view.selected = { kind: 'node', id: at.node };
-      ctx.draw();
-    }
-  };
-  const menu = $<HTMLDialogElement>('menu');
-  $('menu-btn').onclick = () => { renderMenu(game, $('menu-list')); menu.showModal(); };
-  $('menu-close').onclick = () => menu.close();
-  $('menu-list').onclick = (e) => {
-    const b = (e.target as Element).closest<HTMLElement>('[data-job]');
-    if (!b) return;
-    const [c, i] = b.dataset.job!.split(':').map(Number);
-    menu.close();
-    game.open(c, i);
-    ctx.refresh();
-  };
   addEventListener('resize', () => ctx.draw());
 
+  toolbar.reset();
+  renderPalette(ctx, $('palette'));
+  renderJob(game, $('job'));
   ctx.refresh();
+  campaign.start();
   (window as unknown as { __next: unknown }).__next = {
     game, view, ctx,
-    open(c: number, i: number) { game.open(c, i, true); ctx.refresh(); },
-    loadReference() { game.load(game.shift.machine(game.i, { solution: true })); ctx.refresh(); return game.solved; },
+    open(c: number, i: number) { campaign.open(c, i, true); },
+    loadReference() { game.load(game.shift.machine(game.i, { solution: true })); campaign.skipOutro(); ctx.refresh(); return game.solved; },
     solved: () => game.solved,
   };
   document.body.classList.remove('booting');

@@ -1,5 +1,5 @@
-// Pointer and keyboard input on the board: pan, zoom, select, place, wire.
-import { fit, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
+// Pointer input on the board: pan, zoom, select, place, wire.
+import { fit, pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { parseOutlet, parseSocket, plugAt } from './wire.ts';
 import { chainBelow, snapNear } from '../docking.ts';
 import { zoneAt } from './zones.ts';
@@ -193,30 +193,3 @@ export function setupBoard(ctx: Ctx) {
 }
 
 const keyOf = (p: import('../../graph.ts').Socket) => ('index' in p ? `${p.kind}:${p.index}` : 'port' in p ? `${p.kind}:${p.port}` : p.kind);
-
-export function setupKeys(ctx: Ctx, extra: { theme(): void; toggleBlueprint(): void }) {
-  const { view, game, svg } = ctx;
-  const zoomTo = (s: number) => zoomPreset(ctx, s);
-  const focusDeck = (n: number | null) => { view.focus = n === null ? null : Math.max(0, Math.min(game.scene.decks.max, n)); ctx.draw(); ctx.refresh(); };
-  addEventListener('keydown', (e) => {
-    const tag = (e.target as HTMLElement).tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    const k = e.key;
-    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey ? game.redo() : game.undo()) ctx.refresh(); return; }
-    if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'Y')) { e.preventDefault(); if (game.redo()) ctx.refresh(); return; }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (k === 'Delete' || k === 'Backspace') {
-      if (view.selected) { game.remove(view.selected); if (!game.message) view.selected = null; ctx.refresh(); }
-    } else if (k === 'Escape') { view.placing = null; view.wiring = null; view.preview = null; view.selected = null; svg.classList.remove('placing'); ctx.refresh(); }
-    else if (k === '1') zoomTo(PRESET.far);
-    else if (k === '2') zoomTo(PRESET.closed);
-    else if (k === '3') zoomTo(PRESET.open);
-    else if (k === '4') zoomTo(PRESET.inside);
-    else if (k === '0') { fitCamera(ctx, true); ctx.draw(); }
-    else if (k === ']') focusDeck(view.focus === null ? 0 : view.focus + 1);
-    else if (k === '[') focusDeck(view.focus === null || view.focus === 0 ? null : view.focus - 1);
-    else if (k === 'b') extra.toggleBlueprint();
-    else if (k === 'd') { if (view.selected?.kind === 'wire') { game.dock(view.selected.id); ctx.refresh(); } }
-    else if (k === 't') extra.theme();
-  });
-}

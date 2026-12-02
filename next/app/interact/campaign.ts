@@ -1,0 +1,102 @@
+import type { CampaignManifest } from '../../../campaign/schema.mjs';
+import type { Ctx } from '../view.ts';
+import { esc } from '../render/text.ts';
+import { machineExample, prose, wiringExample } from './dialog.ts';
+import type { setupDialog } from './dialog.ts';
+
+type Job = [chapter: number, index: number];
+
+export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: ReturnType<typeof setupDialog>, hooks: {
+  resetBoard(): void;
+  changeTheme(): void;
+  visit(): void;
+  afterOutro(shift: string | null, action: () => void): void;
+}, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement) {
+  const { game, view } = ctx;
+  let started = game.hasSavedJob;
+  let won = game.solved;
+  let alreadyWon = game.isSolved(game.c, game.i);
+  const first: Job = [0, 0];
+  const jobs = game.shifts.flatMap((shift, c) => shift.chapter.levels.map((_, i): Job => [c, i]));
+  const next = () => jobs[jobs.findIndex(([c, i]) => c === game.c && i === game.i) + 1];
+  const star = (c: number, i: number) => manifest.stars && game.shifts[c].level(i).star ? ' ★' : '';
+  const label = (c: number, i: number) => `Job ${i + 1}: ${game.shifts[c].level(i).title}${star(c, i)}`;
+
+  function open(c: number, i: number, fresh = false) {
+    dialog.close();
+    game.open(c, i, fresh);
+    started = true;
+    won = game.solved;
+    alreadyWon = game.isSolved(game.c, game.i);
+    hooks.resetBoard();
+    hooks.visit();
+    ctx.refresh();
+    menuButton.focus({ preventScroll: true });
+  }
+
+  function welcome() {
+    dialog.show('Welcome to Proof Factory', prose('Build machines that prove statements and compute results. Learn one topic at a time in the Campaign.'),
+      [['Campaign (recommended)', intro]], { primary: true, escape: false });
+  }
+
+  function intro() {
+    dialog.show(label(...first), prose(manifest.intro || game.shifts[0].chapter.intro) + machineExample + prose(game.shifts[0].level(0).intro),
+      [['Play level', () => open(...first)], ['Back', welcome]], { primary: true, escape: welcome });
+  }
+
+  function levels() {
+    const firstUnsolved = jobs.find(([c, i]) => !game.isSolved(c, i));
+    const list = game.shifts.map(({ chapter }, c) => `<h3>${esc(chapter.title)}</h3><ol>${chapter.levels.map((job, i) => {
+      const solved = game.isSolved(c, i);
+      const current = game.c === c && game.i === i;
+      const isNext = firstUnsolved?.[0] === c && firstUnsolved[1] === i;
+      return `<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${esc(job.title)}${star(c, i)}</button></li>`;
+    }).join('')}</ol>`).join('');
+    dialog.show(`Levels · ${manifest.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]' });
+    document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-job]').forEach((b) => {
+      const [c, i] = b.dataset.job!.split(':').map(Number);
+      b.onclick = () => open(c, i);
+    });
+  }
+
+  function menu() {
+    const following = won && next();
+    dialog.show('Menu', '', [
+      ['Resume level'],
+      ...(following ? [['Next level', () => open(...following)] as [string, () => void]] : []),
+      ['Levels', levels],
+      ['Restart level…', () => dialog.show('Restart this level?', prose('The wires and blocks on this board will be reset.'),
+        [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
+      [view.scheme === 'dark' ? 'Light' : 'Dark', () => { hooks.changeTheme(); menu(); }, 'theme'],
+      ['About', () => dialog.show('About Proof Factory', '<a href="https://jesyspa.dev">jesyspa.dev</a>', [['Back', menu]], { escape: menu })],
+      ['Close'],
+    ], { stacked: true });
+  }
+
+  function refresh() {
+    if (!started || won || !game.solved) return;
+    won = true;
+    const { chapter } = game.shift;
+    const unsolved = chapter.levels.filter((_, i) => !game.isSolved(game.c, i)).length;
+    const complete = !alreadyWon && !unsolved;
+    const ending = unsolved ? `Last job of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'job is' : 'jobs are'} still unsolved.` : `Shift complete: ${chapter.title}.`;
+    const outro = game.job.outro + (complete || game.i === game.shift.length - 1 ? `\n\n${ending}` : '');
+    const after = (action: () => void) => () => hooks.afterOutro(complete ? chapter.title : null, action);
+    const stay = after(dialog.close);
+    const following = next();
+    dialog.show(`Solved: ${game.job.title}`, prose(outro), [
+      ...(following ? [['Next level', after(() => open(...following))] as [string, () => void]] : []),
+      ['Stay here', stay],
+    ], { primary: !!following, escape: stay });
+  }
+
+  menuButton.onclick = menu;
+  helpButton.onclick = () => dialog.show('Help · Wiring', prose('Drag from an outlet to a socket. Or click the outlet, then click the socket.') + wiringExample, [['Close']]);
+  return {
+    open, refresh,
+    title: () => `${game.shift.chapter.title} · ${label(game.c, game.i)}${game.solved ? ' ✓' : ''}`,
+    start() { if (started) hooks.visit(); else welcome(); },
+    // Reference loads inspect the finished machine without the outro covering it.
+    skipOutro() { won = game.solved; },
+  };
+}

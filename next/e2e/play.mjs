@@ -12,6 +12,7 @@ for (const campaign of ['main', 'cub-fp-2026']) {
     let n = 0;
     for (let c = 0; c < g.shifts.length; c++) for (let i = 0; i < g.shifts[c].length; i++) {
       window.__next.open(c, i);
+      if (g.c !== c || g.i !== i) bad.push(`job ${c}:${i} opened ${g.c}:${g.i}`);
       if (g.solved) bad.push(`${g.job.id}: empty floor solved`);
       if (!window.__next.loadReference()) bad.push(`${g.job.id}: reference not solved`);
       n++;
@@ -37,6 +38,7 @@ let root = await rootId(page);
 const ports = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports.map((p) => p.id));
 await drag(page, await at(page, root, 'outlet', `port:${ports[1]}`), await at(page, root, 'socket', 'result'));
 assert.ok(await solved(), 'job 1 solved by one wire');
+await page.getByRole('button', { name: 'Stay here' }).click();
 await page.keyboard.press('Control+z');
 assert.ok(!(await solved()), 'undo takes the wire back');
 await page.keyboard.press('Control+y');
