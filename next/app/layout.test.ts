@@ -52,6 +52,34 @@ test('a Build wire carrying a dependent proof uses a pipe, not a belt', () => {
   assert.equal(s.wires.find((w) => w.wire.to.node === h.wire.to.node && w.type === 'α')?.carries, 'data');
 });
 
+test('Build accepts a function from the north under its left hood; a blueprint drops from its right mouth', () => {
+  const shift = new Shift(load('implication.json'));
+  for (const [job, socket] of [['chain', 'fn'], ['identity', 'result']]) {
+    const s = scene(shift, shift.index.get(job)!, true, 'side');
+    const routes = s.wires.filter(w => !w.docked && !w.link && w.wire.to.port.kind === socket &&
+      (socket === 'fn' || w.wire.from.port.kind === 'out' && s.byId.get(w.wire.from.node)?.blueprint));
+    assert.ok(routes.length, job);
+    for (const w of routes) {
+      if (socket === 'fn') {
+        const build = s.byId.get(w.wire.to.node)!;
+        const g = build.rows.find(r => r.key === 'fn')!.port!;
+        assert.equal(g.kind, 'back');
+        assert.ok(g.top.x + g.top.w <= build.x + 0.01);
+        assert.deepEqual(w.to, { x: g.x, y: g.top.y });
+        const last = w.path.at(-2)!;
+        assert.ok(last.x === w.to.x && last.y < w.to.y, 'the wire enters under the hood from the north');
+      } else {
+        const blueprint = s.byId.get(w.wire.from.node)!;
+        const g = blueprint.out!.port!;
+        assert.equal(g.kind, 'front');
+        assert.ok(g.top.x >= blueprint.x + blueprint.w);
+        assert.deepEqual(w.from, { x: g.x, y: g.face!.y + g.face!.h });
+        assert.ok(w.path[1].x === w.from.x && w.path[1].y > w.from.y, 'the wire drops without an elbow');
+      }
+    }
+  }
+});
+
 test('decks: congruence puts its inputs on levels 0, 1 and 2', () => {
   const shift = main.find((s) => s.chapter.levels.some((l) => l.id === 'congruence'))!;
   const i = shift.chapter.levels.findIndex((l) => l.id === 'congruence');
@@ -93,6 +121,9 @@ for (const [job, arity, staleStep, supportedSteps] of [
   const all = floorsAbove(hall, kids);
   assert.deepEqual(lower.map((f) => f.deck), supportedSteps ? [1] : []);
   assert.ok(all.length > lower.length, 'real type machinery still has floors on its own decks');
+  const outlet = lambda.out!.port!;
+  const mouth = { ...outlet.top, h: outlet.top.h + outlet.face!.h };
+  assert.ok(all.every(f => mouth.x + mouth.w <= f.x || f.x + f.w <= mouth.x || mouth.y + mouth.h <= f.y || f.y + f.h <= mouth.y), 'no raised floor covers the blueprint outlet');
   assert.ok(hall.rows.some((r) => r.label === 'p' && r.deck === 1), 'p still determines a known type one deck below');
 });
 

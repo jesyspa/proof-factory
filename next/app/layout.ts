@@ -19,6 +19,7 @@ import type { Machine, Node, NodeId, Outlet, Port, Socket, Wire, Zone } from '..
 import { assignDecks, deckOf, MAX_DECK, portDeck } from './decks.ts';
 import type { DeckMode, Decks } from './decks.ts';
 import { routeWires } from './routing.ts';
+import { floorsAbove } from './floors.ts';
 import { blankPresentation, GRID } from './board.ts';
 import { backPort, DECK_BADGE, nameBoard, nameWidth, plateWidth, frontPort, PORT, reachLeft, reachRight, shiftPort, socketTop, TAG_CHAR } from './ports.ts';
 import type { PortGeom } from './ports.ts';
@@ -369,9 +370,12 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
 function apron(ctx: Ctx, id: NodeId) {
   const n = ctx.nodes.get(id)!;
   const docked = (incoming: boolean) => ctx.machine.wires.some(w => ctx.presentation.docks[w.id] && (incoming ? w.to.node === id && w.to.port.kind === 'fn' : w.from.node === id && w.from.port.kind === 'out'));
-  const span = (text: string) => reachLeft(text) + reachRight(text);
+  const span = (text: string) => Math.min(G.W + G.GAPX, reachLeft(text) + reachRight(text));
+  // Imported carriers turn outside the side wall before crossing it. Leave
+  // those lanes even if nothing else stands to the left of the enclosure.
+  const imports = isZone(n) ? new Set(ctx.machine.wires.filter(w => w.to.port.kind === 'fn' && childOf(ctx, id, w.to.node) !== undefined && w.from.node !== id && childOf(ctx, id, w.from.node) === undefined).map(w => `${w.from.node}/${portKey(w.from.port)}`)).size : 0;
   return {
-    left: n.kind === 'build' && !docked(true) ? span(socketType(ctx, n, { kind: 'fn' })) : 0,
+    left: n.kind === 'build' && !docked(true) ? span(socketType(ctx, n, { kind: 'fn' })) : imports ? ENCLOSURE + 32 + 16 * imports : 0,
     right: 'blueprint' in n && n.blueprint && !docked(false) ? ENCLOSURE + span(outputType(ctx, n)) : 0,
   };
 }
@@ -639,7 +643,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const fs = feeder && shape(ctx, feeder.id);
   const floorPorts = rows.filter((r) => r.port && prel(r.port) === 0);
   const underInputs = floorPorts.length ? (floorPorts[0].at.x + floorPorts.at(-1)!.at.x) / 2 : 0;
-  const feederX = fs?.out ? fs.out.at.x + (fs.out.exit === 'right' ? ENCLOSURE + reachLeft(outputType(ctx, ctx.nodes.get(feeder!.id)!)) : 0) : 0;
+  const feederX = fs?.out ? fs.out.at.x + (fs.out.exit === 'right' ? ENCLOSURE + Math.min(reachLeft(outputType(ctx, ctx.nodes.get(feeder!.id)!)), (G.W + G.GAPX) / 2 + 8) : 0) : 0;
   let rx = fs?.out ? feeder!.x + feederX : floor.length ? (e.maxX + G.PAD) / 2 : underInputs;
   const rtext = socketType(ctx, z, { kind: 'result' });
   rx = Math.max(rx, G.PAD + reachLeft(rtext));
@@ -1029,6 +1033,7 @@ export function physicalPorts(v: NodeView): PortGeom[] {
 // docking stays fixed even when a housing needs a shorter type plate.
 function placeSidePorts(ctx: Ctx, views: NodeView[]) {
   const occupied = views.flatMap(physicalPorts);
+  const floors = views.filter(v => v.isZone && !(ctx.mode === 'side' && v.deck === 0)).flatMap(v => floorsAbove(v, views.filter(p => container(p.node) === v.id)));
   const docks = ctx.machine.wires.filter(w => ctx.presentation.docks[w.id]);
   const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w + 2 && b.x < a.x + a.w + 2 && a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2;
   const candidates = [...views].sort((a, b) => Number(b.kind === 'build') - Number(a.kind === 'build'));
@@ -1060,7 +1065,9 @@ function placeSidePorts(ctx: Ctx, views: NodeView[]) {
           const g = right ? frontPort(x, y, size) : backPort(x, y, size);
           const body = { ...g.top, h: g.top.h + (g.face?.h ?? 0) };
           if (room && !detached(ctx, v.node) && (body.x < room.x || body.x + body.w > room.x + room.w)) continue;
-          if (occupied.some(p => overlaps(body, { ...p.top, h: p.top.h + (p.face?.h ?? 0) })) || solids.some(s => overlaps(body, s))) continue;
+          const lead = { x: x - 8, y: right ? y : body.y - G.STUB * 2, w: 16, h: G.STUB * 2 };
+          const blocked = (s: Rect) => overlaps(body, s) || overlaps(lead, s);
+          if (occupied.some(p => blocked({ ...p.top, h: p.top.h + (p.face?.h ?? 0) })) || solids.some(blocked) || floors.some(f => f.deck > v.deck && blocked(f))) continue;
           plug.port = labelled(g, type);
           plug.side = { x, y: right ? y : g.top.y };
           occupied.push(g);
