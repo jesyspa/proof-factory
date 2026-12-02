@@ -20,8 +20,10 @@ const smallest = () => page.evaluate(() => {
   const sizes = [...document.querySelectorAll('#board text')].map((t) => Number(t.getAttribute('font-size')) * s);
   return { count: sizes.length, min: Math.min(...sizes) };
 });
-for (const [key, tier] of [['1', 'far'], ['2', 'closed'], ['3', 'open'], ['4', 'inside']]) {
-  await page.keyboard.press(key);
+// The digit keys choose palette blocks, so the presets are set directly.
+const preset = (scale) => page.evaluate((scale) => { const { view, ctx } = window.__next; view.camera = { ...view.camera, scale }; ctx.draw(); }, scale);
+for (const [scale, tier] of [[0.3, 'far'], [1, 'closed'], [2.2, 'open'], [4.4, 'inside']]) {
+  await preset(scale);
   assert.equal(await page.getAttribute('#board', 'data-tier'), tier);
   const { count, min } = await smallest();
   assert.ok(count > 0 && min >= 14, `${tier}: ${count} texts, smallest ${min}px`);
@@ -38,7 +40,7 @@ for (const scale of [0.51, 1.55, 3.55, 4.4, 8]) {
 assert.equal(await page.getAttribute('#board', 'data-tier'), 'inside');
 
 // Zoom with the wheel keeps the point under the pointer.
-await page.keyboard.press('2');
+await preset(1);
 const box = await page.locator('#board').boundingBox();
 const px = box.x + 400, py = box.y + 300;
 const before = await page.evaluate(([x, y]) => { const c = window.__next.view.camera; return { x: x / c.scale + c.x, y: y / c.scale + c.y }; }, [400, 300]);
@@ -48,7 +50,7 @@ const after = await page.evaluate(([x, y]) => { const c = window.__next.view.cam
 assert.ok(after.scale > 1 && Math.abs(before.x - after.x) < 0.5 && Math.abs(before.y - after.y) < 0.5, 'wheel zooms around the pointer');
 
 // Deck focus: the decks below opaque grey, the decks above translucent.
-await page.keyboard.press('2');
+await preset(1);
 await page.evaluate(() => { window.__next.view.focus = 0; window.__next.ctx.refresh(); });
 await page.click('#deck-up');
 assert.equal(await page.evaluate(() => window.__next.view.focus), 1);

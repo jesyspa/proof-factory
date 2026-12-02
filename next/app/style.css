@@ -68,3 +68,14 @@ dialog a { color: var(--accent); }
 .dialog-diagram text { fill: var(--ink); font-size: 11px; }
 .fatal { color: var(--bad); padding: 12px; white-space: pre-wrap; }
 @media (max-width: 900px) { .layout { grid-template-columns: 150px 1fr; } aside { display: none; } }
+nav#palette button { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+nav#palette kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
+nav#palette button.active kbd { color: inherit; }
+nav#palette details { margin: 6px 0 4px; }
+nav#palette summary { color: var(--quiet); cursor: pointer; margin-bottom: 4px; }
+.placing-line { color: var(--quiet); }
+button.first-use { outline: 2px solid var(--accent); outline-offset: 2px; animation: first-use 1.6s ease-in-out infinite; }
+@keyframes first-use { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 35%, transparent); } }
+svg .first-use { animation: first-use-svg 1.6s ease-in-out infinite; }
+@keyframes first-use-svg { 50% { filter: drop-shadow(0 0 5px var(--accent)); } }
+@media (prefers-reduced-motion: reduce) { button.first-use, svg .first-use { animation: none; } svg .first-use { filter: drop-shadow(0 0 4px var(--accent)); } }
