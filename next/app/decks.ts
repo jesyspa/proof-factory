@@ -40,7 +40,11 @@ export function assignDecks(machine: Machine, elab: BoardAnalysis): Decks {
   // its source into type machinery. Supplying an actual type does.
   const ordinaryInput = (id: NodeId, p: Socket) => p.kind === 'arg' &&
     elab.sockets.get(id)?.find((s) => samePort(s.socket, p))?.expected?.tag !== 'sort';
+  const declared = new Set(machine.nodes.filter((n) => n.kind === 'const').map((n) => n.id));
   const mentions = elab.mentions.filter(({ node: id, port: p }) => {
+    // Constant mentions come from the declaration, not from inference at
+    // this use. A missing argument does not erase a declared dependency.
+    if (declared.has(id)) return true;
     const type = p.kind === 'port' || p.kind === 'out'
       ? elab.outlets.get(id)?.find((o) => samePort(o.outlet, p))?.type
       : elab.sockets.get(id)?.find((s) => samePort(s.socket, p))?.expected;
