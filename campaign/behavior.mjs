@@ -151,7 +151,13 @@ const stateStep = fn(nat, (x) => state(nat, (s) => pair(nat, nat, call('Nat.add'
 const suiteTable = {
   Naturals: naturals,
   Lists: lists,
-  workshop_numbers: naturals,
+  workshop_numbers: {
+    ...naturals,
+    pred_or: examples([[three, zero], [one, zero], [four, one], [one, four]]),
+    replace_zero: examples([[three, zero], [one, zero], [four, one], [one, four]]),
+    rebuild: [...examples([[zero], [one], [four]]),
+      open([nat], (f, k) => [app(f, succ(k)), succ(app(f, k))])],
+  },
   workshop_lists: { ...lists, revAcc: examples(listPairs) },
   Data: {
     negate: examples([[no], [yes]]),
