@@ -6,6 +6,8 @@ import { backPort, frontPort } from './ports.ts';
 import { routeWires } from './routing.ts';
 import { ENCLOSURE } from './render/walls.ts';
 import { CROSSING_CLEARANCE, wireBridges } from './render/wires.ts';
+import { renderScene } from './render/tiers.ts';
+import { PALETTES } from './render/theme.ts';
 
 function view(node: Node, rect: Rect, deck = 0): NodeView {
   return { ...rect, id: node.id, node, deck, depth: 0, title: '', kind: node.kind, isZone: node.kind === 'machine', rows: [], right: [], terraces: [], blueprint: false, locked: false, unused: false, min: rect };
@@ -34,9 +36,10 @@ function wire(from: NodeView, to: NodeView, row: Row): WireView {
   return { wire: { id: `${from.id}-${to.id}`, from: { node: from.id, port: { kind: 'out' } }, to: { node: to.id, port: row.socket! } }, from: from.out!.at, to: row.at, path: [], deck: from.deck, carries: 'data', docked: false, locked: false };
 }
 
-function routeAll(nodes: NodeView[], wires: WireView[]): void {
+function routeAll(nodes: NodeView[], wires: WireView[]): Scene {
   const s: Scene = { nodes, byId: new Map(nodes.map((v) => [v.id, v])), wires, w: 1000, h: 1000, decks: { node: new Map(), port: new Map(), max: 1 }, mode: 'terraces', fields: [], errors: [] };
   routeWires(s, new Map(nodes.map((v) => [v.id, v.node])));
+  return s;
 }
 
 function route(nodes: NodeView[], from: NodeView, to: NodeView, row: Row): Pt[] {
@@ -111,6 +114,22 @@ test('a return run goes around the obstruction without using the bottom wall', (
   const path = route([root, a, b, divider], a, b, inlet(b, { kind: 'fn' }, { x: b.x, y: 815 }, true));
   assert.ok(avoids(path, divider, 8), JSON.stringify(path));
   assert.ok(path.every(p => p.y >= 52 && p.y <= 956), JSON.stringify(path));
+});
+
+test('a disconnected gutter leaves two selectable couplings, not a carrier', () => {
+  const root = hall(), a = block('source', 200, 200), b = block('target', 700, 500);
+  const barrier = block('barrier', 450, root.interior!.y);
+  barrier.h = root.interior!.h;
+  outlet(a, { x: 260, y: 291 });
+  const w = wire(a, b, inlet(b, { kind: 'arg', index: 0 }, { x: 760, y: b.y }));
+  const s = routeAll([root, a, b, barrier], [w]);
+  assert.deepEqual(w.path, []);
+  const svg = renderScene(s, { x: 0, y: 0, scale: 1 }, { P: PALETTES.light, focus: 0, selected: null, wiring: null });
+  for (const end of ['outlet', 'socket']) {
+    assert.ok(svg.includes(`data-wire-coupling="${end}" data-wire="${w.wire.id}" aria-label="${w.blocked!.label}"`));
+  }
+  assert.equal(svg.split(`>${w.blocked!.label}</text>`).length - 1, 2);
+  assert.doesNotMatch(svg, new RegExp(`<path[^>]+data-wire="${w.wire.id}"`));
 });
 
 test('an unrelated horizontal run clears the empty socket landing', () => {

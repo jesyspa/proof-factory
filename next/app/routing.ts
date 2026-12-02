@@ -394,6 +394,7 @@ function occupiedRuns(previous: WireView[], w: WireView): Runs {
 export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
   const trunks = new Map<string, Pt[][]>(), previous: WireView[] = [];
   const ports = scene.nodes.map(portsOf);
+  let blocked = 0;
   // Give the direct approaches first choice of a lane before routing the
   // function feed across them. Among left-facing intakes, start at the top.
   const intake = (w: WireView) => enterOf(scene, w) === 'right';
@@ -440,9 +441,10 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     // two full leads which pass one another and force a doubled-back turn.
     const gap = exit === 'right' ? endEdge.x - startEdge.x : endEdge.y - startEdge.y;
     const cap = exit === enter && gap > 0 ? Math.min(STUB, gap / 2) : STUB;
-    const tryRoute = (minLead: number, margin: number, soft: Rect[] = [], limit = cap) => {
+    const tryRoute = (minLead: number, margin: number, soft: Rect[] = [], startLimit = cap, endLimit = startLimit) => {
       const solid = soft.length ? [] : other;
       const leadAt = (p: Pt, d: Dir, port: Rect | undefined, blocks: Rect[], outgoing: boolean) => {
+        const limit = outgoing ? startLimit : endLimit;
         const blocked = [...blocks, ...solid];
         const short = Math.min(limit, 14);
         const first = outgoing && (earlyTurn || exit === 'right') ? short : limit;
@@ -464,19 +466,21 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
       !crosses(wv.from, wv.to, [...blocks.all.filter((r) => blocks.start.includes(r) && blocks.end.includes(r)), ...other, ...bands], clearance);
     const found = straight ? [] : tryRoute(STUB, MARGIN) ?? tryRoute(STUB, clearance) ?? tryRoute(14, clearance) ??
       tryRoute(STUB, clearance, other) ?? tryRoute(14, clearance, other) ?? tryRoute(clearance, clearance, other) ??
-      tryRoute(1, 0, other) ?? tryRoute(1, 0, other, STUB);
-    const a = lead(wv.from, exit, source, STUB, true), b = lead(wv.to, enter, target, STUB, false);
-    // A plug can be obstructed or outside the floor itself. Keep that wire
-    // editable, but do not use the wall for a gutter even in the preview.
-    const clamp = ({ x, y }: Pt): Pt => ({ x: Math.max(left, Math.min(right, x)), y: Math.max(frame.y, Math.min(frame.y + frame.h, y)) });
-    const fallback = () => {
-      const p = clamp(a), q = clamp(b), mid = (p.y + q.y) / 2;
-      return [exit === 'right' ? { x: p.x, y: a.y } : { x: a.x, y: p.y },
-        ...(search(p, exit === 'right', q, enter === 'right', hard, bounds, other, 1, trunk, lanes) ??
-          [p, { x: p.x, y: mid }, { x: q.x, y: mid }, q]),
-        enter === 'right' ? { x: q.x, y: b.y } : { x: b.x, y: q.y }];
-    };
-    wv.path = simplify([wv.from, ...(found ?? fallback()), wv.to]).map((p) => ({ ...p }));
-    if (found) { trunk.push(wv.path); trunks.set(key, trunk); previous.push(wv); }
+      tryRoute(1, 0, other) ?? tryRoute(1, 0, other, STUB) ??
+      tryRoute(1, clearance, other, Math.min(cap, clearance)) ??
+      tryRoute(1, 0, other, Math.min(cap, clearance), cap) ?? tryRoute(1, 0, other, cap, Math.min(cap, clearance)) ??
+      tryRoute(1, 0, other, Math.min(cap, clearance)) ?? tryRoute(1, 0, other, 1);
+    if (!found) {
+      const sink = scene.byId.get(wv.wire.to.node);
+      const key = portKey(wv.wire.to.port);
+      const row = [...(sink?.rows ?? []), ...(sink?.right ?? [])].find(r => r.key === key);
+      wv.path = [];
+      wv.blocked = { label: `W${++blocked}`, ends: [
+        { at: startEdge, dir: exit, deck: wv.deck }, { at: endEdge, dir: enter, deck: row?.deck ?? sink?.deck ?? wv.deck },
+      ] };
+      continue;
+    }
+    wv.path = simplify([wv.from, ...found, wv.to]).map(p => ({ ...p }));
+    trunk.push(wv.path); trunks.set(key, trunk); previous.push(wv);
   }
 }

@@ -276,6 +276,7 @@ test('wires are orthogonal and never pass through a block on their deck', () => 
     const nodes = nodesOf(m);
     for (const w of s.wires) {
       const at = `${label} wire ${w.wire.id} ${w.wire.from.node}->${w.wire.to.node}`;
+      if (w.blocked) { assert.deepEqual(w.path, [], at); continue; }
       assert.deepEqual([w.path[0], w.path.at(-1)], [w.from, w.to], at);
       const blocks = obstacles(s, nodes, w);
       for (let i = 0; i + 1 < w.path.length; i++) {

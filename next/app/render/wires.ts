@@ -7,6 +7,7 @@ import type { Pt, WireView } from '../layout.ts';
 import { fade, n, plate, rect, shadowAttrs, WIDTH } from './kit.ts';
 import { deckVisible } from '../decks.ts';
 import type { Palette } from './theme.ts';
+import { fitBox } from './text.ts';
 
 const NP = ' pointer-events="none"';
 
@@ -148,6 +149,23 @@ function tunnel(w: WireView, P: Palette, s: WireStyle): string {
     + `<path d="${d}" fill="none" stroke="transparent" stroke-width="30" data-wire="${w.wire.id}"/>`
     + stroke(d, edge, 32, ' stroke-linecap="butt"') + stroke(d, s.grey ? P.grey : P.wall[2], 28, ' stroke-linecap="butt"')
     + stroke(d, P.hole, 12, ' stroke-linecap="butt"') + hood({ x: a.x, y: a.y }) + hood({ x: b.x, y: b.y }) + '</g>';
+}
+
+export function drawCouplings(w: WireView, P: Palette, s: WireStyle, focus: number | null): string {
+  const { label, ends } = w.blocked!;
+  return ends.map(({ at: p, dir, deck }, i) => {
+    if (!deckVisible(deck, focus)) return '';
+    const badgeScale = Math.max(0.55, s.scale);
+    const width = Math.max(12 + 9 * label.length, (9 + 8.5 * label.length) / badgeScale);
+    const height = Math.max(18, 16 / badgeScale);
+    const box = dir === 'down' ? { x: p.x - width / 2, y: i ? p.y - height - 3 : p.y + 3, w: width, h: height }
+      : { x: i ? p.x - width - 3 : p.x + 3, y: p.y - height / 2, w: width, h: height };
+    const attrs = s.interactive ? ` data-wire="${w.wire.id}"` : NP;
+    return `<g data-wire-coupling="${i ? 'socket' : 'outlet'}"${attrs} aria-label="${label}"><title>${label}</title>`
+      + rect(box.x - 1, box.y - 1, width + 2, height + 2, s.selected ? P.select : P.out)
+      + rect(box.x, box.y, width, height, P.plate[0], NP)
+      + fitBox(label, box, { scale: s.scale, fill: P.plate[1], face: 'bold', anchor: 'middle', maxSize: 14, fillH: 0.9 }) + '</g>';
+  }).join('');
 }
 
 export function drawLink(w: WireView, P: Palette, s: WireStyle, focus: number | null, showSource: boolean): string {

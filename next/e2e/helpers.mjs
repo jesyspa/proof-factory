@@ -18,7 +18,11 @@ export async function at(page, node, kind, key = '') {
     if (!v) throw new Error(`no node ${node}`);
     let p;
     if (kind === 'node') p = { x: v.x + 24, y: v.y + v.h - 18 };
-    else if (kind === 'outlet') p = key === 'out' ? v.out.side ?? v.out.at : v.rows.find((r) => r.outAt && `port:${r.outlet.port}` === key).outAt;
+    else if (kind === 'outlet') {
+      const plate = v.out?.side && v.out.port?.plate;
+      p = key === 'out' ? (plate ? { x: plate.x + plate.w / 2, y: plate.y + plate.h / 2 } : v.out.at)
+        : v.rows.find((r) => r.outAt && `port:${r.outlet.port}` === key).outAt;
+    }
     else {
       const row = [...v.rows, ...v.right].find((r) => r.key === key);
       p = row?.side ?? row?.at;

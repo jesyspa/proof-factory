@@ -10,7 +10,7 @@ import { G } from '../layout.ts';
 import type { Carry } from './kit.ts';
 import { deckGrey, drawBlock, drawZone, drawZonePlugs } from './machines.ts';
 import type { RenderOpts, Wiring } from './machines.ts';
-import { drawBridge, drawLink, drawWire, isSeam, wireBridges } from './wires.ts';
+import { drawBridge, drawCouplings, drawLink, drawWire, isSeam, wireBridges } from './wires.ts';
 
 function wiring(scene: Scene): Wiring {
   const into = new Map<string, Carry>(), from = new Map<string, Carry>(), intoType = new Map<string, string>();
@@ -42,7 +42,7 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
   const sel = o.selected;
   const nodes = scene.nodes.filter((v) => deckVisible(v.deck, o.focus));
   const zones = nodes.filter((v) => v.isZone);
-  const wires = scene.wires.filter((w) => w.link ? o.focus === null : deckVisible(w.deck, o.focus));
+  const wires = scene.wires.filter(w => !w.blocked && (w.link ? o.focus === null : deckVisible(w.deck, o.focus)));
   const sources = new Map<string, WireView>();
   for (const w of wires) if (w.link && (!sources.has(w.link.label) || sel?.kind === 'wire' && sel.id === w.wire.id)) sources.set(w.link.label, w);
   let out = '';
@@ -74,6 +74,7 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
   // A docked joint's tunnel covers the faces it joins.
   out += wires.filter(isSeam).map(wire).join('');
   out += zones.map((v) => drawZonePlugs(v, o, tier, W)).join('');
+  out += scene.wires.filter(w => w.blocked).map(w => drawCouplings(w, o.P, styleOf(w), o.focus)).join('');
   return out;
 }
 

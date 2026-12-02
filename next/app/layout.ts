@@ -96,6 +96,7 @@ export interface WireView {
   from: Pt; to: Pt;
   path: Pt[]; // orthogonal, from `from` to `to` for a continuous run
   link?: { label: string; ends: [LinkEnd, LinkEnd] };
+  blocked?: { label: string; ends: [Omit<LinkEnd, 'tip'>, Omit<LinkEnd, 'tip'>] };
   deck: number;
   error?: string;
   type?: string;
