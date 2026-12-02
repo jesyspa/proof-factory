@@ -3,6 +3,7 @@ import { isLocked, nodeDeleteRefusal, portDeleteRefusal } from '../../edit.ts';
 import { isZone, portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
+import type { PlaytestCount } from './playtest.ts';
 
 type Rect = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 const gap = 6;
@@ -35,7 +36,7 @@ export function barPosition(board: Rect, anchor: Rect, ports: Rect[], w: number,
   }
 }
 
-export function setupSelection(ctx: Ctx, host: HTMLElement) {
+export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: PlaytestCount) => void) {
   const { svg, view, game } = ctx;
   const button = (id: string) => host.querySelector<HTMLButtonElement>(`#${id}`)!;
   const build = button('build'), add = button('add-dock'), blueprint = button('blueprint');
@@ -114,7 +115,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement) {
     if (!sel || !canDelete()) return false;
     disarm();
     const refused = sel.kind === 'node' && sel.outlet?.kind === 'port' ? game.removePort(sel.id, sel.outlet.port) : game.remove(sel);
-    if (!refused) view.selected = null;
+    if (!refused) { count('deletes'); view.selected = null; }
     if (document.activeElement === del) svg.focus({ preventScroll: true });
     ctx.refresh(); return true;
   }

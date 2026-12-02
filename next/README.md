@@ -55,7 +55,7 @@ Drag between an outlet and a socket, or click the two ends in turn. Select a blo
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo or redo |
 | `T` | Switch light and dark |
 
-Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{docking,hint,page,palette,play,problems,views}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
+Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{docking,hint,page,palette,play,playtest,problems,views}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
 
 ## Elaboration
 
@@ -71,7 +71,7 @@ For [dependent Match](../design/lean.md#dependent-match), see `core/terms.mjs::r
 
 ## Known gaps
 
-- Campaign only: no Sandbox, file tools or multi-machine tabs. The app does not collect playtest data or show playtest feedback.
+- Campaign only: no Sandbox, file tools or multi-machine tabs. Playtest logging is off by default; see the [playtest setup](../README.md#hosting-a-playtest).
 - The Lean panel shows diagnostics or a rejected program when the machine does not check. It does not generate a `sorry` draft for missing inputs.
 - A Match case input's type cannot be edited.
 - The open tier shows forced values, not how each port's type is built from them.

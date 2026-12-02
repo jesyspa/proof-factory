@@ -79,6 +79,8 @@ dialog a { color: var(--accent); }
 .dialog-diagram .pipe { fill: none; stroke: var(--quiet); stroke-width: 5; }
 .dialog-diagram .callouts { stroke: var(--quiet); }
 .dialog-diagram text { fill: var(--ink); font-size: 11px; }
+#privacy-notice, #privacy-dialog { --edge: var(--line); --text: var(--ink); }
+#dialog > #privacy-notice { margin-bottom: 12px; padding-inline: 0; }
 .fatal { color: var(--bad); padding: 12px; white-space: pre-wrap; }
 @media (max-width: 900px) { .layout { grid-template-columns: 150px 1fr; } aside { display: none; } }
 nav#palette button { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }

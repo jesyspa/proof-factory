@@ -119,7 +119,8 @@ function countMap(value, keys, field, complete = false) {
 
 function eventFrom(body) {
   requireField(object(body), 'event');
-  const { browserId, campaign = 'main', type, level, floor } = body;
+  const { browserId, campaign = 'main', editor, type, level, floor } = body;
+  requireField(editor === undefined || editor === 'next' || editor === 'legacy', 'editor');
   requireField(typeof browserId === 'string' && uuid.test(browserId) && browserId.length === 36, 'browserId');
   requireField(campaign === 'main' || linkCampaigns.includes(campaign), 'campaign');
   const nullable = type === 'runtime-error' || type === 'feedback';
@@ -135,6 +136,7 @@ function eventFrom(body) {
   }
   const record = {
     timestamp: new Date().toISOString(), browserId, campaign, type,
+    ...(editor === undefined ? {} : { editor }),
     level: level === null ? null : { chapterId: level.chapterId, levelId: level.levelId },
     floor,
   };

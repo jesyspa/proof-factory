@@ -247,14 +247,14 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const begin = performance.now();
     const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 110;
     lastFrame = start;
-    const tick = (now: number) => {
+    const tick = (now: number, first = false) => {
       zoomFrame = 0;
       if (view.camera !== lastFrame) return; // A preset, pan or new job takes precedence.
       const t = Math.min(1, (Math.max(0, now - begin) + 10) / duration);
       view.camera = lastFrame = zoomAt(start, (targetScale / start.scale) ** (1 - (1 - t) ** 3), p.x, p.y);
-      ctx.draw();
+      ctx.draw(first);
       if (t < 1) zoomFrame = requestAnimationFrame(tick);
     };
-    tick(begin);
+    tick(begin, true);
   }, { passive: false });
 }
