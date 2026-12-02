@@ -5,6 +5,7 @@ import { addPort } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { elaborateWorkspace } from '../workspace.ts';
 import { GRID } from './board.ts';
+import { plateWidth } from './ports.ts';
 import { Game, loadShifts } from './state.ts';
 
 test('a starting bind zone takes the family the job works on', () => {
@@ -46,6 +47,42 @@ test('Lean lists distinct faults once without printing gap diagnostics', () => {
   assert.equal(game.result.machines.at(-1)!.problems.filter(e => e.message === 'Socket already wired').length, 2);
   assert.deepEqual(game.lean(), { text: '-- This machine has errors:\n-- Socket already wired', ok: false });
   assert.equal(game.solved, false);
+});
+
+test('a stored one-character Build plate grows to show the partially applied function', () => {
+  const game = new Game(loadShifts([load('implication.json')]));
+  game.open(0, game.shift.index.get('two_sockets')!, true);
+  const root = game.machine.nodes.find(n => n.kind === 'machine')!;
+  assert.equal(game.place({ kind: 'build' }, root.id), undefined);
+  const build = game.machine.nodes.find(n => n.kind === 'build')!;
+  const from = (name: string) => ({ node: root.id, port: { kind: 'port' as const, port: root.ports.find(p => p.name === name)!.id } });
+  const box = game.presentation.boxes[build.id];
+  assert.equal(game.scene.byId.get(build.id)!.out!.port!.text, '?');
+  box.plateChars = { out: 1 };
+  const before = { ...box };
+  assert.equal(game.wire(from('h'), { node: build.id, port: { kind: 'fn' } }), undefined);
+  assert.equal(game.wire(from('hp'), { node: build.id, port: { kind: 'arg', index: 0 } }), undefined);
+  assert.equal(game.stepBuild(build.id, -1), undefined);
+  const out = game.scene.byId.get(build.id)!.out!.port!;
+  assert.equal(out.text, 'q → r');
+  assert.equal(out.plate.w, plateWidth(out.text));
+  assert.deepEqual(game.presentation.boxes[build.id], before);
+});
+
+test('connecting a blueprint to the goal widens its result plate without moving its walls', () => {
+  const game = new Game(loadShifts([load('implication.json')]));
+  game.open(0, game.shift.index.get('assume')!, true);
+  const root = game.machine.nodes.find(n => n.kind === 'machine')!, zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
+  assert.equal(game.blueprint(zone.id), undefined);
+  const box = { ...game.presentation.boxes[zone.id] };
+  assert.equal(game.presentation.slots[zone.id].result!.chars, 1);
+  assert.equal(game.wire({ node: zone.id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } }), undefined);
+  const view = game.scene.byId.get(zone.id)!, result = view.right.find(r => r.key === 'result')!.port!;
+  assert.equal(result.text, 'q → p');
+  assert.equal(result.plate.w, plateWidth(result.text));
+  assert.equal(view.out!.port!.text, 'p → q → p');
+  assert.equal(view.out!.port!.plate.w, plateWidth(view.out!.port!.text));
+  assert.deepEqual(game.presentation.boxes[zone.id], box);
 });
 
 test('a λ zone takes another input, and the statement does not', () => {

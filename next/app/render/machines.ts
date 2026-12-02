@@ -11,10 +11,11 @@ import { frontPort, pipeLanding, PORT, TYPE_FS } from '../ports.ts';
 import type { NodeView, Row, Scene, WireView } from '../layout.ts';
 import type { PortGeom } from '../ports.ts';
 import type { Box } from './text.ts';
+import { portKey } from '../../graph.ts';
 import { plugKey } from '../interact/wire.ts';
 import type { PortKind } from '../interact/wire.ts';
 import type { Selection, View } from '../view.ts';
-import { backPortSvg, castShadow, fade, frontPortSvg, hostOf, housing, n, plate, rect, SOUTH, stud } from './kit.ts';
+import { backPortSvg, castShadow, fade, frontPortSvg, hostOf, housing, n, plate, receiver, rect, SOUTH, stud } from './kit.ts';
 import type { Carry, Slot } from './kit.ts';
 import type { Palette } from './theme.ts';
 import { esc as escapeText, fitBox, textWidth } from './text.ts';
@@ -46,14 +47,15 @@ export const deckGrey = (deck: number, focus: number | null) => focus !== null &
 const NP = ' pointer-events="none"';
 
 const slotOf = (r: Row | undefined, locked: boolean): Slot =>
-  locked && !r?.wired ? 'given' : !r || r.capped ? 'fixed' : r.error && !r.missing ? 'error' : r.wired ? 'wired' : 'open';
+  r?.error && !r.missing ? 'error' : locked ? 'sent' : !r || r.capped ? 'fixed' : r.wired ? 'wired' : forced(r) ? 'fixed' : 'open';
 const attr = (id: string, key: string, kind: PortKind) => `data-${kind}="${id}|${key}"`;
 const portKeyOf = (r: Row) => (r.outlet?.kind === 'port' ? `port:${r.outlet.port}` : 'out');
 // A filled-in socket the player did not wire: automation fixed it.
 const forced = (r: Row) => !!r.filled && !r.wired && !r.missing && !r.capped && !r.error;
 // A plug's hit area, so the pointer finds it.
 const hit = (x: number, y: number, attrs: string, body: string, title = '') => `<g ${attrs}>${rect(x - 15, y - 15, 30, 30, 'transparent')}${title ? `<title>${title}</title>` : ''}${body}</g>`;
-const chosen = (o: RenderOpts, node: string, key: string, kind: PortKind) => o.wiring === plugKey({ node, key, kind });
+const chosen = (o: RenderOpts, node: string, key: string, kind: PortKind) => o.wiring === plugKey({ node, key, kind }) ||
+  (kind === 'outlet' && o.selected?.kind === 'node' && o.selected.id === node && !!o.selected.outlet && portKey(o.selected.outlet) === key);
 
 // The value port includes the plate and face. A separate painted type socket
 // can take its own wire without stealing the adjacent value plate's hit area.
@@ -92,11 +94,12 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
   const error = !r.missing && r.error;
   let out = '';
   let target: Box | undefined;
-  if (r.enter === 'right' && !r.port) return hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), '', escapeText(r.type ?? ''));
+  if (r.enter === 'right' && !r.port) return hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'),
+    !r.wired && !r.capped ? receiver(r.at.x, r.at.y, P) : '', escapeText(r.type ?? ''));
   if (r.enter === 'right' && r.port) {
     out = backPortSvg(r.port, P, {
-      host: { top: P.mach[0], hi: P.build, face: P.mach[2] }, carry, bad: !!error, scale: o.scale,
-      plate: tier === 'far' ? 0 : o.signature, empty: !r.wired && !r.capped, sealed: r.capped,
+      host: hostOf(P.mach), carry, bad: !!error, scale: o.scale,
+      plate: tier === 'far' ? 0 : o.signature, empty: !r.wired && !r.capped, sealed: r.capped, buildHood: v.kind === 'build',
     });
     return valueHit(r.port.top, `${attr(v.id, r.key, 'socket')} data-side-port`,
       rect(r.at.x - 20, r.at.y - 20, 40, 40, 'transparent') + out, o, chosen(o, v.id, r.key, 'socket'), error ? esc(error) : escapeText(r.type ?? r.port.text));
@@ -204,6 +207,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
     const inset = hood ? Math.max(0, hood.top.x + hood.top.w - b.x) : 0;
     const plot = { ...b, x: b.x + inset, w: b.w - inset };
     out += buildPlot(plot, body, !!error);
+    if (sel) out += rect(b.x, b.y, b.w, b.h, 'none', ` stroke="${P.select}" stroke-width="2.5" vector-effect="non-scaling-stroke"${NP}`);
     const name = builtName(v, W);
     if (name) {
       // The built machine stands under the argument tags.
@@ -221,9 +225,9 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
           + rect(join.x + 2, join.y + 2, side ? join.w - 2 : 4, side ? 3 : join.h - 2, body.mach[1], NP);
       }
       out += housing(inner, body) + roofChannels(inner, v, rows, body, SOUTH)
-        + plate(name, { x: inner.x + 6, y: signY, w: inner.w - 12, h: inner.y + inner.h - SOUTH - signY }, P, o.scale, { maxSize: TYPE_FS + 2 });
+        + plate(name, { x: inner.x + 6, y: signY, w: inner.w - 12, h: inner.y + inner.h - SOUTH - signY }, P, o.scale, { maxSize: tier === 'far' ? TYPE_FS + 2 : 20 });
     }
-    out += buildStakes(plot, P, o.scale, v.out?.exit === 'down' ? v.out.port?.top : undefined);
+    out += buildStakes(plot, P, o.scale, !name, v.out?.exit === 'down' ? v.out.port?.top : undefined);
   } else {
     const top = rows.filter((r) => r.enter === 'down');
     out += housing(b, body, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) }) + roofChannels(b, v, rows, body, F);
@@ -238,7 +242,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
     // so the name does not first grow large and then shrink as they appear.
     const closedH = (outTop !== undefined ? outTop - 4 : bottom) - v.y - topMargin;
     const openH = closedH - (top.some(forced) ? G.RH - 6 : 0);
-    const maxSize = Math.min(26, closedH * 0.6, openH * 0.6);
+    const maxSize = Math.min(tier === 'far' ? 26 : 20, closedH * 0.6, openH * 0.6);
     out += plate(name, { x: v.x + 10, y: y0, w: v.w - 20, h: y1 - y0 }, P, o.scale, { ch: ch && 8, maxSize, wrap: tier === 'far' });
   }
   if (error) out += `<title>${esc(error)}</title>`;
@@ -302,6 +306,20 @@ function inputName(r: Row, { P, scale }: RenderOpts): string {
       + fitBox(deck, { x: x + nameW + 2, y, w: badge - 4, h: b.h }, { scale, fill: P.plate[1], face: 'sans', anchor: 'middle', maxSize: 15, fillH: 1 }) : '');
 }
 
+// A raised name block meets the port along its rear edge. Its narrow roof
+// catches the same light as the wall; its face carries the inscription.
+function portName(g: PortGeom, name: string, { P, scale }: RenderOpts, goal = false): string {
+  const w = Math.min(goal ? Math.max(50, g.top.w) : g.top.w, Math.max(27, textWidth(name, 16, 'bold') + 14));
+  const x = Math.max(g.top.x, g.x - w / 2), y = goal ? g.top.y + g.top.h : g.top.y - 23;
+  if (goal && scale * 18 < 14) {
+    // At overview scale a keystone marks the final outlet without tiny type.
+    return `<path d="M${x},${y} h${w} v10 l${-w / 2},10 l${-w / 2},-10 Z" fill="${P.plate[0]}" stroke="${P.out}" stroke-width="2"${NP}/><path d="M${g.x - 8},${y + 6} l8,5 8,-5" fill="none" stroke="${P.tag[0]}" stroke-width="3"${NP}/>`;
+  }
+  return rect(x, y, w, 23, P.wall[2], ` stroke="${P.out}" stroke-width="1.5"${NP}`)
+    + rect(x + 1, y + 1, w - 2, 3, P.wall[1], NP)
+    + fitBox(name, { x: x + 3, y: y + 4, w: w - 6, h: 18 }, { scale, fill: P.textOn, face: 'bold', anchor: 'middle', maxSize: 16, fillH: .92 });
+}
+
 // A zone's ports: each input a front port standing out of the top wall or a
 // terrace step, its plate over the pipe and its type socket at the plate's
 // left end; the result a hood north of the bottom wall. Drawn after the
@@ -340,6 +358,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
     const carry = W.into.get(`${v.id}|result`) ?? null;
     const error = !res.missing && res.error;
     let g = backPortSvg(res.port, P, { host: wall, slot: slotOf(rt, v.locked), carry, bad: !!error, scale: o.scale, plate: plateAt, sealed: res.capped, empty: !res.wired && !res.capped, actual: W.intoType.get(`${v.id}|result`), inside: o.inside });
+    if (v.kind === 'machine') g += portName(res.port, 'Goal', o, true);
     if (v.blueprint) g += stopper(res.at.x, v.y + v.h, P);
     if (res.capped) out += g;
     else out += resultHit(res.port, v.id, g, o, chosen(o, v.id, 'result', 'socket'), error ? esc(error) : '');

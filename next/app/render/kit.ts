@@ -78,7 +78,7 @@ export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: nu
 
 // The slot at a tag's left end says where the type comes from: a type line
 // plugged in (wired), one expected (open), fixed by the signature (fixed).
-export type Slot = 'given' | 'wired' | 'open' | 'fixed' | 'error' | null;
+export type Slot = 'sent' | 'wired' | 'open' | 'fixed' | 'error' | null;
 
 // A pale type tag. With a slot, the slot is its left end.
 export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Slot; bad?: boolean; quiet?: boolean; inside?: number } = {}): string {
@@ -112,7 +112,7 @@ export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Sl
 // A forced value, filled in by automation: an engraved stud.
 export function stud(s: string, b: Box, P: Palette, scale: number, bad = false): string {
   return rect(b.x, b.y, b.w, b.h, P.stud[0], ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`) + rect(b.x + 1, b.y + 1, b.w - 2, 1.5, P.out, NP)
-    + fitBox(s, { x: b.x + 5, y: b.y + 1, w: b.w - 10, h: b.h - 2 }, { scale, fill: bad ? P.err : P.stud[1], face: 'mono', maxSize: 20 });
+    + fitBox(s, { x: b.x + 5, y: b.y + 1, w: b.w - 10, h: b.h - 2 }, { scale, fill: bad ? P.err : P.stud[1], face: 'sans', maxSize: 20 });
 }
 
 // The bright strip lies on the upper-left shoulder, leaving the opposite edge in shade.
@@ -138,7 +138,7 @@ export function outletCut(x: number, yb: number, carry: Carry | null, P: Palette
 // Patterns for the deck tiles, blueprint walls and construction ground.
 export const defs = (P: Palette) => `<defs><linearGradient id="gland"><stop stop-color="${P.mach[2]}"/><stop offset=".24" stop-color="${P.mach[1]}"/><stop offset=".46" stop-color="${P.mach[0]}"/><stop offset="1" stop-color="${P.wall[2]}"/></linearGradient>${[['cast-lid', P.mach], ['raised-lid', P.roof]].map(([id, shades]) => `<linearGradient id="${id}" x2=".25" y2="1"><stop stop-color="${shades[1]}"/><stop offset=".3" stop-color="${shades[0]}"/><stop offset="1" stop-color="${shades[0]}"/></linearGradient>`).join('')}${P.floor.map((f, i) => `<pattern id="tiles${i}" width="192" height="192" patternUnits="userSpaceOnUse"><rect width="192" height="192" fill="${f}"/><path d="M0,.5 H192 M0,96.5 H192 M.5,0 V96 M96.5,96 V192" stroke="${P.grid[i]}"/><path d="M3,5 v3 M93,101 v3" stroke="${P.grid[i]}" stroke-width="2"/></pattern>`).join('')}`
 
-  + `<pattern id="build-ground" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="${P.build}" fill-opacity=".12"/><rect width="5" height="18" fill="${P.build}" fill-opacity=".23"/></pattern></defs>`;
+  + `<pattern id="build-ground" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="${P.wall[2]}" fill-opacity=".12"/><rect width="5" height="18" fill="${P.wall[2]}" fill-opacity=".23"/></pattern></defs>`;
 
 // ---- ports ----
 // A port is a top over its host (see ports.ts). The plate holds the type, and
@@ -149,7 +149,7 @@ export const defs = (P: Palette) => `<defs><linearGradient id="gland"><stop stop
 export interface Host { top: string; hi: string; face: string }
 export const hostOf = (c: string[]): Host => ({ top: c[0], hi: c[1], face: c[2] });
 
-export interface PortOpts { host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number }
+export interface PortOpts { empty?: boolean; buildHood?: boolean; host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number }
 
 // The plate and its socket. `plate` fades the content in with the zoom tier.
 function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
@@ -159,9 +159,11 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
   let out = rect(s.x - 1, s.y - 1, s.w + 2, s.h + 2, bad ? P.err : P.out, NP);
   const slot = o.slot ?? 'fixed';
   const inner = { x: s.x + 1.5, y: s.y + 1.5, w: s.w - 3, h: s.h - 3 };
-  if (slot === 'given') {
+  if (slot === 'sent') {
     const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
-    out += `<circle cx="${cx}" cy="${cy}" r="6" fill="${o.host.hi}"${NP}/><circle cx="${cx - .5}" cy="${cy - .8}" r="4.7" fill="${o.host.face}"${NP}/><circle cx="${cx}" cy="${cy}" r="2" fill="${P.type}"${NP}/>`;
+    out += rect(s.x, s.y, s.w, s.h, o.host.face, NP)
+      + `<path d="M${n(cx - 5.5)},${n(cy - 2)} Q${n(cx)},${n(cy + 9)} ${n(cx + 5.5)},${n(cy - 2)} Z" fill="${edge}" stroke="${bg}" stroke-width="1.5"${NP}/>`
+      + rect(cx - 1, cy - 5, 2, 5, bg, NP);
   } else if (slot === 'fixed') {
     out += rect(s.x, s.y, s.w, s.h, o.host.hi, NP)
       + rect(s.x + 2, s.y + 2, s.w - 4, s.h - 4, o.host.top, NP)
@@ -169,16 +171,26 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
       + rect(s.x + 4, s.y + 5, s.w - 8, 2, o.host.face, NP);
   } else {
     out += rect(inner.x, inner.y, inner.w, inner.h, P.hole, NP);
-    if (slot === 'wired' || slot === 'error') out += stub(s.x + s.w / 2, s.y - 1, s.y + inner.h / 2 + 3, 'type', P, slot === 'error')
-      + rect(s.x + 3, s.y + 6, s.w - 6, 5, o.host.hi, NP) + rect(s.x + 3, s.y + 9, s.w - 6, 2, o.host.face, NP);
-    if (slot === 'open') out += rect(inner.x + 2, inner.y + 2, inner.w - 4, 2, edge, NP) + rect(inner.x + 2, inner.y + inner.h - 4, inner.w - 4, 2, edge, NP);
+    if (slot === 'wired' || slot === 'error') {
+      const cx = s.x + s.w / 2;
+      out += stub(cx, s.y - 1, s.y + 7, 'type', P, slot === 'error')
+        + rect(cx - 4.5, s.y + 6, 9, 5, bad ? P.err : edge, NP)
+        + rect(cx - 3.5, s.y + 6, 7, 1.5, bg, NP);
+    }
+    if (slot === 'open') out += rect(s.x, s.y, 3, s.h, bg, NP) + rect(s.x + s.w - 3, s.y, 3, s.h, bg, NP);
   }
-  const label = { x: p.x + 6, y: p.y + 2, w: p.w - 12, h: p.h - 4 };
-  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, maxSize: TYPE_FS - 3, fillH: 1.05 };
+  const detail = o.plate ?? 1;
+  const alert = slot === 'open' || bad;
+  if (!detail) return alert ? out : '';
+  const pad = p.w < 40 ? 2 : 5;
+  const label = { x: p.x + pad, y: p.y + 2, w: p.w - 2 * pad, h: p.h - 4 };
+  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, anchor: 'middle' as const, compact: true, maxSize: TYPE_FS - 5, fillH: .98 };
   // Deep in, the plate shows the type actually wired into the input.
   const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
   const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
-  return `<g class="type-tag"><title>${esc(deep ? o.actual! : g.text)}</title>${rect(p.x, p.y, p.w, p.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${o.quiet ? ' opacity=".7"' : ''}${NP}`)}${out}${text}</g>`;
+  const title = `<title>${esc(deep ? o.actual! : g.text)}</title>`;
+  const plate = rect(p.x, p.y, p.w, p.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${o.quiet ? ' opacity=".7"' : ''}${NP}`);
+  return `<g class="type-tag">${title}${fade(detail, plate + text)}${alert ? out : fade(detail, out)}</g>`;
 }
 
 // A front port: a value leaves toward the camera. The top is flush with the
@@ -196,23 +208,24 @@ export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts): s
   out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
   if (o.carry) out += stub(g.x, hole!.y + 2, y + 1, o.carry, P, bad);
   out += rect(top.x, top.y, top.w, top.h, h.top, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${NP}`) + rect(top.x + 1, top.y + 1, top.w - 2, 1.5, h.hi, NP);
-  return out + fade(o.plate ?? 1, plateAndSocket(g, P, o));
+  return out + plateAndSocket(g, P, o);
 }
 
-// A back port: a value enters away from the camera, under a hood north of the
-// host and lower than it. An empty hood gets a painted landing mark where the
-// pipe will arrive.
-export function backPortSvg(g: PortGeom, P: Palette, o: PortOpts & { empty?: boolean }): string {
+export function receiver(x: number, y: number, P: Palette, build = false): string {
+  // Two jaws and a recessed throat; the open end faces the arriving carrier.
+  return `<g transform="translate(${n(x)} ${n(y)})"${NP}><path d="M-12,0 V-18 H-6 V-6 H6 V-18 H12 V0 Z" fill="${build ? P.build : P.tag[0]}" stroke="${P.out}" stroke-width="2"/><path d="M-6,-6 V-14 H6 V-6 Z" fill="${P.hole}"/></g>`;
+}
+
+export function backPortSvg(g: PortGeom, P: Palette, o: PortOpts): string {
   const { top } = g, h = o.host;
   const bad = o.bad || o.slot === 'error';
   let out = castShadow(top, P);
   if (o.empty && !o.sealed) {
-    const y = top.y, x = g.x;
-    out += `<path d="M${n(x - 9)},${n(y - 1)} v-21 h18 v21 M${n(x - 4)},${n(y - 11)} l4,4 4,-4" fill="none" stroke="${P.tag[0]}" stroke-width="2.5" opacity=".8"${NP}/>`;
+    out += receiver(g.x, top.y, P, o.buildHood);
   }
   const stroke = bad ? P.err : o.sealed ? P.blueHi : P.out;
   out += rect(top.x, top.y, top.w, top.h, h.top, ` stroke="${stroke}" stroke-width="${bad || o.sealed ? 2.5 : 1.5}"${NP}`) + rect(top.x, top.y, top.w, top.h, P.shadow, NP);
   out += rect(top.x + 1, top.y + 1, top.w - 2, 1.5, h.hi, NP);
   if (o.sealed) out += rect(g.x - 9, top.y + 1, 18, 4, P.blue, NP);
-  return out + fade(o.plate ?? 1, plateAndSocket(g, P, o));
+  return out + plateAndSocket(g, P, o);
 }
