@@ -311,6 +311,7 @@ assert.equal(await inputKey(lambda, 'renamed'), input);
 await clickAt(lambda, 'node');
 assert.equal(await action('To blueprint').getAttribute('aria-pressed'), 'true');
 assert.equal((await readNode(lambda)).blueprint.abstract.length, 3);
+await page.getByRole('button', { name: 'Terraces', exact: true }).click();
 await page.getByRole('button', { name: 'All', exact: true }).click();
 await view(page);
 const socket = page.locator(`[data-socket="${lambda}|type:${input.slice(5)}"]`);

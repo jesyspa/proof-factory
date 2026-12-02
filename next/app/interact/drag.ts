@@ -14,27 +14,25 @@ import type { Edge } from './resize.ts';
 import type { Row } from '../layout.ts';
 import type { Ctx } from '../view.ts';
 
-// The ports may sit on different steps. Frame their plates and outlet faces,
-// not the supporting terraces or the blocks that compute their types.
-export function fitInputCamera(ctx: Ctx, inputs: readonly Row[]): boolean {
-  const ports = inputs.flatMap(r => r.port?.kind === 'front' && r.outAt ? [r.port.top, r.port.face ?? r.port.top] : []);
+// Frame the inputs and editable starting work, not the detached type field.
+export function fitHallOpening(ctx: Ctx, inputs: readonly Row[]): boolean {
+  const plates = (r: Row) => r.port ? [r.port.top, ...(r.port.face ? [r.port.face] : [])] : [];
+  const ports = inputs.filter(r => r.outAt).flatMap(plates);
+  const work = ctx.game.scene.nodes.filter(v => !v.locked && v.kind !== 'machine' && deckVisible(v.deck, ctx.view.focus));
+  const bounds = [...ports, ...work.flatMap(v => [v, ...v.rows.flatMap(plates), ...(v.out?.port ? [v.out.port.top] : [])])];
   const { clientWidth: w, clientHeight: h } = ctx.svg;
   if (!ports.length || !w || !h) return false;
-  const left = Math.min(...ports.map(p => p.x));
-  const right = Math.max(...ports.map(p => p.x + p.w));
-  const top = Math.min(...ports.map(p => p.y));
-  const bottom = Math.max(...ports.map(p => p.y + p.h));
+  const left = Math.min(...bounds.map(p => p.x));
+  const right = Math.max(...bounds.map(p => p.x + p.w));
+  const top = Math.min(...bounds.map(p => p.y));
+  const bottom = Math.max(...bounds.map(p => p.y + p.h));
   const sw = right - left + 64, sh = bottom - top + 64;
   const available = Math.min(w / sw, h / sh);
   const scale = Math.max(MIN_SCALE, Math.min(CLOSED_END, available));
   const width = w / scale, height = h / scale;
   const x = (left + right - width) / 2;
-  // Stop before machinery directly below the port band when it fits without
-  // pushing the inputs to the very bottom of the view.
-  const next = Math.min(Infinity, ...ctx.game.scene.nodes.filter(v => v.kind !== 'machine' && v.locked &&
-    deckVisible(v.deck, ctx.view.focus) && v.y >= bottom + 12 && v.x < right && v.x + v.w > left).map(v => v.y));
-  const centered = (top + bottom - height) / 2 - 12;
-  const y = Math.max(centered - height / 8, Math.min(centered, next - height));
+  // Leave building room below the input band when it is the only content.
+  const y = top - Math.max(32, (height - (bottom - top)) / (work.length ? 2 : 5));
   ctx.view.camera = { scale, x, y };
   return true;
 }
@@ -45,6 +43,12 @@ export const fitCamera = (ctx: Ctx, whole = false) => {
   const { clientWidth: w, clientHeight: h } = ctx.svg;
   const s = ctx.game.scene;
   if (whole) {
+    if (s.mode === 'terraces' && ctx.view.focus !== null) {
+      const root = s.nodes[0];
+      const m = fit(root.w + 80, root.h + 80, w, h);
+      ctx.view.camera = { ...m, x: root.x + m.x - 40, y: root.y + m.y - 40 };
+      return;
+    }
     const hallOnly = s.mode === 'side' && ctx.view.focus !== null;
     const nodes = s.nodes.filter((v) => v.deck === 0);
     const sw = hallOnly ? Math.max(...nodes.map((v) => v.x + v.w)) + 40 : s.w;

@@ -280,7 +280,8 @@ export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
 }
 
 function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): string {
-  if (W.scene.mode === 'side' && v.deck === 0) return '';
+  if (W.scene.mode === 'side' && v.deck === 0) return v.terraces.map((f) =>
+    `<g data-hall-step="${f.deck}">${terrace(f, f.deck, P, true)}</g>`).join('');
   return floorsAbove(v, W.children.get(v.id) ?? [], focus).map((f) =>
     `<g data-floor-deck="${f.deck}">${terrace(f, f.deck, P, deckVisible(f.deck, focus))}</g>`).join('');
 }
@@ -331,7 +332,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
   const wall = hostOf(P.wall);
   const plateAt = tier === 'far' ? 0 : o.signature;
   for (const r of v.rows) {
-    if (!deckVisible(r.deck, o.focus) && !(W.scene.mode === 'side' && v.kind === 'match')) continue;
+    if (!r.hallRaised && !deckVisible(r.deck, o.focus) && !(W.scene.mode === 'side' && v.kind === 'match')) continue;
     if (v.kind === 'match') {
       out += blockInput(v, r, o, tier, W, false);
       continue;
@@ -343,7 +344,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
     }
     if (r.outAt && r.port) {
       const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
-      const tr = right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
+      const tr = r.hallRaised && o.focus !== null ? undefined : right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
       const body = frontPortSvg(r.port, r.outAt.y, P, { host: wall, slot: slotOf(tr, v.locked), carry, bad: !!r.error && !r.missing, scale: o.scale, plate: plateAt })
         + fade(r.nameBoard?.badge ? 1 : plateAt, inputName(r, o));
       g += portHit(r.port, r.outAt, attr(v.id, portKeyOf(r), 'outlet'), body, o, chosen(o, v.id, portKeyOf(r), 'outlet'), escapeText(`${r.label} : ${r.port.text}${r.nameBoard?.badge ? ` · Deck ${r.deck}` : ''}`));

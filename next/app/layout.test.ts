@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load, readChapters } from '../../campaign/read.mjs';
 import { Shift } from '../level.ts';
+import { Game } from './state.ts';
 import { portDeckKey } from './decks.ts';
 import type { DeckMode } from './decks.ts';
 import { buildScene, G, physicalPorts } from './layout.ts';
@@ -142,6 +143,27 @@ for (const [job, arity, staleStep, supportedSteps] of [
   assert.ok(hall.rows.some((r) => r.label === 'p' && r.deck === 1), 'p still determines a known type one deck below');
 });
 
+test('Hall raises only the required upper input and routes its value on the Hall floor', () => {
+  const shift = main.find(s => s.index.has('congruence'))!;
+  const game = new Game([shift]);
+  game.open(0, shift.index.get('congruence')!);
+  const hall = () => game.scene.byId.get(rootOf(game.machine)!.id)!;
+  const raised = () => hall().rows.filter(r => r.hallRaised);
+  assert.deepEqual(raised().map(r => r.label), ['f']);
+  assert.equal(raised()[0].deck, 1);
+  assert.ok(raised()[0].nameBoard!.badge > 0);
+  const [step] = hall().terraces;
+  assert.equal(hall().terraces.length, 1);
+  assert.ok(step.x < hall().x + G.PORT_GAP && step.w < hall().w / 2);
+  assert.ok(hall().rows.filter(r => !r.hallRaised && r.deck > 0).every(r => r.outAt!.x > hall().x + hall().w));
+  game.load(shift.machine(game.i, { solution: true }));
+  const runs = game.scene.wires.filter(w => w.lift);
+  assert.ok(runs.length > 0);
+  assert.ok(runs.every(w => w.deck === 0 && w.lift === 1 && w.path.length >= 2 && !w.link && w.carries === 'data'));
+  game.setDeckMode('terraces');
+  assert.deepEqual(raised(), []);
+});
+
 const every = function* (variants = [true], mode: DeckMode = 'terraces') {
   for (const shift of campaigns) for (let i = 0; i < shift.length; i++) for (const solution of variants) {
     const m = shift.machine(i, { solution });
@@ -265,6 +287,19 @@ test('decks stack: a higher-deck block stands over the block it feeds', () => {
     assert.ok(a.x < b.x + b.w && b.x < a.x + a.w, `${label} ${a.id} (deck ${a.deck}) over ${b.id} (deck ${b.deck})`);
   }
   assert.ok(seen > 0);
+});
+
+test('a Hall import into a Match has one clear gutter past its dispatch wall', () => {
+  const shift = main.find(s => s.chapter.id === 'Propositional')!;
+  const i = shift.chapter.levels.findIndex(l => l.id === 'de_morgan');
+  const s = scene(shift, i, true, 'side');
+  const root = s.nodes[0], match = s.nodes.find(v => v.kind === 'match')!;
+  const w = s.wires.find(w => w.wire.from.node === root.id && w.wire.to.port.kind === 'fn')!;
+  assert.ok(w.path.slice(1).some((q, i) => {
+    const p = w.path[i];
+    return p.x === q.x && p.x >= root.interior!.x + 8 && p.x <= match.x - 26 &&
+      p.y < match.y && q.y > match.interior!.y;
+  }), JSON.stringify(w.path));
 });
 
 test('a terraced input nameboard leaves a clear launch for its type producer', () => {

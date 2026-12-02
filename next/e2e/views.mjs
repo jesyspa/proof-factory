@@ -20,28 +20,56 @@ for (const [id, deck, names] of [
   ['append_assoc', 2, ['α', 'xs', 'ys', 'zs']],
 ]) {
   await openJob(page, id);
-  assert.equal(await pressed('Terraces'), 'true', `${id}: opens in Terraces`);
-  assert.equal(await page.textContent('#deck-number'), `Deck ${deck}`);
-  const { clipped, outputBelow } = await page.evaluate((names) => {
+  assert.equal(await pressed('Hall'), 'true', `${id}: opens in Hall`);
+  assert.equal(await page.getByRole('button', { name: 'Type field', exact: true }).getAttribute('aria-pressed'), 'false');
+  const { clipped, upper } = await page.evaluate((names) => {
     const { game, view, ctx } = window.__next;
     const root = game.scene.nodes[0];
     const { x, y, scale } = view.camera;
+    const onScreen = b => (b.x - x) * scale >= 0 && (b.y - y) * scale >= 0 &&
+      (b.x + b.w - x) * scale <= ctx.svg.clientWidth && (b.y + b.h - y) * scale <= ctx.svg.clientHeight;
     const clipped = names.filter(name => {
       const row = root.rows.find(r => r.label === name);
       if (!row?.port) return true;
       const port = ctx.svg.querySelector(`[data-outlet="${root.id}|port:${row.outlet.port}"]`);
-      if (!port || ![...port.querySelectorAll('text')].some(t => t.textContent.includes(name)) ||
-          ![...port.querySelectorAll('text')].some(t => t.textContent.includes(String(row.deck)))) return true;
-      return [row.port.top, row.port.face].some(b =>
-        (b.x - x) * scale < 0 || (b.y - y) * scale < 0 ||
-        (b.x + b.w - x) * scale > ctx.svg.clientWidth || (b.y + b.h - y) * scale > ctx.svg.clientHeight);
+      if (!port || ![...port.querySelectorAll('text')].some(t => t.textContent.includes(name) &&
+          Number(t.getAttribute('font-size')) * scale >= 14)) return true;
+      return ![row.port.top, row.port.face].filter(Boolean).every(onScreen);
     });
-    const output = root.right.find(r => r.key === 'result');
-    return { clipped, outputBelow: (output.port.top.y - y) * scale > ctx.svg.clientHeight };
+    const upper = game.scene.nodes.filter(v => v.deck > 0 && ctx.svg.querySelector(`[data-node="${v.id}"]`)).map(v => v.id);
+    return { clipped, upper };
   }, names);
-  assert.deepEqual(clipped, [], `${id}: complete physical input ports are in the opening view`);
-  assert.ok(outputBelow, `${id}: opening crops to the input area, not the whole machine`);
+  assert.deepEqual(clipped, [], `${id}: complete, labelled physical input ports are in the opening view`);
+  assert.deepEqual(upper, [], `${id}: upper machinery stays hidden`);
   await page.screenshot({ path: join(shots, `opening-${id}.png`) });
+  if (id === 'forall_chain') {
+    // Pipeline starts empty. Place a Build from hpq without moving the opening camera.
+    const build = await page.evaluate(() => {
+      const { game, ctx } = window.__next;
+      const root = game.scene.nodes[0], row = root.rows.find(r => r.label === 'hpq');
+      const id = game.applyFunction({ node: root.id, port: row.outlet }, root.id, { x: 470, y: 250 });
+      ctx.refresh();
+      return id;
+    });
+    assert.ok(build, 'Pipeline: can start a Build from hpq in Hall');
+    const plates = page.locator(`#board [data-socket^="${build}|"], #board [data-outlet="${build}|out"]`);
+    assert.ok(await plates.evaluateAll(parts => {
+      const board = document.querySelector('#board').getBoundingClientRect();
+      return parts.length >= 4 && parts.every(part => [...part.querySelectorAll('.type-tag text')].some(t => {
+        const b = t.getBoundingClientRect();
+        return b.height >= 14 && b.left >= board.left && b.right <= board.right && b.top >= board.top && b.bottom <= board.bottom;
+      }));
+    }), 'Pipeline: the placed Build function, argument, and output plates are legible');
+    await page.screenshot({ path: join(shots, 'pipeline-build.png') });
+  }
+  await mode('Terraces').click();
+  assert.equal(await page.textContent('#deck-number'), `Deck ${deck}`);
+  assert.ok(await page.evaluate(() => {
+    const { game, view, ctx } = window.__next;
+    const root = game.scene.nodes[0], { x, y, scale } = view.camera;
+    return root.x >= x && root.y >= y && (root.x + root.w - x) * scale <= ctx.svg.clientWidth &&
+      (root.y + root.h - y) * scale <= ctx.svg.clientHeight;
+  }), `${id}: Terraces fits the whole deck`);
 }
 await openJob(page, 'first_delivery');
 assert.equal(await pressed('Hall'), 'true', 'locked upper machinery does not change a ground-only default');
@@ -53,14 +81,11 @@ await page.evaluate(() => {
   ctx.refresh();
 });
 assert.equal(await page.locator('#decks').isVisible(), false, 'no indicators on an entirely ground-deck board');
-// Selecting the already-active mode makes it explicit, rather than automatic.
-await openJob(page, 'first_delivery');
-await mode('Hall').click();
 await openJob(page, 'specialize');
-assert.equal(await pressed('Hall'), 'true');
+await mode('Terraces').click();
 await page.reload();
 await ready(page);
-assert.equal(await pressed('Hall'), 'true', 'an explicit choice survives reopening the editor');
+assert.equal(await pressed('Hall'), 'true', 'reopening also starts in Hall');
 await openJob(page, 'congruence');
 await page.evaluate(() => window.__next.loadReference());
 const controls = await page.locator('#board-tools button:visible').evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().toJSON()));
@@ -165,9 +190,9 @@ for (const [job, title] of deckJobs) {
 }
 
 // Focus hides higher contents and their landings, but leaves steps that support visible ports.
-await page.getByRole('button', { name: 'Terraces', exact: true }).click();
 for (const [job, title] of deckJobs) {
   await openJob(page, job);
+  await mode('Terraces').click();
   // Load editable upper-deck machinery so the deck buttons are available.
   await page.evaluate(() => window.__next.loadReference());
   assert.ok(await page.locator('#decks').isVisible(), `${title}: deck controls are available`);

@@ -5,7 +5,7 @@ import { rootOf } from '../../graph.ts';
 import type { Machine, PortId } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { fitCamera, fitInputCamera, zoomPreset } from './drag.ts';
+import { fitCamera, fitHallOpening, zoomPreset } from './drag.ts';
 
 // The locked statement can use upper decks even in a ground-only job.
 function highestEditableDeck(machine: Machine, decks: ReturnType<typeof assignDecks>) {
@@ -29,14 +29,6 @@ function referenceOpening(ctx: Ctx) {
   return { upper: highestEditableDeck(machine, decks), inputDeck, ports };
 }
 
-const MODE_KEY = 'proof-factory-next:deck-mode';
-function preferredMode(): DeckMode | undefined {
-  try {
-    const mode = localStorage.getItem(MODE_KEY);
-    if (mode === 'side' || mode === 'terraces') return mode;
-  } catch { /* Storage is optional. */ }
-}
-
 export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCount) => void) {
   const { game, view, svg } = ctx;
   const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
@@ -50,7 +42,6 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   const terraces = el.querySelector<HTMLButtonElement>('[data-mode="terraces"]')!;
   let job = '', opening: ReturnType<typeof referenceOpening>;
   let highest = 0, lastDeck = 0;
-  let choice = preferredMode();
   let hallCamera: typeof view.camera | undefined;
   function openingForJob() {
     if (job !== game.jobKey()) { job = game.jobKey(); opening = referenceOpening(ctx); }
@@ -63,8 +54,8 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
     const inputs = root.rows.filter(r => r.outlet?.kind === 'port' && ports.has(r.outlet.port));
     view.focus = lastDeck = game.deckMode === 'side' ? 0 : inputDeck
       ? Math.max(inputDeck, ...inputs.map(r => r.deck)) : openingDeck(machine, scene.decks);
-    if (game.deckMode === 'terraces' && inputDeck && fitInputCamera(ctx, inputs)) return;
-    fitCamera(ctx);
+    if (game.deckMode === 'side' && inputDeck && fitHallOpening(ctx, inputs)) return;
+    fitCamera(ctx, game.deckMode === 'terraces');
   }
 
   function field(show: boolean) {
@@ -83,8 +74,6 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
     ctx.refresh();
   }
   function mode(next: DeckMode) {
-    choice = next;
-    try { localStorage.setItem(MODE_KEY, next); } catch { /* Storage is optional. */ }
     if (game.deckMode === next) return;
     game.setDeckMode(next);
     view.wiring = view.preview = null;
@@ -138,7 +127,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
       Object.assign(view, { selected: null, placing: null, wiring: null, preview: null, moving: null, resizing: null });
       svg.classList.remove('placing');
       hallCamera = undefined;
-      game.setDeckMode(choice ?? (openingForJob().inputDeck ? 'terraces' : 'side'));
+      game.setDeckMode('side');
       frameOpening();
     },
     refresh() {

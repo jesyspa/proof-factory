@@ -58,12 +58,12 @@ const stroke = (d: string, colour: string, width: number, extra = '') => `<path 
 
 // Posts and a shadow under a raised run, the shadow the further off the
 // higher the run. Drawn outside a translucent deck's fade.
-function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: number): string {
+function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: number, minPosts = 0): string {
   const dx = 4 + 4 * lift, dy = 7 + 7 * lift;
   const out = stroke(path.d, P.shadow, width + 3, shadowAttrs(dx, dy));
   if (!posts) return out;
   let feet = '';
-  const count = Math.floor(path.total / 160);
+  const count = Math.max(minPosts, Math.floor(path.total / 160));
   for (let i = 1; i <= count; i++) {
     const { p } = path.at((i * path.total) / (count + 1));
     feet += `<path d="M${n(p.x)},${n(p.y)} l${dx},${dy}" stroke="${P.out}" stroke-width="3"${NP}/>` + rect(p.x + dx - 3, p.y + dy - 2, 6, 4, P.out, NP);
@@ -205,7 +205,7 @@ export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   const width = WIDTH[kind];
   const edge = w.error ? P.err : P.out;
   let out = '';
-  if (s.lift > 0 || kind === 'type') out += raised(path, width, s.lift, P, s.detail);
+  if (s.lift > 0 || kind === 'type') out += raised(path, width, s.lift, P, w.lift ? 1 : s.detail, w.lift ? 1 : 0);
   out += `<g opacity="${s.opacity}"${s.interactive ? '' : NP}>`;
   out += `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" data-wire="${w.wire.id}"/>`;
   if (s.selected) out += stroke(d, P.select, width + 8, ' stroke-linecap="round"');
