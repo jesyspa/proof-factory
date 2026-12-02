@@ -66,6 +66,7 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : (∀ x, P x) ∧ (∀ x, Q x)",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "start": "And.intro (fun x => And.left (h x)) _",
       "solution": "And.intro (fun x => And.left (h x)) (fun x => And.right (h x))",
       "outro": "A λ zone's input can carry a value just as easily as a proof."
     },
