@@ -119,7 +119,8 @@ async function main() {
   addEventListener('resize', () => ctx.draw());
 
   function resetBoardPanel() {
-    toolbar.reset(); palette.reset(); renderJob(game, $('job')); behavior?.open();
+    // The palette changes the board width, so frame only after it is mounted.
+    palette.reset(); renderJob(game, $('job')); behavior?.open(); toolbar.reset();
   }
   resetBoardPanel();
   ctx.refresh();
