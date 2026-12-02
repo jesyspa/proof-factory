@@ -20,6 +20,12 @@ const { Implication: implication, Propositional: propositional, Predicate: predi
   Object.fromEntries(chapters.map((c) => [c.chapter.id, c]));
 
 const containerZones = new Chapter(load('fixtures/zones.json'));
+// An alternate proof that shares one polymorphic swap function between both directions.
+const sharedSwap = new Chapter({ id: 'SharedSwap', levels: [{
+  id: 'shared_swap', kind: 'theorem', statement: '(p q : Prop) : p ∧ q ↔ q ∧ p',
+  allows: { constants: ['And.intro', 'And.left', 'And.right', 'Iff.intro'], build: true, lambda: true, blueprint: true },
+  solution: '(fun (swap : ∀ (a b : Prop), a ∧ b → b ∧ a) => Iff.intro (fun h => swap p q h) (fun h => swap q p h)) (fun (a b : Prop) (h : a ∧ b) => And.intro (And.right h) (And.left h))',
+}] });
 
 test('both editors refuse a starting block naming a later job', () => {
   const data = load('implication.json');
@@ -122,16 +128,16 @@ test('a permitted container implementation brings its own reference dependencies
 
 test('Hints can finish the campaign floors from their starting layouts', () => {
   const workshop = readChapters('cub-fp-2026/').map((c) => new Chapter(c));
-  for (const chapter of [...chapters, ...workshop, containerZones]) for (const [i, job] of chapter.chapter.levels.entries()) {
+  for (const chapter of [...chapters, ...workshop, containerZones, sharedSwap]) for (const [i, job] of chapter.chapter.levels.entries()) {
     const workspace = chapter.workspace(i);
     const floor = workspace.floors.at(-1);
     const ref = chapter.hintFloor(i);
     if (!job.allows.lambda && !job.start) assert.ok(ref.nodes.every((n) => n.locked || n.kind !== 'lambda'), job.id);
     const starter = model.nodeMap(chapter.floor(i));
-    // Final inspection can use a λ zone in place. Start with the palette's
+    // The shared swap uses a λ zone in place. Start with the palette's
     // blueprint and exercise Hint's switch rather than importing a plain zone.
     const root = model.rootOf(floor);
-    const placed = job.id === 'and_comm_iff'
+    const placed = chapter === sharedSwap
       ? model.placePaletteNode(floor, { kind: 'lambda', blueprint: true }, 160, 200, 0, root.id) : null;
     const label = `${chapter.chapter.id}/${job.id}`;
     for (let remaining = ref.nextId; ; remaining--) {
@@ -392,8 +398,8 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   assert.deepEqual(spine(spine(result.typeTerm)[1][2])[1].map((t) => t.name), ['Nat', '2']);
 });
 
-test("Final inspection's swap input fits inside its λ zone", () => {
-  const workspace = propositional.workspace(propositional.index.get('and_comm_iff'), { solution: true });
+test("the shared swap input fits inside its λ zone", () => {
+  const workspace = sharedSwap.workspace(0, { solution: true });
   const floor = workspace.floors.at(-1);
   const analysis = analyzeWorkspace(workspace).floors.at(-1);
   const wrapper = floor.nodes.find((n) => n.kind === 'lambda' && n.docks.some((d) => d.name === 'swap'));
@@ -462,12 +468,10 @@ test('the statement of a level cannot be edited', () => {
   assert.equal(model.deleteDock(floor, root.id, root.docks[0].id), 'The statement is fixed');
   assert.equal(model.addDock(floor, root.id, 'x', 10), undefined);
   assert.equal(typeof model.addWire(floor, typed.from, typed.to), 'string');
-  // The player wires the result: And.intro hp hq.
-  const and = model.placeNode(floor, { kind: 'const', name: 'And.intro' }, root.x + 300, root.y + 300);
+  // The supplied constructor is editable even though the statement is locked.
+  const and = floor.nodes.find((n) => !n.locked && n.name === 'And.intro');
   const dock = (name) => ({ node: root.id, port: `dock:${root.docks.find((d) => d.name === name).id}` });
-  assert.equal(typeof model.addWire(floor, dock('hp'), { node: and.id, port: 'arg:2' }), 'object');
-  model.addWire(floor, dock('hq'), { node: and.id, port: 'arg:3' });
-  model.addWire(floor, { node: and.id, port: 'out' }, { node: root.id, port: 'result' });
+  assert.equal(typeof model.addWire(floor, dock('hq'), { node: and.id, port: 'arg:3' }), 'object');
   const workspace = { version: model.VERSION, floors: [floor] };
   assert.ok(chapter.solved(i, analyzeWorkspace(workspace)));
   // Swapping the inputs proves q ∧ p, not the statement.
@@ -531,9 +535,8 @@ test('wiring a Match scrutinee before its output keeps the docks on their level'
   }
 });
 
-test('Final inspection can reuse one swap blueprint with two capped Builds', () => {
-  const i = propositional.index.get('and_comm_iff');
-  const workspace = propositional.workspace(i, { solution: true });
+test('two capped Builds can reuse one swap blueprint', () => {
+  const workspace = sharedSwap.workspace(0, { solution: true });
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
   const wrapper = floor.nodes.find((n) => n.kind === 'lambda' && n.docks[0].name === 'swap');
@@ -553,7 +556,7 @@ test('Final inspection can reuse one swap blueprint with two capped Builds', () 
     wire(build, 'out', intro, `arg:${j}`);
   }
   wire(intro, 'out', root, 'result');
-  assert.ok(propositional.solved(i, analyzeWorkspace(workspace)));
+  assert.ok(sharedSwap.solved(0, analyzeWorkspace(workspace)));
 });
 
 test('Build can apply the function chosen by a Match', () => {
@@ -743,7 +746,7 @@ test('a statement shows an implication as a locked arrow block, not a Π zone', 
 });
 
 test("a Match whose output is wired points to the scrutinee's missing inputs, not to its output", () => {
-  const workspace = propositional.workspace(propositional.index.get('excluded_middle'));
+  const workspace = propositional.workspace(propositional.index.get('by_contrapositive'));
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
   const em = model.placeNode(floor, { kind: 'const', name: 'Classical.em' }, root.x + 100, root.y + 150);
