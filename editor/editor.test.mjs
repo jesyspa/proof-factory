@@ -109,19 +109,58 @@ test('a missing statement is not replaced by a guessed declaration', () => {
   assert.equal(lean, undefined);
 });
 
-test('a typed arm gap does not hide an invalid recursive call', () => {
+test('add checks all Self calls only after the Match and both calls are wired', () => {
   const ws = example();
-  const floor = ws.floors[0];
+  const [floor] = ws.floors;
+  ws.floors = [floor];
   const root = kind(floor, 'floor');
   const recursive = kind(floor, 'self');
-  floor.wires = floor.wires.filter((w) => w.to.node !== arm(floor, 'Nat.zero').id || w.to.port !== 'result');
-  floor.wires.find((w) => w.to.node === recursive.id && w.to.port === 'arg:1').from = {
-    node: root.id, port: `dock:${root.docks[1].id}`,
-  };
-  const result = analyzeWorkspace(ws).floors[0];
+  const step = arm(floor, 'Nat.succ');
+  const wireTo = (node, port) => floor.wires.find((w) => w.to.node === node.id && w.to.port === port);
+  const smaller = wireTo(recursive, 'arg:1').from;
+  const m = wireTo(recursive, 'arg:0').from;
+  const base = wireTo(arm(floor, 'Nat.zero'), 'result');
+  const inner = model.placePaletteNode(floor, { kind: 'self' }, recursive.x, recursive.y + 140, 0, step.id);
+  model.addWire(floor, m, { node: inner.id, port: 'arg:0' });
+  model.addWire(floor, { node: inner.id, port: 'out' }, { node: recursive.id, port: 'arg:0' });
+
+  function unfinished(node, port) {
+    const analysis = analyzeWorkspace(ws);
+    const [result] = analysis.floors;
+    assert.equal(result.status, 'unfinished');
+    assert.deepEqual(result.missing.map((gap) => [gap.node, gap.port]), [[node.id, port]]);
+    assert.deepEqual(result.errors, result.missing.map((gap) => gap.text));
+    assert.deepEqual(result.nodeErrors, {});
+    assert.deepEqual(result.wireErrors, {});
+    assert.equal(result.definition, undefined);
+    assert.equal(result.lean, undefined);
+    assert.equal(analysis.rejectedLean, undefined);
+    assert.ok(!analysis.core.names().includes(floorConstant('add')));
+  }
+  unfinished(inner, 'arg:1');
+
+  // Even a fully wired call on the original n doesn't get a verdict early.
+  const decreasingInput = wireTo(recursive, 'arg:1');
+  decreasingInput.from = { node: root.id, port: `dock:${root.docks[1].id}` };
+  unfinished(inner, 'arg:1');
+  model.addWire(floor, smaller, { node: inner.id, port: 'arg:1' });
+  floor.wires = floor.wires.filter((w) => w !== base);
+  unfinished(arm(floor, 'Nat.zero'), 'result');
+
+  floor.wires.push(base);
+  const rejected = analyzeWorkspace(ws);
+  const [result] = rejected.floors;
   assert.equal(result.status, 'error');
   assert.match(result.nodeErrors[recursive.id], /Self needs a smaller constructor field/);
   assert.equal(result.lean, undefined);
+  assert.match(rejected.rejectedLean, /def add/);
+  assert.equal(runLean(rejected.rejectedLean).status, 1);
+
+  decreasingInput.from = smaller;
+  const complete = analyzeWorkspace(ws);
+  assert.equal(complete.floors[0].status, 'complete');
+  assert.equal(complete.core.declaration(floorConstant('add')).decreasing, 1);
+  leanAccepts(complete.lean);
 });
 
 test('a mismatched proof is reported on the wire at fault', () => {

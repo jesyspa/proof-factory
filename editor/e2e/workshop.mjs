@@ -106,6 +106,34 @@ try {
   }
   console.log('Checked the workshop link, stars and names, and that it shows no Hint, with both browser preferences.');
 
+  for (const [file, url, storageKey] of [
+    ['naturals.json', main, storage],
+    ['cub-fp-2026/numbers.json', link, `${storage}-cub-fp-2026`],
+  ]) {
+    const chapter = new Chapter(load(file));
+    const i = chapter.index.get('add');
+    const saved = chapter.hintFloor(i);
+    const self = saved.nodes.find((n) => n.kind === 'self');
+    const gap = saved.wires.find((w) => w.to.node === self.id && w.to.port === 'arg:1');
+    saved.wires = saved.wires.filter((w) => w !== gap);
+    const key = `${chapter.chapter.id}/add`;
+    await openSaved(storageKey, url, key, saved);
+    const problems = page.locator('#problems li');
+    assert.deepEqual(await problems.evaluateAll((rows) => rows.map((r) => r.className)), ['unfinished', 'gap']);
+    const advice = problems.nth(1).locator(`[data-goto="${gap.to.node}|${gap.to.port}"]`);
+    assert.match(await advice.textContent(), /Self .*wire (?:to )?input n\b/);
+    assert.equal(await page.locator('#lean').textContent(), '-- Machine unfinished');
+    const won = () => page.evaluate(({ storageKey, key }) =>
+      !!JSON.parse(localStorage.getItem(storageKey)).solved[key], { storageKey, key });
+    assert.equal(await won(), false);
+    await page.locator(`[data-out="${gap.from.node}|${gap.from.port}"]`).first().click();
+    await page.locator(`[data-in="${gap.to.node}|${gap.to.port}"]`).first().click();
+    assert.equal(await title.textContent(), `Solved: ${chapter.chapter.levels[i].title}`);
+    assert.equal(await won(), true);
+    await page.evaluate((key) => localStorage.removeItem(key), storageKey);
+  }
+  console.log('Checked that both Add jobs show wiring advice and only award a win after the recursive input is wired.');
+
   if (starts) await playFromStart(main, implication.chapter.levels.length);
   else await replay([implication], main, storage);
   await openLevels();
