@@ -14,5 +14,5 @@
     "rewriteRelativeImportExtensions": false,
     "skipLibCheck": false
   },
-  "include": ["*.ts", "app/**/*.ts", "../core/*.d.mts", "../campaign/*.d.mts"]
+  "include": ["*.ts", "app/**/*.ts", "../core/*.d.mts", "../core/unify.mjs", "../campaign/*.d.mts"]
 }
