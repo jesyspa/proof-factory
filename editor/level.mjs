@@ -28,9 +28,19 @@ export function pendingHighlights(level, floor, start) {
 }
 
 export class Chapter extends ChapterJobs {
+  constructor(chapter) {
+    super(chapter);
+    this.defs.forEach(({ start, name }, i) => {
+      if (start && this.solved(i, analyzeWorkspace(this.workspace(i))))
+        throw new Error(`${chapter.id}/${name}: start already solves the job`);
+    });
+  }
+
   floor(i, { solution = false, locked = !solution } = {}) {
     const d = this.defs[i];
-    const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked, zones: this.zones[i] });
+    const start = solution ? undefined : d.start;
+    const floor = importFloor(solution ? d : { ...d, body: start?.body },
+      { arity: this.arity, locked, zones: this.zones[i], detached: start?.detached });
     if (!solution) {
       const root = rootOf(floor);
       for (const { x, y, level = 0, delivers, inputType, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
@@ -48,7 +58,7 @@ export class Chapter extends ChapterJobs {
   hintFloor(i) {
     const floor = this.floor(i, { solution: true, locked: true });
     const { blueprint, lambda } = this.chapter.levels[i].allows;
-    return blueprint && !lambda ? blockBlueprintReference(floor) : floor;
+    return blueprint && !lambda ? blockBlueprintReference(floor, this.floor(i)) : floor;
   }
 
   // The workspace for level i: hidden earlier levels, then the level's floor

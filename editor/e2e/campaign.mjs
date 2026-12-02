@@ -14,6 +14,8 @@ import { openEditor } from './browser.mjs';
 
 const implication = JSON.parse(readFileSync(new URL('../../campaign/implication.json', import.meta.url), 'utf8'));
 const implicationIndex = (id) => implication.levels.findIndex((level) => level.id === id);
+const naturals = JSON.parse(readFileSync(new URL('../../campaign/naturals.json', import.meta.url), 'utf8'));
+const naturalsIndex = (id) => naturals.levels.findIndex((level) => level.id === id);
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 
@@ -307,14 +309,23 @@ for (const key of levels) {
     const board = document.querySelector('#board');
     const { left, top } = board.getBoundingClientRect();
     const { workspace, view } = window.proofFactory;
-    if (view.scale < 0.8) return `floor shrunk to ${Math.round(view.scale * 100)}%`;
+    const floor = workspace.floors.at(-1);
+    // The supplied chain and blueprint in double_eq_add make the floor wider.
+    const minScale = floor.name === 'double_eq_add' ? 0.6 : 0.8;
+    if (view.scale < minScale) return `floor shrunk to ${Math.round(view.scale * 100)}%`;
     const root = workspace.floors.at(-1).nodes.find((n) => n.kind === 'floor');
     const frame = board.querySelector(`.lv0 [data-node="${root.id}"]`).getBoundingClientRect();
     if (frame.right > left + board.clientWidth) return 'floor frame wider than the board';
     const docks = [...board.querySelectorAll(`.lv0 [data-dock^="${root.id}|"]`)].map((el) => el.parentElement);
     const result = board.querySelector(`.lv0 [data-in="${root.id}|result"]`);
     if (!result) return 'missing result gap';
-    const bounds = [...docks, result.closest('.lv0')].map((el) => el.getBoundingClientRect());
+    const visiblePorts = [...docks];
+    // Tall prewired boards can scroll. Only an open output needs to be
+    // reachable without scrolling on entry.
+    if (!workspace.floors.at(-1).wires.some(({ to }) => to.node === root.id && to.port === 'result')) {
+      visiblePorts.push(result.closest('.lv0'));
+    }
+    const bounds = visiblePorts.map((el) => el.getBoundingClientRect());
     for (const [i, a] of bounds.entries()) {
       if (a.left < left || a.right > left + board.clientWidth || a.top < top || a.bottom > top + board.clientHeight) {
         return `${i === docks.length ? 'result' : `dock ${i + 1}`} outside the board`;
@@ -333,7 +344,7 @@ for (const key of levels) {
 
 // Blueprint a block: no λ zone is offered and congrArg's function is not
 // filled in, so the function comes from the Blueprint button on Nat.succ.
-await startFromMenu(3, 8, 'Blueprint a block');
+await startFromMenu(3, naturalsIndex('succ_congr'), 'Successor preserves equality');
 assert.ok(await page.locator('#floor-controls').isVisible());
 assert.equal(await focus(), 0);
 await page.click('#level-up');
@@ -341,19 +352,20 @@ assert.equal(await focus(), 1);
 await page.click('#level-down');
 assert.equal(await focus(), 0);
 if ((await page.locator('[data-palette^="lambda"]').count()) !== 0) throw new Error('Blueprint a block offers a λ zone');
-const congr = await place('const:congrArg', 450, 470);
-await wire(`${congr}|out`, await result());
-await wire(await dock('h'), `${congr}|arg:5`);
-if (await page.locator('#dialog').isVisible()) throw new Error("congrArg's function was filled in");
-const succ = await place('const:Nat.succ', 250, 330);
+const congr = (await floor()).nodes.find((n) => !n.locked && n.name === 'congrArg').id;
+const succ = (await floor()).nodes.find((n) => !n.locked && n.name === 'Nat.succ').id;
+assert.ok(!(await page.locator('#job-hint').isDisabled()), "congrArg's function was filled in");
+await page.click('#level-up');
+await page.locator(`.lv1 .plate[data-select="${succ}"]`).click();
 await page.click('#blueprint');
 const abstract = (await floor()).nodes.find((n) => n.id === succ).blueprint?.abstract;
 if (Object.keys(abstract ?? {}).join() !== 'arg:0') throw new Error(`Blueprint abstracted ${JSON.stringify(abstract)}`);
 // A click-to-click wire in progress is cancelled when the floor changes.
 await page.mouse.click(...await center(`[data-out="${succ}|out"]`));
 assert.equal(await page.locator('#overlay .drag').count(), 1);
+await page.keyboard.press('[');
+assert.equal(await state(() => window.proofFactory.view.focus), 0);
 await page.keyboard.press(']');
-assert.equal(await state(() => window.proofFactory.view.focus), 1);
 await page.mouse.click(...await center(`[data-in="${congr}|arg:4"]`));
 assert.ok(!(await floor()).wires.some((w) => w.from.node === succ && w.to.node === congr));
 await page.keyboard.press('Escape');
@@ -384,7 +396,7 @@ await page.click('#level-down');
 await plate.click();
 assert.deepEqual(await state(() => window.proofFactory.selection), { node: congr });
 await wire(`${succ}|out`, `${congr}|arg:4`);
-await expectSolved('Blueprint a block', 'succ_congr');
+await expectSolved('Successor preserves equality', 'succ_congr');
 await button('Stay here').click();
 
 // Helpers for λ zones.
@@ -459,19 +471,37 @@ await wire(`${two}|out`, await result());
 await expectSolved('Two inputs', 'two-inputs');
 await button('Stay here').click();
 
-// If, then: the first λ zone the player turns into a blueprint.
+// Ready-made function: deliver the detached blueprint as an argument to h.
+await startFromMenu(0, implicationIndex('ready_made_function'), 'Ready-made function');
+await expectPalette(['built']);
+const readyStart = await floor();
+const suppliedZone = readyStart.nodes.find((n) => n.kind === 'lambda');
+assert.ok(suppliedZone.blueprint);
+assert.equal(await state((id) => window.proofFactory.analysis.floors.at(-1).outlets[id].out.label, suppliedZone.id), 'p → r');
+if (out) await page.screenshot({ path: join(out, 'ready-made-function-start.png') });
+let receiver = await build('h', 685, 380);
+await wire(`${suppliedZone.id}|out`, `${receiver}|arg:0`);
+await openMenu();
+await button('Restart level…').click();
+await button('Restart').click();
+assert.deepEqual(await floor(), readyStart);
+receiver = await build('h', 685, 380);
+await wire(`${suppliedZone.id}|out`, `${receiver}|arg:0`);
+await wire(`${receiver}|out`, await result());
+await expectSolved('Ready-made function', 'ready-made-function');
+await button('Next level').click();
+assert.match(await page.textContent('#level-heading'), /Blueprint$/);
+
+// If, then: fresh starters are blueprints, but a saved plain zone stays plain.
 await startFromMenu(0, implicationIndex('assume'), 'If, then');
 await expectPalette(['lambda']);
 if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
 const id = await restartStarter('lambda', 'If, then', 'assume');
-if ((await node(id)).blueprint) throw new Error('A λ zone was placed already blueprinted');
+assert.ok((await node(id)).blueprint);
 assert.equal((await node(id)).docks.length, 1);
-const x = await firstInput(id);
-assert.match(await page.locator(`#problems li:has([data-goto="${id}|gap:${x}"])`).textContent(), /value socket for \w+ or use To blueprint/);
-if (out) await page.screenshot({ path: join(out, 'lambda-default-input.png') });
 const selectZone = (zoneId) => page.locator(`[data-board-select="node:${zoneId}"]`).first().press('Enter');
 await selectZone(id);
-assert.deepEqual(await firstUse(), ['Add input', 'To blueprint']);
+assert.deepEqual(await firstUse(), ['Add input'], 'The starter is already a blueprint');
 await page.getByRole('button', { name: 'Add input' }).click();
 assert.equal((await node(id)).docks.length, 2);
 await page.keyboard.press('Delete');
@@ -479,8 +509,19 @@ assert.equal((await node(id)).docks.length, 1);
 await selectZone(id);
 const blueprint = page.getByRole('button', { name: 'To blueprint' });
 await blueprint.press('Enter');
+assert.equal(await blueprint.getAttribute('aria-pressed'), 'false');
+await page.reload();
+await page.getByRole('heading', { name: /If, then$/ }).waitFor();
+assert.equal((await node(id)).blueprint, undefined, 'Reload preserves a plain zone');
+for (let i = 0; i < 30 && !(await button('Stay here').isVisible()); i++) await page.locator('#job-hint').evaluate((b) => b.click());
+await expectSolved('If, then', 'assume');
+await button('Stay here').click();
+await openMenu();
+await button('Restart level…').click();
+await button('Restart').click();
+await selectZone(id);
 assert.equal(await blueprint.getAttribute('aria-pressed'), 'true');
-assert.deepEqual(await firstUse(), ['Add input'], 'Using To blueprint ends its highlight');
+assert.deepEqual(await firstUse(), ['Add input'], 'Restart highlights the input the player still needs to add');
 if (Object.keys((await node(id)).blueprint?.abstract ?? {}).length !== 1) throw new Error('Blueprint did not open the zone input');
 const beforeResize = await node(id);
 const casing = await page.locator(`[data-node="${id}"] .outerwall`).boundingBox();
@@ -516,7 +557,7 @@ await button('Stay here').click();
 await startFromMenu(0, implicationIndex('compose'), 'Composition');
 const comp = await place('lambda', 120, 300);
 const cx = await firstInput(comp);
-await blueprint.click();
+assert.ok((await node(comp)).blueprint);
 await wire(`${comp}|out`, await result());
 const inner1 = await build('hpq', ...await inside(comp, 0.3, 0.55));
 const inner2 = await build('hqr', ...await inside(comp, 0.7, 0.55));
@@ -531,7 +572,7 @@ await button('Stay here').click();
 await startFromMenu(0, implicationIndex('feed'), 'Function as input');
 const hb = await build('h', 520, 480);
 const fz = await place('lambda', 200, 300);
-await blueprint.click();
+assert.ok((await node(fz)).blueprint);
 await wire(await dock('hq'), `${fz}|result`);
 await wire(`${fz}|out`, `${hb}|arg:0`);
 await wire(`${hb}|out`, await result());
@@ -559,7 +600,7 @@ await button('Stay here').click();
 
 // Even when every input is upstairs, the floor's raised stage offers each
 // as an outlet, so it can be wired from level 0.
-await startFromMenu(3, 9, 'Induction');
+await startFromMenu(3, naturalsIndex('zero_add'), 'Adding to zero gives the same number');
 const n = await dock('n');
 if ((await page.locator(`.lv0 [data-out="${n}"]`).count()) !== 1) throw new Error('Level 0 does not offer n as an outlet');
 if (out) await page.screenshot({ path: join(out, 'induction-floor.png') });
@@ -585,8 +626,7 @@ await page.click('#zoom-in');
 const zones = [await place('lambda', 60, 195), await place('lambda', 430, 195)];
 for (const [i, z] of zones.entries()) {
   const d = await firstInput(z);
-  await selectZone(z);
-  await blueprint.click();
+  assert.ok((await node(z)).blueprint);
   await wire(`${z}|out`, `${iff}|arg:${i + 2}`);
   const [x, y] = await inside(z, 0.18, 0.5);
   const ar = await place('const:And.right', x, y);
@@ -617,8 +657,8 @@ if (first.x + first.width > second.x || second.x + second.width > board.x + boar
 
 await button('Stay here').click();
 await page.emulateMedia({ colorScheme: 'dark' });
-await startFromMenu(3, 3, 'Looking inside');
-const unwired = await place('match', 300, 290);
+await startFromMenu(3, naturalsIndex('replace_zero'), 'Replace zero');
+const unwired = (await floor()).nodes.find((n) => n.kind === 'match').id;
 assert.equal(await page.locator('.lv0 .link').count(), 0, 'A new Match draws a stray hidden-level link');
 if (out) await page.screenshot({ path: join(out, 'unwired-match.png') });
 await wire(`${unwired}|out`, await result());
@@ -978,6 +1018,11 @@ await button('Stay here').click();
 await startFromMenu(0, 2, 'Chain');
 assert.match(await page.textContent('#level-title'), /Chain ★$/);
 assert.match(await page.textContent('#level-heading'), /Chain ★$/);
+const workshopWiring = JSON.parse(readFileSync(new URL('../../campaign/cub-fp-2026/wiring.json', import.meta.url), 'utf8'));
+await startFromMenu(0, workshopWiring.levels.findIndex((job) => job.id === 'compose'), 'Compose');
+if (out) await page.screenshot({ path: join(out, 'workshop-compose-start.png') });
+const workshopZone = await place('lambda', 120, 300);
+assert.ok((await node(workshopZone)).blueprint, 'Workshop palette places a blueprint');
 assert.equal(await mainProgress(), savedMain);
 await page.goto(mainUrl);
 assert.ok(await page.locator('#level-heading').isHidden(), 'Sandbox should persist on the public URL');

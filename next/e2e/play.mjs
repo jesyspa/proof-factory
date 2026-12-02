@@ -44,19 +44,16 @@ assert.ok(!(await solved()), 'undo takes the wire back');
 await page.keyboard.press('Control+y');
 assert.ok(await solved(), 'redo puts it back');
 
-// A number from constants: succ (succ zero).
+// Finish the prewired number by plugging zero into its open socket.
 await openJob(page, 'two');
 await view(page);
-root = await rootId(page);
-await place(page, 'const:Nat.succ', [400, 120]);
-await place(page, 'const:Nat.succ', [400, 260]);
-await place(page, 'const:Nat.zero', [400, 380]);
-const ids = await page.evaluate(() => window.__next.game.machine.nodes.filter((n) => n.kind === 'const').map((n) => [n.id, n.name]));
-const [s1, s2] = ids.filter(([, name]) => name === 'Nat.succ').map(([id]) => id);
-const [z] = ids.filter(([, name]) => name === 'Nat.zero').map(([id]) => id);
-await drag(page, await at(page, z, 'outlet', 'out'), await at(page, s2, 'socket', 'arg:0'));
-await drag(page, await at(page, s2, 'outlet', 'out'), await at(page, s1, 'socket', 'arg:0'));
-await drag(page, await at(page, s1, 'outlet', 'out'), await at(page, root, 'socket', 'result'));
+await place(page, 'const:Nat.zero', [400, 120]);
+const { z, inner } = await page.evaluate(() => {
+  const m = window.__next.game.machine;
+  return { z: m.nodes.find((n) => n.name === 'Nat.zero').id,
+    inner: m.nodes.find((n) => n.name === 'Nat.succ' && !m.wires.some((w) => w.to.node === n.id)).id };
+});
+await drag(page, await at(page, z, 'outlet', 'out'), await at(page, inner, 'socket', 'arg:0'));
 assert.ok(await solved(), 'two = succ (succ zero) by hand');
 assert.match(await page.textContent('#lean-text'), /Nat\.succ/);
 
@@ -65,17 +62,19 @@ await openJob(page, 'twice');
 assert.equal(await page.textContent('#job .lean-example'), 'p ∧ p');
 assert.equal(await page.locator('#job .lean-example .lean-operator').count(), 1);
 
-// Match, arms and Self: double.
-await openJob(page, 'double');
+// Create the arms of a placed but unwired Match.
+await openJob(page, 'replace_zero');
 await view(page, 0.5);
 root = await rootId(page);
-await place(page, 'match', [420, 120]);
 const match = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'match').id);
-const nPort = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports[0].id);
+const nPort = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports[1].id);
 await drag(page, await at(page, root, 'outlet', `port:${nPort}`), await at(page, match, 'socket', 'scrutinee'));
 const arms = await page.evaluate(() => window.__next.game.machine.nodes.filter((n) => n.kind === 'arm').map((n) => n.ctor));
 assert.deepEqual(arms.sort(), ['Nat.succ', 'Nat.zero'], 'arms appear for the scrutinee’s constructors');
 await drag(page, await at(page, match, 'outlet', 'out'), await at(page, root, 'socket', 'result'));
+
+// Fill both arms of the prewired Match, using Self in the successor case.
+await openJob(page, 'double');
 // The rest through the game's own edit functions, which the pointer calls.
 await page.evaluate(() => {
   const g = window.__next.game;
@@ -227,6 +226,20 @@ await action('Decrease number').click();
 assert.equal((await readNode(zero)).name, '0');
 await action('Delete').click();
 assert.equal(await readNode(zero), undefined);
+
+// A campaign λ starts capped; the blueprint tool can expose its argument again.
+await openJob(page, 'assume');
+await view(page);
+await place(page, 'lambda', [430, 290]);
+const placedLambda = await page.evaluate(() => window.__next.game.machine.nodes.at(-1));
+const cap = page.locator(`[data-bp="${placedLambda.id}|gap:${placedLambda.ports[0].id}"]`);
+const lambda = () => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id), placedLambda.id);
+assert.ok((await lambda()).blueprint);
+if (!(await cap.count())) await page.click('#blueprint');
+await cap.click();
+assert.equal((await lambda()).blueprint, undefined);
+await cap.click();
+assert.ok((await lambda()).blueprint);
 
 assert.deepEqual(errors, []);
 await close();

@@ -1073,7 +1073,8 @@ svg.addEventListener('mousedown', (e) => {
       changed({ placed: b });
       return;
     }
-    const placed = model.placePaletteNode(floor(), placing, m.x, m.y, view.focus, zone?.id);
+    const template = level && placing.kind === 'lambda' ? { ...placing, blueprint: true } : placing;
+    const placed = model.placePaletteNode(floor(), template, m.x, m.y, view.focus, zone?.id);
     selection = { node: placed.id };
     if (!e.shiftKey) placing = null;
     changed({ placed });

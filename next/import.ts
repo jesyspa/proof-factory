@@ -14,8 +14,8 @@ const portName = (hint: string) => (!hint || hint === '_' || hint === 'unused' ?
 
 // arity(name) is a constant's number of Π binders, or undefined if unknown.
 // With `locked`, the statement's nodes and wires are locked, as a job's are.
-export function importMachine(def: LevelTerms, { arity, locked = false }:
-  { arity: (name: string) => number | undefined; locked?: boolean }): Machine {
+export function importMachine(def: LevelTerms, { arity, locked = false, detached = false }:
+  { arity: (name: string) => number | undefined; locked?: boolean; detached?: boolean }): Machine {
   const nodes: Node[] = [];
   const wires: Wire[] = [];
   let next = 1;
@@ -151,7 +151,8 @@ export function importMachine(def: LevelTerms, { arity, locked = false }:
   fillZone(root, def.docks.map((d) => ({ v: d.v, type: d.type })), () => true);
   wire(emit(def.resultType, root.id), root.id, { kind: 'resultType' });
   lock = false;
-  wire(emit(def.body, root.id), root.id, { kind: 'result' });
+  const output = emit(def.body, root.id);
+  if (!detached) wire(output, root.id, { kind: 'result' });
   return { name: def.name, nodes, wires };
 }
 

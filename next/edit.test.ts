@@ -6,8 +6,10 @@ import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
 
 test('a player can build `double` from the empty floor: Match, arms, Self, constants', () => {
-  const shift = new Shift(load('naturals.json'));
-  const i = shift.chapter.levels.findIndex((l) => l.id === 'double');
+  const data = load('naturals.json');
+  const i = data.levels.findIndex((l) => l.id === 'double');
+  delete data.levels[i].start; // Exercise creating Match and its arms, not importing them.
+  const shift = new Shift(data);
   const m = shift.machine(i);
   const root = rootOf(m)!;
   const [match] = addBlock(m, { kind: 'match' }, root.id);
