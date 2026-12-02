@@ -48,7 +48,7 @@ await page.mouse.wheel(0, -300);
 const after = await page.evaluate(([x, y]) => { const c = window.__next.view.camera; return { x: x / c.scale + c.x, y: y / c.scale + c.y, scale: c.scale }; }, [400, 300]);
 assert.ok(after.scale > 1 && Math.abs(before.x - after.x) < 0.5 && Math.abs(before.y - after.y) < 0.5, 'wheel zooms around the pointer');
 
-// Focus hides higher objects, ports, wires and floors. All restores them.
+// Focus hides higher contents, but leaves plain terraces to support lower ports.
 for (const [job, title] of [['first_delivery', 'delivery'], ['compose', 'composition'], ['transitive', 'relay']]) {
   await openJob(page, job);
   assert.equal(await page.evaluate(() => window.__next.view.focus), 0);
@@ -74,7 +74,13 @@ for (const [job, title] of [['first_delivery', 'delivery'], ['compose', 'composi
           if (!!board.querySelector(`[data-outlet="${v.id}|port:${r.outlet.port}"]`) !== visible(r.deck)) failures.push(`port ${v.id}|${r.key}`);
         }
         for (const t of v.terraces) {
-          if (!!board.querySelector(`[data-floor-deck="${t.deck}"]`) !== visible(t.deck)) failures.push(`terrace ${t.deck}`);
+          const slab = board.querySelector(`[data-floor-deck="${t.deck}"] > rect`);
+          const box = slab?.getBBox();
+          if (!box || box.x !== t.x || box.y !== t.y || box.y + box.height !== t.y + t.h || box.width < t.w) {
+            failures.push(`terrace ${t.deck} must keep its input step`);
+          } else if (slab.getAttribute('fill').startsWith('url(#tiles') !== visible(t.deck)) {
+            failures.push(`terrace ${t.deck} has the wrong surface`);
+          }
         }
       }
       for (const w of scene.wires) {

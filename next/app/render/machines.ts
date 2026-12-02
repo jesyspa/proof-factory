@@ -187,16 +187,16 @@ export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
   return out;
 }
 
-// Each terrace keeps its south edge at the stored input step. Raised blocks
-// away from that step get landings without moving a block or a port.
+// A terrace keeps its south edge at the stored input step. Keep that face
+// even when the upper deck is hidden: it hosts the outlets one deck below.
 function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): string {
-  const steps = new Map(v.terraces.filter((t) => deckVisible(t.deck, focus)).map((t) => [t.deck, { ...t }]));
+  const steps = new Map(v.terraces.map((t) => [t.deck, { ...t }]));
   const landings = new Map<number, NodeView[]>();
   const fitsStep = (step: NodeView['terraces'][number] | undefined, { x, y, h }: NodeView) =>
     step && x >= step.x && y >= step.y && y + h + 18 <= step.y + step.h;
   for (const child of W.children.get(v.id) ?? []) {
     const { x, w, deck } = child;
-    if (deck <= v.deck || !deckVisible(deck, focus)) continue;
+    if (deck <= v.deck) continue;
     const step = steps.get(deck);
     if (step && fitsStep(step, child)) {
       step.w = Math.max(step.w, x + w + 10 - step.x);
@@ -208,13 +208,14 @@ function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): strin
   return decks.map((deck) => {
     const step = steps.get(deck);
     const children = landings.get(deck) ?? [];
-    let floors = step ? terrace(step, deck, P) : '';
+    const visible = deckVisible(deck, focus);
+    let floors = step ? terrace(step, deck, P, visible) : '';
     for (const child of children) {
       if (fitsStep(step, child)) continue;
       const { x, y, w, h } = child;
-      floors += terrace({ x: x - 6, y: y - 6, w: w + 16, h: h + 24 }, deck, P);
+      floors += terrace({ x: x - 6, y: y - 6, w: w + 16, h: h + 24 }, deck, P, visible);
     }
-    const shadows = children.map(({ x, y, w, h }) => rect(x + 4, y + 6, w, h, P.shadow, NP)).join('');
+    const shadows = visible ? children.map(({ x, y, w, h }) => rect(x + 4, y + 6, w, h, P.shadow, NP)).join('') : '';
     return `<g data-floor-deck="${deck}">${floors}${shadows}</g>`;
   }).join('');
 }

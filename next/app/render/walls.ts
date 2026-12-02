@@ -29,9 +29,10 @@ export function zoneWalls(f: Frame, deck: number, P: Palette, topH: number, bott
 
 // A terrace: a raised step of a higher deck, a lighter floor with a step face
 // along its lower and right edges, where the lower deck's inputs enter.
-export function terrace(f: Frame, deck: number, P: Palette): string {
+export function terrace(f: Frame, deck: number, P: Palette, tiled: boolean): string {
   const { x, y, w, h } = f;
-  return rect(x, y, w, h, `url(#tiles${Math.min(2, deck)})`, NP)
+  const shade = Math.min(2, deck);
+  return rect(x, y, w, h, tiled ? `url(#tiles${shade})` : P.floor[shade], NP)
     + rect(x, y + h - 12, w, 12, P.cliff[0], NP) + rect(x, y + h - 12, w, 1.5, P.out, NP) + rect(x, y + h - 5, w, 3, P.cliff[1], NP) + rect(x, y + h, w, 4, P.shadow, NP)
     + rect(x + w, y, 2, h, P.out, NP) + rect(x + w + 2, y, 5, h, P.cliff[0], NP) + rect(x + w + 7, y, 4, h, P.shadow, NP);
 }
