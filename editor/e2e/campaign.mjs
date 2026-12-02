@@ -115,15 +115,16 @@ async function expectGroundOnly() {
   assert.equal(await focus(), 0);
 }
 
-// Two clicks from a fresh public visit to Delivery.
+// Two clicks from a fresh public visit to the first wiring job.
+const firstTitle = titleOf('first_delivery');
 await expectDialog('Welcome to Proof Factory');
 await button('Campaign (recommended)').click();
-await expectDialog('Level 1: Delivery');
+await expectDialog(`Level 1: ${firstTitle}`);
 await page.getByRole('img', { name: /Nat\.succ block/ }).waitFor();
 assert.equal(await state(() => document.activeElement.textContent), 'Play level');
 await button('Play level').click();
 assert.ok(await page.locator('#dialog').isHidden());
-assert.equal(await page.textContent('#level-heading'), 'Level 1: Delivery');
+assert.equal(await page.textContent('#level-heading'), `Level 1: ${firstTitle}`);
 await expectPalette([]);
 await expectGroundOnly();
 if (await page.locator('#new-floor').isVisible()) throw new Error('Level mode shows floor editing');
@@ -141,7 +142,7 @@ await page.keyboard.press('Escape');
 await page.mouse.click(...await center(`[data-in="${goal}"]`));
 if (await page.locator('#dialog').isVisible()) throw new Error('Escape did not cancel the wire');
 await page.mouse.click(...await center(`[data-out="${hp}"]`));
-await expectSolved('Delivery', 'first_delivery');
+await expectSolved(firstTitle, 'first_delivery');
 if ((await floor()).wires.filter((w) => w.locked).length !== (await floor()).wires.length - 1) throw new Error('The statement changed');
 
 // Staying on a solved floor leaves navigation in Menu and only term export.
@@ -151,7 +152,7 @@ assert.equal(await page.getByRole('option', { name: 'Tactics' }).count(), 0);
 assert.match(await page.textContent('#lean'), /:=\n  hp\n/);
 await openLevels();
 assert.equal(await page.textContent('#menu-title'), 'Levels · First Shifts');
-assert.equal(await page.locator('#chapters [aria-current="true"]').textContent(), '✓ Delivery');
+assert.equal(await page.locator('#chapters [aria-current="true"]').textContent(), `✓ ${firstTitle}`);
 await page.click('#menu-close');
 assert.equal(await state(() => document.activeElement.id), 'player-menu');
 await openMenu();
@@ -174,44 +175,50 @@ await wire(await dock('h'), await result());
 await expectSolved('Deliver a function', 'deliver_machine');
 await button('Next level').click();
 
-// A pre-placed block is editable. Reload keeps the edit; Restart restores the block.
+async function restartLevel() {
+  await openMenu();
+  await button('Restart level…').click();
+  await expectDialog('Restart this level?');
+  await button('Restart').click();
+}
+
+// Reload keeps deletions; Restart restores the starter and its wires.
 async function restartStarter(kind, title, shot) {
   const start = await floor();
   const starters = start.nodes.filter((n) => !n.locked);
   assert.deepEqual(starters.map((n) => n.kind), [kind]);
-  assert.ok(start.wires.every((w) => w.locked));
   const { id } = starters[0];
+  const remaining = start.wires.filter((w) => w.from.node !== id && w.to.node !== id);
+  assert.ok(start.wires.filter((w) => !remaining.includes(w)).every((w) => !w.locked));
   if (out) await page.screenshot({ path: join(out, `${shot}-start.png`) });
   const part = kind === 'lambda' ? '.band' : '.plate';
   await page.locator(`.lv0 ${part}[data-move="${id}"]`).first().click({ position: { x: 20, y: kind === 'lambda' ? 45 : 8 } });
   await page.keyboard.press('Delete');
   const edited = await floor();
   assert.deepEqual(edited.nodes, start.nodes.filter((n) => n.id !== id));
+  assert.deepEqual(edited.wires, remaining);
   await page.reload();
   await page.locator('#level-heading').waitFor({ state: 'visible' });
   assert.ok((await page.textContent('#level-heading')).includes(title));
   assert.ok(await page.locator('#dialog').isHidden());
   assert.deepEqual(await floor(), edited);
-  await openMenu();
-  await button('Restart level…').click();
-  await expectDialog('Restart this level?');
-  await button('Restart').click();
+  await restartLevel();
   assert.deepEqual(await floor(), start);
   return id;
 }
 
-// Build: apply the dock h to hp with the pre-placed block.
-assert.match(await page.textContent('#level-heading'), /Build$/);
+// The function and result wires are already in place; only the proof is missing.
+const modusTitle = titleOf('modus_ponens');
+assert.ok((await page.textContent('#level-heading')).endsWith(modusTitle));
 await expectPalette(['built']);
 assert.equal(await page.locator('[data-palette="built"]').textContent(), 'Build');
 assert.ok(await page.locator('#build').isHidden());
-const rootId = async () => (await floor()).nodes.find((n) => n.kind === 'floor').id;
-async function build(name, x, y) {
-  const d = (await floor()).nodes.find((n) => n.kind === 'floor').docks.find((k) => k.name === name);
-  await page.click(`[data-out="${await rootId()}|dock:${d.id}"]`);
+const build = async (name, x, y) => applyFunction(await dock(name), x, y);
+async function applyFunction(outlet, x, y) {
+  await page.click(`[data-out="${outlet}"]`);
   await page.getByRole('button', { name: 'Apply function' }).click();
   // The Build lands where the next click goes.
-  assert.equal(await state(() => window.proofFactory.selection.node), await rootId());
+  assert.equal(await state(() => window.proofFactory.selection.node), outlet.split('|')[0]);
   const canvas = await page.locator('#canvas').boundingBox();
   await page.mouse.move(canvas.x + x, canvas.y + y);
   assert.ok(await page.locator('#overlay .landing').count(), 'No outline of the zone the Build lands in');
@@ -221,14 +228,14 @@ async function build(name, x, y) {
   return placed;
 }
 const isOpen = (id) => state((i) => window.proofFactory.view.open.has(i), id);
-const placed = await restartStarter('built', 'Build', 'modus_ponens');
+const placed = await restartStarter('built', modusTitle, 'modus_ponens');
 await expectGroundOnly();
 await page.keyboard.press(']');
 await page.keyboard.press('[');
 await page.mouse.click(...await center('.lv0 .stage.above'));
 await expectGroundOnly();
 assert.equal(await dockText('h'), 'p → q');
-await wire(await dock('h'), `${placed}|fn`);
+await wire(await dock('hp'), await result());
 assert.equal(await page.locator(`[data-goto="${placed}|arg:0"]`).textContent(), 'Build (ground floor): wire input 1 (p)');
 const buildInput = `[data-in="${placed}|arg:0"]`;
 const buildGoal = `[data-in="${await result()}"]`;
@@ -254,7 +261,6 @@ for (const colorScheme of ['light', 'dark']) {
 await page.emulateMedia({ reducedMotion: 'reduce' });
 assert.equal(await outputHint.evaluate((el) => getComputedStyle(el).animationName), 'none');
 await page.emulateMedia({ reducedMotion: 'no-preference' });
-await wire(await dock('hp'), await result());
 assert.equal(await outputHint.count(), 1, 'A mismatched result must still pulse');
 const [a, b] = await Promise.all([center(buildInput), center(buildProof)]);
 await page.mouse.move(...a);
@@ -266,8 +272,12 @@ await page.mouse.up();
 assert.equal(await page.locator('.wire-fit, .wire-miss').count(), 0);
 await wire(`${placed}|out`, await result());
 assert.equal(await outputHint.count(), 0, 'A fitting result must stop pulsing');
-await expectSolved('Build', 'modus_ponens');
-await page.click('#dialog-buttons button:has-text("Stay here")');
+await expectSolved(modusTitle, 'modus_ponens');
+await button('Stay here').click();
+await restartLevel();
+await wire(await dock('hp'), `${placed}|arg:0`);
+await expectDialog(`Solved: ${modusTitle}`);
+await button('Stay here').click();
 if (out) await page.screenshot({ path: join(out, 'build-controls.png') });
 
 // Reload resumes the last level without an intro. While it loads, the
@@ -427,8 +437,19 @@ async function resizeMachine(id, dx, dy) {
   await drag([x, y], [x + dx, y + dy]);
   await board.evaluate((el, pos) => el.scrollTo(...pos), scroll);
 }
-// Chain: the pre-placed Build feeds one from the palette.
-await startFromMenu(0, implicationIndex('chain'), 'Chain');
+async function startImplication(id) {
+  await startFromMenu(0, implicationIndex(id), titleOf(id));
+  assert.ok(await page.locator('#job-hint').isEnabled(), `${id} must start unfinished`);
+}
+async function finishImplication(id, shot = id) {
+  await expectSolved(titleOf(id), shot);
+  await button('Stay here').click();
+}
+const starter = async (kind) => (await floor()).nodes.find((n) => n.kind === kind && !n.locked);
+const zoneDock = (zone, name) => `${zone.id}|dock:${zone.docks.find((d) => d.name === name).id}`;
+
+// Chain: a new Build feeds the prewired one.
+await startImplication('chain');
 const chainStarters = (await floor()).nodes.filter((n) => !n.locked);
 assert.deepEqual(chainStarters.map((n) => n.kind), ['built']);
 const firstUse = () => page.locator('button.first-use:visible').allTextContents();
@@ -441,16 +462,27 @@ await page.click('[data-palette="built"]');
 assert.deepEqual(await firstUse(), [], 'A chosen tool needs no highlight');
 await page.keyboard.press('Escape');
 assert.deepEqual(await firstUse(), ['Build'], 'Cancelling brings the highlight back');
-const step1 = chainStarters[0].id;
+const step1 = await place('built', 220, 330);
+assert.deepEqual(await firstUse(), [], 'Placing the Build ends its highlight');
 await wire(await dock('hpq'), `${step1}|fn`);
 await wire(await dock('hp'), `${step1}|arg:0`);
-const step2 = await build('hqr', 620, 400);
-assert.deepEqual(await firstUse(), [], 'Placing the Build ends its highlight');
-await wire(`${step1}|out`, `${step2}|arg:0`);
-assert.ok(await isOpen(step2), 'The Build closed itself once its sockets were filled');
-await wire(`${step2}|out`, await result());
-await expectSolved('Chain', 'chain');
-await button('Stay here').click();
+await wire(`${step1}|out`, `${chainStarters[0].id}|arg:0`);
+await finishImplication('chain');
+
+await startImplication('choose_chain');
+let source = await dock('hp');
+for (const [i, name] of ['hpq', 'hqr'].entries()) {
+  const step = await build(name, 180 + i * 200, 320 + i * 72);
+  await wire(source, `${step}|arg:0`);
+  assert.ok(await isOpen(step), 'The Build closed itself once its sockets were filled');
+  source = `${step}|out`;
+}
+await wire(source, await result());
+await finishImplication('choose_chain');
+
+await startImplication('two_sockets');
+await wire(await dock('hq'), `${(await starter('built')).id}|arg:1`);
+await finishImplication('two_sockets');
 
 // Choosing the proposition for excluded middle highlights the way up.
 await startFromMenu(1, propositional.index.get('by_contrapositive'), 'Prove q from the contrapositive');
@@ -479,23 +511,22 @@ assert.deepEqual(await application(), { count: 2, total: 2 });
 await wire(await dock('hp'), `${two}|arg:1`);
 assert.equal(await machineButton(two, 'apply-less').getAttribute('aria-disabled'), 'true');
 
-// Ready-made function: deliver the detached blueprint as an argument to h.
-await startFromMenu(0, implicationIndex('ready_made_function'), titleOf('ready_made_function'));
-await expectPalette(['built']);
+// Ready-made function: complete the lone gap inside an already-connected blueprint.
+await startImplication('ready_made_function');
+await expectPalette(['built', 'lambda']);
 const readyStart = await floor();
-const suppliedZone = readyStart.nodes.find((n) => n.kind === 'lambda');
+const suppliedZone = await starter('lambda');
 assert.ok(suppliedZone.blueprint);
 assert.equal(await state((id) => window.proofFactory.analysis.floors.at(-1).outlets[id].out.label, suppliedZone.id), 'p → r');
 if (out) await page.screenshot({ path: join(out, 'ready-made-function-start.png') });
-let receiver = await build('h', 685, 380);
-await wire(`${suppliedZone.id}|out`, `${receiver}|arg:0`);
-await openMenu();
-await button('Restart level…').click();
-await button('Restart').click();
+const missingInput = readyStart.nodes.find((n) => n.zone === suppliedZone.id && n.kind === 'built' &&
+  !readyStart.wires.some((w) => w.to.node === n.id && w.to.port === 'arg:0'));
+const finishBlueprint = () => wire(zoneDock(suppliedZone, 'hp'), `${missingInput.id}|arg:0`);
+await finishBlueprint();
+await button('Stay here').click();
+await restartLevel();
 assert.deepEqual(await floor(), readyStart);
-receiver = await build('h', 685, 380);
-await wire(`${suppliedZone.id}|out`, `${receiver}|arg:0`);
-await wire(`${receiver}|out`, await result());
+await finishBlueprint();
 await expectSolved(titleOf('ready_made_function'), 'ready-made-function');
 await button('Next level').click();
 assert.ok((await page.textContent('#level-heading')).endsWith(titleOf('identity')));
@@ -561,8 +592,13 @@ await wire(`${keeper.id}|out`, await result());
 await expectSolved(titleOf('keep'), 'keep');
 await button('Stay here').click();
 
+await startImplication('build_inside');
+await wire(zoneDock(await starter('lambda'), 'hp'), `${(await starter('built')).id}|arg:0`);
+await finishImplication('build_inside');
+
 // Composition: Builds of outside functions inside a blueprinted zone.
-await startFromMenu(0, implicationIndex('compose'), 'Composition');
+await startImplication('compose');
+assert.deepEqual(await firstUse(), ['λ zone']);
 const comp = await place('lambda', 120, 300);
 const cx = await firstInput(comp);
 assert.ok((await node(comp)).blueprint);
@@ -573,19 +609,25 @@ for (const b of [inner1, inner2]) if ((await node(b)).zone !== comp) throw new E
 await wire(`${comp}|dock:${cx}`, `${inner1}|arg:0`);
 await wire(`${inner1}|out`, `${inner2}|arg:0`);
 await wire(`${inner2}|out`, `${comp}|result`);
-await expectSolved('Composition', 'compose');
-await button('Stay here').click();
+await finishImplication('compose');
 
-// Function as input: a blueprinted zone feeds a Build's socket.
-await startFromMenu(0, implicationIndex('feed'), 'Function as input');
-const hb = await build('h', 520, 480);
-const fz = await place('lambda', 200, 300);
-assert.ok((await node(fz)).blueprint);
-await wire(await dock('hq'), `${fz}|result`);
-await wire(`${fz}|out`, `${hb}|arg:0`);
-await wire(`${hb}|out`, await result());
-await expectSolved('Function as input', 'feed');
-await button('Stay here').click();
+await startImplication('machine_socket');
+await wire(await dock('hpq'), `${(await starter('built')).id}|arg:0`);
+await finishImplication('machine_socket');
+
+await startImplication('feed');
+const fz = await starter('lambda');
+assert.ok(fz.blueprint);
+await wire(await dock('hq'), `${fz.id}|result`);
+await finishImplication('feed');
+
+await startImplication('flip');
+const flipped = await starter('lambda');
+const flippedBuild = await applyFunction(zoneDock(flipped, 'h'), ...await inside(flipped.id, 0.55, 0.6));
+await wire(zoneDock(flipped, 'hp'), `${flippedBuild}|arg:0`);
+await wire(zoneDock(flipped, 'hq'), `${flippedBuild}|arg:1`);
+await wire(`${flippedBuild}|out`, `${flipped.id}|result`);
+await finishImplication('flip');
 
 // Reversing the inputs of And.intro does not prove the requested conjunction.
 await startFromMenu(1, 0, 'Prove True');

@@ -109,7 +109,7 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
     title: () => `${game.shift.chapter.title} · ${label(game.c, game.i)}${game.solved ? ' ✓' : ''}`,
     start() {
       if (started) hooks.visit();
-      else if (hooks.directStart) dialog.show(label(...first), prose(game.shifts[0].level(0).intro) + wiringExample,
+      else if (hooks.directStart) dialog.show(label(...first), prose(game.shifts[0].level(0).intro) + wiringExample + prose(manifest.intro),
         [['Start job', () => open(...first)]], { primary: true, escape: false });
       else welcome();
     },

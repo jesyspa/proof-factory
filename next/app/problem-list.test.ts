@@ -23,13 +23,9 @@ test('a starting board lists each socket to wire by block, deck and type', () =>
   const list = gameProblems(game);
   assert.equal(list.status, 'unfinished');
   assert.equal(STATUS_TEXT[list.status], 'Machine unfinished');
-  // The unwired function is the Build's own problem, not also a wait.
-  assert.deepEqual(texts(game), [
-    'The output (machine): wire result socket (`q`)',
-    'Build (deck 0): wire function socket',
-  ]);
+  assert.deepEqual(texts(game), ['Build (deck 0): wire input 1 (`p`)']);
   const build = game.machine.nodes.find((n) => n.kind === 'build')!;
-  assert.deepEqual(list.entries[1].target, { kind: 'socket', node: build.id, socket: { kind: 'fn' }, deck: 0 });
+  assert.deepEqual(list.entries[0].target, { kind: 'socket', node: build.id, socket: { kind: 'arg', index: 0 }, deck: 0 });
 });
 
 test('the status line follows the machine to a solved job', () => {

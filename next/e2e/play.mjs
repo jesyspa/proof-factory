@@ -31,8 +31,7 @@ await ready(page);
 const solved = () => page.evaluate(() => window.__next.game.solved);
 
 // Job 1: wire the proof straight through.
-await openJob(page, 'modus_ponens').catch(() => {});
-await openJob(page, (await page.evaluate(() => window.__next.game.shifts[0].level(0).id)));
+await openJob(page, 'first_delivery');
 await view(page);
 let root = await rootId(page);
 const ports = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports.map((p) => p.id));
@@ -43,6 +42,16 @@ await page.keyboard.press('Control+z');
 assert.ok(!(await solved()), 'undo takes the wire back');
 await page.keyboard.press('Control+y');
 assert.ok(await solved(), 'redo puts it back');
+
+// The first Build already receives its function and feeds the result.
+await openJob(page, 'modus_ponens');
+const { application, hp } = await page.evaluate(() => {
+  const nodes = window.__next.game.machine.nodes;
+  return { application: nodes.find(n => n.kind === 'build').id, hp: nodes.find(n => n.kind === 'machine').ports.find(p => p.name === 'hp').id };
+});
+root = await rootId(page);
+await drag(page, await at(page, root, 'outlet', `port:${hp}`), await at(page, application, 'socket', 'arg:0'));
+assert.ok(await solved(), 'the first Build needs only the supplied proof');
 
 // Finish the prewired number by plugging zero into its open socket.
 await openJob(page, 'two');

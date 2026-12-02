@@ -34,10 +34,10 @@ test('a detached start must contain a term', () => {
 
 test('a starter cannot silently disappear when its zone has no implementation', () => {
   const chapter = readChapter('implication.json');
-  const level = chapter.levels.find((l) => l.id === 'modus_ponens')!;
+  const level = chapter.levels[0];
   level.allows.bind = true;
   level.startingBlocks = [{ kind: 'bind', x: 0, y: 0 }];
-  assert.throws(() => new Shift(chapter), /Implication\/modus_ponens.*startingBlocks\[0\].*no available bind/);
+  assert.throws(() => new Shift(chapter), /Implication\/first_delivery.*startingBlocks\[0\].*no available bind/);
 });
 
 for (const { chapter, workspace } of campaignWorkspaces()) {

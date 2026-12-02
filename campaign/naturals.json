@@ -145,6 +145,7 @@
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }],
+      "highlights": ["blueprint"],
       "noInfer": ["congrArg 4"],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",

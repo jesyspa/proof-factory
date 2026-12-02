@@ -29,8 +29,9 @@ for (const [c, shift] of shifts.entries()) {
 
 function chain() {
   const game = new Game(shifts);
-  game.open(0, shifts[0].index.get('chain')!, true);
+  game.open(0, shifts[0].index.get('choose_chain')!, true);
   const root = rootOf(game.machine)!;
+  assert.equal(game.place({ kind: 'build' }, root.id), undefined);
   const build = game.machine.nodes.find(n => n.kind === 'build' && !n.locked)!;
   const input = (name: string): End<Outlet> => ({ node: root.id, port: { kind: 'port', port: root.ports.find(p => p.name === name)!.id } });
   const next = () => nextJobHint(game.machine, game.shift.machine(game.i, { solution: true, locked: true }), game.analysis, { starter: game.start() });
@@ -43,7 +44,7 @@ test('a partly built chain keeps the player’s choice of which Build to wire fi
     const to = { node: build.id, port: { kind: 'fn' } } as const;
     assert.equal(game.wire(input(fn), to), undefined);
     const initial = game.machine.wires.find(w => w.to.node === build.id)!;
-    for (let remaining = 8; !game.solved; remaining--) {
+    for (let remaining = 10; !game.solved; remaining--) {
       const step = next();
       assert.ok(step.kind !== 'output' && step.kind !== 'socket' && remaining > 0);
       assert.equal(game.edit(m => applyJobHint(m, step).error), undefined);
