@@ -55,6 +55,10 @@ assert.deepEqual(await lit(), ['build'], 'undoing the new blocks lights Build ag
 
 // The way up pulses until the player goes up a deck.
 await openJob(page, 'excluded_middle');
+assert.deepEqual(await lit(), [], 'opening on an upper deck does not prompt the player to go up');
+await page.getByRole('button', { name: 'Hall', exact: true }).click();
+await openJob(page, 'two');
+await openJob(page, 'excluded_middle');
 assert.deepEqual(await lit(), ['deck-up']);
 await page.click('#deck-up');
 assert.deepEqual(await lit(), []);

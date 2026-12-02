@@ -1,5 +1,5 @@
 // Pointer input on the board: pan, zoom, select, place, wire.
-import { CLOSED_START, fit, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
+import { CLOSED_END, CLOSED_START, fit, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { otherKind, parseOutlet, parseSocket, pendingPlug, plugAt, plugKey, plugNear, wireEnds } from './wire.ts';
 import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
@@ -9,10 +9,36 @@ import { chainBelow, snapNear } from '../docking.ts';
 import { zoneAt } from './zones.ts';
 import { resized, snapSize } from './resize.ts';
 import type { Edge } from './resize.ts';
+import type { Row } from '../layout.ts';
 import type { Ctx } from '../view.ts';
 
-// A job opens at Types, framed on its visible starting blocks or the machine
-// itself when none are visible. Fit (`whole`) frames the entire machine.
+// The ports may sit on different steps. Frame their plates and outlet faces,
+// not the supporting terraces or the blocks that compute their types.
+export function fitInputCamera(ctx: Ctx, inputs: readonly Row[]): boolean {
+  const ports = inputs.flatMap(r => r.port?.kind === 'front' && r.outAt ? [r.port.top, r.port.face ?? r.port.top] : []);
+  const { clientWidth: w, clientHeight: h } = ctx.svg;
+  if (!ports.length || !w || !h) return false;
+  const left = Math.min(...ports.map(p => p.x));
+  const right = Math.max(...ports.map(p => p.x + p.w));
+  const top = Math.min(...ports.map(p => p.y));
+  const bottom = Math.max(...ports.map(p => p.y + p.h));
+  const sw = right - left + 64, sh = bottom - top + 64;
+  const available = Math.min(w / sw, h / sh);
+  const scale = available > PRESET.closed ? Math.min(CLOSED_END, available) : fit(sw, sh, w, h).scale;
+  const width = w / scale, height = h / scale;
+  const x = (left + right - width) / 2;
+  // Stop before machinery directly below the port band when it fits without
+  // pushing the inputs to the very bottom of the view.
+  const next = Math.min(Infinity, ...ctx.game.scene.nodes.filter(v => v.kind !== 'machine' && v.locked &&
+    deckVisible(v.deck, ctx.view.focus) && v.y >= bottom + 12 && v.x < right && v.x + v.w > left).map(v => v.y));
+  const centered = (top + bottom - height) / 2 - 12;
+  const y = Math.max(centered - height / 8, Math.min(centered, next - height));
+  ctx.view.camera = { scale, x, y };
+  return true;
+}
+
+// Frame the visible starting blocks, or the machine if there are none.
+// Fit (`whole`) frames the entire machine.
 export const fitCamera = (ctx: Ctx, whole = false) => {
   const { clientWidth: w, clientHeight: h } = ctx.svg;
   const s = ctx.game.scene;

@@ -44,6 +44,7 @@ try {
   assert.equal(await page.isDisabled('#copy-lean'), true);
 
   await openJob(page, 'forall_em');
+  await page.getByRole('button', { name: 'Hall', exact: true }).click();
   assert.equal(await status(), 'Machine unfinished');
   assert.deepEqual(await entries(), [
     'The output (machine): wire result socket ((∀ n, P n) ∨ ¬(∀ n, P n))',

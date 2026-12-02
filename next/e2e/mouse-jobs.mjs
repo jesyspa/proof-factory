@@ -70,6 +70,7 @@ try {
   await won('Composition');
 
   await openJob(page, 'specialize');
+  await page.getByRole('button', { name: 'Hall', exact: true }).click();
   await view(page, 0.75);
   root = await rootId(page);
   await place(page, 'build', [320, 220]);

@@ -1,10 +1,11 @@
 import { MAX_SCALE, MIN_SCALE } from '../camera.ts';
 import { assignDecks, deckOf, openingDeck, portDeck } from '../decks.ts';
-import type { BoardAnalysis } from '../../elaborate.ts';
-import type { Machine } from '../../graph.ts';
+import type { DeckMode } from '../decks.ts';
+import { rootOf } from '../../graph.ts';
+import type { Machine, PortId } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { fitCamera, zoomPreset } from './drag.ts';
+import { fitCamera, fitInputCamera, zoomPreset } from './drag.ts';
 
 // The locked statement can use upper decks even in a ground-only job.
 function highestEditableDeck(machine: Machine, decks: ReturnType<typeof assignDecks>) {
@@ -12,11 +13,28 @@ function highestEditableDeck(machine: Machine, decks: ReturnType<typeof assignDe
     ...machine.wires.filter(w => !w.locked).map(w => portDeck(decks, w.from.node, w.from.port)));
 }
 
-function referenceDeck(ctx: Ctx) {
+function referenceOpening(ctx: Ctx) {
   const { game } = ctx;
   const machine = game.shift.machine(game.i, { solution: true, locked: true });
-  const analysis: BoardAnalysis = game.shift.check(game.i, machine).machines.at(-1)!.analysis;
-  return highestEditableDeck(machine, assignDecks(machine, analysis));
+  const decks = assignDecks(machine, game.shift.check(game.i, machine).machines.at(-1)!.analysis);
+  const root = rootOf(machine)!.id;
+  const ports = new Set<PortId>();
+  let inputDeck = 0;
+  // Count body wires, not the locked statement's use of the same inputs.
+  for (const { from, locked } of machine.wires) {
+    if (locked || from.port.kind !== 'port') continue;
+    inputDeck = Math.max(inputDeck, portDeck(decks, from.node, from.port));
+    if (from.node === root) ports.add(from.port.port);
+  }
+  return { upper: highestEditableDeck(machine, decks), inputDeck, ports };
+}
+
+const MODE_KEY = 'proof-factory-next:deck-mode';
+function preferredMode(): DeckMode | undefined {
+  try {
+    const mode = localStorage.getItem(MODE_KEY);
+    if (mode === 'side' || mode === 'terraces') return mode;
+  } catch { /* Storage is optional. */ }
 }
 
 export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCount) => void) {
@@ -30,8 +48,24 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   const decks = el.querySelector<HTMLElement>('#decks')!;
   const hall = el.querySelector<HTMLButtonElement>('[data-mode="side"]')!;
   const terraces = el.querySelector<HTMLButtonElement>('[data-mode="terraces"]')!;
-  let job = '', upper = 0, highest = 0, lastDeck = 0;
+  let job = '', opening: ReturnType<typeof referenceOpening>;
+  let highest = 0, lastDeck = 0;
+  let choice = preferredMode();
   let hallCamera: typeof view.camera | undefined;
+  function openingForJob() {
+    if (job !== game.jobKey()) { job = game.jobKey(); opening = referenceOpening(ctx); }
+    return opening;
+  }
+  function frameOpening() {
+    const { inputDeck, ports } = openingForJob();
+    const { scene, machine } = game;
+    const root = scene.byId.get(rootOf(machine)!.id)!;
+    const inputs = root.rows.filter(r => r.outlet?.kind === 'port' && ports.has(r.outlet.port));
+    view.focus = lastDeck = game.deckMode === 'side' ? 0 : inputDeck
+      ? Math.max(inputDeck, ...inputs.map(r => r.deck)) : openingDeck(machine, scene.decks);
+    if (game.deckMode === 'terraces' && inputDeck && fitInputCamera(ctx, inputs)) return;
+    fitCamera(ctx);
+  }
 
   function field(show: boolean) {
     if ((view.focus === null) === show) return;
@@ -48,14 +82,15 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
     }
     ctx.refresh();
   }
-  function mode(next: 'side' | 'terraces') {
+  function mode(next: DeckMode) {
+    choice = next;
+    try { localStorage.setItem(MODE_KEY, next); } catch { /* Storage is optional. */ }
     if (game.deckMode === next) return;
     game.setDeckMode(next);
-    view.focus = lastDeck = 0;
     view.wiring = view.preview = null;
     view.selected = null;
     hallCamera = undefined;
-    fitCamera(ctx);
+    frameOpening();
     ctx.refresh();
   }
   hall.onclick = () => mode('side');
@@ -94,15 +129,15 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
       Object.assign(view, { selected: null, placing: null, wiring: null, preview: null, moving: null, resizing: null });
       svg.classList.remove('placing');
       hallCamera = undefined;
-      view.focus = lastDeck = game.deckMode === 'side' ? 0 : openingDeck(game.machine, game.scene.decks);
-      fitCamera(ctx);
+      game.setDeckMode(choice ?? (openingForJob().inputDeck ? 'terraces' : 'side'));
+      frameOpening();
     },
     refresh() {
-      if (job !== game.jobKey()) { job = game.jobKey(); upper = referenceDeck(ctx); }
-      const live = highestEditableDeck(game.machine, game.scene.decks);
+      const { upper } = openingForJob();
       const side = game.deckMode === 'side';
-      decks.hidden = !upper && !live && !game.scene.fields.length && !game.scene.decks.max && view.focus === 0;
       highest = Math.max(upper, game.scene.decks.max);
+      decks.hidden = highest === 0;
+      if (decks.hidden) view.focus = 0;
       hall.setAttribute('aria-pressed', String(side));
       terraces.setAttribute('aria-pressed', String(!side));
       down.hidden = deckNumber.hidden = all.hidden = side;

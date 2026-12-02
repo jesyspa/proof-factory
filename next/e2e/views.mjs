@@ -9,11 +9,57 @@ import { at, drag, openJob, ready, view } from './helpers.mjs';
 const { page, errors, close } = await openNext();
 await ready(page);
 const shots = mkdtempSync(join(tmpdir(), 'next-views-'));
-await openJob(page, 'forall_em');
-assert.ok(await page.locator('#decks').isVisible(), 'a job that needs an upper deck offers it before editing');
+const mode = (name) => page.getByRole('button', { name, exact: true });
+const pressed = (name) => mode(name).getAttribute('aria-pressed');
+await page.setViewportSize({ width: 1440, height: 900 });
+for (const [id, deck, names] of [
+  ['specialize', 1, ['h', 'a']],
+  ['match_exists', 1, ['h']], // The upper-deck witness is inside the future Match arm.
+  ['witness', 1, ['a', 'h']],
+  ['forall_chain', 1, ['hpq', 'hqr', 'a', 'hp']],
+  ['append_assoc', 2, ['α', 'xs', 'ys', 'zs']],
+]) {
+  await openJob(page, id);
+  assert.equal(await pressed('Terraces'), 'true', `${id}: opens in Terraces`);
+  assert.equal(await page.textContent('#deck-number'), `Deck ${deck}`);
+  const { clipped, outputBelow } = await page.evaluate((names) => {
+    const { game, view, ctx } = window.__next;
+    const root = game.scene.nodes[0];
+    const { x, y, scale } = view.camera;
+    const clipped = names.filter(name => {
+      const row = root.rows.find(r => r.label === name);
+      if (!row?.port || !ctx.svg.querySelector(`[data-outlet="${root.id}|port:${row.outlet.port}"]`)) return true;
+      return [row.port.top, row.port.face].some(b =>
+        (b.x - x) * scale < 0 || (b.y - y) * scale < 0 ||
+        (b.x + b.w - x) * scale > ctx.svg.clientWidth || (b.y + b.h - y) * scale > ctx.svg.clientHeight);
+    });
+    const output = root.right.find(r => r.key === 'result');
+    return { clipped, outputBelow: (output.port.top.y - y) * scale > ctx.svg.clientHeight };
+  }, names);
+  assert.deepEqual(clipped, [], `${id}: complete physical input ports are in the opening view`);
+  assert.ok(outputBelow, `${id}: opening crops to the input area, not the whole machine`);
+  await page.screenshot({ path: join(shots, `opening-${id}.png`) });
+}
+await openJob(page, 'first_delivery');
+assert.equal(await pressed('Hall'), 'true', 'locked upper machinery does not change a ground-only default');
+await page.evaluate(() => {
+  const { game, view, ctx } = window.__next;
+  const root = game.machine.nodes[0];
+  game.load({ name: game.machine.name, nodes: [{ ...root, ports: [] }], wires: [] });
+  view.focus = null;
+  ctx.refresh();
+});
+assert.equal(await page.locator('#decks').isVisible(), false, 'no indicators on an entirely ground-deck board');
+// Selecting the already-active mode makes it explicit, rather than automatic.
+await openJob(page, 'first_delivery');
+await mode('Hall').click();
+await openJob(page, 'specialize');
+assert.equal(await pressed('Hall'), 'true');
+await page.reload();
+await ready(page);
+assert.equal(await pressed('Hall'), 'true', 'an explicit choice survives reopening the editor');
 await openJob(page, 'congruence');
 await page.evaluate(() => window.__next.loadReference());
-await page.setViewportSize({ width: 1440, height: 900 });
 const controls = await page.locator('#board-tools button:visible').evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().toJSON()));
 assert.ok(controls.every((b) => b.y === controls[0].y && b.right <= 1440), 'all controls fit on one row');
 await page.screenshot({ path: join(shots, 'toolbar-1440.png') });
