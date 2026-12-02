@@ -40,6 +40,14 @@ export function assignDecks(machine: Machine, elab: BoardAnalysis): Decks {
   // its source into type machinery. Supplying an actual type does.
   const ordinaryInput = (id: NodeId, p: Socket) => p.kind === 'arg' &&
     elab.sockets.get(id)?.find((s) => samePort(s.socket, p))?.expected?.tag !== 'sort';
+  const mentions = elab.mentions.filter(({ node: id, port: p }) => {
+    const type = p.kind === 'port' || p.kind === 'out'
+      ? elab.outlets.get(id)?.find((o) => samePort(o.outlet, p))?.type
+      : elab.sockets.get(id)?.find((s) => samePort(s.socket, p))?.expected;
+    // An unknown type can carry earlier binders as metavariable arguments.
+    // Those describe what it could depend on, not what it actually uses.
+    return type !== undefined && !elab.metas.hasMeta(type);
+  });
   // Levels only rise and are capped, so this ends.
   for (let changed = true; changed;) {
     changed = false;
@@ -49,7 +57,7 @@ export function assignDecks(machine: Machine, elab: BoardAnalysis): Decks {
       if (up !== undefined) changed = bump(node, n.id, node.get(up) ?? 0) || changed;
       if (isZone(n)) for (const p of n.ports) changed = bump(port, portDeckKey(n.id, { kind: 'port', port: p.id }), node.get(n.id) ?? 0) || changed;
     }
-    for (const m of elab.mentions) {
+    for (const m of mentions) {
       const base = portDeck(m.node, m.port);
       for (const on of m.on) changed = bump(port, alias(m.node, on), base + 1) || changed;
     }

@@ -5,6 +5,7 @@
 // open: the values automation fills, on studs;
 // inside: the chamber of a port and the type carried through it.
 import { deckVisible } from '../decks.ts';
+import { floorsAbove } from '../floors.ts';
 import { G } from '../layout.ts';
 import { frontPort, pipeLanding, PORT, TYPE_FS } from '../ports.ts';
 import type { NodeView, Row, Scene, WireView } from '../layout.ts';
@@ -257,37 +258,10 @@ export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
   return out;
 }
 
-// A terrace keeps its south edge at the stored input step. Keep that face
-// even when the upper deck is hidden: it hosts the outlets one deck below.
 function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): string {
   if (W.scene.mode === 'side' && v.deck === 0) return '';
-  const steps = new Map(v.terraces.map((t) => [t.deck, { ...t }]));
-  const landings = new Map<number, NodeView[]>();
-  const fitsStep = (step: NodeView['terraces'][number] | undefined, { x, y, h }: NodeView) =>
-    step && x >= step.x && y >= step.y && y + h + 18 <= step.y + step.h;
-  for (const child of W.children.get(v.id) ?? []) {
-    const { x, w, deck } = child;
-    if (deck <= v.deck) continue;
-    const step = steps.get(deck);
-    if (step && fitsStep(step, child)) {
-      step.w = Math.max(step.w, x + w + 10 - step.x);
-    }
-    if (!landings.has(deck)) landings.set(deck, []);
-    landings.get(deck)!.push(child);
-  }
-  const decks = [...new Set([...steps.keys(), ...landings.keys()])].sort((a, b) => a - b);
-  return decks.map((deck) => {
-    const step = steps.get(deck);
-    const children = landings.get(deck) ?? [];
-    const visible = deckVisible(deck, focus);
-    let floors = step ? terrace(step, deck, P, visible) : '';
-    for (const child of children) {
-      if (fitsStep(step, child)) continue;
-      const { x, y, w, h } = child;
-      floors += terrace({ x: x - 6, y: y - 6, w: w + 16, h: h + 24 }, deck, P, visible);
-    }
-    return `<g data-floor-deck="${deck}">${floors}</g>`;
-  }).join('');
+  return floorsAbove(v, W.children.get(v.id) ?? [], focus).map((f) =>
+    `<g data-floor-deck="${f.deck}">${terrace(f, f.deck, P, deckVisible(f.deck, focus))}</g>`).join('');
 }
 
 // A separate nameplate keeps the input identifiable without reading its type.

@@ -161,7 +161,7 @@ for (const [job, title] of deckJobs) {
   await toggle.click();
 }
 
-// Focus hides higher contents, but leaves plain terraces to support lower ports.
+// Focus hides higher contents and their landings, but leaves steps that support visible ports.
 await page.getByRole('button', { name: 'Terraces', exact: true }).click();
 for (const [job, title] of deckJobs) {
   await openJob(page, job);
@@ -197,9 +197,15 @@ for (const [job, title] of deckJobs) {
           if (!!board.querySelector(`[data-outlet="${v.id}|port:${r.outlet.port}"]`) !== visible(r.deck)) failures.push(`port ${v.id}|${r.key}`);
         }
         for (const t of v.terraces) {
-          const slab = board.querySelector(`[data-floor-deck="${t.deck}"] > rect`);
-          const box = slab?.getBBox();
-          if (!box || box.x !== t.x || box.y !== t.y || box.y + box.height !== t.y + t.h || box.width < t.w) {
+          const slab = [...board.querySelectorAll(`[data-floor-deck="${t.deck}"] > rect:first-of-type`)].find((r) => {
+            const box = r.getBBox();
+            return box.x === t.x && box.y === t.y && box.height === t.h;
+          });
+          if (!visible(t.deck) && !visible(t.deck - 1)) {
+            if (slab) failures.push(`empty terrace ${t.deck} should be hidden`);
+            continue;
+          }
+          if (!slab || slab.getBBox().width < t.w) {
             failures.push(`terrace ${t.deck} must keep its input step`);
           } else if (slab.getAttribute('fill').startsWith('url(#tiles') !== visible(t.deck)) {
             failures.push(`terrace ${t.deck} has the wrong surface`);

@@ -6,9 +6,11 @@ import { portDeckKey } from './decks.ts';
 import type { DeckMode } from './decks.ts';
 import { buildScene, G, physicalPorts } from './layout.ts';
 import { PORT } from './ports.ts';
+import { blankPresentation } from './board.ts';
+import { floorsAbove } from './floors.ts';
 import type { NodeView, Scene } from './layout.ts';
 import { obstacles } from './routing.ts';
-import { addBlock, addWire, syncArms } from '../edit.ts';
+import { addBlock, addPort, addWire, syncArms, toggleBlueprint } from '../edit.ts';
 import { rootOf } from '../graph.ts';
 import type { Machine } from '../graph.ts';
 
@@ -59,6 +61,39 @@ test('decks: congruence puts its inputs on levels 0, 1 and 2', () => {
   assert.deepEqual([...new Set(levels)].sort(), [0, 1, 2], levels.join());
   // The `Type` blocks that type α and β stand one deck higher still.
   assert.equal(s.decks.max, 3);
+});
+
+for (const [job, arity, staleStep, supportedSteps] of [
+  ['assume', 4, true, 0], ['assume', 2, false, 0], ['build_inside', 1, false, 1],
+] as const) test(`an unwired ${arity}-input blueprint in ${job} has no phantom decks`, () => {
+  const shift = new Shift(load('implication.json'));
+  const i = shift.chapter.levels.findIndex((l) => l.id === job);
+  const m = shift.machine(i), root = rootOf(m)!;
+  const [id] = addBlock(m, { kind: 'lambda' }, root.id);
+  for (let j = 1; j < arity; j++) addPort(m, id);
+  toggleBlueprint(m, id, shift.check(i, m).machines.at(-1)!.analysis);
+  const { analysis, problems } = shift.check(i, m).machines.at(-1)!;
+  const saved = blankPresentation();
+  buildScene(m, analysis, shift.core, problems, saved);
+  if (staleStep) {
+    // A saved layout can still carry steps assigned to the unknown types.
+    Object.values(saved.slots[id].ports).forEach((slot, j) => { slot.y += j * G.STEP; });
+    saved.boxes[id].h += arity * G.STEP;
+  }
+  const before = structuredClone(saved.boxes);
+  const s = buildScene(m, analysis, shift.core, problems, saved);
+  const lambda = s.byId.get(id)!;
+  assert.ok(lambda.rows.every((r) => r.deck === 0 && r.outAt?.y === lambda.y + G.HH + PORT.REACH));
+  assert.deepEqual(lambda.terraces, []);
+  assert.deepEqual(saved.boxes, before);
+
+  const hall = s.byId.get(root.id)!;
+  const kids = s.nodes.filter((v) => 'zone' in v.node && v.node.zone === root.id);
+  const lower = floorsAbove(hall, kids, 0);
+  const all = floorsAbove(hall, kids);
+  assert.deepEqual(lower.map((f) => f.deck), supportedSteps ? [1] : []);
+  assert.ok(all.length > lower.length, 'real type machinery still has floors on its own decks');
+  assert.ok(hall.rows.some((r) => r.label === 'p' && r.deck === 1), 'p still determines a known type one deck below');
 });
 
 const every = function* (variants = [true], mode: DeckMode = 'terraces') {

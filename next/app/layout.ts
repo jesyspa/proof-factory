@@ -774,7 +774,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const terraces: Shape['terraces'] = [];
   for (let k = D + 1; k >= 1; k--) {
     const hk = ys[k - 1];
-    if (hk > 0) terraces.push({ level: k, r: { x: G.SW, y: G.HH, w: Math.max(8, groupEnd[k - 1] + inset - G.PORT_GAP - G.SW), h: hk } });
+    if (hk > 0 && groupEnd[k - 1] > G.PAD) terraces.push({ level: k, r: { x: G.SW, y: G.HH, w: Math.max(8, groupEnd[k - 1] + inset - G.PORT_GAP - G.SW), h: hk } });
   }
   return {
     w, h, rows, right, kids: [...kidsAt, ...floor], terraces,
@@ -869,6 +869,14 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   const typed = new Set(z.ports.filter((p) => typedPort(z, p.id)).map((p) => p.id));
   const sl = (ctx.presentation.slots[z.id] ??= { ports: {} });
   for (const id of Object.keys(sl.ports)) if (!z.ports.some((p) => p.id === id)) delete sl.ports[id];
+
+  // A stored input step no longer has a floor if nothing stands above it.
+  // Re-seat those inputs on the wall without moving any of the blocks.
+  const highest = Math.max(0, ...inputs.map((p) => prel(p.id)), ...children.map((id) => deckOf(ctx.decks, id) - zdeck));
+  for (const p of inputs) {
+    const slot = sl.ports[p.id];
+    if (slot && slot.y > G.HH + PORT.REACH && prel(p.id) >= highest) delete sl.ports[p.id];
+  }
 
   // A new input takes the first free slot on its step of the wall.
   for (const p of inputs) {
