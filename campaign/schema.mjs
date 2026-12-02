@@ -30,7 +30,7 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  * @typedef {{
  *   id: string, title: string, intro: string, outro: string, star?: boolean,
  *   kind: 'theorem' | 'def', statement: string, solution: string,
- *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[],
+ *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], highlights?: string[],
  * }} Level
  */
 /**
@@ -149,9 +149,23 @@ function noInferEntry(value, at) {
   return entry;
 }
 
+// The allows field that puts each highlighted control on a job's screen.
+const controls = new Map(/** @type {[string, keyof Allows][]} */ ([
+  ['built', 'build'], ['lambda', 'lambda'], ['input', 'lambda'], ['blueprint', 'blueprint'], ['match', 'match'],
+  ['self', 'self'], ['pi', 'pi'], ['map', 'map'], ['bind', 'bind'], ['number', 'numerals'],
+]));
+
+/** @param {unknown} value @param {string} at @param {Allows} allows @returns {string} */
+function parseHighlight(value, at, allows) {
+  const name = text(value, at);
+  const control = controls.get(name);
+  if (control ? !allows[control] : !allows.constants.includes(name)) invalid(at, `${name} is not enabled`);
+  return name;
+}
+
 /** @param {unknown} value @param {string} at @returns {Level} */
 function parseLevel(value, at) {
-  const { id, title, intro, outro, star, kind, statement, solution, allows, noInfer, startingBlocks } = object(value, at);
+  const { id, title, intro, outro, star, kind, statement, solution, allows, noInfer, startingBlocks, highlights } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
   const a = object(allows, `${at}.allows`);
@@ -165,6 +179,7 @@ function parseLevel(value, at) {
     ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }),
     ...(noInfer === undefined ? {} : { noInfer: list(noInfer, `${at}.noInfer`, noInferEntry) }),
     ...(startingBlocks === undefined ? {} : { startingBlocks: list(startingBlocks, `${at}.startingBlocks`, (value, path) => parseStartingBlock(value, path, palette)) }),
+    ...(highlights === undefined ? {} : { highlights: list(highlights, `${at}.highlights`, (value, path) => parseHighlight(value, path, palette)) }),
   };
 }
 

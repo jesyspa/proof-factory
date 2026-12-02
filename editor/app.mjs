@@ -10,7 +10,7 @@ import { machineExample } from './campaign-intro.mjs';
 import { campaignHTML, canvasFloorName, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
 import { CONTAINER_ZONES, hasValueGaps } from './container-zones.mjs';
 import { applyJobHint, nextJobHint, portKey } from './job-hint.mjs';
-import { Chapter } from './level.mjs';
+import { Chapter, pendingHighlights } from './level.mjs';
 import * as model from './model.mjs';
 import { setupPlaytest } from './playtest.mjs';
 import { diagnosticCode, linkCampaigns } from './playtest-schema.mjs';
@@ -612,6 +612,9 @@ function renderSelectionActions() {
   $('blueprint').setAttribute('aria-pressed', String(!!node?.blueprint));
   $('blueprint').classList.toggle('hint-focus', jobHint?.step.kind === 'blueprint');
   $('add-dock').classList.toggle('hint-focus', jobHint?.step.kind === 'dock');
+  const first = nodeSelected && node.kind === 'lambda' ? firstUses() : [];
+  $('blueprint').classList.toggle('first-use', first.includes('blueprint'));
+  $('add-dock').classList.toggle('first-use', first.includes('input'));
   const anchor = !placing && !drag && selectionAnchor();
   if (!anchor || [...selectionActions.children].every((b) => b.hidden)) { selectionActions.hidden = true; return; }
   const board = $('board');
@@ -633,6 +636,14 @@ function renderSelectionActions() {
   selectionActions.style.top = `${Math.max(4, Math.min(py, height - h - 4))}px`;
 }
 $('board').addEventListener('scroll', renderSelectionActions);
+
+// Controls this job asks for first and the player has yet to use.
+function firstUses() {
+  if (!level || !floor() || level.solved) return [];
+  level.startFloor ??= chapterOf(level.c).floor(level.i);
+  return pendingHighlights(levelData(), floor(), level.startFloor);
+}
+const paletteControl = (key) => key === NUMBER[0] ? 'number' : key.replace(/^const:/, '');
 
 function renderPalette() {
   paletteKeys = [];
@@ -668,9 +679,11 @@ function renderPalette() {
     palette.innerHTML = paletteMarkup = markup;
     for (const el of palette.querySelectorAll('summary')) el.parentElement.open = expanded.get(el.textContent) ?? el.parentElement.open;
   }
+  const first = firstUses();
   for (const button of palette.querySelectorAll('button')) {
     button.classList.toggle('active', placing?.key === button.dataset.palette);
     button.classList.toggle('hint-focus', jobHint?.palette === button.dataset.palette);
+    button.classList.toggle('first-use', placing?.key !== button.dataset.palette && first.includes(paletteControl(button.dataset.palette)));
   }
 }
 

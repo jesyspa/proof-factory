@@ -6,7 +6,7 @@ import { printTacticDefinition } from '../core/lean-tactics.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
 import { analyzeWorkspace } from '../editor/analyze.mjs';
-import { Chapter } from '../editor/level.mjs';
+import { Chapter, controlUses } from '../editor/level.mjs';
 import { declareTypes } from './elaborate.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
 import { floorOf, requirements } from './solution.mjs';
@@ -88,6 +88,25 @@ test('starting blocks start on the floor the reference solution uses them on', (
           .map((n) => levels[n.id] ?? 0);
         if (used.length) assert.ok(used.includes(block.level ?? 0), `${level.id}: ${block.name ?? block.kind} starts on floor ${block.level ?? 0}, the solution uses it on ${[...new Set(used)]}`);
       }
+    });
+  }
+});
+
+test('the main campaign highlights each control in the first job that needs it', () => {
+  const tools = { built: 'build', lambda: 'lambda', input: 'lambda', blueprint: 'blueprint', match: 'match', self: 'self', pi: 'pi', map: 'map', bind: 'bind', number: 'numerals' };
+  const seen = new Set();
+  for (const chapter of chapters) {
+    const ch = new Chapter(chapter);
+    chapter.levels.forEach((level, i) => {
+      const before = controlUses(ch.floor(i));
+      const first = [];
+      for (const [control, n] of controlUses(ch.hintFloor(i))) {
+        const tool = tools[control] ? level.allows[tools[control]] && control : level.allows.constants.includes(control) && 'a named block';
+        if (!tool || seen.has(tool) || n <= (before.get(control) ?? 0)) continue;
+        seen.add(tool);
+        first.push(control);
+      }
+      assert.deepEqual([...(level.highlights ?? [])].sort(), first.sort(), `${chapter.id}/${level.id}`);
     });
   }
 });

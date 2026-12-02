@@ -258,6 +258,7 @@
         "lambda": false,
         "numerals": true
       },
+      "highlights": ["number"],
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + 2",
       "outro": "This is the `double` of the Naturals shift, written with `+ 2` instead of two `Nat.succ`s. `n + n` also doubles, but the recursive form is the one `even_double` unfolds. Next, prove that its results are even."
     },
