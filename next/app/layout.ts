@@ -330,11 +330,13 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; pl
   const at = new Map<NodeId, Placement>();
   let h = 0, w = 0;
   const width = Math.max(4 * G.W + G.GAPX, ...ids.map((id) => shape(ctx, id).w));
-  // Park loose blocks after placing the connected graph. Adding an unwired
-  // block must not take an established consumer's spot in a later row.
+  // Park loose blocks after placing the connected graph. Keep upstream
+  // producers with their consumers even when elaboration marks them unused.
   const unused = new Set(ctx.elab.unused);
+  const connected = new Set(ids.filter((id) => !unused.has(id)));
+  for (const id of connected) for (const source of sources.get(id)!) connected.add(source);
   for (const loose of [false, true]) for (const layer of rowsOf) {
-    const row = layer.filter((id) => unused.has(id) === loose);
+    const row = layer.filter((id) => connected.has(id) !== loose);
     const outX = (q: NodeId) => { const p = at.get(q); const s = shape(ctx, q); return p ? p.x + (s.out?.at.x ?? s.w / 2) : undefined; };
     const want = (id: NodeId) => {
       const s = shape(ctx, id);

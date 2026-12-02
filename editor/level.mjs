@@ -34,7 +34,7 @@ export class Chapter extends ChapterJobs {
   hintFloor(i) {
     const floor = this.floor(i, { solution: true, locked: true });
     const { blueprint, lambda } = this.chapter.levels[i].allows;
-    return blueprint && !lambda ? blockBlueprintReference(floor) : floor;
+    return blueprint && !lambda ? blockBlueprintReference(floor, this.floor(i)) : floor;
   }
 
   // The workspace for level i: hidden earlier levels, then the level's floor
