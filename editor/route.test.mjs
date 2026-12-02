@@ -157,7 +157,10 @@ test('imported type builders feed side sockets from the left without widening th
     ['lists.json', 'map_append', 1, false, 1],
   ];
   for (const [file, id, focus, solution, count] of cases) {
-    const chapter = new Chapter(load(file));
+    const data = load(file);
+    // Measure the statement alone: the editable parts in a starting proof may need a wider floor.
+    if (!solution) delete data.levels.find(job => job.id === id).start;
+    const chapter = new Chapter(data);
     const workspace = chapter.workspace(chapter.index.get(id), { solution });
     const floor = workspace.floors.at(-1), root = model.rootOf(floor);
     const analysis = analyzeWorkspace(workspace).floors.at(-1);
