@@ -9,14 +9,15 @@ const input = (id, name) => page.evaluate(([id, name]) => {
   const node = window.__next.game.machine.nodes.find(n => n.id === id);
   return `port:${(name ? node.ports.find(p => p.name === name) : node.ports[0]).id}`;
 }, [id, name]);
-async function wire(from, outlet, to, socket) {
-  const a = await at(page, from, 'outlet', outlet);
-  const b = await at(page, to, 'socket', socket);
-  await drag(page, a, b);
+async function assertWire(from, outlet, to, socket) {
   assert.ok(await page.evaluate(([from, outlet, to, socket]) => {
     const key = p => [p.kind, p.port ?? p.index].filter(x => x !== undefined).join(':');
     return window.__next.game.machine.wires.some(w => w.from.node === from && key(w.from.port) === outlet && w.to.node === to && key(w.to.port) === socket);
   }, [from, outlet, to, socket]), `${from}|${outlet} → ${to}|${socket}`);
+}
+async function wire(from, outlet, to, socket) {
+  await drag(page, await at(page, from, 'outlet', outlet), await at(page, to, 'socket', socket));
+  await assertWire(from, outlet, to, socket);
 }
 async function won(title) {
   assert.ok(await page.evaluate(() => window.__next.game.solved), `${title} solved by mouse: ${await page.locator('#check').innerText()}`);
@@ -38,6 +39,7 @@ async function resize(id, w, h) {
 try {
   await ready(page);
   await openJob(page, 'chain');
+  await page.getByRole('button', { name: 'Hall', exact: true }).click();
   await view(page, 0.75);
   let root = await rootId(page);
   assert.equal((await parts('build')).length, 1, 'Chain starts with one Build');
@@ -57,7 +59,6 @@ try {
   await place(page, 'lambda', [160, 170]);
   const [lambda] = await parts('lambda');
   await resize(lambda, 580, 400);
-  await page.getByRole('button', { name: 'To blueprint' }).click();
   await place(page, 'build', [230, 285]);
   await place(page, 'build', [510, 420]);
   [a, b] = await parts('build');
@@ -70,19 +71,56 @@ try {
   await won('Composition');
 
   await openJob(page, 'specialize');
-  await page.getByRole('button', { name: 'Hall', exact: true }).click();
   await view(page, 0.75);
   root = await rootId(page);
-  await place(page, 'build', [320, 220]);
-  [a] = await parts('build');
-  await wire(root, await input(root, 'h'), a, 'fn');
+  const specializeBuilds = await parts('build');
+  assert.equal(specializeBuilds.length, 1, 'For all starts with an application');
+  [a] = specializeBuilds;
   const argument = await at(page, a, 'socket', 'arg:0');
   await page.mouse.click(argument.x, argument.y);
   await page.getByRole('button', { name: 'Type field' }).click();
-  const value = await at(page, root, 'outlet', await input(root, 'a'));
+  const valuePort = await input(root, 'a');
+  const value = await at(page, root, 'outlet', valuePort);
   await page.mouse.click(value.x, value.y);
-  await wire(a, 'out', root, 'result');
+  await assertWire(root, valuePort, a, 'arg:0');
   await won('For all');
+
+  await openJob(page, 'de_morgan');
+  await view(page, .75);
+  root = await rootId(page);
+  const [caseLambda] = await parts('lambda');
+  const [leftArm] = await parts('arm');
+  assert.ok(caseLambda && leftArm, 'De Morgan starts with cases and a λ zone');
+  await resize(caseLambda, 520, 560);
+  await place(page, 'const:And.intro', [150, 792]);
+  const andIntro = await page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'const' && n.name === 'And.intro')?.id);
+  assert.ok(andIntro, 'And.intro placed in the λ zone');
+  await place(page, 'build', [250, 985]);
+  [a] = await parts('build');
+  // Dismiss λ selection actions before grabbing the arm input behind them.
+  await page.locator('#board').click({ position: { x: 10, y: 10 } });
+  await wire(leftArm, await input(leftArm, 'hp'), andIntro, 'arg:2');
+  await wire(caseLambda, await input(caseLambda, 'hq'), andIntro, 'arg:3');
+  await wire(root, await input(root, 'h'), a, 'fn');
+  await wire(andIntro, 'out', a, 'arg:0');
+  await wire(a, 'out', caseLambda, 'result');
+  await won('De Morgan');
+
+  await openJob(page, 'forall_chain');
+  await view(page, .75);
+  root = await rootId(page);
+  assert.deepEqual(await parts('build'), [], 'Pipeline starts without applications');
+  await place(page, 'build', [320, 220]);
+  await place(page, 'build', [510, 450]);
+  [a, b] = await parts('build');
+  await wire(root, await input(root, 'hpq'), a, 'fn');
+  await wire(root, await input(root, 'hqr'), b, 'fn');
+  // The proof arguments determine the value in each application.
+  await wire(root, await input(root, 'hp'), a, 'arg:1');
+  await wire(a, 'out', b, 'arg:1');
+  await wire(b, 'out', root, 'result');
+  await won('Pipeline');
+
   // Splitter: moving the receiving end preserves the branch producer. Undo
   // must put back the original wire, rather than undoing only half the edit.
   await openJob(page, 'twice');
@@ -105,7 +143,7 @@ try {
   await drag(page, grab, await at(page, pair, 'socket', right));
   const connections = () => page.evaluate(id => window.__next.game.machine.wires.filter(w => w.to.node === id).map(w => `arg:${w.to.port.index}`), pair);
   assert.deepEqual(await connections(), [right]);
-  await page.keyboard.press('Control+z');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   assert.deepEqual(await connections(), [left]);
   await wire(root, hp, pair, right);
   await wire(pair, 'out', root, 'result');
@@ -114,4 +152,4 @@ try {
 } finally {
   await close();
 }
-console.log('mouse jobs: Chain, Composition, For all, Splitter solved');
+console.log('mouse jobs: Chain, Composition, For all, De Morgan, Pipeline, Splitter solved');
