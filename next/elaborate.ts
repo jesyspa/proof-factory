@@ -48,6 +48,7 @@ export interface BoardAnalysis {
   name: string;
   sockets: Map<NodeId, SocketInfo[]>;
   outlets: Map<NodeId, OutletInfo[]>;
+  applications: Map<NodeId, { count: number; more: boolean }>;
   errors: ElabError[];
   mentions: Mention[];
   // Nodes left unelaborated: inside an arm whose Match never got its family.
@@ -117,6 +118,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   const errors: ElabError[] = [];
   const sockets = new Map<NodeId, SocketInfo[]>();
   const outletInfo = new Map<NodeId, OutletInfo[]>();
+  const applications = new Map<NodeId, { count: number; more: boolean }>();
   const constraints: Constraint[] = [];
   const fmt = M.show;
   const fail = (at: At, message: string) => errors.push({ at, message });
@@ -503,6 +505,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
         if (!args.length) throw new Fault(at, `Build needs a function, got ${fmt(fn.type)}`);
         break;
       }
+      if (args.length) applications.set(n.id, { count: args.length, more: M.whnf(type).tag === 'pi' });
       // Apply a blueprinted Self in place, so the recursion check sees the
       // decreasing argument at the call.
       let f = M.instantiate(fn.term);
@@ -670,13 +673,13 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   const swept = new Set<NodeId>();
   function sweep() {
     for (const n of machine.nodes) {
-      if (swept.has(n.id) || !ready(n) || n.kind === 'machine') continue;
+      if (swept.has(n.id) || !ready(n)) continue;
       swept.add(n.id);
       const outer = demand;
       demand = false;
       try {
         if (isZone(n)) for (const d of n.ports) { if (n.kind !== 'arm' || openedArms.has(n.id)) value({ node: n.id, port: { kind: 'port', port: d.id } }); }
-        if (n.kind !== 'arm') value({ node: n.id, port: { kind: 'out' } });
+        if (n.kind !== 'arm' && n.kind !== 'machine') value({ node: n.id, port: { kind: 'out' } });
       } catch { /* reported where it arose */ } finally { demand = outer; }
     }
   }
@@ -732,7 +735,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   for (const list of outletInfo.values()) for (const o of list) if (o.type) o.type = M.instantiate(o.type);
 
   const result: Elaboration = {
-    name: machine.name, sockets, outlets: outletInfo, errors, metas: M,
+    name: machine.name, sockets, outlets: outletInfo, applications, errors, metas: M,
     mentions: mentions(),
     waiting: machine.nodes.filter((n) => !ready(n)).map((n) => n.id),
     unused: machine.nodes.filter((n) => n.kind !== 'machine' && !used.has(n.id)).map((n) => n.id),

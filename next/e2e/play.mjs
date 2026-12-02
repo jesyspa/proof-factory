@@ -135,18 +135,98 @@ await connect(pi, `port:${await binder(pi)}`, pred, 'arg:0');
 assert.ok(await solved(), 'the Π zone builds the universal proposition');
 assert.match(await page.textContent('#lean-text'), /Classical\.em\s+\(∀/);
 
-// The blueprint tool: toggling a socket caps it.
-await openJob(page, await page.evaluate(() => {
-  const g = window.__next.game;
-  for (let c = 0; c < g.shifts.length; c++) for (let i = 0; i < g.shifts[c].length; i++) if (g.shifts[c].level(i).allows.blueprint && g.shifts[c].level(i).allows.constants.some((n) => g.shifts[c].arity(n) > 0)) return g.shifts[c].level(i).id;
-}));
-await page.click('#blueprint');
-const constant = await page.evaluate(() => { const g = window.__next.game; g.place({ kind: 'const', name: g.job.allows.constants.find((n) => g.shift.arity(n) > 0) }, g.machine.nodes.find((n) => n.kind === 'machine').id); window.__next.ctx.refresh(); return g.machine.nodes.at(-1).id; });
+const selectionBar = page.locator('#selection-actions');
+const action = (name) => selectionBar.getByRole('button', { name, exact: true });
+const clickAt = async (id, kind, key) => { const p = await at(page, id, kind, key); await page.mouse.click(p.x, p.y); };
+const readNode = (id) => page.evaluate((id) => window.__next.game.machine.nodes.find(n => n.id === id), id);
+const inputKey = async (id, name) => `port:${(await readNode(id)).ports.find(p => p.name === name).id}`;
+
+// Apply a locked statement outlet as a function without editing the statement.
+await openJob(page, 'specialize_imp');
 await view(page);
-const bp = await page.$(`[data-bp^="${constant}|"]`);
-assert.ok(bp, 'a blueprint toggle on each socket');
-await bp.click();
-assert.ok(await page.evaluate((id) => !!window.__next.game.machine.nodes.find((n) => n.id === id).blueprint, constant), 'blueprint caps the socket');
+root = await rootId(page);
+const h = await inputKey(root, 'h');
+await clickAt(root, 'outlet', h);
+assert.deepEqual(await selectionBar.locator('button:visible').allTextContents(), ['Apply function'], JSON.stringify(await page.evaluate(() => {
+  const { view, game } = window.__next;
+  return { selected: view.selected, preview: view.preview, outlets: game.machine.nodes[0].ports.map(p => p.name) };
+})));
+await page.keyboard.press('F2');
+assert.equal(await page.locator('#rename').isVisible(), false, 'the statement input cannot be renamed');
+await action('Apply function').click();
+assert.match(await page.textContent('#placing-line'), /Click where the Build goes/);
+const board = await page.locator('#board').boundingBox();
+await page.mouse.click(board.x + 370, board.y + 170);
+const built = await findPart('build');
+assert.ok(built);
+assert.ok(await page.evaluate(([root, key, built]) => window.__next.game.machine.wires.some(w =>
+  w.from.node === root && w.from.port.port === key.slice(5) && w.to.node === built && w.to.port.kind === 'fn'), [root, h, built]));
+assert.equal(await action('To blueprint').isVisible(), false, 'blueprints are not allowed in this job');
+assert.equal(await action('Apply one more input').isDisabled(), true);
+await action('Apply one fewer input').click();
+assert.equal(await page.locator(`[data-socket="${built}|arg:1"]`).count(), 0);
+await action('Apply one more input').click();
+assert.equal(await page.locator(`[data-socket="${built}|arg:1"]`).count(), 1);
+await connect(root, await inputKey(root, 'hp'), built, 'arg:1');
+await clickAt(built, 'node');
+assert.equal(await action('Apply one fewer input').isDisabled(), true, 'reducing application cannot hide a wire');
+
+// An editable λ: add, rename, blueprint, and uncap without leaving blueprint mode on the node.
+await openJob(page, 'generalize');
+await view(page);
+await place(page, 'lambda', [480, 200]);
+const lambda = await findPart('lambda');
+await clickAt(lambda, 'node');
+await action('Add input').click();
+await page.keyboard.press('F2');
+await page.locator('#rename input').fill('argument');
+await page.getByRole('button', { name: 'Save', exact: true }).click();
+const input = await inputKey(lambda, 'argument');
+const p = await at(page, lambda, 'outlet', input);
+await page.mouse.dblclick(p.x, p.y);
+await page.locator('#rename input').fill('renamed');
+await page.keyboard.press('Enter');
+assert.equal(await inputKey(lambda, 'renamed'), input);
+await clickAt(lambda, 'node');
+await page.keyboard.press('i');
+assert.equal((await readNode(lambda)).ports.length, 3);
+await clickAt(lambda, 'node');
+await action('To blueprint').click();
+assert.equal((await readNode(lambda)).blueprint.abstract.length, 3);
+const socket = page.locator(`[data-socket="${lambda}|type:${input.slice(5)}"]`);
+await socket.click();
+assert.equal((await readNode(lambda)).blueprint.abstract.length, 2);
+await page.locator(`[data-socket="${lambda}|gap:${input.slice(5)}"]`).click();
+assert.equal((await readNode(lambda)).blueprint.abstract.length, 3);
+await page.keyboard.press('b');
+assert.equal((await readNode(lambda)).blueprint, undefined);
+await page.keyboard.press('Delete');
+assert.equal(await readNode(lambda), undefined);
+
+// A Number can reach zero but cannot step below it. The bar still fits on a narrow board.
+await openJob(page, 'origin');
+await view(page);
+await place(page, 'number', [310, 170]);
+const zero = await findPart('const', '0');
+await clickAt(zero, 'node');
+assert.equal(await action('Decrease number').isDisabled(), true);
+await action('Increase number').click();
+assert.equal((await readNode(zero)).name, '1');
+await page.setViewportSize({ width: 430, height: 600 });
+assert.ok(await selectionBar.isVisible());
+await page.waitForFunction(id => {
+  const board = document.querySelector('#board').getBoundingClientRect();
+  const bar = document.querySelector('#selection-actions').getBoundingClientRect();
+  if (bar.left < board.left || bar.right > board.right || bar.top < board.top || bar.bottom > board.bottom) return false;
+  return [...document.querySelectorAll(`[data-outlet^="${id}|"]`)].every(el => {
+    const p = el.getBoundingClientRect();
+    return bar.right <= p.left || bar.left >= p.right || bar.bottom <= p.top || bar.top >= p.bottom;
+  });
+}, zero, { timeout: 3000 });
+await action('Decrease number').click();
+assert.equal((await readNode(zero)).name, '0');
+await action('Delete').click();
+assert.equal(await readNode(zero), undefined);
 
 assert.deepEqual(errors, []);
 await close();

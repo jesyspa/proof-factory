@@ -3,10 +3,11 @@
 import { CONTAINER_KINDS } from '../../campaign/container-implementations.mjs';
 import type { ContainerKind } from '../../campaign/container-implementations.mjs';
 import type { Chapter, Starter } from '../../campaign/schema.mjs';
-import { addBlock, addPort, addWire, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint } from '../edit.ts';
+import { numeral } from '../../core/notation.mjs';
+import { addBlock, addPort, addWire, canBlueprint, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import type { End, Machine, NodeId, Outlet, PortId, Socket, Wire } from '../graph.ts';
-import { endKey, portKey, rootOf, samePort } from '../graph.ts';
+import { endKey, outletScope, portKey, rootOf, samePort, zonesBetween } from '../graph.ts';
 import { makeBoard } from './board.ts';
 import type { Board, Presentation, Pt } from './board.ts';
 import { chainBelow, repairDocks, setDocked } from './docking.ts';
@@ -213,8 +214,65 @@ export class Game {
   wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m, p) => { const w = this.connect(m, p, from, to); return typeof w === 'string' ? w : undefined; });
   move = (id: NodeId, zone: NodeId) => this.edit((m) => moveNode(m, id, zone));
   remove = (sel: { kind: 'node' | 'wire'; id: string }) => this.edit((m) => (sel.kind === 'node' ? removeNode(m, sel.id) : removeWire(m, sel.id)));
-  blueprint = (node: NodeId, socket: Socket) => this.edit((m) => toggleBlueprint(m, node, socket));
-  addPort = (zone: NodeId) => this.edit((m) => { const p = addPort(m, zone); return typeof p === 'string' ? p : undefined; });
+  get analysis() { return this.result.machines.at(-1)!.analysis; }
+
+  canBlueprint(id: NodeId) {
+    const n = this.machine.nodes.find((x) => x.id === id);
+    return !!this.job.allows.blueprint && !!n && !isLocked(n) && canBlueprint(n);
+  }
+  blueprint = (node: NodeId) => this.edit((m) => this.canBlueprint(node) ? toggleBlueprint(m, node, this.analysis) : 'Blueprint is not available');
+  cap = (node: NodeId, socket: Socket) => this.edit((m) => this.canBlueprint(node) ? toggleCap(m, node, socket) : 'Blueprint is not available');
+
+  canAddPort(id: NodeId) {
+    const n = this.machine.nodes.find((x) => x.id === id);
+    return !!n && !isLocked(n) && (n.kind === 'lambda' || n.kind === 'pi') && !!this.job.allows[n.kind];
+  }
+  addPort = (zone: NodeId) => this.edit((m) => {
+    if (!this.canAddPort(zone)) return 'This zone cannot take another input';
+    const p = addPort(m, zone);
+    return typeof p === 'string' ? p : undefined;
+  });
+
+  canApplyFunction(from: End<Outlet>) {
+    const type = this.analysis.outlets.get(from.node)?.find((o) => samePort(o.outlet, from.port))?.type;
+    return !!this.job.allows.build && !!type && this.analysis.metas.whnf(type).tag === 'pi';
+  }
+  applyFunction(from: End<Outlet>, zone: NodeId, at: Pt): NodeId | undefined {
+    let id: NodeId | undefined;
+    const refusal = this.edit((m, p) => {
+      if (!this.canApplyFunction(from)) return 'This outlet does not offer a function';
+      const nodes = new Map(m.nodes.map((n) => [n.id, n]));
+      const target = nodes.get(zone);
+      if (target?.kind !== 'machine' && isLocked(target)) return 'The statement is fixed';
+      if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return 'The source is not visible here';
+      [id] = addBlock(m, { kind: 'build' }, zone);
+      this.pin(p, id, zone, at);
+      const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
+      if (typeof w === 'string') return w;
+    });
+    return refusal ? undefined : id;
+  }
+
+  buildStep(id: NodeId, delta: -1 | 1) {
+    const n = this.machine.nodes.find((x) => x.id === id);
+    const app = this.analysis.applications.get(id);
+    if (!this.job.allows.build || n?.kind !== 'build' || isLocked(n) || !app) return false;
+    if (delta > 0) return app.more;
+    const last = { kind: 'arg', index: app.count - 1 } as const;
+    return app.count > 1 && !n.blueprint?.abstract.some((a) => samePort(a.socket, last)) &&
+      !this.machine.wires.some((w) => w.to.node === id && samePort(w.to.port, last));
+  }
+  stepBuild = (id: NodeId, delta: -1 | 1) => this.edit((m) => {
+    const n = m.nodes.find((x) => x.id === id);
+    if (n?.kind !== 'build' || !this.buildStep(id, delta)) return 'The applied inputs cannot change';
+    n.applyCount = this.analysis.applications.get(id)!.count + delta;
+  });
+
+  stepNumber = (id: NodeId, delta: -1 | 1) => this.edit((m) => {
+    const n = m.nodes.find((x) => x.id === id);
+    if (!this.job.allows.numerals || n?.kind !== 'const' || isLocked(n) || !numeral(n.name) || (delta < 0 && n.name === '0')) return 'This number cannot change';
+    n.name = String(BigInt(n.name) + BigInt(delta));
+  });
   removePort = (zone: NodeId, port: PortId) => this.edit((m) => removePort(m, zone, port));
   rename = (zone: NodeId, port: PortId, name: string) => this.edit((m) => renamePort(m, zone, port, name));
   dock = (id: string) => this.edit((m, p) => {

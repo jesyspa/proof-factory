@@ -2,7 +2,7 @@
 // first-use highlights on the controls a job asks for.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { openJob, ready, view } from './helpers.mjs';
+import { at, openJob, ready, view } from './helpers.mjs';
 
 const { page, errors, close } = await openNext();
 await ready(page);
@@ -59,8 +59,14 @@ assert.deepEqual(await lit(), ['deck-up']);
 await page.click('#deck-up');
 assert.deepEqual(await lit(), []);
 
-// Add input on the drawn λ zone, and the Blueprint tool.
+// The drawn Add input and the selected λ's To blueprint action pulse.
 await openJob(page, 'assume');
+await view(page);
+assert.equal(await page.locator('#blueprint').isVisible(), false);
+const lambda = await page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'lambda' && !n.locked).id);
+p = await at(page, lambda, 'node');
+await page.mouse.click(p.x, p.y);
+assert.equal(await page.locator('#blueprint.first-use').isVisible(), true);
 assert.deepEqual((await lit()).sort(), ['addport', 'blueprint']);
 
 assert.deepEqual(errors, []);
