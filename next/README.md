@@ -1,6 +1,6 @@
 # next/
 
-The rewrite, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the job layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. It imports `core/` and `campaign/` as they are. Modules marked `// @ts-check` are type checked strictly from their own JSDoc; the rest are typed by the `.d.mts` files beside them. `tsconfig.json` names `core/unify.mjs` and `core/lean-tactics.mjs` explicitly, so that `npm run typecheck` checks them even though nothing in `next/` imports them.
+The rewrite, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the job layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. It imports `core/` and `campaign/` as they are. Modules marked `// @ts-check` are type checked strictly from their own JSDoc. That is every module in `core/` and `campaign/` except `campaign/solution.mjs`, whose JSDoc types its parsed syntax without checking its body; `core/term-types.d.mts` declares the term shapes. `tsconfig.json` names `core/unify.mjs` and `core/lean-tactics.mjs` explicitly, so that `npm run typecheck` checks them even though nothing in `next/` imports them.
 
 Node 26 runs the `.ts` files directly. From `next/`:
 

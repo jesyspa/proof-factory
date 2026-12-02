@@ -1,3 +1,4 @@
+// @ts-check
 // Turns a level's statement and reference solution into core terms. Lean
 // infers what the text leaves out: implicit arguments, binder types without
 // annotation, match motives and indices. Those become holes, `{ tag: 'hole' }`,
@@ -6,13 +7,49 @@ import { implicitInfo } from '../core/lean.mjs';
 import { Prop, Type, anyTerm, app, arm, constant, lam, match, pi, self, variable } from '../core/terms.mjs';
 import { parseSolution, parseStatement } from './solution.mjs';
 
+/** @typedef {import('../core/term-types.mjs').Term} Term */
+/** @typedef {import('../core/term-types.mjs').Var} Var */
+/** @typedef {import('../core/term-types.mjs').Hole} Hole */
+/** @typedef {import('../core/checker.mjs').Core} Core */
+/** @typedef {import('../core/checker.mjs').InductiveEntry} InductiveEntry */
+/** @typedef {import('./schema.mjs').Chapter} Chapter */
+/** @typedef {import('./schema.mjs').DeclaredType} DeclaredType */
+/** @typedef {import('./schema.mjs').Level} Level */
+/** @typedef {import('./solution.mjs').Ast} Ast */
+/** @typedef {import('./solution.mjs').Argument} Argument */
+/** @typedef {import('./solution.mjs').Statement} Statement */
+/** @typedef {{ v: Var, name: string, type: Term }} Dock */
+/** @typedef {{ name: string, docks: Dock[], resultType: Term, body: Term }} LevelTerms */
+/** Binder hints, and how many leading binders are implicit. @typedef {{ hints: string[], skip: number }} NameSignature */
+/**
+ * @typedef {{
+ *   signature: (name: string) => NameSignature | undefined,
+ *   ctorFields: (name: string) => number | undefined,
+ *   ctorFamily: (name: string) => InductiveEntry | undefined,
+ * }} Lookups
+ */
+
+/** @returns {Hole} */
 export const hole = () => ({ tag: 'hole' });
+/** @param {Term} t @returns {t is Hole} */
 export const isHole = (t) => t.tag === 'hole';
+
+// A constructor's field count and family, or undefined for other names.
+/** @param {Core} core @returns {Pick<Lookups, 'ctorFields' | 'ctorFamily'>} */
+function constructorLookups(core) {
+  const ctor = (/** @type {string} */ name) => {
+    const entry = core.declaration(name);
+    return entry.kind === 'constructor' ? entry : undefined;
+  };
+  return { ctorFields: (name) => ctor(name)?.fields, ctorFamily: (name) => ctor(name)?.family };
+}
 
 // signature(name) gives a constant's Π binder hints and how many leading
 // binders Lean makes implicit, or undefined when there is no such constant.
+/** @param {Core} core @returns {(name: string) => NameSignature | undefined} */
 function preludeSignature(core) {
   return (name) => {
+    /** @type {Term} */
     let type;
     try { type = core.declaration(name).type; } catch { return undefined; }
     const hints = [];
@@ -23,7 +60,9 @@ function preludeSignature(core) {
 
 // scope: Map from names to variables. selfName names the level's own
 // recursive calls. ctorFields(name) is a constructor's field count.
+/** @param {Lookups & { selfName?: string }} lookups */
 function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
+  /** @param {Ast} ast @param {Map<string, Var>} scope @returns {Term} */
   const term = (ast, scope) => {
     switch (ast.tag) {
       case 'hole': return hole();
@@ -61,6 +100,7 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
         return match(scrutinee, indices, hole(), ast.arms.map((a) => {
           // A pattern may name the constructor's parameters too (`Eq.refl _`).
           const count = ctorFields(a.ctor);
+          if (count === undefined) throw new Error(`${a.ctor} is not a constructor`);
           const names = a.fields.slice(a.fields.length - count);
           if (names.length !== count) throw new Error(`${a.ctor} needs ${count} fields`);
           const inner = new Map(scope);
@@ -73,10 +113,14 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
         }));
       }
       case 'nomatch': return match(term(ast.scrutinee, scope), [], hole(), []);
-      default: throw new Error(`Cannot elaborate ${ast.tag}`);
+      default: throw new Error(`Cannot elaborate ${/** @type {{ tag: string }} */ (ast).tag}`);
     }
   };
 
+  /**
+   * @param {Extract<Ast, { tag: 'forall' | 'exists' }>} ast @param {typeof ast.binders} binders
+   * @param {Map<string, Var>} scope @returns {Term}
+   */
   function quantify(ast, binders, scope) {
     if (!binders.length) return term(ast.body, scope);
     const [{ name, type }, ...rest] = binders;
@@ -86,20 +130,24 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
     return ast.tag === 'forall' ? pi(v, domain, body) : app(constant('Exists'), hole(), lam(v, domain, body));
   }
 
+  /** @param {string | Ast} fn @param {Argument[]} args @param {Map<string, Var>} scope @returns {Term} */
   function head(fn, args, scope) {
     const positional = args.filter((a) => !a.named).map((a) => term(a.value, scope));
     if (typeof fn !== 'string') {
       if (fn.tag !== 'ident') return app(term(fn, scope), ...positional);
       fn = fn.name;
     }
-    if (scope.has(fn)) return app(scope.get(fn), ...positional);
+    const local = scope.get(fn);
+    if (local) return app(local, ...positional);
     if (fn === 'Prop') return Prop;
     if (fn === 'Type') return Type;
     if (fn === selfName) return self(...positional);
     const sig = signature(fn);
     if (!sig) throw new Error(`Unknown name ${fn}`);
+    /** @type {Term[]} */
     const implicit = Array.from({ length: sig.skip }, hole);
-    for (const { named, value } of args.filter((a) => a.named)) {
+    for (const { named, value } of args) {
+      if (!named) continue;
       const i = sig.hints.indexOf(named);
       if (i < 0 || i >= sig.skip) throw new Error(`${fn} has no implicit argument ${named}`);
       implicit[i] = term(value, scope);
@@ -114,10 +162,13 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
 // and the body of the reference solution. The docks are the statement's
 // explicit binders only. A solution's leading λ is a function on the floor,
 // not more docks, so an arrow, ∀ or ¬ in the result type stays as written.
-function elaborateLevel(level, { signature, ctorFields, ctorFamily }) {
-  const term = elaborator({ signature, ctorFields, ctorFamily, selfName: level.id });
+/** @param {Pick<Level, 'id' | 'statement' | 'solution'>} level @param {Lookups} lookups @returns {LevelTerms} */
+function elaborateLevel(level, lookups) {
+  const term = elaborator({ ...lookups, selfName: level.id });
   const statement = parseStatement(level.statement);
+  /** @type {Map<string, Var>} */
   const scope = new Map();
+  /** @type {Dock[]} */
   const docks = [];
   for (const { name, type } of statement.binders) {
     const v = variable(name);
@@ -138,12 +189,15 @@ function elaborateLevel(level, { signature, ctorFields, ctorFamily }) {
 // A structure has `fields` instead: an object from each field's name to its
 // type's text, as in `structure Point where x : Nat`. Its constructor is
 // `mk`, taking the fields in order, and each field is a projection.
+/** @param {Core} core @param {DeclaredType[]} [types] */
 export function declareTypes(core, types = []) {
-  for (const { name, signature, constructors: given, fields } of types) {
+  for (const declared of types) {
+    const { name, signature, fields } = declared;
     const parameterNames = parseStatement(signature).parameters;
-    const constructors = fields ? { mk: `${Object.entries(fields).map(([f, t]) => `(${f} : ${t}) `).join('')}: ${
-      [name, ...parameterNames].join(' ')}` } : given;
+    const constructors = declared.fields ? { mk: `${Object.entries(declared.fields).map(([f, t]) => `(${f} : ${t}) `).join('')}: ${
+      [name, ...parameterNames].join(' ')}` } : declared.constructors;
     const prelude = preludeSignature(core);
+    /** @param {Statement} parsed @param {Map<string, Var>} scope @param {[Var, Term][]} into */
     const binderTypes = (parsed, scope, into) => parsed.binders.map(({ name: hint, type }) => {
       const domain = elaborateClosed(type, scope);
       const v = variable(hint);
@@ -154,30 +208,35 @@ export function declareTypes(core, types = []) {
     const family = parseStatement(signature);
     const term = elaborator({
       signature: (n) => (n === name ? { hints: family.parameters, skip: 0 } : prelude(n)),
-      ctorFields: (n) => core.declaration(n).fields,
-      ctorFamily: (n) => core.declaration(n).family,
+      ...constructorLookups(core),
     });
+    /** @param {Ast} ast @param {Map<string, Var>} scope */
     const elaborateClosed = (ast, scope) => {
       const t = term(ast, scope);
       if (anyTerm(t, isHole)) throw new Error(`${name}: state every type in its declaration`);
       return t;
     };
+    /** @param {[Var, Term][]} binders @param {Term} body */
     const close = (binders, body) => binders.reduceRight((b, [v, domain]) => pi(v, domain, b), body);
     // Each signature gets its own parameter variables.
+    /** @param {(scope: Map<string, Var>) => Term} build */
     const withParameters = (build) => {
+      /** @type {Map<string, Var>} */
       const scope = new Map();
+      /** @type {[Var, Term][]} */
       const binders = [];
       binderTypes(family, scope, binders);
-      return close(binders, build(scope, binders));
+      return close(binders, build(scope));
     };
     const type = withParameters((scope) => elaborateClosed(family.type, scope));
     const ctors = Object.entries(constructors).map(([short, text]) => ({
       name: `${name}.${short}`,
       type: withParameters((scope) => {
         const parsed = parseStatement(text);
-        const fields = [];
-        binderTypes(parsed, scope, fields);
-        return close(fields, elaborateClosed(parsed.type, scope));
+        /** @type {[Var, Term][]} */
+        const ctorFields = [];
+        binderTypes(parsed, scope, ctorFields);
+        return close(ctorFields, elaborateClosed(parsed.type, scope));
       }),
     }));
     const parameters = family.parameters.length;
@@ -186,22 +245,31 @@ export function declareTypes(core, types = []) {
   }
 }
 
+/** @param {unknown} cause */
+const message = (cause) => (cause instanceof Error ? cause.message : String(cause));
+
 // Elaborates every level of a chapter in order; later levels see earlier
 // ones as constants whose arguments are all explicit.
 // The chapter's own types are declared in the core first.
+/**
+ * @param {Pick<Chapter, 'id' | 'types'> & { levels: Pick<Level, 'id' | 'statement' | 'solution'>[] }} chapter
+ * @param {Core} core @returns {LevelTerms[]}
+ */
 export function elaborateChapter(chapter, core) {
   try { declareTypes(core, chapter.types); }
-  catch (cause) { throw new Error(`${chapter.id}: ${cause.message}`, { cause }); }
+  catch (cause) { throw new Error(`${chapter.id}: ${message(cause)}`, { cause }); }
   const prelude = preludeSignature(core);
+  /** @type {Map<string, NameSignature>} */
   const earlier = new Map();
+  /** @param {string} name */
   const signature = (name) => earlier.get(name) ?? prelude(name);
-  const ctorFields = (name) => core.declaration(name).fields;
-  const ctorFamily = (name) => core.declaration(name).family;
+  const lookups = { signature, ...constructorLookups(core) };
   return chapter.levels.map((level) => {
     try {
-      const floor = elaborateLevel(level, { signature, ctorFields, ctorFamily });
+      const floor = elaborateLevel(level, lookups);
       earlier.set(level.id, { hints: floor.docks.map((d) => d.name), skip: 0 });
       return floor;
-    } catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${cause.message}`, { cause }); }
+    } catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${message(cause)}`, { cause }); }
   });
 }
+
