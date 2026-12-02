@@ -105,6 +105,23 @@ svg .stagelink:hover .arm-stage { stroke:var(--note) }
 .tools-group { display:inline-flex; gap:6px; align-items:center }
 .level-title { font-weight:700; color:var(--note) }
 .level-intro { margin:0 0 8px; font-size:.9rem; color:var(--muted) }
+.level-target, .behavior-feedback:not(:empty) { margin:0 0 10px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel) }
+.level-target { border-inline-start:3px solid var(--note) }
+.level-target h3 { margin:0 0 3px; font-size:.85rem; color:var(--note) }
+.level-target p, .behavior-feedback p { margin:0; font-weight:600 }
+.level-target ul { margin:5px 0 0; padding:0; list-style:none }
+.level-target li + li { margin-top:3px }
+.level-target code, .behavior-feedback code { font: .85rem/1.45 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere }
+.behavior-mismatch { color:var(--bad) }
+.behavior-feedback dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:3px 10px; margin:6px 0 0 }
+.behavior-feedback dt { color:var(--muted); font-size:.85rem }
+.behavior-feedback dd { margin:0 }
+@media (max-width:760px) {
+  .def-job .layout { grid-template-columns:118px minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr) }
+  .def-job .layout:has(> #palette:empty) { grid-template-columns:minmax(0,1fr) }
+  .def-job #palette details button { padding-inline-start:10px }
+  .def-job .side { grid-column:1 / -1; border-left:0; border-top:1px solid var(--line) }
+}
 .campaign-copy > * { margin:0 }
 .campaign-copy > * + * { margin-top:.65rem }
 .campaign-copy code { font-family:ui-monospace,monospace; color:var(--text) }

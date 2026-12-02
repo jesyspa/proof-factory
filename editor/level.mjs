@@ -1,6 +1,8 @@
 // Campaign levels as workspaces. A level's floor has its statement fixed:
 // docks, their types and the result type are locked. Earlier levels the
 // floor may use come first, built from their reference solutions and hidden.
+import { behaviorCopy, behaviorCounterexample, behaviorExamples } from '../campaign/behavior.mjs';
+import { behaviorGoal } from '../campaign/behavior-goals.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
@@ -57,12 +59,39 @@ export class Chapter extends ChapterJobs {
 
   // The reference solution's definition, as the checker sees it.
   reference(i) {
+    return this.referenceData(i).definition;
+  }
+
+  referenceData(i) {
     this.references ??= new Map();
     if (!this.references.has(i)) {
-      const a = analyzeWorkspace(this.workspace(i, { solution: true })).floors.at(-1);
-      this.references.set(i, a.definition && !a.errors.length ? a.definition : null);
+      const { core, floors } = analyzeWorkspace(this.workspace(i, { solution: true }));
+      const a = floors.at(-1);
+      this.references.set(i, { core, definition: a.definition && !a.errors.length ? a.definition : null });
     }
     return this.references.get(i);
+  }
+
+  target(i) {
+    const { id, kind } = this.chapter.levels[i];
+    if (kind !== 'def') return null;
+    const goal = behaviorGoal(this.chapter.id, id);
+    const { core, definition } = this.referenceData(i);
+    return { goal, examples: definition ? behaviorExamples(this.chapter.id, id, core, definition) : [] };
+  }
+
+  behaviorFeedback(i, analysis) {
+    const { kind, id } = this.chapter.levels[i];
+    const a = analysis.floors.at(-1);
+    if (kind !== 'def' || !a?.definition || !a.lean || a.errors.length) return null;
+    const reference = this.reference(i);
+    let example;
+    try {
+      if (reference && analysis.core.convertible(a.definition.type, reference.type)) {
+        example = behaviorCounterexample(this.chapter.id, id, analysis.core, a.definition.name, reference);
+      }
+    } catch { /* Without a reliable comparison, report only type-checking. */ }
+    return example ? { message: behaviorCopy.wrong, example } : { message: behaviorCopy.untested };
   }
 
   solved(i, analysis) {

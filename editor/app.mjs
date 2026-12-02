@@ -1,6 +1,7 @@
 // The interface: toolbar, palette, pointer and keyboard input. Edits go
 // through model.mjs, checking through analyze.mjs, layout through scene.mjs,
 // and drawing through the chosen theme (themes/).
+import { behaviorCopy } from '../campaign/behavior.mjs';
 import { parseChapter, parseManifest } from '../campaign/schema.mjs';
 import { blockLabel, numeral } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
@@ -160,8 +161,13 @@ function changed({ fitWidth = false, placed, resetHistory = false } = {}) {
   const compact = level && placed?.kind === 'const' && hasValueGaps(nodeById(placed.zone) ?? {});
   if (placed && !model.isZone(placed) && !compact) view.reserved.set(placed.id, null);
   commitWorkspace(resetHistory);
-  if (level) level.solved = chapterOf(level.c).solved(level.i, analysis);
-  else localStorage.setItem(WORKSPACE_KEY, committed.json);
+  if (level) {
+    const chapter = chapterOf(level.c);
+    level.solved = chapter.solved(level.i, analysis);
+    const feedback = level.solved ? null : chapter.behaviorFeedback(level.i, analysis);
+    const markup = feedback ? behaviorFeedbackHTML(feedback) : '';
+    if ($('behavior-feedback').innerHTML !== markup) $('behavior-feedback').innerHTML = markup;
+  } else localStorage.setItem(WORKSPACE_KEY, committed.json);
   render({ fitWidth });
   if (level) levelChanged();
 }
@@ -231,7 +237,10 @@ function nextLevel(c, i) {
 
 function startLevel(c, i, { restart = false } = {}) {
   playtest?.leave();
-  level = { c, i, upperFloors: chapterOf(c).needsUpperFloors(i), won: false };
+  const chapter = chapterOf(c);
+  const target = chapter.target(i);
+  level = { c, i, target, upperFloors: chapter.needsUpperFloors(i), won: false };
+  $('level-target').innerHTML = target ? targetHTML(target) : '';
   const key = levelKey(c, i);
   if (restart) delete progress.floors[key];
   workspace = chapterOf(c).workspace(i, { saved: progress.floors[key] && structuredClone(progress.floors[key]) });
@@ -674,6 +683,21 @@ function renderPalette() {
   }
 }
 
+function targetHTML({ goal, examples }) {
+  return `<h3>${behaviorCopy.goal}</h3>${goal ? `<p>${esc(goal)}</p>` : ''}${examples.length ?
+    `<ul aria-label="${behaviorCopy.examples}">${examples.map(({ input, expected }) =>
+      `<li><code>${esc(`${input} = ${expected}`)}</code></li>`).join('')}</ul>` : ''}`;
+}
+
+function behaviorFeedbackHTML({ message, example }) {
+  if (!example) return `<p>${esc(message)}</p>`;
+  const { input, actual, expected, scope } = example;
+  return `<p class="behavior-mismatch">${esc(message)}</p><dl>${[
+    [behaviorCopy.input, scope ? `${input}\n(${scope})` : input],
+    [behaviorCopy.actual, actual], [behaviorCopy.expected, expected],
+  ].map(([label, value]) => `<dt>${label}</dt><dd><code>${esc(value)}</code></dd>`).join('')}</dl>`;
+}
+
 function renderChrome() {
   $('floors').hidden = $('file-tools').hidden = !!level;
   if (level) closeFileActions();
@@ -694,6 +718,8 @@ function renderChrome() {
   $('redo').disabled = !future.length;
   $('level-title').hidden = !level;
   $('level-info').hidden = !level;
+  $('level-target').hidden = !level?.target?.goal && !level?.target?.examples.length;
+  document.body.classList.toggle('def-job', !!level?.target);
   $('fit-zone').hidden = !!level && !allows().lambda && !allows().pi && !allows().match && !allows().map && !allows().bind;
   if (level) {
     const chapter = chapterOf(level.c).chapter;
@@ -760,9 +786,10 @@ function renderChrome() {
     });
   }
   if (floor() && !problems.length) {
-    if (level && !level.solved) problem('statement-not-proved', '✓ Machine checks, but does not prove the statement', 'ok');
-    else problems.push(row(level ? '✓ Level solved' : '✓ Machine checks', 'ok'));
+    if (!level || level.solved) problems.push(row(level ? '✓ Level solved' : '✓ Machine checks', 'ok'));
+    else if (!level.target) problem('statement-not-proved', '✓ Machine checks, but does not prove the statement', 'ok');
   }
+  $('problem-section').hidden = !!level?.target && !problems.length;
   $('problems').innerHTML = problems.join('');
   // Don't show only the hidden earlier floors when the current level has no export.
   $('lean').firstChild.innerHTML = leanHTML(level && f && !f.lean
