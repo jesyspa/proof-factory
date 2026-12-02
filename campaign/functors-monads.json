@@ -28,7 +28,7 @@
       "kind": "def",
       "statement": "(α β γ : Type) (box : Option α) (f : α → Option β) (g : β → Option γ) : Option γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
-      "startingBlocks": [{ "kind": "bind", "x": 230, "y": 145 }, { "kind": "bind", "x": 230, "y": 425 }],
+      "start": "option_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g _)",
       "solution": "option_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g y)",
       "outro": "Each Bind zone is a call to `option_bind`, with the work inside written as a function.\n\n```lean\noption_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g y)\n```"
     },
@@ -40,6 +40,7 @@
       "statement": "(box : Option Nat) (step : Nat → Option Nat) : Option Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
       "highlights": ["bind"],
+      "start": { "detached": "option_bind _ _ box (fun n => step n)" },
       "solution": "option_bind _ _ (option_bind _ _ box (fun n => step n)) (fun n => step n)",
       "outro": "Lean can name the same step in both functions: `option_bind _ _ (option_bind _ _ box (fun n => step n)) (fun n => step n)`."
     },
@@ -61,7 +62,7 @@
       "kind": "def",
       "statement": "(α β γ : Type) (box : Option α) (change : α → β) (step : β → Option γ) : Option γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "map": true, "bind": true },
-      "startingBlocks": [{ "kind": "map", "x": 230, "y": 145 }, { "kind": "bind", "x": 230, "y": 425 }],
+      "start": "option_bind _ _ (option_map _ _ box (fun x => _)) (fun y => step y)",
       "solution": "option_bind _ _ (option_map _ _ box (fun x => change x)) (fun y => step y)",
       "outro": "Both calls in Lean produce an `Option`, but `change x` is a `β` and `step y` is an `Option γ`.\n\n```lean\noption_bind _ _ (option_map _ _ box (fun x => change x)) (fun y => step y)\n```\n\nOne Bind with `fun x => step (change x)` does the same work in a single step."
     },
@@ -72,7 +73,7 @@
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
+      "start": "match xs with\n  | List.nil => _\n  | List.cons x rest => List.cons x (append α rest ys)",
       "solution": "match xs with\n  | List.nil => ys\n  | List.cons x rest => List.cons x (append α rest ys)",
       "outro": "The Lean call `append α rest ys` keeps the second list unchanged while it works through the first."
     },
@@ -83,7 +84,7 @@
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
-      "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
+      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => append β _ (list_bind α β rest f)",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => append β (f x) (list_bind α β rest f)",
       "outro": "List Bind is also called flatMap: it joins each `f x` into one list instead of making a list of lists.\n\n```lean\nappend β (f x) (list_bind α β rest f)\n```"
     },
@@ -94,7 +95,7 @@
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (ys : List β) : List (α × β)",
       "allows": { "constants": ["List.nil", "List.cons", "Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "bind": true },
-      "startingBlocks": [{ "kind": "bind", "x": 230, "y": 145 }],
+      "start": "list_bind _ _ xs (fun x => list_bind _ _ ys (fun y => List.cons (Prod.mk _ y) List.nil))",
       "solution": "list_bind _ _ xs (fun x => list_bind _ _ ys (fun y => List.cons (Prod.mk x y) List.nil))",
       "outro": "In Lean the inner function can use `x` from the outer one.\n\n```lean\nlist_bind _ _ xs (fun x =>\n  list_bind _ _ ys (fun y => List.cons (Prod.mk x y) List.nil))\n```"
     },
@@ -160,7 +161,7 @@
       "kind": "def",
       "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "startingBlocks": [{ "kind": "lambda", "x": 220, "y": 150 }, { "kind": "const", "name": "State.mk", "x": 350, "y": 430 }],
+      "start": "State.mk (fun s => match State.run first s with | Prod.mk x next => State.run (f x) _)",
       "solution": "State.mk (fun s =>\n  match State.run first s with\n  | Prod.mk x next => State.run (f x) next)",
       "outro": "In Lean `State.mk (fun s => …)` packages a function to run later. The pair from `first` supplies both `x` for `f` and `next` for running `f x`."
     },
@@ -171,7 +172,7 @@
       "kind": "def",
       "statement": ": State (Nat × Nat)",
       "allows": { "constants": ["tick", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true, "bind": true },
-      "startingBlocks": [{ "kind": "const", "name": "tick", "x": 310, "y": 90 }, { "kind": "bind", "x": 230, "y": 180 }],
+      "start": "state_bind _ _ tick (fun before => state_bind _ _ tick (fun after => State.mk (fun n => Prod.mk _ n)))",
       "solution": "state_bind _ _ tick (fun before =>\n  state_bind _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
       "outro": "Starting from `0`, the Lean program reads `0` and `1` and leaves the counter at `2`.\n\n```lean\nstate_bind _ _ tick (fun before =>\n  state_bind _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))\n```"
     }
