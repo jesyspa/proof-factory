@@ -82,7 +82,7 @@ async function main() {
 
   const theme = () => { view.scheme = view.scheme === 'dark' ? 'light' : 'dark'; localStorage.setItem('proof-factory-next:scheme', view.scheme); ctx.refresh(); };
   const problems = setupProblems(ctx, $('check'));
-  const playtest = setupPlaytest(ctx, campaignId, problems.current);
+  const playtest = setupPlaytest(ctx, campaignId, problems.current, $('help-btn').parentElement!);
   const toolbar = setupToolbar(ctx, $('board-tools'), playtest.count);
   const firstUse = setupFirstUse(ctx, $('board-tools'));
   const palette = setupPalette(ctx, $('palette'), $('placing-line'));

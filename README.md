@@ -54,7 +54,7 @@ ssh hostbot@jesyspa.dev /opt/bots/bin/host-deploy request jesyspa/proof-factory
 
 The handler fast-forwards `~/deployments/proof-factory`, runs `./test.sh`, then [deploy.sh](deploy.sh), which publishes the built app as `/opt/bots/lib/proof-factory` and the kit in `listeners/proof-factory/`. The host user's updater reinstalls the kit, which installs the unit and drop-in and restarts `proof-factory-playtest.service`. Playtest data stays in `~/apps/proof-factory-data`, outside every release. Change the unit or its hardening in the kit, never on the host. First-time setup on a host is `setup-listener proof-factory` as the host user.
 
-To enable logging in the new editor, build it and serve `/next/app/` from a local playtest server with `<meta name="proof-factory-playtest" content="enabled">` in that page's head. The server's built-in switch only enables the old editor; the new page leaves the tag out. The new editor sends only after the player acknowledges the notice. Its records carry `editor: "next"`; records without an `editor` are from the old editor. The new editor counts Hint outcomes `highlight`, `apply`, and `output`.
+To enable logging and feedback in the new editor, build it and serve `/next/app/` from a local playtest server with `<meta name="proof-factory-playtest" content="enabled">` in that page's head. The server's built-in switch only enables the old editor; the new page leaves the tag out. The new editor sends only after the player acknowledges the notice. Its records carry `editor: "next"`; records without an `editor` are from the old editor. The new editor counts Hint outcomes `highlight`, `apply`, and `output`.
 
 ### Comparing playtests with Lean
 
@@ -78,6 +78,7 @@ node editor/e2e/workshop.mjs                 # the link-only campaign, and main 
 node editor/e2e/levels.mjs <output-dir>      # screenshots every job with its reference solution
 node editor/e2e/history.mjs [output-dir]     # undo and redo
 node editor/e2e/playtest.mjs                 # annotates and submits feedback to the playtest server
+node next/e2e/playtest.mjs                   # checks the new editor's notice, records, and feedback (build first)
 node editor/fuzz.mjs [runs] [steps] [seed]   # random edits; node --test runs a short one
 node next/app/build.mjs                      # before the next/ scripts below
 node next/e2e/play.mjs                       # every job from its reference solution; sample jobs by mouse
