@@ -58,6 +58,11 @@ try {
 
   // A λ zone's unwired value socket points to To blueprint on the selection.
   await openJob(page, 'assume');
+  await page.evaluate(() => {
+    const { game, ctx } = window.__next;
+    game.blueprint(game.machine.nodes.find(n => n.kind === 'lambda' && !n.locked).id);
+    ctx.refresh();
+  });
   await check.locator('.gap').filter({ hasText: 'or use To blueprint' }).getByRole('button').first().click();
   assert.equal(await page.getByRole('button', { name: 'To blueprint', exact: true }).isVisible(), true);
   assert.equal(await page.getAttribute('#blueprint', 'aria-pressed'), 'false');

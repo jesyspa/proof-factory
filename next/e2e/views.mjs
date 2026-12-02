@@ -90,7 +90,7 @@ assert.equal(await count(), n);
 
 // At Fit, the ports are small. A real press and release just outside their drawn
 // hit areas still make the wire, but a release more than 20px away does not.
-await openJob(page, 'two');
+await openJob(page, 'origin');
 await page.setViewportSize({ width: 1050, height: 680 });
 const [source, sink, wrong] = await page.evaluate(() => {
   const { game, ctx } = window.__next;

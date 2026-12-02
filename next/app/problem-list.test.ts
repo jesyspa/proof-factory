@@ -94,6 +94,8 @@ test('a required wire names its type, and an input on a higher deck is offered',
 
 test('an unwired λ value socket suggests the blueprint tool when the job allows it', () => {
   const game = job('implication.json', 'assume');
+  const lambda = game.machine.nodes.find(n => n.kind === 'lambda' && !n.locked)!;
+  assert.equal(game.blueprint(lambda.id), undefined);
   const gap = gameProblems(game).entries.find((e) => e.text.includes('value socket'));
   assert.ok(gap?.kind === 'gap' && gap.blueprint);
   const strict = job('implication.json', 'modus_ponens');
