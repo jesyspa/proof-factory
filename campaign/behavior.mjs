@@ -1,4 +1,6 @@
 // @ts-check
+import { coreHooks, show, showDifference } from '../core/show.mjs';
+import { numeral } from '../core/notation.mjs';
 import { app, arm, constant, lam, match, variable } from '../core/terms.mjs';
 
 /** @typedef {import('../core/term-types.mjs').Term} Term */
@@ -15,9 +17,9 @@ import { app, arm, constant, lam, match, variable } from '../core/terms.mjs';
 
 /** @param {string} name @param {Term[]} args */
 const call = (name, ...args) => app(constant(name), ...args);
-/** @param {Term} type @param {(x: Var) => Term} body */
-const fn = (type, body) => {
-  const x = variable();
+/** @param {Term} type @param {(x: Var) => Term} body @param {string} [name] */
+const fn = (type, body, name = 'x') => {
+  const x = variable(name);
   return lam(x, type, body(x));
 };
 const nat = constant('Nat'), bool = constant('Bool');
@@ -66,8 +68,8 @@ const examples = (rows, observe = (value) => value) => rows.map((args) => ({ arg
 const open = (types, equation) => {
   /** @type {Map<Var, Term>} */
   const scope = new Map();
-  const vars = types.map((type) => {
-    const v = variable();
+  const vars = types.map((type, i) => {
+    const v = variable(type === nat ? ['m', 'n'][i] : 'ys');
     scope.set(v, type);
     return v;
   });
@@ -91,6 +93,11 @@ const length = examples([[nat, nil(nat)], [nat, list(nat, three)], [nat, xs], [b
 const listPairs = [[nat, nil(nat), ys], [nat, xs, nil(nat)], [nat, xs, ys], [bool, flags, list(bool, yes)]];
 const append = [...examples(listPairs), open([call('List', nat)], (f, tail) => [app(f, nat, nil(nat), tail), tail])];
 const listMap = examples([[nat, nat, inc, nil(nat)], [nat, nat, twice, xs], [nat, bool, isZero, xs]]);
+// Worked examples can be simpler than the cases that catch wrong machines.
+const mapExamples = examples([
+  [nat, nat, inc, list(nat, one, two)],
+  [nat, pairType(nat, nat), fn(nat, (x) => pair(nat, nat, x, x)), list(nat, one, two)],
+]);
 const naturals = {
   two: examples([[]]),
   plusTwo: examples([[zero], [one], [four]]),
@@ -116,7 +123,7 @@ const sumsIn = [left(nat, bool, two), right(nat, bool, yes)];
 const asNum = fn(bool, (b) => match(b, [], fn(bool, () => nat), [
   arm('Bool.false', [], zero), arm('Bool.true', [], four),
 ]));
-const combine = fn(nat, (a) => fn(nat, (b) => call('Nat.add', app(twice, a), b)));
+const combine = fn(nat, (a) => fn(nat, (b) => call('Nat.add', app(twice, a), b), 'b'), 'a');
 const combinePair = fn(pairType(nat, nat), (p) => app(combine,
   call('Prod.fst', nat, nat, p), call('Prod.snd', nat, nat, p)));
 
@@ -145,7 +152,7 @@ const chainOptions = [
 ];
 const expand = onNat(call('List', nat), nil(nat), (k) => list(nat, succ(k), k));
 /** @param {Term} a @param {(s: Var) => Term} run */
-const state = (a, run) => call('State.mk', a, fn(nat, run));
+const state = (a, run) => call('State.mk', a, fn(nat, run, 's'));
 /** @param {Term} a @param {Term} s @returns {(st: Term) => Term} */
 const runAt = (a, s) => (st) => call('State.run', a, st, s);
 const stateFirst = state(nat, (s) => pair(nat, nat, app(twice, s), succ(s)));
@@ -234,15 +241,100 @@ function installReference(core, ref) {
  * @returns {'not-tested' | 'passed' | 'failed'}
  */
 export function behaviorVerdict(chapter, job, core, name, reference) {
-  const suite = suites.get(chapter);
-  const cases = suite && Object.hasOwn(suite, job) ? suite[job] : undefined;
-  if (!cases?.length || !reference) return 'not-tested';
+  const cases = casesFor(chapter, job);
+  if (!cases.length || !reference) return 'not-tested';
   const player = constant(name);
   const ref = installReference(core, reference);
   for (const c of cases) {
-    const scope = 'scope' in c ? c.scope : undefined;
-    const [a, b] = 'equation' in c ? c.equation(player) : [c.observe(app(player, ...c.args)), c.observe(app(ref, ...c.args))];
-    if (!core.convertible(core.infer(a, scope), core.infer(b, scope), scope) || !core.convertible(a, b, scope)) return 'failed';
+    const { a, b, scope } = comparison(c, player, ref);
+    if (differs(core, a, b, scope)) return 'failed';
   }
   return 'passed';
+}
+
+/** @param {string} chapter @param {string} job @returns {Case[]} */
+function casesFor(chapter, job) {
+  const suite = suites.get(chapter);
+  return suite && Object.hasOwn(suite, job) ? suite[job] : [];
+}
+
+/** @param {Case} c @param {Term} player @param {Term} ref */
+function comparison(c, player, ref) {
+  const scope = 'scope' in c ? c.scope : undefined;
+  const [a, b] = 'equation' in c ? c.equation(player) : [c.observe(app(player, ...c.args)), c.observe(app(ref, ...c.args))];
+  return { a, b, scope };
+}
+
+/** @param {Core} core @param {Term} a @param {Term} b @param {Scope} [scope] */
+function differs(core, a, b, scope) {
+  return !core.convertible(core.infer(a, scope), core.infer(b, scope), scope) || !core.convertible(a, b, scope);
+}
+
+/** @param {Core} core */
+const displayHooks = (core) => ({ ...coreHooks(core), dataNotation: true });
+
+// Reduce constructor fields and stuck applications as well as their heads.
+// Leave function literals intact so their computation is recognizable.
+/** @param {Core} core @param {Term} term @param {{left: number}} [fuel] @returns {Term} */
+function result(core, term, fuel = { left: 512 }) {
+  if (--fuel.left < 0) return term;
+  const t = core.whnf(term);
+  if (t.tag === 'app') return app(t.fn, ...t.args.map((a) => result(core, a, fuel)));
+  if (t.tag === 'match') return { ...t, scrutinee: result(core, t.scrutinee, fuel) };
+  return t;
+}
+
+/** @param {string} chapter @param {string} job @param {Core} core @param {Definition} reference */
+export function behaviorExamples(chapter, job, core, reference) {
+  const cases = (chapter === 'Lists' && job === 'map' ? mapExamples : casesFor(chapter, job))
+    .filter((c) => 'args' in c);
+  const shown = cases.length > 3 ? [cases[0], cases[cases.length - 2], cases[cases.length - 1]] : cases;
+  const ref = constant(reference.name);
+  const hooks = displayHooks(core);
+  return shown.map((c) => ({
+    input: show(c.observe(app(ref, ...c.args)), hooks),
+    expected: show(result(core, c.observe(app(ref, ...c.args))), hooks),
+  }));
+}
+
+// Prefer smaller concrete inputs: count term nodes plus the magnitude of
+// numerals. Open equations are shown only when there is no concrete failure.
+/** @param {Term} t @returns {number} */
+function size(t) {
+  switch (t.tag) {
+    case 'const': return numeral(t.name) ? 1 + Number(t.name) : 1;
+    case 'app': return size(t.fn) + t.args.reduce((sum, a) => sum + size(a), 0);
+    case 'lam': case 'pi': return 1 + size(t.body);
+    case 'match': return 1 + size(t.scrutinee) + t.arms.reduce((sum, a) => sum + size(a.body), 0);
+    default: return 1;
+  }
+}
+
+export const behaviorCopy = {
+  goal: 'Target', examples: 'Examples',
+  wrong: 'Counterexample',
+  untested: 'Machine checks, but no counterexample is available.',
+  input: 'Input', actual: 'Your result', expected: 'Expected',
+  stuck: ' (does not reduce)',
+};
+
+/** @param {string} chapter @param {string} job @param {Core} core @param {string} name
+ *  @param {Definition} reference */
+export function behaviorCounterexample(chapter, job, core, name, reference) {
+  const cases = casesFor(chapter, job).map((c) => ({ c, rank: 'args' in c
+    ? c.args.reduce((sum, a) => sum + size(a), 0) : Infinity }));
+  cases.sort((a, b) => a.rank - b.rank);
+  const player = constant(name), ref = installReference(core, reference);
+  const hooks = displayHooks(core);
+  for (const { c } of cases) {
+    const { a, b, scope } = comparison(c, player, ref);
+    if (!differs(core, a, b, scope)) continue;
+    const input = show(a, hooks);
+    const [actual, expected] = showDifference(result(core, a), scope ? b : result(core, b), hooks);
+    return {
+      input, actual: scope && actual === input ? actual + behaviorCopy.stuck : actual, expected,
+      scope: scope && [...scope].map(([v, type]) => `${v.hint} : ${show(type, hooks)}`).join(', '),
+    };
+  }
+  return null;
 }

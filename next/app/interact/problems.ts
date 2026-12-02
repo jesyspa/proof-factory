@@ -23,7 +23,7 @@ function entryHTML(e: Entry, i: number) {
   return `<li class="gap">${button(`data-entry="${i}"`, rich(e.text))}${from}${alternative}</li>`;
 }
 
-export function setupProblems(ctx: Ctx, el: HTMLElement) {
+export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = false) {
   const { game, view, svg } = ctx;
   let list: ProblemList | null = null;
 
@@ -82,8 +82,10 @@ export function setupProblems(ctx: Ctx, el: HTMLElement) {
     refresh() {
       list = gameProblems(game);
       const { status, entries, unlisted } = list;
+      const hasBehavior = definitionFeedback && game.job.kind === 'def' && status === 'unproved';
+      el.hidden = hasBehavior && !entries.length && !game.message;
       let html = '<h2>Problems</h2>';
-      if (status !== 'invalid') html += `<div class="${STATUS_CLASS[status]}" role="status">${esc(STATUS_TEXT[status])}</div>`;
+      if (status !== 'invalid' && !hasBehavior) html += `<div class="${STATUS_CLASS[status]}" role="status">${esc(STATUS_TEXT[status])}</div>`;
       const rows = entries.map(entryHTML);
       if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more sockets to wire</li>`);
       if (rows.length) html += `<ul class="errors">${rows.join('')}</ul>`;

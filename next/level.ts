@@ -1,6 +1,8 @@
 // Jobs on the machine model. A job's floor is a machine whose statement (the
 // inputs, their types and the result type) is locked; earlier jobs it can
 // use come first as hidden machines built from their reference solutions.
+import { behaviorGoal } from '../campaign/behavior-goals.mjs';
+import { behaviorCounterexample, behaviorExamples } from '../campaign/behavior.mjs';
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
 import type { Chapter, Level } from '../campaign/schema.mjs';
@@ -64,6 +66,29 @@ export class Shift extends ChapterJobs {
       this.references.set(i, verdict.definition && !verdict.errors.length ? verdict.definition : null);
     }
     return this.references.get(i)!;
+  }
+
+  target(i: number) {
+    const { id, kind } = this.level(i);
+    if (kind !== 'def') return null;
+    const goal = behaviorGoal(this.chapter.id, id);
+    const { core, machines } = this.check(i, this.machine(i, { solution: true }));
+    const { definition, lean, errors } = machines.at(-1)!.verdict;
+    return { goal, examples: definition && lean && !errors.length ? behaviorExamples(this.chapter.id, id, core, definition) : [] };
+  }
+
+  counterexample(i: number, result: WorkspaceResult) {
+    const { id, kind } = this.level(i);
+    const verdict = result.machines.at(-1)?.verdict;
+    if (kind !== 'def' || !verdict?.definition || !verdict.lean || verdict.errors.length) return null;
+    const reference = this.reference(i);
+    const { core } = result;
+    try {
+      if (reference && core.convertible(verdict.definition.type, reference.type)) {
+        return behaviorCounterexample(this.chapter.id, id, core, verdict.definition.name, reference);
+      }
+    } catch { /* Without a reliable comparison there is no example to show. */ }
+    return null;
   }
 
   solved(i: number, result: WorkspaceResult): boolean {

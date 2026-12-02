@@ -4,13 +4,15 @@
 // notation for projections, and no implicit arguments unless asked for.
 // What it knows about the board comes in through hooks.
 import { implicitInfo } from './lean.mjs';
-import { arrow, atom, call, inferBinder, logicNotation, termName } from './notation.mjs';
+import { arrow, atom, call, inferBinder, logicNotation, numeral, termName } from './notation.mjs';
 import { anyTerm, app, instantiate, occurs, spine, variable } from './terms.mjs';
 /** @typedef {import('./term-types.mjs').Term} Term */
 /** @typedef {import('./term-types.mjs').Var} Var */
 /** @typedef {import('./term-types.mjs').Pi} Pi */
 /** @typedef {import('./checker.mjs').Core} Core */
 /** @typedef {ReadonlyMap<Var, Term>} Scope */
+
+const dataNames = new Map([['List.nil', '[]'], ['Option.none', 'none'], ['Bool.true', 'true'], ['Bool.false', 'false']]);
 
 /**
  * @typedef {object} ShowHooks
@@ -22,6 +24,7 @@ import { anyTerm, app, instantiate, occurs, spine, variable } from './terms.mjs'
  *   A structure projection's family and field index, to show its applications in dot notation.
  * @property {(name: string) => number} [hiddenPrefix] How many leading arguments of a constant to leave out.
  * @property {(v: Var) => void} [onVariable] Called for each variable not bound in the term and not a hole.
+ * @property {boolean} [dataNotation] Use literal notation and show Match arms in worked examples.
  */
 
 // Beta-normalizes for display; definitions stay folded.
@@ -50,7 +53,7 @@ export function normalize(t, fuel = { n: 2000 }) {
 export function show(term, hooks = {}) {
   const {
     isHole = () => false, isSortHole = () => false, selfName = 'self', sortOf = () => undefined,
-    projection = () => undefined, hiddenPrefix = () => 0, onVariable,
+    projection = () => undefined, hiddenPrefix = () => 0, onVariable, dataNotation = false,
   } = hooks;
   /** @param {[string, number]} printed @param {number} min */
   const wrap = ([s, p], min) => (p < min ? `(${s})` : s);
@@ -71,7 +74,7 @@ export function show(term, hooks = {}) {
         if (!scope.has(t) && t.hint !== 'unused') onVariable?.(t);
         return [t.hint === 'unused' ? '_' : t.hint, atom];
       case 'sort': return [['Prop', 'Type'][t.level] ?? `Type ${t.level - 1}`, t.level < 2 ? atom : call];
-      case 'const': return [termName(t.name), atom];
+      case 'const': return [(dataNotation && dataNames.get(t.name)) || termName(t.name), atom];
       case 'hole': return ['_', atom];
       case 'sorry': return ['sorry', atom];
       case 'pi': {
@@ -83,10 +86,15 @@ export function show(term, hooks = {}) {
         return [`${domain} → ${body}`, arrow];
       }
       case 'lam': return [`fun ${t.v.hint} => ${pp(t.body, bind(scope, t.v, t.domain))[0]}`, 0];
-      case 'match': return [`match ${sub(t.scrutinee)} …`, 0];
+      case 'match': return dataNotation
+        ? [`match ${sub(t.scrutinee)} with${t.arms.map((a) =>
+          `\n  | ${[a.ctor, ...a.fields.map((v) => v.hint)].join(' ')} => ${sub(a.body)}`).join('')}`, 0]
+        : [`match ${sub(t.scrutinee)} …`, 0];
       case 'self': return [[selfName, ...t.args.map((a) => sub(a, atom))].join(' '), t.args.length ? call : atom];
       case 'app': {
         const [head, args] = spine(t);
+        const literal = dataNotation && dataLiteral(head, args, sub);
+        if (literal) return literal;
         if (head.tag === 'const' && head.name === 'Exists' && args.length === 2) {
           const [domain, pred] = args;
           if (pred.tag === 'lam') return quantifier('∃', pred.v, domain, pred.body);
@@ -109,6 +117,34 @@ export function show(term, hooks = {}) {
     }
   }
   return pp(normalize(term), new Map())[0];
+}
+
+/** @param {Term} head @param {readonly Term[]} args
+ *  @param {(t: Term, min?: number) => string} sub @returns {[string, number] | undefined} */
+function dataLiteral(head, args, sub) {
+  if (head.tag !== 'const') return;
+  if (head.name === 'Nat.succ' && args.length === 1) {
+    let n = 1n, [h, a] = spine(args[0]);
+    while (h.tag === 'const' && h.name === 'Nat.succ' && a.length === 1) {
+      n++;
+      [h, a] = spine(a[0]);
+    }
+    if (h.tag === 'const' && h.name === 'Nat.zero') return [String(n), atom];
+    if (h.tag === 'const' && numeral(h.name)) return [String(n + BigInt(h.name)), atom];
+    return [`${sub(app(h, ...a), 65)} + ${n}`, 65];
+  }
+  if (head.name === 'List.cons' && args.length === 3) {
+    const items = [args[1]];
+    let [h, a] = spine(args[2]);
+    while (h.tag === 'const' && h.name === 'List.cons' && a.length === 3) {
+      items.push(a[1]);
+      [h, a] = spine(a[2]);
+    }
+    if (h.tag === 'const' && h.name === 'List.nil') return [`[${items.map((x) => sub(x)).join(', ')}]`, atom];
+    return [[...items.map((x) => sub(x, 68)), sub(app(h, ...a), 67)].join(' :: '), 67];
+  }
+  if (head.name === 'Prod.mk' && args.length === 4) return [`(${sub(args[2])}, ${sub(args[3])})`, atom];
+  if (head.name === 'Option.some' && args.length === 2) return [`some ${sub(args[1], atom)}`, call];
 }
 
 // Two types for a message about how they differ. Where they print alike,

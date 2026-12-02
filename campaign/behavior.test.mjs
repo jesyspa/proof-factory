@@ -6,7 +6,7 @@ import { Chapter } from '../editor/level.mjs';
 import { addWire, placePaletteNode, upgrade } from '../editor/model.mjs';
 import { Shift } from '../next/level.ts';
 import { elaborateWorkspace } from '../next/workspace.ts';
-import { readChapter as load } from './read.mjs';
+import { readChapter as load, readChapters } from './read.mjs';
 
 // Import the candidate separately so victory is still judged against the job's reference.
 function checkProgram(chapter, id, solution, wins = false) {
@@ -28,6 +28,7 @@ function checkProgram(chapter, id, solution, wins = false) {
   assert.deepEqual(verdict.errors, []);
   assert.ok(verdict.lean && nextResult.core.convertible(verdict.definition.type, next.reference(i).type));
   assert.equal(next.solved(i, nextResult), wins, 'next');
+  return next.counterexample(i, nextResult);
 }
 
 const staleState = load('functors-monads.json').levels.find((l) => l.id === 'state_bind').solution
@@ -65,7 +66,36 @@ test('a well-typed definition without cases cannot win in either editor', () => 
   const chapter = load('naturals.json');
   const two = chapter.levels.find((l) => l.id === 'two');
   chapter.levels = [{ ...two, id: 'uncovered' }];
-  checkProgram(chapter, 'uncovered', two.solution);
+  assert.equal(checkProgram(chapter, 'uncovered', two.solution), null);
+});
+
+test('every definition in both campaigns has a separate target and reference examples', () => {
+  for (const chapter of [...readChapters(), ...readChapters('cub-fp-2026/')]) {
+    const shift = new Shift(chapter);
+    for (const [i, job] of chapter.levels.entries()) {
+      if (job.kind !== 'def') continue;
+      const target = shift.target(i);
+      assert.ok(target.goal && target.examples.length, `${chapter.id}/${job.id}`);
+    }
+  }
+});
+
+test('feedback shows a small failing example with numerals, lists and functions', () => {
+  const example = checkProgram(load('lists.json'), 'append', 'xs');
+  assert.deepEqual(example, { input: 'append Nat [] [1, 3]', actual: '[]', expected: '[1, 3]', scope: undefined });
+  const map = checkProgram(load('lists.json'), 'map', 'List.nil');
+  assert.equal(map.input, 'map Nat Nat (fun x => x + x) [2, 0, 1]');
+  assert.equal(map.expected, '[4, 0, 2]');
+  const add = checkProgram(load('naturals.json'), 'add', 'm');
+  assert.deepEqual(add, { input: 'add 0 3', actual: '0', expected: '3', scope: undefined });
+});
+
+test('feedback can show a failed open equation even when all concrete examples pass', () => {
+  const example = checkProgram(load('naturals.json'), 'add', leftRecursiveAdd);
+  assert.equal(example.input, 'add m 0');
+  assert.equal(example.scope, 'm : Nat');
+  assert.equal(example.actual, 'add m 0 (does not reduce)');
+  assert.equal(example.expected, 'm');
 });
 
 test('equivalent implementations can win without using the reference construction', () => {
