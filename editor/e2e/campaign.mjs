@@ -282,7 +282,6 @@ if (out) await page.screenshot({ path: join(out, 'build-controls.png') });
 
 // Reload resumes the last level without an intro. While it loads, the
 // free-play workspace stays hidden; Menu takes focus once the level opens.
-// Restore blank player boards for the layout checks that build alternative proofs by hand.
 const propData = JSON.parse(readFileSync(new URL('../../campaign/propositional.json', import.meta.url), 'utf8'));
 const propositional = new Chapter(propData);
 const inductiveData = JSON.parse(readFileSync(new URL('../../campaign/inductive.json', import.meta.url), 'utf8'));
@@ -367,11 +366,17 @@ for (const key of levels) {
   await openLevels();
 }
 
-// Blueprint a block: no λ zone is offered and congrArg's function is not
-// filled in, so the function comes from the Blueprint button on Nat.succ.
-await saveFloors({ ...blankFloors(propData, ['cases', 'and_comm_iff']), ...blankFloors(inductiveData, ['mirror', 'mirror_mirror', 'even_half']) });
+// The sweep above checks the authored starts. The placement tests below
+// build alternative proofs on saved blank boards.
+await saveFloors({
+  ...blankFloors(propData, ['cases', 'and_comm_iff']),
+  ...blankFloors(inductiveData, ['mirror', 'tree_map', 'mirror_mirror', 'even_half']),
+});
 await page.reload();
 await page.locator('#level-heading').waitFor({ state: 'visible' });
+
+// Blueprint a block: no λ zone is offered and congrArg's function is not
+// filled in, so the function comes from the Blueprint button on Nat.succ.
 await startFromMenu(3, naturalsIndex('succ_congr'), 'Successor preserves equality');
 assert.ok(await page.locator('#floor-controls').isVisible());
 assert.equal(await focus(), 0);

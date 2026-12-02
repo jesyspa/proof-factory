@@ -876,7 +876,7 @@ test('To Lean prints inferred literal sums as numerals without changing wired ar
 
 test('To Lean declares only the chapter types a level uses', () => {
   const inductive = chapters.find((c) => c.chapter.id === 'Inductive');
-  const lean = (id) => analyzeWorkspace(inductive.workspace(inductive.index.get(id))).lean;
+  const lean = (id) => analyzeWorkspace(inductive.workspace(inductive.index.get(id), { solution: true })).lean;
   const declared = (id) => [...lean(id).matchAll(/^inductive (\w+)/gm)].map((m) => m[1]);
   assert.deepEqual(declared('next'), ['Light']);
   assert.deepEqual(declared('mirror_mirror'), ['Tree']);
