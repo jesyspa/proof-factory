@@ -20,10 +20,13 @@ function anonymousId() {
   return id;
 }
 
-export function setupPlaytest(campaign, snapshot, viewSnapshot) {
+/** @param {{ editor?: 'next', privacy?: { key: string, summary: string, details: string }, onAcknowledge?: () => void, feedback?: boolean }} [options] */
+export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
   if (!document.querySelector('meta[name="proof-factory-playtest"][content="enabled"]')) return;
+  const { editor, privacy, onAcknowledge, feedback = true } = options;
+  const noticeKey = privacy?.key ?? NOTICE_KEY;
   let acknowledged = false;
-  try { acknowledged = localStorage.getItem(NOTICE_KEY) === 'seen'; } catch { /* Show the notice again next time. */ }
+  try { acknowledged = localStorage.getItem(noticeKey) === 'seen'; } catch { /* Show the notice again next time. */ }
   const browserId = anonymousId();
   let attempt, pending, timer;
 
@@ -35,7 +38,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
   dialog.id = 'privacy-dialog';
   dialog.setAttribute('aria-labelledby', 'privacy-title');
   dialog.innerHTML = `<h2 id="privacy-title">Privacy</h2>
-    <p>The developer reads playtest records to improve the game. Records store the server timestamp, event type, a random ID stored in your browser, the campaign ID, and the shift and job IDs when in a job. Solves, machine problems, and general feedback can include the machine as built, including any names you typed.</p>
+    ${privacy?.details ?? `<p>The developer reads playtest records to improve the game. Records store the server timestamp, event type, a random ID stored in your browser, the campaign ID, and the shift and job IDs when in a job. Solves, machine problems, and general feedback can include the machine as built, including any names you typed.</p>
     <ul>
       <li>For job solves: the To Lean program, time taken, and number of edits.</li>
       <li>For machine problems: diagnostic messages and, when a complete program can be exported, its To Lean text. The developer compares these programs and solves against Lean.</li>
@@ -43,7 +46,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
       <li>For JavaScript errors: the error message.</li>
       <li>For general feedback: your text, any contact details you enter, and any screenshot you send. The screenshot is saved separately; the record stores its generated filename. Contact details are only used to reply.</li>
       <li>For optional shift feedback: your rating and any text you send, without a machine or screenshot.</li>
-    </ul>
+    </ul>`}
     <p>Playtest records and their screenshots older than 90 days are deleted automatically.</p>
     <p>The app does not store IP addresses, browser or device identifiers other than the random ID, cookies or accounts. The playtest server uses IP addresses only in memory for rate limiting and keeps no access logs.</p>
     <p>Contact the developer at <a href="https://jesyspa.dev">jesyspa.dev</a>.</p>
@@ -53,7 +56,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
     const notice = document.createElement('aside');
     notice.id = 'privacy-notice';
     notice.setAttribute('aria-label', 'Playtest privacy notice');
-    notice.innerHTML = `<p>This playtest saves what you build, how levels go, and any feedback you send. Records use a random browser ID and are deleted after 90 days.</p>
+    notice.innerHTML = `<p>${privacy?.summary ?? 'This playtest saves what you build, how levels go, and any feedback you send. Records use a random browser ID and are deleted after 90 days.'}</p>
       <div><button type="button" id="privacy-details">Privacy details</button> <button type="button" id="privacy-dismiss">Got it</button></div>`;
     document.body.prepend(notice);
     const resize = new ResizeObserver(() => {
@@ -63,16 +66,17 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
     notice.querySelector('#privacy-details').addEventListener('click', () => dialog.showModal());
     notice.querySelector('#privacy-dismiss').addEventListener('click', () => {
       acknowledged = true;
-      try { localStorage.setItem(NOTICE_KEY, 'seen'); } catch { /* Show the notice again next time. */ }
+      try { localStorage.setItem(noticeKey, 'seen'); } catch { /* Show the notice again next time. */ }
       resize.disconnect();
       document.documentElement.style.removeProperty('--privacy-notice-height');
       notice.remove();
+      onAcknowledge?.();
     });
   }
 
   async function send(record) {
     if (!acknowledged) throw new Error('Privacy notice not acknowledged');
-    const body = JSON.stringify({ ...record, browserId, campaign });
+    const body = JSON.stringify({ ...record, browserId, campaign, ...(editor ? { editor } : {}) });
     const response = await fetch(ENDPOINT, {
       method: 'POST', credentials: 'omit', redirect: 'error',
       headers: { 'Content-Type': 'application/json' }, body,
@@ -93,8 +97,8 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
     runtimeError(event.reason instanceof Error ? event.reason.message : 'Unhandled promise rejection');
   });
 
-  installFeedback({ snapshot, send });
-  const prompt = installChapterFeedback(send);
+  if (feedback) installFeedback({ snapshot, send });
+  const prompt = feedback ? installChapterFeedback(send) : undefined;
 
   function flush() {
     clearTimeout(timer);
@@ -150,15 +154,16 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
   // Count presses even when there is nothing for the commands to change.
   document.addEventListener('click', (event) => {
     const button = event.target.closest?.('#tidy, #undo');
-    if (attempt && button) attempt.counters[button.id === 'tidy' ? 'tidyPresses' : 'undos']++;
+    if (!editor && attempt && button) attempt.counters[button.id === 'tidy' ? 'tidyPresses' : 'undos']++;
   }, true);
 
   return {
+    get acknowledged() { return acknowledged; },
     showPrivacy: () => dialog.showModal(),
     start,
     leave: () => finish('left'),
     chapterFeedback(title, after) {
-      if (acknowledged) prompt(title, snapshot().level, after);
+      if (acknowledged && prompt) prompt(title, snapshot().level, after);
       else after?.();
     },
     count(key) {
@@ -169,11 +174,11 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot) {
       attempt.counters.hintPresses++;
       attempt.hintActions[action] = (attempt.hintActions[action] ?? 0) + 1;
     },
-    viewChanged() {
+    viewChanged(countZoom = true) {
       if (!attempt) return;
       const { focus, zoom } = viewSnapshot();
       if (focus !== attempt.focus) attempt.counters.canvasLevelSwitches++;
-      if (zoom !== attempt.zoom) attempt.counters.zoomChanges++;
+      if (countZoom && zoom !== attempt.zoom) attempt.counters.zoomChanges++;
       Object.assign(attempt, { focus, zoom });
     },
     edit({ errors, nodeErrors, wireErrors }, { solved, lean }) {

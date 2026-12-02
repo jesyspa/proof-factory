@@ -3,6 +3,7 @@ import { assignDecks, deckOf, openingDeck, portDeck } from '../decks.ts';
 import type { BoardAnalysis } from '../../elaborate.ts';
 import type { Machine } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
+import type { PlaytestCount } from './playtest.ts';
 import { fitCamera, zoomPreset } from './drag.ts';
 
 // The locked statement can use upper decks even in a ground-only job.
@@ -18,7 +19,7 @@ function referenceDeck(ctx: Ctx) {
   return highestEditableDeck(machine, assignDecks(machine, analysis));
 }
 
-export function setupToolbar(ctx: Ctx, el: HTMLElement) {
+export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCount) => void) {
   const { game, view, svg } = ctx;
   const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
   const undo = button('undo'), redo = button('redo');
@@ -34,6 +35,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
 
   function field(show: boolean) {
     if ((view.focus === null) === show) return;
+    count('allLevelsToggles');
     view.wiring = view.preview = null;
     if (show) {
       hallCamera = view.camera;
@@ -64,25 +66,28 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
     view.focus = Math.max(0, Math.min(highest, (view.focus ?? lastDeck) + delta));
     ctx.refresh();
   }
-  undo.onclick = () => { if (game.undo()) ctx.refresh(); };
+  const undoEdit = () => { count('undos'); if (game.undo()) ctx.refresh(); };
+  undo.onclick = undoEdit;
   redo.onclick = () => { if (game.redo()) ctx.refresh(); };
   down.onclick = () => stepDeck(-1);
   up.onclick = () => game.deckMode === 'side' ? field(view.focus !== null) : stepDeck(1);
-  all.onclick = () => { view.focus = view.focus === null ? lastDeck : null; ctx.refresh(); };
+  all.onclick = () => { count('allLevelsToggles'); view.focus = view.focus === null ? lastDeck : null; ctx.refresh(); };
   const zoom = (factor: number) => zoomPreset(ctx, view.camera.scale * factor);
-  const fit = () => { fitCamera(ctx, true); ctx.draw(); };
+  const fit = () => { count('fitFloorPresses'); fitCamera(ctx, true); ctx.draw(); };
   less.onclick = () => zoom(1 / 1.2);
   more.onclick = () => zoom(1.2);
   button('fit').onclick = fit;
 
   return {
-    zoom, fit,
+    zoom, fit, undo: undoEdit,
     shiftDeck(delta: number) {
       if (decks.hidden) return;
       if (game.deckMode === 'side') { field(delta > 0); return; }
+      const wasAll = view.focus === null;
       if (delta < 0 && (view.focus === 0 || view.focus === null)) view.focus = null;
       else if (view.focus === null) view.focus = 0;
       else { stepDeck(delta); return; }
+      if (wasAll !== (view.focus === null)) count('allLevelsToggles');
       ctx.refresh();
     },
     reset() {

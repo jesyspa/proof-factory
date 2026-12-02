@@ -1,7 +1,7 @@
 import type { Ctx } from '../view.ts';
 
 export function setupKeyboard(ctx: Ctx, tools: {
-  theme(): void; selectionKey(key: string): boolean; shiftDeck(delta: number): void; fit(): void; zoom(factor: number): void;
+  undo(): void; theme(): void; selectionKey(key: string): boolean; shiftDeck(delta: number): void; fit(): void; zoom(factor: number): void;
 }) {
   const { view, game } = ctx;
   addEventListener('keydown', (event) => {
@@ -10,7 +10,8 @@ export function setupKeyboard(ctx: Ctx, tools: {
     const k = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && (k === 'z' || k === 'y')) {
       event.preventDefault();
-      if ((k === 'y' || event.shiftKey) ? game.redo() : game.undo()) ctx.refresh();
+      if (k === 'y' || event.shiftKey) { if (game.redo()) ctx.refresh(); }
+      else tools.undo();
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
