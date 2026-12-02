@@ -275,6 +275,9 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
   const vUsed = used.v.length ? occupancy(X, Y, used.v, 0) : () => 0;
   const ends = used.ends.length ? occupancy(X, Y, used.ends, 0) : () => 0;
   const turns = used.turns.length ? occupancy(X, Y, used.turns, 0) : () => 0;
+  // Gate edges are grid lines, so an edge midpoint suffices to classify it.
+  const toRight = gates.length ? occupancy(X, Y, gates.filter(g => g.inward === -1).map(g => g.strip), 0) : () => 0;
+  const toLeft = gates.length ? occupancy(X, Y, gates.filter(g => g.inward === 1).map(g => g.strip), 0) : () => 0;
   const wallCost = (axis: number[], lines: number[] | undefined) => axis.map((c) => lines ? 1 + Math.min(1.8, Math.min(...lines.map((l) => Math.abs(l - c))) / 100) : 1);
   const costX = wallCost(X, lanes?.x), costY = wallCost(Y, lanes?.y);
   const hOpen = (i: number, j: number) => !inside(2 * i + 1, 2 * j) && !inside(2 * i, 2 * j) && !inside(2 * i + 2, 2 * j);
@@ -299,7 +302,10 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
       // The middle route cannot double back down either straight lead.
       if (len && ((i === si && j === sj && (startH ? j2 === j && i2 < i : i2 === i && j2 < j)) ||
           (i2 === ei && j2 === ej && (endH ? j === j2 && i > i2 : i === i2 && j > j2)))) return;
-      if (len && gates.length && !followsGates({ x: X[i], y: Y[j] }, { x: X[i2], y: Y[j2] }, gates)) return;
+      if (len && gates.length) {
+        const x = i + i2, y = j + j2;
+        if (j === j2 ? (i2 > i ? toRight : toLeft)(x, y) : toRight(x, y) || toLeft(x, y)) return;
+      }
       const along = h2 === 0 ? hUsed : vUsed;
       const across = h2 === 0 ? vUsed : hUsed;
       if (h2 !== h && (turns(2 * i, 2 * j) || ends(2 * i, 2 * j))) return;

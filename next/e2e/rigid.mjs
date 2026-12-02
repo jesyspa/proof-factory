@@ -2,7 +2,7 @@
 // resize on the 16-unit grid, and nothing moves because of an edit.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { at, drag, openJob, place, ready, rootId, view } from './helpers.mjs';
+import { at, drag, emptyHall, openJob, place, ready, rootId, view } from './helpers.mjs';
 
 const { page, errors, close } = await openNext();
 await ready(page);
@@ -13,6 +13,7 @@ const screen = (x, y) => page.evaluate(([x, y]) => {
 }, [x, y]);
 
 await openJob(page, 'double');
+await emptyHall(page);
 await view(page, 0.5);
 const root = await rootId(page);
 const wall = await at(page, root, 'node');
@@ -33,7 +34,7 @@ await page.keyboard.press('Control+z');
 await place(page, 'match', [420, 120]);
 const match = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'match').id);
 const dropped = (await boxes()).find(([id]) => id === match);
-assert.equal((dropped[1] - 40) % 16, 0, 'a drop lands on the grid');
+assert.equal((dropped[1] - rx) % 16, 0, 'a drop lands on the grid');
 
 // Wiring the scrutinee gives the Match its arms without moving or resizing anything else.
 const before = await boxes();
@@ -68,6 +69,7 @@ assert.deepEqual(await boxes(), kept, 'geometry persists');
 await openJob(page, 'two');
 await openJob(page, 'double');
 assert.equal(await page.evaluate(() => window.__next.ctx.svg.dataset.tier), 'closed', 'jobs open closed');
+await emptyHall(page);
 await view(page, 1);
 await place(page, 'match', [380, 160]);
 const firstId = await page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'match')?.id);
@@ -79,7 +81,7 @@ const landed = await boxes();
 for (const b of standing) assert.deepEqual(landed.find(([id]) => id === b[0]), b, `${b[0]} stayed`);
 const fresh = landed.find(([id]) => !standing.some(([old]) => old === id));
 assert.ok(fresh, 'the second Match landed');
-assert.equal((fresh[1] - 40) % 16, 0, 'on the grid');
+assert.equal((fresh[1] - landed[0][1]) % 16, 0, 'on the grid');
 for (const b of standing.slice(1)) assert.ok(fresh[1] + fresh[3] <= b[1] || b[1] + b[3] <= fresh[1] || fresh[2] + fresh[4] <= b[2] || b[2] + b[4] <= fresh[2], `clear of ${b[0]}`);
 // The Build casing fits just inside the left wall, but its intake shelf does not.
 await openJob(page, 'chain');

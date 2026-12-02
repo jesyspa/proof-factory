@@ -44,7 +44,7 @@ export async function drag(page, from, to) {
 
 export const rootId = (page) => page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').id);
 
-// Opens the job with this id, from its empty starting floor.
+// Opens the job with this id, from its authored starting floor.
 export async function openJob(page, id) {
   const found = await page.evaluate((id) => {
     const g = window.__next.game;
@@ -55,6 +55,14 @@ export async function openJob(page, id) {
   }, id);
   if (!found) throw new Error(`no job ${id}`);
 }
+
+// Isolate editor gestures from authored starter blocks in interaction tests.
+export const emptyHall = (page) => page.evaluate(() => {
+  const { game, ctx } = window.__next;
+  const { nodes, wires } = game.machine;
+  game.load({ ...game.machine, nodes: nodes.filter(n => n.locked), wires: wires.filter(w => w.locked) });
+  ctx.refresh();
+});
 
 // Places a palette block by clicking its button, then the board at (x, y) world coordinates.
 export async function place(page, label, world) {

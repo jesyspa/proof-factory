@@ -32,8 +32,7 @@ export class Shift extends ChapterJobs {
     const d = this.defs[i];
     const start = solution ? undefined : d.start;
     const def: LevelTerms = solution ? d : { ...d, body: start?.body ?? { tag: 'hole' } };
-    const { blueprint, lambda } = this.level(i).allows;
-    return importMachine(def, { arity: this.arity, locked, detached: start?.detached, blockBlueprints: solution && blueprint && !lambda });
+    return importMachine(def, { arity: this.arity, locked, detached: start?.detached });
   }
 
   // The earlier machines job i may use, with the rules of those jobs and of job i.

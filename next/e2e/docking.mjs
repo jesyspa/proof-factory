@@ -1,7 +1,7 @@
 // Docking: a double click turns a wire into a short tunnel, one undo step each.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { at, drag, openJob, place, ready, view } from './helpers.mjs';
+import { at, drag, emptyHall, openJob, place, ready, view } from './helpers.mjs';
 
 const DOCK = 26; // layout.ts G.DOCK
 const { page, errors, close } = await openNext();
@@ -25,6 +25,7 @@ assert.equal(await page.locator(`[data-docked="${wire}"]`).count(), 0, 'one undo
 // Start with an empty socket. Snapping is one edit that both wires and
 // positions the pair; pulling the lower block off must not delete that wire.
 await openJob(page, 'two');
+await emptyHall(page);
 await view(page, 1);
 await place(page, 'const:Nat.zero', [110, 266]);
 await place(page, 'const:Nat.succ', [330, 410]);

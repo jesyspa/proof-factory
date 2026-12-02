@@ -55,6 +55,7 @@ assert.deepEqual(await lit(), ['build'], 'undoing the new blocks lights Build ag
 
 // The way up pulses until the player goes up a deck.
 await openJob(page, 'by_contrapositive');
+await page.getByRole('button', { name: 'Hall', exact: true }).click();
 assert.deepEqual(await lit(), ['deck-up']);
 await page.click('#deck-up');
 assert.deepEqual(await lit(), []);

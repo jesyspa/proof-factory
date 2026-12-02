@@ -54,7 +54,7 @@ test('a stored one-character Build plate grows to show the partially applied fun
   game.open(0, game.shift.index.get('two_sockets')!, true);
   const root = game.machine.nodes.find(n => n.kind === 'machine')!;
   assert.equal(game.place({ kind: 'build' }, root.id), undefined);
-  const build = game.machine.nodes.find(n => n.kind === 'build')!;
+  const build = game.machine.nodes.findLast(n => n.kind === 'build')!;
   const from = (name: string) => ({ node: root.id, port: { kind: 'port' as const, port: root.ports.find(p => p.name === name)!.id } });
   const box = game.presentation.boxes[build.id];
   assert.equal(game.scene.byId.get(build.id)!.out!.port!.text, '?');
@@ -72,7 +72,9 @@ test('a stored one-character Build plate grows to show the partially applied fun
 test('connecting a blueprint to the goal widens its result plate without moving its walls', () => {
   const game = new Game(loadShifts([load('implication.json')]));
   game.open(0, game.shift.index.get('assume')!, true);
-  const root = game.machine.nodes.find(n => n.kind === 'machine')!, zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
+  const root = game.machine.nodes.find(n => n.kind === 'machine')!;
+  assert.equal(game.place({ kind: 'lambda' }, root.id), undefined);
+  const zone = game.machine.nodes.findLast(n => n.kind === 'lambda')!;
   assert.equal(game.blueprint(zone.id), undefined);
   const box = { ...game.presentation.boxes[zone.id] };
   assert.equal(game.presentation.slots[zone.id].result!.chars, 1);
@@ -193,9 +195,10 @@ test('flat boards restore pins and seams without leaving either on the proof gra
   const shifts = loadShifts([load('naturals.json')]);
   const game = new Game(shifts);
   const zone = game.machine.nodes[0].id;
-  game.place({ kind: 'const', name: 'Nat.zero' }, zone, { x: 180, y: 200 });
+  game.resize(zone, 1000, 1000);
+  assert.equal(game.place({ kind: 'const', name: 'Nat.zero' }, zone, { x: 620, y: 200 }), undefined);
   const source = game.machine.nodes.at(-1)!.id;
-  game.place({ kind: 'const', name: 'Nat.succ' }, zone, { x: 180, y: 370 });
+  assert.equal(game.place({ kind: 'const', name: 'Nat.succ' }, zone, { x: 620, y: 370 }), undefined);
   const sink = game.machine.nodes.at(-1)!.id;
   assert.equal(game.wire({ node: source, port: { kind: 'out' } }, { node: sink, port: { kind: 'arg', index: 0 } }), undefined);
   const joint = game.machine.wires.at(-1)!;
@@ -376,10 +379,11 @@ test('a drag cannot put a sibling in the side port footprint', () => {
   const game = new Game(loadShifts([load('implication.json')]));
   game.open(0, game.shift.index.get('build_inside')!, true);
   const root = game.scene.nodes[0];
-  game.place({ kind: 'build' }, root.id, { x: root.x + 430, y: root.y + 590 });
+  game.resize(root.id, 1200, 1100);
+  assert.equal(game.place({ kind: 'build' }, root.id, { x: root.x + 780, y: root.y + 590 }), undefined);
   const build = game.scene.byId.get(game.machine.nodes.at(-1)!.id)!;
-  game.place({ kind: 'const', name: 'Nat.zero' }, root.id,
-    { x: root.x + 430, y: root.y + 590 });
+  assert.equal(game.place({ kind: 'const', name: 'Nat.zero' }, root.id,
+    { x: root.x + 780, y: root.y + 590 }), undefined);
   const other = game.scene.byId.get(game.machine.nodes.at(-1)!.id)!;
   const hood = build.rows.find(r => r.key === 'fn')!.port!;
   const target = { x: hood.top.x - other.w + 8, y: hood.top.y - other.h - 1 };
