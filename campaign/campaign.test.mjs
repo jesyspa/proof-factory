@@ -92,6 +92,14 @@ test('starting blocks start on the floor the reference solution uses them on', (
   }
 });
 
+// How much of the player's own work is above the ground floor.
+function partsUpstairs(workspace) {
+  const floor = workspace.floors.at(-1);
+  const a = analyzeWorkspace(workspace).floors.at(-1);
+  return floor.nodes.filter((n) => !n.locked && a.levels[n.id] > 0).length +
+    floor.wires.filter((w) => !w.locked && a.wireLevels[w.id] > 0).length;
+}
+
 test('the main campaign highlights each control in the first job that needs it', () => {
   const tools = { built: 'build', lambda: 'lambda', input: 'lambda', blueprint: 'blueprint', match: 'match', self: 'self', pi: 'pi', map: 'map', bind: 'bind', number: 'numerals' };
   const seen = new Set();
@@ -100,6 +108,10 @@ test('the main campaign highlights each control in the first job that needs it',
     chapter.levels.forEach((level, i) => {
       const before = controlUses(ch.floor(i));
       const first = [];
+      if (!seen.has('up') && partsUpstairs(ch.workspace(i, { solution: true, locked: true })) > partsUpstairs(ch.workspace(i))) {
+        seen.add('up');
+        first.push('up');
+      }
       for (const [control, n] of controlUses(ch.hintFloor(i))) {
         const tool = tools[control] ? level.allows[tools[control]] && control : level.allows.constants.includes(control) && 'a named block';
         if (!tool || seen.has(tool) || n <= (before.get(control) ?? 0)) continue;

@@ -173,6 +173,7 @@
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
+      "highlights": ["up"],
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
       "outro": "A Match on `Classical.em p` splits the proof into two cases: `p` holds, or it does not. This classical case split needs neither a proof nor a refutation of `p` as input."
     },

@@ -522,6 +522,7 @@ function setFloorFocus(focus) {
 
 function render({ fitWidth = false, fitFloor = false } = {}) {
   setFloorFocus(view.focus);
+  if (level && (view.focus || view.expanded)) level.wentUp = true;
   // While moving a block its drawn footprint must stay under the pointer.
   if (drag?.type !== 'move') {
     view.open.clear();
@@ -641,7 +642,7 @@ $('board').addEventListener('scroll', renderSelectionActions);
 function firstUses() {
   if (!level || !floor() || level.solved) return [];
   level.startFloor ??= chapterOf(level.c).floor(level.i);
-  return pendingHighlights(levelData(), floor(), level.startFloor);
+  return pendingHighlights(levelData(), floor(), level.startFloor).filter((c) => c !== 'up' || !level.wentUp);
 }
 const paletteControl = (key) => key === NUMBER[0] ? 'number' : key.replace(/^const:/, '');
 
@@ -720,6 +721,7 @@ function renderChrome() {
   $('level-name').textContent = floorName[0].toUpperCase() + floorName.slice(1);
   $('level-down').disabled = view.focus === 0;
   $('level-up').disabled = view.focus >= topFloor();
+  $('level-up').classList.toggle('first-use', firstUses().includes('up'));
   $('expand').setAttribute('aria-pressed', String(view.expanded));
   $('expand').textContent = view.expanded ? `One ${canvasLevel}` : `All ${canvasLevels}`;
   $('zoom-level').textContent = `${Math.round(view.scale * 100)}%`;
