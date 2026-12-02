@@ -28,13 +28,14 @@
         <button id="deck-all">All</button>
       </div>
       <div class="group" role="group" aria-label="Zoom">
-        <button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-percent"></span><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit" aria-label="Fit machine" title="Fit machine">⛶</button>
+        <button id="zoom-out" aria-label="Zoom out" title="Zoom out (−)" aria-keyshortcuts="-">−</button><span id="zoom-percent"></span><button id="zoom-in" aria-label="Zoom in" title="Zoom in (=)" aria-keyshortcuts="=">+</button><button id="fit" aria-label="Fit machine" title="Fit machine (F)" aria-keyshortcuts="F">⛶</button>
       </div>
       <button id="job-hint" hidden>Hint</button>
       <span id="placing-line" class="placing-line" role="status"></span>
     </div>
     <div class="board-surface">
-      <svg id="board" tabindex="-1" role="application" aria-label="Machine board" xmlns="http://www.w3.org/2000/svg"></svg>
+      <svg id="board" tabindex="-1" role="group" aria-label="Machine board" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="formula-tooltip" aria-hidden="true" hidden></div>
       <div id="selection-actions" role="group" aria-label="Selection actions" hidden>
         <button id="build" type="button" hidden>Apply function</button>
         <button id="add-dock" type="button" aria-keyshortcuts="I" hidden>Add input</button>

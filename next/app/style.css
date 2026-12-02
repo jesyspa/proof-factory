@@ -32,6 +32,12 @@ main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 #rename input { font: inherit; margin-bottom: 12px; max-width: 100%; }
 svg#board { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; background: var(--bg); shape-rendering: geometricPrecision; }
 svg#board.placing { cursor: copy; }
+#board [data-board-focus]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#board .wire-miss { opacity: .42; }
+/* Some port hit areas sit over artwork drawn separately from the interactive group. */
+#board .wire-miss > rect[fill="transparent"]:only-child { fill: var(--bg); rx: 4px; }
+#board :is(.wire-fit, .wire-source) > rect[fill="transparent"] { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+#formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; pointer-events: none; }
 aside h2 { font-size: 17px; margin: 4px 0; }
 aside p { margin: 6px 0; }
 aside code { background: var(--btn); padding: 0 3px; border-radius: 2px; }
