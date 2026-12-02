@@ -80,7 +80,7 @@ const solved = () => page.evaluate(() => window.__next.game.solved);
 
 // Job 1: wire the proof straight through.
 await openJob(page, 'first_delivery');
-await view(page);
+await view(page, 1);
 let root = await rootId(page);
 const ports = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports.map((p) => p.id));
 const proofInput = `[data-outlet="${root}|port:${ports[1]}"]`, result = `[data-socket="${root}|result"]`;

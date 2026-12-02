@@ -61,14 +61,15 @@ test('a stored one-character Build plate grows to show the partially applied fun
   const box = game.presentation.boxes[build.id];
   assert.equal(game.scene.byId.get(build.id)!.out!.port!.text, '?');
   box.plateChars = { ...box.plateChars, out: 1 };
-  const before = { ...box };
+  const before = [box.x, box.y, box.w, box.h];
   assert.equal(game.wire(from('h'), { node: build.id, port: { kind: 'fn' } }), undefined);
   assert.equal(game.wire(from('hp'), { node: build.id, port: { kind: 'arg', index: 0 } }), undefined);
   assert.equal(game.stepBuild(build.id, -1), undefined);
   const out = game.scene.byId.get(build.id)!.out!.port!;
   assert.equal(out.text, 'q → r');
   assert.equal(out.plate.w, plateWidth(out.text));
-  assert.deepEqual(game.presentation.boxes[build.id], before);
+  const { x, y, w, h } = game.presentation.boxes[build.id];
+  assert.deepEqual([x, y, w, h], before);
 });
 
 test('connecting a blueprint to the goal widens its result plate without moving its walls', () => {
