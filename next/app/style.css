@@ -26,7 +26,8 @@ aside { border-left: 1px solid var(--line); padding: 14px 16px; font-size: 14px;
 aside > :not(:first-child) { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
 #lean-host summary { cursor: pointer; color: var(--quiet); }
 #lean-host[open] summary { margin-bottom: 8px; }
-nav#palette h3 { font-size: 15px; margin: 10px 0 4px; color: var(--quiet); }
+nav#palette h3 { font-size: 14px; margin: 14px 0 4px; }
+nav#palette h3:first-child { margin-top: 6px; }
 nav#palette button { display: block; width: 100%; text-align: left; margin: 0 0 4px; }
 nav#palette .num { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 nav#palette input { width: 70px; font: inherit; }
@@ -125,6 +126,9 @@ dialog a { color: var(--accent); }
   aside { grid-column: 1 / -1; border-left: none; border-top: 1px solid var(--line); }
 }
 nav#palette button { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+nav#palette button:not(.active) { background: transparent; border-color: transparent; }
+nav#palette button:hover:not(.active) { background: var(--btn); border-color: var(--line); }
+nav#palette details button { padding-inline-start: 16px; }
 nav#palette kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
 nav#palette button.active kbd { color: inherit; }
 nav#palette details { margin: 6px 0 4px; }
