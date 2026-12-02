@@ -26,7 +26,7 @@ try {
   await page.locator('#undo').click();
   assert.equal(await snapshot(), before);
 
-  // Show Add input and To blueprint on a starting λ zone, then apply each.
+  // Add input to an authored blueprint: the new input is capped too.
   await openJob(page, 'assume');
   const lambda = () => page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'lambda' && !n.locked));
   await hint.click();
@@ -34,9 +34,6 @@ try {
   assert.equal((await lambda()).ports.length, 1);
   await hint.click();
   assert.equal((await lambda()).ports.length, 2);
-  await hint.click();
-  assert.equal(await page.locator('#blueprint.job-hint-control').count(), 1);
-  await hint.click();
   assert.equal((await lambda()).blueprint.abstract.length, 2);
 
   // A board change dismisses the pending hint, even on the same job.
@@ -44,12 +41,26 @@ try {
   assert.equal(await overlay.count(), 1);
   await page.locator('#undo').click();
   assert.equal(await overlay.count(), 0);
-  await openJob(page, 'succ_congr');
-  await hint.click();
-  assert.equal(await page.locator('[data-palette="const:congrArg"].job-hint-control').count(), 1);
-  assert.equal(await overlay.locator('text').textContent(), 'congrArg');
-  await hint.click();
-  assert.equal(await page.evaluate(() => window.__next.game.machine.nodes.some(n => !n.locked && n.name === 'congrArg')), true);
+  // Hint completes the authored λ boards, including jobs with no λ in the palette.
+  for (const id of ['ready_made_function', 'identity', 'keep', 'plusTwo_congr', 'succ_congr']) {
+    await openJob(page, id);
+    assert.ok(await page.isDisabled('#copy-lean'), id);
+    const before = await snapshot();
+    const frozen = id === 'ready_made_function' || id === 'plusTwo_congr';
+    if (frozen) assert.equal(await page.locator('[data-palette="lambda"]').count(), 0, id);
+    for (let remaining = 20; !(await hint.isDisabled()) && remaining > 0; remaining -= 2) {
+      await hint.click();
+      await hint.click();
+    }
+    assert.equal(await page.evaluate(() => window.__next.solved()), true, id);
+    assert.ok(await page.isEnabled('#copy-lean'), id);
+    if (frozen) {
+      const starter = JSON.parse(before).nodes.filter(n => n.kind === 'lambda' && !n.locked);
+      assert.ok(starter.length, id);
+      assert.deepEqual(JSON.parse(await snapshot()).nodes.filter(n => starter.some(s => s.id === n.id)), starter, id);
+    }
+    await page.getByRole('button', { name: 'Stay here' }).click();
+  }
 
   await page.setViewportSize({ width: 800, height: 650 });
   await openJob(page, 'chain');

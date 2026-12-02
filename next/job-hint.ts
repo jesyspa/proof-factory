@@ -211,10 +211,13 @@ const hasWireInto = (m: Machine, to: End<Socket>) => m.wires.some(w => endKey(w.
 
 // A one-input λ that only partially applies a constant can be built with
 // Blueprint instead, on jobs without the λ tool. Keep the scope of its parts.
-export function blockBlueprintReference(ref: Machine): Machine {
+export function blockBlueprintReference(ref: Machine, starter: Machine): Machine {
+  // Retain λ zones already wired into the authored starter, even when the palette cannot place them.
+  const existing = correspondence(starter, ref, new Set(starter.nodes.filter(n => !starter.wires.some(w =>
+    w.from.node === n.id || w.to.node === n.id)).map(n => n.id)))?.mapped;
   const m = structuredClone(ref);
   for (const zone of m.nodes) {
-    if (zone.locked || zone.kind !== 'lambda' || zone.ports.length !== 1) continue;
+    if (zone.locked || zone.kind !== 'lambda' || zone.ports.length !== 1 || existing?.has(zone.id)) continue;
     const [dock] = zone.ports;
     if (!isAbstracted(zone, { kind: 'gap', port: dock.id })) continue;
     const inside = m.nodes.filter(n => parent(n) === zone.id);
@@ -282,6 +285,14 @@ export function applyJobHint(m: Machine, step: HintEdit): { error?: string; plac
     const name = freshName(m, d.name), port = addPort(m, n.id);
     if (typeof port === 'string') return { error: port };
     port.name = name;
+  }
+  if (n.kind === 'lambda') {
+    const abstract = caps(step.ref).flatMap(({ socket }) => {
+      const p = translate(socket, step.ref, n);
+      const port = p?.kind === 'gap' && n.ports.find(d => d.id === p.port);
+      return p && port ? [{ socket: p, name: port.name }] : [];
+    });
+    if (abstract.length) n.blueprint = { abstract };
   }
   return { placed: n.id };
 }

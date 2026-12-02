@@ -49,11 +49,11 @@ test('Number counts numerals, and Add input counts the λ zone\'s extra inputs',
   assert.deepEqual(pending(double), []);
 
   const assume = open('implication.json', 'assume');
-  assert.deepEqual(pending(assume), ['input', 'blueprint']);
+  assert.deepEqual(pending(assume), ['input']);
   const lam = assume.machine.nodes.find((n) => n.kind === 'lambda' && !n.locked);
   assert.ok(lam);
   assume.addPort(lam.id);
-  assert.deepEqual(pending(assume), ['blueprint']);
+  assert.deepEqual(pending(assume), []);
 });
 
 test('a bind zone counts as bind, by its implementation block', () => {

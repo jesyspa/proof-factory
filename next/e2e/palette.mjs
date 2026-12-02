@@ -59,15 +59,15 @@ assert.deepEqual(await lit(), ['deck-up']);
 await page.click('#deck-up');
 assert.deepEqual(await lit(), []);
 
-// The drawn Add input and the selected λ's To blueprint action pulse.
+// The drawn Add input pulses on the pre-blueprinted λ.
 await openJob(page, 'assume');
 await view(page);
 assert.equal(await page.locator('#blueprint').isVisible(), false);
 const lambda = await page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'lambda' && !n.locked).id);
 p = await at(page, lambda, 'node');
 await page.mouse.click(p.x, p.y);
-assert.equal(await page.locator('#blueprint.first-use').isVisible(), true);
-assert.deepEqual((await lit()).sort(), ['addport', 'blueprint']);
+assert.equal(await page.locator('#blueprint').getAttribute('aria-pressed'), 'true');
+assert.deepEqual(await lit(), ['addport']);
 
 assert.deepEqual(errors, []);
 await close();

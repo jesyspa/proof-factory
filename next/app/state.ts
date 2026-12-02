@@ -30,7 +30,8 @@ function startTemplate(shift: Shift, i: number, b: Starter, used: Map<ContainerK
   switch (b.kind) {
     case 'const': return { kind: 'const', name: b.name };
     case 'built': return { kind: 'build' };
-    case 'match': case 'self': case 'lambda': return { kind: b.kind };
+    case 'match': case 'self': return { kind: b.kind };
+    case 'lambda': return { kind: 'lambda', blueprint: b.blueprint };
     case 'map': case 'bind': {
       const impls = shift.zones[i][b.kind] ?? [];
       const name = used.get(b.kind)?.shift();
@@ -97,7 +98,6 @@ export class Game {
       const zone = m.nodes.find(n => n.id === id);
       if (zone?.kind !== 'lambda') continue;
       const port = zone.ports[0];
-      if (b.blueprint) zone.blueprint = { abstract: [{ socket: { kind: 'gap', port: port.id }, name: port.name }] };
       if (b.delivers) addWire(m, { node: id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } });
       const input = root.ports.find(p => p.name === b.inputType);
       if (input) addWire(m, { node: root.id, port: { kind: 'port', port: input.id } }, { node: id, port: { kind: 'type', port: port.id } });

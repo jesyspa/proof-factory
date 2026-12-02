@@ -11,7 +11,8 @@ import type { Implementation } from '../campaign/container-implementations.mjs';
 export type Template =
   | { kind: 'const'; name: string }
   | { kind: 'sort'; level: number }
-  | { kind: 'match' | 'self' | 'build' | 'arrow' | 'lambda' | 'pi' }
+  | { kind: 'match' | 'self' | 'build' | 'arrow' | 'pi' }
+  | { kind: 'lambda'; blueprint?: boolean }
   // A map or bind zone: the implementation block with a λ zone wired into its function.
   | { kind: 'map' | 'bind'; impl: Implementation };
 
@@ -51,7 +52,14 @@ export function addBlock(m: Machine, t: Template, zone: NodeId): NodeId[] {
     case 'const': m.nodes.push({ kind: 'const', id, zone, name: t.name }); break;
     case 'sort': m.nodes.push({ kind: 'sort', id, zone, level: t.level }); break;
     case 'match': case 'self': case 'build': case 'arrow': m.nodes.push({ kind: t.kind, id, zone }); break;
-    case 'lambda': case 'pi': m.nodes.push({ kind: t.kind, id, zone, ports: [newPort(m)] }); break;
+    case 'pi': m.nodes.push({ kind: t.kind, id, zone, ports: [newPort(m)] }); break;
+    case 'lambda': {
+      const port = newPort(m);
+      m.nodes.push({ kind: 'lambda', id, zone, ports: [port], ...(t.blueprint && {
+        blueprint: { abstract: [{ socket: { kind: 'gap', port: port.id }, name: port.name }] },
+      }) });
+      break;
+    }
     case 'map': case 'bind': {
       m.nodes.push({ kind: 'const', id, zone, name: t.impl.name });
       // The zone's λ is blueprinted over its input, so it carries the function.

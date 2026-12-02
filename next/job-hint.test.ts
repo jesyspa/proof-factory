@@ -12,10 +12,12 @@ for (const [c, shift] of shifts.entries()) {
     const game = new Game(shifts);
     for (let i = 0; i < shift.length; i++) {
       game.open(c, i, true);
+      assert.equal(game.solved, false, game.job.id);
+      assert.equal(game.lean().ok, false, game.job.id);
       const { allows } = game.job;
-      let ref = shift.machine(i, { solution: true, locked: true });
-      if (allows.blueprint && !allows.lambda) ref = blockBlueprintReference(ref);
       const options = { starter: game.start(), zones: shift.zones[i] };
+      let ref = shift.machine(i, { solution: true, locked: true });
+      if (allows.blueprint && !allows.lambda) ref = blockBlueprintReference(ref, options.starter);
       for (let remaining = ref.nodes.length * 3 + ref.wires.length; !game.solved; remaining--) {
         const step = nextJobHint(game.machine, ref, game.result.machines.at(-1)!.analysis, options);
         assert.ok(step.kind !== 'output' && step.kind !== 'socket' && remaining > 0, game.job.id + ': ' + JSON.stringify(step));

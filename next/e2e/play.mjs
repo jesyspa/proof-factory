@@ -13,7 +13,7 @@ for (const campaign of ['main', 'cub-fp-2026']) {
     for (let c = 0; c < g.shifts.length; c++) for (let i = 0; i < g.shifts[c].length; i++) {
       window.__next.open(c, i);
       if (g.c !== c || g.i !== i) bad.push(`job ${c}:${i} opened ${g.c}:${g.i}`);
-      if (g.solved) bad.push(`${g.job.id}: empty floor solved`);
+      if (g.solved || !document.querySelector('#copy-lean').disabled) bad.push(`${g.job.id}: starting floor complete`);
       if (!window.__next.loadReference()) bad.push(`${g.job.id}: reference not solved`);
       n++;
     }
@@ -190,7 +190,7 @@ await clickAt(lambda, 'node');
 await page.keyboard.press('i');
 assert.equal((await readNode(lambda)).ports.length, 3);
 await clickAt(lambda, 'node');
-await action('To blueprint').click();
+assert.equal(await action('To blueprint').getAttribute('aria-pressed'), 'true');
 assert.equal((await readNode(lambda)).blueprint.abstract.length, 3);
 const socket = page.locator(`[data-socket="${lambda}|type:${input.slice(5)}"]`);
 await socket.click();
@@ -226,20 +226,6 @@ await action('Decrease number').click();
 assert.equal((await readNode(zero)).name, '0');
 await action('Delete').click();
 assert.equal(await readNode(zero), undefined);
-
-// A campaign λ starts capped; the blueprint tool can expose its argument again.
-await openJob(page, 'assume');
-await view(page);
-await place(page, 'lambda', [430, 290]);
-const placedLambda = await page.evaluate(() => window.__next.game.machine.nodes.at(-1));
-const cap = page.locator(`[data-bp="${placedLambda.id}|gap:${placedLambda.ports[0].id}"]`);
-const lambda = () => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id), placedLambda.id);
-assert.ok((await lambda()).blueprint);
-if (!(await cap.count())) await page.click('#blueprint');
-await cap.click();
-assert.equal((await lambda()).blueprint, undefined);
-await cap.click();
-assert.ok((await lambda()).blueprint);
 
 assert.deepEqual(errors, []);
 await close();
