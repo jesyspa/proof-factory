@@ -30,7 +30,6 @@ const preset = (scale) => page.evaluate((scale) => { const { view, ctx } = windo
 for (const [scale, tier] of [[0.3, 'far'], [1, 'closed'], [2.2, 'open'], [4.4, 'inside']]) {
   await preset(scale);
   assert.equal(await page.getAttribute('#board', 'data-tier'), tier);
-  assert.equal(await page.getAttribute('#board', 'data-tier'), tier);
   const { count, min } = await smallest();
   assert.ok(count > 0 && min >= 14, `${tier}: ${count} texts, smallest ${min}px`);
   await page.screenshot({ path: join(shots, `${tier}.png`) });
@@ -120,6 +119,9 @@ for (const [job, title] of deckJobs) {
 await page.getByRole('button', { name: 'Terraces', exact: true }).click();
 for (const [job, title] of deckJobs) {
   await openJob(page, job);
+  // Load editable upper-deck machinery so the deck buttons are available.
+  await page.evaluate(() => window.__next.loadReference());
+  assert.ok(await page.locator('#decks').isVisible(), `${title}: deck controls are available`);
   assert.equal(await page.evaluate(() => window.__next.view.focus), 0);
   const max = await page.evaluate(() => window.__next.game.scene.decks.max);
   for (const deck of [...Array.from({ length: max + 1 }, (_, i) => i), null]) {
