@@ -94,7 +94,7 @@ async function main() {
     resetBoard() { toolbar.reset(); palette.reset(); renderJob(game, $('job')); },
     changeTheme: theme, leave: playtest.leave, visit: playtest.visit,
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
-  }, $('menu-btn'), $('help-btn'));
+  }, $('menu-btn'), $('help-btn'), $('next-level'));
 
   const drawBoard = setupBoardFocus(ctx, $('formula-tooltip'));
   const markTargets = wireTargets(ctx);

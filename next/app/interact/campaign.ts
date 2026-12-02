@@ -13,7 +13,7 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
   visit(): void;
   showPrivacy?: () => void;
   afterOutro(shift: string | null, action: () => void): void;
-}, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement) {
+}, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement, nextButton: HTMLButtonElement) {
   const { game, view } = ctx;
   let started = game.hasSavedJob;
   let won = game.solved;
@@ -62,11 +62,13 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
     });
   }
 
+  const following = () => won ? next() : undefined;
+
   function menu() {
-    const following = won && next();
+    const job = following();
     dialog.show('Menu', '', [
       ['Resume level'],
-      ...(following ? [['Next level', () => open(...following)] as [string, () => void]] : []),
+      ...(job ? [['Next level', () => open(...job)] as [string, () => void]] : []),
       ['Levels', levels],
       ['Restart level…', () => dialog.show('Restart this level?', prose('The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
@@ -80,8 +82,10 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
   }
 
   function refresh() {
-    if (!started || won || !game.solved) return;
-    won = true;
+    const justSolved = started && !won && game.solved;
+    won ||= justSolved;
+    nextButton.hidden = !started || !following();
+    if (!justSolved) return;
     const { chapter } = game.shift;
     const unsolved = chapter.levels.filter((_, i) => !game.isSolved(game.c, i)).length;
     const complete = !alreadyWon && !unsolved;
@@ -89,14 +93,15 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
     const outro = game.job.outro + (complete || game.i === game.shift.length - 1 ? `\n\n${ending}` : '');
     const after = (action: () => void) => () => hooks.afterOutro(complete ? chapter.title : null, action);
     const stay = after(dialog.close);
-    const following = next();
+    const job = following();
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [
-      ...(following ? [['Next level', after(() => open(...following))] as [string, () => void]] : []),
+      ...(job ? [['Next level', after(() => open(...job))] as [string, () => void]] : []),
       ['Stay here', stay],
-    ], { primary: !!following, escape: stay });
+    ], { primary: !!job, escape: stay });
   }
 
   menuButton.onclick = menu;
+  nextButton.onclick = () => { const job = following(); if (job) open(...job); };
   helpButton.onclick = () => dialog.show('Help · Wiring', prose('Drag from an outlet to a socket. Or click the outlet, then click the socket.') + wiringExample, [['Close']]);
   return {
     open, refresh,

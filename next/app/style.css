@@ -75,7 +75,7 @@ dialog.stacked #dialog-buttons { flex-direction: column; }
 dialog button.done { border-color: var(--good); }
 dialog button.next { box-shadow: inset 0 -3px var(--accent); }
 dialog button[aria-current] { font-weight: 700; border-color: var(--accent); }
-dialog button.primary { background: var(--accent); color: var(--bg); }
+dialog button.primary, #next-level { background: var(--accent); color: var(--bg); }
 dialog a { color: var(--accent); }
 .machine-example { margin: 12px 0; }
 .machine-example figcaption { color: var(--quiet); }

@@ -40,8 +40,9 @@ try {
   });
   await solve();
   assert.equal(await title(), 'Solved: Delivery');
-  await choose('Stay here');
   assert.match(await page.textContent('#level-title'), / ✓$/);
+  await choose('Stay here');
+  assert.equal(await page.isVisible('#next-level'), true);
   await menu();
   await choose('Restart level…');
   await choose('Cancel');
@@ -52,6 +53,7 @@ try {
   await choose('Restart');
   assert.equal(await page.evaluate(() => window.__next.game.solved), false);
   assert.equal(await page.isDisabled('#undo'), true);
+  assert.equal(await page.isVisible('#next-level'), false);
 
   await menu();
   await choose('Levels');
@@ -78,6 +80,15 @@ try {
   await solve();
   assert.match(await dialog.locator('#dialog-text').textContent(), /Shift complete: Wiring\./);
   await choose('Stay here');
+  await page.click('#next-level');
+  assert.deepEqual(await page.evaluate(() => [window.__next.game.c, window.__next.game.i]), [0, 2]);
+  await page.evaluate(() => {
+    const { game, open, loadReference } = window.__next;
+    const c = game.shifts.length - 1;
+    open(c, game.shifts[c].length - 1);
+    loadReference();
+  });
+  assert.equal(await page.isVisible('#next-level'), false);
   assert.deepEqual(errors, []);
   console.log('page: ok');
 } finally {
