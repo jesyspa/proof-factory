@@ -255,6 +255,7 @@ assert.equal((await readNode(lambda)).ports.length, 3);
 await clickAt(lambda, 'node');
 await action('To blueprint').click();
 assert.equal((await readNode(lambda)).blueprint.abstract.length, 3);
+await page.getByRole('button', { name: 'Terraces', exact: true }).click();
 await page.getByRole('button', { name: 'All', exact: true }).click();
 await view(page);
 const socket = page.locator(`[data-socket="${lambda}|type:${input.slice(5)}"]`);
