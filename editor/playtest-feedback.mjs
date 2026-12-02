@@ -85,29 +85,33 @@ function boardImage() {
   clone.style.shapeRendering = visual.shapeRendering;
   const background = getComputedStyle(board.parentElement).backgroundColor;
   clone.style.background = background;
-  // The standalone SVG needs the whole active cascade: shared editor rules
-  // paint fault wires, stage markers and controls, not just the theme sheet.
-  const style = document.createElementNS(board.namespaceURI, 'style');
+  inlineBoardStyles(clone);
+  return () => rasterizeBoard(clone, background);
+}
+
+export function inlineBoardStyles(clone) {
+  // The standalone SVG needs the whole active cascade, not just the theme sheet.
+  const style = document.createElementNS(clone.namespaceURI, 'style');
   style.textContent = Array.from(document.styleSheets)
     .filter((sheet) => !sheet.disabled && (!sheet.media.mediaText || matchMedia(sheet.media.mediaText).matches))
     .flatMap((sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText)).join('\n');
   clone.prepend(style);
+}
 
-  return async () => {
-    const image = new Image();
-    image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
-    await image.decode();
-    const frame = document.createElement('canvas');
-    frame.width = image.naturalWidth;
-    frame.height = image.naturalHeight;
-    const ctx = frame.getContext('2d');
-    ctx.fillStyle = background;
-    ctx.fillRect(0, 0, frame.width, frame.height);
-    ctx.drawImage(image, 0, 0);
-    // A non-exportable preview cannot be attached.
-    ctx.getImageData(0, 0, 1, 1);
-    return frame;
-  };
+export async function rasterizeBoard(clone, background) {
+  const image = new Image();
+  image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+  await image.decode();
+  const frame = document.createElement('canvas');
+  frame.width = image.naturalWidth;
+  frame.height = image.naturalHeight;
+  const ctx = frame.getContext('2d');
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, frame.width, frame.height);
+  ctx.drawImage(image, 0, 0);
+  // A non-exportable preview cannot be attached.
+  ctx.getImageData(0, 0, 1, 1);
+  return frame;
 }
 
 export function installChapterFeedback(send) {
@@ -175,7 +179,7 @@ export function installChapterFeedback(send) {
   };
 }
 
-export function installFeedback({ snapshot, send }) {
+export function installFeedback({ snapshot, send, captureBoard = boardImage, host = document.body }) {
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
   stylesheet.href = new URL('./playtest-feedback.css', import.meta.url);
@@ -186,7 +190,7 @@ export function installFeedback({ snapshot, send }) {
   open.id = 'feedback-open';
   open.textContent = 'Send feedback';
   open.setAttribute('aria-haspopup', 'dialog');
-  document.body.append(open);
+  host.append(open);
 
   const sent = document.createElement('span');
   sent.className = 'feedback-announcement';
@@ -266,7 +270,7 @@ export function installFeedback({ snapshot, send }) {
     status.textContent = '';
     try {
       let renderBoard;
-      try { renderBoard = boardImage(); } catch { /* The board or its theme is unavailable. */ }
+      try { renderBoard = captureBoard(); } catch { /* The board or its theme is unavailable. */ }
       let image;
       if (tabCaptureAvailable()) {
         try { image = await captureTab(); } catch { /* A refused tab capture still allows board capture. */ }
