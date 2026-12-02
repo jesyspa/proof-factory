@@ -142,7 +142,7 @@ try {
 
   const lists = mainLists;
   for (const [i, job] of lists.chapter.levels.entries()) {
-    if (i < lists.index.get('append_nil')) continue;
+    if (i < lists.index.get('map')) continue;
     const saved = lists.hintFloor(i);
     const root = rootOf(saved);
     const gap = saved.wires.findLast((w) => !w.locked && w.to.node !== root.id);
@@ -182,7 +182,7 @@ try {
   await fitOutput(delivery.from).first().click();
   await page.locator(`[data-in="${delivery.to.node}|${delivery.to.port}"]`).first().click();
   assert.equal(await title.textContent(), `Solved: ${job.title}`);
-  console.log('Checked partial off-reference floors for main Lists jobs from append_nil, including a different proof of the empty-list case.');
+  console.log('Checked partial off-reference floors from the first map job through the end of Lists, including a different proof of the empty-list case.');
 } finally {
   await close();
 }
