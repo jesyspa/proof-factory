@@ -128,6 +128,11 @@ test('Hints can finish the campaign floors from their starting layouts', () => {
     const ref = chapter.hintFloor(i);
     if (!job.allows.lambda && !job.start) assert.ok(ref.nodes.every((n) => n.locked || n.kind !== 'lambda'), job.id);
     const starter = model.nodeMap(chapter.floor(i));
+    // Final inspection can use a λ zone in place. Start with the palette's
+    // blueprint and exercise Hint's switch rather than importing a plain zone.
+    const root = model.rootOf(floor);
+    const placed = job.id === 'and_comm_iff'
+      ? model.placePaletteNode(floor, { kind: 'lambda', blueprint: true }, 160, 200, 0, root.id) : null;
     const label = `${chapter.chapter.id}/${job.id}`;
     for (let remaining = ref.nextId; ; remaining--) {
       let analysis = analyzeWorkspace(workspace);
@@ -143,6 +148,7 @@ test('Hints can finish the campaign floors from their starting layouts', () => {
       }
       applyJobHint(floor, step);
     }
+    if (placed) assert.equal(placed.blueprint, undefined, 'Hint switches the placed zone to in-place use');
   }
 });
 

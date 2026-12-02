@@ -44,6 +44,7 @@ export class Chapter extends ChapterJobs {
     if (!solution) {
       const root = rootOf(floor);
       for (const { x, y, level = 0, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
+        if (template.kind === 'lambda') template.blueprint = true;
         placePaletteNode(floor, template, root.x + x, root.y + y, level, root.id);
       }
     }

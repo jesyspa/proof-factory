@@ -23,7 +23,7 @@ Campaigns teach Lean on factory machines. They are plain JSON and do not depend 
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. See [how statements appear on the board](../design/display.md#statements). |
 | `allows` | The editor features the job enables, listed below. |
 | `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. `campaign/no-infer.mjs` parses the entries once per chapter, and loading the chapter fails on an entry that names an unknown constant or an input past the block's arity. Both editors read the rules from the job, never from a saved board. |
-| `startingBlocks` | Optional. Unwired palette parts for a fresh or restarted job. Each entry gives a `kind` (e.g. `built` or `lambda`), `x` and `y` offsets from the floor’s top-left corner, and an optional `level` (default 0). Next lays out parts automatically. |
+| `startingBlocks` | Optional. Unwired palette parts for a fresh or restarted job. A λ starter is a one-input blueprint. Each entry gives a `kind` (e.g. `built` or `lambda`), `x` and `y` offsets from the floor’s top-left corner, and an optional `level` (default 0). Next lays out parts automatically. |
 | `start` | Optional. Editable parts and wiring from a partial term, imported into a fresh or restarted job. See [Partial starts](#partial-starts). A saved board takes precedence over both starter fields. |
 | `highlights` | Optional. Controls that pulse in `editor/` until the player uses them: `built`, `lambda`, `match`, `self`, `pi`, `map`, `bind` or `number` for a palette tool, a constant's name for its palette block, `input` or `blueprint` for a λ zone's Add input and To blueprint, and `up` for the button that goes up a floor. The main campaign highlights each tool in the first job whose player has to reach for it, and only the first named block, because highlighting a later one would give the job away. The new editor ignores this field. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
@@ -43,7 +43,7 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `blueprint`: the Blueprint button.
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
-The λ zone shows only with `lambda`. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
+The λ zone shows only with `lambda` and arrives as a blueprint in campaign jobs. An in-place zone receives its inputs on wires and delivers its result. The Blueprint tool switches a zone between these forms and can turn a block’s unwired inputs into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
 
 ## Partial starts
 

@@ -146,6 +146,20 @@ assert.ok(bp, 'a blueprint toggle on each socket');
 await bp.click();
 assert.ok(await page.evaluate((id) => !!window.__next.game.machine.nodes.find((n) => n.id === id).blueprint, constant), 'blueprint caps the socket');
 
+// A campaign λ starts capped; the blueprint tool can expose its argument again.
+await openJob(page, 'assume');
+await view(page);
+await place(page, 'lambda', [430, 290]);
+const placedLambda = await page.evaluate(() => window.__next.game.machine.nodes.at(-1));
+const cap = page.locator(`[data-bp="${placedLambda.id}|gap:${placedLambda.ports[0].id}"]`);
+const lambda = () => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id), placedLambda.id);
+assert.ok((await lambda()).blueprint);
+if (!(await cap.count())) await page.click('#blueprint');
+await cap.click();
+assert.equal((await lambda()).blueprint, undefined);
+await cap.click();
+assert.ok((await lambda()).blueprint);
+
 assert.deepEqual(errors, []);
 await close();
 console.log('play: ok');

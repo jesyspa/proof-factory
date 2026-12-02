@@ -252,7 +252,10 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
       else if (tr) t += rect(box.x, box.y, 12, box.h, P.hole, NP);
       g += t + (tr ? hit(tr.at.x, tr.at.y, attr(v.id, tr.key, 'socket'), '') : '');
       g += hit(r.outAt.x, r.outAt.y, attr(v.id, portKeyOf(r), 'outlet'), o.wiring === `${v.id}|${portKeyOf(r)}` ? ring(r.outAt.x, r.outAt.y, P) : '');
-      if (tr) g += bpToggle(v, tr, box.x + box.w - 12, r.outAt.y, o);
+      if (v.kind === 'lambda' && r.outlet?.kind === 'port' && tier !== 'far') {
+        const port = r.outlet.port;
+        g += bpToggle(v, { ...r, key: `gap:${port}`, socket: { kind: 'gap', port }, capped: !!tr }, box.x + box.w - 12, r.outAt.y, o);
+      }
     }
     out += wrap(r.deck, g);
   }
