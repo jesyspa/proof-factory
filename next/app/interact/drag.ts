@@ -29,10 +29,12 @@ export const fitCamera = (ctx: Ctx, whole = false) => {
   const start = s.nodes.filter((v) => v !== root && !v.isZone && deckVisible(v.deck, ctx.view.focus));
   const [x0, y0, x1, y1] = (start.length ? start : [root]).reduce((r, v) => [Math.min(r[0], v.x), Math.min(r[1], v.y), Math.max(r[2], v.x + v.w), Math.max(r[3], v.y + v.h)], [Infinity, Infinity, -Infinity, -Infinity]);
   const scale = Math.max(CLOSED_START, Math.min(PRESET.closed, w / (x1 - x0 + 80), h / (y1 - y0 + 80)));
-  // Centred on the starting blocks, but not past the machine's own corner, and
-  // with the blocks' top left in view when they are too big to show whole.
-  const at = (c: number, lo: number, root: number, view: number) => Math.min(Math.max(c - view / 2 / scale, root - 20 / scale), lo - 20 / scale);
-  ctx.view.camera = { scale, x: at((x0 + x1) / 2, x0, root.x, w), y: at((y0 + y1) / 2, y0, root.y, h) };
+  // Centre a hall that fits; on a larger floor keep the first work in view.
+  const origin = (lo: number, hi: number, wall: number, size: number, pixels: number) => {
+    const span = pixels / scale;
+    return size + 40 <= span ? wall + (size - span) / 2 : Math.max(wall - 20, Math.min((lo + hi - span) / 2, lo - 20));
+  };
+  ctx.view.camera = { scale, x: origin(x0, x1, root.x, root.w, w), y: origin(y0, y1, root.y, root.h, h) };
 };
 
 // Zooms to a preset scale around the selected block, or else the board's centre.

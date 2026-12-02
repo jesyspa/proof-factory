@@ -117,10 +117,17 @@ export function drawBridge({ wire, at: { x, y }, span, vertical }: ReturnType<ty
       ? `<path d="M${n(px + 1)},${n(py - 3)} l8,5 m-8,1 l8,5" stroke="${P.wall[2]}" stroke-width="3"${NP}/>` + rect(px + 8, py + 1, 3, 10, P.out, NP)
       : `<path d="M${n(px - 3)},${n(py + 1)} l2,10 m3,-10 l2,10" stroke="${P.wall[2]}" stroke-width="3"${NP}/>` + rect(px - 3, py + 10, 9, 3, P.out, NP);
   }).join('');
+  // Two flanged ends distinguish a supported span from a branching junction.
+  const collars = span < 11 ? '' : [-span + 3, span - 3].map(offset => {
+    const px = x + (vertical ? 0 : offset), py = y + (vertical ? offset : 0);
+    const cw = vertical ? w + 6 : 5, ch = vertical ? 5 : w + 6;
+    return rect(px - cw / 2, py - ch / 2, cw, ch, edge, NP)
+      + rect(px - cw / 2 + 1, py - ch / 2 + 1, cw - 2, ch - 2, P.wall[1], NP);
+  }).join('');
   return `<g data-wire-bridge="${wire.wire.id}"${NP}>`
-    + stroke(d, P.shadow, w + 5, shadowAttrs(vertical ? 8 : 1, 8)) + supports
+    + stroke(d, P.shadow, w + 7, shadowAttrs(vertical ? 5 : 1, 6)) + supports
     + (s.selected ? stroke(d, P.select, w + 8) : '') + stroke(d, edge, w + 3) + stroke(d, fill, w)
-    + (wire.carries === 'proof' && !s.grey ? stroke(d, P.pipe[1], 2.5) : '') + '</g>';
+    + (wire.carries === 'proof' && !s.grey ? stroke(d, P.pipe[1], 2.5) : '') + collars + '</g>';
 }
 
 // A docked joint: a short covered tunnel between the outlet and the socket,

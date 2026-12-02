@@ -167,16 +167,18 @@ export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts & {
   const { top, face, hole } = g, h = o.host;
   const bad = o.bad || o.slot === 'error';
   let out = castShadow({ ...top, h: top.h + face!.h }, P);
-  if (o.side && o.carry) {
-    const { x, y: lane } = o.side, d = Math.sign(x - g.x), r = Math.min(7, Math.abs(x - g.x));
-    const path = `M${n(g.x)},${n(y - 2)} V${n(lane - r)} Q${n(g.x)},${n(lane)} ${n(g.x + d * r)},${n(lane)} H${n(x + d)}`;
-    const fill = o.carry === 'type' ? P.type : o.carry === 'proof' ? P.pipe[0] : P.belt[0];
-    const run = (stroke: string, w: number) => `<path d="${path}" fill="none" stroke="${stroke}" stroke-width="${w}"${NP}/>`;
-    out += run(bad ? P.err : P.out, WIDTH[o.carry] + 3) + run(fill, WIDTH[o.carry]);
-  }
   out += rect(face!.x, face!.y, face!.w, face!.h, h.face, ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`);
-  out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
-  if (o.carry) out += stub(g.x, hole!.y + 2, y + 1, o.carry, P, bad);
+  if (o.side) {
+    // The short coupling shares the routed carrier's axis; no exposed elbow.
+    const d = Math.sign(g.x - o.side.x), x = o.side.x;
+    const fill = !o.carry ? P.hole : o.carry === 'type' ? P.type : o.carry === 'proof' ? P.pipe[0] : P.belt[0];
+    out += rect(Math.min(x, x + d * 14), o.side.y - 5, 14, 10, P.out, NP)
+      + rect(Math.min(x, x + d * 12), o.side.y - 3.5, 12, 7, fill, NP)
+      + rect(x + d * 8 - 1.5, o.side.y - 5, 3, 10, h.hi, NP);
+  } else {
+    out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
+    if (o.carry) out += stub(g.x, hole!.y + 2, y + 1, o.carry, P, bad);
+  }
   out += rect(top.x, top.y, top.w, top.h, h.top, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${NP}`) + rect(top.x + 1, top.y + 1, top.w - 2, 1.5, h.hi, NP);
   return out + fade(o.plate ?? 1, plateAndSocket(g, P, o));
 }
