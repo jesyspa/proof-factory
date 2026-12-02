@@ -3,7 +3,7 @@
 // use come first as hidden machines built from their reference solutions.
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
-import type { Level } from '../campaign/schema.mjs';
+import type { Chapter, Level } from '../campaign/schema.mjs';
 import type { Definition } from '../core/checker.mjs';
 import { importMachine } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
@@ -14,6 +14,14 @@ export class Shift extends ChapterJobs {
   private compiled = new Map<number, (own: Machine) => WorkspaceResult>();
   private references = new Map<number, Definition | null>();
 
+  constructor(chapter: Chapter) {
+    super(chapter);
+    this.defs.forEach(({ start, name }, i) => {
+      if (start && this.solved(i, this.check(i, this.machine(i))))
+        throw new Error(`${chapter.id}/${name}: start already solves the job`);
+    });
+  }
+
   get length() { return this.chapter.levels.length; }
   level(i: number): Level { return this.chapter.levels[i]; }
 
@@ -21,8 +29,9 @@ export class Shift extends ChapterJobs {
   // reference solution with `solution`.
   machine(i: number, { solution = false, locked = !solution }: { solution?: boolean; locked?: boolean } = {}): Machine {
     const d = this.defs[i];
-    const def: LevelTerms = solution ? d : { ...d, body: { tag: 'hole' } };
-    return importMachine(def, { arity: this.arity, locked });
+    const start = solution ? undefined : d.start;
+    const def: LevelTerms = solution ? d : { ...d, body: start?.body ?? { tag: 'hole' } };
+    return importMachine(def, { arity: this.arity, locked, detached: start?.detached });
   }
 
   // The earlier machines job i may use, with the rules of those jobs and of job i.

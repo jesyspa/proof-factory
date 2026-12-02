@@ -57,8 +57,6 @@ export class ChapterJobs {
         const { kind } = starter;
         if ((kind === 'map' || kind === 'bind') && !this.zones[i][kind]?.length)
           throw new Error(`${at}: startingBlocks[${n}] has no available ${kind} implementation`);
-        if (kind === 'lambda' && starter.inputType !== undefined && !this.defs[i].docks.some((d) => d.name === starter.inputType))
-          throw new Error(`${at}: startingBlocks[${n}] takes its input type from unknown input ${starter.inputType}`);
         if (kind === 'const') {
           const j = this.index.get(starter.name);
           if (this.arity(starter.name) === undefined || (j !== undefined && j >= i))

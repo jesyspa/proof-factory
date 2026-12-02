@@ -459,6 +459,27 @@ await wire(`${two}|out`, await result());
 await expectSolved('Two inputs', 'two-inputs');
 await button('Stay here').click();
 
+// Ready-made function: deliver the detached blueprint as an argument to h.
+await startFromMenu(0, implicationIndex('ready_made_function'), 'Ready-made function');
+await expectPalette(['built']);
+const readyStart = await floor();
+const suppliedZone = readyStart.nodes.find((n) => n.kind === 'lambda');
+assert.ok(suppliedZone.blueprint);
+assert.equal(await state((id) => window.proofFactory.analysis.floors.at(-1).outlets[id].out.label, suppliedZone.id), 'p → r');
+if (out) await page.screenshot({ path: join(out, 'ready-made-function-start.png') });
+let receiver = await build('h', 685, 380);
+await wire(`${suppliedZone.id}|out`, `${receiver}|arg:0`);
+await openMenu();
+await button('Restart level…').click();
+await button('Restart').click();
+assert.deepEqual(await floor(), readyStart);
+receiver = await build('h', 685, 380);
+await wire(`${suppliedZone.id}|out`, `${receiver}|arg:0`);
+await wire(`${receiver}|out`, await result());
+await expectSolved('Ready-made function', 'ready-made-function');
+await button('Next level').click();
+assert.match(await page.textContent('#level-heading'), /Blueprint$/);
+
 // If, then: the first λ zone the player turns into a blueprint.
 await startFromMenu(0, implicationIndex('assume'), 'If, then');
 await expectPalette(['lambda']);
