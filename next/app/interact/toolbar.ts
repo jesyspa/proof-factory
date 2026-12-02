@@ -36,12 +36,12 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   function field(show: boolean) {
     if ((view.focus === null) === show) return;
     count('allLevelsToggles');
-    view.wiring = view.preview = null;
     if (show) {
       hallCamera = view.camera;
       view.focus = null;
       fitCamera(ctx, true);
     } else {
+      view.wiring = view.preview = null;
       view.selected = null;
       view.focus = 0;
       if (hallCamera) view.camera = hallCamera;
@@ -66,9 +66,18 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
     view.focus = Math.max(0, Math.min(highest, (view.focus ?? lastDeck) + delta));
     ctx.refresh();
   }
-  const undoEdit = () => { count('undos'); if (game.undo()) ctx.refresh(); };
+  function historyChanged() {
+    // Undo can remove either endpoint, even if its block remains.
+    view.wiring = view.preview = null;
+    if (view.placing?.kind === 'build-from') view.placing = null;
+    const sel = view.selected;
+    if (sel?.kind === 'node' ? sel.outlet || !game.scene.byId.has(sel.id) : sel && !game.machine.wires.some(w => w.id === sel.id)) view.selected = null;
+    ctx.refresh();
+  }
+  const undoEdit = () => { count('undos'); if (game.undo()) historyChanged(); };
+  const redoEdit = () => { if (game.redo()) historyChanged(); };
   undo.onclick = undoEdit;
-  redo.onclick = () => { if (game.redo()) ctx.refresh(); };
+  redo.onclick = redoEdit;
   down.onclick = () => stepDeck(-1);
   up.onclick = () => game.deckMode === 'side' ? field(view.focus !== null) : stepDeck(1);
   all.onclick = () => { count('allLevelsToggles'); view.focus = view.focus === null ? lastDeck : null; ctx.refresh(); };
@@ -79,7 +88,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   button('fit').onclick = fit;
 
   return {
-    zoom, fit, undo: undoEdit,
+    zoom, fit, undo: undoEdit, redo: redoEdit,
     shiftDeck(delta: number) {
       if (decks.hidden) return;
       if (game.deckMode === 'side') { field(delta > 0); return; }

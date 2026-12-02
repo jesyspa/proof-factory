@@ -17,6 +17,7 @@ import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { buildScene, G } from './layout.ts';
 import type { Scene } from './layout.ts';
+import { dropClearance } from './clearance.ts';
 import { History } from './history.ts';
 import { SaveStore } from './persistence.ts';
 import type { JobId, Storage } from './persistence.ts';
@@ -148,7 +149,7 @@ export class Game {
     this.history = new History(this.board);
   }
 
-  recompute() {
+  recompute(recordWin = true) {
     for (let round = 0; ; round++) {
       this.result = this.shift.check(this.i, this.machine);
       const { analysis, problems } = this.result.machines.at(-1)!;
@@ -166,7 +167,7 @@ export class Game {
       break;
     }
     this.solved = this.shift.solved(this.i, this.result);
-    if (this.solved) this.store.win(this.jobId);
+    if (recordWin && this.solved) this.store.win(this.jobId);
   }
 
   save() {
@@ -175,13 +176,23 @@ export class Game {
   }
 
   // Runs an edit on a copy. A refusal leaves everything as it was.
-  edit(fn: (m: Machine, p: Presentation) => string | undefined | void): string | undefined {
+  edit(fn: (m: Machine, p: Presentation) => string | undefined | void, placement?: () => NodeId | undefined): string | undefined {
     const copy = structuredClone(this.board);
     const refused = fn(copy.machine, this.geometry(copy));
     this.message = typeof refused === 'string' ? refused : '';
     if (typeof refused === 'string') return refused;
+    const previous = this.board;
     this.board = copy;
-    this.recompute();
+    this.recompute(!placement);
+    if (placement) {
+      const id = placement();
+      if (id && !this.clearPlacement(id)) {
+        this.board = previous;
+        this.recompute();
+        return this.message = 'No clear space here';
+      }
+      if (this.solved) this.store.win(this.jobId);
+    }
     this.history.push(this.board);
     this.save();
     return undefined;
@@ -207,11 +218,39 @@ export class Game {
     return addWire(m, from, to);
   }
 
-  place = (t: Template, zone: NodeId, at?: Pt) => this.edit((m, p) => {
-    const [id] = addBlock(m, t, zone);
-    // Size 0: layout gives the block its natural size where it was dropped.
-    if (at) p.boxes[id] = { ...this.at(zone, at), w: 0, h: 0 };
-  });
+  // Layout finds a free casing-sized spot. With the new part's actual
+  // ports available, leave space for the hoods and faces as well.
+  private clearPlacement(id: NodeId) {
+    const v = this.scene.byId.get(id)!;
+    if (!('zone' in v.node)) return true;
+    const zone = v.node.zone, floor = this.scene.byId.get(zone)?.interior;
+    const clear = dropClearance(this.scene, [id], zone);
+    if (clear({ x: 0, y: 0 })) return true;
+    if (!floor) return false;
+    const box = this.presentation.boxes[id];
+    // Keep an obstructed drop near the pointer, or leave it unplaced.
+    for (let radius = 1; radius <= 12; radius++) {
+      for (let y = -radius; y <= radius; y++) for (let x = -radius; x <= radius; x++) {
+        if (Math.max(Math.abs(x), Math.abs(y)) !== radius) continue;
+        const dx = x * GRID, dy = y * GRID, px = v.x + dx, py = v.y + dy;
+        if (px < floor.x || py < floor.y || px + v.w > floor.x + floor.w || py + v.h > floor.y + floor.h) continue;
+        if (!clear({ x: dx, y: dy })) continue;
+        box.x += dx; box.y += dy;
+        this.recompute(false);
+        // A side shelf can change position when its casing moves.
+        return dropClearance(this.scene, [id], zone)({ x: 0, y: 0 });
+      }
+    }
+    return false;
+  }
+
+  place = (t: Template, zone: NodeId, at?: Pt) => {
+    let id: NodeId;
+    return this.edit((m, p) => {
+      [id] = addBlock(m, t, zone);
+      if (at) p.boxes[id] = { ...this.at(zone, at), w: 0, h: 0 };
+    }, at ? () => id : undefined);
+  };
 
   // Moves a block and the blocks docked below it. `delta` is in world units;
   // the caller snaps it to the grid unless the block snaps to a joint.
@@ -241,7 +280,15 @@ export class Game {
     b.w = Math.max(v.min.w, Math.round(w));
     b.h = Math.max(v.min.h, Math.round(h));
   });
-  wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m, p) => { const w = this.connect(m, p, from, to); return typeof w === 'string' ? w : undefined; });
+  wire = (from: End<Outlet>, to: End<Socket>, replacing?: string) => this.edit((m, p) => {
+    if (replacing) {
+      const refused = removeWire(m, replacing);
+      if (refused) return refused;
+      delete p.docks[replacing];
+    }
+    const w = this.connect(m, p, from, to);
+    return typeof w === 'string' ? w : undefined;
+  });
   move = (id: NodeId, zone: NodeId) => this.edit((m) => moveNode(m, id, zone));
   remove = (sel: { kind: 'node' | 'wire'; id: string }) => this.edit((m) => (sel.kind === 'node' ? removeNode(m, sel.id) : removeWire(m, sel.id)));
   get analysis() { return this.result.machines.at(-1)!.analysis; }
@@ -279,7 +326,7 @@ export class Game {
       p.boxes[id] = { ...this.at(zone, at), w: 0, h: 0 };
       const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
       if (typeof w === 'string') return w;
-    });
+    }, () => id);
     return refusal ? undefined : id;
   }
 

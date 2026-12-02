@@ -48,7 +48,8 @@ export function snapNear(m: Machine, docks: Readonly<Docks>, scene: Scene, chain
     for (const r of b.rows) {
       if (!r.socket || r.capped || r.enter !== a.out.exit || a.out.deck !== r.deck) continue;
       const existing = m.wires.find(w => w.to.node === b.id && portKey(w.to.port) === r.key);
-      if (existing?.locked || (existing && docks[existing.id] === true && existing.from.node !== a.id && !chain.includes(b.id))) continue;
+      // Moving a block must not replace another producer's connection.
+      if (existing && (existing.locked || existing.from.node !== a.id || existing.from.port.kind !== 'out')) continue;
       const wire: Wire = { id: '', from: { node: a.id, port: { kind: 'out' } }, to: { node: b.id, port: r.socket } };
       const sign = movingSource ? 1 : -1;
       const x = sign * (r.at.x - a.out.at.x - (r.enter === 'right' ? G.DOCK : 0)) - delta.x;
