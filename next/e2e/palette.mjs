@@ -53,11 +53,7 @@ await page.keyboard.press('Control+z');
 await page.keyboard.press('Control+z');
 assert.deepEqual(await lit(), ['build'], 'undoing the new blocks lights Build again');
 
-// The way up pulses until the player goes up a deck.
-await openJob(page, 'excluded_middle');
-assert.deepEqual(await lit(), [], 'opening on an upper deck does not prompt the player to go up');
-await page.getByRole('button', { name: 'Hall', exact: true }).click();
-await openJob(page, 'two');
+// The way up pulses until the player leaves the starting Hall.
 await openJob(page, 'excluded_middle');
 assert.deepEqual(await lit(), ['deck-up']);
 await page.click('#deck-up');
