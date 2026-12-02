@@ -207,10 +207,12 @@ export function floorOf(statement, solution) {
 // `arity(name)` gives a constant's explicit argument count, or undefined if
 // no such constant exists; `self` is the level's own name and dock count.
 // `zones` lists the enabled implementations and their container/callback order.
-export function requirements(body, docks, { arity, self, zones = {} }) {
+export function requirements(body, docks, { arity, self, zones = {}, supplied }) {
+  let starter = supplied && JSON.stringify(supplied);
   const needs = { constants: new Set(), match: false, self: false, blueprint: false, build: false, lambda: false, pi: false, numerals: false, map: false, bind: false };
   const errors = [];
   const walk = (term, scope) => {
+    if (starter && JSON.stringify(term) === starter) { starter = undefined; return; }
     switch (term.tag) {
       case 'hole': return;
       case 'ident': return head(term, [], scope);

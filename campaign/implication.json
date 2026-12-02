@@ -67,13 +67,24 @@
       "outro": "Lean lists the arguments after the function in socket order: `h hp hq`."
     },
     {
+      "id": "ready_made_function",
+      "title": "Ready-made function",
+      "intro": "Inside the λ zone, a Build feeds a proof of `p` and the supplied proof of `q` to `f`. The zone's output carries the function `p → r`, not a proof of `r`. The input `h` takes that function and gives you a proof of `s`.",
+      "kind": "theorem",
+      "statement": "(p q r s : Prop) (hq : q) (f : p → q → r) (h : (p → r) → s) : s",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "start": { "detached": "fun (hp : p) => f hp hq" },
+      "solution": "h (fun (hp : p) => f hp hq)",
+      "outro": "In Lean, `h (fun (hp : p) => f hp hq)` gives `h` the entire function. Next you'll fill in the wiring inside one."
+    },
+    {
       "id": "identity",
       "title": "Blueprint",
       "intro": "The output needs a function `p → p`, not a proof of `p`. The blueprinted λ zone is that function, and its output is already connected. Inside the zone, wire its input to its result: whatever proof of `p` goes in comes back out.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "startingBlocks": [{ "kind": "lambda", "blueprint": true, "delivers": true, "x": 360, "y": 220 }],
+      "start": "fun x => _",
       "solution": "fun x => x",
       "outro": "The blueprint carries a function on a wire, ready for a Build to run later. In Lean, `fun x => x` takes `x` and returns it unchanged."
     },
@@ -84,7 +95,7 @@
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "startingBlocks": [{ "kind": "lambda", "blueprint": true, "inputType": "q", "x": 360, "y": 220 }],
+      "start": { "detached": "fun (_ : q) => _" },
       "solution": "fun (_ : q) => hp",
       "outro": "In Lean, `fun (_ : q) => hp` ignores its own input and delivers `hp`."
     },

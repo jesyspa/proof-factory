@@ -2,13 +2,13 @@
 import { anyTerm } from '../core/terms.mjs';
 
 /** @typedef {import('../core/terms.mjs').Term} Term */
-/** @typedef {{ body: Term; resultType: Term; docks: readonly { type: Term }[] }} Reference */
+/** @typedef {{ body: Term; resultType: Term; docks: readonly { type: Term }[]; start?: { body: Term } }} Reference */
 
 /** @param {Reference} reference */
-function mentions({ body, resultType, docks }) {
+function mentions({ body, resultType, docks, start }, includeStart = false) {
   /** @type {Set<string>} */
   const names = new Set();
-  for (const term of [body, resultType, ...docks.map(({ type }) => type)]) {
+  for (const term of [body, resultType, ...docks.map(({ type }) => type), ...(includeStart && start ? [start.body] : [])]) {
     anyTerm(term, (t) => {
       if (t.tag === 'const') names.add(t.name);
       return false;
@@ -41,6 +41,6 @@ export function prerequisites(i, index, references, palette, zones) {
     }
   }
   const implementations = Object.values(zones).flatMap((entries) => entries?.map(({ name }) => name) ?? []);
-  visit(i, [...mentions(references[i]), ...palette, ...implementations]);
+  visit(i, [...mentions(references[i], true), ...palette, ...implementations]);
   return [...needed].sort((a, b) => a - b);
 }

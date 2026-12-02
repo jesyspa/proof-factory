@@ -5,21 +5,26 @@ import { ChapterJobs } from '../campaign/jobs.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { blockBlueprintReference } from './job-hint.mjs';
-import { VERSION, addWire, placePaletteNode, repair, rootOf } from './model.mjs';
+import { VERSION, placePaletteNode, repair, rootOf } from './model.mjs';
 
 export class Chapter extends ChapterJobs {
+  constructor(chapter) {
+    super(chapter);
+    this.defs.forEach(({ start, name }, i) => {
+      if (start && this.solved(i, analyzeWorkspace(this.workspace(i))))
+        throw new Error(`${chapter.id}/${name}: start already solves the job`);
+    });
+  }
+
   floor(i, { solution = false, locked = !solution } = {}) {
     const d = this.defs[i];
-    const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked, zones: this.zones[i] });
+    const start = solution ? undefined : d.start;
+    const floor = importFloor(solution ? d : { ...d, body: start?.body },
+      { arity: this.arity, locked, zones: this.zones[i], detached: start?.detached });
     if (!solution) {
       const root = rootOf(floor);
-      for (const { x, y, level = 0, delivers, inputType, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
-        const node = placePaletteNode(floor, template, root.x + x, root.y + y, level, root.id);
-        if (delivers) addWire(floor, { node: node.id, port: 'out' }, { node: root.id, port: 'result' });
-        if (inputType !== undefined) {
-          const from = root.docks.find((d) => d.name === inputType);
-          addWire(floor, { node: root.id, port: `dock:${from.id}` }, { node: node.id, port: `type:${node.docks[0].id}` });
-        }
+      for (const { x, y, level = 0, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
+        placePaletteNode(floor, template, root.x + x, root.y + y, level, root.id);
       }
     }
     return floor;

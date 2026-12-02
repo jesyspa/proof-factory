@@ -43,7 +43,7 @@
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "startingBlocks": [{ "kind": "lambda", "blueprint": true, "delivers": true, "x": 360, "y": 220 }],
+      "start": "fun x => _",
       "solution": "fun x => x",
       "outro": "The blueprint carries a function on a wire, ready for a Build to run later. In Lean, `fun x => x` takes `x` and returns it unchanged."
     },
@@ -54,7 +54,7 @@
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "startingBlocks": [{ "kind": "lambda", "blueprint": true, "inputType": "q", "x": 360, "y": 220 }],
+      "start": { "detached": "fun (_ : q) => _" },
       "solution": "fun (_ : q) => hp",
       "outro": "In Lean, `fun (_ : q) => hp` ignores its own input and delivers `hp`."
     },

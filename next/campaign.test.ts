@@ -26,6 +26,12 @@ test('invalid starters report the topic, level and field', () => {
   }
 });
 
+test('a detached start must contain a term', () => {
+  const chapter = readChapter('implication.json');
+  const levels = chapter.levels.map((l, i) => i === 0 ? { ...l, start: { detached: 0 } } : l);
+  assert.throws(() => parseChapter({ ...chapter, levels }, 'implication.json'), /first_delivery\)\.start\.detached:/);
+});
+
 test('a starter cannot silently disappear when its zone has no implementation', () => {
   const chapter = readChapter('implication.json');
   const level = chapter.levels.find((l) => l.id === 'modus_ponens')!;

@@ -9,7 +9,7 @@ import { analyzeWorkspace } from '../editor/analyze.mjs';
 import { Chapter } from '../editor/level.mjs';
 import { declareTypes } from './elaborate.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
-import { floorOf, requirements } from './solution.mjs';
+import { floorOf, parseSolution, requirements } from './solution.mjs';
 
 const chapters = readChapters();
 const workshopChapters = readChapters('cub-fp-2026/');
@@ -117,7 +117,8 @@ for (const chapter of [...allChapters, load('fixtures/zones.json')]) {
         assert.ok(arity(name) !== undefined, `${level.id}: palette constant ${name} is neither in the prelude nor an earlier level`);
       }
       const { needs, errors } = requirements(floor.body, floor.docks,
-        { arity, self: { name: level.id, arity: floor.docks.length }, zones: zones?.[i] });
+        { arity, self: { name: level.id, arity: floor.docks.length }, zones: zones?.[i],
+          supplied: level.start?.detached && parseSolution(level.start.detached) });
       assert.deepEqual(errors, [], level.id);
       for (const name of needs.constants) {
         assert.ok(level.allows.constants.includes(name), `${level.id} uses ${name}, which its palette lacks`);

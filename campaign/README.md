@@ -23,7 +23,8 @@ Campaigns teach Lean on factory machines. They are plain JSON and do not depend 
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. See [how statements appear on the board](../design/display.md#statements). |
 | `allows` | The editor features the job enables, listed below. |
 | `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. `campaign/no-infer.mjs` parses the entries once per chapter, and loading the chapter fails on an entry that names an unknown constant or an input past the block's arity. Both editors read the rules from the job, never from a saved board. |
-| `startingBlocks` | Optional. An array of editable palette blocks for a fresh or restarted job in `editor/`. Each entry has a `kind` (e.g. `built` or `lambda`) and `x` and `y` in canvas units relative to the floor’s top-left corner. An optional `level` puts the block on that floor (default 0); a block that the reference solution uses above the ground floor starts on the same floor. A λ zone starts with its usual single input. Three options set it up: `blueprint` starts it as a function, `delivers` wires its output to the job’s output, and `inputType` names the statement input wired as its input’s type. The new editor ignores these options. A saved floor takes precedence. |
+| `startingBlocks` | Optional. Unwired palette parts for a fresh or restarted job. Each entry gives a `kind` (e.g. `built` or `lambda`), `x` and `y` offsets from the floor’s top-left corner, and an optional `level` (default 0). Next lays out parts automatically. |
+| `start` | Optional. Editable parts and wiring from a partial term, imported into a fresh or restarted job. See [Partial starts](#partial-starts). A saved board takes precedence over both starter fields. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Up to four sentences shown after the job is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last job's outro closes the shift. |
 
@@ -42,6 +43,16 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
 The λ zone shows only with `lambda`. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
+
+## Partial starts
+
+Write `start` in the same language as `solution`, using `_` to leave a socket unwired. A string connects the term to the job’s result. `{ "detached": "…" }` imports the parts and their wires but leaves that last connection for the player. A start cannot already solve the job. The palette controls what the player can add, not what the job can supply.
+
+- `"start": "fun x => _"` connects a blueprint whose inner result is unwired.
+- `"start": { "detached": "fun (_ : q) => _" }` leaves both the inner result and the job’s result unwired, but supplies the blueprint parameter’s type.
+- `"start": "match n with | Nat.zero => _ | Nat.succ k => Nat.succ (add _ k)"` in the job `add` supplies a Match with two arms, a constant and a recursive Self. The `Nat.zero` arm’s result and Self’s first argument are unwired.
+
+Use the same graph shape in `solution` so Hint can continue from the supplied parts. The checker may fill an unwired socket by inference; use `noInfer` where the player must wire such a socket explicitly.
 
 ## Behavioral cases
 

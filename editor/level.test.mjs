@@ -30,6 +30,41 @@ test('both editors refuse a starting block naming a later job', () => {
   assert.throws(() => new Shift(data), unavailable);
 });
 
+test('both editors reject a malformed or already solved start', () => {
+  const data = load('implication.json');
+  const level = data.levels[0];
+  for (const [start, error] of [
+    [{ detached: 'not_an_input' }, /Implication\/first_delivery: start\.detached: Unknown name/],
+    ['hp', /Implication\/first_delivery: start already solves the job/],
+  ]) {
+    level.start = start;
+    assert.throws(() => new Chapter(data), error);
+    assert.throws(() => new Shift(data), error);
+  }
+});
+
+test('partial Match imports its arms and resumes Hint at the open result and Self socket', () => {
+  const data = load('naturals.json');
+  const i = data.levels.findIndex(({ id }) => id === 'add');
+  data.levels[i].start = 'match n with | Nat.zero => _ | Nat.succ k => Nat.succ (add _ k)';
+  const chapter = new Chapter(data), shift = new Shift(data);
+  const workspace = chapter.workspace(i);
+  const floor = workspace.floors.at(-1), machine = shift.machine(i);
+  for (const board of [floor, machine]) {
+    assert.deepEqual(board.nodes.filter(({ kind }) => kind === 'arm').map(({ ctor }) => ctor), ['Nat.zero', 'Nat.succ']);
+    const self = board.nodes.find(({ kind }) => kind === 'self');
+    assert.equal(board.wires.filter(({ to }) => to.node === self.id).length, 1);
+  }
+  assert.ok(!shift.solved(i, shift.check(i, machine)));
+  const ref = chapter.hintFloor(i);
+  for (let j = 0; j < 2; j++) {
+    const step = nextJobHint(floor, ref, analyzeWorkspace(workspace).floors.at(-1));
+    assert.equal(step.kind, 'wire');
+    applyJobHint(floor, step);
+  }
+  assert.ok(chapter.solved(i, analyzeWorkspace(workspace)));
+});
+
 test("both editors refuse a noInfer entry that names no block input", () => {
   const data = load('implication.json');
   const level = data.levels[0];
@@ -91,7 +126,7 @@ test('Hints can finish the campaign floors from their starting layouts', () => {
     const workspace = chapter.workspace(i);
     const floor = workspace.floors.at(-1);
     const ref = chapter.hintFloor(i);
-    if (!job.allows.lambda) assert.ok(ref.nodes.every((n) => n.locked || n.kind !== 'lambda'), job.id);
+    if (!job.allows.lambda && !job.start) assert.ok(ref.nodes.every((n) => n.locked || n.kind !== 'lambda'), job.id);
     const starter = model.nodeMap(chapter.floor(i));
     const label = `${chapter.chapter.id}/${job.id}`;
     for (let remaining = ref.nextId; ; remaining--) {
@@ -289,7 +324,7 @@ for (const chapter of chapters) {
       const statement = importFloor({ ...chapter.defs[i], body: undefined }, { arity: chapter.arity, locked: true });
       assert.deepEqual(floor.nodes.filter((n) => n.locked), statement.nodes, level.id);
       assert.deepEqual(floor.wires.filter((w) => w.locked), statement.wires, level.id);
-      assert.deepEqual(floor.nodes.filter((n) => !n.locked).map((n) => n.kind),
+      if (!level.start) assert.deepEqual(floor.nodes.filter((n) => !n.locked).map((n) => n.kind),
         (level.startingBlocks ?? []).map((b) => b.kind), level.id);
       const analysis = analyzeWorkspace(workspace);
       assert.equal(analysis.floors.at(-1).definition, undefined, level.id);

@@ -25,7 +25,7 @@ const GAP = { x: 40, y: 70, pad: 30 };
 
 const isHole = (t) => t.tag === 'hole';
 
-export function importFloor(def, { arity, locked = false, zones = {} }) {
+export function importFloor(def, { arity, locked = false, zones = {}, detached = false }) {
   const nodes = [];
   const wires = [];
   let nextId = 1;
@@ -289,7 +289,7 @@ export function importFloor(def, { arity, locked = false, zones = {} }) {
   wire(resultType.src, root.id, 'resultType');
   lock = false;
   const body = def.body ? emit(def.body, root, 0) : { src: null, tree: null };
-  wire(body.src, root.id, 'result');
+  if (!detached) wire(body.src, root.id, 'result');
   const place = sizeZone(root, { inner: statement.inner, body: body.tree, resultType: resultType.tree }, SIZES.floor.w, SIZES.floor.h);
   place(root.x, root.y);
   return { name: def.name, nextId, nodes, wires, ...(Object.keys(zones).length && { zones }) };
