@@ -54,7 +54,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
     const inputs = root.rows.filter(r => r.outlet?.kind === 'port' && ports.has(r.outlet.port));
     view.focus = lastDeck = game.deckMode === 'side' ? 0 : inputDeck
       ? Math.max(inputDeck, ...inputs.map(r => r.deck)) : openingDeck(machine, scene.decks);
-    if (game.deckMode === 'side' && inputDeck && fitHallOpening(ctx, inputs)) return;
+    if (game.deckMode === 'side' && fitHallOpening(ctx, root, inputs)) return;
     fitCamera(ctx, game.deckMode === 'terraces');
   }
 
