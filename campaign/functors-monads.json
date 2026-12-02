@@ -39,6 +39,7 @@
       "kind": "def",
       "statement": "(box : Option Nat) (step : Nat → Option Nat) : Option Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
+      "highlights": ["bind"],
       "solution": "option_bind _ _ (option_bind _ _ box (fun n => step n)) (fun n => step n)",
       "outro": "Lean can name the same step in both functions: `option_bind _ _ (option_bind _ _ box (fun n => step n)) (fun n => step n)`."
     },

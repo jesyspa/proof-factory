@@ -197,6 +197,7 @@
       "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
       "startingBlocks": [{ "kind": "const", "name": "Classical.em", "x": 470, "y": 320 }],
       "noInfer": ["Classical.em 0", "Build 0"],
+      "highlights": ["pi"],
       "solution": "Classical.em (∀ (n : Nat), P n)",
       "outro": "A Π zone builds a statement, `∀ n : Nat, P n`; a blueprinted λ zone can deliver a function that proves that statement. Next you'll work with numbers themselves and prove equations about functions on them."
     }

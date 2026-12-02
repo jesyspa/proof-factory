@@ -2,10 +2,30 @@
 // docks, their types and the result type are locked. Earlier levels the
 // floor may use come first, built from their reference solutions and hidden.
 import { ChapterJobs } from '../campaign/jobs.mjs';
+import { numeral } from '../core/notation.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { blockBlueprintReference } from './job-hint.mjs';
 import { VERSION, addWire, placePaletteNode, repair, rootOf } from './model.mjs';
+
+// How often a floor uses each control a job can highlight.
+export function controlUses(floor) {
+  const uses = new Map();
+  const add = (control, n = 1) => uses.set(control, (uses.get(control) ?? 0) + n);
+  for (const n of floor.nodes) {
+    if (n.locked) continue;
+    add(n.kind !== 'const' ? n.kind : numeral(n.name) ? 'number' : n.name);
+    if (n.kind === 'lambda') add('input', n.docks.length - 1);
+    if (n.blueprint) add('blueprint');
+  }
+  return uses;
+}
+
+// The highlighted controls the player has yet to use on this floor.
+export function pendingHighlights(level, floor, start) {
+  const uses = controlUses(floor), before = controlUses(start);
+  return (level.highlights ?? []).filter((c) => (uses.get(c) ?? 0) <= (before.get(c) ?? 0));
+}
 
 export class Chapter extends ChapterJobs {
   floor(i, { solution = false, locked = !solution } = {}) {

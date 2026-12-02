@@ -10,6 +10,7 @@
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "highlights": ["True.intro"],
       "solution": "True.intro",
       "outro": "Library blocks in the palette are Lean constants; a block with no sockets is just its name, `True.intro`."
     },
@@ -60,6 +61,7 @@
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "highlights": ["match"],
       "solution": "match h with\n  | And.intro k j => And.intro j k",
       "outro": "The pattern `And.intro k j` names the arm's two inputs in order. The result puts them back together in reverse order.\n\n```lean\nmatch h with\n  | And.intro k j => And.intro j k\n```"
     },
