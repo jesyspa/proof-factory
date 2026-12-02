@@ -336,7 +336,7 @@ for (const chapter of chapters) {
       const statement = importFloor({ ...chapter.defs[i], body: undefined }, { arity: chapter.arity, locked: true });
       // A partial term can enlarge the floor and move locked blocks, but
       // it must not change any of the locked statement's parts or wiring.
-      const withoutLayout = ({ x, y, w, h, resultX, compactStatement, ...node }) => node;
+      const withoutLayout = ({ x, y, w, h, resultX, ...node }) => node;
       assert.deepEqual(floor.nodes.filter((n) => n.locked).map(withoutLayout), statement.nodes.map(withoutLayout), level.id);
       assert.deepEqual(floor.wires.filter((w) => w.locked), statement.wires, level.id);
       if (!level.start) assert.deepEqual(floor.nodes.filter((n) => !n.locked).map((n) => n.kind),

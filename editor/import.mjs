@@ -25,7 +25,7 @@ const GAP = { x: 40, y: 70, pad: 30 };
 
 const isHole = (t) => t.tag === 'hole';
 
-export function importFloor(def, { arity, locked = false, zones = {}, detached = false }) {
+export function importFloor(def, { arity, locked = false, zones = {}, detached = false, starter = false }) {
   const nodes = [];
   const wires = [];
   let nextId = 1;
@@ -162,21 +162,21 @@ export function importFloor(def, { arity, locked = false, zones = {}, detached =
       if (tree) right += GAP.x;
     }
     const main = body ?? leaf;
-    // Keep room beside the proof for its output type. Locked output types
-    // are laid out separately upstairs, so their column need not widen a
-    // prewired floor.
-    const typeColumn = resultType ? resultType.w + GAP.x : 0;
-    const baseWidth = Math.max(minW, previous + 70);
-    const left = zone.locked && body ? Math.min(typeColumn, Math.max(0, baseWidth - main.w - 2 * GAP.pad)) : typeColumn;
-    if (left < typeColumn) zone.compactStatement = true;
-    const w = Math.max(baseWidth, main.w + left + 2 * GAP.pad, 2 * (left + GAP.pad + 60));
+    // Put the output type beside the proof when there is room. For a wide
+    // starting proof, give it a separate row so the player needn't zoom out.
+    const typeRoom = resultType ? resultType.w + GAP.x : 0;
+    const stack = starter && body && resultType && main.w + typeRoom + 2 * GAP.pad > minW;
+    const left = stack ? 0 : typeRoom;
+    const w = Math.max(minW, previous + 70, main.w + left + 2 * GAP.pad,
+      stack ? resultType.w + 2 * GAP.pad : 2 * (left + GAP.pad + 60));
     // Leave a routing band between the input outlets and the first row.
     const inputRoom = hasValueGaps(zone) && zone.docks.length ? 48
       : zone.kind === 'arm' && zone.docks.length ? (zone.docks.length > 2 ? 48 : 24) : 0;
     const top = M.zone.header + GAP.pad + inputRoom;
     const belowBand = top + (band.length ? bandH + GAP.y : 0);
-    const resultTop = Math.max(0, ...band.filter(({ x }) => x < typeColumn + GAP.pad).map(({ tree }) => tree.h + GAP.x));
-    const contentH = Math.max(bandH, body ? belowBand - top + main.h : 0, resultType ? resultTop + resultType.h : 0);
+    const resultTop = Math.max(0, ...band.filter(({ x }) => x < left + GAP.pad).map(({ tree }) => tree.h + GAP.x));
+    const bottomRow = stack ? resultType.h + GAP.y : 0;
+    const contentH = Math.max(bandH, body ? belowBand - top + main.h + bottomRow : 0, resultType ? resultTop + resultType.h : 0);
     const h = Math.max(minH, top + contentH + M.zone.bottom + 58);
     zone.w = Math.round(w);
     zone.h = Math.round(h);
@@ -186,7 +186,7 @@ export function importFloor(def, { arity, locked = false, zones = {}, detached =
       zone.y = Math.round(y);
       for (const { tree, x: dx } of band) tree.place(x + dx, y + top);
       if (resultType) resultType.place(x + GAP.pad, y + h - M.zone.bottom - 58 - resultType.h);
-      if (body) body.place(x + Math.max(left + GAP.pad, (w - main.w) / 2), y + h - M.zone.bottom - 30 - main.h);
+      if (body) body.place(x + Math.max(left + GAP.pad, (w - main.w) / 2), y + h - M.zone.bottom - 30 - main.h - bottomRow);
     };
   }
 
