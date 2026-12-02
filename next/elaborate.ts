@@ -66,6 +66,15 @@ export interface Elaboration extends BoardAnalysis {
   candidate?: Definition;
 }
 
+const UNWIRED_SCRUTINEE = 'Wire a proof or value into the Match’s top socket: its type decides the arms';
+
+// Why a Match cannot split a scrutinee whose type's head is `head`.
+function noArms(head: Term, scrutinee: string, type: string) {
+  if (head.tag === 'sort') return `“${scrutinee}” is ${head.level === 0 ? 'a proposition, not a proof' : 'a type, not a value of that type'}`;
+  if (head.tag === 'pi') return `“${type}” is a function type, with no constructors to split on`;
+  return `“${type}” is not a known inductive type, so Match cannot determine its constructors`;
+}
+
 class Fault extends Error {
   at: At;
   constructor(at: At, message: string) {
@@ -88,6 +97,9 @@ interface Task {
   step: () => 'done' | 'stuck';
   at: At;
   waiting: string;
+  // The socket whose being unwired explains the wait, and what to say then;
+  // with no message the socket's own error is enough.
+  unwired?: { socket: Socket; message?: string };
   demanded: boolean;
   done?: boolean;
 }
@@ -156,14 +168,14 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   // keeps the demand of the elaboration that made it.
   let demand = true;
   const used = new Set<NodeId>();
-  const task = (at: At, waiting: string, run: () => 'done' | 'stuck') => {
+  const task = (at: At, waiting: string, run: () => 'done' | 'stuck', unwired?: Task['unwired']) => {
     const d = demand;
     const step = () => {
       const outer = demand;
       demand = d;
       try { return run(); } finally { demand = outer; }
     };
-    const t: Task = { kind: 'task', step, at, waiting, demanded: d };
+    const t: Task = { kind: 'task', step, at, waiting, unwired, demanded: d };
     constraints.push(t);
     return t;
   };
@@ -397,7 +409,8 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   function machineType(): Term {
     if (machineTypeMemo) return machineTypeMemo;
     if (!root) throw new Fault({ kind: 'machine' }, 'The machine zone is missing');
-    const vars = root.ports.map((d) => portValue(root, d.id).term as Var);
+    // Through `value`, so every input's outlet has its type, wired or not.
+    const vars = root.ports.map((d) => value({ node: root.id, port: { kind: 'port', port: d.id } }).term as Var);
     const resultType = socket(root, { kind: 'resultType' }, 'sort', 'plain').term;
     machineTypeMemo = M.pis(vars, resultType);
     resultTypeTerm = resultType;
@@ -501,7 +514,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       define(p.type, v.type, at);
       define(p.out, v.term, at);
       return 'done';
-    });
+    }, { socket: { kind: 'fn' } });
     return { term: p.out, type: p.type };
   }
 
@@ -523,8 +536,8 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       try { family = head.tag === 'const' ? core.declaration(head.name) : undefined; } catch { /* not a constant */ }
       if (family?.kind !== 'inductive' || actual.length !== family.arity) {
         const w = wiresTo.get(endKey({ node: m.id, port: { kind: 'scrutinee' } }));
-        if (!w) throw new Fault(at, 'Wire a value into the Match’s scrutinee: its type decides the arms');
-        throw new Fault({ kind: 'wire', wire: w.id }, `Match has no arms: “${fmt(t)}” is not an inductive type`);
+        if (!w) throw new Fault(at, UNWIRED_SCRUTINEE);
+        throw new Fault({ kind: 'wire', wire: w.id }, `Match has no arms: ${noArms(head, fmt(scrutinee.term), fmt(t))}.`);
       }
       const P = family.parameters;
       const params = actual.slice(0, P);
@@ -607,7 +620,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       finish();
       matchInfo.set(m.id, { motive, discriminants: [...indices.map((_, j): Port => ({ kind: 'index', index: j })), { kind: 'scrutinee' }] });
       return 'done';
-    });
+    }, { socket: { kind: 'scrutinee' }, message: UNWIRED_SCRUTINEE });
     return { term: p.out, type: p.type };
   }
   const armExpected = new Map<NodeId, { expected: Term; fields: Var[] }>();
@@ -694,7 +707,12 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   for (const c of constraints) {
     if (c.done || c.kind !== 'task') continue;
     const node = c.at.kind === 'node' || c.at.kind === 'socket' ? c.at.node : undefined;
-    if (!node || !blamed.has(node)) fail(c.at, `Waiting for ${c.waiting}`);
+    if (node && blamed.has(node)) continue;
+    if (node && c.unwired && !wiresTo.has(endKey({ node, port: c.unwired.socket }))) {
+      if (c.unwired.message) fail(c.at, c.unwired.message);
+      continue;
+    }
+    fail(c.at, `Waiting for ${c.waiting}`);
   }
   for (const { info, meta } of socketMetas) {
     const v = M.instantiate(meta);

@@ -82,6 +82,7 @@ node next/e2e/play.mjs                       # every job from its reference solu
 node next/e2e/views.mjs                      # zoom tiers, deck focus, light and dark, undo, text size
 node next/e2e/docking.mjs                    # docking a wire
 node next/e2e/palette.mjs                    # palette groups and shortcuts, Shift placing, first-use highlights
+node next/e2e/problems.mjs                   # the Problems panel: status lines, sockets to wire, pressing an entry
 ```
 
 The end-to-end scripts need Playwright, installed in the project or globally, and the system Chromium; set `CHROMIUM` to use another browser binary. Each serves the repository itself.
