@@ -430,6 +430,15 @@ await wire(`${step2}|out`, await result());
 await expectSolved('Chain', 'chain');
 await button('Stay here').click();
 
+// Excluded middle: the first job that needs the floor above highlights the way up.
+const propositional = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/propositional.json', import.meta.url), 'utf8')));
+await startFromMenu(1, propositional.index.get('excluded_middle'), 'Excluded middle');
+assert.deepEqual(await firstUse(), ['▲']);
+await page.click('#level-up');
+assert.deepEqual(await firstUse(), [], 'Going up a floor ends its highlight');
+await page.click('#level-down');
+assert.deepEqual(await firstUse(), [], 'The way up is known');
+
 // Two inputs: change application depth on the Build without replacing it.
 await startFromMenu(2, 1, 'Two inputs');
 const two = await build('h', 330, 340);
@@ -565,7 +574,6 @@ await page.keyboard.press(']');
 assert.equal(await state(() => window.provingWithPipes.view.focus), topFloor, 'The shortcut must stop at the highest floor');
 
 // Final inspection: two implication proofs side by side at laptop size.
-const propositional = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/propositional.json', import.meta.url), 'utf8')));
 await startFromMenu(1, propositional.index.get('and_comm_iff'), 'Final inspection');
 const iff = await place('const:Iff.intro', 380, 540);
 await wire(`${iff}|out`, await result());
