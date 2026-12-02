@@ -133,7 +133,7 @@ export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id=
 export interface Host { top: string; hi: string; face: string }
 export const hostOf = (c: string[]): Host => ({ top: c[0], hi: c[1], face: c[2] });
 
-export interface PortOpts { host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number }
+export interface PortOpts { host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number; fullLabel?: boolean }
 
 // The plate and its socket. `plate` fades the content in with the zoom tier.
 function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
@@ -156,7 +156,8 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
   const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, maxSize: TYPE_FS - 3, fillH: 1.05 };
   // Deep in, the plate shows the type actually wired into the input.
   const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
-  const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
+  const hidden = o.fullLabel && textWidth(g.text, worldSize(0, o.scale), 'sans') > label.w;
+  const text = hidden ? '' : deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
   return `<g class="type-tag"><title>${esc(deep ? o.actual! : g.text)}</title>${rect(p.x, p.y, p.w, p.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${o.quiet ? ' opacity=".7"' : ''}${NP}`)}${out}${text}</g>`;
 }
 

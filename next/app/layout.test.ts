@@ -3,7 +3,8 @@ import test from 'node:test';
 import { readChapter as load, readChapters } from '../campaign.ts';
 import { Shift } from '../level.ts';
 import { portDeckKey } from './decks.ts';
-import { buildScene, G } from './layout.ts';
+import type { DeckMode } from './decks.ts';
+import { buildScene, G, physicalPorts } from './layout.ts';
 import { PORT } from './ports.ts';
 import type { NodeView, Scene } from './layout.ts';
 import { obstacles } from './routing.ts';
@@ -14,11 +15,11 @@ import type { Machine } from '../graph.ts';
 const chapters = (dir: string) => readChapters(dir).map((c) => new Shift(c));
 const main = chapters('');
 
-const scene = (shift: Shift, i: number, solution = true) => {
+const scene = (shift: Shift, i: number, solution = true, mode: DeckMode = 'terraces') => {
   const m = shift.machine(i, { solution });
   const r = shift.check(i, m);
   const { analysis, problems } = r.machines.at(-1)!;
-  return buildScene(m, analysis, r.core, problems);
+  return buildScene(m, analysis, r.core, problems, undefined, mode);
 };
 
 test('a lambda result plate shows the wired type even without an expected type', () => {
@@ -48,10 +49,10 @@ test('decks: congruence puts its inputs on levels 0, 1 and 2', () => {
   assert.equal(s.decks.max, 3);
 });
 
-const every = function* (variants = [true]) {
+const every = function* (variants = [true], mode: DeckMode = 'terraces') {
   for (const shift of [...main, ...chapters('cub-fp-2026/')]) for (let i = 0; i < shift.length; i++) for (const solution of variants) {
     const m = shift.machine(i, { solution });
-    yield { s: scene(shift, i, solution), m, label: `${shift.chapter.id}/${shift.level(i).id} ${solution ? 'reference' : 'start'}` };
+    yield { s: scene(shift, i, solution, mode), m, label: `${shift.chapter.id}/${shift.level(i).id} ${solution ? 'reference' : 'start'}` };
   }
 };
 
@@ -77,6 +78,27 @@ test('every reference solution lays out inside its zones, without overlapping si
     }
     assert.ok(s.wires.length > 0 || shift.level(i).solution.length < 4, label);
   }
+});
+
+test('no physical port covers another type plate in the reference solutions', () => {
+  const failures = new Map<string, string[]>();
+  const missing: string[] = [];
+  for (const mode of ['terraces', 'side'] as const) for (const { s, label } of every([true], mode)) {
+    const ports = s.nodes.flatMap(v => physicalPorts(v).map(g => ({ v, g })));
+    for (const v of s.nodes) {
+      if (v.out?.exit === 'right' && !v.out.port) missing.push(`${mode} ${label} ${v.id} outlet`);
+      if (v.rows.some(r => r.enter === 'right' && !r.port)) missing.push(`${mode} ${label} ${v.id} intake`);
+    }
+    for (const [i, { v, g }] of ports.entries()) for (const { v: other, g: p } of ports.slice(i + 1)) {
+      const hits = (a: typeof g, b: typeof p) => a.top.x < b.plate.x + b.plate.w && b.plate.x < a.top.x + a.top.w &&
+        a.top.y < b.plate.y + b.plate.h && b.plate.y < a.top.y + a.top.h + (a.face?.h ?? 0);
+      if (!hits(g, p) && !hits(p, g)) continue;
+      if (!failures.has(label)) failures.set(label, []);
+      failures.get(label)!.push(`${mode} ${v.kind}:${v.id} ${g.text} / ${other.kind}:${other.id} ${p.text}`);
+    }
+  }
+  assert.deepEqual([...failures], [], `${failures.size} levels have overlapping plates`);
+  assert.deepEqual(missing, [], 'reference side ports must not be hidden just to avoid overlap');
 });
 
 test('a wiring cycle through an arm still lays every block out at finite places', () => {

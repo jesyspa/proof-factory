@@ -10,7 +10,7 @@ import { G } from '../layout.ts';
 import type { Carry } from './kit.ts';
 import { deckGrey, drawBlock, drawZone, drawZonePlugs } from './machines.ts';
 import type { RenderOpts, Wiring } from './machines.ts';
-import { drawLink, drawWire, isSeam } from './wires.ts';
+import { drawBridge, drawLink, drawWire, isSeam, wireBridges } from './wires.ts';
 
 function wiring(scene: Scene): Wiring {
   const into = new Map<string, Carry>(), from = new Map<string, Carry>(), intoType = new Map<string, string>();
@@ -53,17 +53,22 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
     out += plate(owner.title ? `Types · ${owner.title}` : 'Types', { x: f.x + f.w - 184, y: f.y + 3, w: 168, h: 31 }, o.P, o.scale, { maxSize: 20 });
   }
   out += zones.map((v) => drawZone(v, o, W)).join('');
-  const wire = (w: WireView) => {
+  const styleOf = (w: WireView) => {
     const grey = deckGrey(w.deck, o.focus);
-    const style = {
+    return {
       scale: o.scale, opacity: 1, grey, interactive: o.interactive,
       selected: sel?.kind === 'wire' && sel.id === w.wire.id, detail: o.signature,
       lift: grey || scene.mode === 'side' ? 0 : W.wireLift(w),
     };
-    return w.link ? drawLink(w, o.P, style, o.focus, sources.get(w.link.label) === w) : drawWire(w, o.P, style);
   };
-  // Wires on lower decks first, so a raised run passes over them.
-  out += wires.filter((w) => !isSeam(w)).sort((a, b) => a.deck - b.deck).map(wire).join('');
+  const wire = (w: WireView) => w.link ? drawLink(w, o.P, styleOf(w), o.focus, sources.get(w.link.label) === w) : drawWire(w, o.P, styleOf(w));
+  // Draw each deck's bridges over both runs before painting the deck above.
+  const runs = wires.filter(w => !isSeam(w));
+  const bridges = wireBridges(runs, w => scene.byId.get(w.wire.from.node)?.depth ?? 0);
+  for (const deck of [...new Set(runs.map(w => w.deck))].sort((a, b) => a - b)) {
+    out += runs.filter(w => w.deck === deck).map(wire).join('');
+    out += bridges.filter(b => b.wire.deck === deck).map(b => drawBridge(b, o.P, styleOf(b.wire))).join('');
+  }
   // Lower decks first, so a block on a higher deck stands over what it feeds.
   out += nodes.filter((v) => !v.isZone).sort((a, b) => a.deck - b.deck).map((v) => drawBlock(v, o, tier, W)).join('');
   // A docked joint's tunnel covers the faces it joins.

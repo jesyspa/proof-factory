@@ -97,16 +97,16 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
   const error = !r.missing && r.error;
   let out = '';
   let target: Box | undefined;
+  if (r.enter === 'right' && !r.port) return hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), '', escapeText(r.type ?? ''));
   if (r.enter === 'right' && r.port) {
     const w = W.scene.wires.find((w) => w.wire.to.node === v.id && w.wire.to.port.kind === 'fn');
     out = frontPortSvg(r.port, r.port.face!.y + r.port.face!.h, P, {
       host: { top: P.mach[0], hi: P.build, face: P.mach[2] }, carry, bad: !!error, scale: o.scale,
-      plate: tier === 'far' ? 0 : o.signature, side: w?.to,
-      actual: W.intoType.get(`${v.id}|${r.key}`), inside: o.inside,
+      plate: tier === 'far' ? 0 : o.signature, side: w?.to, fullLabel: true,
     });
     const { top, face } = r.port;
     return valueHit({ ...top, h: top.h + face!.h }, `${attr(v.id, r.key, 'socket')} data-side-port`,
-      rect(r.at.x - 20, r.at.y - 20, 40, 40, 'transparent') + out, o, false, o.wiring?.kind === 'outlet', error ? esc(error) : escapeText(r.port.text));
+      rect(r.at.x - 20, r.at.y - 20, 40, 40, 'transparent') + out, o, false, o.wiring?.kind === 'outlet', error ? esc(error) : escapeText(r.type ?? r.port.text));
   } else {
     const t = r.text, g = r.port;
     if (tier === 'open' && t && forced(r)) out += fade(o.automation, stud(r.filled!, t, P, o.scale));
@@ -146,7 +146,7 @@ const SOUTH_FACE = 11;
 
 function blueprintOutlet(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string {
   const { P } = o, { at, port } = v.out!;
-  if (!port) return '';
+  if (!port) return hit(at.x, at.y, attr(v.id, 'out', 'outlet'), '', escapeText(v.out!.type ?? ''));
   const w = W.scene.wires.find((w) => w.wire.from.node === v.id && w.wire.from.port.kind === 'out');
   const body = frontPortSvg(port, port.face!.y + port.face!.h, P, {
     host: { top: P.blue, hi: P.blueHi, face: P.wall[2] }, carry: W.from.get(`${v.id}|out`) ?? null,

@@ -23,6 +23,7 @@ import { routeWires } from './routing.ts';
 import { blankPresentation, GRID } from './board.ts';
 import { backPort, plateWidth, frontPort, PORT, reachLeft, reachRight, shiftPort, socketTop, TAG_CHAR } from './ports.ts';
 import type { PortGeom } from './ports.ts';
+import { ENCLOSURE } from './render/walls.ts';
 import type { Box, Presentation, Pt, ZoneSlots } from './board.ts';
 
 export const G = {
@@ -56,6 +57,7 @@ export interface Row {
   outAt?: Pt; // a port's outlet, on its terrace step
   text?: Rect; // where the value a socket automation fills is shown
   port?: PortGeom; // the port's top, plate and socket; the pipe is at `at` (a socket) or `outAt` (an outlet)
+  side?: Pt; // where the side port's elbow meets the routed pipe
   inlet?: PortGeom; // a λ gap also has a hood outside the zone
   wired: boolean;
   capped: boolean; // abstracted by a blueprint
@@ -76,7 +78,7 @@ export interface NodeView {
   isZone: boolean;
   rows: Row[]; // sockets on the top edge (a Build's function on its left), or a zone's ports
   right: Row[]; // a zone's own sockets: its ports' types, its result type and its result
-  out?: { at: Pt; exit: Dir; outlet: Outlet; type?: string; deck: number; port?: PortGeom }; // port: a block's output port
+  out?: { at: Pt; exit: Dir; outlet: Outlet; type?: string; deck: number; port?: PortGeom; side?: Pt }; // port: a block's output port
   interior?: Rect; // where a zone's blocks stand, or a Match's arms
   terraces: Terrace[]; // a zone's raised steps, highest deck first
   blueprint: boolean;
@@ -904,10 +906,6 @@ function decksIn(ctx: Ctx, id: NodeId, into = new Set<number>()): Set<number> {
 
 const size = (ctx: Ctx, id: NodeId) => { const s = shape(ctx, id); return { w: s.w, h: s.h }; };
 
-// The side connections keep their stored docking datum. Their pipe bends
-// between the south-facing hole and the horizontal approach below the port.
-const sidePort = (at: Pt, x: number, text: string, chars: number) => labelled(frontPort(x, at.y - 14, sized(chars)), text);
-
 function rowFor(ctx: Ctx, n: Node, p: Plug, ox: number, oy: number, deck: number): Row {
   const shift = (q: Pt) => ({ x: q.x + ox, y: q.y + oy });
   const base = {
@@ -926,7 +924,6 @@ function rowFor(ctx: Ctx, n: Node, p: Plug, ox: number, oy: number, deck: number
   return {
     ...base, socket, label: capped ? (abstractedName(n, socket) ?? p.label) : p.label,
     ...(info?.expected || wire ? { type: socketType(ctx, n, socket) } : {}),
-    ...(socket.kind === 'fn' ? { port: sidePort(base.at, base.at.x + (wire && ctx.presentation.docks[wire.id] ? 36 : 4), socketType(ctx, n, socket), 3) } : {}),
     wired: !!wire, capped, missing: !!info?.missing && !wire,
     ...(info?.filled ? { filled: fmt(ctx.elab, info.filled) } : {}),
     ...(err ? { error: err } : {}),
@@ -961,11 +958,66 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   if (s.out) {
     const at = { x: x + s.out.at.x, y: y + s.out.at.y };
     const type = outputLabel(n, outputType(ctx, n));
-    const docked = ctx.machine.wires.some((w) => w.from.node === id && w.from.port.kind === 'out' && ctx.presentation.docks[w.id]);
-    const port = s.out.exit === 'right' ? sidePort(at, at.x + (docked ? -22 : -7), type, 4) : s.out.port && shiftPort(s.out.port, x, y);
+    const port = s.out.port && shiftPort(s.out.port, x, y);
     view.out = { at, exit: s.out.exit, outlet: { kind: 'out' }, deck, port, type };
   }
   for (const k of s.kids) position(ctx, k.id, x + k.x, y + k.y, depth + 1);
+}
+
+// List physical ports once, even when a value and a type socket share one shelf.
+export function physicalPorts(v: NodeView): PortGeom[] {
+  const all = [...v.rows, ...v.right].flatMap(r => [r.port, r.inlet]).concat(v.out?.port);
+  return all.filter((g, i): g is PortGeom => !!g && !all.slice(0, i).some(p => p?.top.x === g.top.x && p.top.y === g.top.y && p.top.w === g.top.w));
+}
+
+// Fit side shelves after all the conventional ports have been placed. The
+// dock datum stays fixed; only the exposed shelf and its elbow can slide.
+function placeSidePorts(ctx: Ctx, views: NodeView[]) {
+  const occupied = views.flatMap(physicalPorts);
+  const docks = ctx.machine.wires.filter(w => ctx.presentation.docks[w.id]);
+  const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w + 2 && b.x < a.x + a.w + 2 && a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2;
+  const candidates = [...views].sort((a, b) => Number(b.kind === 'build') - Number(a.kind === 'build'));
+  for (const v of candidates) {
+    const hosts = new Set([v.id]);
+    for (let id = container(v.node); id !== undefined;) {
+      hosts.add(id);
+      const n = ctx.nodes.get(id);
+      id = n && container(n);
+    }
+    const solids = views.filter(p => !hosts.has(p.id));
+    const intake = v.rows.find(r => r.enter === 'right');
+    const outlet = v.out?.exit === 'right' ? v.out : undefined;
+    for (const plug of [intake, outlet]) {
+      if (!plug || docks.some(w => plug === outlet ? w.from.node === v.id && w.from.port.kind === 'out' : w.to.node === v.id && w.to.port.kind === 'fn')) continue;
+      const right = plug === outlet, edge = right ? v.x + v.w + ENCLOSURE : v.x - (v.blueprint ? ENCLOSURE : 0);
+      const type = plug.type ?? '?';
+      const sizes = right ? [sized(4), '?'] : [...type].length <= 6 ? [type, '?'] : ['?'];
+      const top = v.y + PORT.PLATE + PORT.FACE + 14, bottom = v.y + v.h;
+      const start = Math.max(top, plug.at.y);
+      const ys = [start, ...Array.from({ length: Math.ceil(v.h / 6) }, (_, i) => i + 1)
+        .flatMap(i => [start - 6 * i, start + 6 * i])].filter(y => y >= top && y <= bottom);
+      // A plate may fit where the outlet's drop cannot pass another shelf.
+      // Try the same candidates without a reserved drop only as a last resort.
+      place: for (const keepDropClear of right ? [true, false] : [false]) for (const size of sizes) {
+        const x = right ? edge + reachLeft(size) : edge - reachRight(size);
+        const elbowX = x + (right ? 9 : -9);
+        for (const y of ys) {
+          const g = frontPort(x, y - 14, size);
+          const body = { ...g.top, h: g.top.h + PORT.FACE };
+          const elbow = { x: Math.min(x, elbowX), y: y - 14, w: 9, h: 20 };
+          const drop = { x: elbowX, y, w: 1, h: bottom + ENCLOSURE - y };
+          if (occupied.some(p => {
+            const other = { ...p.top, h: p.top.h + (p.face?.h ?? 0) };
+            return overlaps(body, other) || (keepDropClear && overlaps(drop, other));
+          }) || solids.some(s => overlaps(elbow, s))) continue;
+          plug.port = labelled(g, !right && size === '?' && type !== '?' ? '' : type);
+          plug.side = { x: elbowX, y };
+          occupied.push(g);
+          break place;
+        }
+      }
+    }
+  }
 }
 
 // Each deck-0 zone with upper-deck contents has its own plot in the field.
@@ -1098,6 +1150,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
   }
   const fields = root && mode === 'side' ? placeFields(ctx) : [];
   const views = [...ctx.views.values()].sort((a, b) => a.depth - b.depth);
+  placeSidePorts(ctx, views);
   const wires: WireView[] = [];
   const linkLabels = new Map<string, string>();
   for (const w of machine.wires) {
@@ -1105,11 +1158,11 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     if (!from || !to) continue;
     const fromRow = w.from.port.kind === 'port' ? from.rows.find((r) => r.outlet && samePort(r.outlet, w.from.port)) : undefined;
     const outlet = w.from.port.kind === 'out' ? from.out : undefined;
-    const a = outlet?.at ?? fromRow?.outAt;
+    const a = outlet?.side ?? outlet?.at ?? fromRow?.outAt;
     const sk = portKey(w.to.port);
     const target = [...to.rows, ...to.right].find((r) => r.key === sk);
     if (!a || !target) continue;
-    const b = target.at;
+    const b = target.side ?? target.at;
     const deck = fromRow?.deck ?? from.deck;
     // Block sockets stay with their block. Zone inputs (and their type
     // sockets) live with the deck that owns the input.

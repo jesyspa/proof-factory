@@ -394,20 +394,27 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     const inField = scene.mode === 'side' && wv.deck > 0 && (!enclosing || enclosing.deck === 0);
     const zone = inField ? undefined : enclosing;
     const field = inField ? scene.fields.find(f => fits(wv.from.x, wv.from.y, f) && fits(wv.to.x, wv.to.y, f)) : undefined;
-    const bounds = field ?? zone ?? { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
+    const frame = field ?? zone ?? { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
     const nearby = others(scene, nodes, wv, hard);
     const other = nearby.map(footprint);
     const socket = wv.wire.to.port.kind;
     const lanes = zone && (socket === 'result' || socket === 'resultType') ? wallLanes(zone, [...hard, ...nearby].filter((v) => v.isZone)) : undefined;
     const imported = inField ? [] : targetScopes.filter((id) => !sourceScopes.includes(id)).flatMap((id) => scene.byId.get(id) ?? []);
     const { bands, gates } = passages(imported);
+    // Outside shelves can reach beyond a tight parent wall. Give their leads
+    // room to turn, and keep imported runs off the enclosure's side band.
+    const sourceSide = exit === 'right' && scene.byId.get(wv.wire.from.node)?.out?.side;
+    const targetSide = enter === 'right' && scene.byId.get(wv.wire.to.node)?.rows.find(r => r.key === portKey(wv.wire.to.port))?.side;
+    const left = Math.min(frame.x, targetSide ? wv.to.x - STUB : frame.x);
+    const right = Math.max(frame.x + frame.w, sourceSide ? wv.from.x + STUB : -Infinity,
+      ...gates.filter(g => g.inward === -1).map(g => g.strip.x + g.strip.w));
+    const bounds = { ...frame, x: left, w: right - left };
     const used = occupiedRuns(previous, wv);
     const clearance = wireClearance(wv);
     // The outlet lead clears the enclosure before it turns. The intake
     // elbow sits above the approach and does not extend its length.
-    const host = scene.byId.get(wv.wire.from.node);
-    const source = exit === 'right' && host?.out?.port
-      ? mouth({ x: wv.from.x + (host.isZone ? ENCLOSURE / 2 : ENCLOSURE), y: wv.from.y }) : blocks.source;
+    const source = sourceSide ? undefined : blocks.source;
+    const launch = sourceSide ? { x: wv.from.x - 16, y: wv.from.y - 7, w: 16, h: 14 } : undefined;
     const target = enter === 'right' && blocks.target && wv.to.y >= blocks.target.y + blocks.target.h ? undefined : blocks.target;
     const earlyTurn = exit === 'down' && enter === 'right' && imported.length > 0;
     const startEdge = lead(wv.from, exit, source, 0, true), endEdge = lead(wv.to, enter, target, 0, false);
@@ -415,7 +422,7 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     // two full leads which pass one another and force a doubled-back turn.
     const gap = exit === 'right' ? endEdge.x - startEdge.x : endEdge.y - startEdge.y;
     const cap = exit === enter && gap > 0 ? Math.min(STUB, gap / 2) : STUB;
-    const tryRoute = (minLead: number, margin: number, soft: Rect[] = [], limit = cap) => {
+    const tryRoute = (minLead: number, margin: number, soft: Rect[] = [], limit = cap, protectLaunch = true) => {
       const solid = soft.length ? [] : other;
       const leadAt = (p: Pt, d: Dir, port: Rect | undefined, blocks: Rect[], outgoing: boolean) => {
         const blocked = [...blocks, ...solid];
@@ -430,14 +437,15 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
       };
       const a = leadAt(wv.from, exit, source, blocks.start, true), b = leadAt(wv.to, enter, target, blocks.end, false);
       if (!a || !b) return undefined;
-      return search(a, exit === 'right', b, enter === 'right', [...blocks.all, ...solid, ...bands], bounds, soft, margin, trunk, lanes, gates, used, earlyTurn);
+      return search(a, exit === 'right', b, enter === 'right', [...blocks.all, ...solid, ...bands, ...(launch && protectLaunch ? [launch] : [])], bounds, soft, margin, trunk, lanes, gates, used, earlyTurn);
     };
     const straight = exit === enter && run(wv.from, wv.to, exit) > 0 && followsGates(wv.from, wv.to, gates) &&
       !crosses(wv.from, wv.to, [...used.h, ...used.v]) &&
       !crosses(wv.from, wv.to, [...blocks.all.filter((r) => blocks.start.includes(r) && blocks.end.includes(r)), ...other, ...bands], clearance);
-    const found = straight ? [] : tryRoute(STUB, MARGIN) ?? tryRoute(STUB, clearance) ?? tryRoute(STUB, clearance, other) ??
-      tryRoute(14, clearance) ?? tryRoute(14, clearance, other) ?? tryRoute(clearance, clearance, other) ?? tryRoute(1, 0, other) ??
-      tryRoute(1, 0, other, STUB);
+    const found = straight ? [] : tryRoute(STUB, MARGIN) ?? tryRoute(STUB, clearance) ?? tryRoute(14, clearance) ??
+      (launch ? tryRoute(1, 0) ?? tryRoute(1, 0, [], STUB, false) : undefined) ??
+      tryRoute(STUB, clearance, other) ?? tryRoute(14, clearance, other) ?? tryRoute(clearance, clearance, other) ??
+      tryRoute(1, 0, other) ?? tryRoute(1, 0, other, STUB) ?? (launch ? tryRoute(1, 0, other, STUB, false) : undefined);
     const a = lead(wv.from, exit, source, STUB, true), b = lead(wv.to, enter, target, STUB, false);
     const mid = (a.y + b.y) / 2;
     // A player can put a plug inside another solid object. Keep that wire

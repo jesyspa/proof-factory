@@ -82,6 +82,47 @@ function chevrons(path: ReturnType<typeof polyline>, half: number, colour: strin
 
 export const isSeam = (w: WireView) => w.docked;
 
+// A perpendicular crossing gets a short overpass. The locally sourced run
+// goes over an imported one; otherwise the horizontal run takes the bridge.
+export function wireBridges(wires: WireView[], sourceDepth: (w: WireView) => number): { wire: WireView; at: Pt; span: number; vertical: boolean }[] {
+  const horizontal: { wire: WireView; y: number; left: number; right: number }[] = [];
+  const vertical: { wire: WireView; x: number; top: number; bottom: number }[] = [];
+  for (const wire of wires) {
+    if (wire.link || wire.docked) continue;
+    for (let i = 1; i < wire.path.length; i++) {
+      const a = wire.path[i - 1], b = wire.path[i];
+      if (a.y === b.y && a.x !== b.x) horizontal.push({ wire, y: a.y, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x) });
+      if (a.x === b.x && a.y !== b.y) vertical.push({ wire, x: a.x, top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y) });
+    }
+  }
+  const seen = new Set<string>();
+  return horizontal.flatMap(h => vertical.flatMap(v => {
+    if (h.wire === v.wire || h.wire.deck !== v.wire.deck || v.x <= h.left || v.x >= h.right || h.y <= v.top || h.y >= v.bottom) return [];
+    const key = `${h.wire.deck}/${v.x}/${h.y}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const vertical = sourceDepth(v.wire) > sourceDepth(h.wire);
+    const span = vertical ? Math.min(h.y - v.top, v.bottom - h.y) : Math.min(v.x - h.left, h.right - v.x);
+    return [{ wire: vertical ? v.wire : h.wire, at: { x: v.x, y: h.y }, span: Math.min(20, span), vertical }];
+  }));
+}
+
+export function drawBridge({ wire, at: { x, y }, span, vertical }: ReturnType<typeof wireBridges>[number], P: Palette, s: WireStyle): string {
+  const w = WIDTH[wire.carries], edge = wire.error ? P.err : P.out;
+  const fill = s.grey ? P.grey : wire.carries === 'proof' ? P.pipe[0] : wire.carries === 'data' ? P.belt[0] : P.type;
+  const d = vertical ? `M${n(x)},${n(y - span)} v${n(2 * span)}` : `M${n(x - span)},${n(y)} h${n(2 * span)}`;
+  const supports = span < 11 ? '' : [-span + 4, span - 4].map(offset => {
+    const px = x + (vertical ? 0 : offset), py = y + (vertical ? offset : 0);
+    return vertical
+      ? `<path d="M${n(px + 1)},${n(py - 3)} l8,5 m-8,1 l8,5" stroke="${P.wall[2]}" stroke-width="3"${NP}/>` + rect(px + 8, py + 1, 3, 10, P.out, NP)
+      : `<path d="M${n(px - 3)},${n(py + 1)} l2,10 m3,-10 l2,10" stroke="${P.wall[2]}" stroke-width="3"${NP}/>` + rect(px - 3, py + 10, 9, 3, P.out, NP);
+  }).join('');
+  return `<g data-wire-bridge="${wire.wire.id}"${NP}>`
+    + stroke(d, P.shadow, w + 5, shadowAttrs(vertical ? 8 : 1, 8)) + supports
+    + (s.selected ? stroke(d, P.select, w + 8) : '') + stroke(d, edge, w + 3) + stroke(d, fill, w)
+    + (wire.carries === 'proof' && !s.grey ? stroke(d, P.pipe[1], 2.5) : '') + '</g>';
+}
+
 // A docked joint: a short covered tunnel between the outlet and the socket,
 // with a hood at each end.
 function tunnel(w: WireView, P: Palette, s: WireStyle): string {

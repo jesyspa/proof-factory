@@ -95,6 +95,11 @@ for (const [job, title] of deckJobs) {
 
   if (job === 'first_delivery') continue;
   await page.evaluate(() => window.__next.loadReference());
+  if (job === 'compose') {
+    const bridges = page.locator('#board [data-wire-bridge]');
+    assert.ok(await bridges.count(), 'Composition paints the pipe crossings as overpasses');
+    assert.equal(await bridges.first().getAttribute('pointer-events'), 'none');
+  }
   const link = await page.evaluate(() => {
     const { game, ctx } = window.__next;
     const w = game.scene.wires.find(w => w.link && !w.locked && w.wire.to.port.kind === 'type').wire;
