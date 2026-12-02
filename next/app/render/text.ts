@@ -24,6 +24,7 @@ export interface TextOpts {
   fillH?: number; // the share of the box height the letters may take
   extra?: string;
   breakAfter?: string; // preferred separator to retain at a line break
+  lineHeight?: number; // spacing in ems for wrapped lines
 }
 
 // Text in a box, left, centre or right aligned, vertically centred.
@@ -52,7 +53,7 @@ export function fitLines(s: string, b: Box, o: TextOpts): string {
   const fs = Math.min(o.maxSize ?? Infinity, b.h * (o.fillH ?? 0.62));
   if (textWidth(s, fs, face) <= b.w) return fitBox(s, b, o);
   for (let rows = 2; rows <= Math.floor(b.h * o.scale / (MIN_PX + 0.3)); rows++) {
-    const size = Math.min(fs, b.h / (rows * 1.18));
+    const size = Math.min(fs, b.h / (rows * (o.lineHeight ?? 1.18)));
     if (size * o.scale < MIN_PX + 0.3) break;
     const cols = Math.floor(b.w / (size * EM[face]));
     if (cols < 2) continue;

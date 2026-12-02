@@ -174,6 +174,15 @@ assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
 
 // Undo and redo from the toolbar.
 await openJob(page, 'two');
+await page.evaluate(() => window.__next.loadReference());
+await view(page, 0.3);
+const names = await page.evaluate(() => {
+  const { game, ctx } = window.__next;
+  return game.scene.nodes.filter(v => v.title === 'Nat.succ').map(v => ctx.svg.querySelector(`[data-node="${v.id}"]`).textContent);
+});
+assert.deepEqual(names, ['Nat.succ', 'Nat.succ'], 'Overview wraps constructor names without cutting them');
+await openJob(page, 'double');
+await openJob(page, 'two');
 assert.ok(await page.isDisabled('#undo'));
 await view(page, 1);
 const floor = await page.evaluate(() => {

@@ -57,7 +57,7 @@ export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: nu
   const px = o.align === 'start' ? b.x : b.x + (b.w - pw) / 2, py = b.y + (b.h - ph) / 2;
   const c = o.ch ? Math.min(o.ch, ph / 3) : 0;
   return outline({ x: px, y: py, w: pw, h: ph }, c, o.bg ?? P.plate[0], P.out, 1.5, NP)
-    + (wrap ? fitLines : fitBox)(s, { x: px + pad, y: py, w: pw - 2 * pad, h: ph }, { scale, fill: o.ink ?? P.plate[1], face: 'bold', anchor: 'middle', maxSize: fs, fillH: 0.7, breakAfter: '.' });
+    + (wrap ? fitLines : fitBox)(s, { x: px + pad, y: py, w: pw - 2 * pad, h: ph }, { scale, fill: o.ink ?? P.plate[1], face: 'bold', anchor: 'middle', maxSize: fs, fillH: 0.7, breakAfter: '.', lineHeight: 1.03 });
 }
 
 // The slot at a tag's left end says where the type comes from: a type line

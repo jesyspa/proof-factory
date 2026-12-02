@@ -216,17 +216,17 @@ function childOf(ctx: Ctx, zone: NodeId, id: NodeId): NodeId | undefined {
 
 const outputType = (ctx: Ctx, n: Node) => {
   const t = ctx.elab.outlets.get(n.id)?.find((o) => o.outlet.kind === 'out')?.type;
-  if (!t) return '?';
-  const text = fmt(ctx.elab, t);
-  return n.kind === 'lambda' && /^\?( \?)+$/.test(text) ? '?' : text;
+  return t ? fmt(ctx.elab, t) : '?';
 };
+
+const outputLabel = (n: Node, type: string) => n.kind === 'lambda' && /^\?( \?)+$/.test(type) ? '?' : type;
 
 function outletAt(ctx: Ctx, n: Node, w: number, h: number, box?: Box): NonNullable<Shape['out']> {
   if ('blueprint' in n && n.blueprint) return { at: { x: w, y: h / 2 }, exit: 'right' };
   const text = outputType(ctx, n), shown = box ? slotText(box, 'out', text, w) : text;
   // Leave the bottom wall's inner result hood and outer outlet independently reachable.
   const y = h + (isZone(n) ? PORT.REACH : 0);
-  return { at: { x: w / 2, y }, exit: 'down', port: labelled(frontPort(w / 2, y, shown), text) };
+  return { at: { x: w / 2, y }, exit: 'down', port: labelled(frontPort(w / 2, y, shown), outputLabel(n, text)) };
 }
 
 function shape(ctx: Ctx, id: NodeId): Shape {
@@ -960,7 +960,7 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   for (const p of s.right) view.right.push(rowFor(ctx, n, p, x, y, plugDeck(p)));
   if (s.out) {
     const at = { x: x + s.out.at.x, y: y + s.out.at.y };
-    const type = outputType(ctx, n);
+    const type = outputLabel(n, outputType(ctx, n));
     const docked = ctx.machine.wires.some((w) => w.from.node === id && w.from.port.kind === 'out' && ctx.presentation.docks[w.id]);
     const port = s.out.exit === 'right' ? sidePort(at, at.x + (docked ? -22 : -7), type, 4) : s.out.port && shiftPort(s.out.port, x, y);
     view.out = { at, exit: s.out.exit, outlet: { kind: 'out' }, deck, port, type };

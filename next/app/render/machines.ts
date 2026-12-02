@@ -198,10 +198,10 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
     const top = rows.filter((r) => r.enter === 'down');
     out += housing(b, body, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) });
     const name = v.title;
-    const topMargin = 8;
+    const topMargin = tier === 'far' ? 5 : 8;
     const outTop = v.out && v.out.exit === 'down' ? v.y + v.h - PORT.PLATE : undefined;
-    const y0 = v.y + 8 + (topMargin - 8) * o.signature + (top.some(forced) ? (G.RH - 6) * o.automation : 0);
-    const bottom = v.y + v.h - F - 6;
+    const y0 = v.y + topMargin + (top.some(forced) ? (G.RH - 6) * o.automation : 0);
+    const bottom = v.y + v.h - F - (tier === 'far' ? 3 : 6);
     const y1 = bottom + ((outTop ?? bottom + 4) - 4 - bottom) * o.signature;
     // Budget the letters for the next band before reserving space for its tags,
     // so the name does not first grow large and then shrink as they appear.
