@@ -4,7 +4,7 @@
 // chevrons. Cables are raised; shadows fall farther from higher runs.
 import { endKey } from '../../graph.ts';
 import type { Pt, WireView } from '../layout.ts';
-import { fade, n, plate, rect, shadowAttrs, WIDTH } from './kit.ts';
+import { fade, n, pipeBarrel, plate, rect, shadowAttrs, WIDTH } from './kit.ts';
 import { deckVisible } from '../decks.ts';
 import type { Palette } from './theme.ts';
 import { fitBox } from './text.ts';
@@ -85,6 +85,21 @@ function chevrons(path: ReturnType<typeof polyline>, half: number, colour: strin
   return out;
 }
 
+// Compression rings sit on the straight barrel rather than across its elbows.
+function couplings(pts: Pt[], P: Palette): string {
+  let out = '';
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], vertical = a.x === b.x;
+    const count = Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / 82);
+    for (let j = 1; j <= count; j++) {
+      const t = j / (count + 1), x = a.x + t * (b.x - a.x), y = a.y + t * (b.y - a.y);
+      out += `<g transform="translate(${n(x)} ${n(y)})${vertical ? '' : ' rotate(90)'}"${NP}>`
+        + rect(-6.5, -3, 13, 6, P.out) + rect(-5.5, -2, 11, 3.5, P.pipe[0]) + rect(-4, -2, 3, 3.5, P.pipe[1]) + '</g>';
+    }
+  }
+  return out;
+}
+
 export const isSeam = (w: WireView) => w.docked;
 
 // A perpendicular crossing gets a short overpass. The locally sourced run
@@ -134,7 +149,7 @@ export function drawBridge({ wire, at: { x, y }, span, vertical }: ReturnType<ty
   return `<g data-wire-bridge="${wire.wire.id}"${NP}>`
     + stroke(d, P.shadow, w + 7, shadowAttrs(vertical ? 5 : 1, 6)) + supports
     + (s.selected ? stroke(d, P.select, w + 8) : '') + stroke(d, edge, w + 3) + stroke(d, fill, w)
-    + (wire.carries === 'proof' && !s.grey ? stroke(d, P.pipe[1], 2.5) : '') + collars + '</g>';
+    + (wire.carries === 'proof' && !s.grey ? pipeBarrel(d, w, P) : '') + collars + '</g>';
 }
 
 // A docked joint: a short covered tunnel between the outlet and the socket,
@@ -200,11 +215,11 @@ export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
     out += stroke(d, edge, width + 3);
     if (s.grey) out += stroke(d, P.grey, width);
     else if (kind === 'proof') {
-      out += stroke(d, P.pipe[0], width);
-      if (s.detail) out += fade(s.detail, stroke(d, P.pipe[1], 2.5) + stroke(d, P.pipe[2], width, ' stroke-dasharray="2.5 30"') + chevrons(path, width / 2, P.pipe[2], 0.8));
+      out += pipeBarrel(d, width, P);
+      if (s.detail) out += fade(s.detail, couplings(w.path, P) + chevrons(path, width / 2, P.pipe[2], 0.8));
     } else {
-      out += stroke(d, P.belt[0], width);
-      if (s.detail) out += fade(s.detail, stroke(d, P.belt[1], width - 3, ' stroke-dasharray="2 4"') + chevrons(path, width / 2, P.tag[0], 0.55));
+      out += stroke(d, P.belt[1], width) + stroke(d, P.belt[2], width - 3);
+      if (s.detail) out += fade(s.detail, stroke(d, P.belt[0], width - 3, ' stroke-dasharray="5 2"') + chevrons(path, width / 2, P.tag[0], 0.55));
     }
   }
   if (w.error) {

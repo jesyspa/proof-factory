@@ -46,7 +46,7 @@ export const deckGrey = (deck: number, focus: number | null) => focus !== null &
 const NP = ' pointer-events="none"';
 
 const slotOf = (r: Row | undefined, locked: boolean): Slot =>
-  !r || locked || r.capped ? 'fixed' : r.error && !r.missing ? 'error' : r.wired ? 'wired' : 'open';
+  locked && !r?.wired ? 'given' : !r || r.capped ? 'fixed' : r.error && !r.missing ? 'error' : r.wired ? 'wired' : 'open';
 const attr = (id: string, key: string, kind: PortKind) => `data-${kind}="${id}|${key}"`;
 const portKeyOf = (r: Row) => (r.outlet?.kind === 'port' ? `port:${r.outlet.port}` : 'out');
 // A filled-in socket the player did not wire: automation fixed it.
@@ -160,16 +160,23 @@ function roofChannels(b: Box, v: NodeView, rows: Row[], P: Palette, face: number
   const left = b.x + 13, right = b.x + b.w - 13;
   const top = b.y + 5, bottom = b.y + b.h - face - 3;
   const clamp = (x: number) => Math.min(right, Math.max(left, x));
-  const run = (path: string) => `<path d="${path}" fill="none" stroke="${P.mach[2]}" stroke-width="2.5" opacity=".55"${NP}/>`
-    + `<path d="${path}" fill="none" stroke="${P.mach[1]}" stroke-width="1" transform="translate(0 1.5)" opacity=".65"${NP}/>`;
-  const seam = run(`M${n(left)},${n(bottom - 4)} H${n(right)}`);
+  const run = (path: string) => `<path d="${path}" fill="none" stroke="${P.mach[2]}" stroke-width="9" stroke-linejoin="bevel"${NP}/>`
+    + `<path d="${path}" fill="none" stroke="${P.mach[1]}" stroke-width="5" stroke-linejoin="bevel" transform="translate(-1 -1)"${NP}/>`;
+  // The cover sits in a rebated rim with captive fasteners at the corners.
+  const seam = rect(left - 2, top, right - left + 4, bottom - top, 'none', ` stroke="${P.mach[2]}" stroke-width="1.5"${NP}`)
+    + [left + 3, right - 3].flatMap(cx => [top + 5, bottom - 5].map(cy => `<circle cx="${cx}" cy="${cy}" r="2.3" fill="${P.mach[2]}"${NP}/>`)).join('');
   if (!v.out || !rows.length || bottom - top < 14) return seam;
   const x = clamp(v.out.port?.x ?? v.out.at.x), mid = (top + bottom) / 2;
+  // A gland and a piston on the last straight section enter the outlet casting.
+  const shaft = bottom - mid;
+  const radius = Math.min(16, x - b.x - 4, b.x + b.w - x - 4);
+  const gland = shaft < 16 ? '' : rect(x - radius + 3, mid + 2, radius * 2 - 6, shaft - 3, P.mach[0] === P.grey ? P.grey : 'url(#gland)', ` stroke="${P.wall[2]}"${NP}`)
+    + [mid + 2, bottom - 6].map(y => rect(x - radius, y, radius * 2, 5, P.mach[2], ` stroke="${P.wall[2]}"${NP}`) + rect(x - radius + 1, y + 1, radius * 2 - 2, 1.5, P.mach[1], NP)).join('');
   return seam + rows.filter(r => r.enter === 'down').map((r) => {
     const from = clamp(r.at.x), elbow = Math.min(7, Math.abs(x - from) / 2);
     const bend = from + Math.sign(x - from) * elbow;
     return run(`M${n(from)},${n(top)} V${n(mid - elbow)} L${n(bend)},${n(mid)} H${n(x)}`);
-  }).join('') + run(`M${n(x)},${n(mid)} V${n(bottom)}`);
+  }).join('') + run(`M${n(x)},${n(mid)} V${n(bottom)}`) + gland;
 }
 
 // A block: housing, name plate, inputs and output. Build is a plot with the
@@ -203,6 +210,16 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
       const y0 = v.y + 14;
       const inner = { x: plot.x + 12, y: y0, w: plot.w - 24, h: v.y + v.h - 14 - y0 };
       const signY = inner.y + 2;
+      // The inlet castings straddle the bed and reach under the built machine.
+      for (const r of rows) {
+        if (!r.port) continue;
+        const p = r.port.top;
+        const side = r.enter === 'right';
+        const join = side ? { x: p.x + p.w - 2, y: Math.max(inner.y + 1, p.y + 4), w: inner.x - p.x - p.w + 6, h: 12 }
+          : { x: r.port.x - 9, y: p.y + p.h - 2, w: 18, h: inner.y - p.y - p.h + 6 };
+        if (join.w > 2 && join.h > 2) out += rect(join.x, join.y, join.w, join.h, body.mach[2], ` stroke="${P.out}" stroke-width="1.5"${NP}`)
+          + rect(join.x + 2, join.y + 2, side ? join.w - 2 : 4, side ? 3 : join.h - 2, body.mach[1], NP);
+      }
       out += housing(inner, body) + roofChannels(inner, v, rows, body, SOUTH)
         + plate(name, { x: inner.x + 6, y: signY, w: inner.w - 12, h: inner.y + inner.h - SOUTH - signY }, P, o.scale, { maxSize: TYPE_FS + 2 });
     }
