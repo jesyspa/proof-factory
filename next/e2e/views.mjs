@@ -9,6 +9,8 @@ import { openJob, ready } from './helpers.mjs';
 const { page, errors, close } = await openNext();
 await ready(page);
 const shots = mkdtempSync(join(tmpdir(), 'next-views-'));
+await openJob(page, 'forall_em');
+assert.ok(await page.locator('#decks').isVisible(), 'a job that needs an upper deck offers it before editing');
 await openJob(page, 'congruence');
 await page.evaluate(() => window.__next.loadReference());
 
@@ -47,28 +49,35 @@ assert.ok(after.scale > 1 && Math.abs(before.x - after.x) < 0.5 && Math.abs(befo
 
 // Deck focus: the decks below opaque grey, the decks above translucent.
 await page.keyboard.press('2');
-await page.click('#decks [data-deck="1"]');
+await page.evaluate(() => { window.__next.view.focus = 0; window.__next.ctx.refresh(); });
+await page.click('#deck-up');
 assert.equal(await page.evaluate(() => window.__next.view.focus), 1);
 const grey = await page.$$eval('#board [data-node] rect[fill], #board [data-node] polygon', (e) => e.length);
 assert.ok(grey > 0);
 assert.ok(await page.$$eval('#board g[opacity=".5"]', (e) => e.length) > 0, 'deck 2 is translucent');
 await page.screenshot({ path: join(shots, 'deck1.png') });
-await page.click('#decks [data-deck="-1"]');
+await page.click('#deck-all');
 assert.equal(await page.evaluate(() => window.__next.view.focus), null);
 
 // Light and dark.
 const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const light = await bg();
+await page.click('#menu-btn');
 await page.click('#theme');
 assert.notEqual(await bg(), light);
 assert.equal(await page.getAttribute('html', 'data-theme'), 'dark');
 await page.screenshot({ path: join(shots, 'dark.png') });
 await page.click('#theme');
 assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+await page.getByRole('button', { name: 'Resume level' }).click();
 
 // Undo and redo from the toolbar.
 await openJob(page, 'two');
+assert.ok(await page.locator('#decks').isHidden(), 'the locked statement does not need deck controls');
 assert.ok(await page.isDisabled('#undo'));
+await page.click('#zoom-in');
+const scale = Number(await page.getAttribute('#board', 'data-scale'));
+assert.equal(await page.textContent('#zoom-percent'), `${Math.round(scale * 100)}%`);
 await page.evaluate(() => { const g = window.__next.game; g.place({ kind: 'const', name: 'Nat.zero' }, g.machine.nodes.find((n) => n.kind === 'machine').id); window.__next.ctx.refresh(); });
 const count = () => page.evaluate(() => window.__next.game.machine.nodes.length);
 const n = await count();

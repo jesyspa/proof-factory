@@ -61,13 +61,16 @@ export class Game {
   history!: History<Board>;
   message = '';
   private store: SaveStore;
+  readonly hasSavedJob: boolean;
 
   constructor(shifts: Shift[], storage: Storage | null = null, id = 'main') {
     this.shifts = shifts;
     this.store = new SaveStore(storage, id);
     const [topic, level] = this.store.current ?? [];
     const c = shifts.findIndex(s => s.chapter.id === topic);
-    this.open(c, level === undefined ? -1 : shifts[c]?.index.get(level) ?? -1);
+    const i = level === undefined ? -1 : shifts[c]?.index.get(level) ?? -1;
+    this.hasSavedJob = i >= 0;
+    this.open(c, i, false, this.hasSavedJob);
   }
 
   get machine() { return this.board.machine; }
@@ -90,7 +93,7 @@ export class Game {
     return m;
   }
 
-  open(c: number, i: number, fresh = false) {
+  open(c: number, i: number, fresh = false, visit = true) {
     if (!this.shifts[c]?.level(i)) { c = 0; i = 0; }
     this.c = c; this.i = i;
     this.message = '';
@@ -103,7 +106,7 @@ export class Game {
     this.history = new History(this.board);
     // Opening a fallback floor must not replace an unreadable saved board.
     if (restored || fresh) this.store.saveBoard(this.jobId, this.board);
-    this.store.visit(this.jobId);
+    if (visit) this.store.visit(this.jobId);
   }
 
   private restore(saved: Board): boolean {

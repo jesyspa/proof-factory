@@ -11,30 +11,45 @@
 </head>
 <body class="booting">
 <header class="bar">
-  <span class="brand">Proving with Pipes</span>
-  <button id="menu-btn" title="Choose a job">Jobs</button>
-  <span id="campaign-title" class="quiet"></span>
+  <strong>Proving with Pipes</strong>
+  <button id="menu-btn">Menu</button>
+  <button id="help-btn">Help</button>
   <span id="level-title" class="level-title"></span>
-  <span class="spacer"></span>
-  <span class="group" aria-label="Deck focus"><span class="quiet">Decks</span><span id="decks"></span></span>
-  <span class="group" aria-label="Zoom">
-    <button id="zoom-far" title="Far (1)">Far</button><button id="zoom-closed" title="Closed (2)">Closed</button><button id="zoom-open" title="Open (3)">Open</button><button id="fit" title="Fit (0)">Fit</button>
-  </span>
-  <button id="blueprint" title="Blueprint tool (b)">Blueprint</button>
-  <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button>
-  <button id="restart">Restart</button>
-  <button id="theme" title="Light or dark (t)">Light/Dark</button>
 </header>
 <div class="layout">
   <nav id="palette" aria-label="Blocks"></nav>
-  <main><svg id="board" role="application" aria-label="Machine board" xmlns="http://www.w3.org/2000/svg"></svg></main>
+  <main>
+    <div id="board-tools" class="bar" aria-label="Board controls">
+      <div class="group" role="group" aria-label="History">
+        <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+      </div>
+      <div id="decks" class="group" role="group" aria-label="Deck focus" hidden>
+        <button id="deck-down" aria-label="Down a deck">↓</button><span id="deck-number"></span><button id="deck-up" aria-label="Up a deck">↑</button>
+        <button id="deck-all">All</button>
+      </div>
+      <div class="group" role="group" aria-label="Zoom">
+        <button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-percent"></span><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit" aria-label="Fit machine" title="Fit machine (0)">⛶</button>
+      </div>
+      <button id="blueprint" title="Blueprint tool (b)">Blueprint</button>
+      <button id="job-hint" hidden>Hint</button>
+    </div>
+    <div class="board-surface">
+      <svg id="board" role="application" aria-label="Machine board" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="selection-actions" hidden></div>
+    </div>
+  </main>
   <aside>
     <section id="job"></section>
     <section id="check"></section>
     <section id="lean-host"><div id="copy-lean-host"><div id="lean"></div></div></section>
   </aside>
 </div>
-<dialog id="menu"><button id="menu-close" aria-label="Close">×</button><div id="menu-list"></div></dialog>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <h2 id="dialog-title"></h2>
+  <div id="dialog-text" class="prose"></div>
+  <div id="dialog-buttons"></div>
+</dialog>
+<div id="playtest" hidden></div>
 <script type="module" src="dist/app/main.js"></script>
 </body>
 </html>
