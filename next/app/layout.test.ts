@@ -344,6 +344,21 @@ test('decks stack: a higher-deck block stands over the block it feeds', () => {
   assert.ok(seen > 0);
 });
 
+test('append routes the Hall import and the arm outlet together', () => {
+  const shift = main.find(s => s.chapter.id === 'Lists')!;
+  const game = new Game([shift]);
+  game.open(0, shift.index.get('append')!, true);
+  for (const reference of [false, true]) {
+    if (reference) game.loadReference();
+    const arm = game.scene.nodes.find(v => v.kind === 'arm' && v.title === 'cons')!;
+    const targets = new Set(game.scene.nodes.filter(v => v.x >= arm.interior!.x && v.x + v.w <= arm.interior!.x + arm.interior!.w &&
+      v.y >= arm.interior!.y && v.y + v.h <= arm.interior!.y + arm.interior!.h).map(v => v.id));
+    const imported = game.scene.wires.find(w => w.wire.from.node === rootOf(game.machine)!.id && targets.has(w.wire.to.node) && w.deck === 0)!;
+    assert.ok(imported.path.length > 2 && !imported.blocked);
+    assert.ok(game.scene.wires.filter(w => w.deck === 0 && w.wire.from.node === arm.id).every(w => !w.blocked));
+  }
+});
+
 test('a Hall import into a Match has one clear gutter past its dispatch wall', () => {
   const shift = main.find(s => s.chapter.id === 'Propositional')!;
   const i = shift.chapter.levels.findIndex(l => l.id === 'de_morgan');

@@ -621,7 +621,12 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
 
   // The floor: rows of the deck-0 children, then the stacks over them.
   const f = flow(ctx, z.id, floorIds);
-  const floorInset = Math.max(0, (portsEnd - 2 * G.PAD - f.w) / 2);
+  // Keep the first sockets clear of the arm's own outlet drops, so an
+  // imported carrier can turn in from the side without crossing a launch.
+  const hasImport = z.kind === 'arm' && splitZone(ctx, z.id) && ctx.machine.wires.some(({ from, to }) =>
+    to.port.kind === 'arg' && childOf(ctx, z.id, to.node) !== undefined &&
+    from.node !== z.id && childOf(ctx, z.id, from.node) === undefined);
+  const floorInset = Math.max(hasImport ? 48 : 0, (portsEnd - 2 * G.PAD - f.w) / 2);
   const floor: Placement[] = f.place.map((p) => ({ id: p.id, x: G.PAD + floorInset + p.x, y: floorTop + p.y }));
   const where = new Map(floor.map((p) => [p.id, p]));
   const boxes: { x: number; y: number; w: number; h: number; decks: Set<number> }[] = floor.map((p) => ({ ...p, ...size(ctx, p.id), decks: decksIn(ctx, p.id) }));
