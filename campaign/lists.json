@@ -73,8 +73,8 @@
       "intro": "Prove that changing every item with `map` leaves the number of items unchanged.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : length β (map α β f xs) = length α xs",
-      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_map α β f _)",
+      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg Nat.succ (length_map α β f _)",
       "noInfer": ["Self 3"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_map α β f t)",
       "outro": "Self proves the lengths equal for the tail. Adding one to both lengths keeps them equal."
