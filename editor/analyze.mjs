@@ -1115,7 +1115,9 @@ function analyzeFloorWith(core, floor, early) {
         replacements.set(gap.term, { tag: 'sorry', type: normalize(zonk(gap.type)) });
       }
       const draft = U.zonk(definition.body, replacements);
-      if (determined(draft) && anyTerm(draft, (t) => t.tag === 'sorry')) {
+      // Exporting a recursive draft would ask Lean to judge termination on
+      // placeholders. Wait for the whole definition, even if a Self is wired.
+      if (determined(draft) && anyTerm(draft, (t) => t.tag === 'sorry') && !anyTerm(draft, (t) => t.tag === 'self')) {
         result.draft = { name: floorConstant(floor.name), type: normalize(type), body: draft };
       }
     }
