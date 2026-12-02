@@ -16,7 +16,8 @@ export function controlUses(floor) {
     if (n.locked) continue;
     add(n.kind !== 'const' ? n.kind : numeral(n.name) ? 'number' : n.name);
     if (n.kind === 'lambda') add('input', n.docks.length - 1);
-    if (n.blueprint) add('blueprint');
+    // Campaign λ zones are already blueprints when placed.
+    if (n.blueprint && n.kind !== 'lambda') add('blueprint');
   }
   return uses;
 }

@@ -46,15 +46,15 @@ try {
     await openJob(page, id);
     assert.ok(await page.isDisabled('#copy-lean'), id);
     const before = await snapshot();
-    const frozen = id === 'ready_made_function' || id === 'plusTwo_congr';
-    if (frozen) assert.equal(await page.locator('[data-palette="lambda"]').count(), 0, id);
+    const suppliedZone = id === 'ready_made_function' || id === 'plusTwo_congr';
+    if (id === 'plusTwo_congr') assert.equal(await page.locator('[data-palette="lambda"]').count(), 0, id);
     for (let remaining = 20; !(await hint.isDisabled()) && remaining > 0; remaining -= 2) {
       await hint.click();
       await hint.click();
     }
     assert.equal(await page.evaluate(() => window.__next.solved()), true, id);
     assert.ok(await page.isEnabled('#copy-lean'), id);
-    if (frozen) {
+    if (suppliedZone) {
       const starter = JSON.parse(before).nodes.filter(n => n.kind === 'lambda' && !n.locked);
       assert.ok(starter.length, id);
       assert.deepEqual(JSON.parse(await snapshot()).nodes.filter(n => starter.some(s => s.id === n.id)), starter, id);
@@ -78,10 +78,11 @@ try {
   console.log(`Played all ${predicate.length} Predicate jobs from their starting boards.`);
 
   await page.setViewportSize({ width: 800, height: 650 });
-  await openJob(page, 'chain');
+  await openJob(page, 'choose_chain');
   await page.evaluate(() => {
     const { game, ctx } = window.__next;
     const root = game.machine.nodes.find(n => n.kind === 'machine');
+    game.place({ kind: 'build' }, root.id);
     const wrong = game.machine.nodes.find(n => n.kind === 'build' && !n.locked);
     const hp = root.ports.find(p => p.name === 'hp');
     game.wire({ node: root.id, port: { kind: 'port', port: hp.id } }, { node: wrong.id, port: { kind: 'fn' } });
@@ -91,7 +92,7 @@ try {
   const offPath = await snapshot();
   await hint.click();
   assert.equal(await overlay.locator('path').count(), 0);
-  assert.equal(await overlay.locator('.job-hint-source').count(), 2, 'point out both functions, not the proof');
+  assert.equal(await overlay.locator('.job-hint-source').count(), 3, 'point out the functions, not the proof');
   await hint.click();
   assert.equal(await snapshot(), offPath, 'an off-path hint never applies an edit');
   assert.deepEqual(errors, []);

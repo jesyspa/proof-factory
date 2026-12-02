@@ -300,7 +300,7 @@ async function enterCampaign(back = playerMenu) {
 
 function welcome() {
   showDialog('Welcome to Proving with Pipes',
-    'Build machines that prove statements and compute results. Learn one topic at a time in the Campaign, or explore freely in the Sandbox.',
+    'Build proofs and programs out of wires and blocks. The campaign starts with a single wire; the sandbox gives you an empty board.',
     [['Campaign (recommended)', () => enterCampaign(welcome)], ['Sandbox', leaveCampaign]], { primary: true, boardBackdrop: true });
 }
 

@@ -16,7 +16,8 @@ export function controlUses(machine: Machine, families: { map?: string[]; bind?:
       add(zone ?? (numeral(n.name) ? 'number' : n.name));
     } else add(n.kind === 'build' ? 'built' : n.kind);
     if (n.kind === 'lambda') add('input', n.ports.length - 1);
-    if ('blueprint' in n && n.blueprint) add('blueprint');
+    // Campaign λ zones are already blueprints when placed.
+    if (n.kind !== 'lambda' && 'blueprint' in n && n.blueprint) add('blueprint');
   }
   return uses;
 }
