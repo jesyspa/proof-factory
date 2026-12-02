@@ -237,7 +237,9 @@ test('serves editor assets but not storage even under the editor directory', asy
   for (const path of ['/next/app', '/next/app/', '/next/app/style.css']) {
     assert.equal((await fetch(`${url}${path}`)).status, 200, path);
   }
-  assert.equal((await fetch(`${url}/next/app`)).url, `${url}/next/app/`);
+  for (const path of ['/next', '/next/', '/next/app']) {
+    assert.equal((await fetch(`${url}${path}?campaign=x`)).url, `${url}/next/app/?campaign=x`, path);
+  }
   // The new editor's scripts exist once `node next/app/build.mjs` has run.
   if (existsSync(new URL('./next/app/dist/app/main.js', import.meta.url))) {
     assert.match((await fetch(`${url}/next/app/dist/app/main.js`)).headers.get('content-type'), /^text\/javascript/);
