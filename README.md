@@ -11,7 +11,7 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 | [campaign/](campaign/) | A teaching campaign as JSON shifts, with the parser and elaborator for its reference solutions. |
 | [next/](next/) | The rewrite's non-visual base in TypeScript: the machine graph and the elaborator, decoupled from layout and drawing. |
 
-Working rules for changes are in [AGENTS.md](AGENTS.md).
+See [AGENTS.md](AGENTS.md) for contributor rules and [DESIGN.md](DESIGN.md) for design decisions.
 
 ## Running the editor
 
