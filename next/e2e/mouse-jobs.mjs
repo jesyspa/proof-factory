@@ -97,8 +97,30 @@ try {
   assert.ok(andIntro, 'And.intro placed in the λ zone');
   await place(page, 'build', [250, 985]);
   [a] = await parts('build');
-  // Dismiss λ selection actions before grabbing the arm input behind them.
-  await page.locator('#board').click({ position: { x: 10, y: 10 } });
+  const actions = page.locator('#selection-actions');
+  const actionsAt = await actions.boundingBox();
+  assert.ok(actionsAt, 'resized λ actions are available');
+  const board = await page.locator('#board').boundingBox();
+  assert.ok(actionsAt.x >= board.x && actionsAt.y >= board.y &&
+    actionsAt.x + actionsAt.width <= board.x + board.width && actionsAt.y + actionsAt.height <= board.y + board.height,
+    'λ actions fit on the board');
+  const covered = await actions.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    const ports = document.querySelectorAll('#board :is([data-outlet], [data-socket], [data-addport])');
+    return [...ports].filter(port => {
+      const p = port.getBoundingClientRect();
+      return r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top;
+    }).map(port => port.dataset.outlet ?? port.dataset.socket ?? port.dataset.addport);
+  });
+  assert.deepEqual(covered, [], 'λ actions leave every port exposed');
+  await page.mouse.move(actionsAt.x + actionsAt.width / 2, actionsAt.y + actionsAt.height / 2);
+  await page.keyboard.press('=');
+  assert.equal(await page.locator('#zoom-percent').textContent(), '90%');
+  assert.deepEqual(await actions.boundingBox(), actionsAt, 'zooming does not move the hovered actions');
+  await page.mouse.move(board.x + 1, board.y + 1);
+  await view(page, .75);
+  // Grab hp without dismissing the resized λ's selection actions.
+  assert.ok(await actions.isVisible());
   await wire(leftArm, await input(leftArm, 'hp'), andIntro, 'arg:2');
   await wire(caseLambda, await input(caseLambda, 'hq'), andIntro, 'arg:3');
   await wire(root, await input(root, 'h'), a, 'fn');
