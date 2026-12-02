@@ -59,12 +59,14 @@ export function buildPlot(f: Frame, P: Palette, error: boolean): string {
   return rect(x, y, w, h, 'url(#build-ground)', error ? ` stroke="${P.err}" stroke-width="3"` : '');
 }
 
-export function buildStakes(f: Frame, P: Palette, scale: number): string {
+export function buildStakes(f: Frame, P: Palette, scale: number, vacant: boolean): string {
   const { x, y, w, h } = f;
   const post = (px: number, py: number) => rect(px + 2, py + 4, 11, 12, P.shadow, NP)
     + rect(px, py, 10, 13, P.out, NP) + rect(px + 1, py + 1, 8, 7, P.build, NP)
     + rect(px + 1, py + 8, 8, 4, P.plate[0], NP);
-  const sign = { x: x + 12, y: y + h - 18, w: 52, h: 18 };
+  const signW = vacant ? Math.min(w - 26, Math.max(70, 54 / scale)) : 52;
+  const signH = vacant ? Math.min(h - 12, Math.max(22, 19 / scale)) : 18;
+  const sign = { x: x + 12, y: y + h - signH, w: signW, h: signH };
   return post(x, y) + post(x + w - 10, y) + post(x, y + h - 13) + post(x + w - 10, y + h - 13)
     + rect(sign.x + 8, y + h - 4, 4, 8, P.out, NP) + rect(sign.x + sign.w - 12, y + h - 4, 4, 8, P.out, NP)
     + rect(sign.x, sign.y, sign.w, sign.h, P.build, ` stroke="${P.out}" stroke-width="1.5"${NP}`)

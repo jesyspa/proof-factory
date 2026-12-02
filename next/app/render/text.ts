@@ -11,6 +11,23 @@ export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 const EM = { sans: 0.58, bold: 0.62, mono: 0.61 };
 export const textWidth = (s: string, fs: number, face: keyof typeof EM = 'sans') => [...s].length * fs * EM[face];
 
+// Routing uses the conservative advance above. Fit the inscription itself to
+// the actual glyphs: a row of ∀ or W is wider than a row of i or 1.
+const canvas = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+const widths = new Map<string, number>();
+function emWidth(s: string, face: keyof typeof EM): number {
+  const key = `${face}:${s}`;
+  if (!canvas) return textWidth(s, 1, face);
+  let width = widths.get(key);
+  if (width === undefined) {
+    canvas.font = `${face === 'bold' ? 600 : 400} 100px ${face === 'mono' ? MONO : FONT}`;
+    width = canvas.measureText(s).width / 100;
+    if (widths.size >= 4096) widths.clear();
+    widths.set(key, width);
+  }
+  return width;
+}
+
 // The font size in world units that renders at least MIN_PX on screen.
 export const worldSize = (size: number, scale: number) => Math.max(size, (MIN_PX + 0.3) / scale);
 
@@ -32,13 +49,22 @@ export function fitBox(s: string, b: Box, o: TextOpts): string {
   if (!s || b.w <= 0) return '';
   const face = o.face ?? 'sans';
   const lo = worldSize(0, o.scale);
-  let fs = Math.min(o.maxSize ?? Infinity, b.h * (o.fillH ?? 0.62), b.w / ([...s].length * EM[face]));
+  let fs = Math.min(o.maxSize ?? Infinity, b.h * (o.fillH ?? 0.62), b.w / emWidth(s, face));
   let out = s;
   if (fs < lo) {
     fs = lo;
-    const n = Math.floor(b.w / (fs * EM[face])) - 1;
-    if (fs > b.h * 1.05 || (n < 3 && textWidth(s, fs, face) > b.w)) return greyLine(b, o);
-    if (textWidth(s, fs, face) > b.w) out = `${[...s].slice(0, n).join('')}…`;
+    if (fs > b.h * 1.05) return greyLine(b, o);
+    if (emWidth(s, face) * fs > b.w) {
+      const letters = [...s];
+      let left = 0, right = letters.length;
+      while (left < right) {
+        const mid = Math.ceil((left + right) / 2);
+        if (emWidth(letters.slice(0, mid).join('') + '…', face) * fs <= b.w) left = mid;
+        else right = mid - 1;
+      }
+      if (left < 2) return greyLine(b, o);
+      out = letters.slice(0, left).join('') + '…';
+    }
   }
   const anchor = o.anchor ?? 'start';
   const x = anchor === 'start' ? b.x : anchor === 'middle' ? b.x + b.w / 2 : b.x + b.w;
