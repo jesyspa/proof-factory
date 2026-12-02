@@ -12,15 +12,16 @@ body.booting::after { content: "Loading…"; position: fixed; inset: 50% auto au
 #zoom-percent { min-width: 5ch; }
 #deck-all { min-width: 5ch; }
 .level-title { font-weight: 600; }
+.header-actions { margin-inline-start: auto; gap: 8px; }
 button { font: inherit; color: inherit; background: var(--btn); border: 1px solid var(--line); border-radius: 3px; padding: 3px 9px; cursor: pointer; min-height: 28px; }
 button:hover:not([disabled]) { border-color: var(--accent); }
 button[disabled] { opacity: .45; cursor: default; }
 button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-.layout { flex: 1; display: grid; grid-template-columns: 190px 1fr 340px; min-height: 0; }
+.layout { flex: 1; display: grid; grid-template-columns: 190px minmax(0, 1fr) 420px; min-height: 0; }
 nav#palette, aside { background: var(--panel); overflow: auto; padding: 8px 10px; }
 nav#palette { border-right: 1px solid var(--line); }
-aside { border-left: 1px solid var(--line); }
-nav#palette h3, aside h3 { font-size: 15px; margin: 10px 0 4px; color: var(--quiet); }
+aside { border-left: 1px solid var(--line); font: 14px/1.45 system-ui, sans-serif; }
+nav#palette h3 { font-size: 15px; margin: 10px 0 4px; color: var(--quiet); }
 nav#palette button { display: block; width: 100%; text-align: left; margin: 0 0 4px; }
 nav#palette .num { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 nav#palette input { width: 70px; font: inherit; }
@@ -38,8 +39,12 @@ svg#board.placing { cursor: copy; }
 #board .wire-miss > rect[fill="transparent"]:only-child { fill: var(--bg); rx: 4px; }
 #board :is(.wire-fit, .wire-source) > rect[fill="transparent"] { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 #formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; pointer-events: none; }
-aside h2 { font-size: 17px; margin: 4px 0; }
+aside h2 { font-size: .95em; margin: 6px 0; }
 aside p { margin: 6px 0; }
+#job .prose { margin-bottom: 8px; font-size: .9em; color: var(--quiet); }
+#job .prose > * { margin: 0; }
+#job .prose > * + * { margin-top: 9px; }
+#job p code { font-size: .9em; }
 aside code { background: var(--btn); padding: 0 3px; border-radius: 2px; }
 .prose code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; }
 .prose .lean-example { background: var(--bg); border: 1px solid var(--line); padding: 6px 8px; overflow: auto; margin: 6px 0; font-size: 14px; }
@@ -47,15 +52,16 @@ aside code { background: var(--btn); padding: 0 3px; border-radius: 2px; }
 .lean-keyword, .lean-operator { color: var(--accent); }
 .lean-sort, .lean-number, .lean-name { color: var(--good); }
 .lean-comment { color: var(--quiet); }
-.statement, #lean-text { background: var(--bg); border: 1px solid var(--line); padding: 6px 8px; overflow: auto; white-space: pre-wrap; font: 14px/1.4 ui-monospace, "DejaVu Sans Mono", monospace; margin: 6px 0; }
-#lean-text.draft { color: var(--quiet); }
+.statement, #lean-text { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 10.5px/1.5 ui-monospace, monospace; margin: 0; }
+#copy-lean { margin-top: 6px; }
 .solved { color: var(--good); font-weight: 700; font-size: 17px; }
 .bad { color: var(--bad); font-weight: 600; }
 .open { color: var(--quiet); }
-.errors { padding-left: 18px; margin: 4px 0; }
-.errors li { margin: 2px 0; }
+.errors, #check [role="status"] { font-size: .85em; }
+.errors { padding-left: 18px; margin: 0; color: var(--bad); }
+.errors code { font: .95em ui-monospace, monospace; padding: 0; background: none; }
 .errors li.gap { color: var(--quiet); }
-.errors .goto { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.errors .goto { all: unset; vertical-align: top; cursor: pointer; text-decoration: underline dotted; }
 .errors .goto:hover { color: var(--accent); }
 .errors .goto:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .refused { color: var(--bad); }

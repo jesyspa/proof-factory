@@ -42,9 +42,10 @@ test('the status line follows the machine to a solved job', () => {
 
 test('an unwired Match asks for its top socket', () => {
   const game = job('functors-monads.json', 'option_map');
+  assert.equal(gameProblems(game).status, 'invalid', 'Match advice takes the place of the unfinished status');
   assert.deepEqual(texts(game).slice(1), [
     'Match (deck 0): wire top socket',
-    'Wire a proof or value into the Match’s top socket: its type decides the arms',
+    "Wire a proof or value into the Match's top socket: its type decides the arms",
   ]);
 });
 
@@ -128,6 +129,7 @@ test('an unfinished recursive definition is not accused of not terminating', () 
   game.load(unfinished);
   assert.equal(gameProblems(game).status, 'unfinished');
   assert.deepEqual(texts(game), ['The Nat.zero arm (deck 0): wire result socket (`Nat`)']);
+  assert.deepEqual(game.lean(), { text: '-- Machine unfinished', ok: false }, 'recursive gaps do not produce a draft');
 
   game.load(m);
   const list = gameProblems(game);

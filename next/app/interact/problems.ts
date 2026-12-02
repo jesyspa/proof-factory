@@ -82,9 +82,10 @@ export function setupProblems(ctx: Ctx, el: HTMLElement) {
     refresh() {
       list = gameProblems(game);
       const { status, entries, unlisted } = list;
-      let html = `<div class="${STATUS_CLASS[status]}" role="status">${esc(STATUS_TEXT[status])}</div>`;
+      let html = '<h2>Problems</h2>';
+      if (status !== 'invalid') html += `<div class="${STATUS_CLASS[status]}" role="status">${esc(STATUS_TEXT[status])}</div>`;
       const rows = entries.map(entryHTML);
-      if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more socket${unlisted === 1 ? '' : 's'} to wire</li>`);
+      if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more sockets to wire</li>`);
       if (rows.length) html += `<ul class="errors">${rows.join('')}</ul>`;
       if (game.message) html += `<p class="refused">${esc(game.message)}</p>`;
       el.innerHTML = html;
