@@ -248,7 +248,7 @@ test('campaign ports stay clear and Hall fallbacks stay within budget', () => {
     for (const [c, shift] of shifts.entries()) for (let i = 0; i < shift.length; i++) {
       game.open(c, i, true, false);
       for (const variant of ['fresh', 'reference']) {
-        if (variant === 'reference') game.load(shift.machine(i, { solution: true, locked: true }));
+        if (variant === 'reference') game.loadReference();
         const chapter = shift.chapter.id, label = `${chapter}/${shift.level(i).id} ${variant}`;
         if (variant === 'reference') checkPorts(game.scene, `Hall ${label}`);
         // Count a fallback wire once if either of its couplings draws in Hall.

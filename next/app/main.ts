@@ -128,7 +128,7 @@ async function main() {
   (window as unknown as { __next: unknown }).__next = {
     game, view, ctx,
     open(c: number, i: number) { campaign.open(c, i, true); },
-    loadReference() { game.load(game.shift.machine(game.i, { solution: true })); campaign.skipOutro(); ctx.refresh(); return game.solved; },
+    loadReference() { game.loadReference(); campaign.skipOutro(); ctx.refresh(); return game.solved; },
     solved: () => game.solved,
   };
   document.body.classList.remove('booting');

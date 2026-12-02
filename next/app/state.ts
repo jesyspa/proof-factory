@@ -68,7 +68,7 @@ export class Game {
   private store: SaveStore;
   readonly hasSavedJob: boolean;
   deckMode: DeckMode = 'side';
-  private openingInputs?: { key: string; ports: ReadonlySet<PortId> };
+  private openingInputs?: { key: string; ports: ReadonlySet<PortId>; statement: ReadonlySet<string> };
 
   constructor(shifts: Shift[], storage: Storage | null = null, id = 'main') {
     this.shifts = shifts;
@@ -95,16 +95,18 @@ export class Game {
   }
   get shift() { return this.shifts[this.c]; }
   get job() { return this.shift.level(this.i); }
-  get requiredInputs(): ReadonlySet<PortId> {
+  get requiredInputs(): ReadonlySet<PortId> { return this.jobInputs.ports; }
+  private get jobInputs() {
     const key = this.jobKey();
     if (this.openingInputs?.key !== key) {
       const reference = this.shift.machine(this.i, { solution: true, locked: true });
       const root = rootOf(reference)?.id;
       const ports = new Set(reference.wires.flatMap(({ from, locked }) =>
         !locked && from.node === root && from.port.kind === 'port' ? [from.port.port] : []));
-      this.openingInputs = { key, ports };
+      const statement = new Set(reference.wires.filter(w => w.locked).map(w => `${endKey(w.from)}>${endKey(w.to)}`));
+      this.openingInputs = { key, ports, statement };
     }
-    return this.openingInputs.ports;
+    return this.openingInputs;
   }
   jobKey = (c = this.c, i = this.i) => `${c}:${i}`;
   private get jobId(): JobId { return [this.shift.chapter.id, this.job.id]; }
@@ -155,6 +157,8 @@ export class Game {
     } catch { return false; }
   }
 
+  loadReference() { this.load(this.shift.machine(this.i, { solution: true })); }
+
   load(machine: Machine) {
     this.board = makeBoard(machine);
     this.recompute();
@@ -170,12 +174,14 @@ export class Game {
       const ids = new Set(this.machine.nodes.map(n => n.id));
       for (const table of [pins, boxes, slots] as Record<string, unknown>[]) for (const id of Object.keys(table)) if (!ids.has(id)) delete table[id];
       repairDocks(this.machine, docks);
-      this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode, this.requiredInputs);
+      const { ports, statement } = this.jobInputs;
+      const layout = () => buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode, ports, statement);
+      this.scene = layout();
       // Connecting another consumer can change a producer's deck. The wire
       // stays, but it can no longer be a physical joint.
       let changed = false;
       for (const w of this.machine.wires) if (docks[w.id] === true && !this.sameDeck(w)) { delete docks[w.id]; changed = true; }
-      if (changed) this.scene = buildScene(this.machine, analysis, this.result.core, problems, this.presentation, this.deckMode, this.requiredInputs);
+      if (changed) this.scene = layout();
       break;
     }
     this.solved = this.shift.solved(this.i, this.result);

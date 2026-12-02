@@ -14,7 +14,7 @@ import { blockLabel } from '../../core/notation.mjs';
 import type { Core } from '../../core/checker.mjs';
 import type { Term } from '../../core/terms.mjs';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
-import { fixedSockets, isAbstracted, isZone, abstractedName, portKey, rootOf, samePort, typedPort } from '../graph.ts';
+import { endKey, fixedSockets, isAbstracted, isZone, abstractedName, portKey, rootOf, samePort, typedPort } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Port, PortId, Socket, Wire, Zone } from '../graph.ts';
 import { assignDecks, deckOf, MAX_DECK, portDeck, portDeckKey } from './decks.ts';
 import type { DeckMode, Decks } from './decks.ts';
@@ -1307,7 +1307,7 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
-export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation(), mode: DeckMode = 'terraces', requiredInputs: ReadonlySet<PortId> = new Set()): Scene {
+export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation(), mode: DeckMode = 'terraces', requiredInputs: ReadonlySet<PortId> = new Set(), statement: ReadonlySet<string> = new Set()): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
   for (const n of machine.nodes) {
@@ -1331,8 +1331,10 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
   if (mode === 'side') {
     if (root) for (const port of requiredInputs) showInput(root.id, { kind: 'port', port });
     // Alternative proofs can bring other inputs into the Hall as soon as
-    // their value is used there.
-    for (const { from, to, locked } of machine.wires) if (!locked && portDeck(decks, to.node, to.port) === 0) showInput(from.node, from.port);
+    // their value is used there. Loading an editable reference unlocks the
+    // statement too; those unchanged connections are still not proof inputs.
+    for (const { from, to, locked } of machine.wires) if (!locked && from.port.kind === 'port' &&
+      portDeck(decks, to.node, to.port) === 0 && !statement.has(`${endKey(from)}>${endKey(to)}`)) showInput(from.node, from.port);
   }
   const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, mode, hallInputs };
   if (mode === 'side') for (const n of machine.nodes) {
