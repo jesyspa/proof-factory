@@ -2,7 +2,7 @@
 // entry to select its block or wire on its deck.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { openJob, ready } from './helpers.mjs';
+import { at, openJob, ready, rootId, view } from './helpers.mjs';
 
 const { page, errors, close } = await openNext();
 try {
@@ -91,6 +91,40 @@ try {
   assert.equal(await page.isEnabled('#copy-lean'), true);
   assert.doesNotMatch(await page.textContent('#lean-text'), /sorry/);
   assert.deepEqual(await entries(), []);
+
+  await openJob(page, 'add');
+  const target = page.locator('#job-target');
+  const feedback = page.locator('#behavior-feedback');
+  assert.match(await target.innerText(), /Add m and n/);
+  assert.equal(await status(), 'Machine unfinished');
+  assert.equal(await feedback.innerText(), '');
+  await view(page);
+  const root = await rootId(page);
+  const input = await page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'machine').ports[0].id);
+  const from = await at(page, root, 'outlet', `port:${input}`);
+  const to = await at(page, root, 'socket', 'result');
+  await page.mouse.click(from.x, from.y);
+  await page.mouse.click(to.x, to.y);
+  assert.deepEqual(await feedback.locator('dl > *').allTextContents(), ['Input', 'add 0 3', 'Expected', '3', 'Your result', '0']);
+  assert.equal(await check.isVisible(), false);
+  await page.setViewportSize({ width: 640, height: 720 });
+  assert.equal(await target.isVisible(), true);
+  assert.equal(await feedback.getByRole('heading', { name: 'Counterexample' }).isVisible(), true);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.equal(await feedback.innerText(), '');
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  assert.equal(await feedback.getByRole('heading', { name: 'Counterexample' }).isVisible(), true);
+  await page.evaluate(() => window.__next.loadReference());
+  assert.equal(await feedback.innerText(), '');
+
+  await openJob(page, 'map');
+  await target.locator('summary').click();
+  assert.deepEqual(await target.locator('li').allTextContents(), [
+    'map Nat Nat (fun x => x + 1) [1, 2] = [2, 3]',
+    'map Nat (Nat × Nat) (fun x => (x, x)) [1, 2] = [(1, 1), (2, 2)]',
+  ]);
+  await openJob(page, 'specialize');
+  assert.equal(await target.isVisible(), false);
   assert.deepEqual(errors, []);
 } finally {
   await close();

@@ -26,6 +26,20 @@ nav#palette button { display: block; width: 100%; text-align: left; margin: 0 0 
 nav#palette .num { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 nav#palette input { width: 70px; font: inherit; }
 main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#job-target, .behavior-failure {
+  background: var(--panel); border-bottom: 1px solid var(--line); padding: 8px 10px;
+  max-height: 25vh; overflow: auto; overflow-wrap: anywhere;
+}
+#job-target h2, .behavior-failure h2 { font-size: .9em; margin: 0; }
+#job-target p { margin: 2px 0 0; }
+#job-target details { margin-top: 4px; }
+#job-target summary { cursor: pointer; color: var(--quiet); font-size: .9em; }
+#job-target ul { margin: 4px 0 0; padding-inline-start: 1.4em; }
+#job-target code, .behavior-failure code { white-space: pre-wrap; }
+.behavior-failure { border-inline-start: 3px solid var(--bad); margin: 0; }
+.behavior-failure dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 4px 0 0; font-size: .9em; }
+.behavior-failure dt { color: var(--quiet); }
+.behavior-failure dd { margin: 0; }
 .board-surface { flex: 1; min-height: 0; position: relative; }
 #selection-actions { position: absolute; display: flex; flex-wrap: wrap; gap: 4px; width: max-content; max-width: calc(100% - 12px); padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); font-size: 13px; }
 #selection-actions[hidden] { display: none; }

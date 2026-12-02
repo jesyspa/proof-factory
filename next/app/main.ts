@@ -4,6 +4,7 @@ import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
 import { setupBoard } from './interact/drag.ts';
 import { setupBoardFocus } from './interact/board-focus.ts';
+import { setupBehavior } from './interact/behavior.ts';
 import { wireTargets } from './interact/wire.ts';
 import { setupCampaign } from './interact/campaign.ts';
 import { setupDialog } from './interact/dialog.ts';
@@ -73,7 +74,7 @@ async function main() {
       $('level-title').textContent = campaign.title();
       document.documentElement.dataset.theme = view.scheme;
       document.documentElement.dataset.solved = String(game.solved);
-      toolbar.refresh(); problems.refresh(); hint.refresh(); firstUse.refresh();
+      toolbar.refresh(); problems.refresh(); behavior?.refresh(); hint.refresh(); firstUse.refresh();
       renderLean(game, $('lean'));
       ctx.draw();
       playtest.refresh(); campaign.refresh();
@@ -81,7 +82,8 @@ async function main() {
   };
 
   const theme = () => { view.scheme = view.scheme === 'dark' ? 'light' : 'dark'; localStorage.setItem('proof-factory-next:scheme', view.scheme); ctx.refresh(); };
-  const problems = setupProblems(ctx, $('check'));
+  const behavior = campaignId === 'main' ? setupBehavior(game, $('job-target'), $('behavior-feedback')) : null;
+  const problems = setupProblems(ctx, $('check'), !!behavior);
   const playtest = setupPlaytest(ctx, campaignId, problems.current, $('help-btn').parentElement!);
   const toolbar = setupToolbar(ctx, $('board-tools'), playtest.count);
   const firstUse = setupFirstUse(ctx, $('board-tools'));
@@ -91,7 +93,7 @@ async function main() {
   const dialog = setupDialog($('dialog'));
   const hint = setupHint(ctx, $('job-hint'), index.hint !== false, playtest.hintPressed);
   const campaign = setupCampaign(ctx, index, dialog, {
-    resetBoard() { toolbar.reset(); palette.reset(); renderJob(game, $('job')); },
+    resetBoard() { resetBoardPanel(); },
     changeTheme: theme, leave: playtest.leave, visit: playtest.visit,
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
   }, $('menu-btn'), $('help-btn'), $('next-level'));
@@ -102,9 +104,10 @@ async function main() {
   $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
   addEventListener('resize', () => ctx.draw());
 
-  toolbar.reset();
-  palette.reset();
-  renderJob(game, $('job'));
+  function resetBoardPanel() {
+    toolbar.reset(); palette.reset(); renderJob(game, $('job')); behavior?.open();
+  }
+  resetBoardPanel();
   ctx.refresh();
   campaign.start();
   (window as unknown as { __next: unknown }).__next = {
