@@ -78,6 +78,7 @@ export function setupProblems(ctx: Ctx, el: HTMLElement) {
   };
 
   return {
+    current: () => list,
     refresh() {
       list = gameProblems(game);
       const { status, entries, unlisted } = list;

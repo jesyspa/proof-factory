@@ -9,7 +9,9 @@ type Job = [chapter: number, index: number];
 export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: ReturnType<typeof setupDialog>, hooks: {
   resetBoard(): void;
   changeTheme(): void;
+  leave(): void;
   visit(): void;
+  showPrivacy?: () => void;
   afterOutro(shift: string | null, action: () => void): void;
 }, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement) {
   const { game, view } = ctx;
@@ -24,13 +26,14 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
 
   function open(c: number, i: number, fresh = false) {
     dialog.close();
+    hooks.leave();
     game.open(c, i, fresh);
     started = true;
     won = game.solved;
     alreadyWon = game.isSolved(game.c, game.i);
     hooks.resetBoard();
-    hooks.visit();
     ctx.refresh();
+    hooks.visit();
     menuButton.focus({ preventScroll: true });
   }
 
@@ -68,7 +71,10 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
       ['Restart level…', () => dialog.show('Restart this level?', prose('The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
       [view.scheme === 'dark' ? 'Light' : 'Dark', () => { hooks.changeTheme(); menu(); }, 'theme'],
-      ['About', () => dialog.show('About Proving with Pipes', '<a href="https://jesyspa.dev">jesyspa.dev</a>', [['Back', menu]], { escape: menu })],
+      ['About', () => dialog.show('About Proving with Pipes', '<a href="https://jesyspa.dev">jesyspa.dev</a>', [
+        ...(hooks.showPrivacy ? [['Privacy', hooks.showPrivacy] as [string, () => void]] : []),
+        ['Back', menu],
+      ], { escape: menu })],
       ['Close'],
     ], { stacked: true });
   }

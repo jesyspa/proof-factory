@@ -23,6 +23,6 @@ export interface Ctx {
   game: Game;
   view: View;
   svg: SVGSVGElement;
-  draw(): void; // the board only: the camera or the selection moved
+  draw(countZoom?: boolean): void; // the board only: the camera or the selection moved
   refresh(): void; // the game changed: board and panels
 }

@@ -52,7 +52,7 @@ async function main() {
 
   const ctx: Ctx = {
     game, view, svg,
-    draw() {
+    draw(countZoom) {
       const P = PALETTES[view.scheme];
       let preview = '';
       if (view.preview) preview = `<path d="${curve(view.preview.from, view.preview.to).d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
@@ -67,6 +67,7 @@ async function main() {
       svg.dataset.tier = tierOf(view.camera.scale);
       svg.dataset.scale = view.camera.scale.toFixed(3);
       toolbar.draw(); palette.draw(); keyboard.draw(); selection.draw(); hint.draw(); firstUse.draw();
+      playtest.viewChanged?.(countZoom);
     },
     refresh() {
       $('level-title').textContent = campaign.title();
@@ -80,18 +81,19 @@ async function main() {
   };
 
   const theme = () => { view.scheme = view.scheme === 'dark' ? 'light' : 'dark'; localStorage.setItem('proving-with-pipes-next:scheme', view.scheme); ctx.refresh(); };
-  const toolbar = setupToolbar(ctx, $('board-tools'));
   const problems = setupProblems(ctx, $('check'));
+  const playtest = setupPlaytest(ctx, campaignId, problems.current);
+  const toolbar = setupToolbar(ctx, $('board-tools'), playtest.count);
   const firstUse = setupFirstUse(ctx, $('board-tools'));
   const palette = setupPalette(ctx, $('palette'), $('placing-line'));
-  const selection = setupSelection(ctx, $('selection-actions'));
+  const selection = setupSelection(ctx, $('selection-actions'), playtest.count);
   const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
   const dialog = setupDialog($('dialog'));
-  const playtest = setupPlaytest(ctx, $('playtest'), campaignId, dialog);
   const hint = setupHint(ctx, $('job-hint'), index.hint !== false, playtest.hintPressed);
   const campaign = setupCampaign(ctx, index, dialog, {
     resetBoard() { toolbar.reset(); palette.reset(); renderJob(game, $('job')); },
-    changeTheme: theme, visit: playtest.visit, afterOutro: playtest.afterOutro,
+    changeTheme: theme, leave: playtest.leave, visit: playtest.visit,
+    afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
   }, $('menu-btn'), $('help-btn'));
 
   const drawBoard = setupBoardFocus(ctx, $('formula-tooltip'));

@@ -29,7 +29,7 @@ The new editor in `next/app/` is TypeScript, so it needs one build step first, w
 node next/app/build.mjs
 ```
 
-Then open <http://localhost:8000/next/app/> (add `?campaign=cub-fp-2026` for the link-only campaign). The playtest server below serves it at the same path once it is built; it sends no playtest data, and `/` still leads to `editor/`.
+Then open <http://localhost:8000/next/app/> (add `?campaign=cub-fp-2026` for the link-only campaign). The playtest server below serves it at the same path once it is built; it sends no playtest data by default, and `/` still leads to `editor/`.
 
 ## Hosting a playtest
 
@@ -53,6 +53,8 @@ ssh hostbot@jesyspa.dev /opt/bots/bin/host-deploy request jesyspa/proving-with-p
 ```
 
 The handler fast-forwards `~/deployments/proving-with-pipes`, runs `./test.sh`, then [deploy.sh](deploy.sh), which publishes the built app as `/opt/bots/lib/proving-with-pipes` and the kit in `listeners/proving-with-pipes/`. The host user's updater reinstalls the kit, which installs the unit and drop-in and restarts `proving-with-pipes-playtest.service`. Playtest data stays in `~/apps/proving-with-pipes-data`, outside every release. Change the unit or its hardening in the kit, never on the host. First-time setup on a host is `setup-listener proving-with-pipes` as the host user.
+
+To enable logging in the new editor, build it and serve `/next/app/` from a local playtest server with `<meta name="proving-with-pipes-playtest" content="enabled">` in that page's head. The server's built-in switch only enables the old editor; the new page leaves the tag out. The new editor sends only after the player acknowledges the notice. Its records carry `editor: "next"`; records without an `editor` are from the old editor. The new editor counts Hint outcomes `highlight`, `apply`, and `output`.
 
 ### Comparing playtests with Lean
 
