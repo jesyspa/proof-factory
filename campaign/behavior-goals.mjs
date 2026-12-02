@@ -22,7 +22,12 @@ const optionBind = 'Return f applied to the item inside the option, or none if i
 
 /** @type {Record<string, Record<string, string>>} */
 const goals = {
-  Naturals: numbers,
+  Naturals: {
+    ...numbers,
+    pred_or: 'Return the predecessor of n, or m if n is zero.',
+    replace_zero: 'Return n if it is positive, or m if it is zero.',
+    rebuild: 'Return n unchanged.',
+  },
   Lists: lists,
   workshop_numbers: numbers,
   workshop_lists: { ...lists, revAcc: 'Return xs reversed in front of acc.' },

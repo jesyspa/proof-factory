@@ -7,6 +7,7 @@ import type { setupDialog } from './dialog.ts';
 type Job = [chapter: number, index: number];
 
 export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: ReturnType<typeof setupDialog>, hooks: {
+  directStart: boolean;
   resetBoard(): void;
   changeTheme(): void;
   leave(): void;
@@ -49,12 +50,12 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
 
   function levels() {
     const firstUnsolved = jobs.find(([c, i]) => !game.isSolved(c, i));
-    const list = game.shifts.map(({ chapter }, c) => `<h3>${esc(chapter.title)}</h3><ol>${chapter.levels.map((job, i) => {
+    const list = game.shifts.map(({ chapter }, c) => `<details class="shift"${c === game.c ? ' open' : ''}><summary>${esc(chapter.title)} <span>${chapter.levels.filter((_, i) => game.isSolved(c, i)).length}/${chapter.levels.length}</span></summary><ol>${chapter.levels.map((job, i) => {
       const solved = game.isSolved(c, i);
       const current = game.c === c && game.i === i;
       const isNext = firstUnsolved?.[0] === c && firstUnsolved[1] === i;
       return `<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${esc(job.title)}${star(c, i)}</button></li>`;
-    }).join('')}</ol>`).join('');
+    }).join('')}</ol></details>`).join('');
     dialog.show(`Levels · ${manifest.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]' });
     document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-job]').forEach((b) => {
       const [c, i] = b.dataset.job!.split(':').map(Number);
@@ -106,7 +107,12 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
   return {
     open, refresh,
     title: () => `${game.shift.chapter.title} · ${label(game.c, game.i)}${game.solved ? ' ✓' : ''}`,
-    start() { if (started) hooks.visit(); else welcome(); },
+    start() {
+      if (started) hooks.visit();
+      else if (hooks.directStart) dialog.show(label(...first), prose(game.shifts[0].level(0).intro) + wiringExample,
+        [['Start job', () => open(...first)]], { primary: true, escape: false });
+      else welcome();
+    },
     // Reference loads inspect the finished machine without the outro covering it.
     skipOutro() { won = game.solved; },
   };
