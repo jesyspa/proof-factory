@@ -1,0 +1,184 @@
+// The Problems panel's content: a status line, the sockets still to wire with
+// the job inputs that can feed them, and the checker's other errors, each
+// with where it sits on the board. No DOM here; interact/problems.ts draws it.
+import { alphaEqual } from '../../core/alpha-equal.mjs';
+import { implicitInfo } from '../../core/lean.mjs';
+import type { Implementation } from '../../campaign/container-implementations.mjs';
+import type { Core } from '../../core/checker.mjs';
+import type { At, BoardAnalysis, SocketInfo } from '../elaborate.ts';
+import { portKey, rootOf, samePort } from '../graph.ts';
+import type { Machine, Node, NodeId, Outlet, Socket, WireId } from '../graph.ts';
+import { deckOf, portDeck } from './decks.ts';
+import type { Decks } from './decks.ts';
+import type { Game } from './state.ts';
+
+// At most this many sockets are listed; the rest are counted.
+export const MISSING_SHOWN = 6;
+
+// Where pressing an entry goes: the block or wire to select, and the deck to focus.
+export type Target =
+  | { kind: 'socket'; node: NodeId; socket: Socket; deck: number }
+  | { kind: 'node'; node: NodeId; deck: number }
+  | { kind: 'wire'; wire: WireId; deck: number };
+
+// A job input that can feed a missing socket. `deck` is where it enters.
+export interface Source { name: string; outlet: Outlet; deck: number }
+
+export type Entry =
+  | {
+    kind: 'gap'; text: string; target: Target; sources: Source[];
+    required: boolean; blueprint: boolean;
+  }
+  | { kind: 'error'; text: string; target?: Target };
+
+export type Status = 'unfinished' | 'invalid' | 'unproved' | 'solved';
+export const STATUS_TEXT: Record<Status, string> = {
+  unfinished: 'Machine unfinished',
+  invalid: 'Machine does not check',
+  unproved: '✓ Machine checks, but does not prove the statement',
+  solved: '✓ Level solved',
+};
+
+export interface ProblemList { status: Status; entries: Entry[]; unlisted: number }
+
+export interface ProblemInput {
+  core: Core;
+  machine: Machine;
+  analysis: BoardAnalysis;
+  problems: { at: At; message: string }[];
+  decks: Decks;
+  wireDecks: Map<WireId, number>;
+  solved: boolean;
+  blueprintAllowed: boolean;
+  // The job's map and bind implementations, by name: their container
+  // argument is the zone's container socket.
+  containers?: ReadonlyMap<string, Implementation>;
+}
+
+const deckName = (n: number) => `deck ${n}`;
+
+// What a problem calls a block: its constant's name, or what it is.
+function blockName(n: Node, s: Socket): string {
+  switch (n.kind) {
+    case 'machine': return s.kind === 'result' ? 'The output' : 'The statement';
+    case 'arm': return `The ${n.ctor} arm`;
+    case 'const': return n.name;
+    default: return { self: 'Self', build: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort', arrow: '→' }[n.kind];
+  }
+}
+
+function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string, Implementation>, n: Node, s: Socket): string {
+  switch (s.kind) {
+    case 'arg': {
+      const zone = n.kind === 'const' ? containers.get(n.name) : undefined;
+      if (zone && s.index === (zone.first ? 2 : 3)) return 'container socket';
+      if (n.kind === 'self') {
+        const name = rootOf(machine)?.ports[s.index]?.name;
+        if (name) return `input \`${name}\``;
+      }
+      const skip = n.kind === 'const' ? implicitInfo(core, n.name)?.skip ?? 0 : 0;
+      return s.index < skip ? `implicit input ${s.index + 1}` : `input ${s.index - skip + 1}`;
+    }
+    case 'type': case 'gap': {
+      const ports = 'ports' in n ? n.ports : [];
+      const i = ports.findIndex((d) => d.id === s.port);
+      const name = ports[i]?.name || `input ${i + 1}`;
+      return s.kind === 'type' ? `type socket for ${name}` : `value socket for ${name}`;
+    }
+    case 'index': return `index socket ${s.index + 1}`;
+    case 'domain': return 'domain socket';
+    case 'codomain': return 'codomain socket';
+    case 'fn': return 'function socket';
+    case 'scrutinee': return 'top socket';
+    case 'motive': return 'motive socket';
+    case 'result': return 'result socket';
+    case 'resultType': return 'result type socket';
+  }
+}
+
+// The socket's type for the message, with `?` for what is not known yet;
+// none when nothing is known or the socket takes a type.
+function typeLabel(analysis: BoardAnalysis, info: SocketInfo): string | undefined {
+  const t = info.expected && analysis.metas.instantiate(info.expected);
+  if (!t || analysis.metas.isUnsolved(t) || TYPE_SOCKETS.has(info.socket.kind)) return undefined;
+  return analysis.metas.show(t);
+}
+const TYPE_SOCKETS = new Set<Socket['kind']>(['type', 'resultType', 'domain', 'codomain', 'motive', 'index']);
+
+// Plumbing sockets: types, motives and indices, which inference usually fills.
+const plumbing = (s: Socket) => s.kind === 'type' || s.kind === 'resultType' || s.kind === 'motive' || s.kind === 'index';
+
+export function problemList(input: ProblemInput): ProblemList {
+  const { core, machine, analysis, problems, decks, wireDecks } = input;
+  const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
+  const root = rootOf(machine);
+
+  // Sockets to wire come first: an unwired socket often causes the errors
+  // below it, which clear once it is wired. Only the first step is listed:
+  // sockets inference cannot fill, then those other sockets' types depend
+  // on, then plumbing.
+  const missing: { n: Node; info: SocketInfo }[] = [];
+  const reported = new Set<string>();
+  for (const p of problems) {
+    if (p.at.kind !== 'socket') continue;
+    const n = nodes.get(p.at.node);
+    const info = analysis.sockets.get(p.at.node)?.find((s) => samePort(s.socket, (p.at as { socket: Socket }).socket));
+    if (!n || !info?.missing) continue;
+    reported.add(`${n.id}/${portKey(info.socket)}`);
+    missing.push({ n, info });
+  }
+  const dependent = (n: Node, s: Socket) => analysis.mentions.some((m) => m.node === n.id && m.on.some((p) => samePort(p, s)));
+  const step = ({ n, info }: { n: Node; info: SocketInfo }) =>
+    !info.inferable ? 0 : plumbing(info.socket) ? 2 : dependent(n, info.socket) ? 1 : 0;
+  const first = Math.min(...missing.map(step));
+  const listed = missing.filter((m) => step(m) === first);
+
+  const inputs = root ? root.ports.map((d) => {
+    const outlet: Outlet = { kind: 'port', port: d.id };
+    const type = analysis.outlets.get(root.id)?.find((o) => samePort(o.outlet, outlet))?.type;
+    return { name: d.name, outlet, type, deck: portDeck(decks, root.id, outlet) };
+  }) : [];
+
+  const entries: Entry[] = listed.slice(0, MISSING_SHOWN).map(({ n, info }) => {
+    const s = info.socket;
+    const deck = portDeck(decks, n.id, s);
+    const required = s.kind === 'arg' && !info.inferable;
+    const type = typeLabel(analysis, info);
+    const location = n.kind === 'machine' && s.kind === 'result' ? 'machine' : deckName(deck);
+    const label = type ? (required ? ` of type \`${type}\`` : ` (\`${type}\`)`) : '';
+    const text = `${blockName(n, s)} (${location}): ${required ? 'this job requires a wire to ' : 'wire '}${socketName(core, machine, input.containers ?? new Map(), n, s)}${label}`;
+    // Job inputs of the socket's type that enter on a higher deck, where
+    // they are easy to miss, or on its own deck when the job requires a wire.
+    const known = type !== undefined && !analysis.metas.hasMeta(info.expected!);
+    const sources: Source[] = !root?.locked || !known || plumbing(s) ? [] : inputs.flatMap((x) =>
+      x.type && !analysis.metas.hasMeta(x.type) && alphaEqual(analysis.metas.instantiate(x.type), analysis.metas.instantiate(info.expected!))
+        && (x.deck > deck || (required && x.deck === deck))
+        ? [{ name: x.name, outlet: x.outlet, deck: x.deck }] : []);
+    const blueprint = input.blueprintAllowed && n.kind === 'lambda' && s.kind === 'gap' && !n.blueprint;
+    return { kind: 'gap', text, target: { kind: 'socket', node: n.id, socket: s, deck }, sources, required, blueprint };
+  });
+
+  for (const p of problems) {
+    if (p.at.kind === 'socket' && reported.has(`${p.at.node}/${portKey(p.at.socket)}`)) continue;
+    const at = p.at;
+    const target: Target | undefined =
+      at.kind === 'wire' ? { kind: 'wire', wire: at.wire, deck: wireDecks.get(at.wire) ?? 0 }
+      : at.kind === 'socket' ? { kind: 'socket', node: at.node, socket: at.socket, deck: portDeck(decks, at.node, at.socket) }
+      : at.kind === 'node' ? { kind: 'node', node: at.node, deck: deckOf(decks, at.node) }
+      : undefined;
+    entries.push({ kind: 'error', text: p.message, target });
+  }
+
+  const status: Status = missing.length ? 'unfinished' : problems.length ? 'invalid' : input.solved ? 'solved' : 'unproved';
+  return { status, entries, unlisted: Math.max(0, listed.length - MISSING_SHOWN) };
+}
+
+export function gameProblems(game: Game): ProblemList {
+  const { analysis, problems } = game.result.machines.at(-1)!;
+  return problemList({
+    core: game.result.core, machine: game.machine, analysis, problems,
+    decks: game.scene.decks, wireDecks: new Map(game.scene.wires.map((w) => [w.wire.id, w.deck])),
+    solved: game.solved, blueprintAllowed: !!game.job.allows.blueprint,
+    containers: new Map(Object.values(game.shift.zones[game.i]).flat().map((z) => [z.name, z])),
+  });
+}
