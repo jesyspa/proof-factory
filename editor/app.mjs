@@ -5,7 +5,7 @@ import { parseChapter, parseManifest } from '../campaign/schema.mjs';
 import { blockLabel, numeral } from '../core/notation.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { constant, spine } from '../core/terms.mjs';
-import { analyzeWorkspace, wirePreview } from './analyze.mjs';
+import { analyzeWorkspace, canFeed, wirePreview } from './analyze.mjs';
 import { machineExample } from './campaign-intro.mjs';
 import { campaignHTML, canvasFloorName, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';
 import { CONTAINER_ZONES, hasValueGaps } from './container-zones.mjs';
@@ -1294,8 +1294,7 @@ function inputSources(f, m) {
   return stageCandidates(floor(), m.node, m.port).flatMap(({ id, name }) => {
     const out = f.outlets[root.id]?.[`dock:${id}`];
     if (!out) return [];
-    const matches = known ? (out.typeKey ?? out.label) === (rec.typeKey ?? rec.label) : out.kind === rec.kind;
-    return matches && (out.level > host || (m.required && known && out.level === m.level))
+    return canFeed(out, rec) && (out.level > host || (m.required && known && out.level === m.level))
       ? [{ id, name, level: out.level }] : [];
   });
 }

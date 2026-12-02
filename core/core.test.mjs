@@ -382,6 +382,24 @@ test('unification does not share unresolved bodies across different binders', as
   assert.equal(U.zonk(right), y);
 });
 
+test('a sort hole takes only a sort, and passes that on to a hole it is solved to', async () => {
+  const { FAIL, OK, Unifier } = await import('./unify.mjs');
+  const P = variable('P');
+  const U = new Unifier(leanCore(), (v) => (v === P ? Prop : undefined));
+  const s = U.sortHole();
+  assert.ok(U.isSortHole(s));
+  assert.equal(U.unify(s, P), FAIL);
+  assert.equal(U.unify(s, pi(variable('unused'), nat, Prop)), FAIL);
+  assert.equal(U.unify(s, pi(variable('unused'), nat, U.hole())), FAIL);
+  const h = U.hole();
+  assert.equal(U.unify(s, h), OK);
+  assert.ok(U.isSortHole(h));
+  assert.equal(U.unify(h, nat), FAIL);
+  assert.equal(U.unify(h, Type), OK);
+  assert.equal(U.zonk(s), Type);
+  assert.ok(!U.isSortHole(h));
+});
+
 test('a match motive is solved before its discriminants when they cannot occur in the type', async () => {
   const { OK, STUCK, Unifier } = await import('./unify.mjs');
   const core = leanCore();

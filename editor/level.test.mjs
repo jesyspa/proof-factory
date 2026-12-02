@@ -5,6 +5,7 @@ import { inferable, parseNoInfer } from '../campaign/no-infer.mjs';
 import { readChapter as load, readChapters } from '../campaign/read.mjs';
 import { printInductive } from '../core/lean.mjs';
 import { leanAccepts } from '../core/run-lean.mjs';
+import { spine } from '../core/terms.mjs';
 import { Shift } from '../next/level.ts';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
@@ -343,7 +344,8 @@ test('campaign floor labels and Lean solutions use the notation from the level t
   const { result, resultType } = option.sockets[optionRoot];
   assert.equal(result.label, 'safe_pred 3 = Option.some 2');
   assert.equal(resultType.valueLabel, result.label);
-  assert.match(result.typeKey, /Option\.some Nat 2/);
+  // The term keeps the implicit argument that the label hides.
+  assert.deepEqual(spine(spine(result.typeTerm)[1][2])[1].map((t) => t.name), ['Nat', '2']);
 });
 
 test("Final inspection's swap input fits inside its λ zone", () => {

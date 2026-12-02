@@ -568,6 +568,29 @@ test('an arrow block wired from two types gives their function type, printed as 
   leanAccepts(result.lean);
 });
 
+test('an arrow with an unwired side still counts as a type, and its sort is inferred from where it goes', () => {
+  const ws = model.emptyWorkspace();
+  const floor = model.addFloor(ws, 'arrowGap');
+  const root = model.rootOf(floor);
+  const p = model.addDock(floor, root.id, 'p', 100);
+  const prop = model.placeNode(floor, { kind: 'sort', sort: 0 }, 100, 150, 1);
+  const arrow = model.placeNode(floor, { kind: 'arrow' }, 300, 150, 1);
+  model.addWire(floor, { node: prop.id, port: 'out' }, { node: root.id, port: `type:${p.id}` });
+  model.addWire(floor, { node: root.id, port: `dock:${p.id}` }, { node: arrow.id, port: 'arg:0' });
+  let f = analyzeWorkspace(ws).floors[0];
+  assert.equal(f.sockets[arrow.id]['arg:1'].label, 'type');
+  assert.equal(f.outlets[arrow.id].out.kind, 'type');
+  // The statement's type takes a type: the arrow is one, though its sort is open.
+  model.addWire(floor, { node: arrow.id, port: 'out' }, { node: root.id, port: 'resultType' });
+  f = analyzeWorkspace(ws).floors[0];
+  assert.equal(f.sockets[root.id].resultType.error, undefined);
+  assert.ok(!Object.values(f.wireErrors).some((e) => /got type/.test(e)), Object.values(f.wireErrors).join('; '));
+  // A proof of the statement is not a type: the arrow's sort hole cannot be `p → ?`.
+  model.addWire(floor, { node: arrow.id, port: 'out' }, { node: root.id, port: 'result' });
+  f = analyzeWorkspace(ws).floors[0];
+  assert.match(f.sockets[root.id].result.error ?? '', /got type/);
+});
+
 test('a Number block steps its numeral and keeps its wires, but not below zero or when locked', () => {
   const ws = { version: 3, floors: [] };
   const floor = model.addFloor(ws, 'three');

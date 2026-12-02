@@ -46,6 +46,17 @@ export class Unifier {
     return h;
   }
 
+  // A hole that only a sort may fill: the type of a value that must be a type.
+  #sorts = new Set();
+  sortHole(hint = 'type') {
+    const h = this.hole(hint);
+    this.#sorts.add(h);
+    return h;
+  }
+
+  // Whether t is an open sort hole, or an open hole a sort hole was solved to.
+  isSortHole = (t) => this.isHole(t) && this.#sorts.has(t);
+
   // binders: [{ v, type }] for the indices and then the scrutinee; a later
   // binder's type may mention earlier ones.
   motiveHole(binders, discriminants) {
@@ -176,6 +187,16 @@ export class Unifier {
     t = this.zonk(t);
     if (t === h) return OK;
     if (this.#dependsOn(t, h)) return STUCK;
+    if (this.#sorts.has(h)) {
+      let w = t;
+      try { w = this.core.whnf(t); } catch { /* not reducible here */ }
+      if (this.isHole(w)) this.#sorts.add(w);
+      else if (w.tag !== 'sort') {
+        // Only a hole at the head, or a match it blocks, may still become a sort.
+        const [head] = spine(w);
+        return (head.tag === 'var' && this.hasHole(head)) || (head.tag === 'match' && this.hasHole(head)) ? STUCK : FAIL;
+      }
+    }
     this.solutions.set(h, t);
     return OK;
   }
