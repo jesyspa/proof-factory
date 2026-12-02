@@ -162,23 +162,13 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
 
 // A front port: a value leaves toward the camera. The top is flush with the
 // host's; the hole is in the south face, with the pipe coming out of it.
-export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts & { side?: { x: number; y: number } }): string {
+export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts): string {
   const { top, face, hole } = g, h = o.host;
   const bad = o.bad || o.slot === 'error';
   let out = castShadow({ ...top, h: top.h + face!.h }, P);
   out += rect(face!.x, face!.y, face!.w, face!.h, h.face, ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`);
-  if (o.side) {
-    // The short coupling shares the routed carrier's axis; no exposed elbow.
-    const d = Math.sign(g.x - o.side.x), x = o.side.x;
-    const fill = !o.carry ? P.hole : o.carry === 'type' ? P.type : o.carry === 'proof' ? P.pipe[0] : P.belt[0];
-    const joint = d > 0 ? top.x : top.x + top.w;
-    out += rect(Math.min(x, joint + d * 14), o.side.y - 5, Math.abs(x - joint) + 14, 10, P.out, NP)
-      + rect(Math.min(x, joint + d * 12), o.side.y - 3.5, Math.abs(x - joint) + 12, 7, fill, NP)
-      + rect(joint + d * 8 - 1.5, o.side.y - 5, 3, 10, h.hi, NP);
-  } else {
-    out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
-    if (o.carry) out += stub(g.x, hole!.y + 2, y + 1, o.carry, P, bad);
-  }
+  out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
+  if (o.carry) out += stub(g.x, hole!.y + 2, y + 1, o.carry, P, bad);
   out += rect(top.x, top.y, top.w, top.h, h.top, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${NP}`) + rect(top.x + 1, top.y + 1, top.w - 2, 1.5, h.hi, NP);
   return out + fade(o.plate ?? 1, plateAndSocket(g, P, o));
 }

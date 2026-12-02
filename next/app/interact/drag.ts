@@ -131,10 +131,10 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (!pending && !to && capSocket(plug)) return false;
     const v = game.scene.byId.get(plug.node);
     const row = v && [...v.rows, ...v.right].find(r => r.key === plug.key);
-    let at = row?.at;
+    let at = row?.side ?? row?.at;
     if (plug.kind === 'outlet') {
       view.selected = { kind: 'node', id: plug.node, outlet: parseOutlet(plug.key) };
-      at = plug.key === 'out' ? v?.out?.at : row?.outAt;
+      at = plug.key === 'out' ? v?.out?.side ?? v?.out?.at : row?.outAt;
     }
     view.wiring = key;
     view.preview = at && to ? { from: at, to, dragging: true } : null;

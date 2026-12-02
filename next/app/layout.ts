@@ -364,6 +364,18 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
   return { w, h, rows, right: [], out: outletAt(ctx, n, w, h), kids, interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [] };
 }
 
+// Reserve floor beside the body for a Build hood or a blueprint outlet.
+// Docked neighbours share a tunnel instead of a pair of exposed ports.
+function apron(ctx: Ctx, id: NodeId) {
+  const n = ctx.nodes.get(id)!;
+  const docked = (incoming: boolean) => ctx.machine.wires.some(w => ctx.presentation.docks[w.id] && (incoming ? w.to.node === id && w.to.port.kind === 'fn' : w.from.node === id && w.from.port.kind === 'out'));
+  const span = (text: string) => reachLeft(text) + reachRight(text);
+  return {
+    left: n.kind === 'build' && !docked(true) ? span(socketType(ctx, n, { kind: 'fn' })) : 0,
+    right: 'blueprint' in n && n.blueprint && !docked(false) ? ENCLOSURE + span(outputType(ctx, n)) : 0,
+  };
+}
+
 // Dependency rows: a block sits below the blocks that feed it.
 function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], limit = 4 * G.W + G.GAPX): { w: number; h: number; place: Placement[] } {
   const set = new Set(ids);
@@ -395,8 +407,10 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], limit = 4 * G.W + G.GAPX): 
   const place: Placement[] = [];
   const at = new Map<NodeId, Placement>();
   let h = 0, w = 0;
-  const rowWidth = (row: NodeId[]) => row.reduce((sum, id) => sum + shape(ctx, id).w + G.GAPX, -G.GAPX);
-  const width = Math.max(Math.min(limit, Math.max(0, ...rowsOf.map(rowWidth))), ...ids.map((id) => shape(ctx, id).w));
+  const bays = new Map(ids.map(id => [id, apron(ctx, id)]));
+  const fullW = (id: NodeId) => bays.get(id)!.left + shape(ctx, id).w + bays.get(id)!.right;
+  const rowWidth = (row: NodeId[]) => row.reduce((sum, id) => sum + fullW(id) + G.GAPX, -G.GAPX);
+  const width = Math.max(Math.min(limit, Math.max(0, ...rowsOf.map(rowWidth))), ...ids.map(fullW));
   // Park loose blocks after placing the connected graph. Adding an unwired
   // block must not take an established consumer's spot in a later row.
   const unused = new Set(ctx.elab.unused);
@@ -423,26 +437,27 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], limit = 4 * G.W + G.GAPX): 
     for (const id of row) {
       const s = shape(ctx, id);
       const pref = want(id);
-      const left = Math.max(0, Math.min(Number.isFinite(pref) ? pref : next, width - s.w));
-      next += s.w + G.GAPX;
+      const bay = bays.get(id)!;
+      const left = Math.max(bay.left, Math.min(Number.isFinite(pref) ? pref : next + bay.left, width - s.w - bay.right));
+      next += fullW(id) + G.GAPX;
       const gap = dockedFrom.has(id) ? G.DOCK : ctx.nodes.get(id)?.locked && deckOf(ctx.decks, id) > 0 ? 60 : G.GAPY;
       const top = Math.max(0, ...[...sources.get(id)!].flatMap((q) => at.has(q) ? [at.get(q)!.y + shape(ctx, q).h + gap] : []));
       // A tall zone does not reserve the entire row below it. Pack the
       // next block at the first free height downstream of its producers.
-      const xs = new Set([0, left, ...place.map((p) => p.x + shape(ctx, p.id).w + G.GAPX)]);
+      const xs = new Set([bay.left, left, ...place.map((p) => p.x + shape(ctx, p.id).w + bays.get(p.id)!.right + G.GAPX + bay.left)]);
       let x = left, y = Infinity;
       for (const col of xs) {
-        if (col + s.w > width) continue;
+        if (col + s.w + bay.right > width) continue;
         let cy = top;
         for (const p of [...place].sort((a, b) => a.y - b.y)) {
           const box = shape(ctx, p.id);
-          if (col < p.x + box.w + G.GAPX && p.x < col + s.w + G.GAPX && cy < p.y + box.h + gap && p.y < cy + s.h + gap) cy = p.y + box.h + gap;
+          if (col - bay.left < p.x + box.w + bays.get(p.id)!.right + G.GAPX && p.x - bays.get(p.id)!.left < col + s.w + bay.right + G.GAPX && cy < p.y + box.h + gap && p.y < cy + s.h + gap) cy = p.y + box.h + gap;
         }
         if (cy < y || (cy === y && Math.abs(col - left) < Math.abs(x - left))) { x = col; y = cy; }
       }
       const p = { id, x, y };
       place.push(p); at.set(id, p);
-      w = Math.max(w, x + s.w); h = Math.max(h, y + s.h);
+      w = Math.max(w, x + s.w + bay.right); h = Math.max(h, y + s.h);
     }
   }
   return { w, h, place };
@@ -613,7 +628,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const lift = (dx: number, dy: number) => { for (const p of floor) { p.x += dx; p.y += dy; } for (const b of boxes) { b.x += dx; b.y += dy; } };
   const extent = () => ({
     minX: Math.min(Infinity, ...floor.map((p) => p.x)), minY: Math.min(Infinity, ...floor.map((p) => p.y)),
-    maxX: Math.max(0, ...floor.map((p) => p.x + size(ctx, p.id).w)), maxY: Math.max(floorTop, ...floor.map((p) => p.y + size(ctx, p.id).h)),
+    maxX: Math.max(0, ...floor.map((p) => p.x + size(ctx, p.id).w + apron(ctx, p.id).right)), maxY: Math.max(floorTop, ...floor.map((p) => p.y + size(ctx, p.id).h)),
   });
   let e = extent();
   if (floor.length) lift(Math.max(0, G.PAD - e.minX), Math.max(0, floorTop - e.minY));
@@ -624,7 +639,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const fs = feeder && shape(ctx, feeder.id);
   const floorPorts = rows.filter((r) => r.port && prel(r.port) === 0);
   const underInputs = floorPorts.length ? (floorPorts[0].at.x + floorPorts.at(-1)!.at.x) / 2 : 0;
-  const feederX = fs?.out ? fs.out.at.x + (fs.out.exit === 'right' ? ENCLOSURE + 2 * G.STUB : 0) : 0;
+  const feederX = fs?.out ? fs.out.at.x + (fs.out.exit === 'right' ? ENCLOSURE + reachLeft(outputType(ctx, ctx.nodes.get(feeder!.id)!)) : 0) : 0;
   let rx = fs?.out ? feeder!.x + feederX : floor.length ? (e.maxX + G.PAD) / 2 : underInputs;
   const rtext = socketType(ctx, z, { kind: 'result' });
   rx = Math.max(rx, G.PAD + reachLeft(rtext));
@@ -736,7 +751,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
         if (!p) return [];
         const s = shape(ctx, p.id);
         const socket = p.id === wire.to.node && [...s.rows, ...s.right].find((t) => t.key === portKey(wire.to.port));
-        if (wire.to.port.kind === 'fn') return [p.x - (p.id === wire.to.node ? 2 * G.STUB : ENCLOSURE + 2 * G.STUB)];
+        if (wire.to.port.kind === 'fn') return [p.x - (p.id === wire.to.node ? reachRight(socketType(ctx, ctx.nodes.get(p.id)!, wire.to.port)) : ENCLOSURE + 2 * G.STUB)];
         return [p.x + (socket ? socket.at.x : s.w / 2)];
       });
       if (!targets.length) continue;
@@ -883,6 +898,12 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
     box.w = Math.max(box.w, x + reachRight(rtext) + G.PAD);
   }
   const rx = sl.result.x, rshown = sized(sl.result.chars);
+  // Retain a saved blueprint's position. If the enclosing wall was flush
+  // against its right edge, widen the room rather than burying its outlet.
+  for (const id of children) {
+    const pad = apron(ctx, id).right, b = ctx.presentation.boxes[id];
+    if (pad && b) box.w = Math.max(box.w, b.x + b.w + pad + G.PAD);
+  }
   const { w, h } = box;
   const ry = h - G.BW;
 
@@ -1017,20 +1038,23 @@ function placeSidePorts(ctx: Ctx, views: NodeView[]) {
       if (!plug || docks.some(w => plug === outlet ? w.from.node === v.id && w.from.port.kind === 'out' : w.to.node === v.id && w.to.port.kind === 'fn')) continue;
       const right = plug === outlet, edge = right ? v.x + v.w + ENCLOSURE : v.x - (v.blueprint ? ENCLOSURE : 0);
       const type = plug.type ?? '?';
-      const capacity = Math.max(1, Math.floor((v.w - 40) / TAG_CHAR));
-      const sizes = Array.from({ length: Math.min(capacity, charsOf(type)) }, (_, i) => sized(Math.min(capacity, charsOf(type)) - i));
-      const top = v.y + PORT.PLATE + PORT.FACE + (right ? 0 : 14), bottom = v.y + v.h;
-      const start = right ? bottom - (v.isZone ? G.BW : 6) : Math.max(top, plug.at.y);
+      const sizes = Array.from({ length: charsOf(type) }, (_, i) => sized(charsOf(type) - i));
+      const parent = ctx.views.get(container(v.node)!);
+      const room = parent?.interior ?? parent;
+      const top = v.y + PORT.PLATE + (right ? PORT.FACE : 0), bottom = v.y + v.h;
+      const start = Math.max(top, Math.min(bottom, plug.at.y));
       const ys = [start, ...Array.from({ length: Math.ceil(v.h / 6) }, (_, i) => i + 1)
         .flatMap(i => [start - 6 * i, start + 6 * i])].filter(y => y >= top && y <= bottom);
-      place: for (const size of sizes) {
-        const x = right ? edge - reachRight(size) : v.x + 14 + reachLeft(size);
+      place: for (const inset of [false, true]) for (const size of sizes) {
+        const x = right ? edge + reachLeft(size) - (inset ? reachLeft(size) + reachRight(size) : 0)
+          : edge - reachRight(size) + (inset ? reachLeft(size) + reachRight(size) : 0);
         for (const y of ys) {
-          const g = frontPort(x, y, size);
-          const body = { ...g.top, h: g.top.h + PORT.FACE };
+          const g = right ? frontPort(x, y, size) : backPort(x, y, size);
+          const body = { ...g.top, h: g.top.h + (g.face?.h ?? 0) };
+          if (room && !detached(ctx, v.node) && (body.x < room.x || body.x + body.w > room.x + room.w)) continue;
           if (occupied.some(p => overlaps(body, { ...p.top, h: p.top.h + (p.face?.h ?? 0) })) || solids.some(s => overlaps(body, s))) continue;
           plug.port = labelled(g, type);
-          plug.side = { x: edge, y: y - PORT.FACE / 2 };
+          plug.side = { x, y: right ? y : g.top.y };
           occupied.push(g);
           break place;
         }

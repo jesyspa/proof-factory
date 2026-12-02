@@ -93,12 +93,11 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
   let target: Box | undefined;
   if (r.enter === 'right' && !r.port) return hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), '', escapeText(r.type ?? ''));
   if (r.enter === 'right' && r.port) {
-    out = frontPortSvg(r.port, r.port.face!.y + r.port.face!.h, P, {
+    out = backPortSvg(r.port, P, {
       host: { top: P.mach[0], hi: P.build, face: P.mach[2] }, carry, bad: !!error, scale: o.scale,
-      plate: tier === 'far' ? 0 : o.signature, side: r.side,
+      plate: tier === 'far' ? 0 : o.signature, empty: !r.wired && !r.capped, sealed: r.capped,
     });
-    const { top, face } = r.port;
-    return valueHit({ ...top, h: top.h + face!.h }, `${attr(v.id, r.key, 'socket')} data-side-port`,
+    return valueHit(r.port.top, `${attr(v.id, r.key, 'socket')} data-side-port`,
       rect(r.at.x - 20, r.at.y - 20, 40, 40, 'transparent') + out, o, chosen(o, v.id, r.key, 'socket'), error ? esc(error) : escapeText(r.type ?? r.port.text));
   } else {
     const t = r.text, g = r.port;
@@ -141,9 +140,9 @@ function blueprintOutlet(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): str
   if (!port) return hit(at.x, at.y, attr(v.id, 'out', 'outlet'), '', escapeText(v.out!.type ?? ''));
   const body = frontPortSvg(port, port.face!.y + port.face!.h, P, {
     host: { top: P.blue, hi: P.blueHi, face: P.wall[2] }, carry: W.from.get(`${v.id}|out`) ?? null,
-    scale: o.scale, plate: tier === 'far' ? 0 : o.signature, side: v.out!.side,
+    scale: o.scale, plate: tier === 'far' ? 0 : o.signature,
   });
-  return portHit(port, at, `${attr(v.id, 'out', 'outlet')} data-side-port`, body, o, chosen(o, v.id, 'out', 'outlet'));
+  return portHit(port, v.out!.side ?? at, `${attr(v.id, 'out', 'outlet')} data-side-port`, body, o, chosen(o, v.id, 'out', 'outlet'));
 }
 
 const builtName = (v: NodeView, W: Wiring) => {
@@ -192,18 +191,21 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
   const error = v.kind !== 'build' || rows.some((r) => r.key === 'fn' && r.wired) ? v.error : undefined;
   const stroke = error ? P.err : sel ? P.select : grey ? P.greyEdge : undefined;
   if (v.kind === 'build') {
-    out += buildPlot(b, body, !!error);
+    const hood = rows.find(r => r.enter === 'right')?.port;
+    // On a very tight saved board the inlet has a bay within the old box.
+    const inset = hood ? Math.max(0, hood.top.x + hood.top.w - b.x) : 0;
+    const plot = { ...b, x: b.x + inset, w: b.w - inset };
+    out += buildPlot(plot, body, !!error);
     const name = builtName(v, W);
     if (name) {
       // The built machine stands under the argument tags.
       const y0 = v.y + 14;
-      const inner = { x: v.x + 12, y: y0, w: v.w - 24, h: v.y + v.h - 14 - y0 };
-      const intake = rows.find(r => r.enter === 'right')?.port;
-      const signY = Math.min(inner.y + inner.h / 2, Math.max(inner.y + 2, intake?.face ? intake.face.y + intake.face.h + 2 : inner.y));
+      const inner = { x: plot.x + 12, y: y0, w: plot.w - 24, h: v.y + v.h - 14 - y0 };
+      const signY = inner.y + 2;
       out += housing(inner, body) + roofChannels(inner, v, rows, body, SOUTH)
         + plate(name, { x: inner.x + 6, y: signY, w: inner.w - 12, h: inner.y + inner.h - SOUTH - signY }, P, o.scale, { maxSize: TYPE_FS + 2 });
     }
-    out += buildStakes(b, P, o.scale, v.out?.exit === 'down' ? v.out.port?.top : undefined);
+    out += buildStakes(plot, P, o.scale, v.out?.exit === 'down' ? v.out.port?.top : undefined);
   } else {
     const top = rows.filter((r) => r.enter === 'down');
     out += housing(b, body, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) }) + roofChannels(b, v, rows, body, F);
@@ -212,7 +214,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
     const outTop = v.out && v.out.exit === 'down' ? v.y + v.h - PORT.PLATE : undefined;
     const y0 = v.y + topMargin + (top.some(forced) ? (G.RH - 6) * o.automation : 0);
     const bottom = v.y + v.h - F - (tier === 'far' ? 3 : 6);
-    const sideTop = v.out?.exit === 'right' ? v.out.port?.top.y : undefined;
+    const sideTop = v.out?.exit === 'right' && v.out.port && v.out.port.top.x < v.x + v.w ? v.out.port.top.y : undefined;
     const y1 = Math.min(bottom + ((outTop ?? bottom + 4) - 4 - bottom) * o.signature, sideTop !== undefined && sideTop - y0 >= 28 ? sideTop - 3 : bottom);
     // Budget the letters for the next band before reserving space for its tags,
     // so the name does not first grow large and then shrink as they appear.

@@ -318,12 +318,13 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
 
 const exitOf = (scene: Scene, wv: WireView): Dir => {
   const v = scene.byId.get(wv.wire.from.node);
-  return wv.wire.from.port.kind === 'out' ? (v?.out?.exit ?? 'down') : 'down';
+  return wv.wire.from.port.kind === 'out' && !v?.out?.side ? (v?.out?.exit ?? 'down') : 'down';
 };
 const enterOf = (scene: Scene, wv: WireView): Dir => {
   const v = scene.byId.get(wv.wire.to.node);
   const key = portKey(wv.wire.to.port);
-  return [...(v?.rows ?? []), ...(v?.right ?? [])].find((r) => r.key === key)?.enter ?? 'down';
+  const row = [...(v?.rows ?? []), ...(v?.right ?? [])].find((r) => r.key === key);
+  return row?.side ? 'down' : row?.enter ?? 'down';
 };
 
 function crosses(p: Pt, q: Pt, b: Rect, margin?: number): boolean;
