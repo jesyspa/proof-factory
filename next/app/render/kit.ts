@@ -133,7 +133,7 @@ export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id=
 export interface Host { top: string; hi: string; face: string }
 export const hostOf = (c: string[]): Host => ({ top: c[0], hi: c[1], face: c[2] });
 
-export interface PortOpts { empty?: boolean; blank?: boolean; host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number; fullLabel?: boolean }
+export interface PortOpts { empty?: boolean; host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number }
 
 // The plate and its socket. `plate` fades the content in with the zoom tier.
 function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
@@ -160,19 +160,18 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
         + rect(cx - 4.5, s.y + 6, 9, 5, bad ? P.err : edge, NP)
         + rect(cx - 3.5, s.y + 6, 7, 1.5, bg, NP);
     }
-    if (slot === 'open') out += rect(s.x, s.y, 3, s.h, P.build, NP) + rect(s.x + s.w - 3, s.y, 3, s.h, P.build, NP);
+    if (slot === 'open') out += rect(s.x, s.y, 3, s.h, bg, NP) + rect(s.x + s.w - 3, s.y, 3, s.h, bg, NP);
   }
   const detail = o.plate ?? 1;
   const alert = slot === 'open' || bad;
   if (!detail) return alert ? out : '';
-  const label = { x: p.x + 6, y: p.y + 2, w: p.w - 12, h: p.h - 4 };
-  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, anchor: 'middle' as const, maxSize: TYPE_FS - 5, fillH: .98 };
+  const pad = p.w < 40 ? 2 : 5;
+  const label = { x: p.x + pad, y: p.y + 2, w: p.w - 2 * pad, h: p.h - 4 };
+  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, anchor: 'middle' as const, compact: true, maxSize: TYPE_FS - 5, fillH: .98 };
   // Deep in, the plate shows the type actually wired into the input.
   const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
-  const hidden = o.fullLabel && textWidth(g.text, worldSize(0, o.scale), 'sans') > label.w;
-  const blank = o.blank || slot === 'open' || !deep && /^[?… ]+$/.test(g.text);
-  const text = hidden || blank ? '' : deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
-  const title = blank ? '' : `<title>${esc(deep ? o.actual! : g.text)}</title>`;
+  const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
+  const title = `<title>${esc(deep ? o.actual! : g.text)}</title>`;
   const plate = rect(p.x, p.y, p.w, p.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${o.quiet ? ' opacity=".7"' : ''}${NP}`);
   return `<g class="type-tag">${title}${fade(detail, plate + text)}${alert ? out : fade(detail, out)}</g>`;
 }
@@ -193,14 +192,14 @@ export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts & {
   out += rect(face!.x, face!.y, face!.w, face!.h, h.face, ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`);
   out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
   if (o.carry) out += stub(g.x, hole!.y + 2, y + 1, o.carry, P, bad);
-  else if (o.empty) out += receiver(g.x, y - 1, P, 180);
+  else if (o.empty) out += receiver(g.x, top.y, P, true);
   out += rect(top.x, top.y, top.w, top.h, h.top, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${NP}`) + rect(top.x + 1, top.y + 1, top.w - 2, 1.5, h.hi, NP);
   return out + plateAndSocket(g, P, o);
 }
 
-export function receiver(x: number, y: number, P: Palette, angle = 0): string {
+export function receiver(x: number, y: number, P: Palette, build = false): string {
   // Two jaws and a recessed throat; the open end faces the arriving carrier.
-  return `<g transform="translate(${n(x)} ${n(y)}) rotate(${angle})"${NP}><path d="M-12,0 V-18 H-6 V-6 H6 V-18 H12 V0 Z" fill="${P.build}" stroke="${P.out}" stroke-width="2"/><path d="M-6,-6 V-14 H6 V-6 Z" fill="${P.hole}"/></g>`;
+  return `<g transform="translate(${n(x)} ${n(y)})"${NP}><path d="M-12,0 V-18 H-6 V-6 H6 V-18 H12 V0 Z" fill="${build ? P.build : P.tag[0]}" stroke="${P.out}" stroke-width="2"/><path d="M-6,-6 V-14 H6 V-6 Z" fill="${P.hole}"/></g>`;
 }
 
 export function backPortSvg(g: PortGeom, P: Palette, o: PortOpts): string {

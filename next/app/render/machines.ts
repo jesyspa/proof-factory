@@ -94,12 +94,12 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
   let out = '';
   let target: Box | undefined;
   if (r.enter === 'right' && !r.port) return hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'),
-    !r.wired && !r.capped ? receiver(r.at.x, r.at.y, P, -90) : '', escapeText(r.type ?? ''));
+    !r.wired && !r.capped ? receiver(r.at.x, r.at.y, P, true) : '', escapeText(r.type ?? ''));
   if (r.enter === 'right' && r.port) {
     const w = W.scene.wires.find((w) => w.wire.to.node === v.id && w.wire.to.port.kind === 'fn');
     out = frontPortSvg(r.port, r.port.face!.y + r.port.face!.h, P, {
       host: { top: P.mach[0], hi: P.build, face: P.mach[2] }, carry, bad: !!error, scale: o.scale,
-      plate: tier === 'far' ? 0 : o.signature, side: w?.to, fullLabel: true, empty: !r.wired && !r.capped, blank: !r.wired && !r.capped,
+      plate: tier === 'far' ? 0 : o.signature, side: w?.to, empty: !r.wired && !r.capped,
     });
     const { top, face } = r.port;
     return valueHit({ ...top, h: top.h + face!.h }, `${attr(v.id, r.key, 'socket')} data-side-port`,

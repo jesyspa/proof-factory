@@ -40,6 +40,7 @@ export interface TextOpts {
   maxSize?: number; // the largest size in world units
   fillH?: number; // the share of the box height the letters may take
   extra?: string;
+  compact?: boolean; // retain the leading type symbol on the narrowest plate
   breakAfter?: string; // preferred separator to retain at a line break
   lineHeight?: number; // spacing in ems for wrapped lines
 }
@@ -50,7 +51,7 @@ export function fitBox(s: string, b: Box, o: TextOpts): string {
   const face = o.face ?? 'sans';
   const lo = worldSize(0, o.scale);
   let fs = Math.min(o.maxSize ?? Infinity, b.h * (o.fillH ?? 0.62), b.w / emWidth(s, face));
-  let out = s;
+  let out = s, squeeze = false;
   if (fs < lo) {
     fs = lo;
     if (fs > b.h * 1.05) return greyLine(b, o);
@@ -62,14 +63,15 @@ export function fitBox(s: string, b: Box, o: TextOpts): string {
         if (emWidth(letters.slice(0, mid).join('') + '…', face) * fs <= b.w) left = mid;
         else right = mid - 1;
       }
-      if (left < 2) return greyLine(b, o);
-      out = letters.slice(0, left).join('') + '…';
+      if (left < 2 && !o.compact) return greyLine(b, o);
+      out = letters.slice(0, Math.max(left, 1)).join('') + '…';
+      squeeze = left === 0;
     }
   }
   const anchor = o.anchor ?? 'start';
   const x = anchor === 'start' ? b.x : anchor === 'middle' ? b.x + b.w / 2 : b.x + b.w;
   const family = face === 'mono' ? MONO : FONT;
-  return `<text x="${x.toFixed(1)}" y="${(b.y + b.h / 2).toFixed(1)}" font-size="${fs.toFixed(2)}" text-anchor="${anchor}" dominant-baseline="central" fill="${o.fill}" font-weight="${face === 'bold' ? 600 : 400}" font-family='${family}' pointer-events="none"${o.extra ?? ''}>${esc(out)}</text>`;
+  return `<text${squeeze ? ` textLength="${b.w.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ''} x="${x.toFixed(1)}" y="${(b.y + b.h / 2).toFixed(1)}" font-size="${fs.toFixed(2)}" text-anchor="${anchor}" dominant-baseline="central" fill="${o.fill}" font-weight="${face === 'bold' ? 600 : 400}" font-family='${family}' pointer-events="none"${o.extra ?? ''}>${esc(out)}</text>`;
 }
 
 // At inspection scale a long type can use the depth of its chamber as well

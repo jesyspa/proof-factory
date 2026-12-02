@@ -162,7 +162,7 @@ const detached = (ctx: Ctx, n: Node) => n.kind !== 'machine' && n.kind !== 'arm'
 const zoneKids = (ctx: Ctx, z: Zone, field = false) => (ctx.children.get(z.id) ?? []).filter((id) => !splitZone(ctx, z.id) || inField(ctx, id) === field);
 const zonePorts = (ctx: Ctx, z: Zone, field = false) => z.ports.filter((p) => !splitZone(ctx, z.id) || (portDeck(ctx.decks, z.id, { kind: 'port', port: p.id }) > 0) === field);
 
-const fmt = (elab: BoardAnalysis, t: Term) => elab.metas.show(t).replace(/\?/g, '…');
+const fmt = (elab: BoardAnalysis, t: Term) => elab.metas.show(t);
 
 function infoOf(ctx: Ctx, id: NodeId, socket: Socket): SocketInfo | undefined {
   return ctx.elab.sockets.get(id)?.find((s) => samePort(s.socket, socket));
@@ -224,7 +224,7 @@ const outputLabel = (n: Node, type: string) => n.kind === 'lambda' && /^\?( \?)+
 
 function outletAt(ctx: Ctx, n: Node, w: number, h: number, box?: Box): NonNullable<Shape['out']> {
   if ('blueprint' in n && n.blueprint) return { at: { x: w, y: h / 2 }, exit: 'right' };
-  const text = outputType(ctx, n), shown = box ? slotText(box, 'out', text, w) : text;
+  const text = outputType(ctx, n), shown = box ? slotText(text, w) : text;
   // Leave the bottom wall's inner result hood and outer outlet independently reachable.
   const y = h + (isZone(n) ? PORT.REACH : 0);
   return { at: { x: w / 2, y }, exit: 'down', port: labelled(frontPort(w / 2, y, shown), outputLabel(n, text)) };
@@ -247,13 +247,12 @@ function shape(ctx: Ctx, id: NodeId): Shape {
 // socket's tag.
 export const COL = 30;
 const EDGE = 10; // from a block's side to its outermost port
-// The first type sets the plate capacity, independent of later inference.
+// Plates follow inference without resizing the box or moving its input slots.
 const sized = (chars: number) => 'x'.repeat(Math.max(1, chars));
 const charsOf = (text: string) => Math.max(1, [...text].length);
 const slotWidth = (text: string) => 2 * reachLeft(text) + 4;
-const slotText = (box: Box, key: string, text: string, room: number) => {
-  const chars = (box.plateChars ??= {});
-  let n = Math.min(chars[key] ??= charsOf(text), Math.max(1, Math.floor(room / TAG_CHAR)));
+const slotText = (text: string, room: number) => {
+  let n = Math.min(charsOf(text), Math.max(1, Math.floor(room / TAG_CHAR)));
   while (n > 1 && slotWidth(sized(n)) > room) n--;
   return sized(n);
 };
@@ -277,8 +276,8 @@ function blockShape(ctx: Ctx, n: Node, box?: Box): Shape {
   const min = { w: n.kind === 'sort' && !k ? 150 : Math.max(12 + plateW + 14 + Math.max(0, k - 1) * COL + 24, 2 * EDGE + k * one, hasOut ? one + 2 * EDGE : 0), h: autoH };
   if (box) { w = box.w; h = box.h; }
   const step = (w - 2 * EDGE) / Math.max(1, k);
-  const shown = box ? types.map((t, i) => slotText(box, portKey(top[i].socket), t, step)) : types;
-  const outShown = box ? slotText(box, 'out', outText, w - 2 * EDGE) : outText;
+  const shown = box ? types.map(t => slotText(t, step)) : types;
+  const outShown = box ? slotText(outText, w - 2 * EDGE) : outText;
   const rows = socks.map(({ socket, label }): Plug => {
     const ti = top.findIndex((t) => t.socket === socket);
     if (side(socket)) return { key: portKey(socket), socket, label, at: { x: 0, y: G.HH / 2 }, enter: 'right' };
@@ -320,7 +319,7 @@ function matchShape(ctx: Ctx, n: Node, box?: Box): Shape {
     const { w, h } = box, one = slotWidth(sized(1));
     const step = (w - 2 * EDGE) / k;
     const rows = socks.map(({ socket, label }, i): Plug => {
-      const x = EDGE + (i + 0.5) * step, shown = slotText(box, portKey(socket), types[i], step);
+      const x = EDGE + (i + 0.5) * step, shown = slotText(types[i], step);
       return { key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down', geo: labelled(backPort(x, 0, shown), types[i]) };
     });
     return {
@@ -817,6 +816,19 @@ function placeNew(ctx: Ctx, pb: Box, ids: NodeId[], top: number, grow: boolean) 
   }
 }
 
+// A saved wall slot reserves its original span. Share the remaining gap
+// between neighbours so both plates can grow without moving their carriers.
+function wallSlotText(text: string, slot: { x: number; y: number; chars: number }, slots: typeof slot[], width: number) {
+  const base = sized(slot.chars), L = reachLeft(base), R = reachRight(base);
+  let spare = Math.min(slot.x - L, width - slot.x - R);
+  for (const q of slots) {
+    if (q === slot || Math.abs(q.y - slot.y) >= 2 * PORT.PLATE) continue;
+    const gap = q.x > slot.x ? q.x - reachLeft(sized(q.chars)) - slot.x - R : slot.x - L - q.x - reachRight(sized(q.chars));
+    spare = Math.min(spare, (gap - 4) / 2);
+  }
+  return slotText(text, slotWidth(base) + 2 * Math.max(0, spare));
+}
+
 // A zone as the player left it: the box, the input slots on its top wall, the
 // result in its bottom wall, and every child where it stands.
 function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
@@ -855,13 +867,14 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
     sl.result = { x, chars: charsOf(rtext) };
     box.w = Math.max(box.w, x + reachRight(rtext) + G.PAD);
   }
-  const rx = sl.result.x, rshown = sized(sl.result.chars);
+  const rx = sl.result.x, rshown = slotText(rtext, 2 * Math.min(rx, box.w - rx));
   const { w, h } = box;
   const ry = h - G.BW;
 
   const rows: Plug[] = [], right: Plug[] = [];
   for (const p of inputs) {
-    const { x: px, y: py, chars } = sl.ports[p.id], shown = sized(chars), text = portType(ctx, z, p.id);
+    const slot = sl.ports[p.id], { x: px, y: py } = slot, text = portType(ctx, z, p.id);
+    const shown = wallSlotText(text, slot, ports, w);
     const geo = labelled(frontPort(px, py, shown, PORT.FACE), text);
     const plug: Plug = { key: `port:${p.id}`, outlet: { kind: 'port', port: p.id }, port: p.id, geo, label: p.name, at: { x: px, y: py }, enter: 'down', outAt: { x: px, y: py } };
     if (z.kind === 'lambda' && !typed.has(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 }, inlet: labelled(backPort(px, 0, shown), text) });
@@ -990,7 +1003,7 @@ function placeSidePorts(ctx: Ctx, views: NodeView[]) {
       if (!plug || docks.some(w => plug === outlet ? w.from.node === v.id && w.from.port.kind === 'out' : w.to.node === v.id && w.to.port.kind === 'fn')) continue;
       const right = plug === outlet, edge = right ? v.x + v.w + ENCLOSURE : v.x - (v.blueprint ? ENCLOSURE : 0);
       const type = plug.type ?? '?';
-      const sizes = right ? [sized(4), '?'] : [...type].length <= 6 ? [type, '?'] : ['?'];
+      const sizes = [...new Set([slotText(type, v.w), sized(Math.min(4, charsOf(type))), '?'])];
       const top = v.y + PORT.PLATE + PORT.FACE + 14, bottom = v.y + v.h;
       const start = Math.max(top, plug.at.y);
       const ys = [start, ...Array.from({ length: Math.ceil(v.h / 6) }, (_, i) => i + 1)
@@ -1008,8 +1021,8 @@ function placeSidePorts(ctx: Ctx, views: NodeView[]) {
           if (occupied.some(p => {
             const other = { ...p.top, h: p.top.h + (p.face?.h ?? 0) };
             return overlaps(body, other) || (keepDropClear && overlaps(drop, other));
-          }) || solids.some(s => overlaps(elbow, s))) continue;
-          plug.port = labelled(g, !right && size === '?' && type !== '?' ? '' : type);
+          }) || solids.some(s => overlaps(elbow, s) || (size.length > 1 && overlaps(body, s)))) continue;
+          plug.port = labelled(g, type);
           plug.side = { x: elbowX, y };
           occupied.push(g);
           break place;
@@ -1059,9 +1072,9 @@ function placeFields(ctx: Ctx): Field[] {
         if (stack) for (const q of stack.place) adopt(ctx, q.id, { x: next + q.x, y: G.HH + stackHeight - stack.h + G.GAPY / 3 + q.y });
         next = px + reachRight(text) + G.PORT_GAP;
       }
-      const { x: px, y: py, chars } = slots.ports[p.id];
+      const slot = slots.ports[p.id], { x: px, y: py } = slot;
       const deck = portDeck(ctx.decks, z.id, { kind: 'port', port: p.id });
-      const shown = sized(chars), geo = labelled(frontPort(px, py, shown, PORT.FACE), text);
+      const shown = wallSlotText(text, slot, ports.flatMap(q => slots.ports[q.id] ?? []), next), geo = labelled(frontPort(px, py, shown, PORT.FACE), text);
       const plug: Plug = { key: `port:${p.id}`, label: p.name, outlet: { kind: 'port', port: p.id }, geo, at: { x: px, y: py }, outAt: { x: px, y: py }, enter: 'down' };
       if (z.kind === 'lambda' && !typedPort(z, p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 }, geo: labelled(backPort(px, 0, shown), text) });
       owner.rows.push({ ...rowFor(ctx, z, plug, x, y, deck), type: text });
