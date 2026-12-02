@@ -59,11 +59,11 @@
     {
       "id": "map",
       "title": "Transform every item",
-      "intro": "Apply `f` to each item of `xs`, keeping the items in order. The tail is already mapped; supply the new head using `f`.",
+      "intro": "Apply `f` to each item of `xs`, keeping the items in order. The new items can have a different type.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons _ (map α β f t)",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => List.cons _ _",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons (f h) (map α β f t)",
       "outro": "Because `f` has type `α → β`, `map` can change the element type from `α` to `β`."
     },
@@ -119,7 +119,7 @@
       "kind": "theorem",
       "statement": "(α : Type) (xs ys zs : List α) : append α (append α xs ys) zs = append α xs (append α ys zs)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "append_nil"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (List.cons h) _",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => _",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_assoc α t ys zs)",
       "outro": "Matching on `xs` peels the same head off both sides, leaving `congrArg` to put it back onto Self's equation."
     },
@@ -149,8 +149,8 @@
     {
       "id": "reverse",
       "title": "Reverse a list",
-      "intro": "Return the items of `xs` in the opposite order. The tail is already reversed; make a list containing just the old head to join onto the end.",
-      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) _",
+      "intro": "Return the items of `xs` in the opposite order.",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons k j => _",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
