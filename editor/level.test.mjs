@@ -288,7 +288,7 @@ for (const chapter of chapters) {
       assert.equal(floor.name, level.id);
       const statement = importFloor({ ...chapter.defs[i], body: undefined }, { arity: chapter.arity, locked: true });
       assert.deepEqual(floor.nodes.filter((n) => n.locked), statement.nodes, level.id);
-      assert.deepEqual(floor.wires, statement.wires, level.id);
+      assert.deepEqual(floor.wires.filter((w) => w.locked), statement.wires, level.id);
       assert.deepEqual(floor.nodes.filter((n) => !n.locked).map((n) => n.kind),
         (level.startingBlocks ?? []).map((b) => b.kind), level.id);
       const analysis = analyzeWorkspace(workspace);

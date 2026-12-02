@@ -5,7 +5,7 @@ import { ChapterJobs } from '../campaign/jobs.mjs';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { blockBlueprintReference } from './job-hint.mjs';
-import { VERSION, placePaletteNode, repair, rootOf } from './model.mjs';
+import { VERSION, addWire, placePaletteNode, repair, rootOf } from './model.mjs';
 
 export class Chapter extends ChapterJobs {
   floor(i, { solution = false, locked = !solution } = {}) {
@@ -13,8 +13,13 @@ export class Chapter extends ChapterJobs {
     const floor = importFloor(solution ? d : { ...d, body: undefined }, { arity: this.arity, locked, zones: this.zones[i] });
     if (!solution) {
       const root = rootOf(floor);
-      for (const { x, y, level = 0, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
-        placePaletteNode(floor, template, root.x + x, root.y + y, level, root.id);
+      for (const { x, y, level = 0, delivers, inputType, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
+        const node = placePaletteNode(floor, template, root.x + x, root.y + y, level, root.id);
+        if (delivers) addWire(floor, { node: node.id, port: 'out' }, { node: root.id, port: 'result' });
+        if (inputType !== undefined) {
+          const from = root.docks.find((d) => d.name === inputType);
+          addWire(floor, { node: root.id, port: `dock:${from.id}` }, { node: node.id, port: `type:${node.docks[0].id}` });
+        }
       }
     }
     return floor;

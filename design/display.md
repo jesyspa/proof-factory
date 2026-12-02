@@ -18,6 +18,8 @@ Show a statement as written. Make floor inputs only from its explicit binders. A
 
 Label a socket with its type after substituting the values already wired. If the type depends on an unwired input, show a hole for that dependency. Show inferred values separately from the type label.
 
+A raised input that is itself a proposition or a type shows its name and sort, as in `p : Prop`, so it cannot be mistaken for a proof of `p`.
+
 ## Board
 
 Arrange dependencies so work flows from inputs to outputs; use higher decks for work that builds types. Route wires orthogonally around obstacles, with parallel lanes for distinct wires that run together. Docking changes the wire's appearance, not the proof.

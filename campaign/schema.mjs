@@ -13,7 +13,8 @@ import { parseNoInferEntry } from './no-infer.mjs';
 /** @typedef {{ x: number, y: number, level?: number }} StarterPlacement */
 /**
  * @typedef {{ kind: 'const', name: string }
- *   | { kind: 'built' | 'match' | 'self' | 'lambda' | ContainerKind, name?: never }} Starter
+ *   | { kind: 'lambda', name?: never, blueprint?: boolean, delivers?: boolean, inputType?: string }
+ *   | { kind: 'built' | 'match' | 'self' | ContainerKind, name?: never }} Starter
  */
 /** @typedef {Starter & StarterPlacement} StartingBlock */
 
@@ -106,20 +107,30 @@ function parseType(value, at) {
 
 /** @param {unknown} value @param {string} at @param {Allows} allows @returns {StartingBlock} */
 function parseStartingBlock(value, at, allows) {
-  const { kind, name, x, y, level } = object(value, at);
+  const { kind, name, x, y, level, blueprint, delivers, inputType } = object(value, at);
   /** @type {StarterPlacement} */
   const placement = { x: coordinate(x, `${at}.x`), y: coordinate(y, `${at}.y`) };
   if (level !== undefined) {
     if (typeof level !== 'number' || !Number.isSafeInteger(level) || level < 0) invalid(`${at}.level`, 'expected a non-negative integer');
     placement.level = level;
   }
+  if (kind !== 'lambda') for (const [k, v] of Object.entries({ blueprint, delivers, inputType })) if (v !== undefined) invalid(`${at}.${k}`, 'only a λ zone starter has this option');
   switch (kind) {
     case 'const': {
       const constant = text(name, `${at}.name`);
       if (!allows.constants.includes(constant)) invalid(`${at}.name`, `${constant} is not in the palette`);
       return { kind, name: constant, ...placement };
     }
-    case 'built': case 'match': case 'self': case 'lambda': case 'map': case 'bind':
+    case 'lambda':
+      if (name !== undefined) invalid(`${at}.name`, 'only a constant starter has a name');
+      if (!allows.lambda) invalid(`${at}.kind`, 'lambda is not enabled');
+      return {
+        kind, ...placement,
+        ...(blueprint === undefined ? {} : { blueprint: bool(blueprint, `${at}.blueprint`) }),
+        ...(delivers === undefined ? {} : { delivers: bool(delivers, `${at}.delivers`) }),
+        ...(inputType === undefined ? {} : { inputType: text(inputType, `${at}.inputType`) }),
+      };
+    case 'built': case 'match': case 'self': case 'map': case 'bind':
       if (name !== undefined) invalid(`${at}.name`, 'only a constant starter has a name');
       if (!allows[kind === 'built' ? 'build' : kind]) invalid(`${at}.kind`, `${kind} is not enabled`);
       return { kind, ...placement };
