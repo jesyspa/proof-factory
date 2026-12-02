@@ -65,15 +65,16 @@ async function main() {
       }
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;
-        const { delta, snap } = view.moving;
-        preview += `<rect x="${mv.x + delta.x}" y="${mv.y + delta.y}" width="${mv.w}" height="${mv.h}" fill="${P.select}" fill-opacity=".16" stroke="${P.select}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'} pointer-events="none"/>`;
+        const { delta, snap, blocked } = view.moving;
+        const color = blocked ? P.err : P.select;
+        preview += `<rect x="${mv.x + delta.x}" y="${mv.y + delta.y}" width="${mv.w}" height="${mv.h}" fill="${color}" fill-opacity=".16" stroke="${color}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'} pointer-events="none"/>`;
       }
       if (view.resizing) {
         const v = game.scene.byId.get(view.resizing.id);
         if (v) preview += `<rect x="${v.x}" y="${v.y}" width="${view.resizing.w}" height="${view.resizing.h}" fill="${P.select}" fill-opacity=".1" stroke="${P.select}" stroke-width="3" stroke-dasharray="8 6" pointer-events="none"/>`;
       }
       const sel = view.selected?.kind === 'node' ? game.scene.byId.get(view.selected.id) : undefined;
-      if (sel && deckVisible(sel.deck, view.focus) && !view.moving) preview += handles(sel, view.camera.scale, P);
+      if (sel && deckVisible(sel.deck, view.focus) && !view.moving && !view.wiring) preview += handles(sel, view.camera.scale, P);
       const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring });
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
       markTargets();

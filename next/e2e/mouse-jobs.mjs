@@ -76,12 +76,42 @@ try {
   await place(page, 'build', [320, 220]);
   [a] = await parts('build');
   await wire(root, await input(root, 'h'), a, 'fn');
+  const argument = await at(page, a, 'socket', 'arg:0');
+  await page.mouse.click(argument.x, argument.y);
   await page.getByRole('button', { name: 'Type field' }).click();
-  await wire(root, await input(root, 'a'), a, 'arg:0');
+  const value = await at(page, root, 'outlet', await input(root, 'a'));
+  await page.mouse.click(value.x, value.y);
   await wire(a, 'out', root, 'result');
   await won('For all');
+  // Splitter: moving the receiving end preserves the branch producer. Undo
+  // must put back the original wire, rather than undoing only half the edit.
+  await openJob(page, 'twice');
+  await view(page, .75);
+  root = await rootId(page);
+  await place(page, 'const:And.intro', [360, 280]);
+  const [pair] = await parts('const');
+  const hp = await input(root, 'hp');
+  const [left, right] = await page.evaluate(id => window.__next.game.scene.byId.get(id).rows.filter(r => r.deck === 0 && r.socket?.kind === 'arg').map(r => r.key), pair);
+  await wire(root, hp, pair, left);
+  const wireId = await page.evaluate(id => window.__next.game.machine.wires.find(w => w.to.node === id).id, pair);
+  const path = page.locator(`path[data-wire="${wireId}"]`).first();
+  const grab = await path.evaluate(el => {
+    for (let d = el.getTotalLength() - 1; d >= el.getTotalLength() / 2; d -= 2) {
+      const p = el.getPointAtLength(d).matrixTransform(el.getScreenCTM());
+      if (document.elementFromPoint(p.x, p.y) === el) return { x: p.x, y: p.y };
+    }
+    throw Error('No exposed pipe at the receiving end');
+  });
+  await drag(page, grab, await at(page, pair, 'socket', right));
+  const connections = () => page.evaluate(id => window.__next.game.machine.wires.filter(w => w.to.node === id).map(w => `arg:${w.to.port.index}`), pair);
+  assert.deepEqual(await connections(), [right]);
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await connections(), [left]);
+  await wire(root, hp, pair, right);
+  await wire(pair, 'out', root, 'result');
+  await won('Splitter');
   assert.deepEqual(errors, []);
 } finally {
   await close();
 }
-console.log('mouse jobs: Chain, Composition, For all solved');
+console.log('mouse jobs: Chain, Composition, For all, Splitter solved');

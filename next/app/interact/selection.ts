@@ -41,6 +41,8 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
   const button = (id: string) => host.querySelector<HTMLButtonElement>(`#${id}`)!;
   const build = button('build'), add = button('add-dock'), blueprint = button('blueprint');
   const del = button('delete'), less = button('step-less'), more = button('step-more');
+  const inputs = host.querySelector<HTMLSelectElement>('#remove-input')!;
+  let inputList = '';
   const rename = document.querySelector<HTMLDialogElement>('#rename')!;
   const name = rename.querySelector('input')!;
   let renameTarget: { node: string; port: string } | undefined;
@@ -127,6 +129,15 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     ctx.refresh();
   }
   build.onclick = apply; add.onclick = addInput; blueprint.onclick = toggle; del.onclick = remove;
+  inputs.onchange = () => {
+    const n = selectedNode(), port = inputs.value;
+    if (!n || !port) return;
+    disarm();
+    if (!game.removePort(n.id, port)) count('deletes');
+    inputs.value = '';
+    svg.focus({ preventScroll: true });
+    ctx.refresh();
+  };
   less.onclick = () => step(-1); more.onclick = () => step(1);
 
   return {
@@ -148,6 +159,16 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       blueprint.hidden = !n || !game.canBlueprint(n.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
       blueprint.setAttribute('aria-pressed', String(blue));
+      host.classList.toggle('zone-actions', !!n && isZone(n));
+      const portsToRemove = n && isZone(n) ? n.ports.filter(p => !portDeleteRefusal(game.machine, n.id, p.id)) : [];
+      inputs.hidden = !portsToRemove.length;
+      const list = JSON.stringify(portsToRemove);
+      if (list !== inputList) {
+        inputs.length = 1;
+        for (const p of portsToRemove) inputs.add(new Option(p.name, p.id));
+        inputList = list;
+      }
+      del.textContent = from?.port.kind === 'port' ? 'Remove input' : n && isZone(n) ? 'Delete zone' : 'Delete';
       del.hidden = !canDelete();
       const number = n?.kind === 'const' && !isLocked(n) && !!game.job.allows.numerals && numeral(n.name);
       const down = n?.kind === 'build' && game.buildStep(n.id, -1), up = n?.kind === 'build' && game.buildStep(n.id, 1);
@@ -158,7 +179,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       more.disabled = !number && !up;
       less.setAttribute('aria-label', number ? 'Decrease number' : 'Apply one fewer input');
       more.setAttribute('aria-label', number ? 'Increase number' : 'Apply one more input');
-      if ([build, add, blueprint, del, less, more].every(b => b.hidden)) { host.hidden = true; return; }
+      if ([build, add, inputs, blueprint, del, less, more].every(b => b.hidden)) { host.hidden = true; return; }
 
       const id = CSS.escape(sel.id);
       const selector = sel.kind === 'wire' ? `[data-wire="${id}"]` : from
