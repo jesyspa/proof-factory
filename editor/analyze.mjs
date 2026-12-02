@@ -14,11 +14,6 @@ import { canvasFloorName } from './campaign-text.mjs';
 import { CONTAINER_ZONES, containerArgs, isContainerZone } from './container-zones.mjs';
 import { abstracted, addWire, isZone, outletScope, rootOf, socketScope, typedDocks, withinScope, zonesBetween } from './model.mjs';
 
-// Display-only placeholder for "some sort"; never reaches the core.
-const SORT = Object.freeze({ tag: 'sortAny' });
-
-const hasSortAny = (t) => anyTerm(t, (x) => x.tag === 'sortAny');
-
 // Read literal sums without unfolding definitions or expanding numerals into
 // successor chains. An operand with a symbolic value keeps the sum intact.
 function literalSum(t) {
@@ -55,7 +50,8 @@ export function normalize(t, fuel = { n: 2000 }) {
 
 // `projection(name)` gives a structure projection's family and field index,
 // to show its applications in dot notation as Lean prints them.
-function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix, onVariable }) {
+// A sort hole, a hole known to stand for some sort, shows as `type`.
+function pretty(term, { holes, isSortHole, selfName, sortOf, projection, hiddenPrefix, onVariable }) {
   const wrap = ([s, p], min) => (p < min ? `(${s})` : s);
   const bind = (scope, v, type) => new Map(scope).set(v, type);
   function pp(t, scope) {
@@ -67,9 +63,8 @@ function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix, onVar
     switch (t.tag) {
       case 'var':
         if (!scope.has(t) && !holes.has(t) && t.hint !== 'unused') onVariable?.(t);
-        return [holes.has(t) ? '?' : t.hint === 'unused' ? '_' : t.hint, atom];
+        return [holes.has(t) ? (isSortHole(t) ? 'type' : '?') : t.hint === 'unused' ? '_' : t.hint, atom];
       case 'sort': return [['Prop', 'Type'][t.level] ?? `Type ${t.level - 1}`, t.level < 2 ? atom : call];
-      case 'sortAny': return ['type', atom];
       case 'const': return [t.name === 'Nat.zero' ? '0' : shownName(t.name), atom];
       case 'pi': {
         const dependent = occurs(t.v, t.body);
@@ -107,6 +102,15 @@ function pretty(term, { holes, selfName, sortOf, projection, hiddenPrefix, onVar
     }
   }
   return pp(normalize(term), new Map())[0];
+}
+
+// Whether two analysis records, sockets or outlets, carry the same type.
+export const sameType = (a, b) => !!a.typeTerm && !!b.typeTerm && alphaEqual(a.typeTerm, b.typeTerm);
+
+// Whether an input `out` can feed the unwired socket `rec`: it has the
+// socket's type, or its kind while the socket's type is unknown.
+export function canFeed(out, rec) {
+  return rec.label && rec.label !== '?' ? sameType(out, rec) : out.kind === rec.kind;
 }
 
 const emptyResult = (name) => ({
@@ -221,12 +225,33 @@ function analyzeFloorWith(core, floor, early) {
   const hole = () => U.hole();
   const hasHole = U.hasHole;
   const zonk = (t) => U.zonk(t);
-  const determined = (t) => !hasHole(t) && !hasSortAny(t);
+  const determined = (t) => !hasHole(t);
+  const displayed = (t) => normalize(zonk(t));
+  // Whether two types are the same with every open hole read as one unknown,
+  // as the board shows each of them as `?`.
+  const unknown = variable('?');
+  const sameShape = (a, b) => {
+    const open = (t) => {
+      const z = zonk(t);
+      const holes = new Map();
+      anyTerm(z, (x) => { if (U.holes.has(x) && hasHole(x)) holes.set(x, unknown); return false; });
+      return normalize(holes.size ? U.substitute(z, holes, false) : z);
+    };
+    return alphaEqual(open(a), open(b));
+  };
+  // A socket that takes any sort has a sort hole as its type: a hole that
+  // solving may fill with a sort only, and that shows as `type` and ranks as
+  // a type while open.
+  const sortHole = () => U.sortHole();
+  const isSortHole = U.isSortHole;
+  const openSortHole = (t) => anyTerm(zonk(t), isSortHole);
+  // Holes other than sort holes, which leave a type unsettled.
+  const unsettled = (t) => anyTerm(zonk(t), (x) => U.holes.has(x) && !isSortHole(x) && hasHole(x));
   const projection = (name) => {
     try { return core.declaration(name).projection; } catch { return undefined; }
   };
   const show = (t, explicit = false, onVariable) => pretty(zonk(t), {
-    holes: U.holes, selfName: floor.name, sortOf, projection, onVariable,
+    holes: U.holes, isSortHole, selfName: floor.name, sortOf, projection, onVariable,
     hiddenPrefix: (name) => explicit ? 0 : implicitInfo(core, name)?.skip ?? 0,
   });
   // Keep differences in implicit arguments visible when they explain a fault.
@@ -317,7 +342,7 @@ function analyzeFloorWith(core, floor, early) {
   function rank(t) {
     let x = whnf(zonk(t));
     while (x.tag === 'pi') x = whnf(x.body);
-    if (x.tag === 'sortAny') return 1;
+    if (isSortHole(x)) return 1;
     if (x.tag === 'sort') return Math.max(1, x.level);
     return 0;
   }
@@ -348,7 +373,11 @@ function analyzeFloorWith(core, floor, early) {
   const wireKind = (type) => (rank(type) >= 1 ? 'type' : sortOf(type) === 0 ? 'pipe' : 'belt');
 
   const exact = (T) => ({ label: T, exact: true });
-  const anySort = () => ({ label: SORT, accepts: (t) => whnf(t).tag === 'sort' });
+  // A value whose type is a sort hole is a type.
+  const anySort = () => ({ label: sortHole(), sort: true, accepts: (t) => {
+    const x = whnf(t);
+    return x.tag === 'sort' || isSortHole(x);
+  } });
   function piSort(domain, codomain) {
     const [a, b] = [whnf(provisional(domain)), whnf(provisional(codomain))];
     return a.tag === 'sort' && b.tag === 'sort' && a.level > b.level && b.level !== 0 ? a : codomain;
@@ -382,7 +411,7 @@ function analyzeFloorWith(core, floor, early) {
         if (w) result.wireErrors[w.id] = 'The blueprint caps this input';
         if (!spec.label) throw new Error(`Wire the inputs that ${node.name ?? node.kind}'s ${port} depends on before abstracting it`);
         // A socket that takes any sort binds a variable of a sort to infer.
-        const type = spec.label === SORT ? hole() : spec.label;
+        const type = spec.sort ? hole() : spec.label;
         entry.binderType = type;
         const v = variable(node.blueprint.abstract[port] || 'x');
         varTypes.set(v, type);
@@ -751,7 +780,7 @@ function analyzeFloorWith(core, floor, early) {
           reason = `“${show(provisional(scrutinee.term))}” is ${head.level === 0 ? 'a proposition, not a proof' : 'a type, not a value of that type'}`;
         } else if (head.tag === 'pi') {
           reason = `“${type}” is a function type, with no constructors to split on`;
-        } else if (U.isHole(head) || head.tag === 'sortAny') {
+        } else if (U.isHole(head)) {
           reason = 'the scrutinee’s type is not known yet';
         } else {
           reason = `“${type}” is not a known inductive type, so Match cannot determine its constructors`;
@@ -803,7 +832,7 @@ function analyzeFloorWith(core, floor, early) {
       const major = app(constant(family.name), ...params, ...ivars);
       const x = variable('x');
       varTypes.set(x, major);
-      const label = ivars.reduceRight((t, v, j) => pi(v, itypes[j], t), pi(x, major, SORT));
+      const label = ivars.reduceRight((t, v, j) => pi(v, itypes[j], t), pi(x, major, sortHole()));
       const accepts = (type) => {
         if ([...params, ...actualIndices].some(hasHole) || hasHole(type)) return undefined;
         let t = whnf(type);
@@ -993,14 +1022,14 @@ function analyzeFloorWith(core, floor, early) {
     // A socket that takes anything still shows the type solving found for it.
     const type = spec.label ? zonk(spec.label) : gap && !hasHole(zonk(gap.type)) ? zonk(gap.type) : null;
     // An unrestricted socket takes its label from the wire once connected.
-    const labelType = value && (!type || hasSortAny(type)) ? value.type : type;
+    const labelType = value && (!type || openSortHole(type)) ? value.type : type;
     record.label = labelType ? showFormula(labelType) : '';
-    // Raised-input hints still compare types with their implicit arguments.
-    if (labelType) record.typeKey = show(labelType, true);
+    // Raised-input hints compare this term, implicit arguments included.
+    if (labelType) record.typeTerm = displayed(labelType);
     // An arm's result type applies the motive to the constructor term, whose
     // holes the motive may drop.
     const settled = type && node.kind === 'arm' && port === 'result' ? normalize(type) : type;
-    record.kind = settled && !hasHole(settled) ? wireKind(settled) : 'belt';
+    record.kind = settled && !unsettled(settled) ? wireKind(settled) : 'belt';
     if (value && (record.kind === 'type' || port === 'motive')) record.valueLabel = show(value.term);
     if (capped && (!type || !determined(binderType ? zonk(binderType) : type))) {
       result.nodeErrors[nodeId] ??= `Wire the inputs that ${node.name ?? node.kind}'s ${port} depends on before abstracting it`;
@@ -1008,11 +1037,10 @@ function analyzeFloorWith(core, floor, early) {
     if (value) {
       result.wireKinds[wire.id] = wireKind(value.type);
       for (const c of crossings ?? []) {
-        const label = show(c.type);
-        if (label !== show(c.before)) (result.refinedTypes[wire.id] ??= {})[c.arm] = label;
+        if (!sameShape(c.type, c.before)) (result.refinedTypes[wire.id] ??= {})[c.arm] = show(c.type);
       }
       if (spec.accepts && spec.accepts(zonk(value.type)) === false) {
-        const expected = type?.tag === 'sortAny' ? 'a type' : type ? show(type) : 'something else';
+        const expected = spec.sort || (type && isSortHole(type)) ? 'a type' : type ? show(type) : 'something else';
         const message = `Expected ${expected}, got ${show(value.type)}`;
         result.wireErrors[wire.id] ??= message;
         record.error ??= message;
@@ -1034,8 +1062,8 @@ function analyzeFloorWith(core, floor, early) {
   }
   for (const { id, port, value } of outlets) {
     (result.outlets[id] ??= {})[port] = {
-      label: hasHole(value.type) && zonk(value.type).tag === 'var' ? '' : showFormula(value.type),
-      ...(port.startsWith('dock:') && { typeKey: show(value.type, true) }),
+      label: unsettled(value.type) && zonk(value.type).tag === 'var' ? '' : showFormula(value.type),
+      ...(port.startsWith('dock:') && { typeTerm: displayed(value.type) }),
       kind: wireKind(value.type),
       callable: whnf(zonk(value.type)).tag === 'pi',
     };
@@ -1099,7 +1127,7 @@ function analyzeFloorWith(core, floor, early) {
   const outputWired = (match) => floor.wires.some((w) => w.from.node === match && w.from.port === 'out');
   // So does an arm whose fields' types the scrutinee's type does not settle yet.
   const waiting = (node, port) => node.kind === 'arm' && port === 'result' &&
-    ((pendingMatches.has(node.match) && outputWired(node.match)) || hasHole(zonk(matchInfo.get(node.match)?.scrutinee ?? SORT)));
+    ((pendingMatches.has(node.match) && outputWired(node.match)) || (matchInfo.has(node.match) && hasHole(zonk(matchInfo.get(node.match).scrutinee))));
   const steps = [[], [], []];
   for (const gap of gaps) {
     const { nodeId, port, record, inferable, scopeFault } = gap;

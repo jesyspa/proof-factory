@@ -15,7 +15,7 @@
 // dragged, which gives way to the others (see spread).
 import { blockLabel, numeral } from '../core/notation.mjs';
 import { shortLabel } from '../core/short-labels.mjs';
-import { wireFits } from './analyze.mjs';
+import { canFeed, sameType, wireFits } from './analyze.mjs';
 import { canvasFloorName } from './campaign-text.mjs';
 import { CONTAINER_ZONES, hasValueGaps, isContainerZone } from './container-zones.mjs';
 import { SIZES, abstracted, canRenameDock, canSetBuildArity, canStepNumber, depth, isZone, nodeMap, portOrder, typedDocks, withinScope } from './model.mjs';
@@ -111,10 +111,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   // could feed: of the input's type, or of its kind while its type is unknown.
   const stageCanFeed = (rec, host, nodeId, port) => {
     if (view.expanded || !fixedFloor || !rec.missing || host !== view.focus || /^(type:|resultType$)/.test(port)) return false;
-    const known = rec.label && rec.label !== '?';
     return stageCandidates(floor, nodeId, port).some((d) => {
       const out = A.outlets[fixedFloor.id]?.[`dock:${d.id}`];
-      return out && out.level > host && (known ? (out.typeKey ?? out.label) === (rec.typeKey ?? rec.label) : out.kind === rec.kind);
+      return out && out.level > host && canFeed(out, rec);
     });
   };
 
@@ -340,7 +339,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   // Compare inputs that can be used together. Sibling arms never share inputs.
   for (const { zone, d, out } of inputDocks) {
     const nameNeeded = out.namedInFormula || inputDocks.some((other) => other.d !== d &&
-      ((out.label || '?') === (other.out.label || '?') || (out.typeKey && out.typeKey === other.out.typeKey)) &&
+      ((out.label || '?') === (other.out.label || '?') || sameType(out, other.out)) &&
       (withinScope(nodes, zone, other.zone) || withinScope(nodes, other.zone, zone)));
     if (nameNeeded) dockNames.set(d, d.name);
   }
