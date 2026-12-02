@@ -19,7 +19,7 @@ Write erasable TypeScript only (no enums, namespaces or parameter properties): N
 | `metas.ts` | Metavariables with local contexts, and unification: Miller patterns with pruning, Match motives by abstracting the discriminants, and a constant approximation as a last resort. `Metas.show` writes a term for labels and messages through `core/show.mjs`, with unsolved metavariables as `?`. |
 | `elaborate.ts` | `elaborateMachine(core, machine)`: per-socket expected types, filled inputs, errors on the wire, socket or node at fault, `mentions` (which ports' values each port's type mentions), and the definition. |
 | `workspace.ts` | `elaborateWorkspace`: machines in order, each a constant to later ones, printed as one Lean program; a rejected last machine as `rejectedLean`. |
-| `level.ts` | `Shift`: a campaign chapter's jobs on the machine model. A job's floor is a machine with its statement locked; `workspace` puts earlier jobs it uses first; `solved` checks the machine's type against the reference solution's and, for a definition, the [campaign's behavioral cases](../campaign/README.md#behavioral-cases). Map and bind zones are found here (`zones`). |
+| `level.ts` | `Shift`: a campaign chapter's jobs on the machine model. A job has a machine with its statement locked; `workspace` puts earlier jobs it uses first; `solved` checks the machine's type against the reference solution's and, for a definition, the [campaign's behavioral cases](../campaign/README.md#behavioral-cases). Map and bind zones are found here (`zones`). |
 | `edit.ts` | The edits a player makes: add a block, wire, delete, blueprint a socket, add or rename an input, and `syncArms`, which gives each Match an arm per constructor of its scrutinee's family. Each returns the reason it refuses, or nothing. |
 | `campaign.ts` | The campaign chapters as workspaces. The authoring format and its parsers are `campaign/schema.mjs`, and the Node reader is `campaign/read.mjs`. |
 | `fuzz.ts` | Random edits to the campaign solutions; checks that Lean accepts what the elaborator accepts and rejects what it rejects. `node fuzz.ts [runs] [edits] [seed]`; `fuzz.test.ts` runs a short one. A rejection counts only when a fault is in a block the definition uses, is not an unwired input whose value inference found, and is not in a wired motive or index, which the Lean printer leaves out. |
@@ -37,9 +37,25 @@ Browsers cannot load `.ts`, so `node next/app/build.mjs` strips the types from w
 | `camera.ts`, `render/` | Zoom around the pointer, and the SVG for the scene. See the [board presentation rules](../design/display.md#board). The tiers are far (names), closed (port types), open (filled values), and inside (chamber). Hover over a tag for its full text. Closed starts at the scale where type tags read at 14 px; Fit lands there when the floor fits at that scale, and at far otherwise. Jobs open on the deck with the most editable blocks, preferring the lower deck on ties: decks below the focus are opaque grey, decks above translucent, and a block or run above the floor it crosses casts a shadow on it. Art kit A2: grey walls with ports cut into them, a lip over each wire's end, pipes for proofs, belts for data, dashed lines for types, faint chevrons for direction; a run above the floor it crosses stands on posts and casts a shadow. Colour only for Build (amber plot), blueprints (blue hatched enclosure) and errors (red). Text fills its box up to 26 px on screen and is never under 14 px: below that it is cut, or a greyed line. |
 | `docking.ts` | Bring an outlet and inlet close while dragging a block to snap them together. Dragging a block takes the blocks docked downstream with it; the joint above becomes an ordinary wire. Double click a wire, or select it and press `d`, to toggle its joint. |
 | `problem-list.ts` | The Problems panel's content: a status line, the sockets still to wire named by block, deck and type (only the first step: sockets inference cannot fill, then those other sockets' types depend on, then plumbing), the job inputs on a higher deck that can feed them, and the checker's other errors, each with the block, socket or wire it sits on and that one's deck. |
-| `interact/`, `lean-panel.ts`, `main.ts` | Palette gated by the job, pointer and keyboard input, the job text (through `campaign/text.mjs`, with Lean blocks highlighted), the check and the Lean export. |
+| `interact/`, `lean-panel.ts`, `main.ts` | Campaign dialogs, the job palette, board input, Problems navigation and the Lean export. Job prose uses `campaign/text.mjs` for Lean examples and deck names. |
+| `job-hint.ts`, `app/interact/hint.ts` | Find the next edit on the current board. The first Hint press points to the edit; the second applies it as one undoable change. If no edit fits, Hint points to an open socket without editing. |
 
-The `+` on a λ zone's header adds an input, and blocks placed from the palette or dragged on the floor keep their positions relative to their zone. Other blocks use the automatic layout. Keys: `1` `2` `3` `4` zoom far, closed, open, inside; `0` fit the whole floor; `[` `]` deck focus (`[` from deck 0 shows every deck alike); `b` blueprint tool; `t` light or dark; Delete removes the selection; Ctrl+Z and Ctrl+Y undo and redo.
+Choose Campaign on the welcome screen. Menu opens Levels, resumes or restarts the current job, and switches the theme. The theme follows the system until you pick Light or Dark. Help shows an example of wiring. Problems entries select the affected block, socket or wire and bring it into view on its deck.
+
+Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its available actions, such as To blueprint or Apply function. The `+` on a λ zone's header adds an input. Double-click an editable input to rename it. Hold Shift while placing to keep the palette block chosen. Placed or dragged blocks keep their positions relative to their zone; other blocks use the automatic layout.
+
+| Keys | Action |
+| --- | --- |
+| `P`, digits, Shift+digit | Focus the palette or choose a block by its displayed shortcut |
+| Tab, Enter or Space | Focus a block or port, then select or wire it; focus shows the full formula |
+| `−`, `=`, `F` | Zoom out, zoom in, or fit the machine |
+| `[`, `]` | Step through deck focus; `[` from deck 0 shows all decks |
+| `B`, `I`, `F2`, Delete | To blueprint, Add input, rename an input, or delete the selection, where allowed |
+| Escape | Cancel a placement, wire or selection |
+| Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo or redo |
+| `T` | Switch light and dark |
+
+Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{docking,hint,page,palette,play,problems,views}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
 
 ## Elaboration
 
@@ -55,7 +71,8 @@ For [dependent Match](../design/lean.md#dependent-match), see `core/terms.mjs::r
 
 ## Known gaps
 
-- No `sorry` drafts for machines with missing inputs, and no floors; the editor says the machine is not finished instead of exporting.
+- Campaign only: no Sandbox, file tools or multi-machine tabs. The app does not collect playtest data or show playtest feedback.
+- The Lean panel shows diagnostics or a rejected program when the machine does not check. It does not generate a `sorry` draft for missing inputs.
 - A Match case input's type cannot be edited.
 - The open tier shows forced values, not how each port's type is built from them.
 - A map or bind zone's container family is fixed when it is placed (the palette has one per family, and a starting zone takes the family of the job's reference solution); it does not follow what is wired into it.

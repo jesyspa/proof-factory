@@ -140,7 +140,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement) {
     },
     draw() {
       const sel = view.selected;
-      if (!sel || view.placing || view.moving || view.preview) { host.hidden = true; return; }
+      if (!sel || view.placing || view.moving || view.preview?.dragging) { host.hidden = true; return; }
       const n = selectedNode(), from = selectedOutlet();
       build.hidden = !from || !game.canApplyFunction(from);
       add.hidden = !n || !game.canAddPort(n.id);

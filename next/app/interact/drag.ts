@@ -93,7 +93,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       at = plug.key === 'out' ? v?.out?.at : row?.outAt;
     }
     view.wiring = key;
-    view.preview = at && to ? { from: at, to } : null;
+    view.preview = at && to ? { from: at, to, dragging: true } : null;
     ctx.draw();
     return true;
   }
@@ -167,7 +167,10 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   });
 
   svg.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag) {
+      if (view.preview && view.wiring) { view.preview.to = world(e); ctx.draw(); }
+      return;
+    }
     const p = point(e);
     if (Math.hypot(p.x - drag.x, p.y - drag.y) > 3) drag.moved = true;
     if (drag.kind === 'pan') {
@@ -204,7 +207,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       } else {
         if (d.capOnClick && start && capSocket(start)) return;
         if (start?.kind === 'outlet') lastOutletClick = { key: plugKey(start), at: e.timeStamp, x: d.x, y: d.y };
-        view.preview = null; ctx.draw();
+        if (view.preview) view.preview.dragging = false;
+        ctx.draw();
       }
     }
   });
