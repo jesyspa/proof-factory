@@ -17,7 +17,7 @@ import type { Selection, View } from '../view.ts';
 import { backPortSvg, castShadow, fade, frontPortSvg, hostOf, housing, n, plate, rect, SOUTH, stud } from './kit.ts';
 import type { Carry, Slot } from './kit.ts';
 import type { Palette } from './theme.ts';
-import { esc as escapeText, fitBox } from './text.ts';
+import { esc as escapeText, fitBox, textWidth } from './text.ts';
 import { buildPlot, buildStakes, enclosure, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
 import type { Tier } from '../camera.ts';
 
@@ -268,6 +268,14 @@ function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): strin
 function inputName(r: Row, { P, scale }: RenderOpts): string {
   const b = r.nameBoard;
   if (!b) return '';
+  // At overview zoom the small type disappears, but the input must still be
+  // identifiable. Its nameboard takes the port's whole width at this tier.
+  if (b.badge && scale < 0.65 && r.port) {
+    const w = r.port.top.w, h = Math.max(24, 18 / scale), x = r.port.top.x, y = r.port.top.y - h;
+    const badge = `${r.label} · D${r.deck}`;
+    const text = textWidth(badge, 14.3 / scale) <= w - 4 ? badge : `${r.label} ${r.deck}`;
+    return rect(x, y, w, h, P.plate[0], NP) + fitBox(text, { x: x + 2, y, w: w - 4, h }, { scale, fill: P.plate[1], face: 'sans', anchor: 'middle', maxSize: 16, fillH: 1 });
+  }
   const { x, y, nameW, badge } = b;
   const show = badge * scale >= 19;
   const deck = badge * scale >= 55 ? `Deck ${r.deck}` : `D${r.deck}`;
@@ -302,7 +310,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
       const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
       const tr = right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
       const body = frontPortSvg(r.port, r.outAt.y, P, { host: wall, slot: slotOf(tr, v.locked), carry, bad: !!r.error && !r.missing, scale: o.scale, plate: plateAt })
-        + fade(plateAt, inputName(r, o));
+        + fade(r.nameBoard?.badge ? 1 : plateAt, inputName(r, o));
       g += portHit(r.port, r.outAt, attr(v.id, portKeyOf(r), 'outlet'), body, o, chosen(o, v.id, portKeyOf(r), 'outlet'), escapeText(`${r.label} : ${r.port.text}${r.nameBoard?.badge ? ` · Deck ${r.deck}` : ''}`));
       if (tr) g += typeHit(r.port, attr(v.id, tr.key, 'socket'));
     }

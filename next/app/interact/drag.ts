@@ -1,5 +1,5 @@
 // Pointer input on the board: pan, zoom, select, place, wire.
-import { CLOSED_END, CLOSED_START, fit, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
+import { CLOSED_END, CLOSED_START, fit, MIN_SCALE, PRESET, pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { otherKind, parseOutlet, parseSocket, pendingPlug, plugAt, plugKey, plugNear, wireEnds } from './wire.ts';
 import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
@@ -24,7 +24,7 @@ export function fitInputCamera(ctx: Ctx, inputs: readonly Row[]): boolean {
   const bottom = Math.max(...ports.map(p => p.y + p.h));
   const sw = right - left + 64, sh = bottom - top + 64;
   const available = Math.min(w / sw, h / sh);
-  const scale = available > PRESET.closed ? Math.min(CLOSED_END, available) : fit(sw, sh, w, h).scale;
+  const scale = Math.max(MIN_SCALE, Math.min(CLOSED_END, available));
   const width = w / scale, height = h / scale;
   const x = (left + right - width) / 2;
   // Stop before machinery directly below the port band when it fits without

@@ -28,7 +28,10 @@ for (const [id, deck, names] of [
     const { x, y, scale } = view.camera;
     const clipped = names.filter(name => {
       const row = root.rows.find(r => r.label === name);
-      if (!row?.port || !ctx.svg.querySelector(`[data-outlet="${root.id}|port:${row.outlet.port}"]`)) return true;
+      if (!row?.port) return true;
+      const port = ctx.svg.querySelector(`[data-outlet="${root.id}|port:${row.outlet.port}"]`);
+      if (!port || ![...port.querySelectorAll('text')].some(t => t.textContent.includes(name)) ||
+          ![...port.querySelectorAll('text')].some(t => t.textContent.includes(String(row.deck)))) return true;
       return [row.port.top, row.port.face].some(b =>
         (b.x - x) * scale < 0 || (b.y - y) * scale < 0 ||
         (b.x + b.w - x) * scale > ctx.svg.clientWidth || (b.y + b.h - y) * scale > ctx.svg.clientHeight);
