@@ -8,7 +8,7 @@ import { setupDialog } from './interact/dialog.ts';
 import { setupFirstUse } from './interact/first-use.ts';
 import { setupHint } from './interact/hint.ts';
 import { setupKeyboard } from './interact/keyboard.ts';
-import { renderPalette } from './interact/palette.ts';
+import { setupPalette } from './interact/palette.ts';
 import { renderJob } from './interact/panel.ts';
 import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
@@ -63,7 +63,7 @@ async function main() {
       svg.innerHTML = body.replace(/<\/g>$/, `${preview}</g>`);
       svg.dataset.tier = tierOf(view.camera.scale);
       svg.dataset.scale = view.camera.scale.toFixed(3);
-      toolbar.draw(); keyboard.draw(); selection.draw(); hint.draw(); firstUse.draw();
+      toolbar.draw(); palette.draw(); keyboard.draw(); selection.draw(); hint.draw(); firstUse.draw();
     },
     refresh() {
       $('level-title').textContent = campaign.title();
@@ -81,12 +81,13 @@ async function main() {
   const problems = setupProblems(ctx, $('check'));
   const hint = setupHint(ctx, $('job-hint'), index.hint !== false);
   const firstUse = setupFirstUse(ctx, $('board-tools'));
+  const palette = setupPalette(ctx, $('palette'), $('placing-line'));
   const selection = setupSelection(ctx, $('selection-actions'));
   const keyboard = setupKeyboard(ctx, { ...toolbar, theme });
   const dialog = setupDialog($('dialog'));
   const playtest = setupPlaytest(ctx, $('playtest'), campaignId, dialog);
   const campaign = setupCampaign(ctx, index, dialog, {
-    resetBoard() { toolbar.reset(); renderPalette(ctx, $('palette')); renderJob(game, $('job')); },
+    resetBoard() { toolbar.reset(); palette.reset(); renderJob(game, $('job')); },
     changeTheme: theme, visit: playtest.visit, afterOutro: playtest.afterOutro,
   }, $('menu-btn'), $('help-btn'));
 
@@ -95,7 +96,7 @@ async function main() {
   addEventListener('resize', () => ctx.draw());
 
   toolbar.reset();
-  renderPalette(ctx, $('palette'));
+  palette.reset();
   renderJob(game, $('job'));
   ctx.refresh();
   campaign.start();

@@ -33,15 +33,14 @@ export function setupBoard(ctx: Ctx) {
   const point = (e: { clientX: number; clientY: number }) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const world = (e: { clientX: number; clientY: number }) => { const p = point(e); return toWorld(view.camera, p.x, p.y); };
 
-  const place = (e: { clientX: number; clientY: number }) => {
+  // Shift keeps the block chosen for another one.
+  const place = (e: { clientX: number; clientY: number; shiftKey: boolean }) => {
     if (!view.placing) return false;
     const w = world(e);
     const zone = zoneAt(game.scene, w.x, w.y);
     if (!zone) { game.message = 'Drop blocks inside the machine'; ctx.refresh(); return true; }
     game.place(view.placing, zone, w);
-    view.placing = null;
-    svg.classList.remove('placing');
-    document.querySelectorAll('#palette button.active').forEach((b) => b.classList.remove('active'));
+    if (!e.shiftKey) view.placing = null;
     ctx.refresh();
     return true;
   };
