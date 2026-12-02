@@ -93,6 +93,7 @@ assert.ok(await solved(), 'double: Match, arms, Self');
 // Make a dependent proposition, rather than a proof of it.
 assert.equal(await page.locator('#palette [data-palette="pi"]').count(), 0);
 await openJob(page, 'forall_em');
+await page.getByRole('button', { name: 'All', exact: true }).click();
 await view(page, 0.4);
 root = await rootId(page);
 const findPart = (kind, name) => page.evaluate(([kind, name]) =>

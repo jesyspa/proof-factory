@@ -1,11 +1,12 @@
 // Draw each solid and each hit target once; fade only the detail it gains.
 import { tierWeights, tierOf } from '../camera.ts';
+import { deckVisible } from '../decks.ts';
 import type { Camera, Tier } from '../camera.ts';
-import type { Scene, WireView } from '../layout.ts';
+import type { NodeView, Scene, WireView } from '../layout.ts';
 import { portKey } from '../../graph.ts';
 import { defs } from './kit.ts';
 import type { Carry } from './kit.ts';
-import { deckState, drawBlock, GHOST, drawZone, drawZonePlugs } from './machines.ts';
+import { deckGrey, drawBlock, drawZone, drawZonePlugs } from './machines.ts';
 import type { RenderOpts, Wiring } from './machines.ts';
 import { drawWire, isSeam } from './wires.ts';
 
@@ -16,15 +17,20 @@ function wiring(scene: Scene): Wiring {
     if (w.type) intoType.set(`${w.wire.to.node}|${portKey(w.wire.to.port)}`, w.type);
     from.set(`${w.wire.from.node}|${w.wire.from.port.kind === 'port' ? `port:${w.wire.from.port.port}` : 'out'}`, w.carries);
   }
-  // The deck of the floor a node stands on: its zone's, or its Match's for an arm.
+  const parentOf = (n: NodeView['node']) => n.kind === 'arm' ? n.match : n.kind === 'machine' ? undefined : n.zone;
+  const children = new Map<string, NodeView[]>();
+  for (const v of scene.nodes) {
+    const parent = parentOf(v.node);
+    if (parent === undefined) continue;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent)!.push(v);
+  }
   const floorDeck = (id: string) => {
-    const nd = scene.byId.get(id)?.node;
-    const up = nd && (nd.kind === 'arm' ? nd.match : nd.kind === 'machine' ? undefined : nd.zone);
-    return up === undefined ? 0 : (scene.byId.get(up)?.deck ?? 0);
+    const v = scene.byId.get(id), parent = v && parentOf(v.node);
+    return parent === undefined ? 0 : scene.byId.get(parent)?.deck ?? 0;
   };
   return {
-    scene, into, from, intoType,
-    lift: (id) => Math.max(0, (scene.byId.get(id)?.deck ?? 0) - floorDeck(id)),
+    scene, into, from, intoType, children,
     // A wire runs on the floor of the zone it leaves from, or of the zone whose port it leaves.
     wireLift: (w) => Math.max(0, w.deck - (w.wire.from.port.kind === 'port' ? (scene.byId.get(w.wire.from.node)?.deck ?? 0) : floorDeck(w.wire.from.node))),
   };
@@ -32,22 +38,25 @@ function wiring(scene: Scene): Wiring {
 
 function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
   const sel = o.selected;
-  let out = scene.nodes.filter((v) => v.isZone).map((v) => drawZone(v, o, W)).join('');
+  const nodes = scene.nodes.filter((v) => deckVisible(v.deck, o.focus));
+  const zones = nodes.filter((v) => v.isZone);
+  const wires = scene.wires.filter((w) => deckVisible(w.deck, o.focus));
+  let out = zones.map((v) => drawZone(v, o, W)).join('');
   const wire = (w: WireView) => {
-    const state = deckState(w.deck, o.focus);
+    const grey = deckGrey(w.deck, o.focus);
     return drawWire(w, o.P, {
-      scale: o.scale, opacity: state === 'ghost' ? Number(GHOST) : 1, grey: state === 'grey', interactive: o.interactive,
+      scale: o.scale, opacity: 1, grey, interactive: o.interactive,
       selected: sel?.kind === 'wire' && sel.id === w.wire.id, detail: o.signature,
-      lift: state === 'grey' ? 0 : W.wireLift(w),
+      lift: grey ? 0 : W.wireLift(w),
     });
   };
   // Wires on lower decks first, so a raised run passes over them.
-  out += scene.wires.filter((w) => !isSeam(w)).sort((a, b) => a.deck - b.deck).map(wire).join('');
+  out += wires.filter((w) => !isSeam(w)).sort((a, b) => a.deck - b.deck).map(wire).join('');
   // Lower decks first, so a block on a higher deck stands over what it feeds.
-  out += scene.nodes.filter((v) => !v.isZone).sort((a, b) => a.deck - b.deck).map((v) => drawBlock(v, o, tier, W)).join('');
+  out += nodes.filter((v) => !v.isZone).sort((a, b) => a.deck - b.deck).map((v) => drawBlock(v, o, tier, W)).join('');
   // A docked joint's tunnel covers the faces it joins.
-  out += scene.wires.filter(isSeam).map(wire).join('');
-  out += scene.nodes.filter((v) => v.isZone).map((v) => drawZonePlugs(v, o, tier, W)).join('');
+  out += wires.filter(isSeam).map(wire).join('');
+  out += zones.map((v) => drawZonePlugs(v, o, tier, W)).join('');
   return out;
 }
 

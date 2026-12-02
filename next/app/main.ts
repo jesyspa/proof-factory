@@ -1,6 +1,6 @@
 // The page: loads a campaign, makes the game, and wires the interface.
 import { parseChapter, parseManifest } from '../campaign-data.ts';
-import { openingDeck } from './decks.ts';
+import { deckVisible, openingDeck } from './decks.ts';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
 import { fitCamera, setupBoard, setupKeys, zoomPreset } from './interact/drag.ts';
@@ -61,14 +61,14 @@ async function main() {
         if (v) preview += `<rect x="${v.x}" y="${v.y}" width="${view.resizing.w}" height="${view.resizing.h}" fill="${P.select}" fill-opacity=".1" stroke="${P.select}" stroke-width="3" stroke-dasharray="8 6" pointer-events="none"/>`;
       }
       const sel = view.selected?.kind === 'node' ? game.scene.byId.get(view.selected.id) : undefined;
-      if (sel && !view.moving) preview += handles(sel, view.camera.scale, P);
+      if (sel && deckVisible(sel.deck, view.focus) && !view.moving) preview += handles(sel, view.camera.scale, P);
       const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: view.blueprintTool });
       svg.innerHTML = body.replace(/<\/g>$/, `${preview}</g>`);
       svg.dataset.tier = tierOf(view.camera.scale);
       svg.dataset.scale = view.camera.scale.toFixed(3);
     },
     refresh() {
-      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); fitCamera(ctx); view.focus = openingDeck(game.machine, game.scene.decks); view.selected = null; view.wiring = null; }
+      if (paletteJob !== game.jobKey()) { paletteJob = game.jobKey(); renderPalette(ctx, $('palette')); view.focus = openingDeck(game.machine, game.scene.decks); fitCamera(ctx); view.selected = null; view.wiring = null; }
       $('level-title').textContent = `Job ${game.i + 1}: ${game.job.title}`;
       renderJob(game, $('job'));
       renderCheck(game, $('check'));
@@ -96,9 +96,10 @@ async function main() {
   $('theme').onclick = theme;
   $('blueprint').onclick = toggleBlueprint;
   $('restart').onclick = () => { game.restart(); ctx.refresh(); };
-  $('zoom-far').onclick = () => zoom(PRESET.far);
-  $('zoom-closed').onclick = () => zoom(PRESET.closed);
-  $('zoom-open').onclick = () => zoom(PRESET.open);
+  $('zoom-overview').onclick = () => zoom(PRESET.far);
+  $('zoom-types').onclick = () => zoom(PRESET.closed);
+  $('zoom-values').onclick = () => zoom(PRESET.open);
+  $('zoom-interior').onclick = () => zoom(PRESET.inside);
   $('fit').onclick = () => { fitCamera(ctx, true); ctx.draw(); };
   $('decks').onclick = (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-deck]');

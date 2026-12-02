@@ -18,8 +18,11 @@ const smallest = () => page.evaluate(() => {
   const sizes = [...document.querySelectorAll('#board text')].map((t) => Number(t.getAttribute('font-size')) * s);
   return { count: sizes.length, min: Math.min(...sizes) };
 });
-for (const [key, tier] of [['1', 'far'], ['2', 'closed'], ['3', 'open'], ['4', 'inside']]) {
+for (const [key, tier, label] of [['1', 'far', 'Overview'], ['2', 'closed', 'Types'], ['3', 'open', 'Values'], ['4', 'inside', 'Interior']]) {
   await page.keyboard.press(key);
+  assert.equal(await page.getAttribute('#board', 'data-tier'), tier);
+  await page.keyboard.press(key === '1' ? '2' : '1');
+  await page.getByRole('button', { name: label, exact: true }).click();
   assert.equal(await page.getAttribute('#board', 'data-tier'), tier);
   const { count, min } = await smallest();
   assert.ok(count > 0 && min >= 14, `${tier}: ${count} texts, smallest ${min}px`);
@@ -45,16 +48,44 @@ await page.mouse.wheel(0, -300);
 const after = await page.evaluate(([x, y]) => { const c = window.__next.view.camera; return { x: x / c.scale + c.x, y: y / c.scale + c.y, scale: c.scale }; }, [400, 300]);
 assert.ok(after.scale > 1 && Math.abs(before.x - after.x) < 0.5 && Math.abs(before.y - after.y) < 0.5, 'wheel zooms around the pointer');
 
-// Deck focus: the decks below opaque grey, the decks above translucent.
-await page.keyboard.press('2');
-await page.click('#decks [data-deck="1"]');
-assert.equal(await page.evaluate(() => window.__next.view.focus), 1);
-const grey = await page.$$eval('#board [data-node] rect[fill], #board [data-node] polygon', (e) => e.length);
-assert.ok(grey > 0);
-assert.ok(await page.$$eval('#board g[opacity=".5"]', (e) => e.length) > 0, 'deck 2 is translucent');
-await page.screenshot({ path: join(shots, 'deck1.png') });
-await page.click('#decks [data-deck="-1"]');
-assert.equal(await page.evaluate(() => window.__next.view.focus), null);
+// Focus hides higher objects, ports, wires and floors. All restores them.
+for (const [job, title] of [['first_delivery', 'delivery'], ['compose', 'composition'], ['transitive', 'relay']]) {
+  await openJob(page, job);
+  assert.equal(await page.evaluate(() => window.__next.view.focus), 0);
+  const max = await page.evaluate(() => window.__next.game.scene.decks.max);
+  for (const deck of [...Array.from({ length: max + 1 }, (_, i) => i), null]) {
+    if (deck !== 0) await page.click(`#decks [data-deck="${deck ?? -1}"]`);
+    const failures = await page.evaluate((deck) => {
+      const { game: { scene }, view } = window.__next;
+      const board = document.querySelector('#board');
+      const visible = (d) => deck === null || d <= deck;
+      const failures = [];
+      if (view.focus !== deck) failures.push('wrong focus');
+      for (const v of scene.nodes) {
+        if (!!board.querySelector(`[data-node="${v.id}"]`) !== visible(v.deck)) failures.push(`node ${v.id}`);
+        if (v.deck > 0 && visible(v.deck)) {
+          const tiles = [...board.querySelectorAll(`[data-floor-deck="${v.deck}"] rect[fill^="url(#tiles"]`)];
+          if (!tiles.some((tile) => {
+            const { x, y, width, height } = tile.getBBox();
+            return v.x >= x && v.y >= y && v.x + v.w <= x + width && v.y + v.h <= y + height;
+          })) failures.push(`floor under ${v.id}`);
+        }
+        for (const r of v.rows.filter((r) => r.outlet?.kind === 'port')) {
+          if (!!board.querySelector(`[data-outlet="${v.id}|port:${r.outlet.port}"]`) !== visible(r.deck)) failures.push(`port ${v.id}|${r.key}`);
+        }
+        for (const t of v.terraces) {
+          if (!!board.querySelector(`[data-floor-deck="${t.deck}"]`) !== visible(t.deck)) failures.push(`terrace ${t.deck}`);
+        }
+      }
+      for (const w of scene.wires) {
+        if (!!board.querySelector(`[data-wire="${w.wire.id}"]`) !== visible(w.deck)) failures.push(`wire ${w.wire.id}`);
+      }
+      return failures;
+    }, deck);
+    assert.deepEqual(failures, [], `${title}, deck ${deck ?? 'all'}`);
+    if (deck !== null) await page.screenshot({ path: join(shots, `${title}-deck${deck}.png`) });
+  }
+}
 
 // Light and dark.
 const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);

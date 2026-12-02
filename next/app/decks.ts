@@ -87,5 +87,6 @@ export function openingDeck(machine: Machine, decks: Decks): number {
   return counts.indexOf(Math.max(...counts));
 }
 
+export const deckVisible = (deck: number, focus: number | null) => focus === null || deck <= focus;
 export const deckOf = (d: Decks, id: NodeId) => d.node.get(id) ?? 0;
 export const portDeck = (d: Decks, id: NodeId, p: Port) => Math.max(deckOf(d, id), d.port.get(alias(id, p)) ?? 0);
