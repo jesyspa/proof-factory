@@ -33,6 +33,21 @@ test('the first blueprints start capped and retain their authored wiring on rest
   }
 });
 
+test('Lean lists distinct faults once without printing gap diagnostics', () => {
+  const game = new Game(loadShifts([load('implication.json')]));
+  game.open(0, game.shift.index.get('chain')!, true);
+  const machine = game.shift.machine(game.i, { solution: true });
+  const root = machine.nodes.find(n => n.kind === 'machine')!;
+  const out = machine.wires.find(w => w.to.node === root.id && w.to.port.kind === 'result')!;
+  const buildInput = machine.wires.find(w => w.to.port.kind === 'arg')!;
+  machine.wires = machine.wires.filter(w => w !== buildInput);
+  machine.wires.push({ ...out, id: 'duplicate1' }, { ...out, id: 'duplicate2' });
+  game.load(machine);
+  assert.equal(game.result.machines.at(-1)!.problems.filter(e => e.message === 'Socket already wired').length, 2);
+  assert.deepEqual(game.lean(), { text: '-- This machine has errors:\n-- Socket already wired', ok: false });
+  assert.equal(game.solved, false);
+});
+
 test('a λ zone takes another input, and the statement does not', () => {
   const chapter = load('implication.json');
   const game = new Game(loadShifts([chapter]), null, 'test');

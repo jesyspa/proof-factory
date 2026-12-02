@@ -6,6 +6,7 @@ import type { Chapter, Starter } from '../../campaign/schema.mjs';
 import { numeral } from '../../core/notation.mjs';
 import { addBlock, addPort, addWire, canBlueprint, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap } from '../edit.ts';
 import type { Template } from '../edit.ts';
+import { isGapError } from '../elaborate.ts';
 import type { End, Machine, NodeId, Outlet, PortId, Socket, Wire } from '../graph.ts';
 import { endKey, outletScope, portKey, rootOf, samePort, zonesBetween } from '../graph.ts';
 import { GRID, makeBoard } from './board.ts';
@@ -337,9 +338,11 @@ export class Game {
   lean(): { text: string; ok: boolean } {
     const { verdict, problems: errors } = this.result.machines.at(-1)!;
     if (verdict.lean) return { text: this.result.lean, ok: true };
-    // Explain a failed export with the same diagnostics shown in Problems.
-    if (errors.length) return { text: `-- This machine has errors:\n${errors.map((e) => `-- ${e.message}`).join('\n')}\n${this.result.rejectedLean ?? ''}`, ok: false };
-    return { text: '-- This machine is not finished: some inputs are not wired yet.', ok: false };
+    if (this.result.draftLean) return { text: this.result.draftLean, ok: false };
+    const faults = [...new Set(errors.filter(e => !isGapError(e)).map(e => e.message))];
+    const notes = faults.length ? ['-- This machine has errors:', ...faults.flatMap(text => text.split('\n').map(line => `-- ${line}`))] : ['-- Machine unfinished'];
+    if (this.result.rejectedLean) notes.push('', this.result.rejectedLean);
+    return { text: notes.join('\n'), ok: false };
   }
 }
 

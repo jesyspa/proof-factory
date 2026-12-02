@@ -16,6 +16,33 @@ try {
   });
   const nodeId = (pick) => page.evaluate((pick) => window.__next.game.machine.nodes.find(new Function('n', `return ${pick}`)).id, pick);
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openJob(page, 'specialize');
+  assert.match(await page.textContent('.statement'), /^theorem specialize \(α : Type\)/);
+  assert.deepEqual(await page.locator('aside h2').allTextContents(), ['Job 1: For all', 'Statement', 'Problems', 'To Lean']);
+  assert.match(await page.textContent('#lean-text'), /\(sorry : P a\)/);
+  assert.equal(await page.isDisabled('#copy-lean'), true);
+  assert.equal(await page.evaluate(() => window.__next.solved()), false);
+  const help = await page.locator('#help-btn').boundingBox();
+  assert.ok(help.x + help.width >= 1428, 'Help sits against the right edge');
+
+  // Keep the wired Matches when only an inner arm's result is missing.
+  await openJob(page, 'match_nested');
+  await page.evaluate(() => {
+    const { game, ctx } = window.__next;
+    const m = game.shift.machine(game.i, { solution: true });
+    const inner = m.nodes.find(n => n.kind === 'match' && m.nodes.some(z => z.kind === 'arm' && z.id === n.zone));
+    const arm = m.nodes.find(n => n.kind === 'arm' && n.match === inner.id);
+    m.wires = m.wires.filter(w => !(w.to.node === arm.id && w.to.port.kind === 'result'));
+    game.load(m);
+    ctx.refresh();
+  });
+  const draft = await page.textContent('#lean-text');
+  assert.equal(draft.match(/\bmatch\b/g)?.length, 2);
+  assert.match(draft, /sorry/);
+  assert.equal(await status(), 'Machine unfinished');
+  assert.equal(await page.isDisabled('#copy-lean'), true);
+
   await openJob(page, 'forall_em');
   assert.equal(await status(), 'Machine unfinished');
   assert.deepEqual(await entries(), [
@@ -51,7 +78,8 @@ try {
     ctx.refresh();
     return out.id;
   });
-  assert.equal(await status(), 'Machine does not check');
+  assert.equal(await check.locator('[role="status"]').count(), 0);
+  assert.equal(await page.isDisabled('#copy-lean'), true);
   const [error] = await entries();
   assert.match(error, /^Expected /);
   await check.locator('.errors li button').first().click();
@@ -59,6 +87,8 @@ try {
 
   await page.evaluate(() => window.__next.loadReference());
   assert.equal(await status(), '✓ Level solved');
+  assert.equal(await page.isEnabled('#copy-lean'), true);
+  assert.doesNotMatch(await page.textContent('#lean-text'), /sorry/);
   assert.deepEqual(await entries(), []);
   assert.deepEqual(errors, []);
 } finally {

@@ -4,7 +4,7 @@ import { declareTypes } from '../campaign/elaborate.mjs';
 import type { NoInferRule } from '../campaign/no-infer.mjs';
 import { resultGraph } from '../campaign/result-graph.mjs';
 import type { Core, Definition, InductiveEntry } from '../core/checker.mjs';
-import { printCandidate, printDefinition, printInductive } from '../core/lean.mjs';
+import { printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
 import { leanCore } from '../core/prelude.mjs';
 import { anyTerm } from '../core/terms.mjs';
 import type { Term } from '../core/terms.mjs';
@@ -26,6 +26,7 @@ export interface MachineResult {
   // Diagnostics shown by the editor, including loose faults when neither
   // graph elaborates to a definition. These do not decide the verdict.
   problems: ElabError[];
+  draft?: Definition;
 }
 export interface WorkspaceResult {
   core: Core;
@@ -35,6 +36,8 @@ export interface WorkspaceResult {
   // The last machine's rejected candidate after the checked machines, for
   // comparing the elaborator's verdict with Lean's.
   rejectedLean?: string;
+  // The last machine's draft is not part of the checked program.
+  draftLean?: string;
 }
 
 const NAMESPACE = 'Floors';
@@ -70,7 +73,7 @@ function append({ core, mentioned, machines }: Compilation, machine: Machine, re
   const board = elaborateMachine(core, machine, noInfer);
   const graph = resultOnly ? resultGraph(machine, rootOf(machine)) : machine;
   const checked = graph === machine ? board : elaborateMachine(core, graph, noInfer);
-  const { definition: boardDefinition, candidate: _boardCandidate, ...analysis } = board;
+  const { definition: boardDefinition, candidate: _boardCandidate, draft, ...analysis } = board;
   const { definition, candidate, errors } = checked;
   const verdict: ProofVerdict = { definition, candidate, errors: [...errors] };
   const problemErrors = definition || boardDefinition ? errors : analysis.errors;
@@ -92,7 +95,7 @@ function append({ core, mentioned, machines }: Compilation, machine: Machine, re
     verdict.errors.push(publicationError);
     problems.push(publicationError);
   }
-  machines.push({ analysis, verdict, problems });
+  machines.push({ analysis, verdict, problems, draft: publicationError || verdict.lean ? undefined : draft });
 }
 
 function finish({ core, typeNames, machines, mentioned }: Compilation, last?: Machine): WorkspaceResult {
@@ -108,14 +111,22 @@ function finish({ core, typeNames, machines, mentioned }: Compilation, last?: Ma
   };
   const defs = machines.flatMap(({ verdict }) => (verdict.lean ? [verdict.lean] : []));
   const result: WorkspaceResult = { core, machines, lean: program(defs, mentioned) };
-  const candidate = machines.at(-1)?.verdict.candidate;
-  if (last && candidate && machines.slice(0, -1).every((m) => m.verdict.lean)) {
-    try {
+  const report = machines.at(-1);
+  if (last && report && machines.slice(0, -1).every((m) => m.verdict.lean)) {
+    const render = (def: Definition, source: string) => {
       const names = new Set(mentioned);
-      mention(core, names, candidate.type, candidate.body);
-      const source = printCandidate(core, candidate, { ...options(last), explicitInputs: true });
-      result.rejectedLean = program([...defs, source], names);
-    } catch { /* some rejected terms cannot be printed */ }
+      mention(core, names, def.type, def.body);
+      return program([...defs, source], names);
+    };
+    if (report.draft) {
+      try { result.draftLean = render(report.draft, printDraft(core, report.draft, options(last))); }
+      catch { /* an ill-typed draft is not an export */ }
+    }
+    const candidate = report.verdict.candidate;
+    if (candidate) {
+      try { result.rejectedLean = render(candidate, printCandidate(core, candidate, { ...options(last), explicitInputs: true })); }
+      catch { /* some rejected terms cannot be printed */ }
+    }
   }
   return result;
 }
