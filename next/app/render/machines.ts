@@ -9,13 +9,13 @@ import { G } from '../layout.ts';
 import { frontPort, PORT } from '../ports.ts';
 import type { NodeView, Row, Scene, WireView } from '../layout.ts';
 import type { PortGeom } from '../ports.ts';
+import type { Box } from './text.ts';
 import type { WireStart } from '../interact/wire.ts';
 import { backPortSvg, fade, frontPortSvg, hostOf, housing, outletCut, plate, rect, sideMouth, stud, tag } from './kit.ts';
 import type { Carry, Slot } from './kit.ts';
 import type { Palette } from './theme.ts';
 import { esc as escapeText } from './text.ts';
 import { buildPlot, enclosure, ENCLOSURE, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
-import { CLOSED_START, OPEN_START } from '../camera.ts';
 import type { Tier } from '../camera.ts';
 
 export interface Selection { kind: 'node' | 'wire'; id: string }
@@ -60,9 +60,13 @@ const chosen = (o: RenderOpts, id: string, key: string, kind: WireStart['kind'])
 function portHit(g: PortGeom, at: { x: number; y: number }, attrs: string, body: string, o: RenderOpts, active: boolean, ready = false, title = ''): string {
   const { top } = g;
   const h = top.h + (g.face?.h ?? 0);
-  return hit(at.x, at.y, `${attrs} class="value-port"${active ? ' data-wire-active' : ''}${ready ? ' data-drop-ready' : ''}`, body
-    + rect(top.x, top.y, top.w, h, 'transparent')
-    + rect(top.x, top.y, top.w, h, 'none', ` class="port-cue" stroke="${o.P.select}" stroke-width="3" vector-effect="non-scaling-stroke"${NP}`), title || escapeText(g.text));
+  return valueHit({ ...top, h }, attrs, rect(at.x - 15, at.y - 15, 30, 30, 'transparent') + body, o, active, ready, title || escapeText(g.text));
+}
+
+function valueHit(b: Box, attrs: string, body: string, o: RenderOpts, active: boolean, ready: boolean, title: string) {
+  const { x, y, w, h } = b;
+  return `<g ${attrs} class="value-port"${active ? ' data-wire-active' : ''}${ready ? ' data-drop-ready' : ''}>${title ? `<title>${title}</title>` : ''}${rect(x, y, w, h, 'transparent')}${body}`
+    + rect(x, y, w, h, 'none', ` class="port-cue" stroke="${o.P.select}" stroke-width="3" vector-effect="non-scaling-stroke"${NP}`) + '</g>';
 }
 const typeHit = (g: PortGeom, attrs: string) => {
   const s = g.socket;
@@ -83,10 +87,13 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
   const { P } = o;
   const carry = W.into.get(`${v.id}|${r.key}`) ?? null;
   let out = '';
+  let target: Box | undefined;
   if (r.enter === 'right') {
     // Build's intake: an amber collar in its left side.
     out += sideMouth(r.at.x, r.at.y, P, r.error ? P.err : P.build);
-    if (o.inside) out += fade(o.inside, tag(W.intoType.get(`${v.id}|${r.key}`) ?? r.type ?? '…', { x: r.at.x + 10, y: r.at.y - 10, w: Math.min(v.w / 2, 148), h: 20 }, P, o.scale, { inside: o.inside }));
+    const y = Math.max(v.y, r.at.y - 20);
+    target = { x: r.at.x - 20, y, w: 40, h: 40 };
+    if (o.inside) out += `<g${NP}>${fade(o.inside, tag(W.intoType.get(`${v.id}|${r.key}`) ?? r.type ?? '?', { x: r.at.x + 10, y: r.at.y - 10, w: Math.min(v.w / 2, 148), h: 20 }, P, o.scale, { inside: o.inside }))}</g>`;
   } else {
     const t = r.text, g = r.port;
     if (tier === 'open' && t && forced(r)) out += fade(o.automation, stud(r.filled!, t, P, o.scale));
@@ -99,7 +106,15 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, tier: Tier, W: Wiring, r
       out += bpToggle(v, r, g.top.x + g.top.w + 12, g.top.y + g.top.h / 2, o);
     }
   }
-  return hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), out, r.error ? esc(r.error) : '');
+  const attrs = attr(v.id, r.key, 'socket');
+  const title = r.error ? esc(r.error) : escapeText(r.type ?? r.port?.text ?? '');
+  if (v.kind === 'build' && r.port && !target) {
+    // Use the entire hood, including its type plate. Stop just below the
+    // pipe's anchor, without extending sideways into a neighbouring hood.
+    const { top } = r.port;
+    target = { ...top, h: top.h + 8 };
+  }
+  return target ? valueHit(target, attrs, out, o, false, o.wiring?.kind === 'outlet', title) : hit(r.at.x, r.at.y, attrs, out, title);
 }
 const esc = (s: string) => s.replace(/[<&"]/g, '');
 
@@ -113,10 +128,10 @@ function blockOutput(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string 
   if (o.inside && v.out.exit === 'right' && v.kind === 'build') {
     const w = Math.min(148, at.x - v.x - 18);
     const box = { x: at.x - 13 - w, y: at.y - 12, w, h: 24 };
-    out += fade(o.inside, tag(v.out.type ?? '…', box, P, o.scale, { inside: o.inside }));
+    out += fade(o.inside, tag(v.out.type ?? '?', box, P, o.scale, { inside: o.inside }));
   }
   if (v.out.exit === 'right') return out + hit(at.x, at.y, attr(v.id, 'out', 'outlet'), sideMouth(at.x + ENCLOSURE, at.y, P, P.blue) + (active ? ring(at.x, at.y, P) : ''));
-  const g = v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '…', SOUTH_FACE);
+  const g = v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '?', SOUTH_FACE);
   out += frontPortSvg(g, at.y, P, { host: hostOf(P.mach), slot: 'fixed', carry, scale: o.scale, plate: tier === 'far' ? 0 : o.signature });
   return portHit(g, at, attr(v.id, 'out', 'outlet'), out, o, active);
 }
@@ -170,8 +185,8 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
     // so the name does not first grow large and then shrink as they appear.
     const closedH = (outTop !== undefined ? outTop - 4 : bottom) - v.y - topMargin;
     const openH = closedH - (top.some(forced) ? G.RH - 6 : 0);
-    const maxPx = Math.max(14.3, Math.min(26, closedH * 0.6 * Math.max(CLOSED_START, o.scale), openH * 0.6 * Math.max(OPEN_START, o.scale)));
-    out += plate(name, { x: v.x + 10, y: y0, w: v.w - 20, h: y1 - y0 }, P, o.scale, { ch: ch && 8, maxPx });
+    const maxSize = Math.min(26, closedH * 0.6, openH * 0.6);
+    out += plate(name, { x: v.x + 10, y: y0, w: v.w - 20, h: y1 - y0 }, P, o.scale, { ch: ch && 8, maxSize });
   }
   if (v.error) out += `<title>${esc(v.error)}</title>`;
   out += '</g>';
@@ -195,7 +210,7 @@ export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
     const scr = v.rows.find((r) => r.key === 'scrutinee') ?? v.rows.at(-1);
     const arms = W.scene.nodes.filter((a) => a.kind === 'arm' && 'match' in a.node && a.node.match === v.id);
     out += matchBands(v, band, G.HH, P, { x: scr?.at.x ?? v.x + v.w / 2, y: v.y + band - 32 }, arms, v.out?.at);
-    if (o.signature) out += fade(o.signature, plate('Match', { x: v.x + G.W, y: v.y + 6, w: Math.min(140, v.w - G.W - 10), h: G.HH - 12 }, P, o.scale, { maxPx: 22 }));
+    if (o.signature) out += fade(o.signature, plate('Match', { x: v.x + G.W, y: v.y + 6, w: Math.min(140, v.w - G.W - 10), h: G.HH - 12 }, P, o.scale, { maxSize: 22 }));
     return out + drawDeckFloors(v, o, W);
   }
   out += zoneWalls(v, v.deck, P, G.HH, G.BW, G.SW, attrs, sel, !!v.error);
@@ -203,7 +218,7 @@ export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
   const label = v.kind === 'arm' ? v.title : v.kind === 'lambda' ? 'λ' : v.kind === 'pi' ? 'Π' : '';
   // At the far tier the plate takes the whole top wall, so its name still reads.
   const far = 1 - o.signature;
-  if (label) out += plate(label, { x: v.x + 12, y: v.y + 4 - 2 * far, w: Math.min(label.length > 1 ? 180 + (v.w - 204) * far : 44, v.w - 60), h: 24 + (G.HH - 28) * far }, P, o.scale, { ch: v.kind === 'arm' ? 8 : 0, align: 'start', maxPx: 22 });
+  if (label) out += plate(label, { x: v.x + 12, y: v.y + 4 - 2 * far, w: Math.min(label.length > 1 ? 180 + (v.w - 204) * far : 44, v.w - 60), h: 24 + (G.HH - 28) * far }, P, o.scale, { ch: v.kind === 'arm' ? 8 : 0, align: 'start', maxSize: 22 });
   return out;
 }
 
@@ -282,7 +297,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
     const { at } = v.out, active = chosen(o, v.id, 'out', 'outlet');
     if (v.out.exit === 'right') out += hit(at.x, at.y, attr(v.id, 'out', 'outlet'), sideMouth(at.x + ENCLOSURE / 2, at.y, P, P.blue) + (active ? ring(at.x, at.y, P) : ''));
     else {
-      const g = v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '…', PORT.FACE);
+      const g = v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '?', PORT.FACE);
       const body = frontPortSvg(g, at.y, P, { host: wall, slot: 'fixed', carry: W.from.get(`${v.id}|out`) ?? null, scale: o.scale, plate: plateAt });
       out += portHit(g, at, attr(v.id, 'out', 'outlet'), body, o, active);
     }

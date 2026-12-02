@@ -152,7 +152,7 @@ interface Ctx {
   decks: Decks;
 }
 
-const fmt = (elab: BoardAnalysis, t: Term) => show(elab.metas.instantiate(t), elab.metas.isUnsolved).replace(/\?/g, '…');
+const fmt = (elab: BoardAnalysis, t: Term) => show(elab.metas.instantiate(t), elab.metas.isUnsolved);
 
 function infoOf(ctx: Ctx, id: NodeId, socket: Socket): SocketInfo | undefined {
   return ctx.elab.sockets.get(id)?.find((s) => samePort(s.socket, socket));
@@ -207,7 +207,7 @@ function childOf(ctx: Ctx, zone: NodeId, id: NodeId): NodeId | undefined {
 
 const outputType = (ctx: Ctx, n: Node) => {
   const t = ctx.elab.outlets.get(n.id)?.find((o) => o.outlet.kind === 'out')?.type;
-  return t ? fmt(ctx.elab, t) : '…';
+  return t ? fmt(ctx.elab, t) : '?';
 };
 
 function outletAt(ctx: Ctx, n: Node, w: number, h: number, box?: Box): NonNullable<Shape['out']> {
@@ -283,8 +283,8 @@ const SOUTH_FACE = 11;
 // The type a socket shows: what it expects, or the type of what is wired into it.
 function socketType(ctx: Ctx, n: Node, socket: Socket): string {
   const t = infoOf(ctx, n.id, socket)?.expected;
-  const s = t ? fmt(ctx.elab, t) : '…';
-  if (s !== '…') return s;
+  const s = t ? fmt(ctx.elab, t) : '?';
+  if (s !== '?') return s;
   const w = ctx.machine.wires.find((x) => x.to.node === n.id && samePort(x.to.port, socket));
   const o = w && ctx.elab.outlets.get(w.from.node)?.find((q) => samePort(q.outlet, w.from.port))?.type;
   return o ? fmt(ctx.elab, o) : s;
@@ -474,7 +474,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   // A port's plate is wide enough for its type at game size.
   const portText = (p: string) => {
     const t = ctx.elab.outlets.get(z.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p)?.type;
-    return t ? fmt(ctx.elab, t) : '…';
+    return t ? fmt(ctx.elab, t) : '?';
   };
   const rows: Plug[] = [], right: Plug[] = [];
   const kidsAt: Placement[] = [];
@@ -589,7 +589,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const underInputs = floorPorts.length ? (floorPorts[0].at.x + floorPorts.at(-1)!.at.x) / 2 : 0;
   let rx = fs?.out ? feeder!.x + fs.out.at.x : floor.length ? (e.maxX + G.PAD) / 2 : underInputs;
   const rexp = infoOf(ctx, z.id, { kind: 'result' })?.expected;
-  const rtext = rexp ? fmt(ctx.elab, rexp) : '…';
+  const rtext = rexp ? fmt(ctx.elab, rexp) : '?';
   rx = Math.max(rx, G.PAD + reachLeft(rtext));
   let ry = e.maxY + G.GAPY;
   const resultAt = () => ({ x: rx, y: ry });
@@ -774,7 +774,7 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   for (const id of Object.keys(sl.ports)) if (!z.ports.some((p) => p.id === id)) delete sl.ports[id];
   const portText = (p: string) => {
     const t = ctx.elab.outlets.get(z.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p)?.type;
-    return t ? fmt(ctx.elab, t) : '…';
+    return t ? fmt(ctx.elab, t) : '?';
   };
 
   // A new input takes the first free slot on its step of the wall.
@@ -800,7 +800,7 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   placeNew(ctx, z.id, ctx.children.get(z.id) ?? [], portsBottom + G.PAD, false);
   const rtext = infoOf(ctx, z.id, { kind: 'result' })?.expected;
   if (!sl.result) {
-    const text = rtext ? fmt(ctx.elab, rtext) : '…';
+    const text = rtext ? fmt(ctx.elab, rtext) : '?';
     const x = Math.max(G.PAD + reachLeft(text), box.w / 2);
     sl.result = { x, chars: charsOf(text) };
     box.w = Math.max(box.w, x + reachRight(text) + G.PAD);
@@ -818,7 +818,7 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
     rows.push(plug);
     if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, geo, label: `${p.name} type`, at: socketTop(geo), enter: 'down' });
   }
-  const rport = labelled(backPort(rx, ry, rshown), rtext ? fmt(ctx.elab, rtext) : '…');
+  const rport = labelled(backPort(rx, ry, rshown), rtext ? fmt(ctx.elab, rtext) : '?');
   if (z.kind === 'machine') right.push({ key: 'resultType', socket: { kind: 'resultType' }, label: 'result type', at: socketTop(rport), enter: 'down', geo: rport });
   right.push({ key: 'result', socket: { kind: 'result' }, label: 'result', at: { x: rx, y: ry }, enter: 'down', geo: rport });
 

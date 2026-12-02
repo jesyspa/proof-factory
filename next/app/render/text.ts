@@ -1,9 +1,7 @@
-// Text. Names are sans-serif, types monospace. Text fills its box: it grows
-// with the box up to MAX_PX on screen, and is never drawn under MIN_PX. Text
-// that does not fit at MIN_PX is cut; a box too small for three letters shows
-// a greyed line instead.
+// Names are sans-serif, types monospace. Text fits its box in world units,
+// so it scales with the plate. At low zoom, cut text rather than drawing it
+// below MIN_PX; if even the cut text will not fit, show a greyed line.
 export const MIN_PX = 14;
-export const MAX_PX = 26;
 export const FONT = 'system-ui, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", sans-serif';
 export const MONO = 'ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace';
 
@@ -22,7 +20,7 @@ export interface TextOpts {
   fill: string;
   face?: keyof typeof EM;
   anchor?: 'start' | 'middle' | 'end';
-  maxPx?: number; // the largest on-screen size
+  maxSize?: number; // the largest size in world units
   fillH?: number; // the share of the box height the letters may take
   extra?: string;
 }
@@ -31,8 +29,8 @@ export interface TextOpts {
 export function fitBox(s: string, b: Box, o: TextOpts): string {
   if (!s || b.w <= 0) return '';
   const face = o.face ?? 'sans';
-  const lo = (MIN_PX + 0.3) / o.scale, hi = (o.maxPx ?? MAX_PX) / o.scale;
-  let fs = Math.min(hi, b.h * (o.fillH ?? 0.62), b.w / ([...s].length * EM[face]));
+  const lo = worldSize(0, o.scale);
+  let fs = Math.min(o.maxSize ?? Infinity, b.h * (o.fillH ?? 0.62), b.w / ([...s].length * EM[face]));
   let out = s;
   if (fs < lo) {
     fs = lo;
@@ -50,7 +48,7 @@ export function fitBox(s: string, b: Box, o: TextOpts): string {
 // as its width. Prefer whole words, but allow a long identifier to wrap.
 export function fitLines(s: string, b: Box, o: TextOpts): string {
   const face = o.face ?? 'mono';
-  const fs = Math.min((o.maxPx ?? MAX_PX) / o.scale, b.h * (o.fillH ?? 0.62));
+  const fs = Math.min(o.maxSize ?? Infinity, b.h * (o.fillH ?? 0.62));
   if (textWidth(s, fs, face) <= b.w) return fitBox(s, b, o);
   for (let rows = 2; rows <= Math.floor(b.h * o.scale / (MIN_PX + 0.3)); rows++) {
     const size = Math.min(fs, b.h / (rows * 1.18));
@@ -68,7 +66,7 @@ export function fitLines(s: string, b: Box, o: TextOpts): string {
       i = end;
       while (chars[i] === ' ') i++;
     }
-    if (lines.length <= rows) return lines.map((line, i) => fitBox(line, { ...b, h: b.h / rows, y: b.y + (i + (rows - lines.length) / 2) * b.h / rows }, { ...o, maxPx: size * o.scale, fillH: 1 })).join('');
+    if (lines.length <= rows) return lines.map((line, i) => fitBox(line, { ...b, h: b.h / rows, y: b.y + (i + (rows - lines.length) / 2) * b.h / rows }, { ...o, maxSize: size, fillH: 1 })).join('');
   }
   return fitBox(s, b, o);
 }
@@ -82,5 +80,5 @@ function greyLine(b: Box, o: TextOpts): string {
 // Text that keeps a size in world units, at least MIN_PX on screen; cut to maxW.
 export function fitText(s: string, x: number, y: number, maxW: number, o: TextOpts & { size: number }): string {
   const fs = worldSize(o.size, o.scale);
-  return fitBox(s, { x: o.anchor === 'end' ? x - maxW : o.anchor === 'middle' ? x - maxW / 2 : x, y: y - fs, w: maxW, h: fs * 2 }, { ...o, maxPx: fs * o.scale, fillH: 0.5 });
+  return fitBox(s, { x: o.anchor === 'end' ? x - maxW : o.anchor === 'middle' ? x - maxW / 2 : x, y: y - fs, w: maxW, h: fs * 2 }, { ...o, maxSize: fs, fillH: 0.5 });
 }

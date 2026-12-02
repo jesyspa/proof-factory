@@ -5,6 +5,7 @@
 import type { Palette } from './theme.ts';
 import { esc, fitBox, fitLines, textWidth } from './text.ts';
 import type { Box } from './text.ts';
+import { TYPE_FS } from '../ports.ts';
 import type { PortGeom } from '../ports.ts';
 
 export const n = (v: number) => v.toFixed(1);
@@ -45,16 +46,16 @@ export function housing(b: Box, P: Palette, o: { ch?: number; tall?: boolean; st
 
 // A machine's name plate: dark, square (chamfered for a constructor), pale
 // bold letters that fill it. Centred in `b`, as wide as its name needs.
-export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: number; maxPx?: number; ink?: string; bg?: string; align?: 'start' | 'middle' } = {}): string {
+export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: number; maxSize?: number; ink?: string; bg?: string; align?: 'start' | 'middle' } = {}): string {
   if (!s) return '';
   const len = [...s].length;
-  const fs = Math.max(14.3 / scale, Math.min((o.maxPx ?? 26) / scale, b.h * 0.6, b.w / (len * 0.62 + 1.2)));
+  const fs = Math.max(14.3 / scale, Math.min(o.maxSize ?? Infinity, b.h * 0.6, b.w / (len * 0.62 + 1.2)));
   const pad = fs * 0.55;
   const ph = Math.min(b.h, fs * 1.6), pw = Math.min(b.w, textWidth(s, fs, 'bold') * 1.04 + 2 * pad);
   const px = o.align === 'start' ? b.x : b.x + (b.w - pw) / 2, py = b.y + (b.h - ph) / 2;
   const c = o.ch ? Math.min(o.ch, ph / 3) : 0;
   return outline({ x: px, y: py, w: pw, h: ph }, c, o.bg ?? P.plate[0], P.out, 1.5, NP)
-    + fitBox(s, { x: px + pad, y: py, w: pw - 2 * pad, h: ph }, { scale, fill: o.ink ?? P.plate[1], face: 'bold', anchor: 'middle', maxPx: fs * scale, fillH: 0.7 });
+    + fitBox(s, { x: px + pad, y: py, w: pw - 2 * pad, h: ph }, { scale, fill: o.ink ?? P.plate[1], face: 'bold', anchor: 'middle', maxSize: fs, fillH: 0.7 });
 }
 
 // The slot at a tag's left end says where the type comes from: a type line
@@ -77,7 +78,7 @@ export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Sl
   }
   const depth = o.inside ?? 0;
   const content = { x: tx, y: b.y + 1, w: b.x + b.w - 5 - tx, h: b.h - 2 };
-  const type = { scale, fill: bad ? P.err : ink, face: 'mono' as const, maxPx: 24, fillH: 0.72 };
+  const type = { scale, fill: bad ? P.err : ink, face: 'mono' as const, fillH: 0.72 };
   // The cover recedes to expose the type contact at the left of the chamber.
   const lip = 3 * depth, contact = 4 * depth;
   if (depth) {
@@ -93,7 +94,7 @@ export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Sl
 // A forced value, filled in by automation: an engraved stud.
 export function stud(s: string, b: Box, P: Palette, scale: number, bad = false): string {
   return rect(b.x, b.y, b.w, b.h, P.stud[0], ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`) + rect(b.x + 1, b.y + 1, b.w - 2, 1.5, P.out, NP)
-    + fitBox(s, { x: b.x + 5, y: b.y + 1, w: b.w - 10, h: b.h - 2 }, { scale, fill: bad ? P.err : P.stud[1], face: 'mono', maxPx: 20 });
+    + fitBox(s, { x: b.x + 5, y: b.y + 1, w: b.w - 10, h: b.h - 2 }, { scale, fill: bad ? P.err : P.stud[1], face: 'mono', maxSize: 20 });
 }
 
 // The end of a wire inside a mouth, from y0 to y1, in the wire's style.
@@ -143,7 +144,7 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
   if (slot === 'open') out += rect(inner.x + 2, inner.y + 2, inner.w - 4, 2, edge, NP) + rect(inner.x + 2, inner.y + inner.h - 4, inner.w - 4, 2, edge, NP);
   if (slot === 'fixed') out += rect(s.x + s.w / 2 - 2, s.y + s.h / 2 - 2, 4, 4, P.wall[1], NP);
   const label = { x: p.x + 5, y: p.y + 0.5, w: p.w - 10, h: p.h - 1 };
-  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'mono' as const, maxPx: 24, fillH: 1.05 };
+  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'mono' as const, maxSize: TYPE_FS, fillH: 1.05 };
   // Deep in, the plate shows the type actually wired into the input.
   const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
   const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);

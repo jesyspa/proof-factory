@@ -7,6 +7,14 @@ body.booting::after { content: "Loading…"; position: fixed; inset: 50% auto au
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .bar .brand { font-weight: 700; }
 .bar .spacer { flex: 1; }
+@media (min-width: 1440px) {
+  .bar { flex-wrap: nowrap; white-space: nowrap; }
+  #campaign-title, #level-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 1550px) {
+  .bar { gap: 6px; }
+  .bar button { padding-inline: 7px; }
+}
 .group { display: inline-flex; align-items: center; gap: 4px; }
 .quiet { color: var(--quiet); }
 .level-title { font-weight: 600; }

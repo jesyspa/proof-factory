@@ -4,13 +4,19 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openNext } from './browser.mjs';
-import { openJob, ready } from './helpers.mjs';
+import { drag, openJob, ready, view } from './helpers.mjs';
 
 const { page, errors, close } = await openNext();
 await ready(page);
 const shots = mkdtempSync(join(tmpdir(), 'next-views-'));
 await openJob(page, 'congruence');
 await page.evaluate(() => window.__next.loadReference());
+await page.setViewportSize({ width: 1440, height: 900 });
+assert.ok(await page.locator('#blueprint').isVisible());
+const controls = await page.locator('.bar button:visible').evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().toJSON()));
+assert.ok(controls.every((b) => b.y === controls[0].y && b.right <= 1440), 'all controls fit on one row');
+await page.screenshot({ path: join(shots, 'toolbar-1440.png') });
+await page.setViewportSize({ width: 1900, height: 1600 });
 
 // Text is at least 14 px on screen at every zoom.
 const smallest = () => page.evaluate(() => {
@@ -31,10 +37,13 @@ for (const [key, tier, label] of [['1', 'far', 'Overview'], ['2', 'closed', 'Typ
 // A transition changes the drawing, not the number of interactive targets.
 const sockets = () => page.locator('#board [data-socket]').count();
 const openCount = await sockets();
+const portTextSize = () => page.locator('#board [data-outlet$="|out"] .type-tag text').first().getAttribute('font-size');
+const worldFont = await portTextSize();
 for (const scale of [0.51, 1.55, 3.55, 4.4, 8]) {
   await page.evaluate((scale) => { const { view, ctx } = window.__next; view.camera = { ...view.camera, scale }; ctx.draw(); }, scale);
   assert.equal(await sockets(), openCount);
   assert.ok((await smallest()).min >= 14);
+  if (scale >= 1.55) assert.equal(await portTextSize(), worldFont, 'the port text scales with its plate');
 }
 assert.equal(await page.getAttribute('#board', 'data-tier'), 'inside');
 
@@ -106,6 +115,19 @@ assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
 // Undo and redo from the toolbar.
 await openJob(page, 'two');
 assert.ok(await page.isDisabled('#undo'));
+await view(page, 1);
+const floor = await page.evaluate(() => {
+  const { ctx, game, view } = window.__next;
+  const root = game.scene.nodes[0];
+  const r = ctx.svg.getBoundingClientRect();
+  const p = { x: r.left + root.interior.x + 8 - view.camera.x, y: r.top + root.interior.y + 8 - view.camera.y };
+  return { ...p, target: document.elementFromPoint(p.x, p.y)?.closest('[data-node]')?.getAttribute('data-node'), root: root.id, x0: view.camera.x, y0: view.camera.y };
+});
+assert.ok(!floor.target || floor.target === floor.root, 'drag starts on empty machine floor');
+await page.screenshot({ path: join(shots, 'floor-before-pan.png') });
+await drag(page, floor, { x: floor.x + 72, y: floor.y + 51 });
+assert.deepEqual(await page.evaluate(() => window.__next.view.camera), { x: floor.x0 - 72, y: floor.y0 - 51, scale: 1 });
+await page.screenshot({ path: join(shots, 'floor-after-pan.png') });
 await page.evaluate(() => { const g = window.__next.game; g.place({ kind: 'const', name: 'Nat.zero' }, g.machine.nodes.find((n) => n.kind === 'machine').id); window.__next.ctx.refresh(); });
 const count = () => page.evaluate(() => window.__next.game.machine.nodes.length);
 const n = await count();

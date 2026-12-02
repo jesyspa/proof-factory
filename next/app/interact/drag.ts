@@ -131,7 +131,11 @@ export function setupBoard(ctx: Ctx) {
     const wid = t.closest('[data-wire]')?.getAttribute('data-wire');
     if (wid) { view.selected = { kind: 'wire', id: wid }; view.wiring = null; view.preview = null; ctx.draw(); return; }
     const nid = t.closest('[data-node]')?.getAttribute('data-node');
-    if (nid) {
+    const node = nid ? game.scene.byId.get(nid) : undefined;
+    const floor = node?.interior;
+    const w = world(e);
+    const onFloor = floor && w.x >= floor.x && w.x <= floor.x + floor.w && w.y >= floor.y && w.y <= floor.y + floor.h;
+    if (nid && node?.kind !== 'machine' && !onFloor) {
       view.selected = { kind: 'node', id: nid }; view.wiring = null; view.preview = null;
       // Dragging a block drops it into the zone under the pointer.
       const n = game.machine.nodes.find((x) => x.id === nid);

@@ -126,8 +126,8 @@ const findPart = (kind, name) => page.evaluate(([kind, name]) =>
   [kind, name]);
 const em = await findPart('const', 'Classical.em');
 assert.ok(em, 'the job provides Classical.em');
-const connect = async (from, outlet, to, socket) => {
-  const a = await at(page, from, 'outlet', outlet), b = await at(page, to, 'socket', socket);
+const connect = async (from, outlet, to, socket, target) => {
+  const a = await at(page, from, 'outlet', outlet), b = target ?? await at(page, to, 'socket', socket);
   await drag(page, a, b);
   assert.ok(await page.evaluate(([from, to, socket]) => window.__next.game.machine.wires.some((w) => w.from.node === from && w.to.node === to &&
     (w.to.port.kind === socket || `${w.to.port.kind}:${w.to.port.port ?? w.to.port.index}` === socket)), [from, to, socket]), `${from} → ${to} ${socket}`);
@@ -148,11 +148,14 @@ const nat = await findPart('const', 'Nat');
 await connect(nat, 'out', pi, `type:${await binder(pi)}`);
 await placeInside('build', 215);
 const pred = await findPart('build');
-await connect(root, `port:${await binder(root)}`, pred, 'fn');
+const buildFn = await at(page, pred, 'socket', 'fn');
+await connect(root, `port:${await binder(root)}`, pred, 'fn', { ...buildFn, x: buildFn.x - 7 });
 await connect(pred, 'out', pi, 'result');
 await connect(pi, 'out', em, 'arg:0');
 assert.ok(!(await solved()), 'the goal must not infer the bound value for P');
-await connect(pi, `port:${await binder(pi)}`, pred, 'arg:0');
+// Drop near the top edge of the argument hood, not on its pipe anchor.
+const buildArg = await at(page, pred, 'socket', 'arg:0');
+await connect(pi, `port:${await binder(pi)}`, pred, 'arg:0', { ...buildArg, y: buildArg.y - 9 });
 assert.ok(await solved(), 'the Π zone builds the universal proposition');
 assert.match(await page.textContent('#lean-text'), /Classical\.em\s+\(∀/);
 
