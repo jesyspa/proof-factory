@@ -349,7 +349,7 @@ export function createPlaytestServer({
         res.writeHead(302, { Location: `/editor/${req.url.slice(path.length)}` });
         return res.end();
       }
-      if (path === '/next/app') {
+      if (path === '/next' || path === '/next/' || path === '/next/app') {
         res.writeHead(302, { Location: `/next/app/${req.url.slice(path.length)}` });
         return res.end();
       }
