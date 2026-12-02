@@ -3,7 +3,7 @@
 // a type a narrow cable. Belts and pipes show their direction with faint
 // chevrons. Cables are raised; shadows fall farther from higher runs.
 import type { Pt, WireView } from '../layout.ts';
-import { fade, n, plate, rect, WIDTH } from './kit.ts';
+import { fade, n, plate, rect, shadowAttrs, WIDTH } from './kit.ts';
 import { deckVisible } from '../decks.ts';
 import type { Palette } from './theme.ts';
 
@@ -54,8 +54,8 @@ const stroke = (d: string, colour: string, width: number, extra = '') => `<path 
 // Posts and a shadow under a raised run, the shadow the further off the
 // higher the run. Drawn outside a translucent deck's fade.
 function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: number): string {
-  const dx = 3 + 4 * lift, dy = 5 + 6 * lift;
-  const out = stroke(path.d, P.shadow, width + 3, ` transform="translate(${dx} ${dy})"`);
+  const dx = 4 + 4 * lift, dy = 7 + 7 * lift;
+  const out = stroke(path.d, P.shadow, width + 3, shadowAttrs(dx, dy));
   if (!posts) return out;
   let feet = '';
   const count = Math.floor(path.total / 160);

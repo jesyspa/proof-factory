@@ -27,16 +27,22 @@ export const outline = (b: Box, c: number, fill: string, stroke: string, sw = 2.
 export type Carry = 'proof' | 'data' | 'type';
 export const WIDTH: Record<Carry, number> = { proof: 9, data: 11, type: 4 };
 
-export const SOUTH = 11; // a machine's south face
+export const SOUTH = 20; // a machine's south face
 export const TAG_H = 26;
+
+// Light comes from the upper left on every deck.
+export const shadowAttrs = (dx = 4, dy = 7) => ` transform="translate(${dx} ${dy})" style="filter:blur(2px)"`;
+export const castShadow = (b: Box, P: Palette) => rect(b.x, b.y, b.w, b.h, P.shadow, NP + shadowAttrs());
 
 // A machine's housing. A tall machine, which rises into the deck above over
 // its own footprint, has a lighter roof and a taller south face with a seam.
 export function housing(b: Box, P: Palette, o: { ch?: number; tall?: boolean; stroke?: string; sw?: number; extra?: string } = {}): string {
   const c = o.ch ?? 0, F = o.tall ? SOUTH + 7 : SOUTH, top = o.tall ? P.roof : P.mach;
   const { x, y, w, h } = b;
-  let out = outline(b, c, top[0], o.stroke ?? P.out, o.sw ?? 2.5, o.extra ?? '');
-  out += rect(x + c + 2, y + 2, w - 2 * c - 4, 2, top[1], NP);
+  let out = poly(chamferPts(x, y, w, h, c), P.shadow, NP + shadowAttrs())
+    + outline(b, c, top[0], o.stroke ?? P.out, o.sw ?? 2.5, o.extra ?? '');
+  out += rect(x + c + 2, y + 2, w - 2 * c - 4, 2, top[1], NP)
+    + rect(x + 2, y + c + 2, 1.5, h - F - c - 2, top[1], NP);
   const f = y + h - F, k = Math.min(c, F);
   out += poly([[x + 1.2, f], [x + w - 1.2, f], [x + w - 1.2, y + h - k], [x + w - k, y + h - 1.2], [x + k, y + h - 1.2], [x + 1.2, y + h - k]], P.mach[2], NP);
   out += rect(x + 1.2, f - 1, w - 2.4, 2, P.out, NP);
@@ -114,8 +120,8 @@ export function outletCut(x: number, yb: number, carry: Carry | null, P: Palette
 }
 
 // Patterns for the deck tiles, blueprint walls and construction ground.
-export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id="tiles${i}" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="${f}"/><path d="M32,0 V32 M0,32 H32" stroke="${P.grid[i]}" stroke-width="1.5"/></pattern>`).join('')}`
-  + `<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${P.blue}"/><rect width="3.5" height="10" fill="${P.blueHi}"/></pattern>`
+export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id="tiles${i}" width="96" height="96" patternUnits="userSpaceOnUse"><rect width="96" height="96" fill="${f}"/><path d="M96,0 V96 M0,96 H96" stroke="${P.grid[i]}" stroke-width="1.5"/></pattern>`).join('')}`
+
   + `<pattern id="build-ground" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="${P.build}" fill-opacity=".12"/><rect width="5" height="18" fill="${P.build}" fill-opacity=".23"/></pattern></defs>`;
 
 // ---- ports ----
@@ -147,7 +153,7 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
     if (slot === 'open') out += rect(inner.x + 2, inner.y + 2, inner.w - 4, 2, edge, NP) + rect(inner.x + 2, inner.y + inner.h - 4, inner.w - 4, 2, edge, NP);
   }
   const label = { x: p.x + 6, y: p.y + 2, w: p.w - 12, h: p.h - 4 };
-  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'mono' as const, maxSize: TYPE_FS - 3, fillH: 1.05 };
+  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, maxSize: TYPE_FS - 3, fillH: 1.05 };
   // Deep in, the plate shows the type actually wired into the input.
   const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
   const text = deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
@@ -159,7 +165,7 @@ function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
 export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts & { side?: { x: number; y: number } }): string {
   const { top, face, hole } = g, h = o.host;
   const bad = o.bad || o.slot === 'error';
-  let out = '';
+  let out = castShadow({ ...top, h: top.h + face!.h }, P);
   if (o.side && o.carry) {
     const { x, y: lane } = o.side, d = Math.sign(x - g.x), r = Math.min(7, Math.abs(x - g.x));
     const path = `M${n(g.x)},${n(y - 2)} V${n(lane - r)} Q${n(g.x)},${n(lane)} ${n(g.x + d * r)},${n(lane)} H${n(x + d)}`;
@@ -180,7 +186,7 @@ export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts & {
 export function backPortSvg(g: PortGeom, P: Palette, o: PortOpts & { empty?: boolean }): string {
   const { top } = g, h = o.host;
   const bad = o.bad || o.slot === 'error';
-  let out = '';
+  let out = castShadow(top, P);
   if (o.empty && !o.sealed) {
     const y = top.y, x = g.x;
     out += `<path d="M${n(x - 9)},${n(y - 1)} v-21 h18 v21 M${n(x - 4)},${n(y - 11)} l4,4 4,-4" fill="none" stroke="${P.tag[0]}" stroke-width="2.5" opacity=".8"${NP}/>`;

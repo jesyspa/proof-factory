@@ -11,7 +11,7 @@ import type { NodeView, Row, Scene, WireView } from '../layout.ts';
 import type { PortGeom } from '../ports.ts';
 import type { Box } from './text.ts';
 import type { WireStart } from '../interact/wire.ts';
-import { backPortSvg, fade, frontPortSvg, hostOf, housing, plate, rect, stud } from './kit.ts';
+import { backPortSvg, castShadow, fade, frontPortSvg, hostOf, housing, n, plate, rect, SOUTH, stud } from './kit.ts';
 import type { Carry, Slot } from './kit.ts';
 import type { Palette } from './theme.ts';
 import { esc as escapeText, fitBox, textWidth } from './text.ts';
@@ -164,6 +164,23 @@ const builtName = (v: NodeView, W: Wiring) => {
   return src.kind === 'lambda' ? 'λ' : src.title;
 };
 
+// Shallow channels connect each visible inlet to the outlet on the roof.
+function roofChannels(b: Box, v: NodeView, rows: Row[], P: Palette, face: number): string {
+  const left = b.x + 13, right = b.x + b.w - 13;
+  const top = b.y + 5, bottom = b.y + b.h - face - 3;
+  const clamp = (x: number) => Math.min(right, Math.max(left, x));
+  const run = (path: string) => `<path d="${path}" fill="none" stroke="${P.mach[2]}" stroke-width="2.5" opacity=".55"${NP}/>`
+    + `<path d="${path}" fill="none" stroke="${P.mach[1]}" stroke-width="1" transform="translate(0 1.5)" opacity=".65"${NP}/>`;
+  const seam = run(`M${n(left)},${n(bottom - 4)} H${n(right)}`);
+  if (!v.out || !rows.length || bottom - top < 14) return seam;
+  const x = clamp(v.out.port?.x ?? v.out.at.x), mid = (top + bottom) / 2;
+  return seam + rows.filter(r => r.enter === 'down').map((r) => {
+    const from = clamp(r.at.x), elbow = Math.min(7, Math.abs(x - from) / 2);
+    const bend = from + Math.sign(x - from) * elbow;
+    return run(`M${n(from)},${n(top)} V${n(mid - elbow)} L${n(bend)},${n(mid)} H${n(x)}`);
+  }).join('') + run(`M${n(x)},${n(mid)} V${n(bottom)}`);
+}
+
 // A block: housing, name plate, inputs and output. Build is a plot with the
 // built function standing in it.
 export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string {
@@ -176,7 +193,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
   const body = grey ? { ...P, mach: [P.grey, P.grey, P.greyEdge] as Palette['mach'], roof: [P.grey, P.grey] as Palette['roof'] } : P;
   const rows = v.rows.filter((r) => W.scene.mode === 'side' || deckVisible(r.deck, o.focus));
   const tall = W.scene.mode === 'terraces' && rows.some((r) => r.deck > v.deck);
-  const F = tall ? 18 : 11;
+  const F = SOUTH + (tall ? 7 : 0);
   let out = '';
   if (v.blueprint) out += enclosure(b, P);
   out += `<g ${attrs}${v.unused ? ' opacity=".65"' : ''}>`;
@@ -191,12 +208,13 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
       const y0 = v.y + 14;
       const inset = 24 - 12 * o.signature - 4 * o.automation;
       const inner = { x: v.x + inset, y: y0, w: v.w - 2 * inset, h: v.y + v.h - 14 - y0 };
-      out += housing(inner, body) + plate(name, { x: inner.x + 6, y: inner.y + 2, w: inner.w - 12, h: inner.h - 14 }, P, o.scale, { maxSize: TYPE_FS + 2 });
+      out += housing(inner, body) + roofChannels(inner, v, rows, body, SOUTH)
+        + plate(name, { x: inner.x + 6, y: inner.y + 2, w: inner.w - 12, h: inner.h - SOUTH }, P, o.scale, { maxSize: TYPE_FS + 2 });
     }
     out += buildStakes(b, P, o.scale);
   } else {
     const top = rows.filter((r) => r.enter === 'down');
-    out += housing(b, body, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) });
+    out += housing(b, body, { ch, tall, ...(stroke ? { stroke, sw: 4 } : {}) }) + roofChannels(b, v, rows, body, F);
     const name = v.title;
     const topMargin = tier === 'far' ? 5 : 8;
     const outTop = v.out && v.out.exit === 'down' ? v.y + v.h - PORT.PLATE : undefined;
@@ -228,7 +246,7 @@ export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
   if (v.blueprint) out += enclosure(v, P);
   if (v.kind === 'match') {
     const band = (v.interior?.y ?? v.y + G.HH) - v.y;
-    out += `<g ${attrs}>${rect(v.x, v.y, v.w, v.h, P.floor[0], ` stroke="${v.error ? P.err : sel ? P.select : P.out}" stroke-width="${sel || v.error ? 4 : 2.5}"`)}</g>`;
+    out += `<g ${attrs}>${castShadow(v, P)}${rect(v.x, v.y, v.w, v.h, `url(#tiles${Math.min(2, v.deck)})`, ` stroke="${v.error ? P.err : sel ? P.select : P.out}" stroke-width="${sel || v.error ? 4 : 2.5}"`)}</g>`;
     const scr = v.rows.find((r) => r.key === 'scrutinee') ?? v.rows.at(-1);
     const arms = W.scene.nodes.filter((a) => a.kind === 'arm' && 'match' in a.node && a.node.match === v.id);
     out += matchBands(v, band, G.HH, P, { x: scr?.at.x ?? v.x + v.w / 2, y: v.y + band - 32 }, arms, v.out?.at);
@@ -273,8 +291,7 @@ function drawDeckFloors(v: NodeView, { P, focus }: RenderOpts, W: Wiring): strin
       const { x, y, w, h } = child;
       floors += terrace({ x: x - 6, y: y - 6, w: w + 16, h: h + 24 }, deck, P, visible);
     }
-    const shadows = visible ? children.map(({ x, y, w, h }) => rect(x + 4, y + 6, w, h, P.shadow, NP)).join('') : '';
-    return `<g data-floor-deck="${deck}">${floors}${shadows}</g>`;
+    return `<g data-floor-deck="${deck}">${floors}</g>`;
   }).join('');
 }
 
