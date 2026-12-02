@@ -626,6 +626,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   // different levels, or put a tree on a lower row if two would overlap.
   function fitStatementTypes(n, edge = 0) {
     const into = new Map(), occupied = [];
+    // Use the room a prewired proof already needs to keep the result type
+    // near the footer, without pushing an open result beyond reach.
+    const roomH = wireInto.has(`${n.id}|result`) ? Math.max(playHeight, n.h) : playHeight;
     for (const { from, to } of floor.wires) {
       if (from.port === 'out') (into.get(to.node) ?? into.set(to.node, []).get(to.node)).push(from.node);
     }
@@ -679,7 +682,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       const gapX = 2 * pitch, gapY = 4 * pitch, height = bottom - top;
       const peers = occupied.filter((b) => lo <= b.hi && b.lo <= hi);
       const firstY = n.y + M.zone.header + 3 * pitch;
-      const baseY = port === 'resultType' ? Math.max(firstY, playHeight + n.y - height - gapY - M.zone.bottom) : firstY;
+      const baseY = port === 'resultType' ? Math.max(firstY, roomH + n.y - height - gapY - M.zone.bottom) : firstY;
       // Try the spot nearest the socket first, then the left edges of
       // neighboring trees. Prefer fitting on an earlier row to a shorter wire.
       let dx = maxDX, y = Infinity;
@@ -693,7 +696,7 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
       }
       // Keep the result in reach on the ground floor. If the preferred
       // position would grow the floor, try other rows and both sides of peers.
-      const lastY = n.y + playHeight - M.zone.bottom - M.zone.pad - M.port.h - height;
+      const lastY = n.y + roomH - M.zone.bottom - M.zone.pad - M.port.h - height;
       if (y > lastY) {
         const columns = [dx, minDX, rightDX, ...peers.flatMap((b) => [Math.floor((b.left - gapX - right) / pitch) * pitch,
           Math.ceil((b.right + gapX - left) / pitch) * pitch])];

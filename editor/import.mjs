@@ -162,16 +162,19 @@ export function importFloor(def, { arity, locked = false, zones = {}, detached =
       if (tree) right += GAP.x;
     }
     const main = body ?? leaf;
-    // Give the output type a column beside the proof when it fits. It can
-    // then sit near the bottom socket without making the floor taller.
-    const left = resultType ? resultType.w + GAP.x : 0;
-    const w = Math.max(minW, previous + 70, main.w + left + 2 * GAP.pad, 2 * (left + GAP.pad + 60));
+    // Keep room beside the proof for its output type. Locked output types
+    // are laid out separately upstairs, so their column need not widen a
+    // prewired floor.
+    const typeColumn = resultType ? resultType.w + GAP.x : 0;
+    const baseWidth = Math.max(minW, previous + 70);
+    const left = zone.locked && body ? Math.min(typeColumn, Math.max(0, baseWidth - main.w - 2 * GAP.pad)) : typeColumn;
+    const w = Math.max(baseWidth, main.w + left + 2 * GAP.pad, 2 * (left + GAP.pad + 60));
     // Leave a routing band between the input outlets and the first row.
     const inputRoom = hasValueGaps(zone) && zone.docks.length ? 48
       : zone.kind === 'arm' && zone.docks.length ? (zone.docks.length > 2 ? 48 : 24) : 0;
     const top = M.zone.header + GAP.pad + inputRoom;
     const belowBand = top + (band.length ? bandH + GAP.y : 0);
-    const resultTop = Math.max(0, ...band.filter(({ x }) => x < left + GAP.pad).map(({ tree }) => tree.h + GAP.x));
+    const resultTop = Math.max(0, ...band.filter(({ x }) => x < typeColumn + GAP.pad).map(({ tree }) => tree.h + GAP.x));
     const contentH = Math.max(bandH, body ? belowBand - top + main.h : 0, resultType ? resultTop + resultType.h : 0);
     const h = Math.max(minH, top + contentH + M.zone.bottom + 58);
     zone.w = Math.round(w);
