@@ -413,7 +413,9 @@ function apron(ctx: Ctx, id: NodeId) {
     return childOf(ctx, id, to.node) !== undefined && from.node !== id && childOf(ctx, id, from.node) === undefined
       ? [`${from.node}/${portKey(from.port)}`] : [];
   })).size : 0;
-  return { left: Math.max(left, imports ? ENCLOSURE + 32 + 16 * imports : 0), right };
+  const lane = imports ? ENCLOSURE + 32 + 16 * imports : 0;
+  // Several imports can approach different arms without crossing the whole Match.
+  return { left: Math.max(left, lane), right: hall && node.kind === 'match' && imports > 1 ? lane : right };
 }
 
 // Allow the fitter to slide a side port along the block. The Build pipe
