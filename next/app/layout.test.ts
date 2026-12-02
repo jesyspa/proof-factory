@@ -154,6 +154,20 @@ test('Hall raises only the required upper input and routes its value on the Hall
   assert.deepEqual(raised(), []);
 });
 
+test('a Hall type import enters a lambda below its header in fresh and reference layouts', () => {
+  const shift = main.find(s => s.index.has('keep'))!;
+  const game = new Game([shift]);
+  game.open(0, shift.index.get('keep')!, true);
+  for (const reference of [false, true]) {
+    if (reference) game.load(shift.machine(game.i, { solution: true, locked: true }));
+    const w = game.scene.wires.find(w => w.deck === 0 && w.wire.to.port.kind === 'type' &&
+      game.scene.byId.get(w.wire.to.node)?.kind === 'lambda')!;
+    assert.ok(w.path.length > 2 && !w.blocked);
+    const room = game.scene.byId.get(w.wire.to.node)!;
+    assert.ok(w.path.at(-2)!.y > room.interior!.y, 'final turn must clear the room header');
+  }
+});
+
 const every = function* (variants = [true], mode: DeckMode = 'terraces') {
   for (const shift of [...main, ...chapters('cub-fp-2026/')]) for (let i = 0; i < shift.length; i++) for (const solution of variants) {
     const m = shift.machine(i, { solution });
