@@ -41,7 +41,7 @@ export class Chapter extends ChapterJobs {
     const d = this.defs[i];
     const start = solution ? undefined : d.start;
     const floor = importFloor(solution ? d : { ...d, body: start?.body },
-      { arity: this.arity, locked, zones: this.zones[i], detached: start?.detached });
+      { arity: this.arity, locked, zones: this.zones[i], detached: start?.detached, starter: !!start });
     if (!solution) {
       const root = rootOf(floor);
       for (const { x, y, level = 0, delivers, inputType, ...template } of this.chapter.levels[i].startingBlocks ?? []) {
