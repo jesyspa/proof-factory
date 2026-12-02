@@ -1,7 +1,7 @@
 import { campaignHTML } from '../../../campaign/text.mjs';
 import type { BoardWords } from '../../../campaign/text.mjs';
 
-const decks: BoardWords = { level: 'deck', levels: 'decks', name: (n) => `deck ${n}` };
+const decks: BoardWords = { level: 'deck', levels: 'decks', name: (n) => (n ? `deck ${n}` : 'bottom deck') };
 export const prose = (text: string) => campaignHTML(text, decks);
 
 type Choice = [label: string, action?: () => void, id?: string];
