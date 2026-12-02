@@ -18,7 +18,7 @@ import type { Selection, View } from '../view.ts';
 import { backPortSvg, castShadow, fade, frontPortSvg, hostOf, housing, n, plate, receiver, rect, SOUTH, stud } from './kit.ts';
 import type { Carry, Slot } from './kit.ts';
 import type { Palette } from './theme.ts';
-import { esc as escapeText, fitBox, textWidth } from './text.ts';
+import { esc as escapeText, fitBox, MIN_PX, textWidth, worldSize } from './text.ts';
 import { buildPlot, buildStakes, enclosure, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
 import type { Tier } from '../camera.ts';
 
@@ -298,27 +298,32 @@ function inputName(r: Row, { P, scale }: RenderOpts): string {
     const text = textWidth(badge, 14.3 / scale) <= w - 4 ? badge : `${r.label} ${r.deck}`;
     return rect(x, y, w, h, P.plate[0], NP) + fitBox(text, { x: x + 2, y, w: w - 4, h }, { scale, fill: P.plate[1], face: 'sans', anchor: 'middle', maxSize: 16, fillH: 1 });
   }
-  const { x, y, nameW, badge } = b;
+  const { y, badge } = b;
+  // Fit the minimum-size lettering without extending into neighboring ports.
+  const maxSize = TYPE_FS - 5;
+  const port = !badge && b.h * scale >= MIN_PX && maxSize * scale < MIN_PX ? r.port : undefined;
+  const nameW = port ? Math.min(port.top.w, Math.max(b.nameW, textWidth(r.label, worldSize(maxSize, scale), 'bold') + 12)) : b.nameW;
+  const x = port ? Math.max(port.top.x, Math.min(port.top.x + port.top.w - nameW, port.x - nameW / 2)) : b.x;
   const show = badge * scale >= 19;
   const deck = badge * scale >= 55 ? `Deck ${r.deck}` : `D${r.deck}`;
   return rect(x, y, nameW + (show ? badge : 0), b.h, P.plate[0], NP)
-    + fitBox(r.label, { x: x + 4, y, w: nameW - 8, h: b.h }, { scale, fill: P.plate[1], face: 'bold', anchor: 'middle', maxSize: TYPE_FS - 5, fillH: 1.05 })
+    + fitBox(r.label, { x: x + 4, y, w: nameW - 8, h: b.h }, { scale, fill: P.plate[1], face: 'bold', anchor: 'middle', maxSize, fillH: 1.05 })
     + (show ? rect(x + nameW, y + 3, 1, b.h - 6, P.wall[1], NP)
       + fitBox(deck, { x: x + nameW + 2, y, w: badge - 4, h: b.h }, { scale, fill: P.plate[1], face: 'sans', anchor: 'middle', maxSize: 15, fillH: 1 }) : '');
 }
 
-// A raised name block meets the port along its rear edge. Its narrow roof
-// catches the same light as the wall; its face carries the inscription.
-function portName(g: PortGeom, name: string, { P, scale }: RenderOpts, goal = false): string {
-  const w = Math.min(goal ? Math.max(50, g.top.w) : g.top.w, Math.max(27, textWidth(name, 16, 'bold') + 14));
-  const x = Math.max(g.top.x, g.x - w / 2), y = goal ? g.top.y + g.top.h : g.top.y - 23;
-  if (goal && scale * 18 < 14) {
-    // At overview scale a keystone marks the final outlet without tiny type.
+// The Goal nameboard sits beyond the result plate, on the bottom wall.
+function goalName(g: PortGeom, { P, scale }: RenderOpts): string {
+  const h = 24, y = g.top.y + g.top.h;
+  if (h * scale < MIN_PX) {
+    const w = 50, x = g.x - w / 2;
     return `<path d="M${x},${y} h${w} v10 l${-w / 2},10 l${-w / 2},-10 Z" fill="${P.plate[0]}" stroke="${P.out}" stroke-width="2"${NP}/><path d="M${g.x - 8},${y + 6} l8,5 8,-5" fill="none" stroke="${P.tag[0]}" stroke-width="3"${NP}/>`;
   }
-  return rect(x, y, w, 23, P.wall[2], ` stroke="${P.out}" stroke-width="1.5"${NP}`)
-    + rect(x + 1, y + 1, w - 2, 3, P.wall[1], NP)
-    + fitBox(name, { x: x + 3, y: y + 4, w: w - 6, h: 18 }, { scale, fill: P.textOn, face: 'bold', anchor: 'middle', maxSize: 16, fillH: .92 });
+  const w = Math.ceil(textWidth('Goal', worldSize(16, scale), 'bold')) + 12;
+  const x = g.x - w / 2;
+  return rect(x, y, w, h, P.wall[2], ` stroke="${P.out}" stroke-width="1.5"${NP}`)
+    + rect(x + 1, y + 1, w - 2, 2, P.wall[1], NP)
+    + fitBox('Goal', { x: x + 4, y, w: w - 8, h }, { scale, fill: P.textOn, face: 'bold', anchor: 'middle', maxSize: 16, fillH: .92 });
 }
 
 // A zone's ports: each input a front port standing out of the top wall or a
@@ -346,7 +351,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
       const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
       const tr = r.hallRaised && o.focus !== null ? undefined : right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
       const body = frontPortSvg(r.port, r.outAt.y, P, { host: wall, slot: slotOf(tr, v.locked), carry, bad: !!r.error && !r.missing, scale: o.scale, plate: plateAt })
-        + fade(r.nameBoard?.badge ? 1 : plateAt, inputName(r, o));
+        + fade(r.nameBoard && (r.nameBoard.badge || r.nameBoard.h * o.scale >= MIN_PX) ? 1 : plateAt, inputName(r, o));
       g += portHit(r.port, r.outAt, attr(v.id, portKeyOf(r), 'outlet'), body, o, chosen(o, v.id, portKeyOf(r), 'outlet'), escapeText(`${r.label} : ${r.port.text}${r.nameBoard?.badge ? ` · Deck ${r.deck}` : ''}`));
       if (tr) g += typeHit(r.port, attr(v.id, tr.key, 'socket'));
     }
@@ -359,7 +364,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
     const carry = W.into.get(`${v.id}|result`) ?? null;
     const error = !res.missing && res.error;
     let g = backPortSvg(res.port, P, { host: wall, slot: slotOf(rt, v.locked), carry, bad: !!error, scale: o.scale, plate: plateAt, sealed: res.capped, empty: !res.wired && !res.capped, actual: W.intoType.get(`${v.id}|result`), inside: o.inside });
-    if (v.kind === 'machine') g += portName(res.port, 'Goal', o, true);
+    if (v.kind === 'machine') g += goalName(res.port, o);
     if (v.blueprint) g += stopper(res.at.x, v.y + v.h, P);
     if (res.capped) out += g;
     else out += resultHit(res.port, v.id, g, o, chosen(o, v.id, 'result', 'socket'), error ? esc(error) : '');

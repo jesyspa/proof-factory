@@ -296,6 +296,10 @@ const natPlates = await page.locator('#board .type-tag text').evaluateAll(texts 
   .filter(t => t.textContent === 'Nat')
   .map(t => Number(t.getAttribute('font-size')) * 0.61));
 assert.ok(natPlates.length > 0 && natPlates.every(size => size >= 14), 'Double shows readable Nat plates at 61%');
+for (const label of ['n', 'k', 'Goal']) {
+  const size = await page.locator('#board text').filter({ hasText: new RegExp(`^${label}$`) }).getAttribute('font-size');
+  assert.ok(Number(size) * 0.61 >= 14, `Double shows a readable ${label} label at 61%`);
+}
 
 // Undo and redo from the toolbar.
 await openJob(page, 'two');
