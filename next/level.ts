@@ -22,7 +22,8 @@ export class Shift extends ChapterJobs {
   machine(i: number, { solution = false, locked = !solution }: { solution?: boolean; locked?: boolean } = {}): Machine {
     const d = this.defs[i];
     const def: LevelTerms = solution ? d : { ...d, body: { tag: 'hole' } };
-    return importMachine(def, { arity: this.arity, locked });
+    const { blueprint, lambda } = this.level(i).allows;
+    return importMachine(def, { arity: this.arity, locked, blockBlueprints: blueprint && !lambda });
   }
 
   // The earlier machines job i may use, with the rules of those jobs and of job i.

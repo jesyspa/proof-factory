@@ -27,7 +27,37 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
   const deckNumber = el.querySelector<HTMLElement>('#deck-number')!;
   const less = button('zoom-out'), more = button('zoom-in');
   const decks = el.querySelector<HTMLElement>('#decks')!;
+  const hall = el.querySelector<HTMLButtonElement>('[data-mode="side"]')!;
+  const terraces = el.querySelector<HTMLButtonElement>('[data-mode="terraces"]')!;
   let job = '', upper = 0, highest = 0, lastDeck = 0;
+  let hallCamera: typeof view.camera | undefined;
+
+  function field(show: boolean) {
+    if ((view.focus === null) === show) return;
+    view.wiring = view.preview = null;
+    if (show) {
+      hallCamera = view.camera;
+      view.focus = null;
+      fitCamera(ctx, true);
+    } else {
+      view.selected = null;
+      view.focus = 0;
+      if (hallCamera) view.camera = hallCamera;
+    }
+    ctx.refresh();
+  }
+  function mode(next: 'side' | 'terraces') {
+    if (game.deckMode === next) return;
+    game.setDeckMode(next);
+    view.focus = lastDeck = 0;
+    view.wiring = view.preview = null;
+    view.selected = null;
+    hallCamera = undefined;
+    fitCamera(ctx);
+    ctx.refresh();
+  }
+  hall.onclick = () => mode('side');
+  terraces.onclick = () => mode('terraces');
 
   function stepDeck(delta: number) {
     if (decks.hidden) return;
@@ -37,7 +67,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
   undo.onclick = () => { if (game.undo()) ctx.refresh(); };
   redo.onclick = () => { if (game.redo()) ctx.refresh(); };
   down.onclick = () => stepDeck(-1);
-  up.onclick = () => stepDeck(1);
+  up.onclick = () => game.deckMode === 'side' ? field(view.focus !== null) : stepDeck(1);
   all.onclick = () => { view.focus = view.focus === null ? lastDeck : null; ctx.refresh(); };
   const zoom = (factor: number) => zoomPreset(ctx, view.camera.scale * factor);
   const fit = () => { fitCamera(ctx, true); ctx.draw(); };
@@ -49,29 +79,44 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement) {
     zoom, fit,
     shiftDeck(delta: number) {
       if (decks.hidden) return;
+      if (game.deckMode === 'side') { field(delta > 0); return; }
       if (delta < 0 && (view.focus === 0 || view.focus === null)) view.focus = null;
       else if (view.focus === null) view.focus = 0;
       else { stepDeck(delta); return; }
       ctx.refresh();
     },
     reset() {
-      Object.assign(view, { selected: null, placing: null, wiring: null, preview: null, moving: null });
+      Object.assign(view, { selected: null, placing: null, wiring: null, preview: null, moving: null, resizing: null });
       svg.classList.remove('placing');
-      view.focus = lastDeck = openingDeck(game.machine, game.scene.decks);
+      hallCamera = undefined;
+      view.focus = lastDeck = game.deckMode === 'side' ? 0 : openingDeck(game.machine, game.scene.decks);
       fitCamera(ctx);
     },
     refresh() {
       if (job !== game.jobKey()) { job = game.jobKey(); upper = referenceDeck(ctx); }
       const live = highestEditableDeck(game.machine, game.scene.decks);
-      decks.hidden = !upper && !live;
+      const side = game.deckMode === 'side';
+      decks.hidden = !upper && !live && view.focus === 0;
       highest = Math.max(upper, game.scene.decks.max);
-      lastDeck = Math.min(view.focus ?? lastDeck, highest);
-      if (view.focus !== null) view.focus = decks.hidden ? 0 : lastDeck;
-      if (decks.hidden) { view.focus = 0; lastDeck = 0; }
-      down.disabled = view.focus !== null && lastDeck === 0;
-      up.disabled = view.focus !== null && lastDeck === highest;
-      deckNumber.textContent = view.focus === null ? 'All decks' : `Deck ${view.focus}`;
-      all.textContent = view.focus === null ? 'One' : 'All';
+      hall.setAttribute('aria-pressed', String(side));
+      terraces.setAttribute('aria-pressed', String(!side));
+      down.hidden = deckNumber.hidden = all.hidden = side;
+      up.textContent = side ? 'Type field' : '↑';
+      if (side) {
+        if (view.focus !== 0) view.focus = null;
+        up.setAttribute('aria-label', 'Type field');
+        up.setAttribute('aria-pressed', String(view.focus === null));
+        up.disabled = false;
+      } else {
+        up.setAttribute('aria-label', 'Up a deck');
+        up.removeAttribute('aria-pressed');
+        lastDeck = Math.min(view.focus ?? lastDeck, highest);
+        if (view.focus !== null) view.focus = lastDeck;
+        down.disabled = view.focus !== null && lastDeck === 0;
+        up.disabled = view.focus !== null && lastDeck === highest;
+        deckNumber.textContent = view.focus === null ? 'All decks' : `Deck ${view.focus}`;
+        all.textContent = view.focus === null ? 'One' : 'All';
+      }
       undo.disabled = !game.history.canUndo;
       redo.disabled = !game.history.canRedo;
     },

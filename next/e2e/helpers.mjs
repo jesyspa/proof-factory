@@ -17,7 +17,7 @@ export async function at(page, node, kind, key = '') {
     const v = game.scene.byId.get(node);
     if (!v) throw new Error(`no node ${node}`);
     let p;
-    if (kind === 'node') p = { x: v.x + v.w / 2, y: v.y + 20 };
+    if (kind === 'node') p = { x: v.x + 24, y: v.y + v.h - 18 };
     else if (kind === 'outlet') p = key === 'out' ? v.out.at : v.rows.find((r) => r.outAt && `port:${r.outlet.port}` === key).outAt;
     else p = [...v.rows, ...v.right].find((r) => r.key === key)?.at;
     if (!p) throw new Error(`no ${kind} ${key} on ${node}`);
@@ -59,3 +59,10 @@ export async function place(page, label, world) {
   }, world);
   await page.mouse.click(p.x, p.y);
 }
+
+// Sizes are the player's: a test that places blocks makes room for them first.
+export const grow = (page, w = 1000, h = 1000) => page.evaluate(([w, h]) => {
+  const g = window.__next.game;
+  g.resize(g.machine.nodes.find((n) => n.kind === 'machine').id, w, h);
+  window.__next.ctx.refresh();
+}, [w, h]);

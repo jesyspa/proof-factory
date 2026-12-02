@@ -1,10 +1,10 @@
 // Wires along their routed orthogonal paths. Their texture says what they
 // carry: a proof rides a pipe (smooth, with collars), data a belt (slats),
-// a type a thin dashed line. Belts and pipes show their direction with faint
-// chevrons. A run on a deck above the floor it crosses stands on posts and
-// casts a shadow there, so it reads as passing over that floor.
+// a type a narrow cable. Belts and pipes show their direction with faint
+// chevrons. Cables are raised; shadows fall farther from higher runs.
 import type { Pt, WireView } from '../layout.ts';
-import { fade, n, rect, WIDTH } from './kit.ts';
+import { fade, n, plate, rect, shadowAttrs, WIDTH } from './kit.ts';
+import { deckVisible } from '../decks.ts';
 import type { Palette } from './theme.ts';
 
 const NP = ' pointer-events="none"';
@@ -53,9 +53,9 @@ const stroke = (d: string, colour: string, width: number, extra = '') => `<path 
 
 // Posts and a shadow under a raised run, the shadow the further off the
 // higher the run. Drawn outside a translucent deck's fade.
-function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: number, dashed: boolean): string {
-  const dx = 6 + 4 * lift, dy = 9 + 5 * lift;
-  let out = stroke(path.d, P.shadow, dashed ? width : width + 4, ` transform="translate(${dx} ${dy})" stroke-linecap="butt"${dashed ? ' stroke-dasharray="8 5"' : ''}`);
+function raised(path: ReturnType<typeof polyline>, width: number, lift: number, P: Palette, posts: number): string {
+  const dx = 4 + 4 * lift, dy = 7 + 7 * lift;
+  const out = stroke(path.d, P.shadow, width + 3, shadowAttrs(dx, dy));
   if (!posts) return out;
   let feet = '';
   const count = Math.floor(path.total / 160);
@@ -82,6 +82,47 @@ function chevrons(path: ReturnType<typeof polyline>, half: number, colour: strin
 
 export const isSeam = (w: WireView) => w.docked;
 
+// A perpendicular crossing gets a short overpass. The locally sourced run
+// goes over an imported one; otherwise the horizontal run takes the bridge.
+export function wireBridges(wires: WireView[], sourceDepth: (w: WireView) => number): { wire: WireView; at: Pt; span: number; vertical: boolean }[] {
+  const horizontal: { wire: WireView; y: number; left: number; right: number }[] = [];
+  const vertical: { wire: WireView; x: number; top: number; bottom: number }[] = [];
+  for (const wire of wires) {
+    if (wire.link || wire.docked) continue;
+    for (let i = 1; i < wire.path.length; i++) {
+      const a = wire.path[i - 1], b = wire.path[i];
+      if (a.y === b.y && a.x !== b.x) horizontal.push({ wire, y: a.y, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x) });
+      if (a.x === b.x && a.y !== b.y) vertical.push({ wire, x: a.x, top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y) });
+    }
+  }
+  const seen = new Set<string>();
+  return horizontal.flatMap(h => vertical.flatMap(v => {
+    if (h.wire === v.wire || h.wire.deck !== v.wire.deck || v.x <= h.left || v.x >= h.right || h.y <= v.top || h.y >= v.bottom) return [];
+    const key = `${h.wire.deck}/${v.x}/${h.y}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const vertical = sourceDepth(v.wire) > sourceDepth(h.wire);
+    const span = vertical ? Math.min(h.y - v.top, v.bottom - h.y) : Math.min(v.x - h.left, h.right - v.x);
+    return [{ wire: vertical ? v.wire : h.wire, at: { x: v.x, y: h.y }, span: Math.min(20, span), vertical }];
+  }));
+}
+
+export function drawBridge({ wire, at: { x, y }, span, vertical }: ReturnType<typeof wireBridges>[number], P: Palette, s: WireStyle): string {
+  const w = WIDTH[wire.carries], edge = wire.error ? P.err : P.out;
+  const fill = s.grey ? P.grey : wire.carries === 'proof' ? P.pipe[0] : wire.carries === 'data' ? P.belt[0] : P.type;
+  const d = vertical ? `M${n(x)},${n(y - span)} v${n(2 * span)}` : `M${n(x - span)},${n(y)} h${n(2 * span)}`;
+  const supports = span < 11 ? '' : [-span + 4, span - 4].map(offset => {
+    const px = x + (vertical ? 0 : offset), py = y + (vertical ? offset : 0);
+    return vertical
+      ? `<path d="M${n(px + 1)},${n(py - 3)} l8,5 m-8,1 l8,5" stroke="${P.wall[2]}" stroke-width="3"${NP}/>` + rect(px + 8, py + 1, 3, 10, P.out, NP)
+      : `<path d="M${n(px - 3)},${n(py + 1)} l2,10 m3,-10 l2,10" stroke="${P.wall[2]}" stroke-width="3"${NP}/>` + rect(px - 3, py + 10, 9, 3, P.out, NP);
+  }).join('');
+  return `<g data-wire-bridge="${wire.wire.id}"${NP}>`
+    + stroke(d, P.shadow, w + 5, shadowAttrs(vertical ? 8 : 1, 8)) + supports
+    + (s.selected ? stroke(d, P.select, w + 8) : '') + stroke(d, edge, w + 3) + stroke(d, fill, w)
+    + (wire.carries === 'proof' && !s.grey ? stroke(d, P.pipe[1], 2.5) : '') + '</g>';
+}
+
 // A docked joint: a short covered tunnel between the outlet and the socket,
 // with a hood at each end.
 function tunnel(w: WireView, P: Palette, s: WireStyle): string {
@@ -97,6 +138,19 @@ function tunnel(w: WireView, P: Palette, s: WireStyle): string {
     + stroke(d, P.hole, 12, ' stroke-linecap="butt"') + hood({ x: a.x, y: a.y }) + hood({ x: b.x, y: b.y }) + '</g>';
 }
 
+export function drawLink(w: WireView, P: Palette, s: WireStyle, focus: number | null, showSource: boolean): string {
+  const { label, ends } = w.link!;
+  return ends.map(({ at, tip, dir, deck }, i) => {
+    if ((!i && !showSource) || !deckVisible(deck, focus)) return '';
+    const path = i === 0 ? [at, tip] : [tip, at];
+    const width = Math.max(34, (label.length * 9 + 17) / s.scale), height = Math.max(23, 23 / s.scale);
+    const x = dir === 'down' ? tip.x - width / 2 : tip.x - (i ? width : 0);
+    const y = dir === 'down' ? tip.y - (i ? height : 0) : tip.y - height / 2;
+    return `<g data-link="${label}" data-link-end="${i ? 'socket' : 'outlet'}">${drawWire({ ...w, path }, P, { ...s, lift: 0 })}`
+      + plate(label, { x, y, w: width, h: height }, P, s.scale) + '</g>';
+  }).join('');
+}
+
 export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   if (isSeam(w)) return tunnel(w, P, s);
   const path = polyline(w.path);
@@ -105,12 +159,12 @@ export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   const width = WIDTH[kind];
   const edge = w.error ? P.err : P.out;
   let out = '';
-  if (s.lift > 0) out += raised(path, width, s.lift, P, kind !== 'type' ? s.detail : 0, kind === 'type');
+  if (s.lift > 0 || kind === 'type') out += raised(path, width, s.lift, P, kind === 'type' ? 0 : s.detail);
   out += `<g opacity="${s.opacity}"${s.interactive ? '' : NP}>`;
   out += `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" data-wire="${w.wire.id}"/>`;
   if (s.selected) out += stroke(d, P.select, width + 8, ' stroke-linecap="round"');
   if (kind === 'type') {
-    out += stroke(d, w.error ? P.err : s.grey ? P.grey : P.type, width, ' stroke-dasharray="8 5"');
+    out += stroke(d, edge, width + 3) + stroke(d, s.grey ? P.grey : P.type, width);
   } else {
     out += stroke(d, edge, width + 3);
     if (s.grey) out += stroke(d, P.grey, width);

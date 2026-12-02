@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
 import { at, drag, openJob, place, ready, view } from './helpers.mjs';
 
+const DOCK = 26; // layout.ts G.DOCK
 const { page, errors, close } = await openNext();
 await ready(page);
 await openJob(page, 'two');
@@ -25,30 +26,32 @@ assert.equal(await page.locator(`[data-docked="${wire}"]`).count(), 0, 'one undo
 // positions the pair; pulling the lower block off must not delete that wire.
 await openJob(page, 'two');
 await view(page, 1);
-await place(page, 'const:Nat.zero', [110, 150]);
-await place(page, 'const:Nat.succ', [330, 310]);
+await place(page, 'const:Nat.zero', [110, 266]);
+await place(page, 'const:Nat.succ', [330, 410]);
 const [source, sink] = await page.evaluate(() => ['Nat.zero', 'Nat.succ'].map(name => window.__next.game.machine.nodes.find(n => n.name === name).id));
 const locations = () => page.evaluate(ids => ids.map(id => {
   const { x, y } = window.__next.game.scene.byId.get(id); return [x, y];
 }), [source, sink]);
-assert.deepEqual(await locations(), [[110, 150], [330, 310]], 'palette drops choose positions');
+const placed = [[104, 264], [328, 408]];
+assert.deepEqual(await locations(), placed, 'palette drops choose positions');
 const move = async (id, dx, dy) => {
   const p = await at(page, id, 'node');
   await drag(page, p, { x: p.x + dx, y: p.y + dy });
 };
 const output = await at(page, source, 'outlet', 'out'), input = await at(page, sink, 'socket', 'arg:0');
-await move(sink, output.x - input.x + 5, output.y + 18 - input.y + 3);
+await move(sink, output.x - input.x + 5, output.y + DOCK - input.y + 3);
 const joint = () => page.evaluate(([a,b]) => window.__next.game.machine.wires.find(w => w.from.node === a && w.to.node === b), [source,sink]);
 assert.ok(await page.$(`[data-docked="${(await joint()).id}"]`), 'dropping near an open outlet connects and docks it');
 const joined = await locations();
 const lip = await at(page, sink, 'socket', 'arg:0');
-assert.deepEqual(lip, { x: output.x, y: output.y + 18 }, 'tunnel joins the aligned lips');
+assert.deepEqual(lip, { x: output.x, y: output.y + DOCK }, 'tunnel joins the aligned lips');
 await page.keyboard.press('Control+z');
 assert.equal(await joint(), undefined);
-assert.deepEqual(await locations(), [[110,150],[330,310]]);
+assert.deepEqual(await locations(), placed);
 await page.keyboard.press('Control+y');
 await move(source, 270, 70);
-const moved = joined.map(([x, y]) => [x + 270, y + 70]);
+// The producer lands on the 16-unit grid; the blocks docked below keep their offset.
+const moved = joined.map(([x, y]) => [x + 272, y + 64]);
 assert.deepEqual(await locations(), moved, 'the downstream block travels with the producer');
 await page.keyboard.press('Control+z');
 assert.deepEqual(await locations(), joined);

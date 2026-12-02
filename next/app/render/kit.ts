@@ -1,11 +1,12 @@
 // Art kit A2 as SVG, in world units (one world unit is one screen pixel at
 // scale 1). Square corners for structure and constants, chamfered ones for
-// constructors, rounded ones only on wire bends. A port is part of its wall:
-// a mouth cut into the edge, a lip of wall over the wire that enters it, and
-// a pale type tag fused to the mouth's left jamb.
+// constructors, rounded ones only on wire bends. Ports are drawn from
+// ports.ts: front ports and hoods with a type plate and socket.
 import type { Palette } from './theme.ts';
-import { esc, fitBox, fitLines, textWidth } from './text.ts';
+import { esc, fitBox, fitLines, textWidth, worldSize } from './text.ts';
 import type { Box } from './text.ts';
+import { TYPE_FS } from '../ports.ts';
+import type { PortGeom } from '../ports.ts';
 
 export const n = (v: number) => v.toFixed(1);
 const NP = ' pointer-events="none"';
@@ -22,20 +23,26 @@ export const chamferPts = (x: number, y: number, w: number, h: number, c: number
 export const outline = (b: Box, c: number, fill: string, stroke: string, sw = 2.5, extra = '') =>
   poly(chamferPts(b.x, b.y, b.w, b.h, c), fill, ` stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="miter"${extra}`);
 
-// What a wire carries: a proof rides a pipe, data a belt, a type a thin dashed line.
+// What a wire carries: a proof rides a pipe, data a belt, a type a cable.
 export type Carry = 'proof' | 'data' | 'type';
-export const WIDTH: Record<Carry, number> = { proof: 9, data: 11, type: 3 };
+export const WIDTH: Record<Carry, number> = { proof: 9, data: 11, type: 4 };
 
-export const SOUTH = 11; // a machine's south face
+export const SOUTH = 20; // a machine's south face
 export const TAG_H = 26;
+
+// Light comes from the upper left on every deck.
+export const shadowAttrs = (dx = 4, dy = 7) => ` transform="translate(${dx} ${dy})" style="filter:blur(2px)"`;
+export const castShadow = (b: Box, P: Palette) => rect(b.x, b.y, b.w, b.h, P.shadow, NP + shadowAttrs());
 
 // A machine's housing. A tall machine, which rises into the deck above over
 // its own footprint, has a lighter roof and a taller south face with a seam.
 export function housing(b: Box, P: Palette, o: { ch?: number; tall?: boolean; stroke?: string; sw?: number; extra?: string } = {}): string {
   const c = o.ch ?? 0, F = o.tall ? SOUTH + 7 : SOUTH, top = o.tall ? P.roof : P.mach;
   const { x, y, w, h } = b;
-  let out = outline(b, c, top[0], o.stroke ?? P.out, o.sw ?? 2.5, o.extra ?? '');
-  out += rect(x + c + 2, y + 2, w - 2 * c - 4, 2, top[1], NP);
+  let out = poly(chamferPts(x, y, w, h, c), P.shadow, NP + shadowAttrs())
+    + outline(b, c, top[0], o.stroke ?? P.out, o.sw ?? 2.5, o.extra ?? '');
+  out += rect(x + c + 2, y + 2, w - 2 * c - 4, 2, top[1], NP)
+    + rect(x + 2, y + c + 2, 1.5, h - F - c - 2, top[1], NP);
   const f = y + h - F, k = Math.min(c, F);
   out += poly([[x + 1.2, f], [x + w - 1.2, f], [x + w - 1.2, y + h - k], [x + w - k, y + h - 1.2], [x + k, y + h - 1.2], [x + 1.2, y + h - k]], P.mach[2], NP);
   out += rect(x + 1.2, f - 1, w - 2.4, 2, P.out, NP);
@@ -45,16 +52,18 @@ export function housing(b: Box, P: Palette, o: { ch?: number; tall?: boolean; st
 
 // A machine's name plate: dark, square (chamfered for a constructor), pale
 // bold letters that fill it. Centred in `b`, as wide as its name needs.
-export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: number; maxPx?: number; ink?: string; bg?: string; align?: 'start' | 'middle' } = {}): string {
+export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: number; maxSize?: number; ink?: string; bg?: string; align?: 'start' | 'middle'; wrap?: boolean } = {}): string {
   if (!s) return '';
   const len = [...s].length;
-  const fs = Math.max(14.3 / scale, Math.min((o.maxPx ?? 26) / scale, b.h * 0.6, b.w / (len * 0.62 + 1.2)));
-  const pad = fs * 0.55;
-  const ph = Math.min(b.h, fs * 1.6), pw = Math.min(b.w, textWidth(s, fs, 'bold') * 1.04 + 2 * pad);
+  const lo = worldSize(0, scale);
+  const fs = Math.max(lo, Math.min(o.maxSize ?? Infinity, b.h * 0.6, b.w / (len * 0.62 + 1.2)));
+  const pad = Math.max(4, fs * (o.wrap ? 0.28 : 0.55));
+  const wrap = o.wrap && textWidth(s, lo, 'bold') > b.w - 2 * pad;
+  const ph = Math.min(b.h, wrap ? lo * 2.7 : fs * 1.6), pw = Math.min(b.w, textWidth(s, fs, 'bold') * 1.04 + 2 * pad);
   const px = o.align === 'start' ? b.x : b.x + (b.w - pw) / 2, py = b.y + (b.h - ph) / 2;
   const c = o.ch ? Math.min(o.ch, ph / 3) : 0;
   return outline({ x: px, y: py, w: pw, h: ph }, c, o.bg ?? P.plate[0], P.out, 1.5, NP)
-    + fitBox(s, { x: px + pad, y: py, w: pw - 2 * pad, h: ph }, { scale, fill: o.ink ?? P.plate[1], face: 'bold', anchor: 'middle', maxPx: fs * scale, fillH: 0.7 });
+    + (wrap ? fitLines : fitBox)(s, { x: px + pad, y: py, w: pw - 2 * pad, h: ph }, { scale, fill: o.ink ?? P.plate[1], face: 'bold', anchor: 'middle', maxSize: fs, fillH: 0.7, breakAfter: '.', lineHeight: 1.03 });
 }
 
 // The slot at a tag's left end says where the type comes from: a type line
@@ -77,7 +86,7 @@ export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Sl
   }
   const depth = o.inside ?? 0;
   const content = { x: tx, y: b.y + 1, w: b.x + b.w - 5 - tx, h: b.h - 2 };
-  const type = { scale, fill: bad ? P.err : ink, face: 'mono' as const, maxPx: 24, fillH: 0.72 };
+  const type = { scale, fill: bad ? P.err : ink, face: 'mono' as const, fillH: 0.72 };
   // The cover recedes to expose the type contact at the left of the chamber.
   const lip = 3 * depth, contact = 4 * depth;
   if (depth) {
@@ -93,36 +102,14 @@ export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Sl
 // A forced value, filled in by automation: an engraved stud.
 export function stud(s: string, b: Box, P: Palette, scale: number, bad = false): string {
   return rect(b.x, b.y, b.w, b.h, P.stud[0], ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`) + rect(b.x + 1, b.y + 1, b.w - 2, 1.5, P.out, NP)
-    + fitBox(s, { x: b.x + 5, y: b.y + 1, w: b.w - 10, h: b.h - 2 }, { scale, fill: bad ? P.err : P.stud[1], face: 'mono', maxPx: 20 });
+    + fitBox(s, { x: b.x + 5, y: b.y + 1, w: b.w - 10, h: b.h - 2 }, { scale, fill: bad ? P.err : P.stud[1], face: 'mono', maxSize: 20 });
 }
 
 // The end of a wire inside a mouth, from y0 to y1, in the wire's style.
 export function stub(x: number, y0: number, y1: number, carry: Carry, P: Palette, bad = false): string {
   const w = WIDTH[carry];
-  if (carry === 'type') return rect(x - 1.5, y0, 3, y1 - y0, bad ? P.err : P.type, NP);
-  return rect(x - w / 2 - 1, y0, w + 2, y1 - y0, bad ? P.err : P.out, NP) + rect(x - w / 2, y0, w, y1 - y0, carry === 'proof' ? P.pipe[0] : P.belt[0], NP);
-}
-
-export type PlugState = 'open' | 'lit' | 'sealed' | 'error' | 'missing';
-
-// An inlet on a machine's top edge at (x, y): a mouth cut into the edge, the
-// incoming wire's end inside it, and a lip on the machine's side over it.
-export function inlet(x: number, y: number, state: PlugState, carry: Carry | null, P: Palette, roof = false, inside = 0): string {
-  const m = carry === 'type' ? 5 : 9, col = roof ? P.roof : P.mach;
-  let out = rect(x - m - 1, y - 1, 2 * m + 2, 17, P.out, NP) + rect(x - m, y, 2 * m, 15, P.hole, NP);
-  if (state === 'lit' && carry) out += stub(x, y, y + 12, carry, P);
-  if (state === 'error') out += rect(x - m, y, 2 * m, 15, P.err, ` opacity=".55"${NP}`) + (carry ? stub(x, y, y + 12, carry, P, true) : '');
-  if (state === 'missing') out += rect(x - 3, y + 3, 6, 6, 'none', ` stroke="${P.tag[0]}" stroke-width="2"${NP}`);
-  if (state === 'sealed') out += rect(x - m + 1, y + 1, 2 * m - 2, 12, P.blue, ` stroke="${P.blueHi}" stroke-width="1.5"${NP}`);
-  // Open the lip from its centre, keeping both jambs on the same anchors.
-  const lip = (x0: number, w: number) => rect(x0, y + 10, w, 8, P.out, NP) + rect(x0 + 1, y + 11, w - 2, 6, col[0], NP) + rect(x0 + 1, y + 11, w - 2, 1.5, col[1], NP);
-  if (inside) {
-    out += rect(x - m, y + 9, 2 * m, 9, P.hole, NP);
-    if (carry) out += stub(x, y + 8, y + 18, carry, P, state === 'error');
-    const width = m + 3 - (m - 1) * inside;
-    out += lip(x - m - 3, width) + lip(x + m + 3 - width, width);
-  } else out += lip(x - m - 3, 2 * m + 6);
-  return out;
+  const fill = carry === 'type' ? P.type : carry === 'proof' ? P.pipe[0] : P.belt[0];
+  return rect(x - w / 2 - 1.5, y0, w + 3, y1 - y0, bad ? P.err : P.out, NP) + rect(x - w / 2, y0, w, y1 - y0, fill, NP);
 }
 
 // An outlet cut into a machine's south face at (x, yb): the wire leaves from under the lip.
@@ -132,20 +119,82 @@ export function outletCut(x: number, yb: number, carry: Carry | null, P: Palette
     + (carry ? stub(x, yb - F + 4, yb + 1, carry, P) : '') + rect(x - m - 1, yb - F + 2.5, 2 * m + 2, 3, P.shadow, NP);
 }
 
-// A port in a wall or terrace step at (x, y): the mouth through the wall,
-// the value leaving downwards under a lip.
-export function wallMouth(x: number, y: number, P: Palette, carry: Carry | null, lit: boolean): string {
-  return rect(x - 11, y - 14, 22, 18, P.out, NP) + rect(x - 10, y - 13, 20, 17, P.hole, NP)
-    + (lit && carry ? stub(x, y - 6, y + 4, carry, P) : '')
-    + rect(x - 12, y - 16, 24, 6, P.out, NP) + rect(x - 11, y - 15, 22, 4, P.wall[0], NP) + rect(x - 11, y - 15, 22, 1.2, P.wall[1], NP)
-    + rect(x - 10, y - 10, 20, 3, P.shadow, NP);
+// Patterns for the deck tiles, blueprint walls and construction ground.
+export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id="tiles${i}" width="96" height="96" patternUnits="userSpaceOnUse"><rect width="96" height="96" fill="${f}"/><path d="M96,0 V96 M0,96 H96" stroke="${P.grid[i]}" stroke-width="1.5"/></pattern>`).join('')}`
+
+  + `<pattern id="build-ground" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="${P.build}" fill-opacity=".12"/><rect width="5" height="18" fill="${P.build}" fill-opacity=".23"/></pattern></defs>`;
+
+// ---- ports ----
+// A port is a top over its host (see ports.ts). The plate holds the type, and
+// the socket at its left end shows where the type comes from: a type line
+// plugged in (wired), one expected (open), or fixed by the machine's signature.
+
+// How a host looks to its ports: its top, the highlight on it, and its south face.
+export interface Host { top: string; hi: string; face: string }
+export const hostOf = (c: string[]): Host => ({ top: c[0], hi: c[1], face: c[2] });
+
+export interface PortOpts { host: Host; slot?: Slot; carry: Carry | null; bad?: boolean; quiet?: boolean; plate?: number; scale: number; sealed?: boolean; actual?: string; inside?: number; fullLabel?: boolean }
+
+// The plate and its socket. `plate` fades the content in with the zoom tier.
+function plateAndSocket(g: PortGeom, P: Palette, o: PortOpts): string {
+  const { socket: s, plate: p } = g;
+  const bad = o.bad || o.slot === 'error';
+  const [bg, ink, edge] = P.tag;
+  let out = rect(s.x - 1, s.y - 1, s.w + 2, s.h + 2, bad ? P.err : P.out, NP);
+  const slot = o.slot ?? 'fixed';
+  const inner = { x: s.x + 1.5, y: s.y + 1.5, w: s.w - 3, h: s.h - 3 };
+  if (slot === 'fixed') {
+    out += rect(s.x, s.y, s.w, s.h, o.host.hi, NP)
+      + rect(s.x + 2, s.y + 2, s.w - 4, s.h - 4, o.host.top, NP)
+      + rect(s.x, s.y + s.h - 3, s.w, 3, o.host.face, NP);
+  } else {
+    out += rect(inner.x, inner.y, inner.w, inner.h, P.hole, NP);
+    if (slot === 'wired' || slot === 'error') out += stub(s.x + s.w / 2, s.y, s.y + inner.h / 2 + 3, 'type', P, slot === 'error');
+    if (slot === 'open') out += rect(inner.x + 2, inner.y + 2, inner.w - 4, 2, edge, NP) + rect(inner.x + 2, inner.y + inner.h - 4, inner.w - 4, 2, edge, NP);
+  }
+  const label = { x: p.x + 6, y: p.y + 2, w: p.w - 12, h: p.h - 4 };
+  const type = { scale: o.scale, fill: bad ? P.err : ink, face: 'sans' as const, maxSize: TYPE_FS - 3, fillH: 1.05 };
+  // Deep in, the plate shows the type actually wired into the input.
+  const deep = o.inside && o.actual && o.actual !== g.text ? o.inside : 0;
+  const hidden = o.fullLabel && textWidth(g.text, worldSize(0, o.scale), 'sans') > label.w;
+  const text = hidden ? '' : deep ? fade(1 - deep, fitBox(g.text, label, type)) + fade(deep, fitBox(o.actual!, label, type)) : fitBox(g.text, label, type);
+  return `<g class="type-tag"><title>${esc(deep ? o.actual! : g.text)}</title>${rect(p.x, p.y, p.w, p.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${o.quiet ? ' opacity=".7"' : ''}${NP}`)}${out}${text}</g>`;
 }
 
-// A gap in a side wall at (x, y), for an intake or a blueprint's outlet.
-export function sideMouth(x: number, y: number, P: Palette, collar: string): string {
-  return rect(x - 8, y - 12, 16, 24, P.out, NP) + rect(x - 6, y - 10, 12, 20, collar, NP) + rect(x - 3, y - 7, 6, 14, P.hole, NP);
+// A front port: a value leaves toward the camera. The top is flush with the
+// host's; the hole is in the south face, with the pipe coming out of it.
+export function frontPortSvg(g: PortGeom, y: number, P: Palette, o: PortOpts & { side?: { x: number; y: number } }): string {
+  const { top, face, hole } = g, h = o.host;
+  const bad = o.bad || o.slot === 'error';
+  let out = castShadow({ ...top, h: top.h + face!.h }, P);
+  if (o.side && o.carry) {
+    const { x, y: lane } = o.side, d = Math.sign(x - g.x), r = Math.min(7, Math.abs(x - g.x));
+    const path = `M${n(g.x)},${n(y - 2)} V${n(lane - r)} Q${n(g.x)},${n(lane)} ${n(g.x + d * r)},${n(lane)} H${n(x + d)}`;
+    const fill = o.carry === 'type' ? P.type : o.carry === 'proof' ? P.pipe[0] : P.belt[0];
+    const run = (stroke: string, w: number) => `<path d="${path}" fill="none" stroke="${stroke}" stroke-width="${w}"${NP}/>`;
+    out += run(bad ? P.err : P.out, WIDTH[o.carry] + 3) + run(fill, WIDTH[o.carry]);
+  }
+  out += rect(face!.x, face!.y, face!.w, face!.h, h.face, ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`);
+  out += rect(hole!.x - 1, hole!.y - 1, hole!.w + 2, hole!.h + 2, P.out, NP) + rect(hole!.x, hole!.y, hole!.w, hole!.h, P.hole, NP);
+  if (o.carry) out += stub(g.x, hole!.y + 2, y + 1, o.carry, P, bad);
+  out += rect(top.x, top.y, top.w, top.h, h.top, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${NP}`) + rect(top.x + 1, top.y + 1, top.w - 2, 1.5, h.hi, NP);
+  return out + fade(o.plate ?? 1, plateAndSocket(g, P, o));
 }
 
-// Patterns: the floor's tile grid per deck, and the blueprint wall's hatching.
-export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id="tiles${i}" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="${f}"/><path d="M32,0 V32 M0,32 H32" stroke="${P.grid[i]}" stroke-width="1.5"/></pattern>`).join('')}`
-  + `<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${P.blue}"/><rect width="3.5" height="10" fill="${P.blueHi}"/></pattern></defs>`;
+// A back port: a value enters away from the camera, under a hood north of the
+// host and lower than it. An empty hood gets a painted landing mark where the
+// pipe will arrive.
+export function backPortSvg(g: PortGeom, P: Palette, o: PortOpts & { empty?: boolean }): string {
+  const { top } = g, h = o.host;
+  const bad = o.bad || o.slot === 'error';
+  let out = castShadow(top, P);
+  if (o.empty && !o.sealed) {
+    const y = top.y, x = g.x;
+    out += `<path d="M${n(x - 9)},${n(y - 1)} v-21 h18 v21 M${n(x - 4)},${n(y - 11)} l4,4 4,-4" fill="none" stroke="${P.tag[0]}" stroke-width="2.5" opacity=".8"${NP}/>`;
+  }
+  const stroke = bad ? P.err : o.sealed ? P.blueHi : P.out;
+  out += rect(top.x, top.y, top.w, top.h, h.top, ` stroke="${stroke}" stroke-width="${bad || o.sealed ? 2.5 : 1.5}"${NP}`) + rect(top.x, top.y, top.w, top.h, P.shadow, NP);
+  out += rect(top.x + 1, top.y + 1, top.w - 2, 1.5, h.hi, NP);
+  if (o.sealed) out += rect(g.x - 9, top.y + 1, 18, 4, P.blue, NP);
+  return out + fade(o.plate ?? 1, plateAndSocket(g, P, o));
+}

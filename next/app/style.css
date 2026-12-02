@@ -38,6 +38,12 @@ svg#board.placing { cursor: copy; }
 #board .wire-miss > rect[fill="transparent"]:only-child { fill: var(--bg); rx: 4px; }
 #board :is(.wire-fit, .wire-source) > rect[fill="transparent"] { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 #formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; pointer-events: none; }
+#board:not(.placing) .value-port { cursor: crosshair; }
+.port-cue { opacity: 0; }
+.value-port[data-drop-ready] > .port-cue { opacity: 0.65; }
+#board:not(.placing) .value-port:hover > .port-cue,
+.value-port[data-wire-active] > .port-cue,
+.value-port[data-wire-over] > .port-cue { opacity: 1; }
 aside h2 { font-size: 17px; margin: 4px 0; }
 aside p { margin: 6px 0; }
 aside code { background: var(--btn); padding: 0 3px; border-radius: 2px; }
