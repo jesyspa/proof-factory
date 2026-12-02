@@ -15,7 +15,7 @@ export interface View {
   selected: Selection | null;
   wiring: string | null; // `node|outlet key` or `socket:node|socket key`
   placing: Template | { kind: 'build-from'; from: End<Outlet> } | null;
-  preview: { from: { x: number; y: number }; to: { x: number; y: number } } | null;
+  preview: { from: { x: number; y: number }; to: { x: number; y: number }; dragging: boolean } | null;
   moving: { chain: string[]; delta: { x: number; y: number }; snap: boolean } | null;
 }
 

@@ -15,6 +15,23 @@ test('a starting bind zone takes the family the job works on', () => {
   assert.deepEqual(zones.map((n) => n.kind === 'const' && n.name), ['list_bind']);
 });
 
+test('the first blueprints start capped and retain their authored wiring on restart', () => {
+  const game = new Game(loadShifts([load('implication.json')]));
+  for (const id of ['identity', 'keep']) {
+    game.open(0, game.shift.index.get(id)!);
+    game.restart();
+    const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
+    assert.deepEqual(zone.blueprint?.abstract.map(a => a.socket), [{ kind: 'gap', port: zone.ports[0].id }]);
+    const root = game.machine.nodes.find(n => n.kind === 'machine')!;
+    const wire = game.machine.wires.find(w => !w.locked)!;
+    assert.deepEqual([wire.from, wire.to], id === 'identity'
+      ? [{ node: zone.id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } }]
+      : [{ node: root.id, port: { kind: 'port', port: root.ports.find(p => p.name === 'q')!.id } },
+        { node: zone.id, port: { kind: 'type', port: zone.ports[0].id } }]);
+    assert.equal(game.solved, false);
+  }
+});
+
 test('a λ zone takes another input, and the statement does not', () => {
   const chapter = load('implication.json');
   const game = new Game(loadShifts([chapter]), null, 'test');

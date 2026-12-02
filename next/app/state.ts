@@ -90,7 +90,17 @@ export class Game {
     const root = rootOf(m)!;
     const blocks = this.job.startingBlocks ?? [];
     const used = blocks.some(({ kind }) => kind === 'map' || kind === 'bind') ? zonesInReference(this.shift, this.i) : new Map<ContainerKind, string[]>();
-    for (const b of blocks) addBlock(m, startTemplate(this.shift, this.i, b, used), root.id);
+    for (const b of blocks) {
+      const [id] = addBlock(m, startTemplate(this.shift, this.i, b, used), root.id);
+      if (b.kind !== 'lambda') continue;
+      const zone = m.nodes.find(n => n.id === id);
+      if (zone?.kind !== 'lambda') continue;
+      const port = zone.ports[0];
+      if (b.blueprint) zone.blueprint = { abstract: [{ socket: { kind: 'gap', port: port.id }, name: port.name }] };
+      if (b.delivers) addWire(m, { node: id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } });
+      const input = root.ports.find(p => p.name === b.inputType);
+      if (input) addWire(m, { node: root.id, port: { kind: 'port', port: input.id } }, { node: id, port: { kind: 'type', port: port.id } });
+    }
     return m;
   }
 

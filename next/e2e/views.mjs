@@ -130,6 +130,17 @@ assert.ok(await hasWire());
 assert.equal(await page.locator('#board .wire-fit, #board .wire-miss').count(), 0);
 await page.click('#undo');
 
+// Click-to-wire previews the same route as a drag, without holding the button.
+const preview = page.locator('#board path[stroke-dasharray="8 6"]');
+await page.mouse.click(start.x, start.y);
+const beforeMove = await preview.getAttribute('d');
+await page.mouse.move(end.x, end.y);
+assert.notEqual(await preview.getAttribute('d'), beforeMove);
+await page.mouse.click(end.x, end.y);
+assert.ok(await hasWire());
+assert.equal(await preview.count(), 0);
+await page.click('#undo');
+
 // A block can be selected by keyboard; a socket can start a wire, with
 // incompatible outlets marked, and focus and the formula survive a redraw.
 const block = page.locator('#board').getByRole('button', { name: 'Nat.succ', exact: true });
