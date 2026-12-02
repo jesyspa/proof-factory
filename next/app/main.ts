@@ -93,6 +93,7 @@ async function main() {
   const dialog = setupDialog($('dialog'));
   const hint = setupHint(ctx, $('job-hint'), index.hint !== false, playtest.hintPressed);
   const campaign = setupCampaign(ctx, index, dialog, {
+    directStart: campaignId === 'main',
     resetBoard() { resetBoardPanel(); },
     changeTheme: theme, leave: playtest.leave, visit: playtest.visit,
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,

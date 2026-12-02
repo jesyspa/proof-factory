@@ -22,7 +22,10 @@ button.active { background: var(--accent); color: #fff; border-color: var(--acce
 #palette:empty { display: none; }
 nav#palette, aside { background: var(--panel); overflow: auto; padding: 8px 10px; }
 nav#palette { border-right: 1px solid var(--line); }
-aside { border-left: 1px solid var(--line); font: 14px/1.45 system-ui, sans-serif; }
+aside { border-left: 1px solid var(--line); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+aside > :not(:first-child) { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+#lean-host summary { cursor: pointer; color: var(--quiet); }
+#lean-host[open] summary { margin-bottom: 8px; }
 nav#palette h3 { font-size: 15px; margin: 10px 0 4px; color: var(--quiet); }
 nav#palette button { display: block; width: 100%; text-align: left; margin: 0 0 4px; }
 nav#palette .num { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
@@ -57,7 +60,8 @@ svg#board.placing { cursor: copy; }
 #formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; pointer-events: none; }
 aside h2 { font-size: .95em; margin: 6px 0; }
 aside p { margin: 6px 0; }
-#job .prose { margin-bottom: 8px; font-size: .9em; color: var(--quiet); }
+#job h2:first-child { font-size: 18px; margin: 0 0 8px; }
+#job .prose { margin-bottom: 14px; }
 #job .prose > * { margin: 0; }
 #job .prose > * + * { margin-top: 9px; }
 #job p code { font-size: .9em; }
@@ -68,12 +72,13 @@ aside code { background: var(--btn); padding: 0 3px; border-radius: 2px; }
 .lean-keyword, .lean-operator { color: var(--accent); }
 .lean-sort, .lean-number, .lean-name { color: var(--good); }
 .lean-comment { color: var(--quiet); }
-.statement, #lean-text { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 10.5px/1.5 ui-monospace, monospace; margin: 0; }
+.statement, #lean-text { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, monospace; margin: 0; }
 #copy-lean { margin-top: 6px; }
 .solved { color: var(--good); font-weight: 700; font-size: 17px; }
 .bad { color: var(--bad); font-weight: 600; }
 .open { color: var(--quiet); }
-.errors, #check [role="status"] { font-size: .85em; }
+.errors, #check [role="status"] { font-size: 13px; }
+#check [role="status"] + .errors { margin-top: 4px; }
 .errors { padding-left: 18px; margin: 0; color: var(--bad); }
 .errors code { font: .95em ui-monospace, monospace; padding: 0; background: none; }
 .errors li.gap { color: var(--quiet); }
@@ -84,7 +89,12 @@ aside code { background: var(--btn); padding: 0 3px; border-radius: 2px; }
 dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); max-width: 640px; width: 90vw; max-height: 80vh; overflow: auto; }
 dialog::backdrop { background: rgba(0, 0, 0, .5); }
 dialog h2 { margin: 0 0 12px; font-size: 20px; }
-dialog ol { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.shift { border-bottom: 1px solid var(--line); }
+.shift summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+.shift summary span { float: right; color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
+.shift ol { margin: 0 0 12px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr)); gap: 3px 8px; }
+.shift button { width: 100%; text-align: left; background: transparent; border-color: transparent; }
+.shift button:hover, .shift button[aria-current] { background: var(--btn); }
 #dialog-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 dialog.stacked { max-width: 300px; }
 dialog.stacked #dialog-buttons { flex-direction: column; }

@@ -19,7 +19,8 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openJob(page, 'specialize');
   assert.match(await page.textContent('.statement'), /^theorem specialize \(α : Type\)/);
-  assert.deepEqual(await page.locator('aside h2').allTextContents(), ['Job 1: For all', 'Statement', 'Problems', 'To Lean']);
+  assert.deepEqual(await page.locator('aside h2').allTextContents(), ['Job 1: For all', 'Statement', 'Problems']);
+  await page.getByText('To Lean', { exact: true }).click();
   assert.match(await page.textContent('#lean-text'), /\(sorry : P a\)/);
   assert.equal(await page.isDisabled('#copy-lean'), true);
   assert.equal(await page.evaluate(() => window.__next.solved()), false);
