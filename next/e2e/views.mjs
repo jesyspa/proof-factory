@@ -12,6 +12,10 @@ const shots = mkdtempSync(join(tmpdir(), 'next-views-'));
 const mode = (name) => page.getByRole('button', { name, exact: true });
 const pressed = (name) => mode(name).getAttribute('aria-pressed');
 await page.setViewportSize({ width: 1440, height: 900 });
+await openJob(page, 'keep');
+assert.ok(await page.evaluate(() => window.__next.loadReference()));
+assert.equal(await pressed('Hall'), 'true');
+assert.equal(await page.locator('#board [data-wire-coupling]').count(), 0, 'Keepsake has continuous Hall carriers after loading the editable reference');
 for (const [id, deck, names] of [
   ['specialize', 1, ['h', 'a']],
   ['match_exists', 1, ['h']], // The upper-deck witness is inside the future Match arm.
