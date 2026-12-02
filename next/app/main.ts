@@ -3,6 +3,8 @@ import { parseChapter, parseManifest } from '../../campaign/schema.mjs';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
 import { setupBoard } from './interact/drag.ts';
+import { setupBoardFocus } from './interact/board-focus.ts';
+import { wireTargets } from './interact/wire.ts';
 import { setupCampaign } from './interact/campaign.ts';
 import { setupDialog } from './interact/dialog.ts';
 import { setupFirstUse } from './interact/first-use.ts';
@@ -60,7 +62,8 @@ async function main() {
         preview += `<rect x="${mv.x + delta.x}" y="${mv.y + delta.y}" width="${mv.w}" height="${mv.h}" fill="${P.select}" fill-opacity=".16" stroke="${P.select}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'} pointer-events="none"/>`;
       }
       const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: false });
-      svg.innerHTML = body.replace(/<\/g>$/, `${preview}</g>`);
+      drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
+      markTargets();
       svg.dataset.tier = tierOf(view.camera.scale);
       svg.dataset.scale = view.camera.scale.toFixed(3);
       toolbar.draw(); palette.draw(); keyboard.draw(); selection.draw(); hint.draw(); firstUse.draw();
@@ -91,6 +94,8 @@ async function main() {
     changeTheme: theme, visit: playtest.visit, afterOutro: playtest.afterOutro,
   }, $('menu-btn'), $('help-btn'));
 
+  const drawBoard = setupBoardFocus(ctx, $('formula-tooltip'));
+  const markTargets = wireTargets(ctx);
   setupBoard(ctx, selection.renameInput);
   $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
   addEventListener('resize', () => ctx.draw());

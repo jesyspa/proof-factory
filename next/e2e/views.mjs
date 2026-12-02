@@ -88,6 +88,79 @@ assert.equal(await count(), n - 1);
 await page.click('#redo');
 assert.equal(await count(), n);
 
+// At Fit, the ports are small. A real press and release just outside their drawn
+// hit areas still make the wire, but a release more than 20px away does not.
+await openJob(page, 'two');
+await page.setViewportSize({ width: 1050, height: 680 });
+const [source, sink, wrong] = await page.evaluate(() => {
+  const { game, ctx } = window.__next;
+  const root = game.machine.nodes.find(n => n.kind === 'machine').id;
+  const add = (kind, name, x, y) => {
+    game.place(kind === 'const' ? { kind, name } : { kind, level: 1 }, root, { x, y });
+    return game.machine.nodes.at(-1).id;
+  };
+  const ids = [add('const', 'Nat.zero', 85, 100), add('const', 'Nat.succ', 480, 300), add('sort', '', 715, 130)];
+  ctx.refresh();
+  return ids;
+});
+await page.getByRole('button', { name: 'Fit machine' }).click();
+const outlet = page.locator(`[data-outlet="${source}|out"]`);
+const socket = page.locator(`[data-socket="${sink}|arg:0"]`);
+const hitRect = el => el.locator(':scope > rect[fill="transparent"]').first().boundingBox();
+const a = await hitRect(outlet), b = await hitRect(socket);
+assert.ok(b.width < 18, 'Fit gives a small socket');
+const start = { x: a.x + a.width / 2, y: a.y + a.height + 12 };
+const end = { x: b.x + b.width / 2, y: b.y - 16 };
+const notDirect = p => page.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.closest('[data-socket], [data-outlet]'), p);
+assert.ok(await notDirect(start));
+assert.ok(await notDirect(end));
+const hasWire = () => page.evaluate(([source, sink]) => window.__next.game.machine.wires.some(w =>
+  w.from.node === source && w.to.node === sink && w.to.port.kind === 'arg'), [source, sink]);
+await page.mouse.move(start.x, start.y);
+await page.mouse.down();
+await page.mouse.move(end.x, b.y - 23, { steps: 4 });
+assert.match(await socket.getAttribute('class'), /\bwire-fit\b/);
+await page.mouse.up();
+assert.equal(await hasWire(), false);
+await page.mouse.move(start.x, start.y);
+await page.mouse.down();
+await page.mouse.move(end.x, end.y, { steps: 4 });
+await page.mouse.up();
+assert.ok(await hasWire());
+assert.equal(await page.locator('#board .wire-fit, #board .wire-miss').count(), 0);
+await page.click('#undo');
+
+// A block can be selected by keyboard; a socket can start a wire, with
+// incompatible outlets marked, and focus and the formula survive a redraw.
+const block = page.locator('#board').getByRole('button', { name: 'Nat.succ', exact: true });
+await block.focus();
+await page.keyboard.press('Space');
+assert.ok(await block.evaluate(el => el === document.activeElement));
+assert.equal(await page.evaluate(() => window.__next.view.selected.id), sink);
+await page.keyboard.press('Tab');
+assert.ok(await socket.evaluate(el => el === document.activeElement));
+assert.match(await socket.getAttribute('aria-label'), /socket, Nat\.succ$/);
+assert.equal(await page.locator('#formula-tooltip').textContent(), 'Nat');
+assert.ok(await page.locator('#formula-tooltip').isVisible());
+await page.keyboard.press('Enter');
+assert.match(await outlet.getAttribute('class'), /\bwire-fit\b/);
+assert.match(await page.locator(`[data-outlet="${wrong}|out"]`).getAttribute('class'), /\bwire-miss\b/);
+assert.ok(await socket.evaluate(el => el === document.activeElement));
+const fitted = Number(await page.getAttribute('#board', 'data-scale'));
+await page.keyboard.press('Equal');
+assert.ok(Number(await page.getAttribute('#board', 'data-scale')) > fitted);
+await page.keyboard.press('Minus');
+assert.equal(Number(await page.getAttribute('#board', 'data-scale')), fitted);
+await page.keyboard.press('Equal');
+await page.keyboard.press('f');
+assert.equal(Number(await page.getAttribute('#board', 'data-scale')), fitted);
+assert.ok(await socket.evaluate(el => el === document.activeElement));
+assert.ok(await page.locator('#formula-tooltip').isVisible());
+await outlet.focus();
+await page.keyboard.press('Space');
+assert.ok(await hasWire());
+assert.ok(await outlet.evaluate(el => el === document.activeElement));
+
 assert.deepEqual(errors, []);
 await close();
 console.log(`views: ok (screenshots in ${shots})`);

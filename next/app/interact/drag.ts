@@ -1,8 +1,8 @@
 // Pointer input on the board: pan, zoom, select, place, wire.
 import { fit, pan, preset, toWorld, zoomAt } from '../camera.ts';
-import { parseOutlet, parseSocket, plugAt } from './wire.ts';
+import { otherKind, parseOutlet, parseSocket, pendingPlug, plugAt, plugKey, plugNear, wireEnds } from './wire.ts';
+import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
-import { portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';
 import { chainBelow, snapNear } from '../docking.ts';
 import { zoneAt } from './zones.ts';
@@ -55,19 +55,56 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     return true;
   };
 
-  const finishWire = (target: Element | null) => {
-    const from = view.wiring;
-    const sock = plugAt(target, 'socket');
-    if (!from || !sock) return false;
-    const [node, key] = [from.slice(0, from.indexOf('|')), from.slice(from.indexOf('|') + 1)];
-    const outlet = parseOutlet(key), socket = parseSocket(sock.key);
-    view.wiring = null; view.preview = null;
-    if (outlet && socket) game.wire({ node, port: outlet }, { node: sock.node, port: socket });
+  const cancelWire = () => { view.wiring = null; view.preview = null; };
+  const finishWire = (target?: Plug) => {
+    const start = pendingPlug(view.wiring);
+    const ends = start && target && wireEnds(start, target);
+    if (!ends) return false;
+    cancelWire();
+    game.wire(...ends);
     ctx.refresh();
     return true;
   };
 
-  type Drag = { kind: 'pan' | 'wire' | 'palette' | 'move'; x: number; y: number; moved: boolean; id?: string };
+  function capSocket(plug: Plug) {
+    if (plug.kind !== 'socket') return false;
+    const n = game.scene.byId.get(plug.node)?.node, s = parseSocket(plug.key);
+    const cap = n?.kind === 'lambda' && s?.kind === 'type' ? { kind: 'gap' as const, port: s.port } : s;
+    if (!n || !('blueprint' in n) || !n.blueprint || !game.canBlueprint(n.id) || !cap || !canCap(n, cap)) return false;
+    cancelWire();
+    view.selected = { kind: 'node', id: n.id };
+    game.cap(n.id, cap);
+    ctx.refresh();
+    return true;
+  }
+
+  function choosePlug(plug: Plug, to?: { x: number; y: number }) {
+    if (finishWire(plug)) return false;
+    const pending = view.wiring;
+    cancelWire();
+    const key = plugKey(plug);
+    if (pending === key) { ctx.draw(); return false; }
+    if (!pending && !to && capSocket(plug)) return false;
+    const v = game.scene.byId.get(plug.node);
+    const row = v && [...v.rows, ...v.right].find(r => r.key === plug.key);
+    let at = row?.at;
+    if (plug.kind === 'outlet') {
+      view.selected = { kind: 'node', id: plug.node, outlet: parseOutlet(plug.key) };
+      at = plug.key === 'out' ? v?.out?.at : row?.outAt;
+    }
+    view.wiring = key;
+    view.preview = at && to ? { from: at, to } : null;
+    ctx.draw();
+    return true;
+  }
+
+  function selectNode(id: string) {
+    view.selected = { kind: 'node', id };
+    cancelWire();
+    ctx.draw();
+  }
+
+  type Drag = { kind: 'pan' | 'wire' | 'move'; x: number; y: number; moved: boolean; id?: string; capOnClick?: boolean };
   let drag: Drag | null = null;
   let lastOutletClick: { key: string; at: number; x: number; y: number } | undefined;
 
@@ -97,53 +134,33 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (place(e)) { return; }
     const addPort = t.closest('[data-addport]')?.getAttribute('data-addport');
     if (addPort) { game.addPort(addPort); ctx.refresh(); return; }
-    const out = plugAt(t, 'outlet');
-    const outlet = out && parseOutlet(out.key);
-    if (out && outlet) {
-      const key = `${out.node}|${out.key}`;
-      // Redrawing replaces the hit target between clicks, so native dblclick
-      // cannot reliably identify the same input twice.
-      if (last?.key === key && e.timeStamp - last.at < 450 && Math.hypot(p.x - last.x, p.y - last.y) < 6 &&
-        renameInput({ node: out.node, port: outlet })) return;
-      view.selected = { kind: 'node', id: out.node, outlet };
-      view.wiring = key;
-      const o = game.scene.byId.get(out.node);
-      const at = out.key === 'out' ? o?.out?.at : o?.rows.find((r) => r.outAt && `port:${r.outlet?.kind === 'port' ? r.outlet.port : ''}` === out.key)?.outAt;
-      view.preview = at ? { from: at, to: world(e) } : null;
-      drag = { kind: 'wire', x: p.x, y: p.y, moved: false };
-      svg.setPointerCapture(e.pointerId);
-      ctx.draw();
-      return;
-    }
-    if (view.wiring && finishWire(t)) return;
-    const sock = plugAt(t, 'socket');
-    if (sock) {
-      const n = game.machine.nodes.find((x) => x.id === sock.node);
-      const s = parseSocket(sock.key);
-      const cap = n?.kind === 'lambda' && s?.kind === 'type' ? { kind: 'gap' as const, port: s.port } : s;
-      if (n && 'blueprint' in n && n.blueprint && game.canBlueprint(n.id) && cap && canCap(n, cap)) {
-        view.selected = { kind: 'node', id: n.id };
-        game.cap(n.id, cap);
-        ctx.refresh();
-        return;
+    const pending = pendingPlug(view.wiring);
+    const nid = t.closest('[data-node]')?.getAttribute('data-node');
+    // Leave the bodies of movable parts and separate controls available for their own gestures.
+    const onPart = (nid && game.scene.byId.get(nid)?.kind !== 'machine') || t.closest('[data-resize], [data-wire]');
+    const plug = plugAt(t) ?? (pending || !onPart ? plugNear(svg, e, pending && otherKind(pending)) : undefined);
+    if (plug) {
+      const key = plugKey(plug);
+      const outlet = plug.kind === 'outlet' && parseOutlet(plug.key);
+      // The hit target is replaced between clicks, so use the outlet's key for double-clicks.
+      if (outlet && last?.key === key && e.timeStamp - last.at < 450 && Math.hypot(p.x - last.x, p.y - last.y) < 6 &&
+        renameInput({ node: plug.node, port: outlet })) return;
+      if (choosePlug(plug, world(e))) {
+        drag = { kind: 'wire', x: p.x, y: p.y, moved: false, capOnClick: !pending };
+        svg.setPointerCapture(e.pointerId);
       }
-      const wire = game.machine.wires.find((w) => w.to.node === sock.node && portKey(w.to.port) === sock.key);
-      view.selected = wire ? { kind: 'wire', id: wire.id } : null;
-      ctx.draw();
       return;
     }
     const wid = t.closest('[data-wire]')?.getAttribute('data-wire');
-    if (wid) { view.selected = { kind: 'wire', id: wid }; view.wiring = null; view.preview = null; ctx.draw(); return; }
-    const nid = t.closest('[data-node]')?.getAttribute('data-node');
+    if (wid) { view.selected = { kind: 'wire', id: wid }; cancelWire(); ctx.draw(); return; }
     if (nid) {
-      view.selected = { kind: 'node', id: nid }; view.wiring = null; view.preview = null;
       // Dragging a block drops it into the zone under the pointer.
-      const n = game.machine.nodes.find((x) => x.id === nid);
+      const n = game.scene.byId.get(nid)?.node;
       if (n && 'zone' in n && !n.locked) { drag = { kind: 'move', x: p.x, y: p.y, moved: false, id: nid }; svg.setPointerCapture(e.pointerId); }
-      ctx.draw();
+      selectNode(nid);
       return;
     }
-    view.selected = null; view.wiring = null; view.preview = null;
+    view.selected = null; cancelWire();
     drag = { kind: 'pan', x: p.x, y: p.y, moved: false };
     svg.setPointerCapture(e.pointerId);
     ctx.draw();
@@ -181,17 +198,32 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       return;
     }
     if (d.kind === 'wire') {
-      const target = document.elementFromPoint(e.clientX, e.clientY);
+      const start = pendingPlug(view.wiring);
       if (d.moved) {
-        if (!finishWire(target)) { view.wiring = null; view.preview = null; ctx.draw(); }
+        if (start && !finishWire(plugNear(svg, e, otherKind(start)))) { cancelWire(); ctx.draw(); }
       } else {
-        if (view.wiring) lastOutletClick = { key: view.wiring, at: e.timeStamp, x: d.x, y: d.y };
+        if (d.capOnClick && start && capSocket(start)) return;
+        if (start?.kind === 'outlet') lastOutletClick = { key: plugKey(start), at: e.timeStamp, x: d.x, y: d.y };
         view.preview = null; ctx.draw();
       }
     }
   });
 
-  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; view.preview = null; view.wiring = null; ctx.draw(); });
+  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; cancelWire(); ctx.draw(); });
+
+  function activate(el: Element) {
+    if (view.placing || drag || !el.hasAttribute('data-board-focus')) return;
+    const plug = plugAt(el), node = el.getAttribute('data-node');
+    if (plug) choosePlug(plug);
+    else if (node) selectNode(node);
+  }
+  svg.addEventListener('keydown', (e) => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+    e.preventDefault();
+    if (!e.repeat) activate(e.target as Element);
+  });
+  // Assistive technology may activate a button by sending a click without a press.
+  svg.addEventListener('click', (e) => { if (e.detail === 0) activate(e.target as Element); });
 
   svg.addEventListener('dblclick', (e) => {
     // Pointer capture and redraw can both replace the original click target.
