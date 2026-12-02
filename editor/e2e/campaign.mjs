@@ -452,9 +452,11 @@ assert.deepEqual(await firstUse(), [], 'Going up a floor ends its highlight');
 await page.click('#level-down');
 assert.deepEqual(await firstUse(), [], 'The way up is known');
 
-// Two inputs: change application depth on the Build without replacing it.
-await startFromMenu(2, 1, 'Two inputs');
-const two = await build('h', 330, 340);
+// Change application depth on a two-input Build without replacing it.
+const predicate = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/predicate.json', import.meta.url), 'utf8')));
+const openPredicate = (id) => startFromMenu(2, predicate.index.get(id), predicate.chapter.levels[predicate.index.get(id)].title);
+await openPredicate('forall_chain');
+const two = await build('hpq', 330, 340);
 const application = () => state((id) => window.proofFactory.analysis.floors.at(-1).applications[id], two);
 assert.deepEqual(await application(), { count: 2, total: 2 });
 if (out) await page.screenshot({ path: join(out, 'build-full-application.png') });
@@ -468,9 +470,6 @@ await machineButton(two, 'apply-more').press('Enter');
 assert.deepEqual(await application(), { count: 2, total: 2 });
 await wire(await dock('hp'), `${two}|arg:1`);
 assert.equal(await machineButton(two, 'apply-less').getAttribute('aria-disabled'), 'true');
-await wire(`${two}|out`, await result());
-await expectSolved('Two inputs', 'two-inputs');
-await button('Stay here').click();
 
 // Ready-made function: deliver the detached blueprint as an argument to h.
 await startFromMenu(0, implicationIndex('ready_made_function'), titleOf('ready_made_function'));
@@ -825,11 +824,36 @@ assert.equal((await node(movable)).zone, witness.id);
 const dropped = await page.locator(`[data-move="${movable}"]`).boundingBox();
 assert.ok(dropped.x >= (await armFrame(witness.id).boundingBox()).x, 'Dropped block extends past the arm’s left wall');
 
-const predicate = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/predicate.json', import.meta.url), 'utf8')));
+// Use the first universal proof at an explicit value on the staged board.
+await openPredicate('specialize');
+const firstBuild = (await floor()).nodes.find((n) => !n.locked && n.kind === 'built').id;
+assert.ok(await page.locator('#dialog').isHidden());
+await page.click('#level-up');
+await wire(await dock('a'), `${firstBuild}|arg:0`);
+await expectSolved('Prove P at a', 'specialize');
+await button('Stay here').click();
+
+// Supply the witness, not another proof of P a.
+await openPredicate('witness');
+const firstExists = (await floor()).nodes.find((n) => !n.locked && n.name === 'Exists.intro').id;
+await page.click('#level-up');
+await wire(await dock('a'), `${firstExists}|arg:2`);
+await expectSolved('Show P holds somewhere', 'witness');
+await button('Stay here').click();
+
+// Prove the first equality without wiring the inferred value.
+await openPredicate('reflexive');
+await expectPalette(['const:Eq.refl']);
+const firstRefl = await place('const:Eq.refl', 380, 240);
+await wire(`${firstRefl}|out`, await result());
+await expectSolved('Prove a equals itself', 'reflexive');
+await button('Stay here').click();
+
 // Excluded middle needs the universal claim itself, not just a matching result.
-await startFromMenu(2, predicate.index.get('forall_em'), 'Build a universal claim');
+await openPredicate('forall_em');
 const em = (await floor()).nodes.find((n) => !n.locked && n.name === 'Classical.em').id;
-await wire(`${em}|out`, await result());
+const delivery = await result();
+assert.ok((await floor()).wires.some((w) => w.from.node === em && `${w.to.node}|${w.to.port}` === delivery));
 assert.ok(await page.locator('#dialog').isHidden(), 'Classical.em solved without a proposition');
 assert.equal(await page.locator(`#problems .gap [data-goto="${em}|arg:0"]`).count(), 1);
 await page.click('#level-up');
@@ -848,7 +872,7 @@ await wire(`${predicateAtInput}|out`, `${universal}|result`);
 await wire(`${universal}|out`, `${em}|arg:0`);
 assert.ok(await page.locator('#dialog').isHidden(), 'The goal inferred the bound value for P');
 await wire(`${universal}|dock:${binder}`, `${predicateAtInput}|arg:0`);
-await expectSolved('Build a universal claim', 'forall-em');
+await expectSolved('Either every number satisfies P or not', 'forall-em');
 await page.click('#dialog-buttons button:has-text("Stay here")');
 
 // Resume the solved floor to compare the statement and To Lean side by side.
@@ -861,7 +885,7 @@ await state(([levelKey, saved]) => {
   localStorage.setItem(key, JSON.stringify(progress));
 }, [`${predicate.chapter.id}/not_exists`, nowhere]);
 await page.reload();
-await page.getByRole('heading', { name: /Nowhere$/ }).waitFor();
+await page.getByRole('heading', { name: /Show P holds nowhere$/ }).waitFor();
 const negated = /: ¬∃ x, P x/;
 assert.match(await page.textContent('#level-statement'), negated);
 assert.match(await page.textContent('#lean'), negated);

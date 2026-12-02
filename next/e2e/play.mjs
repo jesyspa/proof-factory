@@ -111,7 +111,8 @@ const connect = async (from, outlet, to, socket) => {
   assert.ok(await page.evaluate(([from, to, socket]) => window.__next.game.machine.wires.some((w) => w.from.node === from && w.to.node === to &&
     (w.to.port.kind === socket || `${w.to.port.kind}:${w.to.port.port ?? w.to.port.index}` === socket)), [from, to, socket]), `${from} → ${to} ${socket}`);
 };
-await connect(em, 'out', root, 'result');
+assert.ok(await page.evaluate(([em, root]) => window.__next.game.machine.wires.some((w) =>
+  w.from.node === em && w.to.node === root && w.to.port.kind === 'result'), [em, root]), 'Classical.em delivers to the output');
 assert.ok(!(await solved()), 'the goal must not infer the proposition for excluded middle');
 await place(page, 'pi', [1000, 175]);
 const pi = await findPart('pi');
@@ -140,11 +141,40 @@ const clickAt = async (id, kind, key) => { const p = await at(page, id, kind, ke
 const readNode = (id) => page.evaluate((id) => window.__next.game.machine.nodes.find(n => n.id === id), id);
 const inputKey = async (id, name) => `port:${(await readNode(id)).ports.find(p => p.name === name).id}`;
 
-// Apply a locked statement outlet as a function without editing the statement.
-await openJob(page, 'specialize_imp');
+// Use the first universal proof at an explicit value on the staged board.
+await openJob(page, 'specialize');
 await view(page);
 root = await rootId(page);
-const h = await inputKey(root, 'h');
+const firstBuild = await findPart('build');
+assert.ok(firstBuild && !(await solved()), 'specialize needs a wire for the value');
+await connect(root, await inputKey(root, 'a'), firstBuild, 'arg:0');
+assert.ok(await solved(), 'specialize solved by wiring the value');
+await page.getByRole('button', { name: 'Stay here' }).click();
+
+// Supply the witness, not another proof of P a.
+await openJob(page, 'witness');
+await view(page);
+root = await rootId(page);
+assert.ok(!(await solved()));
+await connect(root, await inputKey(root, 'a'), await findPart('const', 'Exists.intro'), 'arg:2');
+assert.ok(await solved(), 'witness solved by wiring the value');
+await page.getByRole('button', { name: 'Stay here' }).click();
+
+// Prove the first equality by placing reflexivity and delivering its proof.
+await openJob(page, 'reflexive');
+await view(page);
+root = await rootId(page);
+assert.ok(!(await solved()));
+await place(page, 'const:Eq.refl', [420, 200]);
+await connect(await findPart('const', 'Eq.refl'), 'out', root, 'result');
+assert.ok(await solved(), 'reflexive solved without wiring the inferred value');
+await page.getByRole('button', { name: 'Stay here' }).click();
+
+// Apply a locked statement outlet as a function without editing the statement.
+await openJob(page, 'forall_chain');
+await view(page);
+root = await rootId(page);
+const h = await inputKey(root, 'hpq');
 await clickAt(root, 'outlet', h);
 assert.deepEqual(await selectionBar.locator('button:visible').allTextContents(), ['Apply function'], JSON.stringify(await page.evaluate(() => {
   const { view, game } = window.__next;
