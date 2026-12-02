@@ -7,7 +7,7 @@ Use this map when changing how Proof Factory checks or presents a machine. [desi
 - [Dependent Match is automatic](design/lean.md#dependent-match). Refine and generalize the arm's context as Lean does, without extra blocks.
 - [Names stay distinct](design/lean.md#name-identity). Internal names are unique even when player and prelude names look the same.
 - [Universes are fixed for now](design/lean.md#universes). Universe polymorphism is future work.
-- [Inference is conservative](design/lean.md#incomplete-boards). On an incomplete board, leave a hole rather than infer something wrong.
+- [Inference is best effort](design/lean.md#incomplete-boards). On an incomplete board, infer what the wiring determines and leave a hole rather than infer something wrong.
 - [Notation is conventional and centralized](design/display.md#notation). Prefer concise Lean notation to spelled-out names, and keep the notation rules in `core/notation.mjs`.
 - [Statements keep their written shape](design/display.md#statements). Only explicit binders become floor inputs.
 - [Socket labels show types](design/display.md#socket-labels). Use the wired values in the type and show holes for unwired dependencies.
