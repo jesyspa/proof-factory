@@ -69,28 +69,29 @@
     {
       "id": "identity",
       "title": "Blueprint",
-      "intro": "The output needs a function `p → p`, not a proof of `p` now. A λ zone has its own input and result: inside this function, the input supplies exactly the proof the result needs. Blueprint turns the zone into a function on a wire.",
+      "intro": "The output needs a function `p → p`, not a proof of `p`. The blueprinted λ zone is that function, and its output is already connected. Inside the zone, wire its input to its result: whatever proof of `p` goes in comes back out.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "startingBlocks": [{ "kind": "lambda", "x": 360, "y": 220 }],
+      "startingBlocks": [{ "kind": "lambda", "blueprint": true, "delivers": true, "x": 360, "y": 220 }],
       "solution": "fun x => x",
       "outro": "The blueprint carries a function on a wire, ready for a Build to run later. In Lean, `fun x => x` takes `x` and returns it unchanged."
     },
     {
       "id": "keep",
       "title": "Keepsake",
-      "intro": "The output needs a function `q → p`. Its own input supplies `q`, but the proof of `p` is already available outside the λ zone. Wires can carry outside inputs into the zone.",
+      "intro": "The output needs a function `q → p`. The blueprinted λ zone takes a proof of `q`, but its result needs the proof of `p` from outside: wires can carry outside inputs into the zone. Then connect the zone's output.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "solution": "fun _ => hp",
-      "outro": "In Lean, `fun _ => hp` ignores its own input and delivers `hp`."
+      "startingBlocks": [{ "kind": "lambda", "blueprint": true, "inputType": "q", "x": 360, "y": 220 }],
+      "solution": "fun (_ : q) => hp",
+      "outro": "In Lean, `fun (_ : q) => hp` ignores its own input and delivers `hp`."
     },
     {
       "id": "assume",
       "title": "If, then",
-      "intro": "The output needs a function `p → q → p`. It receives two proofs, in that order, and returns the first. Add input gives a λ zone another argument.",
+      "intro": "The output needs a function `p → q → p`: it receives two proofs, in that order, and returns the first. Add input gives a λ zone another argument. This zone is not a function yet, so select it and press To blueprint.",
       "kind": "theorem",
       "statement": "(p q : Prop) : p → q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },

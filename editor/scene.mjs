@@ -373,7 +373,8 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
     // A raised stage holds a chevron and an outlet for each input on its level.
     const labels = new Map(levels.map((l) => {
       const inputs = rows.get(l).map(({ d, out, name, type }) => {
-        const full = name || type;
+        // `p : Prop` names a proposition; a dock labelled `p` carries a proof of it.
+        const full = out.typeTerm?.tag === 'sort' ? withName(d.name, type) : name || type;
         const w = formulaW(full);
         return { d, out, full, description: withName(d.name, type), label: cut(full, w), w };
       });

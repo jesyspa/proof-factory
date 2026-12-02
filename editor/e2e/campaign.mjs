@@ -128,7 +128,7 @@ await openMenu();
 assert.ok(await button('Next level').isHidden(), 'An unsolved level offers Next level');
 await button('Resume level').click();
 assert.equal(await dockText('hp'), 'p');
-assert.equal(await raisedText('p'), 'p');
+assert.equal(await raisedText('p'), 'p : Prop');
 assert.match(await page.textContent('#lean'), /\(hp : p\)/);
 if (out) await page.screenshot({ path: join(out, 'deliver-start.png') });
 const hp = await dock('hp');
@@ -157,8 +157,8 @@ assert.ok(await page.locator('#dialog').isHidden());
 assert.match(await page.textContent('#level-heading'), /Pick the proof$/);
 await expectGroundOnly();
 assert.equal(await dockText('hq'), 'q');
-assert.equal(await raisedText('p'), 'p');
-assert.equal(await raisedText('q'), 'q');
+assert.equal(await raisedText('p'), 'p : Prop');
+assert.equal(await raisedText('q'), 'q : Prop');
 await wire(await dock('hq'), await result());
 assert.ok(await page.locator('#dialog').isHidden(), 'A proof of q must not fill an order for p');
 await wire(await dock('hp'), await result());
@@ -440,11 +440,11 @@ await wire(`${two}|out`, await result());
 await expectSolved('Two inputs', 'two-inputs');
 await button('Stay here').click();
 
-// Blueprint: a λ zone with one open input, delivered as the output p → p.
-await startFromMenu(0, implicationIndex('identity'), 'Blueprint');
+// If, then: the first λ zone the player turns into a blueprint.
+await startFromMenu(0, implicationIndex('assume'), 'If, then');
 await expectPalette(['lambda']);
 if ((await page.textContent('#add-dock')) !== 'Add input') throw new Error('The add input button is misnamed');
-const id = await restartStarter('lambda', 'Blueprint', 'identity');
+const id = await restartStarter('lambda', 'If, then', 'assume');
 if ((await node(id)).blueprint) throw new Error('A λ zone was placed already blueprinted');
 assert.equal((await node(id)).docks.length, 1);
 const x = await firstInput(id);
@@ -471,9 +471,24 @@ assert.ok((await node(id)).w > beforeResize.w && (await node(id)).h > beforeResi
 if (out) await page.screenshot({ path: join(out, 'blueprint-casing-resized.png') });
 assert.deepEqual(await page.locator(`#problems [data-goto^="${id}|"]`).allTextContents(), ['λ zone (ground floor): wire result socket']);
 assert.equal(await page.locator('[data-gate="value"]').count(), 0, 'The blueprint wall has a second, non-wiring port');
-await wire(`${id}|dock:${x}`, `${id}|result`);
-await wire(`${id}|out`, await result());
+
+// Blueprint: the zone already delivers p → p, so only its result is open.
+await startFromMenu(0, implicationIndex('identity'), 'Blueprint');
+const ready = (await floor()).nodes.find((n) => n.kind === 'lambda' && !n.locked);
+assert.ok(ready.blueprint, 'Blueprint starts with a blueprint');
+if (out) await page.screenshot({ path: join(out, 'identity-start.png') });
+await wire(`${ready.id}|dock:${ready.docks[0].id}`, `${ready.id}|result`);
 await expectSolved('Blueprint', 'identity');
+await button('Stay here').click();
+
+// Keepsake: the blueprint's input type is wired, and the player connects the rest.
+await startFromMenu(0, implicationIndex('keep'), 'Keepsake');
+const keeper = (await floor()).nodes.find((n) => n.kind === 'lambda' && !n.locked);
+assert.ok(keeper.blueprint, 'Keepsake starts with a blueprint');
+if (out) await page.screenshot({ path: join(out, 'keep-start.png') });
+await wire(await dock('hp'), `${keeper.id}|result`);
+await wire(`${keeper.id}|out`, await result());
+await expectSolved('Keepsake', 'keep');
 await button('Stay here').click();
 
 // Composition: Builds of outside functions inside a blueprinted zone.
@@ -919,7 +934,7 @@ assert.match(await page.textContent('[data-level="0/2"]'), /Chain ★$/);
 assert.doesNotMatch(await page.textContent('[data-level="0/0"]'), /★/);
 await page.click('#menu-close');
 assert.equal(await dockText('hp'), 'p');
-assert.equal(await raisedText('p'), 'p');
+assert.equal(await raisedText('p'), 'p : Prop');
 assert.match(await page.textContent('#lean'), /\(hp : p\)/);
 if (out) await page.screenshot({ path: join(out, 'workshop-job.png') });
 await wire(await dock('hp'), await result());
@@ -931,8 +946,8 @@ await openLevels();
 assert.deepEqual(await page.locator('#chapters button.solved').allTextContents(), ['✓ Delivery']);
 await startFromMenu(0, 1, 'Build');
 assert.equal(await dockText('h'), 'p → q');
-assert.equal(await raisedText('p'), 'p');
-assert.equal(await raisedText('q'), 'q');
+assert.equal(await raisedText('p'), 'p : Prop');
+assert.equal(await raisedText('q'), 'q : Prop');
 if (out) await page.screenshot({ path: join(out, 'workshop-build.png') });
 const workshopBuild = (await floor()).nodes.find((n) => n.kind === 'built').id;
 await wire(await dock('h'), `${workshopBuild}|fn`);
