@@ -6,7 +6,7 @@
 // inside: the chamber of a port and the type carried through it.
 import { deckVisible } from '../decks.ts';
 import { G } from '../layout.ts';
-import { frontPort, pipeLanding, PORT } from '../ports.ts';
+import { frontPort, pipeLanding, PORT, TYPE_FS } from '../ports.ts';
 import type { NodeView, Row, Scene, WireView } from '../layout.ts';
 import type { PortGeom } from '../ports.ts';
 import type { Box } from './text.ts';
@@ -190,7 +190,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): st
       const y0 = v.y + 14;
       const inset = 24 - 12 * o.signature - 4 * o.automation;
       const inner = { x: v.x + inset, y: y0, w: v.w - 2 * inset, h: v.y + v.h - 14 - y0 };
-      out += housing(inner, body) + plate(name, { x: inner.x + 6, y: inner.y + 2, w: inner.w - 12, h: inner.h - 14 }, P, o.scale);
+      out += housing(inner, body) + plate(name, { x: inner.x + 6, y: inner.y + 2, w: inner.w - 12, h: inner.h - 14 }, P, o.scale, { maxSize: TYPE_FS + 2 });
     }
     out += buildStakes(b, P, o.scale);
   } else {
@@ -284,7 +284,7 @@ function inputName(g: PortGeom, name: string, { P, scale }: RenderOpts): string 
   const x = Math.min(p.x + p.w - w, Math.max(top.x, g.x - w / 2));
   const y = g.kind === 'front' ? top.y - 25 : top.y + top.h + 1;
   return rect(x, y, w, 24, P.plate[0], NP)
-    + fitBox(name, { x: x + 4, y, w: w - 8, h: 24 }, { scale, fill: P.plate[1], face: 'bold', anchor: 'middle', maxPx: 16, fillH: 1.05 });
+    + fitBox(name, { x: x + 4, y, w: w - 8, h: 24 }, { scale, fill: P.plate[1], face: 'bold', anchor: 'middle', maxSize: TYPE_FS - 5, fillH: 1.05 });
 }
 
 // A zone's ports: each input a front port standing out of the top wall or a

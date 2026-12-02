@@ -601,8 +601,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const floorPorts = rows.filter((r) => r.port && prel(r.port) === 0);
   const underInputs = floorPorts.length ? (floorPorts[0].at.x + floorPorts.at(-1)!.at.x) / 2 : 0;
   let rx = fs?.out ? feeder!.x + fs.out.at.x : floor.length ? (e.maxX + G.PAD) / 2 : underInputs;
-  const rexp = infoOf(ctx, z.id, { kind: 'result' })?.expected;
-  const rtext = rexp ? fmt(ctx.elab, rexp) : '?';
+  const rtext = socketType(ctx, z, { kind: 'result' });
   rx = Math.max(rx, G.PAD + reachLeft(rtext));
   let ry = e.maxY + G.GAPY;
   const resultAt = () => ({ x: rx, y: ry });
@@ -846,12 +845,11 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
   const ports = inputs.map((p) => sl.ports[p.id]);
   const portsBottom = Math.max(G.HH, ...ports.map((q) => q.y + 6 + PORT.PLATE));
   placeNew(ctx, box, children, portsBottom + G.PAD, false);
-  const rtext = infoOf(ctx, z.id, { kind: 'result' })?.expected;
+  const rtext = socketType(ctx, z, { kind: 'result' });
   if (!sl.result) {
-    const text = rtext ? fmt(ctx.elab, rtext) : '?';
-    const x = Math.max(G.PAD + reachLeft(text), box.w / 2);
-    sl.result = { x, chars: charsOf(text) };
-    box.w = Math.max(box.w, x + reachRight(text) + G.PAD);
+    const x = Math.max(G.PAD + reachLeft(rtext), box.w / 2);
+    sl.result = { x, chars: charsOf(rtext) };
+    box.w = Math.max(box.w, x + reachRight(rtext) + G.PAD);
   }
   const rx = sl.result.x, rshown = sized(sl.result.chars);
   const { w, h } = box;
@@ -866,7 +864,7 @@ function zoneRigid(ctx: Ctx, z: Zone, box: Box): Shape {
     rows.push(plug);
     if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, geo, label: `${p.name} type`, at: socketTop(geo), enter: 'down' });
   }
-  const rport = labelled(backPort(rx, ry, rshown), rtext ? fmt(ctx.elab, rtext) : '?');
+  const rport = labelled(backPort(rx, ry, rshown), rtext);
   if (z.kind === 'machine') right.push({ key: 'resultType', socket: { kind: 'resultType' }, label: 'result type', at: socketTop(rport), enter: 'down', geo: rport });
   right.push({ key: 'result', socket: { kind: 'result' }, label: 'result', at: { x: rx, y: ry }, enter: 'down', geo: rport });
 

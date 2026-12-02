@@ -72,20 +72,17 @@ for (const [job, title] of deckJobs) {
   });
   assert.ok(high.length && links.length, `${title} has type machinery and cross-field connections`);
   for (const id of high) assert.equal(await page.locator(`#board [data-node="${id}"]`).count(), 0);
-  const checkLinks = async (fieldOpen) => {
-    const expected = new Set(links.filter(l => fieldOpen || l.ends[0].deck === 0).map(l => l.label)).size
-      + links.filter(l => fieldOpen || l.ends[1].deck === 0).length;
-    assert.equal(await page.locator('#board [data-link]').count(), expected);
-    assert.equal(await page.locator('#board [data-link] text').count(), expected, 'stub labels are legible at fit');
-  };
-  await checkLinks(false);
+  const stubs = page.locator('#board [data-link]');
+  assert.equal(await stubs.count(), 0, 'the hall alone shows no type link stubs');
   await page.screenshot({ path: join(shots, `${title}-hall.png`) });
   const toggle = page.getByRole('button', { name: 'Type field', exact: true });
   await toggle.click();
   assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
   assert.ok(await page.locator('#board [data-type-field]').count());
   for (const id of high) assert.equal(await page.locator(`#board [data-node="${id}"]`).count(), 1);
-  await checkLinks(true);
+  const expected = new Set(links.map(l => l.label)).size + links.length;
+  assert.equal(await stubs.count(), expected);
+  assert.equal(await stubs.locator('text').count(), expected, 'stub labels are legible at fit');
   for (const key of new Set(links.map(l => l.label))) {
     assert.equal(await page.locator(`#board [data-link="${key}"][data-link-end="outlet"]`).count(), 1, 'a shared outlet has one label');
     assert.ok(await page.locator(`#board [data-link="${key}"][data-link-end="socket"]`).count());
@@ -94,6 +91,7 @@ for (const [job, title] of deckJobs) {
   await page.screenshot({ path: join(shots, `${title}-field.png`) });
   await toggle.click();
   assert.equal(await page.locator('#board [data-type-field]').count(), 0);
+  assert.equal(await stubs.count(), 0);
 
   if (job === 'first_delivery') continue;
   await page.evaluate(() => window.__next.loadReference());

@@ -42,7 +42,7 @@ function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
   const sel = o.selected;
   const nodes = scene.nodes.filter((v) => deckVisible(v.deck, o.focus));
   const zones = nodes.filter((v) => v.isZone);
-  const wires = scene.wires.filter((w) => w.link || deckVisible(w.deck, o.focus));
+  const wires = scene.wires.filter((w) => w.link ? o.focus === null : deckVisible(w.deck, o.focus));
   const sources = new Map<string, WireView>();
   for (const w of wires) if (w.link && (!sources.has(w.link.label) || sel?.kind === 'wire' && sel.id === w.wire.id)) sources.set(w.link.label, w);
   let out = '';

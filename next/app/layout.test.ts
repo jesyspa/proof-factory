@@ -21,6 +21,22 @@ const scene = (shift: Shift, i: number, solution = true) => {
   return buildScene(m, analysis, r.core, problems);
 };
 
+test('a lambda result plate shows the wired type even without an expected type', () => {
+  const shift = main.find((s) => s.chapter.levels.some((l) => l.id === 'compose'))!;
+  const i = shift.chapter.levels.findIndex((l) => l.id === 'compose');
+  const m = shift.machine(i, { solution: true });
+  const z = m.nodes.find((n) => n.kind === 'lambda')!;
+  const result = () => {
+    const r = shift.check(i, m);
+    const { analysis, problems } = r.machines.at(-1)!;
+    return buildScene(m, analysis, r.core, problems, undefined, 'side').byId.get(z.id)!
+      .right.find((r) => r.key === 'result')!.port!.text;
+  };
+  assert.equal(result(), 'r');
+  m.wires = m.wires.filter((w) => w.to.node !== z.id || w.to.port.kind !== 'result');
+  assert.equal(result(), '?');
+});
+
 test('decks: congruence puts its inputs on levels 0, 1 and 2', () => {
   const shift = main.find((s) => s.chapter.levels.some((l) => l.id === 'congruence'))!;
   const i = shift.chapter.levels.findIndex((l) => l.id === 'congruence');
