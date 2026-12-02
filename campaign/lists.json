@@ -59,11 +59,11 @@
     {
       "id": "map",
       "title": "Transform every item",
-      "intro": "Apply `f` to each item of `xs`, keeping the items in order. The new items can have a different type.",
+      "intro": "Apply `f` to each item of `xs`, keeping the items in order. The tail is already mapped; supply the new head using `f`.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => _",
+      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons _ (map α β f t)",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons (f h) (map α β f t)",
       "outro": "Because `f` has type `α → β`, `map` can change the element type from `α` to `β`."
     },
@@ -118,7 +118,8 @@
       "intro": "Join three lists in order. Prove that the result is the same whether you join the first pair or the last pair first.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys zs : List α) : append α (append α xs ys) zs = append α xs (append α ys zs)",
-      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "append_nil"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "append_nil"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (List.cons h) _",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_assoc α t ys zs)",
       "outro": "Matching on `xs` peels the same head off both sides, leaving `congrArg` to put it back onto Self's equation."
     },
@@ -136,18 +137,20 @@
     {
       "id": "map_map",
       "title": "Two passes, one pass",
-      "intro": "`fun x => g (f x)` is function composition: apply `f` first, then `g`. Show that mapping this function once gives the same list as the two separate passes.",
+      "intro": "`fun x => g (f x)` is function composition: apply `f` first, then `g`. The proof for the tail is wired. Work out what the two passes do to the head.",
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
-      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (List.cons _) (map_map α β γ f g j)",
+      "noInfer": ["List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (g (f k)) r) (map_map α β γ f g j)",
       "outro": "When the right-hand side steps on `List.cons`, it applies `fun x => g (f x)` to the head `k`, reducing straight to `g (f k)`."
     },
     {
       "id": "reverse",
       "title": "Reverse a list",
-      "intro": "Return the items of `xs` in the opposite order.",
-      "start": "match xs with\n  | List.nil => _\n  | List.cons k j => _",
+      "intro": "Return the items of `xs` in the opposite order. The tail is already reversed; make a list containing just the old head to join onto the end.",
+      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) _",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -178,10 +181,11 @@
     {
       "id": "reverse_reverse",
       "title": "Reversing twice restores the list",
-      "intro": "Reversing twice gives back the list you started with. After the first reversal, the original head is last; the second reversal puts it back at the front, before the twice-reversed tail.",
+      "intro": "Reversing twice gives back the list you started with. The tail proof is wired. Use the previous job to show that the second reversal puts the original head back at the front.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
-      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (List.cons h) (reverse_reverse α t))",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (reverse_append_singleton α (reverse α t) h)\n      (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
       "outro": "Once the head is back at the front, `congrArg` and Self finish the tail.\n\nAcross propositions, predicates, numbers and lists, the whole campaign rests on the same few tools: constructors, functions, Match and Self."
     }
