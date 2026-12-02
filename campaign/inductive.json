@@ -112,6 +112,7 @@
         "build": false,
         "lambda": false
       },
+      "start": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α _) x (mirror α _)",
       "solution": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α r) x (mirror α l)",
       "outro": "Self may take either subtree, because both are smaller than the node they came from. Lean accepts the recursion for the same reason."
     },
@@ -155,6 +156,7 @@
         "build": true,
         "lambda": true
       },
+      "start": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (tree_map α β f l) (f x) _",
       "solution": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (tree_map α β f l) (f x) (tree_map α β f r)",
       "outro": "Like list map, tree map can change the type of the stored values. Functional programs often define a map like this for each type they declare."
     },
@@ -179,6 +181,7 @@
         "build": true,
         "lambda": true
       },
+      "start": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r => Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) _) (congrArg (fun b => Tree.node l x b) _)",
       "solution": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r =>\n    Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) (mirror_mirror α l))\n      (congrArg (fun b => Tree.node l x b) (mirror_mirror α r))",
       "outro": "Each subtree has its own Self call, and each `congrArg` rewrites one of them inside the node. That is induction on trees: one hypothesis for every subtree."
     },
@@ -216,6 +219,7 @@
         "build": true,
         "lambda": false
       },
+      "start": "match h with\n  | Even.zero => z p\n  | Even.step m _ => s m _",
       "solution": "match h with\n  | Even.zero => z p\n  | Even.step m _ => s m p",
       "outro": "`p` entered each arm as a proof about that arm's `n`: `P 0`, then `P (m + 2)`. Lean refines the context of a Match in the same way."
     },
@@ -259,6 +263,7 @@
         "numerals": true
       },
       "highlights": ["number"],
+      "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + 2",
       "outro": "This is the `double` of the Naturals shift, written with `+ 2` instead of two `Nat.succ`s. `n + n` also doubles, but the recursive form is the one `even_double` unfolds. Next, prove that its results are even."
     },
@@ -311,6 +316,8 @@
         "lambda": true,
         "numerals": true
       },
+      "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) hk)",
+      "noInfer": ["Exists.intro 2"],
       "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (k + 1) (congrArg (fun x => x + 2) hk)",
       "outro": "A Match on a proof of `Even n` also learns what `n` is in each arm: zero, or two more than `m`. Self on the smaller proof is induction on how `n` was shown even.\n\nWith your own types, the same few tools reach any data a program needs."
     }

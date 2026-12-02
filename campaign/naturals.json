@@ -192,7 +192,9 @@
       "intro": "Prove that regrouping three numbers does not change their sum.",
       "kind": "theorem",
       "statement": "(a b c : Nat) : add (add a b) c = add a (add b c)",
-      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg Nat.succ (add_assoc _ _ _)",
+      "noInfer": ["Self 0", "Self 1", "Self 2"],
       "solution": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_assoc a b k)",
       "outro": "Matching on `c` lets the outer `add` on the left and `add b c` on the right reduce together."
     },
@@ -212,8 +214,8 @@
       "intro": "Prove that swapping `m` and `n` does not change their sum.",
       "kind": "theorem",
       "statement": "(m n : Nat) : add m n = add n m",
-      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "start": "match n with\n  | Nat.zero => Eq.symm _\n  | Nat.succ k => Eq.trans _ (Eq.symm (succ_add k m))",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg Nat.succ (add_comm m k)) _",
       "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg (fun x => Nat.succ x) (add_comm m k)) (Eq.symm (succ_add k m))",
       "outro": "In the `Nat.succ` arm, the two steps meet at `Nat.succ (add k m)`: Self swaps the smaller sum under `Nat.succ`, and `succ_add` pulls that `Nat.succ` into the first input."
     },
@@ -223,8 +225,8 @@
       "intro": "Prove that `double n` and `add n n` give the same result for every `n`.",
       "kind": "theorem",
       "statement": "(n : Nat) : double n = add n n",
-      "allows": { "constants": ["Nat.zero", "Nat.succ", "double", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x)\n      (Eq.trans _ _)",
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "double", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg Nat.succ\n      (Eq.trans (congrArg Nat.succ (double_eq_add k)) _)",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k =>\n    congrArg (fun x => Nat.succ x)\n      (Eq.trans (congrArg (fun x => Nat.succ x) (double_eq_add k)) (Eq.symm (succ_add k k)))",
       "outro": "Even when two functions compute differently, induction can prove they agree on every input."
     },
@@ -266,7 +268,9 @@
       "intro": "Prove that applying `Nat.succ` to `x` a total of `n` times gives `add x n`.",
       "kind": "theorem",
       "statement": "(n x : Nat) : iterate (fun y => Nat.succ y) n x = add x n",
-      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "iterate", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "iterate", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg Nat.succ (iterate_succ _ x)",
+      "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun y => Nat.succ y) (iterate_succ k x)",
       "outro": "Starting at `x` and applying `Nat.succ` at each step is just what `add x n` does. Next, meet the addition built into Lean."
     },
@@ -286,7 +290,9 @@
       "intro": "Prove that your `add` and Lean’s `+` agree for every pair of inputs.",
       "kind": "theorem",
       "statement": "(m n : Nat) : add m n = m + n",
-      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg Nat.succ (add_eq_plus m _)",
+      "noInfer": ["Self 1"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_eq_plus m k)",
       "outro": "From here on, statements use Lean's `+` and digits for numbers.\n\nNext come small data types, such as true-or-false values and pairs, which programs use alongside numbers."
     }

@@ -746,7 +746,10 @@ test('a statement shows an implication as a locked arrow block, not a Π zone', 
 });
 
 test("a Match whose output is wired points to the scrutinee's missing inputs, not to its output", () => {
-  const workspace = propositional.workspace(propositional.index.get('by_contrapositive'));
+  const data = load('propositional.json');
+  const i = data.levels.findIndex(({ id }) => id === 'by_contrapositive');
+  delete data.levels[i].start;
+  const workspace = new Chapter(data).workspace(i);
   const floor = workspace.floors.at(-1);
   const root = model.rootOf(floor);
   const em = model.placeNode(floor, { kind: 'const', name: 'Classical.em' }, root.x + 100, root.y + 150);
@@ -873,7 +876,7 @@ test('To Lean prints inferred literal sums as numerals without changing wired ar
 
 test('To Lean declares only the chapter types a level uses', () => {
   const inductive = chapters.find((c) => c.chapter.id === 'Inductive');
-  const lean = (id) => analyzeWorkspace(inductive.workspace(inductive.index.get(id))).lean;
+  const lean = (id) => analyzeWorkspace(inductive.workspace(inductive.index.get(id), { solution: true })).lean;
   const declared = (id) => [...lean(id).matchAll(/^inductive (\w+)/gm)].map((m) => m[1]);
   assert.deepEqual(declared('next'), ['Light']);
   assert.deepEqual(declared('mirror_mirror'), ['Tree']);

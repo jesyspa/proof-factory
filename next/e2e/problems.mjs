@@ -95,6 +95,35 @@ try {
   assert.doesNotMatch(await page.textContent('#lean-text'), /sorry/);
   assert.deepEqual(await entries(), []);
 
+  // A case input cannot feed a sibling case or the machine output.
+  for (const [job, source, sibling, destination] of [
+    ['cases', 'Or.inl', 'Or.inr', 'the result socket on the Or.inr case'],
+    ['pred', 'Nat.succ', null, 'the machine output'],
+  ]) {
+    await openJob(page, job);
+    await view(page);
+    const [arm, port, dest] = await page.evaluate(([source, sibling]) => {
+      const { nodes } = window.__next.game.machine;
+      const arm = nodes.find(n => n.kind === 'arm' && n.ctor === source);
+      const dest = nodes.find(n => sibling ? n.kind === 'arm' && n.ctor === sibling : n.kind === 'machine');
+      return [arm.id, arm.ports[0].id, dest.id];
+    }, [source, sibling]);
+    const from = await at(page, arm, 'outlet', `port:${port}`);
+    const to = await at(page, dest, 'socket', 'result');
+    await page.mouse.click(from.x, from.y);
+    await page.mouse.click(to.x, to.y);
+
+    const message = `A wire from the ${source} case cannot feed ${destination}: its source is only available inside its own case.`;
+    await check.getByRole('button', { name: message, exact: true }).click();
+    const selected = (await state()).selected;
+    assert.equal(selected?.kind, 'wire');
+    assert.equal(await page.evaluate(id => window.__next.game.machine.wires.find(w => w.id === id)?.to.node, selected.id), dest);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.ok(!(await entries()).includes(message));
+    await page.evaluate(() => window.__next.loadReference());
+    assert.equal(await status(), '✓ Level solved');
+  }
+
   await openJob(page, 'add');
   const target = page.locator('#job-target');
   const feedback = page.locator('#behavior-feedback');

@@ -282,15 +282,19 @@ if (out) await page.screenshot({ path: join(out, 'build-controls.png') });
 
 // Reload resumes the last level without an intro. While it loads, the
 // free-play workspace stays hidden; Menu takes focus once the level opens.
-// Restore blank player boards for the layout checks that build alternative proofs by hand.
 const propData = JSON.parse(readFileSync(new URL('../../campaign/propositional.json', import.meta.url), 'utf8'));
 const propositional = new Chapter(propData);
-const blank = new Chapter({ ...propData, levels: propData.levels.map(({ start, ...job }) => job) });
-await page.evaluate((floors) => {
+const inductiveData = JSON.parse(readFileSync(new URL('../../campaign/inductive.json', import.meta.url), 'utf8'));
+const inductive = new Chapter(inductiveData);
+function blankFloors(data, ids) {
+  const blank = new Chapter({ ...data, levels: data.levels.map(({ start, ...job }) => job) });
+  return Object.fromEntries(ids.map(id => [`${data.id}/${id}`, blank.floor(blank.index.get(id))]));
+}
+const saveFloors = floors => page.evaluate((saved) => {
   const key = 'proof-factory-campaign', progress = JSON.parse(localStorage.getItem(key));
-  Object.assign(progress.floors, floors);
+  Object.assign(progress.floors, saved);
   localStorage.setItem(key, JSON.stringify(progress));
-}, Object.fromEntries(['cases', 'and_comm_iff'].map((id) => [`Propositional/${id}`, blank.floor(blank.index.get(id))])));
+}, floors);
 const { promise: campaignReady, resolve: releaseCampaign } = Promise.withResolvers();
 const holdCampaign = async (route) => { await campaignReady; await route.continue(); };
 await page.route('**/campaign/campaign.json', holdCampaign);
@@ -361,6 +365,15 @@ for (const key of levels) {
   await page.click('#zoom-in');
   await openLevels();
 }
+
+// The sweep above checks the authored starts. The placement tests below
+// build alternative proofs on saved blank boards.
+await saveFloors({
+  ...blankFloors(propData, ['cases', 'and_comm_iff']),
+  ...blankFloors(inductiveData, ['mirror', 'tree_map', 'mirror_mirror', 'even_half']),
+});
+await page.reload();
+await page.locator('#level-heading').waitFor({ state: 'visible' });
 
 // Blueprint a block: no λ zone is offered and congrArg's function is not
 // filled in, so the function comes from the Blueprint button on Nat.succ.
@@ -842,7 +855,6 @@ if (out) await page.screenshot({ path: join(out, '07-reflow-and-placement.png') 
 await page.mouse.click(canvasBox.x + bx, canvasBox.y + by);
 assert.equal((await node(await state(() => window.proofFactory.selection.node))).zone, branch.id);
 
-const inductive = new Chapter(JSON.parse(readFileSync(new URL('../../campaign/inductive.json', import.meta.url), 'utf8')));
 await startFromMenu(6, inductive.index.get('even_half'), 'Evens are doubles');
 await page.click('#zoom-out');
 const [zero, step] = await openArms('h');
