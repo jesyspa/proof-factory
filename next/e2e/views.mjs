@@ -207,7 +207,7 @@ await page.screenshot({ path: join(shots, 'floor-before-pan.png') });
 await drag(page, floor, { x: floor.x + 72, y: floor.y + 51 });
 assert.deepEqual(await page.evaluate(() => window.__next.view.camera), { x: floor.x0 - 72, y: floor.y0 - 51, scale: 1 });
 await page.screenshot({ path: join(shots, 'floor-after-pan.png') });
-assert.ok(await page.locator('#decks').isHidden(), 'the locked statement does not need deck controls');
+assert.ok(await page.getByRole('button', { name: 'Hall', exact: true }).isVisible(), 'the locked type machinery can still be inspected');
 await page.click('#zoom-in');
 const scale = Number(await page.getAttribute('#board', 'data-scale'));
 assert.equal(await page.textContent('#zoom-percent'), `${Math.round(scale * 100)}%`);
