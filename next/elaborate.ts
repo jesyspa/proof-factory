@@ -18,7 +18,6 @@ import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, 
 import type { ArmZone, BuildNode, End, Machine, MatchNode, Node, NodeId, Outlet, Port, Socket, Wire, WireId, Zone } from './graph.ts';
 import { FAIL, Metas, OK, STUCK } from './metas.ts';
 import type { Outcome } from './metas.ts';
-import { show } from './show.ts';
 
 export interface Val { term: Term; type: Term }
 
@@ -107,7 +106,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   const sockets = new Map<NodeId, SocketInfo[]>();
   const outletInfo = new Map<NodeId, OutletInfo[]>();
   const constraints: Constraint[] = [];
-  const fmt = (t: Term) => show(M.instantiate(t), M.isUnsolved);
+  const fmt = M.show;
   const fail = (at: At, message: string) => errors.push({ at, message });
 
   const wiresTo = new Map<string, Wire>();
@@ -172,7 +171,10 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   function mismatch(c: UnifyConstraint) {
     if (!c.at) return;
     if (c.check) fail(c.at, `Inferred ${fmt(c.check.meta)}, but the wire carries ${fmt(c.b)}`);
-    else fail(c.at, `Expected ${fmt(c.b)}, got ${fmt(c.a)}`);
+    else {
+      const [expected, actual] = M.showDifference(c.b, c.a);
+      fail(c.at, `Expected ${expected}, got ${actual}`);
+    }
   }
 
   function attempt(c: Constraint): boolean {

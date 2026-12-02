@@ -20,7 +20,6 @@ import type { Term } from '../../core/terms.mjs';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { fixedSockets, isAbstracted, isZone, abstractedName, portKey, rootOf, samePort, typedPort } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Port, Socket, Wire, Zone } from '../graph.ts';
-import { show } from '../show.ts';
 import { assignDecks, deckOf, MAX_DECK, portDeck } from './decks.ts';
 import type { Decks } from './decks.ts';
 import { routeWires } from './routing.ts';
@@ -155,7 +154,7 @@ interface Ctx {
   decks: Decks;
 }
 
-const fmt = (elab: BoardAnalysis, t: Term) => show(elab.metas.instantiate(t), elab.metas.isUnsolved).replace(/\?/g, '…');
+const fmt = (elab: BoardAnalysis, t: Term) => elab.metas.show(t).replace(/\?/g, '…');
 
 function infoOf(ctx: Ctx, id: NodeId, socket: Socket): SocketInfo | undefined {
   return ctx.elab.sockets.get(id)?.find((s) => samePort(s.socket, socket));

@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hole } from '../campaign/elaborate.mjs';
 import { leanCore } from '../core/prelude.mjs';
-import { app, constant, variable } from '../core/terms.mjs';
+import { Type, app, constant, pi, variable } from '../core/terms.mjs';
 import type { Term } from '../core/terms.mjs';
 import { elaborateMachine } from './elaborate.ts';
 import { endKey, portKey } from './graph.ts';
 import type { Machine, Node, Socket } from './graph.ts';
 import { importMachine } from './import.ts';
-import { show } from './show.ts';
+import { show } from '../core/show.mjs';
 import { campaignWorkspaces } from './campaign.ts';
 import { elaborateWorkspace } from './workspace.ts';
 
@@ -122,4 +122,14 @@ test('Self wired as a parameter type is an error on the wire, not endless unfold
     m.wires.push({ id: 'bad', from: { node: 'n36', port: { kind: 'out' } }, to: { node: 'n31', port: { kind: 'type', port: 'd30' } } });
   });
   assert.ok(analysis.errors.some((e) => e.at.kind === 'wire' && e.at.wire === 'bad'), JSON.stringify(analysis.errors));
+});
+
+test('labels write statements as the board does: ∀ for a Prop Π, no implicit arguments', () => {
+  const m = reflMachine();
+  const e = elaborateMachine(core, m);
+  const n = variable('n');
+  assert.equal(e.metas.show(pi(n, nat, eq(n, n))), '∀ n : Nat, n = n');
+  const A = variable('A');
+  assert.equal(e.metas.show(pi(A, Type, A)), '(A : Type) → A');
+  assert.equal(e.metas.show(e.definition!.body), 'fun a => fun b => Eq.refl a');
 });

@@ -11,7 +11,7 @@ Commit code, campaign files, tests, and the docs needed to work on them. Keep de
 
 ## Rules the code keeps
 
-- The display knows nothing about what a constant means. The one exception, the arithmetic labels for `Nat.add`, `Nat.mul`, `Nat.le` and `Nat.lt`, lives only in `core/notation.mjs::blockLabel`.
+- The display knows nothing about what a constant means. There are two exceptions, and both live only in `core/notation.mjs`: `blockLabel` shows `Nat.add`, `Nat.mul`, `Nat.le` and `Nat.lt` as their operators on blocks, and `termName` shows `Nat.zero` as `0` in terms.
 - Statements show as written. A floor's inputs come from the statement's explicit binders only, and `¬p` stays `¬p`.
 - Socket labels show only types, after substituting what is already wired. A type that depends on an unwired input shows a hole.
 

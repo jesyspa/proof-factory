@@ -42,6 +42,11 @@ const arithmetic = new Set(['Nat.add', 'Nat.mul', 'Nat.le', 'Nat.lt']);
 /** @param {string} name @returns {string} */
 export const blockLabel = (name) => (arithmetic.has(name) && infix.get(name)?.[0].trim()) || shownName(name);
 
+// Terms show a constant's name the same way, except that `Nat.zero` shows as
+// `0`, as Lean writes the numeral.
+/** @param {string} name @returns {string} */
+export const termName = (name) => name === 'Nat.zero' ? '0' : shownName(name);
+
 // Not is a leading parser: its operand extends through applications and equality.
 /**
  * @param {Term} head @param {readonly Term[]} args
