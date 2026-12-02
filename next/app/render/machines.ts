@@ -140,12 +140,19 @@ function blockOutput(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring): string 
     const box = { x: at.x - 13 - w, y: at.y - 12, w, h: 24 };
     out += fade(o.inside, tag(v.out.type ?? '?', box, P, o.scale, { inside: o.inside }));
   }
-  if (v.out.exit === 'right') return out + hit(at.x, at.y, attr(v.id, 'out', 'outlet'), sideMouth(at.x + ENCLOSURE, at.y, P, P.blue) + (active ? ring(at.x, at.y, P) : ''));
+  if (v.out.exit === 'right') return out + blueprintOutlet(v.id, at, o);
   const g = v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '?', SOUTH_FACE);
   out += frontPortSvg(g, at.y, P, { host: hostOf(P.mach), slot: 'fixed', carry, scale: o.scale, plate: tier === 'far' ? 0 : o.signature });
   return portHit(g, at, attr(v.id, 'out', 'outlet'), out, o, active);
 }
 const SOUTH_FACE = 11;
+
+function blueprintOutlet(id: string, at: { x: number; y: number }, o: RenderOpts): string {
+  const { x, y } = at;
+  return hit(x, y, attr(id, 'out', 'outlet'), rect(x, y - 15, ENCLOSURE + 10, 30, 'transparent')
+    + sideMouth(x + ENCLOSURE, y, o.P, o.P.blue)
+    + (chosen(o, id, 'out', 'outlet') ? ring(x + ENCLOSURE, y, o.P) : ''));
+}
 
 const builtName = (v: NodeView, W: Wiring) => {
   const w = W.scene.wires.find((x) => x.wire.to.node === v.id && x.wire.to.port.kind === 'fn');
@@ -295,10 +302,12 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
       continue;
     }
     let g = '';
-    if (r.socket?.kind === 'gap' && r.port) {
-      const body = backPortSvg(r.port, P, { host: wall, slot: 'fixed', carry: W.into.get(`${v.id}|${r.key}`) ?? null, bad: !!r.error && !r.missing, scale: o.scale, plate: plateAt, empty: !r.wired, actual: W.intoType.get(`${v.id}|${r.key}`), inside: o.inside });
-      g += hit(r.at.x, r.at.y, attr(v.id, r.key, 'socket'), body + fade(plateAt, inputName(r.port, r.label, o)));
-    } else if (r.outAt && r.port) {
+    if (r.socket?.kind === 'gap' && r.inlet) {
+      const hood = backPortSvg(r.inlet, P, { host: wall, slot: 'fixed', carry: W.into.get(`${v.id}|${r.key}`) ?? null, bad: !!r.error && !r.missing, scale: o.scale, plate: plateAt, sealed: r.capped, empty: !r.wired && !r.capped, actual: W.intoType.get(`${v.id}|${r.key}`), inside: o.inside });
+      g += r.capped ? hood : portHit(r.inlet, r.at, attr(v.id, r.key, 'socket'), hood, o, false);
+      g += bpToggle(v, r, r.at.x, r.inlet.top.y + r.inlet.top.h / 2, o);
+    }
+    if (r.outAt && r.port) {
       const carry = W.from.get(`${v.id}|${portKeyOf(r)}`) ?? null;
       const tr = right(`type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
       const { top } = r.port;
@@ -326,7 +335,7 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, tier: Tier, W: Wiring)
   }
   if (v.out && v.kind !== 'match') {
     const { at } = v.out, active = chosen(o, v.id, 'out', 'outlet');
-    if (v.out.exit === 'right') out += hit(at.x, at.y, attr(v.id, 'out', 'outlet'), sideMouth(at.x + ENCLOSURE / 2, at.y, P, P.blue) + (active ? ring(at.x, at.y, P) : ''));
+    if (v.out.exit === 'right') out += blueprintOutlet(v.id, at, o);
     else {
       const g = v.out.port ?? frontPort(at.x, at.y, v.out.type ?? '?', PORT.FACE);
       const body = frontPortSvg(g, at.y, P, { host: wall, slot: 'fixed', carry: W.from.get(`${v.id}|out`) ?? null, scale: o.scale, plate: plateAt });

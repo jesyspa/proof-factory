@@ -13,8 +13,8 @@ const portName = (hint: string) => (!hint || hint === '_' || hint === 'unused' ?
 
 // arity(name) is a constant's number of Π binders, or undefined if unknown.
 // With `locked`, the statement's nodes and wires are locked, as a job's are.
-export function importMachine(def: LevelTerms, { arity, locked = false, noInfer }:
-  { arity: (name: string) => number | undefined; locked?: boolean; noInfer?: NoInfer[] }): Machine {
+export function importMachine(def: LevelTerms, { arity, locked = false, noInfer, blockBlueprints = false }:
+  { arity: (name: string) => number | undefined; locked?: boolean; noInfer?: NoInfer[]; blockBlueprints?: boolean }): Machine {
   const nodes: Node[] = [];
   const wires: Wire[] = [];
   let next = 1;
@@ -51,7 +51,7 @@ export function importMachine(def: LevelTerms, { arity, locked = false, noInfer 
           return out(n.id);
         }
         return binderZone(term, zone, []);
-      case 'lam': return binderZone(term, zone, []);
+      case 'lam': return (!lock && blockBlueprints && blockBlueprint(term, zone)) || binderZone(term, zone, []);
       case 'match': return matchNode(term, zone);
       case 'self': return block({ kind: 'self', id: id('n'), zone }, term.args, zone);
       case 'app': {
@@ -83,6 +83,20 @@ export function importMachine(def: LevelTerms, { arity, locked = false, noInfer 
       for (let i = args.length; i < n; i++) node.blueprint.abstract.push({ socket: { kind: 'arg', index: i }, name: `x${i}` });
     }
     args.forEach((a, i) => wire(emit(a, zone), node.id, { kind: 'arg', index: i }));
+    return out(node.id);
+  }
+
+  // A single binder used once as a constant's argument needs no λ zone.
+  // Use that block shape where the job gives the player Blueprint but not λ.
+  function blockBlueprint(term: Lam, zone: NodeId): Source {
+    const [head, args] = spine(term.body);
+    if (head.tag !== 'const' || arity(head.name) !== args.length) return null;
+    const index = args.indexOf(term.v);
+    if (index < 0 || args.some((a, i) => i !== index && occurs(term.v, a))) return null;
+    const node = add({ kind: 'const', id: id('n'), zone, name: head.name, blueprint: {
+      abstract: [{ socket: { kind: 'arg', index }, name: portName(term.v.hint) }],
+    } });
+    args.forEach((a, i) => { if (i !== index) wire(emit(a, zone), node.id, { kind: 'arg', index: i }); });
     return out(node.id);
   }
 

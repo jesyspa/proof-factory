@@ -24,7 +24,8 @@ export class Shift extends ChapterJobs {
   machine(i: number, { solution = false, locked = !solution }: { solution?: boolean; locked?: boolean } = {}): Machine {
     const d = this.defs[i];
     const def: LevelTerms = solution ? d : { ...d, body: { tag: 'hole' } };
-    return importMachine(def, { arity: this.arity, locked, noInfer: this.noInfer(i) });
+    const { blueprint, lambda } = this.level(i).allows;
+    return importMachine(def, { arity: this.arity, locked, noInfer: this.noInfer(i), blockBlueprints: blueprint && !lambda });
   }
 
   private prerequisites(i: number): Workspace {

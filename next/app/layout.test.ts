@@ -96,7 +96,7 @@ test('flow runs top to bottom: sockets on the top edge, outlets at the bottom, B
       if (v.kind === 'match') for (const r of v.rows) assert.ok(near(r.at.y, v.y), `${at} ${r.key} on the top edge`);
       if (v.out) {
         if (v.blueprint) assert.ok(near(v.out.at.x, v.x + v.w) && v.out.exit === 'right', `${at} blueprint outlet on the right`);
-        else if (v.isZone || v.kind === 'match') assert.ok(near(v.out.at.y, v.y + v.h) && v.out.exit === 'down', `${at} outlet at the bottom`);
+        else if (v.kind === 'match') assert.ok(near(v.out.at.y, v.y + v.h) && v.out.exit === 'down', `${at} outlet at the bottom`);
         else assert.ok(v.out.at.y > v.y + v.h && v.out.at.y <= v.y + v.h + 24 && v.out.exit === 'down', `${at} outlet past the south face`);
       }
       if (v.isZone && v.kind !== 'match') {

@@ -27,6 +27,21 @@ for (const campaign of ['main', 'cub-fp-2026']) {
   });
   assert.deepEqual(result.bad, [], campaign);
   assert.ok(result.n > 20, `${campaign}: ${result.n} jobs`);
+  await openJob(page, 'identity');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await view(page);
+  const [lambda, input] = await page.evaluate(() => {
+    const n = window.__next.game.machine.nodes.find((n) => n.kind === 'lambda' && !n.locked);
+    return [n.id, n.ports[0].id];
+  });
+  await page.click('#blueprint');
+  await page.locator(`[data-bp="${lambda}|gap:${input}"]`).click();
+  assert.equal(await page.locator(`[data-socket="${lambda}|gap:${input}"]`).count(), 0, 'a capped inlet is not a wire target');
+  await drag(page, await at(page, lambda, 'outlet', `port:${input}`), await at(page, lambda, 'socket', 'result'));
+  const side = await at(page, lambda, 'outlet', 'out');
+  // The actual mouth is on the outside of the enclosure, beyond the box edge.
+  await drag(page, { x: side.x + 17 * 0.55, y: side.y }, await at(page, await rootId(page), 'socket', 'result'));
+  assert.ok(await page.evaluate(() => window.__next.game.solved), `${campaign}: Blueprint solved from its starter by mouse`);
   assert.deepEqual(errors, []);
   console.log(`${campaign}: ${result.n} jobs solved from their reference`);
   await close();
