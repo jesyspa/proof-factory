@@ -626,9 +626,9 @@ export function buildScene(floor, analysis, view, selection, M, options = {}) {
   // different levels, or put a tree on a lower row if two would overlap.
   function fitStatementTypes(n, edge = 0) {
     const into = new Map(), occupied = [];
-    // Use the room a prewired proof already needs to keep the result type
-    // near the footer, without pushing an open result beyond reach.
-    const roomH = wireInto.has(`${n.id}|result`) ? Math.max(playHeight, n.h) : playHeight;
+    // A compact statement shares horizontal space with the prewired proof.
+    // Use the room near the footer when the result is already wired.
+    const roomH = n.compactStatement && wireInto.has(`${n.id}|result`) ? Math.max(playHeight, n.h) : playHeight;
     for (const { from, to } of floor.wires) {
       if (from.port === 'out') (into.get(to.node) ?? into.set(to.node, []).get(to.node)).push(from.node);
     }

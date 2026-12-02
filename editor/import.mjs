@@ -168,6 +168,7 @@ export function importFloor(def, { arity, locked = false, zones = {}, detached =
     const typeColumn = resultType ? resultType.w + GAP.x : 0;
     const baseWidth = Math.max(minW, previous + 70);
     const left = zone.locked && body ? Math.min(typeColumn, Math.max(0, baseWidth - main.w - 2 * GAP.pad)) : typeColumn;
+    if (left < typeColumn) zone.compactStatement = true;
     const w = Math.max(baseWidth, main.w + left + 2 * GAP.pad, 2 * (left + GAP.pad + 60));
     // Leave a routing band between the input outlets and the first row.
     const inputRoom = hasValueGaps(zone) && zone.docks.length ? 48
