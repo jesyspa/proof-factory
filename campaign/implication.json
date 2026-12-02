@@ -47,13 +47,13 @@
     {
       "id": "chain",
       "title": "Chain",
-      "intro": "The output needs `r`, and you start with a proof of `p` and two functions. The first Build can make `q` from `p`. The λ zone is a workspace for the second Build: its input takes that proof of `q` from outside, and its result supplies `r`.",
+      "intro": "You have a proof of `p` and functions `p → q` and `q → r`; the output needs `r`. The first function makes the proof the second needs. One Build is already placed; take the other from the palette.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": true },
-      "startingBlocks": [{ "kind": "lambda", "x": 470, "y": 230 }],
-      "solution": "(fun x => hqr x) (hpq hp)",
-      "outro": "In Lean, `(fun x => hqr x) (hpq hp)` gives the zone its input immediately. Its output is a proof of `r`, just like `hqr (hpq hp)`."
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "startingBlocks": [{ "kind": "built", "x": 470, "y": 300 }],
+      "solution": "hqr (hpq hp)",
+      "outro": "In Lean, `hqr (hpq hp)` feeds the result of `hpq hp` into `hqr`."
     },
     {
       "id": "two_sockets",
@@ -69,7 +69,7 @@
     {
       "id": "identity",
       "title": "Blueprint",
-      "intro": "Here the output needs a function `p → p`, not a proof of `p`. In Chain, a wire supplied the λ zone's input right away; Blueprint makes an open input a parameter that a later call can supply. Inside the zone, that same input provides the proof its result needs.",
+      "intro": "The output needs a function `p → p`, not a proof of `p` now. A λ zone has its own input and result: inside this function, the input supplies exactly the proof the result needs. Blueprint turns the zone into a function on a wire.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
