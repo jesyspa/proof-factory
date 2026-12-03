@@ -44,6 +44,7 @@ for (const width of [1366, 760]) {
       for (const n of locked) assert.ok(await shown(node(n)), 'panning reveals the statement blocks');
     }
     if (id === 'first_delivery') {
+      if (width === 1366) assert.ok(await shown(node(root)), 'the first lesson includes the statement when the room fits at reading size');
       const plate = async el => {
         const r = await el.locator('.type-tag text').boundingBox();
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
