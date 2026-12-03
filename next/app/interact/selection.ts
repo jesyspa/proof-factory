@@ -4,7 +4,7 @@ import { isZone, portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { plugBounds, plugSelector, socketSelector } from './wire.ts';
+import { plugBounds, socketSelector } from './wire.ts';
 
 type Rect = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 const gap = 6;
@@ -202,8 +202,8 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       if (!overlaps(board, anchor)) return hide();
       // A neighbouring outlet can be the other end of the wire. Leave room
       // around every plug's hit area, not just those on the selected block.
-      const ports = Array.from(svg.querySelectorAll(`${plugSelector}, [data-addport]`), (p) => {
-        const r = plugBounds(p);
+      const ports = Array.from(svg.querySelectorAll('[data-plug-hit], [data-addport]'), (p) => {
+        const r = p.getBoundingClientRect();
         return { left: r.left - gap, right: r.right + gap, top: r.top - gap, bottom: r.bottom + gap };
       }).filter(p => overlaps(board, p));
       host.hidden = false;
