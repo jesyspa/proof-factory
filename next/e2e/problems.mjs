@@ -103,10 +103,10 @@ try {
   assert.equal(await actions.isVisible(), true);
   const covered = () => actions.evaluate(bar => {
     const r = bar.getBoundingClientRect();
-    return [...document.querySelectorAll('#board [data-socket], #board [data-outlet]')].filter(el => {
-      const p = el.querySelector(':scope > rect[fill="transparent"]').getBoundingClientRect();
+    return [...document.querySelectorAll('#board [data-plug-hit]')].filter(el => {
+      const p = el.getBoundingClientRect();
       return r.width && r.height && r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom;
-    }).map(el => el.dataset.socket ?? el.dataset.outlet);
+    }).map(el => el.parentElement.dataset.socket ?? el.parentElement.dataset.outlet);
   });
   assert.deepEqual(await covered(), []);
   await clickAt(build, 'socket', 'arg:0');
