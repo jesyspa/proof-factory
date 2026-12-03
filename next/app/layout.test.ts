@@ -81,10 +81,8 @@ test('a wiring cycle through an arm still lays every block out at finite places'
   const arm = m.nodes.find((n) => n.kind === 'arm' && n.ctor === 'Nat.succ')!;
   assert.ok(arm.kind === 'arm');
   const [inside] = addBlock(m, { kind: 'const', name: 'Nat.succ' }, arm.id);
+  addWire(m, { node: arm.id, port: { kind: 'port', port: arm.ports[0].id } }, { node: outside, port: { kind: 'arg', index: 0 } });
   addWire(m, { node: outside, port: { kind: 'out' } }, { node: inside, port: { kind: 'arg', index: 0 } });
-  // A saved board can contain a wire that the editor would now refuse.
-  m.wires.push({ id: 'escaped', from: { node: arm.id, port: { kind: 'port', port: arm.ports[0].id } },
-    to: { node: outside, port: { kind: 'arg', index: 0 } } });
   const r = shift.check(i, m).machines.at(-1)!;
   const scene = buildScene(m, r.analysis, shift.core, r.problems);
   for (const v of scene.nodes) assert.ok([v.x, v.y, v.w, v.h].every(Number.isFinite), `${v.id} ${v.kind}`);
