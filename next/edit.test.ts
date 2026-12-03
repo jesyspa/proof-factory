@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load } from '../campaign/read.mjs';
-import { addBlock, addWire, moveNode, removeNode, syncArms } from './edit.ts';
+import { addBlock, addPort, addWire, moveNode, removeNode, syncArms } from './edit.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
 
@@ -37,6 +37,23 @@ test('a player can build `double` from the empty floor: Match, arms, Self, const
   assert.deepEqual(r.machines.at(-1)!.verdict.errors, []);
   assert.ok(shift.solved(i, r));
   assert.ok(r.lean.includes('double'));
+});
+
+test('a zone can use an earlier input in a later type, but cannot wire the reverse path', () => {
+  const shift = new Shift(load('implication.json'));
+  const m = shift.machine(shift.index.get('identity')!);
+  const [id] = addBlock(m, { kind: 'lambda', blueprint: true }, rootOf(m)!.id);
+  const lam = m.nodes.find(n => n.kind === 'lambda' && n.id === id)!;
+  assert.ok(lam.kind === 'lambda');
+  const first = lam.ports[0];
+  const second = addPort(m, id);
+  assert.ok(typeof second !== 'string');
+  assert.equal(typeof addWire(m, { node: id, port: { kind: 'port', port: first.id } }, { node: id, port: { kind: 'type', port: second.id } }), 'object');
+  const [b] = addBlock(m, { kind: 'build' }, id);
+  assert.equal(typeof addWire(m, { node: id, port: { kind: 'port', port: second.id } }, { node: b, port: { kind: 'fn' } }), 'object');
+  const wires = m.wires;
+  assert.match(String(addWire(m, { node: b, port: { kind: 'out' } }, { node: id, port: { kind: 'type', port: first.id } })), /wiring cycle/);
+  assert.equal(m.wires, wires);
 });
 
 test('locked statement blocks cannot be removed or rewired', () => {

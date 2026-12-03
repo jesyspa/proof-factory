@@ -43,6 +43,31 @@ assert.ok(!(await solved()), 'undo takes the wire back');
 await page.keyboard.press('Control+y');
 assert.ok(await solved(), 'redo puts it back');
 
+// Job 9: x can deliver the body of its λ, but it cannot supply its own type.
+await openJob(page, 'identity');
+await view(page);
+const identity = await page.evaluate(() => {
+  const lam = window.__next.game.machine.nodes.find(n => n.kind === 'lambda');
+  return { id: lam.id, port: lam.ports[0].id, wires: window.__next.game.machine.wires };
+});
+const x = await at(page, identity.id, 'outlet', `port:${identity.port}`);
+const ownType = await at(page, identity.id, 'socket', `type:${identity.port}`);
+await page.mouse.move(x.x, x.y);
+await page.mouse.down();
+await page.mouse.move(ownType.x, ownType.y, { steps: 8 });
+assert.ok(await page.locator(`[data-socket="${identity.id}|type:${identity.port}"].wire-miss`).count());
+await page.mouse.up();
+const rejected = await page.evaluate(() => {
+  const { game } = window.__next;
+  return { wires: game.machine.wires, message: game.message, canUndo: game.history.canUndo };
+});
+assert.deepEqual(rejected.wires, identity.wires);
+assert.match(rejected.message, /wiring cycle/);
+assert.equal(rejected.canUndo, false);
+await drag(page, await at(page, identity.id, 'outlet', `port:${identity.port}`), await at(page, identity.id, 'socket', 'result'));
+assert.ok(await solved(), 'returning x as the body is legal');
+await page.getByRole('button', { name: 'Stay here' }).click();
+
 // The first Build already receives its function and feeds the result.
 await openJob(page, 'modus_ponens');
 const { application, hp } = await page.evaluate(() => {
