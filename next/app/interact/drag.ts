@@ -1,5 +1,5 @@
 // Pointer input on the board: pan, zoom, select, place, wire, resize.
-import { fit, pan, preset, toWorld, zoomAt } from '../camera.ts';
+import { pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { otherKind, parseOutlet, parseSocket, pendingPlug, plugAt, plugBounds, plugKey, plugNear, socketSelector, wireEnds } from './wire.ts';
 import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
@@ -9,20 +9,6 @@ import { inletPoint, outletPoint } from '../layout.ts';
 import { carriedDeck, floorAt, zoneAt } from './zones.ts';
 import { resized, RESIZE_STEP } from './resize.ts';
 import type { Ctx } from '../view.ts';
-
-// Fits the floor to the board. A job opens at a readable scale, top left,
-// rather than shrinking a big floor to nothing; Fit (`whole`) shows all of it.
-export const fitCamera = (ctx: Ctx, whole = false) => {
-  const { clientWidth: w, clientHeight: h } = ctx.svg;
-  const s = ctx.game.scene;
-  if (whole) { const m = fit(s.w + 40, s.h + 40, w, h); ctx.view.camera = { ...m, x: m.x - 20, y: m.y - 20 }; return; }
-  const root = s.nodes[0];
-  const firstWiringJobs = ctx.game.shift.chapter.id === 'Implication' && ctx.game.i < 7;
-  const bottomInputs = root?.rows.filter(r => r.outAt && r.deck === root.deck);
-  const top = firstWiringJobs && bottomInputs?.length ? Math.min(...bottomInputs.map(r => (r.valueFitting?.top.y ?? r.at.y) - 26)) : 0;
-  const scale = Math.max(0.55, Math.min(1, fit(s.w, s.h - top, w, h).scale));
-  ctx.view.camera = { scale, x: -20 / scale, y: Math.max(0, top) - 10 / scale };
-};
 
 // Zooms around the selected socket or block, or else the board's centre.
 export function zoomPreset(ctx: Ctx, scale: number) {

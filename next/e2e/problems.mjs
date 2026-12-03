@@ -93,6 +93,8 @@ try {
 
   // Job 16: the selected Build's actions must also leave nearby plugs usable.
   await openJob(page, 'flip');
+  // Leave room for the λ zone to move when its Build is connected.
+  await view(page, 0.65);
   const zone = await nodeId("n.kind === 'lambda'");
   const [fn, hq, hp] = await Promise.all([0, 1, 2].map(i => binder(zone, i)));
   await place(page, 'build', [140, 415]);

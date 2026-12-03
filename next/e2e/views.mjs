@@ -4,24 +4,62 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openNext } from './browser.mjs';
-import { openJob, ready } from './helpers.mjs';
+import { drag, openJob, ready } from './helpers.mjs';
 
 const { page, errors, close } = await openNext();
 await ready(page);
 const shots = mkdtempSync(join(tmpdir(), 'next-views-'));
-await openJob(page, 'first_delivery');
-const statementHeights = () => page.evaluate(() => {
-  const { ctx, game, view } = window.__next;
-  const root = game.scene.nodes[0];
-  const y = world => (world - view.camera.y) * view.camera.scale;
-  const top = root.rows.find(r => r.outAt && r.deck === root.deck);
-  return { locked: game.scene.nodes.filter(v => v.locked && !v.isZone).map(v => y(v.y + v.h)), input: y(top.outAt.y), height: ctx.svg.clientHeight };
-});
-const opening = await statementHeights();
-assert.ok(opening.input > 0 && opening.input < opening.height, 'the first input starts in view');
-assert.ok(opening.locked.some(y => y < 0), 'the first job starts below its statement blocks');
-await page.click('#fit');
-assert.ok((await statementHeights()).locked.every(y => y >= 0), 'Fit reveals the whole statement');
+const board = page.locator('#board');
+const shown = async (target) => {
+  const [r, b] = await Promise.all([target.boundingBox(), board.boundingBox()]);
+  return !!r && r.x >= b.x && r.y >= b.y && r.x + r.width <= b.x + b.width && r.y + r.height <= b.y + b.height;
+};
+for (const width of [1366, 760]) {
+  await page.setViewportSize({ width, height: 768 });
+  for (const id of ['first_delivery', 'ready_made_function', 'identity', 'flip']) {
+    await openJob(page, id);
+    const { inputs, target, locked, root, unfinished } = await page.evaluate(() => {
+      const { game: { scene, job } } = window.__next;
+      const root = scene.nodes[0];
+      const room = scene.nodes.find(v => v.kind === 'lambda') ?? root;
+      const build = scene.nodes.find(v => !v.locked && v.kind === 'build' && v.rows.some(r => r.missing));
+      return {
+        inputs: room.rows.filter(r => job.id === 'first_delivery' ? r.label === 'hp' : r.outlet).map(r => [room.id, r.key]),
+        target: build ? [build.id, build.rows.find(r => r.missing).key] : [room.id, 'result'],
+        unfinished: build?.id,
+        locked: scene.nodes.filter(v => v.locked && !v.isZone).map(v => v.id),
+        root: root.id,
+      };
+    });
+    const node = id => board.locator(`[data-node="${id}"]`);
+    const socket = board.locator(`[data-socket="${target.join('|')}"]`);
+    for (const input of inputs) assert.ok(await shown(board.locator(`[data-outlet="${input.join('|')}"]`)), `${id} input ${input} at ${width}`);
+    assert.ok(await shown(socket), `${id} working socket at ${width}`);
+    assert.ok(Number(await board.getAttribute('data-scale')) >= 0.56, `${id} readable opening at ${width}`);
+    if (unfinished) assert.ok(await shown(node(unfinished)), 'the incomplete Build is in view with hp');
+    if (id === 'identity') {
+      const b = await board.boundingBox();
+      for (const n of locked) { const r = await node(n).boundingBox(); assert.ok(r.y + r.height <= b.y, 'locked statement blocks above the opening'); }
+      await drag(page, { x: b.x + 5, y: b.y + 35 }, { x: b.x + 5, y: b.y + 460 });
+      for (const n of locked) assert.ok(await shown(node(n)), 'panning reveals the statement blocks');
+    }
+    if (id === 'first_delivery') {
+      const plate = async el => {
+        const r = await el.locator('.type-tag text').boundingBox();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      };
+      await drag(page, await plate(board.locator(`[data-outlet="${inputs[0].join('|')}"]`)), await plate(socket));
+      assert.ok(await page.evaluate(() => window.__next.solved()), `the taught wire works without moving the camera at ${width}`);
+      await page.getByRole('button', { name: 'Stay here' }).click();
+    }
+    const plugs = await board.locator('[data-socket], [data-outlet]').count();
+    await page.click('#fit');
+    assert.ok(await shown(node(root)), `${id} Fit shows the full room at ${width}`);
+    for (const n of locked) assert.ok(await shown(node(n)), `${id} Fit shows locked block ${n} at ${width}`);
+    assert.equal(await board.locator('[data-socket], [data-outlet]').count(), plugs);
+  }
+}
+await page.setViewportSize({ width: 1900, height: 1600 });
 await openJob(page, 'congruence');
 await page.evaluate(() => window.__next.loadReference());
 
@@ -119,6 +157,9 @@ const socket = page.locator(`[data-socket="${sink}|arg:0"]`);
 const hitRect = el => el.locator(':scope > rect[fill="transparent"]').first().boundingBox();
 const a = await hitRect(outlet), b = await socket.locator(':scope > [data-plug-hit]').nth(1).boundingBox();
 assert.ok(b.width < 18, 'Fit gives a small landing');
+await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+assert.equal(await page.locator('#formula-tooltip').textContent(), 'argument 1 socket, Nat.succ · Nat');
+assert.ok(await page.locator('#formula-tooltip').isVisible());
 const start = { x: a.x + a.width / 2, y: a.y + a.height + 12 };
 const end = { x: b.x + b.width / 2, y: b.y - 16 };
 const notDirect = p => page.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.closest('[data-socket], [data-outlet]'), p);
@@ -161,7 +202,7 @@ assert.equal(await page.evaluate(() => window.__next.view.selected.id), sink);
 await page.keyboard.press('Tab');
 assert.ok(await socket.evaluate(el => el === document.activeElement));
 assert.match(await socket.getAttribute('aria-label'), /socket, Nat\.succ$/);
-assert.equal(await page.locator('#formula-tooltip').textContent(), 'Nat');
+assert.equal(await page.locator('#formula-tooltip').textContent(), 'argument 1 socket, Nat.succ · Nat');
 assert.ok(await page.locator('#formula-tooltip').isVisible());
 await page.keyboard.press('Enter');
 assert.match(await outlet.getAttribute('class'), /\bwire-fit\b/);

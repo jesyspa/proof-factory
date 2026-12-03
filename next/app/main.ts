@@ -117,14 +117,15 @@ async function main() {
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
   }, $('menu-btn'), $('help-btn'), $('next-level'));
 
+  setupBoard(ctx, selection.renameInput);
   const drawBoard = setupBoardFocus(ctx, $('formula-tooltip'));
   const markTargets = wireTargets(ctx);
-  setupBoard(ctx, selection.renameInput);
   $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
   addEventListener('resize', () => ctx.draw());
 
   function resetBoardPanel() {
-    toolbar.reset(); palette.reset(); renderJob(game, $('job')); behavior?.open();
+    toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();
+    toolbar.frame();
   }
   resetBoardPanel();
   ctx.refresh();

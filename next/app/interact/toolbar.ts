@@ -1,7 +1,8 @@
 import { MAX_SCALE, MIN_SCALE } from '../camera.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { fitCamera, zoomPreset } from './drag.ts';
+import { openingCamera, wholeCamera } from '../framing.ts';
+import { zoomPreset } from './drag.ts';
 
 export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCount) => void) {
   const { game, view, svg } = ctx;
@@ -14,7 +15,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   undo.onclick = undoEdit;
   redo.onclick = () => { if (game.redo()) ctx.refresh(); };
   const zoom = (factor: number) => zoomPreset(ctx, view.camera.scale * factor);
-  const fit = () => { count('fitFloorPresses'); fitCamera(ctx, true); ctx.draw(); };
+  const fit = () => { count('fitFloorPresses'); view.camera = wholeCamera(game.scene, svg.clientWidth, svg.clientHeight); ctx.draw(); };
   less.onclick = () => zoom(1 / 1.2);
   more.onclick = () => zoom(1.2);
   button('fit').onclick = fit;
@@ -25,8 +26,8 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
       Object.assign(view, { selected: null, placing: null, feeding: null, wiring: null, preview: null, moving: null });
       view.carry = { raise: 0, at: null };
       svg.classList.remove('placing');
-      fitCamera(ctx);
     },
+    frame() { view.camera = openingCamera(game.scene, svg.clientWidth, svg.clientHeight); },
     refresh() {
       undo.disabled = !game.history.canUndo;
       redo.disabled = !game.history.canRedo;
