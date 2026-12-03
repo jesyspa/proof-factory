@@ -4,7 +4,7 @@ import type { Core } from '../core/checker.mjs';
 import { spine } from '../core/terms.mjs';
 import type { Term } from '../core/terms.mjs';
 import type { BoardAnalysis } from './elaborate.ts';
-import { endKey, fixedSockets, isAbstracted, isZone, outlets, outletScope, parentZone, portKey, rootOf, samePort, socketScope, typedPort, zonesBetween } from './graph.ts';
+import { endKey, fixedSockets, isAbstracted, isZone, outlets, parentZone, portKey, rootOf, samePort, typedPort } from './graph.ts';
 import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire, Zone, ZonePort } from './graph.ts';
 import type { Implementation } from '../campaign/container-implementations.mjs';
 
@@ -167,7 +167,6 @@ function endpointFault(nodes: ReadonlyMap<NodeId, Node>, { from, to }: Wire): st
   if (isAbstracted(target, to.port)) return 'The blueprint caps this input';
   if (!hasSocket(target, to.port)) return 'No such socket';
   if (from.node === to.node && from.port.kind === 'out') return 'A block cannot feed itself';
-  if (!zonesBetween(nodes, socketScope(target, to.port), outletScope(nodes, source, from.port))) return 'The source is not visible here';
 }
 
 // Follow the inputs a value needs, one outlet at a time. In particular, a
