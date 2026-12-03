@@ -1,10 +1,12 @@
 // Reading the plugs the board's elements stand for.
+import { portKey } from '../../graph.ts';
 import type { End, Outlet, Socket } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
 
 export type PortKind = 'socket' | 'outlet';
 export type Plug = { kind: PortKind; node: string; key: string };
 export const plugSelector = '[data-socket], [data-outlet]';
+export const socketSelector = (node: string, socket: Socket) => `[data-socket="${CSS.escape(`${node}|${portKey(socket)}`)}"]`;
 export const otherKind = (p: Plug): PortKind => p.kind === 'outlet' ? 'socket' : 'outlet';
 export const plugKey = (p: Plug) => `${p.kind === 'socket' ? 'socket:' : ''}${p.node}|${p.key}`;
 

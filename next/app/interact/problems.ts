@@ -1,10 +1,10 @@
-// The Problems panel: the status line and the problems, each a button that
-// selects its block or wire and focuses its deck.
+// The Problems panel: status and links to the affected parts of the board.
 import { portKey, rootOf, samePort } from '../../graph.ts';
 import { gameProblems, STATUS_TEXT } from '../problem-list.ts';
 import type { Entry, ProblemList, Target } from '../problem-list.ts';
 import { esc } from '../render/text.ts';
 import type { Ctx } from '../view.ts';
+import { socketSelector } from './wire.ts';
 
 const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', decks: 'bad', unproved: 'open', solved: 'solved' } as const;
 
@@ -32,7 +32,8 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
     if (!p) return;
     const { scale, x, y } = view.camera;
     const w = svg.clientWidth / scale, h = svg.clientHeight / scale;
-    if (p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h) return;
+    const margin = 24 / scale;
+    if (p.x >= x + margin && p.x <= x + w - margin && p.y >= y + margin && p.y <= y + h - margin) return;
     view.camera = { scale, x: p.x - w / 2, y: p.y - h / 2 };
   }
   function where(t: Target) {
@@ -48,20 +49,15 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
     }
     return { x: v.x + v.w / 2, y: v.y + Math.min(v.h / 2, 120) };
   }
-  function go(t: Target) {
-    view.selected = t.kind === 'wire' ? { kind: 'wire', id: t.wire } : { kind: 'node', id: t.node };
-    view.wiring = null; view.preview = null;
-    show(where(t));
-  }
 
   el.onclick = (event) => {
     const b = (event.target as Element).closest<HTMLElement>('button');
     if (!b || !list) return;
     const { entry, source } = b.dataset;
+    let target: Target | undefined;
+    let wiring: string | null = null;
     if (entry !== undefined) {
-      const target = list.entries[Number(entry)]?.target;
-      if (!target) return;
-      go(target);
+      target = list.entries[Number(entry)]?.target;
     } else if (source !== undefined) {
       // Picks the input, so pressing the socket wires it.
       const [i, j] = source.split(':').map(Number);
@@ -69,11 +65,20 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
       const s = e?.kind === 'gap' ? e.sources[j] : undefined;
       const root = rootOf(game.machine);
       if (!s || !root || e.kind !== 'gap') return;
-      go(e.target);
-      view.selected = null;
-      view.wiring = `${root.id}|${portKey(s.outlet)}`;
-    } else return;
-    ctx.refresh();
+      target = e.target;
+      wiring = `${root.id}|${portKey(s.outlet)}`;
+    }
+    if (!target) return;
+    view.selected = wiring ? null : target.kind === 'wire' ? { kind: 'wire', id: target.wire }
+      : target.kind === 'socket' ? { kind: 'socket', id: target.node, socket: target.socket } : { kind: 'node', id: target.node };
+    view.wiring = wiring; view.preview = null;
+    view.placing = null; view.feeding = null;
+    view.carry = { raise: 0, at: null };
+    show(where(target));
+    ctx.draw();
+    if (target.kind === 'socket') {
+      (svg.querySelector<SVGElement>(socketSelector(target.node, target.socket)) ?? svg).focus({ preventScroll: true });
+    }
   };
 
   return {

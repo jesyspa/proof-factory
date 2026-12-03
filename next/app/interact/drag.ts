@@ -1,6 +1,6 @@
 // Pointer input on the board: pan, zoom, select, place, wire.
 import { fit, pan, preset, toWorld, zoomAt } from '../camera.ts';
-import { otherKind, parseOutlet, parseSocket, pendingPlug, plugAt, plugKey, plugNear, wireEnds } from './wire.ts';
+import { otherKind, parseOutlet, parseSocket, pendingPlug, plugAt, plugBounds, plugKey, plugNear, socketSelector, wireEnds } from './wire.ts';
 import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
 import type { End, Outlet } from '../../graph.ts';
@@ -22,14 +22,25 @@ export const fitCamera = (ctx: Ctx, whole = false) => {
   ctx.view.camera = { scale, x: -20 / scale, y: Math.max(0, top) - 10 / scale };
 };
 
-// Zooms to a preset scale around the selected block, or else the board's centre.
+// Zooms around the selected socket or block, or else the board's centre.
 export function zoomPreset(ctx: Ctx, scale: number) {
   const { view, game, svg } = ctx;
-  const sel = view.selected?.kind === 'node' ? game.scene.byId.get(view.selected.id) : undefined;
+  const sel = view.selected;
+  let anchor;
+  if (sel?.kind === 'socket') {
+    const el = svg.querySelector(socketSelector(sel.id, sel.socket));
+    if (el) {
+      const r = plugBounds(el), board = svg.getBoundingClientRect();
+      anchor = toWorld(view.camera, r.left + r.width / 2 - board.left, r.top + r.height / 2 - board.top);
+    }
+  } else if (sel?.kind === 'node') {
+    const v = game.scene.byId.get(sel.id);
+    if (v) anchor = { x: v.x + v.w / 2, y: v.y + Math.min(v.h / 2, 120) };
+  }
   view.camera = preset(view.camera, scale, svg.clientWidth, svg.clientHeight);
-  if (sel) {
+  if (anchor) {
     const s = view.camera.scale;
-    view.camera = { scale: s, x: sel.x + sel.w / 2 - svg.clientWidth / 2 / s, y: sel.y + Math.min(sel.h / 2, 120) - svg.clientHeight / 2 / s };
+    view.camera = { scale: s, x: anchor.x - svg.clientWidth / 2 / s, y: anchor.y - svg.clientHeight / 2 / s };
   }
   ctx.draw();
 }

@@ -13,8 +13,8 @@ import type { Palette } from './theme.ts';
 import { enclosure, ENCLOSURE, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
 import { CLOSED_START, OPEN_START } from '../camera.ts';
 import type { Tier } from '../camera.ts';
+import type { Selection } from '../view.ts';
 
-export interface Selection { kind: 'node' | 'wire'; id: string }
 export interface RenderOpts {
   P: Palette;
   scale: number;

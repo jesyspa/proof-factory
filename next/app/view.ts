@@ -6,7 +6,10 @@ import type { End, Outlet, Socket } from '../graph.ts';
 import type { Game } from './state.ts';
 import type { Scheme } from './render/theme.ts';
 
-export type Selection = { kind: 'node'; id: string; outlet?: Outlet } | { kind: 'wire'; id: string };
+export type Selection =
+  | { kind: 'node'; id: string; outlet?: Outlet }
+  | { kind: 'socket'; id: string; socket: Socket }
+  | { kind: 'wire'; id: string };
 
 export interface View {
   camera: Camera;
