@@ -52,6 +52,10 @@ const wire = (v: unknown): v is StoredWire => record(v) && text(v.id) && flag(v.
 const pins = (v: unknown): v is Presentation['pins'] =>
   record(v) && Object.values(v).every(p => record(p) && Number.isFinite(p.x) && Number.isFinite(p.y));
 
+const anchors = (v: unknown): v is Presentation['anchors'] => record(v) && Object.values(v).every(a =>
+  record(a) && text(a.parent) && Number.isFinite(a.x) && Number.isFinite(a.y) && natural(a.support) && a.support <= MAX_DECK &&
+  [a.minW, a.minH, a.resultX].every(n => n === undefined || (typeof n === 'number' && Number.isFinite(n) && n >= 0)));
+
 const decks = (v: unknown): v is ChosenDecks => record(v) && Object.values(v).every(d => natural(d) && d <= MAX_DECK);
 
 const docks = (v: unknown): v is Docks => record(v) && Object.values(v).every(on => on === true);
@@ -94,9 +98,11 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   // Boards saved without decks take the ones the rule gives.
   const chosen = record(stored) ? stored.decks ?? {} : {};
   if (!record(stored) || !pins(stored.pins) || !docks(stored.docks) || !decks(chosen)) return undefined;
+  const { anchors: positions = {}, flowWidth } = stored;
+  if (!anchors(positions) || (flowWidth !== undefined && (!natural(flowWidth) || flowWidth < 1))) return undefined;
   return {
     machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) },
-    presentation: { pins: stored.pins, docks: stored.docks, decks: chosen },
+    presentation: { pins: stored.pins, docks: stored.docks, decks: chosen, anchors: positions, flowWidth },
   };
 }
 

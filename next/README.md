@@ -30,7 +30,7 @@ Browsers cannot load `.ts`, so `node next/app/build.mjs` strips the types from w
 
 | file | what it is |
 | --- | --- |
-| `state.ts`, `board.ts`, `history.ts` | `Game` checks the machine and builds a scene using its presentation. Each edit copies the board (machine, pins, docked wire IDs, and decks) as one undo step. Progress and boards are in `localStorage` under `proving-with-pipes-next:`. |
+| `state.ts`, `board.ts`, `history.ts` | `Game` checks the machine and builds a scene using its presentation. Each edit copies the board, including parent-relative positions, docked wire IDs, and decks, as one undo step. Progress and boards are in `localStorage` under `proving-with-pipes-next:`. |
 | `decks.ts` | The heights in [the board presentation rules](../design/display.md#heights). The presentation stores each block's deck. `assignDecks` takes those, derives the rest (the statement's blocks, and blocks of a board saved without decks, stand on the deck of what they feed), sets socket decks relative to their block from `Elaboration.mentions`, and puts an input on the highest deck it is used on. `wireFault` says why a wire cannot join two decks: an edit that adds one is refused, and one that a later edit causes is a Problem and keeps the job unsolved. |
 | `layout.ts` | The scene. Flow runs top to bottom: a block's sockets on its top edge and its outlet at the bottom, a Build's function on its left, a blueprint's outlet on its right. A zone's inputs enter through its top wall or the front of a terrace step, with the type slot on the left. The result leaves through the bottom wall. Blocks stand in dependency order, and the blocks that build an input's type stand above its type slot on the terrace. |
 | `routing.ts` | Orthogonal wires through the gutters: the shortest path with fewest bends that keeps clear of every block holding something on the wire's deck, with parallel lanes where wires from different outlets share a gutter. |
@@ -42,7 +42,7 @@ Browsers cannot load `.ts`, so `node next/app/build.mjs` strips the types from w
 
 Choose Campaign on the welcome screen. Menu opens Levels, resumes or restarts the current job, and switches the theme. The theme follows the system until you pick Light or Dark. Help shows an example of wiring. Problems entries select the affected block, socket or wire and bring it into view.
 
-Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its available actions, such as To blueprint or Apply function. The `+` on a λ zone's header adds an input. Double-click an editable input to rename it. Select an open socket and choose a palette block to place that block on the socket's deck, wired to it. Hold Shift while placing to keep the palette block chosen. Placed or dragged blocks keep their positions relative to their zone; other blocks use the automatic layout.
+Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its available actions, such as To blueprint or Apply function. The `+` on a λ zone's header adds an input. Double-click an editable input to rename it. Select an open socket and choose a palette block to place that block on the socket's deck, wired to it. Hold Shift while placing to keep the palette block chosen. Blocks keep their positions relative to their zone. Automatic layout gives new blocks a position and can move a group that no longer fits. A drag that would overlap another part is refused. Rooms can grow and wires find new paths.
 
 | Keys | Action |
 | --- | --- |
@@ -55,7 +55,7 @@ Drag between an outlet and a socket, or click the two ends in turn. Select a blo
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo or redo |
 | `T` | Switch light and dark |
 
-Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{docking,hint,page,palette,play,playtest,problems,views}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
+Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{docking,hint,page,palette,play,playtest,problems,settle,views}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
 
 ## Elaboration
 
