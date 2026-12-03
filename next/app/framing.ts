@@ -20,6 +20,12 @@ export function openingCamera(scene: Scene, w: number, h: number): Camera {
   // which may already be wired to that part.
   const part = scene.nodes.find(v => !v.locked && (v.rows.some(open) || (v.isZone && v.right.some(open))));
   const sink = part ?? root;
+  // When the job is a wire across the outer room, its statement is part of
+  // the lesson. Keep that context if the whole room fits near natural size.
+  if (sink === root) {
+    const whole = wholeCamera(scene, w, h);
+    if (whole.scale >= 0.9) return whole;
+  }
   const row = sink.isZone ? result(sink) : sink.rows.find(open);
   if (!row || (!part && !open(row))) return wholeCamera(scene, w, h);
   const room = sink.isZone ? sink : ('zone' in sink.node && scene.byId.get(sink.node.zone)) || root;
