@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load } from '../../campaign/read.mjs';
-import { addPort } from '../edit.ts';
+import { addPort, addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { elaborateWorkspace } from '../workspace.ts';
 import { Game, loadShifts } from './state.ts';
@@ -63,6 +63,33 @@ function memory() {
   const data = new Map<string, string>();
   return { data, getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
 }
+
+test('a refused batch that would solve the job records neither a win nor a save', () => {
+  const store = memory();
+  const game = new Game(loadShifts([load('naturals.json')]), store);
+  const machine = game.shift.machine(game.i, { solution: true });
+  const delivery = machine.wires.find(w => w.to.port.kind === 'result')!;
+  machine.wires = machine.wires.filter(w => w !== delivery);
+  game.load(machine);
+  const zone = game.machine.nodes[0].id;
+  game.place({ kind: 'const', name: 'Nat.zero' }, zone, undefined, { deck: 1 });
+  const zero = game.machine.nodes.at(-1)!.id;
+  game.place({ kind: 'const', name: 'Nat.succ' }, zone);
+  const succ = game.machine.nodes.at(-1)!.id;
+  const saved = new Map(store.data);
+  const board = game.machine;
+  const scene = game.scene;
+  assert.equal(game.solved, false);
+  assert.match(game.edit(m => {
+    assert.equal(typeof addWire(m, delivery.from, delivery.to), 'object');
+    assert.equal(typeof addWire(m, { node: zero, port: { kind: 'out' } }, { node: succ, port: { kind: 'arg', index: 0 } }), 'object');
+  })!, /outlet is on deck 1, but its socket is on deck 0/);
+  assert.equal(game.machine, board);
+  assert.equal(game.scene, scene);
+  assert.equal(game.solved, false);
+  assert.equal(game.isSolved(0, game.i), false);
+  assert.deepEqual(store.data, saved);
+});
 
 const firstJobs = () => ['implication.json', 'propositional.json'].map(f => {
   const chapter = load(f);

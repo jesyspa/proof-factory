@@ -4,7 +4,7 @@
 // highest its value is used on.
 import { resultGraph } from '../../campaign/result-graph.mjs';
 import type { BoardAnalysis } from '../elaborate.ts';
-import { isZone, portKey, rootOf } from '../graph.ts';
+import { fixedSockets, isZone, outlets, portKey, rootOf } from '../graph.ts';
 import type { Machine, Node, NodeId, Port, Wire } from '../graph.ts';
 
 export const MAX_DECK = 3;
@@ -87,6 +87,58 @@ export function wireFault(decks: Decks, { from, to }: Pick<Wire, 'from' | 'to'>)
   const a = portDeck(decks, from.node, from.port), b = portDeck(decks, to.node, to.port);
   if (a === b || (from.port.kind === 'port' && a > b)) return undefined;
   return `This wire's outlet is on deck ${a}, but its socket is on deck ${b}`;
+}
+
+// The display clamps heights, so a strict rise can look flat at the top.
+// Track the constraints without the cap: a loop containing a strict rise
+// cannot be placed on any decks. Return the rises that belong to such loops.
+export function uphillLoops(machine: Machine, { mentions }: BoardAnalysis): Set<string> {
+  const edges = new Map<string, Set<string>>();
+  const rises: [string, string][] = [];
+  const edge = (lo: string, hi: string, strict = false) => {
+    if (!edges.has(lo)) edges.set(lo, new Set());
+    edges.get(lo)!.add(hi);
+    if (strict) rises.push([lo, hi]);
+  };
+  // The node's deck is the floor for all its ports and the height of its
+  // outlet. A gap shares its parameter's deck; a type socket is above it.
+  const base = (id: NodeId) => portDeckKey(id, { kind: 'out' });
+  const key = (id: NodeId, p: Port) => p.kind === 'gap' ? alias(id, p)[0] : portDeckKey(id, p);
+  const floor = (id: NodeId, p: Port) => {
+    if (p.kind !== 'out') edge(base(id), key(id, p));
+    const [below, up] = alias(id, p);
+    if (up) edge(below, key(id, p), true);
+  };
+  for (const n of machine.nodes) {
+    const up = holder(n);
+    if (up !== undefined) edge(base(up), base(n.id));
+    for (const p of [...fixedSockets(n), ...outlets(n)]) floor(n.id, p);
+  }
+  for (const { from, to } of machine.wires) {
+    floor(to.node, to.port);
+    const a = key(from.node, from.port), b = key(to.node, to.port);
+    edge(b, a);
+    if (from.port.kind === 'out') edge(a, b);
+  }
+  for (const { node, port, on } of mentions) {
+    floor(node, port);
+    for (const p of on) {
+      floor(node, p);
+      edge(key(node, port), key(node, p), true);
+    }
+  }
+  const loops = new Set<string>();
+  for (const [lo, hi] of rises) {
+    const todo = [hi], seen = new Set<string>();
+    while (todo.length) {
+      const p = todo.pop()!;
+      if (p === lo) { loops.add(JSON.stringify([lo, hi])); break; }
+      if (seen.has(p)) continue;
+      seen.add(p);
+      for (const next of edges.get(p) ?? []) todo.push(next);
+    }
+  }
+  return loops;
 }
 
 // The wires at fault. Loose work cannot spoil a machine that checks.

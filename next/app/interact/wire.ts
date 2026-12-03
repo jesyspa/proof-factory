@@ -1,7 +1,4 @@
 // Reading the plugs the board's elements stand for.
-import { addWire } from '../../edit.ts';
-import { assignDecks, wireFault } from '../decks.ts';
-import { samePort } from '../../graph.ts';
 import type { End, Outlet, Socket } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
 
@@ -86,21 +83,10 @@ export function wireTargets({ game, view, svg }: Ctx) {
       let fits = checked.get(key);
       if (fits === undefined) {
         const ends = wireEnds(start, plug);
-        fits = !!ends && canWire(...ends);
+        fits = !!ends && game.wireFits(...ends);
         checked.set(key, fits);
       }
       el.classList.add(fits ? 'wire-fit' : 'wire-miss');
     }
   };
-
-  function canWire(from: End<Outlet>, to: End<Socket>) {
-    const trial = { ...machine }; // addWire replaces the wire array without touching the nodes.
-    const wire = addWire(trial, from, to);
-    if (typeof wire === 'string') return false;
-    const { analysis } = game.shift.check(game.i, trial).machines.at(-1)!;
-    return analysis.sockets.get(to.node)?.some(s => s.wire === wire.id) === true &&
-      analysis.outlets.get(from.node)?.some(o => o.type && samePort(o.outlet, from.port)) === true &&
-      !analysis.errors.some(({ at }) => at.kind === 'wire' && at.wire === wire.id) &&
-      !wireFault(assignDecks(trial, analysis, game.presentation.decks), wire);
-  }
 }

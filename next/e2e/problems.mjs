@@ -107,12 +107,26 @@ try {
     await page.mouse.click(from.x, from.y);
     await page.mouse.click(to.x, to.y);
 
+    assert.deepEqual(await page.evaluate(() => {
+      const { game } = window.__next;
+      return { message: game.message, canUndo: game.history.canUndo };
+    }), { message: 'The source is not visible here', canUndo: false });
+
+    // Boards saved before admission checks can still show and repair this problem.
+    await page.evaluate(([arm, port, dest]) => {
+      const { game, ctx } = window.__next;
+      const m = structuredClone(game.machine);
+      m.wires = m.wires.filter(w => w.to.node !== dest || w.to.port.kind !== 'result');
+      m.wires.push({ id: 'escaped', from: { node: arm, port: { kind: 'port', port } }, to: { node: dest, port: { kind: 'result' } } });
+      game.load(m);
+      ctx.refresh();
+    }, [arm, port, dest]);
     const message = `A wire from the ${source} case cannot feed ${destination}: its source is only available inside its own case.`;
     await check.getByRole('button', { name: message, exact: true }).click();
     const selected = (await state()).selected;
     assert.equal(selected?.kind, 'wire');
     assert.equal(await page.evaluate(id => window.__next.game.machine.wires.find(w => w.id === id)?.to.node, selected.id), dest);
-    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await page.keyboard.press('Delete');
     assert.ok(!(await entries()).includes(message));
     await page.evaluate(() => window.__next.loadReference());
     assert.equal(await status(), '✓ Level solved');

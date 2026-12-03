@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load, readChapters } from '../../campaign/read.mjs';
+import { addWire } from '../edit.ts';
 import { samePort } from '../graph.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
-import { MAX_DECK, portDeck } from './decks.ts';
+import { assignDecks, MAX_DECK, portDeck, wireFault } from './decks.ts';
 import { gameProblems } from './problem-list.ts';
 import { Game, loadShifts } from './state.ts';
 
@@ -61,6 +62,52 @@ test("congrArg's function is on deck 1, and raising a block makes its wires Prob
   assert.equal(game.presentation.decks[congr], 1);
   for (let k = 1; k < MAX_DECK; k++) assert.equal(game.shiftDeck(congr, 1), undefined);
   assert.equal(game.shiftDeck(congr, 1), `Deck ${MAX_DECK} is the highest`);
+});
+
+test('a loop across dependent sockets is refused even when the deck cap makes it look flat', () => {
+  const game = open('two');
+  const zone = game.machine.nodes[0].id;
+  for (const name of ['Nat', 'Eq', 'Nat.zero']) {
+    assert.equal(game.place({ kind: 'const', name }, zone, undefined, { deck: MAX_DECK }), undefined);
+  }
+  const [nat, eq, zero] = game.machine.nodes.slice(-3).map(n => n.id);
+  assert.equal(game.wire(out(nat), into(eq, 0)), undefined);
+  assert.equal(game.wire(out(zero), into(eq, 1)), undefined);
+  assert.ok(game.undo());
+  const before = game.machine;
+  const trial = { ...before };
+  const wire = addWire(trial, out(nat), into(eq, 1));
+  assert.ok(typeof wire !== 'string', 'no value depends on itself');
+  const { analysis } = game.shift.check(game.i, trial).machines.at(-1)!;
+  assert.equal(wireFault(assignDecks(trial, analysis, game.presentation.decks), wire), undefined);
+  assert.match(game.wire(wire.from, wire.to)!, /uphill loop/);
+  game.applyHint({ kind: 'wire', from: wire.from, to: wire.to });
+  assert.match(game.message, /uphill loop/);
+  assert.match(game.drop(nat, zone, { x: 0, y: 0 }, wire)!, /uphill loop/);
+  assert.equal(game.machine, before);
+  assert.ok(game.redo(), 'none of the refused paths clears redo');
+  assert.match(game.wire(wire.from, wire.to)!, /uphill loop/);
+  assert.deepEqual(game.machine.wires.find(w => samePort(w.to.port, wire.to.port) && w.to.node === eq)?.from, out(zero));
+});
+
+test('an input can feed a higher and a lower socket, including a repairable type error', () => {
+  const game = new Game(loadShifts([load('implication.json')]));
+  const root = game.machine.nodes.find(n => n.kind === 'machine')!;
+  const from = { node: root.id, port: { kind: 'port', port: root.ports[0].id } } as const;
+  game.place({ kind: 'const', name: 'And' }, root.id, undefined, { deck: 1 });
+  const high = into(game.machine.nodes.at(-1)!.id, 0);
+  assert.equal(game.wire(from, high), undefined);
+  game.place({ kind: 'const', name: 'And' }, root.id);
+  const low = into(game.machine.nodes.at(-1)!.id, 0);
+  assert.ok(portDeck(game.scene.decks, from.node, from.port) > portDeck(game.scene.decks, low.node, low.port));
+  assert.equal(game.wire(from, low), undefined);
+  assert.ok(!game.analysis.errors.some(e => e.at.kind === 'wire'));
+  game.place({ kind: 'const', name: 'Nat.succ' }, root.id);
+  const succ = game.machine.nodes.at(-1)!.id;
+  assert.equal(game.wire(from, into(succ, 0)), undefined, 'the type error is left on the board');
+  const wrong = game.machine.wires.at(-1)!;
+  assert.ok(game.analysis.errors.some(e => e.at.kind === 'wire' && e.at.wire === wrong.id));
+  assert.equal(game.remove({ kind: 'wire', id: wrong.id }), undefined);
 });
 
 test('a mismatched wire keeps a machine that checks from being solved', () => {

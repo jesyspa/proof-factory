@@ -4,7 +4,7 @@ import type { Core } from '../core/checker.mjs';
 import { spine } from '../core/terms.mjs';
 import type { Term } from '../core/terms.mjs';
 import type { BoardAnalysis } from './elaborate.ts';
-import { endKey, isAbstracted, isZone, parentZone, portKey, rootOf, samePort } from './graph.ts';
+import { endKey, fixedSockets, isAbstracted, isZone, outlets, outletScope, parentZone, portKey, rootOf, samePort, socketScope, typedPort, zonesBetween } from './graph.ts';
 import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire, Zone, ZonePort } from './graph.ts';
 import type { Implementation } from '../campaign/container-implementations.mjs';
 
@@ -140,11 +140,90 @@ export function addWire(m: Machine, from: End<Outlet>, to: End<Socket>): Wire | 
   if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This wire is part of the statement';
   if (isLocked(target) && !(target.kind === 'machine' && to.port.kind === 'result')) return 'The statement is fixed';
   if (isAbstracted(target, to.port)) return 'The blueprint caps this input';
-  if (from.node === to.node && from.port.kind === 'out') return 'A block cannot feed itself';
-  m.wires = m.wires.filter((w) => endKey(w.to) !== endKey(to));
-  const wire: Wire = { id: fresh(m, 'w'), from, to };
-  m.wires.push(wire);
+  const trial = { ...m, wires: m.wires.filter((w) => endKey(w.to) !== endKey(to)) };
+  const wire: Wire = { id: fresh(trial, 'w'), from, to };
+  trial.wires.push(wire);
+  const fault = connectionFault(trial, [wire]);
+  if (fault) return fault;
+  m.wires = trial.wires;
   return wire;
+}
+
+// Dynamic sockets can go missing while a player is repairing a type error.
+// Only rule out sockets that this kind of block could never have.
+function hasSocket(n: Node, s: Socket) {
+  if (s.kind === 'arg' || s.kind === 'index') {
+    if (!Number.isInteger(s.index) || s.index < 0) return false;
+    if (s.kind === 'index') return n.kind === 'match';
+    return n.kind === 'const' || n.kind === 'self' || n.kind === 'build';
+  }
+  return fixedSockets(n).some(p => samePort(p, s));
+}
+
+function endpointFault(nodes: ReadonlyMap<NodeId, Node>, { from, to }: Wire): string | undefined {
+  const source = nodes.get(from.node), target = nodes.get(to.node);
+  if (!source || !target) return 'No such block';
+  if (!outlets(source).some(p => samePort(p, from.port))) return 'No such outlet';
+  if (isAbstracted(target, to.port)) return 'The blueprint caps this input';
+  if (!hasSocket(target, to.port)) return 'No such socket';
+  if (from.node === to.node && from.port.kind === 'out') return 'A block cannot feed itself';
+  if (!zonesBetween(nodes, socketScope(target, to.port), outletScope(nodes, source, from.port))) return 'The source is not visible here';
+}
+
+// Follow the inputs a value needs, one outlet at a time. In particular, a
+// zone's input needs its own type or gap, not the result of the entire zone.
+export function connectionFault(m: Machine, added: readonly Wire[]): string | undefined {
+  if (!added.length) return;
+  const nodes = nodeMap(m);
+  for (const w of added) {
+    const fault = endpointFault(nodes, w);
+    if (fault) return fault;
+  }
+  const deps = new Map<string, string[]>();
+  const edge = (value: string, input: string) => (deps.get(value) ?? deps.set(value, []).get(value)!).push(input);
+  const inputs = new Map<NodeId, Wire[]>();
+  for (const w of m.wires) {
+    if (endpointFault(nodes, w)) continue;
+    edge(endKey(w.to), endKey(w.from));
+    (inputs.get(w.to.node) ?? inputs.set(w.to.node, []).get(w.to.node)!).push(w);
+  }
+  const root = rootOf(m);
+  for (const n of m.nodes) {
+    const out = `${n.id}/out`;
+    if (!isZone(n)) {
+      for (const w of inputs.get(n.id) ?? []) edge(out, endKey(w.to));
+      if (n.kind === 'self' && root) {
+        edge(out, `${root.id}/resultType`);
+        for (const p of root.ports) edge(out, `${root.id}/port:${p.id}`);
+      }
+      continue;
+    }
+    if (n.kind === 'arm') {
+      edge(`${n.match}/out`, `${n.id}/result`);
+      for (const p of n.ports) for (const w of inputs.get(n.match) ?? []) edge(`${n.id}/port:${p.id}`, endKey(w.to));
+      continue;
+    }
+    edge(out, `${n.id}/result`);
+    let prior: string | undefined;
+    for (const p of n.ports) {
+      const port = `${n.id}/port:${p.id}`;
+      edge(out, port);
+      edge(port, `${n.id}/${typedPort(n, p.id) ? 'type' : 'gap'}:${p.id}`);
+      // A type can use earlier inputs, never a later one (even indirectly).
+      if (prior) edge(port, prior);
+      prior = port;
+    }
+  }
+  for (const w of added) {
+    const goal = endKey(w.to), todo = [endKey(w.from)], seen = new Set<string>();
+    while (todo.length) {
+      const next = todo.pop()!;
+      if (next === goal) return 'This wire would create a wiring cycle';
+      if (seen.has(next)) continue;
+      seen.add(next);
+      for (const dep of deps.get(next) ?? []) todo.push(dep);
+    }
+  }
 }
 
 export const canBlueprint = (n: Node): n is Extract<Node, { blueprint?: unknown }> =>

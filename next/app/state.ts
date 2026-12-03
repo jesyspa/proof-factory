@@ -4,7 +4,7 @@ import { CONTAINER_KINDS } from '../../campaign/container-implementations.mjs';
 import type { ContainerKind } from '../../campaign/container-implementations.mjs';
 import type { Chapter, Starter } from '../../campaign/schema.mjs';
 import { numeral } from '../../core/notation.mjs';
-import { addBlock, addPort, addWire, canBlueprint, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap } from '../edit.ts';
+import { addBlock, addPort, addWire, canBlueprint, connectionFault, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import { isGapError } from '../elaborate.ts';
 import type { ElabError } from '../elaborate.ts';
@@ -12,8 +12,8 @@ import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire } from '.
 import { endKey, outletScope, portKey, rootOf, samePort, zonesBetween } from '../graph.ts';
 import { makeBoard } from './board.ts';
 import type { Board, Presentation, Pt } from './board.ts';
-import { assignDecks, choosesDeck, deckFaults, deckOf, portDeck, shiftDecks, wireFault } from './decks.ts';
-import type { ChosenDecks } from './decks.ts';
+import { assignDecks, choosesDeck, deckFaults, deckOf, portDeck, shiftDecks, uphillLoops, wireFault } from './decks.ts';
+import type { ChosenDecks, Decks } from './decks.ts';
 import { chainBelow, dockedWith, repairDocks, setDocked } from './docking.ts';
 import { rise } from './project.ts';
 import { Shift } from '../level.ts';
@@ -58,6 +58,8 @@ function zonesInReference(shift: Shift, i: number): Map<ContainerKind, string[]>
   }
   return used;
 }
+
+const connectionKey = ({ from, to }: Wire) => JSON.stringify([endKey(from), endKey(to)]);
 
 export class Game {
   shifts: Shift[];
@@ -146,30 +148,57 @@ export class Game {
     this.history = new History(this.board);
   }
 
-  recompute() {
+  private checkMachine(machine: Machine) {
     for (let round = 0; ; round++) {
-      this.result = this.shift.check(this.i, this.machine);
-      const { analysis, problems, verdict } = this.result.machines.at(-1)!;
-      if (round < 4 && syncArms(this.result.core, this.machine, analysis)) continue;
-      const { pins, docks, decks: chosen } = this.presentation;
-      for (const id of Object.keys(pins)) if (!this.machine.nodes.some(n => n.id === id)) delete pins[id];
-      repairDocks(this.machine, docks);
-      const decks = assignDecks(this.machine, analysis, chosen);
-      const choosing = new Set(this.machine.nodes.filter(choosesDeck).map(n => n.id));
-      for (const id of Object.keys(chosen)) if (!choosing.has(id)) delete chosen[id];
-      for (const id of choosing) chosen[id] = deckOf(decks, id);
-      const faults = deckFaults(this.machine, decks, !!verdict.definition);
-      this.problems = [...problems, ...faults];
-      this.scene = buildScene(this.machine, analysis, this.result.core, this.problems, this.presentation, decks);
-      // An edit can change a socket's deck. The wire stays, but it can no
-      // longer be a physical joint.
-      let changed = false;
-      for (const w of this.machine.wires) if (docks[w.id] === true && !this.sameDeck(w)) { delete docks[w.id]; changed = true; }
-      if (changed) this.scene = buildScene(this.machine, analysis, this.result.core, this.problems, this.presentation, decks);
-      this.solved = !faults.length && this.shift.solved(this.i, this.result);
-      break;
+      const result = this.shift.check(this.i, machine);
+      if (round >= 4 || !syncArms(result.core, machine, result.machines.at(-1)!.analysis)) return result;
     }
+  }
+
+  private recompute(result = this.checkMachine(this.machine),
+    decks = assignDecks(this.machine, result.machines.at(-1)!.analysis, this.presentation.decks)) {
+    this.result = result;
+    const { analysis, problems, verdict } = result.machines.at(-1)!;
+    const { pins, docks, decks: chosen } = this.presentation;
+    for (const id of Object.keys(pins)) if (!this.machine.nodes.some(n => n.id === id)) delete pins[id];
+    repairDocks(this.machine, docks);
+    const choosing = new Set(this.machine.nodes.filter(choosesDeck).map(n => n.id));
+    for (const id of Object.keys(chosen)) if (!choosing.has(id)) delete chosen[id];
+    for (const id of choosing) chosen[id] = deckOf(decks, id);
+    const faults = deckFaults(this.machine, decks, !!verdict.definition);
+    this.problems = [...problems, ...faults];
+    this.scene = buildScene(this.machine, analysis, result.core, this.problems, this.presentation, decks);
+    // An edit can change a socket's deck. The wire stays, but it can no
+    // longer be a physical joint.
+    let changed = false;
+    for (const w of this.machine.wires) if (docks[w.id] === true && !this.sameDeck(w)) { delete docks[w.id]; changed = true; }
+    if (changed) this.scene = buildScene(this.machine, analysis, result.core, this.problems, this.presentation, decks);
+    this.solved = !faults.length && this.shift.solved(this.i, result);
     if (this.solved) this.store.win(this.jobId);
+  }
+
+  private wireDeckRefusal(machine: Machine, analysis: Game['analysis'], decks: Decks, added: readonly Wire[]) {
+    if (!added.length) return;
+    const loops = uphillLoops(machine, analysis);
+    if (loops.size) {
+      const existing = uphillLoops(this.machine, this.analysis);
+      if ([...loops].some(rise => !existing.has(rise))) return 'This wire would create an uphill loop';
+    }
+    for (const w of added) {
+      const fault = wireFault(decks, w);
+      if (fault) return fault;
+    }
+  }
+
+  wireFits(from: End<Outlet>, to: End<Socket>): boolean {
+    const trial = { ...this.machine, nodes: [...this.machine.nodes] };
+    const wire = addWire(trial, from, to);
+    if (typeof wire === 'string') return false;
+    const { analysis } = this.checkMachine(trial).machines.at(-1)!;
+    return analysis.sockets.get(to.node)?.some(s => s.wire === wire.id) === true &&
+      analysis.outlets.get(from.node)?.some(o => o.type && samePort(o.outlet, from.port)) === true &&
+      !analysis.errors.some(({ at }) => at.kind === 'wire' && at.wire === wire.id) &&
+      !this.wireDeckRefusal(trial, analysis, assignDecks(trial, analysis, this.presentation.decks), [wire]);
   }
 
   save() {
@@ -183,17 +212,18 @@ export class Game {
     const refused = fn(copy.machine, copy.presentation);
     this.message = typeof refused === 'string' ? refused : '';
     if (typeof refused === 'string') return refused;
-    const { board, result, problems, scene, solved } = this;
+    const before = new Set(this.machine.wires.map(connectionKey));
+    const added = copy.machine.wires.filter(w => !before.has(connectionKey(w)));
+    const fault = connectionFault(copy.machine, added);
+    if (fault) return this.message = fault;
+    const result = this.checkMachine(copy.machine);
+    const { analysis } = result.machines.at(-1)!;
+    const decks = assignDecks(copy.machine, analysis, copy.presentation.decks);
+    const remaining = new Set(copy.machine.wires);
+    const deckFault = this.wireDeckRefusal(copy.machine, analysis, decks, added.filter(w => remaining.has(w)));
+    if (deckFault) return this.message = deckFault;
     this.board = copy;
-    this.recompute();
-    const key = (w: Wire) => `${w.id} ${endKey(w.from)} ${endKey(w.to)}`;
-    const before = new Set(board.machine.wires.map(key));
-    for (const w of this.machine.wires) {
-      const fault = before.has(key(w)) ? undefined : wireFault(this.scene.decks, w);
-      if (!fault) continue;
-      Object.assign(this, { board, result, problems, scene, solved });
-      return this.message = fault;
-    }
+    this.recompute(result, decks);
     this.history.push(this.board);
     this.save();
     return undefined;
