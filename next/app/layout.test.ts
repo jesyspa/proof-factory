@@ -5,6 +5,7 @@ import { Shift } from '../level.ts';
 import { fit, tierOf } from './camera.ts';
 import { portDeckKey } from './decks.ts';
 import { buildScene, G } from './layout.ts';
+import { floorAt, zoneAt } from './interact/zones.ts';
 import { socketTop } from './ports.ts';
 import type { NodeView, Scene } from './layout.ts';
 import { obstacles } from './routing.ts';
@@ -30,6 +31,50 @@ function board(shift: Shift, i: number, solution = true) {
   cache.set(key, value);
   return value;
 }
+
+test('Job 9 lands the locked arrow and its outlet stub on the result-type terrace', () => {
+  const shift = main[0];
+  const { s } = board(shift, shift.index.get('identity')!, false);
+  const root = s.nodes[0];
+  const resultType = s.wires.find(w => w.wire.to.port.kind === 'resultType')!;
+  const arrow = s.byId.get(resultType.wire.from.node)!;
+  assert.equal(arrow.kind, 'arrow');
+  assert.ok(arrow.locked);
+  assert.equal(arrow.deck, 1);
+  assert.equal(arrow.lift, 0);
+  const terrace = root.terraces.find(t => t.deck === arrow.deck)!;
+  assert.ok(arrow.x >= terrace.x && arrow.x + arrow.w <= terrace.x + terrace.w);
+  assert.ok(arrow.y >= terrace.y && resultType.from.y + G.STUB <= terrace.y + terrace.h);
+  assert.equal(floorAt(s, root.id, { x: arrow.x + arrow.w / 2, y: arrow.y + arrow.h / 2 }), arrow.deck);
+  const [a, b] = resultType.path;
+  assert.equal(b.x, a.x);
+  assert.ok(b.y - a.y >= G.STUB);
+});
+
+test('unfinished lambda zones keep a clear bay even when their outlet and body result are wired', () => {
+  const shift = main[0];
+  for (const id of ['identity', 'ready_made_function']) {
+    const i = shift.index.get(id)!;
+    const { s } = board(shift, i, false);
+    const zone = s.nodes.find(v => v.kind === 'lambda')!;
+    assert.ok(s.wires.some(w => w.wire.from.node === zone.id && w.wire.from.port.kind === 'out'), id);
+    if (id === 'ready_made_function') assert.ok(zone.right.find(r => r.key === 'result')?.wired);
+    const b = zone.workBay!;
+    assert.ok(b.w >= 220 && b.h >= 132, id);
+    const result = zone.right.find(r => r.key === 'result')!;
+    assert.ok(b.y + b.h + G.STUB <= result.fitting!.at.y, id);
+    for (const x of [b.x, b.x + b.w]) for (const y of [b.y, b.y + b.h]) {
+      assert.equal(zoneAt(s, x, y), zone.id, id);
+      assert.equal(floorAt(s, zone.id, { x, y }), zone.deck, id);
+    }
+    for (const w of s.wires) for (let k = 1; k < w.path.length; k++) {
+      const a = w.path[k - 1], p = w.path[k];
+      assert.ok(Math.max(a.x, p.x) <= b.x || Math.min(a.x, p.x) >= b.x + b.w ||
+        Math.max(a.y, p.y) <= b.y || Math.min(a.y, p.y) >= b.y + b.h, `${id} wire ${w.wire.id} crosses the bay`);
+    }
+    assert.ok(!board(shift, i).s.nodes.find(v => v.kind === 'lambda')?.workBay, `${id} reference has no reserved bay`);
+  }
+});
 
 test('decks: congruence puts its inputs on levels 0, 1 and 2', () => {
   const shift = main.find((s) => s.chapter.levels.some((l) => l.id === 'congruence'))!;

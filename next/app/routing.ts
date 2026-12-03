@@ -209,6 +209,13 @@ const enterOf = (scene: Scene, wv: WireView): Dir => {
   return row?.fitting ? 'down' : row?.enter ?? 'down';
 };
 
+function baysAlong(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, { wire: { from, to } }: WireView): Rect[] {
+  const rooms = new Set([...ancestors(nodes, from.node), ...ancestors(nodes, to.node)]);
+  if (from.port.kind === 'port') rooms.add(from.node);
+  if (to.port.kind !== 'gap') rooms.add(to.node);
+  return [...rooms].flatMap(id => { const bay = scene.byId.get(id)?.workBay; return bay ? [bay] : []; });
+}
+
 // Wires from different outlets that share a stretch of one gutter line move
 // apart into parallel lanes; wires from one outlet keep one lane, so a shared
 // wire splits late. The first and last runs stay on their plugs.
@@ -242,10 +249,11 @@ function separate(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
       for (const s of g.filter((t) => t.src === src)) {
         const [p, q] = [s.w.path[s.i], s.w.path[s.i + 1]];
         const move = (k: number) => { if (s.horiz) { p.y += k; q.y += k; } else { p.x += k; q.x += k; } };
+        const bays = baysAlong(scene, nodes, s.w).filter(b => !crosses(s.w.path, [b]));
         move(off);
-        // A lane that would run into a block stays on the gutter line.
+        // A lane that would run into a block or a clear bay stays on the gutter line.
         const hard = obstacles(scene, nodes, s.w);
-        if (crosses(s.w.path, [...hard.flatMap((v) => v.solids), ...others(scene, nodes, s.w, hard)])) move(-off);
+        if (crosses(s.w.path, [...bays, ...hard.flatMap((v) => v.solids), ...others(scene, nodes, s.w, hard)])) move(-off);
       }
     });
   }
@@ -279,7 +287,10 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     };
     // Trade clearance for a route before sending the wire behind a block.
     const all = [...blocks, ...other], hulls = [...solids, ...other];
-    const found = around(all, MARGIN, below) ?? around(all, 3, below) ?? around(hulls, 3, below)
+    const bays = baysAlong(scene, nodes, wv);
+    // Keep work bays clear when possible, but never block necessary wiring.
+    const clearBay = bays.length ? around([...all, ...bays], MARGIN, below) ?? around([...all, ...bays], 3, below) : undefined;
+    const found = clearBay ?? around(all, MARGIN, below) ?? around(all, 3, below) ?? around(hulls, 3, below)
       ?? around(hulls, 1, below) ?? around(hulls, 1, below, 4) ?? around(solids, 1, other, 4);
     const mid = (a.y + b.y) / 2;
     wv.path = simplify([wv.from, ...(found ?? [a, { x: a.x, y: mid }, { x: b.x, y: mid }, b]), wv.to]).map((p) => ({ ...p }));
