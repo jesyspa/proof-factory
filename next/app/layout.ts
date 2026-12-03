@@ -90,6 +90,7 @@ export interface NodeView {
   interior?: Rect; // where a zone's blocks stand, or a Match's arms
   terraces: Terrace[]; // a zone's steps of floor, lowest deck first
   wallFoot: number; // where a zone's lowest floor meets its top wall
+  workBay?: Rect; // clear floor reserved for a new block
   blueprint: boolean;
   locked: boolean;
   unused: boolean;
@@ -152,6 +153,7 @@ interface Shape {
   plate?: Rect;
   terraces: { level: number; r: Rect; down: number }[]; // level relative to the zone
   wallFoot?: number;
+  workBay?: Rect;
 }
 
 interface Ctx {
@@ -167,6 +169,7 @@ interface Ctx {
   decks: Decks;
   lifts: Map<NodeId, number>;
   width: number; // how wide a row of blocks gets
+  widenedBay: boolean;
 }
 
 const fmt = (elab: BoardAnalysis, t: Term) => elab.metas.show(t).replace(/\?/g, '…');
@@ -434,7 +437,11 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], level = 0): { w: number; h:
         if (!p) return [];
         const out = shape(ctx, q).out;
         const sock = out?.exit === 'right' && col >= p.x + shape(ctx, q).w + G.GAPX ? shape(ctx, id).rows.filter((r) => feeds.some((f) => f.from === q && f.to === id && f.key === r.key)) : [];
-        return [sock.length ? p.y + out!.at.y + 2 * G.STUB - Math.min(...sock.map((r) => r.at.y)) : p.y + inFront(boxOf(ctx, q), s, gap)];
+        if (!sock.length) return [p.y + inFront(boxOf(ctx, q), s, gap)];
+        const free = dockedFrom.get(id)?.from.node !== q;
+        const exitY = (free ? out!.fitting?.at : undefined)?.y ?? out!.at.y;
+        const inletY = Math.min(...sock.map(r => (free ? r.fitting?.at : undefined)?.y ?? r.at.y));
+        return [p.y + exitY + 2 * G.STUB - inletY];
       }));
       // A tall zone does not reserve the entire row below it. Pack the
       // next block at the first free height downstream of its producers.
@@ -452,6 +459,32 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], level = 0): { w: number; h:
     }
   }
   return { w, h, place };
+}
+
+// Keep enough bare floor for one new block and its carrier stubs. The bay
+// can reuse an existing gap, extend a row, or go below the current work.
+function workBay(ctx: Ctx, floor: Placement[], top: number, w: number, ry: number, south: number, feeder: Placement | undefined, rx: number) {
+  const bayW = G.W, bayH = 132;
+  const blocks = floor.map(p => {
+    const b = boxOf(ctx, p.id);
+    return { x: p.x - b.left, y: p.y, w: b.left + b.w + b.right, h: b.h + b.lift };
+  });
+  const out = feeder && shape(ctx, feeder.id).out;
+  if (feeder && out?.exit === 'down' && feeder.x + (out.fitting?.at.x ?? out.at.x) === rx) {
+    // Leave the straight run to the result free, even as the bottom wall moves.
+    blocks.push({ x: rx, y: feeder.y + out.at.y, w: 0, h: Infinity });
+  }
+  const xs = [G.PAD, ...blocks.map(b => b.x + b.w + G.GAPX)];
+  const ys = [top, ...blocks.flatMap(b => Number.isFinite(b.h) ? [Math.max(top, b.y + b.h + G.GAPY)] : [])];
+  let best: { w: number; ry: number; bay: Rect; cost: number } | undefined;
+  for (const x of xs) for (const y of ys) {
+    if (blocks.some(b => x < b.x + b.w + G.GAPX && b.x < x + bayW + G.GAPX && y < b.y + b.h + G.GAPY && b.y < y + bayH + G.GAPY)) continue;
+    const wide = Math.max(w, x + bayW + G.PAD), deep = Math.max(ry, y + bayH + south + G.STUB);
+    // A taller zone pushes its consumers south; a wider one may fit beside them.
+    const cost = Math.max(wide / SCREEN.w, (deep + G.BW) / SCREEN.h) + (wide - w) / SCREEN.w + 2 * (deep - ry) / SCREEN.h;
+    if (!best || cost < best.cost) best = { w: wide, ry: deep, bay: { x, y, w: bayW, h: bayH }, cost };
+  }
+  return best;
 }
 
 // A zone: its inputs along the top, the steps of floor between them, the
@@ -512,8 +545,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     const t = ctx.elab.outlets.get(z.id)?.find(o => o.outlet.kind === 'port' && o.outlet.port === p)?.type;
     return plateWidth(t ? fmt(ctx.elab, t) : '…');
   };
-  const rows: Plug[] = [], right: Plug[] = [];
-  const kidsAt: Placement[] = [];
+  const ports: { p: Zone['ports'][number]; d: number; x: number; px: number; width: number }[] = [];
   const groupEnd: number[] = [];
   let previousPortX = -Infinity;
   for (let d = D; d >= 0; d--) {
@@ -526,29 +558,55 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
       x = Math.max(x, previousPortX + G.OPEN - left - reachLeft(width));
       const px = x + left + reachLeft(width);
       previousPortX = px;
-      const py = back[d];
-      const valueFitting = frontPort(px, py, width);
-      const plug: Plug = { key: `port:${p.id}`, outlet: { kind: 'port', port: p.id }, port: p.id, label: p.name, at: { x: px, y: py }, enter: 'down', outAt: valueFitting.at, valueFitting };
-      // A λ used in place takes its argument through a gap in the top wall.
-      if (z.kind === 'lambda' && !typed.has(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 }, fitting: hood(px, LIP, width) });
-      rows.push(plug);
-      if (typed.has(p.id)) {
-        const mouth = socketTop(valueFitting);
-        right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, label: `${p.name} type`, at: { x: mouth.x, y: py - RISE }, mouth, enter: 'down' });
-      }
-      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - RISE - G.STUB - 8 - s.h + q.y });
+      ports.push({ p, d, x, px, width });
       x = px + reachRight(width) + G.GAPX / 2;
     }
     groupEnd[d] = x;
   }
   const ends: number[] = []; // how far right each step goes: no less than the one above it
   levels.forEach((d, i) => { ends[d] = Math.max(ends[levels[i - 1]] ?? 0, groupEnd[d] ?? 0, groupEnd[levels[i + 1] ?? 0] ?? 0); });
-  const portsEnd = z.ports.length ? Math.max(...groupEnd.filter((v) => v !== undefined), ...ends.filter((v) => v !== undefined)) + G.PAD : 0;
-  const floorTop = back[0] + (z.ports.length ? G.GAPY : G.GAPY * 0.75);
-  const wallFoot = wall + rise(top); // where the floor meets the top wall, right of the steps
 
   // The floor: what feeds above what it feeds, whatever their decks.
   const f = flow(ctx, z.id, floorIds);
+  const portsEnd = z.ports.length ? Math.max(...groupEnd.filter((v) => v !== undefined)) + G.PAD : 0;
+  const rows: Plug[] = [], right: Plug[] = [];
+  const kidsAt: Placement[] = [];
+
+  // Use the exposed end of deck 1 for a compact fixed result-type stack.
+  // Leave the upper steps and their ports alone, and keep a lane past the cliff.
+  let onTerrace = false;
+  if (levels.includes(1) && typeIds.length && typeIds.every(id => rel(id) === 1 && ctx.nodes.get(id)?.locked)) {
+    const t = flow(ctx, z.id, typeIds, 1);
+    const x = portsEnd, end = x + t.w + G.STUB;
+    const frontGutter = 2 * G.STUB;
+    const y = Math.max(wall + rise(top - 1) + G.GAPY, Math.min(back[1] + G.GAPY, edge[1] - t.h - frontGutter));
+    const front = y + t.h + frontGutter;
+    // Don't deepen the terrace on an empty floor, where its stack displaces no editable blocks.
+    if ((front <= edge[1] || floorIds.length > 0) && end + G.GAPX <= Math.max(ctx.width + 2 * G.PAD, portsEnd, f.w + 2 * G.PAD)) {
+      edge[1] = Math.max(edge[1], front);
+      back[0] = edge[1] + RISE;
+      ends[1] = end;
+      for (const q of t.place) kidsAt.push({ id: q.id, x: x + q.x, y: y + q.y });
+      onTerrace = true;
+    }
+  }
+  for (const { p, d, x, px, width } of ports) {
+    const py = back[d];
+    const valueFitting = frontPort(px, py, width);
+    const plug: Plug = { key: `port:${p.id}`, outlet: { kind: 'port', port: p.id }, port: p.id, label: p.name, at: { x: px, y: py }, enter: 'down', outAt: valueFitting.at, valueFitting };
+    // A λ used in place takes its argument through a gap in the top wall.
+    if (z.kind === 'lambda' && !typed.has(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 }, fitting: hood(px, LIP, width) });
+    rows.push(plug);
+    if (typed.has(p.id)) {
+      const mouth = socketTop(valueFitting);
+      right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, label: `${p.name} type`, at: { x: mouth.x, y: py - RISE }, mouth, enter: 'down' });
+    }
+    const s = stacks.get(p.id);
+    if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - RISE - G.STUB - 8 - s.h + q.y });
+  }
+  const floorTop = back[0] + (z.ports.length ? G.GAPY : G.GAPY * 0.75);
+  const wallFoot = wall + rise(top); // where the floor meets the top wall, right of the steps
+
   const floor: Placement[] = f.place.map((p) => ({ id: p.id, x: G.PAD + p.x, y: floorTop + p.y }));
   const right0 = () => Math.max(G.PAD, ...floor.map((p) => { const b = boxOf(ctx, p.id); return p.x + b.w + b.right; }));
   const bottom0 = () => Math.max(floorTop, ...floor.map((p) => { const b = boxOf(ctx, p.id); return p.y + b.h + b.lift; }));
@@ -562,7 +620,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
 
   // What builds the result's type stands beside or below the proof, or
   // between the steps and the right wall, where it enlarges the room least.
-  if (typeIds.length) {
+  if (typeIds.length && !onTerrace) {
     const t = flow(ctx, z.id, typeIds);
     const R = right0(), B = bottom0(), xs = [G.PAD, R + G.GAPX, portsEnd, ...floor.map((p) => p.x + boxOf(ctx, p.id).w + G.GAPX)], ys = [floorTop, wallFoot + G.STUB, B + G.GAPY, ...floor.map((p) => { const b = boxOf(ctx, p.id); return p.y + b.h + b.lift + G.GAPY; })];
     const free = (x: number, y: number) => y >= (x < portsEnd ? floorTop : wallFoot + G.STUB)
@@ -645,8 +703,17 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const terminal = z.kind === 'lambda' || z.kind === 'pi';
   let ry = maxY + (terminal ? PLATE + LANDING : G.GAPY);
   // The floor leaves room to build on: a machine at least two blocks wide.
-  const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 300, portsEnd, maxX + G.PAD, rx + Math.max(reachRight(RTAG), z.kind === 'lambda' || z.kind === 'pi' ? 76 : 0) + G.PAD);
+  let w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 300, portsEnd, onTerrace ? ends[1] + G.GAPX : 0, maxX + G.PAD, rx + Math.max(reachRight(RTAG), terminal ? 76 : 0) + G.PAD);
   ry = Math.max(ry, floorTop + (z.kind === 'machine' ? 260 : 120));
+  const missing = (id: NodeId, local: (s: Socket) => boolean) =>
+    ctx.elab.sockets.get(id)?.some(s => s.missing && !s.wire && !s.capped && local(s.socket));
+  const needsBay = z.kind !== 'machine' && !z.locked && (missing(z.id, s => s.kind !== 'gap') || kids.some(id =>
+    missing(id, s => isZone(ctx.nodes.get(id)!) ? s.kind === 'gap' : true)));
+  const work = needsBay ? workBay(ctx, floor, floorTop, w, ry, terminal ? PLATE + LANDING : G.GAPY, feeder, rx) : undefined;
+  if (work) {
+    ctx.widenedBay ||= work.w > w;
+    ({ w, ry } = work);
+  }
   const h = ry + G.BW;
   const result = hood(rx, ry + (terminal ? 0 : LIP), RTAG);
   if (z.kind === 'machine') {
@@ -661,6 +728,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   }
   return {
     w, h, rows, right, kids: all, terraces, top: 0, front: 0, solids: [{ x: 0, y: 0, w, h, level: 0 }], wallFoot,
+    ...(work ? { workBay: work.bay } : {}),
     ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: outletAt(ctx, z, w, h, rx, G.BW - PLATE) } : {}),
     interior: { x: G.SW, y: G.WALL, w: w - 2 * G.SW, h: h - G.WALL - G.BW },
   };
@@ -702,6 +770,7 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
     ...(s.plate ? { plate: { ...s.plate, x: s.plate.x + x, y: s.plate.y + y } } : {}), wallFoot: y + (s.wallFoot ?? 0),
     blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked, unused: ctx.elab.unused.includes(id),
     ...(s.interior ? { interior: { ...s.interior, x: s.interior.x + x, y: s.interior.y + y } } : {}),
+    ...(s.workBay ? { workBay: { ...s.workBay, x: s.workBay.x + x, y: s.workBay.y + y } } : {}),
     ...(ctx.errorAt.get(`node:${id}`) ? { error: ctx.errorAt.get(`node:${id}`) } : {}),
   };
   if (n.kind === 'const') {
@@ -766,15 +835,18 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     else if (!key) loose.push(e.message);
   }
   const root = rootOf(machine);
-  const at = (width: number): Ctx => ({ machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, lifts: new Map(), width });
+  const at = (width: number): Ctx => ({ machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, lifts: new Map(), width, widenedBay: false });
   // A board too large to read whole takes the row width it shows largest with.
   let ctx = at(WIDTHS[0]);
   if (root) {
-    const size = (c: Ctx) => { const s = shape(c, root.id); return Math.max(s.w / SCREEN.w, s.h / SCREEN.h); };
+    const size = (c: Ctx) => shape(c, root.id);
+    const cost = (s: Shape) => Math.max(s.w / SCREEN.w, s.h / SCREEN.h);
     let best = size(ctx);
-    if (best > 1) for (const width of WIDTHS.slice(1)) {
-      const candidate = at(width), cost = size(candidate);
-      if (cost < best) { ctx = candidate; best = cost; }
+    // A wider nested bay can force a wrap even in an otherwise small room.
+    const widths = cost(best) > 1 ? WIDTHS.slice(1) : ctx.widenedBay ? WIDTHS.slice(1, 4) : [];
+    for (const width of widths) {
+      const candidate = at(width), s = size(candidate);
+      if (cost(s) < cost(best) || (ctx.widenedBay && s.w <= best.w && s.h < best.h)) { ctx = candidate; best = s; }
     }
     position(ctx, root.id, 24, 24, 0);
   }
