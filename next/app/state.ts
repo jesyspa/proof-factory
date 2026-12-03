@@ -11,7 +11,7 @@ import type { ElabError } from '../elaborate.ts';
 import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire } from '../graph.ts';
 import { endKey, outletScope, portKey, rootOf, samePort, zonesBetween } from '../graph.ts';
 import { makeBoard } from './board.ts';
-import type { Board, Presentation, Pt } from './board.ts';
+import type { Board, Presentation, Pt, Size } from './board.ts';
 import { assignDecks, choosesDeck, deckFaults, deckOf, portDeck, shiftDecks, uphillLoops, wireFault } from './decks.ts';
 import type { ChosenDecks, Decks } from './decks.ts';
 import { chainBelow, dockedWith, repairDocks, setDocked } from './docking.ts';
@@ -157,12 +157,12 @@ export class Game {
 
   private recompute(board = this.board, result = this.checkMachine(board.machine),
     decks = assignDecks(board.machine, result.machines.at(-1)!.analysis, board.presentation.decks),
-    previous?: Scene, dragging?: ReadonlySet<NodeId>) {
+    previous?: Scene, dragging?: ReadonlySet<NodeId>, resizing = false) {
     const { machine, presentation } = board;
     const { analysis, problems, verdict } = result.machines.at(-1)!;
-    const { pins, docks, decks: chosen, anchors } = presentation;
+    const { pins, docks, decks: chosen, anchors, sizes } = presentation;
     const live = new Set(machine.nodes.map(n => n.id));
-    for (const map of [pins, anchors]) for (const id of Object.keys(map)) if (!live.has(id)) delete map[id];
+    for (const map of [pins, anchors, sizes]) for (const id of Object.keys(map)) if (!live.has(id)) delete map[id];
     repairDocks(machine, docks);
     // A wire can stay even when its plugs can no longer form a joint.
     for (const { id, from, to } of machine.wires) if (docks[id] && portDeck(decks, from.node, from.port) !== portDeck(decks, to.node, to.port)) delete docks[id];
@@ -171,8 +171,11 @@ export class Game {
     for (const id of choosing) chosen[id] = deckOf(decks, id);
     const faults = deckFaults(machine, decks, !!verdict.definition);
     const diagnostics = [...problems, ...faults];
-    const scene = buildScene(machine, analysis, result.core, diagnostics, presentation, decks, previous, dragging);
-    if (scene.refusedDrop) return 'No clear space here';
+    const scene = buildScene(machine, analysis, result.core, diagnostics, presentation, decks, previous, dragging, resizing);
+    if (scene.refusedDrop || (resizing && scene.nodes.some(v => {
+      const old = previous?.byId.get(v.id);
+      return old && (Math.abs(old.x - v.x) > 1e-6 || Math.abs(old.y - v.y) > 1e-6);
+    }))) return 'No clear space here';
     presentation.flowWidth = scene.flowWidth;
     for (const v of scene.nodes) {
       const n = v.node;
@@ -243,6 +246,29 @@ export class Game {
     this.history.push(this.board);
     this.save();
     return undefined;
+  }
+
+  canResize = (id: NodeId) => {
+    const v = this.scene.byId.get(id);
+    return v?.kind === 'machine' || (v?.kind === 'lambda' && !v.locked);
+  };
+
+  resize(id: NodeId, requested: Size) {
+    const v = this.scene.byId.get(id);
+    if (!v?.minSize || !this.canResize(id) || !Number.isFinite(requested.w) || !Number.isFinite(requested.h)) return;
+    const w = Math.max(v.minSize.w, requested.w), h = Math.max(v.minSize.h, requested.h);
+    this.message = '';
+    if (w === v.w && h === v.h) return;
+    const p = structuredClone(this.presentation);
+    p.sizes[id] = { w, h };
+    // Replace the settled bounds of this room only. Its children and the
+    // surrounding floor still reserve their established places.
+    if (w !== v.w) delete p.anchors[id].minW;
+    if (h !== v.h) delete p.anchors[id].minH;
+    const refusal = this.recompute({ machine: this.machine, presentation: p }, this.result, this.scene.decks, this.scene, undefined, true);
+    if (refusal) { this.message = refusal; return; }
+    this.history.push(this.board);
+    this.save();
   }
 
   private sameDeck(w: Wire) {

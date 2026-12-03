@@ -21,6 +21,7 @@ export interface View {
   carry: { raise: number; at: { x: number; y: number } | null }; // how far what is placed or dragged is raised, and the pointer
   preview: { from: { x: number; y: number }; to: { x: number; y: number }; dragging: boolean } | null;
   moving: { chain: string[]; delta: { x: number; y: number }; snap: boolean } | null;
+  resizing: { id: string; w: number; h: number } | null;
 }
 
 export interface Ctx {
