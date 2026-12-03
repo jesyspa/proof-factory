@@ -5,6 +5,7 @@ import type { Template } from '../../edit.ts';
 import type { Game } from '../state.ts';
 import { esc } from '../render/text.ts';
 import type { Ctx } from '../view.ts';
+import { parseSocket, pendingPlug } from './wire.ts';
 
 export interface Item { key: string; label: string; template: Template; shortcut?: string }
 export interface Section { title: string; family?: boolean; items: Item[] }
@@ -57,6 +58,8 @@ export function shortcutItem(sections: Section[], e: { key: string; code: string
   return sections.flatMap((s) => s.items).find((i) => i.shortcut === shortcut);
 }
 
+export const FEEDING_LINE = 'Click in the machine to place the block that feeds the socket';
+
 const same = (a: Ctx['view']['placing'], b: Ctx['view']['placing']) => JSON.stringify(a) === JSON.stringify(b);
 
 export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
@@ -69,7 +72,10 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
     : item.template;
   const choose = (item: Item) => {
     const t = template(item);
+    const start = pendingPlug(view.wiring);
+    const socket = start?.kind === 'socket' ? parseSocket(start.key) : undefined;
     view.placing = same(view.placing, t) ? null : t;
+    view.feeding = view.placing && start && socket ? { node: start.node, port: socket } : null;
     view.wiring = null; view.preview = null;
     ctx.draw();
   };
@@ -112,7 +118,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
           : same(item.template, view.placing)));
       }
       ctx.svg.classList.toggle('placing', !!view.placing);
-      line.textContent = view.placing?.kind === 'build-from' ? 'Click where the Build goes' : view.placing ? PLACING_LINE : '';
+      line.textContent = view.placing?.kind === 'build-from' ? 'Click where the Build goes' : view.placing && view.feeding ? FEEDING_LINE : view.placing ? PLACING_LINE : '';
     },
   };
 }

@@ -2,7 +2,7 @@
 // state, and the two ways to redraw.
 import type { Camera } from './camera.ts';
 import type { Template } from '../edit.ts';
-import type { End, Outlet } from '../graph.ts';
+import type { End, Outlet, Socket } from '../graph.ts';
 import type { Game } from './state.ts';
 import type { Scheme } from './render/theme.ts';
 
@@ -14,6 +14,7 @@ export interface View {
   focus: number | null;
   selected: Selection | null;
   wiring: string | null; // `node|outlet key` or `socket:node|socket key`
+  feeding: End<Socket> | null; // the socket the block being placed will feed
   placing: Template | { kind: 'build-from'; from: End<Outlet> } | null;
   preview: { from: { x: number; y: number }; to: { x: number; y: number }; dragging: boolean } | null;
   moving: { chain: string[]; delta: { x: number; y: number }; snap: boolean } | null;

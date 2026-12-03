@@ -11,7 +11,7 @@ export type HintStep =
   | { kind: 'output'; to: End<Socket> }
   | { kind: 'socket'; to: End<Socket> }
   | { kind: 'wire'; from: End<Outlet>; to: End<Socket> }
-  | { kind: 'block'; ref: Block; zone: NodeId; reuse?: NodeId; container?: Container }
+  | { kind: 'block'; ref: Block; zone: NodeId; reuse?: NodeId; container?: Container; feeds?: End<Socket> }
   | { kind: 'dock'; node: NodeId; name: string; abstracted: boolean }
   | { kind: 'blueprint'; node: NodeId; ref: Node; sockets: Socket[] };
 
@@ -157,7 +157,7 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
     // Wire λ's output first so the receiving socket can infer its input types.
     const lambda = r.kind === 'lambda' && from.port.kind === 'out';
     const step = from.port.kind === 'out' && (lambda ? scaffold(r.id) : visit(r.id));
-    if (step) return step;
+    if (step) return step.kind === 'block' && step.ref.id === r.id && dest ? { ...step, feeds: dest } : step;
     const a = end(from), b = dest;
     if (!a || !b) return output;
     if (!into.has(endKey(b))) return { kind: 'wire', from: a, to: b };

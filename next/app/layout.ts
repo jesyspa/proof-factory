@@ -733,7 +733,7 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
-export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation()): Scene {
+export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation(), decks = assignDecks(machine, elab, presentation.decks)): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
   for (const n of machine.nodes) {
@@ -749,7 +749,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) loose.push(e.message);
   }
-  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks: assignDecks(machine, elab) };
+  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks };
   const root = rootOf(machine);
   if (root) position(ctx, root.id, 40, 40, 0);
   const views = [...ctx.views.values()].sort((a, b) => a.depth - b.depth);

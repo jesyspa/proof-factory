@@ -32,10 +32,11 @@ export type Entry =
   }
   | { kind: 'error'; text: string; target?: Target };
 
-export type Status = 'unfinished' | 'invalid' | 'unproved' | 'solved';
+export type Status = 'unfinished' | 'invalid' | 'decks' | 'unproved' | 'solved';
 export const STATUS_TEXT: Record<Status, string> = {
   unfinished: 'Machine unfinished',
   invalid: 'Machine does not check',
+  decks: 'Machine has wires between decks',
   unproved: '✓ Machine checks, but does not prove the statement',
   solved: '✓ Level solved',
 };
@@ -193,12 +194,13 @@ export function problemList(input: ProblemInput): ProblemList {
     entries.push({ kind: 'error', text, target });
   }
 
-  const status: Status = problems.some(p => !isGapError(p)) ? 'invalid' : missing.length ? 'unfinished' : input.solved ? 'solved' : 'unproved';
+  const status: Status = problems.some(p => !isGapError(p) && p.code !== 'deck') ? 'invalid' : problems.some(p => p.code === 'deck') ? 'decks' : missing.length ? 'unfinished' : input.solved ? 'solved' : 'unproved';
   return { status, entries, unlisted: Math.max(0, listed.length - MISSING_SHOWN) };
 }
 
 export function gameProblems(game: Game): ProblemList {
-  const { analysis, problems } = game.result.machines.at(-1)!;
+  const { problems } = game;
+  const { analysis } = game.result.machines.at(-1)!;
   return problemList({
     core: game.result.core, machine: game.machine, analysis, problems,
     decks: game.scene.decks, wireDecks: new Map(game.scene.wires.map((w) => [w.wire.id, w.deck])),

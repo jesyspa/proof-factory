@@ -21,7 +21,8 @@ for (const [c, shift] of shifts.entries()) {
       for (let remaining = ref.nodes.length * 3 + ref.wires.length; !game.solved; remaining--) {
         const step = nextJobHint(game.machine, ref, game.result.machines.at(-1)!.analysis, options);
         assert.ok(step.kind !== 'output' && step.kind !== 'socket' && remaining > 0, game.job.id + ': ' + JSON.stringify(step));
-        assert.equal(game.edit(m => applyJobHint(m, step).error), undefined, game.job.id);
+        game.applyHint(step);
+        assert.equal(game.message, '', game.job.id);
       }
     }
   });

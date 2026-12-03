@@ -6,7 +6,7 @@ import type { Entry, ProblemList, Target } from '../problem-list.ts';
 import { esc } from '../render/text.ts';
 import type { Ctx } from '../view.ts';
 
-const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', unproved: 'open', solved: 'solved' } as const;
+const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', decks: 'bad', unproved: 'open', solved: 'solved' } as const;
 
 // Text with `code` spans.
 const rich = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');

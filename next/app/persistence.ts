@@ -1,6 +1,8 @@
 import { isZone, parentZone } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket, Wire, ZonePort } from '../graph.ts';
 import type { Board, Docks, Presentation } from './board.ts';
+import { MAX_DECK } from './decks.ts';
+import type { ChosenDecks } from './decks.ts';
 import { legacyOrder } from './legacy-order.ts';
 
 export type JobId = readonly [topic: string, level: string];
@@ -50,6 +52,8 @@ const wire = (v: unknown): v is StoredWire => record(v) && text(v.id) && flag(v.
 const pins = (v: unknown): v is Presentation['pins'] =>
   record(v) && Object.values(v).every(p => record(p) && Number.isFinite(p.x) && Number.isFinite(p.y));
 
+const decks = (v: unknown): v is ChosenDecks => record(v) && Object.values(v).every(d => natural(d) && d <= MAX_DECK);
+
 const docks = (v: unknown): v is Docks => record(v) && Object.values(v).every(on => on === true);
 
 function storedMachine(v: unknown, level: string): v is StoredMachine {
@@ -87,10 +91,12 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   const stored = split ? saved.presentation : {
     pins: oldPins ?? {}, docks: Object.fromEntries(wires.filter(w => w.docked).map(w => [w.id, true])),
   };
-  if (!record(stored) || !pins(stored.pins) || !docks(stored.docks)) return undefined;
+  // Boards saved without decks take the ones the rule gives.
+  const chosen = record(stored) ? stored.decks ?? {} : {};
+  if (!record(stored) || !pins(stored.pins) || !docks(stored.docks) || !decks(chosen)) return undefined;
   return {
     machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) },
-    presentation: { pins: stored.pins, docks: stored.docks },
+    presentation: { pins: stored.pins, docks: stored.docks, decks: chosen },
   };
 }
 

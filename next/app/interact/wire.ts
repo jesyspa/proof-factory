@@ -1,5 +1,6 @@
 // Reading the plugs the board's elements stand for.
 import { addWire } from '../../edit.ts';
+import { assignDecks, wireFault } from '../decks.ts';
 import { samePort } from '../../graph.ts';
 import type { End, Outlet, Socket } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
@@ -99,6 +100,7 @@ export function wireTargets({ game, view, svg }: Ctx) {
     const { analysis } = game.shift.check(game.i, trial).machines.at(-1)!;
     return analysis.sockets.get(to.node)?.some(s => s.wire === wire.id) === true &&
       analysis.outlets.get(from.node)?.some(o => o.type && samePort(o.outlet, from.port)) === true &&
-      !analysis.errors.some(({ at }) => at.kind === 'wire' && at.wire === wire.id);
+      !analysis.errors.some(({ at }) => at.kind === 'wire' && at.wire === wire.id) &&
+      !wireFault(assignDecks(trial, analysis, game.presentation.decks), wire);
   }
 }

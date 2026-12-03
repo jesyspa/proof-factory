@@ -47,7 +47,7 @@ async function main() {
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    focus: 0, selected: null, wiring: null, placing: null, preview: null, moving: null,
+    focus: 0, selected: null, wiring: null, feeding: null, placing: null, preview: null, moving: null,
   };
   const svg = $<SVGSVGElement>('board');
 
@@ -88,7 +88,7 @@ async function main() {
   const toolbar = setupToolbar(ctx, $('board-tools'), playtest.count);
   const firstUse = setupFirstUse(ctx, $('board-tools'));
   const palette = setupPalette(ctx, $('palette'), $('placing-line'));
-  const selection = setupSelection(ctx, $('selection-actions'), playtest.count);
+  const selection = setupSelection(ctx, $('selection-actions'), playtest.count, toolbar.hasDecks);
   const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
   const dialog = setupDialog($('dialog'));
   const hint = setupHint(ctx, $('job-hint'), index.hint !== false, playtest.hintPressed);

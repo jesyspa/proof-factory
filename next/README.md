@@ -30,8 +30,8 @@ Browsers cannot load `.ts`, so `node next/app/build.mjs` strips the types from w
 
 | file | what it is |
 | --- | --- |
-| `state.ts`, `board.ts`, `history.ts` | `Game` checks the machine and builds a scene using its presentation. Each edit copies the board (machine, pins, and docked wire IDs) as one undo step. Progress and boards are in `localStorage` under `proof-factory-next:`. |
-| `decks.ts` | `assignDecks` keeps ordinary arguments with their consumer, raises work that builds a type, and puts shared producers on their lowest consumer's deck. `Elaboration.mentions` sets the heights of dependent sockets within each block. A block whose sockets sit on higher decks is tall: it rises into those decks over its footprint. |
+| `state.ts`, `board.ts`, `history.ts` | `Game` checks the machine and builds a scene using its presentation. Each edit copies the board (machine, pins, docked wire IDs, and decks) as one undo step. Progress and boards are in `localStorage` under `proof-factory-next:`. |
+| `decks.ts` | The heights in [the board presentation rules](../design/display.md#heights). The presentation stores each block's deck. `assignDecks` takes those, derives the rest (the statement's blocks, and blocks of a board saved without decks, stand on the deck of what they feed), sets socket decks relative to their block from `Elaboration.mentions`, and puts an input on the highest deck it is used on. `wireFault` says why a wire cannot join two decks: an edit that adds one is refused, and one that a later edit causes is a Problem and keeps the job unsolved. |
 | `layout.ts` | The scene. Flow runs top to bottom: a block's sockets on its top edge and its outlet at the bottom, a Build's function on its left, a blueprint's outlet on its right. A zone's inputs enter through its top wall, terraced by deck (higher decks top-left, deck n's inputs on the step of terrace n+1), each with its type slot on its left and the value going straight down; the result leaves through the bottom wall. Deck-0 blocks stand in dependency rows; decks stack, so a higher-deck block stands over what it feeds, and the blocks that build an input's type stand above its type slot on the terrace. |
 | `routing.ts` | Orthogonal wires through the gutters: the shortest path with fewest bends that keeps clear of every block holding something on the wire's deck, with parallel lanes where wires from different outlets share a gutter. |
 | `camera.ts`, `render/` | Zoom around the pointer, and the SVG for the scene. See the [board presentation rules](../design/display.md#board). The tiers are far (names), closed (port types), open (filled values), and inside (chamber). Hover over a tag for its full text. Closed starts at the scale where type tags read at 14 px; Fit lands there when the floor fits at that scale, and at far otherwise. Jobs open on the deck with the most editable blocks, preferring the lower deck on ties: decks below the focus are opaque grey, decks above translucent, and a block or run above the floor it crosses casts a shadow on it. Art kit A2: grey walls with ports cut into them, a lip over each wire's end, pipes for proofs, belts for data, dashed lines for types, faint chevrons for direction; a run above the floor it crosses stands on posts and casts a shadow. Colour only for Build (amber plot), blueprints (blue hatched enclosure) and errors (red). Text fills its box up to 26 px on screen and is never under 14 px: below that it is cut, or a greyed line. |
@@ -42,7 +42,7 @@ Browsers cannot load `.ts`, so `node next/app/build.mjs` strips the types from w
 
 Choose Campaign on the welcome screen. Menu opens Levels, resumes or restarts the current job, and switches the theme. The theme follows the system until you pick Light or Dark. Help shows an example of wiring. Problems entries select the affected block, socket or wire and bring it into view on its deck.
 
-Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its available actions, such as To blueprint or Apply function. The `+` on a λ zone's header adds an input. Double-click an editable input to rename it. Hold Shift while placing to keep the palette block chosen. Placed or dragged blocks keep their positions relative to their zone; other blocks use the automatic layout.
+Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its available actions, such as To blueprint or Apply function. The `+` on a λ zone's header adds an input. Double-click an editable input to rename it. Select an open socket and choose a palette block to place that block on the socket's deck, wired to it. Hold Shift while placing to keep the palette block chosen. Placed or dragged blocks keep their positions relative to their zone; other blocks use the automatic layout.
 
 | Keys | Action |
 | --- | --- |
@@ -50,6 +50,7 @@ Drag between an outlet and a socket, or click the two ends in turn. Select a blo
 | Tab, Enter or Space | Focus a block or port, then select or wire it; focus shows the full formula |
 | `−`, `=`, `F` | Zoom out, zoom in, or fit the machine |
 | `[`, `]` | Step through deck focus; `[` from deck 0 shows all decks |
+| PageUp, PageDown | Raise or lower the selected block with everything docked to it |
 | `B`, `I`, `F2`, Delete | To blueprint, Add input, rename an input, or delete the selection, where allowed |
 | Escape | Cancel a placement, wire or selection |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo or redo |
