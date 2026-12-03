@@ -27,7 +27,7 @@ export type At =
   | { kind: 'node'; node: NodeId }
   | { kind: 'machine' };
 
-export interface ElabError { at: At; message: string; gap?: true; code?: 'wire-scope' }
+export interface ElabError { at: At; message: string; gap?: true; code?: 'wire-scope' | 'deck' }
 export const isGapError = (error: ElabError) => error.gap === true;
 
 export interface SocketInfo {

@@ -36,11 +36,12 @@ export function barPosition(board: Rect, anchor: Rect, ports: Rect[], w: number,
   }
 }
 
-export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: PlaytestCount) => void) {
+export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: PlaytestCount) => void, hasDecks: () => boolean) {
   const { svg, view, game } = ctx;
   const button = (id: string) => host.querySelector<HTMLButtonElement>(`#${id}`)!;
   const build = button('build'), add = button('add-dock'), blueprint = button('blueprint');
   const del = button('delete'), less = button('step-less'), more = button('step-more');
+  const raise = button('raise'), lower = button('lower');
   const rename = document.querySelector<HTMLDialogElement>('#rename')!;
   const name = rename.querySelector('input')!;
   let renameTarget: { node: string; port: string } | undefined;
@@ -126,6 +127,16 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     else if (n.kind === 'const') game.stepNumber(n.id, delta);
     ctx.refresh();
   }
+  const canShift = () => { const n = selectedNode(); return !!n && hasDecks() && game.canShiftDeck(n.id); };
+  function shift(delta: -1 | 1) {
+    const n = selectedNode();
+    if (!n || !canShift()) return false;
+    disarm();
+    // Blocks below the focus draw no plugs, so the focus only follows a block down.
+    if (!game.shiftDeck(n.id, delta) && view.focus !== null) view.focus = Math.min(view.focus, game.presentation.decks[n.id]);
+    ctx.refresh(); return true;
+  }
+  raise.onclick = () => shift(1); lower.onclick = () => shift(-1);
   build.onclick = apply; add.onclick = addInput; blueprint.onclick = toggle; del.onclick = remove;
   less.onclick = () => step(-1); more.onclick = () => step(1);
 
@@ -135,6 +146,8 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       if (view.placing) return false;
       if (k === 'i') return addInput();
       if (k === 'b') return toggle();
+      if (k === 'pageup') return shift(1);
+      if (k === 'pagedown') return shift(-1);
       if (k === 'delete' || k === 'backspace') return remove();
       const from = k === 'f2' && selectedOutlet();
       return !!from && renameInput(from);
@@ -148,6 +161,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       blueprint.hidden = !n || !game.canBlueprint(n.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
       blueprint.setAttribute('aria-pressed', String(blue));
+      raise.hidden = lower.hidden = !canShift();
       del.hidden = !canDelete();
       const number = n?.kind === 'const' && !isLocked(n) && !!game.job.allows.numerals && numeral(n.name);
       const down = n?.kind === 'build' && game.buildStep(n.id, -1), up = n?.kind === 'build' && game.buildStep(n.id, 1);
@@ -158,7 +172,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       more.disabled = !number && !up;
       less.setAttribute('aria-label', number ? 'Decrease number' : 'Apply one fewer input');
       more.setAttribute('aria-label', number ? 'Increase number' : 'Apply one more input');
-      if ([build, add, blueprint, del, less, more].every(b => b.hidden)) { host.hidden = true; return; }
+      if ([build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) { host.hidden = true; return; }
 
       const id = CSS.escape(sel.id);
       const selector = sel.kind === 'wire' ? `[data-wire="${id}"]` : from

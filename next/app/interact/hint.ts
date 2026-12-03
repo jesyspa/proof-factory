@@ -1,10 +1,10 @@
 import { blockLabel, numeral } from '../../../core/notation.mjs';
 import { portKey } from '../../graph.ts';
 import type { End, Outlet, Port } from '../../graph.ts';
-import { applyJobHint, blockBlueprintReference, hintSources, nextJobHint } from '../../job-hint.ts';
+import { blockBlueprintReference, hintSources, nextJobHint } from '../../job-hint.ts';
 import type { HintStep } from '../../job-hint.ts';
 import { MIN_SCALE } from '../camera.ts';
-import { deckOf, portDeck } from '../decks.ts';
+import { deckOf, portDeck, wireFault } from '../decks.ts';
 import type { Ctx } from '../view.ts';
 import { paletteItems } from './palette.ts';
 
@@ -111,14 +111,8 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
       if (inspectOnly(step)) { log('output'); reveal(step); return; }
       pending = undefined;
       log('apply');
-      game.edit((m, p) => {
-        const { error, placed } = applyJobHint(m, step);
-        if (placed) {
-          delete p.pins[placed];
-          view.selected = { kind: 'node', id: placed };
-        }
-        return error;
-      });
+      const placed = game.applyHint(step);
+      if (placed) view.selected = { kind: 'node', id: placed };
       if (step.kind === 'block' && view.selected?.kind === 'node') view.focus = deckOf(game.scene.decks, view.selected.id);
       ctx.refresh();
       return;
@@ -136,7 +130,9 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
     if (inspectOnly(step)) {
       const candidates = [...game.analysis.outlets].flatMap(([node, infos]) => infos.flatMap(({ outlet, type }) =>
         type && svg.querySelector(plug({ node, port: outlet })) ? [{ node, port: outlet }] : []));
-      sources = hintSources(game.machine, step.to, candidates, m => game.shift.check(game.i, m).machines.at(-1)!.analysis);
+      sources = hintSources(game.machine, step.to, candidates, m => game.shift.check(game.i, m).machines.at(-1)!.analysis)
+        // An input rises to the deck it is used on.
+        .filter(from => from.port.kind === 'port' || !wireFault(game.scene.decks, { from, to: step.to }));
     }
     pending = { step, board: game.machine, job, sources };
     log(inspectOnly(step) ? 'output' : 'highlight');

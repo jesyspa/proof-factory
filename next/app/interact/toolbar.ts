@@ -48,7 +48,7 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   button('fit').onclick = fit;
 
   return {
-    zoom, fit, undo: undoEdit,
+    zoom, fit, undo: undoEdit, hasDecks: () => !decks.hidden,
     shiftDeck(delta: number) {
       if (decks.hidden) return;
       const wasAll = view.focus === null;

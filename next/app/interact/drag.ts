@@ -43,13 +43,14 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const zone = zoneAt(game.scene, w.x, w.y);
     if (!zone) { game.message = 'Drop blocks inside the machine'; ctx.refresh(); return true; }
     if (view.placing.kind === 'build-from') {
-      const id = game.applyFunction(view.placing.from, zone, w);
+      const id = game.applyFunction(view.placing.from, zone, w, view.focus);
       if (!id) { ctx.refresh(); return true; }
       view.selected = { kind: 'node', id };
       view.placing = null;
     } else {
-      game.place(view.placing, zone, w);
-      if (!e.shiftKey) view.placing = null;
+      const refused = game.place(view.placing, zone, w, { deck: view.focus, feeds: view.feeding ?? undefined });
+      if (!e.shiftKey || (view.feeding && !refused)) view.placing = null;
+      view.feeding = null;
     }
     ctx.refresh();
     return true;

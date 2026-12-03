@@ -7,8 +7,7 @@ import type { Docks } from './board.ts';
 
 const DOCKABLE = new Set(['arg', 'fn', 'domain', 'codomain', 'scrutinee', 'motive', 'index']);
 
-// A value outlet joined to an input of a block in the same zone. Docking
-// stays on one deck: a wire into a type socket joins decks, so it is out.
+// A value outlet joined to an input of a block in the same zone, on one deck.
 export function canDock(m: Machine, docks: Readonly<Docks>, wire: Wire): boolean {
   const nodes = new Map(m.nodes.map((n) => [n.id, n]));
   const a = nodes.get(wire.from.node), b = nodes.get(wire.to.node);
@@ -63,6 +62,13 @@ export function snapNear(m: Machine, docks: Readonly<Docks>, scene: Scene, chain
     consider(scene.byId.get(chain.at(-1)!)!, n, true);
   }
   return best;
+}
+
+// The blocks joined to `id` through docked wires, above and below, id first.
+export function dockedWith(m: Machine, docks: Readonly<Docks>, id: NodeId): NodeId[] {
+  const out = new Set([id]);
+  for (const k of out) for (const w of m.wires) if (docks[w.id] === true && (w.from.node === k || w.to.node === k)) out.add(w.from.node).add(w.to.node);
+  return [...out];
 }
 
 // The blocks docked below `id`: its chain, through docked wires, id first.
