@@ -3,6 +3,7 @@ import { parseChapter, parseManifest } from '../../campaign/schema.mjs';
 import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
 import { setupBoard } from './interact/drag.ts';
+import { handle } from './interact/resize.ts';
 import { setupBoardFocus } from './interact/board-focus.ts';
 import { setupBehavior } from './interact/behavior.ts';
 import { wireTargets } from './interact/wire.ts';
@@ -51,7 +52,7 @@ async function main() {
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    selected: null, wiring: null, feeding: null, placing: null, carry: { raise: 0, at: null }, preview: null, moving: null,
+    selected: null, wiring: null, feeding: null, placing: null, carry: { raise: 0, at: null }, preview: null, moving: null, resizing: null,
   };
   const svg = $<SVGSVGElement>('board');
 
@@ -71,6 +72,13 @@ async function main() {
         const zone = zoneAt(game.scene, hand.x, hand.y);
         const lift = view.feeding ? portDeck(game.scene.decks, view.feeding.node, view.feeding.port) - (zone ? floorAt(game.scene, zone, hand) : 0) : view.carry.raise;
         preview += carried({ x: hand.x, y: hand.y, w: G.W, h: 92 + G.FRONT }, Math.max(0, lift), 0, P, false);
+      }
+      if (view.resizing) {
+        const v = game.scene.byId.get(view.resizing.id);
+        if (v) preview += `<rect x="${v.x}" y="${v.y}" width="${view.resizing.w}" height="${view.resizing.h}" fill="none" stroke="${P.select}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+      }
+      if (!view.placing && !view.wiring && !view.moving) for (const v of game.scene.nodes) {
+        if (game.canResize(v.id)) preview += handle(v, view.camera.scale);
       }
       const body = renderScene(game.scene, view.camera, { P, selected: view.selected });
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));

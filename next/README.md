@@ -42,20 +42,21 @@ Browsers cannot load `.ts`, so `node next/app/build.mjs` strips the types from w
 
 Choose Campaign on the welcome screen. Menu opens Levels, resumes or restarts the current job, and switches the theme. The theme follows the system until you pick Light or Dark. Help shows an example of wiring. Problems entries select the affected block, socket or wire and bring it into view.
 
-Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its available actions, such as To blueprint or Apply function. The `+` on a λ zone's header adds an input. Double-click an editable input to rename it. Select an open socket and choose a palette block to place that block on the socket's deck, wired to it. Hold Shift while placing to keep the palette block chosen. Blocks keep their positions relative to their zone. Automatic layout gives new blocks a position and can move a group that no longer fits. A drag that would overlap another part is refused. Rooms can grow and wires find new paths.
+Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its available actions, such as To blueprint or Apply function. The `+` on a λ zone's header adds an input. Double-click an editable input to rename it. Select an open socket and choose a palette block to place that block on the socket's deck, wired to it. Hold Shift while placing to keep the palette block chosen. Blocks keep their positions relative to their zone. Automatic layout gives new blocks a position and can move a group that no longer fits. A drag that would overlap another part is refused. Rooms can grow and wires find new paths. Drag the lower-right grip on the working floor or an editable λ zone to resize it. The grip stops at the room's contents, and growth needs clear space beside the room.
 
 | Keys | Action |
 | --- | --- |
 | `P`, digits, Shift+digit | Focus the palette or choose a block by its displayed shortcut |
-| Tab, Enter or Space | Focus a block or port, then select or wire it; focus shows the full formula |
+| Tab, Enter or Space | Focus a block, port or grip, then select, wire or grow it; focus on a port shows the full formula |
+| Arrow keys on a resize grip | Grow or shrink the room on one axis |
 | `−`, `=`, `F` | Zoom out, zoom in, or fit the machine |
 | PageUp, PageDown | Raise or lower a carried or selected block, including its docked chain |
 | `B`, `I`, `F2`, Delete | To blueprint, Add input, rename an input, or delete the selection, where allowed |
-| Escape | Cancel a placement, wire or selection |
+| Escape | Cancel a placement, wire, resize or selection |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo or redo |
 | `T` | Switch light and dark |
 
-Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{docking,hint,page,palette,play,playtest,problems,settle,views}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
+Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{docking,hint,page,palette,play,playtest,problems,resize,settle,views}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
 
 ## Elaboration
 
