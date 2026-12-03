@@ -16,7 +16,7 @@ import type { Game } from './state.ts';
 // At most this many sockets are listed; the rest are counted.
 export const MISSING_SHOWN = 6;
 
-// Where pressing an entry goes: the block or wire to select, and the deck to focus.
+// Where pressing an entry goes: the socket, block, or wire, and its deck.
 export type Target =
   | { kind: 'socket'; node: NodeId; socket: Socket; deck: number }
   | { kind: 'node'; node: NodeId; deck: number }

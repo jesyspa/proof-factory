@@ -1,8 +1,7 @@
-// The Problems panel: status lines, the sockets to wire, and pressing an
-// entry to select its block or wire.
+// The Problems panel and recovery on the board, using mouse and keyboard.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { at, openJob, ready, rootId, view } from './helpers.mjs';
+import { at, openJob, place, ready, rootId, view } from './helpers.mjs';
 
 const { page, errors, close } = await openNext();
 try {
@@ -15,6 +14,14 @@ try {
     return { selected: view.selected, wiring: view.wiring };
   });
   const nodeId = (pick) => page.evaluate((pick) => window.__next.game.machine.nodes.find(new Function('n', `return ${pick}`)).id, pick);
+
+  const clickAt = async (...target) => {
+    const { x, y } = await at(page, ...target);
+    await page.mouse.click(x, y);
+  };
+  const actions = page.locator('#selection-actions');
+  const binder = (zone, index) => page.evaluate(([zone, index]) =>
+    `port:${window.__next.game.machine.nodes.find(n => n.id === zone).ports[index].id}`, [zone, index]);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openJob(page, 'specialize');
@@ -51,7 +58,71 @@ try {
   ]);
   await check.getByRole('button', { name: /^Classical\.em/ }).click();
   const em = await nodeId("n.kind === 'const' && n.name === 'Classical.em'");
-  assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, wiring: null });
+  assert.deepEqual(await state(), { selected: { kind: 'socket', id: em, socket: { kind: 'arg', index: 0 } }, wiring: null });
+
+  // Job 9: jump to an offscreen result without arming a wire or exposing zone actions.
+  await openJob(page, 'identity');
+  const lambda = await nodeId("n.kind === 'lambda'");
+  const result = page.locator(`[data-socket="${lambda}|result"]`);
+  const problem = check.getByRole('button', { name: /λ zone .*wire result socket/ });
+  await view(page, 2);
+  await page.locator('#palette [data-palette="lambda"]').click();
+  assert.ok((await result.boundingBox()).y >= 900);
+  await problem.click();
+  assert.equal(await page.textContent('#placing-line'), '');
+  assert.deepEqual(await state(), { selected: { kind: 'socket', id: lambda, socket: { kind: 'result' } }, wiring: null });
+  assert.equal(await result.evaluate(el => document.activeElement === el), true);
+  assert.deepEqual(await page.locator('.socket-selected').evaluateAll(els => els.map(el => el.dataset.socket)), [`${lambda}|result`]);
+  assert.equal(await actions.isVisible(), false);
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('=');
+  assert.equal(await result.evaluate(el => document.activeElement === el), true);
+  await page.keyboard.press('Enter');
+  assert.equal((await state()).wiring, `socket:${lambda}|result`);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await state(), { selected: null, wiring: null });
+  assert.equal(await page.locator('.socket-selected').count(), 0);
+  await view(page);
+  await problem.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await result.evaluate(el => document.activeElement === el), true);
+  await clickAt(lambda, 'outlet', await binder(lambda, 0));
+  await clickAt(lambda, 'socket', 'result');
+  assert.equal(await page.evaluate(() => window.__next.solved()), true);
+  await page.getByRole('button', { name: 'Stay here' }).click();
+
+  // Job 16: the selected Build's actions must also leave nearby plugs usable.
+  await openJob(page, 'flip');
+  const zone = await nodeId("n.kind === 'lambda'");
+  const [fn, hq, hp] = await Promise.all([0, 1, 2].map(i => binder(zone, i)));
+  await place(page, 'build', [140, 415]);
+  const build = await nodeId("n.kind === 'build'");
+  await clickAt(zone, 'outlet', fn);
+  await clickAt(build, 'socket', 'fn');
+  await clickAt(build, 'node');
+  assert.equal(await actions.isVisible(), true);
+  const covered = () => actions.evaluate(bar => {
+    const r = bar.getBoundingClientRect();
+    return [...document.querySelectorAll('#board [data-socket], #board [data-outlet]')].filter(el => {
+      const p = el.querySelector(':scope > rect[fill="transparent"]').getBoundingClientRect();
+      return r.width && r.height && r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom;
+    }).map(el => el.dataset.socket ?? el.dataset.outlet);
+  });
+  assert.deepEqual(await covered(), []);
+  await clickAt(build, 'socket', 'arg:0');
+  assert.equal((await state()).wiring, `socket:${build}|arg:0`);
+  assert.deepEqual(await covered(), []);
+  await clickAt(zone, 'outlet', hp);
+  await clickAt(build, 'socket', 'arg:1');
+  await clickAt(zone, 'outlet', hq);
+  await clickAt(build, 'outlet', 'out');
+  await clickAt(zone, 'socket', 'result');
+  assert.equal(await page.evaluate(() => window.__next.solved()), true);
+  await page.getByRole('button', { name: 'Stay here' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.equal(await status(), 'Machine unfinished');
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  assert.equal(await status(), '✓ Level solved');
 
   // A λ zone's unwired value socket points to To blueprint on the selection.
   await openJob(page, 'assume');
@@ -61,8 +132,10 @@ try {
     ctx.refresh();
   });
   await check.locator('.gap').filter({ hasText: 'or use To blueprint' }).getByRole('button').first().click();
-  assert.equal(await page.getByRole('button', { name: 'To blueprint', exact: true }).isVisible(), true);
-  assert.equal(await page.getAttribute('#blueprint', 'aria-pressed'), 'false');
+  assert.deepEqual(await actions.getByRole('button').allTextContents(), ['To blueprint']);
+  await actions.getByRole('button', { name: 'To blueprint', exact: true }).click();
+  assert.equal(await actions.isVisible(), false);
+  assert.equal(await page.locator('#board').evaluate(el => el === document.activeElement), true);
 
   // A wire of the wrong type is an error on that wire, and pressing it selects the wire.
   await openJob(page, 'deliver_machine');
