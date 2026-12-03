@@ -28,7 +28,7 @@ export interface Wiring {
 }
 
 const NP = ' pointer-events="none"';
-const slotOf = (r?: Row): Slot => !r ? null : r.error && !r.missing ? 'error' : r.wired ? 'wired' : r.filled && !r.missing ? 'fixed' : 'open';
+const slotOf = (r: Row | undefined, locked: boolean): Slot => !r ? null : r.error && !r.missing ? 'error' : r.wired ? 'wired' : locked || r.capped || (r.filled && !r.missing) ? 'fixed' : 'open';
 const attr = (id: string, key: string, kind: 'socket' | 'outlet') => `data-${kind}="${id}|${key}"`;
 const forced = (r: Row) => !!r.filled && !r.wired && !r.missing && !r.capped && !r.error;
 const hit = (x: number, y: number, attrs: string, body: string) => `<g ${attrs}>${hitBox({ x: x - 12, y: y - 12, w: 24, h: 24 })}${body}</g>`;
@@ -48,8 +48,11 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, W: Wiring, slot?: Slot, 
   if (!g) return side ? hit(r.at.x, r.at.y, attrs, sideMouth(r.at.x, r.at.y, P, P.build)) : '';
   const type = (o.inside > .5 && W.intoType.get(`${v.id}|${r.key}`)) || r.type || '…';
   const host = side ? hostOf([P.mach[0], P.build, P.mach[2]]) : hostOf(v.isZone ? P.wall : r.deck > v.deck ? [...P.roof, P.mach[2]] : P.mach);
-  let art = fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, slot, empty: !r.wired && !forced(r), sealed: r.capped, bad: !!r.error && !r.missing, quiet: forced(r) });
-  if (r.text && forced(r)) art += fade(o.automation, stud(r.filled!, r.text, P, o.scale));
+  const quiet = forced(r);
+  const locked = v.locked && !(v.kind === 'machine' && r.key === 'result');
+  const mouth = r.error && !r.missing ? 'error' : r.capped ? 'sealed' : r.wired || quiet || locked ? 'neutral' : 'open';
+  let art = fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, slot, mouth, quiet });
+  if (r.text && quiet) art += fade(o.automation, stud(r.filled!, r.text, P, o.scale));
   const b = name ? nameBox(g.at.x, g.top.y + g.top.h + 5, name) : undefined;
   if (b) art += portName(name!, b, o);
   return fittingHit(g, attrs, art, r.error && !r.missing ? r.error : type, b);
@@ -64,7 +67,7 @@ function blockOutput(v: NodeView, o: RenderOpts, W: Wiring): string {
   const host = side ? hostOf([P.blue, P.blueHi, P.wall[2]]) : hostOf(v.isZone ? P.wall : P.mach);
   const type = v.out.type ?? '…';
   const carry = W.from.get(`${v.id}|out`);
-  return fittingHit(g, attrs, fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, carry }), type);
+  return fittingHit(g, attrs, fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, carry, mouth: carry ? 'neutral' : 'open' }), type);
 }
 
 const builtName = (v: NodeView, W: Wiring) => {
@@ -150,14 +153,15 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, W: Wiring): string {
     const type = r.type ?? '…';
     const b = nameBox(g.at.x, g.top.y - 26, r.label);
     b.h += 24 * (1 - o.signature);
-    const art = fittingSvg(g, P, { host: hostOf(P.wall), type, scale: o.scale, signature: o.signature,
-      carry: W.from.get(`${v.id}|${key}`), slot: slotOf(tr), bad: !!tr?.error && !tr.missing }) + portName(r.label, b, o);
+    const carry = W.from.get(`${v.id}|${key}`), slot = slotOf(tr, v.locked);
+    const mouth = slot === 'error' ? 'error' : carry ? 'neutral' : 'open';
+    const art = fittingSvg(g, P, { host: hostOf(P.wall), type, scale: o.scale, signature: o.signature, carry, slot, mouth }) + portName(r.label, b, o);
     out += fittingHit(g, attr(v.id, key, 'outlet'), art, `${r.label} : ${type}`, b) + typeHit(tr, g.socket);
   }
   const res = right('result');
   if (res?.fitting) {
     const rt = right('resultType');
-    out += blockInput(v, res, o, W, slotOf(rt), v.kind === 'machine' ? 'Goal' : undefined) + typeHit(rt, res.fitting.socket);
+    out += blockInput(v, res, o, W, slotOf(rt, v.locked), v.kind === 'machine' ? 'Goal' : undefined) + typeHit(rt, res.fitting.socket);
     if (v.blueprint) out += stopper(res.at.x, v.y + v.h, P);
   }
   out += blockOutput(v, o, W);
