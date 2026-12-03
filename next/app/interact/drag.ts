@@ -5,7 +5,7 @@ import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
 import type { End, Outlet } from '../../graph.ts';
 import { chainBelow, snapNear } from '../docking.ts';
-import { zoneAt } from './zones.ts';
+import { carriedDeck, floorAt, zoneAt } from './zones.ts';
 import type { Ctx } from '../view.ts';
 
 // Fits the floor to the board. A job opens at a readable scale, top left,
@@ -43,13 +43,13 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const zone = zoneAt(game.scene, w.x, w.y);
     if (!zone) { game.message = 'Drop blocks inside the machine'; ctx.refresh(); return true; }
     if (view.placing.kind === 'build-from') {
-      const id = game.applyFunction(view.placing.from, zone, w, view.focus);
+      const id = game.applyFunction(view.placing.from, zone, w, carriedDeck(view, floorAt(game.scene, zone, w)));
       if (!id) { ctx.refresh(); return true; }
       view.selected = { kind: 'node', id };
-      view.placing = null;
+      view.placing = null; view.carry.raise = 0;
     } else {
-      const refused = game.place(view.placing, zone, w, { deck: view.focus, feeds: view.feeding ?? undefined });
-      if (!e.shiftKey || (view.feeding && !refused)) view.placing = null;
+      const refused = game.place(view.placing, zone, w, { deck: carriedDeck(view, floorAt(game.scene, zone, w)), feeds: view.feeding ?? undefined });
+      if (!e.shiftKey || (view.feeding && !refused)) { view.placing = null; view.carry.raise = 0; }
       view.feeding = null;
     }
     ctx.refresh();
@@ -115,7 +115,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const root = game.scene.nodes[0];
     const zone = zoneAt(game.scene, w.x, w.y, chain) ?? (w.x >= root.x && w.y >= root.y ? root.id : undefined);
     const delta = { x: (p.x - start.x) / view.camera.scale, y: (p.y - start.y) / view.camera.scale };
-    const snap = zone && snapNear(game.machine, game.presentation.docks, game.scene, chain, zone, delta, 20 / view.camera.scale);
+    const snap = zone && !view.carry.raise && snapNear(game.machine, game.presentation.docks, game.scene, chain, zone, delta, 20 / view.camera.scale);
     if (snap) { delta.x += snap.correction.x; delta.y += snap.correction.y; }
     return { chain, zone, delta, joint: snap ? snap.wire : undefined };
   };
@@ -168,6 +168,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   });
 
   svg.addEventListener('pointermove', (e) => {
+    if (!drag && view.placing) { view.carry.at = world(e); ctx.draw(); return; }
     if (!drag) {
       if (view.preview && view.wiring) { view.preview.to = world(e); ctx.draw(); }
       return;
@@ -196,8 +197,9 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.moving = null;
       if (d.moved && d.id) {
         const { zone, delta, joint } = dropAt(d.id, d, e);
-        if (zone) game.drop(d.id, zone, delta, joint);
+        if (zone) game.drop(d.id, zone, delta, joint, view.carry.raise);
       }
+      view.carry.raise = 0;
       ctx.refresh();
       return;
     }
@@ -214,7 +216,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
   });
 
-  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; cancelWire(); ctx.draw(); });
+  svg.addEventListener('pointerleave', () => { if (view.carry.at) { view.carry.at = null; ctx.draw(); } });
+  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; view.carry.raise = 0; cancelWire(); ctx.draw(); });
 
   function activate(el: Element) {
     if (view.placing || drag || !el.hasAttribute('data-board-focus')) return;

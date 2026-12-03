@@ -15,6 +15,7 @@ import type { Board, Presentation, Pt } from './board.ts';
 import { assignDecks, choosesDeck, deckFaults, deckOf, portDeck, shiftDecks, wireFault } from './decks.ts';
 import type { ChosenDecks } from './decks.ts';
 import { chainBelow, dockedWith, repairDocks, setDocked } from './docking.ts';
+import { rise } from './project.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { buildScene } from './layout.ts';
@@ -204,9 +205,10 @@ export class Game {
     return source && inlet && source.deck === inlet.deck;
   }
 
-  private pin(p: Presentation, id: NodeId, zone: NodeId, at: Pt) {
+  // A pin is a place on the floor: a block drawn at `at` stands lower in the picture the higher its deck.
+  private pin(p: Presentation, id: NodeId, zone: NodeId, at: Pt, deck = p.decks[id] ?? 0) {
     const parent = this.scene.byId.get(zone)!;
-    p.pins[id] = { x: at.x - parent.x, y: at.y - parent.y };
+    p.pins[id] = { x: at.x - parent.x, y: at.y - parent.y + rise(Math.max(0, deck - parent.deck)) };
   }
 
   private connect(m: Machine, p: Presentation, from: End<Outlet>, to: End<Socket>) {
@@ -219,8 +221,8 @@ export class Game {
   // Places a block on the deck of the socket it feeds, else on `deck`, else on its zone's floor.
   place = (t: Template, zone: NodeId, at?: Pt, { deck, feeds }: { deck?: number | null; feeds?: End<Socket> } = {}) => this.edit((m, p) => {
     const [id] = addBlock(m, t, zone);
-    if (at) this.pin(p, id, zone, at);
     this.standOn(m, p, id, feeds ? portDeck(this.scene.decks, feeds.node, feeds.port) : deck ?? 0);
+    if (at) this.pin(p, id, zone, at);
     if (!feeds) return;
     const w = this.connect(m, p, { node: id, port: { kind: 'out' } }, feeds);
     return typeof w === 'string' ? w : undefined;
@@ -236,26 +238,26 @@ export class Game {
   // Raises or lowers a block with everything docked to it.
   shiftDeck = (id: NodeId, delta: -1 | 1) => this.edit((m, p) => shiftDecks(m, this.scene.decks, p.decks, dockedWith(m, p.docks, id), delta));
 
-  drop(id: NodeId, zone: NodeId, delta: Pt, joint?: Wire) {
+  drop(id: NodeId, zone: NodeId, delta: Pt, joint?: Wire, raise = 0) {
     return this.edit((m, p) => {
       const chain = chainBelow(m, p.docks, id);
+      // A zone on a higher deck lifts what is dropped in it.
+      const { decks } = this.scene;
+      const shift = Math.max(raise, deckOf(decks, zone) - Math.min(...chain.map(k => deckOf(decks, k))));
       // Breaking a seam keeps the proof wire and the upstream block in place.
       for (const w of m.wires) if (p.docks[w.id] === true && w.to.node === id) {
         const up = this.scene.byId.get(w.from.node)!;
-        if ('zone' in up.node) this.pin(p, up.id, up.node.zone, up);
+        if ('zone' in up.node) this.pin(p, up.id, up.node.zone, up, up.deck);
         delete p.docks[w.id];
       }
       for (const k of chain) {
         const refusal = moveNode(m, k, zone);
         if (refusal) return refusal;
         const at = this.scene.byId.get(k)!;
-        this.pin(p, k, zone, { x: at.x + delta.x, y: at.y + delta.y });
+        this.pin(p, k, zone, { x: at.x + delta.x, y: at.y + delta.y - rise(raise) }, at.deck + shift);
       }
-      // A zone on a higher deck lifts what is dropped in it.
-      const { decks } = this.scene;
-      const rise = deckOf(decks, zone) - Math.min(...chain.map(k => deckOf(decks, k)));
-      const high = rise > 0 ? shiftDecks(m, decks, p.decks, chain, rise) : undefined;
-      if (high) return high;
+      const stuck = shift ? shiftDecks(m, decks, p.decks, chain, shift) : undefined;
+      if (stuck) return stuck;
       if (!joint) return;
       if (!chain.includes(joint.from.node)) {
         const up = this.scene.byId.get(joint.from.node)!;
@@ -302,10 +304,10 @@ export class Game {
       if (target?.kind !== 'machine' && isLocked(target)) return 'The statement is fixed';
       if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return 'The source is not visible here';
       [id] = addBlock(m, { kind: 'build' }, zone);
-      this.pin(p, id, zone, at);
       // An input can feed any deck up to its own; another outlet only its own.
       const own = portDeck(this.scene.decks, from.node, from.port);
-      this.standOn(m, p, id, from.port.kind === 'port' ? deck ?? own : own);
+      this.standOn(m, p, id, from.port.kind === 'port' ? Math.min(own, deck ?? own) : own);
+      this.pin(p, id, zone, at);
       const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
       if (typeof w === 'string') return w;
     });

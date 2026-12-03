@@ -28,14 +28,13 @@
       <div class="group" role="group" aria-label="History">
         <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button>
       </div>
-      <div id="decks" class="group" role="group" aria-label="Deck focus" hidden>
-        <button id="deck-down" aria-label="Down a deck">↓</button><span id="deck-number"></span><button id="deck-up" aria-label="Up a deck">↑</button>
-        <button id="deck-all">All</button>
-      </div>
       <div class="group" role="group" aria-label="Zoom">
         <button id="zoom-out" aria-label="Zoom out" title="Zoom out (−)" aria-keyshortcuts="-">−</button><span id="zoom-percent"></span><button id="zoom-in" aria-label="Zoom in" title="Zoom in (=)" aria-keyshortcuts="=">+</button><button id="fit" aria-label="Fit machine" title="Fit machine (F)" aria-keyshortcuts="F">⛶</button>
       </div>
       <span id="placing-line" class="placing-line" role="status"></span>
+      <div id="carry" class="group" role="group" aria-label="Deck" hidden>
+        <button id="carry-lower" type="button" aria-keyshortcuts="PageDown" title="Lower (PageDown)">Lower</button><span id="carry-deck"></span><button id="carry-raise" type="button" aria-keyshortcuts="PageUp" title="Raise (PageUp)">Raise</button>
+      </div>
       <button id="job-hint" hidden>Show hint</button>
     </div>
     <div class="board-surface">

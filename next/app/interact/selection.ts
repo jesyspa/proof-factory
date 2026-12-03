@@ -36,7 +36,7 @@ export function barPosition(board: Rect, anchor: Rect, ports: Rect[], w: number,
   }
 }
 
-export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: PlaytestCount) => void, hasDecks: () => boolean) {
+export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: PlaytestCount) => void) {
   const { svg, view, game } = ctx;
   const button = (id: string) => host.querySelector<HTMLButtonElement>(`#${id}`)!;
   const build = button('build'), add = button('add-dock'), blueprint = button('blueprint');
@@ -127,13 +127,12 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     else if (n.kind === 'const') game.stepNumber(n.id, delta);
     ctx.refresh();
   }
-  const canShift = () => { const n = selectedNode(); return !!n && hasDecks() && game.canShiftDeck(n.id); };
+  const canShift = () => { const n = selectedNode(); return !!n && game.canShiftDeck(n.id); };
   function shift(delta: -1 | 1) {
     const n = selectedNode();
     if (!n || !canShift()) return false;
     disarm();
-    // Blocks below the focus draw no plugs, so the focus only follows a block down.
-    if (!game.shiftDeck(n.id, delta) && view.focus !== null) view.focus = Math.min(view.focus, game.presentation.decks[n.id]);
+    game.shiftDeck(n.id, delta);
     ctx.refresh(); return true;
   }
   raise.onclick = () => shift(1); lower.onclick = () => shift(-1);

@@ -1,42 +1,44 @@
 // Layout: turns a machine and its elaboration into a scene, a list of boxes
-// with rows, plugs and wires at fixed places.
+// with rows, plugs and wires at their places in the picture (project.ts).
 //
 // Flow runs top to bottom. A block's sockets sit on its top edge and its
-// outlet at the bottom; a Build takes its function on its left side, and a
-// blueprint's outlet leaves on its right. A zone's inputs enter through its
-// top wall and its result leaves through its bottom wall; a port's type plugs
-// into the port's left, and the value passes straight down.
+// outlet at the bottom of its front; a Build takes its function on its left
+// side, and a blueprint's outlet leaves on its right. A block is stepped: the
+// part with a socket on a higher deck is that much taller.
 //
-// Decks stack over the same floor. Deck-0 blocks of a zone sit in dependency
-// rows. A block on a higher deck (relative to its zone) sits over what it
-// feeds: just above the socket it feeds, in the same column. The blocks that
-// build an input's type stand on the terrace above its type slot: a zone's
-// inputs enter terraced, higher decks top-left, deck n's inputs on the step
-// between deck n and n+1. Wires are routed orthogonally in the gutters
-// (routing.ts).
+// A zone is a room. Its inputs open onto its floor at their own decks: the
+// highest through the top wall onto the highest step, and each lower deck's
+// through the front of the step above it. The blocks that build an input's
+// type stand on that step, behind its type slot. The result leaves through
+// the bottom wall. The rest stands on the floor in dependency rows; what is
+// above its floor stands on posts. Nothing is drawn over a block or stands
+// under one. Wires are routed orthogonally in the gutters (routing.ts).
 import { blockLabel } from '../../core/notation.mjs';
 import type { Core } from '../../core/checker.mjs';
 import type { Term } from '../../core/terms.mjs';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { fixedSockets, isAbstracted, isZone, abstractedName, portKey, rootOf, samePort, typedPort } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Port, Socket, Wire, Zone } from '../graph.ts';
-import { assignDecks, deckOf, MAX_DECK, portDeck } from './decks.ts';
+import { assignDecks, deckOf, portDeck } from './decks.ts';
 import type { Decks } from './decks.ts';
+import { RISE, rise } from './project.ts';
 import { routeWires } from './routing.ts';
 import { blankPresentation } from './board.ts';
 import type { Presentation, Pt } from './board.ts';
 
 export const G = {
   RH: 34, // a text row inside a block
-  HH: 44, // a block's header; a zone's top wall
-  BW: 26, // a zone's bottom wall
+  HH: 44, // a Match's header
+  WALL: RISE, // a zone's top wall, one deck high
+  FRONT: 40, // a block's front
+  BW: 40, // a zone's bottom wall
   SW: 12, // a zone's side wall
   W: 220, // a standard block
-  PAD: 20, // a zone's inner margin
+  PAD: 36, // a zone's inner margin, wide enough for a wire
   GAPX: 36, // the vertical gutter between blocks in a row
   GAPY: 36, // the horizontal gutter between rows
   DOCK: 18, // the gap under a docked block
-  STEP: 56, // the least height of a terrace step
+  STEP: 56, // the least depth of a step of floor
   TAG: 132, // a port's type tag, left of its opening
   OPEN: 36, // a port's opening
   STUB: 14, // the straight run a wire leaves an outlet and enters a socket with
@@ -53,9 +55,9 @@ export interface Row {
   outlet?: Outlet;
   at: Pt; // the plug of the socket or, with no socket, of the outlet
   enter: Dir; // the way a wire arrives at the socket: down onto a top edge, or right into a left side
-  outAt?: Pt; // a port's outlet, on its terrace step
+  outAt?: Pt; // a port's outlet, at the foot of the wall or step it opens through
   text?: Rect; // where the row's label and type are written
-  tag?: Rect; // a block socket's type tag in the top wall
+  tag?: Rect; // a block socket's type tag
   wired: boolean;
   capped: boolean; // abstracted by a blueprint
   missing: boolean;
@@ -63,13 +65,19 @@ export interface Row {
   error?: string;
   deck: number;
 }
-export interface Terrace extends Rect { deck: number }
+export interface Terrace extends Rect { deck: number; down: number } // the top of a step of floor; its front is `down` decks high
+export interface Solid extends Rect { level: number } // a part of a block: its top, and its front `level` decks taller than the block's
 export interface NodeView {
   id: NodeId;
   node: Node;
   x: number; y: number; w: number; h: number;
   depth: number;
   deck: number;
+  lift: number; // how many decks above the floor under it
+  top: number; // how far its lowest part starts below y
+  front: number; // how tall its lowest part's front is
+  solids: Solid[]; // lowest first
+  plate?: Rect; // where a block's name goes
   title: string;
   kind: string; // the drawing style: const, ctor, sort, build, self, match, arrow, lambda, pi, machine, arm
   isZone: boolean;
@@ -77,7 +85,8 @@ export interface NodeView {
   right: Row[]; // a zone's own sockets: its ports' types, its result type and its result
   out?: { at: Pt; exit: Dir; outlet: Outlet; type?: string; deck: number; tag?: Rect }; // tag: a block's output type tag in its bottom wall
   interior?: Rect; // where a zone's blocks stand, or a Match's arms
-  terraces: Terrace[]; // a zone's raised steps, highest deck first
+  terraces: Terrace[]; // a zone's steps of floor, lowest deck first
+  wallFoot: number; // where a zone's lowest floor meets its top wall
   blueprint: boolean;
   locked: boolean;
   unused: boolean;
@@ -89,6 +98,7 @@ export interface WireView {
   from: Pt; to: Pt;
   path: Pt[]; // orthogonal, from `from` to `to`
   deck: number;
+  drop: number; // how many decks it goes down at its end
   error?: string;
   type?: string;
   carries: 'proof' | 'data' | 'type'; // a proof rides a pipe, data a belt, a type a dashed line
@@ -138,7 +148,12 @@ interface Shape {
   out?: { at: Pt; exit: Dir; tag?: Rect };
   kids: Placement[];
   interior?: Rect;
-  terraces: { level: number; r: Rect }[]; // level relative to the zone
+  top: number;
+  front: number;
+  solids: Solid[];
+  plate?: Rect;
+  terraces: { level: number; r: Rect; down: number }[]; // level relative to the zone
+  wallFoot?: number;
 }
 
 interface Ctx {
@@ -152,6 +167,7 @@ interface Ctx {
   views: Map<NodeId, NodeView>;
   errorAt: Map<string, string>;
   decks: Decks;
+  lifts: Map<NodeId, number>;
 }
 
 const fmt = (elab: BoardAnalysis, t: Term) => elab.metas.show(t).replace(/\?/g, '…');
@@ -219,11 +235,11 @@ function shape(ctx: Ctx, id: NodeId): Shape {
   return s;
 }
 
-// A block. Each top socket is an inlet in the top edge with its type tag in
-// the wall on its left; the outlet is under the last
-// inlet, its tag in the bottom wall on its left. The name plate stands
-// between them; at the open tier the value automation fills hangs under its
-// socket's tag.
+// A block. Each top socket is an inlet in the top edge with its type tag on
+// its left; the outlet is at the foot of the front, its tag on its left. The
+// name plate stands under the tags; at the open tier the value automation
+// fills hangs under its socket's tag. A socket's part of the block is as many
+// decks taller as the socket is higher than the block.
 export const COL = 30;
 const MOUTH = 13; // from an inlet's centre to its tag
 function blockShape(ctx: Ctx, n: Node): Shape {
@@ -231,37 +247,61 @@ function blockShape(ctx: Ctx, n: Node): Shape {
   const side = (s: Socket) => n.kind === 'build' && s.kind === 'fn';
   const top = socks.filter((s) => !side(s.socket));
   const k = top.length;
+  const level = (socket: Socket) => portDeck(ctx.decks, n.id, socket) - deckOf(ctx.decks, n.id);
   const tagW = top.map((t) => {
     const width = typeW(socketType(ctx, n, t.socket));
     return Math.max(48, infoOf(ctx, n.id, t.socket)?.inferable ? Math.min(width, 68) : width);
   });
   const outType = ctx.elab.outlets.get(n.id)?.find((o) => o.outlet.kind === 'out')?.type;
-  const outW = n.kind === 'build' ? 0 : Math.max(48, typeW(outType ? fmt(ctx.elab, outType) : '…'));
-  const plateW = n.kind === 'build' ? 60 : charW(title(n), 17) + 24;
+  const outW = Math.max(48, typeW(outType ? fmt(ctx.elab, outType) : '…'));
+  const plateW = (n.kind === 'build' ? 60 : charW(title(n), 17) + 24) + 20;
   // Inlets from the right edge leftwards, each tag left of its inlet.
   const span = tagW.reduce((a, t) => a + t + 2 * MOUTH + 4, 0);
-  let w = Math.max(G.W, 12 + plateW + 14 + Math.max(0, k - 1) * COL + 24, span + 24, outW + 24 + MOUTH + 10);
-  if (n.kind === 'sort' && !k) w = Math.max(150, outW + 24 + MOUTH + 10);
-  const h = k ? 128 : G.HH + G.RH + 8;
-  const colX: number[] = [];
-  for (let i = k - 1, x = w - 24; i >= 0; i--) { colX[i] = x; x -= tagW[i] + 2 * MOUTH + 4; }
+  const least = Math.max(span + 24, outW + 24 + MOUTH + 10, n.kind === 'sort' && !k ? 150 : G.W);
+  const columns = (w: number) => {
+    const at: number[] = [];
+    for (let i = k - 1, x = w - 24; i >= 0; i--) { at[i] = x; x -= tagW[i] + 2 * MOUTH + 4; }
+    return at;
+  };
+  // The parts of the block by height, left to right. What is left of the
+  // tags is a part of its own when it holds the name or the side inlet.
+  const parts = (w: number) => {
+    const out: { x0: number; x1: number; level: number }[] = [];
+    columns(w).forEach((x, i, at) => out.push({ x0: x - MOUTH - tagW[i] - 8, x1: i + 1 < k ? at[i + 1] - MOUTH - tagW[i + 1] - 8 : w, level: level(top[i].socket) }));
+    const left = out[0]?.x0 ?? w;
+    if (left >= plateW || n.kind === 'build' || !k) out.unshift({ x0: 0, x1: left, level: 0 });
+    else out[0].x0 = 0;
+    return out.reduce<typeof out>((a, p) => { const q = a.at(-1); if (q && q.level === p.level) q.x1 = p.x1; else a.push({ ...p }); return a; }, []);
+  };
+  const roomy = (ps: ReturnType<typeof parts>) => ps.some((p) => p.x1 - p.x0 >= plateW);
+  let w = least;
+  if (!roomy(parts(w)) || (n.kind === 'build' && columns(w).length && columns(w)[0] - MOUTH - tagW[0] - 8 < plateW)) w = Math.max(w, span + 24 + plateW);
+  const ps = parts(w), at = columns(w);
+  const depth = k ? 92 : 46, h0 = depth + G.FRONT;
+  const T = rise(Math.max(0, ...ps.map((p) => p.level)));
   const rows = socks.map(({ socket, label }): Plug => {
     const ti = top.findIndex((t) => t.socket === socket);
-    if (side(socket)) return { key: portKey(socket), socket, label, at: { x: 0, y: G.HH / 2 }, enter: 'right' };
-    const x = colX[ti];
+    const y = T - rise(level(socket));
+    if (side(socket)) return { key: portKey(socket), socket, label, at: { x: 0, y: y + G.HH / 2 }, enter: 'right' };
+    const x = at[ti];
     return {
-      key: portKey(socket), socket, label, at: { x, y: 0 }, enter: 'down',
-      tag: { x: x - MOUTH - tagW[ti], y: 3, w: tagW[ti], h: WT },
-      text: { x: x - MOUTH - tagW[ti], y: 3 + WT + 4, w: tagW[ti], h: G.RH - 8 },
+      key: portKey(socket), socket, label, at: { x, y }, enter: 'down',
+      tag: { x: x - MOUTH - tagW[ti], y: y + 3, w: tagW[ti], h: WT },
+      text: { x: x - MOUTH - tagW[ti], y: y + 3 + WT + 4, w: tagW[ti], h: G.RH - 8 },
     };
   });
+  const named = ps.filter((p) => p.x1 - p.x0 >= plateW).sort((a, b) => a.level - b.level || b.x1 - b.x0 - a.x1 + a.x0)[0] ?? ps[0];
+  const under = rows.some((r) => r.tag && r.tag.x >= named.x0 - 1 && r.tag.x < named.x1) ? 3 + WT + 6 : 6;
+  const py = T - rise(named.level);
+  const plate = { x: named.x0 + 8, y: py + under, w: named.x1 - named.x0 - 16, h: depth - 4 - under };
   const blue = 'blueprint' in n && n.blueprint;
-  const ox = w - 24;
-  const tag = outW ? { tag: { x: ox - MOUTH - outW, y: h - SOUTH_FACE - WT + 9, w: outW, h: WT } } : {};
-  const out = blue ? { at: { x: w, y: h / 2 }, exit: 'right' as Dir, ...tag } : { at: { x: ox, y: h }, exit: 'down' as Dir, ...tag };
-  return { w, h, rows, right: [], out, kids: [], terraces: [] };
+  const ox = w - 24, h = T + h0;
+  const tag = { x: ox - MOUTH - outW, y: h - 3 - WT, w: outW, h: WT };
+  const out = blue ? { at: { x: w, y: T + depth / 2 }, exit: 'right' as Dir, tag } : { at: { x: ox, y: h }, exit: 'down' as Dir, tag };
+  const solids: Solid[] = [{ x: 0, y: T, w, h: h0, level: 0 }];
+  for (const p of ps) if (p.level > 0) solids.push({ x: p.x0, y: T - rise(p.level), w: p.x1 - p.x0, h: h0 + rise(p.level), level: p.level });
+  return { w, h, rows, right: [], out, kids: [], terraces: [], top: T, front: G.FRONT, solids, plate };
 }
-const SOUTH_FACE = 11;
 
 // The type a socket shows: what it expects, or the type of what is wired into it.
 function socketType(ctx: Ctx, n: Node, socket: Socket): string {
@@ -274,32 +314,52 @@ function socketType(ctx: Ctx, n: Node, socket: Socket): string {
 }
 
 // A Match: its sockets over the dispatch band, the scrutinee last so its
-// sleeve runs down into the sorter; the arms side by side, then the collect band.
+// sleeve runs down into the sorter; the arms side by side, then the collect
+// band. A socket on a higher deck stands on a tower over the band.
+const TOWER = 34;
 function matchShape(ctx: Ctx, n: Node): Shape {
   const socks = socketsOf(ctx, n).sort((a, b) => Number(a.socket.kind === 'scrutinee') - Number(b.socket.kind === 'scrutinee'));
   const k = socks.length;
+  const level = (socket: Socket) => portDeck(ctx.decks, n.id, socket) - deckOf(ctx.decks, n.id);
+  const T = rise(Math.max(0, ...socks.map((s) => level(s.socket))));
   const band = G.HH + k * G.RH + 34;
   const arms = ctx.children.get(n.id) ?? [];
   let x: number = G.PAD, armH = 0;
   const kids = arms.map((a) => {
     const s = shape(ctx, a);
-    const p = { id: a, x, y: band + G.GAPY / 2 };
+    const p = { id: a, x, y: T + band + G.GAPY / 2 };
     x += s.w + G.GAPX / 2;
     armH = Math.max(armH, s.h);
     return p;
   });
   const w = Math.max(G.W, arms.length ? x - G.GAPX / 2 + G.PAD : G.W);
-  const h = band + G.GAPY / 2 + Math.max(armH, 40) + G.GAPY / 2 + G.HH;
-  const colX = (i: number) => G.W - 24 - (k - 1 - i) * COL;
+  const h = T + band + G.GAPY / 2 + Math.max(armH, 40) + G.GAPY / 2 + G.HH;
+  const step = Math.max(COL, TOWER + 4);
+  const colX = (i: number) => G.W - 24 - (k - 1 - i) * step;
   const rows = socks.map(({ socket, label }, i): Plug => ({
-    key: portKey(socket), socket, label, at: { x: colX(i), y: 0 }, enter: 'down',
-    text: { x: 10, y: G.HH + G.RH * i + 3, w: colX(i) - 24, h: G.RH - 6 },
+    key: portKey(socket), socket, label, at: { x: colX(i), y: T - rise(level(socket)) }, enter: 'down',
+    text: { x: 10, y: T + G.HH + G.RH * i + 3, w: colX(i) - 24, h: G.RH - 6 },
   }));
-  return { w, h, rows, right: [], out: outletAt(n, w, h), kids, interior: { x: 0, y: band, w, h: h - band - G.HH }, terraces: [] };
+  const solids: Solid[] = [{ x: 0, y: T, w, h: h - T, level: 0 }];
+  socks.forEach(({ socket }, i) => { const l = level(socket); if (l > 0) solids.push({ x: colX(i) - TOWER / 2, y: T - rise(l), w: TOWER, h: rise(l) + 24, level: l }); });
+  return { w, h, rows, right: [], out: outletAt(n, w, h), kids, interior: { x: 0, y: T + band, w, h: h - T - band - G.HH }, terraces: [], top: T, front: 0, solids };
 }
 
-// Dependency rows: a block sits below the blocks that feed it.
-function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; place: Placement[] } {
+// What a block needs of the picture and of the floor: `h` is drawn, and it
+// stands `lift` below that, from `back` on.
+interface Box { w: number; h: number; back: number; lift: number }
+function boxOf(ctx: Ctx, id: NodeId): Box {
+  const s = shape(ctx, id), lift = rise(ctx.lifts.get(id) ?? 0);
+  return { w: s.w, h: s.h, back: s.top + s.front + lift, lift };
+}
+// How far below the top of `a` the top of `b` is, when `b` stands in front of it.
+const inFront = (a: Box, b: Box, gap: number) => Math.max(a.h + gap, a.h + a.lift + 12 - b.back);
+const clash = (a: Placement, p: Box, b: Placement, q: Box, gapX: number, gap: number) =>
+  a.x < b.x + q.w + gapX && b.x < a.x + p.w + gapX && b.y < a.y + inFront(p, q, gap) && a.y < b.y + inFront(q, p, gap);
+
+// Dependency rows on the floor of one level: a block sits below the blocks that feed it.
+function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], level = 0): { w: number; h: number; place: Placement[] } {
+  for (const id of ids) ctx.lifts.set(id, Math.max(0, deckOf(ctx.decks, id) - deckOf(ctx.decks, zone) - level));
   const set = new Set(ids);
   const index = new Map(ids.map((k, i) => [k, i]));
   const sources = new Map<NodeId, Set<NodeId>>(ids.map((k) => [k, new Set()]));
@@ -353,11 +413,11 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; pl
     };
     row.sort((a, b) => want(a) - want(b) || index.get(a)! - index.get(b)!);
     for (const id of row) {
-      const s = shape(ctx, id);
+      const s = boxOf(ctx, id);
       const pref = want(id);
       const left = Math.max(0, Math.min(Number.isFinite(pref) ? pref : 0, width - s.w));
       const gap = dockedFrom.has(id) ? G.DOCK : G.GAPY;
-      const top = Math.max(0, ...[...sources.get(id)!].flatMap((q) => at.has(q) ? [at.get(q)!.y + shape(ctx, q).h + gap] : []));
+      const top = Math.max(0, ...[...sources.get(id)!].flatMap((q) => at.has(q) ? [at.get(q)!.y + inFront(boxOf(ctx, q), s, gap)] : []));
       // A tall zone does not reserve the entire row below it. Pack the
       // next block at the first free height downstream of its producers.
       const xs = new Set([0, left, ...place.map((p) => p.x + shape(ctx, p.id).w + G.GAPX)]);
@@ -365,45 +425,41 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[]): { w: number; h: number; pl
       for (const col of xs) {
         if (col + s.w > width) continue;
         let cy = top;
-        for (const p of [...place].sort((a, b) => a.y - b.y)) {
-          const box = shape(ctx, p.id);
-          if (col < p.x + box.w + G.GAPX && p.x < col + s.w + G.GAPX && cy < p.y + box.h + gap && p.y < cy + s.h + gap) cy = p.y + box.h + gap;
-        }
+        for (let hit: Placement | undefined; (hit = place.find((p) => clash(p, boxOf(ctx, p.id), { id, x: col, y: cy }, s, G.GAPX, gap))); ) cy = hit.y + inFront(boxOf(ctx, hit.id), s, gap);
         if (cy < y || (cy === y && Math.abs(col - left) < Math.abs(x - left))) { x = col; y = cy; }
       }
       const p = { id, x, y };
       place.push(p); at.set(id, p);
-      w = Math.max(w, x + s.w); h = Math.max(h, y + s.h);
+      w = Math.max(w, x + s.w); h = Math.max(h, y + s.h + s.lift);
     }
   }
   return { w, h, place };
 }
 
-interface Stack { consumer: NodeId | 'self'; key: string; ids: NodeId[] }
-
-// A zone: terraced ports along the top, the floor's rows, stacks over what
-// they feed, and the result in the bottom wall.
+// A zone: its inputs along the top, the steps of floor between them, the
+// floor's rows, and the result in the bottom wall.
 function zoneShape(ctx: Ctx, z: Zone): Shape {
   const kids = ctx.children.get(z.id) ?? [];
   const zdeck = deckOf(ctx.decks, z.id);
-  const rel = (id: NodeId) => deckOf(ctx.decks, id) - zdeck;
+  const rel = (id: NodeId) => Math.max(0, deckOf(ctx.decks, id) - zdeck);
   const prel = (p: string) => portDeck(ctx.decks, z.id, { kind: 'port', port: p }) - zdeck;
   // Where each child's value goes: another child, or one of the zone's own sockets.
-  const uses = new Map<NodeId, { to: NodeId | 'self'; key: string; node: NodeId }[]>(kids.map((k) => [k, []]));
+  const uses = new Map<NodeId, { to: NodeId | 'self'; key: string }[]>(kids.map((k) => [k, []]));
   for (const w of ctx.machine.wires) {
     const a = childOf(ctx, z.id, w.from.node);
     if (a === undefined || (w.from.port.kind === 'port' && w.from.node === a)) continue;
     const self = w.to.node === z.id && w.to.port.kind !== 'gap';
     const b = self ? 'self' : childOf(ctx, z.id, w.to.node);
     if (b === undefined || b === a) continue;
-    uses.get(a)?.push({ to: b, key: portKey(w.to.port), node: w.to.node });
+    uses.get(a)?.push({ to: b, key: portKey(w.to.port) });
   }
+  // The blocks that build the value of one of the zone's own sockets, on the
+  // decks above its floor.
   const assigned = new Set<NodeId>();
-  // A stack: the higher-deck children feeding one socket, and what feeds them.
-  const grow = (consumer: NodeId | 'self', key: string | undefined): NodeId[] => {
+  const grow = (key: string): NodeId[] => {
     const ids: NodeId[] = [];
     const feeds = (k: NodeId, t: NodeId | 'self', tk?: string) => uses.get(k)!.some((u) => u.to === t && (tk === undefined || u.key === tk));
-    for (let frontier = kids.filter((k) => !assigned.has(k) && rel(k) > 0 && feeds(k, consumer, key)); frontier.length; ) {
+    for (let frontier = kids.filter((k) => !assigned.has(k) && rel(k) > 0 && feeds(k, 'self', key)); frontier.length; ) {
       for (const k of frontier) { assigned.add(k); ids.push(k); }
       const now = frontier;
       frontier = kids.filter((k) => !assigned.has(k) && rel(k) > 0 && now.some((c) => feeds(k, c)));
@@ -411,176 +467,92 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     return ids;
   };
   const typed = new Set(z.ports.filter((p) => typedPort(z, p.id)).map((p) => p.id));
-  const portStacks = new Map<string, NodeId[]>();
-  for (const p of z.ports) if (typed.has(p.id)) portStacks.set(p.id, grow('self', `type:${p.id}`));
-  const floorIds = kids.filter((k) => !assigned.has(k) && rel(k) <= 0);
-  const floorStacks: Stack[] = [];
-  for (const c of floorIds) {
-    for (const r of shape(ctx, c).rows) {
-      const ids = grow(c, r.key);
-      if (ids.length) floorStacks.push({ consumer: c, key: r.key, ids });
-    }
-    const ids = grow(c, undefined);
-    if (ids.length) floorStacks.push({ consumer: c, key: '', ids });
-  }
-  const selfStacks: Stack[] = [];
-  for (const key of ['resultType', 'result']) { const ids = grow('self', key); if (ids.length) selfStacks.push({ consumer: 'self', key, ids }); }
-  // Higher-deck children that feed nothing here stand on the floor.
-  for (const k of kids) if (!assigned.has(k) && !floorIds.includes(k)) floorIds.push(k);
+  const stackIds = new Map<string, NodeId[]>();
+  for (const p of z.ports) if (typed.has(p.id)) { const ids = grow(`type:${p.id}`); if (ids.length) stackIds.set(p.id, ids); }
+  const typeIds = grow('resultType');
+  const floorIds = kids.filter((k) => !assigned.has(k));
 
-  // Ports: groups by deck, highest first from the left; each group's
-  // openings on the step below the terrace one deck up.
+  // The inputs open onto the floor of their own deck, each deck's behind the
+  // next lower one's. The highest step has no inputs of its own when it only
+  // holds what types the inputs under it.
   const D = Math.max(0, ...z.ports.map((p) => prel(p.id)));
-  const stackShape = new Map<string, ReturnType<typeof flow>>();
-  for (const [p, ids] of portStacks) if (ids.length) stackShape.set(p, flow(ctx, z.id, ids));
-  const ys: number[] = [];
-  for (let d = D; d >= 0; d--) {
-    const need = Math.max(0, ...z.ports.filter((p) => prel(p.id) === d).map((p) => { const s = stackShape.get(p.id); return s ? s.h + 2 * G.STUB + 16 : 0; }));
-    // A step's type stacks stand below the step above, whose inputs feed them.
-    ys[d] = d === D ? need : Math.max(ys[d + 1] + G.STEP, need && ys[d + 1] + G.RH + 2 * G.STUB + need);
-  }
+  const at = (d: number) => z.ports.filter((p) => prel(p.id) === d);
+  const top = at(D).some((p) => stackIds.has(p.id)) ? D + 1 : D;
+  const stacks = new Map([...stackIds].map(([p, ids]) => [p, flow(ctx, z.id, ids, prel(p) + 1)]));
+  const stacked = (d: number) => at(d - 1).some((p) => stacks.has(p.id));
+  const levels = Array.from({ length: top }, (_, i) => top - i).filter((d) => d === top || at(d).length || stacked(d));
+  const back: number[] = [], edge: number[] = []; // a step's back, and the front edge of its top
+  back[top] = G.WALL;
+  levels.forEach((d, i) => {
+    const need = Math.max(0, ...at(d - 1).map((p) => { const s = stacks.get(p.id); return s ? s.h + 2 * G.STUB + 16 : 0; }));
+    edge[d] = back[d] + Math.max(G.STEP, need && need + (at(d).length ? 2 * G.STUB + G.RH : G.STUB));
+    const next = levels[i + 1] ?? 0;
+    back[next] = edge[d] + rise(d - next);
+  });
   // A port's type tag is wide enough for its type at game size.
   const tagW = (t: Term | undefined) => Math.max(G.TAG, t ? typeW(fmt(ctx.elab, t)) + 34 : 0);
   const portTag = (p: string) => tagW(ctx.elab.outlets.get(z.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p)?.type);
   const rows: Plug[] = [], right: Plug[] = [];
   const kidsAt: Placement[] = [];
   const groupEnd: number[] = [];
-  let x: number = G.PAD;
   let previousPortX = -Infinity;
-  const gx = (p: string) => (z.kind === 'lambda' && !typed.has(p));
   for (let d = D; d >= 0; d--) {
-    x = G.PAD;
-    for (const p of z.ports.filter((q) => prel(q.id) === d)) {
-      const s = stackShape.get(p.id);
+    // The zone's own name is on the top wall.
+    let x = G.PAD + (d === top ? z.kind === 'arm' ? Math.min(180, charW(shortCtor(z.ctor), 22) + 30) : z.kind === 'machine' ? 0 : 44 : 0);
+    for (const p of at(d)) {
+      const s = stacks.get(p.id);
       const TAG = portTag(p.id);
-      // Type work stands above its port, not in a second bay beside it.
       const left = Math.max(G.STUB + 2, (s?.w ?? 0) - TAG - G.OPEN);
       x = Math.max(x, previousPortX + G.OPEN - left - TAG - G.OPEN / 2);
       const px = x + left + TAG + G.OPEN / 2;
       previousPortX = px;
-      const py = G.HH + ys[d];
-      // The tag hangs under the step, clear of the wall or terrace above.
-      const tag = { x: px - G.OPEN / 2 - TAG + 14, y: py + G.RH / 2, w: TAG - 18, h: G.RH };
+      const py = back[d];
+      const tag = { x: px - G.OPEN / 2 - TAG, y: py - 10 - WT, w: TAG, h: WT };
       const plug: Plug = { key: `port:${p.id}`, outlet: { kind: 'port', port: p.id }, port: p.id, label: p.name, at: { x: px, y: py }, enter: 'down', outAt: { x: px, y: py }, text: tag };
       // A λ used in place takes its argument through a gap in the top wall.
-      if (gx(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 } });
+      if (z.kind === 'lambda' && !typed.has(p.id)) Object.assign(plug, { key: `gap:${p.id}`, socket: { kind: 'gap', port: p.id }, at: { x: px, y: 0 } });
       rows.push(plug);
-      if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, label: `${p.name} type`, at: { x: px - G.OPEN / 2 - TAG, y: py }, enter: 'right' });
-      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - G.STUB - 16 - s.h + q.y });
+      // The type goes in over the edge one deck up, down to the tag's left end.
+      if (typed.has(p.id)) right.push({ key: `type:${p.id}`, socket: { kind: 'type', port: p.id }, port: p.id, label: `${p.name} type`, at: { x: tag.x + 7, y: py - RISE }, enter: 'down' });
+      if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - RISE - G.STUB - 16 - s.h + q.y });
       x = px + G.OPEN / 2 + G.GAPX / 2;
     }
     groupEnd[d] = x;
   }
-  const portsEnd = z.ports.length ? Math.max(...groupEnd) - G.GAPX / 2 + G.PAD : 0;
-  const floorTop = G.HH + (z.ports.length ? ys[0] + G.GAPY : G.GAPY * 0.75);
+  const ends: number[] = []; // how far right each step goes: no less than the one above it
+  levels.forEach((d, i) => { ends[d] = Math.max(ends[levels[i - 1]] ?? 0, groupEnd[d] ?? 0, groupEnd[levels[i + 1] ?? 0] ?? 0); });
+  const portsEnd = z.ports.length ? Math.max(...groupEnd.filter((v) => v !== undefined), ...ends.filter((v) => v !== undefined)) + G.PAD : 0;
+  const floorTop = back[0] + (z.ports.length ? G.GAPY : G.GAPY * 0.75);
+  const wallFoot = G.WALL + rise(top); // where the floor meets the top wall, right of the steps
 
-  // The floor: rows of the deck-0 children, then the stacks over them.
+  // The floor: what feeds above what it feeds, whatever their decks.
   const f = flow(ctx, z.id, floorIds);
   const floor: Placement[] = f.place.map((p) => ({ id: p.id, x: G.PAD + p.x, y: floorTop + p.y }));
-  const where = new Map(floor.map((p) => [p.id, p]));
-  const boxes: { x: number; y: number; w: number; h: number; decks: Set<number> }[] = floor.map((p) => ({ ...p, ...size(ctx, p.id), decks: decksIn(ctx, p.id) }));
-  // Plugs stay clear on every deck, so each can be reached and clicked: a
-  // top socket's approach, and the run out of a bottom outlet.
-  const everyDeck = new Set(Array.from({ length: MAX_DECK + 1 }, (_, d) => d));
-  const keepOut = (p: Placement) => {
-    const s = shape(ctx, p.id);
-    // A nested zone's inputs and their tags.
-    if (isZone(ctx.nodes.get(p.id)!)) {
-      for (const r of s.rows) if (r.text && r.outAt) boxes.push({ x: p.x + r.text.x - 14, y: p.y + r.outAt.y - 2 * G.STUB, w: r.outAt.x - r.text.x + 32, h: r.text.y + r.text.h / 2 - r.outAt.y + 2 * G.STUB, decks: everyDeck });
-      return;
-    }
-    for (const r of s.rows) if (r.enter === 'down') boxes.push({ x: p.x + r.at.x - 16, y: p.y + r.at.y - 2 * G.STUB, w: 32, h: 2 * G.STUB + 8, decks: everyDeck });
-    if (s.out?.exit === 'down') boxes.push({ x: p.x + s.out.at.x - 16, y: p.y + s.out.at.y - 8, w: 32, h: 2 * G.STUB + 8, decks: everyDeck });
-  };
-  floor.forEach(keepOut);
-  // Free on the decks it holds; with `clear`, free on every deck, so
-  // nothing stands over or under it.
-  const fits = (pl: Placement[], clear: boolean) => pl.every((p) => {
-    // Room for the wires into its top and out of its bottom, too.
-    const s = size(ctx, p.id), ds = decksIn(ctx, p.id), m = 2 * G.STUB + 12;
-    return boxes.every((b) => (!clear && ![...ds].some((d) => b.decks.has(d))) || b.x + b.w + 8 <= p.x || p.x + s.w + 8 <= b.x || b.y + b.h + m <= p.y || p.y + s.h + m <= b.y);
-  });
-  const settle = (ids: NodeId[], target: Pt, enter: Dir, over?: { x: number; w: number }) => {
-    const s = flow(ctx, z.id, ids);
-    const x0 = enter === 'down' ? target.x - s.w / 2 : target.x - 2 * G.STUB - 8 - s.w;
-    const y0 = target.y - (enter === 'down' ? 2 * G.STUB + 8 : G.STUB + 8) - s.h;
-    // Over what it feeds if that place is free, else the nearest free place
-    // above it that still stands over it, else beside it; a place free on
-    // every deck first, then one free on its own decks.
-    const tries: number[][] = [];
-    if (over && ids.every((id) => !isZone(ctx.nodes.get(id)!))) {
-      const dxs: number[] = [];
-      for (let dx = over.x + 24 - (x0 + s.w); dx <= over.x + over.w - 24 - x0; dx += 20) dxs.push(dx);
-      dxs.sort((a, b) => Math.abs(a) - Math.abs(b));
-      for (let j = 0; j < 16; j++) for (const dx of dxs) tries.push([dx, -j * G.RH * 2]);
-    }
-    for (let k = 0; k < 16; k++) tries.push([0, -k * G.RH * 2]);
-    for (let k = 1; k <= 24; k++) for (const [i, j] of [[-k, 0], [k, 0], [-k, -k], [k, -k]]) tries.push([i * G.W / 2, j * G.RH * 2]);
-    if (!over) {
-      // Put result-type work beside or below the proof, without translating
-      // existing value blocks to make room. Prefer a square hall to a strip.
-      const right = Math.max(G.PAD, ...floor.map((p) => p.x + size(ctx, p.id).w));
-      const bottom = Math.max(floorTop, ...floor.map((p) => p.y + size(ctx, p.id).h));
-      const xs = [G.PAD, Math.max(G.PAD, x0), right + G.GAPX];
-      const ys = [floorTop, Math.max(floorTop, y0), bottom + 4 * G.STUB + 12];
-      const score = ([x, y]: number[]) => Math.max(Math.max(right, x + s.w), Math.max(bottom, y + s.h) * 0.85);
-      tries.unshift(...xs.flatMap((x) => ys.map((y) => [x, y])).sort((a, b) => score(a) - score(b)).map(([x, y]) => [x - x0, y - y0]));
-    }
-    for (const [clear, [dx, dy]] of [...tries.map((t) => [true, t] as const), ...tries.map((t) => [false, t] as const)]) {
-      const pl = s.place.map((p) => ({ id: p.id, x: x0 + p.x + dx, y: y0 + p.y + dy }));
-      if (fits(pl, clear)) { for (const p of pl) { floor.push(p); where.set(p.id, p); boxes.push({ ...p, ...size(ctx, p.id), decks: decksIn(ctx, p.id) }); keepOut(p); } return; }
-    }
-    for (const p of s.place) { const q = { id: p.id, x: x0 + p.x, y: y0 + p.y }; floor.push(q); where.set(p.id, q); }
-  };
-  for (const st of floorStacks) {
-    const c = where.get(st.consumer as NodeId)!;
-    const cs = shape(ctx, st.consumer as NodeId);
-    const plug = cs.rows.find((r) => r.key === st.key);
-    settle(st.ids, plug ? { x: c.x + plug.at.x, y: c.y + plug.at.y } : { x: c.x + cs.w / 2, y: c.y }, plug?.enter ?? 'down', { x: c.x, w: cs.w });
-  }
-  // Keep the floor clear of the ports and inside the left wall.
-  const lift = (dx: number, dy: number) => { for (const p of floor) { p.x += dx; p.y += dy; } for (const b of boxes) { b.x += dx; b.y += dy; } };
-  const extent = () => ({
-    minX: Math.min(Infinity, ...floor.map((p) => p.x)), minY: Math.min(Infinity, ...floor.map((p) => p.y)),
-    maxX: Math.max(0, ...floor.map((p) => p.x + size(ctx, p.id).w)), maxY: Math.max(floorTop, ...floor.map((p) => p.y + size(ctx, p.id).h)),
-  });
-  let e = extent();
-  if (floor.length) lift(Math.max(0, G.PAD - e.minX), Math.max(0, floorTop - e.minY));
-  e = extent();
+  const right0 = () => Math.max(G.PAD, ...floor.map((p) => p.x + boxOf(ctx, p.id).w));
+  const bottom0 = () => Math.max(floorTop, ...floor.map((p) => { const b = boxOf(ctx, p.id); return p.y + b.h + b.lift; }));
 
   // The result: straight under what feeds it, its type tag on its left.
   const feeder = floor.find((p) => uses.get(p.id)?.some((u) => u.to === 'self' && u.key === 'result'));
   const fs = feeder && shape(ctx, feeder.id);
-  let rx = fs?.out ? feeder!.x + fs.out.at.x : (e.maxX + G.PAD) / 2;
   const RTAG = tagW(infoOf(ctx, z.id, { kind: 'result' })?.expected);
-  rx = Math.max(rx, G.PAD + RTAG + G.OPEN / 2 + G.STUB);
-  let ry = e.maxY + G.GAPY;
-  const resultAt = () => ({ x: rx, y: ry });
-  const typeAt = () => ({ x: rx - G.OPEN / 2 - RTAG, y: ry });
-  let shelfEnd = portsEnd;
-  for (const st of selfStacks) {
-    const stack = flow(ctx, z.id, st.ids);
-    // A deep hall already has an upper landing beside the input terraces.
-    // Use it for the result type if the stack fits there in both dimensions.
-    const extra = Math.max(0, G.HH + stack.h + G.GAPY + G.STUB - floorTop);
-    const shelfWidth = portsEnd + stack.w + G.STUB;
-    const besideWidth = e.maxX + G.GAPX + stack.w;
-    if (st.key === 'resultType' && floor.length && extra < stack.h / 2 && (e.maxY + extra) * 0.85 < besideWidth && shelfWidth < Math.max(e.maxX + G.W, e.maxY * 0.85)) {
-      lift(0, extra); ry += extra;
-      for (const p of stack.place) kidsAt.push({ id: p.id, x: portsEnd + p.x + G.STUB, y: G.HH + G.STUB + p.y });
-      shelfEnd = shelfWidth;
-      continue;
-    }
-    // Keep result-type construction in the hall. It can sit above the
-    // result tag since its last segment enters the wall from the left.
-    const anchor = st.key === 'result' ? resultAt() : typeAt();
-    settle(st.ids, { x: Math.max(G.PAD + stack.w / 2, anchor.x), y: Math.max(floorTop + stack.h + 2 * G.STUB + 8, anchor.y) }, 'down');
+  const resultX = () => Math.max(G.PAD + RTAG + G.OPEN / 2 + G.STUB, feeder && fs?.out ? feeder.x + fs.out.at.x : (right0() + G.PAD) / 2);
+  let rx = resultX();
+
+  // What builds the result's type stands beside or below the proof, or
+  // between the steps and the right wall, where it enlarges the room least.
+  if (typeIds.length) {
+    const t = flow(ctx, z.id, typeIds);
+    const R = right0(), B = bottom0(), xs = [G.PAD, R + G.GAPX, portsEnd, ...floor.map((p) => p.x + boxOf(ctx, p.id).w + G.GAPX)], ys = [floorTop, wallFoot + G.STUB, B + G.GAPY, ...floor.map((p) => { const b = boxOf(ctx, p.id); return p.y + b.h + b.lift + G.GAPY; })];
+    const free = (x: number, y: number) => y >= (x < portsEnd ? floorTop : wallFoot + G.STUB)
+      && t.place.every((q) => floor.every((p) => !clash({ id: q.id, x: x + q.x, y: y + q.y }, boxOf(ctx, q.id), p, boxOf(ctx, p.id), G.GAPX, G.GAPY)));
+    const score = (x: number, y: number) => Math.max(Math.max(R, portsEnd, x + t.w), Math.max(B, y + t.h) * 0.85) + (x + t.w + y + t.h) / 1e3;
+    const [bx, by] = xs.flatMap((x) => ys.map((y) => [x, y])).filter(([x, y]) => free(x, y)).sort((a, b) => score(a[0], a[1]) - score(b[0], b[1]))[0] ?? [Math.max(R + G.GAPX, portsEnd), floorTop];
+    for (const q of t.place) floor.push({ id: q.id, x: bx + q.x, y: by + q.y });
   }
-  e = extent();
-  if (floor.length && e.minY < floorTop) { lift(0, floorTop - e.minY); ry += floorTop - e.minY; e = extent(); }
-  if (floor.length && e.minX < G.PAD) { const dx = G.PAD - e.minX; lift(dx, 0); rx += dx; e = extent(); }
-  // Pins use the containing hall's coordinates. Resolve seams from the
-  // actual plugs after measuring both blocks, even when inference resized one.
+
+  // Pins are places on the zone's floor, in its own coordinates. Resolve
+  // seams from the actual plugs after measuring both blocks, even when
+  // inference resized one.
   const placements = [...kidsAt, ...floor];
   const positions = new Map(placements.map(p => [p.id, p]));
   const incoming = new Map(ctx.machine.wires.filter(w => ctx.presentation.docks[w.id] === true && positions.has(w.from.node) && positions.has(w.to.node)).map(w => [w.to.node, w]));
@@ -589,7 +561,17 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     if (settled.has(p.id)) return;
     settled.add(p.id);
     const pin = ctx.presentation.pins[p.id];
-    if (pin) { p.x = Math.max(G.SW, pin.x); p.y = Math.max(G.HH, pin.y); }
+    if (pin) {
+      const r = rel(p.id);
+      p.x = Math.max(G.SW, pin.x); p.y = pin.y - rise(r);
+      const b = boxOf(ctx, p.id);
+      // The step under it, from the place its back stands on. Nothing is below its floor.
+      const stand = (y: number) => { for (const d of levels) if (p.x < ends[d] && y + b.back - b.lift + rise(r - d) < edge[d]) return d; return 0; };
+      const under = stand(p.y);
+      if (under > r) p.y = (back[r] ?? back[0] - rise(r)) + G.STUB;
+      p.y = Math.max(p.y, G.WALL);
+      ctx.lifts.set(p.id, r - Math.min(under, r));
+    }
     const wire = incoming.get(p.id);
     if (!wire) return;
     const up = positions.get(wire.from.node)!;
@@ -616,52 +598,40 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     // A wide downstream block may overhang its producer. Keep the whole
     // column inside the walls, without changing its plug alignment.
     const dx = Math.max(0, G.SW - Math.min(...group.map(p => p.x)));
-    const dy = Math.max(0, G.HH - Math.min(...group.map(p => p.y)));
+    const dy = Math.max(0, G.WALL - Math.min(...group.map(p => p.y)));
     for (const p of group) { p.x += dx; p.y += dy; occupied.push(p); }
   }
   if (occupied.length) for (const group of groups.filter(g => !manual(g))) {
-    const [p] = group, s = size(ctx, p.id);
-    for (const q of [...occupied].sort((a, b) => a.y - b.y)) {
-      const t = size(ctx, q.id);
-      if (p.x < q.x + t.w && q.x < p.x + s.w && p.y < q.y + t.h && q.y < p.y + s.h) p.y = q.y + t.h + G.GAPY;
+    const [p] = group, b = boxOf(ctx, p.id);
+    for (const q of [...occupied].sort((a, c) => a.y - c.y)) {
+      const c = boxOf(ctx, q.id);
+      if (clash(q, c, p, b, 0, 0)) p.y = q.y + inFront(c, b, G.GAPY);
     }
     occupied.push(p);
   }
-  if (occupied.length && feeder && fs?.out) rx = Math.max(G.PAD + RTAG + G.OPEN / 2 + G.STUB, feeder.x + fs.out.at.x);
-  e = extent();
-  if (occupied.length) for (const p of kidsAt) { e.maxX = Math.max(e.maxX, p.x + size(ctx, p.id).w); e.maxY = Math.max(e.maxY, p.y + size(ctx, p.id).h); }
-  ry = Math.max(ry, e.maxY + G.GAPY);
+  if (occupied.length) rx = resultX();
+  const all = [...kidsAt, ...floor];
+  const maxX = Math.max(0, ...all.map((p) => p.x + boxOf(ctx, p.id).w));
+  const maxY = Math.max(floorTop, ...all.map((p) => { const b = boxOf(ctx, p.id); return p.y + b.h + b.lift; }));
+  let ry = maxY + G.GAPY;
   // The floor leaves room to build on: a machine at least two blocks wide.
-  const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 260, shelfEnd + G.PAD, e.maxX + G.PAD, rx + G.OPEN / 2 + G.TAG / 2 + G.PAD);
-  if (z.kind === 'machine') ry = Math.max(ry, 360);
+  const w = Math.max(z.kind === 'machine' ? 2 * G.W + 3 * G.PAD : 300, portsEnd, maxX + G.PAD, rx + 2 * G.OPEN + G.PAD);
+  ry = Math.max(ry, floorTop + (z.kind === 'machine' ? 260 : 120));
   const h = ry + G.BW;
-  const tag = { x: rx - G.OPEN / 2 - RTAG + 14, y: ry - G.RH / 2, w: RTAG - 18, h: G.RH };
-  if (z.kind === 'machine') right.push({ key: 'resultType', socket: { kind: 'resultType' }, label: 'result type', at: typeAt(), enter: 'right' });
-  right.push({ key: 'result', socket: { kind: 'result' }, label: 'result', at: resultAt(), enter: 'down', text: tag });
+  const tag = { x: rx - G.OPEN / 2 - RTAG, y: ry, w: RTAG, h: G.BW };
+  if (z.kind === 'machine') right.push({ key: 'resultType', socket: { kind: 'resultType' }, label: 'result type', at: { x: tag.x + 7, y: ry }, enter: 'down' });
+  right.push({ key: 'result', socket: { kind: 'result' }, label: 'result', at: { x: rx, y: ry }, enter: 'down', text: tag });
   const terraces: Shape['terraces'] = [];
-  for (let k = D + 1; k >= 1; k--) {
-    const hk = ys[k - 1];
-    if (hk > 0) terraces.push({ level: k, r: { x: G.SW, y: G.HH, w: groupEnd[k - 1] - G.GAPX / 2 + G.OPEN / 2 - G.SW, h: hk } });
+  for (const d of [...levels].reverse()) {
+    const y = G.WALL + rise(top - d);
+    terraces.push({ level: d, r: { x: G.SW, y, w: ends[d] - G.SW, h: edge[d] - y }, down: d - (levels[levels.indexOf(d) + 1] ?? 0) });
   }
   return {
-    w, h, rows, right, kids: [...kidsAt, ...floor], terraces,
-    ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: outletAt(z, w, h) } : {}),
-    interior: { x: G.SW, y: G.HH, w: w - 2 * G.SW, h: h - G.HH - G.BW },
+    w, h, rows, right, kids: all, terraces, top: 0, front: 0, solids: [{ x: 0, y: 0, w, h, level: 0 }], wallFoot,
+    ...(z.kind === 'lambda' || z.kind === 'pi' ? { out: 'blueprint' in z && z.blueprint ? outletAt(z, w, h) : { at: { x: rx + G.OPEN, y: h }, exit: 'down' as Dir } } : {}),
+    interior: { x: G.SW, y: G.WALL, w: w - 2 * G.SW, h: h - G.WALL - G.BW },
   };
 }
-
-// The decks a child occupies: its own, its sockets', and for a zone or Match every deck its contents use.
-function decksIn(ctx: Ctx, id: NodeId, into = new Set<number>()): Set<number> {
-  into.add(deckOf(ctx.decks, id));
-  const n = ctx.nodes.get(id);
-  if (n && isZone(n)) for (const p of n.ports) into.add(portDeck(ctx.decks, id, { kind: 'port', port: p.id }));
-  // A block whose sockets sit on higher decks is tall: it rises into them over its footprint.
-  else if (n) for (const r of shape(ctx, id).rows) if (r.socket) into.add(portDeck(ctx.decks, id, r.socket));
-  for (const k of ctx.children.get(id) ?? []) decksIn(ctx, k, into);
-  return into;
-}
-
-const size = (ctx: Ctx, id: NodeId) => { const s = shape(ctx, id); return { w: s.w, h: s.h }; };
 
 function rowFor(ctx: Ctx, n: Node, p: Plug, ox: number, oy: number, deck: number): Row {
   const shift = (q: Pt) => ({ x: q.x + ox, y: q.y + oy });
@@ -692,7 +662,9 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   const deck = deckOf(ctx.decks, id);
   const view: NodeView = {
     id, node: n, x, y, w: s.w, h: s.h, depth, deck, title: title(n), isZone: isZone(n) || n.kind === 'match',
-    kind: n.kind, rows: [], right: [], terraces: s.terraces.map((t) => ({ ...t.r, x: t.r.x + x, y: t.r.y + y, deck: deck + t.level })),
+    kind: n.kind, rows: [], right: [], terraces: s.terraces.map((t) => ({ ...t.r, x: t.r.x + x, y: t.r.y + y, deck: deck + t.level, down: t.down })),
+    lift: ctx.lifts.get(id) ?? 0, top: s.top, front: s.front, solids: s.solids.map((q) => ({ ...q, x: q.x + x, y: q.y + y })),
+    ...(s.plate ? { plate: { ...s.plate, x: s.plate.x + x, y: s.plate.y + y } } : {}), wallFoot: y + (s.wallFoot ?? 0),
     blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked, unused: ctx.elab.unused.includes(id),
     ...(s.interior ? { interior: { ...s.interior, x: s.interior.x + x, y: s.interior.y + y } } : {}),
     ...(ctx.errorAt.get(`node:${id}`) ? { error: ctx.errorAt.get(`node:${id}`) } : {}),
@@ -749,7 +721,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) loose.push(e.message);
   }
-  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks };
+  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, lifts: new Map() };
   const root = rootOf(machine);
   if (root) position(ctx, root.id, 40, 40, 0);
   const views = [...ctx.views.values()].sort((a, b) => a.depth - b.depth);
@@ -760,11 +732,13 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     const fromRow = w.from.port.kind === 'port' ? from.rows.find((r) => r.outlet && samePort(r.outlet, w.from.port)) : undefined;
     const a = w.from.port.kind === 'out' ? from.out?.at : fromRow?.outAt;
     const sk = portKey(w.to.port);
-    const b = [...to.rows, ...to.right].find((r) => r.key === sk)?.at;
+    const toRow = [...to.rows, ...to.right].find((r) => r.key === sk);
+    const b = toRow?.at;
     if (!a || !b) continue;
+    const deck = w.from.port.kind === 'out' ? from.deck : (fromRow?.deck ?? from.deck);
     const err = errorAt.get(`wire:${w.id}`);
     const type = ctx.elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
-    wires.push({ wire: w, docked: presentation.docks[w.id] === true, from: a, to: b, path: [a, b], deck: w.from.port.kind === 'out' ? from.deck : (fromRow?.deck ?? from.deck), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
+    wires.push({ wire: w, docked: presentation.docks[w.id] === true, from: a, to: b, path: [a, b], deck, drop: Math.max(0, deck - toRow.deck), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
   }
   const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, errors: loose };
   routeWires(scene, nodes);

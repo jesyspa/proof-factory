@@ -79,11 +79,6 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
   }
 
   function reveal(step: HintStep) {
-    const { decks } = game.scene;
-    if ('to' in step) {
-      const dest = portDeck(decks, step.to.node, step.to.port);
-      view.focus = step.kind === 'wire' && portDeck(decks, step.from.node, step.from.port) !== dest ? null : dest;
-    } else view.focus = deckOf(decks, step.kind === 'block' ? step.reuse ?? step.zone : step.node);
     if (step.kind === 'blueprint' || step.kind === 'dock') view.selected = { kind: 'node', id: step.node };
     ctx.refresh();
     paletteMark?.closest('details')?.setAttribute('open', '');
@@ -113,7 +108,6 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
       log('apply');
       const placed = game.applyHint(step);
       if (placed) view.selected = { kind: 'node', id: placed };
-      if (step.kind === 'block' && view.selected?.kind === 'node') view.focus = deckOf(game.scene.decks, view.selected.id);
       ctx.refresh();
       return;
     }
