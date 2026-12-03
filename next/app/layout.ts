@@ -168,6 +168,7 @@ interface Ctx {
   errorAt: Map<string, string>;
   decks: Decks;
   lifts: Map<NodeId, number>;
+  width: number; // how wide a row of blocks gets
 }
 
 const fmt = (elab: BoardAnalysis, t: Term) => elab.metas.show(t).replace(/\?/g, '…');
@@ -386,10 +387,10 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], level = 0): { w: number; h:
   for (const k of ids) (byLayer[layer.get(k)!] ??= []).push(k);
   // A wiring cycle leaves layers empty; they take no room.
   const rowsOf = byLayer.filter((c) => c && c.length);
+  const width = Math.max(ctx.width, ...ids.map((id) => shape(ctx, id).w));
   const place: Placement[] = [];
   const at = new Map<NodeId, Placement>();
   let h = 0, w = 0;
-  const width = Math.max(4 * G.W + G.GAPX, ...ids.map((id) => shape(ctx, id).w));
   // Park loose blocks after placing the connected graph. Adding an unwired
   // block must not take an established consumer's spot in a later row.
   const unused = new Set(ctx.elab.unused);
@@ -417,14 +418,21 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], level = 0): { w: number; h:
       const pref = want(id);
       const left = Math.max(0, Math.min(Number.isFinite(pref) ? pref : 0, width - s.w));
       const gap = dockedFrom.has(id) ? G.DOCK : G.GAPY;
-      const top = Math.max(0, ...[...sources.get(id)!].flatMap((q) => at.has(q) ? [at.get(q)!.y + inFront(boxOf(ctx, q), s, gap)] : []));
+      // Below what feeds it, or right of a blueprint, whose outlet leaves there.
+      const top = (col: number) => Math.max(0, ...[...sources.get(id)!].flatMap((q) => {
+        const p = at.get(q);
+        if (!p) return [];
+        const out = shape(ctx, q).out;
+        const sock = out?.exit === 'right' && col >= p.x + shape(ctx, q).w + G.GAPX ? shape(ctx, id).rows.filter((r) => feeds.some((f) => f.from === q && f.to === id && f.key === r.key)) : [];
+        return [sock.length ? p.y + out!.at.y + 2 * G.STUB - Math.min(...sock.map((r) => r.at.y)) : p.y + inFront(boxOf(ctx, q), s, gap)];
+      }));
       // A tall zone does not reserve the entire row below it. Pack the
       // next block at the first free height downstream of its producers.
       const xs = new Set([0, left, ...place.map((p) => p.x + shape(ctx, p.id).w + G.GAPX)]);
       let x = left, y = Infinity;
       for (const col of xs) {
         if (col + s.w > width) continue;
-        let cy = top;
+        let cy = top(col);
         for (let hit: Placement | undefined; (hit = place.find((p) => clash(p, boxOf(ctx, p.id), { id, x: col, y: cy }, s, G.GAPX, gap))); ) cy = hit.y + inFront(boxOf(ctx, hit.id), s, gap);
         if (cy < y || (cy === y && Math.abs(col - left) < Math.abs(x - left))) { x = col; y = cy; }
       }
@@ -691,6 +699,9 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   for (const k of s.kids) position(ctx, k.id, x + k.x, y + k.y, depth + 1);
 }
 
+const WIDTHS = [4 * G.W + G.GAPX, 1200, 1500, 1800]; // the usual one first
+const SCREEN = { w: 2160, h: 2480 }; // about what a desktop screen shows with the types legible
+
 const TYPE_SOCKETS = new Set(['type', 'resultType', 'domain', 'codomain', 'motive', 'index']);
 
 // What a wire carries, from the socket it enters and the type of its value.
@@ -721,9 +732,15 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) loose.push(e.message);
   }
-  const ctx: Ctx = { machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, lifts: new Map() };
   const root = rootOf(machine);
-  if (root) position(ctx, root.id, 40, 40, 0);
+  const at = (width: number): Ctx => ({ machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, lifts: new Map(), width });
+  // A board too large to read whole takes the row width it shows largest with.
+  let ctx = at(WIDTHS[0]);
+  if (root) {
+    const size = (c: Ctx) => { const s = shape(c, root.id); return Math.max(s.w / SCREEN.w, s.h / SCREEN.h); };
+    if (size(ctx) > 1) ctx = WIDTHS.map(at).sort((a, b) => size(a) - size(b))[0];
+    position(ctx, root.id, 24, 24, 0);
+  }
   const views = [...ctx.views.values()].sort((a, b) => a.depth - b.depth);
   const wires: WireView[] = [];
   for (const w of machine.wires) {
@@ -742,8 +759,8 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
   }
   const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, errors: loose };
   routeWires(scene, nodes);
-  scene.w = Math.max(0, ...views.map((v) => v.x + v.w)) + 40;
-  scene.h = Math.max(0, ...views.map((v) => v.y + v.h)) + 40;
+  scene.w = Math.max(0, ...views.map((v) => v.x + v.w)) + 24;
+  scene.h = Math.max(0, ...views.map((v) => v.y + v.h)) + 24;
   return scene;
 }
 
