@@ -155,24 +155,40 @@ export class Game {
     }
   }
 
-  private recompute(result = this.checkMachine(this.machine),
-    decks = assignDecks(this.machine, result.machines.at(-1)!.analysis, this.presentation.decks)) {
-    this.result = result;
+  private recompute(board = this.board, result = this.checkMachine(board.machine),
+    decks = assignDecks(board.machine, result.machines.at(-1)!.analysis, board.presentation.decks),
+    previous?: Scene, dragging?: ReadonlySet<NodeId>) {
+    const { machine, presentation } = board;
     const { analysis, problems, verdict } = result.machines.at(-1)!;
-    const { pins, docks, decks: chosen } = this.presentation;
-    for (const id of Object.keys(pins)) if (!this.machine.nodes.some(n => n.id === id)) delete pins[id];
-    repairDocks(this.machine, docks);
-    const choosing = new Set(this.machine.nodes.filter(choosesDeck).map(n => n.id));
+    const { pins, docks, decks: chosen, anchors } = presentation;
+    const live = new Set(machine.nodes.map(n => n.id));
+    for (const map of [pins, anchors]) for (const id of Object.keys(map)) if (!live.has(id)) delete map[id];
+    repairDocks(machine, docks);
+    // A wire can stay even when its plugs can no longer form a joint.
+    for (const { id, from, to } of machine.wires) if (docks[id] && portDeck(decks, from.node, from.port) !== portDeck(decks, to.node, to.port)) delete docks[id];
+    const choosing = new Set(machine.nodes.filter(choosesDeck).map(n => n.id));
     for (const id of Object.keys(chosen)) if (!choosing.has(id)) delete chosen[id];
     for (const id of choosing) chosen[id] = deckOf(decks, id);
-    const faults = deckFaults(this.machine, decks, !!verdict.definition);
-    this.problems = [...problems, ...faults];
-    this.scene = buildScene(this.machine, analysis, result.core, this.problems, this.presentation, decks);
-    // An edit can change a socket's deck. The wire stays, but it can no
-    // longer be a physical joint.
-    let changed = false;
-    for (const w of this.machine.wires) if (docks[w.id] === true && !this.sameDeck(w)) { delete docks[w.id]; changed = true; }
-    if (changed) this.scene = buildScene(this.machine, analysis, result.core, this.problems, this.presentation, decks);
+    const faults = deckFaults(machine, decks, !!verdict.definition);
+    const diagnostics = [...problems, ...faults];
+    const scene = buildScene(machine, analysis, result.core, diagnostics, presentation, decks, previous, dragging);
+    if (scene.refusedDrop) return 'No clear space here';
+    presentation.flowWidth = scene.flowWidth;
+    for (const v of scene.nodes) {
+      const n = v.node;
+      const parent = scene.byId.get(n.kind === 'machine' ? n.id : n.kind === 'arm' ? n.match : n.zone)!;
+      const resultX = v.right.find(r => r.key === 'result')?.at.x;
+      anchors[v.id] = {
+        ...anchors[v.id], parent: parent.id, x: v.x - parent.x, y: v.y - parent.y,
+        support: Math.max(0, v.deck - parent.deck - v.lift),
+        ...(v.isZone ? { minW: v.w, minH: v.h } : {}),
+        ...(resultX === undefined ? {} : { resultX: resultX - v.x }),
+      };
+    }
+    this.board = board;
+    this.result = result;
+    this.problems = diagnostics;
+    this.scene = scene;
     this.solved = !faults.length && this.shift.solved(this.i, result);
     if (this.solved) this.store.win(this.jobId);
   }
@@ -207,7 +223,7 @@ export class Game {
   }
 
   // Runs an edit on a copy. A refusal leaves everything as it was.
-  edit(fn: (m: Machine, p: Presentation) => string | undefined | void): string | undefined {
+  edit(fn: (m: Machine, p: Presentation) => string | undefined | void, dragging?: ReadonlySet<NodeId>): string | undefined {
     const copy = structuredClone(this.board);
     const refused = fn(copy.machine, copy.presentation);
     this.message = typeof refused === 'string' ? refused : '';
@@ -222,8 +238,8 @@ export class Game {
     const remaining = new Set(copy.machine.wires);
     const deckFault = this.wireDeckRefusal(copy.machine, analysis, decks, added.filter(w => remaining.has(w)));
     if (deckFault) return this.message = deckFault;
-    this.board = copy;
-    this.recompute(result, decks);
+    const noSpace = this.recompute(copy, result, decks, this.scene, dragging);
+    if (noSpace) return this.message = noSpace;
     this.history.push(this.board);
     this.save();
     return undefined;
@@ -269,17 +285,13 @@ export class Game {
   shiftDeck = (id: NodeId, delta: -1 | 1) => this.edit((m, p) => shiftDecks(m, this.scene.decks, p.decks, dockedWith(m, p.docks, id), delta));
 
   drop(id: NodeId, zone: NodeId, delta: Pt, joint?: Wire, raise = 0) {
+    const chain = chainBelow(this.machine, this.presentation.docks, id);
     return this.edit((m, p) => {
-      const chain = chainBelow(m, p.docks, id);
       // A zone on a higher deck lifts what is dropped in it.
       const { decks } = this.scene;
       const shift = Math.max(raise, deckOf(decks, zone) - Math.min(...chain.map(k => deckOf(decks, k))));
       // Breaking a seam keeps the proof wire and the upstream block in place.
-      for (const w of m.wires) if (p.docks[w.id] === true && w.to.node === id) {
-        const up = this.scene.byId.get(w.from.node)!;
-        if ('zone' in up.node) this.pin(p, up.id, up.node.zone, up, up.deck);
-        delete p.docks[w.id];
-      }
+      for (const w of m.wires) if (p.docks[w.id] === true && w.to.node === id) delete p.docks[w.id];
       for (const k of chain) {
         const refusal = moveNode(m, k, zone);
         if (refusal) return refusal;
@@ -289,15 +301,11 @@ export class Game {
       const stuck = shift ? shiftDecks(m, decks, p.decks, chain, shift) : undefined;
       if (stuck) return stuck;
       if (!joint) return;
-      if (!chain.includes(joint.from.node)) {
-        const up = this.scene.byId.get(joint.from.node)!;
-        this.pin(p, up.id, zone, up);
-      }
       const existing = m.wires.find(w => w.from.node === joint.from.node && w.from.port.kind === 'out' && w.to.node === joint.to.node && samePort(w.to.port, joint.to.port));
       const wire = existing ?? this.connect(m, p, joint.from, joint.to);
       if (typeof wire === 'string') return wire;
       return setDocked(m, p.docks, wire.id, true);
-    });
+    }, new Set(chain));
   }
   wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m, p) => { const w = this.connect(m, p, from, to); return typeof w === 'string' ? w : undefined; });
   move = (id: NodeId, zone: NodeId) => this.edit((m) => moveNode(m, id, zone));

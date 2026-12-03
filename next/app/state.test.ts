@@ -202,7 +202,10 @@ test('flat boards restore pins and seams without leaving either on the proof gra
     assert.deepEqual(resumed.presentation.pins, flat.pins);
     assert.ok(resumed.scene.wires.some(w => w.wire.id === joint.id && w.docked));
     if (key !== v2) store.data.delete(key);
-    assert.equal(new Game(shifts, store).presentation.docks[joint.id], true);
+    const reopened = new Game(shifts, store);
+    assert.equal(reopened.presentation.docks[joint.id], true);
+    assert.deepEqual(reopened.presentation.anchors, resumed.presentation.anchors);
+    assert.deepEqual(reopened.scene, resumed.scene);
 
     assert.equal(resumed.wire(joint.from, joint.to), undefined);
     assert.equal(resumed.machine.wires.at(-1)!.id, joint.id, 'the replacement reused the wire ID');

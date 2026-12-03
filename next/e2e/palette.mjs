@@ -81,7 +81,7 @@ const [carried] = added[0];
 const part = await at(page, carried, 'node');
 await page.mouse.move(part.x, part.y);
 await page.mouse.down();
-await page.mouse.move(p.x + 45, p.y);
+await page.mouse.move(part.x + 45, part.y);
 await page.keyboard.press('PageDown');
 assert.equal(await page.textContent('#carry-deck'), 'Deck 0');
 await page.mouse.up();

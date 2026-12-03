@@ -23,9 +23,10 @@ import { assignDecks, deckOf, portDeck } from './decks.ts';
 import type { Decks } from './decks.ts';
 import { RISE, rise } from './project.ts';
 import { routeWires } from './routing.ts';
+import { clearOffset } from './clearance.ts';
 import { blankPresentation } from './board.ts';
 import type { Presentation, Pt } from './board.ts';
-import { FACE, LANDING, PLATE, TYPE_FS, frontPort, hood, plateWidth, reachLeft, reachRight, shiftFitting, socketTop } from './ports.ts';
+import { FACE, LANDING, PLATE, TYPE_FS, frontPort, hood, landingBox, plateWidth, reachLeft, reachRight, shiftFitting, socketTop } from './ports.ts';
 import type { Fitting } from './ports.ts';
 
 export const G = {
@@ -115,6 +116,8 @@ export interface Scene {
   w: number; h: number;
   decks: Decks;
   errors: string[]; // errors that sit on no block or wire
+  flowWidth: number;
+  refusedDrop: boolean;
 }
 
 const charW = (s: string, fs: number) => s.length * fs * 0.56;
@@ -170,6 +173,9 @@ interface Ctx {
   lifts: Map<NodeId, number>;
   width: number; // how wide a row of blocks gets
   widenedBay: boolean;
+  previous?: Scene;
+  dragging: ReadonlySet<NodeId>;
+  refusedDrop: boolean;
 }
 
 const fmt = (elab: BoardAnalysis, t: Term) => elab.metas.show(t).replace(/\?/g, '…');
@@ -280,7 +286,7 @@ function blockShape(ctx: Ctx, n: Node): Shape {
     return out.reduce<typeof out>((a, p) => { const q = a.at(-1); if (q && q.level === p.level) q.x1 = p.x1; else a.push({ ...p }); return a; }, []);
   };
   const roomy = (ps: ReturnType<typeof parts>) => ps.some((p) => p.x1 - p.x0 >= plateW);
-  let w = least;
+  let w = Math.max(least, ctx.presentation.anchors[n.id]?.minW ?? 0);
   if (!roomy(parts(w)) || (n.kind === 'build' && columns(w).length && columns(w)[0] - reachLeft(tagW[0]) - 5 < plateW)) w = Math.max(w, span + 24 + plateW);
   const ps = parts(w), at = columns(w);
   const depth = k ? 84 : 56, h0 = depth + G.FRONT;
@@ -303,7 +309,7 @@ function blockShape(ctx: Ctx, n: Node): Shape {
   const named = ps.filter((p) => p.x1 - p.x0 >= plateW).sort((a, b) => a.level - b.level || b.x1 - b.x0 - a.x1 + a.x0)[0] ?? ps[0];
   const py = T - rise(named.level);
   const plate = { x: named.x0 + 8, y: py + 10, w: named.x1 - named.x0 - 16, h: depth - PLATE - 14 };
-  const h = T + h0;
+  const h = Math.max(T + h0, ctx.presentation.anchors[n.id]?.minH ?? 0);
   const out = outletAt(ctx, n, w, h, w / 2, G.FRONT);
   const solids: Solid[] = [{ x: 0, y: T, w, h: h0, level: 0 }];
   for (const p of ps) if (p.level > 0) solids.push({ x: p.x0, y: T - rise(p.level), w: p.x1 - p.x0, h: h0 + rise(p.level), level: p.level });
@@ -335,16 +341,19 @@ function matchShape(ctx: Ctx, n: Node): Shape {
   const headerW = titleX + 112;
   const arms = ctx.children.get(n.id) ?? [];
   const inset = G.SW + 6;
-  let x = inset, armH = 0;
+  const armTop = T + band + G.GAPY / 2;
+  let x = inset;
   const kids = arms.map((a) => {
-    const s = shape(ctx, a);
-    const p = { id: a, x, y: T + band + G.GAPY / 2 };
+    const s = shape(ctx, a), anchor = anchorOf(ctx, a, n.id);
+    const p = { id: a, x: anchor?.x ?? x, y: anchor?.y ?? armTop };
     x += s.w + G.GAPX / 2;
-    armH = Math.max(armH, s.h);
     return p;
   });
-  const w = Math.max(headerW, G.W, arms.length ? x - G.GAPX / 2 + inset : G.W);
-  const h = T + band + G.GAPY / 2 + Math.max(armH, 40) + G.GAPY / 2 + G.HH;
+  if (ctx.previous) settleGroups(ctx, n.id, kids.map(p => [p]), () => [], inset, armTop);
+  const size = ctx.presentation.anchors[n.id];
+  const w = Math.max(headerW, G.W, size?.minW ?? 0, ...kids.map(p => p.x + shape(ctx, p.id).w + inset));
+  const h = Math.max(size?.minH ?? 0, armTop + 40 + G.GAPY / 2 + G.HH,
+    ...kids.map(p => p.y + shape(ctx, p.id).h + G.GAPY / 2 + G.HH));
   const colX = (i: number) => 12 + (i + .5) * colWidth + 8;
   const rows = socks.map(({ socket, label }, i): Plug => ({
     key: portKey(socket), socket, label, at: { x: colX(i), y: T - rise(level(socket)) }, enter: 'down',
@@ -354,6 +363,71 @@ function matchShape(ctx: Ctx, n: Node): Shape {
   socks.forEach(({ socket }, i) => { const l = level(socket); if (l > 0) solids.push({ x: colX(i) - TOWER / 2, y: T - rise(l), w: TOWER, h: rise(l) + 24, level: l }); });
   const plate = { x: titleX, y: T + 22, w: 102, h: WT };
   return { w, h, rows, right: [], out: outletAt(ctx, n, w, h), kids, interior: { x: 0, y: T + band, w, h: h - T - band - G.HH }, terraces: [], top: T, front: 0, solids, plate };
+}
+
+const anchorOf = (ctx: Ctx, id: NodeId, parent: NodeId) => {
+  const a = ctx.presentation.anchors[id];
+  return a?.parent === parent ? a : undefined;
+};
+
+function inletFitting(ctx: Ctx, id: NodeId, p: Plug): Fitting | undefined {
+  const f = p.fitting;
+  if (!f || !ctx.machine.wires.some(w => ctx.presentation.docks[w.id] && w.to.node === id && portKey(w.to.port) === p.key)) return f;
+  return p.enter === 'right' ? undefined : shiftFitting(f, 0, p.at.y - f.at.y);
+}
+
+function outletFitting(ctx: Ctx, id: NodeId, out: Shape['out']): Fitting | undefined {
+  if (out?.exit === 'right' && ctx.machine.wires.some(w => ctx.presentation.docks[w.id] && w.from.node === id && w.from.port.kind === 'out')) return;
+  return out?.fitting;
+}
+
+const fittingRects = (f: Fitting | undefined) => f ? [f.top, f.face ?? landingBox(f)] : [];
+const rowRects = (p: Pick<Plug, 'fitting' | 'valueFitting'>) => [...fittingRects(p.fitting), ...fittingRects(p.valueFitting)];
+const translate = (r: Rect, p: Pt): Rect => ({ ...r, x: r.x + p.x, y: r.y + p.y });
+
+// Posts reserve the picture down to the deck on which the block stands.
+function casing(s: Pick<Shape, 'w' | 'h' | 'top'>, lift: number, blueprint: boolean): Rect {
+  const t = blueprint ? OUTSIDE : 0;
+  const y = Math.min(0, s.top - t);
+  return { x: -t, y, w: s.w + 2 * t, h: s.h + Math.max(t, rise(lift)) - y };
+}
+
+function settleGroups(ctx: Ctx, parent: NodeId, groups: Placement[][], keepOut: (p: Placement) => Rect[], left: number, top: number) {
+  const oldParent = ctx.previous?.byId.get(parent);
+  const same = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  const parts = (p: Placement) => {
+    const s = shape(ctx, p.id), n = ctx.nodes.get(p.id)!;
+    return [casing(s, ctx.lifts.get(p.id) ?? 0, 'blueprint' in n && !!n.blueprint),
+      ...s.rows.flatMap(r => rowRects({ ...r, fitting: inletFitting(ctx, p.id, r) })),
+      ...s.right.flatMap(rowRects), ...fittingRects(outletFitting(ctx, p.id, s.out))].map(r => translate(r, p));
+  };
+  const changed = (p: Placement) => {
+    const old = ctx.previous?.byId.get(p.id);
+    if (!old || !oldParent || container(old.node) !== parent || ctx.dragging.has(p.id)) return true;
+    const before = [translate(casing(old, old.lift, old.blueprint), old),
+      ...old.rows.flatMap(rowRects), ...old.right.flatMap(rowRects), ...fittingRects(old.out?.fitting)];
+    const after = parts(p);
+    return after.length !== before.length || after.some((r, i) => {
+      const b = before[i];
+      return !same(r.x, b.x - oldParent.x) || !same(r.y, b.y - oldParent.y) || !same(r.w, b.w) || !same(r.h, b.h);
+    });
+  };
+  const occupied: Rect[] = [], moving: Placement[][] = [];
+  for (const group of groups) {
+    if (!group.some(changed) || group.some(p => ctx.nodes.get(p.id)?.locked)) occupied.push(...group.flatMap(parts));
+    else moving.push(group);
+  }
+  // Existing changes settle before a newly introduced part. For a drag,
+  // keep the exact requested pose (or refuse it without publishing the scene).
+  moving.sort((a, b) => Number(a.some(p => ctx.dragging.has(p.id) || !ctx.previous?.byId.has(p.id))) -
+    Number(b.some(p => ctx.dragging.has(p.id) || !ctx.previous?.byId.has(p.id))));
+  for (const group of moving) {
+    const offset = clearOffset(group.flatMap(parts), [...occupied, ...group.flatMap(keepOut)], left, top,
+      group.some(p => ctx.dragging.has(p.id)));
+    if (!offset) ctx.refusedDrop = true;
+    else for (const p of group) { p.x += offset.x; p.y += offset.y; }
+    occupied.push(...group.flatMap(parts));
+  }
 }
 
 // What a block needs of the picture and of the floor: `h` is drawn, and it
@@ -616,6 +690,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const fs = feeder && shape(ctx, feeder.id);
   const RTAG = plateWidth(socketType(ctx, z, { kind: 'result' }));
   const resultX = () => Math.max(G.PAD + reachLeft(RTAG), feeder && fs?.out ? feeder.x + (fs.out.fitting?.at.x ?? fs.out.at.x) : (right0() + G.PAD) / 2);
+  const size = ctx.presentation.anchors[z.id];
   let rx = resultX();
 
   // What builds the result's type stands beside or below the proof, or
@@ -637,36 +712,42 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     for (const q of t.place) floor.push({ id: q.id, x: best.x + q.x, y: best.y + q.y });
   }
 
-  // Pins are places on the zone's floor, in its own coordinates. Resolve
-  // seams from the actual plugs after measuring both blocks, even when
-  // inference resized one.
+  // Automatic flow proposes positions for new parts. Established parts
+  // instead start at their saved place, regardless of dependency rows.
   const placements = [...kidsAt, ...floor];
   const positions = new Map(placements.map(p => [p.id, p]));
   const incoming = new Map(ctx.machine.wires.filter(w => ctx.presentation.docks[w.id] === true && positions.has(w.from.node) && positions.has(w.to.node)).map(w => [w.to.node, w]));
+  for (const p of placements) {
+    const a = anchorOf(ctx, p.id, z.id);
+    if (a && !ctx.dragging.has(p.id)) {
+      p.x = a.x; p.y = a.y;
+      ctx.lifts.set(p.id, Math.max(0, rel(p.id) - a.support));
+      continue;
+    }
+    const pin = ctx.presentation.pins[p.id];
+    if (!pin) continue;
+    const r = rel(p.id);
+    p.x = Math.max(G.SW, pin.x); p.y = pin.y - rise(r);
+    const b = boxOf(ctx, p.id);
+    const under = levels.find(d => p.x < ends[d] && p.y + b.back - b.lift + rise(r - d) < edge[d]) ?? 0;
+    if (under > r && !ctx.dragging.has(p.id)) p.y = (back[r] ?? back[0] - rise(r)) + G.STUB;
+    p.y = Math.max(p.y, G.WALL);
+    ctx.lifts.set(p.id, r - Math.min(under, r));
+  }
   const settled = new Set<NodeId>();
   const resolve = (p: Placement) => {
     if (settled.has(p.id)) return;
     settled.add(p.id);
-    const pin = ctx.presentation.pins[p.id];
-    if (pin) {
-      const r = rel(p.id);
-      p.x = Math.max(G.SW, pin.x); p.y = pin.y - rise(r);
-      const b = boxOf(ctx, p.id);
-      // The step under it, from the place its back stands on. Nothing is below its floor.
-      const stand = (y: number) => { for (const d of levels) if (p.x < ends[d] && y + b.back - b.lift + rise(r - d) < edge[d]) return d; return 0; };
-      const under = stand(p.y);
-      if (under > r) p.y = (back[r] ?? back[0] - rise(r)) + G.STUB;
-      p.y = Math.max(p.y, G.WALL);
-      ctx.lifts.set(p.id, r - Math.min(under, r));
-    }
     const wire = incoming.get(p.id);
     if (!wire) return;
     const up = positions.get(wire.from.node)!;
     resolve(up);
     const out = shape(ctx, up.id).out, row = shape(ctx, p.id).rows.find(r => r.key === portKey(wire.to.port));
     if (out && row) {
-      p.x = up.x + out.at.x - row.at.x + (row.enter === 'right' ? G.DOCK : 0);
-      p.y = up.y + out.at.y - row.at.y + (row.enter === 'down' ? G.DOCK : 0);
+      const x = up.x + out.at.x - row.at.x + (row.enter === 'right' ? G.DOCK : 0);
+      const y = up.y + out.at.y - row.at.y + (row.enter === 'down' ? G.DOCK : 0);
+      if (Math.abs(x - p.x) > 1e-6) p.x = x;
+      if (Math.abs(y - p.y) > 1e-6) p.y = y;
     }
   };
   placements.forEach(resolve);
@@ -678,26 +759,42 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     if (!columns.has(root)) columns.set(root, []);
     columns.get(root)!.push(p);
   }
-  const occupied: Placement[] = [];
-  const manual = (group: Placement[]) => group.length > 1 || group.some(p => ctx.presentation.pins[p.id]);
   const groups = [...columns.values()];
-  for (const group of groups.filter(manual)) {
-    // A wide downstream block may overhang its producer. Keep the whole
-    // column inside the walls, without changing its plug alignment.
-    const dx = Math.max(0, G.SW + 6 - Math.min(...group.map(p => p.x - boxOf(ctx, p.id).left)));
-    const dy = Math.max(0, G.WALL - Math.min(...group.map(p => p.y)));
-    for (const p of group) { p.x += dx; p.y += dy; occupied.push(p); }
-  }
-  if (occupied.length) for (const group of groups.filter(g => !manual(g))) {
-    const [p] = group, b = boxOf(ctx, p.id);
-    for (const q of [...occupied].sort((a, c) => a.y - c.y)) {
-      const c = boxOf(ctx, q.id);
-      if (clash(q, c, p, b, 0, 0)) p.y = q.y + inFront(c, b, G.GAPY);
+  // When the dragged source snaps to an established receiver, align to
+  // that receiver, not to the pre-elaboration preview of the source.
+  for (const group of groups) if (group.some(p => ctx.dragging.has(p.id))) {
+    const fixed = group.find(p => !ctx.dragging.has(p.id) && ctx.dragging.has(incoming.get(p.id)?.from.node ?? ''));
+    const a = fixed && anchorOf(ctx, fixed.id, z.id);
+    if (fixed && a) {
+      const dx = a.x - fixed.x, dy = a.y - fixed.y;
+      for (const p of group) { p.x += dx; p.y += dy; }
     }
-    occupied.push(p);
   }
-  if (occupied.length) rx = resultX();
-  const all = [...kidsAt, ...floor];
+  const wallFittings = rows.flatMap(rowRects);
+  if (ctx.previous) {
+    settleGroups(ctx, z.id, groups, p => [...wallFittings, ...levels.filter(d => d > rel(p.id)).map(d => ({
+      x: G.SW, y: wall, w: ends[d] - G.SW, h: edge[d] + rise(d) - wall,
+    }))], G.SW, wall);
+  } else if (ctx.presentation.flowWidth === undefined) {
+    const occupied: Placement[] = [];
+    const manual = (group: Placement[]) => group.length > 1 || group.some(p => ctx.presentation.pins[p.id]);
+    for (const group of groups.filter(manual)) {
+      // Legacy pins and seams were resolved before reserving automatic parts.
+      const dx = Math.max(0, G.SW + 6 - Math.min(...group.map(p => p.x - boxOf(ctx, p.id).left)));
+      const dy = Math.max(0, G.WALL - Math.min(...group.map(p => p.y)));
+      for (const p of group) { p.x += dx; p.y += dy; occupied.push(p); }
+    }
+    if (occupied.length) for (const [p] of groups.filter(g => !manual(g))) {
+      const b = boxOf(ctx, p.id);
+      for (const q of [...occupied].sort((a, c) => a.y - c.y)) {
+        const c = boxOf(ctx, q.id);
+        if (clash(q, c, p, b, 0, 0)) p.y = q.y + inFront(c, b, G.GAPY);
+      }
+      occupied.push(p);
+    }
+  }
+  rx = size?.resultX ?? resultX();
+  const all = placements;
   const maxX = Math.max(0, ...all.map((p) => { const b = boxOf(ctx, p.id); return p.x + b.w + b.right; }));
   const maxY = Math.max(floorTop, ...all.map((p) => { const b = boxOf(ctx, p.id); return p.y + b.h + b.lift; }));
   const terminal = z.kind === 'lambda' || z.kind === 'pi';
@@ -714,6 +811,8 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     ctx.widenedBay ||= work.w > w;
     ({ w, ry } = work);
   }
+  w = Math.max(w, size?.minW ?? 0);
+  ry = Math.max(ry, (size?.minH ?? 0) - G.BW);
   const h = ry + G.BW;
   const result = hood(rx, ry + (terminal ? 0 : LIP), RTAG);
   if (z.kind === 'machine') {
@@ -779,24 +878,19 @@ function position(ctx: Ctx, id: NodeId, x: number, y: number, depth: number) {
   ctx.views.set(id, view);
   const plugDeck = (p: Plug) => portDeck(ctx.decks, id, p.socket ?? p.outlet ?? { kind: 'out' });
   for (const p of s.rows) {
-    const row = rowFor(ctx, n, p, x, y, plugDeck(p));
+    const row = rowFor(ctx, n, { ...p, fitting: inletFitting(ctx, id, p) }, x, y, plugDeck(p));
     if (p.outlet?.kind === 'port') {
       const info = ctx.elab.outlets.get(id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p.port);
       Object.assign(row, { label: p.label, outlet: p.outlet, deck: portDeck(ctx.decks, id, p.outlet), ...(info?.type ? { type: fmt(ctx.elab, info.type) } : {}) });
-    }
-    const joint = ctx.machine.wires.some(w => ctx.presentation.docks[w.id] && w.to.node === id && portKey(w.to.port) === row.key);
-    if (joint && row.fitting) {
-      if (row.enter === 'right') delete row.fitting;
-      else row.fitting = shiftFitting(row.fitting, 0, row.at.y - row.fitting.at.y);
     }
     view.rows.push(row);
   }
   for (const p of s.right) view.right.push(rowFor(ctx, n, p, x, y, plugDeck(p)));
   if (s.out) {
     const outType = ctx.elab.outlets.get(id)?.find((o) => o.outlet.kind === 'out')?.type;
-    const joint = s.out.exit === 'right' && ctx.machine.wires.some(w => ctx.presentation.docks[w.id] && w.from.node === id && w.from.port.kind === 'out');
+    const fitting = outletFitting(ctx, id, s.out);
     view.out = { at: { x: x + s.out.at.x, y: y + s.out.at.y }, exit: s.out.exit, outlet: { kind: 'out' }, deck,
-      ...(s.out.fitting && !joint ? { fitting: shiftFitting(s.out.fitting, x, y) } : {}), ...(outType ? { type: fmt(ctx.elab, outType) } : {}) };
+      ...(fitting ? { fitting: shiftFitting(fitting, x, y) } : {}), ...(outType ? { type: fmt(ctx.elab, outType) } : {}) };
   }
   for (const k of s.kids) position(ctx, k.id, x + k.x, y + k.y, depth + 1);
 }
@@ -818,7 +912,8 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
-export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation(), decks = assignDecks(machine, elab, presentation.decks)): Scene {
+export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation(), decks = assignDecks(machine, elab, presentation.decks),
+  previous?: Scene, dragging: ReadonlySet<NodeId> = new Set()): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
   for (const n of machine.nodes) {
@@ -835,15 +930,15 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     else if (!key) loose.push(e.message);
   }
   const root = rootOf(machine);
-  const at = (width: number): Ctx => ({ machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, lifts: new Map(), width, widenedBay: false });
+  const at = (width: number): Ctx => ({ machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, lifts: new Map(), width, widenedBay: false, previous, dragging, refusedDrop: false });
   // A board too large to read whole takes the row width it shows largest with.
-  let ctx = at(WIDTHS[0]);
+  let ctx = at(presentation.flowWidth ?? WIDTHS[0]);
   if (root) {
     const size = (c: Ctx) => shape(c, root.id);
     const cost = (s: Shape) => Math.max(s.w / SCREEN.w, s.h / SCREEN.h);
     let best = size(ctx);
     // A wider nested bay can force a wrap even in an otherwise small room.
-    const widths = cost(best) > 1 ? WIDTHS.slice(1) : ctx.widenedBay ? WIDTHS.slice(1, 4) : [];
+    const widths = presentation.flowWidth !== undefined ? [] : cost(best) > 1 ? WIDTHS.slice(1) : ctx.widenedBay ? WIDTHS.slice(1, 4) : [];
     for (const width of widths) {
       const candidate = at(width), s = size(candidate);
       if (cost(s) < cost(best) || (ctx.widenedBay && s.w <= best.w && s.h < best.h)) { ctx = candidate; best = s; }
@@ -867,7 +962,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     const type = ctx.elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
     wires.push({ wire: w, docked, from: a, to: b, path: [a, b], deck, drop: Math.max(0, deck - toRow.deck), ...(err ? { error: err } : {}), ...(type ? { type: fmt(elab, type) } : {}), carries: carries(elab, core, w.to.port, type), locked: !!w.locked });
   }
-  const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, errors: loose };
+  const scene: Scene = { nodes: views, byId: ctx.views, wires, w: 0, h: 0, decks: ctx.decks, errors: loose, flowWidth: ctx.width, refusedDrop: ctx.refusedDrop };
   routeWires(scene, nodes);
   scene.w = Math.max(0, ...views.map((v) => v.x + v.w)) + 24;
   scene.h = Math.max(0, ...views.map((v) => v.y + v.h)) + 24;
