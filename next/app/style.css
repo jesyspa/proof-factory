@@ -10,18 +10,18 @@ body.booting::after { content: "Loading…"; position: fixed; inset: 50% auto au
 #carry-deck, #zoom-percent { text-align: center; font-variant-numeric: tabular-nums; }
 #carry-deck { min-width: 6ch; }
 #zoom-percent { min-width: 5ch; }
-.level-title { font-weight: 600; }
+.level-title { margin: 0; font-size: inherit; font-weight: 600; }
 .header-actions { margin-inline-start: auto; gap: 8px; }
 button { font: inherit; color: inherit; background: var(--btn); border: 1px solid var(--line); border-radius: 3px; padding: 3px 9px; cursor: pointer; min-height: 28px; }
 button:hover:not([disabled]) { border-color: var(--accent); }
 button[disabled] { opacity: .45; cursor: default; }
 button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-.layout { --tools-width: clamp(140px, 13vw, 190px); --notes-width: clamp(285px, 29vw, 400px); flex: 1; display: grid; grid-template-columns: var(--tools-width) minmax(0, 1fr) var(--notes-width); min-height: 0; }
-.layout:has(#palette:empty) { grid-template-columns: minmax(0, 1fr) var(--notes-width); }
+.layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 23vw, 360px); min-height: 0; }
+.sidebar { min-height: 0; display: flex; flex-direction: column; border-inline-start: 1px solid var(--line); background: var(--panel); }
 #palette:empty { display: none; }
-nav#palette, aside { background: var(--panel); overflow: auto; padding: 8px 10px; }
-nav#palette { border-right: 1px solid var(--line); }
-aside { border-left: 1px solid var(--line); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+nav#palette, aside { background: var(--panel); overflow: auto; padding: 12px 16px; }
+nav#palette { max-height: 48%; border-bottom: 1px solid var(--line); }
+aside { flex: 1; font-size: 14px; line-height: 1.5; }
 aside > :not(:first-child) { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
 #lean-host summary { cursor: pointer; color: var(--quiet); }
 #lean-host[open] summary { margin-bottom: 8px; }
@@ -60,7 +60,7 @@ svg#board.placing { cursor: copy; }
 #formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; pointer-events: none; }
 aside h2 { font-size: .95em; margin: 6px 0; }
 aside p { margin: 6px 0; }
-#job h2:first-child { font-size: 18px; margin: 0 0 8px; }
+#job h2:first-child { display: none; }
 #job .prose { margin-bottom: 14px; }
 #job .prose > * { margin: 0; }
 #job .prose > * + * { margin-top: 9px; }
@@ -120,9 +120,20 @@ dialog a { color: var(--accent); }
 }
 .fatal { color: var(--bad); padding: 12px; white-space: pre-wrap; }
 @media (max-width: 900px) {
-  .layout { flex: none; grid-template-columns: var(--tools-width) minmax(0, 1fr); grid-template-rows: minmax(340px, 64vh) auto; }
-  .layout:has(#palette:empty) { grid-template-columns: minmax(0, 1fr); }
-  aside { grid-column: 1 / -1; border-left: none; border-top: 1px solid var(--line); }
+  .layout { flex: none; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(340px, 70dvh) auto; }
+  .sidebar { display: contents; }
+  #job h2:first-child { display: block; font-size: 18px; margin: 0 0 8px; }
+  main { grid-column: 1; grid-row: 1; }
+  nav#palette { grid-column: 2; grid-row: 1; width: clamp(130px, 22vw, 180px); max-height: none; border: 0; border-inline-start: 1px solid var(--line); padding: 8px 10px; }
+  aside { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+}
+@media (max-width: 560px) {
+  header.bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+  .level-title { grid-column: 1 / -1; grid-row: 2; }
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(320px, 66dvh) auto; }
+  main { grid-row: 2; }
+  nav#palette { grid-column: 1; grid-row: 1; width: auto; max-height: 21dvh; border: 0; border-bottom: 1px solid var(--line); }
+  aside { grid-row: 3; }
 }
 nav#palette button { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 nav#palette button:not(.active) { background: transparent; border-color: transparent; }
