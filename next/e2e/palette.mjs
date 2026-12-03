@@ -53,11 +53,40 @@ await page.keyboard.press('Control+z');
 await page.keyboard.press('Control+z');
 assert.deepEqual(await lit(), ['build'], 'undoing the new blocks lights Build again');
 
-// The way up pulses until the player goes up a deck.
+// The player chooses a height while carrying a block, with keys or buttons.
 await openJob(page, 'by_contrapositive');
-assert.deepEqual(await lit(), ['deck-up']);
-await page.click('#deck-up');
+await view(page);
+assert.ok(await page.locator('#carry').isHidden());
+await page.click('[data-palette="const:Classical.em"]');
+assert.deepEqual(await lit(), ['carry-raise']);
+await page.keyboard.press('PageUp');
+assert.equal(await page.textContent('#carry-deck'), 'Deck 1');
+await page.click('#carry-lower');
+assert.equal(await page.textContent('#carry-deck'), 'Deck 0');
+await page.click('#carry-raise');
+const raised = await page.evaluate(() => {
+  const { game } = window.__next;
+  const root = game.scene.nodes[0];
+  return { x: root.interior.x + root.interior.w / 2, y: root.interior.y + root.interior.h - 20 };
+});
+p = await screen(raised.x, raised.y);
+const chosenDecks = () => page.evaluate(() => Object.entries(window.__next.game.presentation.decks));
+const existing = new Map(await chosenDecks());
+await page.mouse.click(p.x, p.y);
+const added = (await chosenDecks()).filter(([id]) => !existing.has(id));
+assert.deepEqual(added.map(([, deck]) => deck), [1]);
+assert.ok(await page.locator('#carry').isHidden());
 assert.deepEqual(await lit(), []);
+const [carried] = added[0];
+const part = await at(page, carried, 'node');
+await page.mouse.move(part.x, part.y);
+await page.mouse.down();
+await page.mouse.move(p.x + 45, p.y);
+await page.keyboard.press('PageDown');
+assert.equal(await page.textContent('#carry-deck'), 'Deck 0');
+await page.mouse.up();
+assert.equal(new Map(await chosenDecks()).get(carried), 0);
+assert.ok(await page.locator('#carry').isHidden());
 
 // The drawn Add input pulses on the pre-blueprinted λ.
 await openJob(page, 'assume');

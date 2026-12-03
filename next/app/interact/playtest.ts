@@ -37,7 +37,7 @@ export function setupPlaytest({ game, view, svg }: Ctx, campaignId: string, prob
     if (list?.status === 'unfinished' || list?.status === 'unproved') {
       listed.push({ code: list.status === 'unfinished' ? 'floor-unfinished' : 'statement-not-proved', key: '' });
     }
-    return { problems: listed, focus: view.focus, zoom: view.camera.scale };
+    return { problems: listed, focus: null, zoom: view.camera.scale };
   }, { editor: 'next', privacy, onAcknowledge: start,
     feedback: { captureBoard: () => captureBoard(svg), host: feedbackHost } });
 

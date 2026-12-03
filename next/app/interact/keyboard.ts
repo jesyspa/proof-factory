@@ -1,7 +1,8 @@
+import { raiseCarried } from './palette.ts';
 import type { Ctx } from '../view.ts';
 
 export function setupKeyboard(ctx: Ctx, tools: {
-  undo(): void; theme(): void; selectionKey(key: string): boolean; shiftDeck(delta: number): void; fit(): void; zoom(factor: number): void;
+  undo(): void; theme(): void; selectionKey(key: string): boolean; fit(): void; zoom(factor: number): void;
 }) {
   const { view, game } = ctx;
   addEventListener('keydown', (event) => {
@@ -15,14 +16,17 @@ export function setupKeyboard(ctx: Ctx, tools: {
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if ((k === 'pageup' || k === 'pagedown') && (view.placing || view.moving)) {
+      event.preventDefault();
+      raiseCarried(ctx, k === 'pageup' ? 1 : -1);
+      return;
+    }
     if (tools.selectionKey(k)) { event.preventDefault(); return; }
     if (k === 'escape') {
       if (view.placing?.kind === 'build-from') game.message = '';
-      view.placing = null; view.wiring = null; view.preview = null; view.selected = null;
+      view.placing = null; view.feeding = null; view.carry.raise = 0; view.wiring = null; view.preview = null; view.selected = null;
       ctx.refresh();
-    } else if (k === ']') tools.shiftDeck(1);
-    else if (k === '[') tools.shiftDeck(-1);
-    else if (k === 'd') { if (view.selected?.kind === 'wire') { game.dock(view.selected.id); ctx.refresh(); } }
+    } else if (k === 'd') { if (view.selected?.kind === 'wire') { game.dock(view.selected.id); ctx.refresh(); } }
     else if (k === 't') tools.theme();
     else if (k === '-' || k === '=' || k === '+' || (k === 'f' && !event.shiftKey)) {
       event.preventDefault();

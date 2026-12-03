@@ -11,11 +11,11 @@ export type Selection = { kind: 'node'; id: string; outlet?: Outlet } | { kind: 
 export interface View {
   camera: Camera;
   scheme: Scheme;
-  focus: number | null;
   selected: Selection | null;
   wiring: string | null; // `node|outlet key` or `socket:node|socket key`
   feeding: End<Socket> | null; // the socket the block being placed will feed
   placing: Template | { kind: 'build-from'; from: End<Outlet> } | null;
+  carry: { raise: number; at: { x: number; y: number } | null }; // how far what is placed or dragged is raised, and the pointer
   preview: { from: { x: number; y: number }; to: { x: number; y: number }; dragging: boolean } | null;
   moving: { chain: string[]; delta: { x: number; y: number }; snap: boolean } | null;
 }

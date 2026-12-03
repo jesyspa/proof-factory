@@ -17,6 +17,10 @@ import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupToolbar } from './interact/toolbar.ts';
+import { floorAt, zoneAt } from './interact/zones.ts';
+import { portDeck } from './decks.ts';
+import { G } from './layout.ts';
+import { carried } from './render/kit.ts';
 import { renderScene } from './render/tiers.ts';
 import { curve } from './render/wires.ts';
 import { PALETTES } from './render/theme.ts';
@@ -47,7 +51,7 @@ async function main() {
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    focus: 0, selected: null, wiring: null, feeding: null, placing: null, preview: null, moving: null,
+    selected: null, wiring: null, feeding: null, placing: null, carry: { raise: 0, at: null }, preview: null, moving: null,
   };
   const svg = $<SVGSVGElement>('board');
 
@@ -60,9 +64,15 @@ async function main() {
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;
         const { delta, snap } = view.moving;
-        preview += `<rect x="${mv.x + delta.x}" y="${mv.y + delta.y}" width="${mv.w}" height="${mv.h}" fill="${P.select}" fill-opacity=".16" stroke="${P.select}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'} pointer-events="none"/>`;
+        preview += carried({ x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, mv.lift, view.carry.raise, P, snap);
       }
-      const body = renderScene(game.scene, view.camera, { P, focus: view.focus, selected: view.selected, wiring: view.wiring, blueprintTool: false });
+      const hand = view.carry.at;
+      if (view.placing && hand) {
+        const zone = zoneAt(game.scene, hand.x, hand.y);
+        const lift = view.feeding ? portDeck(game.scene.decks, view.feeding.node, view.feeding.port) - (zone ? floorAt(game.scene, zone, hand) : 0) : view.carry.raise;
+        preview += carried({ x: hand.x, y: hand.y, w: G.W, h: 92 + G.FRONT }, Math.max(0, lift), 0, P, false);
+      }
+      const body = renderScene(game.scene, view.camera, { P, selected: view.selected, wiring: view.wiring, blueprintTool: false });
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
       markTargets();
       svg.dataset.tier = tierOf(view.camera.scale);
@@ -88,7 +98,7 @@ async function main() {
   const toolbar = setupToolbar(ctx, $('board-tools'), playtest.count);
   const firstUse = setupFirstUse(ctx, $('board-tools'));
   const palette = setupPalette(ctx, $('palette'), $('placing-line'));
-  const selection = setupSelection(ctx, $('selection-actions'), playtest.count, toolbar.hasDecks);
+  const selection = setupSelection(ctx, $('selection-actions'), playtest.count);
   const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
   const dialog = setupDialog($('dialog'));
   const hint = setupHint(ctx, $('job-hint'), index.hint !== false, playtest.hintPressed);

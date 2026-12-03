@@ -130,7 +130,11 @@ const toDeck = async (id, deck) => {
 assert.ok(await page.evaluate(([em, root]) => window.__next.game.machine.wires.some((w) =>
   w.from.node === em && w.to.node === root && w.to.port.kind === 'result'), [em, root]), 'Classical.em delivers to the output');
 assert.ok(!(await solved()), 'the goal must not infer the proposition for excluded middle');
-await place(page, 'pi', [1000, 175]);
+const openFloor = await page.evaluate(() => {
+  const { interior } = window.__next.game.scene.nodes[0];
+  return [interior.x + interior.w / 4, interior.y + interior.h - 100];
+});
+await place(page, 'pi', openFloor);
 const pi = await findPart('pi');
 assert.ok(pi, 'the player placed a Π zone');
 await toDeck(pi, 1);

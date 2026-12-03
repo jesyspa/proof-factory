@@ -1,39 +1,37 @@
 // Zone walls, terraces, the blueprint enclosure, Build's plot and the Match's bands.
 import { n, rect } from './kit.ts';
+import { RISE, rise } from '../project.ts';
 import type { Palette } from './theme.ts';
 
 export interface Frame { x: number; y: number; w: number; h: number }
 const NP = ' pointer-events="none"';
 
-// A horizontal wall: plain grey, a highlight on top, and on a wall that faces
-// into the hall a darker south face along its lower edge.
-function wallH(x: number, y: number, w: number, h: number, P: Palette, face: boolean): string {
-  return rect(x, y, w, h, P.wall[0], NP) + rect(x, y + 1.5, w, 2, P.wall[1], NP)
-    + (face ? rect(x, y + h - 8, w, 6, P.wall[2], NP) + rect(x, y + h - 2, w, 2, P.out, NP) : '');
-}
-
-// A zone: tiled floor, a thick top wall where the inputs enter, side walls,
-// and a bottom wall the result leaves through.
-export function zoneWalls(f: Frame, deck: number, P: Palette, topH: number, bottomH: number, side: number, attrs: string, selected: boolean, error: boolean): string {
+// A room: tiled floor, a top wall whose face goes down to the floor at
+// `foot`, side walls, and a bottom wall the result leaves through.
+const STRIP = 14; // the top of a wall
+export function zoneWalls(f: Frame, foot: number, deck: number, P: Palette, bottomH: number, side: number, attrs: string, selected: boolean, error: boolean): string {
   const stroke = error ? P.err : selected ? P.select : P.out;
   const { x, y, w, h } = f;
-  return `<g ${attrs}>`
-    + rect(x, y, w, h, `url(#tiles${Math.min(2, deck)})`)
-    + wallH(x, y, w, topH, P, true)
-    + rect(x, y + topH, side, h - topH - bottomH, P.wall[0], NP) + rect(x + side - 3, y + topH, 3, h - topH - bottomH, P.wall[2], NP)
-    + rect(x + w - side, y + topH, side, h - topH - bottomH, P.wall[0], NP) + rect(x + w - side, y + topH, 2, h - topH - bottomH, P.wall[1], NP)
-    + wallH(x, y + h - bottomH, w, bottomH, P, false) + rect(x + side, y + h - bottomH, w - 2 * side, 2, P.out, NP)
-    + `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="none" stroke="${stroke}" stroke-width="${selected || error ? 4 : 2.5}"${NP}/>`
-    + `</g>`;
+  const face = y + STRIP, south = y + h - bottomH;
+  let out = `<g ${attrs}>` + rect(x, y, w, h, `url(#tiles${Math.min(2, deck)})`);
+  // The top wall, with a course line at every deck.
+  out += rect(x, face, w, foot - face, P.wall[2], NP);
+  for (let c = foot - RISE; c > face + 8; c -= RISE) out += rect(x, c, w, 1.5, P.out, ' opacity=".4"' + NP);
+  out += rect(x, foot - 5, w, 5, P.out, ' opacity=".35"' + NP) + rect(x, foot, w, 5, P.shadow, NP);
+  out += rect(x, y, w, STRIP, P.wall[0], NP) + rect(x, y + 1.5, w, 2, P.wall[1], NP) + rect(x, face - 1, w, 2, P.out, NP);
+  for (const [sx, edge] of [[x, x + side - 2], [x + w - side, x + w - side]]) out += rect(sx, face, side, south - face, P.wall[0], NP) + rect(edge, face, 2, south - face, P.out, NP);
+  out += rect(x, south, w, bottomH, P.wall[0], NP) + rect(x, south + 2, w, 2, P.wall[1], NP) + rect(x + side, south - 1, w - 2 * side, 2, P.out, NP);
+  return out + `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="none" stroke="${stroke}" stroke-width="${selected || error ? 4 : 2.5}"${NP}/></g>`;
 }
 
-// A terrace: a raised step of a higher deck, a lighter floor with a step face
-// along its lower and right edges, where the lower deck's inputs enter.
-export function terrace(f: Frame, deck: number, P: Palette): string {
-  const { x, y, w, h } = f;
-  return rect(x, y, w, h, `url(#tiles${Math.min(2, deck)})`, NP)
-    + rect(x, y + h - 12, w, 12, P.cliff[0], NP) + rect(x, y + h - 12, w, 1.5, P.out, NP) + rect(x, y + h - 5, w, 3, P.cliff[1], NP) + rect(x, y + h, w, 4, P.shadow, NP)
-    + rect(x + w, y, 2, h, P.out, NP) + rect(x + w + 2, y, 5, h, P.cliff[0], NP) + rect(x + w + 7, y, 4, h, P.shadow, NP);
+// A step of floor along the top wall: its top, and its front.
+export function terrace(f: Frame & { deck: number; down: number }, P: Palette): string {
+  const { x, y, w, h, deck } = f, e = y + h, RISE = rise(f.down);
+  return rect(x + w, y + RISE, 10, h, P.shadow, NP)
+    + rect(x, y, w, h, `url(#tiles${Math.min(2, deck)})`, NP)
+    + rect(x, e, w, RISE, P.cliff[0], NP) + rect(x, e, w, 4, P.cliff[1], NP) + rect(x, e - 1, w, 2, P.out, NP)
+    + rect(x, e + RISE - 4, w, 4, P.cliff[1], NP) + rect(x, e + RISE, w, 6, P.shadow, NP)
+    + rect(x + w - 1, y, 2, h + RISE, P.out, NP);
 }
 
 // A blueprint is an enclosure: an extra blue hatched wall around the zone or
