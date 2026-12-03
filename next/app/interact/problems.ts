@@ -51,7 +51,6 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
   function go(t: Target) {
     view.selected = t.kind === 'wire' ? { kind: 'wire', id: t.wire } : { kind: 'node', id: t.node };
     view.wiring = null; view.preview = null;
-    if (view.focus !== null) view.focus = t.deck;
     show(where(t));
   }
 

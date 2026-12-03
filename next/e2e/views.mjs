@@ -1,4 +1,4 @@
-// Deck focus, zoom tiers, light and dark, undo; text never under 14 px.
+// Heights in one room, zoom tiers, light and dark, undo; text never under 14 px.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,8 +9,19 @@ import { openJob, ready } from './helpers.mjs';
 const { page, errors, close } = await openNext();
 await ready(page);
 const shots = mkdtempSync(join(tmpdir(), 'next-views-'));
-await openJob(page, 'forall_em');
-assert.ok(await page.locator('#decks').isVisible(), 'a job that needs an upper deck offers it before editing');
+await openJob(page, 'first_delivery');
+const statementHeights = () => page.evaluate(() => {
+  const { ctx, game, view } = window.__next;
+  const root = game.scene.nodes[0];
+  const y = world => (world - view.camera.y) * view.camera.scale;
+  const top = root.rows.find(r => r.outAt && r.deck === root.deck);
+  return { locked: game.scene.nodes.filter(v => v.locked && !v.isZone).map(v => y(v.y + v.h)), input: y(top.outAt.y), height: ctx.svg.clientHeight };
+});
+const opening = await statementHeights();
+assert.ok(opening.input > 0 && opening.input < opening.height, 'the first input starts in view');
+assert.ok(opening.locked.some(y => y < 0), 'the first job starts below its statement blocks');
+await page.click('#fit');
+assert.ok((await statementHeights()).locked.every(y => y >= 0), 'Fit reveals the whole statement');
 await openJob(page, 'congruence');
 await page.evaluate(() => window.__next.loadReference());
 
@@ -49,17 +60,17 @@ await page.mouse.wheel(0, -300);
 const after = await page.evaluate(([x, y]) => { const c = window.__next.view.camera; return { x: x / c.scale + c.x, y: y / c.scale + c.y, scale: c.scale }; }, [400, 300]);
 assert.ok(after.scale > 1 && Math.abs(before.x - after.x) < 0.5 && Math.abs(before.y - after.y) < 0.5, 'wheel zooms around the pointer');
 
-// Deck focus: the decks below opaque grey, the decks above translucent.
-await preset(1);
-await page.evaluate(() => { window.__next.view.focus = 0; window.__next.ctx.refresh(); });
-await page.click('#deck-up');
-assert.equal(await page.evaluate(() => window.__next.view.focus), 1);
-const grey = await page.$$eval('#board [data-node] rect[fill], #board [data-node] polygon', (e) => e.length);
-assert.ok(grey > 0);
-assert.ok(await page.$$eval('#board g[opacity=".5"]', (e) => e.length) > 0, 'deck 2 is translucent');
-await page.screenshot({ path: join(shots, 'deck1.png') });
-await page.click('#deck-all');
-assert.equal(await page.evaluate(() => window.__next.view.focus), null);
+// Plugs on different heights stay rendered together.
+await page.click('#fit');
+assert.equal(await page.locator('#deck-up, #deck-down, #deck-all').count(), 0);
+const renderedDecks = await page.evaluate(() => {
+  const { game } = window.__next;
+  const rendered = new Set([...document.querySelectorAll('#board [data-socket]')].map(e => e.dataset.socket));
+  return [...new Set(game.scene.nodes.flatMap(v => [...v.rows, ...v.right]
+    .filter(r => rendered.has(`${v.id}|${r.key}`)).map(r => r.deck)))];
+});
+assert.ok(renderedDecks.includes(0) && renderedDecks.some(d => d > 0), 'plugs from multiple heights are drawn at once');
+await page.screenshot({ path: join(shots, 'heights.png') });
 
 // Light and dark.
 const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -75,7 +86,6 @@ await page.getByRole('button', { name: 'Resume level' }).click();
 
 // Undo and redo from the toolbar.
 await openJob(page, 'two');
-assert.ok(await page.locator('#decks').isHidden(), 'the locked statement does not need deck controls');
 assert.ok(await page.isDisabled('#undo'));
 await page.click('#zoom-in');
 const scale = Number(await page.getAttribute('#board', 'data-scale'));

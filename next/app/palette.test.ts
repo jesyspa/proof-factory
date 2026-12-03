@@ -67,7 +67,7 @@ test('a bind zone counts as bind, by its implementation block', () => {
 test('each highlight names its page control', () => {
   assert.match(controlSelector('built'), /\[data-palette="build"\]/);
   assert.match(controlSelector('True.intro'), /\[data-palette="const:True\.intro"\]/);
-  assert.match(controlSelector('up'), /#deck-up/);
+  assert.match(controlSelector('up'), /\[data-control="up"\]/);
   assert.match(controlSelector('input'), /\[data-addport\]/);
   assert.match(controlSelector('blueprint'), /\[data-control="blueprint"\]/);
 });

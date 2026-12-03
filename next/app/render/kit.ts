@@ -6,6 +6,7 @@
 import type { Palette } from './theme.ts';
 import { esc, fitBox, fitLines, textWidth } from './text.ts';
 import type { Box } from './text.ts';
+import { RISE, rise } from '../project.ts';
 
 export const n = (v: number) => v.toFixed(1);
 const NP = ' pointer-events="none"';
@@ -26,21 +27,42 @@ export const outline = (b: Box, c: number, fill: string, stroke: string, sw = 2.
 export type Carry = 'proof' | 'data' | 'type';
 export const WIDTH: Record<Carry, number> = { proof: 9, data: 11, type: 3 };
 
-export const SOUTH = 11; // a machine's south face
+export const CUT = 26; // how tall an outlet is
 export const TAG_H = 26;
 
-// A machine's housing. A tall machine, which rises into the deck above over
-// its own footprint, has a lighter roof and a taller south face with a seam.
-export function housing(b: Box, P: Palette, o: { ch?: number; tall?: boolean; stroke?: string; sw?: number; extra?: string } = {}): string {
-  const c = o.ch ?? 0, F = o.tall ? SOUTH + 7 : SOUTH, top = o.tall ? P.roof : P.mach;
-  const { x, y, w, h } = b;
-  let out = outline(b, c, top[0], o.stroke ?? P.out, o.sw ?? 2.5, o.extra ?? '');
+// A part of a machine: its top, `depth` deep, and its front below it, with a
+// seam at every deck it rises through. A constructor's corners are cut.
+export function part(b: Box, depth: number, P: Palette, o: { ch?: number; tall?: boolean; stroke?: string; sw?: number } = {}): string {
+  const c = o.ch ?? 0, top = o.tall ? P.roof : P.mach;
+  const { x, y, w, h } = b, f = y + depth;
+  const pts = [[x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h], [x, y + h], [x, y + c]];
+  let out = poly(pts, top[0], ` stroke="${o.stroke ?? P.out}" stroke-width="${o.sw ?? 2.5}" stroke-linejoin="miter"`);
   out += rect(x + c + 2, y + 2, w - 2 * c - 4, 2, top[1], NP);
-  const f = y + h - F, k = Math.min(c, F);
-  out += poly([[x + 1.2, f], [x + w - 1.2, f], [x + w - 1.2, y + h - k], [x + w - k, y + h - 1.2], [x + k, y + h - 1.2], [x + 1.2, y + h - k]], P.mach[2], NP);
-  out += rect(x + 1.2, f - 1, w - 2.4, 2, P.out, NP);
-  if (o.tall) out += rect(x + c + 1, f + F / 2 - 0.5, w - 2 * c - 2, 1.5, P.out, NP);
+  out += rect(x + 1.2, f, w - 2.4, y + h - f - 1.2, P.mach[2], NP) + rect(x + 1.2, f - 1, w - 2.4, 2, P.out, NP) + rect(x + 1.2, f + 1, w - 2.4, 1.5, P.mach[0], ' opacity=".5"' + NP);
+  for (let seam = y + h - RISE; seam > f + 6; seam -= RISE) out += rect(x + 2, seam, w - 4, 1.5, P.out, ' opacity=".55"' + NP);
+  if (c) out += rect(x + c, f, 1.5, y + h - f - 1, P.out, ' opacity=".5"' + NP) + rect(x + w - c - 1.5, f, 1.5, y + h - f - 1, P.out, ' opacity=".5"' + NP);
   return out;
+}
+
+// One post, from under a raised thing to its foot on the floor.
+export const post = (x: number, y0: number, y1: number, P: Palette, w = 7): string => y1 - y0 < 2 ? ''
+  : rect(x - w / 2 - 1.2, y0, w + 2.4, y1 - y0, P.out, NP) + rect(x - w / 2, y0, w, y1 - y0, P.post[0], NP) + rect(x - w / 2, y0, w * 0.35, y1 - y0, P.post[1], NP)
+    + rect(x - w / 2 - 3, y1 - 3, w + 6, 4, P.out, NP);
+
+// The outline of a thing being placed or dragged, raised `by` decks from a
+// place `lift` decks above its floor, with the posts it will stand on.
+export function carried(b: Box, lift: number, by: number, P: Palette, snap: boolean): string {
+  const y = b.y - rise(by), up = rise(Math.max(0, lift + by));
+  return posts({ ...b, y }, y + b.h, up, P)
+    + `<rect x="${n(b.x)}" y="${n(y)}" width="${n(b.w)}" height="${n(b.h)}" fill="${P.select}" fill-opacity=".16" stroke="${P.select}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'}${NP}/>`;
+}
+
+// What holds a thing up: posts at its corners, `lift` long in the picture.
+// Its footprint on the floor starts at `back`.
+export function posts(b: Box, back: number, lift: number, P: Palette): string {
+  const y = b.y + b.h, foot = y + lift;
+  const xs = [b.x + 14, ...(b.w > 420 ? [b.x + b.w / 2] : []), b.x + b.w - 14];
+  return xs.map((x) => post(x, y, Math.min(foot, Math.max(y, back + lift)), P, 5)).join('') + xs.map((x) => post(x, y, foot, P)).join('');
 }
 
 // A machine's name plate: dark, square (chamfered for a constructor), pale
@@ -126,19 +148,17 @@ export function inlet(x: number, y: number, state: PlugState, carry: Carry | nul
 }
 
 // An outlet cut into a machine's south face at (x, yb): the wire leaves from under the lip.
-export function outletCut(x: number, yb: number, carry: Carry | null, P: Palette, F = SOUTH): string {
+export function outletCut(x: number, yb: number, carry: Carry | null, P: Palette, F = CUT): string {
   const m = carry === 'type' ? 5 : 9;
   return rect(x - m - 1, yb - F, 2 * m + 2, F, P.out, NP) + rect(x - m, yb - F + 2.5, 2 * m, F - 2.5, P.hole, NP)
     + (carry ? stub(x, yb - F + 4, yb + 1, carry, P) : '') + rect(x - m - 1, yb - F + 2.5, 2 * m + 2, 3, P.shadow, NP);
 }
 
-// A port in a wall or terrace step at (x, y): the mouth through the wall,
-// the value leaving downwards under a lip.
+// An input's opening at the foot (x, y) of a wall or of the front of a step.
 export function wallMouth(x: number, y: number, P: Palette, carry: Carry | null, lit: boolean): string {
-  return rect(x - 11, y - 14, 22, 18, P.out, NP) + rect(x - 10, y - 13, 20, 17, P.hole, NP)
-    + (lit && carry ? stub(x, y - 6, y + 4, carry, P) : '')
-    + rect(x - 12, y - 16, 24, 6, P.out, NP) + rect(x - 11, y - 15, 22, 4, P.wall[0], NP) + rect(x - 11, y - 15, 22, 1.2, P.wall[1], NP)
-    + rect(x - 10, y - 10, 20, 3, P.shadow, NP);
+  return rect(x - 13, y - 36, 26, 37, P.out, NP) + rect(x - 11, y - 34, 22, 35, P.wall[1], NP) + rect(x - 10, y - 30, 20, 31, P.hole, NP)
+    + (lit && carry ? stub(x, y - 16, y + 4, carry, P) : '')
+    + rect(x - 10, y - 30, 20, 6, P.shadow, NP);
 }
 
 // A gap in a side wall at (x, y), for an intake or a blueprint's outlet.

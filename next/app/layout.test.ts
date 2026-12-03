@@ -7,24 +7,33 @@ import { portDeckKey } from './decks.ts';
 import { buildScene, G } from './layout.ts';
 import type { NodeView, Scene } from './layout.ts';
 import { obstacles } from './routing.ts';
+import { rise } from './project.ts';
 import { addBlock, addWire, syncArms } from '../edit.ts';
 import { rootOf } from '../graph.ts';
 import type { Machine } from '../graph.ts';
 
 const chapters = (dir: string) => readChapters(dir).map((c) => new Shift(c));
 const main = chapters('');
-
-const scene = (shift: Shift, i: number, solution = true) => {
+const shifts = [...main, ...chapters('cub-fp-2026/')];
+const fixtures = new WeakMap<Shift, Map<number, { m: Machine; s: Scene }>>();
+function board(shift: Shift, i: number, solution = true) {
+  if (!fixtures.has(shift)) fixtures.set(shift, new Map());
+  const cache = fixtures.get(shift)!;
+  const key = 2 * i + Number(solution);
+  const hit = cache.get(key);
+  if (hit) return hit;
   const m = shift.machine(i, { solution });
   const r = shift.check(i, m);
   const { analysis, problems } = r.machines.at(-1)!;
-  return buildScene(m, analysis, r.core, problems);
-};
+  const value = { m, s: buildScene(m, analysis, r.core, problems) };
+  cache.set(key, value);
+  return value;
+}
 
 test('decks: congruence puts its inputs on levels 0, 1 and 2', () => {
   const shift = main.find((s) => s.chapter.levels.some((l) => l.id === 'congruence'))!;
   const i = shift.chapter.levels.findIndex((l) => l.id === 'congruence');
-  const s = scene(shift, i);
+  const { s } = board(shift, i);
   const root = s.nodes[0].node;
   const levels = root.kind === 'machine' ? root.ports.map((p) => s.decks.port.get(portDeckKey(root.id, { kind: 'port', port: p.id })) ?? 0) : [];
   assert.deepEqual([...new Set(levels)].sort(), [0, 1, 2], levels.join());
@@ -33,16 +42,13 @@ test('decks: congruence puts its inputs on levels 0, 1 and 2', () => {
 });
 
 const every = function* (variants = [true]) {
-  for (const shift of [...main, ...chapters('cub-fp-2026/')]) for (let i = 0; i < shift.length; i++) for (const solution of variants) {
-    const m = shift.machine(i, { solution });
-    yield { s: scene(shift, i, solution), m, label: `${shift.chapter.id}/${shift.level(i).id} ${solution ? 'reference' : 'start'}` };
+  for (const shift of shifts) for (let i = 0; i < shift.length; i++) for (const solution of variants) {
+    yield { ...board(shift, i, solution), shift, i, label: `${shift.chapter.id}/${shift.level(i).id} ${solution ? 'reference' : 'start'}` };
   }
 };
 
 test('every reference solution lays out inside its zones, without overlapping siblings on one deck', () => {
-  for (const shift of [...main, ...chapters('cub-fp-2026/')]) for (let i = 0; i < shift.length; i++) {
-    const s = scene(shift, i);
-    const label = `${shift.chapter.id}/${shift.level(i).id}`;
+  for (const { s, shift, i, label } of every()) {
     for (const v of s.nodes) {
       assert.ok(Number.isFinite(v.x + v.y + v.w + v.h), label);
       const parent = v.node.kind === 'machine' ? undefined : s.byId.get(v.node.kind === 'arm' ? v.node.match : v.node.zone);
@@ -91,9 +97,9 @@ test('flow runs top to bottom: sockets on the top edge, outlets at the bottom, B
       const at = `${label} ${v.id} ${v.kind}`;
       if (!v.isZone) for (const r of v.rows) {
         if (v.kind === 'build' && r.key === 'fn') assert.ok(near(r.at.x, v.x) && r.enter === 'right', `${at} takes its function on the left`);
-        else assert.ok(near(r.at.y, v.y) && r.at.x > v.x && r.at.x < v.x + v.w && r.enter === 'down', `${at} ${r.key} on the top edge`);
+        else assert.ok(v.solids.some((q) => near(r.at.y, q.y) && r.at.x > q.x && r.at.x < q.x + q.w) && r.enter === 'down', `${at} ${r.key} on its part's top edge`);
       }
-      if (v.kind === 'match') for (const r of v.rows) assert.ok(near(r.at.y, v.y), `${at} ${r.key} on the top edge`);
+      if (v.kind === 'match') for (const r of v.rows) assert.ok(v.solids.some((q) => near(r.at.y, q.y) && r.at.x > q.x && r.at.x < q.x + q.w), `${at} ${r.key} on its tower's top edge`);
       if (v.out) {
         if (v.blueprint) assert.ok(near(v.out.at.x, v.x + v.w) && v.out.exit === 'right', `${at} blueprint outlet on the right`);
         else assert.ok(near(v.out.at.y, v.y + v.h) && v.out.exit === 'down', `${at} outlet at the bottom`);
@@ -107,7 +113,7 @@ test('flow runs top to bottom: sockets on the top edge, outlets at the bottom, B
           assert.ok(r.outAt && kids.every((k) => k.y > r.outAt!.y), `${at} ${r.key} enters above the floor`);
           if (r.socket?.kind === 'gap') assert.ok(near(r.at.y, v.y) && near(r.at.x, r.outAt!.x), `${at} ${r.key} gap in the top wall`);
           const type = v.right.find((t) => t.key === `type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
-          if (type) assert.ok(near(type.at.y, r.outAt!.y) && type.at.x < r.outAt!.x && type.enter === 'right', `${at} ${r.key} type on the port's left`);
+          if (type) assert.ok(near(type.at.y, r.outAt!.y - rise(1)) && type.at.x < r.outAt!.x && type.enter === 'down', `${at} ${r.key} type above the tag's left end`);
         }
       }
     }
@@ -123,14 +129,13 @@ test('deck-0 wires between blocks of one zone run downward', () => {
   }
 });
 
-test('decks stack: a higher-deck block stands over the block it feeds', () => {
+test('a raised block over the lower floor has room for its legs', () => {
   let seen = 0;
-  for (const { s, label } of every()) for (const w of s.wires) {
-    const a = s.byId.get(w.wire.from.node)!, b = s.byId.get(w.wire.to.node)!;
-    if (a.isZone || b.isZone || w.wire.from.port.kind !== 'out' || parentOf(s, a) !== parentOf(s, b) || a.deck <= b.deck) continue;
-    if (w.wire.to.port.kind === 'fn') continue;
+  for (const { s, label } of every()) for (const v of s.nodes) {
+    if (!v.lift) continue;
     seen++;
-    assert.ok(a.x < b.x + b.w && b.x < a.x + a.w, `${label} ${a.id} (deck ${a.deck}) over ${b.id} (deck ${b.deck})`);
+    const parent = parentOf(s, v)!;
+    assert.ok(v.y + v.h + rise(v.lift) <= parent.y + parent.h - G.BW, `${label} ${v.id}: legs fit before bottom wall`);
   }
   assert.ok(seen > 0);
 });
@@ -145,9 +150,9 @@ test('hall inputs are terraced: higher decks further top-left, deck n on the edg
       assert.ok(a.outAt!.y < b.outAt!.y && a.outAt!.x < b.outAt!.x, `${label} ${v.id}: ${a.key} (deck ${a.deck}) top-left of ${b.key} (deck ${b.deck})`);
     }
     for (const r of ports) {
-      const above = v.terraces.find((t) => t.deck === r.deck + 1);
-      if (above) { terraced++; assert.ok(near(above.y + above.h, r.outAt!.y) && r.outAt!.x <= above.x + above.w, `${label} ${v.id} ${r.key} on the edge of terrace ${r.deck + 1}`); }
-      else assert.ok(near(r.outAt!.y, v.y + G.HH), `${label} ${v.id} ${r.key} at the top wall`);
+      const above = v.terraces.find((t) => t.deck > r.deck && t.deck - t.down === r.deck);
+      if (above) { terraced++; assert.ok(near(above.y + above.h + rise(above.down), r.outAt!.y) && r.outAt!.x <= above.x + above.w, `${label} ${v.id} ${r.key} at the foot of terrace ${above.deck}`); }
+      else assert.ok(near(r.outAt!.y, v.y + G.WALL), `${label} ${v.id} ${r.key} at the top wall`);
     }
   }
   assert.ok(terraced > 0);
@@ -160,7 +165,7 @@ test('wires are orthogonal and never pass through a block on their deck', () => 
     for (const w of s.wires) {
       const at = `${label} wire ${w.wire.id} ${w.wire.from.node}->${w.wire.to.node}`;
       assert.deepEqual([w.path[0], w.path.at(-1)], [w.from, w.to], at);
-      const blocks = obstacles(s, nodes, w);
+      const blocks = obstacles(s, nodes, w).flatMap((v) => v.solids.map((q) => ({ ...q, id: v.id, kind: v.kind })));
       for (let i = 0; i + 1 < w.path.length; i++) {
         const p = w.path[i], q = w.path[i + 1];
         assert.ok(near(p.x, q.x) || near(p.y, q.y), `${at} segment ${i} is orthogonal`);
@@ -179,11 +184,10 @@ test('wires are orthogonal and never pass through a block on their deck', () => 
 // wire clear of every block but its own ends and their zones.
 test('Fit shows every starting and reference hall closed, without overlaps or wires crossing blocks', () => {
   for (const { s, label } of every([false, true])) {
-    // The e2e browser is 1900 × 1600. Subtract the toolbar and sidebars,
-    // and include the same outer padding as the whole-floor Fit control.
-    const camera = fit(s.w + 40, s.h + 40, 1370, 1558);
-    // These stack their raised λ zones too high for closed.
-    if (!['Inductive/mirror_mirror reference', 'Inductive/even_half reference'].includes(label)) assert.equal(tierOf(camera.scale), 'closed', `${label}: ${s.w} × ${s.h}`);
+    // The board area at the desktop browser test size (1900 × 1600),
+    // with the outer padding used by Fit.
+    const camera = fit(s.w + 40, s.h + 40, 1310, 1514);
+    assert.equal(tierOf(camera.scale), 'closed', `${label}: ${s.w} × ${s.h}`);
     const up = (v: NodeView) => { const out = new Set<string>(); for (let n = v.node; n.kind !== 'machine'; ) { const z = n.kind === 'arm' ? n.match : n.zone; out.add(z); n = s.byId.get(z)!.node; } return out; };
     const clear = (r: { x: number; y: number; w: number; h: number }, v: NodeView) => r.x + r.w <= v.x + 0.5 || v.x + v.w <= r.x + 0.5 || r.y + r.h <= v.y + 0.5 || v.y + v.h <= r.y + 0.5;
     for (const a of s.nodes) for (const b of s.nodes) {

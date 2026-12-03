@@ -117,14 +117,6 @@ export function shiftDecks(machine: Machine, decks: Decks, chosen: ChosenDecks, 
   for (const n of moved) if (choosesDeck(n)) chosen[n.id] = deckOf(decks, n.id) + delta;
 }
 
-// Open on the player's work, not the locked statement. With an empty
-// floor or a tie, prefer the lower deck where the result is assembled.
-export function openingDeck(machine: Machine, decks: Decks): number {
-  const counts = Array<number>(decks.max + 1).fill(0);
-  for (const n of machine.nodes) if (!n.locked && n.kind !== 'machine' && n.kind !== 'arm') counts[deckOf(decks, n.id)]++;
-  return counts.indexOf(Math.max(...counts));
-}
-
 export const deckOf = (d: Decks, id: NodeId) => d.node.get(id) ?? 0;
 export function portDeck(d: Decks, id: NodeId, p: Port) {
   const [key, up] = alias(id, p);

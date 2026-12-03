@@ -5,6 +5,8 @@ import type { Template } from '../../edit.ts';
 import type { Game } from '../state.ts';
 import { esc } from '../render/text.ts';
 import type { Ctx } from '../view.ts';
+import { MAX_DECK, portDeck } from '../decks.ts';
+import { carriedDeck, floorAt, zoneAt } from './zones.ts';
 import { parseSocket, pendingPlug } from './wire.ts';
 
 export interface Item { key: string; label: string; template: Template; shortcut?: string }
@@ -62,8 +64,21 @@ export const FEEDING_LINE = 'Click in the machine to place the block that feeds 
 
 const same = (a: Ctx['view']['placing'], b: Ctx['view']['placing']) => JSON.stringify(a) === JSON.stringify(b);
 
+// Raises or lowers what is being placed or dragged.
+export function raiseCarried(ctx: Ctx, delta: number) {
+  const { view } = ctx;
+  if (view.feeding || (!view.placing && !view.moving)) return;
+  view.carry.raise = Math.max(view.placing ? 0 : -MAX_DECK, Math.min(MAX_DECK, view.carry.raise + delta));
+  ctx.draw();
+}
+
 export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
   const { view } = ctx;
+  const carry = document.querySelector<HTMLElement>('#carry')!;
+  const carryDeck = carry.querySelector<HTMLElement>('#carry-deck')!;
+  const raise = carry.querySelector<HTMLButtonElement>('#carry-raise')!, lower = carry.querySelector<HTMLButtonElement>('#carry-lower')!;
+  raise.onclick = () => raiseCarried(ctx, 1);
+  lower.onclick = () => raiseCarried(ctx, -1);
   let sections: Section[] = [];
   let items = new Map<string, Item>();
 
@@ -75,6 +90,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
     const start = pendingPlug(view.wiring);
     const socket = start?.kind === 'socket' ? parseSocket(start.key) : undefined;
     view.placing = same(view.placing, t) ? null : t;
+    view.carry.raise = 0;
     view.feeding = view.placing && start && socket ? { node: start.node, port: socket } : null;
     view.wiring = null; view.preview = null;
     ctx.draw();
@@ -118,6 +134,15 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
           : same(item.template, view.placing)));
       }
       ctx.svg.classList.toggle('placing', !!view.placing);
+      const { scene } = ctx.game, { at, raise: up } = view.carry;
+      carry.hidden = !view.placing && !view.moving;
+      const zone = view.placing && at && zoneAt(scene, at.x, at.y);
+      const deck = view.feeding ? portDeck(scene.decks, view.feeding.node, view.feeding.port) : view.placing ? carriedDeck(view, zone ? floorAt(scene, zone, at) : 0)
+        : view.moving ? (scene.byId.get(view.moving.chain[0])?.deck ?? 0) + up : 0;
+      carryDeck.textContent = `Deck ${Math.max(0, deck)}`;
+      raise.hidden = lower.hidden = !!view.feeding;
+      raise.disabled = deck >= MAX_DECK;
+      lower.disabled = !!view.placing && up <= 0;
       line.textContent = view.placing?.kind === 'build-from' ? 'Click where the Build goes' : view.placing && view.feeding ? FEEDING_LINE : view.placing ? PLACING_LINE : '';
     },
   };

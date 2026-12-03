@@ -17,8 +17,21 @@ export async function at(page, node, kind, key = '') {
     const v = game.scene.byId.get(node);
     if (!v) throw new Error(`no node ${node}`);
     let p;
-    if (kind === 'node') p = { x: v.x + v.w / 2, y: v.y + 20 };
-    else if (kind === 'outlet') p = key === 'out' ? v.out.at : v.rows.find((r) => r.outAt && `port:${r.outlet.port}` === key).outAt;
+    if (kind === 'node') {
+      const board = svg.getBoundingClientRect();
+      const c = view.camera;
+      const parts = svg.querySelectorAll(`[data-node="${CSS.escape(node)}"] :is(path, polygon, rect)`);
+      for (const part of parts) {
+        const r = part.getBoundingClientRect();
+        for (const [px, py] of [[.5, .5], [.25, .25], [.75, .25], [.5, .75]]) {
+          const x = r.left + px * r.width, y = r.top + py * r.height;
+          const hit = document.elementFromPoint(x, y);
+          if (hit?.closest('[data-node]')?.getAttribute('data-node') === node &&
+              !hit.closest('[data-socket], [data-outlet], [data-addport]')) return { x, y };
+        }
+      }
+      throw new Error(`no visible face on ${node}; camera ${c.scale} at ${c.x},${c.y}, board ${board.width}×${board.height}`);
+    } else if (kind === 'outlet') p = key === 'out' ? v.out.at : v.rows.find((r) => r.outAt && `port:${r.outlet.port}` === key).outAt;
     else p = [...v.rows, ...v.right].find((r) => r.key === key)?.at;
     if (!p) throw new Error(`no ${kind} ${key} on ${node}`);
     const r = svg.getBoundingClientRect();

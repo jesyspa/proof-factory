@@ -8,7 +8,7 @@ export interface Palette {
   wall: string[]; mach: string[]; roof: string[]; plate: string[]; tag: string[]; stud: string[];
   pipe: string[]; belt: string[]; type: string;
   build: string; blue: string; blueHi: string; err: string; ok: string;
-  shadow: string; grey: string; greyEdge: string; select: string; text: string; textOn: string;
+  shadow: string; post: string[]; select: string; text: string; textOn: string;
 }
 
 export const PALETTES: Record<Scheme, Palette> = {
@@ -18,7 +18,7 @@ export const PALETTES: Record<Scheme, Palette> = {
     plate: ['#35393c', '#efede6'], tag: ['#f4f2eb', '#232628', '#8f8d85'], stud: ['#8b8f93', '#f0eee7'],
     pipe: ['#8794a0', '#a8b3bc', '#6a7681'], belt: ['#4b4f52', '#6e7275', '#383b3e'], type: '#4a4f53',
     build: '#cf8526', blue: '#3a72c2', blueHi: '#7fa6dd', err: '#d22f22', ok: '#3f8f4f',
-    shadow: 'rgba(30,32,34,.22)', grey: '#9a9c9e', greyEdge: '#7c7e80', select: '#1f6feb', text: '#1d2022', textOn: '#f4f2eb',
+    shadow: 'rgba(30,32,34,.22)', post: ['#83888c', '#a9adb0'], select: '#1f6feb', text: '#1d2022', textOn: '#f4f2eb',
   },
   dark: {
     floor: ['#2a2e31', '#34393c', '#3f4448'], grid: ['#272a2d', '#303538', '#3a3f43'], cliff: ['#23272a', '#1b1e21'], out: '#0c0e0f', hole: '#070809',
@@ -26,6 +26,6 @@ export const PALETTES: Record<Scheme, Palette> = {
     plate: ['#15181a', '#ebe8df'], tag: ['#dcd8cb', '#191b1d', '#77746a'], stud: ['#3f454a', '#e3e0d6'],
     pipe: ['#7a8894', '#97a4af', '#5a6772'], belt: ['#1d2022', '#3d4245', '#141618'], type: '#b9bec2',
     build: '#e39b3d', blue: '#5b93e2', blueHi: '#8fb6ee', err: '#ff5a48', ok: '#62c27a',
-    shadow: 'rgba(0,0,0,.38)', grey: '#45494c', greyEdge: '#5a5e61', select: '#6aa6ff', text: '#ebe8df', textOn: '#ebe8df',
+    shadow: 'rgba(0,0,0,.38)', post: ['#6b7278', '#8b9298'], select: '#6aa6ff', text: '#ebe8df', textOn: '#ebe8df',
   },
 };

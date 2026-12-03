@@ -1,5 +1,5 @@
 // The Problems panel: status lines, the sockets to wire, and pressing an
-// entry to select its block or wire on its deck.
+// entry to select its block or wire.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
 import { at, openJob, ready, rootId, view } from './helpers.mjs';
@@ -12,7 +12,7 @@ try {
   const entries = () => check.locator('.errors li').allTextContents();
   const state = () => page.evaluate(() => {
     const { view } = window.__next;
-    return { selected: view.selected, focus: view.focus, wiring: view.wiring };
+    return { selected: view.selected, wiring: view.wiring };
   });
   const nodeId = (pick) => page.evaluate((pick) => window.__next.game.machine.nodes.find(new Function('n', `return ${pick}`)).id, pick);
 
@@ -51,8 +51,7 @@ try {
   ]);
   await check.getByRole('button', { name: /^Classical\.em/ }).click();
   const em = await nodeId("n.kind === 'const' && n.name === 'Classical.em'");
-  assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, focus: 1, wiring: null });
-  assert.equal(await page.textContent('#deck-number'), 'Deck 1');
+  assert.deepEqual(await state(), { selected: { kind: 'node', id: em }, wiring: null });
 
   // A λ zone's unwired value socket points to To blueprint on the selection.
   await openJob(page, 'assume');

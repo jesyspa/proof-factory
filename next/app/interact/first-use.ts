@@ -31,15 +31,15 @@ export function pendingHighlights(highlights: readonly string[] | undefined, use
 // other parts of the page can carry `data-control` to be lit.
 export function controlSelector(name: string) {
   const palette = name === 'built' ? 'build' : name === 'number' ? 'number' : ['match', 'self', 'lambda', 'pi'].includes(name) ? name : null;
-  const own = name === 'up' ? '#deck-up' : name === 'blueprint' ? '#blueprint' : name === 'input' ? '#board [data-addport]'
+  const own = name === 'blueprint' ? '#blueprint' : name === 'input' ? '#board [data-addport]'
     : name === 'map' || name === 'bind' ? `#palette [data-palette="${name}"], #palette [data-palette^="${name}:"]`
     : `#palette [data-palette="${palette ?? `const:${name}`}"]`;
   return `${own}, [data-control="${name}"]`;
 }
 
 export function setupFirstUse(ctx: Ctx, _toolbar: HTMLElement) {
-  const { game, view } = ctx;
-  let job = '', before = new Map<string, number>(), wentUp = false, pending: string[] = [];
+  const { game } = ctx;
+  let job = '', before = new Map<string, number>(), pending: string[] = [];
   const families = () => {
     const zones = game.shift.zones[game.i];
     return { map: zones.map?.map((z) => z.name), bind: zones.bind?.map((z) => z.name) };
@@ -49,13 +49,13 @@ export function setupFirstUse(ctx: Ctx, _toolbar: HTMLElement) {
       if (job !== game.jobKey()) {
         job = game.jobKey();
         before = controlUses(game.start(), families());
-        wentUp = false;
       }
-      pending = game.solved ? [] : pendingHighlights(game.job.highlights, controlUses(game.machine, families()), before);
+      const uses = controlUses(game.machine, families());
+      if (Object.values(game.presentation.decks).some(deck => deck > 0)) uses.set('up', 1);
+      pending = game.solved ? [] : pendingHighlights(game.job.highlights, uses, before);
     },
     draw() {
-      if (view.focus !== 0) wentUp = true;
-      const lit = new Set(pending.filter((c) => c !== 'up' || !wentUp).flatMap((c) => [...document.querySelectorAll(controlSelector(c))]));
+      const lit = new Set(pending.flatMap((c) => [...document.querySelectorAll(controlSelector(c))].filter(el => !el.closest('[hidden]'))));
       for (const el of document.querySelectorAll('.first-use')) if (!lit.has(el)) el.classList.remove('first-use');
       // The block being placed is already chosen.
       for (const el of lit) el.classList.toggle('first-use', !el.classList.contains('active'));

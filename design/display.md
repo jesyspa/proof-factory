@@ -43,7 +43,7 @@ What the player sees:
 - Draw the room tilted, so that the front of anything tall shows and text stays upright.
 - A thing above its floor stands on posts. Only wires may pass under it.
 - A machine with sockets on several decks is stepped: each part is as tall as its sockets need.
-- Inputs enter through the top wall at their own deck. By default, a step of floor along the wall lies under the inputs on higher decks. Leave room for whatever on deck 1 the types on deck 0 depend on.
+- Inputs enter at their own deck. The highest inputs enter through the top wall or the step above them; lower inputs enter through the front of the step above so the raised floor does not hide them. Leave room for whatever on deck 1 the types on deck 0 depend on.
 - Draw the machines that build the statement, at their heights. An early level that has not introduced them may open with them out of view, where moving the view reveals them.
 
 Placing a block:

@@ -1,18 +1,20 @@
 // Wire routing: orthogonal paths through the gutters between blocks. A wire
 // leaves its outlet straight (down, or right from a side outlet), arrives
-// straight (down onto a top socket, or right into a type slot), and between
-// the two takes the shortest path with the fewest bends that keeps clear of
-// every block on its deck, and goes round blocks on other decks too unless
-// that is a long way round. It stays inside the innermost zone holding both
-// ends; a value from an enclosing zone enters a nested zone through its wall.
+// straight (down onto a top socket, or right into a Build's side), and between
+// the two takes the shortest path with the fewest bends that is drawn over no
+// block, and does not pass under one unless that is a long way round. It
+// stays inside the innermost zone holding both ends; a value from an
+// enclosing zone enters a nested zone through its wall. A wire that goes down
+// does so at its end, above its socket.
 import { isZone } from '../graph.ts';
 import type { Node, NodeId } from '../graph.ts';
 import type { Dir, NodeView, Pt, Rect, Scene, WireView } from './layout.ts';
+import { rise } from './project.ts';
 
 const STUB = 14;
 const MARGIN = 12; // a wire keeps this far from a block's edge
 const BEND = 40; // a bend costs as much as this much length
-const OVER = 6; // a run over or under a block on another deck costs this many times its length
+const OVER = 6; // a run that would hide behind a block, or whose posts would stand on one, costs this many times its length
 
 const container = (n: Node | undefined): NodeId | undefined => (!n || n.kind === 'machine' ? undefined : n.kind === 'arm' ? n.match : n.zone);
 
@@ -70,21 +72,24 @@ function portTags(scene: Scene, wv: WireView): Rect[] {
     if (!v.isZone) continue;
     for (const r of v.rows) {
       if (r.outlet?.kind !== 'port' || !r.outAt || !r.text || own.has(`${v.id}/${r.outlet.port}`)) continue;
-      const x0 = r.text.x - 14;
-      out.push({ x: x0, y: r.text.y - r.text.h / 2, w: r.outAt.x + 18 - x0, h: r.text.h });
+      out.push({ x: r.text.x, y: r.text.y, w: r.outAt.x + 18 - r.text.x, h: r.outAt.y - r.text.y });
     }
   }
   return out;
 }
 
 // The innermost zone around both ends of a wire: the region it is routed in.
-function region(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, wv: WireView): Rect {
+export function region(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, wv: WireView): NodeView | undefined {
   const { from, to } = wv.wire;
   const a = [...(from.port.kind === 'port' ? [from.node] : []), ...ancestors(nodes, from.node)];
   const b = new Set([...(isZone(nodes.get(to.node)!) && to.port.kind !== 'gap' ? [to.node] : []), ...ancestors(nodes, to.node)]);
   const z = a.find((id) => b.has(id));
-  const v = z === undefined ? undefined : scene.byId.get(z);
-  return v ? { x: v.x, y: v.y, w: v.w, h: v.h } : { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
+  return z === undefined ? undefined : scene.byId.get(z);
+}
+
+// The steps of a room that are higher than the wire: it keeps in front of them.
+function steps(v: NodeView | undefined, deck: number): Rect[] {
+  return (v?.terraces ?? []).filter((t) => t.deck > deck).map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h + rise(Math.min(t.down, t.deck - deck)) }));
 }
 
 const step = (p: Pt, d: Dir, k: number): Pt => (d === 'down' ? { x: p.x, y: p.y + k } : { x: p.x + k, y: p.y });
@@ -133,7 +138,8 @@ function heap() {
 
 // Dijkstra over the grid of block edges, with a state per point and direction.
 function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[] = [], margin = MARGIN, trunk: Pt[][] = []): Pt[] | undefined {
-  const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
+  const xs = new Set([start.x, end.x, bounds.x, bounds.x + bounds.w]);
+  const ys = new Set([start.y, end.y, bounds.y, bounds.y + bounds.h]);
   const inB = (x: number, y: number) => x >= bounds.x && x <= bounds.x + bounds.w && y >= bounds.y && y <= bounds.y + bounds.h;
   for (const b of [...blocks, ...soft]) {
     for (const x of [b.x - margin, b.x + b.w + margin]) if (x >= bounds.x && x <= bounds.x + bounds.w) xs.add(x);
@@ -232,7 +238,8 @@ function separate(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
         const move = (k: number) => { if (s.horiz) { p.y += k; q.y += k; } else { p.x += k; q.x += k; } };
         move(off);
         // A lane that would run into a block stays on the gutter line.
-        if (crosses(s.w.path, obstacles(scene, nodes, s.w))) move(-off);
+        const hard = obstacles(scene, nodes, s.w);
+        if (crosses(s.w.path, [...hard.flatMap((v) => v.solids), ...others(scene, nodes, s.w, hard)])) move(-off);
       }
     });
   }
@@ -244,21 +251,30 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     const key = `${wv.wire.from.node}/${JSON.stringify(wv.wire.from.port)}`;
     const trunk = trunks.get(key) ?? [];
     const exit = exitOf(scene, wv), enter = enterOf(scene, wv);
-    const a = step(wv.from, exit, STUB), b = step(wv.to, enter, -STUB);
+    const a = step(wv.from, exit, STUB), b = step(wv.to, enter, -STUB - rise(wv.drop));
     if (wv.docked) {
       wv.path = [wv.from, wv.to];
       continue;
     }
     const hard = obstacles(scene, nodes, wv);
-    const rect = (v: NodeView): Rect => ({ x: v.x, y: v.y, w: v.w, h: v.h });
-    const blocks = [...hard.map(rect), ...portTags(scene, wv)];
-    const bounds = region(scene, nodes, wv);
-    const other = others(scene, nodes, wv, hard).map(rect);
-    const around = (barriers: Rect[], margin: number, soft: Rect[] = []) => search(a, exit === 'right', b, enter === 'right', barriers, bounds, soft, margin, trunk);
-    // Keep other decks clear too. In a narrow corridor relax clearance
-    // before allowing a projection to cross an object on another deck.
-    const all = [...blocks, ...other];
-    const found = around(all, MARGIN) ?? around(all, 3) ?? around(blocks, 3, other) ?? around(hard, 1, other);
+    const room = region(scene, nodes, wv);
+    const ends = new Set([wv.wire.from.node, wv.wire.to.node]);
+    const solids = hard.flatMap<Rect>((v) => ends.has(v.id) ? v.solids : [v]);
+    const own = [...solids, ...steps(room, wv.deck)];
+    const blocks = [...own, ...portTags(scene, wv)];
+    const bounds = room ? { x: room.x + 18, y: room.y, w: room.w - 36, h: room.h } : { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
+    const other = others(scene, nodes, wv, hard);
+    // Where a raised wire would pass over a lower block's floor.
+    const below = [...hard, ...other].flatMap((v) => v.solids.filter((q) => !q.level && v.deck < wv.deck).map((q) => ({ ...q, y: q.y - rise(wv.deck - v.deck), h: rise(wv.deck - v.deck) })));
+    const around = (barriers: Rect[], margin: number, soft: Rect[] = [], stub = STUB) => {
+      const start = step(wv.from, exit, stub), end = step(wv.to, enter, -stub - rise(wv.drop));
+      if (crosses([wv.from, start], barriers) || crosses([end, wv.to], barriers)) return;
+      return search(start, exit === 'right', end, enter === 'right', barriers, bounds, soft, margin, trunk);
+    };
+    // Trade clearance for a route before sending the wire behind a block.
+    const all = [...blocks, ...other], hulls = [...solids, ...other];
+    const found = around(all, MARGIN, below) ?? around(all, 3, below) ?? around(hulls, 3, below)
+      ?? around(hulls, 1, below) ?? around(hulls, 1, below, 4) ?? around(solids, 1, other, 4);
     const mid = (a.y + b.y) / 2;
     wv.path = simplify([wv.from, ...(found ?? [a, { x: a.x, y: mid }, { x: b.x, y: mid }, b]), wv.to]).map((p) => ({ ...p }));
     trunk.push(wv.path); trunks.set(key, trunk);
