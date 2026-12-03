@@ -1,4 +1,4 @@
-import { pan } from '../camera.ts';
+import { CLOSED_START, pan } from '../camera.ts';
 import type { Ctx } from '../view.ts';
 import { plugAt, plugBounds, plugKey, plugSelector } from './wire.ts';
 
@@ -11,15 +11,16 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLEle
   const bounds = (el: Element) => el.matches(plugSelector) ? plugBounds(el) : el.getBoundingClientRect();
   const outside = (r: DOMRect, b: DOMRect) => r.bottom <= b.top || r.top >= b.bottom || r.right <= b.left || r.left >= b.right;
 
-  function showFormula() {
+  function showFormula(el: Element | null = document.activeElement) {
     tooltip.hidden = true;
-    const el = document.activeElement;
     if (!el || !svg.contains(el)) return;
     const formula = el.getAttribute('aria-description');
-    if (!formula) return;
+    const label = view.camera.scale < CLOSED_START && el.matches(plugSelector) ? el.getAttribute('aria-label') : null;
+    const text = [label, formula].filter(Boolean).join(' · ');
+    if (!text) return;
     const r = bounds(el);
     if (outside(r, svg.getBoundingClientRect())) return;
-    tooltip.textContent = formula;
+    tooltip.textContent = text;
     tooltip.hidden = false;
     tooltip.style.left = `${Math.max(8, Math.min(r.left, innerWidth - tooltip.offsetWidth - 8))}px`;
     tooltip.style.top = `${r.bottom + 6 + tooltip.offsetHeight < innerHeight ? r.bottom + 6 : Math.max(8, r.top - 6 - tooltip.offsetHeight)}px`;
@@ -39,6 +40,14 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLEle
     showFormula();
   });
   svg.addEventListener('focusout', () => { tooltip.hidden = true; });
+  svg.addEventListener('pointermove', (event) => {
+    if (view.camera.scale >= CLOSED_START || event.pointerType !== 'mouse') return;
+    // A wire preview can redraw the board before this event reaches us.
+    const port = !event.buttons && !view.placing ? document.elementFromPoint(event.clientX, event.clientY)?.closest(plugSelector) : null;
+    if (port) showFormula(port);
+    else showFormula();
+  });
+  svg.addEventListener('pointerleave', () => showFormula());
 
   return (markup: string) => {
     const key = job === game.jobKey() ? document.activeElement?.getAttribute('data-board-focus') : null;
@@ -56,10 +65,12 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLEle
           label = row ? labelOf(`input ${row.label}`, 'Outlet') : labelOf(title, 'Outlet');
           formula = row ? row.type : node.out?.type;
         } else {
-          label = labelOf(title, `${row?.label ?? plug.key} socket`);
+          const name = row?.label || (plug.key.startsWith('arg:') ? `argument ${Number(plug.key.slice(4)) + 1}` : plug.key);
+          label = title ? labelOf(title, `${name} socket`) : `${name} socket`;
           formula = row?.type;
         }
       }
+      if (plug && view.camera.scale < CLOSED_START) el.querySelector(':scope > title')?.remove();
       el.setAttribute('tabindex', '0');
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', label);
