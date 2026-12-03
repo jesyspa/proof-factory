@@ -1,6 +1,6 @@
 // Draw each solid and each hit target once; fade only the detail it gains.
 import { tierWeights, tierOf } from '../camera.ts';
-import type { Camera, Tier } from '../camera.ts';
+import type { Camera } from '../camera.ts';
 import { G } from '../layout.ts';
 import type { NodeView, Pt, Scene, WireView } from '../layout.ts';
 import { portKey } from '../../graph.ts';
@@ -75,7 +75,7 @@ function runs(scene: Scene, w: WireView): Run[] {
 
 // A room: its floor, then what is in it, lower decks first, so a raised run
 // passes over a lower one and a wire passes under a raised block.
-function room(scene: Scene, v: NodeView, o: RenderOpts, tier: Tier, W: Wiring, inside: Map<string | undefined, { nodes: NodeView[]; wires: WireView[] }>): string {
+function room(scene: Scene, v: NodeView, o: RenderOpts, W: Wiring, inside: Map<string | undefined, { nodes: NodeView[]; wires: WireView[] }>): string {
   const sel = o.selected;
   const { nodes = [], wires = [] } = inside.get(v.id) ?? {};
   const above = new Map(wires.map((w) => [w, runs(scene, w)]));
@@ -84,26 +84,25 @@ function room(scene: Scene, v: NodeView, o: RenderOpts, tier: Tier, W: Wiring, i
   if (v.kind !== 'match') out += nodes.map((k) => shadow(k, o.P)).join('') + wires.map((w) => wireShadow(above.get(w)!, w.carries, bottom(v), o.P)).join('');
   for (const deck of [...new Set([...nodes.map((k) => k.deck), ...wires.map((w) => w.deck)])].sort((a, b) => a - b)) {
     out += wires.filter((w) => w.deck === deck && !isSeam(w)).map(wire).join('');
-    out += nodes.filter((k) => k.deck === deck).sort((a, b) => a.y - b.y).map((k) => k.isZone ? room(scene, k, o, tier, W, inside) : drawBlock(k, o, tier, W)).join('');
+    out += nodes.filter((k) => k.deck === deck).sort((a, b) => a.y - b.y).map((k) => k.isZone ? room(scene, k, o, W, inside) : drawBlock(k, o, W)).join('');
   }
   // A docked joint's tunnel covers the faces it joins.
   out += wires.filter(isSeam).map(wire).join('');
-  return out + drawZonePlugs(v, o, tier, W);
+  return out + drawZonePlugs(v, o, W);
 }
 
-function layer(scene: Scene, o: RenderOpts, tier: Tier, W: Wiring): string {
+function layer(scene: Scene, o: RenderOpts, W: Wiring): string {
   const inside = new Map<string | undefined, { nodes: NodeView[]; wires: WireView[] }>();
   const at = (id: string | undefined) => { if (!inside.has(id)) inside.set(id, { nodes: [], wires: [] }); return inside.get(id)!; };
   for (const v of scene.nodes) at(holder(v)).nodes.push(v);
   for (const w of scene.wires) at(roomOf(scene, w)).wires.push(w);
-  return at(undefined).nodes.map((v) => room(scene, v, o, tier, W, inside)).join('');
+  return at(undefined).nodes.map((v) => room(scene, v, o, W, inside)).join('');
 }
 
 export function renderScene(scene: Scene, cam: Camera, base: Omit<RenderOpts, 'interactive' | 'scale' | 'signature' | 'automation' | 'inside'>): string {
   const w = tierWeights(cam.scale);
   const W = wiring(scene);
   const o = { ...base, scale: cam.scale, interactive: true, signature: 1 - w.far, automation: w.open + w.inside, inside: w.inside };
-  const tier = o.automation ? 'open' : o.signature ? 'closed' : 'far';
-  const body = `<g data-tier="${tierOf(cam.scale)}">${layer(scene, o, tier, W)}</g>`;
+  const body = `<g data-tier="${tierOf(cam.scale)}">${layer(scene, o, W)}</g>`;
   return `${defs(base.P)}<g id="world" transform="scale(${cam.scale}) translate(${-cam.x} ${-cam.y})">${body}</g>`;
 }

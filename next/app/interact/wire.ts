@@ -41,19 +41,19 @@ export function plugAt(el: Element | null): Plug | undefined {
   if (socket) return pendingPlug(`socket:${socket}`);
 }
 
-// The group's bounds can include a long type tag. Reach extends from the hit area, not the tag.
-export const plugBounds = (el: Element) => (el.querySelector(':scope > rect[fill="transparent"]') ?? el).getBoundingClientRect();
+const hitAreas = (el: Element) => [...el.querySelectorAll(':scope > [data-plug-hit]')];
+export const plugBounds = (el: Element) => (hitAreas(el)[0] ?? el).getBoundingClientRect();
 const PORT_REACH = 20;
 
 export function plugNear(svg: SVGSVGElement, { clientX: x, clientY: y }: MouseEvent, want?: PortKind): Plug | undefined {
   const target = document.elementFromPoint(x, y);
   if (!svg.contains(target)) return;
   const direct = plugAt(target);
-  if (direct && (!want || direct.kind === want)) return direct;
+  if (direct) return !want || direct.kind === want ? direct : undefined;
   const board = svg.getBoundingClientRect();
   let best: Element | undefined, distance = PORT_REACH, centre = Infinity;
-  for (const el of svg.querySelectorAll(want ? `[data-${want}]` : plugSelector)) {
-    const r = plugBounds(el);
+  for (const el of svg.querySelectorAll(want ? `[data-${want}]` : plugSelector)) for (const area of hitAreas(el)) {
+    const r = area.getBoundingClientRect();
     if (!r.width || !r.height || r.right <= board.left || r.left >= board.right || r.bottom <= board.top || r.top >= board.bottom) continue;
     const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
     const c = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2);

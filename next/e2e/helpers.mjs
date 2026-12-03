@@ -31,8 +31,14 @@ export async function at(page, node, kind, key = '') {
         }
       }
       throw new Error(`no visible face on ${node}; camera ${c.scale} at ${c.x},${c.y}, board ${board.width}×${board.height}`);
-    } else if (kind === 'outlet') p = key === 'out' ? v.out.at : v.rows.find((r) => r.outAt && `port:${r.outlet.port}` === key).outAt;
-    else p = [...v.rows, ...v.right].find((r) => r.key === key)?.at;
+    } else if (kind === 'outlet') {
+      p = key === 'out' ? v.out.fitting?.at ?? v.out.at : v.rows.find(r => r.outlet?.kind === 'port' && `port:${r.outlet.port}` === key).valueFitting.at;
+      p = { x: p.x, y: p.y - 2 }; // just inside the front face
+    } else {
+      const row = [...v.rows, ...v.right].find(r => r.key === key);
+      p = row?.mouth ?? row?.fitting?.at ?? row?.at;
+      if (p) p = { x: p.x, y: p.y + 2 };
+    }
     if (!p) throw new Error(`no ${kind} ${key} on ${node}`);
     const r = svg.getBoundingClientRect();
     const c = view.camera;

@@ -52,9 +52,10 @@ export function setupDialog(dialog: HTMLDialogElement) {
 export const wiringExample = `<svg class="dialog-diagram" viewBox="0 0 310 94" role="img" aria-label="A wire carrying a proof of p from an outlet to a socket">
   <rect class="casing" x="2" y="2" width="306" height="90" rx="4"/>
   <path class="pipe" d="M78 32v19h150v11"/>
-  <g class="ports"><rect x="63" y="17" width="30" height="15" rx="6"/><rect x="213" y="62" width="30" height="15" rx="6"/></g>
-  <text x="78" y="28" text-anchor="middle">p</text><text x="228" y="73" text-anchor="middle">p</text>
-  <text x="110" y="28">Outlet</text><text x="138" y="45">Wire</text><text x="149" y="73">Socket</text>
+  <g class="ports"><rect x="54" y="14" width="43" height="23"/><rect x="204" y="62" width="43" height="18"/></g>
+  <path class="callouts" d="M61 18v12m150 37v8M72 33h12"/>
+  <text x="78" y="28" text-anchor="middle">p</text><text x="228" y="75" text-anchor="middle">p</text>
+  <text x="110" y="28">Outlet</text><text x="138" y="45">Wire</text><text x="159" y="75">Goal</text>
 </svg>`;
 
 export const machineExample = `<figure class="machine-example"><svg class="dialog-diagram" viewBox="0 0 310 178" role="img" aria-label="The addOne machine: a wire carries input n of type Nat into the Nat.succ block. Another carries the result to the output, also of type Nat.">

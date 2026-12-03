@@ -5,6 +5,7 @@ import { Shift } from '../level.ts';
 import { fit, tierOf } from './camera.ts';
 import { portDeckKey } from './decks.ts';
 import { buildScene, G } from './layout.ts';
+import { socketTop } from './ports.ts';
 import type { NodeView, Scene } from './layout.ts';
 import { obstacles } from './routing.ts';
 import { rise } from './project.ts';
@@ -113,7 +114,7 @@ test('flow runs top to bottom: sockets on the top edge, outlets at the bottom, B
           assert.ok(r.outAt && kids.every((k) => k.y > r.outAt!.y), `${at} ${r.key} enters above the floor`);
           if (r.socket?.kind === 'gap') assert.ok(near(r.at.y, v.y) && near(r.at.x, r.outAt!.x), `${at} ${r.key} gap in the top wall`);
           const type = v.right.find((t) => t.key === `type:${r.outlet?.kind === 'port' ? r.outlet.port : ''}`);
-          if (type) assert.ok(near(type.at.y, r.outAt!.y - rise(1)) && type.at.x < r.outAt!.x && type.enter === 'down', `${at} ${r.key} type above the tag's left end`);
+          if (type) assert.deepEqual(type.mouth, socketTop(r.valueFitting!), `${at} ${r.key} type enters the distinct left connection`);
         }
       }
     }
@@ -152,7 +153,7 @@ test('hall inputs are terraced: higher decks further top-left, deck n on the edg
     for (const r of ports) {
       const above = v.terraces.find((t) => t.deck > r.deck && t.deck - t.down === r.deck);
       if (above) { terraced++; assert.ok(near(above.y + above.h + rise(above.down), r.outAt!.y) && r.outAt!.x <= above.x + above.w, `${label} ${v.id} ${r.key} at the foot of terrace ${above.deck}`); }
-      else assert.ok(near(r.outAt!.y, v.y + G.WALL), `${label} ${v.id} ${r.key} at the top wall`);
+      else assert.ok(near(r.outAt!.y, v.wallFoot - rise(Math.max(0, ...v.terraces.map(t => t.deck - v.deck)))), `${label} ${v.id} ${r.key} at the top wall`);
     }
   }
   assert.ok(terraced > 0);
