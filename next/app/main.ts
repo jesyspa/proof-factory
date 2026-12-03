@@ -72,7 +72,7 @@ async function main() {
         const lift = view.feeding ? portDeck(game.scene.decks, view.feeding.node, view.feeding.port) - (zone ? floorAt(game.scene, zone, hand) : 0) : view.carry.raise;
         preview += carried({ x: hand.x, y: hand.y, w: G.W, h: 92 + G.FRONT }, Math.max(0, lift), 0, P, false);
       }
-      const body = renderScene(game.scene, view.camera, { P, selected: view.selected, wiring: view.wiring, blueprintTool: false });
+      const body = renderScene(game.scene, view.camera, { P, selected: view.selected });
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
       markTargets();
       svg.dataset.tier = tierOf(view.camera.scale);

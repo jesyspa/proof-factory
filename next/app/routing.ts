@@ -6,7 +6,8 @@
 // stays inside the innermost zone holding both ends; a value from an
 // enclosing zone enters a nested zone through its wall. A wire that goes down
 // does so at its end, above its socket.
-import { isZone } from '../graph.ts';
+import { isZone, portKey } from '../graph.ts';
+import { fittingBox, landingBox } from './ports.ts';
 import type { Node, NodeId } from '../graph.ts';
 import type { Dir, NodeView, Pt, Rect, Scene, WireView } from './layout.ts';
 import { rise } from './project.ts';
@@ -62,17 +63,21 @@ function others(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, wv: WireView, ha
   return scene.nodes.filter((v) => !skip.has(v.id) && v.node.kind !== 'machine');
 }
 
-// The type tags and openings of zone ports, on every deck, except the ones
-// the wire itself leaves or feeds.
+// Keep clear of the fittings that this carrier does not enter or leave.
 function portTags(scene: Scene, wv: WireView): Rect[] {
   const { from, to } = wv.wire;
-  const own = new Set([`${from.node}/${from.port.kind === 'port' ? from.port.port : ''}`, `${to.node}/${'port' in to.port ? to.port.port : ''}`]);
   const out: Rect[] = [];
   for (const v of scene.nodes) {
-    if (!v.isZone) continue;
-    for (const r of v.rows) {
-      if (r.outlet?.kind !== 'port' || !r.outAt || !r.text || own.has(`${v.id}/${r.outlet.port}`)) continue;
-      out.push({ x: r.text.x, y: r.text.y, w: r.outAt.x + 18 - r.text.x, h: r.outAt.y - r.text.y });
+    if (v.out?.exit === 'right' && v.out.fitting && !(v.id === from.node && from.port.kind === 'out')) out.push(fittingBox(v.out.fitting));
+    for (const r of [...v.rows, ...v.right]) {
+      const target = v.id === to.node && (portKey(to.port) === r.key || r.key === 'result' && to.port.kind === 'resultType');
+      if (r.fitting && !target) {
+        if (v.isZone || r.enter === 'right') out.push(fittingBox(r.fitting));
+        if (!r.wired && !r.capped && (!r.filled || r.missing)) out.push(landingBox(r.fitting));
+      }
+      const source = v.id === from.node && r.outlet && portKey(r.outlet) === portKey(from.port);
+      const type = v.id === to.node && to.port.kind === 'type' && r.outlet?.kind === 'port' && r.outlet.port === to.port.port;
+      if (r.valueFitting && !source && !type) out.push(fittingBox(r.valueFitting));
     }
   }
   return out;
@@ -196,11 +201,12 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
 
 const exitOf = (scene: Scene, wv: WireView): Dir => {
   const v = scene.byId.get(wv.wire.from.node);
-  return wv.wire.from.port.kind === 'out' ? (v?.out?.exit ?? 'down') : 'down';
+  return wv.wire.from.port.kind === 'out' && !v?.out?.fitting ? (v?.out?.exit ?? 'down') : 'down';
 };
 const enterOf = (scene: Scene, wv: WireView): Dir => {
   const v = scene.byId.get(wv.wire.to.node);
-  return [...(v?.rows ?? []), ...(v?.right ?? [])].find((r) => r.socket && r.at.x === wv.to.x && r.at.y === wv.to.y)?.enter ?? 'down';
+  const row = [...(v?.rows ?? []), ...(v?.right ?? [])].find(r => r.key === portKey(wv.wire.to.port));
+  return row?.fitting ? 'down' : row?.enter ?? 'down';
 };
 
 // Wires from different outlets that share a stretch of one gutter line move

@@ -30,26 +30,49 @@ const { page, errors, close } = await openNext();
 await ready(page);
 const solved = () => page.evaluate(() => window.__next.game.solved);
 
-// Job 1: wire the proof straight through.
-await openJob(page, 'first_delivery');
-await view(page);
+// Job 1: follow the lesson from a fresh start, without moving the camera.
+assert.match(await page.getByRole('dialog').textContent(), /matching Goal type plate/);
+await page.getByRole('button', { name: 'Start job' }).click();
 let root = await rootId(page);
-const ports = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports.map((p) => p.id));
-await drag(page, await at(page, root, 'outlet', `port:${ports[1]}`), await at(page, root, 'socket', 'result'));
-assert.ok(await solved(), 'job 1 solved by one wire');
+const ports = await page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'machine').ports.map(p => p.id));
+const label = async (id, kind, key) => {
+  const selector = `[data-${kind}="${id}|${key}"]`;
+  const text = page.locator(`${selector} .type-tag text`);
+  assert.ok(await text.isVisible(), selector);
+  const b = await text.boundingBox();
+  const p = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  assert.ok(await page.evaluate(({ x, y, selector }) => !!document.elementFromPoint(x, y)?.closest(selector), { ...p, selector }), selector);
+  return p;
+};
+const proof = await label(root, 'outlet', `port:${ports[1]}`), goal = await label(root, 'socket', 'result');
+await page.mouse.move(proof.x, proof.y);
+await page.mouse.down();
+await page.mouse.move(goal.x, goal.y, { steps: 4 });
+const preview = await page.evaluate(() => window.__next.view.preview);
+await page.mouse.up();
+assert.ok(await solved(), 'job 1 solved by dragging from plate to plate');
+assert.deepEqual(await page.evaluate(() => {
+  const w = window.__next.game.scene.wires.find(w => w.wire.to.port.kind === 'result');
+  return [w.from, w.to];
+}), [preview.from, preview.to], 'the preview and committed carrier meet the same mouths');
 await page.getByRole('button', { name: 'Stay here' }).click();
 await page.keyboard.press('Control+z');
 assert.ok(!(await solved()), 'undo takes the wire back');
 await page.keyboard.press('Control+y');
 assert.ok(await solved(), 'redo puts it back');
 
-// Job 9: x can deliver the body of its λ, but it cannot supply its own type.
+// Job 9: the lateral blueprint outlet already feeds Goal. The argument can
+// deliver the body of the λ, but cannot supply its own type.
 await openJob(page, 'identity');
-await view(page);
+await view(page, 0.9);
 const identity = await page.evaluate(() => {
-  const lam = window.__next.game.machine.nodes.find(n => n.kind === 'lambda');
-  return { id: lam.id, port: lam.ports[0].id, wires: window.__next.game.machine.wires };
+  const { scene, machine } = window.__next.game;
+  const zone = scene.nodes.find(v => v.kind === 'lambda');
+  const wire = scene.wires.find(w => w.wire.from.node === zone.id && w.wire.to.port.kind === 'result');
+  return { id: zone.id, port: zone.node.ports[0].id, wires: machine.wires, from: wire.from, next: wire.path[1], mouth: zone.out.fitting.at, right: zone.x + zone.w };
 });
+assert.deepEqual(identity.from, identity.mouth);
+assert.ok(identity.from.x > identity.right && identity.next.x === identity.from.x && identity.next.y > identity.from.y, 'the blueprint carrier drops from the lateral mouth');
 const x = await at(page, identity.id, 'outlet', `port:${identity.port}`);
 const ownType = await at(page, identity.id, 'socket', `type:${identity.port}`);
 await page.mouse.move(x.x, x.y);
@@ -64,7 +87,7 @@ const rejected = await page.evaluate(() => {
 assert.deepEqual(rejected.wires, identity.wires);
 assert.match(rejected.message, /wiring cycle/);
 assert.equal(rejected.canUndo, false);
-await drag(page, await at(page, identity.id, 'outlet', `port:${identity.port}`), await at(page, identity.id, 'socket', 'result'));
+await drag(page, await label(identity.id, 'outlet', `port:${identity.port}`), await label(identity.id, 'socket', 'result'));
 assert.ok(await solved(), 'returning x as the body is legal');
 await page.getByRole('button', { name: 'Stay here' }).click();
 

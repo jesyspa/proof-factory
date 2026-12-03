@@ -1,10 +1,8 @@
 // Art kit A2 as SVG, in world units (one world unit is one screen pixel at
 // scale 1). Square corners for structure and constants, chamfered ones for
-// constructors, rounded ones only on wire bends. A port is part of its wall:
-// a mouth cut into the edge, a lip of wall over the wire that enters it, and
-// a pale type tag fused to the mouth's left jamb.
+// constructors, rounded ones only on wire bends.
 import type { Palette } from './theme.ts';
-import { esc, fitBox, fitLines, textWidth } from './text.ts';
+import { fitBox, textWidth } from './text.ts';
 import type { Box } from './text.ts';
 import { RISE, rise } from '../project.ts';
 
@@ -26,9 +24,6 @@ export const outline = (b: Box, c: number, fill: string, stroke: string, sw = 2.
 // What a wire carries: a proof rides a pipe, data a belt, a type a thin dashed line.
 export type Carry = 'proof' | 'data' | 'type';
 export const WIDTH: Record<Carry, number> = { proof: 9, data: 11, type: 3 };
-
-export const CUT = 26; // how tall an outlet is
-export const TAG_H = 26;
 
 // A part of a machine: its top, `depth` deep, and its front below it, with a
 // seam at every deck it rises through. A constructor's corners are cut.
@@ -83,35 +78,6 @@ export function plate(s: string, b: Box, P: Palette, scale: number, o: { ch?: nu
 // plugged in (wired), one expected (open), fixed by the signature (fixed).
 export type Slot = 'wired' | 'open' | 'fixed' | 'error' | null;
 
-// A pale type tag. With a slot, the slot is its left end.
-export function tag(s: string, b: Box, P: Palette, scale: number, o: { slot?: Slot; bad?: boolean; quiet?: boolean; inside?: number } = {}): string {
-  const [bg, ink, edge] = P.tag;
-  const bad = o.bad || o.slot === 'error';
-  let out = rect(b.x, b.y, b.w, b.h, bg, ` stroke="${bad ? P.err : P.out}" stroke-width="${bad ? 2.5 : 1.5}"${NP}${o.quiet ? ' opacity=".7"' : ''}`);
-  let tx = b.x + 6;
-  if (o.slot) {
-    const sw = 10;
-    out += rect(b.x + 1, b.y + 1, sw, b.h - 2, o.slot === 'fixed' ? P.wall[0] : P.hole, NP) + rect(b.x + sw + 1, b.y + 1, 1.5, b.h - 2, edge, NP);
-    if (o.slot === 'wired' || o.slot === 'error') out += rect(b.x + 3, b.y + b.h / 2 - 4, 6, 8, o.slot === 'error' ? P.err : bg, NP);
-    if (o.slot === 'open') out += rect(b.x + 3, b.y + 5, 6, 2, edge, NP) + rect(b.x + 3, b.y + b.h - 7, 6, 2, edge, NP);
-    if (o.slot === 'fixed') out += rect(b.x + 4, b.y + b.h / 2 - 2, 4, 4, P.wall[1], NP);
-    tx += sw + 2;
-  }
-  const depth = o.inside ?? 0;
-  const content = { x: tx, y: b.y + 1, w: b.x + b.w - 5 - tx, h: b.h - 2 };
-  const type = { scale, fill: bad ? P.err : ink, face: 'mono' as const, maxPx: 24, fillH: 0.72 };
-  // The cover recedes to expose the type contact at the left of the chamber.
-  const lip = 3 * depth, contact = 4 * depth;
-  if (depth) {
-    out += fade(depth, rect(content.x - 2, b.y + 2, content.w + 3, b.h - 4, P.stud[0], NP)
-      + rect(content.x - 1, b.y + 3.5, content.w + 1, b.h - 6, bg, NP)
-      + rect(content.x - 5, b.y + b.h / 2 - 1, 7, 2, P.type, NP));
-  }
-  const inner = { x: content.x + contact, y: content.y + lip, w: content.w - contact, h: content.h - 2 * lip };
-  const label = depth ? fitLines(s, inner, type) : fitBox(s, inner, type);
-  return `<g class="type-tag"><title>${esc(s)}</title>${rect(b.x, b.y, b.w, b.h, 'transparent')}${out}${label}</g>`;
-}
-
 // A forced value, filled in by automation: an engraved stud.
 export function stud(s: string, b: Box, P: Palette, scale: number, bad = false): string {
   return rect(b.x, b.y, b.w, b.h, P.stud[0], ` stroke="${bad ? P.err : P.out}" stroke-width="1.5"${NP}`) + rect(b.x + 1, b.y + 1, b.w - 2, 1.5, P.out, NP)
@@ -123,42 +89,6 @@ export function stub(x: number, y0: number, y1: number, carry: Carry, P: Palette
   const w = WIDTH[carry];
   if (carry === 'type') return rect(x - 1.5, y0, 3, y1 - y0, bad ? P.err : P.type, NP);
   return rect(x - w / 2 - 1, y0, w + 2, y1 - y0, bad ? P.err : P.out, NP) + rect(x - w / 2, y0, w, y1 - y0, carry === 'proof' ? P.pipe[0] : P.belt[0], NP);
-}
-
-export type PlugState = 'open' | 'lit' | 'sealed' | 'error' | 'missing';
-
-// An inlet on a machine's top edge at (x, y): a mouth cut into the edge, the
-// incoming wire's end inside it, and a lip on the machine's side over it.
-export function inlet(x: number, y: number, state: PlugState, carry: Carry | null, P: Palette, roof = false, inside = 0): string {
-  const m = carry === 'type' ? 5 : 9, col = roof ? P.roof : P.mach;
-  let out = rect(x - m - 1, y - 1, 2 * m + 2, 17, P.out, NP) + rect(x - m, y, 2 * m, 15, P.hole, NP);
-  if (state === 'lit' && carry) out += stub(x, y, y + 12, carry, P);
-  if (state === 'error') out += rect(x - m, y, 2 * m, 15, P.err, ` opacity=".55"${NP}`) + (carry ? stub(x, y, y + 12, carry, P, true) : '');
-  if (state === 'missing') out += rect(x - 3, y + 3, 6, 6, 'none', ` stroke="${P.tag[0]}" stroke-width="2"${NP}`);
-  if (state === 'sealed') out += rect(x - m + 1, y + 1, 2 * m - 2, 12, P.blue, ` stroke="${P.blueHi}" stroke-width="1.5"${NP}`);
-  // Open the lip from its centre, keeping both jambs on the same anchors.
-  const lip = (x0: number, w: number) => rect(x0, y + 10, w, 8, P.out, NP) + rect(x0 + 1, y + 11, w - 2, 6, col[0], NP) + rect(x0 + 1, y + 11, w - 2, 1.5, col[1], NP);
-  if (inside) {
-    out += rect(x - m, y + 9, 2 * m, 9, P.hole, NP);
-    if (carry) out += stub(x, y + 8, y + 18, carry, P, state === 'error');
-    const width = m + 3 - (m - 1) * inside;
-    out += lip(x - m - 3, width) + lip(x + m + 3 - width, width);
-  } else out += lip(x - m - 3, 2 * m + 6);
-  return out;
-}
-
-// An outlet cut into a machine's south face at (x, yb): the wire leaves from under the lip.
-export function outletCut(x: number, yb: number, carry: Carry | null, P: Palette, F = CUT): string {
-  const m = carry === 'type' ? 5 : 9;
-  return rect(x - m - 1, yb - F, 2 * m + 2, F, P.out, NP) + rect(x - m, yb - F + 2.5, 2 * m, F - 2.5, P.hole, NP)
-    + (carry ? stub(x, yb - F + 4, yb + 1, carry, P) : '') + rect(x - m - 1, yb - F + 2.5, 2 * m + 2, 3, P.shadow, NP);
-}
-
-// An input's opening at the foot (x, y) of a wall or of the front of a step.
-export function wallMouth(x: number, y: number, P: Palette, carry: Carry | null, lit: boolean): string {
-  return rect(x - 13, y - 36, 26, 37, P.out, NP) + rect(x - 11, y - 34, 22, 35, P.wall[1], NP) + rect(x - 10, y - 30, 20, 31, P.hole, NP)
-    + (lit && carry ? stub(x, y - 16, y + 4, carry, P) : '')
-    + rect(x - 10, y - 30, 20, 6, P.shadow, NP);
 }
 
 // A gap in a side wall at (x, y), for an intake or a blueprint's outlet.

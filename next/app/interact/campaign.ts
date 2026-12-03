@@ -43,8 +43,11 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
       [['Campaign (recommended)', intro]], { primary: true, escape: false });
   }
 
+  const firstGoal = () => prose(game.shifts[0].level(0).intro)
+    + prose('Drag from the input’s type plate to the matching Goal type plate.');
+
   function intro() {
-    dialog.show(label(...first), prose(manifest.intro || game.shifts[0].chapter.intro) + machineExample + prose(game.shifts[0].level(0).intro),
+    dialog.show(label(...first), prose(manifest.intro || game.shifts[0].chapter.intro) + machineExample + firstGoal(),
       [['Play level', () => open(...first)], ['Back', welcome]], { primary: true, escape: welcome });
   }
 
@@ -103,13 +106,13 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
 
   menuButton.onclick = menu;
   nextButton.onclick = () => { const job = following(); if (job) open(...job); };
-  helpButton.onclick = () => dialog.show('Help · Wiring', prose('Drag from an outlet to a socket. Or click the outlet, then click the socket.') + wiringExample, [['Close']]);
+  helpButton.onclick = () => dialog.show('Help · Wiring', prose('Drag from an outlet to a socket, using either their plates or their openings. You can also click them in turn.') + wiringExample, [['Close']]);
   return {
     open, refresh,
     title: () => `${game.shift.chapter.title} · ${label(game.c, game.i)}${game.solved ? ' ✓' : ''}`,
     start() {
       if (started) hooks.visit();
-      else if (hooks.directStart) dialog.show(label(...first), prose(game.shifts[0].level(0).intro) + wiringExample + prose(manifest.intro),
+      else if (hooks.directStart) dialog.show(label(...first), firstGoal() + wiringExample + prose(manifest.intro),
         [['Start job', () => open(...first)]], { primary: true, escape: false });
       else welcome();
     },

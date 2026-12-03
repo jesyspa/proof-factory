@@ -5,6 +5,7 @@ import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
 import type { End, Outlet } from '../../graph.ts';
 import { chainBelow, snapNear } from '../docking.ts';
+import { inletPoint, outletPoint } from '../layout.ts';
 import { carriedDeck, floorAt, zoneAt } from './zones.ts';
 import type { Ctx } from '../view.ts';
 
@@ -17,7 +18,7 @@ export const fitCamera = (ctx: Ctx, whole = false) => {
   const root = s.nodes[0];
   const firstWiringJobs = ctx.game.shift.chapter.id === 'Implication' && ctx.game.i < 7;
   const bottomInputs = root?.rows.filter(r => r.outAt && r.deck === root.deck);
-  const top = firstWiringJobs && bottomInputs?.length ? Math.min(...bottomInputs.map(r => r.text?.y ?? r.at.y)) : 0;
+  const top = firstWiringJobs && bottomInputs?.length ? Math.min(...bottomInputs.map(r => (r.valueFitting?.top.y ?? r.at.y) - 26)) : 0;
   const scale = Math.max(0.55, Math.min(1, fit(s.w, s.h - top, w, h).scale));
   ctx.view.camera = { scale, x: -20 / scale, y: Math.max(0, top) - 10 / scale };
 };
@@ -93,6 +94,19 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     return true;
   }
 
+  const anchor = (plug: Plug) => {
+    const v = game.scene.byId.get(plug.node);
+    if (!v) return;
+    if (plug.kind === 'outlet') return outletPoint(v, plug.key);
+    const row = [...v.rows, ...v.right].find(r => r.key === plug.key);
+    return row && inletPoint(row);
+  };
+  const previewEnd = (e: PointerEvent) => {
+    const start = pendingPlug(view.wiring);
+    const target = start && plugNear(svg, e, otherKind(start));
+    return (target && anchor(target)) || world(e);
+  };
+
   function choosePlug(plug: Plug, to?: { x: number; y: number }) {
     if (finishWire(plug)) return false;
     const pending = view.wiring;
@@ -100,13 +114,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const key = plugKey(plug);
     if (pending === key) { ctx.draw(); return false; }
     if (!pending && !to && capSocket(plug)) return false;
-    const v = game.scene.byId.get(plug.node);
-    const row = v && [...v.rows, ...v.right].find(r => r.key === plug.key);
-    let at = row?.at;
-    if (plug.kind === 'outlet') {
-      view.selected = { kind: 'node', id: plug.node, outlet: parseOutlet(plug.key) };
-      at = plug.key === 'out' ? v?.out?.at : row?.outAt;
-    }
+    const at = anchor(plug);
+    if (plug.kind === 'outlet') view.selected = { kind: 'node', id: plug.node, outlet: parseOutlet(plug.key) };
     view.wiring = key;
     view.preview = at && to ? { from: at, to, dragging: true } : null;
     ctx.draw();
@@ -184,7 +193,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   svg.addEventListener('pointermove', (e) => {
     if (!drag && view.placing) { view.carry.at = world(e); ctx.draw(); return; }
     if (!drag) {
-      if (view.preview && view.wiring) { view.preview.to = world(e); ctx.draw(); }
+      if (view.preview && view.wiring) { view.preview.to = previewEnd(e); ctx.draw(); }
       return;
     }
     const p = point(e);
@@ -198,7 +207,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.moving = { chain, delta, snap: !!joint };
       ctx.draw();
     } else if (drag.kind === 'wire' && view.preview) {
-      view.preview.to = world(e);
+      view.preview.to = previewEnd(e);
       ctx.draw();
     }
   });

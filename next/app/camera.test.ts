@@ -18,10 +18,10 @@ test('scale is clamped', () => {
   assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 0.001, 0, 0).scale, 0.15);
 });
 
-test('tiers: far below 0.42, closed from 0.6 to 1.3, open above 1.8', () => {
+test('tiers: far below 0.42, closed from 0.56 to 1.3, open above 1.8', () => {
   assert.equal(tierOf(0.3), 'far');
   assert.equal(tierOf(0.42), 'far');
-  assert.equal(tierOf(0.6), 'closed');
+  assert.equal(tierOf(0.56), 'closed');
   assert.equal(tierOf(1), 'closed');
   assert.equal(tierOf(1.3), 'closed');
   assert.equal(tierOf(1.8), 'open');
