@@ -1,5 +1,21 @@
 import type { Pt, Rect } from './layout.ts';
 
+// Only the area newly occupied by a stationary part needs clearance.
+export function uncovered(parts: Rect[], previous: Rect[]): Rect[] {
+  for (const q of previous) parts = parts.flatMap(p => {
+    const l = Math.max(p.x, q.x), r = Math.min(p.x + p.w, q.x + q.w);
+    const t = Math.max(p.y, q.y), b = Math.min(p.y + p.h, q.y + q.h);
+    if (r <= l || b <= t) return [p];
+    return [
+      { x: p.x, y: p.y, w: p.w, h: t - p.y },
+      { x: p.x, y: b, w: p.w, h: p.y + p.h - b },
+      { x: p.x, y: t, w: l - p.x, h: b - t },
+      { x: r, y: t, w: p.x + p.w - r, h: b - t },
+    ].filter(r => r.w > 1e-6 && r.h > 1e-6);
+  });
+  return parts;
+}
+
 // Find a translation for a whole group, without moving any of the obstacles.
 // A room can grow east or south. Try both so a blocked drop need not create
 // a long strip of empty floor. The rectangles include fittings, not wires.

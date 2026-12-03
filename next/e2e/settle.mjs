@@ -65,6 +65,56 @@ try {
   assert.ok(expanded[match].h > starter[match].h);
   assert.deepEqual([expanded[match].x, expanded[match].y], [starter[match].x, starter[match].y]);
   for (const id of Object.keys(starter)) if (id !== match && id !== hall) assert.deepEqual(expanded[id], starter[id]);
+
+  // Job 16: build and wire in the opening view, between the λ's inputs and result.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openJob(page, 'flip');
+  const flip = await rooms(), flipRoot = await rootId(page);
+  const { zone, h, hp, hq } = await page.evaluate(() => {
+    const n = window.__next.game.machine.nodes.find(n => n.kind === 'lambda');
+    const port = name => `port:${n.ports.find(p => p.name === name).id}`;
+    return { zone: n.id, h: port('h'), hp: port('hp'), hq: port('hq') };
+  });
+  const camera = () => page.evaluate(() => window.__next.view.camera);
+  const opening = await camera();
+  const stable = async () => {
+    const after = await rooms();
+    assert.deepEqual(await camera(), opening);
+    for (const id of [flipRoot, zone]) {
+      assert.deepEqual([after[id].x, after[id].y], [flip[id].x, flip[id].y]);
+      assert.deepEqual(after[id].rows, flip[id].rows);
+      assert.deepEqual(after[id].terraces, flip[id].terraces);
+    }
+    for (const id of Object.keys(flip)) if (id !== flipRoot && id !== zone) assert.deepEqual(after[id], flip[id]);
+  };
+  const buildAt = async (x, y) => {
+    await page.click('#palette button[data-palette="build"]');
+    await page.mouse.click(x, y);
+  };
+  await buildAt(459, 434);
+  await stable();
+  const build = await page.evaluate(zone => window.__next.game.machine.nodes.find(n => n.kind === 'build' && n.zone === zone)?.id, zone);
+  assert.ok(build, 'Build was placed in the λ');
+  const placed = await rooms();
+  await buildAt(459, 625); // Growing south here would overlap the locked statement.
+  assert.ok(await page.getByText('No clear space here', { exact: true }).isVisible());
+  assert.deepEqual(await rooms(), placed);
+  const visible = async (id, kind, key) => {
+    const p = await at(page, id, kind, key);
+    const selector = `[data-${kind}="${id}|${key}"]`;
+    assert.ok(await page.evaluate(({ x, y, selector }) => !!document.elementFromPoint(x, y)?.closest(selector), { ...p, selector }), selector);
+    return p;
+  };
+  for (const [from, outlet, to, socket] of [
+    [zone, h, build, 'fn'], [zone, hp, build, 'arg:0'], [zone, hq, build, 'arg:1'], [build, 'out', zone, 'result'],
+  ]) {
+    await drag(page, await visible(from, 'outlet', outlet), await visible(to, 'socket', socket));
+    assert.equal(await page.evaluate(() => window.__next.game.message), '');
+    await stable();
+  }
+  assert.ok(await page.evaluate(() => window.__next.game.solved));
+  await page.getByRole('button', { name: 'Stay here' }).click();
+
   assert.deepEqual(errors, []);
 } finally { await close(); }
 console.log('settle: ok');

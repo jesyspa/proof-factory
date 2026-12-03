@@ -23,7 +23,7 @@ import { assignDecks, deckOf, portDeck } from './decks.ts';
 import type { Decks } from './decks.ts';
 import { RISE, rise } from './project.ts';
 import { routeWires } from './routing.ts';
-import { clearOffset } from './clearance.ts';
+import { clearOffset, uncovered } from './clearance.ts';
 import { blankPresentation } from './board.ts';
 import type { Presentation, Pt, Size } from './board.ts';
 import { FACE, LANDING, PLATE, TYPE_FS, frontPort, hood, landingBox, plateWidth, reachLeft, reachRight, shiftFitting, socketTop } from './ports.ts';
@@ -178,6 +178,7 @@ interface Ctx {
   previous?: Scene;
   dragging: ReadonlySet<NodeId>;
   resizing: boolean;
+  localZone?: NodeId;
   refusedDrop: boolean;
 }
 
@@ -404,15 +405,21 @@ function settleGroups(ctx: Ctx, parent: NodeId, groups: Placement[][], keepOut: 
       ...s.rows.flatMap(r => rowRects({ ...r, fitting: inletFitting(ctx, p.id, r) })),
       ...s.right.flatMap(rowRects), ...fittingRects(outletFitting(ctx, p.id, s.out))].map(r => translate(r, p));
   };
-  const changed = (p: Placement) => {
+  const stayed = (p: Placement) => {
     const old = ctx.previous?.byId.get(p.id);
-    if (!old || !oldParent || container(old.node) !== parent || ctx.dragging.has(p.id)) return true;
-    const before = [translate(casing(old, old.lift, old.blueprint), old),
-      ...old.rows.flatMap(rowRects), ...old.right.flatMap(rowRects), ...fittingRects(old.out?.fitting)];
-    const after = parts(p);
+    return old && oldParent && container(old.node) === parent && !ctx.dragging.has(p.id) &&
+      same(p.x, old.x - oldParent.x) && same(p.y, old.y - oldParent.y) ? old : undefined;
+  };
+  const previousParts = (old: NodeView) => [translate(casing(old, old.lift, old.blueprint), old),
+    ...old.rows.flatMap(rowRects), ...old.right.flatMap(rowRects), ...fittingRects(old.out?.fitting)]
+    .map(r => translate(r, { x: -oldParent!.x, y: -oldParent!.y }));
+  const changed = (p: Placement) => {
+    const old = stayed(p);
+    if (!old) return true;
+    const before = previousParts(old), after = parts(p);
     return after.length !== before.length || after.some((r, i) => {
       const b = before[i];
-      return !same(r.x, b.x - oldParent.x) || !same(r.y, b.y - oldParent.y) || !same(r.w, b.w) || !same(r.h, b.h);
+      return !same(r.x, b.x) || !same(r.y, b.y) || !same(r.w, b.w) || !same(r.h, b.h);
     });
   };
   const occupied: Rect[] = [], moving: Placement[][] = [];
@@ -420,13 +427,27 @@ function settleGroups(ctx: Ctx, parent: NodeId, groups: Placement[][], keepOut: 
     if (!group.some(changed) || (!ctx.resizing && group.some(p => ctx.nodes.get(p.id)?.locked))) occupied.push(...group.flatMap(parts));
     else moving.push(group);
   }
-  // Existing changes settle before a newly introduced part. For a drag,
-  // keep the exact requested pose (or refuse it without publishing the scene).
-  moving.sort((a, b) => Number(a.some(p => ctx.dragging.has(p.id) || !ctx.previous?.byId.has(p.id))) -
-    Number(b.some(p => ctx.dragging.has(p.id) || !ctx.previous?.byId.has(p.id))));
+  const dragged = (group: Placement[]) => group.some(p => ctx.dragging.has(p.id));
+  const stationaryRoom = (group: Placement[]) => {
+    const zone = ctx.localZone;
+    return zone !== undefined && !dragged(group) && group.some(p => {
+      const old = stayed(p);
+      return old?.isZone && old.blueprint && (p.id === zone || childOf(ctx, p.id, zone) !== undefined);
+    });
+  };
+  // Local construction can grow its enclosing blueprint, not relocate it.
+  // Reserve that growth before settling other changes, or refuse the edit.
+  const priority = (group: Placement[]) => stationaryRoom(group) ? 0 :
+    dragged(group) || group.some(p => !ctx.previous?.byId.has(p.id)) ? 2 : 1;
+  moving.sort((a, b) => priority(a) - priority(b));
   for (const group of moving) {
-    const offset = clearOffset(group.flatMap(parts), [...occupied, ...group.flatMap(keepOut)], left, top,
-      ctx.resizing || group.some(p => ctx.dragging.has(p.id)));
+    const fixed = stationaryRoom(group);
+    const clearance = group.flatMap(p => {
+      const old = fixed && stayed(p);
+      return old ? uncovered(parts(p), previousParts(old)) : parts(p);
+    });
+    const offset = clearOffset(clearance, [...occupied, ...group.flatMap(keepOut)], left, top,
+      fixed || ctx.resizing || dragged(group));
     if (!offset) ctx.refusedDrop = true;
     else for (const p of group) { p.x += offset.x; p.y += offset.y; }
     occupied.push(...group.flatMap(parts));
@@ -540,7 +561,8 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], level = 0): { w: number; h:
 
 // Keep enough bare floor for one new block and its carrier stubs. The bay
 // can reuse an existing gap, extend a row, or go below the current work.
-function workBay(ctx: Ctx, floor: Placement[], top: number, w: number, ry: number, south: number, feeder: Placement | undefined, rx: number) {
+function workBay(ctx: Ctx, floor: Placement[], top: number, w: number, ry: number, south: number, feeder: Placement | undefined, rx: number,
+  limitW = Infinity, limitY = Infinity) {
   const bayW = G.W, bayH = 132;
   const blocks = floor.map(p => {
     const b = boxOf(ctx, p.id);
@@ -557,6 +579,7 @@ function workBay(ctx: Ctx, floor: Placement[], top: number, w: number, ry: numbe
   for (const x of xs) for (const y of ys) {
     if (blocks.some(b => x < b.x + b.w + G.GAPX && b.x < x + bayW + G.GAPX && y < b.y + b.h + G.GAPY && b.y < y + bayH + G.GAPY)) continue;
     const wide = Math.max(w, x + bayW + G.PAD), deep = Math.max(ry, y + bayH + south + G.STUB);
+    if (wide > limitW || deep > limitY) continue;
     // A taller zone pushes its consumers south; a wider one may fit beside them.
     const cost = Math.max(wide / SCREEN.w, (deep + G.BW) / SCREEN.h) + (wide - w) / SCREEN.w + 2 * (deep - ry) / SCREEN.h;
     if (!best || cost < best.cost) best = { w: wide, ry: deep, bay: { x, y, w: bayW, h: bayH }, cost };
@@ -809,13 +832,17 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     ctx.elab.sockets.get(id)?.some(s => s.missing && !s.wire && !s.capped && local(s.socket));
   const needsBay = z.kind !== 'machine' && !z.locked && (missing(z.id, s => s.kind !== 'gap') || kids.some(id =>
     missing(id, s => isZone(ctx.nodes.get(id)!) ? s.kind === 'gap' : true)));
-  const work = needsBay ? workBay(ctx, floor, floorTop, w, ry, terminal ? PLATE + LANDING : G.GAPY, feeder, rx) : undefined;
+  // Reserve a bay when laying out a room, but don't enlarge a settled room
+  // just to replace bare floor the player has put to use.
+  const requested = ctx.presentation.sizes[z.id];
+  const limitW = size ? Math.max(w, size.minW ?? 0, requested?.w ?? 0) : Infinity;
+  const limitY = size ? Math.max(ry, Math.max(size.minH ?? 0, requested?.h ?? 0) - G.BW) : Infinity;
+  const work = needsBay ? workBay(ctx, floor, floorTop, w, ry, terminal ? PLATE + LANDING : G.GAPY, feeder, rx, limitW, limitY) : undefined;
   if (work) {
     ctx.widenedBay ||= work.w > w;
     ({ w, ry } = work);
   }
   const minSize = { w, h: ry + G.BW };
-  const requested = ctx.presentation.sizes[z.id];
   w = Math.max(w, size?.minW ?? 0, requested?.w ?? 0);
   ry = Math.max(ry, Math.max(size?.minH ?? 0, requested?.h ?? 0) - G.BW);
   const h = ry + G.BW;
@@ -918,8 +945,15 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
+interface SettleOptions {
+  previous?: Scene;
+  dragging?: ReadonlySet<NodeId>;
+  resizing?: boolean;
+  localZone?: NodeId;
+}
+
 export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], presentation = blankPresentation(), decks = assignDecks(machine, elab, presentation.decks),
-  previous?: Scene, dragging: ReadonlySet<NodeId> = new Set(), resizing = false): Scene {
+  { previous, dragging = new Set(), resizing = false, localZone }: SettleOptions = {}): Scene {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const children = new Map<NodeId | undefined, NodeId[]>();
   for (const n of machine.nodes) {
@@ -936,7 +970,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     else if (!key) loose.push(e.message);
   }
   const root = rootOf(machine);
-  const at = (width: number): Ctx => ({ machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, lifts: new Map(), width, widenedBay: false, previous, dragging, resizing, refusedDrop: false });
+  const at = (width: number): Ctx => ({ machine, presentation, elab, core, nodes, children, shapes: new Map(), views: new Map(), errorAt, decks, lifts: new Map(), width, widenedBay: false, previous, dragging, resizing, localZone, refusedDrop: false });
   // A board too large to read whole takes the row width it shows largest with.
   let ctx = at(presentation.flowWidth ?? WIDTHS[0]);
   if (root) {
