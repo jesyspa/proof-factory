@@ -41,8 +41,8 @@ test('presets and fit', () => {
   assert.equal(c.scale, 0.3);
   const f = fit(2000, 1000, 800, 600);
   assert.ok(f.scale <= 0.42);
-  // Between far and closed, fit takes far rather than a cross-fade.
-  assert.deepEqual(tierWeights(fit(1000, 1000, 500, 500).scale), tierWeights(0.3));
+  // Fit uses the available space even between detail tiers.
+  assert.deepEqual(fit(1000, 1000, 800, 500), { x: -300, y: -0, scale: 0.5 });
   // Where the type tags read at 14 px, fit shows the closed tier.
   assert.equal(tierOf(fit(1000, 1000, 650, 650).scale), 'closed');
 });

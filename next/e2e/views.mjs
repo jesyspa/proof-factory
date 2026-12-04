@@ -41,9 +41,12 @@ for (const width of [1366, 760]) {
     if (id === 'first_delivery' || (width === 1366 && ['identity', 'flip'].includes(id))) {
       assert.ok(Number(await board.getAttribute('data-scale')) >= 0.56, `${id} readable opening at ${width}`);
     }
-    if (id === 'first_delivery' || (id === 'identity' && width === 1366)) {
+    if (id === 'first_delivery' || (width === 1366 && ['identity', 'ready_made_function'].includes(id))) {
       const plate = async el => {
-        const r = await el.locator('.type-tag text').boundingBox();
+        const label = el.locator('.type-tag text');
+        assert.ok(await shown(label), `${id} has a visible label at ${width}`);
+        assert.ok(await label.evaluate(t => Number(t.getAttribute('font-size')) * t.getScreenCTM().a >= 14));
+        const r = await label.boundingBox();
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       };
       await drag(page, await plate(board.locator(`[data-outlet="${inputs[0].join('|')}"]`)), await plate(socket));

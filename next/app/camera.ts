@@ -49,11 +49,9 @@ export function tierOf(scale: number): Tier {
   return (Object.keys(w) as Tier[]).reduce((a, b) => w[a] >= w[b] ? a : b);
 }
 
-// A camera showing a w x h scene in a vw x vh viewport, centred. It stops
-// short of a cross-fade, where two tiers' labels would show over each other.
+// Centre the scene at the largest scale that fits, up to natural size.
 export function fit(w: number, h: number, vw: number, vh: number): Camera {
-  let scale = clamp(Math.min(vw / w, vh / h), MIN_SCALE, 1);
-  if (scale > FAR_END && scale < CLOSED_START) scale = FAR_END;
+  const scale = clamp(Math.min(vw / w, vh / h), MIN_SCALE, 1);
   return { scale, x: -(vw / scale - w) / 2, y: -(vh / scale - h) / 2 };
 }
 
