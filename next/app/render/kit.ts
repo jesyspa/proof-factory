@@ -2,6 +2,7 @@
 // scale 1). Square corners for structure and constants, chamfered ones for
 // constructors, rounded ones only on wire bends.
 import type { Palette } from './theme.ts';
+import type { DeckPaint } from './height.ts';
 import { fitBox, textWidth } from './text.ts';
 import type { Box } from './text.ts';
 import type { Pt } from '../board.ts';
@@ -67,10 +68,11 @@ export function placementGhost({ body, footprint, anchor, lift, blocked }: {
 
 // What holds a thing up: posts at its corners, `lift` long in the picture.
 // Its footprint on the floor starts at `back`.
-export function posts(b: Box, back: number, lift: number, P: Palette): string {
+export function posts(b: Box, back: number, lift: number, P: Palette, height?: { paint: DeckPaint; deck: number; down: number }): string {
   const y = b.y + b.h, foot = y + lift;
   const xs = [b.x + 14, ...(b.w > 420 ? [b.x + b.w / 2] : []), b.x + b.w - 14];
-  return xs.map((x) => post(x, y, Math.min(foot, Math.max(y, back + lift)), P, 5)).join('') + xs.map((x) => post(x, y, foot, P)).join('');
+  const art = xs.map((x) => post(x, y, Math.min(foot, Math.max(y, back + lift)), P, 5)).join('') + xs.map((x) => post(x, y, foot, P)).join('');
+  return height ? height.paint.bands(height.deck, height.down, y, { x: b.x, y, w: b.w, h: lift }, art) : art;
 }
 
 // A machine's name plate: dark, square (chamfered for a constructor), pale

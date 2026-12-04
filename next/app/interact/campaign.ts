@@ -8,7 +8,7 @@ type Job = [chapter: number, index: number];
 
 export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: ReturnType<typeof setupDialog>, hooks: {
   directStart: boolean;
-  resetBoard(): void;
+  resetBoard(opening?: boolean): void;
   changeTheme(): void;
   leave(): void;
   visit(): void;
@@ -32,7 +32,7 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
     started = true;
     won = game.solved;
     alreadyWon = game.isSolved(game.c, game.i);
-    hooks.resetBoard();
+    hooks.resetBoard(true);
     ctx.refresh();
     hooks.visit();
     menuButton.focus({ preventScroll: true });
