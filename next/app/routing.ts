@@ -9,6 +9,7 @@
 import { isZone, portKey } from '../graph.ts';
 import { fittingBox, landingBox } from './ports.ts';
 import type { Node, NodeId } from '../graph.ts';
+import { G } from './layout.ts';
 import type { Dir, NodeView, Pt, Rect, Scene, WireView } from './layout.ts';
 import { rise } from './project.ts';
 
@@ -259,6 +260,69 @@ function separate(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
   }
 }
 
+const distance = (a: Pt, b: Pt) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+const length = (path: Pt[]) => path.slice(1).reduce((sum, p, i) => sum + distance(path[i], p), 0);
+const pad = (b: Rect, d: number): Rect => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
+
+// A wall run may cross another connection, but must not take over its lane.
+function sharesLane(path: Pt[], other: Pt[], clearance: number): boolean {
+  return path.slice(1).some((b, i) => {
+    const a = path[i], axis = a.x === b.x ? 'x' : 'y', along = axis === 'x' ? 'y' : 'x';
+    return other.slice(1).some((d, j) => {
+      const c = other[j];
+      return c[axis] === d[axis] && Math.abs(a[axis] - c[axis]) < clearance &&
+        Math.max(Math.min(a[along], b[along]), Math.min(c[along], d[along])) <
+        Math.min(Math.max(a[along], b[along]), Math.max(c[along], d[along]));
+    });
+  });
+}
+
+// Approach the result from the front service strip, using a side wall if the
+// producer is too far north. Keep the existing outlet stub and socket approach.
+// These candidates must clear the picture as drawn, including opaque floors at
+// other heights. A blocked service lane never takes precedence over a gutter.
+function mountResult(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, w: WireView): void {
+  const { from, to } = w.wire;
+  if (w.docked || (to.port.kind !== 'result' && to.port.kind !== 'resultType')) return;
+  const room = region(scene, nodes, w);
+  if (!room || room.id !== to.node || (from.port.kind === 'port' ? from.node : container(nodes.get(from.node))) !== room.id) return;
+
+  const a = step(w.from, exitOf(scene, w), STUB);
+  const south = Math.min(room.y + room.h - G.BW - 28, w.to.y - STUB) - rise(w.drop);
+  if (a.y > south || a.y < room.y + 14 || a.x < room.x || a.x > room.x + room.w) return;
+  const ordinary = length(w.path);
+  // A short delivery (for example a blueprint directly above its Goal) does
+  // not need a detour to the wall.
+  const fromInput = from.port.kind === 'port';
+  if (w.path.length === 2 || (!fromInput && to.port.kind === 'result' && Math.abs(a.x - w.to.x) <= 2 * G.GAPX && ordinary <= distance(w.from, w.to) + STUB)) return;
+
+  const lip = room.right.find(r => r.key === 'result')?.fitting;
+  const barriers = [
+    ...scene.nodes.flatMap(v => container(v.node) === room.id ? v.id === from.node
+      ? v.solids : [pad({ ...v, h: v.h + rise(v.lift) }, v.blueprint ? 23 : 5)] : []),
+    ...room.terraces.filter(t => t.deck > w.deck).map(t => pad({ ...t, h: t.h + rise(t.down) }, 4)),
+    ...portTags(scene, w).map(b => pad(b, 5)),
+    ...baysAlong(scene, nodes, w).map(b => pad(b, 5)),
+  ];
+  const clear = (path: Pt[]) => !crosses(path, barriers) &&
+    // Only the final approach to the type plug is allowed onto the hood.
+    !(to.port.kind === 'resultType' && lip && crosses(path.slice(0, -1), [lip.top])) &&
+    !scene.wires.some(other => other !== w && sharesLane(path, other.path, w.carries === 'type' && other.carries === 'type' ? 8 : 13));
+  const end = { x: w.to.x, y: south };
+  const candidates: { path: Pt[]; side?: number }[] = [];
+  if (south - a.y <= 2 * G.GAPY) candidates.push({ path: [w.from, a, { x: a.x, y: south }, end, w.to] });
+  const inset = w.carries === 'type' ? G.SW / 2 : G.SW + 4;
+  for (const side of [room.x + inset, room.x + room.w - inset]) {
+    candidates.push({ side, path: [w.from, a, { x: side, y: a.y }, { x: side, y: south }, end, w.to] });
+  }
+  const mounted = candidates.map(({ side, path }) => ({ side, path: simplify(path), cost: length(path) }))
+    .sort((a, b) => a.cost - b.cost)
+    .find(({ path, cost }) => cost <= ordinary * (to.port.kind === 'resultType' || fromInput ? 1.6 : 1.2) && clear(path));
+  if (!mounted) return;
+  w.path = mounted.path.map(p => ({ ...p }));
+  w.wall = { side: mounted.side, south };
+}
+
 export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
   const trunks = new Map<string, Pt[][]>();
   for (const wv of scene.wires) {
@@ -297,4 +361,5 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     trunk.push(wv.path); trunks.set(key, trunk);
   }
   separate(scene, nodes);
+  for (const w of scene.wires) mountResult(scene, nodes, w);
 }

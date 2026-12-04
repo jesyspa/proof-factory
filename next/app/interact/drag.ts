@@ -96,10 +96,20 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const row = [...v.rows, ...v.right].find(r => r.key === plug.key);
     return row && inletPoint(row);
   };
-  const previewEnd = (e: PointerEvent) => {
+  let lastPreview: { scene: typeof game.scene; start: string | null; target: string; path: ReturnType<typeof game.previewResult> } | undefined;
+  const movePreview = (e: PointerEvent) => {
+    if (!view.preview) return;
     const start = pendingPlug(view.wiring);
     const target = start && plugNear(svg, e, otherKind(start));
-    return (target && anchor(target)) || world(e);
+    view.preview.to = (target && anchor(target)) || world(e);
+    view.preview.path = undefined;
+    if (!start || !target) return;
+    const key = plugKey(target);
+    if (lastPreview?.scene !== game.scene || lastPreview.start !== view.wiring || lastPreview.target !== key) {
+      const ends = wireEnds(start, target);
+      lastPreview = { scene: game.scene, start: view.wiring, target: key, path: ends && game.previewResult(...ends) };
+    }
+    view.preview.path = lastPreview.path;
   };
 
   function choosePlug(plug: Plug, to?: { x: number; y: number }) {
@@ -112,7 +122,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const at = anchor(plug);
     if (plug.kind === 'outlet') view.selected = { kind: 'node', id: plug.node, outlet: parseOutlet(plug.key) };
     view.wiring = key;
-    view.preview = at && to ? { from: at, to, dragging: true } : null;
+    view.preview = at && to ? { from: at, to, reverse: plug.kind === 'socket', dragging: true } : null;
     ctx.draw();
     return true;
   }
@@ -171,6 +181,17 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     // Leave the bodies of movable parts and separate controls available for their own gestures.
     const onPart = (nid && game.scene.byId.get(nid)?.kind !== 'machine') || t.closest('[data-wire]');
     const plug = underGrip ?? plugAt(t) ?? (pending || !onPart ? plugNear(svg, e, pending && otherKind(pending)) : undefined);
+    // A dense room can have a carrier entirely under the result's transparent
+    // landing target. Select that carrier there, but leave the fitting itself
+    // and the landing for an in-progress connection available for wiring.
+    if (!pending && plug?.kind === 'socket' && plug.key === 'result' && t.hasAttribute('data-plug-hit')) {
+      const p = world(e);
+      const incoming = game.scene.wires.find(w => w.wire.to.node === plug.node && w.wire.to.port.kind === 'result');
+      if (incoming && p.y < incoming.to.y - 1 && Math.abs(p.x - incoming.to.x) <= 6 &&
+        document.elementsFromPoint(e.clientX, e.clientY).some(el => el.getAttribute('data-wire') === incoming.wire.id)) {
+        view.selected = { kind: 'wire', id: incoming.wire.id }; cancelWire(); ctx.draw(); return;
+      }
+    }
     if (plug) {
       const key = plugKey(plug);
       const outlet = plug.kind === 'outlet' && parseOutlet(plug.key);
@@ -201,7 +222,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   svg.addEventListener('pointermove', (e) => {
     if (!drag && view.placing) { view.carry.at = world(e); ctx.draw(); return; }
     if (!drag) {
-      if (view.preview && view.wiring) { view.preview.to = previewEnd(e); ctx.draw(); }
+      if (view.preview && view.wiring) { movePreview(e); ctx.draw(); }
       return;
     }
     const p = point(e);
@@ -218,7 +239,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.moving = { chain, delta, snap: !!joint };
       ctx.draw();
     } else if (drag.kind === 'wire' && view.preview) {
-      view.preview.to = previewEnd(e);
+      movePreview(e);
       ctx.draw();
     }
   });

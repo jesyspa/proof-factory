@@ -52,6 +52,35 @@ test('Job 9 lands the locked arrow and its outlet stub on the result-type terrac
   assert.ok(b.y - a.y >= G.STUB);
 });
 
+test('Job 9 keeps the actual result paths on the perimeter and out of the workshop bay', () => {
+  const game = new Game(main);
+  game.open(0, main[0].index.get('identity')!);
+  const root = game.scene.nodes[0];
+  const zone = game.scene.nodes.find(n => n.kind === 'lambda')!;
+  const bay = zone.workBay!;
+  const statement = () => game.scene.wires.find(w => w.wire.to.port.kind === 'resultType')!;
+  const delivery = () => game.scene.wires.find(w => w.wire.to.node === root.id && w.wire.to.port.kind === 'result')!;
+  const proof = () => game.scene.wires.find(w => w.wire.to.node === zone.id && w.wire.to.port.kind === 'result')!;
+  const path = statement().path;
+  const west = root.x + G.SW / 2;
+  assert.deepEqual(path.slice(2, 4).map(p => p.x), [west, west]);
+  assert.ok(path[3].y >= zone.y + zone.h + 18, 'the bottom run is beyond the enclosure');
+  assert.equal(path[4].y, path[3].y);
+  assert.equal(path[4].x, statement().to.x);
+  assert.deepEqual(statement().to, root.right.find(r => r.key === 'resultType')!.mouth);
+  assert.deepEqual(delivery().path, [zone.out!.fitting!.at, root.right.find(r => r.key === 'result')!.fitting!.at]);
+
+  const from = { node: zone.id, port: zone.rows[0].outlet! };
+  const to = { node: zone.id, port: { kind: 'result' } as const };
+  const preview = game.previewResult(from, to);
+  assert.equal(game.wire(from, to), undefined);
+  assert.deepEqual(statement().path, path);
+  assert.deepEqual(proof().path, preview);
+  assert.equal(proof().carries, 'proof');
+  assert.ok(proof().path[2].x < bay.x && proof().path[2].y < bay.y);
+  assert.ok(proof().path[3].x < bay.x && proof().path[3].y > bay.y + bay.h);
+});
+
 test('Job 9 has two Build positions beside the statement bank without growing the blueprint', () => {
   const game = new Game(main);
   game.open(0, main[0].index.get('identity')!);

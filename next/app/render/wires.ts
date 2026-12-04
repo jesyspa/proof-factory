@@ -105,9 +105,10 @@ export function drawWire(w: WireView, P: Palette, s: WireStyle): string {
   let out = '';
   for (const { lift, posts } of s.runs) for (const p of posts) out += post(p.x, p.y, p.y + rise(lift), P, kind === 'type' ? 3 : 5);
   out += `<g${s.interactive ? '' : NP}>`;
-  out += `<path d="${d}" fill="none" stroke="transparent" stroke-width="22" data-wire="${w.wire.id}"/>`;
-  if (s.selected) out += stroke(d, P.select, width + 8, ' stroke-linecap="round"');
+  out += `<path d="${d}" fill="none" stroke="transparent" stroke-width="${w.wall ? 16 : 22}" data-wire="${w.wire.id}"/>`;
+  if (s.selected) out += stroke(d, P.select, width + (w.wall && kind === 'type' ? 11 : 8), ' stroke-linecap="round"');
   if (kind === 'type') {
+    if (w.wall) out += stroke(d, P.out, 8, ' stroke-linecap="round"') + stroke(d, P.floor[1], 5);
     out += stroke(d, w.error ? P.err : P.type, width, ' stroke-dasharray="8 5"');
   } else {
     out += stroke(d, edge, width + 3);

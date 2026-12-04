@@ -49,6 +49,10 @@ function runs(scene: Scene, w: WireView): Run[] {
   let since = SPAN / 2;
   for (let i = 0; i + 1 < w.path.length; i++) {
     const p = w.path[i], q = { ...w.path[i + 1] };
+    if (w.wall && ((p.x === w.wall.side && q.x === p.x) || (p.y === w.wall.south && q.y === p.y))) {
+      since = SPAN / 2;
+      continue;
+    }
     if (i + 2 === w.path.length) q.y -= rise(w.drop);
     const ts = room.terraces;
     const cuts = p.x === q.x ? ts.map((t) => t.y + t.h + rise(t.deck - w.deck)) : ts.map((t) => t.x + t.w);
@@ -83,11 +87,12 @@ function room(scene: Scene, v: NodeView, o: RenderOpts, W: Wiring, inside: Map<s
   let out = drawZone(v, o, W);
   if (v.kind !== 'match') out += nodes.map((k) => shadow(k, o.P)).join('') + wires.map((w) => wireShadow(above.get(w)!, w.carries, bottom(v), o.P)).join('');
   for (const deck of [...new Set([...nodes.map((k) => k.deck), ...wires.map((w) => w.deck)])].sort((a, b) => a - b)) {
-    out += wires.filter((w) => w.deck === deck && !isSeam(w)).map(wire).join('');
+    out += wires.filter((w) => w.deck === deck && !isSeam(w) && !w.wall).map(wire).join('');
     out += nodes.filter((k) => k.deck === deck).sort((a, b) => a.y - b.y).map((k) => k.isZone ? room(scene, k, o, W, inside) : drawBlock(k, o, W)).join('');
   }
-  // A docked joint's tunnel covers the faces it joins.
-  out += wires.filter(isSeam).map(wire).join('');
+  // Wall carriers clear the room's contents and sit above its wall finish,
+  // but the fittings still cover the ends. Docked tunnels cover both faces.
+  out += wires.filter(w => w.wall || isSeam(w)).map(wire).join('');
   return out + drawZonePlugs(v, o, W);
 }
 
