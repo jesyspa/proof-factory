@@ -75,51 +75,79 @@ try {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openJob(page, 'flip');
   const flip = await rooms(), flipRoot = await rootId(page);
-  const { zone, h, hp, hq, bay, floor } = await page.evaluate(() => {
+  const { zone, h, hp, hq, floor } = await page.evaluate(() => {
     const { machine, scene } = window.__next.game;
     const n = machine.nodes.find(n => n.kind === 'lambda');
     const port = name => `port:${n.ports.find(p => p.name === name).id}`;
-    const { workBay: bay, interior: floor } = scene.byId.get(n.id);
-    return { zone: n.id, h: port('h'), hp: port('hp'), hq: port('hq'), bay, floor };
+    return { zone: n.id, h: port('h'), hp: port('hp'), hq: port('hq'), floor: scene.byId.get(n.id).interior };
   });
-  assert.ok(bay, 'the opening λ has a clear work bay');
   const camera = () => page.evaluate(() => window.__next.view.camera);
   const opening = await camera();
   const stable = async () => {
     const after = await rooms();
     assert.deepEqual(await camera(), opening);
     for (const id of [flipRoot, zone]) {
-      assert.deepEqual([after[id].x, after[id].y], [flip[id].x, flip[id].y]);
+      assert.deepEqual([after[id].x, after[id].y, after[id].w, after[id].h], [flip[id].x, flip[id].y, flip[id].w, flip[id].h]);
       assert.deepEqual(after[id].rows, flip[id].rows);
       assert.deepEqual(after[id].terraces, flip[id].terraces);
     }
     for (const id of Object.keys(flip)) if (id !== flipRoot && id !== zone) assert.deepEqual(after[id], flip[id]);
   };
-  const buildAt = async (x, y) => {
-    assert.ok(x > floor.x && x < floor.x + floor.w && y > floor.y && y < floor.y + floor.h,
-      'the placement is inside the λ floor');
-    await page.click('#palette button[data-palette="build"]');
-    const point = await page.evaluate(({ x, y, zone }) => {
-      const { view: { camera }, ctx: { svg } } = window.__next;
-      const board = svg.getBoundingClientRect();
-      const p = { x: board.left + (x - camera.x) * camera.scale, y: board.top + (y - camera.y) * camera.scale };
-      const hit = document.elementFromPoint(p.x, p.y);
-      if (hit?.matches('rect[fill^="url(#tiles"]') && hit.parentElement?.getAttribute('data-node') === zone) return p;
-    }, { x, y, zone });
-    assert.ok(point, `visible bare λ floor at (${x}, ${y})`);
-    await page.mouse.click(point.x, point.y);
-  };
-  await buildAt(bay.x, bay.y);
+  const xClick = floor.x + floor.w / 2, yClick = floor.y + floor.h / 2;
+  const point = await page.evaluate(({ x, y, zone }) => {
+    const { view: { camera }, ctx: { svg } } = window.__next;
+    const board = svg.getBoundingClientRect();
+    const p = { x: board.left + (x - camera.x) * camera.scale, y: board.top + (y - camera.y) * camera.scale };
+    const hit = document.elementFromPoint(p.x, p.y);
+    if (hit?.matches('rect[fill^="url(#tiles"]') && hit.parentElement?.getAttribute('data-node') === zone) return p;
+  }, { x: xClick, y: yClick, zone });
+  assert.ok(point, 'visible bare λ floor at its midpoint');
+  const buildButton = page.locator('#palette button[data-palette="build"]');
+  const ghost = page.locator('[data-placement]');
+  await buildButton.click();
+  await page.mouse.move(point.x, point.y);
+  assert.equal(await ghost.getAttribute('data-placement'), 'clear');
+  const planned = await ghost.evaluate(el => {
+    const [body, ...fittings] = [...el.querySelectorAll('rect')].map(r => r.getBBox());
+    const anchor = el.querySelector('[data-placement-anchor]');
+    return { x: body.x, y: body.y, w: body.width, h: body.height, left: Math.min(...fittings.map(f => f.x)),
+      cx: Number(anchor.getAttribute('cx')), cy: Number(anchor.getAttribute('cy')) };
+  });
+  assert.ok(planned.left < planned.x, 'the preview includes the side fitting');
+  assert.ok(Math.hypot(planned.cx - xClick, planned.cy - yClick) * opening.scale < 45, 'anchor is near the cursor');
+  await page.mouse.click(point.x, point.y);
   await stable();
   const build = await page.evaluate(zone => window.__next.game.machine.nodes.find(n => n.kind === 'build' && n.zone === zone)?.id, zone);
   assert.ok(build, 'Build was placed in the λ');
   const placed = await rooms();
-  // This is still bare λ floor, but building against the right wall would
-  // grow the room east into the locked statement beside it.
-  await buildAt(floor.x + floor.w - 4, bay.y);
+  assert.ok(Math.abs(placed[build].x - planned.x) < 1 && Math.abs(placed[build].y - planned.y) < 1, 'drop uses the preview position');
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await rooms(), flip);
+  await page.keyboard.press('Control+y');
+  assert.deepEqual(await rooms(), placed);
+
+  // The same anchor is now occupied. Refusing a drop neither edits the
+  // board nor cancels the Build or the socket it was picked to feed.
+  const result = await at(page, zone, 'socket', 'result');
+  await page.mouse.click(result.x, result.y);
+  await buildButton.click();
+  await page.mouse.move(point.x, point.y);
+  assert.equal(await ghost.getAttribute('data-placement'), 'blocked');
+  await page.mouse.click(point.x, point.y);
   assert.ok(await page.getByText('No clear space here', { exact: true }).isVisible());
+  assert.deepEqual(await page.evaluate(() => {
+    const { placing, feeding } = window.__next.view;
+    return { placing, feeding };
+  }), { placing: { kind: 'build' }, feeding: { node: zone, port: { kind: 'result' } } });
   assert.deepEqual(await rooms(), placed);
   await stable();
+  await page.keyboard.press('Control+z'); // Clear the occupied site; the carried Build is still armed.
+  assert.deepEqual(await rooms(), flip);
+  assert.equal(await ghost.getAttribute('data-placement'), 'clear');
+  await page.mouse.click(point.x, point.y);
+  assert.ok(await page.evaluate(([build, zone]) => window.__next.game.machine.wires.some(w =>
+    w.from.node === build && w.to.node === zone && w.to.port.kind === 'result'), [build, zone]));
+  assert.equal(await ghost.count(), 0);
   const visible = async (id, kind, key) => {
     const p = await at(page, id, kind, key);
     const selector = `[data-${kind}="${id}|${key}"]`;
@@ -127,13 +155,16 @@ try {
     return p;
   };
   for (const [from, outlet, to, socket] of [
-    [zone, h, build, 'fn'], [zone, hp, build, 'arg:0'], [zone, hq, build, 'arg:1'], [build, 'out', zone, 'result'],
+    [zone, h, build, 'fn'], [zone, hp, build, 'arg:0'], [zone, hq, build, 'arg:1'],
   ]) {
     await drag(page, await visible(from, 'outlet', outlet), await visible(to, 'socket', socket));
     assert.equal(await page.evaluate(() => window.__next.game.message), '');
     await stable();
   }
   assert.ok(await page.evaluate(() => window.__next.game.solved));
+  const finished = (await rooms())[build];
+  assert.deepEqual([finished.x, finished.y], [placed[build].x, placed[build].y], 'wiring did not move Build');
+  assert.deepEqual([finished.w, finished.h], [planned.w, planned.h], 'the two arguments fit the reserved casting');
   await page.getByRole('button', { name: 'Stay here' }).click();
 
   assert.deepEqual(errors, []);

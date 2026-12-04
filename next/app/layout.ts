@@ -17,6 +17,8 @@ import { blockLabel } from '../../core/notation.mjs';
 import type { Core } from '../../core/checker.mjs';
 import type { Term } from '../../core/terms.mjs';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
+import { addBlock } from '../edit.ts';
+import type { Template } from '../edit.ts';
 import { fixedSockets, isAbstracted, isZone, abstractedName, portKey, rootOf, samePort, typedPort } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Port, Socket, Wire, Zone } from '../graph.ts';
 import { assignDecks, deckOf, portDeck } from './decks.ts';
@@ -265,8 +267,9 @@ function shape(ctx: Ctx, id: NodeId): Shape {
 
 // Each socket gets its own casting, as many decks taller as the socket is
 // higher than the block. The hood attaches to the north edge of that casting.
-function blockShape(ctx: Ctx, n: Node): Shape {
+function blockShape(ctx: Ctx, n: Node, reserveBuild = false): Shape {
   const socks = socketsOf(ctx, n);
+  if (reserveBuild) for (let index = 0; index < 2; index++) socks.push({ socket: { kind: 'arg', index }, label: '' });
   const side = (s: Socket) => n.kind === 'build' && s.kind === 'fn';
   const top = socks.filter((s) => !side(s.socket));
   const k = top.length;
@@ -303,7 +306,7 @@ function blockShape(ctx: Ctx, n: Node): Shape {
     const ti = top.findIndex((t) => t.socket === socket);
     const y = T - rise(level(socket));
     if (side(socket)) {
-      const width = Math.min(BUILD_PLATE_MAX, plateWidth(socketType(ctx, n, socket)));
+      const width = reserveBuild ? BUILD_PLATE_MAX : Math.min(BUILD_PLATE_MAX, plateWidth(socketType(ctx, n, socket)));
       return { key: portKey(socket), socket, label, at: { x: 0, y: y + G.HH / 2 }, enter: 'right',
         fitting: hood(-reachRight(width) - ('blueprint' in n && n.blueprint ? OUTSIDE : 0), y + G.HH, width) };
     }
@@ -400,6 +403,28 @@ function casing(s: Pick<Shape, 'w' | 'h' | 'top'>, lift: number, blueprint: bool
   return { x: -t, y, w: s.w + 2 * t, h: s.h + Math.max(t, rise(lift)) - y };
 }
 
+export function nodeClearance(v: NodeView): Rect[] {
+  return [translate(casing(v, v.lift, v.blueprint), v), ...v.rows.flatMap(rowRects), ...v.right.flatMap(rowRects), ...fittingRects(v.out?.fitting)];
+}
+
+// Model the carried part without checking a trial edit or finding any routes.
+// A Build reserves room for its wide function fitting and two compact arguments.
+export function templateFootprint(machine: Machine, elab: BoardAnalysis, core: Core, t: Template) {
+  const trial = { ...machine, nodes: [...machine.nodes], wires: [] };
+  const [id] = addBlock(trial, t, rootOf(machine)!.id);
+  const node = trial.nodes.find(n => n.id === id)!;
+  const ctx: Ctx = {
+    machine: trial, elab, core, presentation: blankPresentation(), decks: { node: new Map(), port: new Map(), max: 0 },
+    nodes: new Map([[id, node]]), children: new Map(), views: new Map(), shapes: new Map(), errorAt: new Map(),
+    lifts: new Map(), width: WIDTHS[0], widenedBay: false, dragging: new Set(), resizing: false, refusedDrop: false,
+  };
+  const s = t.kind === 'build' ? blockShape(ctx, node, true) : shape(ctx, id);
+  const body = { x: 0, y: 0, w: s.w, h: s.h };
+  const parts = [casing(s, 0, 'blueprint' in node && !!node.blueprint),
+    ...s.rows.flatMap(rowRects), ...s.right.flatMap(rowRects), ...fittingRects(s.out?.fitting)];
+  return { body, parts };
+}
+
 function settleGroups(ctx: Ctx, parent: NodeId, groups: Placement[][], keepOut: (p: Placement) => Rect[], left: number, top: number) {
   const oldParent = ctx.previous?.byId.get(parent);
   const same = (a: number, b: number) => Math.abs(a - b) < 1e-6;
@@ -414,9 +439,7 @@ function settleGroups(ctx: Ctx, parent: NodeId, groups: Placement[][], keepOut: 
     return old && oldParent && container(old.node) === parent && !ctx.dragging.has(p.id) &&
       same(p.x, old.x - oldParent.x) && same(p.y, old.y - oldParent.y) ? old : undefined;
   };
-  const previousParts = (old: NodeView) => [translate(casing(old, old.lift, old.blueprint), old),
-    ...old.rows.flatMap(rowRects), ...old.right.flatMap(rowRects), ...fittingRects(old.out?.fitting)]
-    .map(r => translate(r, { x: -oldParent!.x, y: -oldParent!.y }));
+  const previousParts = (old: NodeView) => nodeClearance(old).map(r => translate(r, { x: -oldParent!.x, y: -oldParent!.y }));
   const changed = (p: Placement) => {
     const old = stayed(p);
     if (!old) return true;
