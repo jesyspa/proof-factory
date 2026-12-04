@@ -891,6 +891,11 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     w = Math.max(w, 2 * (G.W + fitting + G.PAD) + G.GAPX);
     ry = Math.max(ry, floorTop + 220);
   }
+  if (!size && !requested && needsBay && !kids.length && z.kind === 'lambda' && z.blueprint && z.ports.length > 1) {
+    // Leave room between the parameter outlets and a new Build for pipes
+    // to change order before reaching its argument mouths.
+    ry = Math.max(ry, floorTop + 132 + 3 * G.GAPY + PLATE + LANDING);
+  }
   w = Math.max(w, size?.minW ?? 0, requested?.w ?? 0);
   ry = Math.max(ry, Math.max(size?.minH ?? 0, requested?.h ?? 0) - G.BW);
   const h = ry + G.BW;

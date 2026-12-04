@@ -382,7 +382,7 @@ function mountResult(scene: Scene, nodes: ReadonlyMap<NodeId, Node>, w: WireView
     !scene.wires.some(other => other !== w && sharesLane(path, other.path, w.carries === 'type' && other.carries === 'type' ? 8 : 13));
   const end = { x: w.to.x, y: south };
   const candidates: { path: Pt[]; side?: number }[] = [];
-  if (south - a.y <= 2 * G.GAPY) candidates.push({ path: [w.from, a, { x: a.x, y: south }, end, w.to] });
+  if (south - a.y <= Math.max(2 * G.GAPY, room.h / 6)) candidates.push({ path: [w.from, a, { x: a.x, y: south }, end, w.to] });
   const inset = w.carries === 'type' ? G.SW / 2 : G.SW + 4;
   for (const side of [room.x + inset, room.x + room.w - inset]) {
     candidates.push({ side, path: [w.from, a, { x: side, y: a.y }, { x: side, y: south }, end, w.to] });
