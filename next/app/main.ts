@@ -23,7 +23,7 @@ import { portDeck } from './decks.ts';
 import { G } from './layout.ts';
 import { carried } from './render/kit.ts';
 import { renderScene } from './render/tiers.ts';
-import { curve } from './render/wires.ts';
+import { curve, polyline } from './render/wires.ts';
 import { PALETTES } from './render/theme.ts';
 import type { Scheme } from './render/theme.ts';
 import { Game, loadShifts } from './state.ts';
@@ -61,7 +61,11 @@ async function main() {
     draw(countZoom) {
       const P = PALETTES[view.scheme];
       let preview = '';
-      if (view.preview) preview = `<path d="${curve(view.preview.from, view.preview.to).d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+      if (view.preview) {
+        const { from, to, reverse, path } = view.preview;
+        const { d } = path ? polyline(path) : reverse ? curve(to, from) : curve(from, to);
+        preview = `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+      }
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;
         const { delta, snap } = view.moving;

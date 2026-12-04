@@ -104,6 +104,7 @@ export interface WireView {
   docked: boolean;
   from: Pt; to: Pt;
   path: Pt[]; // orthogonal, from `from` to `to`
+  wall?: { side?: number; south: number }; // supports for a room result service
   deck: number;
   drop: number; // how many decks it goes down at its end
   error?: string;

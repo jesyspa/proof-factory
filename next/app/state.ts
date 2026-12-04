@@ -211,15 +211,34 @@ export class Game {
     }
   }
 
-  wireFits(from: End<Outlet>, to: End<Socket>): boolean {
+  private wireTrial(from: End<Outlet>, to: End<Socket>) {
     const trial = { ...this.machine, nodes: [...this.machine.nodes] };
     const wire = addWire(trial, from, to);
-    if (typeof wire === 'string') return false;
-    const { analysis } = this.checkMachine(trial).machines.at(-1)!;
-    return analysis.sockets.get(to.node)?.some(s => s.wire === wire.id) === true &&
-      analysis.outlets.get(from.node)?.some(o => o.type && samePort(o.outlet, from.port)) === true &&
-      !analysis.errors.some(({ at }) => at.kind === 'wire' && at.wire === wire.id) &&
-      !this.wireDeckRefusal(trial, analysis, assignDecks(trial, analysis, this.presentation.decks), [wire]);
+    if (typeof wire === 'string') return;
+    const result = this.checkMachine(trial);
+    const { analysis, problems } = result.machines.at(-1)!;
+    if (!analysis.sockets.get(to.node)?.some(s => s.wire === wire.id) ||
+      !analysis.outlets.get(from.node)?.some(o => o.type && samePort(o.outlet, from.port)) ||
+      analysis.errors.some(({ at }) => at.kind === 'wire' && at.wire === wire.id)) return;
+    const decks = assignDecks(trial, analysis, this.presentation.decks);
+    if (!this.wireDeckRefusal(trial, analysis, decks, [wire])) return { trial, wire, analysis, problems, core: result.core, decks };
+  }
+
+  wireFits(from: End<Outlet>, to: End<Socket>): boolean {
+    return !!this.wireTrial(from, to);
+  }
+
+  previewResult(from: End<Outlet>, to: End<Socket>) {
+    if (to.port.kind !== 'result' && to.port.kind !== 'resultType') return;
+    const fit = this.wireTrial(from, to);
+    if (!fit) return;
+    const { trial, wire, analysis, problems, core, decks } = fit;
+    const docks = { ...this.presentation.docks };
+    const old = this.machine.wires.find(w => endKey(w.to) === endKey(to));
+    if (old) delete docks[old.id];
+    const scene = buildScene(trial, analysis, core, problems, { ...this.presentation, docks }, decks,
+      { previous: this.scene, localZone: to.node });
+    if (!scene.refusedDrop) return scene.wires.find(w => w.wire.id === wire.id)?.path;
   }
 
   save() {
