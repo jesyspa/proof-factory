@@ -23,18 +23,23 @@ try {
   await openJob(page, 'identity');
   await view(page, 1);
   const root = await rootId(page);
-  const lambda = await page.evaluate(() => window.__next.game.scene.nodes.find(n => n.kind === 'lambda').id);
+  const { lambda, arrow } = await page.evaluate(() => {
+    const { nodes } = window.__next.game.scene;
+    return { lambda: nodes.find(n => n.kind === 'lambda').id, arrow: nodes.find(n => n.locked && n.kind === 'arrow').id };
+  });
   const before = await rooms(), beforeWires = await wires();
-  await move(lambda, 225, 160); // On the upper-left terrace, over the locked arrow.
+  await move(lambda, before[arrow].x, before[arrow].y); // Over the locked arrow on the terrace.
   assert.match(await page.evaluate(() => window.__next.game.message), /clear space/);
   assert.deepEqual(await rooms(), before);
   assert.deepEqual(await wires(), beforeWires);
   assert.equal(await histories(), false);
 
-  await move(lambda, 550, 374);
+  const x = before[lambda].x + before[arrow].w / 2;
+  const y = before[lambda].y + before[lambda].h / 2;
+  await move(lambda, x, y);
   const after = await rooms(), afterWires = await wires();
-  assert.equal(after[lambda].x, 550);
-  assert.equal(after[lambda].y, 374);
+  assert.equal(after[lambda].x, x);
+  assert.equal(after[lambda].y, y);
   assert.ok(after[root].w > before[root].w, 'the room grew instead of shifting its established contents');
   assert.deepEqual(after[root].rows, before[root].rows);
   assert.deepEqual(after[root].terraces, before[root].terraces);
