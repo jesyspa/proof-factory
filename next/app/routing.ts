@@ -142,11 +142,44 @@ function heap() {
   };
 }
 
+// Interleave the grid coordinates with the exact edge midpoints the clearance
+// checks use, so one coverage mask handles both vertices and edge interiors.
+function samples(coords: number[]): Float64Array {
+  const out = new Float64Array(2 * coords.length - 1);
+  for (let i = 0; i < coords.length; i++) {
+    out[2 * i] = coords[i];
+    if (i + 1 < coords.length) out[2 * i + 1] = (coords[i] + coords[i + 1]) / 2;
+  }
+  return out;
+}
+
+function firstSample(axis: Float64Array, edge: number, strict: boolean): number {
+  let lo = 0, hi = axis.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (axis[mid] < edge || (strict && axis[mid] === edge)) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function coverage(x: Float64Array, y: Float64Array, blocks: Rect[], margin: number): Uint8Array {
+  const mask = new Uint8Array(x.length * y.length);
+  for (const b of blocks) {
+    const x0 = firstSample(x, b.x - margin + 1, true), x1 = firstSample(x, b.x + b.w + margin - 1, false);
+    const y0 = firstSample(y, b.y - margin + 1, true), y1 = firstSample(y, b.y + b.h + margin - 1, false);
+    if (y0 >= y1) continue;
+    for (let i = x0; i < x1; i++) mask.fill(1, i * y.length + y0, i * y.length + y1);
+  }
+  return mask;
+}
+
 // Dijkstra over the grid of block edges, with a state per point and direction.
 function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect[], bounds: Rect, soft: Rect[] = [], margin = MARGIN, trunk: Pt[][] = []): Pt[] | undefined {
+  const inB = (x: number, y: number) => x >= bounds.x && x <= bounds.x + bounds.w && y >= bounds.y && y <= bounds.y + bounds.h;
+  if (!inB(start.x, start.y) || !inB(end.x, end.y)) return undefined;
   const xs = new Set([start.x, end.x, bounds.x, bounds.x + bounds.w]);
   const ys = new Set([start.y, end.y, bounds.y, bounds.y + bounds.h]);
-  const inB = (x: number, y: number) => x >= bounds.x && x <= bounds.x + bounds.w && y >= bounds.y && y <= bounds.y + bounds.h;
   for (const b of [...blocks, ...soft]) {
     for (const x of [b.x - margin, b.x + b.w + margin]) if (x >= bounds.x && x <= bounds.x + bounds.w) xs.add(x);
     for (const y of [b.y - margin, b.y + b.h + margin]) if (y >= bounds.y && y <= bounds.y + bounds.h) ys.add(y);
@@ -154,12 +187,17 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
   for (const path of trunk) for (const p of path) if (inB(p.x, p.y)) { xs.add(p.x); ys.add(p.y); }
   const X = [...xs].sort((a, b) => a - b), Y = [...ys].sort((a, b) => a - b);
   const nx = X.length, ny = Y.length;
-  const inside = (x: number, y: number) => blocks.some((b) => x > b.x - margin + 1 && x < b.x + b.w + margin - 1 && y > b.y - margin + 1 && y < b.y + b.h + margin - 1);
-  const hOpen = (i: number, j: number) => !inside((X[i] + X[i + 1]) / 2, Y[j]) && !inside(X[i], Y[j]) && !inside(X[i + 1], Y[j]);
-  const vOpen = (i: number, j: number) => !inside(X[i], (Y[j] + Y[j + 1]) / 2) && !inside(X[i], Y[j]) && !inside(X[i], Y[j + 1]);
-  const over = (x: number, y: number) => (soft.some((b) => x > b.x - MARGIN + 1 && x < b.x + b.w + MARGIN - 1 && y > b.y - MARGIN + 1 && y < b.y + b.h + MARGIN - 1) ? OVER : 1);
+  const sx = samples(X), sy = samples(Y);
+  const hardMask = coverage(sx, sy, blocks, margin);
+  const stride = sy.length;
+  const sample = (i: number, j: number) => 2 * (i * stride + j);
   const si = X.indexOf(start.x), sj = Y.indexOf(start.y), ei = X.indexOf(end.x), ej = Y.indexOf(end.y);
-  if (!inB(start.x, start.y) || !inB(end.x, end.y)) return undefined;
+  // Every edge requires both endpoints to be clear. A route that only turns
+  // in place, however, has no edge to check.
+  if ((si !== ei || sj !== ej) && (hardMask[sample(si, sj)] || hardMask[sample(ei, ej)])) return undefined;
+  const softMask = soft.length ? coverage(sx, sy, soft, MARGIN) : undefined;
+  const openEdge = (mid: number, delta: number) => !hardMask[mid] && !hardMask[mid - delta] && !hardMask[mid + delta];
+  const over = (mid: number) => softMask?.[mid] ? OVER : 1;
   const N = nx * ny * 2;
   const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
   const key = (i: number, j: number, h: number) => (i * ny + j) * 2 + h;
@@ -189,10 +227,11 @@ function search(start: Pt, startH: boolean, end: Pt, endH: boolean, blocks: Rect
     // Turning in place costs a bend; reaching the end point in the wrong
     // direction is fixed by turning there.
     go(i, j, 1 - h, 0);
-    if (i + 1 < nx && hOpen(i, j)) go(i + 1, j, 0, (X[i + 1] - X[i]) * over((X[i] + X[i + 1]) / 2, Y[j]));
-    if (i > 0 && hOpen(i - 1, j)) go(i - 1, j, 0, (X[i] - X[i - 1]) * over((X[i] + X[i - 1]) / 2, Y[j]));
-    if (j + 1 < ny && vOpen(i, j)) go(i, j + 1, 1, (Y[j + 1] - Y[j]) * over(X[i], (Y[j] + Y[j + 1]) / 2));
-    if (j > 0 && vOpen(i, j - 1)) go(i, j - 1, 1, (Y[j] - Y[j - 1]) * over(X[i], (Y[j] + Y[j - 1]) / 2));
+    const p = sample(i, j);
+    if (i + 1 < nx && openEdge(p + stride, stride)) go(i + 1, j, 0, (X[i + 1] - X[i]) * over(p + stride));
+    if (i > 0 && openEdge(p - stride, stride)) go(i - 1, j, 0, (X[i] - X[i - 1]) * over(p - stride));
+    if (j + 1 < ny && openEdge(p + 1, 1)) go(i, j + 1, 1, (Y[j + 1] - Y[j]) * over(p + 1));
+    if (j > 0 && openEdge(p - 1, 1)) go(i, j - 1, 1, (Y[j] - Y[j - 1]) * over(p - 1));
   }
   if (best < 0) return undefined;
   const pts: Pt[] = [];
