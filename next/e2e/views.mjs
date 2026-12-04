@@ -10,15 +10,15 @@ const { page, errors, close } = await openNext();
 await ready(page);
 const shots = mkdtempSync(join(tmpdir(), 'next-views-'));
 const board = page.locator('#board');
-const shown = async (target) => {
-  const [r, b] = await Promise.all([target.boundingBox(), board.boundingBox()]);
-  return !!r && r.x >= b.x && r.y >= b.y && r.x + r.width <= b.x + b.width && r.y + r.height <= b.y + b.height;
-};
+const shown = (target) => target.evaluate(el => {
+  const r = el.getBoundingClientRect(), b = el.ownerSVGElement.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && r.left >= b.left && r.top >= b.top && r.right <= b.right && r.bottom <= b.bottom;
+});
 for (const width of [1366, 760]) {
   await page.setViewportSize({ width, height: 768 });
   for (const id of ['first_delivery', 'ready_made_function', 'identity', 'flip']) {
     await openJob(page, id);
-    const { inputs, target, locked, root, unfinished } = await page.evaluate(() => {
+    const { inputs, target, locked, root, roomId, unfinished } = await page.evaluate(() => {
       const { game: { scene, job } } = window.__next;
       const root = scene.nodes[0];
       const room = scene.nodes.find(v => v.kind === 'lambda') ?? root;
@@ -28,36 +28,56 @@ for (const width of [1366, 760]) {
         target: build ? [build.id, build.rows.find(r => r.missing).key] : [room.id, 'result'],
         unfinished: build?.id,
         locked: scene.nodes.filter(v => v.locked && !v.isZone).map(v => v.id),
-        root: root.id,
+        root: root.id, roomId: room.id,
       };
     });
     const node = id => board.locator(`[data-node="${id}"]`);
     const socket = board.locator(`[data-socket="${target.join('|')}"]`);
     for (const input of inputs) assert.ok(await shown(board.locator(`[data-outlet="${input.join('|')}"]`)), `${id} input ${input} at ${width}`);
     assert.ok(await shown(socket), `${id} working socket at ${width}`);
-    assert.ok(Number(await board.getAttribute('data-scale')) >= 0.56, `${id} readable opening at ${width}`);
+    assert.ok(await shown(node(root)), `${id} opens on the whole room at ${width}`);
+    for (const n of locked) assert.ok(await shown(node(n)), `${id} opens with statement block ${n} at ${width}`);
     if (unfinished) assert.ok(await shown(node(unfinished)), 'the incomplete Build is in view with hp');
-    if (id === 'identity') {
-      const b = await board.boundingBox();
-      for (const n of locked) { const r = await node(n).boundingBox(); assert.ok(r.y + r.height <= b.y, 'locked statement blocks above the opening'); }
-      await drag(page, { x: b.x + 5, y: b.y + 35 }, { x: b.x + 5, y: b.y + 460 });
-      for (const n of locked) assert.ok(await shown(node(n)), 'panning reveals the statement blocks');
+    if (id === 'first_delivery' || (width === 1366 && ['identity', 'flip'].includes(id))) {
+      assert.ok(Number(await board.getAttribute('data-scale')) >= 0.56, `${id} readable opening at ${width}`);
     }
-    if (id === 'first_delivery') {
-      if (width === 1366) assert.ok(await shown(node(root)), 'the first lesson includes the statement when the room fits at reading size');
+    if (id === 'first_delivery' || (id === 'identity' && width === 1366)) {
       const plate = async el => {
         const r = await el.locator('.type-tag text').boundingBox();
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       };
       await drag(page, await plate(board.locator(`[data-outlet="${inputs[0].join('|')}"]`)), await plate(socket));
-      assert.ok(await page.evaluate(() => window.__next.solved()), `the taught wire works without moving the camera at ${width}`);
+      assert.ok(await page.evaluate(() => window.__next.solved()), `${id} can be wired directly at ${width}`);
       await page.getByRole('button', { name: 'Stay here' }).click();
     }
     const plugs = await board.locator('[data-socket], [data-outlet]').count();
+    if (id === 'identity' && width === 1366) {
+      // Pan using the margin, then Fit to restore both the room and the statement.
+      const b = await board.boundingBox();
+      const point = { x: b.x + 8, y: b.y + b.height / 2 };
+      await drag(page, point, { ...point, y: point.y + b.height * .45 });
+      assert.ok(!await shown(node(root)), 'panning moves the actual room');
+    }
     await page.click('#fit');
     assert.ok(await shown(node(root)), `${id} Fit shows the full room at ${width}`);
     for (const n of locked) assert.ok(await shown(node(n)), `${id} Fit shows locked block ${n} at ${width}`);
     assert.equal(await board.locator('[data-socket], [data-outlet]').count(), plugs);
+    if (id === 'identity' && width === 1366) {
+      await page.setViewportSize({ width: 430, height: 768 });
+      await page.waitForFunction(() => Number(document.querySelector('#board').dataset.scale) < .4);
+      assert.ok(await shown(node(root)), 'Fit adapts to a narrower surface');
+      await page.click('#zoom-in');
+      const camera = () => page.evaluate(() => window.__next.view.camera);
+      const manual = await camera();
+      await page.setViewportSize({ width, height: 768 });
+      assert.deepEqual(await camera(), manual, 'resizing preserves manual zoom');
+      await openJob(page, id);
+      await page.setViewportSize({ width: 760, height: 768 });
+      await page.waitForFunction(() => Number(document.querySelector('#board').dataset.scale) < .5);
+      assert.ok(await shown(node(root)), 'the untouched opening adapts to a narrower surface');
+      assert.ok(await shown(node(roomId)), 'the workshop stays visible during resize');
+      await page.setViewportSize({ width, height: 768 });
+    }
   }
 }
 await page.setViewportSize({ width: 1900, height: 1600 });

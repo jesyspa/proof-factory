@@ -63,7 +63,7 @@ try {
   assert.equal(await page.evaluate(() => window.__next.view.wiring), `${lambda}|out`);
   await page.keyboard.press('Escape');
 
-  const shrunk = await resize(lambda, -320, -240);
+  const shrunk = await resize(lambda, oldZone.minSize.w - zone.w - 24, oldZone.minSize.h - zone.h - 24);
   assert.deepEqual(shrunk.sizes[lambda], oldZone.minSize);
   await resize(lambda, -80, -80);
   await page.locator('#undo').click();
