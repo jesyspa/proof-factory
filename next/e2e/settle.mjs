@@ -70,11 +70,14 @@ try {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openJob(page, 'flip');
   const flip = await rooms(), flipRoot = await rootId(page);
-  const { zone, h, hp, hq } = await page.evaluate(() => {
-    const n = window.__next.game.machine.nodes.find(n => n.kind === 'lambda');
+  const { zone, h, hp, hq, bay, floor } = await page.evaluate(() => {
+    const { machine, scene } = window.__next.game;
+    const n = machine.nodes.find(n => n.kind === 'lambda');
     const port = name => `port:${n.ports.find(p => p.name === name).id}`;
-    return { zone: n.id, h: port('h'), hp: port('hp'), hq: port('hq') };
+    const { workBay: bay, interior: floor } = scene.byId.get(n.id);
+    return { zone: n.id, h: port('h'), hp: port('hp'), hq: port('hq'), bay, floor };
   });
+  assert.ok(bay, 'the opening λ has a clear work bay');
   const camera = () => page.evaluate(() => window.__next.view.camera);
   const opening = await camera();
   const stable = async () => {
@@ -88,17 +91,30 @@ try {
     for (const id of Object.keys(flip)) if (id !== flipRoot && id !== zone) assert.deepEqual(after[id], flip[id]);
   };
   const buildAt = async (x, y) => {
+    assert.ok(x > floor.x && x < floor.x + floor.w && y > floor.y && y < floor.y + floor.h,
+      'the placement is inside the λ floor');
     await page.click('#palette button[data-palette="build"]');
-    await page.mouse.click(x, y);
+    const point = await page.evaluate(({ x, y, zone }) => {
+      const { view: { camera }, ctx: { svg } } = window.__next;
+      const board = svg.getBoundingClientRect();
+      const p = { x: board.left + (x - camera.x) * camera.scale, y: board.top + (y - camera.y) * camera.scale };
+      const hit = document.elementFromPoint(p.x, p.y);
+      if (hit?.matches('rect[fill^="url(#tiles"]') && hit.parentElement?.getAttribute('data-node') === zone) return p;
+    }, { x, y, zone });
+    assert.ok(point, `visible bare λ floor at (${x}, ${y})`);
+    await page.mouse.click(point.x, point.y);
   };
-  await buildAt(459, 434);
+  await buildAt(bay.x, bay.y);
   await stable();
   const build = await page.evaluate(zone => window.__next.game.machine.nodes.find(n => n.kind === 'build' && n.zone === zone)?.id, zone);
   assert.ok(build, 'Build was placed in the λ');
   const placed = await rooms();
-  await buildAt(459, 625); // Growing south here would overlap the locked statement.
+  // This is still bare λ floor, but building against the right wall would
+  // grow the room east into the locked statement beside it.
+  await buildAt(floor.x + floor.w - 4, bay.y);
   assert.ok(await page.getByText('No clear space here', { exact: true }).isVisible());
   assert.deepEqual(await rooms(), placed);
+  await stable();
   const visible = async (id, kind, key) => {
     const p = await at(page, id, kind, key);
     const selector = `[data-${kind}="${id}|${key}"]`;
