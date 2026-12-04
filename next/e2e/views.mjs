@@ -10,7 +10,24 @@ const { page, errors, close } = await openNext();
 await ready(page);
 const shots = mkdtempSync(join(tmpdir(), 'next-views-'));
 const board = page.locator('#board');
-const shown = (target) => target.evaluate(el => {
+// Wait for responsive Fit and layout to agree across consecutive animation frames.
+const settled = () => page.evaluate(() => new Promise((resolve, reject) => {
+  let previous, stable = 0, frames = 0;
+  const tick = () => {
+    const { camera } = window.__next.view;
+    const board = document.querySelector('#board').getBoundingClientRect();
+    const state = JSON.stringify([camera.x, camera.y, camera.scale, board.x, board.y, board.width, board.height]);
+    stable = state === previous ? stable + 1 : 0;
+    previous = state;
+    if (stable >= 4) resolve();
+    else if (++frames >= 180) reject(new Error(`Fit did not settle: ${state}`));
+    else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}));
+const shown = (target) => target.evaluateAll(els => {
+  const el = els[0];
+  if (!el) return false;
   const r = el.getBoundingClientRect(), b = el.ownerSVGElement.getBoundingClientRect();
   return r.width > 0 && r.height > 0 && r.left >= b.left && r.top >= b.top && r.right <= b.right && r.bottom <= b.bottom;
 });
@@ -18,6 +35,7 @@ for (const width of [1366, 760]) {
   await page.setViewportSize({ width, height: 768 });
   for (const id of ['first_delivery', 'ready_made_function', 'identity', 'flip']) {
     await openJob(page, id);
+    await settled();
     const { inputs, target, locked, root, roomId, unfinished } = await page.evaluate(() => {
       const { game: { scene, job } } = window.__next;
       const root = scene.nodes[0];
@@ -45,9 +63,13 @@ for (const width of [1366, 760]) {
       const plate = async el => {
         const label = el.locator('.type-tag text');
         assert.ok(await shown(label), `${id} has a visible label at ${width}`);
-        assert.ok(await label.evaluate(t => Number(t.getAttribute('font-size')) * t.getScreenCTM().a >= 14));
-        const r = await label.boundingBox();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        const measurement = await label.evaluateAll(([t]) => {
+          if (!t) return null;
+          const r = t.getBoundingClientRect();
+          return { size: Number(t.getAttribute('font-size')) * t.getScreenCTM().a, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        });
+        assert.ok(measurement && measurement.size >= 14);
+        return { x: measurement.x, y: measurement.y };
       };
       await drag(page, await plate(board.locator(`[data-outlet="${inputs[0].join('|')}"]`)), await plate(socket));
       assert.ok(await page.evaluate(() => window.__next.solved()), `${id} can be wired directly at ${width}`);
@@ -62,12 +84,14 @@ for (const width of [1366, 760]) {
       assert.ok(!await shown(node(root)), 'panning moves the actual room');
     }
     await page.click('#fit');
+    await settled();
     assert.ok(await shown(node(root)), `${id} Fit shows the full room at ${width}`);
     for (const n of locked) assert.ok(await shown(node(n)), `${id} Fit shows locked block ${n} at ${width}`);
     assert.equal(await board.locator('[data-socket], [data-outlet]').count(), plugs);
     if (id === 'identity' && width === 1366) {
       await page.setViewportSize({ width: 430, height: 768 });
       await page.waitForFunction(() => Number(document.querySelector('#board').dataset.scale) < .4);
+      await settled();
       assert.ok(await shown(node(root)), 'Fit adapts to a narrower surface');
       await page.click('#zoom-in');
       const camera = () => page.evaluate(() => window.__next.view.camera);
@@ -77,6 +101,7 @@ for (const width of [1366, 760]) {
       await openJob(page, id);
       await page.setViewportSize({ width: 760, height: 768 });
       await page.waitForFunction(() => Number(document.querySelector('#board').dataset.scale) < .5);
+      await settled();
       assert.ok(await shown(node(root)), 'the untouched opening adapts to a narrower surface');
       assert.ok(await shown(node(roomId)), 'the workshop stays visible during resize');
       await page.setViewportSize({ width, height: 768 });
@@ -187,8 +212,19 @@ const [source, sink, wrong] = await page.evaluate(() => {
 await page.getByRole('button', { name: 'Fit machine' }).click();
 const outlet = page.locator(`[data-outlet="${source}|out"]`);
 const socket = page.locator(`[data-socket="${sink}|arg:0"]`);
-const hitRect = el => el.locator(':scope > rect[fill="transparent"]').first().boundingBox();
-const a = await hitRect(outlet), b = await socket.locator(':scope > [data-plug-hit]').nth(1).boundingBox();
+await settled();
+const { a, b } = await board.evaluate((board, { source, sink }) => {
+  const rect = el => {
+    if (!el) return null;
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return { x, y, width, height };
+  };
+  return {
+    a: rect(board.querySelector(`[data-outlet="${CSS.escape(source + '|out')}"] > rect[fill="transparent"]`)),
+    b: rect(board.querySelectorAll(`[data-socket="${CSS.escape(sink + '|arg:0')}"] > [data-plug-hit]`)[1]),
+  };
+}, { source, sink });
+assert.ok(a && b, 'Fit retains both port hit areas');
 assert.ok(b.width < 18, 'Fit gives a small landing');
 await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
 assert.equal(await page.locator('#formula-tooltip').textContent(), 'argument 1 socket, Nat.succ · Nat');
