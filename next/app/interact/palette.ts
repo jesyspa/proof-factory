@@ -135,10 +135,10 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
       }
       ctx.svg.classList.toggle('placing', !!view.placing);
       const { scene } = ctx.game, { at, raise: up } = view.carry;
-      carry.hidden = !view.placing && !view.moving;
       const zone = view.placing && at && zoneAt(scene, at.x, at.y);
       const deck = view.feeding ? portDeck(scene.decks, view.feeding.node, view.feeding.port) : view.placing ? carriedDeck(view, zone ? floorAt(scene, zone, at) : 0)
         : view.moving ? (scene.byId.get(view.moving.chain[0])?.deck ?? 0) + up : 0;
+      carry.hidden = (!view.placing && !view.moving) || (!up && deck === 0 && !ctx.game.hasDeckWork);
       carryDeck.textContent = `Deck ${Math.max(0, deck)}`;
       raise.hidden = lower.hidden = !!view.feeding;
       raise.disabled = deck >= MAX_DECK;
