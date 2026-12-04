@@ -41,7 +41,7 @@ for (const width of [1366, 760]) {
     if (id === 'first_delivery' || (width === 1366 && ['identity', 'flip'].includes(id))) {
       assert.ok(Number(await board.getAttribute('data-scale')) >= 0.56, `${id} readable opening at ${width}`);
     }
-    if (id === 'first_delivery' || (width === 1366 && ['identity', 'ready_made_function'].includes(id))) {
+    if (id === 'first_delivery' || id === 'identity' || (width === 1366 && id === 'ready_made_function')) {
       const plate = async el => {
         const label = el.locator('.type-tag text');
         assert.ok(await shown(label), `${id} has a visible label at ${width}`);
@@ -83,6 +83,15 @@ for (const width of [1366, 760]) {
     }
   }
 }
+await openJob(page, 'append_nil');
+const whole = await board.getAttribute('data-scale');
+await page.getByRole('button', { name: 'Work area' }).click();
+const focused = page.locator('#board :focus');
+assert.ok(await shown(focused));
+assert.ok(Number(await board.getAttribute('data-scale')) > Number(whole));
+assert.equal(await page.locator('#formula-tooltip').innerText(), await focused.getAttribute('aria-description'));
+await page.click('#fit');
+assert.equal(await board.getAttribute('data-scale'), whole);
 await page.setViewportSize({ width: 1900, height: 1600 });
 await openJob(page, 'congruence');
 await page.evaluate(() => window.__next.loadReference());

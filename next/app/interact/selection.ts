@@ -165,11 +165,17 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       more.disabled = !number && !up;
       less.setAttribute('aria-label', number ? 'Decrease number' : 'Apply one fewer input');
       more.setAttribute('aria-label', number ? 'Increase number' : 'Apply one more input');
-      if ([editInput, build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
+      const carrier = sel.kind === 'wire' && game.scene.wires.find(w => w.wire.id === sel.id);
+      if (!carrier && [editInput, build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
 
       const v = game.scene.byId.get(sel.id);
       const row = from && v?.rows.find(r => r.outlet && portKey(r.outlet) === portKey(from.port));
-      title.textContent = sel.kind === 'wire' ? 'Wire' : row?.label ?? (v?.blueprint ? `${v.title} blueprint` : v?.title ?? 'Selection');
+      if (carrier) {
+        const { from, to } = carrier.wire, source = game.scene.byId.get(from.node)!, sink = game.scene.byId.get(to.node)!;
+        const start = source.rows.find(r => r.outlet && portKey(r.outlet) === portKey(from.port))?.label ?? source.title;
+        const end = [...sink.rows, ...sink.right].find(r => r.key === portKey(to.port))?.label || portKey(to.port);
+        title.textContent = `${start} → ${sink.kind === 'machine' ? 'Goal' : sink.title} · ${end}`;
+      } else title.textContent = row?.label ?? (v?.blueprint ? `${v.title} blueprint` : v?.title ?? 'Selection');
       host.hidden = false;
       if (focused?.hidden || focused?.disabled) svg.focus({ preventScroll: true });
     },

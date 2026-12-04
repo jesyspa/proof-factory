@@ -4,6 +4,8 @@ import { gameProblems, STATUS_TEXT } from '../problem-list.ts';
 import type { Entry, ProblemList, Target } from '../problem-list.ts';
 import { esc } from '../render/text.ts';
 import type { Ctx } from '../view.ts';
+import { CLOSED_START } from '../camera.ts';
+import { workCamera } from '../framing.ts';
 import { socketSelector } from './wire.ts';
 
 const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', decks: 'bad', unproved: 'open', solved: 'solved' } as const;
@@ -74,7 +76,12 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
     view.wiring = wiring; view.preview = null;
     view.placing = null; view.feeding = null;
     view.carry = { raise: 0, at: null };
-    show(where(target));
+    const point = where(target);
+    const room = target.kind !== 'wire' && game.scene.byId.get(target.node);
+    if (room && point && view.camera.scale < CLOSED_START) {
+      view.camera = workCamera(room, point, svg.clientWidth, svg.clientHeight);
+      svg.scrollIntoView({ block: 'nearest' });
+    } else show(point);
     ctx.draw();
     if (target.kind === 'socket') {
       (svg.querySelector<SVGElement>(socketSelector(target.node, target.socket)) ?? svg).focus({ preventScroll: true });
