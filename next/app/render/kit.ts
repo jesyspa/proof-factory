@@ -4,6 +4,7 @@
 import type { Palette } from './theme.ts';
 import { fitBox, textWidth } from './text.ts';
 import type { Box } from './text.ts';
+import type { Pt } from '../board.ts';
 import { RISE, rise } from '../project.ts';
 
 export const n = (v: number) => v.toFixed(1);
@@ -50,6 +51,18 @@ export function carried(b: Box, lift: number, by: number, P: Palette, snap: bool
   const y = b.y - rise(by), up = rise(Math.max(0, lift + by));
   return posts({ ...b, y }, y + b.h, up, P)
     + `<rect x="${n(b.x)}" y="${n(y)}" width="${n(b.w)}" height="${n(b.h)}" fill="${P.select}" fill-opacity=".16" stroke="${P.select}" stroke-width="3" ${snap ? '' : 'stroke-dasharray="8 6"'}${NP}/>`;
+}
+
+export function placementGhost({ body, footprint, anchor, lift, blocked }: {
+  body: Box; footprint: Box[]; anchor: Pt; lift: number; blocked: boolean;
+}, P: Palette): string {
+  const ink = blocked ? P.err : P.select;
+  const stroke = ` stroke="${ink}" stroke-width="2" vector-effect="non-scaling-stroke"`;
+  const { x, y } = anchor;
+  return `<g data-placement="${blocked ? 'blocked' : 'clear'}" pointer-events="none" aria-hidden="true">`
+    + posts(body, body.y + body.h, rise(lift), P)
+    + footprint.map(b => rect(b.x, b.y, b.w, b.h, ink, ` fill-opacity=".12"${stroke} stroke-dasharray="5 4"`)).join('')
+    + `<circle data-placement-anchor="" cx="${n(x)}" cy="${n(y)}" r="7" fill="${P.plate[0]}"${stroke}/></g>`;
 }
 
 // What holds a thing up: posts at its corners, `lift` long in the picture.

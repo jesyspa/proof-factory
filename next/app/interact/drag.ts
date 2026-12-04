@@ -6,7 +6,8 @@ import { canCap } from '../../edit.ts';
 import type { End, Outlet } from '../../graph.ts';
 import { chainBelow, snapNear } from '../docking.ts';
 import { inletPoint, outletPoint } from '../layout.ts';
-import { carriedDeck, floorAt, zoneAt } from './zones.ts';
+import { zoneAt } from './zones.ts';
+import { placementAt } from './placement.ts';
 import { resized, RESIZE_STEP } from './resize.ts';
 import type { Ctx } from '../view.ts';
 
@@ -41,18 +42,23 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   // Shift keeps the block chosen for another one.
   const place = (e: { clientX: number; clientY: number; shiftKey: boolean }) => {
     if (!view.placing) return false;
-    const w = world(e);
-    const zone = zoneAt(game.scene, w.x, w.y);
-    if (!zone) { game.message = 'Drop blocks inside the machine'; ctx.refresh(); return true; }
+    view.carry.at = world(e);
+    const { zone, at, requested, blocked } = placementAt(game, view, view.carry.at)!;
+    if (!zone || blocked) {
+      game.message = zone ? 'No clear space here' : 'Drop blocks inside the machine';
+      ctx.refresh(); return true;
+    }
     if (view.placing.kind === 'build-from') {
-      const id = game.applyFunction(view.placing.from, zone, w, carriedDeck(view, floorAt(game.scene, zone, w)));
+      const id = game.applyFunction(view.placing.from, zone, at, requested);
       if (!id) { ctx.refresh(); return true; }
       view.selected = { kind: 'node', id };
       view.placing = null; view.carry.raise = 0;
     } else {
-      const refused = game.place(view.placing, zone, w, { deck: carriedDeck(view, floorAt(game.scene, zone, w)), feeds: view.feeding ?? undefined });
-      if (!e.shiftKey || (view.feeding && !refused)) { view.placing = null; view.carry.raise = 0; }
-      view.feeding = null;
+      const refused = game.place(view.placing, zone, at, { deck: requested, feeds: view.feeding ?? undefined });
+      if (!refused) {
+        if (!e.shiftKey || view.feeding) { view.placing = null; view.carry.raise = 0; }
+        view.feeding = null;
+      }
     }
     ctx.refresh();
     return true;

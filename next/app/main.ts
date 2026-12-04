@@ -18,10 +18,8 @@ import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupToolbar } from './interact/toolbar.ts';
-import { floorAt, zoneAt } from './interact/zones.ts';
-import { portDeck } from './decks.ts';
-import { G } from './layout.ts';
-import { carried } from './render/kit.ts';
+import { placementAt } from './interact/placement.ts';
+import { carried, placementGhost } from './render/kit.ts';
 import { renderScene } from './render/tiers.ts';
 import { curve, polyline } from './render/wires.ts';
 import { PALETTES } from './render/theme.ts';
@@ -71,12 +69,8 @@ async function main() {
         const { delta, snap } = view.moving;
         preview += carried({ x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, mv.lift, view.carry.raise, P, snap);
       }
-      const hand = view.carry.at;
-      if (view.placing && hand) {
-        const zone = zoneAt(game.scene, hand.x, hand.y);
-        const lift = view.feeding ? portDeck(game.scene.decks, view.feeding.node, view.feeding.port) - (zone ? floorAt(game.scene, zone, hand) : 0) : view.carry.raise;
-        preview += carried({ x: hand.x, y: hand.y, w: G.W, h: 92 + G.FRONT }, Math.max(0, lift), 0, P, false);
-      }
+      const placing = view.carry.at && placementAt(game, view, view.carry.at);
+      if (placing) preview += placementGhost(placing, P);
       if (view.resizing) {
         const v = game.scene.byId.get(view.resizing.id);
         if (v) preview += `<rect x="${v.x}" y="${v.y}" width="${view.resizing.w}" height="${view.resizing.h}" fill="none" stroke="${P.select}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
