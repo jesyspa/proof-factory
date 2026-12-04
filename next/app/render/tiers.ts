@@ -6,6 +6,8 @@ import type { NodeView, Pt, Scene, WireView } from '../layout.ts';
 import { portKey } from '../../graph.ts';
 import { defs } from './kit.ts';
 import type { Carry } from './kit.ts';
+import { DeckPaint } from './height.ts';
+import type { DeckRange } from './height.ts';
 import { drawBlock, drawZone, drawZonePlugs, shadow } from './machines.ts';
 import type { RenderOpts, Wiring } from './machines.ts';
 import { drawWire, isSeam, wireShadow } from './wires.ts';
@@ -83,9 +85,9 @@ function room(scene: Scene, v: NodeView, o: RenderOpts, W: Wiring, inside: Map<s
   const sel = o.selected;
   const { nodes = [], wires = [] } = inside.get(v.id) ?? {};
   const above = new Map(wires.map((w) => [w, runs(scene, w)]));
-  const wire = (w: WireView) => drawWire(w, o.P, { interactive: o.interactive, selected: sel?.kind === 'wire' && sel.id === w.wire.id, detail: o.signature, runs: above.get(w)! });
+  const wire = (w: WireView) => drawWire(w, o.P, { interactive: o.interactive, selected: sel?.kind === 'wire' && sel.id === w.wire.id, detail: o.signature, runs: above.get(w)!, paint: o.paint });
   let out = drawZone(v, o, W);
-  if (v.kind !== 'match') out += nodes.map((k) => shadow(k, o.P)).join('') + wires.map((w) => wireShadow(above.get(w)!, w.carries, bottom(v), o.P)).join('');
+  if (v.kind !== 'match') out += nodes.map((k) => shadow(k, o)).join('') + wires.map((w) => wireShadow(above.get(w)!, w, bottom(v), o.P, o.paint)).join('');
   for (const deck of [...new Set([...nodes.map((k) => k.deck), ...wires.map((w) => w.deck)])].sort((a, b) => a - b)) {
     out += wires.filter((w) => w.deck === deck && !isSeam(w) && !w.wall).map(wire).join('');
     out += nodes.filter((k) => k.deck === deck).sort((a, b) => a.y - b.y).map((k) => k.isZone ? room(scene, k, o, W, inside) : drawBlock(k, o, W)).join('');
@@ -104,10 +106,10 @@ function layer(scene: Scene, o: RenderOpts, W: Wiring): string {
   return at(undefined).nodes.map((v) => room(scene, v, o, W, inside)).join('');
 }
 
-export function renderScene(scene: Scene, cam: Camera, base: Omit<RenderOpts, 'interactive' | 'scale' | 'signature' | 'automation' | 'inside'>): string {
+export function renderScene(scene: Scene, cam: Camera, base: Omit<RenderOpts, 'interactive' | 'scale' | 'signature' | 'automation' | 'inside' | 'paint'>, range: DeckRange): string {
   const w = tierWeights(cam.scale);
-  const W = wiring(scene);
-  const o = { ...base, scale: cam.scale, interactive: true, signature: 1 - w.far, automation: w.open + w.inside, inside: w.inside };
+  const W = wiring(scene), paint = new DeckPaint(range);
+  const o = { ...base, paint, scale: cam.scale, interactive: true, signature: 1 - w.far, automation: w.open + w.inside, inside: w.inside };
   const body = `<g data-tier="${tierOf(cam.scale)}">${layer(scene, o, W)}</g>`;
-  return `${defs(base.P)}<g id="world" transform="scale(${cam.scale}) translate(${-cam.x} ${-cam.y})">${body}</g>`;
+  return `${defs(base.P)}${paint.defs()}<g id="world" transform="scale(${cam.scale}) translate(${-cam.x} ${-cam.y})">${body}</g>`;
 }

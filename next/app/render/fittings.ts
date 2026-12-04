@@ -39,6 +39,7 @@ export const workingPlateExtra = (scale: number) => scale >= .35 ? Math.max(0, 1
 export function fittingSvg(g: Fitting, P: Palette, o: {
   host: ReturnType<typeof hostOf>; type: string; scale: number; signature: number;
   role: 'intake' | 'discharge'; mouth: MouthState; carry?: Carry; slot?: Slot; quiet?: boolean; working?: boolean;
+  paint?: (art: string) => string; paintSlot?: (art: string) => string;
 }) {
   const { top: b, face: f, plate: p, socket: s } = g;
   const { mouth } = o;
@@ -48,14 +49,17 @@ export function fittingSvg(g: Fitting, P: Palette, o: {
   out += rect(b.x, b.y, b.w, b.h, o.host.top, ` stroke="${edge}" stroke-width="${bad || sealed ? 2.5 : 1.5}"${NP}`)
     + rect(b.x + 1, b.y + 1, b.w - 2, 1.5, o.host.hi, NP);
   if (!f) out += rect(b.x + 1, b.y + b.h - 4, b.w - 2, 3, P.shadow, NP);
+  const paint = o.paint ?? ((art: string) => art);
+  out = paint(out);
   const slot = o.slot;
   if (slot === 'open' || slot === 'wired' || slot === 'error') {
-    out += rect(s.x, s.y, s.w, s.h, P.hole, ` stroke="${P.out}" stroke-width="1.5"${NP}`);
-    if (slot !== 'open') out += stub(socketTop(g).x, s.y, s.y + s.h / 2 + 2, 'type', P, slot === 'error');
-    out += mouthSvg(socketTop(g), P, 'intake', slot === 'wired' ? 'neutral' : slot, o.host.hi, { small: true, carry: slot === 'wired' ? 'type' : undefined });
+    let art = rect(s.x, s.y, s.w, s.h, P.hole, ` stroke="${P.out}" stroke-width="1.5"${NP}`);
+    if (slot !== 'open') art += stub(socketTop(g).x, s.y, s.y + s.h / 2 + 2, 'type', P, slot === 'error');
+    art += mouthSvg(socketTop(g), P, 'intake', slot === 'wired' ? 'neutral' : slot, o.host.hi, { small: true, carry: slot === 'wired' ? 'type' : undefined });
+    out += (o.paintSlot ?? paint)(art);
   }
-  if (sealed) out += rect(x - 10, b.y - 4, 20, 7, P.blue, ` stroke="${P.out}" stroke-width="1.5"${NP}`);
-  out += mouthSvg(g.at, P, o.role, mouth, o.host.hi, { carry: o.carry });
+  const cap = sealed ? rect(x - 10, b.y - 4, 20, 7, P.blue, ` stroke="${P.out}" stroke-width="1.5"${NP}`) : '';
+  out += paint(cap + mouthSvg(g.at, P, o.role, mouth, o.host.hi, { carry: o.carry }));
   // A working plate can use the depth of the front beneath it. Keep the
   // upstream mouth clear, and leave tiny overviews to the focused view.
   const compact = o.working && o.scale >= .35 && o.signature < 1;
@@ -63,5 +67,5 @@ export function fittingSvg(g: Fitting, P: Palette, o: {
   const y = p.y - (o.role === 'discharge' ? extra : 0), h = p.h + extra;
   const label = { x: p.x + 2, y: y - 1, w: p.w - 4, h: h + 1 };
   const type = compact ? o.type.replace(/ → /g, '→') : o.type;
-  return out + fade(compact ? 1 : o.signature, `<g class="type-tag">${rect(p.x, y, p.w, h, P.tag[0], ` stroke="${edge}" stroke-width="1.5"${compact ? '' : NP}${o.quiet ? ' opacity=".7"' : ''}`)}${fitBox(type, label, { scale: o.scale, fill: bad ? P.err : P.tag[1], face: 'sans', anchor: 'middle', maxPx: TYPE_FS * o.scale, fillH: 1.05 })}</g>`);
+  return out + paint(fade(compact ? 1 : o.signature, `<g class="type-tag">${rect(p.x, y, p.w, h, P.tag[0], ` stroke="${edge}" stroke-width="1.5"${compact ? '' : NP}${o.quiet ? ' opacity=".7"' : ''}`)}${fitBox(type, label, { scale: o.scale, fill: bad ? P.err : P.tag[1], face: 'sans', anchor: 'middle', maxPx: TYPE_FS * o.scale, fillH: 1.05 })}</g>`));
 }

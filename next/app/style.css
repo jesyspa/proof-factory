@@ -46,7 +46,34 @@ main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .behavior-failure dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 4px 0 0; font-size: .9em; }
 .behavior-failure dt { color: var(--quiet); }
 .behavior-failure dd { margin: 0; }
-.board-surface { flex: 1; min-height: 0; position: relative; }
+.board-surface {
+  flex: 1; min-height: 0; position: relative;
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+}
+.deck-range {
+  align-self: start; width: 46px; margin: 8px 2px 0 0;
+  padding: 5px 2px 15px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); user-select: none;
+}
+.deck-heading { font-size: 11px; line-height: 1.15; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
+.deck-readout { display: block; }
+.deck-track { position: relative; height: 84px; margin: 15px 12px 0 0; }
+.deck-track::before, .deck-track::after {
+  content: ''; position: absolute; inset: 0; border-radius: 2px;
+  background: var(--btn); border: 1px solid var(--line); pointer-events: none;
+}
+.deck-track::after { top: var(--range-top); bottom: calc(100% - var(--range-bottom)); background: var(--accent); opacity: .24; border: 0; }
+.deck-ticks span { position: absolute; left: calc(100% + 3px); transform: translateY(-50%); color: var(--quiet); font-size: 11px; }
+.deck-thumb {
+  position: absolute; z-index: 1; width: 50%; height: 24px; transform: translateY(-50%);
+  display: grid; align-items: center; cursor: ns-resize; touch-action: none;
+}
+.deck-thumb[data-bound="upper"] { right: 0; }
+.deck-thumb::before { content: ''; height: 5px; background: var(--accent); border: 1px solid var(--panel); }
+.deck-thumb[data-bound="lower"]::before { border-radius: 3px 0 0 3px; border-right: 0; }
+.deck-thumb[data-bound="upper"]::before { border-radius: 0 3px 3px 0; border-left: 0; }
+.deck-thumb:hover::before, .deck-thumb:focus-visible::before { background: var(--ink); }
+.deck-thumb:focus-visible { z-index: 2; outline: 2px solid var(--accent); outline-offset: -1px; border-radius: 3px; }
 #selection-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
 #selection-actions[hidden] { display: none; }
 #selection-title { flex-basis: 100%; font-size: 14px; margin: 0 0 2px; overflow-wrap: anywhere; }
@@ -60,6 +87,8 @@ svg#board.placing { cursor: copy; }
 #board [data-board-focus]:focus-visible:not(.socket-selected),
 #board .socket-selected:focus-visible > rect[fill="transparent"] { outline: 2px solid var(--ink); outline-offset: 2px; }
 #board .socket-selected:focus-visible { outline: none; }
+#board .deck-above { filter: brightness(.54); }
+#board .deck-below { filter: contrast(.44) brightness(1.25); }
 #board .wire-miss { opacity: .42; }
 #board .carrier:not(:hover) .wire-trace, #board.placing .wire-trace { display: none; }
 /* Some port hit areas sit over artwork drawn separately from the interactive group. */

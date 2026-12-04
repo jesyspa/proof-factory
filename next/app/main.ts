@@ -8,6 +8,7 @@ import { setupBoardFocus } from './interact/board-focus.ts';
 import { setupBehavior } from './interact/behavior.ts';
 import { wireTargets } from './interact/wire.ts';
 import { setupCampaign } from './interact/campaign.ts';
+import { setupDeckRange } from './interact/deck-range.ts';
 import { setupDialog } from './interact/dialog.ts';
 import { setupFirstUse } from './interact/first-use.ts';
 import { setupHint } from './interact/hint.ts';
@@ -53,6 +54,7 @@ async function main() {
     selected: null, wiring: null, feeding: null, placing: null, carry: { raise: 0, at: null }, preview: null, moving: null, resizing: null,
   };
   const svg = $<SVGSVGElement>('board');
+  const deckRange = setupDeckRange($('deck-range'), () => ctx.draw());
 
   const ctx: Ctx = {
     game, view, svg,
@@ -78,7 +80,7 @@ async function main() {
       if (!view.placing && !view.wiring && !view.moving) for (const v of game.scene.nodes) {
         if (game.canResize(v.id)) preview += handle(v, view.camera.scale);
       }
-      const body = renderScene(game.scene, view.camera, { P, selected: view.selected, highlightInput: firstUse.inputPending });
+      const body = renderScene(game.scene, view.camera, { P, selected: view.selected, highlightInput: firstUse.inputPending }, deckRange.range);
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
       markTargets();
       svg.dataset.tier = tierOf(view.camera.scale);
@@ -110,7 +112,7 @@ async function main() {
   const hint = setupHint(ctx, $('job-hint'), index.hint !== false, playtest.hintPressed);
   const campaign = setupCampaign(ctx, index, dialog, {
     directStart: campaignId === 'main',
-    resetBoard() { resetBoardPanel(); },
+    resetBoard: resetBoardPanel,
     changeTheme: theme, leave: playtest.leave, visit: playtest.visit,
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
   }, $('menu-btn'), $('help-btn'), $('next-level'));
@@ -121,7 +123,8 @@ async function main() {
   $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
   new ResizeObserver(toolbar.resize).observe(svg);
 
-  function resetBoardPanel() {
+  function resetBoardPanel(opening = false) {
+    if (opening) deckRange.reset();
     toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();
     toolbar.frame();
   }

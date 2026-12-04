@@ -7,12 +7,14 @@ import { fittingHit, fittingSvg, hitBox, hostOf, mouthSvg, typeHitBox, workingPl
 import { fittingBox } from '../ports.ts';
 import { esc, fitBox, textWidth } from './text.ts';
 import type { Palette } from './theme.ts';
+import type { DeckPaint } from './height.ts';
 import { enclosure, matchBands, stopper, terrace, zoneWalls } from './walls.ts';
 import { CLOSED_START, OPEN_START } from '../camera.ts';
 import type { Selection } from '../view.ts';
 
 export interface RenderOpts {
   P: Palette;
+  paint: DeckPaint;
   scale: number;
   selected: Selection | null;
   interactive: boolean;
@@ -44,21 +46,22 @@ const portName = (label: string, b: ReturnType<typeof nameBox>, { P, scale }: Re
   rect(b.x, b.y, b.w, b.h, P.plate[0], NP)
   + fitBox(label, { ...b, x: b.x + 3, w: b.w - 6 }, { scale, fill: P.plate[1], face: 'bold', anchor: 'middle', maxPx: 23, fillH: 1.05 });
 
-function blockInput(v: NodeView, r: Row, o: RenderOpts, W: Wiring, slot?: Slot, name?: string): string {
-  const { P } = o, g = r.fitting;
+function blockInput(v: NodeView, r: Row, o: RenderOpts, W: Wiring, typeRow?: Row, name?: string): string {
+  const { P, paint } = o, g = r.fitting;
+  const at = (art: string) => paint.at(r.deck, art);
   const attrs = attr(v.id, r.key, 'socket');
   const side = r.enter === 'right';
-  if (!g) return side ? hit(r.at.x, r.at.y, attrs, mouthSvg(r.at, P, 'intake', 'neutral', P.build, { side })) : '';
+  if (!g) return side ? hit(r.at.x, r.at.y, attrs, at(mouthSvg(r.at, P, 'intake', 'neutral', P.build, { side }))) : '';
   const type = (o.inside > .5 && W.intoType.get(`${v.id}|${r.key}`)) || r.type || '…';
   const host = side ? hostOf([P.mach[0], P.build, P.mach[2]]) : hostOf(v.isZone ? P.wall : r.deck > v.deck ? [...P.roof, P.mach[2]] : P.mach);
   const quiet = forced(r);
   const key = `${v.id}|${r.key}`;
   const mouth = r.capped ? 'sealed' : r.error && !r.missing ? 'error' : r.wired || quiet ? 'neutral' : r.wireable ? 'open' : 'fixed';
   const working = r.wireable && !quiet || v.kind === 'machine' && r.key === 'result';
-  let art = fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, slot, mouth, quiet, working, role: 'intake', carry: W.into.get(key) });
-  if (r.text && quiet) art += fade(o.automation, stud(r.filled!, r.text, P, o.scale));
+  let art = fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, slot: slotOf(typeRow), mouth, quiet, working, role: 'intake', carry: W.into.get(key), paint: at, paintSlot: a => paint.at(typeRow?.deck ?? r.deck, a) });
+  if (r.text && quiet) art += at(fade(o.automation, stud(r.filled!, r.text, P, o.scale)));
   const b = name ? nameBox(g.at.x, g.top.y + g.top.h + workingPlateExtra(o.scale) + 2, name, o.scale) : undefined;
-  if (b) art += portName(name!, b, o);
+  if (b) art += at(portName(name!, b, o));
   const title = r.error && !r.missing ? r.error : type;
   if (r.wireable) return fittingHit(g, attrs, art, title, b, true);
   const cap = r.capped && !v.locked ? ` data-cap="${key}"` : '';
@@ -68,14 +71,14 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, W: Wiring, slot?: Slot, 
 
 function blockOutput(v: NodeView, o: RenderOpts, W: Wiring): string {
   if (!v.out) return '';
-  const { P } = o, g = v.out.fitting;
+  const { P, paint } = o, { fitting: g, at, deck } = v.out;
   const side = v.out.exit === 'right';
   const attrs = attr(v.id, 'out', 'outlet');
-  if (!g) return hit(v.out.at.x, v.out.at.y, attrs, mouthSvg(v.out.at, P, 'discharge', 'neutral', P.blueHi, { side }));
+  if (!g) return hit(at.x, at.y, attrs, paint.at(deck, mouthSvg(at, P, 'discharge', 'neutral', P.blueHi, { side })));
   const host = side ? hostOf([P.blue, P.blueHi, P.wall[2]]) : hostOf(v.isZone ? P.wall : P.mach);
   const type = v.out.type ?? '…';
   const carry = W.from.get(`${v.id}|out`);
-  return fittingHit(g, attrs, fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, carry, working: !v.locked, role: 'discharge', mouth: 'neutral' }), type);
+  return fittingHit(g, attrs, paint.at(deck, fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, carry, working: !v.locked, role: 'discharge', mouth: 'neutral' })), type);
 }
 
 const builtName = (v: NodeView, W: Wiring) => {
@@ -88,23 +91,25 @@ const builtName = (v: NodeView, W: Wiring) => {
   return src.kind === 'lambda' ? 'λ' : src.title;
 };
 
-export function shadow(v: NodeView, P: Palette): string {
+export function shadow(v: NodeView, { P, paint }: RenderOpts): string {
   const back = v.y + v.top + v.front, up = v.lift > 0 ? 8 : 6;
-  return rect(v.x + up, back + rise(v.lift) + (v.lift > 0 ? 0 : 6), v.w, v.y + v.h - back - 2, P.shadow, NP);
+  return paint.at(v.deck - v.lift, rect(v.x + up, back + rise(v.lift) + (v.lift > 0 ? 0 : 6), v.w, v.y + v.h - back - 2, P.shadow, NP));
 }
-const standing = (v: NodeView, P: Palette) => v.lift > 0 ? posts(v, v.y + v.top + v.front, rise(v.lift), P) : '';
+const standing = (v: NodeView, { P, paint }: RenderOpts) => v.lift > 0
+  ? posts(v, v.y + v.top + v.front, rise(v.lift), P, { paint, deck: v.deck, down: v.lift }) : '';
 
 export function drawBlock(v: NodeView, o: RenderOpts, W: Wiring): string {
-  const { P } = o;
+  const { P, paint } = o;
   const attrs = `data-node="${v.id}"${o.interactive ? '' : NP}`;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id;
   const ch = v.kind === 'ctor' ? 12 : 0;
-  let out = standing(v, P);
-  if (v.blueprint) out += enclosure({ x: v.x, y: v.y + v.top, w: v.w, h: v.h - v.top }, P);
+  let out = standing(v, o);
+  if (v.blueprint) out += paint.at(v.deck, enclosure({ x: v.x, y: v.y + v.top, w: v.w, h: v.h - v.top }, P));
   out += `<g ${attrs}${v.unused ? ' opacity=".65"' : ''}>`;
   const stroke = v.error ? P.err : sel ? P.select : v.kind === 'build' ? P.build : undefined;
   const base = v.solids[0], depth = base.h - v.front;
-  for (const q of v.solids) out += part(q, depth, P, { ch, tall: q.level > 0, ...(stroke ? { stroke, sw: 4 } : {}) });
+  for (const q of v.solids) out += paint.bands(v.deck + q.level, q.level, q.y + q.h - rise(q.level), q,
+    part(q, depth, P, { ch, tall: q.level > 0, ...(stroke ? { stroke, sw: 4 } : {}) }));
   const name = v.kind === 'build' ? builtName(v, W) || 'Build' : v.title;
   if (v.plate) {
     const p = v.plate;
@@ -118,7 +123,7 @@ export function drawBlock(v: NodeView, o: RenderOpts, W: Wiring): string {
       const h = Math.max(15 / o.scale, bottom - base.y - 2);
       box = { ...p, y: bottom - h, h };
     }
-    out += plate(name, box, P, o.scale, { ch: ch && 8, maxPx });
+    out += paint.at(v.deck, plate(name, box, P, o.scale, { ch: ch && 8, maxPx }));
   }
   if (v.error) out += `<title>${esc(v.error)}</title>`;
   out += '</g>';
@@ -127,28 +132,29 @@ export function drawBlock(v: NodeView, o: RenderOpts, W: Wiring): string {
 }
 
 export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
-  const { P } = o;
+  const { P, paint } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id;
   const attrs = `data-node="${v.id}"${o.interactive ? '' : NP}`;
-  let out = standing(v, P);
-  if (v.lift > 0) out += rect(v.x, v.y + v.h, v.w, 9, P.wall[2], ` stroke="${P.out}" stroke-width="2"${NP}`);
-  if (v.blueprint) out += enclosure(v, P);
+  let out = standing(v, o);
+  if (v.lift > 0) out += paint.at(v.deck, rect(v.x, v.y + v.h, v.w, 9, P.wall[2], ` stroke="${P.out}" stroke-width="2"${NP}`));
+  if (v.blueprint) out += paint.at(v.deck, enclosure(v, P));
   if (v.kind === 'match') {
     const b = v.solids[0];
     const band = (v.interior?.y ?? b.y + G.HH) - b.y;
-    out += `<g ${attrs}>${rect(b.x, b.y, b.w, b.h, P.floor[0], ` stroke="${v.error ? P.err : sel ? P.select : P.out}" stroke-width="${sel || v.error ? 4 : 2.5}"`)}</g>`;
+    out += `<g ${attrs}>${paint.at(v.deck, rect(b.x, b.y, b.w, b.h, P.floor[0], ` stroke="${v.error ? P.err : sel ? P.select : P.out}" stroke-width="${sel || v.error ? 4 : 2.5}"`))}</g>`;
     const scr = v.rows.find(r => r.key === 'scrutinee') ?? v.rows.at(-1);
     const arms = W.scene.nodes.filter(a => a.kind === 'arm' && 'match' in a.node && a.node.match === v.id);
-    out += matchBands(b, band, G.HH, P, { x: scr?.at.x ?? v.x + v.w / 2, y: b.y + band - 32 }, arms, v.out?.exit === 'down' ? v.out.at : undefined);
-    for (const q of v.solids.slice(1)) out += part(q, 24, P, { tall: true });
-    if (v.plate) out += plate(v.title, v.plate, P, o.scale, { maxPx: 22 });
+    out += paint.at(v.deck, matchBands(b, band, G.HH, P, { x: scr?.at.x ?? v.x + v.w / 2, y: b.y + band - 32 }, arms, v.out?.exit === 'down' ? v.out.at : undefined));
+    for (const q of v.solids.slice(1)) out += paint.bands(v.deck + q.level, q.level, q.y + 24, q, part(q, 24, P, { tall: true }));
+    if (v.plate) out += paint.at(v.deck, plate(v.title, v.plate, P, o.scale, { maxPx: 22 }));
     return out;
   }
-  out += zoneWalls(v, v.wallFoot, v.deck, P, G.BW, G.SW, attrs, sel, !!v.error);
-  for (const t of v.terraces) out += terrace(t, P);
+  const crown = v.terraces.at(-1)?.deck ?? v.deck;
+  out += zoneWalls(v, v.wallFoot, v.deck, crown, P, paint, G.BW, G.SW, attrs, sel, !!v.error);
+  for (const t of v.terraces) out += terrace(t, P, paint);
   const label = v.kind === 'arm' ? v.title : v.kind === 'lambda' ? 'λ' : v.kind === 'pi' ? 'Π' : '';
   const far = 1 - o.signature;
-  if (label) out += plate(label, { x: v.x + 12, y: v.y + 18 - 14 * far, w: Math.min(label.length > 1 ? 180 + (v.w - 204) * far : Math.max(40, 30 / o.scale), v.w - 60), h: Math.max(34 + 18 * far, 16 / o.scale) }, P, o.scale, { ch: v.kind === 'arm' ? 8 : 0, align: 'start', maxPx: 22 });
+  if (label) out += paint.at(crown, plate(label, { x: v.x + 12, y: v.y + 18 - 14 * far, w: Math.min(label.length > 1 ? 180 + (v.w - 204) * far : Math.max(40, 30 / o.scale), v.w - 60), h: Math.max(34 + 18 * far, 16 / o.scale) }, P, o.scale, { ch: v.kind === 'arm' ? 8 : 0, align: 'start', maxPx: 22 }));
   return out;
 }
 
@@ -156,7 +162,7 @@ const selZone = (v: NodeView, sel: Selection | null) => sel?.kind === 'node' && 
 
 // Wall ports draw after carriers, so their lips cover the ends.
 export function drawZonePlugs(v: NodeView, o: RenderOpts, W: Wiring): string {
-  const { P } = o;
+  const { P, paint } = o;
   const right = (key: string) => v.right.find(r => r.key === key);
   const typeHit = (r: Row | undefined, g: NonNullable<Row['fitting']>) => r?.wireable
     ? `<g ${attr(v.id, r.key, 'socket')}><title>${esc(r.label)}</title>${hitBox(typeHitBox(g))}</g>` : '';
@@ -170,14 +176,15 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, W: Wiring): string {
     const b = nameBox(g.at.x, g.top.y, r.label, o.scale);
     b.y -= b.h + workingPlateExtra(o.scale);
     const carry = W.from.get(`${v.id}|${key}`), slot = slotOf(tr);
-    const art = fittingSvg(g, P, { host: hostOf(P.wall), type, scale: o.scale, signature: o.signature, carry, slot, working: true, role: 'discharge', mouth: 'neutral' }) + portName(r.label, b, o);
+    const at = (art: string) => paint.at(r.deck, art);
+    const art = fittingSvg(g, P, { host: hostOf(P.wall), type, scale: o.scale, signature: o.signature, carry, slot, working: true, role: 'discharge', mouth: 'neutral', paint: at, paintSlot: a => paint.at(tr?.deck ?? r.deck, a) }) + at(portName(r.label, b, o));
     out += fittingHit(g, attr(v.id, key, 'outlet'), art, `${r.label} : ${type}`, b) + typeHit(tr, g);
   }
   const res = right('result');
   if (res?.fitting) {
     const rt = right('resultType');
-    out += blockInput(v, res, o, W, slotOf(rt), v.kind === 'machine' ? 'Goal' : undefined) + typeHit(rt, res.fitting);
-    if (v.blueprint) out += stopper(res.at.x, v.y + v.h, P);
+    out += blockInput(v, res, o, W, rt, v.kind === 'machine' ? 'Goal' : undefined) + typeHit(rt, res.fitting);
+    if (v.blueprint) out += paint.at(res.deck, stopper(res.at.x, v.y + v.h, P));
   }
   out += blockOutput(v, o, W);
   if (v.kind === 'lambda' && !v.locked && o.interactive && (selZone(v, o.selected) || o.highlightInput)) {
