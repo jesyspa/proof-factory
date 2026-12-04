@@ -61,8 +61,8 @@ assert.ok(!(await solved()), 'undo takes the wire back');
 await page.keyboard.press('Control+y');
 assert.ok(await solved(), 'redo puts it back');
 
-// Job 9: the lateral blueprint outlet already feeds Goal. The argument can
-// deliver the body of the λ, but cannot supply its own type.
+// Job 9: the lateral outlet already feeds Goal. Within the λ, x is a
+// source with an inferred type, not a value or type inlet to fill.
 await openJob(page, 'identity');
 await view(page, 0.9);
 const identity = await page.evaluate(() => {
@@ -75,18 +75,21 @@ assert.deepEqual(identity.from, identity.mouth);
 assert.ok(identity.from.x > identity.right && identity.next.x === identity.from.x && identity.next.y > identity.from.y, 'the blueprint carrier drops from the lateral mouth');
 const x = await at(page, identity.id, 'outlet', `port:${identity.port}`);
 const ownType = await at(page, identity.id, 'socket', `type:${identity.port}`);
-await page.mouse.move(x.x, x.y);
-await page.mouse.down();
-await page.mouse.move(ownType.x, ownType.y, { steps: 8 });
-assert.ok(await page.locator(`[data-socket="${identity.id}|type:${identity.port}"].wire-miss`).count());
-await page.mouse.up();
-const rejected = await page.evaluate(() => {
+assert.deepEqual(await page.locator(`[data-socket^="${identity.id}|"]`).evaluateAll(els => els.map(el => el.dataset.socket)), [`${identity.id}|result`]);
+await page.mouse.click(x.x, x.y);
+await page.mouse.click(ownType.x, ownType.y);
+await page.keyboard.press('Escape');
+await drag(page, x, ownType);
+const parameter = page.getByRole('button', { name: 'Outlet, parameter x', exact: true });
+await parameter.focus();
+await page.keyboard.press('Enter');
+assert.equal(await page.evaluate(() => window.__next.view.wiring), `${identity.id}|port:${identity.port}`);
+await page.keyboard.press('Escape');
+const unchanged = await page.evaluate(() => {
   const { game } = window.__next;
-  return { wires: game.machine.wires, message: game.message, canUndo: game.history.canUndo };
+  return { wires: game.machine.wires, canUndo: game.history.canUndo };
 });
-assert.deepEqual(rejected.wires, identity.wires);
-assert.match(rejected.message, /wiring cycle/);
-assert.equal(rejected.canUndo, false);
+assert.deepEqual(unchanged, { wires: identity.wires, canUndo: false });
 await drag(page, await label(identity.id, 'outlet', `port:${identity.port}`), await label(identity.id, 'socket', 'result'));
 assert.ok(await solved(), 'returning x as the body is legal');
 await page.getByRole('button', { name: 'Stay here' }).click();

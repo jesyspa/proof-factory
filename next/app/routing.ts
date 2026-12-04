@@ -73,7 +73,7 @@ function portTags(scene: Scene, wv: WireView): Rect[] {
       const target = v.id === to.node && (portKey(to.port) === r.key || r.key === 'result' && to.port.kind === 'resultType');
       if (r.fitting && !target) {
         if (v.isZone || r.enter === 'right') out.push(fittingBox(r.fitting));
-        if (!r.wired && !r.capped && (!r.filled || r.missing)) out.push(landingBox(r.fitting));
+        if (r.wireable || r.wired) out.push(landingBox(r.fitting));
       }
       const source = v.id === from.node && r.outlet && portKey(r.outlet) === portKey(from.port);
       const type = v.id === to.node && to.port.kind === 'type' && r.outlet?.kind === 'port' && r.outlet.port === to.port.port;

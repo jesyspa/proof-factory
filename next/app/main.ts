@@ -80,7 +80,7 @@ async function main() {
       if (!view.placing && !view.wiring && !view.moving) for (const v of game.scene.nodes) {
         if (game.canResize(v.id)) preview += handle(v, view.camera.scale);
       }
-      const body = renderScene(game.scene, view.camera, { P, selected: view.selected });
+      const body = renderScene(game.scene, view.camera, { P, selected: view.selected, highlightInput: firstUse.inputPending });
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
       markTargets();
       svg.dataset.tier = tierOf(view.camera.scale);

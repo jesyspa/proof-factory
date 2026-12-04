@@ -45,6 +45,7 @@ export function setupFirstUse(ctx: Ctx, _toolbar: HTMLElement) {
     return { map: zones.map?.map((z) => z.name), bind: zones.bind?.map((z) => z.name) };
   };
   return {
+    get inputPending() { return pending.includes('input'); },
     refresh() {
       if (job !== game.jobKey()) {
         job = game.jobKey();

@@ -64,6 +64,7 @@ export interface Row {
   mouth?: Pt; // a separate type connection
   wired: boolean;
   capped: boolean; // abstracted by a blueprint
+  wireable: boolean;
   missing: boolean;
   filled?: string;
   error?: string;
@@ -875,7 +876,7 @@ function rowFor(ctx: Ctx, n: Node, p: Plug, ox: number, oy: number, deck: number
     ...(p.valueFitting ? { valueFitting: shiftFitting(p.valueFitting, ox, oy) } : {}),
     ...(p.mouth ? { mouth: shift(p.mouth) } : {}), deck,
   };
-  if (!p.socket) return { ...base, wired: false, capped: false, missing: false };
+  if (!p.socket) return { ...base, wired: false, capped: false, wireable: false, missing: false };
   const socket = p.socket;
   const info = infoOf(ctx, n.id, socket);
   const wire = ctx.machine.wires.find((w) => w.to.node === n.id && samePort(w.to.port, socket));
@@ -884,7 +885,10 @@ function rowFor(ctx: Ctx, n: Node, p: Plug, ox: number, oy: number, deck: number
   return {
     ...base, socket, label: capped ? (abstractedName(n, socket) ?? p.label) : p.label,
     ...(info?.expected || wire ? { type: socketType(ctx, n, socket) } : {}),
-    wired: !!wire, capped, missing: !!info?.missing && !wire,
+    wired: !!wire, capped,
+    wireable: !capped && !wire?.locked && (!n.locked || (n.kind === 'machine' && socket.kind === 'result'))
+      && !(socket.kind === 'type' && info?.filled && !wire),
+    missing: !!info?.missing && !wire,
     ...(info?.filled ? { filled: fmt(ctx.elab, info.filled) } : {}),
     ...(err ? { error: err } : {}),
   };
@@ -995,7 +999,7 @@ export function buildScene(machine: Machine, elab: BoardAnalysis, core: Core, pr
     const a = outletPoint(from, portKey(w.from.port));
     const sk = portKey(w.to.port);
     const toRow = [...to.rows, ...to.right].find((r) => r.key === sk);
-    if (!a || !toRow) continue;
+    if (!a || !toRow || toRow.capped) continue;
     const b = inletPoint(toRow);
     const deck = w.from.port.kind === 'out' ? from.deck : (fromRow?.deck ?? from.deck);
     const err = errorAt.get(`wire:${w.id}`);

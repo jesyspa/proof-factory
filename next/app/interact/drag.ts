@@ -72,14 +72,22 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   function capSocket(plug: Plug) {
     if (plug.kind !== 'socket') return false;
     const n = game.scene.byId.get(plug.node)?.node, s = parseSocket(plug.key);
-    const cap = n?.kind === 'lambda' && s?.kind === 'type' ? { kind: 'gap' as const, port: s.port } : s;
-    if (!n || !('blueprint' in n) || !n.blueprint || !game.canBlueprint(n.id) || !cap || !canCap(n, cap)) return false;
+    if (!n || n.kind === 'lambda' || !('blueprint' in n) || !n.blueprint || !game.canBlueprint(n.id) || !s || !canCap(n, s)) return false;
+    if (game.scene.byId.get(plug.node)?.rows.some(r => r.key === plug.key && r.wired && !r.capped)) return false;
     cancelWire();
     view.selected = { kind: 'node', id: n.id };
-    game.cap(n.id, cap);
+    game.cap(n.id, s);
     ctx.refresh();
     return true;
   }
+
+  const uncap = (el: Element) => {
+    const key = el.closest('[data-cap]')?.getAttribute('data-cap');
+    if (!key) return false;
+    const plug = pendingPlug(`socket:${key}`);
+    if (plug && !view.wiring) capSocket(plug);
+    return true;
+  };
 
   const anchor = (plug: Plug) => {
     const v = game.scene.byId.get(plug.node);
@@ -155,6 +163,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       svg.setPointerCapture(e.pointerId);
       return;
     }
+    if (uncap(t)) return;
     const addPort = t.closest('[data-addport]')?.getAttribute('data-addport');
     if (addPort) { game.addPort(addPort); ctx.refresh(); return; }
     const pending = pendingPlug(view.wiring);
@@ -261,6 +270,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (view.placing || drag || !el.hasAttribute('data-board-focus')) return;
     const id = el.getAttribute('data-resize');
     if (id) { nudgeRoom(id, 1, 1); return; }
+    if (uncap(el)) return;
     const plug = plugAt(el), node = el.getAttribute('data-node');
     if (plug) choosePlug(plug);
     else if (node) selectNode(node);

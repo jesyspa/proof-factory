@@ -34,6 +34,27 @@ test('the first blueprints start capped and retain their authored wiring on rest
   }
 });
 
+test('a λ binder is a source, never a value socket, even for an imported wire', () => {
+  const game = new Game(loadShifts([load('implication.json')]));
+  game.open(0, game.shift.index.get('identity')!);
+  const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
+  const port = zone.ports[0].id;
+  const from = { node: zone.id, port: { kind: 'port', port } } as const;
+  const to = { node: zone.id, port: { kind: 'gap', port } } as const;
+  const wire: Wire = { id: 'stale', from, to };
+  assert.match(game.wire(from, to) ?? '', /blueprint caps/);
+  assert.match(game.edit(m => { m.wires.push(wire); }) ?? '', /blueprint caps/);
+  assert.equal(game.history.canUndo, false);
+  const malformed = structuredClone(game.machine);
+  malformed.wires.push(wire);
+  game.load(malformed);
+  assert.ok(game.problems.some(e => e.at.kind === 'wire' && e.at.wire === wire.id && /blueprint caps/.test(e.message)));
+  assert.equal(game.scene.wires.some(w => w.wire.id === wire.id), false);
+  game.restart();
+  assert.equal(game.wire(from, { node: zone.id, port: { kind: 'result' } }), undefined);
+  assert.equal(game.solved, true);
+});
+
 test('Lean lists distinct faults once without printing gap diagnostics', () => {
   const game = new Game(loadShifts([load('implication.json')]));
   game.open(0, game.shift.index.get('chain')!, true);
