@@ -52,6 +52,20 @@ test('Job 9 lands the locked arrow and its outlet stub on the result-type terrac
   assert.ok(b.y - a.y >= G.STUB);
 });
 
+test('the outside Build in Job 8 has a visible lane for each incoming pipe', () => {
+  const game = new Game(main);
+  game.open(0, main[0].index.get('ready_made_function')!);
+  const outer = game.scene.nodes.find(n => n.node.kind === 'build' && n.node.zone === game.scene.nodes[0].id)!;
+  const runs = game.scene.wires.filter(w => w.wire.to.node === outer.id).map(w =>
+    w.path.slice(1).flatMap((b, i) => w.path[i].y === b.y ? [[w.path[i], b]] : []));
+  assert.equal(runs.length, 2);
+  for (const [a, b] of runs[0]) for (const [c, d] of runs[1]) {
+    if (Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > G.STUB) {
+      assert.ok(Math.abs(a.y - c.y) >= 18, 'leave floor visible between the two pipes');
+    }
+  }
+});
+
 test('Job 9 keeps the actual result paths on the perimeter and out of the workshop bay', () => {
   const game = new Game(main);
   game.open(0, main[0].index.get('identity')!);

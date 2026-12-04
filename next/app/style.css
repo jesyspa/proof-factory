@@ -61,6 +61,7 @@ svg#board.placing { cursor: copy; }
 #board .socket-selected:focus-visible > rect[fill="transparent"] { outline: 2px solid var(--ink); outline-offset: 2px; }
 #board .socket-selected:focus-visible { outline: none; }
 #board .wire-miss { opacity: .42; }
+#board .carrier:not(:hover) .wire-trace, #board.placing .wire-trace { display: none; }
 /* Some port hit areas sit over artwork drawn separately from the interactive group. */
 #board .wire-miss > rect[fill="transparent"]:only-child { fill: var(--bg); rx: 4px; }
 #board :is(.wire-fit, .wire-source) > rect[fill="transparent"] { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }

@@ -34,9 +34,11 @@ export function mouthSvg(at: Pt, P: Palette, role: 'intake' | 'discharge', state
     + `<path d="${lip}" stroke="${accent}" stroke-width="2.5"/></g>`;
 }
 
+export const workingPlateExtra = (scale: number) => scale >= .35 ? Math.max(0, 15 / scale - 24) : 0;
+
 export function fittingSvg(g: Fitting, P: Palette, o: {
   host: ReturnType<typeof hostOf>; type: string; scale: number; signature: number;
-  role: 'intake' | 'discharge'; mouth: MouthState; carry?: Carry; slot?: Slot; quiet?: boolean;
+  role: 'intake' | 'discharge'; mouth: MouthState; carry?: Carry; slot?: Slot; quiet?: boolean; working?: boolean;
 }) {
   const { top: b, face: f, plate: p, socket: s } = g;
   const { mouth } = o;
@@ -54,6 +56,12 @@ export function fittingSvg(g: Fitting, P: Palette, o: {
   }
   if (sealed) out += rect(x - 10, b.y - 4, 20, 7, P.blue, ` stroke="${P.out}" stroke-width="1.5"${NP}`);
   out += mouthSvg(g.at, P, o.role, mouth, o.host.hi, { carry: o.carry });
-  const label = { x: p.x + 5, y: p.y - 1, w: p.w - 10, h: p.h + 1 };
-  return out + fade(o.signature, `<g class="type-tag">${rect(p.x, p.y, p.w, p.h, P.tag[0], ` stroke="${edge}" stroke-width="1.5"${NP}${o.quiet ? ' opacity=".7"' : ''}`)}${fitBox(o.type, label, { scale: o.scale, fill: bad ? P.err : P.tag[1], face: 'sans', anchor: 'middle', maxPx: TYPE_FS * o.scale, fillH: 1.05 })}</g>`);
+  // A working plate can use the depth of the front beneath it. Keep the
+  // upstream mouth clear, and leave tiny overviews to the focused view.
+  const compact = o.working && o.scale >= .35 && o.signature < 1;
+  const extra = compact ? workingPlateExtra(o.scale) : 0;
+  const y = p.y - (o.role === 'discharge' ? extra : 0), h = p.h + extra;
+  const label = { x: p.x + 2, y: y - 1, w: p.w - 4, h: h + 1 };
+  const type = compact ? o.type.replace(/ → /g, '→') : o.type;
+  return out + fade(compact ? 1 : o.signature, `<g class="type-tag">${rect(p.x, y, p.w, h, P.tag[0], ` stroke="${edge}" stroke-width="1.5"${compact ? '' : NP}${o.quiet ? ' opacity=".7"' : ''}`)}${fitBox(type, label, { scale: o.scale, fill: bad ? P.err : P.tag[1], face: 'sans', anchor: 'middle', maxPx: TYPE_FS * o.scale, fillH: 1.05 })}</g>`);
 }

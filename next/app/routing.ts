@@ -299,6 +299,39 @@ function separate(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void {
   }
 }
 
+// Give neighboring value carriers a strip of floor between their edges.
+// Shift only middle runs: mouths, shared trunks and tight turns stay put.
+function spaceCarriers(scene: Scene, nodes: ReadonlyMap<NodeId, Node>) {
+  const lanes = scene.wires.filter(w => w.carries !== 'type' && !w.docked).flatMap(w => w.path.slice(1, -2).map((a, i) => {
+    const b = w.path[i + 2], axis = a.x === b.x ? 'x' as const : 'y' as const;
+    return { w, a, b, axis, along: axis === 'x' ? 'y' as const : 'x' as const, before: w.path[i], after: w.path[i + 3] };
+  }));
+  const gap = 20;
+  for (const lane of lanes) {
+    const { w, axis, along, a, b, before, after } = lane;
+    const near = lanes.filter(l => l.axis === axis && l.w !== w &&
+      !(l.w.wire.from.node === w.wire.from.node && portKey(l.w.wire.from.port) === portKey(w.wire.from.port)) &&
+      Math.max(Math.min(a[along], b[along]), Math.min(l.a[along], l.b[along])) + STUB <
+      Math.min(Math.max(a[along], b[along]), Math.max(l.a[along], l.b[along])));
+    if (!near.some(l => Math.abs(a[axis] - l.a[axis]) < gap)) continue;
+    const at = a[axis], room = region(scene, nodes, w);
+    const positions = near.flatMap(l => [l.a[axis] - gap, l.a[axis] + gap]).filter(k => Math.abs(at - k) <= gap &&
+      near.every(l => Math.abs(k - l.a[axis]) >= gap) &&
+      [before, after].every(p => (at - p[axis]) * (k - p[axis]) > 0 && Math.abs(k - p[axis]) >= 8) &&
+      (!room || (k >= room[axis] + G.SW && k <= room[axis] + (axis === 'x' ? room.w : room.h) - G.SW)));
+    if (!positions.length) continue;
+    const hard = obstacles(scene, nodes, w);
+    const solids = hard.flatMap<Rect>(v => v.id === w.wire.from.node || v.id === w.wire.to.node ? v.solids : [v]);
+    const barriers = [...solids, ...others(scene, nodes, w, hard), ...steps(room, w.deck), ...portTags(scene, w), ...baysAlong(scene, nodes, w)];
+    const local = [before, a, b, after];
+    for (const k of positions.sort((p, q) => Math.abs(p - at) - Math.abs(q - at))) {
+      a[axis] = b[axis] = k;
+      if (!crosses(local, barriers)) break;
+      a[axis] = b[axis] = at;
+    }
+  }
+}
+
 const distance = (a: Pt, b: Pt) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const length = (path: Pt[]) => path.slice(1).reduce((sum, p, i) => sum + distance(path[i], p), 0);
 const pad = (b: Rect, d: number): Rect => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
@@ -400,5 +433,6 @@ export function routeWires(scene: Scene, nodes: ReadonlyMap<NodeId, Node>): void
     trunk.push(wv.path); trunks.set(key, trunk);
   }
   separate(scene, nodes);
+  spaceCarriers(scene, nodes);
   for (const w of scene.wires) mountResult(scene, nodes, w);
 }

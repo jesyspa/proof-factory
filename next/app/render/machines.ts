@@ -3,7 +3,7 @@ import type { NodeView, Row, Scene } from '../layout.ts';
 import { rise } from '../project.ts';
 import { fade, part, plate, posts, rect, stud } from './kit.ts';
 import type { Carry, Slot } from './kit.ts';
-import { fittingHit, fittingSvg, hitBox, hostOf, mouthSvg, typeHitBox } from './fittings.ts';
+import { fittingHit, fittingSvg, hitBox, hostOf, mouthSvg, typeHitBox, workingPlateExtra } from './fittings.ts';
 import { fittingBox } from '../ports.ts';
 import { esc, fitBox, textWidth } from './text.ts';
 import type { Palette } from './theme.ts';
@@ -35,9 +35,10 @@ const attr = (id: string, key: string, kind: 'socket' | 'outlet') => `data-${kin
 const forced = (r: Row) => !!r.filled && !r.wired && !r.missing && !r.capped && !r.error;
 const hit = (x: number, y: number, attrs: string, body: string) => `<g ${attrs}>${hitBox({ x: x - 12, y: y - 12, w: 24, h: 24 })}${body}</g>`;
 
-const nameBox = (x: number, y: number, label: string) => {
-  const w = Math.min(132, Math.max(34, textWidth(label, 23, 'bold') + 12));
-  return { x: x - w / 2, y, w, h: 25 };
+const nameBox = (x: number, y: number, label: string, scale: number) => {
+  const fs = Math.max(23, 14.5 / scale);
+  const w = Math.min(Math.max(132, 42 / scale), Math.max(34, textWidth(label, fs, 'bold') + 12));
+  return { x: x - w / 2, y, w, h: Math.max(25, fs) };
 };
 const portName = (label: string, b: ReturnType<typeof nameBox>, { P, scale }: RenderOpts) =>
   rect(b.x, b.y, b.w, b.h, P.plate[0], NP)
@@ -53,9 +54,10 @@ function blockInput(v: NodeView, r: Row, o: RenderOpts, W: Wiring, slot?: Slot, 
   const quiet = forced(r);
   const key = `${v.id}|${r.key}`;
   const mouth = r.capped ? 'sealed' : r.error && !r.missing ? 'error' : r.wired || quiet ? 'neutral' : r.wireable ? 'open' : 'fixed';
-  let art = fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, slot, mouth, quiet, role: 'intake', carry: W.into.get(key) });
+  const working = r.wireable && !quiet || v.kind === 'machine' && r.key === 'result';
+  let art = fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, slot, mouth, quiet, working, role: 'intake', carry: W.into.get(key) });
   if (r.text && quiet) art += fade(o.automation, stud(r.filled!, r.text, P, o.scale));
-  const b = name ? nameBox(g.at.x, g.top.y + g.top.h + 5, name) : undefined;
+  const b = name ? nameBox(g.at.x, g.top.y + g.top.h + workingPlateExtra(o.scale) + 2, name, o.scale) : undefined;
   if (b) art += portName(name!, b, o);
   const title = r.error && !r.missing ? r.error : type;
   if (r.wireable) return fittingHit(g, attrs, art, title, b, true);
@@ -73,7 +75,7 @@ function blockOutput(v: NodeView, o: RenderOpts, W: Wiring): string {
   const host = side ? hostOf([P.blue, P.blueHi, P.wall[2]]) : hostOf(v.isZone ? P.wall : P.mach);
   const type = v.out.type ?? '…';
   const carry = W.from.get(`${v.id}|out`);
-  return fittingHit(g, attrs, fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, carry, role: 'discharge', mouth: 'neutral' }), type);
+  return fittingHit(g, attrs, fittingSvg(g, P, { host, type, scale: o.scale, signature: o.signature, carry, working: !v.locked, role: 'discharge', mouth: 'neutral' }), type);
 }
 
 const builtName = (v: NodeView, W: Wiring) => {
@@ -110,7 +112,13 @@ export function drawBlock(v: NodeView, o: RenderOpts, W: Wiring): string {
     const outDepth = v.out?.exit === 'down' ? 26 * (1 - o.signature) : 26;
     const dy = filled * o.automation;
     const maxPx = Math.max(14.3, Math.min(26, p.h * 0.6 * Math.max(CLOSED_START, o.scale), (p.h - filled) * 0.6 * Math.max(OPEN_START, o.scale)));
-    out += plate(name, { ...p, y: p.y + dy, h: p.h + outDepth - dy }, P, o.scale, { ch: ch && 8, maxPx });
+    let box = { ...p, y: p.y + dy, h: p.h + outDepth - dy };
+    if (!v.rows.length && v.out?.exit === 'down' && v.out.fitting) {
+      const bottom = v.out.fitting.top.y - 2;
+      const h = Math.max(15 / o.scale, bottom - base.y - 2);
+      box = { ...p, y: bottom - h, h };
+    }
+    out += plate(name, box, P, o.scale, { ch: ch && 8, maxPx });
   }
   if (v.error) out += `<title>${esc(v.error)}</title>`;
   out += '</g>';
@@ -140,7 +148,7 @@ export function drawZone(v: NodeView, o: RenderOpts, W: Wiring): string {
   for (const t of v.terraces) out += terrace(t, P);
   const label = v.kind === 'arm' ? v.title : v.kind === 'lambda' ? 'λ' : v.kind === 'pi' ? 'Π' : '';
   const far = 1 - o.signature;
-  if (label) out += plate(label, { x: v.x + 12, y: v.y + 18 - 14 * far, w: Math.min(label.length > 1 ? 180 + (v.w - 204) * far : 40, v.w - 60), h: 34 + 18 * far }, P, o.scale, { ch: v.kind === 'arm' ? 8 : 0, align: 'start', maxPx: 22 });
+  if (label) out += plate(label, { x: v.x + 12, y: v.y + 18 - 14 * far, w: Math.min(label.length > 1 ? 180 + (v.w - 204) * far : Math.max(40, 30 / o.scale), v.w - 60), h: Math.max(34 + 18 * far, 16 / o.scale) }, P, o.scale, { ch: v.kind === 'arm' ? 8 : 0, align: 'start', maxPx: 22 });
   return out;
 }
 
@@ -159,10 +167,10 @@ export function drawZonePlugs(v: NodeView, o: RenderOpts, W: Wiring): string {
     if (!g || r.outlet?.kind !== 'port') continue;
     const key = `port:${r.outlet.port}`, tr = right(`type:${r.outlet.port}`);
     const type = r.type ?? '…';
-    const b = nameBox(g.at.x, g.top.y - 26, r.label);
-    b.h += 24 * (1 - o.signature);
+    const b = nameBox(g.at.x, g.top.y, r.label, o.scale);
+    b.y -= b.h + workingPlateExtra(o.scale);
     const carry = W.from.get(`${v.id}|${key}`), slot = slotOf(tr);
-    const art = fittingSvg(g, P, { host: hostOf(P.wall), type, scale: o.scale, signature: o.signature, carry, slot, role: 'discharge', mouth: 'neutral' }) + portName(r.label, b, o);
+    const art = fittingSvg(g, P, { host: hostOf(P.wall), type, scale: o.scale, signature: o.signature, carry, slot, working: true, role: 'discharge', mouth: 'neutral' }) + portName(r.label, b, o);
     out += fittingHit(g, attr(v.id, key, 'outlet'), art, `${r.label} : ${type}`, b) + typeHit(tr, g);
   }
   const res = right('result');
