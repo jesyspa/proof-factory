@@ -121,7 +121,7 @@ async function main() {
   const drawBoard = setupBoardFocus(ctx, $('formula-tooltip'));
   const markTargets = wireTargets(ctx);
   $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
-  addEventListener('resize', () => ctx.draw());
+  new ResizeObserver(toolbar.resize).observe(svg);
 
   function resetBoardPanel() {
     toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();

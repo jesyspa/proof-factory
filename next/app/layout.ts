@@ -126,6 +126,7 @@ const charW = (s: string, fs: number) => s.length * fs * 0.56;
 const WT = 34;
 const LIP = 12; // the north hood overlaps its host's top edge
 const OUTSIDE = 14; // blueprint enclosure thickness
+const BUILD_PLATE_MAX = 114; // width of the left-side function plate
 const shortCtor = (name: string) => name.split('.').at(-1)!;
 
 function title(n: Node): string {
@@ -176,6 +177,7 @@ interface Ctx {
   lifts: Map<NodeId, number>;
   width: number; // how wide a row of blocks gets
   widenedBay: boolean;
+  workshop?: NodeId;
   previous?: Scene;
   dragging: ReadonlySet<NodeId>;
   resizing: boolean;
@@ -300,7 +302,7 @@ function blockShape(ctx: Ctx, n: Node): Shape {
     const ti = top.findIndex((t) => t.socket === socket);
     const y = T - rise(level(socket));
     if (side(socket)) {
-      const width = Math.min(114, plateWidth(socketType(ctx, n, socket)));
+      const width = Math.min(BUILD_PLATE_MAX, plateWidth(socketType(ctx, n, socket)));
       return { key: portKey(socket), socket, label, at: { x: 0, y: y + G.HH / 2 }, enter: 'right',
         fitting: hood(-reachRight(width) - ('blueprint' in n && n.blueprint ? OUTSIDE : 0), y + G.HH, width) };
     }
@@ -667,23 +669,38 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const ends: number[] = []; // how far right each step goes: no less than the one above it
   levels.forEach((d, i) => { ends[d] = Math.max(ends[levels[i - 1]] ?? 0, groupEnd[d] ?? 0, groupEnd[levels[i + 1] ?? 0] ?? 0); });
 
-  // The floor: what feeds above what it feeds, whatever their decks.
-  const f = flow(ctx, z.id, floorIds);
   const portsEnd = z.ports.length ? Math.max(...groupEnd.filter((v) => v !== undefined)) + G.PAD : 0;
+  const wallFoot = wall + rise(top); // where the floor meets the top wall, right of the steps
   const rows: Plug[] = [], right: Plug[] = [];
   const kidsAt: Placement[] = [];
+  const proof = floorIds.length === 1 ? ctx.nodes.get(floorIds[0]) : undefined;
+  const emptyBlueprint = proof?.kind === 'lambda' && proof.blueprint && !proof.locked && !ctx.children.get(proof.id)?.length &&
+    ctx.elab.sockets.get(proof.id)?.some(s => s.socket.kind === 'result' && s.missing && !s.wire);
+  const newWorkshop = z.kind === 'machine' && ctx.presentation.flowWidth === undefined && emptyBlueprint;
+  let workshopOrigin: { x: number; y: number } | undefined;
 
   // Use the exposed end of deck 1 for a compact fixed result-type stack.
   // Leave the upper steps and their ports alone, and keep a lane past the cliff.
   let onTerrace = false;
+  let f: ReturnType<typeof flow> | undefined;
   if (levels.includes(1) && typeIds.length && typeIds.every(id => rel(id) === 1 && ctx.nodes.get(id)?.locked)) {
     const t = flow(ctx, z.id, typeIds, 1);
     const x = portsEnd, end = x + t.w + G.STUB;
     const frontGutter = 2 * G.STUB;
     const y = Math.max(wall + rise(top - 1) + G.GAPY, Math.min(back[1] + G.GAPY, edge[1] - t.h - frontGutter));
     const front = y + t.h + frontGutter;
-    // Don't deepen the terrace on an empty floor, where its stack displaces no editable blocks.
-    if ((front <= edge[1] || floorIds.length > 0) && end + G.GAPX <= Math.max(ctx.width + 2 * G.PAD, portsEnd, f.w + 2 * G.PAD)) {
+    const landed = t.place.every(q => {
+      const a = anchorOf(ctx, q.id, z.id);
+      return a?.support === 1 && a.x === x + q.x && a.y === y + q.y;
+    });
+    // Put the workshop beside a short, narrow statement bank rather than below it.
+    if (newWorkshop && end <= 2 * G.W + 3 * G.PAD && t.place.length === 1) {
+      ctx.workshop = proof!.id;
+      workshopOrigin = { x: end + 2 * G.PAD + G.STUB, y: wallFoot + 2 * G.PAD };
+    }
+    f = flow(ctx, z.id, floorIds);
+    // Don't deepen the terrace on an empty floor unless its locked stack is already there.
+    if (workshopOrigin || landed || ((front <= edge[1] || floorIds.length > 0) && end + G.GAPX <= Math.max(ctx.width + 2 * G.PAD, portsEnd, f.w + 2 * G.PAD))) {
       edge[1] = Math.max(edge[1], front);
       back[0] = edge[1] + RISE;
       ends[1] = end;
@@ -706,9 +723,8 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     if (s) for (const q of s.place) kidsAt.push({ id: q.id, x: x + q.x, y: py - RISE - G.STUB - 8 - s.h + q.y });
   }
   const floorTop = back[0] + (z.ports.length ? G.GAPY : G.GAPY * 0.75);
-  const wallFoot = wall + rise(top); // where the floor meets the top wall, right of the steps
-
-  const floor: Placement[] = f.place.map((p) => ({ id: p.id, x: G.PAD + p.x, y: floorTop + p.y }));
+  f ??= flow(ctx, z.id, floorIds);
+  const floor: Placement[] = f.place.map((p) => ({ id: p.id, x: (workshopOrigin?.x ?? G.PAD) + p.x, y: (workshopOrigin?.y ?? floorTop) + p.y }));
   const right0 = () => Math.max(G.PAD, ...floor.map((p) => { const b = boxOf(ctx, p.id); return p.x + b.w + b.right; }));
   const bottom0 = () => Math.max(floorTop, ...floor.map((p) => { const b = boxOf(ctx, p.id); return p.y + b.h + b.lift; }));
 
@@ -727,7 +743,9 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     const R = right0(), B = bottom0(), xs = [G.PAD, R + G.GAPX, portsEnd, ...floor.map((p) => p.x + boxOf(ctx, p.id).w + G.GAPX)], ys = [floorTop, wallFoot + G.STUB, B + G.GAPY, ...floor.map((p) => { const b = boxOf(ctx, p.id); return p.y + b.h + b.lift + G.GAPY; })];
     const free = (x: number, y: number) => y >= (x < portsEnd ? floorTop : wallFoot + G.STUB)
       && t.place.every((q) => floor.every((p) => !clash({ id: q.id, x: x + q.x, y: y + q.y }, boxOf(ctx, q.id), p, boxOf(ctx, p.id), G.GAPX, G.GAPY)));
-    const score = (x: number, y: number, down: number) => Math.max(Math.max(R, portsEnd, x + t.w) / SCREEN.w, Math.max(B + down, y + t.h) / SCREEN.h);
+    // A starter blueprint and its statement should share the width of a laptop board.
+    const frame = newWorkshop ? { w: 1050, h: 684 } : SCREEN;
+    const score = (x: number, y: number, down: number) => Math.max(Math.max(R, portsEnd, x + t.w) / frame.w, Math.max(B + down, y + t.h) / frame.h);
     // Put the type above the proof when a wide proof leaves no side gutter.
     // Only the part right of the terraces is available before the floor.
     const x = Math.max(G.PAD, portsEnd), y = wallFoot + G.STUB;
@@ -844,6 +862,12 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
     ({ w, ry } = work);
   }
   const minSize = { w, h: ry + G.BW };
+  if (ctx.workshop === z.id) {
+    // Two Builds with left-side function fittings, plus a carrier lane between them.
+    const fitting = reachLeft(BUILD_PLATE_MAX) + reachRight(BUILD_PLATE_MAX);
+    w = Math.max(w, 2 * (G.W + fitting + G.PAD) + G.GAPX);
+    ry = Math.max(ry, floorTop + 220);
+  }
   w = Math.max(w, size?.minW ?? 0, requested?.w ?? 0);
   ry = Math.max(ry, Math.max(size?.minH ?? 0, requested?.h ?? 0) - G.BW);
   const h = ry + G.BW;
