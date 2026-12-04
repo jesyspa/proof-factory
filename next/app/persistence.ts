@@ -103,9 +103,14 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   const roomSizes = Object.fromEntries(Object.entries(sizes).flatMap(([id, s]) =>
     record(s) && typeof s.w === 'number' && Number.isFinite(s.w) && s.w > 0 &&
       typeof s.h === 'number' && Number.isFinite(s.h) && s.h > 0 ? [[id, { w: s.w, h: s.h }]] : []));
+  // Rebuild only automatic placement when the layout changes. A single
+  // hand-placed part, seam or requested size preserves the whole arrangement.
+  const reflow = record(saved) && saved.layoutVersion === undefined &&
+    [stored.pins, stored.docks, roomSizes].every(map => !Object.keys(map).length);
   return {
     machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) },
-    presentation: { pins: stored.pins, docks: stored.docks, decks: chosen, anchors: positions, sizes: roomSizes, flowWidth },
+    presentation: { pins: stored.pins, docks: stored.docks, decks: chosen, anchors: reflow ? {} : positions,
+      sizes: roomSizes, flowWidth: reflow ? undefined : flowWidth },
   };
 }
 
@@ -162,7 +167,7 @@ export class SaveStore {
     return decodeBoard(saved, job[1]);
   }
 
-  saveBoard(job: JobId, board: Board) { this.write(`${this.prefix}m:${keyOf(job)}`, board); }
+  saveBoard(job: JobId, board: Board) { this.write(`${this.prefix}m:${keyOf(job)}`, { ...board, layoutVersion: 1 }); }
 
   private read(key: string): unknown {
     try {

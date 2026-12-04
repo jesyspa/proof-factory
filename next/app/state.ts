@@ -448,6 +448,14 @@ export class Game {
     });
     return refused ? undefined : placed;
   }
+  arrange() {
+    const p = structuredClone(this.presentation);
+    p.pins = {}; p.anchors = {}; delete p.flowWidth;
+    this.message = '';
+    this.recompute({ machine: this.machine, presentation: p }, this.result, this.scene.decks);
+    this.history.push(this.board);
+    this.save();
+  }
   restart = () => { this.open(this.c, this.i, true); };
 
   undo(): boolean {
