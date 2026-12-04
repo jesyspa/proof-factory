@@ -10,6 +10,7 @@ import { socketTop } from './ports.ts';
 import type { NodeView, Scene } from './layout.ts';
 import { obstacles } from './routing.ts';
 import { rise } from './project.ts';
+import { Game } from './state.ts';
 import { addBlock, addWire, syncArms } from '../edit.ts';
 import { rootOf } from '../graph.ts';
 import type { Machine } from '../graph.ts';
@@ -49,6 +50,27 @@ test('Job 9 lands the locked arrow and its outlet stub on the result-type terrac
   const [a, b] = resultType.path;
   assert.equal(b.x, a.x);
   assert.ok(b.y - a.y >= G.STUB);
+});
+
+test('Job 9 has two Build positions beside the statement bank without growing the blueprint', () => {
+  const game = new Game(main);
+  game.open(0, main[0].index.get('identity')!);
+  const root = game.scene.nodes[0];
+  const zone = game.scene.nodes.find(n => n.kind === 'lambda')!;
+  assert.ok(root.w > root.h, 'both areas share one landscape room');
+  assert.ok(root.terraces.every(t => t.x + t.w + G.GAPX < zone.x && zone.y < t.y + t.h + rise(t.down)));
+  const y = zone.rows[0].valueFitting!.at.y + 2 * G.GAPY;
+  // Fit two castings and their west-facing function plates inside the same shop.
+  for (const x of [zone.x + 168, zone.x + 536]) {
+    assert.equal(game.place({ kind: 'build' }, zone.id, { x, y }), undefined);
+  }
+  const settled = game.scene.byId.get(zone.id)!;
+  assert.deepEqual([settled.x, settled.y, settled.w, settled.h], [zone.x, zone.y, zone.w, zone.h]);
+  assert.deepEqual(game.scene.nodes[0].terraces, root.terraces);
+  for (const build of game.scene.nodes.filter(n => n.kind === 'build')) {
+    const inlet = build.rows.find(r => r.key === 'fn')!.fitting!;
+    assert.ok(inlet.top.x >= zone.x + G.SW && build.x + build.w <= zone.x + zone.w - G.SW);
+  }
 });
 
 test('unfinished lambda zones keep a clear bay even when their outlet and body result are wired', () => {
