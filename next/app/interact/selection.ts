@@ -1,48 +1,10 @@
 import { numeral } from '../../../core/notation.mjs';
 import { isLocked, nodeDeleteRefusal, portDeleteRefusal } from '../../edit.ts';
-import { isZone, portKey } from '../../graph.ts';
+import { isAbstracted, isZone, portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { plugBounds, socketSelector } from './wire.ts';
-
-type Rect = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
-const gap = 6;
-const overlaps = (a: Rect, b: Rect) => a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top;
-
-// Try the edges of the selected shape first. When a large zone fills the
-// board, also allow the bar inside it, but never over a port.
-export function barPosition(board: Rect, anchor: Rect, ports: Rect[], w: number, h: number) {
-  const minX = board.left + gap, maxX = board.right - w - gap;
-  const minY = board.top + gap, maxY = board.bottom - h - gap;
-  if (maxX < minX || maxY < minY || !overlaps(board, anchor)) return;
-  const clampX = (x: number) => Math.max(minX, Math.min(maxX, x));
-  const clampY = (y: number) => Math.max(minY, Math.min(maxY, y));
-  const valid = (x: number, y: number) => {
-    const r = { left: x, right: x + w, top: y, bottom: y + h };
-    return !ports.some((p) => overlaps(r, p));
-  };
-  const midY = (anchor.top + anchor.bottom - h) / 2;
-  const beside = [[anchor.right + gap, midY], [anchor.left - w - gap, midY],
-    [anchor.left, anchor.top - h - gap], [anchor.left, anchor.bottom + gap]];
-  for (const [px, py] of beside) {
-    const x = clampX(px), y = clampY(py);
-    if (!overlaps({ left: x, right: x + w, top: y, bottom: y + h }, anchor) && valid(x, y)) return { x, y };
-  }
-  const ys = [anchor.top + gap, anchor.top - h - gap, anchor.bottom + gap, minY, maxY, ...ports.flatMap(p => [p.top - h, p.bottom])];
-  const byLeft = ports.slice().sort((a, b) => a.left - b.left);
-  for (const y of new Set(ys.map(clampY))) {
-    if (valid(clampX(anchor.left), y)) return { x: clampX(anchor.left), y };
-    // Slide across this strip, skipping the ports that obstruct it.
-    let x = minX;
-    for (const p of byLeft) {
-      if (p.top >= y + h || p.bottom <= y || p.right <= x) continue;
-      if (p.left >= x + w) break;
-      x = p.right;
-    }
-    if (x <= maxX) return { x, y };
-  }
-}
+import { socketSelector } from './wire.ts';
 
 export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: PlaytestCount) => void) {
   const { svg, view, game } = ctx;
@@ -50,7 +12,11 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
   const build = button('build'), add = button('add-dock'), blueprint = button('blueprint');
   const del = button('delete'), less = button('step-less'), more = button('step-more');
   const raise = button('raise'), lower = button('lower');
+  const editInput = button('edit-input');
+  const title = host.querySelector<HTMLElement>('#selection-title')!;
   const rename = document.querySelector<HTMLDialogElement>('#rename')!;
+  const modeField = rename.querySelector<HTMLElement>('#argument-mode-field')!;
+  const mode = rename.querySelector<HTMLSelectElement>('#argument-mode')!;
   const name = rename.querySelector('input')!;
   let renameTarget: { node: string; port: string } | undefined;
   const cancelWire = () => { view.wiring = null; view.preview = null; };
@@ -67,21 +33,27 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     view.selected = { kind: 'node', id: from.node, outlet: from.port };
     cancelWire(); ctx.draw();
     name.value = p.name;
+    const bound = isAbstracted(n, { kind: 'gap', port });
+    modeField.hidden = n.kind !== 'lambda' || !n.blueprint || !game.canBlueprint(n.id) ||
+      (bound && n.blueprint.abstract.length === 1);
+    mode.value = bound ? 'bound' : 'supplied';
     name.setCustomValidity('');
     rename.showModal();
     name.select();
     return true;
   }
   rename.querySelector<HTMLButtonElement>('button[type=button]')!.onclick = () => rename.close();
-  name.oninput = () => name.setCustomValidity('');
+  name.oninput = mode.onchange = () => name.setCustomValidity('');
   rename.querySelector('form')!.onsubmit = (e) => {
     e.preventDefault();
     if (!renameTarget) return;
     const value = name.value.trim();
     const { node, port } = renameTarget;
     const n = findNode(node);
-    if (n && isZone(n) && n.ports.find(p => p.id === port)?.name === value) { rename.close(); return; }
-    const refused = value ? game.rename(node, port, value) : 'Enter a name.';
+    const bound = modeField.hidden ? undefined : mode.value === 'bound';
+    if (n && isZone(n) && n.ports.find(p => p.id === port)?.name === value &&
+      (bound === undefined || bound === isAbstracted(n, { kind: 'gap', port }))) { rename.close(); return; }
+    const refused = value ? game.editParameter(node, port, value, bound) : 'Enter a name.';
     if (refused) { name.setCustomValidity(refused); name.reportValidity(); return; }
     rename.close(); ctx.refresh();
   };
@@ -151,6 +123,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     ctx.refresh(); return true;
   }
   raise.onclick = () => shift(1); lower.onclick = () => shift(-1);
+  editInput.onclick = () => { const from = selectedOutlet(); if (from) renameInput(from); };
   build.onclick = apply; add.onclick = addInput; blueprint.onclick = toggle; del.onclick = remove;
   less.onclick = () => step(-1); more.onclick = () => step(1);
 
@@ -174,12 +147,14 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       socket?.classList.add('socket-selected');
       if (!sel || view.placing || view.moving || view.preview?.dragging) return hide();
       const n = selectedNode(), from = selectedOutlet(), bp = blueprintNode();
+      const owner = from && findNode(from.node);
+      editInput.hidden = !owner || !isZone(owner) || owner.kind === 'arm' || isLocked(owner) || from?.port.kind !== 'port';
       build.hidden = !from || !game.canApplyFunction(from);
       add.hidden = !n || !game.canAddPort(n.id);
       blueprint.hidden = !bp || !game.canBlueprint(bp.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
-      blueprint.setAttribute('aria-pressed', String(blue));
-      raise.hidden = lower.hidden = !canShift();
+      blueprint.textContent = blue ? 'Use in place' : 'To blueprint';
+      raise.hidden = lower.hidden = !(canShift() && game.hasDeckWork);
       del.hidden = !canDelete();
       const number = n?.kind === 'const' && !isLocked(n) && !!game.job.allows.numerals && numeral(n.name);
       const down = n?.kind === 'build' && game.buildStep(n.id, -1), up = n?.kind === 'build' && game.buildStep(n.id, 1);
@@ -190,27 +165,12 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       more.disabled = !number && !up;
       less.setAttribute('aria-label', number ? 'Decrease number' : 'Apply one fewer input');
       more.setAttribute('aria-label', number ? 'Increase number' : 'Apply one more input');
-      if ([build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
+      if ([editInput, build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
 
-      const id = CSS.escape(sel.id);
-      const selector = sel.kind === 'wire' ? `[data-wire="${id}"]` : from
-        ? `[data-outlet="${CSS.escape(`${sel.id}|${portKey(from.port)}`)}"]` : `[data-node="${id}"]`;
-      const anchor = sel.kind === 'socket' ? socket && plugBounds(socket)
-        : svg.querySelector(selector)?.getBoundingClientRect();
-      if (!anchor) return hide();
-      const board = svg.getBoundingClientRect();
-      if (!overlaps(board, anchor)) return hide();
-      // A neighbouring outlet can be the other end of the wire. Leave room
-      // around every plug's hit area, not just those on the selected block.
-      const ports = Array.from(svg.querySelectorAll('[data-plug-hit], [data-addport]'), (p) => {
-        const r = p.getBoundingClientRect();
-        return { left: r.left - gap, right: r.right + gap, top: r.top - gap, bottom: r.bottom + gap };
-      }).filter(p => overlaps(board, p));
+      const v = game.scene.byId.get(sel.id);
+      const row = from && v?.rows.find(r => r.outlet && portKey(r.outlet) === portKey(from.port));
+      title.textContent = sel.kind === 'wire' ? 'Wire' : row?.label ?? (v?.blueprint ? `${v.title} blueprint` : v?.title ?? 'Selection');
       host.hidden = false;
-      const pos = barPosition(board, anchor, ports, host.offsetWidth, host.offsetHeight);
-      if (!pos) return hide();
-      host.style.left = `${pos.x - board.left}px`;
-      host.style.top = `${pos.y - board.top}px`;
       if (focused?.hidden || focused?.disabled) svg.focus({ preventScroll: true });
     },
   };

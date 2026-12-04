@@ -9,7 +9,7 @@ import type { Template } from '../edit.ts';
 import { isGapError } from '../elaborate.ts';
 import type { ElabError } from '../elaborate.ts';
 import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire } from '../graph.ts';
-import { endKey, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
+import { endKey, isAbstracted, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
 import { makeBoard } from './board.ts';
 import type { Board, Presentation, Pt, Size } from './board.ts';
 import { assignDecks, choosesDeck, deckFaults, deckOf, portDeck, shiftDecks, uphillLoops, wireFault } from './decks.ts';
@@ -308,6 +308,11 @@ export class Game {
     if (n && choosesDeck(n)) p.decks[id] = Math.max(deck, deckOf(this.scene.decks, n.zone));
   }
 
+  // Fixed statement terraces alone don't give a player a reason to lift a block.
+  get hasDeckWork() {
+    return this.job.highlights?.includes('up') || this.scene.nodes.some(v => !v.locked && (v.deck > 0 ||
+      [...v.rows, ...v.right].some(r => r.socket && r.deck > 0 && !r.capped && (r.missing || r.wired))));
+  }
   canShiftDeck = (id: NodeId) => this.machine.nodes.some((n: Node) => n.id === id && choosesDeck(n));
   // Raises or lowers a block with everything docked to it.
   shiftDeck = (id: NodeId, delta: -1 | 1) => this.edit((m, p) => shiftDecks(m, this.scene.decks, p.decks, dockedWith(m, p.docks, id), delta));
@@ -407,7 +412,16 @@ export class Game {
     n.name = String(BigInt(n.name) + BigInt(delta));
   });
   removePort = (zone: NodeId, port: PortId) => this.edit((m) => removePort(m, zone, port));
-  rename = (zone: NodeId, port: PortId, name: string) => this.edit((m) => renamePort(m, zone, port, name));
+  editParameter = (zone: NodeId, port: PortId, name: string, bound?: boolean) => this.edit(m => {
+    const refused = renamePort(m, zone, port, name);
+    if (refused || bound === undefined) return refused;
+    const n = m.nodes.find(n => n.id === zone)!;
+    const gap = { kind: 'gap' as const, port };
+    if (n.kind !== 'lambda' || !n.blueprint || !this.canBlueprint(zone)) return 'This input is not a blueprint parameter';
+    if (bound === isAbstracted(n, gap)) return;
+    if (!bound && n.blueprint.abstract.length === 1) return 'This is the blueprint’s last parameter';
+    return toggleCap(m, zone, gap);
+  }, { localZone: zone });
   dock = (id: string) => this.edit((m, p) => {
     const w = m.wires.find(w => w.id === id);
     const on = p.docks[id] !== true;

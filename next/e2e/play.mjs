@@ -291,19 +291,22 @@ await clickAt(lambda, 'node');
 await page.keyboard.press('i');
 assert.equal((await readNode(lambda)).ports.length, 3);
 await clickAt(lambda, 'node');
-assert.equal(await action('To blueprint').getAttribute('aria-pressed'), 'true');
+assert.ok(await action('Use in place').isVisible());
 assert.equal((await readNode(lambda)).blueprint.abstract.length, 3);
-const socket = page.locator(`[data-socket="${lambda}|type:${input.slice(5)}"]`);
-await socket.click();
-assert.equal((await readNode(lambda)).blueprint.abstract.length, 2);
-await page.locator(`[data-socket="${lambda}|gap:${input.slice(5)}"]`).click();
-assert.equal((await readNode(lambda)).blueprint.abstract.length, 3);
+for (const [mode, bound] of [['supplied', 2], ['bound', 3]]) {
+  await clickAt(lambda, 'outlet', input);
+  await action('Edit input…').click();
+  await page.locator('#argument-mode').selectOption(mode);
+  await page.locator('#rename').getByRole('button', { name: 'Save' }).click();
+  assert.equal((await readNode(lambda)).blueprint.abstract.length, bound);
+}
+await clickAt(lambda, 'node');
 await page.keyboard.press('b');
 assert.equal((await readNode(lambda)).blueprint, undefined);
 await page.keyboard.press('Delete');
 assert.equal(await readNode(lambda), undefined);
 
-// A Number can reach zero but cannot step below it. The bar still fits on a narrow board.
+// A Number can reach zero but cannot step below it. Its tools stay off the narrow board.
 await openJob(page, 'origin');
 await view(page);
 await place(page, 'number', [310, 170]);
@@ -314,15 +317,11 @@ await action('Increase number').click();
 assert.equal((await readNode(zero)).name, '1');
 await page.setViewportSize({ width: 430, height: 600 });
 assert.ok(await selectionBar.isVisible());
-await page.waitForFunction(id => {
+await page.waitForFunction(() => {
   const board = document.querySelector('#board').getBoundingClientRect();
   const bar = document.querySelector('#selection-actions').getBoundingClientRect();
-  if (bar.left < board.left || bar.right > board.right || bar.top < board.top || bar.bottom > board.bottom) return false;
-  return [...document.querySelectorAll(`[data-outlet^="${id}|"]`)].every(el => {
-    const p = el.getBoundingClientRect();
-    return bar.right <= p.left || bar.left >= p.right || bar.bottom <= p.top || bar.top >= p.bottom;
-  });
-}, zero, { timeout: 3000 });
+  return bar.top >= 0 && bar.bottom <= board.top && bar.left >= 0 && bar.right <= innerWidth;
+});
 await action('Decrease number').click();
 assert.equal((await readNode(zero)).name, '0');
 await action('Delete').click();

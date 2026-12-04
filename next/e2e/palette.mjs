@@ -88,6 +88,24 @@ await page.mouse.up();
 assert.equal(new Map(await chosenDecks()).get(carried), 0);
 assert.ok(await page.locator('#carry').isHidden());
 
+// Fixed statement terraces don't advertise deck changes for the identity proof.
+await openJob(page, 'identity');
+await page.click('[data-palette="lambda"]');
+assert.ok(await page.locator('#carry').isHidden());
+await page.keyboard.press('Escape');
+const identityZone = await page.evaluate(() => window.__next.game.scene.nodes.find(n => n.kind === 'lambda').id);
+p = await at(page, identityZone, 'node');
+await page.mouse.click(p.x, p.y);
+assert.ok(await page.locator('#selection-actions').isVisible());
+assert.ok(await page.locator('#raise').isHidden());
+assert.ok(await page.locator('#lower').isHidden());
+const onlyInput = page.locator(`#board [data-outlet^="${identityZone}|port:"]`);
+const plate = await onlyInput.locator('.type-tag text').boundingBox();
+await page.mouse.click(plate.x + plate.width / 2, plate.y + plate.height / 2);
+await page.getByRole('button', { name: 'Edit input…' }).click();
+assert.ok(await page.locator('#argument-mode').isHidden(), 'the sole bound parameter cannot be supplied on a blueprint');
+await page.getByRole('button', { name: 'Cancel' }).click();
+
 // The drawn Add input pulses on the pre-blueprinted λ.
 await openJob(page, 'assume');
 await view(page);
@@ -95,7 +113,7 @@ assert.equal(await page.locator('#blueprint').isVisible(), false);
 const lambda = await page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'lambda' && !n.locked).id);
 p = await at(page, lambda, 'node');
 await page.mouse.click(p.x, p.y);
-assert.equal(await page.locator('#blueprint').getAttribute('aria-pressed'), 'true');
+assert.equal(await page.locator('#blueprint').textContent(), 'Use in place');
 assert.deepEqual(await lit(), ['addport']);
 
 assert.deepEqual(errors, []);
