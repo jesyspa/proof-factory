@@ -32,6 +32,15 @@ const snapshot = () => page.evaluate((picks) => {
 try {
   await page.setViewportSize({ width: 1366, height: 768 });
   await ready(page);
+  await page.getByRole('button', { name: 'Start job' }).click();
+  await check(0, 0);
+  await photo('fresh-laptop-light-deck-0');
+  await page.setViewportSize({ width: 430, height: 820 });
+  await page.keyboard.press('t');
+  await fit();
+  await photo('fresh-narrow-dark-deck-0');
+  await page.keyboard.press('t');
+  await page.setViewportSize({ width: 1366, height: 768 });
   await openJob(page, 'witness');
   assert.ok(await page.evaluate(() => window.__next.loadReference()));
   await fit();
