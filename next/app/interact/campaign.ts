@@ -74,6 +74,7 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
       ['Resume level'],
       ...(job ? [['Next level', () => open(...job)] as [string, () => void]] : []),
       ['Levels', levels],
+      ['Arrange blocks', () => { dialog.close(); game.arrange(); hooks.resetBoard(); ctx.refresh(); }],
       ['Restart level…', () => dialog.show('Restart this level?', prose('The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
       [view.scheme === 'dark' ? 'Light' : 'Dark', () => { hooks.changeTheme(); menu(); }, 'theme'],

@@ -674,8 +674,7 @@ function zoneShape(ctx: Ctx, z: Zone): Shape {
   const rows: Plug[] = [], right: Plug[] = [];
   const kidsAt: Placement[] = [];
   const proof = floorIds.length === 1 ? ctx.nodes.get(floorIds[0]) : undefined;
-  const emptyBlueprint = proof?.kind === 'lambda' && proof.blueprint && !proof.locked && !ctx.children.get(proof.id)?.length &&
-    ctx.elab.sockets.get(proof.id)?.some(s => s.socket.kind === 'result' && s.missing && !s.wire);
+  const emptyBlueprint = proof?.kind === 'lambda' && proof.blueprint && !proof.locked && !ctx.children.get(proof.id)?.length;
   const newWorkshop = z.kind === 'machine' && ctx.presentation.flowWidth === undefined && emptyBlueprint;
   let workshopOrigin: { x: number; y: number } | undefined;
 

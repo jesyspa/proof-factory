@@ -148,6 +148,31 @@ test('resume, wins and boards follow authored IDs across reordered topics and jo
   assert.equal(other.solved, false);
 });
 
+test('reflow updates old automatic placement but preserves a hand-arranged room until requested', () => {
+  const shifts = loadShifts(firstJobs());
+  const store = memory(), game = new Game(shifts, store);
+  game.save();
+  const key = 'proof-factory-next:v2:["main"]:m:["Implication","first_delivery"]';
+  const old = JSON.parse(store.getItem(key)!);
+  delete old.layoutVersion;
+  const root = game.scene.nodes[0];
+  old.presentation.anchors[root.id].minW = root.w + 400;
+  store.setItem(key, JSON.stringify(old));
+  assert.equal(new Game(shifts, store).scene.nodes[0].w, root.w);
+
+  old.presentation.sizes[root.id] = { w: root.w + 50, h: root.h };
+  store.setItem(key, JSON.stringify(old));
+  const manual = new Game(shifts, store);
+  assert.equal(manual.scene.nodes[0].w, root.w + 400);
+  const graph = structuredClone(manual.machine);
+  manual.arrange();
+  assert.equal(manual.scene.nodes[0].w, root.w + 50);
+  assert.deepEqual(manual.machine, graph);
+  assert.ok(manual.undo());
+  assert.equal(manual.scene.nodes[0].w, root.w + 400);
+  assert.deepEqual(new Game(shifts, store).presentation, manual.presentation);
+});
+
 test('positional saves migrate by the frozen order, including boards not yet opened', () => {
   const [a, b] = firstJobs();
   const store = memory();
