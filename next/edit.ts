@@ -228,8 +228,9 @@ export function connectionFault(m: Machine, added: readonly Wire[]): string | un
 export const canBlueprint = (n: Node): n is Extract<Node, { blueprint?: unknown }> =>
   n.kind === 'const' || n.kind === 'self' || n.kind === 'build' || n.kind === 'arrow' || n.kind === 'lambda' || n.kind === 'match';
 
-export const canCap = (n: Node, s: Socket) => canBlueprint(n) && (n.kind === 'lambda' ? s.kind === 'gap' :
-  ['arg', 'fn', 'index', 'scrutinee', 'motive', 'domain', 'codomain'].includes(s.kind));
+export const canCap = (n: Node, s: Socket) => canBlueprint(n) && (n.kind === 'lambda'
+  ? s.kind === 'gap' && n.ports.some(p => p.id === s.port)
+  : hasSocket(n, s) && ['arg', 'fn', 'index', 'scrutinee', 'motive', 'domain', 'codomain'].includes(s.kind));
 
 function cap(m: Machine, n: Extract<Node, { blueprint?: unknown }>, socket: Socket) {
   const abstract = n.blueprint!.abstract;
@@ -265,7 +266,8 @@ export function toggleCap(m: Machine, id: NodeId, socket: Socket): string | unde
   const affected = (w: Wire) => w.to.node === id && (samePort(w.to.port, socket) ||
     (socket.kind === 'gap' && w.to.port.kind === 'type' && w.to.port.port === socket.port));
   if (m.wires.some((w) => w.locked && affected(w))) return 'This wire is part of the statement';
-  // A λ swaps a gap for a type socket; other blocks keep their socket and wire.
+  if (n.kind !== 'lambda' && at < 0 && m.wires.some(affected)) return 'Remove the wire before capping this input';
+  // A λ swaps a gap for a type socket.
   if (n.kind === 'lambda') m.wires = m.wires.filter((w) => !affected(w));
   if (at >= 0) n.blueprint.abstract.splice(at, 1);
   else cap(m, n, socket);

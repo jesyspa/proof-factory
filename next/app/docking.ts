@@ -1,5 +1,5 @@
 // A seam draws an existing wire as a short tunnel between aligned plugs.
-import { parentZone, portKey } from '../graph.ts';
+import { isAbstracted, parentZone, portKey } from '../graph.ts';
 import type { NodeView, Pt, Scene } from './layout.ts';
 import { G } from './layout.ts';
 import type { Machine, NodeId, Wire, WireId } from '../graph.ts';
@@ -11,7 +11,7 @@ const DOCKABLE = new Set(['arg', 'fn', 'domain', 'codomain', 'scrutinee', 'motiv
 export function canDock(m: Machine, docks: Readonly<Docks>, wire: Wire): boolean {
   const nodes = new Map(m.nodes.map((n) => [n.id, n]));
   const a = nodes.get(wire.from.node), b = nodes.get(wire.to.node);
-  if (!a || !b || wire.locked || wire.from.port.kind !== 'out') return false;
+  if (!a || !b || wire.locked || wire.from.port.kind !== 'out' || isAbstracted(b, wire.to.port)) return false;
   if (!DOCKABLE.has(wire.to.port.kind) || wire.to.port.kind === 'motive' || wire.to.port.kind === 'index') return false;
   if (a.kind === 'machine' || b.kind === 'machine' || b.kind === 'arm') return false;
   if (a.locked || b.locked || Boolean('blueprint' in a && a.blueprint) !== (wire.to.port.kind === 'fn')) return false;
@@ -45,7 +45,7 @@ export function snapNear(m: Machine, docks: Readonly<Docks>, scene: Scene, chain
   const consider = (a: NodeView, b: NodeView, movingSource: boolean) => {
     if (!a.out) return;
     for (const r of b.rows) {
-      if (!r.socket || r.capped || r.enter !== a.out.exit || a.out.deck !== r.deck) continue;
+      if (!r.socket || !r.wireable || r.enter !== a.out.exit || a.out.deck !== r.deck) continue;
       const existing = m.wires.find(w => w.to.node === b.id && portKey(w.to.port) === r.key);
       if (existing?.locked || (existing && docks[existing.id] === true && existing.from.node !== a.id && !chain.includes(b.id))) continue;
       const wire: Wire = { id: '', from: { node: a.id, port: { kind: 'out' } }, to: { node: b.id, port: r.socket } };

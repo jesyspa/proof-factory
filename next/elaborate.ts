@@ -129,7 +129,10 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   const wiresTo = new Map<string, Wire>();
   for (const w of machine.wires) {
     const key = endKey(w.to);
-    if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Socket already wired');
+    const target = nodes.get(w.to.node);
+    if (target && isAbstracted(target, w.to.port)) {
+      fail({ kind: 'wire', wire: w.id }, 'The blueprint caps this input');
+    } else if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Socket already wired');
     else wiresTo.set(key, w);
   }
   const root = rootOf(machine);
@@ -273,7 +276,6 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     const exp = expected === 'sort' || expected === undefined ? undefined : expected;
     if (n.kind !== 'lambda' && isAbstracted(n, s)) {
       info.capped = true;
-      if (w) fail({ kind: 'wire', wire: w.id }, 'The blueprint caps this input');
       if (!exp) throw new Fault({ kind: 'node', node: n.id }, 'Wire the inputs this input’s type depends on before abstracting it');
       const v = M.local(abstractedName(n, s) || 'x', exp);
       caps.set(n.id, [...(caps.get(n.id) ?? []), v]);

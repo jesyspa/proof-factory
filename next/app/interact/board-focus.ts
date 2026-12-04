@@ -2,7 +2,7 @@ import { CLOSED_START, pan } from '../camera.ts';
 import type { Ctx } from '../view.ts';
 import { plugAt, plugBounds, plugKey, plugSelector } from './wire.ts';
 
-const targets = `[data-node], ${plugSelector}`;
+const targets = `[data-node], [data-cap], ${plugSelector}`;
 const labelOf = (title: string, label: string) => `${label}, ${title}`;
 
 export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLElement) {
@@ -54,15 +54,21 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLEle
     job = game.jobKey();
     svg.innerHTML = markup;
     for (const el of svg.querySelectorAll<SVGElement>(targets)) {
+      const cap = el.getAttribute('data-cap');
       const plug = plugAt(el);
-      const node = game.scene.byId.get(plug?.node ?? el.getAttribute('data-node')!);
+      const node = game.scene.byId.get(plug?.node ?? cap?.split('|')[0] ?? el.getAttribute('data-node')!);
       if (!node) continue;
       const { title } = node;
       let label = title, formula = node.out?.type;
-      if (plug) {
-        const row = (plug.kind === 'outlet' ? node.rows : [...node.rows, ...node.right]).find(r => r.key === plug.key);
+      if (cap) {
+        const row = node.rows.find(r => r.key === cap.split('|')[1]);
+        label = `Uncap ${row?.label || title}`;
+        formula = row?.type;
+      } else if (plug) {
+        const row = plug.kind === 'outlet' ? node.rows.find(r => r.outlet?.kind === 'port' && `port:${r.outlet.port}` === plug.key)
+          : [...node.rows, ...node.right].find(r => r.key === plug.key);
         if (plug.kind === 'outlet') {
-          label = row ? labelOf(`input ${row.label}`, 'Outlet') : labelOf(title, 'Outlet');
+          label = row ? labelOf(`parameter ${row.label}`, 'Outlet') : labelOf(title, 'Outlet');
           formula = row ? row.type : node.out?.type;
         } else {
           const name = row?.label || (plug.key.startsWith('arg:') ? `argument ${Number(plug.key.slice(4)) + 1}` : plug.key);
@@ -75,7 +81,7 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLEle
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', label);
       if (formula) el.setAttribute('aria-description', formula);
-      el.dataset.boardFocus = plug ? plugKey(plug) : `node:${node.id}`;
+      el.dataset.boardFocus = cap ? `cap:${cap}` : plug ? plugKey(plug) : `node:${node.id}`;
     }
     if (key) {
       restoring = true;

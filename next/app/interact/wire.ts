@@ -47,7 +47,7 @@ const PORT_REACH = 20;
 
 export function plugNear(svg: SVGSVGElement, { clientX: x, clientY: y }: MouseEvent, want?: PortKind): Plug | undefined {
   const target = document.elementFromPoint(x, y);
-  if (!svg.contains(target)) return;
+  if (!svg.contains(target) || target?.closest('[data-no-plug]')) return;
   const direct = plugAt(target);
   if (direct) return !want || direct.kind === want ? direct : undefined;
   const board = svg.getBoundingClientRect();

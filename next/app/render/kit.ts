@@ -91,11 +91,6 @@ export function stub(x: number, y0: number, y1: number, carry: Carry, P: Palette
   return rect(x - w / 2 - 1, y0, w + 2, y1 - y0, bad ? P.err : P.out, NP) + rect(x - w / 2, y0, w, y1 - y0, carry === 'proof' ? P.pipe[0] : P.belt[0], NP);
 }
 
-// A gap in a side wall at (x, y), for an intake or a blueprint's outlet.
-export function sideMouth(x: number, y: number, P: Palette, collar: string): string {
-  return rect(x - 8, y - 12, 16, 24, P.out, NP) + rect(x - 6, y - 10, 12, 20, collar, NP) + rect(x - 3, y - 7, 6, 14, P.hole, NP);
-}
-
 // Patterns: the floor's tile grid per deck, and the blueprint wall's hatching.
 export const defs = (P: Palette) => `<defs>${P.floor.map((f, i) => `<pattern id="tiles${i}" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="${f}"/><path d="M32,0 V32 M0,32 H32" stroke="${P.grid[i]}" stroke-width="1.5"/></pattern>`).join('')}`
   + `<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${P.blue}"/><rect width="3.5" height="10" fill="${P.blueHi}"/></pattern></defs>`;
