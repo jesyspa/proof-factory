@@ -16,6 +16,7 @@ export const K = {
   SOCK: 30, // the spacing of sockets on an edge
   PILL: 20, // a type pill's height
   TITLE: 26, // a zone's title band
+  TITLE_INSET: 9, // aligns the title and arm input tags
   PAD: 22, // a region's margin, wide enough for a wire
   BAND: 30, // layer 1's band beside and below the floor
   GAPX: 30, // between blocks in a row
@@ -53,7 +54,7 @@ export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; 
   const text = out.type ?? '…';
   const right = part.blueprint || part.shape === 'zone';
   const pw = right ? pillW(text) : Math.min(pillW(text), Math.max(w + 40, 140));
-  return { text, right, rect: right ? { x: w + 8, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } : { x: w / 2 - pw / 2, y: h + 3, w: pw, h: K.PILL } };
+  return { text, right, rect: right ? { x: w, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } : { x: w / 2 - pw / 2, y: h, w: pw, h: K.PILL } };
 }
 
 const clone = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });

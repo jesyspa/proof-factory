@@ -64,7 +64,7 @@ function drawZone(v: Part, o: DrawOpts): string {
   let s = rect(v, `fill="${v.banded ? P.floor[1] : P.floor[0]}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 3 : sel ? 3.5 : 2.5}" rx="3"`);
   if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: v.w - 2.5, h: K.TITLE - 2 }, `fill="${c.fill}"`);
   const title = v.kind === 'machine' || v.kind === 'arm' ? v.title : `${v.title} ${v.plugs.filter(q => q.outlet?.kind === 'port').map(q => q.label).join(' ')}`;
-  if (title) s += label(title, v.x + 9, v.y + K.TITLE / 2, v.w - 18, { fill: P.text, font: SANS, size: 13, weight: 750 });
+  if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, v.w - 18, { fill: P.text, font: SANS, size: 13, weight: 750 });
   if (v.banded) {
     const sealed = v.id === o.sealedRoot;
     const oneY = sealed && v.floor
@@ -144,8 +144,9 @@ function drawPill(q: Plug, o: DrawOpts, kind: string) {
     const textW = w - left - K.SLANT;
     return outline + compartment + label(q.text, x + left + textW / 2, y + h / 2, textW - 14, { fill: P.text, anchor: 'middle' });
   }
-  return rect(q.pill, `data-plug-hit="" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8" rx="${K.PILL / 2}"`) +
-    label(q.text, x + w / 2, y + h / 2, w - 14, { fill: P.text, anchor: 'middle' });
+  const c = K.SLANT / 2;
+  const outline = `<path data-plug-hit="" d="M${n(x + c)} ${n(y)}H${n(x + w - c)}l${c} ${c}v${h - 2 * c}l${-c} ${c}H${n(x + c)}l${-c} ${-c}v${2 * c - h}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
+  return outline + label(q.text, x + w / 2, y + h / 2, w - 14, { fill: P.text, anchor: 'middle' });
 }
 
 // What a plug carries, for its colour: types are the type sockets and the outlets of types.
@@ -161,13 +162,7 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts): string {
   const color = q.error ? P.bad : kind === 'type' ? P.type : P.edge;
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
-  if (q.pill) {
-    if (q.outlet?.kind === 'out') {
-      const d = q.side === 'right' ? `M${n(v.x + v.w)} ${n(q.at.y)}H${n(q.pill.x)}` : `M${n(q.at.x)} ${n(v.y + v.h)}V${n(q.pill.y)}`;
-      s += `<path d="${d}" stroke="${color}" stroke-width="1.8" pointer-events="none"/>`;
-    }
-    s += drawPill(q, o, kind);
-  }
+  if (q.pill) s += drawPill(q, o, kind);
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
   const shownLayer = q.layer !== v.layer && v.shape !== 'zone' && q.socket;

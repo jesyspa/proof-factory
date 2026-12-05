@@ -57,8 +57,9 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const { p } = ctx;
   for (const [r, ports] of portLayers(ctx, part.id)) {
     const area = layerRect(ctx, part.id, r) ?? p.floors[part.id];
-    let x = area.x + K.PAD;
-    const y = regionTop(ctx, part.id, r) + 8;
+    const arm = part.kind === 'arm';
+    let x = area.x + (arm ? K.TITLE_INSET : K.PAD);
+    const y = regionTop(ctx, part.id, r) + (arm ? 0 : 8);
     for (const o of ports) {
       const type = portType(part, o);
       const text = portText(o), pw = tagW(text, !!type);
@@ -76,7 +77,7 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const result = part.sockets.find(s => s.key === 'result');
   if (result && floor) {
     const type = part.sockets.find(s => s.key === 'resultType');
-    const text = resultText(result), pw = resultW(part, result), x = floor.x + (floor.w - pw) / 2, y = floor.y + floor.h - K.PILL - 12;
+    const text = resultText(result), pw = resultW(part, result), x = floor.x + (floor.w - pw) / 2, y = floor.y + floor.h - K.PILL;
     const cx = x + (pw - K.SLANT + (type ? K.TYPEBOX : 0)) / 2;
     plugs.push({ ...result, at: { x: cx, y }, side: 'top', pill: { x, y, w: pw, h: K.PILL }, text, tag: { result: true, typed: !!type } });
     if (type) plugs.push({ ...type, at: { x: x + K.TYPEBOX / 2, y: y + K.PILL / 2 }, side: 'top' });
