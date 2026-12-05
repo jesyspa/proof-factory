@@ -55,14 +55,14 @@ function drawZone(v: Part, o: DrawOpts): string {
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   if (v.shape === 'match') {
     let s = rect(v, `fill="${P.floor[0]}" stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}" rx="3"`);
-    s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.HEAD - 6 }, `fill="${P.band}"`);
+    s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.HEAD - 6 }, `data-move-face="" fill="${P.band}"`);
     s += label('Match', v.x + 10, v.y + K.HEAD / 2 - 2, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
     return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
   }
   const c = zoneColors(P, v);
   const root = v.kind === 'machine';
   let s = rect(v, `fill="${v.banded ? P.floor[1] : P.floor[0]}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 3 : sel ? 3.5 : 2.5}" rx="3"`);
-  if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: v.w - 2.5, h: K.TITLE - 2 }, `fill="${c.fill}"`);
+  if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: v.w - 2.5, h: K.TITLE - 2 }, `data-move-face="" fill="${c.fill}"`);
   const title = v.kind === 'machine' || v.kind === 'arm' ? v.title : `${v.title} ${v.plugs.filter(q => q.outlet?.kind === 'port').map(q => q.label).join(' ')}`;
   if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, v.w - 18, { fill: P.text, font: SANS, size: 13, weight: 750 });
   if (v.banded) {

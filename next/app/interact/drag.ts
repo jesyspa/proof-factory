@@ -175,7 +175,9 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (addPort) { game.addPort(addPort); ctx.refresh(); return; }
     const pending = pendingPlug(view.wiring);
     const nid = t.closest('[data-node]')?.getAttribute('data-node');
-    const onPart = (nid && game.scene.byId.get(nid)?.kind !== 'machine') || t.closest('[data-wire]');
+    const part = nid ? game.scene.byId.get(nid) : undefined;
+    const moveFace = part?.shape === 'block' || !!t.closest('[data-move-face]');
+    const onPart = (part && part.kind !== 'machine') || t.closest('[data-wire]');
     const plug = underGrip ?? plugAt(t) ?? (pending || !onPart ? plugNear(svg, e, pending && otherKind(pending)) : undefined);
     if (plug) {
       const key = plugKey(plug);
@@ -191,14 +193,13 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
     const wid = t.closest('[data-wire]')?.getAttribute('data-wire');
     if (wid) { view.selected = { kind: 'wire', id: wid }; cancelWire(); ctx.draw(); return; }
-    if (nid && game.scene.byId.get(nid)?.kind !== 'machine') {
+    if (nid && moveFace) {
       drag = { kind: 'move', x: p.x, y: p.y, moved: false, id: nid };
       svg.setPointerCapture(e.pointerId);
       selectNode(nid);
       return;
     }
-    if (nid) view.selected = null;
-    else view.selected = null;
+    view.selected = null;
     cancelWire();
     drag = { kind: 'pan', x: p.x, y: p.y, moved: false };
     svg.setPointerCapture(e.pointerId);

@@ -145,6 +145,22 @@ const arms = await page.evaluate(() => window.__next.game.machine.nodes.filter((
 assert.deepEqual(arms.sort(), ['Nat.succ', 'Nat.zero'], 'arms appear for the scrutinee’s constructors');
 await drag(page, await at(page, match, 'outlet', 'out'), await at(page, root, 'socket', 'result'));
 
+// The floor of an arm pans rather than dragging the arm or its Match.
+const beforePan = await page.evaluate(() => {
+  const { ctx, game, view } = window.__next;
+  const arm = game.scene.nodes.find(n => n.kind === 'arm');
+  const r = ctx.svg.getBoundingClientRect();
+  const { x, y, w, h } = arm.floor;
+  const point = { x: r.left + (x + w / 2 - view.camera.x) * view.camera.scale,
+    y: r.top + (y + h / 2 - view.camera.y) * view.camera.scale };
+  return { point, camera: view.camera, boxes: game.presentation.boxes };
+});
+await drag(page, beforePan.point, { x: beforePan.point.x + 36, y: beforePan.point.y + 24 });
+const afterPan = await page.evaluate(() => ({ camera: window.__next.view.camera, boxes: window.__next.game.presentation.boxes }));
+assert.deepEqual(afterPan.boxes, beforePan.boxes);
+assert.equal(afterPan.camera.x, beforePan.camera.x - 36 / beforePan.camera.scale);
+assert.equal(afterPan.camera.y, beforePan.camera.y - 24 / beforePan.camera.scale);
+
 // Fill both arms of the prewired Match, using Self in the successor case.
 await openJob(page, 'double');
 // The rest through the game's own edit functions, which the pointer calls.

@@ -20,7 +20,8 @@ export async function at(page, node, kind, key = '') {
     if (kind === 'node') {
       const board = svg.getBoundingClientRect();
       const c = view.camera;
-      const parts = svg.querySelectorAll(`[data-node="${CSS.escape(node)}"] :is(path, polygon, rect)`);
+      const target = `[data-node="${CSS.escape(node)}"]`;
+      const parts = svg.querySelectorAll(`${target}.block :is(path, polygon, rect), ${target} [data-move-face]`);
       for (const part of parts) {
         const r = part.getBoundingClientRect();
         for (const [px, py] of [[.5, .5], [.25, .25], [.75, .25], [.5, .75]]) {

@@ -357,10 +357,10 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(frame, 0, 0);
     const scale = Math.max(canvas.width, canvas.height);
-    const r = Math.min(Math.max(10, Math.round(scale * 0.022)), canvas.width / 2, canvas.height / 2);
+    const r = Math.min(7 + scale * 0.004, 12, canvas.width / 2, canvas.height / 2);
     const draft = active && rectangle(active.from, active.to);
     const marks = draft?.width && draft.height ? [...boxes, draft] : boxes;
-    ctx.lineWidth = Math.max(2, scale * 0.003);
+    ctx.lineWidth = Math.min(2, r / 3);
     ctx.lineJoin = 'round';
     ctx.strokeStyle = boxColor;
     for (const { x, y, width, height } of marks) ctx.strokeRect(x, y, width, height);
@@ -370,8 +370,9 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     marks.forEach(({ x, y }, i) => {
-      const cx = Math.max(r, Math.min(x, canvas.width - r));
-      const cy = Math.max(r, Math.min(y, canvas.height - r));
+      const margin = Math.min(r + ctx.lineWidth / 2, canvas.width / 2, canvas.height / 2);
+      const cx = Math.max(margin, Math.min(x, canvas.width - margin));
+      const cy = Math.max(margin, Math.min(y - r, canvas.height - margin));
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, 2 * Math.PI);
       ctx.fillStyle = boxColor;
