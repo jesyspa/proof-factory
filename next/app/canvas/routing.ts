@@ -1,10 +1,11 @@
 import type { Pt, Rect } from '../board.ts';
 import type { WireInfo } from './parts.ts';
-import type { Side } from './scene.ts';
+import type { Plug, Side } from './scene.ts';
 
 export const wireWidth = (kind: WireInfo['carries']) => kind === 'proof' ? 4 : kind === 'type' ? 1.8 : 2.6;
 
-interface Lead { at: Pt; side: Side }
+interface Lead { at: Pt; side: Side; socket?: Plug['socket'] }
+interface Room extends Rect { floor?: Rect }
 export interface Obstacle { box: Rect; terminal?: Lead }
 interface PaddedObstacle extends Obstacle { margin: Rect }
 interface Run { axis: 0 | 1; lane: number; lo: number; hi: number }
@@ -54,7 +55,7 @@ function mergeTracks(tracks: Track[]): Track[] {
   return runs;
 }
 
-export function routeAround(a: Lead, b: Lead, width: number, obstacles: Obstacle[], tracks: Track[], room?: Rect): Pt[] | undefined {
+export function routeAround(a: Lead, b: Lead, width: number, obstacles: Obstacle[], tracks: Track[], room?: Room): Pt[] | undefined {
   // Make stroke clearance a preference beyond the solid boundary, so tight
   // gaps don't force a detour. Leave each socket face by just enough to turn.
   const clearance = 2 + width * 1.5;
@@ -83,6 +84,15 @@ export function routeAround(a: Lead, b: Lead, width: number, obstacles: Obstacle
     };
     const start = terminal(a), end = terminal(b);
     if (!start || !end) continue;
+    const floor = room?.floor;
+    const resultPlate = b.socket?.kind === 'resultType' && floor && obstacles.find(o => o.terminal === b &&
+      Math.abs(o.box.y + o.box.h - floor.y - floor.h) < epsilon)?.box;
+    // Keep result type wires out of the working area when there is room in
+    // a side gutter. The final horizontal run can still reach the socket.
+    const gutterBottom = resultPlate ? resultPlate.y - resultPlate.h / 2 : 0;
+    const work = floor && resultPlate && gutterBottom > floor.y
+      ? { x: floor.x - clearance, w: floor.w + 2 * clearance, y: floor.y, h: gutterBottom - floor.y }
+      : undefined;
     let middle: Pt[] | undefined;
     if (bound) {
       const area = neighborhood(start, end, bound);
@@ -90,10 +100,10 @@ export function routeAround(a: Lead, b: Lead, width: number, obstacles: Obstacle
         // A path leaving this neighborhood cannot be cheaper than this bound,
         // even at the discounted rate for sharing an existing trunk.
         const minCostOutside = (Math.abs(end.x - start.x) + Math.abs(end.y - start.y) + 2 * SEARCH_MARGIN) * minimumRate(a, tracks);
-        middle = search(start, end, a, b, width, boxes.filter(o => touches(area, o.margin)), tracks, area, minCostOutside);
+        middle = search(start, end, a, b, width, boxes.filter(o => touches(area, o.margin)), tracks, work, area, minCostOutside);
       }
     }
-    middle ??= search(start, end, a, b, width, boxes, tracks, bound);
+    middle ??= search(start, end, a, b, width, boxes, tracks, work, bound);
     if (middle) return simplify([a.at, ...middle, b.at]);
   }
 }
@@ -126,13 +136,13 @@ function simplify(points: Pt[]): Pt[] {
 
 // Search the orthogonal grid induced by obstacle edges, terminals and track clearances.
 // This keeps the search independent of the dimensions of a board or zone.
-function search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: PaddedObstacle[], tracks: Track[], room?: Rect, limit = Infinity): Pt[] | undefined {
+function search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: PaddedObstacle[], tracks: Track[], keepClear?: Rect, room?: Rect, limit = Infinity): Pt[] | undefined {
   const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
   const add = (axis: 0 | 1, x: number) => {
     const lo = axis ? room?.x : room?.y, hi = axis ? room?.w : room?.h;
     if (lo === undefined || (x >= lo && x <= lo + hi!)) (axis ? xs : ys).add(x);
   };
-  for (const { box, margin } of boxes) for (const r of [box, margin]) {
+  for (const r of [...boxes.flatMap(({ box, margin }) => [box, margin]), ...(keepClear ? [keepClear] : [])]) {
     add(1, r.x); add(1, r.x + r.w);
     add(0, r.y); add(0, r.y + r.h);
   }
@@ -154,6 +164,7 @@ function search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Padd
     return {
       walls: walls.filter(within),
       margins: margins.filter(within),
+      work: keepClear && within(keepClear) ? keepClear : undefined,
       sides: margins.filter(box => axis
         ? Math.abs(lane - box.x) <= epsilon || Math.abs(lane - box.x - box.w) <= epsilon
         : Math.abs(lane - box.y) <= epsilon || Math.abs(lane - box.y - box.h) <= epsilon),
@@ -166,12 +177,15 @@ function search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Padd
     if (edges[axis][k] !== -1) return edges[axis][k];
     const lo = axis ? y[j] : x[i], hi = axis ? y[j + 1] : x[i + 1];
     const lane = axis ? x[i] : y[j];
-    const { walls, margins, sides, along, across } = lanes[axis][axis ? i : j];
+    const { walls, margins, work, sides, along, across } = lanes[axis][axis ? i : j];
     const inside = (box: Rect) => overlap(lo, hi, axis ? box.y : box.x, axis ? box.y + box.h : box.x + box.w);
     if (walls.some(box => inside(box) > epsilon) ||
       leads.some(t => t.axis === axis && t.lane === lane && overlap(lo, hi, t.lo, t.hi) > epsilon)) return edges[axis][k] = Infinity;
     let c = hi - lo + 1.5 * margins.reduce((d, box) => Math.max(d, inside(box)), 0)
       - SIDE_RATE * sides.reduce((d, box) => Math.max(d, inside(box)), 0);
+    if (work) c += 6 * inside(work);
+    // Do not save an interior crossing by wrapping under the output plate.
+    if (axis && keepClear) c += 5 * Math.max(0, hi - Math.max(lo, end.y));
     let shared = 0;
     for (const t of along) {
       const together = overlap(lo, hi, t.lo, t.hi), d = Math.abs(t.lane - lane);
