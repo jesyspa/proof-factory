@@ -36,8 +36,19 @@
   justify-self:center;
   background:var(--board);
   outline:1px solid var(--line);
-  cursor:crosshair;
-  touch-action:none;
+}
+#feedback-canvas.can-draw { cursor:crosshair; touch-action:none }
+#feedback-boxes:not([hidden]) { display:grid; gap:6px; margin:0 0 8px; padding:0; list-style:none }
+#feedback-boxes li { display:grid; grid-template-columns:1.6rem minmax(0, 1fr); align-items:start; gap:8px }
+#feedback-boxes li > span {
+  display:grid;
+  place-items:center;
+  height:1.6rem;
+  border-radius:50%;
+  background:#d62828;
+  color:#fff;
+  font-size:.8rem;
+  font-weight:700;
 }
 :is(#feedback-dialog, #chapter-feedback) .feedback-actions { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px }
 :is(#feedback-dialog, #chapter-feedback) .feedback-submit { justify-content:flex-end; margin:0 }

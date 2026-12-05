@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { attemptCounters } from './editor/playtest-schema.mjs';
+import { attemptCounters, maxBoxCommentLength, maxFeedbackBoxes } from './editor/playtest-schema.mjs';
 import { createPlaytestServer, listenOnSocket } from './playtest-server.mjs';
 
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGl0AAAAASUVORK5CYII=';
@@ -77,6 +77,29 @@ test('stores only event data and writes the screenshot separately with private p
   assert.deepEqual(await readFile(image), Buffer.from(png, 'base64'));
   assert.equal((await stat(dataDir)).mode & 0o777, 0o700);
   for (const path of [image, log]) assert.equal((await stat(path)).mode & 0o777, 0o600);
+});
+
+test('stores only screenshot box fields and rejects invalid boxes before writing attachments', async (t) => {
+  const { dataDir, post } = await fixture(t);
+  const feedback = { ...common, type: 'feedback', text: 'Feedback', screenshot: `data:image/png;base64,${png}` };
+  const box = { x: 0, y: 0, width: 1, height: 1, comment: 'The pixel' };
+  for (const body of [
+    { ...feedback, screenshot: undefined, annotations: [box] },
+    { ...feedback, screenshot: undefined, floor: null, rating: 'hard', annotations: [box] },
+    ...[null, {}, [null], Array(maxFeedbackBoxes + 1).fill(box), [{ ...box, x: -1 }],
+      [{ ...box, x: 0.5 }], [{ ...box, width: 0 }], [{ ...box, y: 1 }], [{ ...box, width: 2 }],
+      [{ ...box, comment: null }], [{ ...box, comment: 'x'.repeat(maxBoxCommentLength + 1) }]]
+      .map((annotations) => ({ ...feedback, annotations })),
+  ]) {
+    const response = await post(body);
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /annotation|attachments/);
+  }
+  assert.deepEqual(await readdir(dataDir), []);
+  const response = await post({ ...feedback, annotations: [{ ...box, privateField: 'discard' }] });
+  assert.equal(response.status, 200, await response.text());
+  const record = JSON.parse(await readFile(join(dataDir, 'events.jsonl'), 'utf8'));
+  assert.deepEqual(record.annotations, [box]);
 });
 
 test('stores only allowlisted attempt counters, problem codes and dimensions', async (t) => {
