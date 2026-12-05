@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, inside, layerRect, outletPill, portLayers, portText, portType, regionTop, resultText, resultW, tagW } from './geometry.ts';
+import { K, inside, layerRect, outletPill, portLayers, portText, portType, regionTop, resultText, resultW, socketName, socketTagWidth, tagW } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { remember, routeAround, wireWidth } from './routing.ts';
@@ -16,6 +16,7 @@ export interface Plug extends PlugInfo {
   pill?: Rect; // an outlet type pill or the bounds of a zone tag
   tag?: { result: boolean; typed: boolean };
   text?: string;
+  caption?: boolean; // a block socket's name and type, inset in its edge
 }
 export interface Part extends PartInfo, Rect {
   depth: number;
@@ -38,9 +39,17 @@ const shift = (r: Rect, o: Pt): Rect => ({ x: r.x + o.x, y: r.y + o.y, w: r.w, h
 
 function blockPlugs(part: PartInfo, w: number, h: number): Plug[] {
   const top = part.sockets.filter(s => s.socket?.kind !== 'fn');
-  const plugs: Plug[] = top.map((s, i) => ({ ...s, at: { x: w * (i + 1) / (top.length + 1), y: 0 }, side: 'top' }));
+  const spacing = w / (top.length + 1);
+  const plugs: Plug[] = top.map((s, i) => {
+    const width = Math.min(socketTagWidth(s), spacing - 4), x = spacing * (i + 1);
+    const text = s.socket?.kind === 'arg' && width < 42 ? `#${s.socket.index + 1}` : socketName(s);
+    return { ...s, at: { x, y: 0 }, side: 'top', pill: { x: x - width / 2, y: 0, w: width, h: K.PILL }, text, caption: true };
+  });
   const fn = part.sockets.find(s => s.socket?.kind === 'fn');
-  if (fn) plugs.push({ ...fn, at: { x: 0, y: part.shape === 'match' ? K.HEAD / 2 : h / 2 }, side: 'left' });
+  if (fn) {
+    const width = Math.min(socketTagWidth(fn), w / 2 - 4);
+    plugs.push({ ...fn, at: { x: 0, y: h / 2 }, side: 'left', pill: { x: 0, y: h / 2, w: width, h: K.PILL }, text: width < 60 ? 'fn' : socketName(fn), caption: true });
+  }
   const out = outletPlug(part, w, h);
   if (out) plugs.push(out);
   return plugs;

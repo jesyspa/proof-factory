@@ -68,11 +68,18 @@ export const inside = (r: Rect, p: Pt) => p.x >= r.x && p.x <= r.x + r.w && p.y 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const grown = (r: Rect, dx: number, dy: number): Rect => ({ x: r.x - dx, y: r.y - dy, w: r.w + 2 * dx, h: r.h + 2 * dy });
 
+export const socketName = (s: PlugInfo) => s.key === 'motive' ? 'result type'
+  : s.label || (s.socket?.kind === 'arg' ? `arg ${s.socket.index + 1}` : s.key);
+export const socketTagWidth = (s: PlugInfo) => Math.min(115, Math.max(64, textW(socketName(s), 10) + 18));
+
 // A block's or Match's own size, from its name and sockets.
 export function naturalSize(part: PartInfo): Size {
-  const top = part.sockets.filter(s => s.socket?.kind !== 'fn').length;
-  if (part.shape === 'match') return { w: Math.max(220, textW('Match', 13) + 40 + top * K.SOCK), h: K.HEAD + 70 };
-  return { w: Math.max(K.BW, textW(part.title, 13) + 30, top * K.SOCK + 20), h: K.BH };
+  const top = part.sockets.filter(s => s.socket?.kind !== 'fn');
+  if (part.shape === 'match') {
+    const spacing = Math.max(K.SOCK, ...top.map(s => socketTagWidth(s) + 4));
+    return { w: Math.max(220, (top.length + 1) * spacing), h: K.HEAD + 70 };
+  }
+  return { w: Math.max(K.BW, textW(part.title, 13) + 30, top.length * K.SOCK + 20), h: K.BH };
 }
 
 // The relative layer each part and input of a zone stands on.

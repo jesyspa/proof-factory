@@ -58,7 +58,7 @@ function drawZone(v: Part, o: DrawOpts): string {
   if (v.shape === 'match') {
     let s = rect(v, `fill="${P.floor[1]}" stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}" rx="3"`);
     s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.HEAD - 6 }, `data-move-face="" fill="${P.band}"`);
-    s += label('Match', v.x + 10, v.y + K.HEAD / 2 - 2, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
+    s += label('Match', v.x + 10, v.y + K.HEAD - 10, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
     return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
   }
   const c = zoneColors(P, v);
@@ -115,7 +115,9 @@ function drawBlock(v: Part, o: DrawOpts, scale: number): string {
   s += rect(v, `fill="${c.fill}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`);
   const inset = scale >= PRESET.open && o.core ? signatureInset(v, scale, o.core, P, (scene, sealedRoot) =>
     renderScene(scene, { x: 0, y: 0, scale: 1 }, { P, selected: null, sealedRoot, canResize: () => false })) : '';
-  s += inset || label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
+  const side = !o.sealedRoot ? v.plugs.find(q => q.caption && q.side === 'left')?.pill?.w ?? 0 : 0;
+  const top = !o.sealedRoot && v.plugs.some(q => q.caption && q.side === 'top') ? K.PILL : 0;
+  s += inset || label(v.title, v.x + (side + v.w) / 2, v.y + (top + v.h) / 2, v.w - side - (side ? 4 : 12), { fill: P.text, size: 13, anchor: 'middle' });
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
 }
 
@@ -154,6 +156,11 @@ function drawPill(q: Plug, o: DrawOpts, kind: string) {
   }
   const c = K.SLANT / 2;
   const outline = `<path data-plug-hit="" d="M${n(x + c)} ${n(y)}H${n(x + w - c)}l${c} ${c}v${h - 2 * c}l${-c} ${c}H${n(x + c)}l${-c} ${-c}v${2 * c - h}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
+  if (q.caption) {
+    const name = label(q.text, x + w / 2, y + (q.type ? 8 : h / 2), w - 10, { fill: P.text, size: 10, anchor: 'middle' });
+    const type = q.type ? label(q.type, x + w / 2, y + 16, w - 10, { fill: P.muted, size: 8, anchor: 'middle' }) : '';
+    return outline + name + type;
+  }
   return outline + label(q.text, x + w / 2, y + h / 2, w - 14, { fill: P.text, anchor: 'middle' });
 }
 
@@ -170,13 +177,12 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts): string {
   const color = q.error ? P.bad : kind === 'type' ? P.type : P.edge;
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
-  if (q.pill) s += drawPill(q, o, kind);
+  if (q.pill && (!q.caption || !o.sealedRoot)) s += drawPill(q, o, kind);
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
-  const shownLayer = q.layer !== v.layer && v.shape !== 'zone' && q.socket;
-  if (shownLayer && !o.sealedRoot) s += `<text x="${n(q.at.x + 7)}" y="${n(q.at.y - 9)}" font-size="9" font-family="${SANS}" font-weight="700" fill="${P.muted}" pointer-events="none">L${q.layer}</text>`;
-  const name = q.label || (q.key.startsWith('arg:') ? `argument ${Number(q.key.slice(4)) + 1}` : q.key);
-  const tip = [name, q.type, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
+  const name = q.key === 'motive' ? q.text : q.label || q.text || q.key;
+  const layer = q.socket && q.layer !== v.layer ? `layer ${q.layer}` : '';
+  const tip = [name, q.type, layer, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
   return `<g ${attr} class="plug">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
 }
 

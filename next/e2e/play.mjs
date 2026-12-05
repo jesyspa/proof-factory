@@ -148,6 +148,7 @@ await openJob(page, 'replace_zero');
 await view(page, 0.5);
 root = await rootId(page);
 const match = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'match').id);
+assert.equal(await page.locator(`[data-socket="${match}|motive"] text`).first().textContent(), 'result type');
 const nPort = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports[1].id);
 await drag(page, await at(page, root, 'outlet', `port:${nPort}`), await at(page, match, 'socket', 'scrutinee'));
 const arms = await page.evaluate(() => window.__next.game.machine.nodes.filter((n) => n.kind === 'arm').map((n) => n.ctor));

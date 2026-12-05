@@ -16,7 +16,7 @@ Show a statement as written. Make floor inputs only from its explicit binders. A
 
 ## Socket labels
 
-Label a socket with its type after substituting the values already wired. If the type depends on an unwired input, show a hole for that dependency. Show inferred values separately from the type label.
+Label a socket with its type after substituting the values already wired. If the type depends on an unwired input, show a hole for that dependency. Name each block socket on an inset tag; show the expected type below the name when known. The Match socket for the type its arms must return is labelled `result type`. Keep the full name, type, and any inferred value available on the socket tooltip.
 
 A raised input that is itself a proposition or a type shows its name and sort, as in `p : Prop`, so it cannot be mistaken for a proof of `p`.
 
