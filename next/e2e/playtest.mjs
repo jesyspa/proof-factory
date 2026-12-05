@@ -141,13 +141,15 @@ try {
   assert.equal(rating.screenshot, undefined);
 
   await submit('runtime-error', () => runtimeError('playtest fixture'));
-  await page.setViewportSize({ width: 800, height: 650 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.keyboard.press('t');
   await page.evaluate(() => { navigator.mediaDevices.getDisplayMedia = async () => { throw new Error('Declined'); }; });
+  const boardViewport = await page.locator('#board').evaluate((el) => [el.clientWidth, el.clientHeight]);
   await page.locator('#feedback-open').click();
   const canvas = page.locator('#feedback-canvas');
   await canvas.waitFor();
-  assert.equal(await page.locator('#feedback-status').textContent(), 'Board screenshot');
+  assert.equal(await page.locator('#feedback-capture-status').textContent(), 'Board screenshot');
+  assert.deepEqual(await canvas.evaluate((el) => [el.width, el.height]), boardViewport);
   const before = await canvas.evaluate((el) => {
     const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height);
     const pixels = new Uint32Array(data.buffer);
@@ -187,6 +189,7 @@ try {
   assert.equal(await canvas.evaluate((el) => el.toDataURL()), firstImage);
   await box(0.7, 0.5, 1.1, 0.75);
   await secondComment.fill('At the edge');
+  if (process.env.PRIVACY_SCREENSHOTS) await page.screenshot({ path: `${process.env.PRIVACY_SCREENSHOTS}/next-feedback-open.png` });
   const annotated = await canvas.evaluate((el) => el.toDataURL());
   const imageWidth = await canvas.evaluate((el) => el.width);
   await page.locator('#feedback-contact').fill('fixture@example.invalid');
