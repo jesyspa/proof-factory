@@ -40,7 +40,7 @@ Follow [Running the editor](../README.md#running-the-editor) to build and serve 
 
 Choose Campaign on the welcome screen. Menu opens Levels, resumes or restarts the current job, and switches the theme. Arrange blocks lays out the current proof again without changing its wires or layers. Undo restores the previous arrangement. The theme follows the system until you pick Light or Dark. Help shows an example of wiring. Problems entries select the affected block, socket or wire and bring it into view.
 
-See [Board presentation](../design/display.md#board) for the shapes of parts, wire approaches and layers. Drag a part by its body to move it or by its lower-right grip to resize it. The containing zone can grow to keep its contents inside their layers. A fresh board and Arrange lay everything out.
+See [Board presentation](../design/display.md#board) for the shapes of parts, wire approaches and layers. Drag a part by its body to move it or by its lower-right grip to resize it. Match arms cannot move independently; drag the divider to resize neighboring arms. The containing zone can grow to keep its contents inside their layers. A fresh board and Arrange lay everything out.
 
 Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its actions beside the palette. Double-click an editable input to change its name. In a λ blueprint, Edit input also sets whether the blueprint binds that parameter or takes a value from outside. Save commits the name and binding together. Select an open socket and choose a palette block to place that block on the socket's layer, wired to it. Hold Shift while placing to keep the palette block chosen.
 
@@ -49,6 +49,7 @@ Drag between an outlet and a socket, or click the two ends in turn. Select a blo
 | `P`, digits, Shift+digit | Focus the palette or choose a block by its displayed shortcut |
 | Tab, Enter or Space | Focus a block, port or grip, then select, wire or grow it; focus on a port shows the full formula |
 | Arrow keys on a resize grip | Grow or shrink the part on one axis |
+| Left or Right on a Match divider | Resize the two neighboring arms |
 | `−`, `=`, `F` | Zoom out, zoom in, or fit the machine |
 | PageUp, PageDown | Raise or lower the selected block a layer. The buttons appear when the job has editable work above the floor. |
 | `B`, `I`, `F2`, Delete | To blueprint, Add input, rename an input, or delete the selection, where allowed |

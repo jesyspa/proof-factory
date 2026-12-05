@@ -22,7 +22,7 @@ A raised input that is itself a proposition or a type shows its name and sort, a
 
 ## Board
 
-Lay out a fresh board in dependency rows, with sources above what they feed. Draw orthogonal wires and give overlapping approaches to top sockets separate horizontal lanes. Type wires are dashed, proof wires heavier, and data wires solid. Build takes its function on the left; other sockets take their wires from above. An outlet's symmetric type tag sits flush against the bottom of its block, or the right edge of a blueprint, λ or Π. A Match contains its constructor arms side by side.
+Lay out a fresh board in dependency rows, with sources above what they feed. Draw orthogonal wires and give overlapping approaches to top sockets separate horizontal lanes. Type wires are dashed, proof wires heavier, and data wires solid. Build takes its function on the left; other sockets take their wires from above. An outlet's symmetric type tag sits flush against the bottom of its block, or the right edge of a blueprint, λ or Π. A Match's constructor arms fill the space below its header as columns. A gutter leaves space for wires between arms; moving its divider trades width between the two adjacent arms.
 
 Zone inputs are slanted tags at the tops of their layers. A tag names the input and its type, with the outlet below the text and a compartment on the left for a type socket when present. An arm's inputs align with the start of their region beneath its header. The result tag sits flush against the bottom wall of the floor. It has the opposite slant, a value socket above the text and a compartment when the result type is wired separately.
 
