@@ -124,14 +124,21 @@ export class SaveStore {
     }));
 
     const saved = this.read(`${this.prefix}progress`);
-    if (saved === undefined && this.legacy.size) {
-      const old = this.read(`${this.legacyPrefix}progress`);
-      if (!record(old)) return;
-      const cur = old.current;
-      if (Array.isArray(cur) && cur.length === 2 && cur.every(natural)) this.current = this.legacy.get(`${cur[0]}:${cur[1]}`);
-      if (record(old.solved)) for (const [pos, won] of Object.entries(old.solved)) {
-        const job = this.legacy.get(pos);
-        if (job && won === true) this.win(job);
+    if (saved === undefined) {
+      const old = this.legacy.size ? this.read(`${this.legacyPrefix}progress`) : undefined;
+      if (record(old)) {
+        const cur = old.current;
+        if (Array.isArray(cur) && cur.length === 2 && cur.every(natural)) this.current = this.legacy.get(`${cur[0]}:${cur[1]}`);
+        if (record(old.solved)) for (const [pos, won] of Object.entries(old.solved)) {
+          const job = this.legacy.get(pos);
+          if (job && won === true) this.win(job);
+        }
+      }
+      // The old editor's progress, keyed `topic/level`. Its boards do not carry over.
+      const alpha = this.read(campaign === 'main' ? 'proof-factory-campaign' : `proof-factory-campaign-${campaign}`);
+      if (record(alpha) && record(alpha.solved)) for (const [key, won] of Object.entries(alpha.solved)) {
+        const cut = key.lastIndexOf('/');
+        if (won === true && cut > 0 && cut < key.length - 1) this.win([key.slice(0, cut), key.slice(cut + 1)]);
       }
     } else if (record(saved)) {
       if (jobId(saved.current)) this.current = saved.current;

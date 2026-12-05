@@ -196,6 +196,24 @@ test('positional saves migrate by the frozen order, including boards not yet ope
   assert.equal(migrated.solved, true);
 });
 
+test('the old editor\'s solved jobs count as solved on first load, on fresh boards', () => {
+  const shifts = loadShifts(firstJobs());
+  const store = memory();
+  store.setItem('proof-factory-workspace', '{"floors":[]}');
+  store.setItem('proof-factory-campaign', JSON.stringify({ solved: { 'Implication/deliver': true, 'Implication/keep': 'yes', bad: true }, floors: {} }));
+  const game = new Game(shifts, store);
+  const [c, i] = [0, shifts[0].index.get('deliver')!];
+  assert.equal(game.isSolved(c, i), true);
+  assert.equal(game.isSolved(0, shifts[0].index.get('keep') ?? 0), false);
+  game.open(c, i);
+  assert.equal(game.solved, false, 'the board starts fresh');
+  // Once the new editor has saved progress, the old record no longer applies.
+  store.setItem('proof-factory-campaign', JSON.stringify({ solved: { 'Implication/first_delivery': true } }));
+  const again = new Game(shifts, store);
+  assert.equal(again.isSolved(c, i), true);
+  assert.equal(again.isSolved(0, 0), false);
+});
+
 test('broken progress and wrong or incomplete boards do not block opening jobs', () => {
   const wiring = load('cub-fp-2026/wiring.json');
   const shifts = loadShifts([wiring]);

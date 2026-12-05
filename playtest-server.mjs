@@ -346,11 +346,11 @@ export function createPlaytestServer({
         }
       }
       if (method !== 'GET' && method !== 'HEAD') throw new RequestError(405, 'Method not allowed');
-      if (path === '/' || path === '/editor') {
+      if (path === '/editor') {
         res.writeHead(302, { Location: `/editor/${req.url.slice(path.length)}` });
         return res.end();
       }
-      if (path === '/next' || path === '/next/' || path === '/next/app') {
+      if (path === '/' || path === '/next' || path === '/next/' || path === '/next/app') {
         res.writeHead(302, { Location: `/next/app/${req.url.slice(path.length)}` });
         return res.end();
       }
@@ -359,7 +359,7 @@ export function createPlaytestServer({
       const file = join(root, asset);
       if (await realpath(file) !== file) throw new RequestError(404, 'Not found');
       let data = await readFile(file);
-      if (asset === '/editor/index.html') {
+      if (asset === '/editor/index.html' || asset === '/next/app/index.html') {
         data = Buffer.from(data.toString('utf8').replace('<head>',
           '<head>\n<meta name="proof-factory-playtest" content="enabled">'));
       }
@@ -421,11 +421,11 @@ if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fil
   });
   if (SOCKET !== undefined) {
     await listenOnSocket(server, SOCKET);
-    console.log(`Playtest server: ${ORIGIN}/editor/ on ${SOCKET}`);
+    console.log(`Playtest server: ${ORIGIN}/ on ${SOCKET}`);
   } else {
     server.listen(Number(PORT), HOST, () => {
       const { address, port, family } = server.address();
-      console.log(`Playtest server: http://${family === 'IPv6' ? `[${address}]` : address}:${port}/editor/`);
+      console.log(`Playtest server: http://${family === 'IPv6' ? `[${address}]` : address}:${port}/`);
     });
   }
 }
