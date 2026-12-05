@@ -168,6 +168,20 @@ test('an edit moves nothing already placed, and Arrange lays the board out afres
   assert.equal(game.presentation.boxes[root].w, before[root].w);
 });
 
+test('raising a block finds room beside the blocks already on that layer', () => {
+  const game = new Game(loadShifts([load('naturals.json')]));
+  const root = game.scene.nodes[0];
+  const zero = { kind: 'const', name: 'Nat.zero' } as const;
+  assert.equal(game.place(zero, root.id, undefined, { deck: 1 }), undefined);
+  const existing = game.machine.nodes.at(-1)!.id;
+  const floor = root.floor!;
+  assert.equal(game.place(zero, root.id, { x: floor.x + 180, y: floor.y + 25 }), undefined);
+  const moving = game.machine.nodes.at(-1)!.id;
+  assert.equal(game.shiftDeck(moving, 1), undefined);
+  const a = game.presentation.boxes[existing], b = game.presentation.boxes[moving];
+  assert.ok(a.x + a.w <= b.x, 'the raised block must clear its neighbor');
+});
+
 test('positional saves migrate by the frozen order, including boards not yet opened', () => {
   const [a, b] = firstJobs();
   const store = memory();

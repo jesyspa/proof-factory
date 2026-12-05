@@ -318,9 +318,9 @@ function region(ctx: Ctx, zone: NodeId, r: number, skip: NodeId): { area: Rect; 
 }
 
 // The first free place for a box of `size` on layer r, near `near` when given.
-export function findSpot(ctx: Ctx, zone: NodeId, r: number, size: Size, skip: NodeId, near?: Pt): Pt {
+export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip: NodeId, near?: Pt): Pt {
   const { area, blocked } = region(ctx, zone, r, skip);
-  const e = extent(ctx, skip, { x: 0, y: 0, ...size });
+  const e = extent(ctx, skip, { x: 0, y: 0, w, h });
   const fits = (x: number, y: number) => !blocked.some(b => overlaps(b, footprint({ ...e, x: x + e.x, y })));
   const lo = { x: area.x + K.PAD / 2 - e.x, y: area.y };
   if (near) return { x: Math.max(lo.x, near.x), y: Math.max(lo.y, near.y) };
