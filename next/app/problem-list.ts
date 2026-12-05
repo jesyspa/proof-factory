@@ -203,7 +203,7 @@ export function gameProblems(game: Game): ProblemList {
   const { analysis } = game.result.machines.at(-1)!;
   return problemList({
     core: game.result.core, machine: game.machine, analysis, problems,
-    decks: game.scene.decks, wireDecks: new Map(game.scene.wires.map((w) => [w.wire.id, w.deck])),
+    decks: game.decks, wireDecks: new Map(game.machine.wires.map((w) => [w.id, portDeck(game.decks, w.from.node, w.from.port)])),
     solved: game.solved, blueprintAllowed: !!game.job.allows.blueprint,
     containers: new Map(Object.values(game.shift.zones[game.i]).flat().map((z) => [z.name, z])),
   });

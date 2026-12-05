@@ -126,7 +126,7 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
         type && svg.querySelector(plug({ node, port: outlet })) ? [{ node, port: outlet }] : []));
       sources = hintSources(game.machine, step.to, candidates, m => game.shift.check(game.i, m).machines.at(-1)!.analysis)
         // An input rises to the deck it is used on.
-        .filter(from => from.port.kind === 'port' || !wireFault(game.scene.decks, { from, to: step.to }));
+        .filter(from => from.port.kind === 'port' || !wireFault(game.decks, { from, to: step.to }));
     }
     pending = { step, board: game.machine, job, sources };
     log(inspectOnly(step) ? 'output' : 'highlight');
