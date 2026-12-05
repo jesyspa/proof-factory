@@ -3,15 +3,15 @@
 // infers what the text leaves out: implicit arguments, binder types without
 // annotation, match motives and indices. Those become holes, `{ tag: 'hole' }`,
 // which the editor fills in the same way as an unwired forced input.
-import { implicitInfo } from '../core/lean.mjs';
-import { Prop, Type, anyTerm, app, arm, constant, lam, match, pi, self, variable } from '../core/terms.mjs';
+import { implicitInfo } from '../core/lean.ts';
+import { Prop, Type, anyTerm, app, arm, constant, lam, match, pi, self, variable } from '../core/terms.ts';
 import { parseSolution, parseStatement } from './solution.mjs';
 
-/** @typedef {import('../core/term-types.mjs').Term} Term */
-/** @typedef {import('../core/term-types.mjs').Var} Var */
-/** @typedef {import('../core/term-types.mjs').Hole} Hole */
-/** @typedef {import('../core/checker.mjs').Core} Core */
-/** @typedef {import('../core/checker.mjs').InductiveEntry} InductiveEntry */
+/** @typedef {import('../core/terms.ts').Term} Term */
+/** @typedef {import('../core/terms.ts').Var} Var */
+/** @typedef {import('../core/terms.ts').Hole} Hole */
+/** @typedef {import('../core/checker.ts').Core} Core */
+/** @typedef {import('../core/checker.ts').InductiveEntry} InductiveEntry */
 /** @typedef {import('./schema.mjs').Chapter} Chapter */
 /** @typedef {import('./schema.mjs').DeclaredType} DeclaredType */
 /** @typedef {import('./schema.mjs').Level} Level */

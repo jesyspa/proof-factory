@@ -1,4 +1,4 @@
-import { blockLabel } from './notation.mjs';
+import { blockLabel } from './notation.ts';
 
 // A small block's label: its type's symbol and a letter for the constructor
 // or projection, or Lean's own notation where it has one. Hand-written; a
@@ -16,4 +16,4 @@ const short = new Map([
   ['Nat.le.refl', '≤R'], ['Nat.le.step', '≤S'],
 ]);
 
-export const shortLabel = (name) => short.get(name) ?? blockLabel(name);
+export const shortLabel = (name: string) => short.get(name) ?? blockLabel(name);

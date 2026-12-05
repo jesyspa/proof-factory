@@ -1,7 +1,7 @@
 // Parses the Lean subset that reference solutions use, so a test can check
 // that a solution stays within what a floor can express and what its level allows.
 
-import { numeral } from '../core/notation.mjs';
+import { numeral } from '../core/notation.ts';
 
 /**
  * The parsed Lean subset.
@@ -52,7 +52,7 @@ const operators = {
   '*': { name: '*', prec: 70 },
 };
 // Arithmetic is notation for these constants, which machines on a floor show
-// as the operator (core/notation.mjs::blockLabel).
+// as the operator (core/notation.ts::blockLabel).
 const arithmetic = { '+': 'Nat.add', '*': 'Nat.mul', '≤': 'Nat.le', '<': 'Nat.lt' };
 
 const isName = (t) => t !== undefined && !keywords.has(t) && (/^[\p{L}_]/u.test(t) || numeral(t));

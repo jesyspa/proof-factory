@@ -1,9 +1,9 @@
 // What the board shows of each node, before geometry: its name, drawing
 // style, and plugs with their labels, types, layers and state. Read from the
 // machine and its elaboration only.
-import { blockLabel } from '../../../core/notation.mjs';
-import type { Core } from '../../../core/checker.mjs';
-import type { Term } from '../../../core/terms.mjs';
+import { blockLabel } from '../../../core/notation.ts';
+import type { Core } from '../../../core/checker.ts';
+import type { Term } from '../../../core/terms.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
 import { abstractedName, fixedSockets, isAbstracted, isZone, portKey, rootOf, samePort, typedPort } from '../../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket } from '../../graph.ts';

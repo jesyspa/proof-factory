@@ -3,9 +3,9 @@
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { parseNoInfer } from '../campaign/no-infer.mjs';
 import type { Chapter } from '../campaign/schema.mjs';
-import type { Core } from '../core/checker.mjs';
-import { occurs, spine } from '../core/terms.mjs';
-import type { Lam, Pi, Term, Var } from '../core/terms.mjs';
+import type { Core } from '../core/checker.ts';
+import { occurs, spine } from '../core/terms.ts';
+import type { Lam, Pi, Term, Var } from '../core/terms.ts';
 import type { Blueprint, ZonePort, LambdaZone, Machine, Node, NodeId, Outlet, Socket, Wire, Workspace, Zone } from './graph.ts';
 
 type Source = { node: NodeId; port: Outlet } | null;

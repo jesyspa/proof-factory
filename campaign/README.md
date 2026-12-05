@@ -33,7 +33,7 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 
 `allows` has these fields:
 
-- `constants`: the palette. Each entry is a `core/prelude.mjs` constant or an earlier job of the same shift. Docks are always available. If the statement or reference solution uses conjunction, include `And.intro`, `And.left`, and `And.right`; otherwise omit all three. If it uses disjunction (including the output of `Classical.em`), include `Or.inl` and `Or.inr`; otherwise omit both. Match handles disjunction elimination.
+- `constants`: the palette. Each entry is a `core/prelude.ts` constant or an earlier job of the same shift. Docks are always available. If the statement or reference solution uses conjunction, include `And.intro`, `And.left`, and `And.right`; otherwise omit all three. If it uses disjunction (including the output of `Classical.em`), include `Or.inl` and `Or.inr`; otherwise omit both. Match handles disjunction elimination.
 - `match`: Match, including a Match with no arms (`nomatch`).
 - `self`: Self, the recursive call.
 - `build`: Build, which applies a function-valued wire.

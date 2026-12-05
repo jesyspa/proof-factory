@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseNoInfer } from '../campaign/no-infer.mjs';
-import { leanAccepts } from '../core/run-lean.mjs';
-import { app, constant, lam, variable } from '../core/terms.mjs';
+import { leanAccepts } from '../core/run-lean.ts';
+import { app, constant, lam, variable } from '../core/terms.ts';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import { addWire, emptyWorkspace, placeNode, renameFloor, rootOf, toggleAbstract, toggleBlueprint } from './model.mjs';

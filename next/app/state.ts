@@ -3,7 +3,7 @@
 import { CONTAINER_KINDS } from '../../campaign/container-implementations.mjs';
 import type { ContainerKind } from '../../campaign/container-implementations.mjs';
 import type { Chapter, Starter } from '../../campaign/schema.mjs';
-import { numeral } from '../../core/notation.mjs';
+import { numeral } from '../../core/notation.ts';
 import { addBlock, addPort, addWire, canBlueprint, connectionFault, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import { isGapError } from '../elaborate.ts';

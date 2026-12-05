@@ -1,8 +1,8 @@
 // Edits to a machine: the operations the editor offers, each a function on a
 // Machine that either changes it or says why not. Nothing here draws.
-import type { Core } from '../core/checker.mjs';
-import { spine } from '../core/terms.mjs';
-import type { Term } from '../core/terms.mjs';
+import type { Core } from '../core/checker.ts';
+import { spine } from '../core/terms.ts';
+import type { Term } from '../core/terms.ts';
 import type { BoardAnalysis } from './elaborate.ts';
 import { endKey, fixedSockets, isAbstracted, isZone, outlets, parentZone, portKey, rootOf, samePort, typedPort } from './graph.ts';
 import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire, Zone, ZonePort } from './graph.ts';

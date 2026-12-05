@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runLean } from '../../core/run-lean.mjs';
+import { runLean } from '../../core/run-lean.ts';
 import { openEditor } from './browser.mjs';
 
 const out = process.argv[2];

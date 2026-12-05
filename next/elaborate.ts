@@ -11,9 +11,9 @@
 // when inference leaves the metavariable open does the wire supply it.
 import { inferable } from '../campaign/no-infer.mjs';
 import type { NoInferRule } from '../campaign/no-infer.mjs';
-import type { Core, Definition } from '../core/checker.mjs';
-import { anyTerm, app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, refinement, self as mkSelf, spine, variable } from '../core/terms.mjs';
-import type { Arm, Term, Var } from '../core/terms.mjs';
+import type { Core, Definition } from '../core/checker.ts';
+import { anyTerm, app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, refinement, self as mkSelf, spine, variable } from '../core/terms.ts';
+import type { Arm, Term, Var } from '../core/terms.ts';
 import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, rootOf, socketScope, typedPort, zonesBetween } from './graph.ts';
 import type { ArmZone, BuildNode, End, Machine, MatchNode, Node, NodeId, Outlet, Port, Socket, Wire, WireId, Zone } from './graph.ts';
 import { FAIL, Metas, OK, STUCK } from './metas.ts';
@@ -641,7 +641,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   const armExpected = new Map<NodeId, { expected: Term; fields: Var[] }>();
 
   // Lean replaces a scrutinee that is a local variable by the arm's
-  // constructor term. The Lean printer does the same (core/lean.mjs, `refine`)
+  // constructor term. The Lean printer does the same (core/lean.ts, `refine`)
   // when every discriminant is a distinct local variable, the index
   // variables are all refined, and neither the motive nor a local's type
   // mentions a discriminant.

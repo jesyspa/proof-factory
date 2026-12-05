@@ -1,6 +1,6 @@
 // The palette: the blocks a job allows, grouped as in the old editor, with
 // digit shortcuts and a line that says how placing works.
-import { blockLabel } from '../../../core/notation.mjs';
+import { blockLabel } from '../../../core/notation.ts';
 import type { Template } from '../../edit.ts';
 import type { Game } from '../state.ts';
 import { esc } from '../canvas/render.ts';

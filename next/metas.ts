@@ -7,12 +7,12 @@
 // without x in its context (Lean's elimMVarDeps). Substituting for a bound
 // variable then needs no special care, and a solution found later reaches
 // every copy of the term through ?n.
-import type { Core } from '../core/checker.mjs';
-import { anyTerm, app, instantiate as instantiateBinder, lam as rawLam, pi as rawPi, spine, substitute as rawSubstitute, variable } from '../core/terms.mjs';
-import type { Binder, Term, Var } from '../core/terms.mjs';
-import { alphaEqual } from '../core/alpha-equal.mjs';
-import { coreHooks, show, showDifference, sortOf } from '../core/show.mjs';
-import type { ShowHooks } from '../core/show.mjs';
+import type { Core } from '../core/checker.ts';
+import { anyTerm, app, instantiate as instantiateBinder, lam as rawLam, pi as rawPi, spine, substitute as rawSubstitute, variable } from '../core/terms.ts';
+import type { Binder, Term, Var } from '../core/terms.ts';
+import { alphaEqual } from '../core/alpha-equal.ts';
+import { coreHooks, show, showDifference, sortOf } from '../core/show.ts';
+import type { ShowHooks } from '../core/show.ts';
 
 export const OK = 'ok';
 export const FAIL = 'fail';
