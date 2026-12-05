@@ -6,6 +6,7 @@ export const wireWidth = (kind: WireInfo['carries']) => kind === 'proof' ? 4 : k
 
 interface Lead { at: Pt; side: Side }
 export interface Obstacle { box: Rect; terminal?: Lead }
+interface PaddedObstacle extends Obstacle { margin: Rect }
 interface Run { axis: 0 | 1; lane: number; lo: number; hi: number }
 export interface Track extends Run { width: number; source: Lead }
 
@@ -31,14 +32,42 @@ export function remember(path: Pt[], width: number, source: Lead): Track[] {
   return path.slice(1).map((p, i) => ({ ...run(path[i], p), width, source }));
 }
 
+// A shared trunk occupies one lane regardless of how many destinations use it.
+function mergeTracks(tracks: Track[]): Track[] {
+  const groups = new Map<Lead, Map<string, Track[]>>();
+  for (const t of tracks) {
+    const lanes = groups.get(t.source) ?? new Map<string, Track[]>();
+    groups.set(t.source, lanes);
+    const key = `${t.axis}:${t.lane}:${t.width}`;
+    const lane = lanes.get(key) ?? [];
+    lanes.set(key, lane);
+    lane.push(t);
+  }
+  const runs: Track[] = [];
+  for (const lanes of groups.values()) for (const lane of lanes.values()) {
+    let last: Track | undefined;
+    for (const t of lane.sort((a, b) => a.lo - b.lo)) {
+      if (last && t.lo <= last.hi + epsilon) last.hi = Math.max(last.hi, t.hi);
+      else runs.push(last = { ...t });
+    }
+  }
+  return runs;
+}
+
 export function routeAround(a: Lead, b: Lead, width: number, obstacles: Obstacle[], tracks: Track[], room?: Rect): Pt[] | undefined {
-  // In a narrow gap shorten the leads first, then sacrifice clearance before
-  // allowing the wire to leave its enclosing zone.
+  // Make stroke clearance a preference beyond the solid boundary, so tight
+  // gaps don't force a detour. Leave each socket face by just enough to turn.
   const clearance = 2 + width * 1.5;
-  for (const [padding, lead, bound] of [[clearance, 15, room], [clearance, 0, room], [width / 2 + 1, 0, room], [0, 0, room], [0, 0, undefined]] as const) {
-    const boxes = obstacles.map(o => ({ ...o, box: grow(o.box, padding) })).filter(o => !bound || touches(bound, o.box));
+  const hasBareLead = !obstacles.some(o => o.terminal === a) || !obstacles.some(o => o.terminal === b);
+  tracks = mergeTracks(tracks);
+  const attempts = [[width / 2 + 1, 0, room], [0, 0, room]] as const;
+  const preferred = [[width / 2 + 1, 15, room]] as const;
+  const unbounded = [[0, 0, undefined]] as const;
+  for (const [padding, freeLead, bound] of [...(hasBareLead ? preferred : []), ...attempts, ...(room ? unbounded : [])]) {
+    const boxes: PaddedObstacle[] = obstacles.map(o => ({ ...o, box: grow(o.box, padding), margin: grow(o.box, clearance) }))
+      .filter(o => !bound || touches(bound, o.margin));
     const terminal = (t: Lead) => {
-      let distance = lead;
+      let distance = boxes.some(o => o.terminal === t) ? 0 : freeLead;
       for (const { box, terminal } of boxes) {
         if (terminal !== t) continue;
         const { x, y } = t.at;
@@ -54,24 +83,26 @@ export function routeAround(a: Lead, b: Lead, width: number, obstacles: Obstacle
     };
     const start = terminal(a), end = terminal(b);
     if (!start || !end) continue;
-    const mid = boxes.map(o => o.box);
     let middle: Pt[] | undefined;
     if (bound) {
       const area = neighborhood(start, end, bound);
       if (area) {
         // A path leaving this neighborhood cannot be cheaper than this bound,
         // even at the discounted rate for sharing an existing trunk.
-        const minCostOutside = (Math.abs(end.x - start.x) + Math.abs(end.y - start.y) + 2 * SEARCH_MARGIN) * (tracks.some(t => t.source === a) ? 1 - SHARED_DISCOUNT : 1);
-        middle = search(start, end, a, b, width, mid.filter(box => touches(area, box)), tracks, area, minCostOutside);
+        const minCostOutside = (Math.abs(end.x - start.x) + Math.abs(end.y - start.y) + 2 * SEARCH_MARGIN) * minimumRate(a, tracks);
+        middle = search(start, end, a, b, width, boxes.filter(o => touches(area, o.margin)), tracks, area, minCostOutside);
       }
     }
-    middle ??= search(start, end, a, b, width, mid, tracks, bound);
+    middle ??= search(start, end, a, b, width, boxes, tracks, bound);
     if (middle) return simplify([a.at, ...middle, b.at]);
   }
 }
 
 const SEARCH_MARGIN = 70;
-const SHARED_DISCOUNT = 0.2;
+const SHARED_DISCOUNT = 0.08;
+const BEND_COST = 22;
+const SIDE_RATE = 0.02;
+const minimumRate = (a: Lead, tracks: Track[]) => 1 - SIDE_RATE - (tracks.some(t => t.source === a) ? SHARED_DISCOUNT : 0);
 
 function neighborhood(a: Pt, b: Pt, room: Rect): Rect | undefined {
   const x = Math.max(room.x, Math.min(a.x, b.x) - SEARCH_MARGIN);
@@ -95,13 +126,13 @@ function simplify(points: Pt[]): Pt[] {
 
 // Search the orthogonal grid induced by obstacle edges, terminals and track clearances.
 // This keeps the search independent of the dimensions of a board or zone.
-function search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Rect[], tracks: Track[], room?: Rect, limit = Infinity): Pt[] | undefined {
+function search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: PaddedObstacle[], tracks: Track[], room?: Rect, limit = Infinity): Pt[] | undefined {
   const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
   const add = (axis: 0 | 1, x: number) => {
     const lo = axis ? room?.x : room?.y, hi = axis ? room?.w : room?.h;
     if (lo === undefined || (x >= lo && x <= lo + hi!)) (axis ? xs : ys).add(x);
   };
-  for (const r of boxes) {
+  for (const { box, margin } of boxes) for (const r of [box, margin]) {
     add(1, r.x); add(1, r.x + r.w);
     add(0, r.y); add(0, r.y + r.h);
   }
@@ -113,30 +144,48 @@ function search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Rect
   const x = [...xs].sort((a, b) => a - b), y = [...ys].sort((a, b) => a - b);
   const nx = x.length, ny = y.length;
   const leads = [run(a.at, start), run(end, b.at)];
-  const lengthRate = tracks.some(t => t.source === a) ? 1 - SHARED_DISCOUNT : 1;
+  const lengthRate = minimumRate(a, tracks);
   const edges = [new Float64Array(nx * ny).fill(-1), new Float64Array(nx * ny).fill(-1)];
-  const lanes = [y, x].map((coords, axis) => coords.map(lane => ({
-    walls: boxes.filter(box => axis
+  const walls = boxes.map(o => o.box), margins = boxes.map(o => o.margin);
+  const lanes = [y, x].map((coords, axis) => coords.map(lane => {
+    const within = (box: Rect) => axis
       ? lane > box.x + epsilon && lane < box.x + box.w - epsilon
-      : lane > box.y + epsilon && lane < box.y + box.h - epsilon),
-    along: tracks.filter(t => t.axis === axis && Math.abs(t.lane - lane) < separation(width, t.width) - epsilon),
-    across: tracks.filter(t => t.axis !== axis && t.source !== a && lane > t.lo && lane < t.hi),
-  })));
+      : lane > box.y + epsilon && lane < box.y + box.h - epsilon;
+    return {
+      walls: walls.filter(within),
+      margins: margins.filter(within),
+      sides: margins.filter(box => axis
+        ? Math.abs(lane - box.x) <= epsilon || Math.abs(lane - box.x - box.w) <= epsilon
+        : Math.abs(lane - box.y) <= epsilon || Math.abs(lane - box.y - box.h) <= epsilon),
+      along: tracks.filter(t => t.axis === axis && Math.abs(t.lane - lane) < separation(width, t.width) - epsilon),
+      across: tracks.filter(t => t.axis !== axis && t.source !== a && lane >= t.lo - epsilon && lane <= t.hi + epsilon),
+    };
+  }));
   function edgeCost(axis: number, i: number, j: number) {
     const k = j * nx + i;
     if (edges[axis][k] !== -1) return edges[axis][k];
     const lo = axis ? y[j] : x[i], hi = axis ? y[j + 1] : x[i + 1];
     const lane = axis ? x[i] : y[j];
-    const { walls, along, across } = lanes[axis][axis ? i : j];
-    if (walls.some(box => overlap(lo, hi, axis ? box.y : box.x, axis ? box.y + box.h : box.x + box.w) > epsilon) ||
+    const { walls, margins, sides, along, across } = lanes[axis][axis ? i : j];
+    const inside = (box: Rect) => overlap(lo, hi, axis ? box.y : box.x, axis ? box.y + box.h : box.x + box.w);
+    if (walls.some(box => inside(box) > epsilon) ||
       leads.some(t => t.axis === axis && t.lane === lane && overlap(lo, hi, t.lo, t.hi) > epsilon)) return edges[axis][k] = Infinity;
-    let c = hi - lo, shared = 0;
+    let c = hi - lo + 1.5 * margins.reduce((d, box) => Math.max(d, inside(box)), 0)
+      - SIDE_RATE * sides.reduce((d, box) => Math.max(d, inside(box)), 0);
+    let shared = 0;
     for (const t of along) {
       const together = overlap(lo, hi, t.lo, t.hi), d = Math.abs(t.lane - lane);
       if (t.source === a && d < epsilon) shared = Math.max(shared, together);
-      else c += 18 * (1 - d / separation(width, t.width)) * together;
+      else {
+        const crowded = 1 - d / separation(width, t.width);
+        const touching = d < (width + t.width) / 2 + epsilon;
+        c += (3 * crowded ** 2 + (touching ? 6 : 0)) * together;
+      }
     }
-    for (const t of across) if (t.lane >= lo && t.lane < hi) c += 20;
+    for (const t of across) {
+      if (t.lane > lo + epsilon && t.lane < hi - epsilon) c += 14;
+      else if (Math.abs(t.lane - lo) <= epsilon || Math.abs(t.lane - hi) <= epsilon) c += 7;
+    }
     return edges[axis][k] = c - SHARED_DISCOUNT * shared;
   }
   const source = y.indexOf(start.y) * nx + x.indexOf(start.x), target = y.indexOf(end.y) * nx + x.indexOf(end.x);
@@ -156,7 +205,7 @@ function search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Rect
     if (cost !== best[key]) continue;
     const index = key >> 2, entered = key & 3;
     if (index === target && entered !== (into ^ 1)) {
-      const c = cost + (entered === into ? 0 : 14);
+      const c = cost + (entered === into ? 0 : BEND_COST);
       if (c < total) { finish = key; total = c; }
       continue;
     }
@@ -166,11 +215,19 @@ function search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Rect
       const [dx, dy] = directions[next];
       const u = i + dx, v = j + dy;
       if (u < 0 || u >= nx || v < 0 || v >= ny) continue;
-      const c = cost + edgeCost(next >> 1, Math.min(i, u), Math.min(j, v)) + (next === entered ? 0 : 14);
-      const k = (v * nx + u) * 4 + next;
-      if (c >= best[k]) continue;
+      const dest = v * nx + u;
+      if (dest === source || (dest === target && next === (into ^ 1))) continue;
+      const remaining = Math.abs(end.x - x[i]) + Math.abs(end.y - y[j]);
       const hx = Math.abs(end.x - x[u]), hy = Math.abs(end.y - y[v]);
-      const bend = (next < 2 ? hy : hx) > 0 ? 14 : 0;
+      // Prefer forward progress and leave the inlet's approach lane clear
+      // until the final turn, so neighboring wires can pass above it.
+      const backtrack = Math.max(0, hx + hy - remaining);
+      const approach = next === into && (next < 2 ? hy : hx) <= epsilon ? remaining / 2 : 0;
+      const turn = next === entered ? 0 : BEND_COST + approach;
+      const c = cost + edgeCost(next >> 1, Math.min(i, u), Math.min(j, v)) + backtrack + turn;
+      const k = dest * 4 + next;
+      if (c >= best[k]) continue;
+      const bend = (next < 2 ? hy : hx) > 0 ? BEND_COST : 0;
       best[k] = c;
       prev[k] = key;
       queue.push({ key: k, cost: c, priority: c + (hx + hy) * lengthRate + bend });
