@@ -22,9 +22,9 @@ A raised input that is itself a proposition or a type shows its name and sort, a
 
 ## Board
 
-Lay out a fresh board in dependency rows, with sources above what they feed. Draw orthogonal wires and give overlapping approaches to top sockets separate horizontal lanes. Type wires are dashed, proof wires heavier, and data wires solid. Build takes its function on the left; other sockets take their wires from above. A block's outlet type pill hangs below it, or sits to its right if it is a blueprint, λ or Π. A Match contains its constructor arms side by side.
+Lay out a fresh board in dependency rows, with sources above what they feed. Draw orthogonal wires and give overlapping approaches to top sockets separate horizontal lanes. Type wires are dashed, proof wires heavier, and data wires solid. Build takes its function on the left; other sockets take their wires from above. An outlet's symmetric type tag sits flush against the bottom of its block, or the right edge of a blueprint, λ or Π. A Match contains its constructor arms side by side.
 
-Zone inputs are slanted tags at the tops of their layers. A tag names the input and its type, with the outlet below the text and a compartment on the left for a type socket when present. The result tag has the opposite slant, a value socket above the text and a compartment when the result type is wired separately.
+Zone inputs are slanted tags at the tops of their layers. A tag names the input and its type, with the outlet below the text and a compartment on the left for a type socket when present. An arm's inputs align with the start of their region beneath its header. The result tag sits flush against the bottom wall of the floor. It has the opposite slant, a value socket above the text and a compartment when the result type is wired separately.
 
 Keep sizes stable under zoom. Larger views reveal details of the same parts: port information, and for constants, the layers that build their signature. Full text remains available when labels are shortened.
 
@@ -32,6 +32,6 @@ Keep sizes stable under zoom. Larger views reveal details of the same parts: por
 
 A layer is a height relative to its containing zone. Work on layer n+1 determines types on layer n, and need not itself be a type. For example, `congrArg` takes its function on layer 1 relative to its block because that function determines the result type. Each connection is on one layer, except a zone input used on several layers: the input sits on the highest layer it is used on and can feed lower ones. The statement's parts stand on the layers they feed.
 
-Show the layers from directly above as flat regions. Layer 0 is the floor, with the result at its bottom. Layer 1 is the band around and above it. Layers 2 and up are rectangular islands above the floor; higher islands nest at the top of lower ones. Each island's exposed region has its own layer label and any input tags. Blocks stand on the region where they are placed, and a zone can grow to hold its contents.
+Show the layers from directly above as flat regions. Layer 0 is the floor, with the result at its bottom. Layer 1 is the band around and above it. Layers 2 and up are rectangular islands that start at the room's top wall beside its title. Higher islands nest at the top of lower ones. Each island's exposed region has its own layer label and any input tags. Blocks stand on the region where they are placed, and a zone can grow to hold its contents.
 
 Choosing a palette block to feed a selected socket places it on that socket's layer. Players can also raise or lower selected blocks where the job permits it. The rules for connections live in [`layers.ts`](../next/app/layers.ts).
