@@ -419,7 +419,7 @@ const outline = () => page.locator(`[data-node="${congrArg}"] rect`).first().eva
 await view(page, 4.4);
 assert.equal(await inset.count(), 0);
 const frame = await outline(), targetCount = await targets();
-await view(page, 5.2);
+await view(page, 5.6);
 assert.deepEqual(await outline(), frame);
 assert.equal(await targets(), targetCount);
 const { svg, textPixels, widthUsed } = await inset.evaluate(async el => {
@@ -439,8 +439,17 @@ assert.ok(widthUsed > 0.95, `${widthUsed * 100}% of the block's width used`);
 assert.match(svg, /LAYER 2/);
 assert.match(svg, /sealed-hatch/);
 assert.doesNotMatch(svg, /signature-inset/);
+const innerRoot = svg.match(/data-node="([^"]+)" class="part zone machine"/)[1];
+assert.ok(!svg.includes(`data-socket="${innerRoot}|`) && !svg.includes(`data-outlet="${innerRoot}|`), 'the signature has no internal argument or result plugs');
+assert.equal(await page.locator(`[data-socket^="${congrArg}|arg:"] .signature-boundary`).count(), 6);
+assert.match(await page.locator(`[data-outlet="${congrArg}|out"]`).textContent(), /result : f a = f b/);
 await view(page, 2.2);
 assert.equal(await inset.count(), 0);
+
+await openJob(page, 'add_assoc');
+await view(page, 4.4);
+const eq = await page.locator('#board .part.block').filter({ has: page.locator('title', { hasText: /^Eq$/ }) }).first().getAttribute('data-node');
+assert.equal(await page.locator(`[data-outlet="${eq}|out"] text`).textContent(), 'result : Prop');
 
 assert.deepEqual(errors, []);
 await close();

@@ -2,14 +2,15 @@ import type { LevelTerms } from '../../../campaign/elaborate.mjs';
 import type { Core } from '../../../core/checker.ts';
 import { blockLabel } from '../../../core/notation.ts';
 import { elaborateMachine } from '../../elaborate.ts';
-import { portKey, rootOf } from '../../graph.ts';
+import { rootOf } from '../../graph.ts';
 import { importMachine } from '../../import.ts';
 import { blankPresentation } from '../board.ts';
-import type { Rect } from '../board.ts';
+import type { Pt, Rect } from '../board.ts';
 import { assignLayers } from '../layers.ts';
 import { context } from './geometry.ts';
 import { readParts } from './parts.ts';
 import { signatureLayout } from './signature-layout.ts';
+import type { Boundary } from './signature-layout.ts';
 import type { Part, Scene } from './scene.ts';
 import type { Palette } from './theme.ts';
 
@@ -28,23 +29,27 @@ function statement(core: Core, name: string) {
   });
   const analysis = elaborateMachine(core, machine);
   const parts = readParts(machine, analysis, core, [], assignLayers(machine, analysis, {}));
-  const root = rootOf(machine)!.id;
-  // A literal sort adds nothing beyond what the dock already says. Keep the
-  // wires for expressions that actually compute a type from other inputs.
-  const folded = new Set(machine.wires.filter(w => w.to.node === root && parts.byId.get(w.from.node)?.kind === 'sort'));
-  for (const w of folded) parts.byId.delete(w.from.node);
-  parts.order = parts.order.filter(id => parts.byId.has(id));
-  const foldedSockets = new Set([...folded].map(w => portKey(w.to.port)));
-  const statement = parts.byId.get(root)!;
-  statement.sockets = statement.sockets.filter(q => !foldedSockets.has(q.key));
-  const wires = machine.wires.filter(w => !folded.has(w));
-  return { ...signatureLayout(context(parts, blankPresentation(), wires), root, wires), root, images: new Map<Palette, { width: number; height: number; source: string }>() };
+  const root = rootOf(machine)!;
+  const part = parts.byId.get(root.id)!;
+  const inputs = part.outlets.map(q => `${q.label} : ${q.type ?? '…'}`);
+  const output = `result : ${analysis.metas.show(type)}`;
+  return {
+    ...signatureLayout(context(parts, blankPresentation(), machine.wires), root.id, machine.wires, root.ports.map(p => p.id)),
+    root: root.id, inputs, output, images: new Map<Palette, { key: string; source: string }>(),
+  };
 }
 
 const signatures = new WeakMap<Core, Map<string, ReturnType<typeof statement> | null>>();
 
-export function signatureInset(v: Part, scale: number, core: Core, palette: Palette, draw: (scene: Scene, sealedRoot: string) => string): string {
-  if (v.node.kind !== 'const') return '';
+export interface BoundaryTag {
+  text: string;
+  typePin: Pt;
+  size: number;
+  inputBox?: Rect;
+}
+
+export function signatureInset(v: Part, scale: number, core: Core, palette: Palette, draw: (scene: Scene, sealedRoot: string) => string) {
+  if (v.node.kind !== 'const') return;
   const { name } = v.node;
   if (!signatures.has(core)) signatures.set(core, new Map());
   const cache = signatures.get(core)!;
@@ -53,23 +58,44 @@ export function signatureInset(v: Part, scale: number, core: Core, palette: Pale
     catch { cache.set(name, null); /* No drawable signature. */ }
   }
   const signature = cache.get(name);
-  if (!signature) return '';
-  const w = v.w - 4, h = v.h - 4;
-  const width = Math.max(signature.minWidth, (signature.minHeight + 4) * w / h - 4);
-  const height = Math.max(signature.minHeight, (width + 4) * h / w - 4);
+  if (!signature) return;
+  const width = Math.max(signature.minWidth, signature.minHeight * v.w / v.h);
+  const height = width * v.h / v.w;
+  const unit = v.w / width;
   // The smallest text in the inset is the 11-unit layer caption.
-  const screenScale = scale * Math.min(w / (width + 4), h / (height + 4));
-  if (11 * screenScale < 12) return '';
+  if (11 * unit * scale < 12) return;
+  const tags = new Map<string, BoundaryTag>();
+  const args = v.plugs.filter(q => q.socket?.kind === 'arg');
+  const outlet = v.plugs.find(q => q.outlet?.kind === 'out');
+  if (args.length !== signature.inputs.length || !outlet?.pill) return;
+  const toChart = (p: Pt) => ({ x: (p.x - v.x) / unit, y: (p.y - v.y) / unit });
+  const size = 12 * unit;
+  const slot = v.w / (args.length + 1);
+  const inputs = args.map((q, i) => {
+    const text = signature.inputs[i];
+    const w = Math.min(slot - 4 * unit, Math.max(34 * unit, (text.length * 7.5 + 24) * unit));
+    const box = { x: q.at.x - w / 2, y: v.y - 20 * unit, w, h: 20 * unit };
+    const typePin = { x: box.x + 7 * unit, y: v.y };
+    tags.set(q.key, { text, typePin, size, inputBox: box });
+    return { valueX: toChart(q.at).x, typeX: toChart(typePin).x };
+  });
+  const side = outlet.side === 'right' ? 'right' : 'bottom';
+  const typePin = side === 'right'
+    ? { x: v.x + v.w, y: outlet.at.y - outlet.pill.h / 4 }
+    : { x: v.x + v.w / 2 - Math.min(8, outlet.pill.w / 4), y: v.y + v.h };
+  tags.set(outlet.key, { text: signature.output, typePin, size });
+  const boundary: Boundary = { inputs, output: { at: toChart(typePin), side } };
+  const key = `${width}|${height}|${side}|${boundary.output.at.x.toFixed(2)}|${boundary.output.at.y.toFixed(2)}`;
   let image = signature.images.get(palette);
-  if (image?.width !== width || image.height !== height) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${width + 4} ${height + 4}">${draw(signature.scene(width, height), signature.root)}</svg>`;
-    image = { width, height, source: `data:image/svg+xml,${encodeURIComponent(svg)}` };
+  if (image?.key !== key) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${draw(signature.scene(width, height, boundary), signature.root)}</svg>`;
+    image = { key, source: `data:image/svg+xml,${encodeURIComponent(svg)}` };
     signature.images.set(palette, image);
   }
-  const { source } = image;
-  // An SVG image keeps the inner board out of the parent board's hit testing,
-  // focus order, and node namespace. Only the outer block is interactive.
-  return `<image class="signature-inset" x="${v.x + 2}" y="${v.y + 2}" width="${v.w - 4}" height="${v.h - 4}" href="${source}" pointer-events="none"/>`;
+  // The image contains only the read-only computation. Its endpoints line up
+  // with the tags on the parent board; the parent owns every hit target.
+  const markup = `<image class="signature-inset" x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" href="${image.source}" pointer-events="none"/>`;
+  return { markup, tags };
 }
 
 export function sealedFloor({ x, y, w, h }: Rect, P: Palette): string {

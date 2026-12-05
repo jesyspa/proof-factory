@@ -9,6 +9,7 @@ import type { Selection } from '../view.ts';
 import { K, textW, zoneTitle } from './geometry.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sealedFloor, signatureInset } from './signature.ts';
+import type { BoundaryTag } from './signature.ts';
 import type { Palette } from './theme.ts';
 import { wireWidth } from './routing.ts';
 
@@ -106,18 +107,19 @@ function blockColors(P: Palette, v: Part) {
   }
 }
 
-function drawBlock(v: Part, o: DrawOpts, scale: number): string {
+function drawBlock(v: Part, o: DrawOpts, inset: string | undefined): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   const c = blockColors(P, v);
   let s = '';
   if (v.blueprint) s += rect({ x: v.x - 6, y: v.y - 6, w: v.w + 12, h: v.h + 12 }, `fill="${P.pi}" stroke="${P.blue}" stroke-width="3" rx="5"`);
-  s += rect(v, `fill="${c.fill}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`);
-  const inset = scale >= PRESET.open && o.core ? signatureInset(v, scale, o.core, P, (scene, sealedRoot) =>
-    renderScene(scene, { x: 0, y: 0, scale: 1 }, { P, selected: null, sealedRoot, canResize: () => false })) : '';
-  const side = !o.sealedRoot ? v.plugs.find(q => q.caption && q.side === 'left')?.pill?.w ?? 0 : 0;
-  const top = !o.sealedRoot && v.plugs.some(q => q.caption && q.side === 'top') ? K.PILL : 0;
-  s += inset || label(v.title, v.x + (side + v.w) / 2, v.y + (top + v.h) / 2, v.w - side - (side ? 4 : 12), { fill: P.text, size: 13, anchor: 'middle' });
+  const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`;
+  if (inset) s += rect(v, `fill="${c.fill}"`) + inset + rect(v, `fill="none" ${frame}`);
+  else {
+    const side = !o.sealedRoot ? v.plugs.find(q => q.caption && q.side === 'left')?.pill?.w ?? 0 : 0;
+    const top = !o.sealedRoot && v.plugs.some(q => q.caption && q.side === 'top') ? K.PILL : 0;
+    s += rect(v, `fill="${c.fill}" ${frame}`) + label(v.title, v.x + (side + v.w) / 2, v.y + (top + v.h) / 2, v.w - side - (side ? 4 : 12), { fill: P.text, size: 13, anchor: 'middle' });
+  }
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
 }
 
@@ -140,7 +142,7 @@ function drawWire(w: WireView, o: DrawOpts): string {
   return `<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
 }
 
-function drawPill(q: Plug, o: DrawOpts, kind: string) {
+function drawPill(q: Plug, o: DrawOpts, kind: string, boundary?: BoundaryTag) {
   const { P } = o;
   if (!q.pill || !q.text) return '';
   const stroke = q.error ? P.bad : kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt;
@@ -161,14 +163,29 @@ function drawPill(q: Plug, o: DrawOpts, kind: string) {
     const type = q.type ? label(q.type, x + w / 2, y + 16, w - 10, { fill: P.muted, size: 8, anchor: 'middle' }) : '';
     return outline + name + type;
   }
-  return outline + label(q.text, x + w / 2, y + h / 2, w - 14, { fill: P.text, anchor: 'middle' });
+  const size = boundary && Math.max(boundary.size, Math.min(7, (w - 15) / textW(boundary.text, 1)));
+  return outline + label(boundary?.text ?? q.text, x + w / 2, y + h / 2, w - 14, { fill: P.text, anchor: 'middle', size });
 }
 
 // What a plug carries, for its colour: types are the type sockets and the outlets of types.
 const plugKind = (q: Plug) => q.socket && ['type', 'resultType', 'domain', 'codomain', 'motive', 'index'].includes(q.socket.kind) ? 'type'
   : q.type === 'Prop' || q.type?.startsWith('Type') || q.type?.startsWith('Sort') ? 'type' : 'data';
 
-function drawPlug(v: Part, q: Plug, o: DrawOpts): string {
+function drawBoundary(tag: BoundaryTag, P: Palette): string {
+  const { typePin, inputBox, size } = tag;
+  const unit = size / 12;
+  let s = `<g class="signature-boundary">`;
+  if (inputBox) {
+    const r = { ...inputBox, y: inputBox.y - 3.5 };
+    s += `<path d="M${n(typePin.x)} ${n(r.y + r.h)}V${n(typePin.y)}" fill="none" stroke="${P.type}" stroke-width="${2 * unit}"/>`;
+    s += rect(r, `data-plug-hit="" rx="${2 * unit}" fill="${P.pillFill}" stroke="${P.edge}" stroke-width="${1.7 * unit}"`);
+    s += label(tag.text, r.x + r.w / 2, r.y + r.h / 2, r.w - 8 * unit, { size, anchor: 'middle', fill: P.text });
+  }
+  s += `<circle cx="${n(typePin.x)}" cy="${n(typePin.y)}" r="${4 * unit}" fill="${P.plugFill}" stroke="${P.type}" stroke-width="${1.8 * unit}" stroke-dasharray="${2.5 * unit} ${1.5 * unit}" pointer-events="none"/></g>`;
+  return s;
+}
+
+function drawPlug(v: Part, q: Plug, o: DrawOpts, boundary?: BoundaryTag): string {
   const { P } = o;
   const attr = q.socket ? `data-socket="${esc(`${v.id}|${q.key}`)}"` : `data-outlet="${esc(`${v.id}|${q.key}`)}"`;
   const selected = o.selected?.kind === 'socket' && o.selected.id === v.id && portKey(o.selected.socket) === q.key
@@ -177,8 +194,9 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts): string {
   const color = q.error ? P.bad : kind === 'type' ? P.type : P.edge;
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
-  if (q.pill && (!q.caption || !o.sealedRoot)) s += drawPill(q, o, kind);
-  s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
+  if (q.pill && (!q.caption || (!o.sealedRoot && !boundary))) s += drawPill(q, o, kind, boundary);
+  if (boundary) s += drawBoundary(boundary, P);
+  s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="${boundary?.inputBox ? 3.2 : 5}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
   const name = q.key === 'motive' ? q.text : q.label || q.text || q.key;
   const layer = q.socket && q.layer !== v.layer ? `layer ${q.layer}` : '';
@@ -209,8 +227,14 @@ function armDivider(left: Part, right: Part, P: Palette) {
 
 export function renderScene(scene: Scene, camera: Camera, o: DrawOpts): string {
   let zones = '', blocks = '', wires = '', plugs = '', grips = '';
+  const insets = new Map<string, NonNullable<ReturnType<typeof signatureInset>>>();
   for (const v of scene.nodes) {
-    if (v.shape === 'block') blocks += drawBlock(v, o, camera.scale);
+    if (v.shape === 'block') {
+      const inset = camera.scale >= PRESET.open && o.core ? signatureInset(v, camera.scale, o.core, o.P, (scene, sealedRoot) =>
+        renderScene(scene, { x: 0, y: 0, scale: 1 }, { P: o.P, selected: null, sealedRoot, canResize: () => false })) : undefined;
+      if (inset) insets.set(v.id, inset);
+      blocks += drawBlock(v, o, inset?.markup);
+    }
     else zones += drawZone(v, o);
     if (v.shape === 'zone' && o.canAddPort?.(v.id)) plugs += addPort(v, o);
     if (v.kind !== 'arm' && (o.canResize?.(v.id) ?? true)) grips += grip(v, o, camera.scale);
@@ -220,8 +244,9 @@ export function renderScene(scene: Scene, camera: Camera, o: DrawOpts): string {
     }
   }
   for (const v of scene.nodes) {
-    for (const q of v.plugs) if (q.pill) plugs += drawPlug(v, q, o);
-    for (const q of v.plugs) if (!q.pill) plugs += drawPlug(v, q, o);
+    const tags = insets.get(v.id)?.tags;
+    for (const q of v.plugs) if (q.pill) plugs += drawPlug(v, q, o, tags?.get(q.key));
+    for (const q of v.plugs) if (!q.pill) plugs += drawPlug(v, q, o, tags?.get(q.key));
   }
   for (const w of scene.wires) wires += drawWire(w, o);
   const t = `translate(${n(-camera.x * camera.scale)} ${n(-camera.y * camera.scale)}) scale(${camera.scale})`;
