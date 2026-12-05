@@ -67,7 +67,7 @@ export function routeAround(a: Lead, b: Lead, width: number, obstacles: Obstacle
     const boxes: PaddedObstacle[] = obstacles.map(o => ({ ...o, box: grow(o.box, padding), margin: grow(o.box, clearance) }))
       .filter(o => !bound || touches(bound, o.margin));
     const terminal = (t: Lead) => {
-      let distance = boxes.some(o => o.terminal === t) ? 0 : freeLead;
+      let distance: number = boxes.some(o => o.terminal === t) ? 0 : freeLead;
       for (const { box, terminal } of boxes) {
         if (terminal !== t) continue;
         const { x, y } = t.at;
