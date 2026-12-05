@@ -1,6 +1,6 @@
 # next/
 
-The rewrite, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the job layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. It imports `core/` and `campaign/` as they are. Modules marked `// @ts-check` are type checked strictly from their own JSDoc. That is every module in `core/` and `campaign/` except `campaign/solution.mjs`, whose JSDoc types its parsed syntax without checking its body; `core/term-types.d.mts` declares the term shapes. `tsconfig.json` names `core/unify.mjs` and `core/lean-tactics.mjs` explicitly, so that `npm run typecheck` checks them even though nothing in `next/` imports them.
+The rewrite, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the job layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. `npm run typecheck` checks `next/` and all of `core/`; shared term shapes live in `core/terms.ts`. Imported `campaign/` modules marked `// @ts-check` are checked from their JSDoc. `campaign/solution.mjs` uses JSDoc to type its parsed syntax without checking its body.
 
 Node 26 runs the `.ts` files directly. From `next/`:
 
@@ -16,7 +16,7 @@ Write erasable TypeScript only (no enums, namespaces or parameter properties): N
 | --- | --- |
 | `graph.ts` | The graph model: nodes, zone nesting, wires, blueprint flags. Ports are structured values (`{ kind: 'arg', index: 0 }`); `portKey` gives a string for maps. Geometry lives in a separate `Layout` keyed by node id. |
 | `import.ts` | Core terms to a machine, without layout; `importChapter` makes a campaign chapter one workspace of its reference solutions. |
-| `metas.ts` | Metavariables with local contexts, and unification: Miller patterns with pruning, Match motives by abstracting the discriminants, and a constant approximation as a last resort. `Metas.show` writes a term for labels and messages through `core/show.mjs`, with unsolved metavariables as `?`. |
+| `metas.ts` | Metavariables with local contexts, and unification: Miller patterns with pruning, Match motives by abstracting the discriminants, and a constant approximation as a last resort. `Metas.show` writes a term for labels and messages through `core/show.ts`, with unsolved metavariables as `?`. |
 | `elaborate.ts` | `elaborateMachine(core, machine)`: per-socket expected types, filled inputs, errors on the wire, socket or node at fault, `mentions` (which ports' values each port's type mentions), and the definition. |
 | `workspace.ts` | `elaborateWorkspace`: machines in order, each a constant to later ones, printed as one Lean program; a rejected last machine as `rejectedLean`. |
 | `level.ts` | `Shift`: a campaign chapter's jobs on the machine model. A job has a machine with its statement locked; `workspace` puts earlier jobs it uses first; `solved` checks the machine's type against the reference solution's and, for a definition, the [campaign's behavioral cases](../campaign/README.md#behavioral-cases). Map and bind zones are found here (`zones`). |
@@ -26,7 +26,7 @@ Write erasable TypeScript only (no enums, namespaces or parameter properties): N
 
 ## The editor (`app/`)
 
-Browsers cannot load `.ts`, so `node next/app/build.mjs` strips the types from what `app/main.ts` imports into `app/dist/` (ignored), and the repository root is the web root: <http://localhost:8000/next/app/>.
+Follow [Running the editor](../README.md#running-the-editor) to build and serve the app.
 
 | file | what it is |
 | --- | --- |
@@ -60,7 +60,7 @@ Run `node --test` from the repository root for both editors and the shared code.
 
 ## Elaboration
 
-Every unknown is a metavariable of one store, and every equation a constraint that waits until it can be decided. Work that needs a type first is a task that waits the same way: a Build waits for its function's type, a Match for its scrutinee's family, an arm of an indexed family for the scrutinee's indices (its refinement, `core/terms.mjs::refinement`). A Build's or Match's value is a metavariable the task defines when it runs.
+Every unknown is a metavariable of one store, and every equation a constraint that waits until it can be decided. Work that needs a type first is a task that waits the same way: a Build waits for its function's type, a Match for its scrutinee's family, an arm of an indexed family for the scrutinee's indices (its refinement, `core/terms.ts::refinement`). A Build's or Match's value is a metavariable the task defines when it runs.
 
 A metavariable's context lists the local variables its solution may mention. `Metas.lam` and `Metas.pi` keep the invariant that no binder encloses a metavariable whose context holds the binder's variable (Lean's elimMVarDeps), so substitution needs no delayed holes. A parameter's type sees only the parameters before it (`Metas.prune`).
 
@@ -68,7 +68,7 @@ For [inference on incomplete boards](../design/lean.md#incomplete-boards), an in
 
 The solver loop (`elaborate.ts::solve`): inference constraints and tasks to a fixpoint; then one wire check; then a constant approximation of a stuck `?n a… =?= t`; repeat until nothing moves. It runs first on the constraints of the values the definition uses, then on all of them, so a conflict between a used block and an unused one is blamed on the unused one.
 
-For [dependent Match](../design/lean.md#dependent-match), see `core/terms.mjs::refinement`. Scrutinee substitution follows `core/lean.mjs::refine` when every discriminant is a distinct local variable and neither the motive nor a local's type mentions one.
+For [dependent Match](../design/lean.md#dependent-match), see `core/terms.ts::refinement`. Scrutinee substitution follows `core/lean.ts::refine` when every discriminant is a distinct local variable and neither the motive nor a local's type mentions one.
 
 ## Known gaps
 

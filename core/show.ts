@@ -1,38 +1,39 @@
-// @ts-check
 // The display printer both editors use for board labels and messages. It
 // writes terms close to Lean's notation: `∀`/`∃` for propositions, dot
 // notation for projections, and no implicit arguments unless asked for.
 // What it knows about the board comes in through hooks.
-import { implicitInfo } from './lean.mjs';
-import { arrow, atom, call, inferBinder, logicNotation, numeral, termName } from './notation.mjs';
-import { anyTerm, app, instantiate, occurs, spine, variable } from './terms.mjs';
-/** @typedef {import('./term-types.mjs').Term} Term */
-/** @typedef {import('./term-types.mjs').Var} Var */
-/** @typedef {import('./term-types.mjs').Pi} Pi */
-/** @typedef {import('./checker.mjs').Core} Core */
-/** @typedef {ReadonlyMap<Var, Term>} Scope */
+import { implicitInfo } from './lean.ts';
+import { arrow, atom, call, inferBinder, logicNotation, numeral, termName } from './notation.ts';
+import { anyTerm, app, instantiate, occurs, spine, variable } from './terms.ts';
+import type { Term, Var, Pi } from './terms.ts';
+import type { Core } from './checker.ts';
+export type Scope = ReadonlyMap<Var, Term>;
 
 const dataNames = new Map([['List.nil', '[]'], ['Option.none', 'none'], ['Bool.true', 'true'], ['Bool.false', 'false']]);
 
-/**
- * @typedef {object} ShowHooks
- * @property {(v: Var) => boolean} [isHole] An unsolved hole, which shows as `?`.
- * @property {(v: Var) => boolean} [isSortHole] A hole known to stand for a sort, which shows as `type`.
- * @property {string} [selfName] The name a recursive call shows.
- * @property {(t: Term, scope: Scope) => number | undefined} [sortOf] The sort level of a type; a dependent Π in Prop shows as `∀`.
- * @property {(name: string) => { family: { name: string, parameters: number, projections?: string[] }, index: number } | undefined} [projection]
- *   A structure projection's family and field index, to show its applications in dot notation.
- * @property {(name: string) => number} [hiddenPrefix] How many leading arguments of a constant to leave out.
- * @property {(v: Var) => void} [onVariable] Called for each variable not bound in the term and not a hole.
- * @property {boolean} [dataNotation] Use literal notation and show Match arms in worked examples.
- */
+export interface ShowHooks {
+  // An unsolved hole, which shows as `?`.
+  isHole?: (v: Var) => boolean;
+  // A hole known to stand for a sort, which shows as `type`.
+  isSortHole?: (v: Var) => boolean;
+  // The name a recursive call shows.
+  selfName?: string;
+  // The sort level of a type; a dependent Π in Prop shows as `∀`.
+  sortOf?: (t: Term, scope: Scope) => number | undefined;
+  // A structure projection's family and field index, to show its applications in dot notation.
+  projection?: (name: string) => { family: { name: string, parameters: number, projections?: string[] }, index: number } | undefined;
+  // How many leading arguments of a constant to leave out.
+  hiddenPrefix?: (name: string) => number;
+  // Called for each variable not bound in the term and not a hole.
+  onVariable?: (v: Var) => void;
+  // Use literal notation and show Match arms in worked examples.
+  dataNotation?: boolean;
+}
 
 // Beta-normalizes for display; definitions stay folded.
-/** @param {Term} t @param {{ n: number }} [fuel] @returns {Term} */
-export function normalize(t, fuel = { n: 2000 }) {
+export function normalize(t: Term, fuel: { n: number } = { n: 2000 }): Term {
   if (--fuel.n < 0) return t;
-  /** @param {Term} x */
-  const go = (x) => normalize(x, fuel);
+  const go = (x: Term) => normalize(x, fuel);
   switch (t.tag) {
     case 'app': {
       let fn = go(t.fn);
@@ -49,22 +50,16 @@ export function normalize(t, fuel = { n: 2000 }) {
   }
 }
 
-/** @param {Term} term @param {ShowHooks} [hooks] @returns {string} */
-export function show(term, hooks = {}) {
+export function show(term: Term, hooks: ShowHooks = {}): string {
   const {
     isHole = () => false, isSortHole = () => false, selfName = 'self', sortOf = () => undefined,
     projection = () => undefined, hiddenPrefix = () => 0, onVariable, dataNotation = false,
   } = hooks;
-  /** @param {[string, number]} printed @param {number} min */
-  const wrap = ([s, p], min) => (p < min ? `(${s})` : s);
-  /** @param {Scope} scope @param {Var} v @param {Term} type */
-  const bind = (scope, v, type) => new Map(scope).set(v, type);
-  /** @param {Term} t @param {Scope} scope @returns {[string, number]} */
-  function pp(t, scope) {
-    /** @param {Term} x @param {number} [min] */
-    const sub = (x, min = 0) => wrap(pp(x, scope), min);
-    /** @param {string} symbol @param {Var} v @param {Term} domain @param {Term} body @returns {[string, number]} */
-    const quantifier = (symbol, v, domain, body) => {
+  const wrap = ([s, p]: [string, number], min: number) => (p < min ? `(${s})` : s);
+  const bind = (scope: Scope, v: Var, type: Term) => new Map(scope).set(v, type);
+  function pp(t: Term, scope: Scope): [string, number] {
+    const sub = (x: Term, min: number = 0) => wrap(pp(x, scope), min);
+    const quantifier = (symbol: string, v: Var, domain: Term, body: Term): [string, number] => {
       const annotation = inferBinder(v, body, (x) => !isHole(x)) ? '' : ` : ${sub(domain)}`;
       return [`${symbol} ${v.hint}${annotation}, ${pp(body, bind(scope, v, domain))[0]}`, 0];
     };
@@ -79,7 +74,7 @@ export function show(term, hooks = {}) {
       case 'sorry': return ['sorry', atom];
       case 'pi': {
         const dependent = occurs(t.v, t.body);
-        if (t.body.tag === 'const' && t.body.name === 'False') return /** @type {[string, number]} */ (logicNotation({ tag: 'const', name: 'Not' }, [t.domain], sub));
+        if (t.body.tag === 'const' && t.body.name === 'False') return (logicNotation({ tag: 'const', name: 'Not' }, [t.domain], sub) as [string, number]);
         if (dependent && sortOf(t, scope) === 0) return quantifier('∀', t.v, t.domain, t.body);
         const body = wrap(pp(t.body, bind(scope, t.v, t.domain)), arrow);
         const domain = dependent ? `(${t.v.hint} : ${sub(t.domain)})` : sub(t.domain, arrow + 1);
@@ -119,9 +114,7 @@ export function show(term, hooks = {}) {
   return pp(normalize(term), new Map())[0];
 }
 
-/** @param {Term} head @param {readonly Term[]} args
- *  @param {(t: Term, min?: number) => string} sub @returns {[string, number] | undefined} */
-function dataLiteral(head, args, sub) {
+function dataLiteral(head: Term, args: readonly Term[], sub: (t: Term, min?: number) => string): [string, number] | undefined {
   if (head.tag !== 'const') return;
   if (head.name === 'Nat.succ' && args.length === 1) {
     let n = 1n, [h, a] = spine(args[0]);
@@ -149,9 +142,8 @@ function dataLiteral(head, args, sub) {
 
 // Two types for a message about how they differ. Where they print alike,
 // their implicit arguments show, since the difference is there.
-/** @param {Term} a @param {Term} b @param {ShowHooks} [hooks] @returns {[string, string]} */
-export function showDifference(a, b, hooks = {}) {
-  const shown = /** @type {[string, string]} */ ([show(a, hooks), show(b, hooks)]);
+export function showDifference(a: Term, b: Term, hooks: ShowHooks = {}): [string, string] {
+  const shown = ([show(a, hooks), show(b, hooks)] as [string, string]);
   if (shown[0] !== shown[1]) return shown;
   const explicit = { ...hooks, hiddenPrefix: () => 0 };
   return [show(a, explicit), show(b, explicit)];
@@ -159,13 +151,7 @@ export function showDifference(a, b, hooks = {}) {
 
 // The sort level of a type: 0 for a proposition, 1 for data, more for
 // types of types. `typeOf` gives the type of a constant or free variable.
-/**
- * @param {Term} t
- * @param {{ whnf: (t: Term) => Term, typeOf: (head: Term) => Term | undefined }} env
- * @param {Scope} [scope]
- * @returns {number | undefined}
- */
-export function sortOf(t, env, scope = new Map()) {
+export function sortOf(t: Term, env: { whnf: (t: Term) => Term, typeOf: (head: Term) => Term | undefined }, scope: Scope = new Map()): number | undefined {
   const x = env.whnf(t);
   if (x.tag === 'sort') return x.level + 1;
   if (x.tag === 'pi') return sortOf(x.body, env, new Map(scope).set(x.v, x.domain));
@@ -182,8 +168,7 @@ export function sortOf(t, env, scope = new Map()) {
 }
 
 // Hooks that read projections and implicit arguments from the core.
-/** @param {Core} core @returns {ShowHooks} */
-export function coreHooks(core) {
+export function coreHooks(core: Core): ShowHooks {
   return {
     projection: (name) => {
       try {

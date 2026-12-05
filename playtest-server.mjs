@@ -12,14 +12,13 @@ import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const defaultDataDir = join(homedir(), '.proof-factory-playtest');
-// Browsers get the editor, core and campaign, but not the Node-only tests and scripts.
-// Of next/ they get only the new editor's page, stylesheet and built scripts.
-const servedDirs = ['editor', 'core', 'campaign'];
-const nodeOnly = /\.test\.mjs$|\/e2e\/|\/fuzz\.mjs$|\/run-lean\.mjs$/;
-const nextApp = /^next\/app\/(index\.html|style\.css|dist\/.+\.js)$/;
+// Pages use built scripts; the editor and campaign also supply static assets.
+const servedDirs = ['editor', 'campaign'];
+const nodeOnly = /\.test\.mjs$|\/e2e\/|\/fuzz\.mjs$/;
+const builtAsset = /^(?:(?:editor|next\/app)\/dist\/.+\.js|next\/app\/(?:index\.html|style\.css))$/;
 function servable(asset) {
   const rel = relative(root, join(root, asset));
-  if (nextApp.test(rel.split(sep).join('/'))) return true;
+  if (builtAsset.test(rel.split(sep).join('/'))) return true;
   return servedDirs.includes(rel.split(sep)[0]) && Object.hasOwn(media, extname(rel)) && extname(rel) !== '.js'
     && !nodeOnly.test(`/${rel}`);
 }

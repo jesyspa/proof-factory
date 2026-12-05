@@ -15,25 +15,18 @@ See [AGENTS.md](AGENTS.md) for contributor rules and [DESIGN.md](DESIGN.md) for 
 
 ## Running the editor
 
-The editor is plain ES modules, which browsers do not load from `file://`, so serve the repository root:
+Build the browser modules with Node.js 26, then serve the repository root:
 
 ```sh
+node build-browser.mjs
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000/editor/>.
-
-The new editor in `next/app/` is TypeScript, so it needs one build step first, which strips the types into the ignored `next/app/dist/`:
-
-```sh
-node next/app/build.mjs
-```
-
-Then open <http://localhost:8000/next/app/> (add `?campaign=cub-fp-2026` for the link-only campaign). The playtest server below serves it at the same path once it is built; it sends no playtest data by default, and `/` still leads to `editor/`.
+The build strips TypeScript types and writes browser modules into the ignored `editor/dist/` and `next/app/dist/` directories. Open <http://localhost:8000/editor/> or <http://localhost:8000/next/app/> (add `?campaign=cub-fp-2026` for the link-only campaign). The playtest server serves the same paths; `/` leads to `editor/`.
 
 ## Hosting a playtest
 
-Run the dependency-free server with Node.js 20 or later:
+Build the browser modules as above, then run the dependency-free server with Node.js 26:
 
 ```sh
 HOST=127.0.0.1 PORT=8000 ORIGIN=https://playtest.example.org \
@@ -68,19 +61,19 @@ The script replays each saved To Lean program in isolation and prints disagreeme
 
 ## Tests
 
-The tests need Node and Lean `leanprover/lean4:v4.33.0` through elan; they run Lean on the printed output.
+The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan; they run Lean on the printed output.
 
 ```sh
-node --test                                  # unit tests for core, editor and campaign
+node --test                                  # unit tests for core, editor, campaign and next
+node build-browser.mjs                       # before running browser suites for either editor
 node editor/e2e/draw.mjs [output-dir]        # draws two machines through the interface
 node editor/e2e/campaign.mjs [output-dir]    # plays the first campaign jobs
 node editor/e2e/workshop.mjs                 # the link-only campaign, and main jobs replayed through Hint
 node editor/e2e/levels.mjs <output-dir>      # screenshots every job with its reference solution
 node editor/e2e/history.mjs [output-dir]     # undo and redo
 node editor/e2e/playtest.mjs                 # annotates and submits feedback to the playtest server
-node next/e2e/playtest.mjs                   # checks the new editor's notice, records, and feedback (build first)
+node next/e2e/playtest.mjs                   # checks the new editor's notice, records, and feedback
 node editor/fuzz.mjs [runs] [steps] [seed]   # random edits; node --test runs a short one
-node next/app/build.mjs                      # before the next/ scripts below
 node next/e2e/play.mjs                       # every job from its reference solution; sample jobs by mouse
 node next/e2e/views.mjs                      # zoom tiers and heights in one room, light and dark, undo, text size
 node next/e2e/routes.mjs                     # result services, wire previews and picking at Fit and normal scale

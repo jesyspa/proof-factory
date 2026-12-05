@@ -12,6 +12,6 @@ app=$BOTS_DEPLOY_OUT/lib/proof-factory
 kit=$BOTS_DEPLOY_OUT/lib/listeners/proof-factory
 mkdir -p "$app" "$kit"
 git archive HEAD | tar -x -C "$app"
-node "$app/next/app/build.mjs"
+node "$app/build-browser.mjs"
 cp -a listeners/proof-factory/. "$kit/"
 git rev-parse --verify HEAD > "$kit/.release"

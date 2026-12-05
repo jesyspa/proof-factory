@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { floorConstant } from '../core/notation.mjs';
-import { implicitInfo, printInductive } from '../core/lean.mjs';
-import { printTacticDefinition } from '../core/lean-tactics.mjs';
-import { leanCore } from '../core/prelude.mjs';
-import { leanAccepts } from '../core/run-lean.mjs';
+import { floorConstant } from '../core/notation.ts';
+import { implicitInfo, printInductive } from '../core/lean.ts';
+import { printTacticDefinition } from '../core/lean-tactics.ts';
+import { leanCore } from '../core/prelude.ts';
+import { leanAccepts } from '../core/run-lean.ts';
 import { analyzeWorkspace } from '../editor/analyze.mjs';
 import { Chapter, controlUses } from '../editor/level.mjs';
 import { declareTypes } from './elaborate.mjs';

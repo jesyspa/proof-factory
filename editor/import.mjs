@@ -8,7 +8,7 @@
 // arity(name) is a constant's number of Π binders. With `locked`, every
 // node and wire of the statement (the docks' types and the result type)
 // is marked locked, so a level can fix it.
-import { occurs, spine } from '../core/terms.mjs';
+import { occurs, spine } from '../core/terms.ts';
 import { containerArgs, hasValueGaps } from './container-zones.mjs';
 import { SIZES } from './model.mjs';
 

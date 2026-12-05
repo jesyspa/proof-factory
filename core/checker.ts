@@ -1,55 +1,43 @@
-// @ts-check
-import { numeral, shownName } from './notation.mjs';
-import { anyTerm, app, arm, constant, instantiate, lam, match, occurs, pi, resolveSelf, spine, substitute, substituteKeepingSelf, variable } from './terms.mjs';
-/** @typedef {import('./term-types.mjs').Term} Term */
-/** @typedef {import('./term-types.mjs').Var} Var */
-/** @typedef {import('./term-types.mjs').Pi} Pi */
-/** @typedef {import('./term-types.mjs').Match} Match */
+import { numeral, shownName } from './notation.ts';
+import { anyTerm, app, arm, constant, instantiate, lam, match, occurs, pi, resolveSelf, spine, substitute, substituteKeepingSelf, variable } from './terms.ts';
+import type { Term, Var, Pi, Match } from './terms.ts';
 
-/** The type of each free variable. @typedef {ReadonlyMap<Var, Term>} Scope */
-/** @typedef {{ name: string, type: Term }} Signature */
-/** @typedef {{ name: string, type: Term, body: Term }} Definition */
-/**
- * @typedef {{ kind: 'inductive', name: string, type: Term, parameters: number, arity: number,
- *   elimination: 'prop' | 'any', constructors: Map<string, ConstructorEntry>, declared: boolean,
- *   projections?: string[] }} InductiveEntry
- * @typedef {{ kind: 'constructor', name: string, family: InductiveEntry, type: Term, fields: number }} ConstructorEntry
- * @typedef {{ kind: 'definition', name: string, type: Term, body: Term, value: Term, theorem: boolean,
- *   decreasing?: number, numeral?: boolean, projection?: { family: InductiveEntry, index: number } }} DefinitionEntry
- * @typedef {{ kind: 'axiom', name: string, type: Term }} AxiomEntry
- * @typedef {InductiveEntry | ConstructorEntry | DefinitionEntry | AxiomEntry} Entry
- */
-/**
- * What a definition body's Self calls are checked against: the definition's
- * type, its parameters' positions, the positions every Self call so far
- * decreases, and whether the body is a draft.
- * @typedef {{ type: Term, parameters: Map<Var, number>, candidates: number[] | undefined, draft: boolean }} Recursion
- */
-/**
- * The constructor fields a match made available for structural recursion:
- * the parameter position they descend from (`root`) and how many arguments a
- * field that is a function takes. `consumed` marks a discriminant already matched.
- * @typedef {Map<Term, { root?: number, arity?: number, consumed?: boolean }>} Smaller
- */
+// The type of each free variable.
+export type Scope = ReadonlyMap<Var, Term>;
+export type Signature = { name: string, type: Term };
+export type Definition = { name: string, type: Term, body: Term };
+export type InductiveEntry = { kind: 'inductive', name: string, type: Term, parameters: number, arity: number,
+  elimination: 'prop' | 'any', constructors: Map<string, ConstructorEntry>, declared: boolean,
+  projections?: string[] };
+export type ConstructorEntry = { kind: 'constructor', name: string, family: InductiveEntry, type: Term, fields: number };
+export type DefinitionEntry = { kind: 'definition', name: string, type: Term, body: Term, value: Term, theorem: boolean,
+  decreasing?: number, numeral?: boolean, projection?: { family: InductiveEntry, index: number } };
+export type AxiomEntry = { kind: 'axiom', name: string, type: Term };
+export type Entry = InductiveEntry | ConstructorEntry | DefinitionEntry | AxiomEntry;
+// What a definition body's Self calls are checked against: the definition's
+// type, its parameters' positions, the positions every Self call so far
+// decreases, and whether the body is a draft.
+export type Recursion = { type: Term, parameters: Map<Var, number>, candidates: number[] | undefined, draft: boolean };
+// The constructor fields a match made available for structural recursion:
+// the parameter position they descend from (`root`) and how many arguments a
+// field that is a function takes. `consumed` marks a discriminant already matched.
+export type Smaller = Map<Term, { root?: number, arity?: number, consumed?: boolean }>;
 
 export class CheckError extends Error {
   name = 'CheckError';
 }
 
-/** @param {unknown} ok @param {string} message @returns {asserts ok} */
-function requireTerm(ok, message) {
+function requireTerm(ok: unknown, message: string): asserts ok {
   if (!ok) throw new CheckError(message);
 }
 
-/** @param {Scope} scope @param {Var} v @param {Term} type */
-function bind(scope, v, type) {
+function bind(scope: Scope, v: Var, type: Term) {
   requireTerm(v.tag === 'var' && !scope.has(v), 'Expected a fresh binder variable');
   return new Map(scope).set(v, type);
 }
 
 export class Core {
-  /** @type {Map<string, Entry>} */
-  #declarations = new Map();
+  #declarations: Map<string, Entry> = new Map();
 
   // Copy checked declarations together to preserve binder and family identities
   // within the copy. The new core starts with an empty numeral cache.
@@ -59,8 +47,7 @@ export class Core {
     return core;
   }
 
-  /** @param {string} name @returns {Entry} */
-  declaration(name) {
+  declaration(name: string): Entry {
     const entry = this.#declarations.get(name) ?? this.#numeral(name);
     requireTerm(entry, `Unknown constant: ${shownName(name)}`);
     return entry;
@@ -68,10 +55,8 @@ export class Core {
 
   // A numeral `n` is a constant of type Nat that unfolds to `Nat.succ` of
   // the numeral before it, as Lean's kernel identifies `n + 1` with `Nat.succ n`.
-  /** @type {Map<string, DefinitionEntry>} */
-  #numerals = new Map();
-  /** @param {string} name */
-  #numeral(name) {
+  #numerals: Map<string, DefinitionEntry> = new Map();
+  #numeral(name: string) {
     if (!numeral(name) || !this.#declarations.has('Nat.succ')) return undefined;
     let entry = this.#numerals.get(name);
     if (!entry) {
@@ -88,8 +73,7 @@ export class Core {
     return [...this.#declarations.keys()];
   }
 
-  /** @param {Entry} entry */
-  #insert(entry) {
+  #insert(entry: Entry) {
     requireTerm(!this.#declarations.has(entry.name), `Duplicate constant: ${shownName(entry.name)}`);
     this.#declarations.set(entry.name, entry);
   }
@@ -99,17 +83,13 @@ export class Core {
   // constructors must return the family at its own parameters, mention it
   // only strictly positively, and take fields that fit its sort. Its
   // elimination then follows Lean's rule unless given.
-  /**
-   * @param {{ name: string, type: Term, parameters: number, elimination?: 'prop' | 'any',
-   *   constructors: readonly Signature[], declared?: boolean }} spec
-   */
-  addInductive({ name, type, parameters, elimination, constructors, declared = false }) {
+  addInductive({ name, type, parameters, elimination, constructors, declared = false }: { name: string, type: Term, parameters: number, elimination?: 'prop' | 'any',
+  constructors: readonly Signature[], declared?: boolean }) {
     this.#sort(this.infer(type));
     const arity = this.#arity(type);
     requireTerm(Number.isInteger(parameters) && parameters >= 0 && parameters <= arity, `Invalid parameters of ${name}`);
     requireTerm(elimination === undefined || elimination === 'prop' || elimination === 'any', `Invalid elimination of ${name}`);
-    /** @type {InductiveEntry} */
-    const family = { kind: 'inductive', name, type, parameters, arity, elimination: elimination ?? 'any', constructors: new Map(), declared };
+    const family: InductiveEntry = { kind: 'inductive', name, type, parameters, arity, elimination: elimination ?? 'any', constructors: new Map(), declared };
     this.#insert(family);
     try {
       for (const { name: ctor, type: signature } of constructors) {
@@ -117,8 +97,7 @@ export class Core {
         this.#sort(this.infer(signature));
         const fields = this.#arity(signature) - parameters;
         requireTerm(fields >= 0, `Missing parameters of ${ctor}`);
-        /** @type {ConstructorEntry} */
-        const entry = { kind: 'constructor', name: ctor, family, type: signature, fields };
+        const entry: ConstructorEntry = { kind: 'constructor', name: ctor, family, type: signature, fields };
         this.#insert(entry);
         family.constructors.set(ctor, entry);
       }
@@ -138,11 +117,10 @@ export class Core {
   // fields that do not mention it. Each field gets a projection `<name>.<field>`
   // that takes the parameters and the structure, and later field types see
   // earlier fields as projections of it. `fields` names the constructor's fields.
-  /** @param {{ name: string, type: Term, parameters: number, constructor: Signature, fields: readonly string[] }} spec */
-  addStructure({ name, type, parameters, constructor, fields }) {
+  addStructure({ name, type, parameters, constructor, fields }: { name: string, type: Term, parameters: number, constructor: Signature, fields: readonly string[] }) {
     this.addInductive({ name, type, parameters, constructors: [constructor], declared: true });
-    const family = /** @type {InductiveEntry} */ (this.declaration(name));
-    const ctor = /** @type {ConstructorEntry} */ (family.constructors.get(constructor.name));
+    const family = (this.declaration(name) as InductiveEntry);
+    const ctor = (family.constructors.get(constructor.name) as ConstructorEntry);
     const projections = fields.map((field) => `${name}.${field}`);
     try {
       requireTerm(family.arity === parameters, `${name}: a structure has no indices`);
@@ -153,8 +131,7 @@ export class Core {
       // Fresh parameters for one projection, and field i's type with the
       // earlier fields as projections of `value`.
       const parametersOf = () => {
-        /** @type {[Var, Term][]} */
-        const binders = [];
+        const binders: [Var, Term][] = [];
         let t = ctor.type;
         for (let i = 0; i < parameters; i++) {
           const binder = this.#whnfPi(t, `${name}: parameter ${i + 1}`);
@@ -163,8 +140,7 @@ export class Core {
           t = instantiate(binder, v);
         }
         const params = binders.map(([v]) => v);
-        /** @param {number} i @param {Term} value */
-        const fieldType = (i, value) => {
+        const fieldType = (i: number, value: Term) => {
           let s = t;
           for (let j = 0; j < i; j++) s = instantiate(this.#whnfPi(s, `${name}: field ${j + 1}`), app(constant(projections[j]), ...params, value));
           return this.#whnfPi(s, `${name}: field ${i + 1}`).domain;
@@ -172,8 +148,7 @@ export class Core {
         return { binders, struct: app(constant(name), ...params), fieldType };
       };
       projections.forEach((projection, i) => {
-        /** @param {[Var, Term][]} binders @param {(v: Var, domain: Term, body: Term) => Term} make @param {Term} body */
-        const close = (binders, make, body) => binders.reduceRight((inner, [v, domain]) => make(v, domain, inner), body);
+        const close = (binders: [Var, Term][], make: (v: Var, domain: Term, body: Term) => Term, body: Term) => binders.reduceRight((inner, [v, domain]) => make(v, domain, inner), body);
         const value = variable('self');
         const typed = parametersOf();
         const type = close(typed.binders, pi, pi(value, typed.struct, typed.fieldType(i, value)));
@@ -195,16 +170,12 @@ export class Core {
   // Checks a declared constructor's signature. Returns whether it would let
   // a Prop family eliminate into any sort: every field is a proof or appears
   // among the result's indices.
-  /** @param {InductiveEntry} family @param {Signature} constructor */
-  #checkConstructor(family, { name, type }) {
-    /** @param {Term} t */
-    const mentions = (t) => anyTerm(t, (x) => x.tag === 'const' && x.name === family.name);
-    /** @type {Scope} */
-    let scope = new Map();
+  #checkConstructor(family: InductiveEntry, { name, type }: Signature) {
+    const mentions = (t: Term) => anyTerm(t, (x) => x.tag === 'const' && x.name === family.name);
+    let scope: Scope = new Map();
     let expected = family.type;
     let signature = type;
-    /** @type {Var[]} */
-    const params = [];
+    const params: Var[] = [];
     for (let i = 0; i < family.parameters; i++) {
       const description = `Parameter ${i + 1} of ${shownName(name)}`;
       const [want, have] = [this.#whnfPi(expected, description), this.#whnfPi(signature, description)];
@@ -216,12 +187,10 @@ export class Core {
       signature = instantiate(have, v);
     }
     const sort = this.#resultSort(expected, scope);
-    /** @param {readonly Term[]} args */
-    const ownIndices = (args) => args.slice(0, family.parameters).every((a, i) => a === params[i]) &&
+    const ownIndices = (args: readonly Term[]) => args.slice(0, family.parameters).every((a, i) => a === params[i]) &&
       !args.slice(family.parameters).some(mentions);
     // The family at its own parameters, possibly under binders that do not mention it.
-    /** @param {Term} t @param {Scope} s @returns {void} */
-    const recursive = (t, s) => {
+    const recursive = (t: Term, s: Scope): void => {
       t = this.whnf(t);
       if (t.tag === 'pi') {
         requireTerm(!mentions(t.domain), `${name}: ${family.name} must not appear left of an arrow in a field`);
@@ -235,8 +204,7 @@ export class Core {
         requireTerm(!mentions(t), `${name}: ${family.name} may only appear as a field's type`);
       }
     };
-    /** @type {{ v: Var, proof: boolean }[]} */
-    const fields = [];
+    const fields: { v: Var, proof: boolean }[] = [];
     for (let t = this.whnf(signature); t.tag === 'pi'; t = this.whnf(signature)) {
       recursive(t.domain, scope);
       const fieldSort = this.#sort(this.infer(t.domain, scope));
@@ -254,42 +222,35 @@ export class Core {
   }
 
   // An axiom is a trusted constant with no value, like Lean's Classical.em.
-  /** @param {Signature} axiom */
-  addAxiom({ name, type }) {
+  addAxiom({ name, type }: Signature) {
     this.#sort(this.infer(type));
     this.#insert({ kind: 'axiom', name, type });
   }
 
-  /** @param {Definition} definition */
-  addDefinition({ name, type, body }) {
+  addDefinition({ name, type, body }: Definition) {
     requireTerm(!this.#declarations.has(name), `Duplicate constant: ${shownName(name)}`);
     this.#insert(this.#checkDefinition({ name, type, body }, false));
   }
 
   // Drafts use typed placeholders in the body only and never enter the core's
   // declaration table.
-  /** @param {Definition} draft */
-  checkDraft({ name, type, body }) {
+  checkDraft({ name, type, body }: Definition) {
     requireTerm(!this.#declarations.has(name), `Duplicate constant: ${shownName(name)}`);
     return this.#checkDefinition({ name, type, body }, true);
   }
 
-  /** @param {Definition} definition @param {boolean} draft @returns {DefinitionEntry} */
-  #checkDefinition({ name, type, body }, draft) {
+  #checkDefinition({ name, type, body }: Definition, draft: boolean): DefinitionEntry {
     const theorem = this.#sort(this.infer(type)) === 0;
-    /** @type {Map<Var, number>} */
-    const parameters = new Map();
+    const parameters: Map<Var, number> = new Map();
     for (let t = body; t.tag === 'lam'; t = t.body) parameters.set(t.v, parameters.size);
-    /** @type {Recursion} */
-    const recursion = { type, parameters, candidates: undefined, draft };
+    const recursion: Recursion = { type, parameters, candidates: undefined, draft };
     this.#expect(this.#infer(body, new Map(), recursion, new Map()), type, `Body of ${name}`);
     const decreasing = recursion.candidates && this.#decreasingParameter(type, recursion.candidates);
     const value = decreasing === undefined ? body : resolveSelf(body, name);
     return { kind: 'definition', name, type, body, value, theorem, decreasing };
   }
 
-  /** @param {Term} type @param {readonly number[]} candidates */
-  #decreasingParameter(type, candidates) {
+  #decreasingParameter(type: Term, candidates: readonly number[]) {
     // Lean chooses a structural argument from the original signature, before
     // any Match refines its indices. A smaller field alone is not enough.
     for (let i = 0; i <= candidates[candidates.length - 1]; i++) {
@@ -307,20 +268,17 @@ export class Core {
     throw new CheckError('Self needs a decreasing inductive parameter with distinct variable indices');
   }
 
-  /** @param {Term} term @param {Scope} [scope] @returns {Term} */
-  infer(term, scope = new Map()) {
+  infer(term: Term, scope: Scope = new Map()): Term {
     return this.#infer(term, scope, undefined, new Map());
   }
 
-  /** @param {Term} term @param {Term} type */
-  check(term, type) {
+  check(term: Term, type: Term) {
     this.#sort(this.infer(type));
     this.#expect(this.infer(term), type, 'Term');
   }
 
   // Weak-head reduction leaves arguments and binders alone until demanded.
-  /** @param {Term} term @returns {Term} */
-  whnf(term) {
+  whnf(term: Term): Term {
     let [head, args] = spine(term);
     while (true) {
       if (head.tag === 'const') {
@@ -358,8 +316,7 @@ export class Core {
 
   // `scope` maps free variables to their types. Proof irrelevance needs it to
   // see that two terms are proofs of the same proposition.
-  /** @param {Term} a @param {Term} b @param {Scope} [scope] @returns {boolean} */
-  convertible(a, b, scope = new Map()) {
+  convertible(a: Term, b: Term, scope: Scope = new Map()): boolean {
     if (a === b) return true;
     a = this.whnf(a);
     b = this.whnf(b);
@@ -370,8 +327,7 @@ export class Core {
 
   // Lean identifies a structure value s with its constructor applied to
   // the projections of s.
-  /** @param {Term} a @param {Term} b @param {Scope} scope */
-  #structureEta(a, b, scope) {
+  #structureEta(a: Term, b: Term, scope: Scope) {
     const ctor = this.#asConstructor(a);
     const projections = ctor?.entry.family.projections;
     if (!ctor || !projections || this.#asConstructor(b)) return false;
@@ -384,18 +340,15 @@ export class Core {
   }
 
   // Lean identifies f with fun x => f x.
-  /** @param {Term} a @param {Term} b @param {Scope} scope */
-  #eta(a, b, scope) {
+  #eta(a: Term, b: Term, scope: Scope) {
     if (a.tag !== 'lam' || b.tag === 'lam') return false;
     const v = variable(a.v.hint);
     return this.convertible(instantiate(a, v), app(b, v), new Map(scope).set(v, a.domain));
   }
 
   // Any two proofs of the same proposition are definitionally equal.
-  /** @param {Term} a @param {Term} b @param {Scope} scope */
-  #irrelevant(a, b, scope) {
-    /** @param {Term} t */
-    const proposition = (t) => {
+  #irrelevant(a: Term, b: Term, scope: Scope) {
+    const proposition = (t: Term) => {
       try {
         const type = this.#infer(t, scope, undefined, new Map());
         const sort = this.whnf(this.#infer(type, scope, undefined, new Map()));
@@ -412,13 +365,10 @@ export class Core {
   }
 
   // `a` and `b` have the same tag; each case tests `b`'s only to narrow its type.
-  /** @param {Term} a @param {Term} b @param {Scope} scope */
-  #structural(a, b, scope) {
+  #structural(a: Term, b: Term, scope: Scope) {
     if (a.tag !== b.tag) return false;
-    /** @param {Term} x @param {Term} y */
-    const eq = (x, y, s = scope) => this.convertible(x, y, s);
-    /** @param {readonly Term[]} xs @param {readonly Term[]} ys */
-    const eqList = (xs, ys) => xs.length === ys.length && xs.every((x, i) => eq(x, ys[i]));
+    const eq = (x: Term, y: Term, s = scope) => this.convertible(x, y, s);
+    const eqList = (xs: readonly Term[], ys: readonly Term[]) => xs.length === ys.length && xs.every((x, i) => eq(x, ys[i]));
     switch (a.tag) {
       case 'sort': return b.tag === 'sort' && a.level === b.level;
       case 'var': return false;
@@ -436,8 +386,7 @@ export class Core {
           const other = b.arms.find((arm) => arm.ctor === ctor);
           if (!other || fields.length !== other.fields.length) return false;
           const vs = fields.map(() => variable());
-          /** @param {readonly Var[]} xs @param {Term} t */
-          const rename = (xs, t) => substitute(t, new Map(xs.map((v, i) => [v, vs[i]])));
+          const rename = (xs: readonly Var[], t: Term) => substitute(t, new Map(xs.map((v, i) => [v, vs[i]])));
           return eq(rename(fields, body), rename(other.fields, other.body));
         });
       default: return false;
@@ -445,8 +394,7 @@ export class Core {
   }
 
   // The sort at the end of a Π telescope.
-  /** @param {Term} type @param {Scope} [scope] */
-  #resultSort(type, scope = new Map()) {
+  #resultSort(type: Term, scope: Scope = new Map()) {
     let t = this.whnf(type);
     while (t.tag === 'pi') {
       const v = variable(t.v.hint);
@@ -456,8 +404,7 @@ export class Core {
     return this.#sort(t);
   }
 
-  /** @param {Term} term */
-  #arity(term) {
+  #arity(term: Term) {
     let n = 0;
     for (let t = this.whnf(term); t.tag === 'pi'; t = this.whnf(t.body)) n++;
     return n;
@@ -468,20 +415,15 @@ export class Core {
   // free to take any value and are solved one at a time, and two different
   // constructors, or a variable under a constructor of itself, cannot be equal.
   // Anything else that cannot be solved counts as possible.
-  /** @param {readonly Term[]} actual @param {readonly Term[]} ctorIndices */
-  unreachable(actual, ctorIndices) {
-    /** @type {Map<Var, Term>} */
-    const solved = new Map();
-    /** @param {Term} t */
-    const resolve = (t) => this.#resolve(t, solved);
-    /** @param {Var} v @param {Term} t @returns {boolean} */
-    const inside = (v, t) => {
+  unreachable(actual: readonly Term[], ctorIndices: readonly Term[]) {
+    const solved: Map<Var, Term> = new Map();
+    const resolve = (t: Term) => this.#resolve(t, solved);
+    const inside = (v: Var, t: Term): boolean => {
       t = resolve(t);
       const c = this.#asConstructor(t);
       return c ? c.args.some((a) => resolve(a) === v || inside(v, a)) : false;
     };
-    /** @type {[Term, Term][]} */
-    const queue = actual.map((a, i) => [a, ctorIndices[i]]);
+    const queue: [Term, Term][] = actual.map((a, i) => [a, ctorIndices[i]]);
     for (let pair = queue.pop(); pair; pair = queue.pop()) {
       const [a, b] = pair;
       const [x, y] = [resolve(a), resolve(b)];
@@ -507,15 +449,11 @@ export class Core {
   // constructor's index, and where both sides are applications of the same
   // constructor (`Nat.succ b` against `Nat.succ a`) their arguments are solved
   // in turn. Returns the variables the arm replaces, and by what.
-  /** @param {readonly Term[]} actual @param {readonly Term[]} params @param {readonly Term[]} ctorIndices */
-  refine(actual, params, ctorIndices) {
-    /** @type {Map<Var, Term>} */
-    const solved = new Map();
-    /** @param {Term} t */
-    const resolve = (t) => this.#resolve(t, solved);
+  refine(actual: readonly Term[], params: readonly Term[], ctorIndices: readonly Term[]) {
+    const solved: Map<Var, Term> = new Map();
+    const resolve = (t: Term) => this.#resolve(t, solved);
     // `top` is the position among `actual` of a pair that is not nested.
-    /** @type {[Term, Term, number | undefined][]} */
-    const queue = actual.map((a, j) => [a, ctorIndices[j], j]);
+    const queue: [Term, Term, number | undefined][] = actual.map((a, j) => [a, ctorIndices[j], j]);
     for (let item = queue.shift(); item; item = queue.shift()) {
       const [a, b, top] = item;
       const x = resolve(a);
@@ -531,8 +469,7 @@ export class Core {
       if (!cx || !cy || cx.entry !== cy.entry) continue;
       cx.args.forEach((arg, i) => queue.push([arg, cy.args[i], undefined]));
     }
-    /** @type {Map<Var, Term>} */
-    const values = new Map();
+    const values: Map<Var, Term> = new Map();
     for (const [v, value] of solved) {
       let t = value;
       for (let i = 0; i < solved.size; i++) t = substitute(t, solved);
@@ -542,8 +479,7 @@ export class Core {
   }
 
   // A term's weak head normal form after following the solved variables.
-  /** @param {Term} t @param {ReadonlyMap<Var, Term>} solved */
-  #resolve(t, solved) {
+  #resolve(t: Term, solved: ReadonlyMap<Var, Term>) {
     t = this.whnf(t);
     for (let value; t.tag === 'var' && (value = solved.get(t));) t = this.whnf(value);
     return t;
@@ -552,48 +488,40 @@ export class Core {
   // Whether the arms of a match on this variable see it replaced by the
   // constructor: a hypothesis depends on it, and neither the motive, the
   // family's parameters nor the indices mention it.
-  /** @param {Term} scrutinee @param {Term} motive @param {readonly Term[]} params @param {readonly Term[]} indices */
-  generalizesScrutinee(scrutinee, motive, params, indices) {
+  generalizesScrutinee(scrutinee: Term, motive: Term, params: readonly Term[], indices: readonly Term[]) {
     return scrutinee.tag === 'var' && !occurs(scrutinee, motive) &&
       !params.some((p) => occurs(scrutinee, p)) && !indices.some((i) => occurs(scrutinee, i));
   }
 
-  /** @param {Term} term */
-  #asConstructor(term) {
+  #asConstructor(term: Term) {
     const [head, args] = spine(term);
     const entry = head.tag === 'const' ? this.declaration(head.name) : undefined;
     return entry?.kind === 'constructor' && args.length === entry.family.parameters + entry.fields
       ? { entry, args } : undefined;
   }
 
-  /** @param {Term} type */
-  #sort(type) {
+  #sort(type: Term) {
     const t = this.whnf(type);
     requireTerm(t.tag === 'sort', 'Expected a type (a term of sort Prop, Type, or Type 1)');
     return t.level;
   }
 
-  /** @param {Term} actual @param {Term} expected @param {string} description @param {Scope} [scope] */
-  #expect(actual, expected, description, scope) {
+  #expect(actual: Term, expected: Term, description: string, scope?: Scope) {
     requireTerm(this.convertible(actual, expected, scope), `${description}: type mismatch`);
   }
 
-  /** @param {Term} type @param {Term} arg @param {string} description */
-  #apply(type, arg, description) {
+  #apply(type: Term, arg: Term, description: string) {
     return instantiate(this.#whnfPi(type, description), arg);
   }
 
-  /** @param {Term} type @param {string} description @returns {Pi} */
-  #whnfPi(type, description) {
+  #whnfPi(type: Term, description: string): Pi {
     const binder = this.whnf(type);
     requireTerm(binder.tag === 'pi', `${description}: expected a function type`);
     return binder;
   }
 
-  /** @param {Term} term @param {Scope} scope @param {Recursion | undefined} recursion @param {Smaller} smaller @returns {Term} */
-  #infer(term, scope, recursion, smaller) {
-    /** @param {Term} t */
-    const infer = (t, s = scope) => this.#infer(t, s, recursion, smaller);
+  #infer(term: Term, scope: Scope, recursion: Recursion | undefined, smaller: Smaller): Term {
+    const infer = (t: Term, s = scope) => this.#infer(t, s, recursion, smaller);
     switch (term.tag) {
       case 'sort':
         requireTerm([0, 1, 2].includes(term.level), 'Unsupported sort');
@@ -618,8 +546,7 @@ export class Core {
         return term.type;
       case 'app':
       case 'self': {
-        /** @type {Term} */
-        let type;
+        let type: Term;
         if (term.tag === 'self') {
           requireTerm(recursion, 'Self is only allowed in a definition body');
           requireTerm(term.args.length >= recursion.parameters.size, 'Self must supply the definition parameters');
@@ -649,11 +576,9 @@ export class Core {
     }
   }
 
-  /** @param {Match} term @param {Scope} scope @param {Recursion | undefined} recursion @param {Smaller} smaller */
-  #inferMatch(term, scope, recursion, smaller) {
+  #inferMatch(term: Match, scope: Scope, recursion: Recursion | undefined, smaller: Smaller) {
     const { scrutinee, indices, motive, arms } = term;
-    /** @param {Term} t */
-    const infer = (t) => this.#infer(t, scope, recursion, smaller);
+    const infer = (t: Term) => this.#infer(t, scope, recursion, smaller);
     const [head, args] = spine(this.whnf(infer(scrutinee)));
     const family = head.tag === 'const' ? this.declaration(head.name) : undefined;
     requireTerm(family?.kind === 'inductive' && args.length === family.arity, 'Match needs an inductive scrutinee');
@@ -666,8 +591,7 @@ export class Core {
 
     let indexType = params.reduce((t, p) => this.#apply(t, p, 'Inductive parameter'), family.type);
     let motiveType = infer(motive);
-    /** @type {Var[]} */
-    const abstractIndices = [];
+    const abstractIndices: Var[] = [];
     for (const _ of indices) {
       const expected = this.whnf(indexType);
       const binder = this.whnf(motiveType);
@@ -726,13 +650,11 @@ export class Core {
       // As Lean generalizes the hypotheses that depend on a variable scrutinee,
       // they see the constructor in its place. The goal does so only when the
       // motive abstracts the scrutinee.
-      /** @type {Map<Var, Term>} */
-      const scrutineeValues = scrutinee.tag === 'var' && [...scope.values()].some((t) => occurs(scrutinee, t)) &&
+      const scrutineeValues: Map<Var, Term> = scrutinee.tag === 'var' && [...scope.values()].some((t) => occurs(scrutinee, t)) &&
         this.generalizesScrutinee(scrutinee, motive, params, indices) ? new Map([[scrutinee, ctorTerm]]) : new Map();
       if (values.size || scrutineeValues.size) {
         const all = new Map([...values, ...scrutineeValues]);
-        /** @type {Map<Var, Term>} */
-        const refined = new Map();
+        const refined: Map<Var, Term> = new Map();
         for (const [v, t] of branchScope) if (!values.has(v)) refined.set(v, substitute(t, all));
         branchScope = refined;
         armBody = substituteKeepingSelf(body, all, new Set(scrutineeValues.keys()));

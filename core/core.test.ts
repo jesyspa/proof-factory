@@ -1,22 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CheckError } from './checker.mjs';
-import { printDefinition, printInductive } from './lean.mjs';
-import { leanCore } from './prelude.mjs';
-import { coreHooks, show, showDifference, sortOf } from './show.mjs';
-import { leanAccepts } from './run-lean.mjs';
-import { Prop, Type, Type1, app, arm, constant, lam, match, occurs, pi, replaceSelf, self, substitute, variable } from './terms.mjs';
-import { alphaEqual } from './unify.mjs';
+import { CheckError } from './checker.ts';
+import { printDefinition, printInductive } from './lean.ts';
+import { leanCore } from './prelude.ts';
+import { coreHooks, show, showDifference, sortOf } from './show.ts';
+import { leanAccepts } from './run-lean.ts';
+import { Prop, Type, Type1, app, arm, constant, lam, match, occurs, pi, replaceSelf, self, substitute, variable } from './terms.ts';
+import { alphaEqual } from './unify.ts';
+import type { App, Const, Lam, Match, Term, Var } from './terms.ts';
+import type { InductiveEntry } from './checker.ts';
+import type { ShowHooks } from './show.ts';
 
-const C = (name, ...args) => app(constant(name), ...args);
+type Binding = [Var, Term];
+type Step = (m: Var, n: Var, k: Var) => Term;
+const C = (name: string, ...args: Term[]) => app(constant(name), ...args);
 const nat = C('Nat');
 const zero = C('Nat.zero');
-const succ = (n) => C('Nat.succ', n);
-const eq = (A, a, b) => C('Eq', A, a, b);
-const refl = (A, a) => C('Eq.refl', A, a);
-const and = (p, q) => C('And', p, q);
-const arrow = (a, b) => pi(variable(), a, b);
-const definition = (name, params, result, body) => ({
+const succ = (n: Term) => C('Nat.succ', n);
+const eq = (A: Term, a: Term, b: Term) => C('Eq', A, a, b);
+const refl = (A: Term, a: Term) => C('Eq.refl', A, a);
+const and = (p: Term, q: Term) => C('And', p, q);
+const arrow = (a: Term, b: Term) => pi(variable(), a, b);
+const definition = (name: string, params: Binding[], result: Term, body: Term) => ({
   name,
   type: params.reduceRight((output, [v, type]) => pi(v, type, output), result),
   body: params.reduceRight((output, [v, type]) => lam(v, type, output), body),
@@ -49,7 +54,7 @@ function swapAnd() {
     C('And.intro', q, p, C('And.right', p, q, h), C('And.left', p, q, h)));
 }
 
-function add(step = (m, _n, k) => succ(self(m, k)), motive = lam(variable(), nat, nat)) {
+function add(step: Step = (m, _n, k) => succ(self(m, k)), motive = lam(variable(), nat, nat)) {
   const m = variable('m'), n = variable('n'), k = variable('k');
   return definition('add', [[m, nat], [n, nat]], nat, match(n, [], motive, [
     arm('Nat.zero', [], m),
@@ -59,7 +64,7 @@ function add(step = (m, _n, k) => succ(self(m, k)), motive = lam(variable(), nat
 
 function addZero(base = refl(nat, zero)) {
   const n = variable('n'), j = variable('j'), k = variable('k'), x = variable('x');
-  const goal = (t) => eq(nat, C('add', zero, t), t);
+  const goal = (t: Term) => eq(nat, C('add', zero, t), t);
   return definition('addZero', [[n, nat]], goal(n), match(n, [], lam(j, nat, goal(j)), [
     arm('Nat.zero', [], base),
     arm('Nat.succ', [k], C('congrArg', nat, nat, C('add', zero, k), k, lam(x, nat, succ(x)), self(k))),
@@ -67,7 +72,7 @@ function addZero(base = refl(nat, zero)) {
 }
 
 test('alpha equality compares independent Match terms with arm-local renaming', () => {
-  const build = (hint, step) => {
+  const build = (hint: string, step: (n: Var, k: Var) => Term) => {
     const n = variable(hint), k = variable(hint);
     return lam(n, nat, match(n, [], lam(variable(), nat, nat), [
       arm('Nat.zero', [], zero), arm('Nat.succ', [k], step(n, k)),
@@ -76,12 +81,13 @@ test('alpha equality compares independent Match terms with arm-local renaming', 
   const a = build('x', (_, k) => k), b = build('y', (_, k) => k), c = build('x', (n) => n);
   assert.ok(alphaEqual(a, b));
   assert.ok(!alphaEqual(a, c));
-  assert.ok(!alphaEqual(a, { ...b, body: { ...b.body, indices: [zero] } }));
-  assert.ok(!alphaEqual(a, { ...b, body: { ...b.body, motive: lam(variable(), nat, Prop) } }));
-  assert.ok(!alphaEqual(a, { ...b, body: { ...b.body, arms: [...b.body.arms].reverse() } }));
+  const matchBody = b.body as Match;
+  assert.ok(!alphaEqual(a, { ...b, body: { ...matchBody, indices: [zero] } }));
+  assert.ok(!alphaEqual(a, { ...b, body: { ...matchBody, motive: lam(variable(), nat, Prop) } }));
+  assert.ok(!alphaEqual(a, { ...b, body: { ...matchBody, arms: [...matchBody.arms].reverse() } }));
 
   const core = leanCore();
-  const source = [['stepA', a], ['stepB', b], ['stepC', c]].map(([name, body]) => {
+  const source = ([['stepA', a], ['stepB', b], ['stepC', c]] as const).map(([name, body]) => {
     core.addDefinition({ name, type: arrow(nat, nat), body });
     return printDefinition(core, name);
   });
@@ -105,11 +111,11 @@ test('alpha equality does not confuse sharing, free variables or placeholders wi
   assert.ok(!alphaEqual(x, x, scope));
   assert.ok(!alphaEqual(y, y, scope));
 
-  const hole = { tag: 'hole' }, otherHole = { tag: 'hole' };
+  const hole = { tag: 'hole' } as const, otherHole = { tag: 'hole' } as const;
   assert.ok(alphaEqual(lam(x, nat, self(x, hole)), lam(y, nat, self(y, hole))));
   assert.ok(!alphaEqual(lam(x, nat, self(x, hole)), lam(y, nat, self(y, otherHole))));
   assert.ok(!alphaEqual(variable('?'), variable('?')));
-  const sorry = { tag: 'sorry', type: app(x, zero) };
+  const sorry = { tag: 'sorry', type: app(x, zero) } as const;
   assert.ok(!alphaEqual(sorry, { ...sorry }));
   assert.ok(!alphaEqual(lam(x, nat, sorry), lam(y, nat, sorry)));
 });
@@ -119,17 +125,18 @@ test('substitution and Self replacement preserve Match arm binder identity', () 
   const term = lam(bound, nat, match(bound, [bound], nat, [arm('Nat.succ', [field], self(bound, field, free))]));
   // Inserting the original field from another invocation must not capture it.
   const subst = substitute(term, new Map([[free, field]]));
-  const rewritten = replaceSelf(subst, (args) => C('recursiveCall', ...args));
-  const matchBody = rewritten.body;
+  const rewritten = replaceSelf(subst, (args) => C('recursiveCall', ...args)) as Lam;
+  const matchBody = rewritten.body as Match;
   const [branch] = matchBody.arms;
+  const call = branch.body as App;
   assert.notStrictEqual(rewritten.v, bound);
   assert.notStrictEqual(branch.fields[0], field);
   assert.strictEqual(matchBody.scrutinee, rewritten.v);
   assert.strictEqual(matchBody.indices[0], rewritten.v);
-  assert.equal(branch.body.fn.name, 'recursiveCall');
-  assert.strictEqual(branch.body.args[0], rewritten.v);
-  assert.strictEqual(branch.body.args[1], branch.fields[0]);
-  assert.strictEqual(branch.body.args[2], field);
+  assert.equal((call.fn as Const).name, 'recursiveCall');
+  assert.strictEqual(call.args[0], rewritten.v);
+  assert.strictEqual(call.args[1], branch.fields[0]);
+  assert.strictEqual(call.args[2], field);
   assert.ok(occurs(field, rewritten));
   assert.ok(!occurs(free, rewritten));
 });
@@ -182,7 +189,8 @@ test('rejects a motive for the wrong scrutinee type', () => {
 });
 
 test('rejects Self on the original parameter or an expression instead of a field', () => {
-  for (const step of [(m, n) => self(m, n), (m, _n, k) => self(m, succ(k)), (m, _n, k) => self(k, m)]) {
+  const steps: Step[] = [(m, n) => self(m, n), (m, _n, k) => self(m, succ(k)), (m, _n, k) => self(k, m)];
+  for (const step of steps) {
     assert.throws(() => leanCore().addDefinition(add(step)),
       { name: CheckError.name, message: /Self needs a smaller constructor field/ });
   }
@@ -192,7 +200,7 @@ test('unfolds several recursive steps with an open non-decreasing argument', () 
   const core = leanCore();
   core.addDefinition(add());
   const x = variable('x');
-  const twice = (t) => succ(succ(t));
+  const twice = (t: Term) => succ(succ(t));
   core.check(lam(x, nat, refl(nat, twice(x))), pi(x, nat, eq(nat, C('add', x, twice(zero)), twice(x))));
 });
 
@@ -237,7 +245,7 @@ test('groups a negated quantifier before a following operator and groups negated
   const core = leanCore();
   const P = variable('P'), q = variable('q'), x = variable('x');
   const exists = C('Exists', nat, lam(x, nat, app(P, x)));
-  const not = (p) => C('Not', p);
+  const not = (p: Term) => C('Not', p);
   const defs = [
     definition('groupedQuantifier', [[P, arrow(nat, Prop)], [q, Prop]], Prop, and(not(not(exists)), q)),
     definition('groupedInfix', [[P, arrow(nat, Prop)], [q, Prop]], Prop, not(and(exists, q))),
@@ -343,7 +351,7 @@ test('identifies a function with its eta expansion and any two proofs of one pro
 });
 
 test('unification solves holes first-order, by patterns, and through delayed substitution', async () => {
-  const { OK, STUCK, FAIL, Unifier } = await import('./unify.mjs');
+  const { OK, STUCK, FAIL, Unifier } = await import('./unify.ts');
   const core = leanCore();
   const n = variable('n'), k = variable('k');
   const types = new Map([[n, nat], [k, nat]]);
@@ -364,12 +372,12 @@ test('unification solves holes first-order, by patterns, and through delayed sub
   assert.ok(core.convertible(U.zonk(opened), eq(nat, succ(k), k)));
   // Two proofs of one open proposition agree once their variables have types.
   const Q = variable('Q'), h1 = variable('h1'), h2 = variable('h2');
-  [[Q, Prop], [h1, Q], [h2, Q]].forEach(([v, t]) => types.set(v, t));
+  ([[Q, Prop], [h1, Q], [h2, Q]] as const).forEach(([v, t]) => types.set(v, t));
   assert.equal(U.unify(h1, h2), OK);
 });
 
 test('unification does not share unresolved bodies across different binders', async () => {
-  const { OK, STUCK, Unifier } = await import('./unify.mjs');
+  const { OK, STUCK, Unifier } = await import('./unify.ts');
   const x = variable('x'), y = variable('x');
   const U = new Unifier(leanCore());
   const left = U.hole(), right = U.hole();
@@ -384,7 +392,7 @@ test('unification does not share unresolved bodies across different binders', as
 });
 
 test('a sort hole takes only a sort, and passes that on to a hole it is solved to', async () => {
-  const { FAIL, OK, Unifier } = await import('./unify.mjs');
+  const { FAIL, OK, Unifier } = await import('./unify.ts');
   const P = variable('P');
   const U = new Unifier(leanCore(), (v) => (v === P ? Prop : undefined));
   const s = U.sortHole();
@@ -402,13 +410,13 @@ test('a sort hole takes only a sort, and passes that on to a hole it is solved t
 });
 
 test('a match motive is solved before its discriminants when they cannot occur in the type', async () => {
-  const { OK, STUCK, Unifier } = await import('./unify.mjs');
+  const { OK, STUCK, Unifier } = await import('./unify.ts');
   const core = leanCore();
   const P = variable('P'), Q = variable('Q'), x = variable('x');
   const types = new Map([[P, Prop], [Q, Prop]]);
   const U = new Unifier(core, (v) => types.get(v));
-  const or = (a) => C('Or', a, C('Not', a));
-  const motive = (p) => U.motiveHole([{ v: x, type: or(p) }], [C('Classical.em', p)]);
+  const or = (a: Term) => C('Or', a, C('Not', a));
+  const motive = (p: Term) => U.motiveHole([{ v: x, type: or(p) }], [C('Classical.em', p)]);
   // Q never mentions Classical.em, so `Classical.em ?p` cannot occur in it.
   const p = U.hole(), m = motive(p);
   assert.equal(U.unify(app(m, C('Classical.em', p)), Q), OK);
@@ -423,7 +431,7 @@ test('a match motive is solved before its discriminants when they cannot occur i
 test('escapes binder names Lean parses as keywords', () => {
   const core = leanCore();
   const names = ['at', 'sorry', 'where', 'calc', 'deriving'];
-  const params = names.map((n) => [variable(n), nat]);
+  const params = names.map((n): Binding => [variable(n), nat]);
   core.addDefinition(definition('keywords', params, nat, app(lam(variable('x'), nat, params[0][0]), params[4][0])));
   leanAccepts(printDefinition(core, 'keywords'));
 });
@@ -507,7 +515,7 @@ test('prints programs on Unit, Bool, Prod, Sum and Option, and classical proofs,
   const u = variable('u'), b = variable('b'), p = variable('p'), h = variable('h'), hp = variable('hp'), hn = variable('hn');
   const [f, s, v, w] = ['fst', 'snd', 'a', 'b'].map((n) => variable(n));
   const prod = C('Prod', A, B), sum = C('Sum', A, B), bool = C('Bool');
-  const constantly = (domain, result) => lam(variable(), domain, result);
+  const constantly = (domain: Term, result: Term) => lam(variable(), domain, result);
   const examples = [
     definition('unitId', [[u, C('Unit')]], C('Unit'), match(u, [], constantly(C('Unit'), C('Unit')), [
       arm('Unit.unit', [], C('Unit.unit')),
@@ -542,25 +550,25 @@ test('prints programs on Unit, Bool, Prod, Sum and Option, and classical proofs,
 
 test('declares new inductives, with Lean\'s elimination rule and strict positivity, and prints them as Lean accepts', () => {
   const core = leanCore();
-  const declare = (name, type, parameters, ctors) => core.addInductive({ name, type, parameters, declared: true,
+  const declare = (name: string, type: Term, parameters: number, ctors: Record<string, Term>) => core.addInductive({ name, type, parameters, declared: true,
     constructors: Object.entries(ctors).map(([ctor, signature]) => ({ name: `${name}.${ctor}`, type: signature })) });
-  const all = (hint, domain, body) => {
+  const all = (hint: string, domain: Term, body: (v: Var) => Term) => {
     const v = variable(hint);
     return pi(v, domain, body(v));
   };
   // Le n m: n is a parameter, m an index.
-  const le = (n, m) => C('Le', n, m);
+  const le = (n: Term, m: Term) => C('Le', n, m);
   declare('Le', all('n', nat, () => arrow(nat, Prop)), 1, {
     refl: all('n', nat, (n) => le(n, n)),
     step: all('n', nat, (n) => all('m', nat, (m) => all('h', le(n, m), () => le(n, succ(m))))),
   });
-  const tree = (A) => C('Tree', A);
+  const tree = (A: Term) => C('Tree', A);
   declare('Tree', all('α', Type, () => Type), 1, {
     leaf: all('α', Type, (A) => tree(A)),
     node: all('α', Type, (A) => all('left', tree(A), () => all('value', A, () => all('right', tree(A), () => tree(A))))),
   });
   declare('Wrap', all('p', Prop, () => Prop), 1, { mk: all('p', Prop, (p) => all('h', p, () => C('Wrap', p))) });
-  assert.deepEqual(['Le', 'Tree', 'Wrap'].map((n) => core.declaration(n).elimination), ['prop', 'any', 'any']);
+  assert.deepEqual(['Le', 'Tree', 'Wrap'].map((n) => (core.declaration(n) as InductiveEntry).elimination), ['prop', 'any', 'any']);
 
   assert.throws(() => declare('Bad', Type, 0, { mk: all('f', arrow(C('Bad'), nat), () => C('Bad')) }), /left of an arrow/);
   assert.throws(() => declare('Bad', all('α', Type, () => Type), 1, { mk: all('α', Type, () => C('Bad', nat)) }), /own parameters/);
@@ -581,18 +589,19 @@ test('declares new inductives, with Lean\'s elimination rule and strict positivi
 
 test('declares structures with projections and structure eta, and prints them as Lean accepts', () => {
   const core = leanCore();
-  const all = (hint, domain, body) => {
+  const all = (hint: string, domain: Term, body: (v: Var) => Term) => {
     const v = variable(hint);
     return pi(v, domain, body(v));
   };
   // fields(params...) gives [[name, type(earlier fields...)], ...].
-  const structure = (name, type, parameters, fields) => {
-    const telescope = (params, rest, earlier = []) => {
+  type Field = [string, (...earlier: Term[]) => Term];
+  const structure = (name: string, type: Term, parameters: number, fields: (...params: Term[]) => Field[]) => {
+    const telescope = (params: Term[], rest: Field[], earlier: Term[] = []): Term => {
       if (!rest.length) return C(name, ...params);
       const [[field, domain], ...more] = rest;
       return all(field, domain(...earlier), (v) => telescope(params, more, [...earlier, v]));
     };
-    const ctor = (params, n) => (n ? all(`α${n}`, Type, (A) => ctor([...params, A], n - 1)) :
+    const ctor = (params: Term[], n: number): Term => (n ? all(`α${n}`, Type, (A) => ctor([...params, A], n - 1)) :
       telescope(params, fields(...params)));
     core.addStructure({ name, type, parameters, constructor: { name: `${name}.mk`, type: ctor([], parameters) },
       fields: fields(...Array(parameters).fill(nat)).map(([field]) => field) });
@@ -608,7 +617,7 @@ test('declares structures with projections and structure eta, and prints them as
   assert.throws(() => core.declaration('Bad.self'), /Unknown constant/);
 
   const p = variable('p'), q = variable('q'), A = variable('α'), B = variable('β'), v = variable('v'), m = variable('m');
-  const swap = (t) => C('swap', t);
+  const swap = (t: Term) => C('swap', t);
   core.addDefinition(definition('swap', [[p, point]], point, C('Point.mk', C('Point.y', p), C('Point.x', p))));
   core.addDefinition(definition('swap_x', [[p, point]], eq(nat, C('Point.x', swap(p)), C('Point.y', p)), refl(nat, C('Point.y', p))));
   // Lean proves this by rfl through structure eta.
@@ -632,8 +641,8 @@ test('declares structures with projections and structure eta, and prints them as
 test('numerals unfold to Nat.succ, and arithmetic prints as Lean notation that Lean accepts', () => {
   const core = leanCore();
   const n = variable('n'), m = variable('m');
-  const add = (a, b) => C('Nat.add', a, b), mul = (a, b) => C('Nat.mul', a, b);
-  const num = (k) => constant(String(k));
+  const add = (a: Term, b: Term) => C('Nat.add', a, b), mul = (a: Term, b: Term) => C('Nat.mul', a, b);
+  const num = (k: number) => constant(String(k));
   assert.ok(core.convertible(num(3), succ(succ(succ(zero)))));
   assert.ok(!core.convertible(num(3), num(4)));
   assert.throws(() => core.declaration('03'), CheckError);
@@ -656,7 +665,7 @@ test('refines hypotheses in an arm by the constructor\'s indices, as Lean genera
   const core = leanCore();
   const P = variable('P'), a = variable('a'), b = variable('b'), h = variable('h'), hb = variable('hb');
   const k = variable('k'), e = variable('e'), r = variable('r');
-  const params = [[P, arrow(nat, Prop)], [a, nat], [b, nat], [h, eq(nat, a, b)], [hb, app(P, b)]];
+  const params: Binding[] = [[P, arrow(nat, Prop)], [a, nat], [b, nat], [h, eq(nat, a, b)], [hb, app(P, b)]];
   const motive = lam(k, nat, lam(e, eq(nat, a, k), app(P, a)));
   // The arm sees hb : P a; the core accepts b in the arm as a.
   core.addDefinition(definition('back', params, app(P, a), match(h, [b], motive, [arm('Eq.refl', [], hb)])));
@@ -667,7 +676,7 @@ test('refines hypotheses in an arm by the constructor\'s indices, as Lean genera
   core.addDefinition(definition('backValue', params, eq(nat, a, a),
     match(h, [b], lam(k, nat, lam(e, eq(nat, a, k), eq(nat, a, a))), [arm('Eq.refl', [], refl(nat, b))])));
   // An index variable n of Even n is m + 2 in the step arm.
-  const even = (n) => C('Ev', n);
+  const even = (n: Term) => C('Ev', n);
   core.addInductive({ name: 'Ev', type: arrow(nat, Prop), parameters: 0, declared: true, constructors: [
     { name: 'Ev.zero', type: even(zero) },
     { name: 'Ev.step', type: pi(t, nat, arrow(even(t), even(succ(succ(t))))) },
@@ -702,10 +711,10 @@ test('shows terms as the board writes them: quantifiers, dot projections, hidden
   const n = variable('n'), p = variable('p'), x = variable('x'), A = variable('A');
   const types = new Map([[p, pi(variable(), nat, Prop)]]);
   const env = {
-    whnf: (t) => { try { return core.whnf(t); } catch { return t; } },
-    typeOf: (head) => head.tag === 'var' ? types.get(head) : core.declaration(head.name).type,
+    whnf: (t: Term) => { try { return core.whnf(t); } catch { return t; } },
+    typeOf: (head: Term) => head.tag === 'var' ? types.get(head) : core.declaration((head as Const).name).type,
   };
-  const hooks = { ...coreHooks(core), sortOf: (t, scope) => sortOf(t, env, scope) };
+  const hooks: ShowHooks = { ...coreHooks(core), sortOf: (t, scope) => sortOf(t, env, scope) };
   // A Prop Π is a ∀; its binder type is left out where `p n` supplies it.
   assert.equal(show(pi(n, nat, app(p, n)), hooks), '∀ n, p n');
   assert.equal(show(pi(n, nat, eq(nat, n, zero)), hooks), '∀ n : Nat, n = 0');
@@ -723,7 +732,7 @@ test('shows terms as the board writes them: quantifiers, dot projections, hidden
   assert.equal(show(refl(nat, zero)), 'Eq.refl Nat 0');
   // Holes show as `?`, sort holes as `type`, and Self by the floor's name.
   const h = variable('?'), s = variable('?');
-  const holes = { isHole: (v) => v === h || v === s, isSortHole: (v) => v === s, selfName: 'double' };
+  const holes: ShowHooks = { isHole: (v) => v === h || v === s, isSortHole: (v) => v === s, selfName: 'double' };
   assert.equal(show(arrow(h, s), holes), '? → type');
   assert.equal(show(self(zero), holes), 'double 0');
   // Types that print alike show their implicit arguments.

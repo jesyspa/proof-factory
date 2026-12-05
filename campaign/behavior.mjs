@@ -1,13 +1,13 @@
 // @ts-check
-import { coreHooks, show, showDifference } from '../core/show.mjs';
-import { numeral } from '../core/notation.mjs';
-import { app, arm, constant, lam, match, variable } from '../core/terms.mjs';
+import { coreHooks, show, showDifference } from '../core/show.ts';
+import { numeral } from '../core/notation.ts';
+import { app, arm, constant, lam, match, variable } from '../core/terms.ts';
 
-/** @typedef {import('../core/term-types.mjs').Term} Term */
-/** @typedef {import('../core/term-types.mjs').Var} Var */
-/** @typedef {import('../core/checker.mjs').Core} Core */
-/** @typedef {import('../core/checker.mjs').Definition} Definition */
-/** @typedef {import('../core/checker.mjs').Scope} Scope */
+/** @typedef {import('../core/terms.ts').Term} Term */
+/** @typedef {import('../core/terms.ts').Var} Var */
+/** @typedef {import('../core/checker.ts').Core} Core */
+/** @typedef {import('../core/checker.ts').Definition} Definition */
+/** @typedef {import('../core/checker.ts').Scope} Scope */
 /**
  * A closed example applies the player's definition and the reference to the
  * same arguments; an open equation states two sides about the player's alone.

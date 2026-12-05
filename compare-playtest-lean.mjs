@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { LEAN_TOOLCHAIN } from './core/run-lean.mjs';
+import { LEAN_TOOLCHAIN } from './core/run-lean.ts';
 
 const json = (value) => JSON.stringify(value).replace(/[\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,
   (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);

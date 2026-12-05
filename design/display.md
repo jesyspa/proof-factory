@@ -2,13 +2,13 @@
 
 ## Notation
 
-Prefer concise conventional notation, such as `0` rather than `Nat.zero` in a term. Keep constant-specific notation in [`core/notation.mjs`](../core/notation.mjs), not in the view. These are the current cases:
+Prefer concise conventional notation, such as `0` rather than `Nat.zero` in a term. Keep constant-specific notation in [`core/notation.ts`](../core/notation.ts), not in the view. These are the current cases:
 
 | Where | Rule |
 | --- | --- |
 | Block names (`blockLabel`) | `Nat.add` → `+`, `Nat.mul` → `*`, `Nat.le` → `≤`, `Nat.lt` → `<`. Other names are unchanged. |
 | Term names (`termName`) | Only `Nat.zero` becomes `0`. |
-| Applied constants (`logicNotation`) | `Eq`, `And`, `Or`, `Iff`, `Not`, `Prod` and `Sum` use `=`, `∧`, `∨`, `↔`, `¬`, `×` and `⊕`. The four arithmetic constants above use their operators. The table and renderer in `core/notation.mjs` govern arity and precedence. |
+| Applied constants (`logicNotation`) | `Eq`, `And`, `Or`, `Iff`, `Not`, `Prod` and `Sum` use `=`, `∧`, `∨`, `↔`, `¬`, `×` and `⊕`. The four arithmetic constants above use their operators. The table and renderer in `core/notation.ts` govern arity and precedence. |
 
 ## Statements
 

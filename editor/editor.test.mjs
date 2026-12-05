@@ -1,9 +1,9 @@
-import { floorConstant } from '../core/notation.mjs';
+import { floorConstant } from '../core/notation.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { leanAccepts, runLean } from '../core/run-lean.mjs';
-import { Prop, Type, app, arm as matchArm, constant, lam, match, pi, variable } from '../core/terms.mjs';
+import { leanAccepts, runLean } from '../core/run-lean.ts';
+import { Prop, Type, app, arm as matchArm, constant, lam, match, pi, variable } from '../core/terms.ts';
 import { analyzeWorkspace, wirePreview } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { checkLean, fuzz } from './fuzz.mjs';

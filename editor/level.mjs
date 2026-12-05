@@ -2,7 +2,7 @@
 // docks, their types and the result type are locked. Earlier levels the
 // floor may use come first, built from their reference solutions and hidden.
 import { ChapterJobs } from '../campaign/jobs.mjs';
-import { numeral } from '../core/notation.mjs';
+import { numeral } from '../core/notation.ts';
 import { analyzeWorkspace } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { blockBlueprintReference } from './job-hint.mjs';

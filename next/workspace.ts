@@ -3,11 +3,11 @@
 import { declareTypes } from '../campaign/elaborate.mjs';
 import type { NoInferRule } from '../campaign/no-infer.mjs';
 import { resultGraph } from '../campaign/result-graph.mjs';
-import type { Core, Definition, InductiveEntry } from '../core/checker.mjs';
-import { printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.mjs';
-import { leanCore } from '../core/prelude.mjs';
-import { anyTerm } from '../core/terms.mjs';
-import type { Term } from '../core/terms.mjs';
+import type { Core, Definition, InductiveEntry } from '../core/checker.ts';
+import { printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.ts';
+import { leanCore } from '../core/prelude.ts';
+import { anyTerm } from '../core/terms.ts';
+import type { Term } from '../core/terms.ts';
 import { elaborateMachine } from './elaborate.ts';
 import type { BoardAnalysis, ElabError } from './elaborate.ts';
 import { rootOf } from './graph.ts';

@@ -14,5 +14,5 @@
     "rewriteRelativeImportExtensions": false,
     "skipLibCheck": false
   },
-  "include": ["*.ts", "app/**/*.ts", "../core/*.d.mts", "../core/unify.mjs", "../core/lean-tactics.mjs"]
+  "include": ["*.ts", "app/**/*.ts", "../core/*.ts"]
 }

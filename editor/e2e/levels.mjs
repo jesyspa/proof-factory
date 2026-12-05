@@ -14,7 +14,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark' });
   const levels = await page.evaluate(async () => {
-    const { Chapter } = await import('./level.mjs');
+    const { Chapter } = await import('./dist/editor/level.js');
     const get = async (file) => (await fetch(`../campaign/${file}`)).json();
     const index = await get('campaign.json');
     const chapters = (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c));

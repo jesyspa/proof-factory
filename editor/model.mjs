@@ -1,7 +1,7 @@
 // The workspace model: floors of zones, blocks, docks and wires, and the edits
 // the editor makes to them. Nothing here checks terms or draws anything.
 
-import { numeral } from '../core/notation.mjs';
+import { numeral } from '../core/notation.ts';
 import { CONTAINER_ZONES, isContainerZone } from './container-zones.mjs';
 
 export const VERSION = 3;

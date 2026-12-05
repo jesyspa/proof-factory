@@ -1,12 +1,8 @@
-// @ts-check
-/** @typedef {import('./terms.mjs').Term} Term */
-/** @typedef {import('./terms.mjs').Var} Var */
-/** @typedef {import('./terms.mjs').Arm} Arm */
-/** @typedef {{ left: Var, right: Var, parent: Scope } | undefined} Scope */
+import type { Term, Var, Arm } from './terms.ts';
+export type Scope = { left: Var, right: Var, parent: Scope } | undefined;
 
 // A variable is either free on both sides or paired at its nearest binder.
-/** @param {Var} a @param {Var} b @param {Scope} scope */
-function sameVariable(a, b, scope) {
+function sameVariable(a: Var, b: Var, scope: Scope) {
   for (let pair = scope; pair; pair = pair.parent) {
     const left = a === pair.left, right = b === pair.right;
     if (left || right) return left && right;
@@ -14,20 +10,17 @@ function sameVariable(a, b, scope) {
   return a === b;
 }
 
-/** @param {readonly Term[]} a @param {readonly Term[]} b @param {Scope} scope */
-function sameTerms(a, b, scope) {
+function sameTerms(a: readonly Term[], b: readonly Term[], scope: Scope) {
   return a.length === b.length && a.every((t, i) => equal(t, b[i], scope));
 }
 
-/** @param {Arm} a @param {Arm} b @param {Scope} scope */
-function sameArm(a, b, scope) {
+function sameArm(a: Arm, b: Arm, scope: Scope) {
   if (a.ctor !== b.ctor || a.fields.length !== b.fields.length) return false;
   for (const [i, left] of a.fields.entries()) scope = { left, right: b.fields[i], parent: scope };
   return equal(a.body, b.body, scope);
 }
 
-/** @param {Term} a @param {Term} b @param {Scope} scope @returns {boolean} */
-function equal(a, b, scope) {
+function equal(a: Term, b: Term, scope: Scope): boolean {
   // Shared subtrees under different binders can give the same variable object
   // different meanings. Identity alone proves equality only outside a scope.
   if (!scope && a === b) return true;
@@ -49,10 +42,8 @@ function equal(a, b, scope) {
 }
 
 // Syntactic equality up to renaming of bound variables, without reduction.
-/** @param {Term} a @param {Term} b @param {ReadonlyMap<Var, Var>} [renaming] */
-export function alphaEqual(a, b, renaming) {
-  /** @type {Scope} */
-  let scope;
+export function alphaEqual(a: Term, b: Term, renaming?: ReadonlyMap<Var, Var>) {
+  let scope: Scope;
   if (renaming) for (const [left, right] of renaming) scope = { left, right, parent: scope };
   return equal(a, b, scope);
 }
