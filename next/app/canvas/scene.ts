@@ -102,8 +102,14 @@ export function route(a: Pt, aSide: Side, b: Pt, bSide: Side, lane = 0): Pt[] {
       const x = Math.max(a1.x, b1.x) + 16 + lane * 8;
       mid = [a1, { x, y: a1.y }, { x, y: b1.y }, b1];
     }
-  } else if (bSide === 'left' && b1.x >= a1.x && b.y >= a1.y) {
-    mid = [a1, { x: a1.x, y: b.y }];
+  } else if (bSide === 'left') {
+    const y = b.y - K.BH / 2 - approach(lane);
+    if (aSide !== 'bottom' || y >= a.y + 4) {
+      mid = aSide === 'bottom' ? [{ x: a.x, y }, { x: b1.x, y }, b1] : [a1, { x: a1.x, y }, { x: b1.x, y }, b1];
+    } else {
+      const x = Math.max(a1.x, b.x) + 16 + lane * 8;
+      mid = [a1, { x, y: a1.y }, { x, y }, { x: b1.x, y }, b1];
+    }
   } else {
     mid = [a1, { x: b1.x, y: a1.y }, b1];
   }
@@ -141,12 +147,13 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[]): Scene {
     const info = parts.wires.get(w.id);
     if (!a || !b || !info || b.capped) continue;
     let path = route(a.at, a.side, b.at, b.side);
-    if (b.side === 'top') {
+    if (b.side === 'top' || b.side === 'left') {
       // Give intersecting approach runs separate lanes, but reuse a lane
       // when the runs occupy disjoint intervals.
       for (let lane = 0; ; lane++) {
-        const y = b.at.y - approach(lane);
-        const end = path.at(-2), start = path.at(-3);
+        const y = b.at.y - approach(lane) - (b.side === 'left' ? K.BH / 2 : 0);
+        const i = b.side === 'left' ? -3 : -2;
+        const end = path.at(i), start = path.at(i - 1);
         if (start?.y !== y || end?.y !== y) break;
         const left = Math.min(start.x, end.x), right = Math.max(start.x, end.x);
         const row = runs.get(y) ?? [];
