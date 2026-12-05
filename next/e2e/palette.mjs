@@ -6,7 +6,7 @@ import { at, openJob, ready, view } from './helpers.mjs';
 
 const { page, errors, close } = await openNext();
 await ready(page);
-const lit = () => page.$$eval('.first-use', (els) => els.map((e) => e.id || e.dataset.palette || e.getAttribute('data-addport') && 'addport'));
+const lit = () => page.$$eval('.first-use', (els) => els.map((e) => e.id || e.dataset.palette || e.dataset.control || e.getAttribute('data-addport') && 'addport'));
 const count = (kind) => page.evaluate((kind) => window.__next.game.machine.nodes.filter((n) => n.kind === kind && !n.locked).length, kind);
 const screen = (x, y) => page.evaluate(([x, y]) => {
   const { view, ctx } = window.__next;
@@ -53,23 +53,19 @@ await page.keyboard.press('Control+z');
 await page.keyboard.press('Control+z');
 assert.deepEqual(await lit(), ['build'], 'undoing the new blocks lights Build again');
 
-// The player chooses a height while carrying a block, with keys or buttons.
+// The player chooses a layer by where a block goes: the band around the floor is layer 1.
 await openJob(page, 'by_contrapositive');
 await view(page);
 assert.ok(await page.locator('#carry').isHidden());
+assert.deepEqual(await lit(), ['up']);
 await page.click('[data-palette="const:Classical.em"]');
-assert.deepEqual(await lit(), ['carry-raise']);
-await page.keyboard.press('PageUp');
-assert.equal(await page.textContent('#carry-deck'), 'Deck 1');
-await page.click('#carry-lower');
-assert.equal(await page.textContent('#carry-deck'), 'Deck 0');
-await page.click('#carry-raise');
-const raised = await page.evaluate(() => {
-  const { game } = window.__next;
-  const root = game.scene.nodes[0];
-  return { x: root.interior.x + root.interior.w / 2, y: root.interior.y + root.interior.h - 20 };
+const spots = await page.evaluate(() => {
+  const root = window.__next.game.scene.nodes[0];
+  return { band: { x: root.floor.x + root.floor.w / 2, y: (root.y + 30 + root.floor.y) / 2 }, floor: { x: root.floor.x + root.floor.w / 2, y: root.floor.y + root.floor.h - 80 } };
 });
-p = await screen(raised.x, raised.y);
+p = await screen(spots.band.x, spots.band.y);
+await page.mouse.move(p.x, p.y);
+assert.equal(await page.textContent('#carry-deck'), 'Layer 1');
 const chosenDecks = () => page.evaluate(() => Object.entries(window.__next.game.presentation.decks));
 const existing = new Map(await chosenDecks());
 await page.mouse.click(p.x, p.y);
@@ -79,16 +75,15 @@ assert.ok(await page.locator('#carry').isHidden());
 assert.deepEqual(await lit(), []);
 const [carried] = added[0];
 const part = await at(page, carried, 'node');
+const floor = await screen(spots.floor.x, spots.floor.y);
 await page.mouse.move(part.x, part.y);
 await page.mouse.down();
-await page.mouse.move(part.x + 45, part.y);
-await page.keyboard.press('PageDown');
-assert.equal(await page.textContent('#carry-deck'), 'Deck 0');
+await page.mouse.move((part.x + floor.x) / 2, (part.y + floor.y) / 2, { steps: 4 });
+await page.mouse.move(floor.x, floor.y, { steps: 4 });
 await page.mouse.up();
-assert.equal(new Map(await chosenDecks()).get(carried), 0);
-assert.ok(await page.locator('#carry').isHidden());
+assert.equal(new Map(await chosenDecks()).get(carried), 0, 'dragging it onto the floor lowers it');
 
-// Fixed statement terraces don't advertise deck changes for the identity proof.
+// Fixed statement types don't advertise layer changes for the identity proof.
 await openJob(page, 'identity');
 await page.click('[data-palette="lambda"]');
 assert.ok(await page.locator('#carry').isHidden());
@@ -100,7 +95,7 @@ assert.ok(await page.locator('#selection-actions').isVisible());
 assert.ok(await page.locator('#raise').isHidden());
 assert.ok(await page.locator('#lower').isHidden());
 const onlyInput = page.locator(`#board [data-outlet^="${identityZone}|port:"]`);
-const plate = await onlyInput.locator('.type-tag text').boundingBox();
+const plate = await onlyInput.locator('circle').boundingBox();
 await page.mouse.click(plate.x + plate.width / 2, plate.y + plate.height / 2);
 await page.getByRole('button', { name: 'Edit input…' }).click();
 assert.ok(await page.locator('#argument-mode').isHidden(), 'the sole bound parameter cannot be supplied on a blueprint');

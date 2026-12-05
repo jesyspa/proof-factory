@@ -1,6 +1,6 @@
 import { behaviorCopy as copy } from '../../../campaign/behavior.mjs';
 import type { WorkspaceResult } from '../../workspace.ts';
-import { esc } from '../render/text.ts';
+import { esc } from '../canvas/render.ts';
 import type { Game } from '../state.ts';
 
 export function setupBehavior(game: Game, target: HTMLElement, feedback: HTMLElement) {

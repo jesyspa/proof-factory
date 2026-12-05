@@ -1,6 +1,6 @@
 import type { CampaignManifest } from '../../../campaign/schema.mjs';
 import type { Ctx } from '../view.ts';
-import { esc } from '../render/text.ts';
+import { esc } from '../canvas/render.ts';
 import { machineExample, prose, wiringExample } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
 

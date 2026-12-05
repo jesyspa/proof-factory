@@ -31,13 +31,8 @@ export async function at(page, node, kind, key = '') {
         }
       }
       throw new Error(`no visible face on ${node}; camera ${c.scale} at ${c.x},${c.y}, board ${board.width}×${board.height}`);
-    } else if (kind === 'outlet') {
-      p = key === 'out' ? v.out.fitting?.at ?? v.out.at : v.rows.find(r => r.outlet?.kind === 'port' && `port:${r.outlet.port}` === key).valueFitting.at;
-      p = { x: p.x, y: p.y - 2 }; // just inside the front face
     } else {
-      const row = [...v.rows, ...v.right].find(r => r.key === key);
-      p = row?.mouth ?? row?.fitting?.at ?? row?.at;
-      if (p) p = { x: p.x, y: p.y + 2 };
+      p = v.plugs.find(q => q.key === key && (kind === 'outlet' ? q.outlet : q.socket))?.at;
     }
     if (!p) throw new Error(`no ${kind} ${key} on ${node}`);
     const r = svg.getBoundingClientRect();
@@ -78,3 +73,10 @@ export async function place(page, label, world) {
   }, world);
   await page.mouse.click(p.x, p.y);
 }
+
+// A world point on a zone's floor (layer 0), `dx` and `dy` from its corner; the machine's by default.
+export const floorPoint = (page, dx = 80, dy = 60, zone) => page.evaluate(([dx, dy, zone]) => {
+  const { scene } = window.__next.game;
+  const { floor } = zone ? scene.byId.get(zone) : scene.nodes[0];
+  return [floor.x + dx, floor.y + dy];
+}, [dx, dy, zone]);

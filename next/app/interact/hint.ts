@@ -118,7 +118,7 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
       reference = { job, ref: allows.blueprint && !allows.lambda ? blockBlueprintReference(ref, starter) : ref, starter };
     }
     const step = nextJobHint(game.machine, reference.ref, game.analysis, {
-      starter: reference.starter, moved: new Set(Object.keys(game.presentation.pins)), zones: game.shift.zones[game.i],
+      starter: reference.starter, moved: new Set(Object.keys(game.presentation.moved)), zones: game.shift.zones[game.i],
     });
     let sources: End<Outlet>[] = [];
     if (inspectOnly(step)) {

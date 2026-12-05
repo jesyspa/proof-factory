@@ -65,7 +65,7 @@ try {
   const lambda = await nodeId("n.kind === 'lambda'");
   const result = page.locator(`[data-socket="${lambda}|result"]`);
   const problem = check.getByRole('button', { name: /λ zone .*wire result socket/ });
-  await view(page, 2);
+  await view(page, 6);
   await page.locator('#palette [data-palette="lambda"]').click();
   assert.ok((await result.boundingBox()).y >= 900);
   await problem.click();
@@ -97,7 +97,10 @@ try {
   await view(page, 0.65);
   const zone = await nodeId("n.kind === 'lambda'");
   const [fn, hq, hp] = await Promise.all([0, 1, 2].map(i => binder(zone, i)));
-  await place(page, 'build', [140, 415]);
+  await place(page, 'build', await page.evaluate((id) => {
+    const { floor } = window.__next.game.scene.byId.get(id);
+    return [floor.x + 70, floor.y + floor.h / 2];
+  }, zone));
   const build = await nodeId("n.kind === 'build'");
   await clickAt(zone, 'outlet', fn);
   await clickAt(build, 'socket', 'fn');

@@ -59,17 +59,18 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLEle
       const node = game.scene.byId.get(plug?.node ?? cap?.split('|')[0] ?? el.getAttribute('data-node')!);
       if (!node) continue;
       const { title } = node;
-      let label = title, formula = node.out?.type;
+      const out = node.plugs.find(q => q.outlet?.kind === 'out');
+      let label = title, formula = out?.type;
       if (cap) {
-        const row = node.rows.find(r => r.key === cap.split('|')[1]);
+        const row = node.plugs.find(r => r.socket && r.key === cap.split('|')[1]);
         label = `Uncap ${row?.label || title}`;
         formula = row?.type;
       } else if (plug) {
-        const row = plug.kind === 'outlet' ? node.rows.find(r => r.outlet?.kind === 'port' && `port:${r.outlet.port}` === plug.key)
-          : [...node.rows, ...node.right].find(r => r.key === plug.key);
+        const row = plug.kind === 'outlet' ? node.plugs.find(r => r.outlet?.kind === 'port' && r.key === plug.key)
+          : node.plugs.find(r => r.socket && r.key === plug.key);
         if (plug.kind === 'outlet') {
           label = row ? labelOf(`parameter ${row.label}`, 'Outlet') : labelOf(title, 'Outlet');
-          formula = row ? row.type : node.out?.type;
+          formula = row ? row.type : out?.type;
         } else {
           const name = row?.label || (plug.key.startsWith('arg:') ? `argument ${Number(plug.key.slice(4)) + 1}` : plug.key);
           label = title ? labelOf(title, `${name} socket`) : `${name} socket`;

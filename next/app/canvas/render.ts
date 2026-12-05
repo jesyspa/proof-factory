@@ -1,0 +1,184 @@
+// Drawing the scene as SVG: flat outlined boxes, plain wires, the layers as
+// flat regions seen from above.
+import type { Camera } from '../camera.ts';
+import type { Rect } from '../board.ts';
+import { portKey } from '../../graph.ts';
+import type { Selection } from '../view.ts';
+import { K, textW } from './geometry.ts';
+import type { Part, Plug, Scene, WireView } from './scene.ts';
+import type { Palette } from './theme.ts';
+
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export const MONO = "ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace";
+export const SANS = "system-ui, 'Segoe UI', 'Noto Sans', 'DejaVu Sans', sans-serif";
+
+const n = (v: number) => +v.toFixed(1);
+const rect = (r: Rect, a: string) => `<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(Math.max(0, r.w))}" height="${n(Math.max(0, r.h))}" ${a}/>`;
+
+// Text cut to a width, with the whole of it as a tooltip when cut.
+export function label(s: string, x: number, y: number, maxW: number, a: { size?: number; fill: string; anchor?: string; font?: string; weight?: number }) {
+  const size = a.size ?? 12;
+  let shown = s;
+  if (textW(s, size) > maxW) {
+    const k = Math.max(1, Math.floor(maxW / (size * 0.62)) - 1);
+    shown = [...s].slice(0, k).join('') + '…';
+  }
+  if (maxW < size) return '';
+  return `<text x="${n(x)}" y="${n(y)}" font-size="${size}" font-family="${a.font ?? MONO}" font-weight="${a.weight ?? 600}" fill="${a.fill}" text-anchor="${a.anchor ?? 'start'}" dominant-baseline="central" pointer-events="none">${esc(shown)}</text>`;
+}
+
+export interface DrawOpts {
+  P: Palette;
+  selected: Selection | null;
+  highlightInput?: boolean;
+  canAddPort?: (id: string) => boolean;
+  canResize?: (id: string) => boolean;
+}
+
+function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
+  if (v.kind === 'machine') return { fill: P.floor[1], stroke: P.edge };
+  if (v.kind === 'arm') return { fill: P.floor[0], stroke: P.arm };
+  if (v.kind === 'pi' || v.blueprint) return { fill: P.pi, stroke: P.blue };
+  return { fill: P.lambda, stroke: P.lambdaEdge };
+}
+
+const layerLabel = (P: Palette, text: string, x: number, y: number, anchor = 'start') =>
+  `<text x="${n(x)}" y="${n(y)}" font-size="11" font-family="${SANS}" font-weight="700" letter-spacing=".06em" fill="${P.muted}" text-anchor="${anchor}" dominant-baseline="central" pointer-events="none">${text}</text>`;
+
+function drawZone(v: Part, o: DrawOpts): string {
+  const { P } = o;
+  const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
+  if (v.shape === 'match') {
+    let s = rect(v, `fill="${P.floor[0]}" stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}" rx="3"`);
+    s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.HEAD - 6 }, `fill="${P.band}"`);
+    s += label('Match', v.x + 10, v.y + K.HEAD / 2 - 2, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
+    return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
+  }
+  const c = zoneColors(P, v);
+  const root = v.kind === 'machine';
+  let s = rect(v, `fill="${v.banded ? P.floor[1] : P.floor[0]}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 3 : sel ? 3.5 : 2.5}" rx="3"`);
+  if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: v.w - 2.5, h: K.TITLE - 2 }, `fill="${c.fill}"`);
+  const title = v.kind === 'machine' || v.kind === 'arm' ? v.title : `${v.title} ${v.plugs.filter(q => q.outlet?.kind === 'port').map(q => q.label).join(' ')}`;
+  if (title) s += label(title, v.x + 9, v.y + K.TITLE / 2, v.w - 18, { fill: P.text, font: SANS, size: 13, weight: 750 });
+  if (v.banded) {
+    s += `<g${root ? ' data-control="up"' : ''}>${layerLabel(P, 'LAYER 1', v.x + v.w - 10, v.y + K.TITLE / 2 + 6, 'end')}</g>`;
+    v.islands.forEach((r, i) => {
+      s += rect(r, `fill="${P.floor[2]}" stroke="${P.edge}" stroke-opacity=".8" stroke-width="2"`);
+      s += layerLabel(P, `LAYER ${i + 2}`, r.x + r.w - 8, r.y + 11, 'end');
+    });
+  }
+  if (v.floor && v.banded) {
+    s += rect(v.floor, `fill="${P.floor[0]}" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"`);
+    s += layerLabel(P, 'LAYER 0', v.floor.x + 10, v.floor.y + v.floor.h - 11);
+  }
+  return `<g data-node="${esc(v.id)}" class="part zone ${v.kind}">${s}</g>`;
+}
+
+function blockColors(P: Palette, v: Part) {
+  switch (v.kind) {
+    case 'ctor': return { fill: P.ctor, stroke: P.ctorEdge };
+    case 'build': return { fill: P.build, stroke: P.blue, dash: '7 3' };
+    case 'self': return { fill: P.self, stroke: P.selfEdge };
+    case 'sort': case 'arrow': return { fill: P.typePlate, stroke: P.edge };
+    default: return { fill: P.plate, stroke: P.edge };
+  }
+}
+
+function drawBlock(v: Part, o: DrawOpts): string {
+  const { P } = o;
+  const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
+  const c = blockColors(P, v);
+  let s = '';
+  if (v.blueprint) s += rect({ x: v.x - 6, y: v.y - 6, w: v.w + 12, h: v.h + 12 }, `fill="${P.pi}" stroke="${P.blue}" stroke-width="3" rx="5"`);
+  s += rect(v, `fill="${c.fill}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`);
+  s += label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
+  return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
+}
+
+function wireColor(P: Palette, w: WireView) {
+  return w.info.carries === 'proof' ? P.pipe : w.info.carries === 'type' ? P.type : P.belt;
+}
+
+function drawWire(w: WireView, o: DrawOpts): string {
+  const { P } = o;
+  const d = 'M' + w.path.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
+  const sel = o.selected?.kind === 'wire' && o.selected.id === w.wire.id;
+  const color = w.info.error ? P.bad : wireColor(P, w);
+  const width = w.info.carries === 'proof' ? 4 : w.info.carries === 'type' ? 1.8 : 2.6;
+  const dash = w.info.carries === 'type' ? ' stroke-dasharray="6 4"' : w.info.error ? ' stroke-dasharray="3 3"' : '';
+  let s = '';
+  if (sel) s += `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="${width + 5}" stroke-linejoin="round" opacity=".7"/>`;
+  s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${dash}/>`;
+  s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="12" stroke-linejoin="round"/>`;
+  const tip = [w.info.type, w.info.error].filter(Boolean).join(' · ');
+  return `<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
+}
+
+function drawPill(q: Plug, o: DrawOpts, kind: string) {
+  const { P } = o;
+  if (!q.pill || !q.text) return '';
+  const stroke = q.error ? P.bad : kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt;
+  return rect(q.pill, `fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8" rx="${K.PILL / 2}"`) +
+    label(q.text, q.pill.x + q.pill.w / 2, q.pill.y + q.pill.h / 2, q.pill.w - 14, { fill: P.text, size: 12, anchor: 'middle' });
+}
+
+// What a plug carries, for its colour: types are the type sockets and the outlets of types.
+const plugKind = (q: Plug) => q.socket && ['type', 'resultType', 'domain', 'codomain', 'motive', 'index'].includes(q.socket.kind) ? 'type'
+  : q.type === 'Prop' || q.type?.startsWith('Type') || q.type?.startsWith('Sort') ? 'type' : 'data';
+
+function drawPlug(v: Part, q: Plug, o: DrawOpts): string {
+  const { P } = o;
+  const attr = q.socket ? `data-socket="${esc(`${v.id}|${q.key}`)}"` : `data-outlet="${esc(`${v.id}|${q.key}`)}"`;
+  const selected = o.selected?.kind === 'socket' && o.selected.id === v.id && portKey(o.selected.socket) === q.key
+    || (o.selected?.kind === 'node' && o.selected.id === v.id && o.selected.outlet && portKey(o.selected.outlet) === q.key);
+  const kind = plugKind(q);
+  const color = q.error ? P.bad : kind === 'type' ? P.type : P.edge;
+  const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
+  let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
+  s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
+  if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
+  const shownDeck = q.deck !== v.deck && v.shape !== 'zone' && q.socket;
+  if (shownDeck) s += `<text x="${n(q.at.x + 7)}" y="${n(q.at.y - 9)}" font-size="9" font-family="${SANS}" font-weight="700" fill="${P.muted}" pointer-events="none">L${q.deck}</text>`;
+  const name = q.label || (q.key.startsWith('arg:') ? `argument ${Number(q.key.slice(4)) + 1}` : q.key);
+  const tip = [name, q.type, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
+  return `<g ${attr} class="plug">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
+}
+
+function grip(v: Part, o: DrawOpts, scale: number) {
+  const s = Math.max(9, 12 / scale), x = v.x + v.w, y = v.y + v.h;
+  return `<g data-resize="${esc(v.id)}" class="resize-grip"><path d="M${n(x - 1)} ${n(y - 1)}l${n(-s)} 0l${n(s)} ${n(-s)}z" fill="${o.P.edge}"/></g>`;
+}
+
+function addPort(v: Part, o: DrawOpts) {
+  const ports = v.plugs.filter(q => q.outlet?.kind === 'port' && q.pill);
+  const last = ports.at(-1)?.pill;
+  const x = last ? last.x + last.w + 8 : v.x + (v.floor?.x ?? v.x) - v.x + K.PAD, y = last ? last.y : (v.floor?.y ?? v.y + K.TITLE) + 8;
+  return `<g data-addport="${esc(v.id)}" class="add-port"><title>Add input</title>${rect({ x, y, w: 20, h: 20 }, `fill="${o.P.plugFill}" stroke="${o.P.edge}" stroke-width="1.5" rx="4"`)}` +
+    label('+', x + 10, y + 10, 20, { fill: o.P.text, size: 14, anchor: 'middle' }) + '</g>';
+}
+
+export function renderScene(scene: Scene, camera: Camera, o: DrawOpts): string {
+  let zones = '', blocks = '', wires = '', plugs = '', grips = '';
+  for (const v of scene.nodes) {
+    if (v.shape === 'block') blocks += drawBlock(v, o);
+    else zones += drawZone(v, o);
+    let pills = '';
+    for (const q of v.plugs) pills += drawPill(q, o, plugKind(q) === 'type' ? 'type' : q.outlet && v.shape !== 'zone' ? 'data' : 'data');
+    plugs += pills;
+    if (v.shape === 'zone' && o.canAddPort?.(v.id)) plugs += addPort(v, o);
+    if (o.canResize?.(v.id) ?? true) grips += grip(v, o, camera.scale);
+  }
+  for (const v of scene.nodes) for (const q of v.plugs) plugs += drawPlug(v, q, o);
+  for (const w of scene.wires) wires += drawWire(w, o);
+  const t = `translate(${n(-camera.x * camera.scale)} ${n(-camera.y * camera.scale)}) scale(${camera.scale})`;
+  return `<g transform="${t}">${zones}${wires}${blocks}${grips}${plugs}</g>`;
+}
+
+// What follows the pointer: a placed block's outline.
+export function ghost(r: Rect, P: Palette, ok = true) {
+  return rect(r, `fill="${P.select}" fill-opacity=".15" stroke="${ok ? P.select : P.bad}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`);
+}
+export function previewPath(points: { x: number; y: number }[], P: Palette) {
+  const d = 'M' + points.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
+  return `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="3" stroke-dasharray="8 6" pointer-events="none" vector-effect="non-scaling-stroke"/>`;
+}

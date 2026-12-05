@@ -127,12 +127,13 @@ test('resume, wins and boards follow authored IDs across reordered topics and jo
   game.save();
   game.open(0, 1);
   const root = game.machine.nodes[0];
-  assert.equal(game.edit((_, p) => { p.pins[root.id] = { x: 150, y: 200 }; }), undefined);
+  assert.equal(game.edit((_, p) => { p.boxes[root.id].w += 150; }), undefined);
+  const width = game.presentation.boxes[root.id].w;
 
   const reordered = [b, { ...a, levels: [...a.levels].reverse() }];
   const resumed = new Game(loadShifts(reordered), store);
   assert.deepEqual([resumed.c, resumed.i, resumed.job.id], [1, 0, 'deliver']);
-  assert.deepEqual(resumed.presentation.pins, { [root.id]: { x: 150, y: 200 } });
+  assert.equal(resumed.presentation.boxes[root.id].w, width);
   assert.equal(resumed.isSolved(1, 1), true);
   assert.equal(resumed.isSolved(0, 0), false);
   resumed.open(0, 0);
@@ -148,29 +149,23 @@ test('resume, wins and boards follow authored IDs across reordered topics and jo
   assert.equal(other.solved, false);
 });
 
-test('reflow updates old automatic placement but preserves a hand-arranged room until requested', () => {
+test('an edit moves nothing already placed, and Arrange lays the board out afresh', () => {
   const shifts = loadShifts(firstJobs());
   const store = memory(), game = new Game(shifts, store);
-  game.save();
-  const key = 'proof-factory-next:v2:["main"]:m:["Implication","first_delivery"]';
-  const old = JSON.parse(store.getItem(key)!);
-  delete old.layoutVersion;
-  const root = game.scene.nodes[0];
-  old.presentation.anchors[root.id].minW = root.w + 400;
-  store.setItem(key, JSON.stringify(old));
-  assert.equal(new Game(shifts, store).scene.nodes[0].w, root.w);
-
-  old.presentation.sizes[root.id] = { w: root.w + 50, h: root.h };
-  store.setItem(key, JSON.stringify(old));
-  const manual = new Game(shifts, store);
-  assert.equal(manual.scene.nodes[0].w, root.w + 400);
-  const graph = structuredClone(manual.machine);
-  manual.arrange();
-  assert.equal(manual.scene.nodes[0].w, root.w + 50);
-  assert.deepEqual(manual.machine, graph);
-  assert.ok(manual.undo());
-  assert.equal(manual.scene.nodes[0].w, root.w + 400);
-  assert.deepEqual(new Game(shifts, store).presentation, manual.presentation);
+  const root = game.machine.nodes[0].id;
+  game.resize(root, { w: game.scene.byId.get(root)!.w + 300, h: game.scene.byId.get(root)!.h + 300 });
+  const before = structuredClone(game.presentation.boxes);
+  game.place({ kind: 'const', name: 'Or.inl' }, root);
+  const placed = game.machine.nodes.at(-1)!.id;
+  for (const [id, box] of Object.entries(before)) assert.deepEqual(game.presentation.boxes[id], box, id);
+  assert.ok(game.presentation.boxes[placed]);
+  assert.deepEqual(new Game(shifts, store).presentation, game.presentation);
+  const graph = structuredClone(game.machine);
+  game.arrange();
+  assert.ok(game.presentation.boxes[root].w < before[root].w);
+  assert.deepEqual(game.machine, graph);
+  assert.ok(game.undo());
+  assert.equal(game.presentation.boxes[root].w, before[root].w);
 });
 
 test('positional saves migrate by the frozen order, including boards not yet opened', () => {
@@ -226,38 +221,27 @@ test('broken progress and wrong or incomplete boards do not block opening jobs',
   assert.equal(store.getItem(boardKey('build')), JSON.stringify(first), 'opening a fallback leaves the unreadable save untouched');
 });
 
-test('flat boards restore pins and seams without leaving either on the proof graph', () => {
+test('boards saved by the earlier board keep their machine and decks and are arranged afresh', () => {
   const shifts = loadShifts([load('naturals.json')]);
   const game = new Game(shifts);
   const zone = game.machine.nodes[0].id;
-  game.place({ kind: 'const', name: 'Nat.zero' }, zone, { x: 180, y: 200 });
+  game.place({ kind: 'const', name: 'Nat.zero' }, zone);
   const source = game.machine.nodes.at(-1)!.id;
-  game.place({ kind: 'const', name: 'Nat.succ' }, zone, { x: 180, y: 370 });
+  game.place({ kind: 'const', name: 'Nat.succ' }, zone);
   const sink = game.machine.nodes.at(-1)!.id;
   assert.equal(game.wire({ node: source, port: { kind: 'out' } }, { node: sink, port: { kind: 'arg', index: 0 } }), undefined);
   const joint = game.machine.wires.at(-1)!;
-  const flat = { ...game.machine, pins: game.presentation.pins,
+  const flat = { ...game.machine, pins: { [source]: { x: 10, y: 20 } },
     wires: game.machine.wires.map(w => w === joint ? { ...w, docked: true } : w) };
   const v2 = 'proof-factory-next:v2:["main"]:m:["Naturals","two"]';
-
-  for (const key of ['proof-factory-next:main:m:3:0', v2]) {
+  const anchored = { machine: game.machine, presentation: { anchors: {}, sizes: {}, pins: {}, docks: { [joint.id]: true }, decks: game.presentation.decks }, layoutVersion: 1 };
+  for (const [key, saved] of [['proof-factory-next:main:m:3:0', flat], [v2, flat], [v2, anchored]] as const) {
     const store = memory();
-    store.setItem(key, JSON.stringify(flat));
+    store.setItem(key, JSON.stringify(saved));
     const resumed = new Game(shifts, store);
     assert.deepEqual(resumed.machine, game.machine);
-    assert.deepEqual(resumed.presentation.pins, flat.pins);
-    assert.ok(resumed.scene.wires.some(w => w.wire.id === joint.id && w.docked));
-    if (key !== v2) store.data.delete(key);
-    const reopened = new Game(shifts, store);
-    assert.equal(reopened.presentation.docks[joint.id], true);
-    assert.deepEqual(reopened.presentation.anchors, resumed.presentation.anchors);
-    assert.deepEqual(reopened.scene, resumed.scene);
-
-    assert.equal(resumed.wire(joint.from, joint.to), undefined);
-    assert.equal(resumed.machine.wires.at(-1)!.id, joint.id, 'the replacement reused the wire ID');
-    assert.equal(resumed.presentation.docks[joint.id], undefined);
-    assert.ok(resumed.undo());
-    assert.equal(resumed.presentation.docks[joint.id], true);
+    assert.ok(resumed.presentation.boxes[source] && resumed.presentation.boxes[sink]);
+    assert.deepEqual(Object.keys(resumed.presentation).sort(), ['boxes', 'decks', 'floors', 'islands', 'moved']);
   }
 });
 

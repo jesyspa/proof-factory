@@ -77,11 +77,11 @@ test('a required wire names its type, and an input on a higher deck is offered',
   const hp = root.ports.find((d) => d.name === 'hp')!;
   const input = {
     core: deliver.result.core, machine: deliver.machine, analysis, problems,
-    decks: deliver.scene.decks, wireDecks: new Map(), solved: false, blueprintAllowed: false,
+    decks: deliver.decks, wireDecks: new Map(), solved: false, blueprintAllowed: false,
   };
   const [ground] = problemList(input).entries;
   assert.ok(ground.kind === 'gap' && ground.sources.length === 0);
-  const decks = { ...deliver.scene.decks, port: new Map([[portDeckKey(root.id, { kind: 'port', port: hp.id }), 1]]) };
+  const decks = { ...deliver.decks, port: new Map([[portDeckKey(root.id, { kind: 'port', port: hp.id }), 1]]) };
   const [raised] = problemList({ ...input, decks }).entries;
   assert.ok(raised.kind === 'gap');
   assert.deepEqual(raised.sources, [{ name: 'hp', outlet: { kind: 'port', port: hp.id }, deck: 1 }]);

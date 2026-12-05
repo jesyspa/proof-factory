@@ -1,14 +1,11 @@
 // Load the campaign and connect the page to the game and board.
 import { parseChapter, parseManifest } from '../../campaign/schema.mjs';
-import { tierOf } from './camera.ts';
 import { copyLean, renderLean } from './lean-panel.ts';
 import { setupBoard } from './interact/drag.ts';
-import { handle } from './interact/resize.ts';
 import { setupBoardFocus } from './interact/board-focus.ts';
 import { setupBehavior } from './interact/behavior.ts';
 import { wireTargets } from './interact/wire.ts';
 import { setupCampaign } from './interact/campaign.ts';
-import { setupDeckRange } from './interact/deck-range.ts';
 import { setupDialog } from './interact/dialog.ts';
 import { setupFirstUse } from './interact/first-use.ts';
 import { setupHint } from './interact/hint.ts';
@@ -19,12 +16,10 @@ import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupToolbar } from './interact/toolbar.ts';
-import { placementAt } from './interact/placement.ts';
-import { carried, placementGhost } from './render/kit.ts';
-import { renderScene } from './render/tiers.ts';
-import { curve, polyline } from './render/wires.ts';
-import { PALETTES } from './render/theme.ts';
-import type { Scheme } from './render/theme.ts';
+import { GHOST, placementAt } from './interact/placement.ts';
+import { ghost, previewPath, renderScene } from './canvas/render.ts';
+import { PALETTES } from './canvas/theme.ts';
+import type { Scheme } from './canvas/theme.ts';
 import { Game, loadShifts } from './state.ts';
 import type { Ctx, View } from './view.ts';
 
@@ -54,7 +49,6 @@ async function main() {
     selected: null, wiring: null, feeding: null, placing: null, carry: { raise: 0, at: null }, preview: null, moving: null, resizing: null,
   };
   const svg = $<SVGSVGElement>('board');
-  const deckRange = setupDeckRange($('deck-range'), () => ctx.draw());
 
   const ctx: Ctx = {
     game, view, svg,
@@ -62,28 +56,27 @@ async function main() {
       const P = PALETTES[view.scheme];
       let preview = '';
       if (view.preview) {
-        const { from, to, reverse, path } = view.preview;
-        const { d } = path ? polyline(path) : reverse ? curve(to, from) : curve(from, to);
-        preview = `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+        const { from, to, path } = view.preview;
+        preview = previewPath(path ?? [from, to], P);
       }
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;
-        const { delta, snap } = view.moving;
-        preview += carried({ x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, mv.lift, view.carry.raise, P, snap);
+        const { delta } = view.moving;
+        preview += ghost({ x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, P);
       }
-      const placing = view.carry.at && placementAt(game, view, view.carry.at);
-      if (placing) preview += placementGhost(placing, P);
+      const placing = view.placing && view.carry.at && placementAt(game, view, view.carry.at);
+      if (placing) preview += ghost({ ...placing.at, ...GHOST }, P, !!placing.zone);
       if (view.resizing) {
         const v = game.scene.byId.get(view.resizing.id);
-        if (v) preview += `<rect x="${v.x}" y="${v.y}" width="${view.resizing.w}" height="${view.resizing.h}" fill="none" stroke="${P.select}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+        if (v) preview += ghost({ x: v.x, y: v.y, w: view.resizing.w, h: view.resizing.h }, P);
       }
-      if (!view.placing && !view.wiring && !view.moving) for (const v of game.scene.nodes) {
-        if (game.canResize(v.id)) preview += handle(v, view.camera.scale);
-      }
-      const body = renderScene(game.scene, view.camera, { P, selected: view.selected, highlightInput: firstUse.inputPending }, deckRange.range);
+      const busy = !!(view.placing || view.wiring || view.moving);
+      const body = renderScene(game.scene, view.camera, {
+        P, selected: view.selected, highlightInput: firstUse.inputPending,
+        canAddPort: (id) => !busy && game.canAddPort(id), canResize: (id) => !busy && game.canResize(id),
+      });
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
       markTargets();
-      svg.dataset.tier = tierOf(view.camera.scale);
       svg.dataset.scale = view.camera.scale.toFixed(3);
       toolbar.draw(); palette.draw(); keyboard.draw(); selection.draw(); hint.draw(); firstUse.draw();
       playtest.viewChanged?.(countZoom);
@@ -124,7 +117,6 @@ async function main() {
   new ResizeObserver(toolbar.resize).observe(svg);
 
   function resetBoardPanel(opening = false) {
-    if (opening) deckRange.reset();
     toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();
     toolbar.frame();
   }

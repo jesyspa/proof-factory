@@ -2,7 +2,7 @@
 // solved; a sample of jobs is played with the mouse.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { at, drag, openJob, place, ready, rootId, view } from './helpers.mjs';
+import { at, drag, floorPoint, openJob, place, ready, rootId, view } from './helpers.mjs';
 
 for (const campaign of ['main', 'cub-fp-2026']) {
   const { page, errors, close } = await openNext({ query: `?campaign=${campaign}` });
@@ -37,7 +37,7 @@ let root = await rootId(page);
 const ports = await page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'machine').ports.map(p => p.id));
 const label = async (id, kind, key) => {
   const selector = `[data-${kind}="${id}|${key}"]`;
-  const text = page.locator(`${selector} .type-tag text`);
+  const text = page.locator(`${selector} circle`);
   assert.ok(await text.isVisible(), selector);
   const b = await text.boundingBox();
   const p = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
@@ -54,7 +54,7 @@ assert.ok(await solved(), 'job 1 solved by dragging from plate to plate');
 assert.deepEqual(await page.evaluate(() => {
   const w = window.__next.game.scene.wires.find(w => w.wire.to.port.kind === 'result');
   return [w.from, w.to];
-}), [preview.from, preview.to], 'the preview and committed carrier meet the same mouths');
+}), [preview.from, preview.to], 'the preview and committed wire meet the same plugs');
 await page.getByRole('button', { name: 'Stay here' }).click();
 await page.keyboard.press('Control+z');
 assert.ok(!(await solved()), 'undo takes the wire back');
@@ -68,18 +68,12 @@ await view(page, 0.9);
 const identity = await page.evaluate(() => {
   const { scene, machine } = window.__next.game;
   const zone = scene.nodes.find(v => v.kind === 'lambda');
-  const wire = scene.wires.find(w => w.wire.from.node === zone.id && w.wire.to.port.kind === 'result');
-  return { id: zone.id, port: zone.node.ports[0].id, wires: machine.wires, from: wire.from, next: wire.path[1], mouth: zone.out.fitting.at, right: zone.x + zone.w };
+  return { id: zone.id, port: zone.node.ports[0].id, wires: machine.wires };
 });
-assert.deepEqual(identity.from, identity.mouth);
-assert.ok(identity.from.x > identity.right && identity.next.x === identity.from.x && identity.next.y > identity.from.y, 'the blueprint carrier drops from the lateral mouth');
 const x = await at(page, identity.id, 'outlet', `port:${identity.port}`);
-const ownType = await at(page, identity.id, 'socket', `type:${identity.port}`);
 assert.deepEqual(await page.locator(`[data-socket^="${identity.id}|"]`).evaluateAll(els => els.map(el => el.dataset.socket)), [`${identity.id}|result`]);
 await page.mouse.click(x.x, x.y);
-await page.mouse.click(ownType.x, ownType.y);
 await page.keyboard.press('Escape');
-await drag(page, x, ownType);
 const parameter = page.getByRole('button', { name: 'Outlet, parameter x', exact: true });
 await parameter.focus();
 await page.keyboard.press('Enter');
@@ -90,6 +84,7 @@ const unchanged = await page.evaluate(() => {
   return { wires: game.machine.wires, canUndo: game.history.canUndo };
 });
 assert.deepEqual(unchanged, { wires: identity.wires, canUndo: false });
+await page.waitForTimeout(500); // not a double-click on the outlet clicked above
 await drag(page, await label(identity.id, 'outlet', `port:${identity.port}`), await label(identity.id, 'socket', 'result'));
 assert.ok(await solved(), 'returning x as the body is legal');
 await page.getByRole('button', { name: 'Stay here' }).click();
@@ -107,7 +102,7 @@ assert.ok(await solved(), 'the first Build needs only the supplied proof');
 // Finish the prewired number by plugging zero into its open socket.
 await openJob(page, 'two');
 await view(page);
-await place(page, 'const:Nat.zero', [400, 120]);
+await place(page, 'const:Nat.zero', await floorPoint(page, 300, 60));
 const { z, inner } = await page.evaluate(() => {
   const m = window.__next.game.machine;
   return { z: m.nodes.find((n) => n.name === 'Nat.zero').id,
@@ -169,7 +164,8 @@ const connect = async (from, outlet, to, socket) => {
   const a = await at(page, from, 'outlet', outlet), b = await at(page, to, 'socket', socket);
   await drag(page, a, b);
   assert.ok(await page.evaluate(([from, to, socket]) => window.__next.game.machine.wires.some((w) => w.from.node === from && w.to.node === to &&
-    (w.to.port.kind === socket || `${w.to.port.kind}:${w.to.port.port ?? w.to.port.index}` === socket)), [from, to, socket]), `${from} → ${to} ${socket}`);
+    (w.to.port.kind === socket || `${w.to.port.kind}:${w.to.port.port ?? w.to.port.index}` === socket)), [from, to, socket]),
+    `${from} → ${to} ${socket}: ${await page.evaluate(() => window.__next.game.message)}`);
 };
 // Raises or lowers a block by key to the deck it has to connect on.
 const toDeck = async (id, deck) => {
@@ -182,7 +178,7 @@ assert.ok(await page.evaluate(([em, root]) => window.__next.game.machine.wires.s
   w.from.node === em && w.to.node === root && w.to.port.kind === 'result'), [em, root]), 'Classical.em delivers to the output');
 assert.ok(!(await solved()), 'the goal must not infer the proposition for excluded middle');
 const openFloor = await page.evaluate(() => {
-  const { interior } = window.__next.game.scene.nodes[0];
+  const { floor: interior } = window.__next.game.scene.nodes[0];
   return [interior.x + interior.w / 4, interior.y + interior.h - 100];
 });
 await place(page, 'pi', openFloor);
@@ -191,14 +187,14 @@ assert.ok(pi, 'the player placed a Π zone');
 await toDeck(pi, 1);
 const binder = (zone) => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id).ports[0].id, zone);
 const placeInside = async (key, dy) => place(page, key, await page.evaluate(([id, dy]) => {
-  const { x, y } = window.__next.game.scene.byId.get(id);
-  return [x + 60, y + dy];
+  const { floor } = window.__next.game.scene.byId.get(id);
+  return [floor.x + 60, floor.y + dy];
 }, [pi, dy]));
-await placeInside('const:Nat', 76);
+await placeInside('const:Nat', 50);
 const nat = await findPart('const', 'Nat');
 await toDeck(nat, 2);
 await connect(nat, 'out', pi, `type:${await binder(pi)}`);
-await placeInside('build', 215);
+await placeInside('build', 50);
 const pred = await findPart('build');
 await toDeck(pred, 1);
 await connect(root, `port:${await binder(root)}`, pred, 'fn');
@@ -239,7 +235,7 @@ await openJob(page, 'reflexive');
 await view(page);
 root = await rootId(page);
 assert.ok(!(await solved()));
-await place(page, 'const:Eq.refl', [420, 200]);
+await place(page, 'const:Eq.refl', await floorPoint(page));
 await connect(await findPart('const', 'Eq.refl'), 'out', root, 'result');
 assert.ok(await solved(), 'reflexive solved without wiring the inferred value');
 await page.getByRole('button', { name: 'Stay here' }).click();
@@ -277,7 +273,7 @@ assert.equal(await action('Apply one fewer input').isDisabled(), true, 'reducing
 // An editable λ: add, rename, blueprint, and uncap without leaving blueprint mode on the node.
 await openJob(page, 'generalize');
 await view(page);
-await place(page, 'lambda', [480, 200]);
+await place(page, 'lambda', await floorPoint(page, 150, 60));
 const lambda = await findPart('lambda');
 await clickAt(lambda, 'node');
 await action('Add input').click();
@@ -312,7 +308,7 @@ assert.equal(await readNode(lambda), undefined);
 // A Number can reach zero but cannot step below it. Its tools stay off the narrow board.
 await openJob(page, 'origin');
 await view(page);
-await place(page, 'number', [310, 170]);
+await place(page, 'number', await floorPoint(page));
 const zero = await findPart('const', '0');
 await clickAt(zero, 'node');
 assert.equal(await action('Decrease number').isDisabled(), true);

@@ -82,10 +82,7 @@ node next/e2e/playtest.mjs                   # checks the new editor's notice, r
 node editor/fuzz.mjs [runs] [steps] [seed]   # random edits; node --test runs a short one
 node next/app/build.mjs                      # before the next/ scripts below
 node next/e2e/play.mjs                       # every job from its reference solution; sample jobs by mouse
-node next/e2e/views.mjs                      # zoom tiers and heights in one room, light and dark, undo, text size
-node next/e2e/routes.mjs                     # result services, wire previews and picking at Fit and normal scale
-node next/e2e/docking.mjs                    # docking a wire
-node next/e2e/palette.mjs                    # palette shortcuts, Shift placing, raising/lowering while carrying
+node next/e2e/palette.mjs                    # palette shortcuts, Shift placing, choosing a layer by where a block goes
 node next/e2e/problems.mjs                   # the Problems panel: status lines, sockets to wire, pressing an entry
 ```
 

@@ -1,7 +1,7 @@
 import { CLOSED_START, MAX_SCALE, MIN_SCALE } from '../camera.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { wholeCamera, workCamera } from '../framing.ts';
+import { wholeCamera, workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
 import { zoomPreset } from './drag.ts';
 
@@ -31,10 +31,10 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   const work = button('work-area');
   const workSite = () => {
     for (const v of game.scene.nodes) {
-      const gap = [...v.rows, ...v.right].find(r => r.missing && r.wireable);
+      const gap = v.plugs.find(r => r.missing && r.wireable);
       if (!gap?.socket) continue;
-      const parent = v.node.kind === 'machine' || v.node.kind === 'arm' ? undefined : game.scene.byId.get(v.node.zone);
-      return { room: v.isZone ? v : parent ?? v, at: gap.at, id: v.id, socket: gap.socket };
+      const parent = v.holder === undefined ? undefined : game.scene.byId.get(v.holder);
+      return { room: v.shape === 'zone' ? v : parent ?? v, at: gap.at, id: v.id, socket: gap.socket };
     }
   };
   work.onclick = () => {

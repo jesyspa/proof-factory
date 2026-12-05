@@ -2,10 +2,10 @@
 import { portKey, rootOf, samePort } from '../../graph.ts';
 import { gameProblems, STATUS_TEXT } from '../problem-list.ts';
 import type { Entry, ProblemList, Target } from '../problem-list.ts';
-import { esc } from '../render/text.ts';
+import { esc } from '../canvas/render.ts';
 import type { Ctx } from '../view.ts';
 import { CLOSED_START } from '../camera.ts';
-import { workCamera } from '../framing.ts';
+import { workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
 
 const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', decks: 'bad', unproved: 'open', solved: 'solved' } as const;
@@ -46,7 +46,7 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
     const v = game.scene.byId.get(t.node);
     if (!v) return undefined;
     if (t.kind === 'socket') {
-      const row = [...v.rows, ...v.right].find((r) => r.socket && samePort(r.socket, t.socket));
+      const row = v.plugs.find((r) => r.socket && samePort(r.socket, t.socket));
       if (row) return row.at;
     }
     return { x: v.x + v.w / 2, y: v.y + Math.min(v.h / 2, 120) };

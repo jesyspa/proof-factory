@@ -3,10 +3,9 @@
 import { blockLabel } from '../../../core/notation.mjs';
 import type { Template } from '../../edit.ts';
 import type { Game } from '../state.ts';
-import { esc } from '../render/text.ts';
+import { esc } from '../canvas/render.ts';
 import type { Ctx } from '../view.ts';
-import { MAX_DECK, portDeck } from '../decks.ts';
-import { carriedDeck, floorAt, zoneAt } from './zones.ts';
+import { placementAt } from './placement.ts';
 import { parseSocket, pendingPlug } from './wire.ts';
 
 export interface Item { key: string; label: string; template: Template; shortcut?: string }
@@ -64,21 +63,11 @@ export const FEEDING_LINE = 'Click in the machine to place the block that feeds 
 
 const same = (a: Ctx['view']['placing'], b: Ctx['view']['placing']) => JSON.stringify(a) === JSON.stringify(b);
 
-// Raises or lowers what is being placed or dragged.
-export function raiseCarried(ctx: Ctx, delta: number) {
-  const { view } = ctx;
-  if (view.feeding || (!view.placing && !view.moving)) return;
-  view.carry.raise = Math.max(view.placing ? 0 : -MAX_DECK, Math.min(MAX_DECK, view.carry.raise + delta));
-  ctx.draw();
-}
-
 export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
   const { view } = ctx;
   const carry = document.querySelector<HTMLElement>('#carry')!;
   const carryDeck = carry.querySelector<HTMLElement>('#carry-deck')!;
   const raise = carry.querySelector<HTMLButtonElement>('#carry-raise')!, lower = carry.querySelector<HTMLButtonElement>('#carry-lower')!;
-  raise.onclick = () => raiseCarried(ctx, 1);
-  lower.onclick = () => raiseCarried(ctx, -1);
   let sections: Section[] = [];
   let items = new Map<string, Item>();
 
@@ -134,15 +123,12 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
           : same(item.template, view.placing)));
       }
       ctx.svg.classList.toggle('placing', !!view.placing);
-      const { scene } = ctx.game, { at, raise: up } = view.carry;
-      const zone = view.placing && at && zoneAt(scene, at.x, at.y);
-      const deck = view.feeding ? portDeck(ctx.game.decks, view.feeding.node, view.feeding.port) : view.placing ? carriedDeck(view, zone ? floorAt(scene, zone, at) : 0)
-        : view.moving ? (scene.byId.get(view.moving.chain[0])?.deck ?? 0) + up : 0;
-      carry.hidden = (!view.placing && !view.moving) || (!up && deck === 0 && !ctx.game.hasDeckWork);
-      carryDeck.textContent = `Deck ${Math.max(0, deck)}`;
-      raise.hidden = lower.hidden = !!view.feeding;
-      raise.disabled = deck >= MAX_DECK;
-      lower.disabled = !!view.placing && up <= 0;
+      // The layer under the pointer is the one a placed block stands on.
+      const { at } = view.carry;
+      const deck = view.placing && at ? placementAt(ctx.game, view, at).deck : 0;
+      carry.hidden = !view.placing || !at || (deck === 0 && !ctx.game.hasDeckWork);
+      carryDeck.textContent = `Layer ${Math.max(0, deck)}`;
+      raise.hidden = lower.hidden = true;
       line.textContent = view.placing?.kind === 'build-from' ? 'Click where the Build goes' : view.placing && view.feeding ? FEEDING_LINE : view.placing ? PLACING_LINE : '';
     },
   };
