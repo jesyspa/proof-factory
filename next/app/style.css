@@ -62,6 +62,8 @@ svg#board.placing { cursor: copy; }
 #board .resize-grip { color: #141719; cursor: nwse-resize; }
 [data-theme="dark"] #board .resize-grip { color: var(--ink); }
 #board .resize-grip:not(:hover, :focus-visible) > path { opacity: .65; }
+#board .arm-divider { cursor: col-resize; }
+#board .arm-divider:not(:hover, :focus-visible) > rect:last-child { opacity: .65; }
 #board [data-board-focus]:focus-visible:not(.socket-selected),
 #board .socket-selected:focus-visible > rect[fill="transparent"] { outline: 2px solid var(--ink); outline-offset: 2px; }
 #board .socket-selected:focus-visible { outline: none; }

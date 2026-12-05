@@ -139,7 +139,9 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     ctx.draw();
   }
 
-  type Drag = { kind: 'pan' | 'wire' | 'move' | 'resize'; x: number; y: number; moved: boolean; id?: string; capOnClick?: boolean };
+  type Origin = { x: number; y: number; moved: boolean };
+  type Drag = Origin & ({ kind: 'pan' | 'wire' | 'move' | 'resize'; id?: string; capOnClick?: boolean }
+    | { kind: 'divider'; id: string; min: number; max: number });
   let drag: Drag | null = null;
   let lastOutletClick: { key: string; at: number; x: number; y: number } | undefined;
   const resizeAt = (d: Drag, p: Pt) => {
@@ -163,6 +165,13 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const last = lastOutletClick;
     lastOutletClick = undefined;
     if (place(e)) return;
+    const divider = t.closest('[data-divider]')?.getAttribute('data-divider');
+    const range = divider && game.dividerRange(divider);
+    if (divider && range) {
+      drag = { kind: 'divider', id: divider, x: p.x, y: p.y, moved: false, ...range };
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
     const resizeId = t.closest('[data-resize]')?.getAttribute('data-resize');
     const underGrip = resizeId ? document.elementsFromPoint(e.clientX, e.clientY).map(plugAt).find(Boolean) : undefined;
     if (resizeId && !underGrip && game.canResize(resizeId)) {
@@ -193,7 +202,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
     const wid = t.closest('[data-wire]')?.getAttribute('data-wire');
     if (wid) { view.selected = { kind: 'wire', id: wid }; cancelWire(); ctx.draw(); return; }
-    if (nid && moveFace) {
+    if (nid && moveFace && part?.kind !== 'arm') {
       drag = { kind: 'move', x: p.x, y: p.y, moved: false, id: nid };
       svg.setPointerCapture(e.pointerId);
       selectNode(nid);
@@ -221,6 +230,9 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     } else if (drag.kind === 'resize' && drag.moved) {
       view.resizing = resizeAt(drag, p) ?? null;
       ctx.draw();
+    } else if (drag.kind === 'divider' && drag.moved) {
+      view.dividing = { id: drag.id, dx: Math.max(drag.min, Math.min(drag.max, deltaOf(drag, p).x)) };
+      ctx.draw();
     } else if (drag.kind === 'move' && drag.moved && drag.id) {
       view.moving = { chain: [drag.id], delta: deltaOf(drag, p), snap: false };
       ctx.draw();
@@ -238,6 +250,12 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.resizing = null;
       const r = d.moved && resizeAt(d, point(e));
       if (r) game.resize(r.id, r);
+      ctx.refresh();
+      return;
+    }
+    if (d.kind === 'divider') {
+      view.dividing = null;
+      if (d.moved) game.resizeDivider(d.id, deltaOf(d, point(e)).x);
       ctx.refresh();
       return;
     }
@@ -264,7 +282,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   });
 
   svg.addEventListener('pointerleave', () => { if (view.carry.at) { view.carry.at = null; ctx.draw(); } });
-  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; view.resizing = null; view.carry.raise = 0; cancelWire(); ctx.draw(); });
+  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; view.resizing = null; view.dividing = null; view.carry.raise = 0; cancelWire(); ctx.draw(); });
 
   function nudge(id: string, dx: number, dy: number) {
     const v = game.scene.byId.get(id);
@@ -283,11 +301,18 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   }
   svg.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-    if (e.key === 'Escape' && drag?.kind === 'resize') {
-      drag = null; view.resizing = null;
+    if (e.key === 'Escape' && (drag?.kind === 'resize' || drag?.kind === 'divider')) {
+      drag = null; view.resizing = null; view.dividing = null;
       e.preventDefault(); ctx.draw(); return;
     }
-    const id = (e.target as Element).getAttribute('data-resize');
+    const target = e.target as Element;
+    const divider = target.getAttribute('data-divider');
+    if (divider && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      if (!drag && !e.repeat) { game.resizeDivider(divider, e.key === 'ArrowLeft' ? -RESIZE_STEP : RESIZE_STEP); ctx.refresh(); }
+      return;
+    }
+    const id = target.getAttribute('data-resize');
     if (id && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
       e.preventDefault();
       if (!e.repeat) nudge(id, Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft'),
@@ -303,7 +328,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
 
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (drag?.kind === 'resize') return;
+    if (drag?.kind === 'resize' || drag?.kind === 'divider') return;
     const p = point(e);
     const start = view.camera;
     const from = zoomFrame && lastFrame === start ? targetScale : start.scale;

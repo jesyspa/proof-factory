@@ -18,6 +18,7 @@ import { setupSelection } from './interact/selection.ts';
 import { setupToolbar } from './interact/toolbar.ts';
 import { GHOST, placementAt } from './interact/placement.ts';
 import { ghost, previewPath, renderScene } from './canvas/render.ts';
+import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
 import type { Scheme } from './canvas/theme.ts';
 import { Game, loadShifts } from './state.ts';
@@ -46,7 +47,7 @@ async function main() {
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const view: View = {
     camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    selected: null, wiring: null, feeding: null, placing: null, carry: { raise: 0, at: null }, preview: null, moving: null, resizing: null,
+    selected: null, wiring: null, feeding: null, placing: null, carry: { raise: 0, at: null }, preview: null, moving: null, resizing: null, dividing: null,
   };
   const svg = $<SVGSVGElement>('board');
 
@@ -70,10 +71,17 @@ async function main() {
         const v = game.scene.byId.get(view.resizing.id);
         if (v) preview += ghost({ x: v.x, y: v.y, w: view.resizing.w, h: view.resizing.h }, P);
       }
+      if (view.dividing) {
+        const v = game.scene.byId.get(view.dividing.id);
+        if (v) {
+          const x = v.x + v.w + K.ARM_GUTTER / 2 + view.dividing.dx;
+          preview += previewPath([{ x, y: v.y }, { x, y: v.y + v.h }], P);
+        }
+      }
       const busy = !!(view.placing || view.wiring || view.moving);
       const body = renderScene(game.scene, view.camera, {
         P, core: game.result.core, selected: view.selected, highlightInput: firstUse.inputPending,
-        canAddPort: (id) => !busy && game.canAddPort(id), canResize: (id) => !busy && game.canResize(id),
+        canAddPort: (id) => !busy && game.canAddPort(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
       });
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
       markTargets();

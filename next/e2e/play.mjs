@@ -143,6 +143,46 @@ const nPort = await page.evaluate(() => window.__next.game.machine.nodes.find((n
 await drag(page, await at(page, root, 'outlet', `port:${nPort}`), await at(page, match, 'socket', 'scrutinee'));
 const arms = await page.evaluate(() => window.__next.game.machine.nodes.filter((n) => n.kind === 'arm').map((n) => n.ctor));
 assert.deepEqual(arms.sort(), ['Nat.succ', 'Nat.zero'], 'arms appear for the scrutinee’s constructors');
+const [left, right, child] = await page.evaluate(id => {
+  const { game: g, ctx } = window.__next;
+  const m = g.scene.byId.get(id);
+  g.resize(id, { w: m.w + 200, h: m.h + 80 });
+  const [l, r] = g.scene.nodes.filter(v => v.holder === id);
+  g.place({ kind: 'const', name: 'Nat.zero' }, r.id, { x: r.x + 145, y: r.y + 75 });
+  ctx.refresh();
+  return [l.id, r.id, g.machine.nodes.at(-1).id];
+}, match);
+const columns = () => page.evaluate(ids => ids.map(id => window.__next.game.presentation.boxes[id]), [match, left, right, child]);
+const beforeSplit = await columns();
+const [m, l, r] = beforeSplit;
+assert.equal(l.y, r.y);
+assert.equal(l.h, r.h);
+assert.equal(m.h - l.y - l.h, l.x, 'arms reach the bottom frame');
+assert.equal(m.w - r.x - r.w, l.x, 'arms reach both side frames');
+assert.equal(await page.locator(`.resize-grip[data-resize="${left}"], .resize-grip[data-resize="${right}"]`).count(), 0);
+const divider = page.locator(`[data-divider="${left}"]`);
+const grip = await divider.boundingBox();
+const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+await drag(page, from, { ...from, x: from.x + 130 });
+const afterSplit = await columns();
+const [mm, ll, rr, bb] = afterSplit;
+assert.deepEqual(mm, m, 'divider drag leaves Match size and position alone');
+assert.ok(ll.w > l.w && rr.w < r.w, 'divider trades adjacent widths');
+assert.equal(rr.x - ll.x - ll.w, r.x - l.x - l.w, 'gutter keeps its width');
+assert.ok(rr.w >= bb.x + bb.w && rr.w > 170, 'a distant block stops the shrinking arm');
+assert.deepEqual(bb, beforeSplit[3], 'the block stays put within its arm');
+await page.keyboard.press('Control+z');
+assert.deepEqual(await columns(), beforeSplit, 'undo restores the divider');
+await page.keyboard.press('Control+y');
+assert.deepEqual(await columns(), afterSplit);
+await divider.focus();
+await page.keyboard.press('ArrowLeft');
+assert.ok((await columns())[1].w < ll.w, 'the focused divider responds to arrow keys');
+await page.keyboard.press('Control+z');
+await page.reload();
+await ready(page);
+assert.deepEqual(await columns(), afterSplit, 'reload preserves the divider');
+await view(page, 0.5);
 await drag(page, await at(page, match, 'outlet', 'out'), await at(page, root, 'socket', 'result'));
 
 // The floor of an arm pans rather than dragging the arm or its Match.

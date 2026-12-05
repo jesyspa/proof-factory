@@ -23,6 +23,7 @@ export interface View {
   preview: { from: Pt; to: Pt; path?: Pt[]; reverse: boolean; dragging: boolean } | null;
   moving: { chain: string[]; delta: { x: number; y: number }; snap: boolean } | null;
   resizing: { id: string; w: number; h: number } | null;
+  dividing: { id: string; dx: number } | null;
 }
 
 export interface Ctx {

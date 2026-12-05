@@ -38,6 +38,7 @@ export interface DrawOpts {
   highlightInput?: boolean;
   canAddPort?: (id: string) => boolean;
   canResize?: (id: string) => boolean;
+  canDivide?: boolean;
 }
 
 function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
@@ -54,7 +55,7 @@ function drawZone(v: Part, o: DrawOpts): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   if (v.shape === 'match') {
-    let s = rect(v, `fill="${P.floor[0]}" stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}" rx="3"`);
+    let s = rect(v, `fill="${P.floor[1]}" stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}" rx="3"`);
     s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.HEAD - 6 }, `data-move-face="" fill="${P.band}"`);
     s += label('Match', v.x + 10, v.y + K.HEAD / 2 - 2, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
     return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
@@ -64,7 +65,7 @@ function drawZone(v: Part, o: DrawOpts): string {
   let s = rect(v, `fill="${v.banded ? P.floor[1] : P.floor[0]}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 3 : sel ? 3.5 : 2.5}" rx="3"`);
   const title = zoneTitle(v);
   const titleW = v.islands[0]?.y === v.y ? v.islands[0].x - v.x : v.w;
-  if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `data-move-face="" fill="${c.fill}"`);
+  if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `${v.kind === 'arm' ? '' : 'data-move-face="" '}fill="${c.fill}"`);
   if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, titleW - 2 * K.TITLE_INSET, { fill: P.text, font: SANS, size: 13, weight: 750 });
   if (v.banded) {
     const sealed = v.id === o.sealedRoot;
@@ -186,13 +187,25 @@ function addPort(v: Part, o: DrawOpts) {
     label('+', x + 10, y + 10, 20, { fill: o.P.text, size: 14, anchor: 'middle' }) + '</g>';
 }
 
+function armDivider(left: Part, right: Part, P: Palette) {
+  const id = esc(left.id), x = left.x + left.w + K.ARM_GUTTER / 2, y = left.y + 13;
+  const value = Math.round(100 * left.w / (left.w + right.w));
+  return `<g class="arm-divider" data-divider="${id}" data-board-focus="divider:${id}" tabindex="0" role="separator" aria-orientation="vertical" aria-label="${esc(`${left.title} / ${right.title}`)}" aria-valuenow="${value}">` +
+    rect({ x: x - 10, y: y - 11, w: 20, h: 22 }, 'fill="transparent"') +
+    rect({ x: x - 2, y: y - 8, w: 4, h: 16 }, `fill="${P.edge}" rx="2" pointer-events="none"`) + '</g>';
+}
+
 export function renderScene(scene: Scene, camera: Camera, o: DrawOpts): string {
   let zones = '', blocks = '', wires = '', plugs = '', grips = '';
   for (const v of scene.nodes) {
     if (v.shape === 'block') blocks += drawBlock(v, o, camera.scale);
     else zones += drawZone(v, o);
     if (v.shape === 'zone' && o.canAddPort?.(v.id)) plugs += addPort(v, o);
-    if (o.canResize?.(v.id) ?? true) grips += grip(v, o, camera.scale);
+    if (v.kind !== 'arm' && (o.canResize?.(v.id) ?? true)) grips += grip(v, o, camera.scale);
+    if (v.shape === 'match' && o.canDivide) {
+      const arms = scene.ctx.children.get(v.id) ?? [];
+      for (let i = 0; i + 1 < arms.length; i++) grips += armDivider(scene.byId.get(arms[i])!, scene.byId.get(arms[i + 1])!, o.P);
+    }
   }
   for (const v of scene.nodes) {
     for (const q of v.plugs) if (q.pill) plugs += drawPlug(v, q, o);

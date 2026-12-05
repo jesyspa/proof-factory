@@ -17,7 +17,7 @@ import type { ChosenLayers, Layers } from './layers.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
-import { context, leastSize, resizeTo, settle } from './canvas/geometry.ts';
+import { context, dividerRange, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
 import { buildScene } from './canvas/scene.ts';
 import type { Scene } from './canvas/scene.ts';
 import { applyJobHint } from '../job-hint.ts';
@@ -238,22 +238,38 @@ export class Game {
     return undefined;
   }
 
-  canResize = (id: NodeId) => this.scene.byId.has(id);
+  canResize = (id: NodeId) => this.scene.byId.has(id) && this.scene.byId.get(id)!.kind !== 'arm';
 
   // Resizes a part, not below what it holds.
   resize(id: NodeId, requested: Size) {
     this.message = '';
     const box = this.presentation.boxes[id];
-    if (!box || !Number.isFinite(requested.w) || !Number.isFinite(requested.h)) return;
+    if (!box || !this.canResize(id) || !Number.isFinite(requested.w) || !Number.isFinite(requested.h)) return;
     const p = structuredClone(this.presentation);
     const ctx = context(this.scene.ctx.parts, p, this.machine.wires);
     resizeTo(ctx, id, requested);
     if (p.boxes[id].w === box.w && p.boxes[id].h === box.h) return;
+    this.commitLayout(p);
+  }
+  leastSize = (id: NodeId) => leastSize(this.scene.ctx, id);
+  dividerRange = (left: NodeId) => dividerRange(this.scene.ctx, left);
+
+  resizeDivider(left: NodeId, delta: number) {
+    const range = this.dividerRange(left);
+    if (!range || !Number.isFinite(delta)) return;
+    const dx = Math.max(range.min, Math.min(range.max, delta));
+    if (!dx) return;
+    const p = structuredClone(this.presentation);
+    tradeArmWidth({ ...this.scene.ctx, p }, left, range.right, dx);
+    this.commitLayout(p);
+  }
+
+  private commitLayout(p: Presentation) {
+    this.message = '';
     this.recompute({ machine: this.machine, presentation: p }, this.result, this.layers);
     this.history.push(this.board);
     this.save();
   }
-  leastSize = (id: NodeId) => leastSize(this.scene.ctx, id);
 
   // Where a block placed at world point `at` in `zone` stands, in the zone's coordinates.
   private placeAt(id: NodeId, zone: NodeId, at: Pt) {

@@ -24,6 +24,8 @@ export const K = {
   PORTS: 56, // the input tags and the first row's wire lanes
   RESULT: 46, // the row of the result tag at a floor's bottom
   HEAD: 40, // a Match's header
+  ARM_FRAME: 2, // inside the Match outline
+  ARM_GUTTER: 24, // piping space between arm columns
   CHAR: 7.4, // the advance of a 12 px monospace character
   TYPEBOX: 20, // a port tag's type socket compartment
   SLANT: 10, // a port tag's slanted end
@@ -270,16 +272,38 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   return { w, h: floorY + floorH + K.BAND };
 }
 
-function arrangeMatch(ctx: Ctx, id: NodeId): Size {
+const matchSize = (arms: Size[]): Size => ({
+  w: arms.reduce((w, arm) => w + arm.w, 2 * K.ARM_FRAME + Math.max(0, arms.length - 1) * K.ARM_GUTTER),
+  h: K.HEAD + K.ARM_FRAME + Math.max(0, ...arms.map(arm => arm.h)),
+});
+
+function sizeZone(ctx: Ctx, id: NodeId, w: number, h: number) {
+  const b = ctx.p.boxes[id], floor = ctx.p.floors[id];
+  if (floor) { floor.w += w - b.w; floor.h += h - b.h; }
+  b.w = w; b.h = h;
+}
+
+function fillMatch(ctx: Ctx, id: NodeId, size: Size) {
+  const arms = ctx.children.get(id) ?? [];
+  const needed = matchSize(arms.map(arm => ctx.p.boxes[arm]));
   const own = naturalSize(ctx.parts.byId.get(id)!);
-  let x = 14, h = 0;
-  for (const arm of ctx.children.get(id) ?? []) {
-    const s = arrangePart(ctx, arm);
-    ctx.p.boxes[arm] = { x, y: K.HEAD, ...s };
-    x += s.w + 16;
-    h = Math.max(h, s.h);
+  size.w = Math.max(size.w, needed.w, own.w);
+  size.h = Math.max(size.h, needed.h, own.h);
+  const extra = (size.w - needed.w) / arms.length;
+  let x = K.ARM_FRAME;
+  for (const arm of arms) {
+    const b = ctx.p.boxes[arm];
+    sizeZone(ctx, arm, b.w + extra, size.h - K.HEAD - K.ARM_FRAME);
+    Object.assign(b, { x, y: K.HEAD });
+    x += b.w + K.ARM_GUTTER;
   }
-  return { w: Math.max(own.w, x - 2), h: Math.max(own.h, K.HEAD + h + 22) };
+}
+
+function arrangeMatch(ctx: Ctx, id: NodeId): Size {
+  for (const arm of ctx.children.get(id) ?? []) ctx.p.boxes[arm] = { x: 0, y: K.HEAD, ...arrangePart(ctx, arm) };
+  const size = naturalSize(ctx.parts.byId.get(id)!);
+  fillMatch(ctx, id, size);
+  return size;
 }
 
 // Lays out a part and its contents; returns its size and leaves its box to the caller.
@@ -388,18 +412,8 @@ function fitContents(ctx: Ctx, id: NodeId) {
     need.w = Math.max(need.w, r.x + r.w + right);
     need.h = Math.max(need.h, r.y + r.h + bottom);
   };
-  if (part.shape !== 'zone') {
-    let x = 14;
-    for (const k of kids) {
-      const arm = ctx.p.boxes[k];
-      arm.x = Math.max(arm.x, x);
-      want(extent(ctx, k), 14, 22);
-      x = arm.x + arm.w + 16;
-    }
-    const own = naturalSize(part);
-    box.w = Math.max(box.w, need.w, own.w); box.h = Math.max(box.h, need.h);
-    return;
-  }
+  if (part.shape === 'match') { fillMatch(ctx, id, box); return; }
+  if (part.shape !== 'zone') { box.w = Math.max(box.w, naturalSize(part).w); return; }
   const ports = portLayers(ctx, id);
   const floor = ctx.p.floors[id];
   const islands = ctx.p.islands[id] ?? [];
@@ -494,6 +508,10 @@ export function settle(ctx: Ctx, root: NodeId, placed?: { id: NodeId; at: Pt }) 
     const part = parts.byId.get(id)!;
     const up = part.holder;
     if (up === undefined) continue;
+    if (part.kind === 'arm') {
+      p.boxes[id] ??= { x: K.ARM_FRAME, y: K.HEAD, ...arrangePart(ctx, id) };
+      continue;
+    }
     if (parts.byId.get(up)?.shape === 'zone') ensureLayers(ctx, up);
     const r = layerOfPart(ctx, id);
     const b = p.boxes[id];
@@ -514,22 +532,51 @@ export function settle(ctx: Ctx, root: NodeId, placed?: { id: NodeId; at: Pt }) 
 export function leastSize(ctx: Ctx, id: NodeId): Size {
   const part = ctx.parts.byId.get(id)!;
   if (part.shape === 'block') return naturalSize(part);
+  if (part.shape === 'match') {
+    const own = naturalSize(part);
+    const need = matchSize((ctx.children.get(id) ?? []).map(arm => leastSize(ctx, arm)));
+    return { w: Math.max(own.w, need.w), h: Math.max(own.h, need.h) };
+  }
   const probe: Ctx = { ...ctx, p: structuredClone(ctx.p) };
   const b = probe.p.boxes[id], floor = probe.p.floors[id];
   if (floor && banded(probe, id)) { b.w = floor.x + K.BAND; b.h = floor.y + K.BAND; }
   else { b.w = 0; b.h = floor ? floor.y : 0; }
   if (floor) { floor.w = 0; floor.h = 0; }
   fitContents(probe, id);
-  return { w: b.w, h: b.h };
+  return { w: Math.max(part.kind === 'arm' ? 170 : 0, b.w), h: b.h };
 }
 
-// Resizes a part to at least its least size; a banded zone's floor follows.
+export function dividerRange(ctx: Ctx, left: NodeId) {
+  const arm = ctx.parts.byId.get(left);
+  if (arm?.kind !== 'arm' || arm.holder === undefined) return;
+  const arms = ctx.children.get(arm.holder)!;
+  const right = arms[arms.indexOf(left) + 1];
+  if (right === undefined) return;
+  return { right, min: Math.min(0, leastSize(ctx, left).w - ctx.p.boxes[left].w),
+    max: Math.max(0, ctx.p.boxes[right].w - leastSize(ctx, right).w) };
+}
+
+export function tradeArmWidth(ctx: Ctx, left: NodeId, right: NodeId, dx: number) {
+  const l = ctx.p.boxes[left], r = ctx.p.boxes[right];
+  sizeZone(ctx, left, l.w + dx, l.h);
+  sizeZone(ctx, right, r.w - dx, r.h);
+}
+
+// Resizes a part to at least its least size; a zone's floor follows.
 export function resizeTo(ctx: Ctx, id: NodeId, size: Size) {
   const least = leastSize(ctx, id);
   const b = ctx.p.boxes[id];
   const w = Math.max(least.w, size.w), h = Math.max(least.h, size.h);
-  const floor = ctx.p.floors[id];
-  if (floor) { floor.w += w - b.w; floor.h += h - b.h; }
-  b.w = w; b.h = h;
+  if (ctx.parts.byId.get(id)?.shape === 'match') {
+    const arms = ctx.children.get(id) ?? [];
+    let trim = Math.max(0, matchSize(arms.map(arm => ctx.p.boxes[arm])).w - w);
+    for (const arm of arms.toReversed()) {
+      const col = ctx.p.boxes[arm];
+      const cut = Math.min(trim, Math.max(0, col.w - leastSize(ctx, arm).w));
+      sizeZone(ctx, arm, col.w - cut, h - K.HEAD - K.ARM_FRAME);
+      trim -= cut;
+    }
+  }
+  sizeZone(ctx, id, w, h);
 }
 
