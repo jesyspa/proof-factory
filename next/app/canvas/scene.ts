@@ -89,14 +89,21 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
 const stub = (p: Pt, side: Side, d = 12): Pt => side === 'top' ? { x: p.x, y: p.y - d } : side === 'bottom' ? { x: p.x, y: p.y + d }
   : side === 'left' ? { x: p.x - d, y: p.y } : { x: p.x + d, y: p.y };
 
+const approach = (lane: number) => 12 + lane * 8;
+
 // An orthogonal path from an outlet to a socket.
-export function route(a: Pt, aSide: Side, b: Pt, bSide: Side): Pt[] {
-  const a1 = stub(a, aSide), b1 = stub(b, bSide);
+export function route(a: Pt, aSide: Side, b: Pt, bSide: Side, lane = 0): Pt[] {
+  const a1 = stub(a, aSide), b1 = stub(b, bSide, bSide === 'top' ? approach(lane) : 12);
   let mid: Pt[];
   if (bSide === 'top') {
-    mid = b1.y >= a1.y ? [{ x: a1.x, y: b1.y }, b1] : [a1, { x: Math.max(a1.x, b1.x) + 40, y: a1.y }, { x: Math.max(a1.x, b1.x) + 40, y: b1.y }, b1];
-  } else if (bSide === 'left') {
-    mid = b1.x >= a1.x && b.y >= a1.y ? [{ x: a1.x, y: b.y }] : [a1, { x: b1.x, y: a1.y }, b1];
+    if (aSide !== 'bottom' || b1.y >= a.y + 4) {
+      mid = aSide === 'bottom' ? [{ x: a.x, y: b1.y }, b1] : [a1, { x: a1.x, y: b1.y }, b1];
+    } else {
+      const x = Math.max(a1.x, b1.x) + 16 + lane * 8;
+      mid = [a1, { x, y: a1.y }, { x, y: b1.y }, b1];
+    }
+  } else if (bSide === 'left' && b1.x >= a1.x && b.y >= a1.y) {
+    mid = [a1, { x: a1.x, y: b.y }];
   } else {
     mid = [a1, { x: b1.x, y: a1.y }, b1];
   }
@@ -127,12 +134,31 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[]): Scene {
     byId.set(id, part);
   }
   const views: WireView[] = [];
+  const runs = new Map<number, { left: number; right: number }[]>();
   for (const w of wires) {
     const a = plugOf(byId.get(w.from.node), 'outlet', portKey(w.from.port));
     const b = plugOf(byId.get(w.to.node), 'socket', portKey(w.to.port));
     const info = parts.wires.get(w.id);
     if (!a || !b || !info || b.capped) continue;
-    views.push({ wire: w, info, from: a.at, to: b.at, path: route(a.at, a.side, b.at, b.side) });
+    let path = route(a.at, a.side, b.at, b.side);
+    if (b.side === 'top') {
+      // Give intersecting approach runs separate lanes, but reuse a lane
+      // when the runs occupy disjoint intervals.
+      for (let lane = 0; ; lane++) {
+        const y = b.at.y - approach(lane);
+        const end = path.at(-2), start = path.at(-3);
+        if (start?.y !== y || end?.y !== y) break;
+        const left = Math.min(start.x, end.x), right = Math.max(start.x, end.x);
+        const row = runs.get(y) ?? [];
+        if (row.every(run => run.right <= left || run.left >= right)) {
+          row.push({ left, right });
+          runs.set(y, row);
+          break;
+        }
+        path = route(a.at, a.side, b.at, b.side, lane + 1);
+      }
+    }
+    views.push({ wire: w, info, from: a.at, to: b.at, path });
   }
   const root = nodes[0];
   const bounds = root ? { x: root.x, y: root.y, w: root.w, h: root.h } : { x: 0, y: 0, w: 400, h: 300 };

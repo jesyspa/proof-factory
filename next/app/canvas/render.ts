@@ -67,9 +67,11 @@ function drawZone(v: Part, o: DrawOpts): string {
   if (title) s += label(title, v.x + 9, v.y + K.TITLE / 2, v.w - 18, { fill: P.text, font: SANS, size: 13, weight: 750 });
   if (v.banded) {
     s += `<g${root ? ' data-control="up"' : ''}>${layerLabel(P, 'LAYER 1', v.x + v.w - 10, v.y + K.TITLE / 2 + 6, 'end')}</g>`;
+    for (const r of v.islands) s += rect(r, `fill="${P.floor[2]}" stroke="${P.edge}" stroke-opacity=".8" stroke-width="2"`);
     v.islands.forEach((r, i) => {
-      s += rect(r, `fill="${P.floor[2]}" stroke="${P.edge}" stroke-opacity=".8" stroke-width="2"`);
-      s += layerLabel(P, `LAYER ${i + 2}`, r.x + r.w - 8, v.id === o.sealedRoot ? r.y + r.h - 11 : r.y + 11, 'end');
+      const above = v.islands[i + 1];
+      const top = above ? above.y + above.h : r.y;
+      s += layerLabel(P, `LAYER ${i + 2}`, r.x + r.w - 8, v.id === o.sealedRoot ? r.y + r.h - 11 : top + 11, 'end');
     });
   }
   if (v.floor && v.banded) {

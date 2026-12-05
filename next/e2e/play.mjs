@@ -15,6 +15,14 @@ for (const campaign of ['main', 'cub-fp-2026']) {
       const expected = g.machine.wires.filter(w => !isAbstracted(nodes.get(w.to.node), w.to.port)).map(w => w.id);
       const actual = g.scene.wires.map(w => w.wire.id);
       if (expected.join() !== actual.join()) bad.push(`${g.job.id}: missing or extra wire views`);
+      for (const { wire, path } of g.scene.wires) {
+        if (path.some((p, i) => i && p.x !== path[i - 1].x && p.y !== path[i - 1].y)) {
+          bad.push(`${g.job.id}: diagonal wire ${wire.id}`);
+        }
+      }
+      for (const v of g.scene.nodes) {
+        if (v.islands.some(r => r.y + r.h > v.floor.y)) bad.push(`${g.job.id}: island crosses the floor`);
+      }
     };
     let n = 0;
     for (let c = 0; c < g.shifts.length; c++) for (let i = 0; i < g.shifts[c].length; i++) {

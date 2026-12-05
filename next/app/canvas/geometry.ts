@@ -20,7 +20,7 @@ export const K = {
   BAND: 30, // layer 1's band beside and below the floor
   GAPX: 30, // between blocks in a row
   GAPY: 66, // between rows: the outlet pill and a wire run
-  PORTS: 40, // the row of input tags at a region's top
+  PORTS: 56, // the input tags and the first row's wire lanes
   RESULT: 46, // the row of the result tag at a floor's bottom
   HEAD: 40, // a Match's header
   CHAR: 7.4, // the advance of a 12 px monospace character
@@ -244,7 +244,7 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const regionH = (r: number) => head(r) + flows.get(r)!.h + 12;
   const islands: Rect[] = [];
   let islandW = 0;
-  for (let r = top; r >= 2; r--) islandW = Math.max(islandW, contentW(r) + 2 * K.PAD + (ports.has(r) ? 60 : 0));
+  for (let r = top; r >= 2; r--) islandW = Math.max(islandW, contentW(r) + 2 * K.PAD + (ports.has(r) ? 60 : 0) + (r - 2) * 16);
   let y = K.TITLE + 6;
   const tops = new Map<number, number>();
   for (let r = top; r >= 2; r--) {
@@ -386,8 +386,40 @@ function fitContents(ctx: Ctx, id: NodeId) {
     return;
   }
   const ports = portLayers(ctx, id);
-  // The floor, then the islands, then the zone.
   const floor = ctx.p.floors[id];
+  const islands = ctx.p.islands[id] ?? [];
+  if (islands.length) {
+    const oldTops = islands.map((isl, i) => islands[i + 1] ? islands[i + 1].y + islands[i + 1].h : isl.y);
+    // Grow islands from the highest down. Their own regions start below
+    // the island above, so growth there shifts the next region down.
+    for (let i = islands.length - 1; i >= 0; i--) {
+      const isl = islands[i], above = islands[i + 1];
+      const top = above ? above.y + above.h : isl.y;
+      const dy = top - oldTops[i];
+      isl.h = Math.max(isl.h + dy, top - isl.y + headOf(ctx, id, i + 2) + 12);
+      if (above) isl.w = Math.max(isl.w, above.x + above.w + 8 - isl.x);
+      for (const k of kids) {
+        if (layerOfPart(ctx, k) !== i + 2) continue;
+        ctx.p.boxes[k].y += dy;
+        const b = extent(ctx, k);
+        isl.w = Math.max(isl.w, b.x + b.w + K.PAD - isl.x);
+        isl.h = Math.max(isl.h, b.y + b.h + 12 - isl.y);
+      }
+      isl.w = Math.max(isl.w, portsWidth(part, ports.get(i + 2)) + 2 * K.PAD + (ports.has(i + 2) ? 60 : 0));
+    }
+    const top = islands[0].y + islands[0].h;
+    const previousFloorY = floor.y;
+    floor.y = Math.max(floor.y, top + headOf(ctx, id, 1) + 12);
+    for (const k of kids) {
+      if (layerOfPart(ctx, k) !== 1 || ctx.p.boxes[k].y >= previousFloorY) continue;
+      const b = ctx.p.boxes[k];
+      b.y = Math.max(b.y, top + headOf(ctx, id, 1));
+      const e = extent(ctx, k);
+      floor.y = Math.max(floor.y, e.y + e.h + 12);
+    }
+    for (const k of kids) if (layerOfPart(ctx, k) === 0) ctx.p.boxes[k].y += floor.y - previousFloorY;
+    box.h += floor.y - previousFloorY;
+  }
   const fl = { w: floor.x + floor.w, h: floor.y + floor.h };
   for (const k of kids) {
     if (layerOfPart(ctx, k) !== 0) continue;
@@ -402,15 +434,6 @@ function fitContents(ctx: Ctx, id: NodeId) {
   floor.w += dw; floor.h += dh;
   if (banded(ctx, id)) { box.w += dw; box.h += dh; }
   else { box.w = Math.max(box.w, floor.x + floor.w); box.h = Math.max(box.h, floor.y + floor.h); }
-  const islands = ctx.p.islands[id] ?? [];
-  for (let i = islands.length - 1; i >= 0; i--) {
-    const isl = islands[i];
-    let w = isl.x + isl.w, h = isl.y + isl.h;
-    for (const k of kids) if (layerOfPart(ctx, k) === i + 2) { const b = extent(ctx, k); w = Math.max(w, b.x + b.w + K.PAD); h = Math.max(h, b.y + b.h + 12); }
-    if (islands[i + 1]) { w = Math.max(w, islands[i + 1].x + islands[i + 1].w + 8); h = Math.max(h, islands[i + 1].y + islands[i + 1].h + 8); }
-    w = Math.max(w, isl.x + portsWidth(part, ports.get(i + 2)) + 2 * K.PAD + (ports.has(i + 2) ? 60 : 0));
-    isl.w = w - isl.x; isl.h = h - isl.y;
-  }
   for (const k of kids) want(extent(ctx, k), K.PAD, 14);
   for (const isl of islands) want(isl, K.BAND, 0);
   if (banded(ctx, id)) want(floor, K.BAND, K.BAND);
