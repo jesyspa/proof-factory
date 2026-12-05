@@ -169,8 +169,12 @@ try {
   await canvas.click();
   assert.equal(await canvas.evaluate((el) => el.toDataURL()), before.png);
   await box(0.5, 0.6, 0.2, 0.3);
+  const sendFeedback = page.locator('#feedback-send');
+  assert.ok(await sendFeedback.isDisabled(), 'A drawn box without a comment is not enough');
   await firstComment.fill('Clear this comment');
+  assert.ok(await sendFeedback.isEnabled());
   await page.locator('#feedback-clear').click();
+  assert.ok(await sendFeedback.isDisabled());
   assert.equal(await firstComment.count(), 0);
   assert.equal(await canvas.evaluate((el) => el.toDataURL()), before.png);
   await box(0.5, 0.6, 0.2, 0.3);
@@ -187,9 +191,9 @@ try {
   await secondComment.fill('At the edge');
   const annotated = await canvas.evaluate((el) => el.toDataURL());
   const imageWidth = await canvas.evaluate((el) => el.width);
-  await page.locator('#feedback-text').fill('The marked part was easy.');
   await page.locator('#feedback-contact').fill('fixture@example.invalid');
-  const feedback = await submit('feedback', () => page.locator('#feedback-send').click());
+  const feedback = await submit('feedback', () => sendFeedback.click());
+  assert.equal(feedback.text, undefined);
   assert.deepEqual(feedback.floor, solved.floor);
   assert.equal(feedback.screenshot, annotated);
   assert.deepEqual(feedback.annotations.map(({ comment }) => comment), ['The first region', 'At the edge']);
