@@ -54,7 +54,7 @@ try {
   await openJob(page, 'forall_em');
   assert.equal(await status(), 'Machine unfinished');
   assert.deepEqual(await entries(), [
-    'Classical.em (deck 1): this job requires a wire to input 1 of type Prop',
+    'Classical.em (layer 1): this job requires a wire to input 1 of type Prop',
   ]);
   await check.getByRole('button', { name: /^Classical\.em/ }).click();
   const em = await nodeId("n.kind === 'const' && n.name === 'Classical.em'");

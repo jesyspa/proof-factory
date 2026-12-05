@@ -36,7 +36,7 @@ export type Status = 'unfinished' | 'invalid' | 'decks' | 'unproved' | 'solved';
 export const STATUS_TEXT: Record<Status, string> = {
   unfinished: 'Machine unfinished',
   invalid: 'Machine does not check',
-  decks: 'Machine has wires between decks',
+  decks: 'Machine has wires between layers',
   unproved: '✓ Machine checks, but does not prove the statement',
   solved: '✓ Level solved',
 };
@@ -57,7 +57,7 @@ export interface ProblemInput {
   containers?: ReadonlyMap<string, Implementation>;
 }
 
-const deckName = (n: number) => `deck ${n}`;
+const deckName = (n: number) => `layer ${n}`;
 
 // What a problem calls a block: its constant's name, or what it is.
 function blockName(n: Node, s: Socket): string {

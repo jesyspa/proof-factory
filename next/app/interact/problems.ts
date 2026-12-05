@@ -18,9 +18,9 @@ function entryHTML(e: Entry, i: number) {
   if (e.kind === 'error') return `<li>${e.target ? button(`data-entry="${i}"`, esc(e.text)) : esc(e.text)}</li>`;
   const links = e.sources.map((s, j) => {
     const link = button(`data-source="${i}:${j}"`, `<code>${esc(s.name)}</code>`);
-    return e.required ? `${link} on deck ${s.deck}` : link;
+    return e.required ? `${link} on layer ${s.deck}` : link;
   });
-  const from = links.length ? `, from ${links.join(' or ')}${e.required ? '' : ' on the deck above'}` : '';
+  const from = links.length ? `, from ${links.join(' or ')}${e.required ? '' : ' on the layer above'}` : '';
   const alternative = e.blueprint ? ' or use To blueprint' : '';
   return `<li class="gap">${button(`data-entry="${i}"`, rich(e.text))}${from}${alternative}</li>`;
 }

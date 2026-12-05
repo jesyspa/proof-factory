@@ -86,7 +86,7 @@ export function assignDecks(machine: Machine, elab: BoardAnalysis, chosen: Reado
 export function wireFault(decks: Decks, { from, to }: Pick<Wire, 'from' | 'to'>): string | undefined {
   const a = portDeck(decks, from.node, from.port), b = portDeck(decks, to.node, to.port);
   if (a === b || (from.port.kind === 'port' && a > b)) return undefined;
-  return `This wire's outlet is on deck ${a}, but its socket is on deck ${b}`;
+  return `This wire's outlet is on layer ${a}, but its socket is on layer ${b}`;
 }
 
 // The display clamps heights, so a strict rise can look flat at the top.
@@ -161,11 +161,11 @@ export function shiftDecks(machine: Machine, decks: Decks, chosen: ChosenDecks, 
   const moved = machine.nodes.filter(inside);
   for (const id of ids) {
     const n = nodes.get(id);
-    if (!n || !('zone' in n)) return 'This block has no deck of its own';
+    if (!n || !('zone' in n)) return 'This block has no layer of its own';
     if (n.locked) return 'The statement is fixed';
     if (deckOf(decks, id) + delta < deckOf(decks, n.zone)) return 'This block is on the floor';
   }
-  if (moved.some((n) => deckOf(decks, n.id) + delta > MAX_DECK)) return `Deck ${MAX_DECK} is the highest`;
+  if (moved.some((n) => deckOf(decks, n.id) + delta > MAX_DECK)) return `Layer ${MAX_DECK} is the highest`;
   for (const n of moved) if (choosesDeck(n)) chosen[n.id] = deckOf(decks, n.id) + delta;
 }
 

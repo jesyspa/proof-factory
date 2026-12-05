@@ -44,7 +44,7 @@ test("congrArg's function is on deck 1, and raising a block makes its wires Prob
   assert.equal(portDeck(game.decks, congr, fn), 1);
 
   const before = game.machine;
-  assert.equal(game.wire(out(low), { node: congr, port: fn }), "This wire's outlet is on deck 0, but its socket is on deck 1");
+  assert.equal(game.wire(out(low), { node: congr, port: fn }), "This wire's outlet is on layer 0, but its socket is on layer 1");
   assert.equal(game.machine, before, 'a refused wire leaves the board as it was');
   assert.equal(game.wire(out(succ), { node: congr, port: fn }), undefined);
   assert.deepEqual([game.presentation.decks[succ], game.presentation.decks[congr]], [1, 0], 'wiring moves nothing');
@@ -53,7 +53,7 @@ test("congrArg's function is on deck 1, and raising a block makes its wires Prob
   assert.equal(game.shiftDeck(congr, 1), undefined);
   const wire = game.machine.wires.find(w => w.to.node === congr && samePort(w.to.port, fn))!;
   const faults = gameProblems(game).entries.filter(e => e.kind === 'error' && e.target?.kind === 'wire' && e.target.wire === wire.id);
-  assert.ok(faults.some(e => e.text === "This wire's outlet is on deck 1, but its socket is on deck 2"));
+  assert.ok(faults.some(e => e.text === "This wire's outlet is on layer 1, but its socket is on layer 2"));
   const again = new Game(naturals, store);
   assert.equal(again.presentation.decks[congr], 1, 'a saved board keeps its decks');
   assert.ok(game.undo());
@@ -61,7 +61,7 @@ test("congrArg's function is on deck 1, and raising a block makes its wires Prob
   assert.ok(game.redo());
   assert.equal(game.presentation.decks[congr], 1);
   for (let k = 1; k < MAX_DECK; k++) assert.equal(game.shiftDeck(congr, 1), undefined);
-  assert.equal(game.shiftDeck(congr, 1), `Deck ${MAX_DECK} is the highest`);
+  assert.equal(game.shiftDeck(congr, 1), `Layer ${MAX_DECK} is the highest`);
 });
 
 test('a loop across dependent sockets is refused even when the deck cap makes it look flat', () => {
