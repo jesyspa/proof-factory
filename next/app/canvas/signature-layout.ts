@@ -3,24 +3,26 @@ import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
 import { arrange, extent, layerOfPart } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
+import { remember, routeAround, wireWidth } from './routing.ts';
+import type { Obstacle, Track } from './routing.ts';
 import { buildScene, plugOf, route } from './scene.ts';
 import type { Plug, Side } from './scene.ts';
 
-const EDGE = 10, GAP = 24, LABEL = 70, TITLE = 28, BLOCK_H = 24, TRACK = 8;
+export const SIGNATURE_HEADER = 42, SIGNATURE_EDGE = 10;
+const GAP = 24, LABEL = 70, BLOCK_H = 24, TRACK = 8;
+const EDGE = SIGNATURE_EDGE, TITLE = SIGNATURE_HEADER;
 
-type Item = { width: number; height: number; id: NodeId; left: number };
 export interface Boundary {
-  inputs: { valueX: number; typeX: number }[];
+  inputs: { valueX: number; typeAt: Pt; box: Rect }[];
   output: { at: Pt; side: 'bottom' | 'right' };
 }
 
-// The signature computes types above a sealed floor. Its only sources of
-// argument values, and the destinations of the computed types, are on the rim.
+// The root has no body: only the declaration's type computations go on the chart.
 export function signatureLayout(ctx: Ctx, root: NodeId, wires: readonly Wire[], argumentIds: string[]) {
   arrange(ctx, root);
   const { p, parts } = ctx;
   const children = [...(ctx.children.get(root) ?? [])].sort((a, b) => p.boxes[a].y - p.boxes[b].y || p.boxes[a].x - p.boxes[b].x);
-  const rows: Item[][] = [[]];
+  const rows: { width: number; height: number; id: NodeId; left: number }[][] = [[]];
   for (const id of children) {
     const info = parts.byId.get(id)!;
     const compact = info.shape === 'block' && !info.blueprint;
@@ -32,29 +34,45 @@ export function signatureLayout(ctx: Ctx, root: NodeId, wires: readonly Wire[], 
     const footprint = compact ? base : extent(ctx, id);
     (rows[Math.max(1, layerOfPart(ctx, id))] ??= []).push({ width: footprint.w, height: footprint.h, id, left: base.x - footprint.x });
   }
+  const targets = new Map(wires.flatMap(w => w.to.node !== root ? []
+    : w.to.port.kind === 'type' ? [[w.from.node, argumentIds.indexOf(w.to.port.port)] as const]
+    : w.to.port.kind === 'resultType' ? [[w.from.node, argumentIds.length / 2] as const] : []));
   const top = Math.max(1, rows.length - 1);
-  const layers = Array.from({ length: top + 1 }, (_, i) => {
-    const items = rows[i] ?? [];
-    return { items, height: Math.max(i === 0 ? 42 : 30, ...items.map(item => item.height + 2 * TRACK)) };
+  const layers = Array.from({ length: top }, (_, i) => {
+    const row = rows[i + 1] ?? [];
+    const byId = new Map(row.map(item => [item.id, item]));
+    const items: typeof row = [];
+    const place = (id: NodeId) => {
+      const item = byId.get(id);
+      if (!item) return;
+      byId.delete(id);
+      for (const w of wires) if (w.to.node === id) place(w.from.node);
+      items.push(item);
+    };
+    // Keep producers before their consumers while laying each row out roughly
+    // in the same order as the pins it feeds.
+    for (const item of [...row].sort((a, b) => (targets.get(a.id) ?? Infinity) - (targets.get(b.id) ?? Infinity))) place(item.id);
+    return { items, height: Math.max(30, ...items.map(item => item.height + 2 * TRACK)) };
   });
   const minHeight = TITLE + EDGE + layers.reduce((sum, layer) => sum + layer.height, 0);
-  const contentsWidth = (items: Item[]) => items.reduce((sum, item) => sum + item.width + GAP, 0);
-  const minWidth = Math.max(240, ...layers.map((l, i) => contentsWidth(l.items) + 4 * EDGE + LABEL + Math.max(0, i - 2) * 3));
+  const contentsWidth = (items: typeof rows[number]) => items.reduce((sum, item) => sum + item.width + GAP, 0);
+  const minWidth = Math.max(240, ...layers.map((l, i) => contentsWidth(l.items) + 4 * EDGE + LABEL + Math.max(0, i - 1) * 3));
 
   function scene(width: number, height: number, boundary: Boundary) {
     let nextY = TITLE;
     const extraH = (height - minHeight) / layers.length;
     const strips = layers.map(({ items, height }) => ({ items, h: height + extraH, y: 0 }));
-    for (let i = top; i >= 0; i--) {
+    for (let i = strips.length - 1; i >= 0; i--) {
       strips[i].y = nextY;
       nextY += strips[i].h;
     }
-    const rims = new Map<NodeId, { box: Rect; lane: number }>();
     p.boxes[root] = { x: 0, y: 0, w: width, h: height };
-    p.islands[root] = strips.slice(2).map((s, i) => ({ x: EDGE + i * 3, y: TITLE, w: width - 2 * (EDGE + i * 3), h: s.y + s.h - TITLE }));
-    p.floors[root] = { x: EDGE, y: strips[0].y, w: width - 2 * EDGE, h: strips[0].h };
+    p.islands[root] = strips.slice(1).map((s, i) => ({ x: EDGE + i * 3, y: TITLE, w: width - 2 * (EDGE + i * 3), h: s.y + s.h - TITLE }));
+    // buildScene needs a result tag to resolve resultType. Move that terminal
+    // to the rim before routing; this placeholder is never rendered.
+    p.floors[root] = { x: EDGE, y: height - EDGE, w: width - 2 * EDGE, h: 0 };
     for (const [layer, strip] of strips.entries()) {
-      let x = 2 * EDGE + Math.max(0, layer - 2) * 3;
+      let x = 2 * EDGE + Math.max(0, layer - 1) * 3;
       const available = width - x - EDGE - LABEL;
       const space = Math.max(0, available - contentsWidth(strip.items)) / Math.max(1, strip.items.length);
       x += space / 2;
@@ -62,7 +80,6 @@ export function signatureLayout(ctx: Ctx, root: NodeId, wires: readonly Wire[], 
         const y = strip.y + (strip.h - h) / 2;
         p.boxes[id].x = x + left;
         p.boxes[id].y = y;
-        rims.set(id, { box: { x, y, w, h }, lane: layer });
         x += w + GAP + space;
       }
     }
@@ -71,72 +88,57 @@ export function signatureLayout(ctx: Ctx, root: NodeId, wires: readonly Wire[], 
     const place = (kind: 'socket' | 'outlet', key: string, at: Pt, side: Side) => {
       const q = plugOf(machine, kind, key);
       if (q) { q.at = at; q.side = side; }
+      return q;
     };
-    argumentIds.forEach((id, i) => {
+    const tags = argumentIds.flatMap((id, i) => {
       const pin = boundary.inputs[i];
-      if (!pin) return;
-      place('outlet', `port:${id}`, { x: pin.valueX, y: 0 }, 'bottom');
-      place('socket', `type:${id}`, { x: pin.typeX, y: 0 }, 'bottom');
+      if (!pin) return [];
+      const value = place('outlet', `port:${id}`, { x: pin.valueX, y: pin.box.y + pin.box.h }, 'bottom');
+      const type = place('socket', `type:${id}`, pin.typeAt, 'bottom');
+      return [{ box: pin.box, value, type }];
     });
-    place('socket', 'resultType', boundary.output.at, boundary.output.side);
-    for (const id of children) {
-      const v = image.byId.get(id)!;
+    const { output } = boundary;
+    const right = output.side === 'right';
+    const margin = 6;
+    const room = { x: margin, y: 22, w: width - 2 * margin, h: height - 22 - margin };
+    const result = place('socket', 'resultType', right ? { ...output.at, x: width - margin }
+      : { ...output.at, y: height - margin }, right ? 'left' : 'top');
+    const blocks = children.map(id => image.byId.get(id)!);
+    for (const v of blocks) {
       const out = plugOf(v, 'outlet', 'out');
       if (out?.side === 'bottom' && v.shape === 'block') {
         out.pill = undefined;
         out.at.y = v.y + v.h;
       }
     }
-    const terminal = (end: Wire['from'] | Wire['to'], kind: 'socket' | 'outlet') => ({
-      plug: plugOf(image.byId.get(end.node), kind, portKey(end.port)), rim: rims.get(end.node),
-    });
-    const usedTracks = new Map<string, [number, number][][]>();
-    const track = (row: number, side: 'in' | 'out', a: number, b: number) => {
-      const key = `${row}:${side}`;
-      const tracks = usedTracks.get(key) ?? [[], [], []];
-      usedTracks.set(key, tracks);
-      const lo = Math.min(a, b), hi = Math.max(a, b);
-      const free = tracks.findIndex(intervals => intervals.every(([l, r]) => hi < l || lo > r));
-      const i = free < 0 ? tracks.findIndex(t => t.length === Math.min(...tracks.map(t => t.length))) : free;
-      tracks[i].push([lo, hi]);
-      return 2 + i * 2.1;
-    };
+    const tracks: Track[] = [];
     for (const w of image.wires) {
-      const a = terminal(w.wire.from, 'outlet'), b = terminal(w.wire.to, 'socket');
-      if (!a.plug || !b.plug) continue;
-      const fromRim = w.wire.from.node === root, toRim = w.wire.to.node === root;
-      if (!a.rim && !b.rim && !fromRim && !toRim) continue;
-      w.from = a.plug.at; w.to = b.plug.at;
-      const gutter = w.from.x < width / 2 ? EDGE * 0.65 : width - EDGE * 0.65;
-      const sourceY = a.rim ? strips[a.rim.lane].y + strips[a.rim.lane].h : TITLE - 4;
-      const targetY = b.rim ? strips[b.rim.lane].y : TITLE - 12;
-      if (toRim && w.wire.to.port.kind === 'resultType') {
-        // Bypass the sealed floor in the rim rather than crossing it.
-        const right = boundary.output.side === 'right';
-        const y = right ? w.to.y : height - EDGE * 0.65;
-        w.path = stripRoute(a.plug, b.plug, sourceY - 4, y, right ? width - EDGE * 0.65 : gutter);
-      } else if (fromRim || toRim || (a.rim && b.rim)) {
-        const across = a.rim && b.rim ? a.rim.lane - b.rim.lane : undefined;
-        const local = a.rim?.lane === top || (across !== undefined && (across === 0 || across === 1));
-        const seam = a.rim && local ? a.rim.box.x + a.rim.box.w + TRACK
-          : fromRim && b.rim?.lane === top ? w.from.x : gutter;
-        const outY = sourceY - track(a.rim?.lane ?? -1, 'out', w.from.x, seam);
-        const inY = targetY + track(b.rim?.lane ?? -1, 'in', seam, w.to.x);
-        w.path = stripRoute(a.plug, b.plug, outY, inY, seam);
-      } else {
-        w.path = route(w.from, a.plug.side, w.to, b.plug.side);
+      const from = image.byId.get(w.wire.from.node), to = image.byId.get(w.wire.to.node);
+      if ((from !== machine && from?.holder !== root) || (to !== machine && to?.holder !== root)) continue;
+      const a = plugOf(from, 'outlet', portKey(w.wire.from.port));
+      const b = plugOf(to, 'socket', portKey(w.wire.to.port));
+      if (!a || !b) continue;
+      const obstacles: Obstacle[] = tags.map(({ box, value, type }) => ({ box, terminal: a === value ? a : b === type ? b : undefined }));
+      for (const v of blocks) {
+        const terminal = v === from ? a : v === to ? b : undefined;
+        const pad = v.blueprint && v.shape === 'block' ? 6 : 0;
+        obstacles.push({ box: { x: v.x - pad, y: v.y - pad, w: v.w + 2 * pad, h: v.h + 2 * pad }, terminal });
+        for (const q of v.plugs) {
+          if (q.pill && !q.caption) obstacles.push({ box: q.pill, terminal: q === terminal ? terminal : undefined });
+        }
       }
+      for (const strip of strips) obstacles.push({ box: { x: width - LABEL, y: strip.y + strip.h / 2 - 7, w: LABEL - EDGE, h: 14 } });
+      const stroke = wireWidth(w.info.carries);
+      const path = routeAround(a, b, stroke, obstacles, tracks, room) ?? route(a.at, a.side, b.at, b.side);
+      tracks.push(...remember(path, stroke, a));
+      // Only the leads of the real ports should touch the outline.
+      w.from = tags.some(tag => tag.value === a) ? { x: a.at.x, y: 0 } : a.at;
+      w.to = b === result ? output.at : b.at;
+      w.path = [...(w.from === a.at ? [] : [w.from]), ...path, ...(w.to === b.at ? [] : [w.to])];
     }
     machine.plugs = [];
+    machine.floor = undefined;
     return image;
   }
   return { minWidth, minHeight, scene };
-}
-
-function stripRoute(a: Plug, b: Plug, outY: number, inY: number, gutter: number): Pt[] {
-  const from = a.at, to = b.at;
-  const start = a.side === 'right' ? { x: from.x + TRACK, y: from.y } : from;
-  const end = b.side === 'left' ? { x: to.x - TRACK, y: to.y } : to;
-  return [from, start, { x: start.x, y: outY }, { x: gutter, y: outY },
-    { x: gutter, y: inY }, { x: end.x, y: inY }, end, to];
 }

@@ -8,8 +8,9 @@ import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
 import { K, textW, zoneTitle } from './geometry.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
-import { sealedFloor, signatureInset } from './signature.ts';
+import { signatureInset } from './signature.ts';
 import type { BoundaryTag } from './signature.ts';
+import { SIGNATURE_EDGE, SIGNATURE_HEADER } from './signature-layout.ts';
 import type { Palette } from './theme.ts';
 import { wireWidth } from './routing.ts';
 
@@ -36,7 +37,7 @@ export interface DrawOpts {
   P: Palette;
   selected: Selection | null;
   core?: Core;
-  sealedRoot?: string;
+  signatureRoot?: string;
   highlightInput?: boolean;
   canAddPort?: (id: string) => boolean;
   canResize?: (id: string) => boolean;
@@ -64,35 +65,30 @@ function drawZone(v: Part, o: DrawOpts): string {
   }
   const c = zoneColors(P, v);
   const root = v.kind === 'machine';
-  let s = rect(v, `fill="${v.banded ? P.floor[1] : P.floor[0]}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 3 : sel ? 3.5 : 2.5}" rx="3"`);
+  const chart = v.id === o.signatureRoot;
+  let s = chart ? rect(v, `fill="${P.floor[1]}"`) : rect(v, `fill="${v.banded ? P.floor[1] : P.floor[0]}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 3 : sel ? 3.5 : 2.5}" rx="3"`);
   const title = zoneTitle(v);
   const titleW = v.islands[0]?.y === v.y ? v.islands[0].x - v.x : v.w;
   if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `${v.kind === 'arm' ? '' : 'data-move-face="" '}fill="${c.fill}"`);
-  if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, titleW - 2 * K.TITLE_INSET, { fill: P.text, font: SANS, size: 13, weight: 750 });
+  if (title) s += label(title, v.x + K.TITLE_INSET, v.y + (chart ? 10 : K.TITLE / 2), titleW - 2 * K.TITLE_INSET, { fill: P.text, font: SANS, size: 13, weight: 750 });
   if (v.banded) {
-    const sealed = v.id === o.sealedRoot;
-    const oneY = sealed && v.floor
-      ? ((v.islands[0] ? v.islands[0].y + v.islands[0].h : v.y + K.TITLE) + v.floor.y) / 2
-      : v.y + K.TITLE / 2 + 6;
-    s += `<g${root ? ' data-control="up"' : ''}>${layerLabel(P, 'LAYER 1', v.x + v.w - (sealed ? 16 : 10), oneY, 'end')}</g>`;
+    const belowIslands = v.islands[0] ? v.islands[0].y + v.islands[0].h : v.y + SIGNATURE_HEADER;
+    const oneY = chart ? (belowIslands + v.y + v.h - SIGNATURE_EDGE) / 2 : v.y + K.TITLE / 2 + 6;
+    const layer = (i: number) => `LAYER ${i + (o.signatureRoot ? v.layer : 0)}`;
+    s += `<g${root && !chart ? ' data-control="up"' : ''}>${layerLabel(P, layer(1), v.x + v.w - (chart ? 16 : 10), oneY, 'end')}</g>`;
     for (const r of v.islands) s += rect(r, `fill="${P.floor[2]}" stroke="${P.edge}" stroke-opacity=".8" stroke-width="2"`);
     v.islands.forEach((r, i) => {
       const above = v.islands[i + 1];
       const top = above ? above.y + above.h : r.y;
-      s += layerLabel(P, `LAYER ${i + 2}`, r.x + r.w - 8, v.id === o.sealedRoot ? r.y + r.h - 11 : top + 11, 'end');
+      s += layerLabel(P, layer(i + 2), r.x + r.w - 8, chart ? (top + r.y + r.h) / 2 : top + 11, 'end');
     });
   }
   if (v.floor && v.banded) {
     s += rect(v.floor, `fill="${P.floor[0]}" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"`);
-    if (v.id === o.sealedRoot) {
-      s += sealedFloor(v.floor, P);
-      s += layerLabel(P, 'LAYER 0', v.floor.x + v.floor.w - 50, v.floor.y + v.floor.h / 2, 'end');
-    } else {
-      const x = v.floor.x + 10, bottomY = v.floor.y + v.floor.h - 11;
-      const tag = v.plugs.find(q => q.tag?.result)?.pill;
-      const y = tag && tag.x < x + 54 && tag.y < bottomY + 6 ? tag.y - 9 : bottomY;
-      s += layerLabel(P, 'LAYER 0', x, y);
-    }
+    const x = v.floor.x + 10, bottomY = v.floor.y + v.floor.h - 11;
+    const tag = v.plugs.find(q => q.tag?.result)?.pill;
+    const y = tag && tag.x < x + 54 && tag.y < bottomY + 6 ? tag.y - 9 : bottomY;
+    if (!o.signatureRoot) s += layerLabel(P, 'LAYER 0', x, y);
   }
   return `<g data-node="${esc(v.id)}" class="part zone ${v.kind}">${s}</g>`;
 }
@@ -116,8 +112,8 @@ function drawBlock(v: Part, o: DrawOpts, inset: string | undefined): string {
   const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`;
   if (inset) s += rect(v, `fill="${c.fill}"`) + inset + rect(v, `fill="none" ${frame}`);
   else {
-    const side = !o.sealedRoot ? v.plugs.find(q => q.caption && q.side === 'left')?.pill?.w ?? 0 : 0;
-    const top = !o.sealedRoot && v.plugs.some(q => q.caption && q.side === 'top') ? K.PILL : 0;
+    const side = !o.signatureRoot ? v.plugs.find(q => q.caption && q.side === 'left')?.pill?.w ?? 0 : 0;
+    const top = !o.signatureRoot && v.plugs.some(q => q.caption && q.side === 'top') ? K.PILL : 0;
     s += rect(v, `fill="${c.fill}" ${frame}`) + label(v.title, v.x + (side + v.w) / 2, v.y + (top + v.h) / 2, v.w - side - (side ? 4 : 12), { fill: P.text, size: 13, anchor: 'middle' });
   }
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
@@ -176,8 +172,7 @@ function drawBoundary(tag: BoundaryTag, P: Palette): string {
   const unit = size / 12;
   let s = `<g class="signature-boundary">`;
   if (inputBox) {
-    const r = { ...inputBox, y: inputBox.y - 3.5 };
-    s += `<path d="M${n(typePin.x)} ${n(r.y + r.h)}V${n(typePin.y)}" fill="none" stroke="${P.type}" stroke-width="${2 * unit}"/>`;
+    const r = inputBox;
     s += rect(r, `data-plug-hit="" rx="${2 * unit}" fill="${P.pillFill}" stroke="${P.edge}" stroke-width="${1.7 * unit}"`);
     s += label(tag.text, r.x + r.w / 2, r.y + r.h / 2, r.w - 8 * unit, { size, anchor: 'middle', fill: P.text });
   }
@@ -194,7 +189,7 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts, boundary?: BoundaryTag): string
   const color = q.error ? P.bad : kind === 'type' ? P.type : P.edge;
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
-  if (q.pill && (!q.caption || (!o.sealedRoot && !boundary))) s += drawPill(q, o, kind, boundary);
+  if (q.pill && (!q.caption || (!o.signatureRoot && !boundary))) s += drawPill(q, o, kind, boundary);
   if (boundary) s += drawBoundary(boundary, P);
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="${boundary?.inputBox ? 3.2 : 5}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
@@ -230,8 +225,8 @@ export function renderScene(scene: Scene, camera: Camera, o: DrawOpts): string {
   const insets = new Map<string, NonNullable<ReturnType<typeof signatureInset>>>();
   for (const v of scene.nodes) {
     if (v.shape === 'block') {
-      const inset = camera.scale >= PRESET.open && o.core ? signatureInset(v, camera.scale, o.core, o.P, (scene, sealedRoot) =>
-        renderScene(scene, { x: 0, y: 0, scale: 1 }, { P: o.P, selected: null, sealedRoot, canResize: () => false })) : undefined;
+      const inset = camera.scale >= PRESET.open && o.core ? signatureInset(v, camera.scale, o.core, o.P, (scene, signatureRoot) =>
+        renderScene(scene, { x: 0, y: 0, scale: 1 }, { P: o.P, selected: null, signatureRoot, canResize: () => false })) : undefined;
       if (inset) insets.set(v.id, inset);
       blocks += drawBlock(v, o, inset?.markup);
     }

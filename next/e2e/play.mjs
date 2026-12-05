@@ -437,7 +437,7 @@ const { svg, textPixels, widthUsed } = await inset.evaluate(async el => {
 assert.ok(textPixels >= 12, `signature text is ${textPixels}px`);
 assert.ok(widthUsed > 0.95, `${widthUsed * 100}% of the block's width used`);
 assert.match(svg, /LAYER 2/);
-assert.match(svg, /sealed-hatch/);
+assert.doesNotMatch(svg, /sealed-hatch|LAYER 0/);
 assert.doesNotMatch(svg, /signature-inset/);
 const innerRoot = svg.match(/data-node="([^"]+)" class="part zone machine"/)[1];
 assert.ok(!svg.includes(`data-socket="${innerRoot}|`) && !svg.includes(`data-outlet="${innerRoot}|`), 'the signature has no internal argument or result plugs');

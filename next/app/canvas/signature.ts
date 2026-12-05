@@ -48,7 +48,7 @@ export interface BoundaryTag {
   inputBox?: Rect;
 }
 
-export function signatureInset(v: Part, scale: number, core: Core, palette: Palette, draw: (scene: Scene, sealedRoot: string) => string) {
+export function signatureInset(v: Part, scale: number, core: Core, palette: Palette, draw: (scene: Scene, signatureRoot: string) => string) {
   if (v.node.kind !== 'const') return;
   const { name } = v.node;
   if (!signatures.has(core)) signatures.set(core, new Map());
@@ -74,10 +74,11 @@ export function signatureInset(v: Part, scale: number, core: Core, palette: Pale
   const inputs = args.map((q, i) => {
     const text = signature.inputs[i];
     const w = Math.min(slot - 4 * unit, Math.max(34 * unit, (text.length * 7.5 + 24) * unit));
-    const box = { x: q.at.x - w / 2, y: v.y - 20 * unit, w, h: 20 * unit };
-    const typePin = { x: box.x + 7 * unit, y: v.y };
+    // Name the port on the inside so the incoming wire can visibly reach the rim.
+    const box = { x: q.at.x - w / 2, y: v.y + 17 * unit, w, h: 18 * unit };
+    const typePin = { x: box.x + 7 * unit, y: box.y + box.h };
     tags.set(q.key, { text, typePin, size, inputBox: box });
-    return { valueX: toChart(q.at).x, typeX: toChart(typePin).x };
+    return { valueX: toChart(q.at).x, typeAt: toChart(typePin), box: { ...toChart(box), w: w / unit, h: box.h / unit } };
   });
   const side = outlet.side === 'right' ? 'right' : 'bottom';
   const typePin = side === 'right'
@@ -96,17 +97,4 @@ export function signatureInset(v: Part, scale: number, core: Core, palette: Pale
   // with the tags on the parent board; the parent owns every hit target.
   const markup = `<image class="signature-inset" x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" href="${image.source}" pointer-events="none"/>`;
   return { markup, tags };
-}
-
-export function sealedFloor({ x, y, w, h }: Rect, P: Palette): string {
-  const cx = x + w - 24, cy = y + h / 2;
-  return `<defs><pattern id="sealed-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-    <path d="M0 0v12" stroke="${P.edge}" stroke-width="4" opacity=".28"/>
-  </pattern></defs>
-  <rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${h - 2}" fill="url(#sealed-hatch)"/>
-  <g transform="translate(${cx} ${cy})" stroke="${P.edge}" stroke-width="2.5">
-    <rect x="-20" y="-18" width="40" height="36" rx="5" fill="${P.floor[0]}"/>
-    <path d="M-5 0v-6a5 5 0 0 1 10 0v6" fill="none"/>
-    <rect x="-8" y="0" width="16" height="11" rx="2" fill="${P.edge}"/>
-  </g>`;
 }
