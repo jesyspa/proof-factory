@@ -6,8 +6,8 @@ import { homedir } from 'node:os';
 import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attemptCounters, chapterRatings, hintActions, linkCampaigns, maxBoxCommentLength, maxFeedbackBoxes,
-  problemCodes } from './editor/playtest-schema.mjs';
+import { attemptCounters, chapterRatings, hasBoxComment, hintActions, linkCampaigns, maxBoxCommentLength,
+  maxFeedbackBoxes, problemCodes } from './editor/playtest-schema.mjs';
 import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -205,8 +205,6 @@ function eventFrom(body) {
         if (body.text !== undefined) record.text = body.text;
         break;
       }
-      requireField(string(body.text, 8192), 'text');
-      record.text = body.text;
       if (body.contact !== undefined) {
         requireField(typeof body.contact === 'string' && body.contact.length <= 512, 'contact');
         record.contact = body.contact;
@@ -216,6 +214,8 @@ function eventFrom(body) {
         record.screenshotFile = `${randomUUID()}.png`;
       }
       if (body.annotations !== undefined) record.annotations = feedbackAnnotations(body.annotations, png);
+      requireField(body.text === undefined ? hasBoxComment(record.annotations) : string(body.text, 8192), 'text');
+      if (body.text !== undefined) record.text = body.text;
       break;
     default:
       throw new RequestError(400, 'Invalid type');

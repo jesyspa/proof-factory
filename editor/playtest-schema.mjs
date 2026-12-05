@@ -25,6 +25,8 @@ export const chapterRatings = ['easy', 'about-right', 'hard'];
 export const maxFeedbackBoxes = 50;
 export const maxBoxCommentLength = 2048;
 
+export const hasBoxComment = (boxes = []) => boxes.some(({ comment }) => comment.trim());
+
 export function diagnosticCode(text) {
   if (text.startsWith('Expected ') && text.includes(', got ')) return 'type-mismatch';
   if (text.startsWith('Inferred ') && text.includes(', but the wire carries ')) return 'inferred-mismatch';

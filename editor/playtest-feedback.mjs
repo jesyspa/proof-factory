@@ -1,4 +1,4 @@
-import { chapterRatings, maxBoxCommentLength, maxFeedbackBoxes } from './playtest-schema.mjs';
+import { chapterRatings, hasBoxComment, maxBoxCommentLength, maxFeedbackBoxes } from './playtest-schema.mjs';
 
 const captureOptions = {
   audio: false,
@@ -219,7 +219,7 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
         <button id="feedback-clear" type="button" disabled>Clear boxes</button>
       </div>
       <ol id="feedback-boxes" aria-label="Screenshot comments" hidden></ol>
-      <label for="feedback-text">Overall feedback</label>
+      <label id="feedback-text-label" for="feedback-text">Overall feedback</label>
       <textarea id="feedback-text" rows="3" maxlength="8192" required autofocus></textarea>
       <label for="feedback-contact">Contact (optional)</label>
       <input id="feedback-contact" type="text" autocomplete="email">
@@ -240,6 +240,7 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
   const undo = byId('undo');
   const clear = byId('clear');
   const text = byId('text');
+  const textLabel = byId('text-label');
   const contact = byId('contact');
   const cancel = byId('cancel');
   const submit = byId('send');
@@ -261,7 +262,9 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     canvas.classList.toggle('can-draw', !sending && boxes.length < maxFeedbackBoxes);
     capture.disabled = cancel.disabled = text.disabled = contact.disabled = sending;
     capture.textContent = frame ? 'Retake screenshot' : 'Retry capture';
-    submit.disabled = sending || !text.value.trim();
+    text.required = !hasBoxComment(boxes);
+    textLabel.textContent = text.required ? 'Overall feedback' : 'Overall feedback (optional)';
+    submit.disabled = sending || (text.required && !text.value.trim());
     submit.textContent = sending ? 'Sending…' : 'Send';
   }
 
@@ -390,7 +393,10 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     field.setAttribute('aria-label', `Box ${boxes.length} comment`);
     field.rows = 2;
     field.maxLength = maxBoxCommentLength;
-    field.addEventListener('input', () => { box.comment = field.value; });
+    field.addEventListener('input', () => {
+      box.comment = field.value;
+      update();
+    });
     item.append(badge, field);
     comments.append(item);
     update();
@@ -440,17 +446,18 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
   sendOnCtrlEnter(form);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (sending || !text.value.trim()) return;
+    const message = text.value.trim();
+    if (sending || (!message && !hasBoxComment(boxes))) return;
     active = undefined;
     redraw();
     sending = true;
     status.textContent = 'Sending feedback…';
-    const message = text.value.trim();
     const address = contact.value.trim();
     update();
     try {
       const { level, floor } = context;
-      await send({ type: 'feedback', level, floor, text: message,
+      await send({ type: 'feedback', level, floor,
+        ...(message ? { text: message } : {}),
         ...(address ? { contact: address } : {}),
         ...(frame ? { screenshot: canvas.toDataURL('image/png') } : {}),
         ...(boxes.length ? { annotations: boxes.map((box) => ({ ...box, comment: box.comment.trim() })) } : {}) });
