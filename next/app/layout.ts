@@ -13,9 +13,9 @@
 // the bottom wall. The rest stands on the floor in dependency rows; what is
 // above its floor stands on posts. Nothing is drawn over a block or stands
 // under one. Wires are routed orthogonally in the gutters (routing.ts).
-import { blockLabel } from '../../core/notation.mjs';
-import type { Core } from '../../core/checker.mjs';
-import type { Term } from '../../core/terms.mjs';
+import { blockLabel } from '../../core/notation.ts';
+import type { Core } from '../../core/checker.ts';
+import type { Term } from '../../core/terms.ts';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { addBlock } from '../edit.ts';
 import type { Template } from '../edit.ts';

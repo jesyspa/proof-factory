@@ -2,9 +2,9 @@
 // through model.mjs, checking through analyze.mjs, layout through scene.mjs,
 // and drawing through the chosen theme (themes/).
 import { parseChapter, parseManifest } from '../campaign/schema.mjs';
-import { blockLabel, numeral } from '../core/notation.mjs';
-import { leanCore } from '../core/prelude.mjs';
-import { constant, spine } from '../core/terms.mjs';
+import { blockLabel, numeral } from '../core/notation.ts';
+import { leanCore } from '../core/prelude.ts';
+import { constant, spine } from '../core/terms.ts';
 import { analyzeWorkspace, canFeed, wirePreview } from './analyze.mjs';
 import { machineExample } from './campaign-intro.mjs';
 import { campaignHTML, canvasFloorName, canvasLevel, canvasLevels, esc, leanHTML } from './campaign-text.mjs';

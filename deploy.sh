@@ -12,6 +12,6 @@ app=$BOTS_DEPLOY_OUT/lib/proving-with-pipes
 kit=$BOTS_DEPLOY_OUT/lib/listeners/proving-with-pipes
 mkdir -p "$app" "$kit"
 git archive HEAD | tar -x -C "$app"
-node "$app/next/app/build.mjs"
+node "$app/build-browser.mjs"
 cp -a listeners/proving-with-pipes/. "$kit/"
 git rev-parse --verify HEAD > "$kit/.release"

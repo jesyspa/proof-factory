@@ -1,4 +1,4 @@
-import { numeral } from '../../../core/notation.mjs';
+import { numeral } from '../../../core/notation.ts';
 import { isLocked, nodeDeleteRefusal, portDeleteRefusal } from '../../edit.ts';
 import { isAbstracted, isZone, portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';

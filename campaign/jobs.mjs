@@ -2,7 +2,7 @@
 // A shift's jobs as both editors check them: the core with the shift's
 // types, each job's terms and container implementations, which earlier jobs
 // a job needs, and when a definition completes a job.
-import { leanCore } from '../core/prelude.mjs';
+import { leanCore } from '../core/prelude.ts';
 import { behaviorVerdict } from './behavior.mjs';
 import { resolveContainerImplementations } from './container-implementations.mjs';
 import { elaborateChapter } from './elaborate.mjs';
@@ -10,9 +10,9 @@ import { parseNoInfer, showNoInferRule } from './no-infer.mjs';
 import { prerequisites } from './prerequisites.mjs';
 
 /** @typedef {import('./schema.mjs').Chapter} Chapter */
-/** @typedef {import('../core/checker.mjs').Core} Core */
-/** @typedef {import('../core/checker.mjs').Definition} Definition */
-/** @typedef {import('../core/terms.mjs').Term} Term */
+/** @typedef {import('../core/checker.ts').Core} Core */
+/** @typedef {import('../core/checker.ts').Definition} Definition */
+/** @typedef {import('../core/terms.ts').Term} Term */
 /** @typedef {import('./elaborate.mjs').LevelTerms} LevelTerms */
 /** @typedef {import('./container-implementations.mjs').ContainerImplementations} ContainerImplementations */
 /** @typedef {import('./no-infer.mjs').NoInferRule} NoInferRule */

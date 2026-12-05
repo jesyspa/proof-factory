@@ -10,7 +10,7 @@
 // `fuzz(options)` returns the problems found; editor.test.mjs runs a short one.
 import { readFileSync } from 'node:fs';
 import { readChapters } from '../campaign/read.mjs';
-import { runLean } from '../core/run-lean.mjs';
+import { runLean } from '../core/run-lean.ts';
 import { analyzeWorkspace } from './analyze.mjs';
 import { Chapter } from './level.mjs';
 import * as model from './model.mjs';

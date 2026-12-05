@@ -1,4 +1,4 @@
-import { blockLabel, numeral } from '../../../core/notation.mjs';
+import { blockLabel, numeral } from '../../../core/notation.ts';
 import { portKey } from '../../graph.ts';
 import type { End, Outlet, Port } from '../../graph.ts';
 import { blockBlueprintReference, hintSources, nextJobHint } from '../../job-hint.ts';

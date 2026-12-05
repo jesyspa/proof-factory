@@ -13,8 +13,8 @@
 // keeps every net whose ends have not moved as it was, so dragging a block
 // reroutes only its own wires; options.dragging names the block being
 // dragged, which gives way to the others (see spread).
-import { blockLabel, numeral } from '../core/notation.mjs';
-import { shortLabel } from '../core/short-labels.mjs';
+import { blockLabel, numeral } from '../core/notation.ts';
+import { shortLabel } from '../core/short-labels.ts';
 import { canFeed, sameType, wireFits } from './analyze.mjs';
 import { canvasFloorName } from './campaign-text.mjs';
 import { CONTAINER_ZONES, hasValueGaps, isContainerZone } from './container-zones.mjs';

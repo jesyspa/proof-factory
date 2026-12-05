@@ -1,6 +1,6 @@
 // First-use highlights: the controls a job lists in `highlights` pulse until
 // the player has used each one more often than the job's starting machine does.
-import { numeral } from '../../../core/notation.mjs';
+import { numeral } from '../../../core/notation.ts';
 import type { Machine } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
 

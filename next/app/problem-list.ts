@@ -1,10 +1,10 @@
 // The Problems panel's content: a status line, the sockets still to wire with
 // the job inputs that can feed them, and the checker's other errors, each
 // with where it sits on the board. No DOM here; interact/problems.ts draws it.
-import { alphaEqual } from '../../core/alpha-equal.mjs';
-import { implicitInfo } from '../../core/lean.mjs';
+import { alphaEqual } from '../../core/alpha-equal.ts';
+import { implicitInfo } from '../../core/lean.ts';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
-import type { Core } from '../../core/checker.mjs';
+import type { Core } from '../../core/checker.ts';
 import { isGapError } from '../elaborate.ts';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';

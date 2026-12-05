@@ -1,7 +1,7 @@
 // @ts-check
-import { anyTerm } from '../core/terms.mjs';
+import { anyTerm } from '../core/terms.ts';
 
-/** @typedef {import('../core/terms.mjs').Term} Term */
+/** @typedef {import('../core/terms.ts').Term} Term */
 /** @typedef {{ body: Term; resultType: Term; docks: readonly { type: Term }[]; start?: { body: Term } }} Reference */
 
 /** @param {Reference} reference */

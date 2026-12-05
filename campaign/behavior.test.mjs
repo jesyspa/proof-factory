@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { leanAccepts } from '../core/run-lean.mjs';
+import { leanAccepts } from '../core/run-lean.ts';
 import { analyzeWorkspace } from '../editor/analyze.mjs';
 import { Chapter } from '../editor/level.mjs';
 import { addWire, placePaletteNode, upgrade } from '../editor/model.mjs';

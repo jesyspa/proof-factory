@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hole } from '../campaign/elaborate.mjs';
-import { leanCore } from '../core/prelude.mjs';
-import { Type, app, constant, pi, variable } from '../core/terms.mjs';
-import type { Term } from '../core/terms.mjs';
+import { leanCore } from '../core/prelude.ts';
+import { Type, app, constant, pi, variable } from '../core/terms.ts';
+import type { Term } from '../core/terms.ts';
 import { elaborateMachine } from './elaborate.ts';
 import { endKey, portKey } from './graph.ts';
 import type { Machine, Node, Socket } from './graph.ts';
 import { importMachine } from './import.ts';
-import { show } from '../core/show.mjs';
+import { show } from '../core/show.ts';
 import { campaignWorkspaces } from './campaign.ts';
 import { elaborateWorkspace } from './workspace.ts';
 

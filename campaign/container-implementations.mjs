@@ -1,6 +1,6 @@
 // @ts-check
-import { Type, app, constant, pi, variable } from '../core/terms.mjs';
-import { alphaEqual } from '../core/alpha-equal.mjs';
+import { Type, app, constant, pi, variable } from '../core/terms.ts';
+import { alphaEqual } from '../core/alpha-equal.ts';
 
 export const CONTAINER_KINDS = Object.freeze(/** @type {const} */ (['map', 'bind']));
 /** @typedef {typeof CONTAINER_KINDS[number]} ContainerKind */
@@ -8,7 +8,7 @@ export const CONTAINER_KINDS = Object.freeze(/** @type {const} */ (['map', 'bind
 // `first` is true when the container comes before the callback.
 /** @typedef {{ family: string; name: string; first: boolean }} Implementation */
 /** @typedef {Partial<Record<ContainerKind, Implementation[]>>} ContainerImplementations */
-/** @typedef {import('../core/terms.mjs').Term} Term */
+/** @typedef {import('../core/terms.ts').Term} Term */
 /** @typedef {Pick<import('./elaborate.mjs').LevelTerms, 'docks' | 'resultType'>} Signature */
 /** @typedef {{ id: string; zones?: ZoneConfigurations; levels: readonly { id: string; allows: Partial<Record<ContainerKind, boolean>> }[] }} Chapter */
 
@@ -31,7 +31,7 @@ function containerFirst(kind, family, type) {
 
 /**
  * @param {Chapter} chapter
- * @param {Pick<import('../core/checker.mjs').Core, 'declaration'>} core
+ * @param {Pick<import('../core/checker.ts').Core, 'declaration'>} core
  * @param {readonly Signature[]} definitions
  * @param {ReadonlyMap<string, number>} index
  * @returns {ContainerImplementations[]} Implementations available at each job.

@@ -2,7 +2,7 @@
 import { elaborateChapter } from '../campaign/elaborate.mjs';
 import { readChapters } from '../campaign/read.mjs';
 import type { Chapter } from '../campaign/schema.mjs';
-import { leanCore } from '../core/prelude.mjs';
+import { leanCore } from '../core/prelude.ts';
 import { importChapter } from './import.ts';
 import type { Workspace } from './graph.ts';
 

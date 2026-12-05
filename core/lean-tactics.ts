@@ -1,39 +1,28 @@
-// @ts-check
-import { expectPi, printChecked } from './lean.mjs';
-import { anyTerm, app, constant, instantiate, occurs, replaceSelf, spine, substitute, variable } from './terms.mjs';
-/** @typedef {import('./term-types.mjs').Term} Term */
-/** @typedef {import('./term-types.mjs').Var} Var */
-/** @typedef {import('./term-types.mjs').Match} Match */
-/** @typedef {import('./checker.mjs').Core} Core */
-/** @typedef {import('./checker.mjs').Definition} Definition */
-/** @typedef {import('./lean.mjs').PrintOptions} PrintOptions */
-/** @typedef {import('./lean.mjs').ProofContext} ProofContext */
-/** @typedef {import('./lean.mjs').Names} Names */
+import { expectPi, printChecked } from './lean.ts';
+import { anyTerm, app, constant, instantiate, occurs, replaceSelf, spine, substitute, variable } from './terms.ts';
+import type { Term, Var, Match } from './terms.ts';
+import type { Core, Definition } from './checker.ts';
+import type { PrintOptions, ProofContext, Names } from './lean.ts';
 
-/** @param {Core} core @param {string} name @param {PrintOptions} [options] */
-export function printTacticDefinition(core, name, options) {
+export function printTacticDefinition(core: Core, name: string, options?: PrintOptions) {
   const d = core.declaration(name);
   if (d.kind !== 'definition') throw new Error(`Not a definition: ${name}`);
   return printChecked(core, d, options, proof);
 }
 
-/** @param {Core} core @param {Definition} draft @param {PrintOptions} [options] */
-export function printTacticDraft(core, draft, options) {
+export function printTacticDraft(core: Core, draft: Definition, options?: PrintOptions) {
   return printChecked(core, core.checkDraft(draft), options, proof);
 }
 
-/** @param {ProofContext} context */
-function proof({ core, state, binders, scope, body, type, decreasing }) {
+function proof({ core, state, binders, scope, body, type, decreasing }: ProofContext) {
   const { render, fresh, extend, typeOf, ident } = state;
   const parameters = binders.map(({ v }) => v);
   // -1 when the definition does not recurse: no parameter or argument has it.
   const recursiveIndex = decreasing ?? -1;
-  /** @param {Term} t */
-  const hasSelf = (t) => anyTerm(t, (x) => x.tag === 'self');
+  const hasSelf = (t: Term) => anyTerm(t, (x) => x.tag === 'self');
   let recursive = false;
 
-  /** @param {Term} body @param {Term} goal @param {Names} scope @param {number} indent @returns {string} */
-  function tactic(body, goal, scope, indent) {
+  function tactic(body: Term, goal: Term, scope: Names, indent: number): string {
     if (body.tag === 'lam' && !hasSelf(body)) {
       const name = fresh(body.v.hint, scope);
       typeOf.set(body.v, body.domain);
@@ -50,8 +39,7 @@ function proof({ core, state, binders, scope, body, type, decreasing }) {
     return `exact ${render(body, scope, indent, 0, goal)}`;
   }
 
-  /** @param {Match} term @param {Term} goal @param {Names} scope @param {number} indent @returns {string | undefined} */
-  function splitMatch(term, goal, scope, indent) {
+  function splitMatch(term: Match, goal: Term, scope: Names, indent: number): string | undefined {
     const { indices, scrutinee, arms, motive } = term;
     const induction = hasSelf(term);
     if (induction && scrutinee !== parameters[recursiveIndex]) return;
@@ -76,17 +64,14 @@ function proof({ core, state, binders, scope, body, type, decreasing }) {
     if (!arms.length) return `cases ${render(scrutinee, scope, indent)}`;
 
     // The induction hypothesis for each recursive field.
-    /** @typedef {Map<Term, { ih: Var, indices: Term[] }>} Hypotheses */
-    /** @type {{ ctor: string, fields: readonly Var[], body: Term, values: Term[], inner: Names, ihs: Hypotheses }[]} */
-    const branches = [];
-    /** @type {Set<Var>} */
-    const generalize = new Set();
+    type Hypotheses = Map<Term, { ih: Var, indices: Term[] }>;
+    const branches: { ctor: string, fields: readonly Var[], body: Term, values: Term[], inner: Names, ihs: Hypotheses }[] = [];
+    const generalize: Set<Var> = new Set();
     for (const { ctor, fields, body } of arms) {
       const entry = core.declaration(ctor);
       let signature = params.reduce((t, p) => instantiate(expectPi(core.whnf(t)), p), entry.type);
       let inner = scope;
-      /** @type {Hypotheses} */
-      const ihs = new Map();
+      const ihs: Hypotheses = new Map();
       for (const f of fields) {
         const binder = expectPi(core.whnf(signature));
         typeOf.set(f, binder.domain);

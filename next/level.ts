@@ -6,7 +6,7 @@ import { behaviorCounterexample, behaviorExamples } from '../campaign/behavior.m
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
 import type { Chapter, Level } from '../campaign/schema.mjs';
-import type { Definition } from '../core/checker.mjs';
+import type { Definition } from '../core/checker.ts';
 import { importMachine } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
 import { prepareWorkspace } from './workspace.ts';

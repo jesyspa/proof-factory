@@ -2,8 +2,8 @@
 // elaborator's verdict with Lean's: a machine it accepts must export Lean
 // that Lean accepts, and a complete machine it rejects must export Lean that
 // Lean rejects. Run with `node next/fuzz.ts [runs] [edits] [seed]`.
-import { runLean } from '../core/run-lean.mjs';
-import type { Term } from '../core/terms.mjs';
+import { runLean } from '../core/run-lean.ts';
+import type { Term } from '../core/terms.ts';
 import { campaignWorkspaces } from './campaign.ts';
 import { endKey, fixedSockets, isZone, outletScope, outlets, socketScope, zonesBetween } from './graph.ts';
 import type { End, Machine, Node, Outlet, Socket, Workspace } from './graph.ts';
