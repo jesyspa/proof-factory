@@ -84,9 +84,16 @@ function drawZone(v: Part, o: DrawOpts): string {
     });
   }
   if (v.floor && v.banded) {
-    s += rect(v.floor, `fill="${P.floor[0]}" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"`);
-    const x = v.floor.x + 10, bottomY = v.floor.y + v.floor.h - 11;
+    const floor = v.floor, bottom = floor.y + floor.h;
     const tag = v.plugs.find(q => q.tag?.result)?.pill;
+    if (tag) {
+      // The result tag's lower edge supplies this section of the floor wall.
+      const wall = `M${n(tag.x)} ${n(bottom)}H${n(floor.x)}V${n(floor.y)}H${n(floor.x + floor.w)}V${n(bottom)}H${n(tag.x + tag.w)}`;
+      s += rect(floor, `fill="${P.floor[0]}"`) + `<path d="${wall}" fill="none" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"/>`;
+    } else {
+      s += rect(floor, `fill="${P.floor[0]}" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"`);
+    }
+    const x = floor.x + 10, bottomY = bottom - 11;
     const y = tag && tag.x < x + 54 && tag.y < bottomY + 6 ? tag.y - 9 : bottomY;
     if (!o.signatureRoot) s += layerLabel(P, 'LAYER 0', x, y);
   }
@@ -189,7 +196,13 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts, boundary?: BoundaryTag): string
   const color = q.error ? P.bad : kind === 'type' ? P.type : P.edge;
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
-  if (q.pill && (!q.caption || (!o.signatureRoot && !boundary))) s += drawPill(q, o, kind, boundary);
+  if (q.pill && (!q.caption || (!o.signatureRoot && !boundary))) {
+    const bottom = v.y + v.h;
+    if (q.outlet?.kind === 'out' && q.side === 'bottom' && q.pill.y > bottom) {
+      s += `<path d="M${n(q.at.x)} ${n(bottom)}V${n(q.pill.y)}" stroke="${color}" stroke-width="2" pointer-events="none"/>`;
+    }
+    s += drawPill(q, o, kind, boundary);
+  }
   if (boundary) s += drawBoundary(boundary, P);
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="${boundary?.inputBox ? 3.2 : 5}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;

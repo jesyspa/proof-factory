@@ -15,6 +15,9 @@ export const K = {
   BW: 84, // a block's least width
   SOCK: 30, // the spacing of sockets on an edge
   PILL: 20, // a type pill's height
+  BUILD_W: 128, // room beside the function socket for the title
+  BUILD_H: 56, // leaves a margin below the function socket
+  BUILD_OUTSET: 6, // between a Build and its output pill
   TITLE: 26, // a zone's title band
   TITLE_INSET: 9, // aligns the title and arm input tags
   PAD: 22, // a region's margin, wide enough for a wire
@@ -61,7 +64,8 @@ export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; 
   const text = out.type ?? '…';
   const right = part.blueprint || part.shape === 'zone';
   const pw = right ? pillW(text) : Math.min(pillW(text), Math.max(w + 40, 140));
-  return { text, right, rect: right ? { x: w, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } : { x: w / 2 - pw / 2, y: h, w: pw, h: K.PILL } };
+  const below = part.kind === 'build' ? K.BUILD_OUTSET : 0;
+  return { text, right, rect: right ? { x: w, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } : { x: w / 2 - pw / 2, y: h + below, w: pw, h: K.PILL } };
 }
 
 const clone = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
@@ -80,7 +84,8 @@ export function naturalSize(part: PartInfo): Size {
     const spacing = Math.max(K.SOCK, ...top.map(s => socketTagWidth(s) + 4));
     return { w: Math.max(220, (top.length + 1) * spacing), h: K.HEAD + 70 };
   }
-  return { w: Math.max(K.BW, textW(part.title, 13) + 30, top.length * K.SOCK + 20), h: K.BH };
+  const build = part.kind === 'build';
+  return { w: Math.max(build ? K.BUILD_W : K.BW, textW(part.title, 13) + 30, top.length * K.SOCK + 20), h: build ? K.BUILD_H : K.BH };
 }
 
 // The relative layer each part and input of a zone stands on.
@@ -241,11 +246,12 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const head = (r: number) => headOf(ctx, zone, r);
   const contentW = (r: number) => Math.max(flows.get(r)!.w, portsWidth(part, ports.get(r)));
   const result = part.sockets.find(s => s.key === 'result');
-  const least = part.kind === 'machine' ? 420 : 170;
-  const floorW = Math.max(least, contentW(0) + 2 * K.PAD, result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
   const flowH = flows.get(0)!.h;
+  const emptyLambda = part.kind === 'lambda' && flowH === 0 && !result?.wired;
+  const least = part.kind === 'machine' ? 420 : emptyLambda ? 300 : 170;
+  const floorW = Math.max(least, contentW(0) + 2 * K.PAD, result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
   const workSpace = flowH === 0 ? 30 : result?.wired ? 0 : 16;
-  const floorH = head(0) + flowH + K.RESULT + workSpace;
+  const floorH = Math.max(emptyLambda ? 264 : 0, head(0) + flowH + K.RESULT + workSpace);
   const foot = floorFoot(part, top > 0);
   const titleW = titleWidth(part);
   const place = (r: number, x: number, y: number, w: number) => {
@@ -375,7 +381,10 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   const e = extent(ctx, skip, { x: 0, y: 0, w, h });
   const fits = (x: number, y: number) => !blocked.some(b => overlaps(b, footprint({ ...e, x: x + e.x, y })));
   const lo = { x: area.x + K.PAD / 2 - e.x, y: area.y };
-  if (near) return { x: Math.max(lo.x, near.x), y: Math.max(lo.y, near.y) };
+  if (near) {
+    const x = Math.max(lo.x, near.x), y = Math.max(lo.y, near.y);
+    if (fits(x, y)) return { x, y };
+  }
   for (let y = lo.y; y + e.h <= area.y + area.h; y += 12) {
     for (let x = lo.x; x + e.x + e.w <= area.x + area.w - K.PAD / 2; x += 12) if (fits(x, y)) return { x, y };
   }
@@ -436,7 +445,12 @@ function fitContents(ctx: Ctx, id: NodeId) {
     need.h = Math.max(need.h, r.y + r.h + bottom);
   };
   if (part.shape === 'match') { fillMatch(ctx, id, box); return; }
-  if (part.shape !== 'zone') { box.w = Math.max(box.w, naturalSize(part).w); return; }
+  if (part.shape !== 'zone') {
+    const size = naturalSize(part);
+    box.w = Math.max(box.w, size.w);
+    box.h = Math.max(box.h, size.h);
+    return;
+  }
   const ports = portLayers(ctx, id);
   const floor = ctx.p.floors[id];
   const islands = ctx.p.islands[id] ?? [];
