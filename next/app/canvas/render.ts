@@ -118,8 +118,18 @@ function drawPill(q: Plug, o: DrawOpts, kind: string) {
   const { P } = o;
   if (!q.pill || !q.text) return '';
   const stroke = q.error ? P.bad : kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt;
-  return rect(q.pill, `fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8" rx="${K.PILL / 2}"`) +
-    label(q.text, q.pill.x + q.pill.w / 2, q.pill.y + q.pill.h / 2, q.pill.w - 14, { fill: P.text, size: 12, anchor: 'middle' });
+  const { x, y, w, h } = q.pill;
+  if (q.tag) {
+    const left = q.tag.typed ? K.TYPEBOX : 0;
+    const top = x + w - (q.tag.result ? K.SLANT : 0);
+    const bottom = x + w - (q.tag.result ? 0 : K.SLANT);
+    const outline = `<path data-plug-hit="" d="M${n(x + left)} ${n(y)}H${n(top)}L${n(bottom)} ${n(y + h)}H${n(x + left)}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
+    const compartment = left ? `<path d="M${n(x + left)} ${n(y)}H${n(x)}v${h}h${left}" fill="none" stroke="${stroke}" stroke-width="1.8" pointer-events="none"/>` : '';
+    const textW = w - left - K.SLANT;
+    return outline + compartment + label(q.text, x + left + textW / 2, y + h / 2, textW - 14, { fill: P.text, anchor: 'middle' });
+  }
+  return rect(q.pill, `data-plug-hit="" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8" rx="${K.PILL / 2}"`) +
+    label(q.text, x + w / 2, y + h / 2, w - 14, { fill: P.text, anchor: 'middle' });
 }
 
 // What a plug carries, for its colour: types are the type sockets and the outlets of types.
@@ -136,8 +146,11 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts): string {
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   if (q.pill) {
+    if (q.outlet?.kind === 'out') {
+      const d = q.side === 'right' ? `M${n(v.x + v.w)} ${n(q.at.y)}H${n(q.pill.x)}` : `M${n(q.at.x)} ${n(v.y + v.h)}V${n(q.pill.y)}`;
+      s += `<path d="${d}" stroke="${color}" stroke-width="1.8" pointer-events="none"/>`;
+    }
     s += drawPill(q, o, kind);
-    s += rect(q.pill, 'data-plug-hit="" fill="transparent" rx="10"');
   }
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
@@ -169,7 +182,10 @@ export function renderScene(scene: Scene, camera: Camera, o: DrawOpts): string {
     if (v.shape === 'zone' && o.canAddPort?.(v.id)) plugs += addPort(v, o);
     if (o.canResize?.(v.id) ?? true) grips += grip(v, o, camera.scale);
   }
-  for (const v of scene.nodes) for (const q of v.plugs) plugs += drawPlug(v, q, o);
+  for (const v of scene.nodes) {
+    for (const q of v.plugs) if (q.pill) plugs += drawPlug(v, q, o);
+    for (const q of v.plugs) if (!q.pill) plugs += drawPlug(v, q, o);
+  }
   for (const w of scene.wires) wires += drawWire(w, o);
   const t = `translate(${n(-camera.x * camera.scale)} ${n(-camera.y * camera.scale)}) scale(${camera.scale})`;
   return `<g transform="${t}">${zones}${wires}${blocks}${grips}${plugs}</g>`;

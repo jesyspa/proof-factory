@@ -1,8 +1,9 @@
 // The scene: every part, plug and wire at its place on the board, from the
 // machine's parts and the presentation's boxes. Nothing here moves anything.
+import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, layerRect, pillW, portLayers, portText, regionTop, resultText } from './geometry.ts';
+import { K, layerRect, outletPill, portLayers, portText, portType, regionTop, resultText, resultW, tagW } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 
@@ -10,8 +11,9 @@ export type Side = 'top' | 'bottom' | 'left' | 'right';
 export interface Plug extends PlugInfo {
   at: Pt;
   side: Side; // the edge it is on; a wire leaves or enters across it
-  pill?: Rect; // a zone input's or result's pill, or the type under an outlet
-  text?: string; // what the pill says
+  pill?: Rect; // an outlet type pill or the bounds of a zone tag
+  tag?: { result: boolean; typed: boolean };
+  text?: string;
 }
 export interface Part extends PartInfo, Rect {
   depth: number;
@@ -37,17 +39,17 @@ function blockPlugs(part: PartInfo, w: number, h: number): Plug[] {
   const plugs: Plug[] = top.map((s, i) => ({ ...s, at: { x: w * (i + 1) / (top.length + 1), y: 0 }, side: 'top' }));
   const fn = part.sockets.find(s => s.socket?.kind === 'fn');
   if (fn) plugs.push({ ...fn, at: { x: 0, y: part.shape === 'match' ? K.HEAD / 2 : h / 2 }, side: 'left' });
-  const out = part.outlets.find(o => o.outlet?.kind === 'out');
-  if (out) plugs.push(outletPlug(out, part.blueprint, w, h));
+  const out = outletPlug(part, w, h);
+  if (out) plugs.push(out);
   return plugs;
 }
 
-function outletPlug(out: PlugInfo, right: boolean, w: number, h: number): Plug {
-  const text = out.type ?? '…';
-  const pw = Math.min(pillW(text), Math.max(w + 60, 140));
-  return right
-    ? { ...out, at: { x: w, y: h / 2 }, side: 'right', pill: { x: w + 8, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL }, text }
-    : { ...out, at: { x: w / 2, y: h }, side: 'bottom', pill: { x: w / 2 - pw / 2, y: h + 3, w: pw, h: K.PILL }, text };
+function outletPlug(part: PartInfo, w: number, h: number): Plug | undefined {
+  const out = part.outlets.find(o => o.outlet?.kind === 'out');
+  const pill = outletPill(part, w, h);
+  if (!out || !pill) return undefined;
+  const { rect: r, right, text } = pill;
+  return { ...out, at: right ? { x: r.x + r.w, y: h / 2 } : { x: w / 2, y: r.y + r.h }, side: right ? 'right' : 'bottom', pill: r, text };
 }
 
 function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
@@ -58,27 +60,29 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
     let x = area.x + K.PAD;
     const y = regionTop(ctx, part.id, r) + 8;
     for (const o of ports) {
-      const text = portText(o), pw = pillW(text), cx = x + pw / 2;
+      const type = portType(part, o);
+      const text = portText(o), pw = tagW(text, !!type);
+      const cx = x + (pw - K.SLANT + (type ? K.TYPEBOX : 0)) / 2;
       const pill = { x, y, w: pw, h: K.PILL };
-      plugs.push({ ...o, at: { x: cx, y: y + K.PILL }, side: 'bottom', pill, text });
+      plugs.push({ ...o, at: { x: cx, y: y + K.PILL }, side: 'bottom', pill, text, tag: { result: false, typed: !!type } });
+      if (type) plugs.push({ ...type, at: { x: x + K.TYPEBOX / 2, y: y + K.PILL / 2 }, side: 'top' });
       const port = o.outlet?.kind === 'port' ? o.outlet.port : '';
-      const socket = part.sockets.find(s => (s.socket?.kind === 'type' || s.socket?.kind === 'gap') && s.socket.port === port);
-      // A λ's inferred parameter type is not an inlet to fill.
-      if (socket?.socket?.kind === 'type') { if (part.kind !== 'lambda' || socket.wireable || socket.wired) plugs.push({ ...socket, at: { x: cx, y }, side: 'top' }); }
-      else if (socket) plugs.push({ ...socket, at: { x: cx, y: 0 }, side: 'top' });
+      const gap = part.sockets.find(s => s.socket?.kind === 'gap' && s.socket.port === port);
+      if (gap) plugs.push({ ...gap, at: { x: cx, y: 0 }, side: 'top' });
       x += pw + 12;
     }
   }
   const floor = p.floors[part.id];
   const result = part.sockets.find(s => s.key === 'result');
   if (result && floor) {
-    const text = resultText(result), pw = pillW(text), cx = floor.x + floor.w / 2, y = floor.y + floor.h - K.PILL - 12;
-    plugs.push({ ...result, at: { x: cx, y }, side: 'top', pill: { x: cx - pw / 2, y, w: pw, h: K.PILL }, text });
     const type = part.sockets.find(s => s.key === 'resultType');
-    if (type) plugs.push({ ...type, at: { x: cx + pw / 2, y: y + K.PILL / 2 }, side: 'right' });
+    const text = resultText(result), pw = resultW(part, result), x = floor.x + (floor.w - pw) / 2, y = floor.y + floor.h - K.PILL - 12;
+    const cx = x + (pw - K.SLANT + (type ? K.TYPEBOX : 0)) / 2;
+    plugs.push({ ...result, at: { x: cx, y }, side: 'top', pill: { x, y, w: pw, h: K.PILL }, text, tag: { result: true, typed: !!type } });
+    if (type) plugs.push({ ...type, at: { x: x + K.TYPEBOX / 2, y: y + K.PILL / 2 }, side: 'top' });
   }
-  const out = part.outlets.find(o => o.outlet?.kind === 'out');
-  if (out) plugs.push(outletPlug(out, false, w, h));
+  const out = outletPlug(part, w, h);
+  if (out) plugs.push(out);
   return plugs;
 }
 
@@ -124,10 +128,8 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[]): Scene {
   }
   const views: WireView[] = [];
   for (const w of wires) {
-    const a = plugOf(byId.get(w.from.node), 'outlet', w.from.port.kind === 'out' ? 'out' : `port:${w.from.port.port}`);
-    const key = w.to.port.kind === 'arg' || w.to.port.kind === 'index' ? `${w.to.port.kind}:${w.to.port.index}`
-      : w.to.port.kind === 'type' || w.to.port.kind === 'gap' ? `${w.to.port.kind}:${w.to.port.port}` : w.to.port.kind;
-    const b = plugOf(byId.get(w.to.node), 'socket', key);
+    const a = plugOf(byId.get(w.from.node), 'outlet', portKey(w.from.port));
+    const b = plugOf(byId.get(w.to.node), 'socket', portKey(w.to.port));
     const info = parts.wires.get(w.id);
     if (!a || !b || !info || b.capped) continue;
     views.push({ wire: w, info, from: a.at, to: b.at, path: route(a.at, a.side, b.at, b.side) });

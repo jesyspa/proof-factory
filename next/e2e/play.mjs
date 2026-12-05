@@ -7,14 +7,23 @@ import { at, drag, floorPoint, openJob, place, ready, rootId, view } from './hel
 for (const campaign of ['main', 'cub-fp-2026']) {
   const { page, errors, close } = await openNext({ query: `?campaign=${campaign}` });
   await ready(page);
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
+    const { isAbstracted } = await import('/next/app/dist/graph.js');
     const g = window.__next.game, bad = [];
+    const checkWires = () => {
+      const nodes = new Map(g.machine.nodes.map(n => [n.id, n]));
+      const expected = g.machine.wires.filter(w => !isAbstracted(nodes.get(w.to.node), w.to.port)).map(w => w.id);
+      const actual = g.scene.wires.map(w => w.wire.id);
+      if (expected.join() !== actual.join()) bad.push(`${g.job.id}: missing or extra wire views`);
+    };
     let n = 0;
     for (let c = 0; c < g.shifts.length; c++) for (let i = 0; i < g.shifts[c].length; i++) {
       window.__next.open(c, i);
       if (g.c !== c || g.i !== i) bad.push(`job ${c}:${i} opened ${g.c}:${g.i}`);
       if (g.solved || !document.querySelector('#copy-lean').disabled) bad.push(`${g.job.id}: starting floor complete`);
+      checkWires();
       if (!window.__next.loadReference()) bad.push(`${g.job.id}: reference not solved`);
+      checkWires();
       n++;
     }
     return { n, bad };
