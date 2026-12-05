@@ -336,7 +336,13 @@ function fitContents(ctx: Ctx, id: NodeId) {
     need.h = Math.max(need.h, r.y + r.h + bottom);
   };
   if (part.shape !== 'zone') {
-    for (const k of kids) want(ctx.p.boxes[k], 14, 22);
+    let x = 14;
+    for (const k of kids) {
+      const arm = ctx.p.boxes[k];
+      arm.x = Math.max(arm.x, x);
+      want(arm, 14, 22);
+      x = arm.x + arm.w + 16;
+    }
     const own = naturalSize(part);
     box.w = Math.max(box.w, need.w, own.w); box.h = Math.max(box.h, need.h);
     return;

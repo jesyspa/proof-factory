@@ -74,6 +74,7 @@ node editor/e2e/history.mjs [output-dir]     # undo and redo
 node editor/e2e/playtest.mjs                 # annotates and submits feedback to the playtest server
 node next/e2e/playtest.mjs                   # checks the new editor's notice, records, and feedback
 node editor/fuzz.mjs [runs] [steps] [seed]   # random edits; node --test runs a short one
+node next/e2e/build.mjs [job-id ...]         # build every campaign reference by mouse and keyboard
 node next/e2e/play.mjs                       # every job from its reference solution; sample jobs by mouse
 node next/e2e/palette.mjs                    # palette shortcuts, Shift placing, choosing a layer by where a block goes
 node next/e2e/problems.mjs                   # the Problems panel: status lines, sockets to wire, pressing an entry

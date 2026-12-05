@@ -33,6 +33,16 @@ export async function at(page, node, kind, key = '') {
       throw new Error(`no visible face on ${node}; camera ${c.scale} at ${c.x},${c.y}, board ${board.width}×${board.height}`);
     } else {
       p = v.plugs.find(q => q.key === key && (kind === 'outlet' ? q.outlet : q.socket))?.at;
+      const plug = svg.querySelector(`[data-${kind}="${CSS.escape(`${node}|${key}`)}"]`);
+      if (p && plug) {
+        for (const part of plug.querySelectorAll(':scope > [data-plug-hit]')) {
+          const r = part.getBoundingClientRect();
+          for (const [px, py] of [[.5, .5], [.25, .5], [.75, .5], [.5, .25], [.5, .75], [.15, .15], [.85, .85]]) {
+            const x = r.left + px * r.width, y = r.top + py * r.height;
+            if (plug.contains(document.elementFromPoint(x, y))) return { x, y };
+          }
+        }
+      }
     }
     if (!p) throw new Error(`no ${kind} ${key} on ${node}`);
     const r = svg.getBoundingClientRect();

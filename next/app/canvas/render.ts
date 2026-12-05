@@ -135,6 +135,10 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts): string {
   const color = q.error ? P.bad : kind === 'type' ? P.type : P.edge;
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
+  if (q.pill) {
+    s += drawPill(q, o, kind);
+    s += rect(q.pill, 'data-plug-hit="" fill="transparent" rx="10"');
+  }
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
   const shownDeck = q.deck !== v.deck && v.shape !== 'zone' && q.socket;
@@ -162,9 +166,6 @@ export function renderScene(scene: Scene, camera: Camera, o: DrawOpts): string {
   for (const v of scene.nodes) {
     if (v.shape === 'block') blocks += drawBlock(v, o);
     else zones += drawZone(v, o);
-    let pills = '';
-    for (const q of v.plugs) pills += drawPill(q, o, plugKind(q) === 'type' ? 'type' : q.outlet && v.shape !== 'zone' ? 'data' : 'data');
-    plugs += pills;
     if (v.shape === 'zone' && o.canAddPort?.(v.id)) plugs += addPort(v, o);
     if (o.canResize?.(v.id) ?? true) grips += grip(v, o, camera.scale);
   }
