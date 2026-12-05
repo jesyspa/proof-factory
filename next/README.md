@@ -14,7 +14,7 @@ Write erasable TypeScript only (no enums, namespaces or parameter properties): N
 
 | file | what it is |
 | --- | --- |
-| `graph.ts` | The graph model: nodes, zone nesting, wires, blueprint flags. Ports are structured values (`{ kind: 'arg', index: 0 }`); `portKey` gives a string for maps. Geometry lives in a separate `Layout` keyed by node id. |
+| `graph.ts` | The graph model: nodes, zone nesting, wires, blueprint flags. Ports are structured values (`{ kind: 'arg', index: 0 }`); `portKey` gives a string for maps. The editor keeps geometry separately in `app/board.ts` as a `Presentation` keyed by node id. |
 | `import.ts` | Core terms to a machine, without layout; `importChapter` makes a campaign chapter one workspace of its reference solutions. |
 | `metas.ts` | Metavariables with local contexts, and unification: Miller patterns with pruning, Match motives by abstracting the discriminants, and a constant approximation as a last resort. `Metas.show` writes a term for labels and messages through `core/show.ts`, with unsolved metavariables as `?`. |
 | `elaborate.ts` | `elaborateMachine(core, machine)`: per-socket expected types, filled inputs, errors on the wire, socket or node at fault, `mentions` (which ports' values each port's type mentions), and the definition. |
@@ -32,7 +32,7 @@ Follow [Running the editor](../README.md#running-the-editor) to build and serve 
 | --- | --- |
 | `state.ts`, `board.ts`, `history.ts` | `Game` checks the machine, derives every block's and port's layer (`Game.decks`) and asks the canvas for a scene. The mechanics never read the scene. Each edit copies the board, including the presentation (boxes, floors, islands, chosen layers), as one undo step. Progress and boards are in `localStorage` under `proof-factory-next:`; boards from before the fixed-geometry canvas keep their machine and layers and are arranged afresh. |
 | `decks.ts` | The layer rules (the code calls them decks). The presentation stores each block's layer. `assignDecks` takes those, derives the rest (the statement's blocks stand on the layer of what they feed), sets socket layers relative to their block from `Elaboration.mentions`, and puts an input on the highest layer it is used on. `wireFault` says why a wire cannot join two layers: an edit that adds one is refused, and one that a later edit causes is a Problem and keeps the job unsolved. |
-| `canvas/` | The board. `parts.ts` reads each node's name, plugs, types and state from the machine. `geometry.ts` holds the layer regions, the arrangement of a fresh board, and `settle`, the least change after an edit. `scene.ts` places plugs and routes wires; `render.ts` draws SVG in the legacy editor's look (`theme.ts`). |
+| `canvas/` | The board. `parts.ts` reads each node's name, plugs, types and state from the machine. `geometry.ts` holds the layer regions, the arrangement of a fresh board, and `settle`, the least change after an edit. `scene.ts` places plugs and routes wires; `render.ts` draws the SVG, using `theme.ts` for colors and `signature.ts` for constant signature insets. |
 | `camera.ts` | Zoom around the pointer, Fit, and pan. |
 | `problem-list.ts` | The Problems panel's content: a status line, the sockets still to wire named by block, layer and type (only the first step: sockets inference cannot fill, then those other sockets' types depend on, then plumbing), the job inputs on a higher layer that can feed them, and the checker's other errors, each with the block, socket or wire it sits on and that one's layer. |
 | `interact/`, `lean-panel.ts`, `main.ts` | Campaign dialogs, the job palette, board input, Problems navigation and the Lean export. Job prose uses `campaign/text.mjs` for Lean examples and layer names. |
@@ -40,7 +40,7 @@ Follow [Running the editor](../README.md#running-the-editor) to build and serve 
 
 Choose Campaign on the welcome screen. Menu opens Levels, resumes or restarts the current job, and switches the theme. Arrange blocks lays out the current proof again without changing its wires or layers. Undo restores the previous arrangement. The theme follows the system until you pick Light or Dark. Help shows an example of wiring. Problems entries select the affected block, socket or wire and bring it into view.
 
-Seen from above, a zone's layer 0 is its floor, holding the player's machine with the result at its bottom. Layer 1 is a band around the floor, mostly above it; layers 2 and up are islands above that. Each input sits at the top of its layer. A block stands on the layer it is placed or dropped on. Blocks, zones and layers keep their size and place until the player drags them, by the body to move and by the lower-right grip to resize; only placing into a full zone grows it, just enough. A fresh board and Arrange lay everything out.
+See [Board presentation](../design/display.md#board) for the shapes of parts, wire approaches and layers. Drag a part by its body to move it or by its lower-right grip to resize it. The containing zone can grow to keep its contents inside their layers. A fresh board and Arrange lay everything out.
 
 Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its actions beside the palette. Double-click an editable input to change its name. In a λ blueprint, Edit input also sets whether the blueprint binds that parameter or takes a value from outside. Save commits the name and binding together. Select an open socket and choose a palette block to place that block on the socket's layer, wired to it. Hold Shift while placing to keep the palette block chosen.
 
@@ -56,7 +56,7 @@ Drag between an outlet and a socket, or click the two ends in turn. Select a blo
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo or redo |
 | `T` | Switch light and dark |
 
-Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{hint,page,palette,play,playtest,problems}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
+Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{build,hint,page,palette,play,playtest,problems}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
 
 ## Elaboration
 

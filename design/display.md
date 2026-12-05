@@ -22,31 +22,16 @@ A raised input that is itself a proposition or a type shows its name and sort, a
 
 ## Board
 
-Arrange dependencies so work flows from inputs to outputs, at the [heights](#heights) below. Route wires orthogonally around obstacles, with parallel lanes for distinct wires that run together. Docking changes the wire's appearance, not the proof.
+Lay out a fresh board in dependency rows, with sources above what they feed. Draw orthogonal wires and give overlapping approaches to top sockets separate horizontal lanes. Type wires are dashed, proof wires heavier, and data wires solid. Build takes its function on the left; other sockets take their wires from above. A block's outlet type pill hangs below it, or sits to its right if it is a blueprint, λ or Π. A Match contains its constructor arms side by side.
 
-Use zoom to reveal more detail about the same objects and hit targets. Keep the compact view legible with names first, then reveal port types, inferred values and internals without letting long types stretch a row. In the legacy editor, themes share a visual language: machine text is Lean, and shape and wiring distinguish the kinds of zones and blocks. Walls distinguish λ, blueprint and Π zones; Build takes its function on the left, and Self is a miniature of the machine. Match splits flow at the dispatch band and joins the arms' results at the collect band.
+Zone inputs are slanted tags at the tops of their layers. A tag names the input and its type, with the outlet below the text and a compartment on the left for a type socket when present. The result tag has the opposite slant, a value socket above the text and a compartment when the result type is wired separately.
+
+Keep sizes stable under zoom. Larger views reveal details of the same parts: port information, and for constants, the layers that build their signature. Full text remains available when labels are shortened.
 
 ## Heights
 
-Use these rules for any board that has more than one deck. Decks are heights in one room.
+A layer is a height relative to its containing zone. Work on layer n+1 determines types on layer n, and need not itself be a type. For example, `congrArg` takes its function on layer 1 relative to its block because that function determines the result type. Each connection is on one layer, except a zone input used on several layers: the input sits on the highest layer it is used on and can feed lower ones. The statement's parts stand on the layers they feed.
 
-Which deck:
+Show the layers from directly above as flat regions. Layer 0 is the floor, with the result at its bottom. Layer 1 is the band around and above it. Layers 2 and up are rectangular islands above the floor; higher islands nest at the top of lower ones. Each island's exposed region has its own layer label and any input tags. Blocks stand on the region where they are placed, and a zone can grow to hold its contents.
 
-- Each connection is on one deck. What is at deck n+1 determines the types of what is at deck n; it need not be a type itself. For example, `congrArg` takes its function on deck 1, because the function determines the type of the result.
-- The player puts each thing at the deck where it has to connect, even where the floor starts lower. Wiring never moves a thing to another deck.
-- A level sets the deck its floor starts at, point by point. Nothing goes below the floor. Players cannot change it.
-- A wire runs on one deck. The exception is an input used on several decks, which runs on the highest of them and goes down to the others.
-
-What the player sees:
-
-- Show every height in one picture. Never add a control that switches between decks or kinds of view.
-- Draw the room tilted, so that the front of anything tall shows and text stays upright.
-- A thing above its floor stands on posts. Only wires may pass under it.
-- A machine with sockets on several decks is stepped: each part is as tall as its sockets need.
-- Inputs enter at their own deck. The highest inputs enter through the top wall or the step above them; lower inputs enter through the front of the step above so the raised floor does not hide them. Leave room for whatever on deck 1 the types on deck 0 depend on.
-- Draw the machines that build the statement, at their heights. An early level that has not introduced them may open with them out of view, where moving the view reveals them.
-
-Placing a block:
-
-- Choosing what feeds a socket puts the new block on that socket's deck.
-- A block can be raised and lowered while it is carried.
+Choosing a palette block to feed a selected socket places it on that socket's layer. Players can also raise or lower selected blocks where the job permits it. The rules for connections live in [`decks.ts`](../next/app/decks.ts).
