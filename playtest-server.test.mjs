@@ -95,10 +95,16 @@ test('stores only screenshot box fields and rejects invalid boxes before writing
     assert.equal(response.status, 400);
     assert.match((await response.json()).error, /annotation|attachments/);
   }
+  for (const annotations of [undefined, [{ ...box, comment: '  ' }]]) {
+    const response = await post({ ...feedback, text: undefined, annotations });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: 'Invalid text' });
+  }
   assert.deepEqual(await readdir(dataDir), []);
-  const response = await post({ ...feedback, annotations: [{ ...box, privateField: 'discard' }] });
+  const response = await post({ ...feedback, text: undefined, annotations: [{ ...box, privateField: 'discard' }] });
   assert.equal(response.status, 200, await response.text());
   const record = JSON.parse(await readFile(join(dataDir, 'events.jsonl'), 'utf8'));
+  assert.equal(record.text, undefined);
   assert.deepEqual(record.annotations, [box]);
 });
 
