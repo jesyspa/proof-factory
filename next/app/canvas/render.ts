@@ -10,6 +10,7 @@ import { K, textW, zoneTitle } from './geometry.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sealedFloor, signatureInset } from './signature.ts';
 import type { Palette } from './theme.ts';
+import { wireWidth } from './routing.ts';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export const MONO = "ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace";
@@ -85,7 +86,12 @@ function drawZone(v: Part, o: DrawOpts): string {
     if (v.id === o.sealedRoot) {
       s += sealedFloor(v.floor, P);
       s += layerLabel(P, 'LAYER 0', v.floor.x + v.floor.w - 50, v.floor.y + v.floor.h / 2, 'end');
-    } else s += layerLabel(P, 'LAYER 0', v.floor.x + 10, v.floor.y + v.floor.h - 11);
+    } else {
+      const x = v.floor.x + 10, bottomY = v.floor.y + v.floor.h - 11;
+      const tag = v.plugs.find(q => q.tag?.result)?.pill;
+      const y = tag && tag.x < x + 54 && tag.y < bottomY + 6 ? tag.y - 9 : bottomY;
+      s += layerLabel(P, 'LAYER 0', x, y);
+    }
   }
   return `<g data-node="${esc(v.id)}" class="part zone ${v.kind}">${s}</g>`;
 }
@@ -122,7 +128,7 @@ function drawWire(w: WireView, o: DrawOpts): string {
   const d = 'M' + w.path.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
   const sel = o.selected?.kind === 'wire' && o.selected.id === w.wire.id;
   const color = w.info.error ? P.bad : wireColor(P, w);
-  const width = w.info.carries === 'proof' ? 4 : w.info.carries === 'type' ? 1.8 : 2.6;
+  const width = wireWidth(w.info.carries);
   const dash = w.info.carries === 'type' ? ' stroke-dasharray="6 4"' : w.info.error ? ' stroke-dasharray="3 3"' : '';
   let s = '';
   if (sel) s += `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="${width + 5}" stroke-linejoin="round" opacity=".7"/>`;

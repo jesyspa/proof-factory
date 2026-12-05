@@ -23,6 +23,15 @@ for (const campaign of ['main', 'cub-fp-2026']) {
       for (const v of g.scene.nodes) {
         if (v.islands.some(r => r.y !== v.y || r.y + r.h > v.floor.y)) bad.push(`${g.job.id}: island not flush with the top or crosses the floor`);
       }
+      if (g.job.id === 'add_assoc') {
+        const match = g.scene.nodes.find(n => n.kind === 'match');
+        const type = g.scene.wires.find(w => w.wire.to.node === g.scene.nodes[0].id && w.wire.to.port.kind === 'resultType');
+        if (match && !type?.path.some((p, i, path) => i && p.x === path[i - 1].x &&
+          (p.x < match.x - 3 || p.x > match.x + match.w + 3) &&
+          path[i - 1].y <= match.y && p.y >= match.y + match.h)) {
+          bad.push(`${g.job.id}: result type must pass the Match in a side gutter`);
+        }
+      }
     };
     let n = 0;
     for (let c = 0; c < g.shifts.length; c++) for (let i = 0; i < g.shifts[c].length; i++) {

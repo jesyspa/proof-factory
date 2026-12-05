@@ -3,9 +3,11 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, layerRect, outletPill, portLayers, portText, portType, regionTop, resultText, resultW, tagW } from './geometry.ts';
+import { K, inside, layerRect, outletPill, portLayers, portText, portType, regionTop, resultText, resultW, tagW } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
+import { remember, routeAround, wireWidth } from './routing.ts';
+import type { Obstacle, Track } from './routing.ts';
 
 export type Side = 'top' | 'bottom' | 'left' | 'right';
 export interface Plug extends PlugInfo {
@@ -90,25 +92,23 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
 const stub = (p: Pt, side: Side, d = 12): Pt => side === 'top' ? { x: p.x, y: p.y - d } : side === 'bottom' ? { x: p.x, y: p.y + d }
   : side === 'left' ? { x: p.x - d, y: p.y } : { x: p.x + d, y: p.y };
 
-const approach = (lane: number) => 12 + lane * 8;
-
-// An orthogonal path from an outlet to a socket.
-export function route(a: Pt, aSide: Side, b: Pt, bSide: Side, lane = 0): Pt[] {
-  const a1 = stub(a, aSide), b1 = stub(b, bSide, bSide === 'top' ? approach(lane) : 12);
+// A quick preview, also used when an overlap leaves no clear committed path.
+export function route(a: Pt, aSide: Side, b: Pt, bSide: Side): Pt[] {
+  const a1 = stub(a, aSide), b1 = stub(b, bSide);
   let mid: Pt[];
   if (bSide === 'top') {
     if (aSide !== 'bottom' || b1.y >= a.y + 4) {
       mid = aSide === 'bottom' ? [{ x: a.x, y: b1.y }, b1] : [a1, { x: a1.x, y: b1.y }, b1];
     } else {
-      const x = Math.max(a1.x, b1.x) + 16 + lane * 8;
+      const x = Math.max(a1.x, b1.x) + 16;
       mid = [a1, { x, y: a1.y }, { x, y: b1.y }, b1];
     }
   } else if (bSide === 'left') {
-    const y = b.y - K.BH / 2 - approach(lane);
+    const y = b.y - K.BH / 2 - 12;
     if (aSide !== 'bottom' || y >= a.y + 4) {
       mid = aSide === 'bottom' ? [{ x: a.x, y }, { x: b1.x, y }, b1] : [a1, { x: a1.x, y }, { x: b1.x, y }, b1];
     } else {
-      const x = Math.max(a1.x, b.x) + 16 + lane * 8;
+      const x = Math.max(a1.x, b.x) + 16;
       mid = [a1, { x, y: a1.y }, { x, y }, { x: b1.x, y }, b1];
     }
   } else {
@@ -141,31 +141,20 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[]): Scene {
     byId.set(id, part);
   }
   const views: WireView[] = [];
-  const runs = new Map<number, { left: number; right: number }[]>();
+  const tracks: Track[] = [];
   for (const w of wires) {
-    const a = plugOf(byId.get(w.from.node), 'outlet', portKey(w.from.port));
-    const b = plugOf(byId.get(w.to.node), 'socket', portKey(w.to.port));
+    const from = byId.get(w.from.node), to = byId.get(w.to.node);
+    const a = plugOf(from, 'outlet', portKey(w.from.port));
+    const b = plugOf(to, 'socket', portKey(w.to.port));
     const info = parts.wires.get(w.id);
-    if (!a || !b || !info || b.capped) continue;
-    let path = route(a.at, a.side, b.at, b.side);
-    if (b.side === 'top' || b.side === 'left') {
-      // Give intersecting approach runs separate lanes, but reuse a lane
-      // when the runs occupy disjoint intervals.
-      for (let lane = 0; ; lane++) {
-        const y = b.at.y - approach(lane) - (b.side === 'left' ? K.BH / 2 : 0);
-        const i = b.side === 'left' ? -3 : -2;
-        const end = path.at(i), start = path.at(i - 1);
-        if (start?.y !== y || end?.y !== y) break;
-        const left = Math.min(start.x, end.x), right = Math.max(start.x, end.x);
-        const row = runs.get(y) ?? [];
-        if (row.every(run => run.right <= left || run.left >= right)) {
-          row.push({ left, right });
-          runs.set(y, row);
-          break;
-        }
-        path = route(a.at, a.side, b.at, b.side, lane + 1);
-      }
-    }
+    if (!from || !to || !a || !b || !info || b.capped) continue;
+    const { obstacles, room } = wireObstacles(nodes, byId, from, a, to, b);
+    const width = wireWidth(info.carries);
+    const nearby = room ? tracks.filter(t => t.axis === 0
+      ? t.lane >= room.y && t.lane <= room.y + room.h && t.hi >= room.x && t.lo <= room.x + room.w
+      : t.lane >= room.x && t.lane <= room.x + room.w && t.hi >= room.y && t.lo <= room.y + room.h) : tracks;
+    const path = routeAround(a, b, width, obstacles, nearby, room) ?? route(a.at, a.side, b.at, b.side);
+    tracks.push(...remember(path, width, a));
     views.push({ wire: w, info, from: a.at, to: b.at, path });
   }
   const root = nodes[0];
@@ -175,6 +164,41 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[]): Scene {
     bounds.h = Math.max(bounds.h, v.y + v.h + 40 - bounds.y);
   }
   return { nodes, byId, wires: views, bounds, errors: parts.errors, ctx };
+}
+
+function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Plug, to: Part, b: Plug) {
+  // Only a zone that contains an endpoint can be entered. For a plug on
+  // the outside edge (including a zone's outlet), its own part stays solid.
+  const enclosing = (v: Part, internal: boolean) => {
+    const chain: Part[] = [];
+    for (let p = internal ? v : byId.get(v.holder!); p; p = byId.get(p.holder!)) chain.push(p);
+    return chain;
+  };
+  const start = enclosing(from, a.outlet?.kind === 'port');
+  const end = enclosing(to, to.shape === 'zone' && b.socket?.kind !== 'gap');
+  const open = new Set([...start, ...end]);
+  const room = start.find(p => end.includes(p));
+  const obstacles: Obstacle[] = [];
+  for (const v of nodes) {
+    if (!open.has(v)) {
+      if (v.holder !== undefined && !open.has(byId.get(v.holder)!)) continue;
+      const pad = v.shape === 'block' && v.blueprint ? 7 : 0;
+      obstacles.push({ box: { x: v.x - pad, y: v.y - pad, w: v.w + 2 * pad, h: v.h + 2 * pad },
+        terminal: v === from ? a : v === to ? b : undefined });
+    }
+    for (const q of v.plugs) {
+      // Inside an unrelated container its own outline already protects these.
+      const r = 6;
+      const plug = { x: q.at.x - r, y: q.at.y - r, w: r * 2, h: r * 2 };
+      const hidden = (box: Rect) => !open.has(v) && v !== from && v !== to && inside(v, box) && inside(v, { x: box.x + box.w, y: box.y + box.h });
+      if (q.pill && !hidden(q.pill)) {
+        const terminal = v === from && inside(q.pill, a.at) ? a : v === to && inside(q.pill, b.at) ? b : undefined;
+        obstacles.push({ box: q.pill, terminal });
+      }
+      if (!hidden(plug)) obstacles.push({ box: plug, terminal: q === a ? a : q === b ? b : undefined });
+    }
+  }
+  return { obstacles, room };
 }
 
 export function plugOf(part: Part | undefined, kind: 'socket' | 'outlet', key: string): Plug | undefined {
