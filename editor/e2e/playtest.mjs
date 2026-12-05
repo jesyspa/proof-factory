@@ -379,6 +379,10 @@ try {
 
 const staticEditor = await openEditor();
 try {
+  await staticEditor.page.goto(new URL('/?campaign=cub-fp-2026#test', staticEditor.page.url()).href);
+  await staticEditor.page.waitForURL('**/editor/?campaign=cub-fp-2026#test');
+  assert.equal(new URL(staticEditor.page.url()).pathname, '/editor/');
+  await staticEditor.page.goto(new URL('/editor/', staticEditor.page.url()).href);
   await staticEditor.page.waitForLoadState('networkidle');
   assert.deepEqual(await staticEditor.page.evaluate(() => performance.getEntriesByType('resource')
     .map((entry) => new URL(entry.name).pathname).filter((path) => path === '/__playtest')), []);

@@ -241,7 +241,7 @@ test('serves editor assets but not storage even under the editor directory', asy
   assert.equal((await post(solved, { origin: url })).status, 403);
   assert.equal((await post(solved, { origin: 'https://playtest.example' })).status, 200);
   const marker = /<head>\n<meta name="proof-factory-playtest" content="enabled">/;
-  for (const path of ['/editor', '/editor/', '/editor/index.html']) {
+  for (const path of ['/', '/editor', '/editor/', '/editor/index.html']) {
     const page = await fetch(`${url}${path}`);
     assert.equal(page.status, 200, path);
     if (path !== '/editor/index.html') assert.equal(page.url, `${url}/editor/`);
@@ -266,12 +266,13 @@ test('serves editor assets but not storage even under the editor directory', asy
   for (const path of ['/next/app', '/next/app/', '/next/app/style.css']) {
     assert.equal((await fetch(`${url}${path}`)).status, 200, path);
   }
-  for (const path of ['/', '/next/app/', '/next/app/index.html']) {
+  for (const path of ['/next/app/', '/next/app/index.html']) {
     const page = await fetch(`${url}${path}`);
     if (path !== '/next/app/index.html') assert.equal(page.url, `${url}/next/app/`);
     assert.match(await page.text(), marker, path);
   }
-  for (const path of ['/', '/next', '/next/', '/next/app']) {
+  assert.equal((await fetch(`${url}/?campaign=x`)).url, `${url}/editor/?campaign=x`);
+  for (const path of ['/next', '/next/', '/next/app']) {
     assert.equal((await fetch(`${url}${path}?campaign=x`)).url, `${url}/next/app/?campaign=x`, path);
   }
   // The new editor's scripts exist once `node next/app/build.mjs` has run.
