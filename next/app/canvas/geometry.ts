@@ -34,6 +34,10 @@ export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
 export const pillW = (s: string) => Math.min(260, textW(s) + 20);
 export const portText = (p: { label: string; type?: string }) => p.type ? `${p.label} : ${p.type}` : p.label;
 export const resultText = (p: { type?: string; label: string }) => p.type ?? p.label;
+export const zoneTitle = (part: PartInfo) => part.kind === 'machine' || part.kind === 'arm' ? part.title
+  : [part.title, ...part.outlets.filter(q => q.outlet?.kind === 'port').map(q => q.label)].join(' ');
+const titleWidth = (part: PartInfo) => textW(zoneTitle(part), 13) + 2 * K.TITLE_INSET;
+const LAYER_CAPTION = 70; // room for the layer 1 label beside a top island
 
 // The type socket of a zone's input, when it is shown: a λ's inferred
 // parameter type is not an inlet to fill.
@@ -229,7 +233,7 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const least = part.kind === 'machine' ? 420 : 170;
   const floorW = Math.max(least, contentW(0) + 2 * K.PAD, result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
   const floorH = head(0) + flows.get(0)!.h + K.RESULT + (flows.get(0)!.h ? 16 : 30);
-  const titleW = textW(part.title, 13) + 40;
+  const titleW = titleWidth(part);
   const place = (r: number, x: number, y: number, w: number) => {
     const f = flows.get(r)!;
     for (const [id, at] of f.at) ctx.p.boxes[id] = { x: x + (w - f.w) / 2 + at.x, y: y + at.y, ...sizes.get(id)! };
@@ -246,18 +250,18 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const islands: Rect[] = [];
   let islandW = 0;
   for (let r = top; r >= 2; r--) islandW = Math.max(islandW, contentW(r) + 2 * K.PAD + (ports.has(r) ? 60 : 0) + (r - 2) * 16);
-  let y = K.TITLE + 6;
+  let y = 0;
   const tops = new Map<number, number>();
   for (let r = top; r >= 2; r--) {
     tops.set(r, y);
     y += regionH(r);
   }
   for (let r = 2; r <= top; r++) {
-    islands[r - 2] = { x: K.BAND + (r - 2) * 8, y: K.TITLE + 6, w: islandW - (r - 2) * 16, h: tops.get(r)! + regionH(r) - K.TITLE - 6 };
+    islands[r - 2] = { x: titleW + (r - 2) * 8, y: 0, w: islandW - (r - 2) * 16, h: tops.get(r)! + regionH(r) };
   }
   const oneTop = top >= 2 ? y : K.TITLE;
   const floorY = oneTop + regionH(1);
-  const w = Math.max(floorW + 2 * K.BAND, contentW(1) + 2 * K.PAD, islandW + 2 * K.BAND, titleW + (islandW ? islandW + K.BAND : 0));
+  const w = Math.max(floorW + 2 * K.BAND, contentW(1) + 2 * K.PAD, titleW + islandW + LAYER_CAPTION);
   ctx.p.floors[zone] = { x: K.BAND, y: floorY, w: w - 2 * K.BAND, h: floorH };
   if (islands.length) ctx.p.islands[zone] = islands; else delete ctx.p.islands[zone];
   for (let r = top; r >= 2; r--) place(r, islands[r - 2].x, tops.get(r)! + head(r), islands[r - 2].w);
@@ -332,14 +336,6 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   return { x: lo.x, y: r === 1 && bottom > area.y + area.h ? lo.y : bottom };
 }
 
-// Opens space at y in a zone: what is below moves down and what spans it grows.
-function insertRows(ctx: Ctx, zone: NodeId, y: number, h: number) {
-  for (const id of ctx.children.get(zone) ?? []) { const b = ctx.p.boxes[id]; if (b && b.y >= y) b.y += h; }
-  const rects = [ctx.p.floors[zone], ...(ctx.p.islands[zone] ?? [])].filter(Boolean);
-  for (const r of rects) { if (r.y >= y) r.y += h; else if (r.y + r.h > y) r.h += h; }
-  ctx.p.boxes[zone].h += h;
-}
-
 // Gives a zone the layers its parts and inputs need.
 function ensureLayers(ctx: Ctx, zone: NodeId) {
   const top = neededLayers(ctx, zone);
@@ -352,15 +348,33 @@ function ensureLayers(ctx: Ctx, zone: NodeId) {
     ctx.p.boxes[zone].w += 2 * K.BAND;
     ctx.p.boxes[zone].h += room + K.BAND;
   }
-  for (let r = 2; r <= top; r++) {
-    const islands = ctx.p.islands[zone] ??= [];
-    if (islands[r - 2]) continue;
-    const under = islands[r - 3];
-    const y = under ? under.y + 6 : K.TITLE + 6;
-    const h = headOf(ctx, zone, r) + K.BH + K.GAPY;
-    insertRows(ctx, zone, y, h + (under ? 0 : 8));
-    islands[r - 2] = { x: under ? under.x + 8 : K.BAND, y, w: Math.max(200, portsWidth(ctx.parts.byId.get(zone)!, portLayers(ctx, zone).get(r)) + 2 * K.PAD + 60), h };
+  const part = ctx.parts.byId.get(zone)!;
+  const islands = ctx.p.islands[zone] ?? [];
+  if (islands.length) {
+    const dx = Math.max(0, titleWidth(part) - islands[0].x);
+    for (const isl of islands) {
+      isl.x += dx;
+      isl.h += isl.y;
+      isl.y = 0;
+    }
+    if (dx) for (const id of ctx.children.get(zone) ?? []) {
+      const b = ctx.p.boxes[id];
+      if (b && layerOfPart(ctx, id) >= 2) b.x += dx;
+    }
   }
+  for (let r = islands.length + 2; r <= top; r++) {
+    const under = islands.at(-1);
+    const h = headOf(ctx, zone, r) + K.BH + K.GAPY;
+    for (const id of ctx.children.get(zone) ?? []) {
+      const b = ctx.p.boxes[id];
+      if (b) b.y += h;
+    }
+    ctx.p.floors[zone].y += h;
+    ctx.p.boxes[zone].h += h;
+    for (const isl of islands) isl.h += h;
+    islands.push({ x: under ? under.x + 8 : titleWidth(part), y: 0, w: Math.max(200, portsWidth(part, portLayers(ctx, zone).get(r)) + 2 * K.PAD + 60), h });
+  }
+  if (islands.length) ctx.p.islands[zone] = islands;
 }
 
 // Grows a zone, Match or layer so that what stands in it fits.
@@ -439,7 +453,8 @@ function fitContents(ctx: Ctx, id: NodeId) {
   for (const isl of islands) want(isl, K.BAND, 0);
   if (banded(ctx, id)) want(floor, K.BAND, K.BAND);
   else want(floor, 0, 0);
-  need.w = Math.max(need.w, portsWidth(part, ports.get(1)) + 2 * K.PAD, textW(part.title, 13) + 40 + (islands[0] ? islands[0].x + islands[0].w : 0));
+  need.w = Math.max(need.w, portsWidth(part, ports.get(1)) + 2 * K.PAD, titleWidth(part),
+    islands[0] ? islands[0].x + islands[0].w + LAYER_CAPTION : 0);
   if (need.w > box.w) {
     const d = need.w - box.w;
     box.w += d;

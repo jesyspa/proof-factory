@@ -21,7 +21,7 @@ for (const campaign of ['main', 'cub-fp-2026']) {
         }
       }
       for (const v of g.scene.nodes) {
-        if (v.islands.some(r => r.y + r.h > v.floor.y)) bad.push(`${g.job.id}: island crosses the floor`);
+        if (v.islands.some(r => r.y !== v.y || r.y + r.h > v.floor.y)) bad.push(`${g.job.id}: island not flush with the top or crosses the floor`);
       }
     };
     let n = 0;

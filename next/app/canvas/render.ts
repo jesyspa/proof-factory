@@ -6,7 +6,7 @@ import type { Camera } from '../camera.ts';
 import type { Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
-import { K, textW } from './geometry.ts';
+import { K, textW, zoneTitle } from './geometry.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sealedFloor, signatureInset } from './signature.ts';
 import type { Palette } from './theme.ts';
@@ -62,9 +62,10 @@ function drawZone(v: Part, o: DrawOpts): string {
   const c = zoneColors(P, v);
   const root = v.kind === 'machine';
   let s = rect(v, `fill="${v.banded ? P.floor[1] : P.floor[0]}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 3 : sel ? 3.5 : 2.5}" rx="3"`);
-  if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: v.w - 2.5, h: K.TITLE - 2 }, `data-move-face="" fill="${c.fill}"`);
-  const title = v.kind === 'machine' || v.kind === 'arm' ? v.title : `${v.title} ${v.plugs.filter(q => q.outlet?.kind === 'port').map(q => q.label).join(' ')}`;
-  if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, v.w - 18, { fill: P.text, font: SANS, size: 13, weight: 750 });
+  const title = zoneTitle(v);
+  const titleW = v.islands[0]?.y === v.y ? v.islands[0].x - v.x : v.w;
+  if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `data-move-face="" fill="${c.fill}"`);
+  if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, titleW - 2 * K.TITLE_INSET, { fill: P.text, font: SANS, size: 13, weight: 750 });
   if (v.banded) {
     const sealed = v.id === o.sealedRoot;
     const oneY = sealed && v.floor
