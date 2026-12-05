@@ -2,14 +2,14 @@ import type { LevelTerms } from '../../../campaign/elaborate.mjs';
 import type { Core } from '../../../core/checker.ts';
 import { blockLabel } from '../../../core/notation.ts';
 import { elaborateMachine } from '../../elaborate.ts';
-import { rootOf } from '../../graph.ts';
+import { portKey, rootOf } from '../../graph.ts';
 import { importMachine } from '../../import.ts';
 import { blankPresentation } from '../board.ts';
 import type { Rect } from '../board.ts';
 import { assignDecks } from '../decks.ts';
-import { arrange, context } from './geometry.ts';
+import { context } from './geometry.ts';
 import { readParts } from './parts.ts';
-import { buildScene } from './scene.ts';
+import { signatureLayout } from './signature-layout.ts';
 import type { Part, Scene } from './scene.ts';
 import type { Palette } from './theme.ts';
 
@@ -28,59 +28,52 @@ function statement(core: Core, name: string) {
   });
   const analysis = elaborateMachine(core, machine);
   const parts = readParts(machine, analysis, core, [], assignDecks(machine, analysis, {}));
-  const ctx = context(parts, blankPresentation(), machine.wires);
   const root = rootOf(machine)!.id;
-  arrange(ctx, root);
-  const scene = buildScene(ctx, machine.wires);
-  // The missing body is intentional, not an open task.
-  const result = scene.byId.get(root)!.plugs.find(q => q.key === 'result')!;
-  result.missing = false;
-  return { scene, root };
+  // A literal sort adds nothing beyond what the dock already says. Keep the
+  // wires for expressions that actually compute a type from other inputs.
+  const folded = new Set(machine.wires.filter(w => w.to.node === root && parts.byId.get(w.from.node)?.kind === 'sort'));
+  for (const w of folded) parts.byId.delete(w.from.node);
+  parts.order = parts.order.filter(id => parts.byId.has(id));
+  const foldedSockets = new Set([...folded].map(w => portKey(w.to.port)));
+  const statement = parts.byId.get(root)!;
+  statement.sockets = statement.sockets.filter(q => !foldedSockets.has(q.key));
+  const wires = machine.wires.filter(w => !folded.has(w));
+  return { ...signatureLayout(context(parts, blankPresentation(), wires), root, wires), root, images: new Map<Palette, { width: number; height: number; source: string }>() };
 }
 
-// Include wires routed outside the rim, but not the main board's panning margin.
-function viewBox(scene: Scene, rim: Rect): string {
-  let x = rim.x, y = rim.y, r = rim.x + rim.w, b = rim.y + rim.h;
-  const include = (left: number, top: number, right = left, bottom = top) => {
-    x = Math.min(x, left); y = Math.min(y, top);
-    r = Math.max(r, right); b = Math.max(b, bottom);
-  };
-  for (const { path } of scene.wires) for (const p of path) include(p.x, p.y);
-  for (const part of scene.nodes) for (const { pill } of part.plugs) {
-    if (pill) include(pill.x, pill.y, pill.x + pill.w, pill.y + pill.h);
-  }
-  return `${x - 3} ${y - 3} ${r - x + 6} ${b - y + 6}`;
-}
+const signatures = new WeakMap<Core, Map<string, ReturnType<typeof statement> | null>>();
 
-const images = new WeakMap<Core, Map<Palette, Map<string, string>>>();
-
-export function signatureInset(v: Part, core: Core, palette: Palette, draw: (scene: Scene, sealedRoot: string) => string): string {
+export function signatureInset(v: Part, scale: number, core: Core, palette: Palette, draw: (scene: Scene, sealedRoot: string) => string): string {
   if (v.node.kind !== 'const') return '';
   const { name } = v.node;
-  if (!images.has(core)) images.set(core, new Map());
-  const themes = images.get(core)!;
-  if (!themes.has(palette)) themes.set(palette, new Map());
-  const cache = themes.get(palette)!;
+  if (!signatures.has(core)) signatures.set(core, new Map());
+  const cache = signatures.get(core)!;
   if (!cache.has(name)) {
-    let source = '';
-    let signature: ReturnType<typeof statement> | undefined;
-    try { signature = statement(core, name); } catch { /* No drawable signature. */ }
-    if (signature) {
-      const { scene, root } = signature;
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox(scene, scene.byId.get(root)!)}">${draw(scene, root)}</svg>`;
-      source = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-    }
-    cache.set(name, source);
+    try { cache.set(name, statement(core, name)); }
+    catch { cache.set(name, null); /* No drawable signature. */ }
   }
-  const source = cache.get(name);
-  if (!source) return '';
+  const signature = cache.get(name);
+  if (!signature) return '';
+  const w = v.w - 4, h = v.h - 4;
+  const width = Math.max(signature.minWidth, (signature.minHeight + 4) * w / h - 4);
+  const height = Math.max(signature.minHeight, (width + 4) * h / w - 4);
+  // The smallest text in the inset is the 11-unit layer caption.
+  const screenScale = scale * Math.min(w / (width + 4), h / (height + 4));
+  if (11 * screenScale < 12) return '';
+  let image = signature.images.get(palette);
+  if (image?.width !== width || image.height !== height) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${width + 4} ${height + 4}">${draw(signature.scene(width, height), signature.root)}</svg>`;
+    image = { width, height, source: `data:image/svg+xml,${encodeURIComponent(svg)}` };
+    signature.images.set(palette, image);
+  }
+  const { source } = image;
   // An SVG image keeps the inner board out of the parent board's hit testing,
   // focus order, and node namespace. Only the outer block is interactive.
   return `<image class="signature-inset" x="${v.x + 2}" y="${v.y + 2}" width="${v.w - 4}" height="${v.h - 4}" href="${source}" pointer-events="none"/>`;
 }
 
 export function sealedFloor({ x, y, w, h }: Rect, P: Palette): string {
-  const cx = x + w / 2, cy = y + h / 2 - 8;
+  const cx = x + w - 24, cy = y + h / 2;
   return `<defs><pattern id="sealed-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <path d="M0 0v12" stroke="${P.edge}" stroke-width="4" opacity=".28"/>
   </pattern></defs>

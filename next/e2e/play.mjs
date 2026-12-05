@@ -350,18 +350,26 @@ const inset = page.locator(`[data-node="${congrArg}"] .signature-inset`);
 const targets = () => page.locator('#board :is([data-node], [data-wire], [data-socket], [data-outlet])').count();
 const outline = () => page.locator(`[data-node="${congrArg}"] rect`).first().evaluate(r =>
   ['x', 'y', 'width', 'height'].map(a => r.getAttribute(a)));
-await view(page, 2.2);
+await view(page, 4.4);
 assert.equal(await inset.count(), 0);
 const frame = await outline(), targetCount = await targets();
-await view(page, 4.4);
+await view(page, 5.2);
 assert.deepEqual(await outline(), frame);
 assert.equal(await targets(), targetCount);
-const svg = await inset.evaluate(async el => {
+const { svg, textPixels, widthUsed } = await inset.evaluate(async el => {
   const image = new Image();
   image.src = el.getAttribute('href');
   await image.decode();
-  return decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1));
+  const svg = decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1));
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const [, , vw, vh] = doc.documentElement.getAttribute('viewBox').split(' ').map(Number);
+  const { width, height } = el.getBoundingClientRect();
+  const scale = Math.min(width / vw, height / vh);
+  const font = Math.min(...[...doc.querySelectorAll('text')].map(t => Number(t.getAttribute('font-size'))));
+  return { svg, textPixels: font * scale, widthUsed: vw * scale / el.parentElement.getBoundingClientRect().width };
 });
+assert.ok(textPixels >= 12, `signature text is ${textPixels}px`);
+assert.ok(widthUsed > 0.95, `${widthUsed * 100}% of the block's width used`);
 assert.match(svg, /LAYER 2/);
 assert.match(svg, /sealed-hatch/);
 assert.doesNotMatch(svg, /signature-inset/);

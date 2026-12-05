@@ -3,7 +3,7 @@
 export interface Camera { x: number; y: number; scale: number }
 
 export const MIN_SCALE = 0.15;
-export const MAX_SCALE = 8;
+export const MAX_SCALE = 16;
 // Tier edges: far below FAR_END, closed from CLOSED_START to CLOSED_END, open
 // above OPEN_START. The port plates can carry 14 px text from CLOSED_START.
 export const FAR_END = 0.42, CLOSED_START = 0.56, CLOSED_END = 1.3, OPEN_START = 1.8;

@@ -1,7 +1,7 @@
 // Drawing the scene as SVG: flat outlined boxes, plain wires, the layers as
 // flat regions seen from above.
 import type { Core } from '../../../core/checker.ts';
-import { tierOf } from '../camera.ts';
+import { PRESET } from '../camera.ts';
 import type { Camera } from '../camera.ts';
 import type { Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
@@ -66,7 +66,11 @@ function drawZone(v: Part, o: DrawOpts): string {
   const title = v.kind === 'machine' || v.kind === 'arm' ? v.title : `${v.title} ${v.plugs.filter(q => q.outlet?.kind === 'port').map(q => q.label).join(' ')}`;
   if (title) s += label(title, v.x + 9, v.y + K.TITLE / 2, v.w - 18, { fill: P.text, font: SANS, size: 13, weight: 750 });
   if (v.banded) {
-    s += `<g${root ? ' data-control="up"' : ''}>${layerLabel(P, 'LAYER 1', v.x + v.w - 10, v.y + K.TITLE / 2 + 6, 'end')}</g>`;
+    const sealed = v.id === o.sealedRoot;
+    const oneY = sealed && v.floor
+      ? ((v.islands[0] ? v.islands[0].y + v.islands[0].h : v.y + K.TITLE) + v.floor.y) / 2
+      : v.y + K.TITLE / 2 + 6;
+    s += `<g${root ? ' data-control="up"' : ''}>${layerLabel(P, 'LAYER 1', v.x + v.w - (sealed ? 16 : 10), oneY, 'end')}</g>`;
     for (const r of v.islands) s += rect(r, `fill="${P.floor[2]}" stroke="${P.edge}" stroke-opacity=".8" stroke-width="2"`);
     v.islands.forEach((r, i) => {
       const above = v.islands[i + 1];
@@ -76,8 +80,10 @@ function drawZone(v: Part, o: DrawOpts): string {
   }
   if (v.floor && v.banded) {
     s += rect(v.floor, `fill="${P.floor[0]}" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"`);
-    if (v.id === o.sealedRoot) s += sealedFloor(v.floor, P);
-    s += layerLabel(P, 'LAYER 0', v.floor.x + 10, v.floor.y + v.floor.h - 11);
+    if (v.id === o.sealedRoot) {
+      s += sealedFloor(v.floor, P);
+      s += layerLabel(P, 'LAYER 0', v.floor.x + v.floor.w - 50, v.floor.y + v.floor.h / 2, 'end');
+    } else s += layerLabel(P, 'LAYER 0', v.floor.x + 10, v.floor.y + v.floor.h - 11);
   }
   return `<g data-node="${esc(v.id)}" class="part zone ${v.kind}">${s}</g>`;
 }
@@ -92,14 +98,14 @@ function blockColors(P: Palette, v: Part) {
   }
 }
 
-function drawBlock(v: Part, o: DrawOpts, inside: boolean): string {
+function drawBlock(v: Part, o: DrawOpts, scale: number): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   const c = blockColors(P, v);
   let s = '';
   if (v.blueprint) s += rect({ x: v.x - 6, y: v.y - 6, w: v.w + 12, h: v.h + 12 }, `fill="${P.pi}" stroke="${P.blue}" stroke-width="3" rx="5"`);
   s += rect(v, `fill="${c.fill}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`);
-  const inset = inside && o.core ? signatureInset(v, o.core, P, (scene, sealedRoot) =>
+  const inset = scale >= PRESET.open && o.core ? signatureInset(v, scale, o.core, P, (scene, sealedRoot) =>
     renderScene(scene, { x: 0, y: 0, scale: 1 }, { P, selected: null, sealedRoot, canResize: () => false })) : '';
   s += inset || label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
@@ -165,7 +171,7 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts): string {
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
   const shownDeck = q.deck !== v.deck && v.shape !== 'zone' && q.socket;
-  if (shownDeck) s += `<text x="${n(q.at.x + 7)}" y="${n(q.at.y - 9)}" font-size="9" font-family="${SANS}" font-weight="700" fill="${P.muted}" pointer-events="none">L${q.deck}</text>`;
+  if (shownDeck && !o.sealedRoot) s += `<text x="${n(q.at.x + 7)}" y="${n(q.at.y - 9)}" font-size="9" font-family="${SANS}" font-weight="700" fill="${P.muted}" pointer-events="none">L${q.deck}</text>`;
   const name = q.label || (q.key.startsWith('arg:') ? `argument ${Number(q.key.slice(4)) + 1}` : q.key);
   const tip = [name, q.type, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
   return `<g ${attr} class="plug">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
@@ -186,9 +192,8 @@ function addPort(v: Part, o: DrawOpts) {
 
 export function renderScene(scene: Scene, camera: Camera, o: DrawOpts): string {
   let zones = '', blocks = '', wires = '', plugs = '', grips = '';
-  const inside = tierOf(camera.scale) === 'inside';
   for (const v of scene.nodes) {
-    if (v.shape === 'block') blocks += drawBlock(v, o, inside);
+    if (v.shape === 'block') blocks += drawBlock(v, o, camera.scale);
     else zones += drawZone(v, o);
     if (v.shape === 'zone' && o.canAddPort?.(v.id)) plugs += addPort(v, o);
     if (o.canResize?.(v.id) ?? true) grips += grip(v, o, camera.scale);
