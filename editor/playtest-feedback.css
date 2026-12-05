@@ -11,6 +11,29 @@
   border-radius:8px;
 }
 #chapter-feedback { width:min(28rem, calc(100% - 2rem)) }
+#feedback-dialog { max-width:none }
+#feedback-dialog[open]:has(#feedback-canvas:not([hidden])) {
+  display:grid;
+  grid-template-rows:auto minmax(0, 1fr);
+  width:calc(100% - 2rem);
+  height:calc(100% - 2rem);
+}
+#feedback-dialog form { grid-template-columns:minmax(0, 1fr); gap:12px }
+#feedback-dialog form:has(#feedback-canvas:not([hidden])) {
+  grid-template-columns:minmax(0, 1fr) clamp(15rem, 21vw, 21rem);
+  grid-template-rows:minmax(0, 1fr);
+  gap:16px;
+}
+.feedback-picture, .feedback-details { display:flex; flex-direction:column; gap:8px; min-height:0 }
+.feedback-preview { flex:1; container-type:size; display:grid; place-items:center }
+.feedback-preview:has(canvas[hidden]) { display:none }
+.feedback-fields { display:grid; align-content:start; gap:6px; min-height:0; overflow:auto; padding:2px }
+#feedback-title:focus { outline:none }
+@media (max-width: 880px) {
+  #feedback-dialog[open]:has(#feedback-canvas:not([hidden])) { display:block }
+  #feedback-dialog form:has(#feedback-canvas:not([hidden])) { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto }
+  .feedback-preview { flex:none; height:min(72dvh, calc(100vw / var(--screenshot-ratio, 1))) }
+}
 :is(#feedback-dialog, #chapter-feedback)::backdrop { background:rgb(0 0 0 / 65%) }
 :is(#feedback-dialog, #chapter-feedback) h2 { margin:0 0 8px; font-size:1.1rem }
 :is(#feedback-dialog, #chapter-feedback) form { display:grid; gap:6px }
@@ -29,11 +52,8 @@
 #feedback-dialog input { min-width:0 }
 #feedback-canvas:not([hidden]) {
   display:block;
-  max-width:100%;
-  max-height:48vh;
-  width:auto;
+  width:min(100cqw, calc(100cqh * var(--screenshot-ratio)));
   height:auto;
-  justify-self:center;
   background:var(--board);
   outline:1px solid var(--line);
 }
@@ -57,6 +77,7 @@
 #chapter-feedback input { margin:0 }
 #chapter-feedback-status { margin:0; color:var(--note) }
 .feedback-privacy { margin:0; color:var(--note); font-size:.85em }
-#feedback-status { margin:0; color:var(--note) }
-#feedback-status:empty { margin-top:-6px }
+#feedback-status, #feedback-capture-status { margin:0; color:var(--note) }
+#feedback-capture-status { align-self:center; margin-inline-start:4px }
+#feedback-status:empty, #feedback-capture-status:empty { display:none }
 .feedback-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
