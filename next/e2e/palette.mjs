@@ -65,12 +65,12 @@ const spots = await page.evaluate(() => {
 });
 p = await screen(spots.band.x, spots.band.y);
 await page.mouse.move(p.x, p.y);
-assert.equal(await page.textContent('#carry-deck'), 'Layer 1');
-const chosenDecks = () => page.evaluate(() => Object.entries(window.__next.game.presentation.decks));
-const existing = new Map(await chosenDecks());
+assert.equal(await page.textContent('#carry-layer'), 'Layer 1');
+const chosenLayers = () => page.evaluate(() => Object.entries(window.__next.game.presentation.layers));
+const existing = new Map(await chosenLayers());
 await page.mouse.click(p.x, p.y);
-const added = (await chosenDecks()).filter(([id]) => !existing.has(id));
-assert.deepEqual(added.map(([, deck]) => deck), [1]);
+const added = (await chosenLayers()).filter(([id]) => !existing.has(id));
+assert.deepEqual(added.map(([, layer]) => layer), [1]);
 assert.ok(await page.locator('#carry').isHidden());
 assert.deepEqual(await lit(), []);
 const [carried] = added[0];
@@ -81,7 +81,7 @@ await page.mouse.down();
 await page.mouse.move((part.x + floor.x) / 2, (part.y + floor.y) / 2, { steps: 4 });
 await page.mouse.move(floor.x, floor.y, { steps: 4 });
 await page.mouse.up();
-assert.equal(new Map(await chosenDecks()).get(carried), 0, 'dragging it onto the floor lowers it');
+assert.equal(new Map(await chosenLayers()).get(carried), 0, 'dragging it onto the floor lowers it');
 
 // Fixed statement types don't advertise layer changes for the identity proof.
 await openJob(page, 'identity');

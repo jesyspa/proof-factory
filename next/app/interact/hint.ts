@@ -4,7 +4,7 @@ import type { End, Outlet, Port } from '../../graph.ts';
 import { blockBlueprintReference, hintSources, nextJobHint } from '../../job-hint.ts';
 import type { HintStep } from '../../job-hint.ts';
 import { MIN_SCALE } from '../camera.ts';
-import { deckOf, portDeck, wireFault } from '../decks.ts';
+import { layerOf, portLayer, wireFault } from '../layers.ts';
 import type { Ctx } from '../view.ts';
 import { paletteItems } from './palette.ts';
 
@@ -125,8 +125,8 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
       const candidates = [...game.analysis.outlets].flatMap(([node, infos]) => infos.flatMap(({ outlet, type }) =>
         type && svg.querySelector(plug({ node, port: outlet })) ? [{ node, port: outlet }] : []));
       sources = hintSources(game.machine, step.to, candidates, m => game.shift.check(game.i, m).machines.at(-1)!.analysis)
-        // An input rises to the deck it is used on.
-        .filter(from => from.port.kind === 'port' || !wireFault(game.decks, { from, to: step.to }));
+        // An input rises to the layer it is used on.
+        .filter(from => from.port.kind === 'port' || !wireFault(game.layers, { from, to: step.to }));
     }
     pending = { step, board: game.machine, job, sources };
     log(inspectOnly(step) ? 'output' : 'highlight');

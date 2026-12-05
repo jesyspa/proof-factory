@@ -8,7 +8,7 @@ import { CLOSED_START } from '../camera.ts';
 import { workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
 
-const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', decks: 'bad', unproved: 'open', solved: 'solved' } as const;
+const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', layers: 'bad', unproved: 'open', solved: 'solved' } as const;
 
 // Text with `code` spans.
 const rich = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -18,7 +18,7 @@ function entryHTML(e: Entry, i: number) {
   if (e.kind === 'error') return `<li>${e.target ? button(`data-entry="${i}"`, esc(e.text)) : esc(e.text)}</li>`;
   const links = e.sources.map((s, j) => {
     const link = button(`data-source="${i}:${j}"`, `<code>${esc(s.name)}</code>`);
-    return e.required ? `${link} on layer ${s.deck}` : link;
+    return e.required ? `${link} on layer ${s.layer}` : link;
   });
   const from = links.length ? `, from ${links.join(' or ')}${e.required ? '' : ' on the layer above'}` : '';
   const alternative = e.blueprint ? ' or use To blueprint' : '';

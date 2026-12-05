@@ -26,13 +26,13 @@ for (const campaign of ['main', 'cub-fp-2026']) {
     const s = await selected();
     assert.ok(s?.id === id && !s.outlet, `could not select ${id}: ${JSON.stringify(s)}`);
   };
-  const deck = id => page.evaluate(id => window.__next.game.decks.node.get(id), id);
+  const layer = id => page.evaluate(id => window.__next.game.layers.node.get(id), id);
   const raiseTo = async (id, target) => {
-    if (await deck(id) === target) return;
+    if (await layer(id) === target) return;
     await select(id);
-    for (let d; (d = await deck(id)) !== target;) {
+    for (let d; (d = await layer(id)) !== target;) {
       await page.keyboard.press(d < target ? 'PageUp' : 'PageDown');
-      assert.notEqual(await deck(id), d, `could not move ${id} from layer ${d} to ${target}: ${await report()}`);
+      assert.notEqual(await layer(id), d, `could not move ${id} from layer ${d} to ${target}: ${await report()}`);
     }
   };
   const wire = async (from, to) => {
@@ -90,7 +90,7 @@ for (const campaign of ['main', 'cub-fp-2026']) {
     await fit();
   };
   const create = async step => {
-    const { zone, ref, container, deck: target } = step;
+    const { zone, ref, container, layer: target } = step;
     const label = container ? container.key : ref.kind === 'const' ? (/^\d+$/.test(ref.name) ? 'number' : `const:${ref.name}`) : ref.kind;
     if (!await page.locator(`[data-palette="${label}"]`).count()) throw new Error(`no palette tool ${label}`);
     if (step.reuse) {
@@ -140,17 +140,17 @@ for (const campaign of ['main', 'cub-fp-2026']) {
         const plan = await page.evaluate(async () => {
           const { game } = window.__next;
           const { blockBlueprintReference } = await import('../app/dist/job-hint.js');
-          const { assignDecks } = await import('../app/dist/app/decks.js');
+          const { assignLayers } = await import('../app/dist/app/layers.js');
           const { allows } = game.job;
           const starter = game.machine;
           let ref = game.shift.machine(game.i, { solution: true, locked: true });
           if (allows.blueprint && !allows.lambda) ref = blockBlueprintReference(ref, starter);
           const { analysis } = game.shift.check(game.i, ref).machines.at(-1);
-          return { starter, ref, decks: Object.fromEntries(assignDecks(ref, analysis).node) };
+          return { starter, ref, layers: Object.fromEntries(assignLayers(ref, analysis).node) };
         });
         const builds = new Map();
         for (let actions = 0; ; actions++) {
-          step = await page.evaluate(async ({ starter, ref, decks }) => {
+          step = await page.evaluate(async ({ starter, ref, layers }) => {
             const { game } = window.__next;
             if (game.solved) return { kind: 'solved' };
             const { nextJobHint } = await import('../app/dist/job-hint.js');
@@ -161,7 +161,7 @@ for (const campaign of ['main', 'cub-fp-2026']) {
             if (step.kind !== 'block') return step;
             const { container } = step;
             const key = container && `${container.kind}${zones[container.kind].length > 1 ? `:${container.impl.family}` : ''}`;
-            return { ...step, deck: decks[step.ref.id], container: container && { ...container, key } };
+            return { ...step, layer: layers[step.ref.id], container: container && { ...container, key } };
           }, plan);
           if (step.kind === 'solved') break;
           assert.ok(actions < 160, 'reference replay stopped making progress');

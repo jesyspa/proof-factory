@@ -114,12 +114,12 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     else if (n.kind === 'const') game.stepNumber(n.id, delta);
     ctx.refresh();
   }
-  const canShift = () => { const n = selectedNode(); return !!n && game.canShiftDeck(n.id); };
+  const canShift = () => { const n = selectedNode(); return !!n && game.canShiftLayer(n.id); };
   function shift(delta: -1 | 1) {
     const n = selectedNode();
     if (!n || !canShift()) return false;
     disarm();
-    game.shiftDeck(n.id, delta);
+    game.shiftLayer(n.id, delta);
     ctx.refresh(); return true;
   }
   raise.onclick = () => shift(1); lower.onclick = () => shift(-1);
@@ -154,7 +154,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       blueprint.hidden = !bp || !game.canBlueprint(bp.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
       blueprint.textContent = blue ? 'Use in place' : 'To blueprint';
-      raise.hidden = lower.hidden = !(canShift() && game.hasDeckWork);
+      raise.hidden = lower.hidden = !(canShift() && game.hasLayerWork);
       del.hidden = !canDelete();
       const number = n?.kind === 'const' && !isLocked(n) && !!game.job.allows.numerals && numeral(n.name);
       const down = n?.kind === 'build' && game.buildStep(n.id, -1), up = n?.kind === 'build' && game.buildStep(n.id, 1);

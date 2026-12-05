@@ -2,8 +2,8 @@ import { isZone, parentZone } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket, Wire, ZonePort } from '../graph.ts';
 import { blankPresentation } from './board.ts';
 import type { Board, Rect } from './board.ts';
-import { MAX_DECK } from './decks.ts';
-import type { ChosenDecks } from './decks.ts';
+import { MAX_LAYER } from './layers.ts';
+import type { ChosenLayers } from './layers.ts';
 import { legacyOrder } from './legacy-order.ts';
 
 export type JobId = readonly [topic: string, level: string];
@@ -55,7 +55,7 @@ const box = (v: unknown): v is Rect => record(v) && [v.x, v.y, v.w, v.h].every(n
 const boxes = (v: unknown): v is Record<string, Rect> => record(v) && Object.values(v).every(box);
 const islands = (v: unknown): v is Record<string, Rect[]> => record(v) && Object.values(v).every(a => Array.isArray(a) && a.every(box));
 const marks = (v: unknown): v is Record<string, true> => record(v) && Object.values(v).every(on => on === true);
-const decks = (v: unknown): v is ChosenDecks => record(v) && Object.values(v).every(d => natural(d) && d <= MAX_DECK);
+const layers = (v: unknown): v is ChosenLayers => record(v) && Object.values(v).every(d => natural(d) && d <= MAX_LAYER);
 
 function storedMachine(v: unknown, level: string): v is StoredMachine {
   if (!record(v) || v.name !== level || !Array.isArray(v.nodes) || !v.nodes.every(node) || !uniqueIds(v.nodes) ||
@@ -90,11 +90,12 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   const { pins: _pins, wires, noInfer: _noInfer, ...machine } = graph as StoredMachine & { noInfer?: unknown };
   const stored = split ? saved.presentation : {};
   if (!record(stored)) return undefined;
-  // Boards saved without decks take the ones the rule gives.
-  const chosen = stored.decks ?? {};
-  if (!decks(chosen)) return undefined;
+  // Boards saved before the rename keep their layers under `decks`; boards
+  // saved without either take the ones the rule gives.
+  const chosen = stored.layers ?? stored.decks ?? {};
+  if (!layers(chosen)) return undefined;
   const presentation = blankPresentation();
-  presentation.decks = chosen;
+  presentation.layers = chosen;
   // Boards from the earlier board keep their machine and are arranged afresh.
   if (record(saved) && saved.layoutVersion === 2) {
     const { boxes: b = {}, floors = {}, islands: i = {}, moved = {} } = stored;

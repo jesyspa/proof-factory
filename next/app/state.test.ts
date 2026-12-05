@@ -93,7 +93,7 @@ test('a refused batch that would solve the job records neither a win nor a save'
   machine.wires = machine.wires.filter(w => w !== delivery);
   game.load(machine);
   const zone = game.machine.nodes[0].id;
-  game.place({ kind: 'const', name: 'Nat.zero' }, zone, undefined, { deck: 1 });
+  game.place({ kind: 'const', name: 'Nat.zero' }, zone, undefined, { layer: 1 });
   const zero = game.machine.nodes.at(-1)!.id;
   game.place({ kind: 'const', name: 'Nat.succ' }, zone);
   const succ = game.machine.nodes.at(-1)!.id;
@@ -172,12 +172,12 @@ test('raising a block finds room beside the blocks already on that layer', () =>
   const game = new Game(loadShifts([load('naturals.json')]));
   const root = game.scene.nodes[0];
   const zero = { kind: 'const', name: 'Nat.zero' } as const;
-  assert.equal(game.place(zero, root.id, undefined, { deck: 1 }), undefined);
+  assert.equal(game.place(zero, root.id, undefined, { layer: 1 }), undefined);
   const existing = game.machine.nodes.at(-1)!.id;
   const floor = root.floor!;
   assert.equal(game.place(zero, root.id, { x: floor.x + 180, y: floor.y + 25 }), undefined);
   const moving = game.machine.nodes.at(-1)!.id;
-  assert.equal(game.shiftDeck(moving, 1), undefined);
+  assert.equal(game.shiftLayer(moving, 1), undefined);
   const a = game.presentation.boxes[existing], b = game.presentation.boxes[moving];
   assert.ok(a.x + a.w <= b.x, 'the raised block must clear its neighbor');
 });
@@ -253,7 +253,7 @@ test('broken progress and wrong or incomplete boards do not block opening jobs',
   assert.equal(store.getItem(boardKey('build')), JSON.stringify(first), 'opening a fallback leaves the unreadable save untouched');
 });
 
-test('boards saved by the earlier board keep their machine and decks and are arranged afresh', () => {
+test('boards saved by the earlier board keep their machine and layers and are arranged afresh', () => {
   const shifts = loadShifts([load('naturals.json')]);
   const game = new Game(shifts);
   const zone = game.machine.nodes[0].id;
@@ -266,14 +266,14 @@ test('boards saved by the earlier board keep their machine and decks and are arr
   const flat = { ...game.machine, pins: { [source]: { x: 10, y: 20 } },
     wires: game.machine.wires.map(w => w === joint ? { ...w, docked: true } : w) };
   const v2 = 'proof-factory-next:v2:["main"]:m:["Naturals","two"]';
-  const anchored = { machine: game.machine, presentation: { anchors: {}, sizes: {}, pins: {}, docks: { [joint.id]: true }, decks: game.presentation.decks }, layoutVersion: 1 };
+  const anchored = { machine: game.machine, presentation: { anchors: {}, sizes: {}, pins: {}, docks: { [joint.id]: true }, decks: game.presentation.layers }, layoutVersion: 1 };
   for (const [key, saved] of [['proof-factory-next:main:m:3:0', flat], [v2, flat], [v2, anchored]] as const) {
     const store = memory();
     store.setItem(key, JSON.stringify(saved));
     const resumed = new Game(shifts, store);
     assert.deepEqual(resumed.machine, game.machine);
     assert.ok(resumed.presentation.boxes[source] && resumed.presentation.boxes[sink]);
-    assert.deepEqual(Object.keys(resumed.presentation).sort(), ['boxes', 'decks', 'floors', 'islands', 'moved']);
+    assert.deepEqual(Object.keys(resumed.presentation).sort(), ['boxes', 'floors', 'islands', 'layers', 'moved']);
   }
 });
 

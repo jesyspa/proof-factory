@@ -6,7 +6,7 @@ import { portKey, rootOf } from '../../graph.ts';
 import { importMachine } from '../../import.ts';
 import { blankPresentation } from '../board.ts';
 import type { Rect } from '../board.ts';
-import { assignDecks } from '../decks.ts';
+import { assignLayers } from '../layers.ts';
 import { context } from './geometry.ts';
 import { readParts } from './parts.ts';
 import { signatureLayout } from './signature-layout.ts';
@@ -27,7 +27,7 @@ function statement(core: Core, name: string) {
     locked: true,
   });
   const analysis = elaborateMachine(core, machine);
-  const parts = readParts(machine, analysis, core, [], assignDecks(machine, analysis, {}));
+  const parts = readParts(machine, analysis, core, [], assignLayers(machine, analysis, {}));
   const root = rootOf(machine)!.id;
   // A literal sort adds nothing beyond what the dock already says. Keep the
   // wires for expressions that actually compute a type from other inputs.

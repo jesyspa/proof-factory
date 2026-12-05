@@ -7,8 +7,8 @@ body.booting::after { content: "Loading…"; position: fixed; inset: 50% auto au
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .group { display: inline-flex; align-items: center; gap: 4px; }
 .group[hidden] { display: none; }
-#carry-deck, #zoom-percent { text-align: center; font-variant-numeric: tabular-nums; }
-#carry-deck { min-width: 6ch; }
+#carry-layer, #zoom-percent { text-align: center; font-variant-numeric: tabular-nums; }
+#carry-layer { min-width: 6ch; }
 #zoom-percent { min-width: 5ch; }
 .level-title { margin: 0; font-size: inherit; font-weight: 600; }
 .header-actions { margin-inline-start: auto; gap: 8px; }

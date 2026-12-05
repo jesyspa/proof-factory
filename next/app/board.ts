@@ -1,4 +1,4 @@
-import type { ChosenDecks } from './decks.ts';
+import type { ChosenLayers } from './layers.ts';
 import type { Machine, NodeId } from '../graph.ts';
 
 export interface Pt { x: number; y: number }
@@ -12,11 +12,11 @@ export interface Presentation {
   floors: Record<NodeId, Rect>; // a zone's layer 0, relative to the zone; the rest of the zone under its title is layer 1
   islands: Record<NodeId, Rect[]>; // a zone's layers 2 and up, relative to the zone
   moved: Record<NodeId, true>; // parts the player has placed or moved
-  decks: ChosenDecks; // the layer each block the player owns stands on
+  layers: ChosenLayers; // the layer each block the player owns stands on
 }
 
 // One undo and save unit. Only the machine reaches the proof checker.
 export interface Board { machine: Machine; presentation: Presentation }
 
-export const blankPresentation = (): Presentation => ({ boxes: {}, floors: {}, islands: {}, moved: {}, decks: {} });
+export const blankPresentation = (): Presentation => ({ boxes: {}, floors: {}, islands: {}, moved: {}, layers: {} });
 export const makeBoard = (machine: Machine): Board => ({ machine, presentation: blankPresentation() });

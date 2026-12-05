@@ -184,12 +184,12 @@ const connect = async (from, outlet, to, socket) => {
     (w.to.port.kind === socket || `${w.to.port.kind}:${w.to.port.port ?? w.to.port.index}` === socket)), [from, to, socket]),
     `${from} → ${to} ${socket}: ${await page.evaluate(() => window.__next.game.message)}`);
 };
-// Raises or lowers a block by key to the deck it has to connect on.
-const toDeck = async (id, deck) => {
-  const at = () => page.evaluate((id) => window.__next.game.presentation.decks[id], id);
+// Raises or lowers a block by key to the layer it has to connect on.
+const toLayer = async (id, layer) => {
+  const at = () => page.evaluate((id) => window.__next.game.presentation.layers[id], id);
   await page.evaluate((id) => { window.__next.view.selected = { kind: 'node', id }; window.__next.ctx.refresh(); }, id);
-  for (let k = 0; k < 4 && await at() !== deck; k++) await page.keyboard.press(await at() < deck ? 'PageUp' : 'PageDown');
-  assert.equal(await at(), deck);
+  for (let k = 0; k < 4 && await at() !== layer; k++) await page.keyboard.press(await at() < layer ? 'PageUp' : 'PageDown');
+  assert.equal(await at(), layer);
 };
 assert.ok(await page.evaluate(([em, root]) => window.__next.game.machine.wires.some((w) =>
   w.from.node === em && w.to.node === root && w.to.port.kind === 'result'), [em, root]), 'Classical.em delivers to the output');
@@ -201,7 +201,7 @@ const openFloor = await page.evaluate(() => {
 await place(page, 'pi', openFloor);
 const pi = await findPart('pi');
 assert.ok(pi, 'the player placed a Π zone');
-await toDeck(pi, 1);
+await toLayer(pi, 1);
 const binder = (zone) => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id).ports[0].id, zone);
 const placeInside = async (key, dy) => place(page, key, await page.evaluate(([id, dy]) => {
   const { floor } = window.__next.game.scene.byId.get(id);
@@ -209,11 +209,11 @@ const placeInside = async (key, dy) => place(page, key, await page.evaluate(([id
 }, [pi, dy]));
 await placeInside('const:Nat', 50);
 const nat = await findPart('const', 'Nat');
-await toDeck(nat, 2);
+await toLayer(nat, 2);
 await connect(nat, 'out', pi, `type:${await binder(pi)}`);
 await placeInside('build', 50);
 const pred = await findPart('build');
-await toDeck(pred, 1);
+await toLayer(pred, 1);
 await connect(root, `port:${await binder(root)}`, pred, 'fn');
 await connect(pred, 'out', pi, 'result');
 await connect(pi, 'out', em, 'arg:0');

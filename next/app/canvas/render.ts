@@ -170,8 +170,8 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts): string {
   }
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
-  const shownDeck = q.deck !== v.deck && v.shape !== 'zone' && q.socket;
-  if (shownDeck && !o.sealedRoot) s += `<text x="${n(q.at.x + 7)}" y="${n(q.at.y - 9)}" font-size="9" font-family="${SANS}" font-weight="700" fill="${P.muted}" pointer-events="none">L${q.deck}</text>`;
+  const shownLayer = q.layer !== v.layer && v.shape !== 'zone' && q.socket;
+  if (shownLayer && !o.sealedRoot) s += `<text x="${n(q.at.x + 7)}" y="${n(q.at.y - 9)}" font-size="9" font-family="${SANS}" font-weight="700" fill="${P.muted}" pointer-events="none">L${q.layer}</text>`;
   const name = q.label || (q.key.startsWith('arg:') ? `argument ${Number(q.key.slice(4)) + 1}` : q.key);
   const tip = [name, q.type, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
   return `<g ${attr} class="plug">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;

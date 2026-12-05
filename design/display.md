@@ -34,4 +34,4 @@ A layer is a height relative to its containing zone. Work on layer n+1 determine
 
 Show the layers from directly above as flat regions. Layer 0 is the floor, with the result at its bottom. Layer 1 is the band around and above it. Layers 2 and up are rectangular islands above the floor; higher islands nest at the top of lower ones. Each island's exposed region has its own layer label and any input tags. Blocks stand on the region where they are placed, and a zone can grow to hold its contents.
 
-Choosing a palette block to feed a selected socket places it on that socket's layer. Players can also raise or lower selected blocks where the job permits it. The rules for connections live in [`decks.ts`](../next/app/decks.ts).
+Choosing a palette block to feed a selected socket places it on that socket's layer. Players can also raise or lower selected blocks where the job permits it. The rules for connections live in [`layers.ts`](../next/app/layers.ts).

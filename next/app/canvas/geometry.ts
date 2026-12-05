@@ -69,7 +69,7 @@ export function naturalSize(part: PartInfo): Size {
 }
 
 // The relative layer each part and input of a zone stands on.
-const rel = (parts: Parts, zone: NodeId, deck: number) => Math.max(0, deck - (parts.byId.get(zone)?.deck ?? 0));
+const rel = (parts: Parts, zone: NodeId, layer: number) => Math.max(0, layer - (parts.byId.get(zone)?.layer ?? 0));
 
 export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: { from: NodeId; to: NodeId }[] }
 
@@ -90,7 +90,7 @@ export function portLayers(ctx: Ctx, zone: NodeId): Map<number, PartInfo['outlet
   const out = new Map<number, PartInfo['outlets']>();
   for (const o of part.outlets) {
     if (o.outlet?.kind !== 'port') continue;
-    const r = rel(ctx.parts, zone, o.deck);
+    const r = rel(ctx.parts, zone, o.layer);
     if (!out.has(r)) out.set(r, []);
     out.get(r)!.push(o);
   }
@@ -100,7 +100,7 @@ export function portLayers(ctx: Ctx, zone: NodeId): Map<number, PartInfo['outlet
 export const layerOfPart = (ctx: Ctx, id: NodeId) => {
   const part = ctx.parts.byId.get(id)!;
   const up = part.holder;
-  return up === undefined || ctx.parts.byId.get(up)?.shape !== 'zone' ? 0 : rel(ctx.parts, up, part.deck);
+  return up === undefined || ctx.parts.byId.get(up)?.shape !== 'zone' ? 0 : rel(ctx.parts, up, part.layer);
 };
 
 const banded = (ctx: Ctx, zone: NodeId) => (ctx.p.floors[zone]?.x ?? 0) > 0;

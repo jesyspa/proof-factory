@@ -4,7 +4,7 @@ import { readChapter } from '../../campaign/read.mjs';
 import { addWire, removeWire } from '../edit.ts';
 import type { Machine, Socket } from '../graph.ts';
 import { rootOf, samePort } from '../graph.ts';
-import { portDeckKey } from './decks.ts';
+import { portLayerKey } from './layers.ts';
 import { gameProblems, problemList, STATUS_TEXT } from './problem-list.ts';
 import { Game, loadShifts } from './state.ts';
 
@@ -18,14 +18,14 @@ const texts = (game: Game) => gameProblems(game).entries.map((e) => e.text);
 const solution = (game: Game) => game.shift.machine(game.i, { solution: true, locked: true });
 const wireTo = (m: Machine, node: string, socket: Socket) => m.wires.find((w) => w.to.node === node && samePort(w.to.port, socket))!;
 
-test('a starting board lists each socket to wire by block, deck and type', () => {
+test('a starting board lists each socket to wire by block, layer and type', () => {
   const game = job('implication.json', 'modus_ponens');
   const list = gameProblems(game);
   assert.equal(list.status, 'unfinished');
   assert.equal(STATUS_TEXT[list.status], 'Machine unfinished');
   assert.deepEqual(texts(game), ['Build (layer 0): wire input 1 (`p`)']);
   const build = game.machine.nodes.find((n) => n.kind === 'build')!;
-  assert.deepEqual(list.entries[0].target, { kind: 'socket', node: build.id, socket: { kind: 'arg', index: 0 }, deck: 0 });
+  assert.deepEqual(list.entries[0].target, { kind: 'socket', node: build.id, socket: { kind: 'arg', index: 0 }, layer: 0 });
 });
 
 test('the status line follows the machine to a solved job', () => {
@@ -64,7 +64,7 @@ test('a Match on a predicate explains why it has no arms', () => {
   assert.equal(error?.target?.kind, 'wire');
 });
 
-test('a required wire names its type, and an input on a higher deck is offered', () => {
+test('a required wire names its type, and an input on a higher layer is offered', () => {
   const game = job('predicate.json', 'forall_em');
   assert.deepEqual(texts(game), [
     'Classical.em (layer 1): this job requires a wire to input 1 of type `Prop`',
@@ -77,14 +77,14 @@ test('a required wire names its type, and an input on a higher deck is offered',
   const hp = root.ports.find((d) => d.name === 'hp')!;
   const input = {
     core: deliver.result.core, machine: deliver.machine, analysis, problems,
-    decks: deliver.decks, wireDecks: new Map(), solved: false, blueprintAllowed: false,
+    layers: deliver.layers, wireLayers: new Map(), solved: false, blueprintAllowed: false,
   };
   const [ground] = problemList(input).entries;
   assert.ok(ground.kind === 'gap' && ground.sources.length === 0);
-  const decks = { ...deliver.decks, port: new Map([[portDeckKey(root.id, { kind: 'port', port: hp.id }), 1]]) };
-  const [raised] = problemList({ ...input, decks }).entries;
+  const layers = { ...deliver.layers, port: new Map([[portLayerKey(root.id, { kind: 'port', port: hp.id }), 1]]) };
+  const [raised] = problemList({ ...input, layers }).entries;
   assert.ok(raised.kind === 'gap');
-  assert.deepEqual(raised.sources, [{ name: 'hp', outlet: { kind: 'port', port: hp.id }, deck: 1 }]);
+  assert.deepEqual(raised.sources, [{ name: 'hp', outlet: { kind: 'port', port: hp.id }, layer: 1 }]);
 });
 
 test('an unwired λ value socket suggests the blueprint tool when the job allows it', () => {

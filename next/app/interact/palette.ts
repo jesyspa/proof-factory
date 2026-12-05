@@ -66,7 +66,7 @@ const same = (a: Ctx['view']['placing'], b: Ctx['view']['placing']) => JSON.stri
 export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
   const { view } = ctx;
   const carry = document.querySelector<HTMLElement>('#carry')!;
-  const carryDeck = carry.querySelector<HTMLElement>('#carry-deck')!;
+  const carryLayer = carry.querySelector<HTMLElement>('#carry-layer')!;
   const raise = carry.querySelector<HTMLButtonElement>('#carry-raise')!, lower = carry.querySelector<HTMLButtonElement>('#carry-lower')!;
   let sections: Section[] = [];
   let items = new Map<string, Item>();
@@ -125,9 +125,9 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
       ctx.svg.classList.toggle('placing', !!view.placing);
       // The layer under the pointer is the one a placed block stands on.
       const { at } = view.carry;
-      const deck = view.placing && at ? placementAt(ctx.game, view, at).deck : 0;
-      carry.hidden = !view.placing || !at || (deck === 0 && !ctx.game.hasDeckWork);
-      carryDeck.textContent = `Layer ${Math.max(0, deck)}`;
+      const layer = view.placing && at ? placementAt(ctx.game, view, at).layer : 0;
+      carry.hidden = !view.placing || !at || (layer === 0 && !ctx.game.hasLayerWork);
+      carryLayer.textContent = `Layer ${Math.max(0, layer)}`;
       raise.hidden = lower.hidden = true;
       line.textContent = view.placing?.kind === 'build-from' ? 'Click where the Build goes' : view.placing && view.feeding ? FEEDING_LINE : view.placing ? PLACING_LINE : '';
     },

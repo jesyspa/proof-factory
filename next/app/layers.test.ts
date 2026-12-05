@@ -4,19 +4,19 @@ import { readChapter as load, readChapters } from '../../campaign/read.mjs';
 import { addWire } from '../edit.ts';
 import { samePort } from '../graph.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
-import { assignDecks, MAX_DECK, portDeck, wireFault } from './decks.ts';
+import { assignLayers, MAX_LAYER, portLayer, wireFault } from './layers.ts';
 import { gameProblems } from './problem-list.ts';
 import { Game, loadShifts } from './state.ts';
 
-for (const dir of ['', 'cub-fp-2026/']) test(`every ${dir || 'main '}reference solution solves, and each wire joins equal decks`, () => {
+for (const dir of ['', 'cub-fp-2026/']) test(`every ${dir || 'main '}reference solution solves, and each wire joins equal layers`, () => {
   const game = new Game(loadShifts(readChapters(dir)));
   for (const [c, shift] of game.shifts.entries()) for (let i = 0; i < shift.length; i++) {
     game.open(c, i, true);
     game.load(shift.machine(i, { solution: true }));
     assert.equal(game.solved, true, game.job.id);
-    const { decks } = game;
+    const { layers } = game;
     for (const { from, to } of game.machine.wires)
-      assert.equal(portDeck(decks, from.node, from.port), portDeck(decks, to.node, to.port), `${game.job.id} ${from.node} -> ${to.node}`);
+      assert.equal(portLayer(layers, from.node, from.port), portLayer(layers, to.node, to.port), `${game.job.id} ${from.node} -> ${to.node}`);
   }
 });
 
@@ -29,46 +29,54 @@ function open(job: string, storage: ConstructorParameters<typeof Game>[1] = null
 const out = (node: string): End<Outlet> => ({ node, port: { kind: 'out' } });
 const into = (node: string, index: number): End<Socket> => ({ node, port: { kind: 'arg', index } });
 
-test("congrArg's function is on deck 1, and raising a block makes its wires Problems", () => {
+test("congrArg's function is on layer 1, and raising a block makes its wires Problems", () => {
   const data = new Map<string, string>();
   const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } };
   const game = open('succ_congr', store);
   const zone = game.machine.nodes[0].id;
   const succ = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ' && !n.locked)!.id;
-  assert.equal(game.presentation.decks[succ], 1, 'the job starts it on deck 1');
+  assert.equal(game.presentation.layers[succ], 1, 'the job starts it on layer 1');
   game.place({ kind: 'const', name: 'congrArg' }, zone);
   const congr = game.machine.nodes.at(-1)!.id;
   game.place({ kind: 'const', name: 'Nat.succ' }, zone);
   const low = game.machine.nodes.at(-1)!.id;
   const fn = game.analysis.sockets.get(congr)!.map(s => s.socket).filter(s => s.kind === 'arg').find(s => s.index === 4)!;
-  assert.equal(portDeck(game.decks, congr, fn), 1);
+  assert.equal(portLayer(game.layers, congr, fn), 1);
 
   const before = game.machine;
   assert.equal(game.wire(out(low), { node: congr, port: fn }), "This wire's outlet is on layer 0, but its socket is on layer 1");
   assert.equal(game.machine, before, 'a refused wire leaves the board as it was');
   assert.equal(game.wire(out(succ), { node: congr, port: fn }), undefined);
-  assert.deepEqual([game.presentation.decks[succ], game.presentation.decks[congr]], [1, 0], 'wiring moves nothing');
+  assert.deepEqual([game.presentation.layers[succ], game.presentation.layers[congr]], [1, 0], 'wiring moves nothing');
 
-  assert.equal(game.shiftDeck(congr, -1), 'This block is on the floor');
-  assert.equal(game.shiftDeck(congr, 1), undefined);
+  assert.equal(game.shiftLayer(congr, -1), 'This block is on the floor');
+  assert.equal(game.shiftLayer(congr, 1), undefined);
   const wire = game.machine.wires.find(w => w.to.node === congr && samePort(w.to.port, fn))!;
   const faults = gameProblems(game).entries.filter(e => e.kind === 'error' && e.target?.kind === 'wire' && e.target.wire === wire.id);
   assert.ok(faults.some(e => e.text === "This wire's outlet is on layer 1, but its socket is on layer 2"));
   const again = new Game(naturals, store);
-  assert.equal(again.presentation.decks[congr], 1, 'a saved board keeps its decks');
+  assert.equal(again.presentation.layers[congr], 1, 'a saved board keeps its layers');
+  for (const [k, v] of data) {
+    const saved = JSON.parse(v);
+    if (!saved?.presentation?.layers) continue;
+    const { layers, ...rest } = saved.presentation;
+    data.set(k, JSON.stringify({ ...saved, presentation: { ...rest, decks: layers } }));
+  }
+  const legacy = new Game(naturals, store);
+  assert.equal(legacy.presentation.layers[congr], 1, 'a board saved under the old field name keeps its layers');
   assert.ok(game.undo());
-  assert.equal(game.presentation.decks[congr], 0);
+  assert.equal(game.presentation.layers[congr], 0);
   assert.ok(game.redo());
-  assert.equal(game.presentation.decks[congr], 1);
-  for (let k = 1; k < MAX_DECK; k++) assert.equal(game.shiftDeck(congr, 1), undefined);
-  assert.equal(game.shiftDeck(congr, 1), `Layer ${MAX_DECK} is the highest`);
+  assert.equal(game.presentation.layers[congr], 1);
+  for (let k = 1; k < MAX_LAYER; k++) assert.equal(game.shiftLayer(congr, 1), undefined);
+  assert.equal(game.shiftLayer(congr, 1), `Layer ${MAX_LAYER} is the highest`);
 });
 
-test('a loop across dependent sockets is refused even when the deck cap makes it look flat', () => {
+test('a loop across dependent sockets is refused even when the layer cap makes it look flat', () => {
   const game = open('two');
   const zone = game.machine.nodes[0].id;
   for (const name of ['Nat', 'Eq', 'Nat.zero']) {
-    assert.equal(game.place({ kind: 'const', name }, zone, undefined, { deck: MAX_DECK }), undefined);
+    assert.equal(game.place({ kind: 'const', name }, zone, undefined, { layer: MAX_LAYER }), undefined);
   }
   const [nat, eq, zero] = game.machine.nodes.slice(-3).map(n => n.id);
   assert.equal(game.wire(out(nat), into(eq, 0)), undefined);
@@ -79,7 +87,7 @@ test('a loop across dependent sockets is refused even when the deck cap makes it
   const wire = addWire(trial, out(nat), into(eq, 1));
   assert.ok(typeof wire !== 'string', 'no value depends on itself');
   const { analysis } = game.shift.check(game.i, trial).machines.at(-1)!;
-  assert.equal(wireFault(assignDecks(trial, analysis, game.presentation.decks), wire), undefined);
+  assert.equal(wireFault(assignLayers(trial, analysis, game.presentation.layers), wire), undefined);
   assert.match(game.wire(wire.from, wire.to)!, /uphill loop/);
   game.applyHint({ kind: 'wire', from: wire.from, to: wire.to });
   assert.match(game.message, /uphill loop/);
@@ -93,12 +101,12 @@ test('an input can feed a higher and a lower socket, including a repairable type
   const game = new Game(loadShifts([load('implication.json')]));
   const root = game.machine.nodes.find(n => n.kind === 'machine')!;
   const from = { node: root.id, port: { kind: 'port', port: root.ports[0].id } } as const;
-  game.place({ kind: 'const', name: 'And' }, root.id, undefined, { deck: 1 });
+  game.place({ kind: 'const', name: 'And' }, root.id, undefined, { layer: 1 });
   const high = into(game.machine.nodes.at(-1)!.id, 0);
   assert.equal(game.wire(from, high), undefined);
   game.place({ kind: 'const', name: 'And' }, root.id);
   const low = into(game.machine.nodes.at(-1)!.id, 0);
-  assert.ok(portDeck(game.decks, from.node, from.port) > portDeck(game.decks, low.node, low.port));
+  assert.ok(portLayer(game.layers, from.node, from.port) > portLayer(game.layers, low.node, low.port));
   assert.equal(game.wire(from, low), undefined);
   assert.ok(!game.analysis.errors.some(e => e.at.kind === 'wire'));
   game.place({ kind: 'const', name: 'Nat.succ' }, root.id);
@@ -114,18 +122,18 @@ test('a mismatched wire keeps a machine that checks from being solved', () => {
   game.load(game.shift.machine(game.i, { solution: true, locked: true }));
   assert.equal(game.solved, true);
   const succ = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ' && !n.locked)!.id;
-  assert.equal(game.shiftDeck(succ, 1), undefined);
+  assert.equal(game.shiftLayer(succ, 1), undefined);
   assert.equal(game.solved, false);
-  assert.equal(gameProblems(game).status, 'decks');
+  assert.equal(gameProblems(game).status, 'layers');
 });
 
-test('a block placed for a socket feeds it from its deck', () => {
+test('a block placed for a socket feeds it from its layer', () => {
   const game = open('two');
   const zone = game.machine.nodes[0].id;
-  game.place({ kind: 'const', name: 'Nat.succ' }, zone, undefined, { deck: 1 });
+  game.place({ kind: 'const', name: 'Nat.succ' }, zone, undefined, { layer: 1 });
   const succ = game.machine.nodes.at(-1)!.id;
-  game.place({ kind: 'const', name: 'Nat.zero' }, zone, undefined, { deck: 0, feeds: into(succ, 0) });
+  game.place({ kind: 'const', name: 'Nat.zero' }, zone, undefined, { layer: 0, feeds: into(succ, 0) });
   const zero = game.machine.nodes.at(-1)!.id;
   const wire = game.machine.wires.find(w => w.from.node === zero)!;
-  assert.deepEqual([wire.to, game.presentation.decks[zero]], [into(succ, 0), 1]);
+  assert.deepEqual([wire.to, game.presentation.layers[zero]], [into(succ, 0), 1]);
 });

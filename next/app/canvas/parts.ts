@@ -7,8 +7,8 @@ import type { Term } from '../../../core/terms.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
 import { abstractedName, fixedSockets, isAbstracted, isZone, portKey, rootOf, samePort, typedPort } from '../../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket } from '../../graph.ts';
-import { deckOf, portDeck } from '../decks.ts';
-import type { Decks } from '../decks.ts';
+import { layerOf, portLayer } from '../layers.ts';
+import type { Layers } from '../layers.ts';
 
 export interface PlugInfo {
   key: string;
@@ -16,7 +16,7 @@ export interface PlugInfo {
   outlet?: Outlet;
   label: string; // the input's or parameter's name
   type?: string; // what the socket expects, or the outlet gives
-  deck: number;
+  layer: number;
   wired: boolean;
   capped: boolean; // abstracted by a blueprint
   wireable: boolean;
@@ -34,7 +34,7 @@ export interface PartInfo {
   shape: Shape;
   kind: string; // the drawing style: const, ctor, sort, build, self, match, arrow, lambda, pi, machine, arm
   title: string;
-  deck: number;
+  layer: number;
   holder?: NodeId; // the zone or Match it stands in
   sockets: PlugInfo[]; // a block's on its top edge (a Build's function on its left); a zone's gaps and types by port, then result
   outlets: PlugInfo[]; // a block's value; a zone's parameters, then its own value
@@ -47,7 +47,7 @@ export interface PartInfo {
 export interface WireInfo {
   id: string;
   carries: 'proof' | 'data' | 'type'; // a proof is a pipe, data a belt, a type a dashed line
-  deck: number;
+  layer: number;
   type?: string;
   error?: string;
   locked: boolean;
@@ -119,7 +119,7 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
-export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], decks: Decks): Parts {
+export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers): Parts {
   const fmt = (t: Term) => elab.metas.show(t).replace(/\?/g, '…');
   const errorAt = new Map<string, string>();
   const errors: string[] = [];
@@ -147,7 +147,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     const type = socketType(n, socket);
     return {
       key: portKey(socket), socket, label: capped ? (abstractedName(n, socket) ?? label) : label,
-      ...(type ? { type } : {}), deck: portDeck(decks, n.id, socket),
+      ...(type ? { type } : {}), layer: portLayer(layers, n.id, socket),
       wired: !!wire, capped,
       wireable: !capped && !wire?.locked && (!n.locked || (n.kind === 'machine' && socket.kind === 'result'))
         && !(socket.kind === 'type' && info?.filled && !wire),
@@ -158,7 +158,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
   };
   const outletPlug = (n: Node, outlet: Outlet, label: string): PlugInfo => {
     const type = outletType(n.id, outlet);
-    return { key: portKey(outlet), outlet, label, ...(type ? { type } : {}), deck: portDeck(decks, n.id, outlet), wired: false, capped: false, wireable: true, missing: false };
+    return { key: portKey(outlet), outlet, label, ...(type ? { type } : {}), layer: portLayer(layers, n.id, outlet), wired: false, capped: false, wireable: true, missing: false };
   };
 
   const byId = new Map<NodeId, PartInfo>();
@@ -185,7 +185,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     const error = errorAt.get(`node:${n.id}`);
     byId.set(n.id, {
       id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : title(n),
-      deck: deckOf(decks, n.id), holder: holderOf(n), sockets, outlets: outs,
+      layer: layerOf(layers, n.id), holder: holderOf(n), sockets, outlets: outs,
       blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked,
       unused: elab.unused.includes(n.id), ...(error ? { error } : {}),
     });
@@ -208,7 +208,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     const t = elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
     const error = errorAt.get(`wire:${w.id}`);
     wires.set(w.id, {
-      id: w.id, carries: carries(elab, core, w.to.port, t), deck: portDeck(decks, w.from.node, w.from.port),
+      id: w.id, carries: carries(elab, core, w.to.port, t), layer: portLayer(layers, w.from.node, w.from.port),
       ...(t ? { type: fmt(t) } : {}), ...(error ? { error } : {}), locked: !!w.locked,
     });
   }

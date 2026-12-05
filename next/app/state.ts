@@ -12,8 +12,8 @@ import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire } from '.
 import { endKey, isAbstracted, outletScope, rootOf, samePort, zonesBetween } from '../graph.ts';
 import { makeBoard } from './board.ts';
 import type { Board, Presentation, Pt, Size } from './board.ts';
-import { assignDecks, choosesDeck, deckFaults, deckOf, portDeck, shiftDecks, uphillLoops, wireFault } from './decks.ts';
-import type { ChosenDecks, Decks } from './decks.ts';
+import { assignLayers, choosesLayer, layerFaults, layerOf, portLayer, shiftLayers, uphillLoops, wireFault } from './layers.ts';
+import type { ChosenLayers, Layers } from './layers.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
@@ -67,9 +67,9 @@ export class Game {
   i = 0;
   private board!: Board;
   result!: WorkspaceResult;
-  problems!: ElabError[]; // the checker's and the decks'
+  problems!: ElabError[]; // the checker's and the layers'
   scene!: Scene; // the board as drawn; only the canvas reads it
-  decks!: Decks; // every block's and port's deck; the mechanics read these, never the scene
+  layers!: Layers; // every block's and port's layer; the mechanics read these, never the scene
   private placed?: { id: NodeId; at: Pt }; // where the edit being made puts its new block, in zone coordinates
   solved = false;
   history!: History<Board>;
@@ -98,15 +98,15 @@ export class Game {
     return !!level && this.store.won([shift.chapter.id, level.id]);
   };
 
-  // `decks` takes the decks the job gives its loose starting blocks.
-  start(decks: ChosenDecks = {}): Machine {
+  // `layers` takes the layers the job gives its loose starting blocks.
+  start(layers: ChosenLayers = {}): Machine {
     const m = this.shift.machine(this.i);
     const root = rootOf(m)!;
     const blocks = this.job.startingBlocks ?? [];
     const used = blocks.some(({ kind }) => kind === 'map' || kind === 'bind') ? zonesInReference(this.shift, this.i) : new Map<ContainerKind, string[]>();
     for (const b of blocks) {
       const [id] = addBlock(m, startTemplate(this.shift, this.i, b, used), root.id);
-      if (b.level) decks[id] = b.level;
+      if (b.level) layers[id] = b.level;
       if (b.kind !== 'lambda') continue;
       const zone = m.nodes.find(n => n.id === id);
       if (zone?.kind !== 'lambda') continue;
@@ -125,9 +125,9 @@ export class Game {
     const saved = fresh ? undefined : this.store.loadBoard(this.jobId);
     const restored = saved !== undefined && this.restore(saved);
     if (!restored) {
-      const decks: ChosenDecks = {};
-      this.board = makeBoard(this.start(decks));
-      Object.assign(this.presentation.decks, decks);
+      const layers: ChosenLayers = {};
+      this.board = makeBoard(this.start(layers));
+      Object.assign(this.presentation.layers, layers);
       this.recompute();
     }
     this.history = new History(this.board);
@@ -158,29 +158,29 @@ export class Game {
   }
 
   private recompute(board = this.board, result = this.checkMachine(board.machine),
-    decks = assignDecks(board.machine, result.machines.at(-1)!.analysis, board.presentation.decks)) {
+    layers = assignLayers(board.machine, result.machines.at(-1)!.analysis, board.presentation.layers)) {
     const { machine, presentation } = board;
     const { analysis, problems, verdict } = result.machines.at(-1)!;
-    const { decks: chosen } = presentation;
-    const choosing = new Set(machine.nodes.filter(choosesDeck).map(n => n.id));
+    const { layers: chosen } = presentation;
+    const choosing = new Set(machine.nodes.filter(choosesLayer).map(n => n.id));
     for (const id of Object.keys(chosen)) if (!choosing.has(id)) delete chosen[id];
-    for (const id of choosing) chosen[id] = deckOf(decks, id);
-    const faults = deckFaults(machine, decks, !!verdict.definition);
+    for (const id of choosing) chosen[id] = layerOf(layers, id);
+    const faults = layerFaults(machine, layers, !!verdict.definition);
     const diagnostics = [...problems, ...faults];
-    const parts = readParts(machine, analysis, result.core, diagnostics, decks);
+    const parts = readParts(machine, analysis, result.core, diagnostics, layers);
     const ctx = context(parts, presentation, machine.wires);
     settle(ctx, rootOf(machine)!.id, this.placed);
     this.placed = undefined;
     this.board = board;
     this.result = result;
     this.problems = diagnostics;
-    this.decks = decks;
+    this.layers = layers;
     this.scene = buildScene(ctx, machine.wires);
     this.solved = !faults.length && this.shift.solved(this.i, result);
     if (this.solved) this.store.win(this.jobId);
   }
 
-  private wireDeckRefusal(machine: Machine, analysis: Game['analysis'], decks: Decks, added: readonly Wire[]) {
+  private wireLayerRefusal(machine: Machine, analysis: Game['analysis'], layers: Layers, added: readonly Wire[]) {
     if (!added.length) return;
     const loops = uphillLoops(machine, analysis);
     if (loops.size) {
@@ -188,7 +188,7 @@ export class Game {
       if ([...loops].some(rise => !existing.has(rise))) return 'This wire would create an uphill loop';
     }
     for (const w of added) {
-      const fault = wireFault(decks, w);
+      const fault = wireFault(layers, w);
       if (fault) return fault;
     }
   }
@@ -202,8 +202,8 @@ export class Game {
     if (!analysis.sockets.get(to.node)?.some(s => s.wire === wire.id) ||
       !analysis.outlets.get(from.node)?.some(o => o.type && samePort(o.outlet, from.port)) ||
       analysis.errors.some(({ at }) => at.kind === 'wire' && at.wire === wire.id)) return;
-    const decks = assignDecks(trial, analysis, this.presentation.decks);
-    if (!this.wireDeckRefusal(trial, analysis, decks, [wire])) return { trial, wire, analysis, problems, core: result.core, decks };
+    const layers = assignLayers(trial, analysis, this.presentation.layers);
+    if (!this.wireLayerRefusal(trial, analysis, layers, [wire])) return { trial, wire, analysis, problems, core: result.core, layers };
   }
 
   wireFits(from: End<Outlet>, to: End<Socket>): boolean {
@@ -228,11 +228,11 @@ export class Game {
     if (fault) { this.placed = undefined; return this.message = fault; }
     const result = this.checkMachine(copy.machine);
     const { analysis } = result.machines.at(-1)!;
-    const decks = assignDecks(copy.machine, analysis, copy.presentation.decks);
+    const layers = assignLayers(copy.machine, analysis, copy.presentation.layers);
     const remaining = new Set(copy.machine.wires);
-    const deckFault = this.wireDeckRefusal(copy.machine, analysis, decks, added.filter(w => remaining.has(w)));
-    if (deckFault) { this.placed = undefined; return this.message = deckFault; }
-    this.recompute(copy, result, decks);
+    const layerFault = this.wireLayerRefusal(copy.machine, analysis, layers, added.filter(w => remaining.has(w)));
+    if (layerFault) { this.placed = undefined; return this.message = layerFault; }
+    this.recompute(copy, result, layers);
     this.history.push(this.board);
     this.save();
     return undefined;
@@ -249,7 +249,7 @@ export class Game {
     const ctx = context(this.scene.ctx.parts, p, this.machine.wires);
     resizeTo(ctx, id, requested);
     if (p.boxes[id].w === box.w && p.boxes[id].h === box.h) return;
-    this.recompute({ machine: this.machine, presentation: p }, this.result, this.decks);
+    this.recompute({ machine: this.machine, presentation: p }, this.result, this.layers);
     this.history.push(this.board);
     this.save();
   }
@@ -265,45 +265,45 @@ export class Game {
     return addWire(m, from, to);
   }
 
-  // Places a block on the deck of the socket it feeds, else on `deck`, else on its zone's floor.
-  place = (t: Template, zone: NodeId, at?: Pt, { deck, feeds }: { deck?: number | null; feeds?: End<Socket> } = {}) => this.edit((m, p) => {
+  // Places a block on the layer of the socket it feeds, else on `layer`, else on its zone's floor.
+  place = (t: Template, zone: NodeId, at?: Pt, { layer, feeds }: { layer?: number | null; feeds?: End<Socket> } = {}) => this.edit((m, p) => {
     const [id] = addBlock(m, t, zone);
-    this.standOn(m, p, id, feeds ? portDeck(this.decks, feeds.node, feeds.port) : deck ?? 0);
+    this.standOn(m, p, id, feeds ? portLayer(this.layers, feeds.node, feeds.port) : layer ?? 0);
     if (at) { this.placeAt(id, zone, at); p.moved[id] = true; }
     if (!feeds) return;
     const w = this.connect(m, { node: id, port: { kind: 'out' } }, feeds);
     return typeof w === 'string' ? w : undefined;
   });
 
-  // Puts a new block on a deck, but not below its zone.
-  standOn(m: Machine, p: Presentation, id: NodeId, deck: number) {
+  // Puts a new block on a layer, but not below its zone.
+  standOn(m: Machine, p: Presentation, id: NodeId, layer: number) {
     const n = m.nodes.find((x) => x.id === id);
-    if (n && choosesDeck(n)) p.decks[id] = Math.max(deck, deckOf(this.decks, n.zone));
+    if (n && choosesLayer(n)) p.layers[id] = Math.max(layer, layerOf(this.layers, n.zone));
   }
 
   // Fixed statement terraces alone don't give a player a reason to lift a block.
-  get hasDeckWork() {
-    return !!this.job.highlights?.includes('up') || this.machine.nodes.some(n => !n.locked && (deckOf(this.decks, n.id) > 0 ||
+  get hasLayerWork() {
+    return !!this.job.highlights?.includes('up') || this.machine.nodes.some(n => !n.locked && (layerOf(this.layers, n.id) > 0 ||
       !!this.analysis.sockets.get(n.id)?.some(({ socket, missing, wire }) =>
-        portDeck(this.decks, n.id, socket) > 0 && !isAbstracted(n, socket) && (missing || wire !== undefined))));
+        portLayer(this.layers, n.id, socket) > 0 && !isAbstracted(n, socket) && (missing || wire !== undefined))));
   }
-  canShiftDeck = (id: NodeId) => this.machine.nodes.some((n: Node) => n.id === id && choosesDeck(n));
+  canShiftLayer = (id: NodeId) => this.machine.nodes.some((n: Node) => n.id === id && choosesLayer(n));
   // Raises or lowers a block with everything docked to it.
-  shiftDeck = (id: NodeId, delta: -1 | 1) => this.edit((m, p) => shiftDecks(m, this.decks, p.decks, [id], delta));
+  shiftLayer = (id: NodeId, delta: -1 | 1) => this.edit((m, p) => shiftLayers(m, this.layers, p.layers, [id], delta));
 
-  // Moves a part to `at` (its corner, in world coordinates) in `zone`, on the zone's layer `layer`.
-  drop(id: NodeId, zone: NodeId, at: Pt, layer: number) {
+  // Moves a part to `at` (its corner, in world coordinates) in `zone`, on its relative layer `relLayer`.
+  drop(id: NodeId, zone: NodeId, at: Pt, relLayer: number) {
     return this.edit((m, p) => {
       const n = m.nodes.find(x => x.id === id);
       const z = this.scene.byId.get(zone);
       if (!n || !z || !('zone' in n)) return 'This part cannot move';
-      const deck = deckOf(this.decks, zone) + layer;
-      if (n.zone !== zone || deck !== deckOf(this.decks, id)) {
+      const layer = layerOf(this.layers, zone) + relLayer;
+      if (n.zone !== zone || layer !== layerOf(this.layers, id)) {
         if (n.locked) return 'The statement is fixed';
         const refusal = n.zone === zone ? undefined : moveNode(m, id, zone);
         if (refusal) return refusal;
-        const delta = deck - deckOf(this.decks, id);
-        const stuck = delta ? shiftDecks(m, this.decks, p.decks, [id], delta) : undefined;
+        const delta = layer - layerOf(this.layers, id);
+        const stuck = delta ? shiftLayers(m, this.layers, p.layers, [id], delta) : undefined;
         if (stuck) return stuck;
       }
       const box = p.boxes[id];
@@ -340,7 +340,7 @@ export class Game {
     const type = this.analysis.outlets.get(from.node)?.find((o) => samePort(o.outlet, from.port))?.type;
     return !!this.job.allows.build && !!type && this.analysis.metas.whnf(type).tag === 'pi';
   }
-  applyFunction(from: End<Outlet>, zone: NodeId, at: Pt, deck?: number | null): NodeId | undefined {
+  applyFunction(from: End<Outlet>, zone: NodeId, at: Pt, layer?: number | null): NodeId | undefined {
     let id: NodeId | undefined;
     const refusal = this.edit((m, p) => {
       if (!this.canApplyFunction(from)) return 'This outlet does not offer a function';
@@ -349,9 +349,9 @@ export class Game {
       if (target?.kind !== 'machine' && isLocked(target)) return 'The statement is fixed';
       if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return 'The source is not visible here';
       [id] = addBlock(m, { kind: 'build' }, zone);
-      // An input can feed any deck up to its own; another outlet only its own.
-      const own = portDeck(this.decks, from.node, from.port);
-      this.standOn(m, p, id, from.port.kind === 'port' ? Math.min(own, deck ?? own) : own);
+      // An input can feed any layer up to its own; another outlet only its own.
+      const own = portLayer(this.layers, from.node, from.port);
+      this.standOn(m, p, id, from.port.kind === 'port' ? Math.min(own, layer ?? own) : own);
       this.placeAt(id, zone, at);
       p.moved[id] = true;
       const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
@@ -391,20 +391,20 @@ export class Game {
     if (!bound && n.blueprint.abstract.length === 1) return 'This is the blueprint’s last parameter';
     return toggleCap(m, zone, gap);
   });
-  // Applies a hint on the decks its wires need. Returns the block it placed.
+  // Applies a hint on the layers its wires need. Returns the block it placed.
   applyHint(step: HintEdit): NodeId | undefined {
     let placed: NodeId | undefined;
     const refused = this.edit((m, p) => {
-      const { decks } = this;
+      const { layers } = this;
       if (step.kind === 'wire' && step.from.port.kind === 'out') {
-        const delta = portDeck(decks, step.to.node, step.to.port) - portDeck(decks, step.from.node, step.from.port);
-        const stuck = delta ? shiftDecks(m, decks, p.decks, [step.from.node], delta) : undefined;
+        const delta = portLayer(layers, step.to.node, step.to.port) - portLayer(layers, step.from.node, step.from.port);
+        const stuck = delta ? shiftLayers(m, layers, p.layers, [step.from.node], delta) : undefined;
         if (stuck) return stuck;
       }
       const done = applyJobHint(m, step);
       placed = done.placed;
       if (placed) {
-        if (step.kind === 'block' && step.feeds) this.standOn(m, p, placed, portDeck(decks, step.feeds.node, step.feeds.port));
+        if (step.kind === 'block' && step.feeds) this.standOn(m, p, placed, portLayer(layers, step.feeds.node, step.feeds.port));
       }
       return done.error;
     });
@@ -414,7 +414,7 @@ export class Game {
     const p = structuredClone(this.presentation);
     p.boxes = {}; p.floors = {}; p.islands = {};
     this.message = '';
-    this.recompute({ machine: this.machine, presentation: p }, this.result, this.decks);
+    this.recompute({ machine: this.machine, presentation: p }, this.result, this.layers);
     this.history.push(this.board);
     this.save();
   }

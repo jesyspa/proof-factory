@@ -52,7 +52,7 @@ export function setupFirstUse(ctx: Ctx, _toolbar: HTMLElement) {
         before = controlUses(game.start(), families());
       }
       const uses = controlUses(game.machine, families());
-      if (Object.values(game.presentation.decks).some(deck => deck > 0)) uses.set('up', 1);
+      if (Object.values(game.presentation.layers).some(layer => layer > 0)) uses.set('up', 1);
       pending = game.solved ? [] : pendingHighlights(game.job.highlights, uses, before);
     },
     draw() {

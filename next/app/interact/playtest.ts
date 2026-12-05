@@ -4,6 +4,7 @@ import { captureBoard } from './playtest-capture.ts';
 import type { Ctx } from '../view.ts';
 import type { HintAction } from './hint.ts';
 import type { ProblemList } from '../problem-list.ts';
+import type { Presentation } from '../board.ts';
 
 export type PlaytestCount = 'fitFloorPresses' | 'allLevelsToggles' | 'undos' | 'deletes';
 
@@ -21,11 +22,14 @@ const privacy = {
   </ul>`,
 };
 
+// Records keep the field name they had before layers were renamed from decks.
+const recorded = ({ layers, ...rest }: Presentation) => ({ ...rest, decks: layers });
+
 export function setupPlaytest({ game, view, svg }: Ctx, campaignId: string, problems: () => ProblemList | null, feedbackHost: HTMLElement) {
   let visiting = false;
   const snapshot = () => visiting ? {
     level: { chapterId: game.shift.chapter.id, levelId: game.job.id },
-    floor: { machine: game.machine, presentation: game.presentation },
+    floor: { machine: game.machine, presentation: recorded(game.presentation) },
   } : { level: null, floor: null };
   const recorder = setupRecorder(campaignId, snapshot, () => {
     const list = problems();

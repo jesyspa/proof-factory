@@ -42,8 +42,8 @@ export function dropTarget(ctx: Ctx, id: string, delta: Pt, pointer: Pt) {
   if (!v) return;
   const zone = holderAt(game.scene, pointer, new Set([id]));
   if (!zone) return;
-  const layer = layerAt(game.scene.ctx, zone.id, { x: pointer.x - zone.x, y: pointer.y - zone.y });
-  return { zone: zone.id, layer, at: { x: v.x + delta.x, y: v.y + delta.y } };
+  const relLayer = layerAt(game.scene.ctx, zone.id, { x: pointer.x - zone.x, y: pointer.y - zone.y });
+  return { zone: zone.id, relLayer, at: { x: v.x + delta.x, y: v.y + delta.y } };
 }
 
 export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean) {
@@ -55,18 +55,18 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   const place = (e: { clientX: number; clientY: number; shiftKey: boolean }) => {
     if (!view.placing) return false;
     view.carry.at = world(e);
-    const { zone, at, deck } = placementAt(game, view, view.carry.at);
+    const { zone, at, layer } = placementAt(game, view, view.carry.at);
     if (!zone) {
       game.message = 'Drop blocks inside the machine';
       ctx.refresh(); return true;
     }
     if (view.placing.kind === 'build-from') {
-      const id = game.applyFunction(view.placing.from, zone, at, deck);
+      const id = game.applyFunction(view.placing.from, zone, at, layer);
       if (!id) { ctx.refresh(); return true; }
       view.selected = { kind: 'node', id };
       view.placing = null; view.carry.raise = 0;
     } else {
-      const refused = game.place(view.placing, zone, at, { deck, feeds: view.feeding ?? undefined });
+      const refused = game.place(view.placing, zone, at, { layer, feeds: view.feeding ?? undefined });
       if (!refused) {
         if (!e.shiftKey || view.feeding) { view.placing = null; view.carry.raise = 0; }
         view.feeding = null;
@@ -243,7 +243,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (d.kind === 'move') {
       view.moving = null;
       const target = d.moved && d.id ? dropTarget(ctx, d.id, deltaOf(d, point(e)), world(e)) : undefined;
-      if (target && d.id) game.drop(d.id, target.zone, target.at, target.layer);
+      if (target && d.id) game.drop(d.id, target.zone, target.at, target.relLayer);
       else if (d.moved) game.message = 'Drop parts inside the machine';
       view.carry.raise = 0;
       ctx.refresh();

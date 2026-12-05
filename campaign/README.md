@@ -29,7 +29,7 @@ Campaigns teach Lean on factory machines. They are plain JSON and do not depend 
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Up to four sentences shown after the job is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last job's outro closes the shift. |
 
-Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, and a ` ```lean ` fence on its own line for a displayed formula or multi-line example. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the names of the board's levels, which each editor fills in with its own words (ground floor, floor 1, … in the legacy editor; bottom deck, deck 1, … in next), reserving “job” for a campaign puzzle.
+Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, and a ` ```lean ` fence on its own line for a displayed formula or multi-line example. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the names of the board's levels, which each editor fills in with its own words (ground floor, floor 1, … in the legacy editor; bottom layer, layer 1, … in next), reserving “job” for a campaign puzzle.
 
 `allows` has these fields:
 

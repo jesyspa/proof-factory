@@ -1,97 +1,97 @@
-// Decks: the height of each block, socket and outlet. What is on deck n+1
-// determines the types of what is on deck n. A block's deck is the player's
-// choice; its sockets' decks are relative to it, and an input's deck is the
+// Layers: the height of each block, socket and outlet. What is on layer n+1
+// determines the types of what is on layer n. A block's layer is the player's
+// choice; its sockets' layers are relative to it, and an input's layer is the
 // highest its value is used on.
 import { resultGraph } from '../../campaign/result-graph.mjs';
 import type { BoardAnalysis } from '../elaborate.ts';
 import { fixedSockets, isZone, outlets, portKey, rootOf } from '../graph.ts';
 import type { Machine, Node, NodeId, Port, Wire } from '../graph.ts';
 
-export const MAX_DECK = 3;
+export const MAX_LAYER = 3;
 
-export const portDeckKey = (node: NodeId, port: Port) => `${node}/${portKey(port)}`;
+export const portLayerKey = (node: NodeId, port: Port) => `${node}/${portKey(port)}`;
 
-// A block's chosen deck, by block.
-export type ChosenDecks = Record<NodeId, number>;
+// A block's chosen layer, by block.
+export type ChosenLayers = Record<NodeId, number>;
 
-export interface Decks {
-  node: Map<NodeId, number>; // a block's base deck
-  port: Map<string, number>; // a socket's or outlet's deck, by portDeckKey; the node's when absent
+export interface Layers {
+  node: Map<NodeId, number>; // a block's base layer
+  port: Map<string, number>; // a socket's or outlet's layer, by portLayerKey; the node's when absent
   max: number;
 }
 
-// A block whose deck the player chooses. The statement's blocks follow what they feed.
-export const choosesDeck = (n: Node): n is Extract<Node, { zone: NodeId }> => 'zone' in n && !n.locked;
+// A block whose layer the player chooses. The statement's blocks follow what they feed.
+export const choosesLayer = (n: Node): n is Extract<Node, { zone: NodeId }> => 'zone' in n && !n.locked;
 
-// The zone or Match a node stands in, whose deck it cannot go below.
+// The zone or Match a node stands in, whose layer it cannot go below.
 const holder = (n: Node) => n.kind === 'machine' ? undefined : n.kind === 'arm' ? n.match : n.zone;
 
-// A gap is on its parameter's deck, the parameter's type and the machine's
+// A gap is on its parameter's layer, the parameter's type and the machine's
 // result type one above what they type.
 const alias = (node: NodeId, p: Port): [key: string, up: number] =>
-  p.kind === 'type' || p.kind === 'gap' ? [portDeckKey(node, { kind: 'port', port: p.port }), p.kind === 'type' ? 1 : 0]
-  : p.kind === 'resultType' ? [portDeckKey(node, { kind: 'result' }), 1]
-  : [portDeckKey(node, p), 0];
+  p.kind === 'type' || p.kind === 'gap' ? [portLayerKey(node, { kind: 'port', port: p.port }), p.kind === 'type' ? 1 : 0]
+  : p.kind === 'resultType' ? [portLayerKey(node, { kind: 'result' }), 1]
+  : [portLayerKey(node, p), 0];
 
-// Every deck, given the chosen ones. A block without one stands on the deck of
+// Every layer, given the chosen ones. A block without one stands on the layer of
 // what it feeds, the lowest if there are several.
-export function assignDecks(machine: Machine, elab: BoardAnalysis, chosen: Readonly<ChosenDecks> = {}): Decks {
+export function assignLayers(machine: Machine, elab: BoardAnalysis, chosen: Readonly<ChosenLayers> = {}): Layers {
   const node = new Map<NodeId, number>();
   const port = new Map<string, number>();
   const bump = (m: Map<string, number>, key: string, level: number) => {
-    const next = Math.min(MAX_DECK, level);
+    const next = Math.min(MAX_LAYER, level);
     if ((m.get(key) ?? 0) >= next) return false;
     m.set(key, next);
     return true;
   };
-  const decks: Decks = { node, port, max: 0 };
+  const layers: Layers = { node, port, max: 0 };
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
-  const fixed = (n: Node) => choosesDeck(n) && Object.hasOwn(chosen, n.id);
+  const fixed = (n: Node) => choosesLayer(n) && Object.hasOwn(chosen, n.id);
   for (const n of machine.nodes) if (fixed(n)) node.set(n.id, chosen[n.id]);
-  // Decks only rise and are capped, so this ends.
+  // Layers only rise and are capped, so this ends.
   for (let changed = true; changed;) {
     changed = false;
     for (const n of machine.nodes) {
       const up = holder(n);
-      if (up !== undefined) changed = bump(node, n.id, deckOf(decks, up)) || changed;
+      if (up !== undefined) changed = bump(node, n.id, layerOf(layers, up)) || changed;
     }
     for (const m of elab.mentions) {
-      const above = portDeck(decks, m.node, m.port) + 1;
+      const above = portLayer(layers, m.node, m.port) + 1;
       for (const on of m.on) changed = bump(port, alias(m.node, on)[0], above) || changed;
     }
     const feeds = new Map<NodeId, number>();
     for (const w of machine.wires) {
       const { from, to } = w;
-      const target = portDeck(decks, to.node, to.port);
-      if (from.port.kind === 'port') { changed = bump(port, portDeckKey(from.node, from.port), target) || changed; continue; }
+      const target = portLayer(layers, to.node, to.port);
+      if (from.port.kind === 'port') { changed = bump(port, portLayerKey(from.node, from.port), target) || changed; continue; }
       const n = nodes.get(from.node);
-      if (!n || fixed(n) || (!choosesDeck(n) && !w.locked)) continue;
+      if (!n || fixed(n) || (!choosesLayer(n) && !w.locked)) continue;
       feeds.set(n.id, Math.min(feeds.get(n.id) ?? Infinity, target));
     }
-    for (const [id, deck] of feeds) changed = bump(node, id, deck) || changed;
+    for (const [id, layer] of feeds) changed = bump(node, id, layer) || changed;
   }
-  // Record every port's deck, so readers need no fallback rule.
+  // Record every port's layer, so readers need no fallback rule.
   for (const n of machine.nodes) {
-    const base = deckOf(decks, n.id);
+    const base = layerOf(layers, n.id);
     node.set(n.id, base);
-    if (isZone(n)) for (const p of n.ports) bump(port, portDeckKey(n.id, { kind: 'port', port: p.id }), base);
+    if (isZone(n)) for (const p of n.ports) bump(port, portLayerKey(n.id, { kind: 'port', port: p.id }), base);
     for (const [k, v] of port) if (k.startsWith(`${n.id}/`)) port.set(k, Math.max(v, base));
   }
-  decks.max = Math.max(0, ...node.values(), ...port.values());
-  return decks;
+  layers.max = Math.max(0, ...node.values(), ...port.values());
+  return layers;
 }
 
-// The decks a wire wrongly joins, or undefined. An input can be used on
-// several decks; its wires go down from the highest.
-export function wireFault(decks: Decks, { from, to }: Pick<Wire, 'from' | 'to'>): string | undefined {
-  const a = portDeck(decks, from.node, from.port), b = portDeck(decks, to.node, to.port);
+// The layers a wire wrongly joins, or undefined. An input can be used on
+// several layers; its wires go down from the highest.
+export function wireFault(layers: Layers, { from, to }: Pick<Wire, 'from' | 'to'>): string | undefined {
+  const a = portLayer(layers, from.node, from.port), b = portLayer(layers, to.node, to.port);
   if (a === b || (from.port.kind === 'port' && a > b)) return undefined;
   return `This wire's outlet is on layer ${a}, but its socket is on layer ${b}`;
 }
 
 // The display clamps heights, so a strict rise can look flat at the top.
 // Track the constraints without the cap: a loop containing a strict rise
-// cannot be placed on any decks. Return the rises that belong to such loops.
+// cannot be placed on any layers. Return the rises that belong to such loops.
 export function uphillLoops(machine: Machine, { mentions }: BoardAnalysis): Set<string> {
   const edges = new Map<string, Set<string>>();
   const rises: [string, string][] = [];
@@ -100,10 +100,10 @@ export function uphillLoops(machine: Machine, { mentions }: BoardAnalysis): Set<
     edges.get(lo)!.add(hi);
     if (strict) rises.push([lo, hi]);
   };
-  // The node's deck is the floor for all its ports and the height of its
-  // outlet. A gap shares its parameter's deck; a type socket is above it.
-  const base = (id: NodeId) => portDeckKey(id, { kind: 'out' });
-  const key = (id: NodeId, p: Port) => p.kind === 'gap' ? alias(id, p)[0] : portDeckKey(id, p);
+  // The node's layer is the floor for all its ports and the height of its
+  // outlet. A gap shares its parameter's layer; a type socket is above it.
+  const base = (id: NodeId) => portLayerKey(id, { kind: 'out' });
+  const key = (id: NodeId, p: Port) => p.kind === 'gap' ? alias(id, p)[0] : portLayerKey(id, p);
   const floor = (id: NodeId, p: Port) => {
     if (p.kind !== 'out') edge(base(id), key(id, p));
     const [below, up] = alias(id, p);
@@ -142,16 +142,16 @@ export function uphillLoops(machine: Machine, { mentions }: BoardAnalysis): Set<
 }
 
 // The wires at fault. Loose work cannot spoil a machine that checks.
-export function deckFaults(machine: Machine, decks: Decks, resultOnly: boolean) {
+export function layerFaults(machine: Machine, layers: Layers, resultOnly: boolean) {
   const { wires } = resultOnly ? resultGraph(machine, rootOf(machine)) : machine;
   return wires.flatMap((w) => {
-    const message = wireFault(decks, w);
-    return message ? [{ at: { kind: 'wire' as const, wire: w.id }, message, code: 'deck' as const }] : [];
+    const message = wireFault(layers, w);
+    return message ? [{ at: { kind: 'wire' as const, wire: w.id }, message, code: 'layer' as const }] : [];
   });
 }
 
-// Moves blocks, with everything inside them, `delta` decks. Returns why not.
-export function shiftDecks(machine: Machine, decks: Decks, chosen: ChosenDecks, ids: readonly NodeId[], delta: number): string | undefined {
+// Moves blocks, with everything inside them, `delta` layers. Returns why not.
+export function shiftLayers(machine: Machine, layers: Layers, chosen: ChosenLayers, ids: readonly NodeId[], delta: number): string | undefined {
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const moving = new Set(ids);
   const inside = (n: Node): boolean => {
@@ -163,14 +163,14 @@ export function shiftDecks(machine: Machine, decks: Decks, chosen: ChosenDecks, 
     const n = nodes.get(id);
     if (!n || !('zone' in n)) return 'This block has no layer of its own';
     if (n.locked) return 'The statement is fixed';
-    if (deckOf(decks, id) + delta < deckOf(decks, n.zone)) return 'This block is on the floor';
+    if (layerOf(layers, id) + delta < layerOf(layers, n.zone)) return 'This block is on the floor';
   }
-  if (moved.some((n) => deckOf(decks, n.id) + delta > MAX_DECK)) return `Layer ${MAX_DECK} is the highest`;
-  for (const n of moved) if (choosesDeck(n)) chosen[n.id] = deckOf(decks, n.id) + delta;
+  if (moved.some((n) => layerOf(layers, n.id) + delta > MAX_LAYER)) return `Layer ${MAX_LAYER} is the highest`;
+  for (const n of moved) if (choosesLayer(n)) chosen[n.id] = layerOf(layers, n.id) + delta;
 }
 
-export const deckOf = (d: Decks, id: NodeId) => d.node.get(id) ?? 0;
-export function portDeck(d: Decks, id: NodeId, p: Port) {
+export const layerOf = (d: Layers, id: NodeId) => d.node.get(id) ?? 0;
+export function portLayer(d: Layers, id: NodeId, p: Port) {
   const [key, up] = alias(id, p);
-  return Math.min(MAX_DECK, Math.max((d.port.get(key) ?? 0), deckOf(d, id)) + up);
+  return Math.min(MAX_LAYER, Math.max((d.port.get(key) ?? 0), layerOf(d, id)) + up);
 }
