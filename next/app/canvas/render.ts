@@ -1,11 +1,14 @@
 // Drawing the scene as SVG: flat outlined boxes, plain wires, the layers as
 // flat regions seen from above.
+import type { Core } from '../../../core/checker.ts';
+import { tierOf } from '../camera.ts';
 import type { Camera } from '../camera.ts';
 import type { Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
 import { K, textW } from './geometry.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
+import { sealedFloor, signatureInset } from './signature.ts';
 import type { Palette } from './theme.ts';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -30,6 +33,8 @@ export function label(s: string, x: number, y: number, maxW: number, a: { size?:
 export interface DrawOpts {
   P: Palette;
   selected: Selection | null;
+  core?: Core;
+  sealedRoot?: string;
   highlightInput?: boolean;
   canAddPort?: (id: string) => boolean;
   canResize?: (id: string) => boolean;
@@ -64,11 +69,12 @@ function drawZone(v: Part, o: DrawOpts): string {
     s += `<g${root ? ' data-control="up"' : ''}>${layerLabel(P, 'LAYER 1', v.x + v.w - 10, v.y + K.TITLE / 2 + 6, 'end')}</g>`;
     v.islands.forEach((r, i) => {
       s += rect(r, `fill="${P.floor[2]}" stroke="${P.edge}" stroke-opacity=".8" stroke-width="2"`);
-      s += layerLabel(P, `LAYER ${i + 2}`, r.x + r.w - 8, r.y + 11, 'end');
+      s += layerLabel(P, `LAYER ${i + 2}`, r.x + r.w - 8, v.id === o.sealedRoot ? r.y + r.h - 11 : r.y + 11, 'end');
     });
   }
   if (v.floor && v.banded) {
     s += rect(v.floor, `fill="${P.floor[0]}" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"`);
+    if (v.id === o.sealedRoot) s += sealedFloor(v.floor, P);
     s += layerLabel(P, 'LAYER 0', v.floor.x + 10, v.floor.y + v.floor.h - 11);
   }
   return `<g data-node="${esc(v.id)}" class="part zone ${v.kind}">${s}</g>`;
@@ -84,14 +90,16 @@ function blockColors(P: Palette, v: Part) {
   }
 }
 
-function drawBlock(v: Part, o: DrawOpts): string {
+function drawBlock(v: Part, o: DrawOpts, inside: boolean): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   const c = blockColors(P, v);
   let s = '';
   if (v.blueprint) s += rect({ x: v.x - 6, y: v.y - 6, w: v.w + 12, h: v.h + 12 }, `fill="${P.pi}" stroke="${P.blue}" stroke-width="3" rx="5"`);
   s += rect(v, `fill="${c.fill}" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`);
-  s += label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
+  const inset = inside && o.core ? signatureInset(v, o.core, P, (scene, sealedRoot) =>
+    renderScene(scene, { x: 0, y: 0, scale: 1 }, { P, selected: null, sealedRoot, canResize: () => false })) : '';
+  s += inset || label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
 }
 
@@ -176,8 +184,9 @@ function addPort(v: Part, o: DrawOpts) {
 
 export function renderScene(scene: Scene, camera: Camera, o: DrawOpts): string {
   let zones = '', blocks = '', wires = '', plugs = '', grips = '';
+  const inside = tierOf(camera.scale) === 'inside';
   for (const v of scene.nodes) {
-    if (v.shape === 'block') blocks += drawBlock(v, o);
+    if (v.shape === 'block') blocks += drawBlock(v, o, inside);
     else zones += drawZone(v, o);
     if (v.shape === 'zone' && o.canAddPort?.(v.id)) plugs += addPort(v, o);
     if (o.canResize?.(v.id) ?? true) grips += grip(v, o, camera.scale);

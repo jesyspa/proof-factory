@@ -335,6 +335,31 @@ assert.equal((await readNode(zero)).name, '0');
 await action('Delete').click();
 assert.equal(await readNode(zero), undefined);
 
+// Zoom reveals a dependent signature without adding any interactive parts.
+await openJob(page, 'congruence');
+const congrArg = await findPart('const', 'congrArg');
+const inset = page.locator(`[data-node="${congrArg}"] .signature-inset`);
+const targets = () => page.locator('#board :is([data-node], [data-wire], [data-socket], [data-outlet])').count();
+const outline = () => page.locator(`[data-node="${congrArg}"] rect`).first().evaluate(r =>
+  ['x', 'y', 'width', 'height'].map(a => r.getAttribute(a)));
+await view(page, 2.2);
+assert.equal(await inset.count(), 0);
+const frame = await outline(), targetCount = await targets();
+await view(page, 4.4);
+assert.deepEqual(await outline(), frame);
+assert.equal(await targets(), targetCount);
+const svg = await inset.evaluate(async el => {
+  const image = new Image();
+  image.src = el.getAttribute('href');
+  await image.decode();
+  return decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1));
+});
+assert.match(svg, /LAYER 2/);
+assert.match(svg, /sealed-hatch/);
+assert.doesNotMatch(svg, /signature-inset/);
+await view(page, 2.2);
+assert.equal(await inset.count(), 0);
+
 assert.deepEqual(errors, []);
 await close();
 console.log('play: ok');

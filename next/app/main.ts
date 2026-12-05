@@ -72,7 +72,7 @@ async function main() {
       }
       const busy = !!(view.placing || view.wiring || view.moving);
       const body = renderScene(game.scene, view.camera, {
-        P, selected: view.selected, highlightInput: firstUse.inputPending,
+        P, core: game.result.core, selected: view.selected, highlightInput: firstUse.inputPending,
         canAddPort: (id) => !busy && game.canAddPort(id), canResize: (id) => !busy && game.canResize(id),
       });
       drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
