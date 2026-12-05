@@ -199,7 +199,7 @@ try {
   });
   await page.locator('#feedback-open').click();
   await canvas.waitFor();
-  assert.equal(await page.locator('#feedback-status').textContent(), 'Board screenshot');
+  assert.equal(await page.locator('#feedback-capture-status').textContent(), 'Board screenshot');
   const boardPreview = await canvas.evaluate((el) => {
     const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
     // The floor fill comes from a CSS rule, not an SVG attribute.
@@ -225,7 +225,7 @@ try {
     document.querySelector('#board > svg').removeAttribute('width');
   });
   await page.locator('#feedback-open').click();
-  assert.equal(await page.locator('#feedback-status').textContent(), 'Screenshot unavailable');
+  assert.equal(await page.locator('#feedback-capture-status').textContent(), 'Screenshot unavailable');
   assert.ok(await canvas.isHidden());
   assert.equal(await page.evaluate(() => window.capturePrompted), false);
   await page.locator('#feedback-text').fill('Feedback without an image');
@@ -260,13 +260,29 @@ try {
   await page.evaluate(() => { navigator.mediaDevices.setCaptureHandleConfig = undefined; });
   {
     const theme = 'workshop';
+    // Reproduce a tall SVG on a landscape viewport without altering the visible machine.
+    const previousHeight = await board.evaluate((svg) => {
+      const previous = svg.getAttribute('height');
+      svg.setAttribute('height', '2200');
+      svg.parentElement.scrollTop = 16;
+      return previous;
+    });
     const svg = await board.boundingBox();
-    const viewport = await page.locator('#board').boundingBox();
+    const viewport = await page.locator('#board').evaluate((el) => {
+      const { x, y } = el.getBoundingClientRect();
+      return { x, y, width: el.clientWidth, height: el.clientHeight };
+    });
     const shotPath = process.env.PRIVACY_SCREENSHOTS;
     const screen = await page.screenshot({ animations: 'disabled', ...(shotPath && { path: `${shotPath}/${theme}-screen.png` }) });
     await page.locator('#feedback-open').click();
     await canvas.waitFor();
-    assert.equal(await page.locator('#feedback-status').textContent(), 'Board screenshot');
+    assert.equal(await page.locator('#feedback-capture-status').textContent(), 'Board screenshot');
+    if (shotPath) await page.screenshot({ animations: 'disabled', path: `${shotPath}/feedback-open.png` });
+    const display = await canvas.boundingBox();
+    assert.ok(display.width > 740 && display.height > 700, `Screenshot preview is only ${display.width}×${display.height}`);
+    const scale = Math.min(1, 1280 / Math.max(viewport.width, viewport.height));
+    assert.deepEqual(await canvas.evaluate((el) => [el.width, el.height]),
+      [Math.round(viewport.width * scale), Math.round(viewport.height * scale)]);
     const result = await canvas.evaluate(async (capture, { source, svg, viewport }) => {
       const screen = new Image();
       screen.src = source;
@@ -281,14 +297,14 @@ try {
       const height = Math.floor(Math.min(svg.y + svg.height, viewport.y + viewport.height)) - top;
       const visible = ctx.getImageData(left, top, width, height).data;
       const output = capture.getContext('2d').getImageData(0, 0, capture.width, capture.height).data;
-      const scale = capture.width / svg.width;
+      const scale = capture.width / viewport.width;
       const isFault = (pixels, i) => pixels[i] >= 245 && pixels[i + 1] >= 90 && pixels[i + 1] < 164 && pixels[i + 2] < 135;
       let faults = 0, matched = 0;
       for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         if (!isFault(visible, 4 * (y * width + x))) continue;
         faults++;
-        const col = Math.floor((left + x + 0.5 - svg.x) * scale);
-        const row = Math.floor((top + y + 0.5 - svg.y) * scale);
+        const col = Math.floor((left + x + 0.5 - viewport.x) * scale);
+        const row = Math.floor((top + y + 0.5 - viewport.y) * scale);
         if (isFault(output, 4 * (row * capture.width + col))) matched++;
       }
       return { faults, matched, png: capture.toDataURL() };
@@ -297,6 +313,10 @@ try {
     assert.ok(result.faults > 50 && result.matched / result.faults > 0.65,
       `${theme}: ${result.matched} of ${result.faults} fault-color pixels match the screen`);
     await page.locator('#feedback-cancel').click();
+    await board.evaluate((svg, height) => {
+      svg.setAttribute('height', height);
+      svg.parentElement.scrollTop = 0;
+    }, previousHeight);
   }
   await page.locator('#job-hint').click();
   await page.locator('#job-hint').click();

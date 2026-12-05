@@ -69,21 +69,23 @@ async function captureTab() {
 
 function boardImage() {
   const board = document.querySelector('#board > svg');
-  const width = Number(board.getAttribute('width'));
-  const height = Number(board.getAttribute('height'));
-  if (!(width > 0 && height > 0)) throw new Error('No board dimensions');
+  const viewport = board.parentElement;
+  const { clientWidth: width, clientHeight: height, scrollLeft, scrollTop } = viewport;
+  if (!(width > 0 && height > 0 && Number(board.getAttribute('width')) > 0 && Number(board.getAttribute('height')) > 0)) {
+    throw new Error('No board dimensions');
+  }
   if (!document.querySelector('link[data-theme-css][media="all"]')?.sheet) throw new Error('No board theme');
 
   const clone = board.cloneNode(true);
   const scale = Math.min(1, 1280 / Math.max(width, height));
-  clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  clone.setAttribute('viewBox', `${scrollLeft} ${scrollTop} ${width} ${height}`);
   clone.setAttribute('width', Math.max(1, Math.round(width * scale)));
   clone.setAttribute('height', Math.max(1, Math.round(height * scale)));
   const visual = getComputedStyle(board);
   clone.style.color = visual.color;
   clone.style.font = visual.font;
   clone.style.shapeRendering = visual.shapeRendering;
-  const background = getComputedStyle(board.parentElement).backgroundColor;
+  const background = getComputedStyle(viewport).backgroundColor;
   clone.style.background = background;
   inlineBoardStyles(clone);
   return () => rasterizeBoard(clone, background);
@@ -210,24 +212,33 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
   dialog.id = 'feedback-dialog';
   dialog.setAttribute('aria-labelledby', 'feedback-title');
   dialog.innerHTML = `
-    <h2 id="feedback-title">Send feedback</h2>
+    <h2 id="feedback-title" tabindex="-1" autofocus>Send feedback</h2>
     <form>
-      <canvas id="feedback-canvas" role="img" aria-label="Screenshot preview" hidden></canvas>
-      <div class="feedback-actions" role="group" aria-label="Screenshot">
-        <button id="feedback-capture" type="button">Retry capture</button>
-        <button id="feedback-undo" type="button" disabled>Undo box</button>
-        <button id="feedback-clear" type="button" disabled>Clear boxes</button>
+      <div class="feedback-picture">
+        <div class="feedback-preview">
+          <canvas id="feedback-canvas" role="img" aria-label="Screenshot preview" hidden></canvas>
+        </div>
+        <div class="feedback-actions" role="group" aria-label="Screenshot">
+          <button id="feedback-capture" type="button">Retry capture</button>
+          <button id="feedback-undo" type="button" disabled>Undo box</button>
+          <button id="feedback-clear" type="button" disabled>Clear boxes</button>
+          <p id="feedback-capture-status" role="status"></p>
+        </div>
       </div>
-      <ol id="feedback-boxes" aria-label="Screenshot comments" hidden></ol>
-      <label id="feedback-text-label" for="feedback-text">Overall feedback</label>
-      <textarea id="feedback-text" rows="3" maxlength="8192" required autofocus></textarea>
-      <label for="feedback-contact">Contact (optional)</label>
-      <input id="feedback-contact" type="text" autocomplete="email">
-      <p class="feedback-privacy">Sent privately to the developers with the current machine and the image above. Contact details are only used to reply.</p>
-      <p id="feedback-status" role="status"></p>
-      <div class="feedback-actions feedback-submit">
-        <button id="feedback-cancel" type="button">Cancel</button>
-        <button id="feedback-send" type="submit" title="Send (Ctrl+Enter)" disabled>Send</button>
+      <div class="feedback-details">
+        <div class="feedback-fields">
+          <ol id="feedback-boxes" aria-label="Screenshot comments" hidden></ol>
+          <label id="feedback-text-label" for="feedback-text">Overall feedback</label>
+          <textarea id="feedback-text" rows="3" maxlength="8192" required></textarea>
+          <label for="feedback-contact">Contact (optional)</label>
+          <input id="feedback-contact" type="text" autocomplete="email">
+          <p class="feedback-privacy">Sent privately to the developers with the current machine and any attached image. Contact details are only used to reply.</p>
+        </div>
+        <p id="feedback-status" role="status"></p>
+        <div class="feedback-actions feedback-submit">
+          <button id="feedback-cancel" type="button">Cancel</button>
+          <button id="feedback-send" type="submit" title="Send (Ctrl+Enter)" disabled>Send</button>
+        </div>
       </div>
     </form>`;
   document.body.append(dialog);
@@ -245,6 +256,7 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
   const cancel = byId('cancel');
   const submit = byId('send');
   const status = byId('status');
+  const captureStatus = byId('capture-status');
   const comments = byId('boxes');
   const boxes = [];
   const boxColor = '#d62828';
@@ -280,7 +292,7 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     frame = context = undefined;
     canvas.width = canvas.height = 1;
     form.reset();
-    status.textContent = '';
+    status.textContent = captureStatus.textContent = '';
     update();
     open.focus();
   }
@@ -295,7 +307,7 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     // The picker needs the click's user activation; the captured editor must not include this modal.
     if (dialog.open) dialog.close();
     open.disabled = true;
-    status.textContent = '';
+    status.textContent = captureStatus.textContent = '';
     try {
       let renderBoard;
       try { renderBoard = captureBoard(); } catch { /* The board or its theme is unavailable. */ }
@@ -306,21 +318,23 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
       if (!image) {
         image = await renderBoard?.();
         if (!image) throw new Error('No board image');
-        status.textContent = 'Board screenshot';
+        captureStatus.textContent = 'Board screenshot';
       }
       resetBoxes();
       frame = image;
       canvas.width = frame.width;
       canvas.height = frame.height;
+      canvas.parentElement.style.setProperty('--screenshot-ratio', frame.width / frame.height);
       redraw();
     } catch {
-      status.textContent = frame ? 'Retake unavailable' : 'Screenshot unavailable';
+      captureStatus.textContent = frame ? 'Retake unavailable' : 'Screenshot unavailable';
     } finally {
       capturing = false;
       open.disabled = false;
       update();
       dialog.showModal();
-      if (!first) capture.focus();
+      if (!first) capture.focus({ preventScroll: true });
+      else if (!frame) text.focus();
     }
   }
 
