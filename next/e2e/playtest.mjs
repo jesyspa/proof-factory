@@ -156,17 +156,45 @@ try {
     return { hasShapes: pixels.some((pixel) => pixel !== pixels[0]), png: el.toDataURL() };
   });
   assert.ok(before.hasShapes, 'Board capture should not be blank');
+  async function box(fromX, fromY, toX, toY) {
+    await canvas.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await canvas.boundingBox();
+    await page.mouse.move(x + width * fromX, y + height * fromY);
+    await page.mouse.down();
+    await page.mouse.move(x + width * toX, y + height * toY, { steps: 4 });
+    await page.mouse.up();
+  }
+  const firstComment = page.getByRole('textbox', { name: 'Box 1 comment' });
+  const secondComment = page.getByRole('textbox', { name: 'Box 2 comment' });
   await canvas.click();
-  assert.notEqual(await canvas.evaluate((el) => el.toDataURL()), before.png);
-  await page.locator('#feedback-undo').click();
   assert.equal(await canvas.evaluate((el) => el.toDataURL()), before.png);
-  await canvas.click();
+  await box(0.5, 0.6, 0.2, 0.3);
+  await firstComment.fill('Clear this comment');
+  await page.locator('#feedback-clear').click();
+  assert.equal(await firstComment.count(), 0);
+  assert.equal(await canvas.evaluate((el) => el.toDataURL()), before.png);
+  await box(0.5, 0.6, 0.2, 0.3);
+  await firstComment.fill('The first region');
+  const firstImage = await canvas.evaluate((el) => el.toDataURL());
+  assert.notEqual(firstImage, before.png);
+  await box(0.7, 0.5, 1.1, 0.75);
+  await secondComment.fill('Undo this comment');
+  await page.locator('#feedback-undo').click();
+  assert.equal(await secondComment.count(), 0);
+  assert.equal(await firstComment.inputValue(), 'The first region');
+  assert.equal(await canvas.evaluate((el) => el.toDataURL()), firstImage);
+  await box(0.7, 0.5, 1.1, 0.75);
+  await secondComment.fill('At the edge');
   const annotated = await canvas.evaluate((el) => el.toDataURL());
+  const imageWidth = await canvas.evaluate((el) => el.width);
   await page.locator('#feedback-text').fill('The marked part was easy.');
   await page.locator('#feedback-contact').fill('fixture@example.invalid');
   const feedback = await submit('feedback', () => page.locator('#feedback-send').click());
   assert.deepEqual(feedback.floor, solved.floor);
   assert.equal(feedback.screenshot, annotated);
+  assert.deepEqual(feedback.annotations.map(({ comment }) => comment), ['The first region', 'At the edge']);
+  const [, edge] = feedback.annotations;
+  assert.equal(edge.x + edge.width, imageWidth, 'Pointer capture clamps the box to the screenshot');
   await page.locator('#feedback-dialog').waitFor({ state: 'hidden' });
 
   await page.evaluate(() => { Image.prototype.decode = async () => { throw new Error('Unavailable'); }; });

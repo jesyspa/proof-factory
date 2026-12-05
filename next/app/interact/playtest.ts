@@ -17,7 +17,7 @@ const privacy = {
     <li>For machine problems: your machine, diagnostic messages, and the To Lean program when one is available.</li>
     <li>Once per unsolved job visit, when you solve or leave it: whether you solved it, time spent, edit count, Problems categories and how often they appeared, and which remain if you leave unsolved. The summary counts Fit Machine presses, zoom changes, undos, deletes, and Hint presses and what each did (highlighted, applied, or showed only the output or a socket). It also includes final zoom and window size in CSS pixels. The zone resize, Tidy, level switch, open-block, and all-levels counters are always zero in this editor. The summary does not include a machine or diagnostic text.</li>
     <li>For JavaScript errors: the error message.</li>
-    <li>For general feedback: your text, any contact details you enter, and the machine at the time you opened the feedback form, if in a job. If you send an image of the tab or board, including any marks you draw, it is saved separately and the record stores its generated filename. Contact details are only used to reply.</li>
+    <li>For general feedback: your text, any contact details you enter, and the machine at the time you opened the feedback form, if in a job. If you send an image of the tab or board, it includes the numbered boxes and is saved separately. The record stores its generated filename, each box’s position and size, and any box comments. Contact details are only used to reply.</li>
     <li>For optional shift feedback: your rating and any text you send, without a machine or image.</li>
   </ul>`,
 };

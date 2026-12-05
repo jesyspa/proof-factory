@@ -1,4 +1,4 @@
-import { chapterRatings } from './playtest-schema.mjs';
+import { chapterRatings, maxBoxCommentLength, maxFeedbackBoxes } from './playtest-schema.mjs';
 
 const captureOptions = {
   audio: false,
@@ -215,11 +215,12 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
       <canvas id="feedback-canvas" role="img" aria-label="Screenshot preview" hidden></canvas>
       <div class="feedback-actions" role="group" aria-label="Screenshot">
         <button id="feedback-capture" type="button">Retry capture</button>
-        <button id="feedback-undo" type="button" disabled>Undo ink</button>
-        <button id="feedback-clear" type="button" disabled>Clear ink</button>
+        <button id="feedback-undo" type="button" disabled>Undo box</button>
+        <button id="feedback-clear" type="button" disabled>Clear boxes</button>
       </div>
-      <label for="feedback-text">Feedback</label>
-      <textarea id="feedback-text" rows="3" required autofocus></textarea>
+      <ol id="feedback-boxes" aria-label="Screenshot comments" hidden></ol>
+      <label for="feedback-text">Overall feedback</label>
+      <textarea id="feedback-text" rows="3" maxlength="8192" required autofocus></textarea>
       <label for="feedback-contact">Contact (optional)</label>
       <input id="feedback-contact" type="text" autocomplete="email">
       <p class="feedback-privacy">Sent privately to the developers with the current machine and the image above. Contact details are only used to reply.</p>
@@ -243,7 +244,9 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
   const cancel = byId('cancel');
   const submit = byId('send');
   const status = byId('status');
-  const strokes = [];
+  const comments = byId('boxes');
+  const boxes = [];
+  const boxColor = '#d62828';
   let active;
   let frame;
   let context;
@@ -252,17 +255,26 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
 
   function update() {
     canvas.hidden = !frame;
-    undo.disabled = clear.disabled = sending || !strokes.length;
+    comments.hidden = !boxes.length;
+    for (const field of comments.querySelectorAll('textarea')) field.disabled = sending;
+    undo.disabled = clear.disabled = sending || !boxes.length;
+    canvas.classList.toggle('can-draw', !sending && boxes.length < maxFeedbackBoxes);
     capture.disabled = cancel.disabled = text.disabled = contact.disabled = sending;
     capture.textContent = frame ? 'Retake screenshot' : 'Retry capture';
     submit.disabled = sending || !text.value.trim();
     submit.textContent = sending ? 'Sending…' : 'Send';
   }
 
+  function resetBoxes() {
+    active = undefined;
+    boxes.length = 0;
+    comments.replaceChildren();
+  }
+
   function close() {
     dialog.close();
-    active = frame = context = undefined;
-    strokes.length = 0;
+    resetBoxes();
+    frame = context = undefined;
     canvas.width = canvas.height = 1;
     form.reset();
     status.textContent = '';
@@ -273,6 +285,10 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
   async function takeScreenshot({ first }) {
     if (capturing || sending) return;
     capturing = true;
+    if (active) {
+      active = undefined;
+      redraw();
+    }
     // The picker needs the click's user activation; the captured editor must not include this modal.
     if (dialog.open) dialog.close();
     open.disabled = true;
@@ -289,12 +305,11 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
         if (!image) throw new Error('No board image');
         status.textContent = 'Board screenshot';
       }
-      active = undefined;
-      strokes.length = 0;
+      resetBoxes();
       frame = image;
       canvas.width = frame.width;
       canvas.height = frame.height;
-      ctx.drawImage(frame, 0, 0);
+      redraw();
     } catch {
       status.textContent = frame ? 'Retake unavailable' : 'Screenshot unavailable';
     } finally {
@@ -322,74 +337,103 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
 
   function point(event) {
     const rect = canvas.getBoundingClientRect();
+    const pixel = (offset, displayed, size) => Math.round(Math.max(0, Math.min(size, offset * size / displayed)));
     return {
-      x: (event.clientX - rect.left) * canvas.width / rect.width,
-      y: (event.clientY - rect.top) * canvas.height / rect.height,
+      x: pixel(event.clientX - rect.left, rect.width, canvas.width),
+      y: pixel(event.clientY - rect.top, rect.height, canvas.height),
     };
   }
 
-  function paint(from, to) {
-    const width = Math.max(3, canvas.width / 350);
-    ctx.beginPath();
-    if (from.x === to.x && from.y === to.y) {
-      ctx.arc(to.x, to.y, width / 2, 0, Math.PI * 2);
-      ctx.fillStyle = '#ff3030';
-      ctx.fill();
-    } else {
-      ctx.moveTo(from.x, from.y);
-      ctx.lineTo(to.x, to.y);
-      ctx.lineWidth = width;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#ff3030';
-      ctx.stroke();
-    }
+  function rectangle(from, to) {
+    return { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y),
+      width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) };
   }
 
   function redraw() {
+    if (!frame) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(frame, 0, 0);
-    for (const stroke of strokes) {
-      paint(stroke[0], stroke[0]);
-      for (let i = 1; i < stroke.length; i++) paint(stroke[i - 1], stroke[i]);
-    }
+    const scale = Math.max(canvas.width, canvas.height);
+    const r = Math.min(Math.max(10, Math.round(scale * 0.022)), canvas.width / 2, canvas.height / 2);
+    const draft = active && rectangle(active.from, active.to);
+    const marks = draft?.width && draft.height ? [...boxes, draft] : boxes;
+    ctx.lineWidth = Math.max(2, scale * 0.003);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = boxColor;
+    for (const { x, y, width, height } of marks) ctx.strokeRect(x, y, width, height);
+    ctx.lineWidth = Math.max(2, r / 6);
+    ctx.strokeStyle = '#fff';
+    ctx.font = `bold ${Math.max(1, Math.round(r * 1.1))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    marks.forEach(({ x, y }, i) => {
+      const cx = Math.max(r, Math.min(x, canvas.width - r));
+      const cy = Math.max(r, Math.min(y, canvas.height - r));
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+      ctx.fillStyle = boxColor;
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.fillText(String(i + 1), cx, cy);
+    });
+  }
+
+  function addBox(rect) {
+    const box = { ...rect, comment: '' };
+    boxes.push(box);
+    const item = document.createElement('li');
+    const badge = document.createElement('span');
+    badge.textContent = boxes.length;
+    badge.setAttribute('aria-hidden', 'true');
+    const field = document.createElement('textarea');
+    field.setAttribute('aria-label', `Box ${boxes.length} comment`);
+    field.rows = 2;
+    field.maxLength = maxBoxCommentLength;
+    field.addEventListener('input', () => { box.comment = field.value; });
+    item.append(badge, field);
+    comments.append(item);
     update();
+    field.focus();
   }
 
   canvas.addEventListener('pointerdown', (event) => {
-    if (!frame || sending || active || event.button !== 0) return;
+    if (!frame || sending || active || boxes.length >= maxFeedbackBoxes || event.button !== 0) return;
     const at = point(event);
-    const stroke = [at];
-    active = { id: event.pointerId, stroke };
-    strokes.push(stroke);
+    active = { id: event.pointerId, from: at, to: at };
     canvas.setPointerCapture(event.pointerId);
-    paint(at, at);
-    update();
   });
-  function addPoint(event) {
+  canvas.addEventListener('pointermove', (event) => {
     if (active?.id !== event.pointerId) return;
-    const at = point(event);
-    paint(active.stroke.at(-1), at);
-    active.stroke.push(at);
-  }
-  canvas.addEventListener('pointermove', addPoint);
+    active.to = point(event);
+    redraw();
+  });
   canvas.addEventListener('pointerup', (event) => {
-    addPoint(event);
-    if (active?.id === event.pointerId) active = undefined;
+    if (active?.id !== event.pointerId) return;
+    const rect = rectangle(active.from, point(event));
+    active = undefined;
+    if (rect.width && rect.height) addBox(rect);
+    redraw();
   });
   for (const type of ['pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(type, (event) => {
-      if (active?.id === event.pointerId) active = undefined;
+      if (active?.id !== event.pointerId) return;
+      active = undefined;
+      redraw();
     });
   }
   undo.addEventListener('click', () => {
     active = undefined;
-    strokes.pop();
+    boxes.pop();
+    comments.lastElementChild.remove();
     redraw();
+    update();
     if (undo.disabled) capture.focus();
   });
   clear.addEventListener('click', () => {
-    active = undefined;
-    strokes.length = 0;
+    resetBoxes();
     redraw();
+    update();
     capture.focus();
   });
 
@@ -398,6 +442,7 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     event.preventDefault();
     if (sending || !text.value.trim()) return;
     active = undefined;
+    redraw();
     sending = true;
     status.textContent = 'Sending feedback…';
     const message = text.value.trim();
@@ -407,7 +452,8 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
       const { level, floor } = context;
       await send({ type: 'feedback', level, floor, text: message,
         ...(address ? { contact: address } : {}),
-        ...(frame ? { screenshot: canvas.toDataURL('image/png') } : {}) });
+        ...(frame ? { screenshot: canvas.toDataURL('image/png') } : {}),
+        ...(boxes.length ? { annotations: boxes.map((box) => ({ ...box, comment: box.comment.trim() })) } : {}) });
       sending = false;
       close();
       sent.textContent = 'Feedback sent.';

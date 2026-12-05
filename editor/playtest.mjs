@@ -44,7 +44,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
       <li>For machine problems: diagnostic messages and, when a complete program can be exported, its To Lean text. The developer compares these programs and solves against Lean.</li>
       <li>Once per job visit, when you solve it or leave it unsolved: time spent, edit count, and the Problems categories still listed if unsolved. The summary includes counts of zone resizes, Tidy and Fit Machine presses, zoom changes, floor switches (the ground floor is 0), All Levels toggles, undos and deletes, Hint presses and what each did (showed a step, previewed it, applied it, or showed only the output), and how often each category appeared in Problems. It also includes final zoom and browser window size in CSS pixels. It contains no message text or machine.</li>
       <li>For JavaScript errors: the error message.</li>
-      <li>For general feedback: your text, any contact details you enter, and any screenshot you send. The screenshot is saved separately; the record stores its generated filename. Contact details are only used to reply.</li>
+      <li>For general feedback: your text, any contact details you enter, and any screenshot you send. The screenshot includes the numbered boxes and is saved separately. The record stores its generated filename, each box’s position and size, and any box comments. Contact details are only used to reply.</li>
       <li>For optional shift feedback: your rating and any text you send, without a machine or screenshot.</li>
     </ul>`}
     <p>Playtest records and their screenshots older than 90 days are deleted automatically.</p>
