@@ -6,7 +6,8 @@ import { homedir } from 'node:os';
 import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attemptCounters, chapterRatings, hintActions, linkCampaigns, problemCodes } from './editor/playtest-schema.mjs';
+import { attemptCounters, chapterRatings, hintActions, linkCampaigns, maxBoxCommentLength, maxFeedbackBoxes,
+  problemCodes } from './editor/playtest-schema.mjs';
 import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -111,6 +112,20 @@ function screenshot(value) {
 const count = (value) => Number.isSafeInteger(value) && value >= 0;
 const levelId = (value) => string(value, 128) && /^[A-Za-z0-9_-]+$/.test(value);
 
+function feedbackAnnotations(value, png) {
+  requireField(png && Array.isArray(value) && value.length <= maxFeedbackBoxes, 'annotations');
+  const imageWidth = png.readUInt32BE(16);
+  const imageHeight = png.readUInt32BE(20);
+  return value.map((box) => {
+    requireField(object(box), 'annotation');
+    const { x, y, width, height, comment } = box;
+    requireField(count(x) && count(y) && count(width) && count(height)
+      && width > 0 && height > 0 && width <= imageWidth - x && height <= imageHeight - y, 'annotation rectangle');
+    requireField(typeof comment === 'string' && comment.length <= maxBoxCommentLength, 'annotation comment');
+    return { x, y, width, height, comment };
+  });
+}
+
 function countMap(value, keys, field, complete = false) {
   requireField(object(value) && (!complete || Object.keys(value).length === keys.length)
     && Object.entries(value).every(([key, n]) => keys.includes(key) && count(n)), field);
@@ -183,7 +198,8 @@ function eventFrom(body) {
       if (chapterFeedback) {
         requireField(chapterRatings.includes(body.rating), 'rating');
         requireField(body.text === undefined || string(body.text, 8192), 'text');
-        requireField(body.contact === undefined && body.screenshot === undefined, 'chapter feedback attachments');
+        requireField(body.contact === undefined && body.screenshot === undefined && body.annotations === undefined,
+          'chapter feedback attachments');
         record.floor = null;
         record.rating = body.rating;
         if (body.text !== undefined) record.text = body.text;
@@ -199,6 +215,7 @@ function eventFrom(body) {
         png = screenshot(body.screenshot);
         record.screenshotFile = `${randomUUID()}.png`;
       }
+      if (body.annotations !== undefined) record.annotations = feedbackAnnotations(body.annotations, png);
       break;
     default:
       throw new RequestError(400, 'Invalid type');

@@ -158,13 +158,24 @@ try {
   await page.mouse.down();
   await page.mouse.move(x + width / 2, y + height / 2, { steps: 5 });
   await page.mouse.up();
+  const boxComment = page.getByRole('textbox', { name: 'Box 1 comment' });
+  assert.ok(await boxComment.evaluate((el) => el === document.activeElement));
+  await boxComment.fill('This wire');
   const annotated = await canvas.evaluate((el) => el.toDataURL());
-  assert.notEqual(annotated, before, 'The stroke must alter the captured image');
+  assert.notEqual(annotated, before, 'The box must alter the captured image');
+  const [imageWidth, imageHeight] = await canvas.evaluate((el) => [el.width, el.height]);
   await page.locator('#feedback-text').fill('This wire was easy to find.');
   const feedback = posted('feedback');
   await page.locator('#feedback-send').click();
   const submission = await report(await feedback);
   assert.equal(submission.screenshot, annotated);
+  assert.equal(submission.annotations.length, 1);
+  const [box] = submission.annotations;
+  assert.equal(box.comment, 'This wire');
+  for (const [value, expected] of [[box.x, imageWidth / 4], [box.y, imageHeight / 4],
+    [box.width, imageWidth / 4], [box.height, imageHeight / 4]]) {
+    assert.ok(Math.abs(value - expected) <= 2, `rectangle coordinate ${value} ≈ ${expected}`);
+  }
   assert.equal(submission.browserId, solution.browserId);
   assert.deepEqual(submission.level, solution.level);
   assert.deepEqual(submission.floor, solution.floor);
@@ -178,6 +189,7 @@ try {
   assert.equal(records[3].text, 'The shift went well.');
   const saved = records.at(-1);
   assert.equal(saved.text, 'This wire was easy to find.');
+  assert.deepEqual(saved.annotations, submission.annotations);
   assert.deepEqual(await readFile(join(dataDir, saved.screenshotFile)), Buffer.from(annotated.split(',')[1], 'base64'));
   // A refused tab share falls back to the editor board, with active theme styles.
   await page.evaluate(() => {
@@ -224,6 +236,7 @@ try {
   const last = JSON.parse((await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').at(-1));
   assert.equal(last.text, 'Feedback without an image');
   assert.equal(last.screenshotFile, undefined);
+  assert.equal(last.annotations, undefined);
 
   await page.reload();
   await page.locator('#feedback-open').waitFor();
