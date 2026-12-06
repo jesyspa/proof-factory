@@ -28,6 +28,9 @@ export interface ShowHooks {
   onVariable?: (v: Var) => void;
   // Use literal notation and show Match arms in worked examples.
   dataNotation?: boolean;
+  // Use literal notation for lists, pairs and options, as Lean writes them,
+  // leaving numerals and Match arms as they are.
+  literals?: boolean;
 }
 
 // Beta-normalizes for display; definitions stay folded.
@@ -55,6 +58,7 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
     isHole = () => false, isSortHole = () => false, selfName = 'self', sortOf = () => undefined,
     projection = () => undefined, hiddenPrefix = () => 0, onVariable, dataNotation = false,
   } = hooks;
+  const literals = dataNotation || !!hooks.literals;
   const wrap = ([s, p]: [string, number], min: number) => (p < min ? `(${s})` : s);
   const bind = (scope: Scope, v: Var, type: Term) => new Map(scope).set(v, type);
   function pp(t: Term, scope: Scope): [string, number] {
@@ -69,7 +73,7 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
         if (!scope.has(t) && t.hint !== 'unused') onVariable?.(t);
         return [t.hint === 'unused' ? '_' : t.hint, atom];
       case 'sort': return [['Prop', 'Type'][t.level] ?? `Type ${t.level - 1}`, t.level < 2 ? atom : call];
-      case 'const': return [(dataNotation && dataNames.get(t.name)) || termName(t.name), atom];
+      case 'const': return [(literals && dataNames.get(t.name)) || termName(t.name), atom];
       case 'hole': return ['_', atom];
       case 'sorry': return ['sorry', atom];
       case 'pi': {
@@ -88,7 +92,7 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
       case 'self': return [[selfName, ...t.args.map((a) => sub(a, atom))].join(' '), t.args.length ? call : atom];
       case 'app': {
         const [head, args] = spine(t);
-        const literal = dataNotation && dataLiteral(head, args, sub);
+        const literal = literals && dataLiteral(head, args, sub, dataNotation);
         if (literal) return literal;
         if (head.tag === 'const' && head.name === 'Exists' && args.length === 2) {
           const [domain, pred] = args;
@@ -114,9 +118,9 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
   return pp(normalize(term), new Map())[0];
 }
 
-function dataLiteral(head: Term, args: readonly Term[], sub: (t: Term, min?: number) => string): [string, number] | undefined {
+function dataLiteral(head: Term, args: readonly Term[], sub: (t: Term, min?: number) => string, numerals: boolean): [string, number] | undefined {
   if (head.tag !== 'const') return;
-  if (head.name === 'Nat.succ' && args.length === 1) {
+  if (numerals && head.name === 'Nat.succ' && args.length === 1) {
     let n = 1n, [h, a] = spine(args[0]);
     while (h.tag === 'const' && h.name === 'Nat.succ' && a.length === 1) {
       n++;

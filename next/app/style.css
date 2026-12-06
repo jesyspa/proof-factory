@@ -18,10 +18,10 @@ button[disabled] { opacity: .45; cursor: default; }
 button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .layout { flex: 1; display: grid; grid-template-columns: clamp(180px, 16vw, 240px) minmax(0, 1fr) clamp(280px, 23vw, 360px); min-height: 0; }
 .sidebar { display: contents; }
-.shelf { position: relative; grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; border-inline-end: 1px solid var(--line); background: var(--panel); overflow: auto; }
+.shelf { grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; border-inline-end: 1px solid var(--line); background: var(--panel); overflow: auto; }
 main { grid-column: 2; grid-row: 1; }
 aside { grid-column: 3; grid-row: 1; border-inline-start: 1px solid var(--line); }
-.shelf:has(#selection-actions[hidden] + #palette:empty), #palette:empty { display: none; }
+.shelf:has(#palette:empty + #selection-actions[hidden]), #palette:empty { display: none; }
 nav#palette, aside { background: var(--panel); overflow: auto; padding: 12px 16px; }
 nav#palette { min-height: 0; }
 aside { flex: 1; font-size: 14px; line-height: 1.5; }
@@ -84,7 +84,8 @@ main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 }
 .layer-thumb:hover::before { transform: scale(1.13); }
 .layer-thumb:focus-visible { z-index: 2; outline: 2px solid var(--accent); outline-offset: -1px; border-radius: 3px; }
-#selection-actions { position: absolute; z-index: 3; bottom: 0; left: 0; right: 0; max-height: 45%; overflow: auto; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+/* After the palette and stuck to the shelf's bottom, so selecting never moves a palette entry. */
+#selection-actions { position: sticky; z-index: 3; bottom: 0; margin-top: auto; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; padding: 8px 12px; font-size: 13px; }
 #selection-actions[hidden] { display: none; }
 #selection-title { flex-basis: 100%; font-size: 14px; margin: 0 0 2px; overflow-wrap: anywhere; }
 #rename label:not([hidden]) { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
@@ -174,11 +175,16 @@ dialog a { color: var(--accent); }
   --edge: var(--line); --button-edge: var(--line); --board: var(--bg); --input: var(--bg);
 }
 .fatal { color: var(--bad); padding: 12px; white-space: pre-wrap; }
+/* Laptop widths: slimmer side columns leave the board most of the width. */
+@media (max-width: 1200px) {
+  .layout { grid-template-columns: 150px minmax(0, 1fr) 250px; }
+  aside { padding: 10px 12px; }
+}
 @media (max-width: 900px) {
   .layout { flex: none; grid-template-columns: clamp(130px, 22vw, 180px) minmax(0, 1fr); grid-template-rows: minmax(340px, 70dvh) auto; }
   #job h2:first-child { display: block; font-size: 18px; margin: 0 0 8px; }
   main { grid-column: 2; grid-row: 1; }
-  .shelf { position: relative; grid-column: 1; grid-row: 1; }
+  .shelf { grid-column: 1; grid-row: 1; }
   nav#palette { padding: 8px 10px; }
   aside { grid-column: 1 / -1; grid-row: 2; border-inline-start: 0; border-top: 1px solid var(--line); }
 }
@@ -188,12 +194,16 @@ dialog a { color: var(--accent); }
   .save-warning { grid-column: 1 / -1; grid-row: 3; }
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(320px, 66dvh) auto; }
   main { grid-column: 1; grid-row: 2; }
-  .shelf { position: relative; grid-column: 1; grid-row: 1; width: auto; max-height: 21dvh; border: 0; border-bottom: 1px solid var(--line); }
+  .shelf { grid-column: 1; grid-row: 1; width: auto; max-height: 21dvh; border: 0; border-bottom: 1px solid var(--line); }
   .shelf > * { flex-shrink: 0; }
-  .layer-range { position: absolute; right: 0; top: 0; z-index: 2; width: 68px; }
-  .board-surface { grid-template-columns: minmax(0, 1fr); }
   #selection-title { flex-basis: auto; margin: 0 6px 0 0; }
   aside { grid-row: 3; }
+  /* A compact rail, so it covers less of a phone-width board. */
+  .layer-range { top: 4px; right: 4px; width: 60px; padding: 3px 1px 12px; }
+  .layer-heading { font-size: 10px; }
+  .layer-track { height: 64px; margin: 12px 10px 0 0; }
+  .layer-thumb { height: 32px; }
+  .layer-thumb::before { width: 12px; height: 10px; }
 }
 nav#palette button { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 nav#palette button:not(.active) { background: transparent; border-color: transparent; }

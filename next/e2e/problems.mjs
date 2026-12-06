@@ -12,7 +12,7 @@ try {
   });
   const result = page.locator(`[data-socket="${id}|result"]`);
   const check = page.locator('#check');
-  const problem = check.getByRole('button', { name: /λ zone .*wire result socket/ });
+  const problem = check.getByRole('button', { name: /^λ’s result needs/ });
   const status = () => check.locator('[role="status"]').textContent();
   assert.equal(await status(), 'Still to wire');
   assert.equal(await page.isDisabled('#copy-lean'), true);

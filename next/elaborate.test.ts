@@ -52,7 +52,7 @@ test('a wire into an inferable input that disagrees is the error, on that wire',
   if (root.kind !== 'machine') throw new Error('no machine');
   w.from = { node: root.id, port: { kind: 'port', port: root.ports[1].id } };
   const e = elaborateMachine(core, m);
-  assert.deepEqual(e.errors, [{ at: { kind: 'wire', wire: w.id }, message: 'Inferred a, but the wire carries b' }]);
+  assert.deepEqual(e.errors, [{ at: { kind: 'wire', wire: w.id }, message: 'This socket takes a, but the wire carries b' }]);
   assert.equal(e.definition, undefined);
   assert.ok(e.candidate);
 });

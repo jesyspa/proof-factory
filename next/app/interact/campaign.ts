@@ -78,7 +78,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   function welcome() {
     dialog.show('Welcome to Proving with Pipes', prose('Build machines that prove statements and compute results. Learn one topic at a time in the Campaign.'),
-      [['Campaign', enter]], { primary: true, escape: false });
+      [['Play', enter]], { primary: true, escape: false });
   }
 
   const firstShift = () => files.shift(0)!;

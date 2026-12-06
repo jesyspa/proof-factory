@@ -195,10 +195,10 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
 
   function mismatch(c: UnifyConstraint) {
     if (!c.at) return;
-    if (c.check) fail(c.at, `Inferred ${fmt(c.check.meta)}, but the wire carries ${fmt(c.b)}`);
+    if (c.check) fail(c.at, `This socket takes ${fmt(c.check.meta)}, but the wire carries ${fmt(c.b)}`);
     else {
       const [expected, actual] = M.showDifference(c.b, c.a);
-      fail(c.at, `Expected ${expected}, got ${actual}`);
+      fail(c.at, `This socket takes ${expected}, but the wire carries ${actual}`);
     }
   }
 
@@ -340,7 +340,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       const t = M.whnf(v.type);
       const [h] = spine(t);
       if (M.isUnsolved(h)) return 'stuck';
-      if (t.tag !== 'sort') throw new Fault(at, `Expected a type, got ${fmt(v.term)} : ${fmt(v.type)}`);
+      if (t.tag !== 'sort') throw new Fault(at, `This socket takes a type, but the wire carries ${fmt(v.term)} : ${fmt(v.type)}`);
       return 'done';
     });
   }
@@ -519,7 +519,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
           continue;
         }
         if (M.isUnsolved(spine(b)[0])) return 'stuck';
-        if (!args.length) throw new Fault(at, `Build needs a function, got ${fmt(fn.type)}`);
+        if (!args.length) throw new Fault(at, `Build takes a function, but the wire carries ${fmt(fn.type)}`);
         break;
       }
       if (args.length) applications.set(n.id, { count: args.length, more: M.whnf(type).tag === 'pi' });

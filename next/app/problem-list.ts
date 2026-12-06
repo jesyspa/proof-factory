@@ -3,6 +3,7 @@
 // with where it sits on the board. No DOM here; interact/problems.ts draws it.
 import { alphaEqual } from '../../core/alpha-equal.ts';
 import { implicitInfo } from '../../core/lean.ts';
+import { blockLabel } from '../../core/notation.ts';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.ts';
 import { isGapError } from '../elaborate.ts';
@@ -57,43 +58,45 @@ export interface ProblemInput {
   containers?: ReadonlyMap<string, Implementation>;
 }
 
-
-// What a problem calls a block: its constant's name, or what it is.
+// What a problem calls a block, as the board titles it.
+const armName = (ctor: string) => `the ${ctor.split('.').at(-1)} case`;
 function blockName(n: Node, s: Socket): string {
   switch (n.kind) {
-    case 'machine': return s.kind === 'result' ? 'The output' : 'The statement';
-    case 'arm': return `the ${n.ctor === 'List.cons' ? 'head and tail' : n.ctor === 'List.nil' ? 'empty list' : n.ctor} case`;
-    case 'const': return n.name;
-    default: return { self: 'Self', build: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort', arrow: '→' }[n.kind];
+    case 'machine': return s.kind === 'result' ? 'the goal' : 'the statement';
+    case 'arm': return armName(n.ctor);
+    case 'const': return blockLabel(n.name);
+    default: return { self: 'Self', build: 'Build', match: 'Match', lambda: 'λ', pi: 'Π', sort: 'Sort', arrow: '→' }[n.kind];
   }
 }
+// Capitalizes `the`, leaving block names such as λ as the board writes them.
+const capital = (s: string) => s.startsWith('the ') ? `The${s.slice(3)}` : s;
 
 function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string, Implementation>, n: Node, s: Socket): string {
   switch (s.kind) {
     case 'arg': {
       const zone = n.kind === 'const' ? containers.get(n.name) : undefined;
-      if (zone && s.index === (zone.first ? 2 : 3)) return 'container socket';
+      if (zone && s.index === (zone.first ? 2 : 3)) return 'container';
       if (n.kind === 'self') {
         const name = rootOf(machine)?.ports[s.index]?.name;
         if (name) return `input \`${name}\``;
       }
       const skip = n.kind === 'const' ? implicitInfo(core, n.name)?.skip ?? 0 : 0;
-      return s.index < skip ? `implicit input ${s.index + 1}` : `input ${s.index - skip + 1}`;
+      return s.index < skip ? `hidden input ${s.index + 1}` : `input ${s.index - skip + 1}`;
     }
     case 'type': case 'gap': {
       const ports = 'ports' in n ? n.ports : [];
       const i = ports.findIndex((d) => d.id === s.port);
       const name = ports[i]?.name || `input ${i + 1}`;
-      return s.kind === 'type' ? `type socket for ${name}` : `value socket for ${name}`;
+      return s.kind === 'type' ? `type of ${name}` : name;
     }
-    case 'index': return `index socket ${s.index + 1}`;
-    case 'domain': return 'domain socket';
-    case 'codomain': return 'codomain socket';
-    case 'fn': return 'function socket';
-    case 'scrutinee': return 'top socket';
-    case 'motive': return 'motive socket';
-    case 'result': return 'result socket';
-    case 'resultType': return 'result type socket';
+    case 'index': return `index ${s.index + 1}`;
+    case 'domain': return 'from';
+    case 'codomain': return 'to';
+    case 'fn': return 'function';
+    case 'scrutinee': return 'value';
+    case 'motive': return 'motive';
+    case 'result': return 'result';
+    case 'resultType': return 'result type';
   }
 }
 
@@ -108,11 +111,17 @@ function caseScopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>,
   if (arm?.kind !== 'arm') return;
 
   const destArm = dest.map(id => nodes.get(id)).findLast(n => n?.kind === 'arm');
-  const name = socketName(input.core, input.machine, input.containers ?? new Map(), to, socket);
-  const block = to.kind === 'arm' ? `the ${to.ctor} case` : blockName(to, socket);
-  const location = destArm?.kind === 'arm' && destArm !== to ? ` in the ${destArm.ctor} case` : '';
-  const destination = to.kind === 'machine' && socket.kind === 'result' ? 'the machine output' : `the ${name} on ${block}${location}`;
-  return `A wire from the ${arm.ctor} case cannot feed ${destination}: its source is only available inside its own case.`;
+  const location = destArm?.kind === 'arm' && destArm !== to ? ` in ${armName(destArm.ctor)}` : '';
+  return `A wire from ${armName(arm.ctor)} cannot feed ${destination(input, to, socket)}${location}: what it carries exists only inside its own case.`;
+}
+
+// The socket a problem names: `Build's input 1`, `the goal`. With `typed`, the
+// type follows and tells an unnamed input apart, as on the board, which numbers no inputs.
+function destination(input: ProblemInput, n: Node, s: Socket, typed = false): string {
+  if (n.kind === 'machine' && s.kind === 'result') return 'the goal';
+  const name = socketName(input.core, input.machine, input.containers ?? new Map(), n, s);
+  if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^input \d/.test(name))) return blockName(n, s);
+  return `${blockName(n, s)}’s ${name}`;
 }
 
 // The socket's type for the message, with `?` for what is not known yet;
@@ -166,9 +175,10 @@ export function problemList(input: ProblemInput): ProblemList {
     const layer = portLayer(layers, n.id, s);
     const required = s.kind === 'arg' && !info.inferable;
     const type = typeLabel(analysis, info);
-    const label = type ? ` (\`${type}\`)` : '';
-    const destination = n.kind === 'machine' && s.kind === 'result' ? 'the output' : `the ${socketName(core, machine, input.containers ?? new Map(), n, s)} on ${blockName(n, s)}`;
-    const text = `${required ? 'This job requires a wire to' : 'Connect'} ${destination}${label}`;
+    // The type when it is known, which is what a player matches against;
+    // otherwise which socket.
+    const text = type !== undefined ? `${capital(destination(input, n, s, true))} needs \`${type}\``
+      : `Wire ${destination(input, n, s)}`;
     // Job inputs of the socket's type that enter on a higher layer, where
     // they are easy to miss, or on its own layer when the job requires a wire.
     const known = type !== undefined && !analysis.metas.hasMeta(info.expected!);

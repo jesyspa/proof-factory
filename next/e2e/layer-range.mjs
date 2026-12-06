@@ -24,7 +24,7 @@ try {
   assert.equal(await build.evaluate(el => !!el.closest('.layer-below')), true);
   assert.equal(await build.getAttribute('tabindex'), null);
   assert.deepEqual(await build.boundingBox(), before);
-  await page.getByRole('button', { name: /Build \(layer 0\): wire input 1/ }).click();
+  await page.getByRole('button', { name: /^Build needs/ }).click();
   assert.deepEqual(await range(), { lower: 0, upper: 2 });
   assert.equal(await page.locator('#board [data-socket]:focus').count(), 1);
   assert.deepEqual(errors, []);

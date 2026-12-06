@@ -5,7 +5,7 @@ import { openNext } from './browser.mjs';
 const { page, errors, close } = await openNext();
 try {
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Campaign (recommended)' }).press('Enter');
+  await dialog.getByRole('button', { name: 'Play' }).press('Enter');
   const start = dialog.getByRole('button', { name: 'Start job' });
   await start.waitFor();
   await start.press('Enter');
