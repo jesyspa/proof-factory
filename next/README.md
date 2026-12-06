@@ -57,7 +57,7 @@ Drag between an outlet and a socket, or click the two ends in turn. Select a blo
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo or redo |
 | `T` | Switch light and dark |
 
-Run `node --test` from the repository root for both editors and the shared code. Build the new app before running its browser suites (`next/e2e/{build,hint,page,palette,play,playtest,problems}.mjs`); see the [repository test instructions](../README.md#tests) for Playwright and Chromium setup.
+See the [repository test instructions](../README.md#tests) to run the unit tests and the shared browser smoke test.
 
 ## Elaboration
 

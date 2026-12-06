@@ -281,7 +281,7 @@ test('serves editor assets but not storage even under the editor directory', asy
   }
   for (const path of [`/editor/${basename(dataDir)}/events.jsonl`, '/editor/.%2e/playtest-server.mjs',
     '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/editor.test.mjs', '/next/app/main.ts',
-    '/next/package.json', '/next/e2e/play.mjs', '/next/app/build.mjs', '/next/app/dist/../main.ts']) {
+    '/next/package.json', '/test-support/browser-smoke.mjs', '/next/app/build.mjs', '/next/app/dist/../main.ts']) {
     assert.equal((await fetch(`${url}${path}`)).status, 404, path);
   }
 });
