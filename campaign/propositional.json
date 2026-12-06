@@ -1,7 +1,7 @@
 {
   "id": "Propositional",
   "title": "Propositional logic",
-  "intro": "Lean's library supplies ready-made blocks for making and taking apart proofs of “and” and “or”.",
+  "intro": "This shift introduces blocks for making and taking apart proofs of “and” and “or”.",
   "levels": [
     {
       "id": "trivial_truth",
@@ -11,8 +11,7 @@
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["True.intro"],
-      "solution": "True.intro",
-      "outro": "Palette blocks are Lean's own definitions, so this whole proof is the single name `True.intro`."
+      "solution": "True.intro"
     },
     {
       "id": "both",
@@ -52,7 +51,7 @@
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Or.inl hp",
-      "outro": "You never told `Or.inl` what `q` is. The factory read it off the output, the same way Lean works it out when you write `Or.inl hp`."
+      "outro": "You only wired a proof of `p`. The factory worked out the other claim from the output type, `p ∨ q`."
     },
     {
       "id": "match_and",
@@ -102,12 +101,12 @@
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "nomatch h",
-      "outro": "With no arms there is nothing left to prove, so `False` proves anything. Lean writes the armless match as `nomatch h`."
+      "outro": "With no arms there is nothing left to prove, so `False` proves anything."
     },
     {
       "id": "not_elim",
       "title": "A claim contradicts its negation",
-      "intro": "`¬p` means “not p”, and Lean defines it as `p → False`. So `hnp` is a function, and you can run it.",
+      "intro": "A proof of `¬p` (“not p”) is a function of type `p → False`. Give it a proof of `p` and it produces a contradiction.",
       "start": "hnp _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
@@ -174,14 +173,14 @@
     {
       "id": "excluded_middle",
       "title": "Prove q whether p holds or not",
-      "intro": "`Classical.em p` proves `p ∨ ¬p`, the law of excluded middle. A Match on it gives you one arm where `p` holds and one where it fails.",
+      "intro": "Give the `Classical.em` block a claim `p` and it delivers `p ∨ ¬p`, the law of excluded middle. A Match on it gives you one arm where `p` holds and one where it fails.",
       "start": "match Classical.em p with | Or.inl h => hp h | Or.inr h => _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "Until now, every proof was built from its inputs and the library's blocks for “and” and “or”. `Classical.em` rests on Lean's classical axioms instead, and the next three jobs need it."
+      "outro": "Excluded middle is an axiom: you can use it without first proving or disproving the claim. The next three jobs use it to split a proof into cases."
     },
     {
       "id": "not_not_elim",
@@ -192,7 +191,7 @@
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "Without `Classical.em`, Lean can't prove this one."
+      "outro": "This direction of double negation uses excluded middle. Earlier you proved the other direction directly by making a function."
     },
     {
       "id": "by_contrapositive",
@@ -205,7 +204,7 @@
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl hq => hq\n  | Or.inr hnq => _",
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "Going from `p → q` to `¬q → ¬p` needs no axiom, as the job Rule out the premise showed. Going back, as you just did, is proof by contrapositive, and it needs `Classical.em`."
+      "outro": "You made the two cases for `q`. In the case where `q` fails, the rule `¬q → ¬p` contradicts your proof of `p`. This is proof by contrapositive."
     },
     {
       "id": "de_morgan",
@@ -247,7 +246,7 @@
       "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Iff.intro", "Iff.mp", "Iff.mpr", "match_and"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Iff.intro (fun h => match_and p q h) (fun h => match_and q p h)",
-      "outro": "Finished jobs become blocks you can reuse, the way Lean reuses theorems. The next shift brings in values for claims to talk about."
+      "outro": "Finished jobs become blocks you can reuse. Next, you'll build proofs about values."
     }
   ]
 }

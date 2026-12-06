@@ -39,7 +39,7 @@
         "numerals": true
       },
       "solution": "Point.mk 0 0",
-      "outro": "In Lean the shift declares `structure Point where`, then one line per field: `x : Nat` and `y : Nat`. Like `Prod.mk`, `Point.mk` takes one value for each field. Next, read the fields back."
+      "outro": "Like a pair, a point is built from two values. Its fields have names, so you can ask for `x` or `y` by name."
     },
     {
       "id": "swap",
@@ -59,8 +59,7 @@
         "build": false,
         "lambda": false
       },
-      "solution": "Point.mk (Point.y p) (Point.x p)",
-      "outro": "`p.x` is Lean's dot notation for `Point.x p`. You will see the same notation on the machine."
+      "solution": "Point.mk (Point.y p) (Point.x p)"
     },
     {
       "id": "step_right",
@@ -90,7 +89,7 @@
       "id": "swap_x",
       "title": "Read after a swap",
       "kind": "theorem",
-      "intro": "`swap p` is a `Point.mk` whose first input is `p.y`, and a projection of a `Point.mk` computes to that field's input.\n\nSo `(swap p).x` is `p.y` by computation: `Eq.refl`, wired to the output, proves it.",
+      "intro": "The output asks you to compare the first coordinate of the swapped point with the original second coordinate. Reading a field of a point you've just built gives back the value you put in.",
       "statement": "(p : Point) : Point.x (swap p) = Point.y p",
       "allows": {
         "constants": [
@@ -124,7 +123,7 @@
         "lambda": false
       },
       "solution": "match p with\n  | Point.mk a b => Eq.refl _",
-      "outro": "Lean also has an eta rule for structures: rebuilding `Point.mk p.x p.y` gives a point definitionally equal to `p`. That is why `Eq.refl` works here even without the Match.\n\nA Match on a structure is the way to get all its fields at once, as inputs."
+      "outro": "A Match on a structure gives you all its fields at once. The checker also recognizes that a point rebuilt from its own fields is the same point."
     },
     {
       "id": "run_twice",
@@ -144,13 +143,13 @@
         "lambda": false
       },
       "solution": "Counter.step c (Counter.step c (Counter.start c))",
-      "outro": "In Lean this is:\n\n```lean\nc.step (c.step c.start)\n```\n\nThe projection gives the function, and the number after it is that function's input.\n\nBundling a value with the functions that act on it is a common way to describe a thing in a functional program."
+      "outro": "The same step function runs on the starting number and then on the first result. Bundling a value with a function that acts on it is useful when different counters need different rules."
     },
     {
       "id": "count_up",
       "title": "Count up",
       "kind": "def",
-      "intro": "Make the counter that starts at `n` and adds one at each step. The `step` field holds the function itself: a blueprint of `+` with its second input fixed at `1` stands for `fun k => k + 1`.",
+      "intro": "Make the counter that starts at `n` and adds one at each step. The `step` field holds the function itself: a blueprint of `+` with its second input fixed at `1` makes a function that adds one to any number it receives.",
       "statement": "(n : Nat) : Counter",
       "allows": {
         "constants": [

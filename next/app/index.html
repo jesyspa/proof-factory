@@ -70,12 +70,20 @@
     </div>
     <aside aria-labelledby="level-title">
       <section id="job"></section>
-      <section id="selection-lean" aria-labelledby="selection-lean-title" hidden>
-        <h2 id="selection-lean-title">Selected block</h2>
-        <pre class="lean-block"></pre>
-      </section>
       <section id="check"></section>
-      <details id="lean-host"><summary>To Lean</summary><div id="copy-lean-host"><div id="lean"></div></div></details>
+      <section>
+        <button id="lean-button" type="button" aria-expanded="false" aria-controls="lean-host">Lean</button>
+        <div id="lean-host" hidden>
+          <section id="selection-lean" aria-labelledby="selection-lean-title" hidden>
+            <h2 id="selection-lean-title">Selected block</h2>
+            <pre class="lean-block"></pre>
+          </section>
+          <section aria-labelledby="lean-export-title">
+            <h2 id="lean-export-title">To Lean</h2>
+            <div id="lean"></div>
+          </section>
+        </div>
+      </section>
     </aside>
   </div>
 </div>

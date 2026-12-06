@@ -1,6 +1,6 @@
 # Campaign
 
-Campaigns teach Lean on factory machines. They are plain JSON and do not depend on the editor.
+Campaigns teach logic and programming through factory machines. They are plain JSON and do not depend on the editor.
 
 - `campaign.json` names the main campaign and lists its shift files in order. Its `outline` gives, per shift, the shift's `id` and `title` and each job's `id`, `title` and `star`: what the menus show without loading a shift. Run `node campaign/outline.mjs` after changing any of these; `campaign.cases.mjs` fails while an outline is stale. An optional `"stars": true` shows the jobs' ★ marks; the main campaign leaves it off. An optional `"hint": false` hides the job Hint button, for a campaign played with a person present who gives the hints; Hint is on by default, and the link-only campaign turns it off. `cub-fp-2026/campaign.json` is a link-only campaign in the same format, with shift paths relative to `cub-fp-2026/`. Open `/editor/?campaign=cub-fp-2026` to play it; progress is saved separately. A new link-only campaign also needs its id in `linkCampaigns` in `editor/playtest-schema.mjs`.
 - Each shift file has an `id`, a `title`, an `intro`, optionally its own `types` and `zones`, and its `levels`. The shifts are implication, which builds and uses functions with `→` alone, propositional logic with its classical jobs, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, types the shift declares (an enumeration, binary trees and an inductive predicate), records (structures for points and counters), and functors and monads (`Option`, `List`, and state computations).
@@ -29,7 +29,7 @@ Campaigns teach Lean on factory machines. They are plain JSON and do not depend 
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Optional, up to four sentences shown after the job is solved. The last job's outro closes the shift. See [Writing job text](#writing-job-text). |
 
-Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, and a ` ```lean ` fence on its own line for a displayed formula or multi-line example. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the names of the board's levels, which each editor fills in with its own words (ground floor, floor 1, … in the legacy editor; bottom layer, layer 1, … in next), reserving “job” for a campaign puzzle.
+Use blank lines (`\n\n` in JSON) between paragraphs and backticks for types, formulas and block labels. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the names of the board's levels, which each editor fills in with its own words (ground floor, floor 1, … in the legacy editor; bottom layer, layer 1, … in next), reserving “job” for a campaign puzzle.
 
 `allows` has these fields:
 
@@ -47,9 +47,9 @@ The λ tool shows only with `lambda`. A newly placed campaign λ zone starts as 
 
 ## Writing job text
 
-Write what a tutor sitting beside the player would say at this job, and leave the field out when the tutor would say nothing. The board already shows the inputs, the output and the job's statement, and To Lean shows the finished machine as Lean, so text that restates them adds nothing.
+Write for a player who knows the game so far and has never used Lean. Explain ideas through machines, blocks, wires, zones and layers. Use types, formulas and block labels as they appear on the board when they help the player read it. Leave Lean syntax and library vocabulary out of the lesson; the Lean button is an optional export.
 
-An intro gives what the player cannot work out from the board: what a new connective or block means, how a new control behaves, or a nudge where players get stuck. It does not describe how to wire the solution. An outro names what the player just did when the name is worth knowing (modus ponens, proof by cases), points out a Lean reading the player would miss, or says where the shift goes next. Most jobs that repeat a known pattern need neither.
+Use an intro to explain a new connective, block or control, or to offer a nudge where players get stuck. Give the player room to work out the wiring. Use an outro to name an idea they just used (modus ponens, proof by cases), point out what their machine does, or connect it to the next job. Leave the field out when the board and earlier jobs already say enough.
 
 Write plainly, in the second person, and let the length follow the idea. Avoid the habits that make text read as generated: a negative followed by a reveal ("not X, but Y"), a colon before a punchline, a line that announces its own importance, and the same sentence shape in job after job.
 

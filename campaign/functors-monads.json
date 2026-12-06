@@ -1,7 +1,7 @@
 {
   "id": "FunctorsAndMonads",
   "title": "Functors and monads",
-  "intro": "Map and Bind zones represent the `map` operation of a functor and the `bind` operation of a monad. Here each zone uses the function you define for its input type, rather than asking Lean to find a typeclass instance.\n\nYou'll use Bind to handle missing values, gather choices from lists, and carry a counter between steps.",
+  "intro": "Map and Bind zones let you work with what's inside a container. Each zone uses the machine you define for that kind of container.\n\nYou'll use Bind to handle missing values, gather choices from lists, and carry a counter between steps.",
   "types": [
     { "name": "State", "signature": "(α : Type) : Type", "fields": { "run": "Nat → α × Nat" } }
   ],
@@ -13,13 +13,13 @@
     {
       "id": "option_bind",
       "title": "Continue only with a value",
-      "intro": "You have an `Option` called `box` and a function `f` that can itself return no value. The output needs the result of `f` if `box` contains an item, and `Option.none` if it is empty. This operation is bind, written `box >>= f` in Lean.",
+      "intro": "You have an `Option` called `box` and a function `f` that can itself return no value. The output needs the result of `f` if `box` contains an item, and `Option.none` if it is empty. This operation is called bind.",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => f x",
-      "outro": "In Lean the `Option.some x` arm returns `f x` directly. That result is already an `Option β`, so it needs no `Option.some` around it."
+      "outro": "The step already delivers an `Option β`. The nonempty arm can pass that result straight through, whether the step found a value or not."
     },
     {
       "id": "chain_option",
@@ -30,7 +30,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
       "start": "option_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g _)",
       "solution": "option_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g y)",
-      "outro": "Each Bind zone is a call to `option_bind`, with the work inside written as a function.\n\n```lean\noption_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g y)\n```"
+      "outro": "Each Bind unwraps the value for its step if there is one. If the first step delivers an empty box, the second is skipped."
     },
     {
       "id": "chain_again",
@@ -41,8 +41,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
       "highlights": ["bind"],
       "start": { "detached": "option_bind _ _ box (fun n => step n)" },
-      "solution": "option_bind _ _ (option_bind _ _ box (fun n => step n)) (fun n => step n)",
-      "outro": "Lean can name the same step in both functions: `option_bind _ _ (option_bind _ _ box (fun n => step n)) (fun n => step n)`."
+      "solution": "option_bind _ _ (option_bind _ _ box (fun n => step n)) (fun n => step n)"
     },
     {
       "id": "option_map",
@@ -53,7 +52,7 @@
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => Option.some (f x)",
-      "outro": "The Lean arm `Option.some x => Option.some (f x)` puts the new value back into an `Option`. A type constructor with a map that respects identity and composition is called a functor."
+      "outro": "Map puts the changed value back into an `Option`. A type constructor with a map that respects identity and composition is called a functor."
     },
     {
       "id": "map_then_bind",
@@ -64,7 +63,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "map": true, "bind": true },
       "start": "option_bind _ _ (option_map _ _ box (fun x => _)) (fun y => step y)",
       "solution": "option_bind _ _ (option_map _ _ box (fun x => change x)) (fun y => step y)",
-      "outro": "Both calls in Lean produce an `Option`, but `change x` is a `β` and `step y` is an `Option γ`.\n\n```lean\noption_bind _ _ (option_map _ _ box (fun x => change x)) (fun y => step y)\n```\n\nOne Bind with `fun x => step (change x)` does the same work in a single step."
+      "outro": "Both zones deliver an `Option`, even though they ask for different types inside. You could also do the change and then the step inside a single Bind zone."
     },
     {
       "id": "append",
@@ -75,40 +74,38 @@
       "allows": { "constants": ["List.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => _\n  | List.cons x rest => List.cons x (append α rest ys)",
       "solution": "match xs with\n  | List.nil => ys\n  | List.cons x rest => List.cons x (append α rest ys)",
-      "outro": "The Lean call `append α rest ys` keeps the second list unchanged while it works through the first."
+      "outro": "Self works through the first list one item at a time. The second list stays intact."
     },
     {
       "id": "list_bind",
       "title": "Gather a list from each item",
-      "intro": "Bind for lists is Lean's `List.flatMap`: apply `f` to each item of `xs` and join the lists it returns, in order. An empty `xs` gives an empty result.",
+      "intro": "Bind for lists runs `f` on each item and joins the lists it returns, in order. An empty `xs` gives an empty result.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => append β _ (list_bind α β rest f)",
-      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => append β (f x) (list_bind α β rest f)",
-      "outro": "List Bind is also called flatMap: it joins each `f x` into one list instead of making a list of lists.\n\n```lean\nappend β (f x) (list_bind α β rest f)\n```"
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => append β (f x) (list_bind α β rest f)"
     },
     {
       "id": "all_pairs",
       "title": "Pair every choice",
-      "intro": "A Bind zone inside another works like a nested `fun`: the inner body can still use the outer value. For each `x` in `xs`, pair it with every `y` in `ys`, in order.",
+      "intro": "A wire can carry the outer zone's value into an inner Bind zone. For each `x` in `xs`, pair it with every `y` in `ys`, in order.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (ys : List β) : List (α × β)",
       "allows": { "constants": ["List.nil", "List.cons", "Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "bind": true },
       "start": "list_bind _ _ xs (fun x => list_bind _ _ ys (fun y => List.cons (Prod.mk _ y) List.nil))",
-      "solution": "list_bind _ _ xs (fun x => list_bind _ _ ys (fun y => List.cons (Prod.mk x y) List.nil))",
-      "outro": "In Lean the inner function can use `x` from the outer one.\n\n```lean\nlist_bind _ _ xs (fun x =>\n  list_bind _ _ ys (fun y => List.cons (Prod.mk x y) List.nil))\n```"
+      "solution": "list_bind _ _ xs (fun x => list_bind _ _ ys (fun y => List.cons (Prod.mk x y) List.nil))"
     },
     {
       "id": "map_id",
       "title": "Map without changing anything",
-      "intro": "The functor identity law says that mapping the identity function changes nothing. Prove it for `Option`, where that means mapping `fun x => x` gives back `box`.",
+      "intro": "The identity function hands back whatever it receives. The functor identity law says that mapping it changes nothing. Prove that mapping it over `box` gives back `box`.",
       "kind": "theorem",
       "statement": "(α : Type) (box : Option α) : option_map α α box (fun x => x) = box",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "In Lean both Match arms close with `Eq.refl _`: mapping the identity preserves `Option.none` and every `Option.some x`."
+      "outro": "In the empty arm there's nothing to change. In the other arm the function keeps the item, so there too the box stays the same."
     },
     {
       "id": "pure_bind",
@@ -119,7 +116,7 @@
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "const", "name": "Eq.refl", "x": 400, "y": 300 }],
       "solution": "Eq.refl _",
-      "outro": "Lean accepts `Eq.refl _` because the Match in `option_bind` can already take its `Option.some` arm."
+      "outro": "The box you made is already known to contain a value. Bind can run the step without waiting for a Match on an unknown input."
     },
     {
       "id": "bind_pure",
@@ -130,7 +127,7 @@
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "In Lean the step `fun x => Option.some x` keeps each value, and `Eq.refl _` proves the result in both arms."
+      "outro": "An empty box stays empty, and a box with a value is rebuilt with the same value inside."
     },
     {
       "id": "bind_assoc",
@@ -141,7 +138,7 @@
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "In Lean both sides of the `Option.some x` case reduce to `option_bind β γ (f x) g`. This law and the two laws for `pure` are the monad laws."
+      "outro": "In the nonempty case, both groupings run `f` on the item and then bind `g` to that result. This law and the two laws for `pure` are the monad laws."
     },
     {
       "id": "tick",
@@ -152,7 +149,7 @@
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "startingBlocks": [{ "kind": "lambda", "x": 220, "y": 150 }, { "kind": "const", "name": "State.mk", "x": 350, "y": 430 }],
       "solution": "State.mk (fun n => Prod.mk n (Nat.succ n))",
-      "outro": "In Lean `State.mk (fun n => Prod.mk n (Nat.succ n))` returns the old count without losing the updated state."
+      "outro": "The two halves of the output pair serve different purposes: one is the reading, and the other is the counter the next computation will receive."
     },
     {
       "id": "state_bind",
@@ -163,7 +160,7 @@
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "State.mk (fun s => match State.run first s with | Prod.mk x next => State.run (f x) _)",
       "solution": "State.mk (fun s =>\n  match State.run first s with\n  | Prod.mk x next => State.run (f x) next)",
-      "outro": "In Lean `State.mk (fun s => …)` packages a function to run later. The pair from `first` supplies both `x` for `f` and `next` for running `f x`."
+      "outro": "The combined machine delivers a function ready to run when it receives a starting counter. Each step uses the counter left behind by the previous one."
     },
     {
       "id": "count_twice",
@@ -174,7 +171,7 @@
       "allows": { "constants": ["tick", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true, "bind": true },
       "start": "state_bind _ _ tick (fun before => state_bind _ _ tick (fun after => State.mk (fun n => Prod.mk _ n)))",
       "solution": "state_bind _ _ tick (fun before =>\n  state_bind _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
-      "outro": "Starting from `0`, the Lean program reads `0` and `1` and leaves the counter at `2`.\n\n```lean\nstate_bind _ _ tick (fun before =>\n  state_bind _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))\n```"
+      "outro": "Starting from zero, the machine collects the readings `0` and `1` and leaves the counter at `2`."
     }
   ]
 }

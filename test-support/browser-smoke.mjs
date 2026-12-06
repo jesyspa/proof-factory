@@ -41,6 +41,11 @@ async function playNext(page, origin) {
   assert.equal(await page.locator('html').getAttribute('data-solved'), 'true');
   await button('Stay here').press('Enter');
 
+  assert.equal(await page.locator('aside pre:visible').count(), 0);
+  await button('Lean').press('Enter');
+  assert.match(await page.locator('#lean-text:visible').textContent(), /theorem first_delivery/);
+  assert.equal(await button('Copy').isEnabled(), true);
+
   await button('Send feedback').press('Enter');
   await page.getByRole('textbox', { name: 'Overall feedback' }).fill('Browser smoke feedback');
   const [response] = await Promise.all([

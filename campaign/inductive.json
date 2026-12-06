@@ -1,7 +1,7 @@
 {
   "id": "Inductive",
   "title": "Types of your own",
-  "intro": "Lean's `inductive` declarations let you choose the constructors for a new type. Here they describe traffic lights, binary trees and proofs that a number is even.",
+  "intro": "A type's constructors say how you can build its values. In this shift they build traffic lights, binary trees and proofs that a number is even.",
   "types": [
     {
       "name": "Light",
@@ -49,7 +49,7 @@
         "lambda": false
       },
       "solution": "match l with\n  | Light.red => Light.green\n  | Light.amber => Light.red\n  | Light.green => Light.amber",
-      "outro": "A Match on an enumeration has one arm per constructor, like a Match on `Bool`.\n\nIn Lean the shift declares `Light` with `inductive Light : Type where`, one line per constructor."
+      "outro": "A Match on an enumeration has one arm per constructor, like a Match on `Bool`."
     },
     {
       "id": "next_cycle",
@@ -114,7 +114,7 @@
       },
       "start": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α _) x (mirror α _)",
       "solution": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α r) x (mirror α l)",
-      "outro": "Self may take either subtree, because both are smaller than the node they came from. Lean accepts the recursion for the same reason."
+      "outro": "Self may take either subtree, because both are smaller than the node they came from."
     },
     {
       "id": "mirror_single",
@@ -203,7 +203,7 @@
         "lambda": false
       },
       "solution": "Even.step _ (Even.step _ Even.zero)",
-      "outro": "The index in the result of each `Even.step` determines which number its input must prove even. That is how the checker finds the missing numbers in `Even.step _ (Even.step _ Even.zero)`."
+      "outro": "The index in the result of each `Even.step` determines which number its input must prove even. The checker uses that information to fill in the number sockets."
     },
     {
       "id": "even_cases",
@@ -221,12 +221,12 @@
       },
       "start": "match h with\n  | Even.zero => z p\n  | Even.step m _ => s m _",
       "solution": "match h with\n  | Even.zero => z p\n  | Even.step m _ => s m p",
-      "outro": "`p` entered each arm as a proof about that arm's `n`: `P 0`, then `P (m + 2)`. Lean refines the context of a Match in the same way."
+      "outro": "`p` entered each arm as a proof about that arm's `n`: `P 0`, then `P (m + 2)`."
     },
     {
       "id": "two_le_four",
       "title": "Counting steps",
-      "intro": "On natural numbers, `m ≤ n` means “`m` is at most `n`” and is Lean's inductive predicate `Nat.le m n`: `Nat.le.refl` proves `n ≤ n`, and `Nat.le.step` turns a proof of `n ≤ m` into one of `n ≤ m + 1`. Prove `2 ≤ 4`.",
+      "intro": "On natural numbers, `m ≤ n` means “`m` is at most `n`”. The `Nat.le.refl` block starts with equal numbers, and `Nat.le.step` increases the right-hand side by one. Prove `2 ≤ 4`.",
       "kind": "theorem",
       "statement": ": 2 ≤ 4",
       "allows": {
@@ -241,7 +241,7 @@
         "lambda": false
       },
       "solution": "Nat.le.step (Nat.le.step Nat.le.refl)",
-      "outro": "A proof of `2 ≤ 4` counts the steps from `2` up to `4`. For natural numbers, Lean defines `m < n` as `m + 1 ≤ n`, so the same machines prove it."
+      "outro": "A proof of `2 ≤ 4` counts the steps from `2` up to `4`. To prove a strict bound `m < n`, the same blocks show that `m + 1` is at most `n`."
     },
     {
       "id": "double",
@@ -265,7 +265,7 @@
       "highlights": ["number"],
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + 2",
-      "outro": "This is the `double` of the Naturals shift, written with `+ 2` instead of two `Nat.succ`s. `n + n` also doubles, but the recursive form is the one `even_double` unfolds. Next, prove that its results are even."
+      "outro": "Doubling by taking two steps at a time gives you a useful shape for the next proof: every step preserves evenness."
     },
     {
       "id": "even_double",

@@ -12,7 +12,7 @@
       "statement": ": List Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "List.cons Nat.zero (List.cons (Nat.succ Nat.zero) List.nil)",
-      "outro": "In Lean, `[0, 1]` is:\n\n```lean\nList.cons Nat.zero (List.cons (Nat.succ Nat.zero) List.nil)\n```\n\nwith the element type `Nat` inferred from the goal."
+      "outro": "Each `List.cons` adds one item in front of the list it receives. The checker reads the element type from the output."
     },
     {
       "id": "length",
@@ -23,7 +23,7 @@
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)",
-      "outro": "`length` is polymorphic: `α : Type` stands for any element type. In the pattern `List.cons _ j`, `_` ignores the head and `j` names the tail passed to `length α j`."
+      "outro": "This machine works for any element type. To count the items, it only needs the shape of the list; it doesn't use the value of the head."
     },
     {
       "id": "length_nums",
@@ -89,7 +89,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "Blueprint keeps the wired head `k` and makes the unwired tail a parameter.\n\n```lean\nfun r => List.cons k r\n```"
+      "outro": "Blueprint keeps the wired head fixed and makes the unwired tail a parameter. The resulting function can put that same head on any tail."
     },
     {
       "id": "plus",
@@ -132,19 +132,19 @@
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (f k) r) (map_append α β f j ys)",
-      "outro": "In Lean, `fun r => List.cons (f k) r` puts the mapped head `f k` onto `r`."
+      "outro": "Both sides put the same mapped head in front. You can apply the function that adds that head to both sides of Self's equation about the tails."
     },
     {
       "id": "map_map",
       "title": "Two passes, one pass",
-      "intro": "`fun x => g (f x)` is function composition: apply `f` first, then `g`. The proof for the tail is wired. Work out what the two passes do to the head.",
+      "intro": "Function composition runs one function and feeds its result into another. The proof for the tail is wired; compare what each side does to the head.",
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (List.cons _) (map_map α β γ f g j)",
       "noInfer": ["List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (g (f k)) r) (map_map α β γ f g j)",
-      "outro": "When the right-hand side steps on `List.cons`, it applies `fun x => g (f x)` to the head `k`, reducing straight to `g (f k)`."
+      "outro": "The two passes and the single composed pass both run `f` on the head and then run `g` on the result."
     },
     {
       "id": "reverse",
@@ -155,7 +155,7 @@
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
-      "outro": "Reverse `j`, then append the singleton list containing `k`.\n\n```lean\nappend α (reverse α j) (List.cons k List.nil)\n```"
+      "outro": "The original head becomes the last item. Self reverses the tail, and joining a one-item list onto it puts the head at the end."
     },
     {
       "id": "reverse_append",

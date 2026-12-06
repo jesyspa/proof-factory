@@ -13,7 +13,7 @@
       "start": "h _",
       "noInfer": ["Build 0"],
       "solution": "h a",
-      "outro": "The argument `a` travels on {canvasLevel:1}; its proof `P a` travels on the {canvasLevel:0}. In Lean, applying `h` to `a` is written `h a`."
+      "outro": "The argument `a` travels on {canvasLevel:1}; its proof `P a` travels on the {canvasLevel:0}."
     },
     {
       "id": "specialize_imp",
@@ -24,7 +24,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h a _",
       "solution": "h a hp",
-      "outro": "Lean still takes both arguments in order (`h a hp`), even when the factory can read `a` off `hp`."
+      "outro": "The factory can fill in the value socket: the type `P a` already tells it which value the proof is about."
     },
     {
       "id": "generalize",
@@ -35,8 +35,7 @@
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun x => And.right (h _)",
       "noInfer": ["Build 0"],
-      "solution": "fun x => And.right (h x)",
-      "outro": "Lean names the zone's value `x` in `fun x => And.right (h x)`. The value wire is the `x` passed to `h`."
+      "solution": "fun x => And.right (h x)"
     },
     {
       "id": "forall_and",
@@ -47,7 +46,7 @@
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun x => And.intro (hp x) _",
       "solution": "fun x => And.intro (hp x) (hq x)",
-      "outro": "Both Builds use the same value, even if the factory fills in both value sockets. Lean spells out each use: `fun x => And.intro (hp x) (hq x)`."
+      "outro": "Both Builds use the same value, even if the factory fills in both value sockets."
     },
     {
       "id": "forall_chain",
@@ -56,8 +55,7 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q R : α → Prop) (hpq : ∀ x, P x → Q x) (hqr : ∀ x, Q x → R x) (a : α) (hp : P a) : R a",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "hqr a (hpq a hp)",
-      "outro": "Lean writes the value at each step, even when the factory fills it in: `hqr a (hpq a hp)`."
+      "solution": "hqr a (hpq a hp)"
     },
     {
       "id": "forall_split",
@@ -80,7 +78,7 @@
       "start": "Exists.intro _ h",
       "noInfer": ["Exists.intro 2"],
       "solution": "Exists.intro a h",
-      "outro": "The value `a` is called the witness. In Lean, `Exists.intro a h` pairs that witness with its proof `h`, while `P` is inferred from the goal."
+      "outro": "The value `a` is called the witness. The block packs it together with the proof that `P` holds at that value."
     },
     {
       "id": "witness_both",
@@ -103,7 +101,7 @@
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match h with\n  | Exists.intro w k => Exists.intro w (And.left _)",
       "solution": "match h with\n  | Exists.intro w k => Exists.intro w (And.left k)",
-      "outro": "In Lean, this Match names the witness `w` and its proof `k`.\n\n```lean\nmatch h with\n  | Exists.intro w k => …\n```"
+      "outro": "Opening an existence proof with Match gives you both the witness and the proof about it."
     },
     {
       "id": "match_exists_build",
@@ -114,7 +112,7 @@
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match he with\n  | Exists.intro w k => h w _",
       "solution": "match he with\n  | Exists.intro w k => h w k",
-      "outro": "In Lean the Match reads:\n\n```lean\nmatch he with\n  | Exists.intro w k => h w k\n```\n\nThe function on input `h` is applied to the arm's witness `w` and proof `k`."
+      "outro": "The function on input `h` can run inside the Match arm, where the witness and its proof are available."
     },
     {
       "id": "not_exists",
@@ -134,7 +132,7 @@
       "statement": "(α : Type) (a : α) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl a",
-      "outro": "`Eq.refl` proves that a value equals itself. The factory can read `a` from the goal; Lean can too when you write `rfl` instead of `Eq.refl a`."
+      "outro": "The `Eq.refl` block proves that a value equals itself. The factory can read the value from the output type."
     },
     {
       "id": "symmetric",
@@ -187,8 +185,7 @@
       "allows": { "constants": ["Eq.refl", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "congrArg f _",
       "noInfer": ["congrArg 4"],
-      "solution": "congrArg f h",
-      "outro": "In Lean, `congrArg f h` applies `f` across the equation `h`."
+      "solution": "congrArg f h"
     },
     {
       "id": "equation_chain",
@@ -199,7 +196,7 @@
       "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "Eq.trans hab _",
       "solution": "Eq.trans hab (Eq.symm hcb)",
-      "outro": "`Eq.trans hab (Eq.symm hcb)` chains `a = b` with `b = c`. The proofs so far work for values of any type."
+      "outro": "Turning the second equality around lets its left side meet the first equality's right side at `b`. These equality blocks work with values of any type."
     },
     {
       "id": "forall_em",

@@ -39,7 +39,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h _",
       "solution": "h hp",
-      "outro": "Logic books call this step modus ponens. To Lean shows the machine as Lean text, `h hp`, with the function first and what it runs on after it."
+      "outro": "Logic books call this step modus ponens: with a proof of `p` and a rule from `p` to `q`, you get a proof of `q`."
     },
     {
       "id": "chain",
@@ -50,8 +50,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "hqr _",
       "highlights": ["built"],
-      "solution": "hqr (hpq hp)",
-      "outro": "In the Lean text, `hqr (hpq hp)`, the step that happens first sits inside the parentheses."
+      "solution": "hqr (hpq hp)"
     },
     {
       "id": "choose_chain",
@@ -81,7 +80,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "h (fun (hp : p) => hqr (hpq _))",
       "solution": "h (fun (hp : p) => hqr (hpq hp))",
-      "outro": "Mathematicians prove an “if” the same way, by assuming the condition and deriving the result. Lean writes the zone as `fun hp => …`, where `hp` names the assumed proof of `p`."
+      "outro": "Mathematicians prove an “if” the same way, by assuming the condition and deriving the result."
     },
     {
       "id": "identity",
@@ -92,7 +91,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "fun x => _",
       "solution": "fun x => x",
-      "outro": "In Lean this is `fun x => x`, the identity function, which hands back whatever it receives."
+      "outro": "This is the identity function: it hands back whatever it receives."
     },
     {
       "id": "keep",
@@ -114,8 +113,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "startingBlocks": [{ "kind": "lambda", "blueprint": true, "x": 360, "y": 220 }],
       "highlights": ["input"],
-      "solution": "fun hp _ => hp",
-      "outro": "Lean treats a zone with two inputs as a function that returns another function. So `fun hp _ => hp` is shorthand for `fun hp => fun _ => hp`."
+      "solution": "fun hp _ => hp"
     },
     {
       "id": "build_inside",
@@ -166,7 +164,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun h hq hp => _",
       "solution": "fun h hq hp => h hp hq",
-      "outro": "Swapping the names `p` and `q` in this job gives the other direction, so `p → q → r` and `q → p → r` are equivalent. Next, Lean's library adds blocks for “and” and “or”."
+      "outro": "Swapping the names `p` and `q` in this job gives the other direction, so `p → q → r` and `q → p → r` are equivalent. Next, you'll use blocks for “and” and “or”."
     }
   ]
 }

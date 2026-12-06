@@ -12,7 +12,7 @@
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match b with\n  | Bool.false => Bool.true\n  | Bool.true => _",
       "solution": "match b with\n  | Bool.false => Bool.true\n  | Bool.true => Bool.false",
-      "outro": "A Match on a `Bool` has one arm per value, with no inputs in either arm.\n\nLean's library calls this function `not`."
+      "outro": "A Match on a `Bool` has one arm per value, with no inputs in either arm."
     },
     {
       "id": "negate_negate",
@@ -33,7 +33,7 @@
       "statement": "(a b : Bool) : Bool",
       "allows": { "constants": ["Bool.true", "Bool.false", "negate"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match a with\n  | Bool.false => Bool.false\n  | Bool.true => b",
-      "outro": "If `a` is true, the answer is whatever `b` is, so that arm passes `b` through.\n\nLean's library calls this function `and`, and writes `a && b`."
+      "outro": "If `a` is true, the answer is whatever `b` is, so that arm passes `b` through."
     },
     {
       "id": "unit_unique",
@@ -54,7 +54,7 @@
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match x with\n  | Prod.mk a b => Prod.mk b _",
       "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
-      "outro": "This is the machine you built for `q ∧ p` from `p ∧ q`, with `Prod.mk` in place of `And.intro`.\n\nA pair of values has the same shape as a proof of an “and”.\n\nLean's library calls this function `Prod.swap`."
+      "outro": "This is the machine you built for `q ∧ p` from `p ∧ q`, with `Prod.mk` in place of `And.intro`.\n\nA pair of values has the same shape as a proof of an “and”."
     },
     {
       "id": "swap_swap",
@@ -75,7 +75,7 @@
       "statement": "(α β γ : Type) (f : α × β → γ) (a : α) (b : β) : γ",
       "allows": { "constants": ["Prod.mk", "swap"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "f (Prod.mk a b)",
-      "outro": "This conversion is called currying, after the logician Haskell Curry.\n\nAny function that takes a pair can be rewritten to take two inputs one after the other; the next job goes back the other way."
+      "outro": "Turning a function that takes a pair into one that takes two separate inputs is called currying.\n\nAny function that takes a pair can be rewritten to take two inputs one after the other; the next job goes back the other way."
     },
     {
       "id": "uncurry",
@@ -86,7 +86,7 @@
       "allows": { "constants": ["Prod.mk", "Prod.fst", "Prod.snd"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "f (Prod.fst x) _",
       "solution": "f (Prod.fst x) (Prod.snd x)",
-      "outro": "In Lean, `Prod.fst x` is the same as a Match on `x` that keeps the first input.\n\n`curry` and `uncurry` together show that the two ways of taking two inputs are interchangeable."
+      "outro": "A projection like `Prod.fst` does the work of opening the pair and keeping one half. Together these two jobs show that you can go between a pair and separate inputs in either direction."
     },
     {
       "id": "mirror",
@@ -108,7 +108,7 @@
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match x with\n  | Sum.inl a => f a\n  | Sum.inr b => _",
       "solution": "match x with\n  | Sum.inl a => f a\n  | Sum.inr b => g b",
-      "outro": "This is case analysis on a sum, just as a proof by cases handles both sides of `p ∨ q`.\n\nLean's library calls it `Sum.elim`."
+      "outro": "This is case analysis on a sum, just as a proof by cases handles both sides of `p ∨ q`."
     },
     {
       "id": "with_default",
@@ -119,7 +119,7 @@
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match o with\n  | Option.none => _\n  | Option.some a => a",
       "solution": "match o with\n  | Option.none => d\n  | Option.some a => a",
-      "outro": "Lean's library calls this `Option.getD`.\n\nWhere other languages use a null value, Lean uses `Option`, so a Match forces you to handle the missing case."
+      "outro": "A Match on an `Option` makes you handle the missing case. Here the default supplies a value when the box is empty."
     },
     {
       "id": "safe_pred",
@@ -151,7 +151,7 @@
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match o with\n  | Option.none => Option.none\n  | Option.some a => _",
       "solution": "match o with\n  | Option.none => Option.none\n  | Option.some a => Option.some (f a)",
-      "outro": "Lean's library calls this `Option.map`.\n\nLists have a `map` too, as the next shift shows."
+      "outro": "This is mapping: apply a function to the contents without changing the shape. Next, you'll map over lists."
     },
     {
       "id": "distribute",

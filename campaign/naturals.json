@@ -11,8 +11,7 @@
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Nat.succ (Nat.succ _)",
-      "solution": "Nat.succ (Nat.succ Nat.zero)",
-      "outro": "Lean writes the two steps as `Nat.succ (Nat.succ Nat.zero)`, or just `2`."
+      "solution": "Nat.succ (Nat.succ Nat.zero)"
     },
     {
       "id": "plusTwo",
@@ -23,7 +22,7 @@
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Nat.succ _",
       "solution": "Nat.succ (Nat.succ n)",
-      "outro": "Lean names the input in the definition, and the finished machine is available as `plusTwo`.\n\n```lean\ndef plusTwo (n : Nat) : Nat := Nat.succ (Nat.succ n)\n```"
+      "outro": "This machine joins the palette as `plusTwo`. Like the blocks that came with the shift, it can take a wire as input and deliver a result."
     },
     {
       "id": "plusTwo_two",
@@ -35,7 +34,7 @@
       "noInfer": ["Eq.refl 1", "plusTwo 0"],
       "start": "Eq.refl (plusTwo _)",
       "solution": "Eq.refl (plusTwo two)",
-      "outro": "`Eq.refl (plusTwo two)` proves `plusTwo two = plusTwo two`, and Lean accepts it as `plusTwo two = 4` because running `plusTwo two` gives `4`. With `rfl`, Lean works out the number from the goal, so you would not write it."
+      "outro": "Running `plusTwo` on `two` gives `4`. The checker computes both sides, so a block that proves a value equal to itself is enough."
     },
     {
       "id": "pred",
@@ -46,7 +45,7 @@
       "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k",
-      "outro": "Lean names the number inside `Nat.succ` as `k`.\n\n```lean\nmatch n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k\n```"
+      "outro": "The successor arm gives you the number before the last step. The zero arm has no smaller number to hand you."
     },
     {
       "id": "pred_or",
@@ -68,7 +67,7 @@
       "allows": { "constants": ["Nat.succ"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 170, "y": 160 }],
       "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ k",
-      "outro": "The pattern `Nat.succ k` takes the number apart; `Nat.succ k` in the result puts it back together."
+      "outro": "Match gives the successor arm the smaller number. Adding one to it gives back the original input."
     },
     {
       "id": "pred_succ",
@@ -101,7 +100,7 @@
       "noInfer": ["Self 0", "Self 1"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Nat.succ (add _ k)",
       "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
-      "outro": "Match with Self is a recursive function. Lean writes Self as `add m k`: keep `m`, and use the smaller `k` in place of `n`.\n\n```lean\nmatch n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)\n```"
+      "outro": "Self keeps the first input and uses the predecessor for the second. The machine counts down to zero and adds one to the result for each step it took."
     },
     {
       "id": "double",
@@ -114,7 +113,7 @@
       "highlights": ["self"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => plusTwo (double k)",
-      "outro": "The recursive call `double k` handles the smaller input; `plusTwo` adds two to its result.\n\n```lean\nmatch n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => plusTwo (double k)\n```"
+      "outro": "Self doubles the smaller input; `plusTwo` adds two to its result. Each step in the input becomes two steps in the output."
     },
     {
       "id": "add_succ",
@@ -124,7 +123,7 @@
       "statement": "(m n : Nat) : add m (Nat.succ n) = Nat.succ (add m n)",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
-      "outro": "In Lean, `Eq.refl _` lets the goal supply the value, as `rfl` does: either side computes to `Nat.succ (add m n)`."
+      "outro": "Both sides compute to one more than `add m n`, even without knowing `m` or `n`."
     },
     {
       "id": "plusTwo_congr",
@@ -149,7 +148,7 @@
       "noInfer": ["congrArg 4"],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Blueprint turns the open input of `Nat.succ` into the function parameter `x`. The proof is `congrArg (fun x => Nat.succ x) h`."
+      "outro": "Blueprint gives you the function itself instead of running the block. The equality block can then apply that same function to both sides."
     },
     {
       "id": "rebuild_eq",
@@ -173,7 +172,7 @@
       "noInfer": ["Self 0"],
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)",
-      "outro": "In a theorem, Match with Self is a proof by induction, and Self is the induction hypothesis: in Lean, `zero_add k` supplies it.\n\n```lean\nmatch n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)\n```"
+      "outro": "In the successor arm, Self proves the equation for the smaller number. Adding one to both sides extends that proof to the original input."
     },
     {
       "id": "succ_add",
@@ -272,29 +271,29 @@
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg Nat.succ (iterate_succ _ x)",
       "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun y => Nat.succ y) (iterate_succ k x)",
-      "outro": "Starting at `x` and applying `Nat.succ` at each step is just what `add x n` does. Next, meet the addition built into Lean."
+      "outro": "Starting at `x` and applying `Nat.succ` at each step is just what `add x n` does. Next, compare your machine with the palette's addition block."
     },
     {
       "id": "add_one",
       "title": "Adding one gives the successor",
-      "intro": "Lean has built-in addition, written `+`. Prove that `n + 1` equals `Nat.succ n`.",
+      "intro": "The palette's `+` block adds two numbers. Prove that adding one with it gives the same result as one successor step.",
       "kind": "theorem",
       "statement": "(n : Nat) : n + 1 = Nat.succ n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
-      "outro": "`1` is `Nat.succ 0`, so `n + 1` takes one successor arm of `Nat.add` and then its zero arm, which returns `n`. Lean writes `n + 1` far more often than `Nat.succ n`, and `m * n` is its multiplication, `Nat.mul`."
+      "outro": "Adding one takes a single successor step before reaching zero. That is why the checker sees the two sides as the same number."
     },
     {
       "id": "add_eq_plus",
       "title": "Your addition agrees with Lean’s",
-      "intro": "Prove that your `add` and Lean’s `+` agree for every pair of inputs.",
+      "intro": "Prove that your `add` machine and the palette's `+` agree for every pair of inputs.",
       "kind": "theorem",
       "statement": "(m n : Nat) : add m n = m + n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
       "noInfer": ["Self 1"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_eq_plus m k)",
-      "outro": "From here on, statements use Lean's `+` and digits for numbers.\n\nNext come small data types, such as true-or-false values and pairs, which programs use alongside numbers."
+      "outro": "Next come small data types, such as true-or-false values and pairs, which programs use alongside numbers."
     }
   ]
 }

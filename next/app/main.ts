@@ -1,7 +1,7 @@
 // Connect the page to the game and board. Nothing of the campaign loads
 // until the player chooses it.
 import { CampaignFiles } from './campaign-files.ts';
-import { copyLean, renderLean, renderSelectionLean } from './lean-panel.ts';
+import { setupLeanPanel } from './lean-panel.ts';
 import { dropTarget, setupBoard } from './interact/drag.ts';
 import { setupBoardFocus } from './interact/board-focus.ts';
 import { setupBehavior } from './interact/behavior.ts';
@@ -59,8 +59,10 @@ function main() {
   const panelState = () => [game.scene, game.machine, JSON.stringify(view.selected), view.wiring, view.placing, view.feeding,
     !!view.moving, view.preview?.dragging, view.carry.at?.x, view.carry.at?.y, view.scheme];
   let panelsStale = true;
-  let leanSelection: View['selected'] = null;
-  const selectionLeanHost = $('selection-lean');
+  const leanPanel = setupLeanPanel(game, $('lean-button'), $('lean-host'), $('lean'), $('selection-lean'), () => {
+    const selected = view.selected;
+    return selected?.kind === 'node' && !selected.outlet ? selected.id : null;
+  });
 
   const ctx: Ctx = {
     game, view, svg,
@@ -125,11 +127,7 @@ function main() {
       } else {
         toolbar.zoomed(); hint.moved();
       }
-      const selectedBlock = view.selected?.kind === 'node' && !view.selected.outlet ? view.selected : null;
-      if (selectedBlock !== leanSelection) {
-        leanSelection = selectedBlock;
-        renderSelectionLean(game, selectedBlock?.id ?? null, selectionLeanHost);
-      }
+      leanPanel.draw();
       playtest.viewChanged?.(countZoom);
       if (game.routesPending && !refining) refining = window.setTimeout(refine);
     },
@@ -139,7 +137,7 @@ function main() {
       document.documentElement.dataset.theme = view.scheme;
       document.documentElement.dataset.solved = String(game.solved);
       toolbar.refresh(); problems.refresh(); behavior?.refresh(); hint.refresh(); firstUse.refresh();
-      renderLean(game, $('lean'));
+      leanPanel.invalidate();
       panelsStale = true;
       ctx.draw();
       playtest.refresh(); campaign.refresh();
@@ -171,10 +169,10 @@ function main() {
   setupBoard(ctx, selection.renameInput);
   const board = setupBoardFocus(ctx, sceneLayer, $('formula-tooltip'));
   const markTargets = wireTargets(ctx);
-  $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
   new ResizeObserver(() => { if (game.opened) toolbar.resize(); }).observe(svg);
 
   function resetBoardPanel(opening = false) {
+    if (opening) leanPanel.close();
     toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();
     layerRange.draw(); toolbar.frame();
   }
