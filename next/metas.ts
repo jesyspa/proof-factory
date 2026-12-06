@@ -391,6 +391,11 @@ export class Metas {
     }
     if (this.isUnsolved(hb)) return this.#flex(hb, xb, a);
     if (!this.hasMeta(a) && !this.hasMeta(b)) return this.convertible(a, b) ? OK : FAIL;
+    if (a.tag === 'lam' && b.tag !== 'lam') {
+      const z = this.local(a.v.hint, a.domain);
+      return this.#unify(instantiateBinder(a, z), app(b, z));
+    }
+    if (b.tag === 'lam' && a.tag !== 'lam') return this.#unify(b, a);
     if (a.tag === b.tag) {
       switch (a.tag) {
         case 'sort': return a.level === (b as typeof a).level ? OK : FAIL;
@@ -406,6 +411,12 @@ export class Metas {
             ((ha as Term).tag === 'var' && ha === hb));
           if (!sameHead) break;
           const mark = this.#trail.length;
+          if (!this.#injective(ha)) {
+            // A definition can erase an argument; comparing those arguments
+            // first could infer values its result does not constrain.
+            const wa = this.whnf(a), wb = this.whnf(b);
+            if (!this.hasMeta(wa) && !this.hasMeta(wb) && this.convertible(wa, wb)) return OK;
+          }
           const r = combine(xa.map((x, i) => this.#unify(x, xb[i])));
           if (r === OK || this.#injective(ha)) return r;
           this.#rollback(mark);
@@ -439,8 +450,18 @@ export class Metas {
       const r = this.#motive(h, meta, args, t);
       if (r) return r;
     }
-    const distinct = args.every((x) => this.isLocal(x) && !this.isMeta(x)) && new Set(args).size === args.length;
-    return distinct ? this.#assignPattern(h, args as Var[], t) : STUCK;
+    const pattern = (xs: Term[]) => xs.every(this.isLocal) && new Set(xs).size === xs.length;
+    if (pattern(args)) return this.#assignPattern(h, args as Var[], t);
+    // ?p t = P t can take P even when t is not a pattern variable.
+    const prefix = args.slice(0, meta.params.length);
+    const shared = args.slice(prefix.length);
+    const [head, ts] = spine(t);
+    const offset = ts.length - shared.length;
+    if (!meta.motive && shared.length && offset >= 0 && this.#injective(head) && !this.isMeta(head) && pattern(prefix) &&
+      shared.every((x, i) => !this.hasMeta(x) && alphaEqual(x, ts[offset + i]))) {
+      return this.#assignPattern(h, prefix as Var[], app(head, ...ts.slice(0, offset)));
+    }
+    return STUCK;
   }
 
   // ?m y… := t, the ys distinct local variables (a Miller pattern).

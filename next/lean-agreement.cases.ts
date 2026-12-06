@@ -156,7 +156,7 @@ test('a numeral retains its Nat type when returned at an alias type', () => {
 });
 
 for (const [id, solution] of [['arrowSort', 'Type → Nat'], ['piSort', '∀ (A : Type), A']]) {
-  incompatibility(`${id} includes the domain universe`, 'Next uses the codomain sort alone', () => {
+  test(`${id} includes the domain universe`, () => {
     exportsToLean(machines([level(id, ': Type', solution)], { edit({ machines: [m] }) {
       const w = m.wires.find(w => w.to.node === rootOf(m)!.id && w.to.port.kind === 'resultType')!;
       const sort = m.nodes.find(n => n.id === w.from.node);
@@ -190,7 +190,7 @@ test('Build applies a lambda with wired binder annotations', () => {
   exportsToLean(applyLambda('fun (A : Type) (x : A) => 0', 'Nat', 'Nat.zero'));
 });
 
-incompatibility('dependent pattern inference renames the synthesized binder domains', 'Next leaves the function input unwired', () => {
+test('dependent pattern inference renames the synthesized binder domains', () => {
   exportsToLean(machines([
     level('use', '(F : ∀ (A : Type), A → Type) (A : Type) (a : A) (x : F A a) : Nat', '0'),
     level('patternDep', '(G : ∀ (A : Type), A → Type) (A : Type) (a : A) (x : G A a) : Nat', 'use _ A a x'),
@@ -251,12 +251,12 @@ test('a saturated recursive function field gives a structurally smaller value', 
     'match b with | Bough.endp => 0 | Bough.fork f => descend (f 0)')], { types }));
 });
 
-incompatibility('eta conversion can infer an argument in the expanded side', 'Next does not infer the argument under eta conversion', () => {
+test('eta conversion can infer an argument in the expanded side', () => {
   exportsToLean(machines([level('etaHole', '(F : Nat → Nat → Nat) : F Nat.zero = F Nat.zero',
     'Eq.refl (fun (n : Nat) => F _ n)')]));
 });
 
-incompatibility('a predicate metavariable can take the rigid head at a shared witness', 'Next does not infer the existential predicate', () => {
+test('a predicate metavariable can take the rigid head at a shared witness', () => {
   exportsToLean(machines([level('existsHO', '(P : Nat → Prop) (h : P Nat.zero) : True',
     'And.left (And.intro True.intro (Exists.intro Nat.zero h))')]));
 });
@@ -369,7 +369,7 @@ test('a λ inside a call learns its binder type from a later input and rebuilds 
   ]));
 });
 
-incompatibility('a capped arrow input takes a binder of an inferred sort', 'Next requires a known type before it abstracts an input', () => {
+test('a capped arrow input takes a binder of an inferred sort', () => {
   exportsToLean(machines([level('arrowCap', ': Prop → Prop', 'False → True')], {
     edit({ machines: [m] }) {
       const root = rootOf(m)!;
@@ -395,11 +395,11 @@ const erasedIndex = [
   level('erasedIndex', '(x : erase 0) : Nat', 'pick 1 x'),
 ];
 
-incompatibility('a wired input beats inference through a family that erases its argument', 'Next infers 0 in conflict with the wire carrying 1', () => {
+test('a wired input beats inference through a family that erases its argument', () => {
   exportsToLean(machines(erasedIndex));
 });
 
-incompatibility('noInfer preserves the wire through a family that erases its argument', 'Next moves the conflict to the wire carrying 0', () => {
+test('noInfer preserves the wire through a family that erases its argument', () => {
   exportsToLean(machines(erasedIndex, { edit: ws => { ws.noInfer = { erasedIndex: parseNoInfer(['pick 0']) }; } }));
 });
 

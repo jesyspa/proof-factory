@@ -294,10 +294,14 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     const exp = expected === 'sort' || expected === undefined ? undefined : expected;
     if (n.kind !== 'lambda' && isAbstracted(n, s)) {
       info.capped = true;
-      if (!exp) throw new Fault({ kind: 'node', node: n.id }, 'Wire the inputs this input’s type depends on before abstracting it');
-      const v = M.local(abstractedName(n, s) || 'x', exp);
+      const at: At = { kind: 'node', node: n.id };
+      if (!exp && expected !== 'sort') throw new Fault(at, 'Wire the inputs this input’s type depends on before abstracting it');
+      const type = exp ?? M.fresh(ctx, 'sort');
+      const v = M.local(abstractedName(n, s) || 'x', type);
       caps.set(n.id, [...(caps.get(n.id) ?? []), v]);
-      return { term: v, type: exp };
+      const value = { term: v, type };
+      if (expected === 'sort') sortCheck(value, at);
+      return value;
     }
     const placeholder = (missing: boolean): Val => {
       const m = M.fresh(ctx, 'value');
@@ -409,6 +413,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   }
 
   const portTypes = new Map<string, Term>();
+  const portSorts = new Map<Var, Term>();
   const gapValues = new Map<string, Term>();
   const portBusy = new Set<string>();
   function portValue(z: Zone, port: string): Val {
@@ -421,8 +426,12 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       if (portBusy.has(key)) throw new Fault({ kind: 'node', node: z.id }, 'Wiring cycle');
       portBusy.add(key);
       if (z.kind === 'arm') throw new Fault({ kind: 'node', node: z.id }, 'The arm’s fields are not known yet');
-      if (typedPort(z, port)) type = socket(z, { kind: 'type', port }, 'sort', wiresTo.has(endKey({ node: z.id, port: { kind: 'type', port } })) ? 'plain' : 'inferable').term;
-      else {
+      if (typedPort(z, port)) {
+        const s: Socket = { kind: 'type', port };
+        const annotation = socket(z, s, 'sort', wiresTo.has(endKey({ node: z.id, port: s })) ? 'plain' : 'inferable');
+        type = annotation.term;
+        portSorts.set(v, annotation.type);
+      } else {
         const gap = socket(z, { kind: 'gap', port }, undefined, 'plain');
         gapValues.set(key, gap.term);
         type = gap.type;
@@ -463,6 +472,29 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     return { out: M.fresh(ctx, 'out', { opaque: true }), type: M.fresh(ctx, 'type', { opaque: true }), ctx };
   }
 
+  // Prop is impredicative; other function types include the domain universe.
+  function piSort(n: Node, domains: Val[], codomain: Val) {
+    const at: At = { kind: 'node', node: n.id };
+    const out = postponed(n).type;
+    const level = ({ term, type }: Val) => {
+      let s = M.whnf(type);
+      if (s.tag !== 'sort' && !M.hasMeta(term)) {
+        const t = M.instantiate(term);
+        try { s = M.whnf(core.infer(t, M.scope(t))); } catch { /* a socket reports the type fault */ }
+      }
+      return s.tag === 'sort' ? s.level : undefined;
+    };
+    task(at, 'Waiting for the function type’s sort', () => {
+      const result = level(codomain);
+      if (result === undefined) return 'stuck';
+      const levels = result === 0 ? [] : domains.map(level);
+      if (levels.some((s) => s === undefined)) return 'stuck';
+      define(out, { tag: 'sort', level: Math.max(result, ...(levels as number[])) }, at);
+      return 'done';
+    });
+    return out;
+  }
+
   function nodeValue(n: Node): Val {
     switch (n.kind) {
       case 'const': {
@@ -474,7 +506,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       case 'arrow': {
         const domain = socket(n, { kind: 'domain' }, 'sort', 'plain');
         const codomain = socket(n, { kind: 'codomain' }, 'sort', 'plain');
-        return wrap(n, { term: rawPi(variable('unused'), domain.term, codomain.term), type: codomain.type });
+        return wrap(n, { term: rawPi(variable('unused'), domain.term, codomain.term), type: piSort(n, [domain], codomain) });
       }
       case 'self': {
         const r = applySignature(n, machineType(), root!.ports.length);
@@ -505,7 +537,8 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       case 'pi': {
         const vars = n.ports.map((d) => portValue(n, d.id).term as Var);
         const body = socket(n, { kind: 'result' }, 'sort', 'plain');
-        return { term: M.pis(vars, body.term), type: body.type };
+        const domains = vars.map((v) => ({ term: M.types.get(v)!, type: portSorts.get(v)! }));
+        return { term: M.pis(vars, body.term), type: piSort(n, domains, body) };
       }
       default: throw new Fault({ kind: 'node', node: n.id }, `No value for ${n.kind}`);
     }
