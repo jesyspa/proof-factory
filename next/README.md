@@ -46,7 +46,9 @@ Drag between an outlet and a socket, or click the two ends in turn. Select a blo
 
 | Keys | Action |
 | --- | --- |
-| `P`, digits, Shift+digit | Focus the palette or choose a block by its displayed shortcut |
+| `P` | Focus the palette |
+| `1` Build, `2` λ, `3` Match, `4` Self, `5` Number, `6` Π, `7` Map, `8` Bind | Choose that tool; the key is the same in every job |
+| Shift+`1`–`0` | Choose the job's constants in palette order; these vary with the job. A second Map or Bind family has no key |
 | Tab, Enter or Space | Focus a block, port or grip, then select, wire or grow it; focus on a port shows the full formula |
 | Arrow keys on a resize grip | Grow or shrink the part on one axis |
 | Left or Right on a Match divider | Resize the two neighboring arms |

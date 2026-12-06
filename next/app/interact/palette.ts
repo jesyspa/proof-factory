@@ -12,12 +12,14 @@ export interface Item { key: string; label: string; template: Template; shortcut
 export interface Section { title: string; family?: boolean; items: Item[] }
 
 const DIGITS = '1234567890';
+const TOOL_KEYS: Record<string, string> = { build: '1', lambda: '2', match: '3', self: '4', number: '5', pi: '6', map: '7', bind: '8' };
 export const PLACING_LINE = 'Click in the machine to place (Shift keeps placing)';
 
 const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
 
 // Blocks without a family and Number, each family of blocks, Structure, then
-// Functions. The first twenty buttons take 1–0, then Shift+1–0.
+// Functions. A tool has the same digit in every job (TOOL_KEYS); the job's
+// constants take Shift+1–0 in palette order. A second Map or Bind family has none.
 export function paletteItems(game: Game): Section[] {
   const { allows } = game.job;
   const zones = game.shift.zones[game.i];
@@ -46,8 +48,10 @@ export function paletteItems(game: Game): Section[] {
     { title: 'Structure', items: structure },
     { title: 'Functions', items: functions },
   ].filter((s) => s.items.length);
-  sections.flatMap((s) => s.items).slice(0, 2 * DIGITS.length)
-    .forEach((item, i) => { item.shortcut = `${i >= DIGITS.length ? 'Shift+' : ''}${DIGITS[i % DIGITS.length]}`; });
+  const all = sections.flatMap((s) => s.items);
+  for (const item of all) item.shortcut = TOOL_KEYS[item.key];
+  all.filter((i) => i.key.startsWith('const:')).slice(0, DIGITS.length)
+    .forEach((item, i) => { item.shortcut = `Shift+${DIGITS[i]}`; });
   return sections;
 }
 
