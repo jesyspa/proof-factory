@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createPlaytestServer } from '../playtest-server.mjs';
+import { launchChromium } from './chromium.mjs';
+
+// Port hit regions sit inside SVG groups; use their screen coordinates so the
+// board receives real pointer events, including capture and hit testing.
+async function center(locator) {
+  const box = await locator.boundingBox();
+  assert.ok(box?.width && box.height, `Port not visible: ${locator}`);
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+
+async function playNext(page, origin) {
+  // Headless Chromium has no share picker. Exercise the board capture fallback.
+  await page.addInitScript(() => { navigator.mediaDevices.getDisplayMedia = undefined; });
+  await page.goto(`${origin}/next/app/`, { waitUntil: 'domcontentloaded' });
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Play').press('Enter');
+  await button('Start job').press('Enter');
+  assert.equal(await page.locator('#feedback-open').count(), 0);
+  await button('Got it').press('Enter');
+
+  const upper = page.getByRole('slider', { name: 'Highest visible layer' });
+  assert.equal(await upper.getAttribute('aria-valuenow'), '0');
+  await upper.press('ArrowUp');
+  assert.equal(await upper.getAttribute('aria-valuenow'), '1');
+  assert.equal(await page.locator('.layer-readout').textContent(), '0–1');
+  await upper.press('Home');
+
+  const board = page.locator('#board');
+  const proof = await center(board.getByRole('button', { name: 'Outlet, parameter hp' }).locator('circle'));
+  const goal = await center(board.locator('[data-socket$="|result"] circle'));
+  await page.mouse.move(...proof);
+  await page.mouse.down();
+  await page.mouse.move(...goal);
+  await page.mouse.up();
+  assert.equal(await page.locator('html').getAttribute('data-solved'), 'true');
+  await button('Stay here').press('Enter');
+
+  await button('Send feedback').press('Enter');
+  await page.getByRole('textbox', { name: 'Overall feedback' }).fill('Browser smoke feedback');
+  const [response] = await Promise.all([
+    page.waitForResponse(res => new URL(res.url()).pathname === '/__playtest' &&
+      res.request().method() === 'POST' && res.request().postDataJSON().type === 'feedback'),
+    button('Send').press('Enter'),
+  ]);
+  assert.ok(response.ok(), `Feedback response: ${response.status()}`);
+}
+
+async function playLegacy(page, origin) {
+  await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  assert.equal(new URL(page.url()).pathname, '/editor/');
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Campaign (recommended)').press('Enter');
+  await button('Play level').press('Enter');
+  const notice = button('Got it');
+  if (await notice.isVisible()) await notice.press('Enter');
+  const canvas = page.locator('#canvas');
+  await page.mouse.click(...await center(canvas.getByRole('button', { name: 'Outlet: p', exact: true })));
+  await page.mouse.click(...await center(canvas.locator('[data-in$="|result"]')));
+  assert.equal(await page.locator('#dialog-title').textContent(), 'Solved: Deliver a proof');
+}
+
+const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));
+const server = createPlaytestServer({ dataDir });
+try {
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const session = await launchChromium();
+  try {
+    const errors = [];
+    // Independent contexts keep legacy progress from migrating into the new editor.
+    await Promise.all([playNext, playLegacy].map(async play => {
+      const page = await session.browser.newPage({ viewport: { width: 900, height: 650 }, colorScheme: 'dark' });
+      page.on('pageerror', error => errors.push(error.message));
+      await play(page, origin);
+    }));
+    assert.deepEqual(errors, []);
+  } finally {
+    await session.close();
+  }
+  const records = (await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  const feedback = records.find(record => record.type === 'feedback');
+  assert.equal(feedback?.editor, 'next');
+  assert.equal(feedback.level.levelId, 'first_delivery');
+  assert.equal(feedback.text, 'Browser smoke feedback');
+  assert.ok((await readFile(join(dataDir, feedback.screenshotFile))).length > 0);
+} finally {
+  if (server.listening) await new Promise(resolve => server.close(resolve));
+  await rm(dataDir, { recursive: true, force: true });
+}
+console.log('browser smoke: both editors passed');

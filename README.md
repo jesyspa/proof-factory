@@ -7,7 +7,7 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 | directory | what it is |
 | --- | --- |
 | [core/](core/) | The logic: terms, the type checker, unification for implicit arguments, the Lean prelude signatures, the Lean printer, and the display printer both editors share. |
-| [editor/](editor/) | The browser machine editor served at `/` and `/editor/`: workspace model, analysis, layout, themes, campaign jobs, the interface, a fuzzer and the end-to-end scripts. |
+| [editor/](editor/) | The browser machine editor served at `/` and `/editor/`: workspace model, analysis, layout, themes, campaign jobs, the interface, and a fuzzer. |
 | [campaign/](campaign/) | A teaching campaign as JSON shifts, with the parser and elaborator for its reference solutions. |
 | [next/](next/) | The editor at `/next/app/`, in TypeScript: the machine graph and the elaborator, decoupled from layout and drawing, and the browser app in `next/app/`. |
 
@@ -63,20 +63,15 @@ The script replays each saved To Lean program in isolation and prints disagreeme
 
 Run `./test.sh` (or `node --test`) for the fast suite. `proving-with-pipes.test.mjs` imports the `*.cases.*` files into one process, sharing fixtures and batching the Lean checks. To rerun a file, use `./test.sh next/level.cases.ts`. The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan.
 
-Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, legacy editor regressions, and browser smoke tests. Set the same variable when rerunning a file with nightly cases. Use `node editor/fuzz.mjs [runs] [steps] [seed]` for a longer manual fuzz session.
+Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, legacy editor regressions, and the browser smoke test. Set the same variable when rerunning a file with nightly cases. Use `node editor/fuzz.mjs [runs] [steps] [seed]` for a longer manual fuzz session.
 
-Browser smoke tests check UI wiring on at most two small jobs per suite. To run one, build once, then run the suite by itself:
+The browser smoke test uses one Chromium session and the local playtest server. It opens and solves one job in each editor, moves the new editor’s layer range, and checks that feedback from the new editor reaches disk. To run it by itself:
 
 ```sh
 node build-browser.mjs
-./test.sh --browser next/e2e/play.mjs       # or: node next/e2e/play.mjs
+./test.sh --browser
 ```
 
-| Editor | Suite names (under its `e2e/` directory, with `.mjs`) |
-| --- | --- |
-| `next/` | `build`, `hint`, `layer-range`, `page`, `palette`, `play`, `playtest`, `problems`, `theme` |
-| `editor/` | `campaign`, `draw`, `history`, `levels`, `playtest`, `specimen`, `workshop` |
-
-Each suite starts a local server and one Chromium session. Install Playwright in the project or globally and use system Chromium, or set `CHROMIUM` to another browser binary. Scope and timing rules are in [AGENTS.md](AGENTS.md).
+Install Playwright in the project or globally and use system Chromium, or set `CHROMIUM` to another browser binary. Scope and timing rules are in [AGENTS.md](AGENTS.md).
 
 See [LICENSE](LICENSE) for licensing.
