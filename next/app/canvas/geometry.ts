@@ -143,7 +143,26 @@ const grown = (r: Rect, dx: number, dy: number): Rect => ({ x: r.x - dx, y: r.y 
 export const socketName = (s: PlugInfo) => s.key === 'motive' ? 'result type'
   : s.label || (s.socket?.kind === 'arg' ? `arg ${s.socket.index + 1}` : s.key);
 // The room a row of input tags needs along an edge.
-export const tagsWidth = (sockets: readonly PlugInfo[], compact: boolean) => sockets.reduce((a, s) => a + socketTagW(s, compact) + 4, 0);
+const tagsWidth = (sockets: readonly PlugInfo[], compact: boolean) => sockets.reduce((a, s) => a + socketTagW(s, compact) + 4, 0);
+
+// Spare space on the edge is shared between the slots. Sort inlets use the
+// type box, not the middle of the label.
+function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: number }, compact: boolean, at: (s: PlugInfo) => number | undefined = () => undefined) {
+  const y = edge.y - K.PILL;
+  const extra = Math.max(0, edge.w - tagsWidth(sockets, compact)) / Math.max(1, sockets.length);
+  let left = edge.x;
+  return sockets.map(s => {
+    const w = socketTagW(s, compact), slot = w + 4 + extra;
+    const x = at(s), pill = { x: x === undefined ? left + (slot - w) / 2 : x - K.TYPEBOX - (w - K.TYPEBOX - K.SLANT) / 2, y, w, h: K.PILL };
+    left += slot;
+    return { s, pill, at: s.sort === undefined ? tagAnchor(pill, 'top') : { x: pill.x + K.TYPEBOX / 2, y } };
+  });
+}
+
+export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect {
+  const w = resultW(part, result);
+  return { x: floor.x + (floor.w - w) / 2, y: floor.y + floor.h - K.PILL, w, h: K.PILL };
+}
 
 // A block's or Match's own size, from its name and input tags.
 export function naturalSize(part: PartInfo): Size {
@@ -319,10 +338,35 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u
   return { w: Math.max(0, w), h: Math.max(0, y - K.GAPY * u), at };
 }
 
-export const portInset = (part: PartInfo) => part.kind === 'arm' ? K.TITLE_INSET : K.PAD;
+const portInset = (part: PartInfo) => part.kind === 'arm' ? K.TITLE_INSET : K.PAD;
 const portsWidth = (ports: PartInfo['outlets'] | undefined, u = 1) => (ports ?? []).reduce((a, p) => a + (tagW(portText(p)) + 12) * u, 0);
 const islandRailWidth = (part: PartInfo, ports: PartInfo['outlets'] | undefined, u = 1) =>
   ports?.length ? portsWidth(ports, u) + (2 * portInset(part) - 12) * u : 0;
+
+export function zonePortTags(ctx: Ctx, part: PartInfo) {
+  return [...portLayers(ctx, part.id)].flatMap(([r, ports]) => {
+    const above = r > 0 ? ctx.p.islands[part.id]?.[r - 1] : undefined;
+    const rail = above ?? layerRect(ctx, part.id, r) ?? ctx.p.floors[part.id];
+    const u = regionUnit(ctx, part.id, r), y = regionTop(ctx, part.id, r);
+    let x = rail.x + portInset(part) * u;
+    return ports.map(o => {
+      const text = portText(o), w = tagW(text);
+      const pill = { x, y, w: w * u, h: K.PILL * u };
+      const anchor = tagAnchor({ x: 0, y: 0, w, h: K.PILL }, 'bottom');
+      const at = { x: x + anchor.x * u, y: y + pill.h };
+      x += (w + 12) * u;
+      return { o, pill, at, text, u };
+    });
+  });
+}
+
+export function topTagLayout(ctx: Ctx, part: PartInfo, w: number, portTags?: ReturnType<typeof zonePortTags>) {
+  const sockets = topSockets(part);
+  if (part.shape !== 'zone') return inputTagLayout(sockets, { x: 0, y: -frameOf(part), w }, true);
+  if (!sockets.length) return [];
+  const xs = new Map((portTags ?? zonePortTags(ctx, part)).map(({ o, at }) => [o.key, at.x]));
+  return inputTagLayout(sockets, { x: 0, y: 0, w }, false, s => s.socket?.kind === 'gap' ? xs.get(portKey({ kind: 'port', port: s.socket.port })) : undefined);
+}
 
 // Lays out a zone and everything in it from scratch.
 function arrangeZone(ctx: Ctx, zone: NodeId): Size {
@@ -445,10 +489,101 @@ function arrangePart(ctx: Ctx, id: NodeId): Size {
   return part.shape === 'zone' ? arrangeZone(ctx, id) : part.shape === 'match' ? arrangeMatch(ctx, id) : naturalSize(part);
 }
 
+// Use spare width in the dependency rows once all zone rails have their
+// final sizes. Keep the route into the result first, then work back upstream.
+function alignZone(ctx: Ctx, zone: NodeId, wires: readonly Wire[], uses: ReadonlyMap<NodeId, number>) {
+  const part = ctx.parts.byId.get(zone)!;
+  const kids = (ctx.children.get(zone) ?? []).filter(id => ctx.p.boxes[id]);
+  const bounds = new Map(kids.map(id => [id, extent(ctx, id)]));
+  const ports = zonePortTags(ctx, part);
+  const result = part.sockets.find(s => s.key === 'result' && !s.capped);
+  const goal = result && tagAnchor(resultPill(part, ctx.p.floors[zone], result), 'top');
+  const settled = new Set<NodeId>();
+  const lanes: Rect[] = [];
+  const inlets = new Map<NodeId, ReturnType<typeof topTagLayout>>();
+  // In holder coordinates, but keep the part's x out so an earlier edge can shift it.
+  const anchor = (at: Pt, u: number, y = 0) => ({ x: at.x * u, y: y + at.y * u, u });
+  const edges = wires.flatMap(({ from, to }) => {
+    const a = from.port.kind === 'out' ? from.node : undefined;
+    const b = to.port.kind !== 'result' ? to.node : undefined;
+    if (a === b) return [];
+    let start: ReturnType<typeof anchor>, end = goal && anchor(goal, 1);
+    if (a !== undefined) {
+      const box = ctx.p.boxes[a];
+      if (!box) return [];
+      const out = outletPill(ctx.parts.byId.get(a)!, box.w, box.h);
+      if (out?.side !== 'bottom') return [];
+      start = anchor(tagAnchor(out.rect, 'bottom'), factor(ctx, a), box.y);
+    } else {
+      const tag = ports.find(t => t.o.key === portKey(from.port));
+      if (!tag) return [];
+      start = { ...tag.at, u: tag.u };
+    }
+    if (b !== undefined) {
+      const box = ctx.p.boxes[b];
+      if (!box) return [];
+      if (!inlets.has(b)) inlets.set(b, topTagLayout(ctx, ctx.parts.byId.get(b)!, box.w));
+      const tag = inlets.get(b)!.find(t => !t.s.capped && t.s.key === portKey(to.port));
+      end = tag && anchor(tag.at, factor(ctx, b), box.y);
+    }
+    return end && end.y > start.y ? [{ a, b, start, end }] : [];
+  }).sort((a, b) => b.end.y - a.end.y);
+  const canShift = (id: NodeId, next: Rect) => {
+    if (settled.has(id) || ctx.p.moved[id]) return false;
+    const old = bounds.get(id)!;
+    const r = layerOfPart(ctx, id), area = layerRect(ctx, zone, r)!;
+    const pad = K.PAD * regionUnit(ctx, zone, r);
+    if (next.x < area.x + pad || next.x + next.w > area.x + area.w - pad) return false;
+    const spaced = grown(next, K.GAPX * regionUnit(ctx, zone, r) / 2, 0);
+    // Don't pack or reorder neighbors to make an alignment fit.
+    for (const [other, e] of bounds) {
+      if (other === id || next.y >= e.y + e.h || e.y >= next.y + next.h) continue;
+      if (overlaps(spaced, e) || (old.x < e.x) !== (next.x < e.x)) return false;
+    }
+    return !lanes.some(lane => overlaps(next, lane));
+  };
+  for (const { a, b, start, end } of edges) {
+    const x = (a === undefined ? 0 : ctx.p.boxes[a].x) + start.x;
+    const dest = (b === undefined ? 0 : ctx.p.boxes[b].x) + end.x;
+    const clearance = 8 * Math.max(start.u, end.u);
+    const straighten = (at: number, id?: NodeId, offset = 0) => {
+      const lane = { x: at - clearance, y: start.y, w: 2 * clearance, h: end.y - start.y };
+      if (ports.some(p => overlaps(lane, p.pill))) return false;
+      for (const [other, e] of bounds) if (other !== a && other !== b && overlaps(lane, e)) return false;
+      if (id !== undefined) {
+        const box = ctx.p.boxes[id], e = bounds.get(id)!, x = at - offset;
+        const next = { ...e, x: x + (e.x - box.x) };
+        if (!canShift(id, next)) return false;
+        box.x = x;
+        bounds.set(id, next);
+      }
+      if (a !== undefined) settled.add(a);
+      if (b !== undefined) settled.add(b);
+      lanes.push(lane);
+      return true;
+    };
+    if (Math.abs(dest - x) < 1e-6) straighten(dest);
+    else if (!(a !== undefined && uses.get(a) === 1 && straighten(dest, a, start.x)) && b !== undefined) straighten(x, b, end.x);
+  }
+}
+
 export function arrange(ctx: Ctx, root: NodeId) {
   ctx.p.boxes = {}; ctx.p.floors = {}; ctx.p.islands = {};
   const s = arrangePart(ctx, root);
   ctx.p.boxes[root] = { x: 0, y: 0, ...s };
+  const wires = new Map<NodeId, Wire[]>(), uses = new Map<NodeId, number>();
+  for (const w of ctx.links) {
+    if (!ctx.parts.wires.has(w.id)) continue;
+    if (w.from.port.kind === 'out') uses.set(w.from.node, (uses.get(w.from.node) ?? 0) + 1);
+    const from = ctx.parts.byId.get(w.from.node), to = ctx.parts.byId.get(w.to.node);
+    if (!from || !to) continue;
+    const zone = w.from.port.kind === 'port' ? from.id : from.holder;
+    const target = w.to.port.kind === 'result' ? to.id : to.holder;
+    if (zone === undefined || zone !== target || !ctx.p.floors[zone]) continue;
+    if (!wires.has(zone)) wires.set(zone, []);
+    wires.get(zone)!.push(w);
+  }
+  for (const [zone, links] of wires) alignZone(ctx, zone, links, uses);
 }
 
 // What a part occupies, relative to its holder: its box and its tags outside it.

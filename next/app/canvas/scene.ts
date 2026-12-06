@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, factor, fnPill, frameOf, inside, layerAt, layerRect, outletPill, portInset, portLayers, portText, portType, regionTop, regionUnit, resultText, resultW, socketTagW, socketText, tagAnchor, tagBox, tagW, tagsWidth, titleWidth, topSockets } from './geometry.ts';
+import { K, factor, fnPill, inside, layerAt, outletPill, portType, resultPill, resultText, socketText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -45,24 +45,12 @@ export interface Scene {
 // A world point in a part's own coordinates.
 export const local = (part: Part, at: Pt): Pt => ({ x: (at.x - part.x) / part.unit, y: (at.y - part.y) / part.unit });
 
-// Input tags standing on an edge from `x` to `x + w` at height `y`, each in
-// its own slot unless `at` places it; the spare room is shared out between
-// the slots. Every edge that takes inputs lays its tags out here.
-export function inputTags(sockets: PlugInfo[], edge: { x: number; y: number; w: number }, caption: boolean, at: (s: PlugInfo) => number | undefined = () => undefined): Plug[] {
-  const y = edge.y - K.PILL;
-  const extra = Math.max(0, edge.w - tagsWidth(sockets, caption)) / Math.max(1, sockets.length);
-  let left = edge.x;
-  return sockets.map(s => {
-    const width = socketTagW(s, caption), slot = width + 4 + extra;
-    const x = at(s), pill = { x: x === undefined ? left + (slot - width) / 2 : x - K.TYPEBOX - (width - K.TYPEBOX - K.SLANT) / 2, y, w: width, h: K.PILL };
-    left += slot;
-    const anchor = s.sort === undefined ? tagAnchor(pill, 'top') : { x: pill.x + K.TYPEBOX / 2, y };
-    return { ...s, at: anchor, side: 'top' as const, pill, text: socketText(s), caption };
-  });
+function topPlugs(ctx: Ctx, part: PartInfo, w: number, ports?: ReturnType<typeof zonePortTags>): Plug[] {
+  return topTagLayout(ctx, part, w, ports).map(({ s, at, pill }) => ({ ...s, at, side: 'top', pill, text: socketText(s), caption: part.shape !== 'zone' }));
 }
 
-function blockPlugs(part: PartInfo, w: number, h: number): Plug[] {
-  const plugs = inputTags(topSockets(part), { x: 0, y: -frameOf(part), w }, true);
+function blockPlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
+  const plugs = topPlugs(ctx, part, w);
   const fn = part.sockets.find(s => s.socket?.kind === 'fn'), pill = fnPill(part, h);
   if (fn && pill) plugs.push({ ...fn, at: tagAnchor(pill, 'left'), side: 'left', pill, text: socketText(fn), caption: true });
   const out = outletPlug(part, w, h);
@@ -79,40 +67,24 @@ function outletPlug(part: PartInfo, w: number, h: number): Plug | undefined {
 
 function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const plugs: Plug[] = [];
-  const gapAt = new Map<string, number>();
-  const { p } = ctx;
-  for (const [r, ports] of portLayers(ctx, part.id)) {
-    const above = r > 0 ? p.islands[part.id]?.[r - 1] : undefined;
-    const rail = above ?? layerRect(ctx, part.id, r) ?? p.floors[part.id];
-    // The statement's inputs above the floor stand small, like its parts.
-    const u = regionUnit(ctx, part.id, r), unit = u === 1 ? {} : { unit: u };
-    let x = rail.x + portInset(part) * u;
-    const y = regionTop(ctx, part.id, r);
-    const small = (q: Pt): Pt => ({ x: x + (q.x - x) * u, y: y + (q.y - y) * u });
-    for (const o of ports) {
-      const type = portType(part, o);
-      const text = portText(o), pw = tagW(text);
-      const own = { x, y, w: pw, h: K.PILL }, pill = { x, y, w: pw * u, h: K.PILL * u };
-      const at = small(tagAnchor(own, 'bottom')), box = tagBox(own, 'bottom');
-      plugs.push({ ...o, at, side: 'bottom', pill, text, tag: { result: false, typeSocket: !!type && !type.folded }, ...unit });
-      if (type && !type.folded) plugs.push({ ...type, at: small({ x: box.x + box.w / 2, y: box.y + box.h / 2 }), side: 'top', ...unit });
-      if (o.outlet?.kind === 'port') gapAt.set(o.outlet.port, at.x);
-      x += (pw + 12) * u;
-    }
+  const ports = zonePortTags(ctx, part);
+  for (const { o, at, pill, text, u } of ports) {
+    const type = portType(part, o), unit = u === 1 ? {} : { unit: u };
+    plugs.push({ ...o, at, side: 'bottom', pill, text, tag: { result: false, typeSocket: !!type && !type.folded }, ...unit });
+    const box = tagBox(pill, 'bottom', u);
+    if (type && !type.folded) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: 'top', ...unit });
   }
-  const floor = p.floors[part.id];
+  const floor = ctx.p.floors[part.id];
   const result = part.sockets.find(s => s.key === 'result');
   if (result && floor) {
     const type = part.sockets.find(s => s.key === 'resultType');
-    const text = resultText(result), pw = resultW(part, result), x = floor.x + (floor.w - pw) / 2, y = floor.y + floor.h - K.PILL;
-    const pill = { x, y, w: pw, h: K.PILL }, box = tagBox(pill, 'top');
+    const text = resultText(result), pill = resultPill(part, floor, result), box = tagBox(pill, 'top');
     plugs.push({ ...result, at: tagAnchor(pill, 'top'), side: 'top', pill, text, tag: { result: true, typeSocket: !!type && !type.folded } });
     // Its wire comes from above layer 0, so it enters through the band below.
     if (type && !type.folded) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: 'bottom' });
   }
   // A λ's gap takes its input's value from outside, above the input's tag.
-  const gaps = part.sockets.filter(s => s.socket?.kind === 'gap');
-  plugs.push(...inputTags(gaps, { x: 0, y: 0, w }, false, s => s.socket?.kind === 'gap' ? gapAt.get(s.socket.port) : undefined));
+  plugs.push(...topPlugs(ctx, part, w, ports));
   const out = outletPlug(part, w, h);
   if (out) plugs.push(out);
   return plugs;
@@ -158,7 +130,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     if (!box || (info.holder !== undefined && !up)) continue;
     const outer = up?.unit ?? 1, unit = outer * factor(ctx, id);
     const o = up ? { x: up.x + box.x * outer, y: up.y + box.y * outer } : { x: box.x, y: box.y };
-    const rel = info.shape === 'zone' ? zonePlugs(ctx, info, box.w, box.h) : blockPlugs(info, box.w, box.h);
+    const rel = info.shape === 'zone' ? zonePlugs(ctx, info, box.w, box.h) : blockPlugs(ctx, info, box.w, box.h);
     const floor = p.floors[id];
     const at = (q: Pt): Pt => ({ x: o.x + q.x * unit, y: o.y + q.y * unit });
     const place = (r: Rect): Rect => ({ ...at(r), w: r.w * unit, h: r.h * unit });

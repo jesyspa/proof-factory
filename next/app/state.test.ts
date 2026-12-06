@@ -40,20 +40,49 @@ test('the first blueprints start capped and retain their authored wiring on rest
 test('opening and restarting a job show the final routes even with no edit routing budget', () => {
   const shifts = loadShifts([load('implication.json')]);
   const paths = (game: Game) => (game.scene.full ?? game.scene).wires.map(w => w.path);
-  const open = () => {
+  const open = (id: string) => {
     const game = new Game(shifts, null, 'test', 0);
-    game.open(0, game.outline[0].levels.findIndex(j => j.id === 'machine_socket'));
+    game.open(0, game.outline[0].levels.findIndex(j => j.id === id));
     return game;
   };
-  const game = open();
-  const initial = paths(game);
-  assert.ok(initial.length > 1);
-  assert.equal(game.routesPending, false);
-  assert.deepEqual(paths(open()), initial);
-  game.restart();
-  assert.equal(game.routesPending, false);
-  assert.deepEqual(paths(game), initial);
-  assert.equal(game.refineRoutes(), false);
+  for (const id of ['modus_ponens', 'machine_socket']) {
+    const game = open(id);
+    const initial = paths(game);
+    const { from, to, path } = game.scene.wires.find(w => w.wire.to.port.kind === 'result')!;
+    assert.equal(from.x, to.x, id);
+    assert.deepEqual(path, [from, to], id);
+    assert.equal(game.routesPending, false);
+    assert.deepEqual(paths(open(id)), initial);
+    game.restart();
+    assert.equal(game.routesPending, false);
+    assert.deepEqual(paths(game), initial);
+    assert.equal(game.refineRoutes(), false);
+  }
+});
+
+test('an inlet aligns with its rail on a fresh board if the shift fits', () => {
+  const game = new Game(loadShifts([load('naturals.json')])).resume();
+  game.open(0, game.shift.index.get('mul')!);
+  const root = game.machine.nodes.find(n => n.kind === 'machine')!;
+  assert.equal(game.place({ kind: 'const', name: 'Nat.succ' }, root.id, { x: 300, y: 240 }), undefined);
+  const id = game.machine.nodes.at(-1)!.id;
+  const placed = { ...game.presentation.boxes[id] };
+  assert.equal(game.wire({ node: root.id, port: { kind: 'port', port: root.ports[1].id } },
+    { node: id, port: { kind: 'arg', index: 0 } }), undefined);
+  const input = () => game.scene.wires.find(w => w.wire.to.node === id)!;
+  assert.deepEqual(game.presentation.boxes[id], placed, 'wiring never snaps a player placement into line');
+  assert.notEqual(input().from.x, input().to.x);
+
+  const blocked = structuredClone(game.machine);
+  game.load(blocked);
+  const match = game.scene.nodes.find(n => n.kind === 'match')!;
+  assert.ok(match.x + match.w < game.scene.byId.get(id)!.x, 'keep the row in order');
+  assert.notEqual(input().from.x, input().to.x);
+
+  game.load({ ...blocked, nodes: blocked.nodes.filter(n => n.id !== match.id) });
+  const { from, to, path } = input();
+  assert.equal(from.x, to.x);
+  assert.deepEqual(path, [from, to]);
 });
 
 test('a λ binder is a source, never a value socket, even for an imported wire', () => {
