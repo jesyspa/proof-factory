@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapters } from '../../../campaign/read.mjs';
 import { Game, loadShifts } from '../state.ts';
-import { K, frameOf, inside, portLayers, regionTop, tagBox, tagOutline } from './geometry.ts';
+import { K, frameOf, inside, portLayers, regionTop, tagBox, tagOutline, tagW } from './geometry.ts';
 import type { TagSide } from './geometry.ts';
 import { esc, renderScene } from './render.ts';
 import type { Part, Plug, Scene } from './scene.ts';
@@ -30,17 +30,13 @@ test('every port tag has the job-port shape and lies flush on its edge', () => {
   game.outline.forEach((shift, c) => shift.levels.forEach((level, i) => {
     if (!jobs.includes(level.id)) return;
     game.open(c, i, true);
+    if (level.id === 'map_map') checkCompactTags(game.scene);
     const machine = game.shift.machine(i, { solution: true });
     if (level.id === 'pred_succ') machine.nodes.push({ kind: 'const', id: 'succ-blueprint', zone: machine.nodes[0].id,
       name: 'Nat.succ', blueprint: { abstract: [{ socket: { kind: 'arg', index: 0 }, name: 'n' }] } });
     game.load(machine);
     game.setRange({ lower: 0, upper: game.layers.max });
     const scene = game.scene;
-    if (level.id === 'map_map') {
-      const goal = scene.nodes[0].plugs.find(q => q.socket?.kind === 'result')!;
-      assert.ok(goal.text && goal.text.length > 30);
-      assert.ok(renderScene(scene, 1, { P: PALETTES.dark, selected: null }).includes(`>${esc(goal.text)}</text>`));
-    }
     for (const v of scene.nodes) {
       const where = `${level.id}: ${v.kind} ${v.title}`;
       const tags = v.plugs.filter(q => q.pill);
@@ -86,6 +82,27 @@ test('every port tag has the job-port shape and lies flush on its edge', () => {
   for (const kind of ['const', 'ctor', 'sort', 'arrow', 'build', 'self', 'match', 'arm', 'lambda', 'pi', 'machine', 'blueprint zone', 'blueprint block', 'build left', 'blueprint right', 'pi bottom'])
     assert.ok(seen.has(kind), `no tags checked on a ${kind}`);
 });
+
+function checkCompactTags(scene: Scene) {
+  const svg = renderScene(scene, 1, { P: PALETTES.dark, selected: null });
+  const block = scene.nodes.find(v => v.layer === 0 && v.title === 'congrArg')!;
+  const arm = scene.nodes.find(v => v.kind === 'arm' && v.title === 'cons')!;
+  const root = scene.nodes[0];
+  const markup = (v: Part, q: Plug) => svg.split(`data-${q.socket ? 'socket' : 'outlet'}="${esc(v.id)}|${q.key}"`)[1].split('</g>')[0];
+  for (const [v, key, heads] of [[block, 'arg:5', /map β .*… = map α .*…/],
+    [block, 'out', /g \(f k\).*… = g \(f k\).*…/], [arm, 'result', /map β .*… = map α .*…/]] as const) {
+    const q = v.plugs.find(p => p.key === key)!;
+    assert.ok(q.pill!.w < tagW(q.text!) * 0.6, `${v.title} ${key} still takes most of its original width`);
+    const tag = markup(v, q);
+    assert.ok(tag.match(/<title>(.*?)<\/title>/)?.[1].includes(esc(q.type!)), `${v.title} ${key} lost its full type`);
+    assert.match(tag.match(/<text[^>]*>(.*?)<\/text>/)?.[1] ?? '', heads);
+  }
+  for (const [v, key] of [[block, 'arg:4'], [root, 'result']] as const) {
+    const q = v.plugs.find(p => p.key === key)!;
+    assert.ok(close(q.pill!.w / (q.unit ?? 1), tagW(q.text!)));
+    assert.ok(markup(v, q).includes(`>${esc(q.text!)}</text>`));
+  }
+}
 
 test('captured Match-arm inputs go through the header, and type wires enter their box', () => {
   const chapter = readChapters().find(ch => ch.id === 'Inductive')!;

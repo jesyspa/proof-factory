@@ -50,10 +50,10 @@ export const local = (part: Part, at: Pt): Pt => ({ x: (at.x - part.x) / part.un
 // the slots. Every edge that takes inputs lays its tags out here.
 export function inputTags(sockets: PlugInfo[], edge: { x: number; y: number; w: number }, caption: boolean, at: (s: PlugInfo) => number | undefined = () => undefined): Plug[] {
   const y = edge.y - K.PILL;
-  const extra = Math.max(0, edge.w - tagsWidth(sockets)) / Math.max(1, sockets.length);
+  const extra = Math.max(0, edge.w - tagsWidth(sockets, caption)) / Math.max(1, sockets.length);
   let left = edge.x;
   return sockets.map(s => {
-    const slot = socketTagW(s) + 4 + extra, width = Math.min(socketTagW(s), slot - 4);
+    const width = socketTagW(s, caption), slot = width + 4 + extra;
     const x = at(s), pill = { x: x === undefined ? left + (slot - width) / 2 : x - K.TYPEBOX - (width - K.TYPEBOX - K.SLANT) / 2, y, w: width, h: K.PILL };
     left += slot;
     const anchor = s.sort === undefined ? tagAnchor(pill, 'top') : { x: pill.x + K.TYPEBOX / 2, y };
@@ -104,7 +104,7 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const result = part.sockets.find(s => s.key === 'result');
   if (result && floor) {
     const type = part.sockets.find(s => s.key === 'resultType');
-    const text = resultText(result), pw = resultW(result), x = floor.x + (floor.w - pw) / 2, y = floor.y + floor.h - K.PILL;
+    const text = resultText(result), pw = resultW(part, result), x = floor.x + (floor.w - pw) / 2, y = floor.y + floor.h - K.PILL;
     const pill = { x, y, w: pw, h: K.PILL }, box = tagBox(pill, 'top');
     plugs.push({ ...result, at: tagAnchor(pill, 'top'), side: 'top', pill, text, tag: { result: true, typeSocket: !!type && !type.folded } });
     // Its wire comes from above layer 0, so it enters through the band below.

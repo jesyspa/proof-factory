@@ -10,6 +10,7 @@ import { headerWidth, plugOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
+import { compactTagText } from './tag-text.ts';
 type Inset = NonNullable<ReturnType<typeof signatureInset>>;
 import type { Palette } from './theme.ts';
 import { wireWidth } from './routing.ts';
@@ -204,19 +205,19 @@ function sortBadge(level: number, x: number, y: number, P: Palette) {
 
 function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: boolean) {
   const y = room.y + room.h / 2;
+  const available = room.w - K.TAG_PAD + 1e-6;
   let text = q.text ?? '';
-  let badge = '', prefix = 0;
+  const compact = textW(text) > available;
+  let prefix = 0;
   if (q.sort !== undefined) {
     const suffix = ` : ${q.type}`;
     if (text === q.type) text = '';
     else if (text.endsWith(suffix)) text = text.slice(0, -suffix.length);
-    if (!typeSocket) badge = sortBadge(q.sort, box.x + box.w / 2, y, P);
-    else {
-      const w = sortBadgeWidth(q.sort);
-      prefix = text ? w + 4 : w;
-      badge = sortBadge(q.sort, room.x + (room.w - prefix - textW(text) + w) / 2, y, P);
-    }
+    if (typeSocket) prefix = sortBadgeWidth(q.sort) + (text ? 4 : 0);
   }
+  if (compact) text = compactTagText(text, Math.floor((available - prefix) / textW('m')));
+  const badge = q.sort === undefined ? '' : sortBadge(q.sort,
+    prefix ? room.x + (room.w - prefix - textW(text) + sortBadgeWidth(q.sort)) / 2 : box.x + box.w / 2, y, P);
   return badge + (text ? label(text, room.x + (room.w + prefix) / 2, y, Infinity, { fill: P.text, anchor: 'middle' }) : '');
 }
 
