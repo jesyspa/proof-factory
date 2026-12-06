@@ -63,7 +63,7 @@ The script replays each saved To Lean program in isolation and prints disagreeme
 
 Run `./test.sh` (or `node --test`) for the non-browser tests. To rerun a file, use `./test.sh next/level.test.ts`. These tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan. They check campaign data and elaborate reference solutions without a browser. Use `node editor/fuzz.mjs [runs] [steps] [seed]` for a longer manual fuzz session.
 
-Browser smoke tests check UI wiring on at most two small jobs per suite. Build once, then run one suite at a time:
+Browser smoke tests check UI wiring on at most two small jobs per suite. `BOTS_RUN_SLOW=1 ./test.sh`, the nightly run, builds the browser modules and runs every suite after the unit tests. To run one suite, build once, then run it by itself:
 
 ```sh
 node build-browser.mjs
