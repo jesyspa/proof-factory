@@ -21,5 +21,6 @@ import './next/edit.cases.ts';
 import './next/elaborate.cases.ts';
 import './next/fuzz.cases.ts';
 import './next/job-hint.cases.ts';
+import './next/lean-agreement.cases.ts';
 import './next/level.cases.ts';
 import './playtest-server.cases.mjs';
