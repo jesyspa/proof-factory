@@ -52,7 +52,7 @@ const SAVED_CONTEXT = 1 / 3;
 export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
 export const pillW = (s: string) => textW(s) + K.TAG_PAD;
 export const portText = (p: PlugInfo) => [p.showName ? p.label : '', p.type === '…' ? '' : p.type].filter(Boolean).join(' : ');
-export const resultText = (p: PlugInfo) => p.type === '…' ? 'result' : p.type ?? 'result';
+export const resultText = (p: PlugInfo) => p.type?.replace(/…/g, '?') ?? '?';
 export const titleWidth = (part: PartInfo) => textW(part.title, 13) + 2 * K.TITLE_INSET;
 
 // The type socket of a zone's input, when it is shown: a λ's inferred
@@ -144,7 +144,7 @@ export function fnPill(part: PartInfo, h: number): Rect | undefined {
 export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide } | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!out) return undefined;
-  const text = (part.kind !== 'build' && out.echoed) || !out.type || out.type.includes('…') ? '' : out.type;
+  const text = part.kind !== 'build' && out.echoed ? '' : out.type?.replace(/…/g, '?') ?? '?';
   const pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   if (part.blueprint) return { text, side: 'right', rect: { x: w + frameOf(part), y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
   const center = w / 2 - (pw - K.SLANT + K.TYPEBOX) / 2;
@@ -467,7 +467,7 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const machine = part.kind === 'machine';
   const least = machine ? K.FLOOR_W : emptyLambda ? 300 : 170;
   const floorW = Math.max(least, contentW(0) + 2 * K.PAD, result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
-  const workSpace = flowH === 0 ? 30 : result?.wired ? 0 : 16;
+  const workSpace = flowH === 0 ? part.kind === 'arm' ? 10 : 30 : result?.wired ? 0 : 16;
   const floorH = Math.max(emptyLambda ? 264 : machine ? K.FLOOR_H : 0, head(0) + flowH + K.RESULT + workSpace);
   const foot = floorFoot(part, top > 0);
   const titleW = titleWidth(part);
@@ -817,7 +817,8 @@ function ensureLayers(ctx: Ctx, zone: NodeId) {
   const top = neededLayers(ctx, zone);
   if (top >= 1 && !banded(ctx, zone)) {
     const floor = ctx.p.floors[zone];
-    const room = headOf(ctx, zone, 1) + (K.PILL + K.BH + K.PILL + K.GAPY) * regionUnit(ctx, zone, 1);
+    const hasWork = (ctx.children.get(zone) ?? []).some(id => layerOfPart(ctx, id) === 1);
+    const room = headOf(ctx, zone, 1) + (hasWork ? K.PILL + K.BH + K.PILL + K.GAPY : 12) * regionUnit(ctx, zone, 1);
     for (const id of ctx.children.get(zone) ?? []) { const b = ctx.p.boxes[id]; if (b) { b.x += K.BAND; b.y += room; } }
     for (const r of ctx.p.islands[zone] ?? []) { r.x += K.BAND; r.y += room; }
     ctx.p.floors[zone] = { x: K.BAND, y: floor.y + room, w: floor.w, h: floor.h };
@@ -954,6 +955,12 @@ export type Placed = { id: NodeId } & ({ corner: Pt; size?: Size } | { centre: P
 
 export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true | (() => readonly Wire[])) {
   const { p, parts } = ctx;
+  const ready = new Set<NodeId>();
+  const ensure = (id: NodeId) => {
+    if (ready.has(id) || parts.byId.get(id)?.shape !== 'zone' || !p.floors[id]) return;
+    ready.add(id);
+    ensureLayers(ctx, id);
+  };
   for (const map of [p.boxes, p.floors, p.islands, p.moved]) for (const id of Object.keys(map)) if (!parts.byId.has(id)) delete map[id];
   if (!p.boxes[root] || !p.floors[root]) { arrange(ctx, root, opening); return; }
   for (const id of parts.order) {
@@ -964,11 +971,12 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
     const part = parts.byId.get(id)!;
     const up = part.holder;
     if (up === undefined) continue;
+    ensure(up);
     if (part.kind === 'arm') {
       p.boxes[id] ??= { x: K.ARM_FRAME, y: K.HEAD, ...arrangePart(ctx, id) };
+      ensure(id);
       continue;
     }
-    if (parts.byId.get(up)?.shape === 'zone') ensureLayers(ctx, up);
     const r = layerOfPart(ctx, id);
     const b = p.boxes[id];
     if (!b || placed?.id === id) {
@@ -996,10 +1004,35 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
     } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, centre(held(ctx, id))) !== r) {
       Object.assign(b, findSpot(ctx, up, r, b, id));
     }
+    ensure(id);
     clampIn(ctx, id);
   }
-  ensureLayers(ctx, root);
+  ensure(root);
   for (const id of [...parts.order].reverse()) fitContents(ctx, id);
+}
+
+// Old, untouched columns included spare vertical space even when the Match
+// was completely empty. Leave authored sizes and occupied columns alone.
+export function compactSavedMatches(ctx: Ctx) {
+  for (const id of ctx.parts.order) {
+    const part = ctx.parts.byId.get(id)!;
+    if (part.shape !== 'match') continue;
+    const arms = ctx.children.get(id) ?? [];
+    const box = ctx.p.boxes[id];
+    if (!box || !arms.length || arms.some(arm => {
+      const floor = ctx.p.floors[arm];
+      return ctx.children.get(arm)?.length || !ctx.p.boxes[arm] || !floor || floor.x !== 0 || floor.y !== K.TITLE ||
+        floor.h !== headOf(ctx, arm, 0) + K.RESULT + 30;
+    })) continue;
+    const old = matchSize(arms.map(arm => ctx.p.boxes[arm]));
+    if (box.h !== old.h) continue;
+    const h = Math.max(naturalSize(part).h, old.h - 20);
+    for (const arm of arms) {
+      const b = ctx.p.boxes[arm];
+      sizeZone(ctx, arm, b.w, b.h + h - old.h);
+    }
+    box.h = h;
+  }
 }
 
 // Refresh the statement of a saved board without changing the work's world positions.

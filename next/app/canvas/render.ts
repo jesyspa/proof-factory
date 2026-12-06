@@ -122,15 +122,15 @@ function blockColors(P: Palette, v: Part) {
   }
 }
 
-function drawBlock(v: Part, o: DrawOpts, inset: string | undefined): string {
+function drawBlock(v: Part, o: DrawOpts, opened: boolean): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   const c = blockColors(P, v);
   let s = '';
   if (v.blueprint) s += rect({ x: v.x - 6, y: v.y - 6, w: v.w + 12, h: v.h + 12 }, `fill="${P.pi}" stroke="${P.blue}" stroke-width="3" rx="5"`);
   const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`;
-  if (inset) s += rect(v, `fill="${c.fill}"`) + inset + rect(v, `fill="none" ${frame}`);
-  else s += rect(v, `fill="${c.fill}" ${frame}`) + label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
+  s += rect(v, `fill="${c.fill}" ${frame}`);
+  if (!opened) s += label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
 }
 
@@ -157,6 +157,8 @@ function layeredBody(v: Part, o: DrawOpts, range: Range, base: string): string {
   }
   const shade = shadeOf(range, v.layer);
   if (!sections.length) return obscured(base, shade);
+  // An obscured section should tint a visible base, not cut a hole in it.
+  const cutouts = shade ? sections : sections.filter(s => !shadeOf(range, s.layer));
   const id = `body-${esc(encodeURIComponent(v.id))}`;
   const margin = 10;
   const clip = { x: v.x - margin, y: v.y - margin, w: v.w + 2 * margin, h: v.h + 2 * margin };
@@ -164,7 +166,7 @@ function layeredBody(v: Part, o: DrawOpts, range: Range, base: string): string {
   const details = sections.map(({ box, layer }) => obscured(
     `<g data-node="${esc(v.id)}" class="part ${v.shape}" data-body-layer="${layer}">${rect(box, `fill="${fill}" stroke="${stroke}" stroke-width="1.5"`)}</g>`,
     shadeOf(range, layer))).join('');
-  return `<clipPath id="${id}">${layerFill(clip, 'white', sections.map(s => s.box))}</clipPath>` +
+  return `<clipPath id="${id}">${layerFill(clip, 'white', cutouts.map(s => s.box))}</clipPath>` +
     obscured(`<g clip-path="url(#${id})">${base}</g>`, shade) + details;
 }
 
@@ -349,9 +351,13 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     const at = (markup: string) => part.unit < 1 ? `<g class="context">${scaledAbout(part, part.unit, markup)}</g>` : markup;
     // A banded zone obscures each of its layer regions by itself.
     const shade = v.shape === 'zone' && v.banded ? '' : partShade(scene, v), opts = shade ? quiet : o;
-    const inset = !shade && v.shape === 'block' && seen >= PRESET.open && o.core ? signatureInset(v, seen, o.core) : undefined;
+    const signatureVisible = v.plugs.every(q => !q.typeSlot || !shadeOf(scene.range, q.layer));
+    const inset = !shade && signatureVisible && v.shape === 'block' && seen >= PRESET.open && o.core ? signatureInset(v, seen, o.core) : undefined;
     if (inset) insets.set(v.id, inset);
-    if (v.shape === 'block') blocks += at(layeredBody(v, o, scene.range, drawBlock(v, opts, inset && drawInset(v, inset, o.P))));
+    if (v.shape === 'block') {
+      const body = layeredBody(v, o, scene.range, drawBlock(v, opts, !!inset));
+      blocks += at(body + (inset ? drawInset(v, inset, o.P) : ''));
+    }
     else if (v.shape === 'match') zones += at(layeredBody(v, o, scene.range, drawZone(v, opts, false, scene.range)));
     else {
       const hasAddPort = !shade && v.shape === 'zone' && (o.canAddPort?.(v.id) ?? false);

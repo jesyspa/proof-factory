@@ -241,6 +241,10 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       try { type = core.declaration(n.name).type; } catch { /* unknown constant */ }
     }
     const args = sockets.filter(s => s.socket?.kind === 'arg');
+    for (const q of args) {
+      // A solved implicit proposition is already named on its proof inlet.
+      if (q.sort !== undefined && q.filled === q.label && args.some(s => s !== q && s.type === q.filled)) q.showName = false;
+    }
     const signature = type && args.length && hasSignature(type, args.length, n.kind === 'build') ? type : undefined;
     if (signature) {
       let t = signature;

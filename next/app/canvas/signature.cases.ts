@@ -23,6 +23,23 @@ test('only exposed binders count as dependencies; variable names alone do not', 
   });
 });
 
+test('an inset never crosses a hidden layer or repeats inferred proposition labels', () => {
+  const game = deferredGame(campaignFixture());
+  const c = game.outline.findIndex(topic => topic.id === 'Propositional');
+  const i = game.outline[c].levels.findIndex(job => job.id === 'both');
+  game.open(c, i, true);
+  game.load(game.shift.machine(i, { solution: true }));
+  const intro = game.scene.full!.nodes.find(v => v.title === 'And.intro')!;
+  const args = intro.plugs.filter(q => q.socket?.kind === 'arg');
+  assert.deepEqual(args.map(q => q.showName), [false, false, false, false]);
+  const draw = () => renderScene(game.scene, 12, { core: game.shift.core, P: PALETTES.dark, selected: null });
+  game.setRange({ lower: 0, upper: 0 });
+  assert.ok(!draw().includes('class="signature-inset"'));
+  assert.match(draw(), />And\.intro<\/text>/);
+  game.setRange({ lower: 0, upper: game.layers.max });
+  assert.match(draw(), /class="signature-inset"/);
+});
+
 nightlyTest('zoom reveals dependencies without replacing tag labels or moving the value sockets', () => {
   const game = deferredGame(campaignFixture());
   const open = (id: string, solution = false) => {

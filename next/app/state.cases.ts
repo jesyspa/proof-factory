@@ -115,6 +115,20 @@ test('a λ binder is a source, never a value socket, even for an imported wire',
   assert.equal(game.solved, true);
 });
 
+test('an unwired blueprint with inputs on two layers has two distinct rails', () => {
+  const game = new Game(implication);
+  game.open(0, implication[0].index.get('assume')!);
+  assert.equal(game.place({ kind: 'lambda', blueprint: true }, game.scene.nodes[0].id), undefined);
+  const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
+  assert.equal(game.addPort(zone.id), undefined);
+  const part = game.scene.full!.byId.get(zone.id)!;
+  const inputs = part.plugs.filter(q => q.outlet?.kind === 'port').sort((a, b) => a.layer - b.layer);
+  assert.equal(inputs.length, 2);
+  assert.ok(inputs[0].layer < inputs[1].layer);
+  assert.equal(inputs[0].pill!.y, part.floor!.y);
+  assert.ok(inputs[1].at.y < inputs[0].pill!.y);
+});
+
 test('selected blocks show their Lean declarations or the function they apply', () => {
   const shifts = naturals;
   const game = deferredGame(shifts).resume();

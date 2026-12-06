@@ -21,7 +21,7 @@ import type { ChosenLayers, Layers } from './layers.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
-import { compactSavedStatement, context, dividerRange, factor, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
+import { compactSavedMatches, compactSavedStatement, context, dividerRange, factor, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
 import type { Ctx, Placed } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
@@ -249,6 +249,10 @@ export class Game {
     if (board.compactStatement) {
       compactSavedStatement(ctx, root);
       delete board.compactStatement;
+    }
+    if (board.compactMatches) {
+      compactSavedMatches(ctx);
+      delete board.compactMatches;
     }
     if (!layoutReady) settle(ctx, root, this.placed, freshFloor);
     this.placed = undefined;

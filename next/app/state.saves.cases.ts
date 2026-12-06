@@ -256,6 +256,32 @@ test('a rewire is not judged against the expectations of the wire it replaces', 
   assert.equal(game.wireFits(hq, left), false);
 });
 
+test('an old empty Match reopens with compact arms without moving the Match', () => {
+  const shifts = shiftFixtures('propositional.json');
+  const store = memory();
+  const game = new Game(shifts, store);
+  const i = shifts[0].index.get('or_swap')!;
+  game.open(0, i, true);
+  const match = game.machine.nodes.find(n => n.kind === 'match')!;
+  const root = game.machine.nodes.find(n => n.kind === 'machine')!;
+  const h = root.ports.find(p => p.name === 'h')!;
+  assert.equal(game.wire({ node: root.id, port: { kind: 'port', port: h.id } }, { node: match.id, port: { kind: 'scrutinee' } }), undefined);
+  const key = 'proving-with-pipes-next:v2:["main"]:m:["Propositional","or_swap"]';
+  const saved = JSON.parse(store.getItem(key)!);
+  saved.layoutVersion = 4;
+  const box = saved.presentation.boxes[match.id];
+  box.h += 20;
+  for (const n of game.machine.nodes) if (n.kind === 'arm' && n.match === match.id) {
+    saved.presentation.boxes[n.id].h += 20;
+    saved.presentation.floors[n.id].h += 20;
+  }
+  store.setItem(key, JSON.stringify(saved));
+  const reopened = new Game(shifts, store).resume();
+  assert.deepEqual(reopened.presentation.boxes[match.id], { ...box, h: box.h - 20 });
+  assert.deepEqual(reopened.machine, game.machine);
+  assert.equal(reopened.scene.byId.get(match.id)!.plugs.find(q => q.key === 'out')!.text, '?');
+});
+
 const rect = ({ x, y, w, h }: Rect): Rect => ({ x, y, w, h });
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

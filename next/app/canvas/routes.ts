@@ -85,25 +85,25 @@ const WIRE_REPAIR_CHUNKS = 70;
 function* repairCrossings(batch: { req: RouteRequest; routed?: Routed }[], entries: Map<string, Entry>, tracks: Map<string, Track[]>) {
   if (batch.length < 2) return;
   const batchTracks = batch.flatMap(({ req }) => tracks.get(req.id)!);
-  const candidates: { req: RouteRequest; routed: Routed; crossings: number }[] = [];
+  const candidates: { req: RouteRequest; routed: Routed; priority: number }[] = [];
   // Once all new paths are known, try either side of a crossing. Paths
   // already settled before the edit are fixed tracks, not candidates.
   for (let i = 0; i < batch.length; i++) {
     const { req, routed } = batch[i];
     if (routed) {
-      const { crossings } = intersections(tracks.get(req.id)!, batchTracks);
-      if (crossings) candidates.push({ req, routed, crossings });
+      const { crossings, strokeOverlap } = intersections(tracks.get(req.id)!, batchTracks);
+      if (crossings || strokeOverlap > epsilon) candidates.push({ req, routed, priority: crossings + strokeOverlap });
     }
     if (i % 8 === 0) yield;
   }
-  candidates.sort((a, b) => b.crossings - a.crossings);
+  candidates.sort((a, b) => b.priority - a.priority);
   let budget = BATCH_REPAIR_CHUNKS;
   for (const { req: { id, a, width, room }, routed } of candidates) {
     if (!budget) break;
     const others: Track[] = [];
     for (const [other, group] of tracks) if (other !== id) for (const t of group) others.push(t);
     const before = intersections(tracks.get(id)!, others);
-    if (!before.crossings) continue;
+    if (!before.crossings && before.strokeOverlap <= epsilon) continue;
     const search = routed.retry(nearbyTracks(others, room));
     for (let i = 0; budget && i < WIRE_REPAIR_CHUNKS; i++) {
       budget--;
@@ -112,8 +112,10 @@ function* repairCrossings(batch: { req: RouteRequest; routed?: Routed }[], entri
         if (step.value) {
           const runs = remember(step.value, width, a);
           const after = intersections(runs, others);
-          // Do not trade a crossing for touching strokes at a bend or along a run.
-          if (after.crossings < before.crossings && after.contacts < before.contacts && after.strokeOverlap <= before.strokeOverlap + epsilon) {
+          // A clean crossing is preferable to unrelated strokes sharing a lane.
+          const separates = after.strokeOverlap < before.strokeOverlap - epsilon;
+          const uncrosses = after.crossings < before.crossings && after.contacts < before.contacts && after.strokeOverlap <= before.strokeOverlap + epsilon;
+          if (separates || uncrosses) {
             tracks.set(id, runs);
             entries.set(id, { ...entries.get(id)!, path: step.value });
           }

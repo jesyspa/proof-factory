@@ -18,7 +18,7 @@ export interface Presentation {
 }
 
 // One undo and save unit. Only the machine reaches the proof checker.
-export interface Board { machine: Machine; presentation: Presentation; compactStatement?: true }
+export interface Board { machine: Machine; presentation: Presentation; compactStatement?: true; compactMatches?: true }
 
 export const blankPresentation = (): Presentation => ({ boxes: {}, floors: {}, islands: {}, moved: {}, layers: {} });
 export const makeBoard = (machine: Machine): Board => ({ machine, presentation: blankPresentation() });
