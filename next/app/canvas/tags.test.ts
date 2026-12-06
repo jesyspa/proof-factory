@@ -86,3 +86,24 @@ test('every port tag has the job-port shape and lies flush on its edge', () => {
   for (const kind of ['const', 'ctor', 'sort', 'arrow', 'build', 'self', 'match', 'arm', 'lambda', 'pi', 'machine', 'blueprint zone', 'blueprint block', 'build left', 'blueprint right', 'pi bottom'])
     assert.ok(seen.has(kind), `no tags checked on a ${kind}`);
 });
+
+test('captured Match-arm inputs go through the header, and type wires enter their box', () => {
+  const chapter = readChapters().find(ch => ch.id === 'Inductive')!;
+  const game = new Game(loadShifts([chapter]));
+  const i = chapter.levels.findIndex(level => level.id === 'tree_map');
+  game.open(0, i, true);
+  game.load(game.shift.machine(i, { solution: true }));
+  const scene = game.scene.full!;
+  const match = scene.nodes.find(v => v.shape === 'match')!;
+  const captured = scene.wires.filter(w => w.wire.from.node === scene.nodes[0].id && scene.byId.get(w.wire.to.node)?.kind === 'self');
+  assert.equal(captured.length, 6);
+  for (const w of captured) {
+    assert.ok(w.path.some((p, i) => i > 0 && w.path[i - 1].y <= match.y && p.y > match.y && p.x > match.x && p.x < match.x + match.w), w.wire.id);
+    if (w.info.carries !== 'type') continue;
+    const self = scene.byId.get(w.wire.to.node)!;
+    const inlet = self.plugs.find(q => q.socket && q.at === w.to)!;
+    const box = tagBox(inlet.pill!, inlet.side, inlet.unit);
+    assert.ok(close(w.to.x, box.x + box.w / 2) && close(w.to.y, box.y));
+    assert.equal(w.path.at(-2)?.x, w.to.x);
+  }
+});

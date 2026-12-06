@@ -11,7 +11,8 @@
 // for the work on the floor: its parts and inputs there stand at a third of
 // the scale. A box keeps its part's own size; `held` gives it in its
 // holder's coordinates.
-import type { NodeId } from '../../graph.ts';
+import { portKey } from '../../graph.ts';
+import type { NodeId, Wire } from '../../graph.ts';
 import type { Presentation, Pt, Rect, Size } from '../board.ts';
 import type { PartInfo, Parts, PlugInfo } from './parts.ts';
 
@@ -152,9 +153,9 @@ export function naturalSize(part: PartInfo): Size {
 const rel = (parts: Parts, zone: NodeId, layer: number) => Math.max(0, layer - (parts.byId.get(zone)?.layer ?? 0));
 
 // `context` is the scale of the statement above the machine's floor.
-export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: { from: NodeId; to: NodeId }[]; context: number }
+export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; context: number }
 
-export function context(parts: Parts, p: Presentation, wires: readonly { from: { node: NodeId }; to: { node: NodeId } }[], scale = CONTEXT): Ctx {
+export function context(parts: Parts, p: Presentation, wires: readonly Wire[], scale = CONTEXT): Ctx {
   const children = new Map<NodeId, NodeId[]>();
   for (const id of parts.order) {
     const up = parts.byId.get(id)!.holder;
@@ -162,7 +163,7 @@ export function context(parts: Parts, p: Presentation, wires: readonly { from: {
     if (!children.has(up)) children.set(up, []);
     children.get(up)!.push(id);
   }
-  return { parts, p, children, links: wires.map(w => ({ from: w.from.node, to: w.to.node })), context: scale };
+  return { parts, p, children, links: wires, context: scale };
 }
 
 // The inputs of a zone by relative layer.
@@ -255,9 +256,14 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u
     }
   };
   const sources = new Map<NodeId, Set<NodeId>>(ids.map(id => [id, new Set()]));
+  const exit = new Map<NodeId, { to: NodeId; slot: number } | null>();
   for (const w of ctx.links) {
-    const a = top(w.from), b = top(w.to);
+    const a = top(w.from.node), b = top(w.to.node);
     if (a && b && a !== b) sources.get(b)!.add(a);
+    if (a !== undefined && a === w.from.node) {
+      const slot = b && b === w.to.node ? topSockets(ctx.parts.byId.get(b)!).findIndex(s => s.key === portKey(w.to.port)) : -1;
+      exit.set(a, b && slot >= 0 && !exit.has(a) ? { to: b, slot } : null);
+    }
   }
   const row = new Map<NodeId, number>();
   for (let round = 0; round <= ids.length; round++) {
@@ -281,6 +287,13 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u
       return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : Infinity;
     };
     r.sort((a, b) => bary(a) - bary(b));
+    // Tied siblings feeding a single block stand in the order of its inlets.
+    // Keep the upstream ordering when those siblings have distinct sources.
+    for (let i = 1; i < r.length; i++) for (let j = i; j > 0; j--) {
+      const a = r[j - 1], b = r[j], p = exit.get(a), q = exit.get(b);
+      if (!p || !q || p.to !== q.to || p.slot <= q.slot || bary(a) !== bary(b)) break;
+      [r[j - 1], r[j]] = [b, a];
+    }
     let x = 0, h = 0;
     for (const id of r) {
       const s = scaled(sizes.get(id)!, factor(ctx, id));
@@ -415,7 +428,7 @@ function arrangeMatch(ctx: Ctx, id: NodeId): Size {
     if (kids.length !== 1) continue;
     const [only] = kids;
     if (layerOfPart(ctx, only) !== 0 || ctx.parts.byId.get(only)!.shape !== 'block' ||
-      ctx.links.some(w => w.to === only) || !ctx.links.some(w => w.from === only && w.to === arm)) continue;
+      ctx.links.some(w => w.to.node === only) || !ctx.links.some(w => w.from.node === only && w.to.node === arm)) continue;
     const floor = ctx.p.floors[arm];
     const b = ctx.p.boxes[only], e = extent(ctx, only);
     b.y = floor.y + floor.h - K.RESULT - (e.y + e.h - b.y);

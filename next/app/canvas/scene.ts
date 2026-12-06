@@ -56,7 +56,8 @@ export function inputTags(sockets: PlugInfo[], edge: { x: number; y: number; w: 
     const slot = socketTagW(s) + 4 + extra, width = Math.min(socketTagW(s), slot - 4);
     const x = at(s), pill = { x: x === undefined ? left + (slot - width) / 2 : x - K.TYPEBOX - (width - K.TYPEBOX - K.SLANT) / 2, y, w: width, h: K.PILL };
     left += slot;
-    return { ...s, at: tagAnchor(pill, 'top'), side: 'top' as const, pill, text: socketText(s), caption };
+    const anchor = s.sort === undefined ? tagAnchor(pill, 'top') : { x: pill.x + K.TYPEBOX / 2, y };
+    return { ...s, at: anchor, side: 'top' as const, pill, text: socketText(s), caption };
   });
 }
 
