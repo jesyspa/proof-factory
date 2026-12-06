@@ -67,7 +67,9 @@ export interface BoardAnalysis {
   applications: Map<NodeId, { count: number; more: boolean }>;
   errors: ElabError[];
   mentions: Mention[];
-  // Nodes left unelaborated: inside an arm whose Match never got its family.
+  // Constructors ruled out by the scrutinee's indices, by Match node.
+  impossibleArms: Map<NodeId, Set<string>>;
+  // Nodes left unelaborated in an unopened or impossible arm.
   waiting: NodeId[];
   // Nodes whose values the definition does not use.
   unused: NodeId[];
@@ -590,6 +592,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
 
   const refinements = new Map<NodeId, Map<Var, Term>>();
   const openedArms = new Set<NodeId>();
+  const impossibleArms = new Map<NodeId, Set<string>>();
   // Keep the scrutinee's identity in terms when the core generalizes a
   // hypothesis, so structural Self still sees the original argument.
   const generalized = new Map<NodeId, Map<Var, Term>>();
@@ -645,20 +648,6 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       }
       const withParameters = (type: Term) => params.reduce((ty: Term, arg) =>
         M.instantiateBinder(M.whnf(ty) as Term & { tag: 'pi' }, arg), type);
-      const missing = [...family.constructors.values()].filter((c) => !arms.some((a) => a.ctor === c.name));
-      if (missing.length) task(at, 'Waiting for the scrutinee’s indices', () => {
-        if (actualIndices.length && [...params, ...actualIndices].some(M.hasMeta)) return 'stuck';
-        for (const c of missing) {
-          let type = withParameters(c.type);
-          for (let i = 0; i < c.fields; i++) {
-            type = M.instantiateBinder(M.whnf(type) as Term & { tag: 'pi' }, variable('field'));
-          }
-          if (!core.unreachable(actualIndices.map((i) => M.instantiate(i)), spine(M.whnf(type))[1].slice(P))) {
-            throw new Fault(at, `Missing arm for ${c.name}`);
-          }
-        }
-        return 'done';
-      });
       if (!motiveChecked && family.elimination === 'prop') motiveCheck(m, motive, ivars, x, family.name);
       const typeOf = wrap(m, { term: scrutinee.term, type: app(motive, ...indices, scrutinee.term) });
       if (motiveChecked) {
@@ -671,17 +660,42 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
           return 'done';
         });
       } else define(p.type, typeOf.type, at);
+      let active: ArmZone[] | undefined;
+      let complete = false;
       const built = new Map<NodeId, Arm>();
       const finish = () => {
-        if (built.size < arms.length) return;
-        const term = mkMatch(scrutinee.term, indices, motive, arms.map((a) => built.get(a.id)!));
+        if (!complete || !active || built.size < active.length) return;
+        const term = mkMatch(scrutinee.term, indices, motive, active.map((a) => built.get(a.id)!));
         define(p.out, wrap(m, { term, type: typeOf.type }).term, at);
       };
+      task(at, 'Waiting for the scrutinee’s indices', () => {
+        if (actualIndices.length && [...params, ...actualIndices].some(M.hasMeta)) return 'stuck';
+        const impossible = new Set<string>();
+        if (actualIndices.length) {
+          const actual = actualIndices.map((i) => M.instantiate(i));
+          for (const ctor of family.constructors.values()) {
+            let type = withParameters(ctor.type);
+            for (let i = 0; i < ctor.fields; i++) {
+              type = M.instantiateBinder(M.whnf(type) as Term & { tag: 'pi' }, variable('field'));
+            }
+            if (core.unreachable(actual, spine(M.whnf(type))[1].slice(P))) impossible.add(ctor.name);
+          }
+        }
+        impossibleArms.set(m.id, impossible);
+        active = arms.filter((a) => !impossible.has(a.ctor));
+        for (const ctor of family.constructors.keys()) {
+          if (!impossible.has(ctor) && !active.some((a) => a.ctor === ctor)) throw new Fault(at, `Missing arm for ${ctor}`);
+        }
+        complete = true;
+        finish();
+        return 'done';
+      });
       for (const a of arms) {
         const ctor = family.constructors.get(a.ctor);
         if (!ctor) { fail({ kind: 'node', node: a.id }, `${a.ctor} is not a constructor of ${family.name}`); continue; }
         task({ kind: 'node', node: a.id }, 'Waiting for the scrutinee’s indices', () => {
-          if (actualIndices.length && [...params, ...actualIndices].some((t) => M.hasMeta(t))) return 'stuck';
+          if (!active) return 'stuck';
+          if (!active.includes(a)) return 'done';
           // A wired motive that does not fit would make the arms' types ill-formed.
           if (motiveChecked && !motiveChecked.done) return 'stuck';
           let type = withParameters(ctor.type);
@@ -733,7 +747,6 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
           return 'done';
         });
       }
-      finish();
       matchInfo.set(m.id, { motive, discriminants: [...indices.map((_, j): Port => ({ kind: 'index', index: j })), { kind: 'scrutinee' }] });
       return 'done';
     }, { socket: { kind: 'scrutinee' }, message: UNWIRED_SCRUTINEE });
@@ -845,7 +858,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   }
 
   const result: Elaboration = {
-    name: machine.name, sockets, outlets: outletInfo, applications, errors, metas: M, refinements,
+    name: machine.name, sockets, outlets: outletInfo, applications, errors, metas: M, refinements, impossibleArms,
     mentions: mentions(),
     waiting: machine.nodes.filter((n) => !ready(n)).map((n) => n.id),
     unused: machine.nodes.filter((n) => n.kind !== 'machine' && !used.has(n.id)).map((n) => n.id),

@@ -317,9 +317,8 @@ export function renamePort(m: Machine, zone: NodeId, port: PortId, name: string)
   return undefined;
 }
 
-// Gives each Match an arm per constructor of its scrutinee's family, and
-// drops the arms of constructors it does not have. Returns whether anything
-// changed, so the caller can elaborate again.
+// Gives each Match an arm per possible constructor. Preserve work in an arm
+// if a wire change rules it out; it will be usable again if the indices change.
 export function syncArms(core: Core, m: Machine, elab: BoardAnalysis): boolean {
   let changed = false;
   for (const match of m.nodes.filter((n) => n.kind === 'match')) {
@@ -334,12 +333,21 @@ export function syncArms(core: Core, m: Machine, elab: BoardAnalysis): boolean {
       if (entry?.kind === 'inductive') family = entry;
     } catch { continue; }
     if (!family) continue;
+    const impossible = elab.impossibleArms.get(match.id);
     const arms = () => m.nodes.filter((n): n is Node & { kind: 'arm' } => n.kind === 'arm' && n.match === match.id);
     for (const a of arms()) {
-      if (!family.constructors.has(a.ctor) && !isLocked(a)) { for (const g of subtree(m, a.id)) removeNodeRaw(m, g); changed = true; }
+      if (isLocked(a)) continue;
+      if (!family.constructors.has(a.ctor)) {
+        for (const g of subtree(m, a.id)) removeNodeRaw(m, g);
+        changed = true;
+      } else if (impossible?.has(a.ctor) && subtree(m, a.id).size === 1 &&
+        !m.wires.some((w) => w.from.node === a.id || w.to.node === a.id)) {
+        removeNodeRaw(m, a.id);
+        changed = true;
+      }
     }
     for (const ctor of family.constructors.values()) {
-      if (arms().some((a) => a.ctor === ctor.name)) continue;
+      if (impossible?.has(ctor.name) || arms().some((a) => a.ctor === ctor.name)) continue;
       let type: Term = ctor.type;
       for (let i = 0; i < family.parameters && type.tag === 'pi'; i++) type = type.body;
       const ports: ZonePort[] = [];

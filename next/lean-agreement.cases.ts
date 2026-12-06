@@ -5,7 +5,7 @@ import { leanAccepts } from '../core/lean-batch.ts';
 import { runLean } from '../core/run-lean.ts';
 import { app, constant, lam, variable } from '../core/terms.ts';
 import { nightlyTest as test } from '../test-support/nightly.ts';
-import { addBlock, addWire, removeNode, removeWire } from './edit.ts';
+import { addBlock, addWire, fresh, removeNode, removeWire, syncArms } from './edit.ts';
 import { rootOf } from './graph.ts';
 import type { End, Machine, Outlet, Socket, Workspace } from './graph.ts';
 import { Shift } from './level.ts';
@@ -274,6 +274,32 @@ for (const [id, statement, solution, types] of [
     exportsToLean(machines([level(id, statement, solution)], { types }));
   });
 }
+
+test('editing a Match neither requires impossible arms nor discards their work', () => {
+  const a = machines([level('fixedFlag', '(v : Flag 0) : Nat', 'match v with | Flag.low => 0')], {
+    types: [flag],
+    edit(ws) {
+      const [m] = ws.machines;
+      const sync = () => {
+        const result = elaborateWorkspace(ws);
+        return syncArms(result.core, m, result.machines[0].analysis);
+      };
+      assert.equal(sync(), false, 'do not create Flag.high');
+      const low = m.nodes.find((n) => n.kind === 'arm')!;
+      assert.equal(low.kind, 'arm');
+      const high = { ...low, id: fresh(m, 'n'), ctor: 'Flag.high' };
+      m.nodes.push(high);
+      assert.equal(sync(), true, 'remove an empty impossible arm');
+      assert.ok(!m.nodes.includes(high));
+      m.nodes.push(high);
+      const [one] = addBlock(m, { kind: 'const', name: '1' }, high.id);
+      wire(m, out(one), high.id, { kind: 'result' });
+      assert.equal(sync(), false, 'keep work in an impossible arm');
+    },
+  });
+  exportsToLean(a);
+  assert.doesNotMatch(a.lean, /\| Flag\.high/);
+});
 
 test('a constructor that can match its indices still needs an arm', () => {
   const examples: [string, string, DeclaredType[]?][] = [
