@@ -12,7 +12,7 @@
 import { inferable } from '../campaign/no-infer.mjs';
 import type { NoInferRule } from '../campaign/no-infer.mjs';
 import type { Core, Definition } from '../core/checker.ts';
-import { anyTerm, app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, refinement, self as mkSelf, spine, variable } from '../core/terms.ts';
+import { anyTerm, app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, self as mkSelf, spine, variable } from '../core/terms.ts';
 import type { Arm, Term, Var } from '../core/terms.ts';
 import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, rootOf, socketScope, typedPort, zonesBetween } from './graph.ts';
 import type { ArmZone, BuildNode, End, Machine, MatchNode, Node, NodeId, Outlet, Port, Socket, Wire, WireId, Zone } from './graph.ts';
@@ -330,6 +330,8 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       if (z.kind !== 'arm') continue;
       const sigma = refinements.get(id);
       if (sigma?.size) v = { term: M.substitute(v.term, sigma), type: M.substitute(v.type, sigma) };
+      const major = generalized.get(id);
+      if (major) v = { ...v, type: M.substitute(v.type, major) };
     }
     return v;
   }
@@ -542,6 +544,9 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
 
   const refinements = new Map<NodeId, Map<Var, Term>>();
   const openedArms = new Set<NodeId>();
+  // Keep the scrutinee's identity in terms when the core generalizes a
+  // hypothesis, so structural Self still sees the original argument.
+  const generalized = new Map<NodeId, Map<Var, Term>>();
 
   function matchValue(m: MatchNode): Val {
     const scrutinee = socket(m, { kind: 'scrutinee' }, undefined, 'plain');
@@ -584,7 +589,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       let motiveChecked: Task | undefined;
       if (motiveWire || isAbstracted(m, motiveSocket)) {
         motive = socket(m, motiveSocket, undefined, 'plain').term;
-        motiveChecked = motiveCheck(m, motive, ivars, x, family.elimination);
+        motiveChecked = motiveCheck(m, motive, ivars, x, family.elimination === 'prop' ? family.name : undefined);
       } else {
         const info = record(m, motiveSocket, { inferable: true });
         motive = M.fresh(nodeCtx(m, motiveSocket), 'motive', {
@@ -592,8 +597,23 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
         });
         socketMetas.push({ node: m, info, meta: motive as Var });
       }
-      const ctors = [...family.constructors.values()];
-      for (const c of ctors) if (!arms.some((a) => a.ctor === c.name)) throw new Fault(at, `Missing arm for ${c.name}`);
+      const withParameters = (type: Term) => params.reduce((ty: Term, arg) =>
+        M.instantiateBinder(M.whnf(ty) as Term & { tag: 'pi' }, arg), type);
+      const missing = [...family.constructors.values()].filter((c) => !arms.some((a) => a.ctor === c.name));
+      if (missing.length) task(at, 'Waiting for the scrutinee’s indices', () => {
+        if (actualIndices.length && [...params, ...actualIndices].some(M.hasMeta)) return 'stuck';
+        for (const c of missing) {
+          let type = withParameters(c.type);
+          for (let i = 0; i < c.fields; i++) {
+            type = M.instantiateBinder(M.whnf(type) as Term & { tag: 'pi' }, variable('field'));
+          }
+          if (!core.unreachable(actualIndices.map((i) => M.instantiate(i)), spine(M.whnf(type))[1].slice(P))) {
+            throw new Fault(at, `Missing arm for ${c.name}`);
+          }
+        }
+        return 'done';
+      });
+      if (!motiveChecked && family.elimination === 'prop') motiveCheck(m, motive, ivars, x, family.name);
       const typeOf = wrap(m, { term: scrutinee.term, type: app(motive, ...indices, scrutinee.term) });
       define(p.type, typeOf.type, at);
       const built = new Map<NodeId, Arm>();
@@ -609,7 +629,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
           if (actualIndices.length && [...params, ...actualIndices].some((t) => M.hasMeta(t))) return 'stuck';
           // A wired motive that does not fit would make the arms' types ill-formed.
           if (motiveChecked && !motiveChecked.done) return 'stuck';
-          let type = params.reduce((ty: Term, x) => M.instantiateBinder(M.whnf(ty) as Term & { tag: 'pi' }, x), ctor.type);
+          let type = withParameters(ctor.type);
           if (a.ports.length !== ctor.fields) throw new Fault({ kind: 'node', node: a.id }, `${a.ctor} needs ${ctor.fields} inputs`);
           const fields = a.ports.map((d) => {
             const b = M.whnf(type) as Term & { tag: 'pi' };
@@ -621,14 +641,35 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
           });
           const [, ctorArgs] = spine(M.whnf(type));
           const ctorIndices = ctorArgs.slice(P);
-          const sigma = refinement(actualIndices.map((t) => M.instantiate(t)), params.map((t) => M.instantiate(t)), ctorIndices);
+          const actual = actualIndices.map((t) => M.instantiate(t));
+          const fixed = params.map((t) => M.instantiate(t));
+          const sigma = core.refine(actual, fixed, ctorIndices);
           const s = M.instantiate(scrutinee.term);
-          if (replacesScrutinee(s, sigma, actualIndices.length, motive, zoneCtx(m.zone))) {
-            sigma.set(s as Var, app(constant(ctor.name), ...params, ...fields));
+          const ctorTerm = app(constant(ctor.name), ...params, ...fields);
+          if (M.isLocal(s) && core.generalizesScrutinee(s, M.instantiate(motive), fixed, actual)) {
+            if (zoneCtx(m.zone).some((v) => { const t = M.types.get(v); return t && occurs(s, M.instantiate(t)); })) {
+              generalized.set(a.id, new Map([[s, ctorTerm]]));
+            } else if (sigma.size === actual.length && !sigma.has(s)) {
+              sigma.set(s, ctorTerm);
+            }
           }
           refinements.set(a.id, sigma);
           openedArms.add(a.id);
-          const expected = app(motive, ...ctorIndices, app(constant(ctor.name), ...params, ...fields));
+          let expected = app(motive, ...ctorIndices, ctorTerm);
+          const computed = new Map([...sigma].filter(([v]) => v !== s && !actual.includes(v)));
+          if (computed.size) {
+            // Refine variables below constructors even if the motive did not
+            // abstract them. Wait for the motive before substituting in it.
+            const application = expected;
+            const armAt: At = { kind: 'node', node: a.id };
+            const refined = M.fresh(zoneCtx(a.id), 'arm type', { opaque: true });
+            task(armAt, 'Waiting for the Match motive', () => {
+              if (M.isUnsolved(spine(M.instantiate(motive))[0])) return 'stuck';
+              define(refined, M.substitute(application, computed), armAt);
+              return 'done';
+            });
+            expected = refined;
+          }
           armExpected.set(a.id, { expected, fields });
           const body = socket(a, { kind: 'result' }, expected, 'plain');
           built.set(a.id, mkArm(ctor.name, fields, M.elimDeps(new Set(fields), body.term)));
@@ -645,22 +686,11 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   }
   const armExpected = new Map<NodeId, { expected: Term; fields: Var[] }>();
 
-  // Lean replaces a scrutinee that is a local variable by the arm's
-  // constructor term. The Lean printer does the same (core/lean.ts, `refine`)
-  // when every discriminant is a distinct local variable, the index
-  // variables are all refined, and neither the motive nor a local's type
-  // mentions a discriminant.
-  function replacesScrutinee(s: Term, sigma: ReadonlyMap<Var, Term>, indexCount: number, motive: Term, scope: readonly Var[]) {
-    if (!M.isLocal(s) || sigma.has(s) || sigma.size !== indexCount) return false;
-    const discriminants = [...sigma.keys(), s];
-    const mentions = (t: Term) => discriminants.some((d) => occurs(d, M.instantiate(t)));
-    return !mentions(motive) && !scope.some((v) => { const t = M.types.get(v); return t !== undefined && mentions(t); });
-  }
   const matchInfo = new Map<NodeId, { motive: Term; discriminants: Port[] }>();
 
   // A wired motive takes the indices and the scrutinee to a sort, Prop for a
   // family that eliminates only into Prop.
-  function motiveCheck(m: MatchNode, motive: Term, ivars: Var[], x: Var, elimination: string): Task {
+  function motiveCheck(m: MatchNode, motive: Term, ivars: Var[], x: Var, propOnly?: string): Task {
     const at: At = { kind: 'socket', node: m.id, socket: { kind: 'motive' } };
     return task(at, 'Waiting for the motive', () => {
       const applied = M.whnf(app(motive, ...ivars, x));
@@ -668,7 +698,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       let t: Term;
       try { t = M.whnf(core.infer(applied, M.scope(applied))); } catch { throw new Fault(at, `The motive does not fit the scrutinee`); }
       if (t.tag !== 'sort') throw new Fault(at, `The motive must give a type`);
-      if (elimination === 'prop' && t.level !== 0) throw new Fault(at, 'This family only matches into Prop');
+      if (propOnly && t.level !== 0) throw new Fault(at, `${propOnly} can only eliminate into Prop`);
       return 'done';
     });
   }

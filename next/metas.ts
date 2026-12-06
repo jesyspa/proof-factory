@@ -49,6 +49,9 @@ function abstractOver(t: Term, targets: [Term, Var][]): Term {
     case 'pi': case 'lam': return { ...t, domain: go(t.domain), body: go(t.body) };
     case 'app': return app(go(t.fn), ...t.args.map(go));
     case 'self': return { ...t, args: t.args.map(go) };
+    case 'sorry': return { ...t, type: go(t.type) };
+    case 'match': return { ...t, scrutinee: go(t.scrutinee), indices: t.indices.map(go), motive: go(t.motive),
+      arms: t.arms.map((a) => ({ ...a, body: go(a.body) })) };
     default: return t;
   }
 }

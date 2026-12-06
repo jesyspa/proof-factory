@@ -126,7 +126,7 @@ function rejectLeData(zero: string) {
 }
 
 test('Nat.le Match cannot eliminate into data', () => rejectLeData('0'));
-incompatibility('an incomplete Nat.le Match cannot eliminate into data', 'Next reports only a gap, not the invalid elimination', () => rejectLeData('_'));
+test('an incomplete Nat.le Match cannot eliminate into data', () => rejectLeData('_'));
 
 test('a declared constructor cannot take the generated recursor name', () => {
   const types = [{ name: 'R', signature: ': Type', constructors: { rec: ': R' } }];
@@ -261,7 +261,7 @@ incompatibility('a predicate metavariable can take the rigid head at a shared wi
     'And.left (And.intro True.intro (Exists.intro Nat.zero h))')]));
 });
 
-incompatibility('motive inference abstracts discriminants inside a nested match', 'Next leaves the nested discriminant unrefined in arm result types', () => {
+test('motive inference abstracts discriminants inside a nested match', () => {
   exportsToLean(machines([level('nestedMotive',
     '(P : Nat → Type) (b : Bool) (x : P 0) (y : P 1) : P (match b with | Bool.false => 0 | Bool.true => 1)',
     'match b with | Bool.false => x | Bool.true => y')]));
@@ -276,7 +276,7 @@ for (const [id, statement, solution, types] of [
   ['flagOnly', '(v : Flag 0) : Nat', 'match v with | Flag.low => 0', [flag]],
   ['flagHigh', '(v : Flag 1) : Nat', 'match v with | Flag.high => 1', [flag]],
 ] satisfies [string, string, string, DeclaredType[]?][]) {
-  incompatibility(`${id}: a constructor whose indices cannot match needs no arm`, 'Next requires an impossible arm', () => {
+  test(`${id}: a constructor whose indices cannot match needs no arm`, () => {
     exportsToLean(machines([level(id, statement, solution)], { types }));
   });
 }
@@ -307,7 +307,7 @@ for (const row of [
   level('computedEq', '(a b : Nat) (h : Nat.succ a = Nat.succ b) : a = b', `${eqArm}Eq.refl a`),
   level('computedDeep', '(P : Nat → Type) (a b : Nat) (h : Nat.succ (Nat.succ a) = Nat.succ (Nat.succ b)) (x : P b) : P a', `${eqArm}x`),
 ]) {
-  incompatibility(`${row.id}: Match refines equations between constructor applications`, 'Next does not decompose the index equation', () => {
+  test(`${row.id}: Match refines equations between constructor applications`, () => {
     exportsToLean(machines([row]));
   });
 }
@@ -338,7 +338,7 @@ for (const row of [
   level('natHypNested', '(P : Nat → Type) (n : Nat) (x : P n) (b : Bool) : P n',
     `match b with\n| Bool.false => x\n| Bool.true =>\n  (${natHyp.replaceAll('\n', '\n  ')})`),
 ]) {
-  incompatibility(`${row.id}: Match generalizes dependent hypotheses`, 'Next leaves dependent hypotheses at the unrefined scrutinee', () => {
+  test(`${row.id}: Match generalizes dependent hypotheses`, () => {
     exportsToLean(machines([row]));
   });
 }
