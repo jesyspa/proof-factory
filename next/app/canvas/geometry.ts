@@ -23,6 +23,7 @@ export const K = {
   SOCK: 30, // the spacing of sockets on an edge
   PILL: 20, // a type pill's height
   BUILD_W: 128, // room for the function's and arguments' tags
+  FN_APPROACH: 24, // straight run into the function tag's left side
   TITLE: 26, // a zone's title band
   TITLE_INSET: 9, // aligns the title and arm input tags
   PAD: 22, // a region's margin, wide enough for a wire
@@ -382,14 +383,30 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     // Keep the type rail clear of the side gutter around the floor.
     const railX = r === 1 && part.kind === 'machine' && !above ? ctx.p.floors[part.id].x : rail.x;
     let x = railX + inset + gap;
-    return [r, ordered.map(o => {
+    const tags = ordered.map(o => {
       const text = portText(o), w = portW(part, o);
       const pill = { x, y, w: w * u, h: K.PILL * u };
       const anchor = tagAnchor({ x: 0, y: 0, w, h: K.PILL }, 'bottom');
       const at = { x: x + anchor.x * u, y: y + pill.h };
       x += (w + 12) * u + gap;
       return { o, pill, at, text, u };
-    })] as const;
+    });
+    if (opening?.approaches) {
+      // Make room to the left without reordering or overlapping the tags.
+      const shift = (tag: typeof tags[number], dx: number) => { tag.pill.x += dx; tag.at.x += dx; };
+      let right = rail.x + rail.w;
+      for (const tag of tags.toReversed()) {
+        const limit = opening.approaches[tag.o.key] ?? Infinity;
+        shift(tag, Math.min(0, rail.x + limit - tag.at.x, right - tag.pill.x - tag.pill.w));
+        right = tag.pill.x - 12;
+      }
+      let left = rail.x;
+      for (const tag of tags) {
+        shift(tag, Math.max(0, left - tag.pill.x));
+        left = tag.pill.x + tag.pill.w + 12;
+      }
+    }
+    return [r, tags] as const;
   }));
   const types = bands.get(1), values = bands.get(0);
   if (part.kind === 'machine' && types && values && !ctx.p.islands[part.id]?.length && !ctx.p.legacyStatement) {
@@ -643,17 +660,41 @@ function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: () => readonly 
     const order = floorInputOrder(root, keys, ctx.links, loose, keys.length > 1 ? reference?.() : undefined);
     ctx.p.floorInputs = { order, width: floor.w };
   }
-  if (!kids.length) return;
-  const bottom = Math.max(...kids.map(id => { const e = extent(ctx, id); return e.y + e.h; }));
-  const dy = Math.max(0, floor.y + floor.h - K.RESULT - bottom) / 2;
-  for (const id of kids) ctx.p.boxes[id].y += dy;
+  if (kids.length) {
+    const bottom = Math.max(...kids.map(id => { const e = extent(ctx, id); return e.y + e.h; }));
+    const dy = Math.max(0, floor.y + floor.h - K.RESULT - bottom) / 2;
+    for (const id of kids) ctx.p.boxes[id].y += dy;
+  }
+  return true;
+}
+
+// A floor input feeding Build's side must drop to the left of the function
+// tag. Set the limit after aligning the boxes so the goal stays straight.
+function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[]) {
+  const opening = ctx.p.floorInputs;
+  if (!opening) return;
+  const tags = zonePortTags(ctx, ctx.parts.byId.get(root)!);
+  const floor = ctx.p.floors[root];
+  const approaches: Record<string, number> = {};
+  for (const { from, to } of wires) {
+    if (from.node !== root || from.port.kind !== 'port' || to.port.kind !== 'fn' || layerOfPart(ctx, to.node) !== 0) continue;
+    const key = portKey(from.port);
+    const tag = tags.find(t => t.o.key === key && t.o.layer === 0);
+    if (!tag) continue;
+    const box = ctx.p.boxes[to.node];
+    const fn = fnPill(ctx.parts.byId.get(to.node)!, box.h);
+    if (!fn) continue;
+    const limit = box.x + tagAnchor(fn, 'left').x - K.FN_APPROACH;
+    if (tag.at.x > limit) approaches[key] = Math.min(approaches[key] ?? Infinity, limit - floor.x);
+  }
+  if (Object.keys(approaches).length) opening.approaches = approaches;
 }
 
 export function arrange(ctx: Ctx, root: NodeId, opening?: true | (() => readonly Wire[])) {
   ctx.p.boxes = {}; ctx.p.floors = {}; ctx.p.islands = {};
   const s = arrangePart(ctx, root);
   ctx.p.boxes[root] = { x: 0, y: 0, ...s };
-  if (opening) balanceOpeningFloor(ctx, root, opening === true ? undefined : opening);
+  const simple = opening && balanceOpeningFloor(ctx, root, opening === true ? undefined : opening);
   const wires = new Map<NodeId, Wire[]>(), uses = new Map<NodeId, number>();
   for (const w of ctx.links) {
     if (!ctx.parts.wires.has(w.id)) continue;
@@ -667,6 +708,8 @@ export function arrange(ctx: Ctx, root: NodeId, opening?: true | (() => readonly
     wires.get(zone)!.push(w);
   }
   for (const [zone, links] of wires) alignZone(ctx, zone, links, uses);
+  const floorWires = wires.get(root);
+  if (simple && floorWires) clearFunctionApproaches(ctx, root, floorWires);
 }
 
 // What a part occupies, relative to its holder: its box and its tags outside it.

@@ -55,6 +55,8 @@ test('opening and restarting a job show the final routes even with no edit routi
     const root = game.scene.nodes[0];
     const argument = root.plugs.find(q => q.layer === 0 && q.outlet && q.at.x !== fn.from.x)!;
     assert.ok(fn.from.x < argument.at.x, 'function input stands left of the argument');
+    assert.ok(fn.from.x < fn.to.x, 'the function wire approaches from the left');
+    assert.deepEqual(fn.path, [fn.from, { x: fn.from.x, y: fn.to.y }, fn.to], 'the function wire turns once');
     assert.ok(Math.abs(from.y - root.floor!.y - root.floor!.h / 2) < 70, 'Build stands between the rails');
     assert.equal(from.x, to.x, id);
     assert.deepEqual(path, [from, to], id);

@@ -13,7 +13,7 @@ export interface Presentation {
   islands: Record<NodeId, Rect[]>; // a zone's layers 2 and up, relative to the zone
   moved: Record<NodeId, true>; // parts the player has placed or moved
   layers: ChosenLayers; // the layer each block the player owns stands on
-  floorInputs?: { order: string[]; width: number }; // opening rail; keep it when the floor grows
+  floorInputs?: { order: string[]; width: number; approaches?: Record<string, number> }; // opening rail and its socket approach limits
   legacyStatement?: true; // a saved layout with player work above the floor
 }
 
