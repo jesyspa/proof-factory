@@ -22,14 +22,14 @@ function placement(scene: Scene, v: Part, q: Plug): { side: TagSide; at: number 
   return { side: 'bottom', at: v.y + regionTop(scene.ctx, v.id, r) * v.unit };
 }
 
-export function checkTags(jobs: string[], only: 'tags' | 'compact' | 'both' = 'tags'): Set<string> {
-  const game = new Game(loadShifts(readChapters()), null, 'main', 0).resume();
+export const newGame = () => new Game(loadShifts(readChapters()), null, 'main', 0).resume();
+
+export function checkTags(jobs: string[], game = newGame()): Set<string> {
   const seen = new Set<string>();
   game.outline.forEach((shift, c) => shift.levels.forEach((level, i) => {
     if (!jobs.includes(level.id)) return;
     game.open(c, i, true);
-    if (level.id === 'map_map' && only !== 'tags') checkCompactTags(game.scene);
-    if (only === 'compact') return;
+    if (level.id === 'map_map') checkCompactTags(game.scene);
     const machine = game.shift.machine(i, { solution: true });
     if (level.id === 'pred_succ') machine.nodes.push({ kind: 'const', id: 'succ-blueprint', zone: machine.nodes[0].id,
       name: 'Nat.succ', blueprint: { abstract: [{ socket: { kind: 'arg', index: 0 }, name: 'n' }] } });
@@ -117,8 +117,7 @@ export const SHARDS: Record<string, string[]> = {
 };
 export const COVERED = ['const', 'ctor', 'sort', 'arrow', 'build', 'self', 'match', 'arm', 'lambda', 'pi', 'machine', 'blueprint zone', 'blueprint block', 'build left', 'blueprint right', 'pi bottom'];
 
-export function checkShard(job: string, only: 'tags' | 'compact' | 'both' = 'tags') {
-  const seen = checkTags([job], only);
-  if (only === 'compact') return;
+export function checkShard(job: string, game = newGame()) {
+  const seen = checkTags([job], game);
   for (const kind of SHARDS[job]) assert.ok(seen.has(kind), `no tags checked on a ${kind} in ${job}`);
 }

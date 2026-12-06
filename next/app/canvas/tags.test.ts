@@ -3,9 +3,11 @@ import test from 'node:test';
 import { readChapters } from '../../../campaign/read.mjs';
 import { Game, loadShifts } from '../state.ts';
 import { tagBox } from './geometry.ts';
-import { COVERED, SHARDS } from './tags.check.ts';
+import { COVERED, SHARDS, checkShard } from './tags.check.ts';
 
 const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+
+for (const job of Object.keys(SHARDS)) if (job !== 'map_map') test(`every port tag of ${job} has the job-port shape and lies flush on its edge`, () => checkShard(job));
 
 test('the tag shards together cover every kind of part, side and shape', () => {
   const covered = new Set(Object.values(SHARDS).flat());
