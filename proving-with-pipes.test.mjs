@@ -4,6 +4,7 @@ import './campaign/campaign.cases.mjs';
 import './campaign/text.cases.mjs';
 import './core/core.cases.ts';
 import './next/app/camera.cases.ts';
+import './next/app/canvas/campaign-geometry.cases.ts';
 import './next/app/canvas/framing.cases.ts';
 import './next/app/canvas/routes.cases.ts';
 import './next/app/canvas/routing.cases.ts';
