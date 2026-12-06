@@ -12,12 +12,25 @@
 import { inferable } from '../campaign/no-infer.mjs';
 import type { NoInferRule } from '../campaign/no-infer.mjs';
 import type { Core, Definition } from '../core/checker.ts';
+import { floorConstant, isFloorConstant, shownName } from '../core/notation.ts';
 import { anyTerm, app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, self as mkSelf, spine, variable } from '../core/terms.ts';
 import type { Arm, Term, Var } from '../core/terms.ts';
 import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, rootOf, socketScope, typedPort, zonesBetween } from './graph.ts';
 import type { ArmZone, BuildNode, End, Machine, MatchNode, Node, NodeId, Outlet, Port, Socket, Wire, WireId, Zone } from './graph.ts';
 import { FAIL, Metas, OK, STUCK } from './metas.ts';
 import type { Outcome } from './metas.ts';
+
+// Old boards use bare names for machines. A qualified reference selects a
+// machine even when the board also has a prelude constant of that name.
+export function boardDeclaration(core: Core, name: string) {
+  try { return core.declaration(name); }
+  catch (error) {
+    if (!isFloorConstant(name)) {
+      try { return core.declaration(floorConstant(name)); } catch { /* report the bare name */ }
+    }
+    throw error;
+  }
+}
 
 export interface Val { term: Term; type: Term }
 
@@ -348,7 +361,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   }
 
   const inferableArg = (n: Node, i: number) =>
-    inferable(noInfer, n.kind, n.kind === 'const' ? n.name : undefined, i) ? 'inferable' : 'plain';
+    inferable(noInfer, n.kind, n.kind === 'const' ? shownName(n.name) : undefined, i) ? 'inferable' : 'plain';
 
   // Applies sockets arg:0… to a signature.
   function applySignature(n: Node, type: Term, count: number) {
@@ -453,9 +466,9 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   function nodeValue(n: Node): Val {
     switch (n.kind) {
       case 'const': {
-        const { type } = core.declaration(n.name);
+        const { name, type } = boardDeclaration(core, n.name);
         const r = applySignature(n, type, piCount(type));
-        return wrap(n, { term: app(constant(n.name), ...r.args), type: r.type });
+        return wrap(n, { term: app(constant(name), ...r.args), type: r.type });
       }
       case 'sort': return { term: { tag: 'sort', level: n.level }, type: { tag: 'sort', level: n.level + 1 } };
       case 'arrow': {
@@ -615,7 +628,16 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       });
       if (!motiveChecked && family.elimination === 'prop') motiveCheck(m, motive, ivars, x, family.name);
       const typeOf = wrap(m, { term: scrutinee.term, type: app(motive, ...indices, scrutinee.term) });
-      define(p.type, typeOf.type, at);
+      if (motiveChecked) {
+        // Check a written motive's inputs in its own binder context before
+        // checking its applications, which can conflate a binder and a local.
+        const check = motiveChecked;
+        task(at, 'Waiting for the written motive', () => {
+          if (!check.done) return 'stuck';
+          define(p.type, typeOf.type, at);
+          return 'done';
+        });
+      } else define(p.type, typeOf.type, at);
       const built = new Map<NodeId, Arm>();
       const finish = () => {
         if (built.size < arms.length) return;

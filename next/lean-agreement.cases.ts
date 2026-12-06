@@ -90,13 +90,13 @@ test('a partly ambiguous product can be used as an equality operand', () => {
   }));
 });
 
-incompatibility('the reserved root qualifier is not a declaration name', 'Next publishes _root_ as a machine name', () => {
+test('the reserved root qualifier is not a declaration name', () => {
   const a = machines([level('machine', ': Nat', '0')], { edit: ({ machines: [m] }) => { m.name = '_root_'; } });
   rejected(a, /not a valid name/);
   assert.equal(a.rejectedLean, undefined);
 });
 
-incompatibility('an earlier machine cannot shadow the generated match helper', 'Explicit Match motive is rejected inside the recursive arm', () => {
+test('an earlier machine cannot shadow the generated match helper', () => {
   const a = machines([level('id', ': Nat', '0'), level('capture', '(w : Nat) (m : Nat) : m = m', `match m with
     | Nat.zero => Eq.refl m
     | Nat.succ k => match w with
@@ -290,16 +290,20 @@ test('a constructor that can match its indices still needs an arm', () => {
   for (const [statement, solution, types] of examples) rejected(machines([level('open', statement, solution)], { types }), /Missing arm/);
 });
 
-incompatibility('a machine may be renamed to a prelude constant', 'Next shares the prelude and machine names in one checker namespace', () => {
+test('a machine may be renamed to a prelude constant', () => {
   const a = machines([level('machine', ': Nat', '0')], { edit: ({ machines: [m] }) => { m.name = 'Bool'; } });
   exportsToLean(a);
   assert.match(a.lean, /def Bool : Nat/);
 });
 
-incompatibility('a prelude constructor stays reachable beside a machine named like its family', 'Next rejects the machine name as a duplicate constant', () => {
-  const a = machines([level('Bool', ': Nat', '0'), level('pick', ': Nat', 'match Bool.true with | Bool.false => 0 | Bool.true => 1')]);
+test('a prelude constructor stays reachable beside a machine named like its family', () => {
+  const a = machines([
+    level('Bool', ': Nat', '0'),
+    level('pick', ': Nat', 'match Bool.true with | Bool.false => Bool | Bool.true => 1'),
+  ]);
   exportsToLean(a);
   assert.match(a.lean, /_root_\.Bool\.true/);
+  assert.match(a.lean, /_root_\.Bool\.false => Bool/);
 });
 
 const eqArm = 'match h with\n| Eq.refl _ => ';

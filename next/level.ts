@@ -7,7 +7,7 @@ import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
 import type { Level } from '../campaign/schema.mjs';
 import type { Definition } from '../core/checker.ts';
-import { importMachine } from './import.ts';
+import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
 import { prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
@@ -41,7 +41,12 @@ export class Shift extends ChapterJobs {
     const d = this.defs[i];
     const start = solution ? undefined : d.start;
     const def: LevelTerms = solution ? d : { ...d, body: start?.body ?? { tag: 'hole' } };
-    return importMachine(def, { arity: this.arity, locked, detached: start?.detached });
+    return importMachine(def, { arity: this.arity, constantName: (name) => this.blockName(i, name), locked, detached: start?.detached });
+  }
+
+  blockName(i: number, name: string) {
+    const earlier = this.index.get(name);
+    return earlier !== undefined && earlier < i ? machineBlockName(this.core, name) : name;
   }
 
   // The earlier machines job i may use, with the rules of those jobs and of job i.

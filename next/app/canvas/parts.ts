@@ -5,6 +5,7 @@ import { blockLabel } from '../../../core/notation.ts';
 import type { Core } from '../../../core/checker.ts';
 import { occurs } from '../../../core/terms.ts';
 import type { Term, Var } from '../../../core/terms.ts';
+import { boardDeclaration } from '../../elaborate.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
 import { abstractedName, fixedSockets, isAbstracted, isZone, portKey, rootOf, samePort, typedPort } from '../../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket } from '../../graph.ts';
@@ -107,7 +108,7 @@ function blockSockets(machine: Machine, elab: BoardAnalysis, core: Core, n: Node
   const add = (socket: Socket, label: string) => { if (!out.some((o) => samePort(o.socket, socket))) out.push({ socket, label }); };
   if (n.kind === 'const') {
     let t: Term | undefined;
-    try { t = core.declaration(n.name).type; } catch { /* unknown constant */ }
+    try { t = boardDeclaration(core, n.name).type; } catch { /* unknown constant */ }
     if (t) named(t).forEach((label, i) => add({ kind: 'arg', index: i }, label));
   } else if (n.kind === 'self') {
     rootOf(machine)?.ports.forEach((p, i) => {
@@ -242,13 +243,13 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     }
     let kind: string = n.kind;
     if (n.kind === 'const') {
-      try { if (core.declaration(n.name).kind === 'constructor') kind = 'ctor'; } catch { /* unknown */ }
+      try { if (boardDeclaration(core, n.name).kind === 'constructor') kind = 'ctor'; } catch { /* unknown */ }
     }
     const error = errorAt.get(`node:${n.id}`);
     let type: Term | undefined;
     if (n.kind === 'build') type = appliedType(n.id);
     if (n.kind === 'const') {
-      try { type = core.declaration(n.name).type; } catch { /* unknown constant */ }
+      try { type = boardDeclaration(core, n.name).type; } catch { /* unknown constant */ }
     }
     const args = sockets.filter(s => s.socket?.kind === 'arg');
     for (const q of args) {

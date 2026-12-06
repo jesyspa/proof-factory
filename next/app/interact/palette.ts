@@ -23,7 +23,9 @@ const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
 export function paletteItems(game: Game): Section[] {
   const { allows } = game.job;
   const zones = game.shift.zones[game.i];
-  const constant = (name: string): Item => ({ key: `const:${name}`, label: blockLabel(name), template: { kind: 'const', name } });
+  const constant = (name: string): Item => ({
+    key: `const:${name}`, label: blockLabel(name), template: { kind: 'const', name: game.shift.blockName(game.i, name) },
+  });
   const groups = Map.groupBy(allows.constants, family);
   const blocks = (groups.get(null) ?? []).map(constant);
   if (allows.numerals) blocks.push({ key: 'number', label: 'Number', template: { kind: 'const', name: '0' } });

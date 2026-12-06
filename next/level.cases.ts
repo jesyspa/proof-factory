@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load, readChapters } from '../campaign/read.mjs';
+import { floorConstant } from '../core/notation.ts';
 import { nightlyTest } from '../test-support/nightly.ts';
 import { shiftFixtures } from './app/game-fixture.ts';
 import { addBlock, addWire } from './edit.ts';
@@ -50,7 +51,7 @@ nightlyTest('cached prerequisites give fresh results for successive edits, inclu
   assert.equal(prereq.analysis.metas.core, first.core);
   // Neither changes to a returned checker nor its reports may taint the prefix.
   first.core.addAxiom({ name: 'extra', type: { tag: 'sort', level: 0 } });
-  first.core.declaration(prefixName).type = { tag: 'sort', level: 0 };
+  first.core.declaration(floorConstant(prefixName)).type = { tag: 'sort', level: 0 };
   const error = { at: { kind: 'machine' as const }, message: 'not a cached error' };
   prereq.analysis.errors.push(error);
   prereq.verdict.errors.push(error);
@@ -67,8 +68,8 @@ nightlyTest('cached prerequisites give fresh results for successive edits, inclu
   const rejected = compare(board);
   assert.ok(rejected.rejectedLean);
   assert.equal(shift.solved(i, rejected), false);
-  assert.throws(() => rejected.core.declaration('all_pairs'), /Unknown constant/);
-  assert.ok(loose.core.declaration('all_pairs'));
+  assert.throws(() => rejected.core.declaration(floorConstant('all_pairs')), /Unknown constant/);
+  assert.ok(loose.core.declaration(floorConstant('all_pairs')));
   assert.throws(() => loose.core.declaration('extra'), /Unknown constant/);
 
   assert.equal(shift.solved(i, compare(shift.machine(i))), false);

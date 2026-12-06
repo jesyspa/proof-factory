@@ -5,10 +5,11 @@ import type { NoInferRule } from '../campaign/no-infer.mjs';
 import { resultGraph } from '../campaign/result-graph.mjs';
 import type { Core, Definition, InductiveEntry } from '../core/checker.ts';
 import { printCandidate, printConstantSignature, printDefinition, printDraft, printInductive } from '../core/lean.ts';
+import { floorConstant } from '../core/notation.ts';
 import { leanCore } from '../core/prelude.ts';
 import { anyTerm } from '../core/terms.ts';
 import type { Term } from '../core/terms.ts';
-import { elaborateMachine } from './elaborate.ts';
+import { boardDeclaration, elaborateMachine } from './elaborate.ts';
 import type { BoardAnalysis, ElabError } from './elaborate.ts';
 import { rootOf } from './graph.ts';
 import type { Machine, Workspace } from './graph.ts';
@@ -41,10 +42,10 @@ export interface WorkspaceResult {
 }
 
 export function constantLean({ core, machines }: WorkspaceResult, name: string) {
-  const entry = core.declaration(name);
-  if (entry.kind === 'inductive' && entry.declared) return printInductive(core, name).trimEnd();
-  const published = machines.find(({ verdict }) => verdict.definition?.name === name)?.verdict.lean;
-  return published?.trimEnd() ?? printConstantSignature(core, name);
+  const entry = boardDeclaration(core, name);
+  if (entry.kind === 'inductive' && entry.declared) return printInductive(core, entry.name).trimEnd();
+  const published = machines.find(({ verdict }) => verdict.definition?.name === entry.name)?.verdict.lean;
+  return published?.trimEnd() ?? printConstantSignature(core, entry.name);
 }
 
 const NAMESPACE = 'Floors';
@@ -76,20 +77,31 @@ function mention(core: Core, names: Set<string>, ...terms: Term[]) {
   });
 }
 
-function append({ core, mentioned, machines }: Compilation, machine: Machine, resultOnly: boolean, noInfer: readonly NoInferRule[] = []) {
+function append({ core, mentioned, machines, typeNames }: Compilation, machine: Machine, resultOnly: boolean, noInfer: readonly NoInferRule[] = []) {
   const board = elaborateMachine(core, machine, noInfer);
   const graph = resultOnly ? resultGraph(machine, rootOf(machine)) : machine;
   const checked = graph === machine ? board : elaborateMachine(core, graph, noInfer);
   const { definition: boardDefinition, candidate: _boardCandidate, draft, ...analysis } = board;
-  const { definition, candidate, errors } = checked;
-  const verdict: ProofVerdict = { definition, candidate, errors: [...errors] };
+  const name = floorConstant(machine.name);
+  const internal = (def?: Definition) => def && { ...def, name };
+  const { errors } = checked;
+  const definition = internal(checked.definition);
+  const verdict: ProofVerdict = { definition, candidate: internal(checked.candidate), errors: [...errors] };
   const problemErrors = definition || boardDefinition ? errors : analysis.errors;
   let publicationError: ElabError | undefined;
-  if (!IDENT.test(machine.name)) publicationError = { at: { kind: 'machine' }, message: `"${machine.name}" is not a valid name` };
+  if (!IDENT.test(machine.name) || machine.name === '_root_') {
+    publicationError = { at: { kind: 'machine' }, message: `"${machine.name}" is not a valid name` };
+    delete verdict.definition;
+    delete verdict.candidate;
+  } else if (typeNames.includes(machine.name)) {
+    publicationError = { at: { kind: 'machine' }, message: `Duplicate constant: ${machine.name}` };
+    delete verdict.definition;
+    delete verdict.candidate;
+  }
   else if (definition) {
     try {
       core.addDefinition(definition);
-      verdict.lean = printDefinition(core, machine.name, options(machine));
+      verdict.lean = printDefinition(core, name, options(machine));
       mention(core, mentioned, definition.type, definition.body);
     } catch (error) {
       publicationError = { at: { kind: 'machine' }, message: error instanceof Error ? error.message : String(error) };
@@ -102,7 +114,7 @@ function append({ core, mentioned, machines }: Compilation, machine: Machine, re
     verdict.errors.push(publicationError);
     problems.push(publicationError);
   }
-  machines.push({ analysis, verdict, problems, draft: publicationError || verdict.lean ? undefined : draft });
+  machines.push({ analysis, verdict, problems, draft: publicationError || verdict.lean ? undefined : internal(draft) });
 }
 
 function finish({ core, typeNames, machines, mentioned }: Compilation, last?: Machine): WorkspaceResult {

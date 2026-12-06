@@ -4,6 +4,7 @@ import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { parseNoInfer } from '../campaign/no-infer.mjs';
 import type { Chapter } from '../campaign/schema.mjs';
 import type { Core } from '../core/checker.ts';
+import { floorConstant } from '../core/notation.ts';
 import { occurs, spine } from '../core/terms.ts';
 import type { Lam, Pi, Term, Var } from '../core/terms.ts';
 import type { Blueprint, ZonePort, LambdaZone, Machine, Node, NodeId, Outlet, Socket, Wire, Workspace, Zone } from './graph.ts';
@@ -14,8 +15,8 @@ const portName = (hint: string) => (!hint || hint === '_' || hint === 'unused' ?
 
 // arity(name) is a constant's number of Π binders, or undefined if unknown.
 // With `locked`, the statement's nodes and wires are locked, as a job's are.
-export function importMachine(def: LevelTerms, { arity, locked = false, detached = false }:
-  { arity: (name: string) => number | undefined; locked?: boolean; detached?: boolean }): Machine {
+export function importMachine(def: LevelTerms, { arity, constantName = (name) => name, locked = false, detached = false }:
+  { arity: (name: string) => number | undefined; constantName?: (name: string) => string; locked?: boolean; detached?: boolean }): Machine {
   const nodes: Node[] = [];
   const wires: Wire[] = [];
   let next = 1;
@@ -78,7 +79,7 @@ export function importMachine(def: LevelTerms, { arity, locked = false, detached
 
   // Missing arguments are abstracted: partial application is a blueprint.
   function constBlock(name: string, args: Term[], n: number, zone: NodeId): Source {
-    const node = add({ kind: 'const', id: id('n'), zone, name } as Node & { kind: 'const' });
+    const node = add({ kind: 'const', id: id('n'), zone, name: constantName(name) } as Node & { kind: 'const' });
     if (args.length < n) {
       node.blueprint = { abstract: [] };
       for (let i = args.length; i < n; i++) node.blueprint.abstract.push({ socket: { kind: 'arg', index: i }, name: `x${i}` });
@@ -164,6 +165,12 @@ const piArity = (t: Term) => {
 
 // A chapter as one workspace: its types, then every job's reference solution
 // as a machine, each a constant to the jobs after it.
+// Bare references in old boards keep their meaning; new references to a
+// machine that shares a prelude name must specify which one they mean.
+export function machineBlockName(core: Core, name: string) {
+  try { core.declaration(name); return floorConstant(name); } catch { return name; }
+}
+
 export function importChapter(chapter: Chapter, core: Core, terms: LevelTerms[]): Workspace {
   const ports = new Map(terms.map((t) => [t.name, t.docks.length]));
   const arity = (name: string) => {
@@ -172,7 +179,9 @@ export function importChapter(chapter: Chapter, core: Core, terms: LevelTerms[])
   };
   return {
     ...(chapter.types ? { types: chapter.types } : {}),
-    machines: terms.map((t) => importMachine(t, { arity, locked: true })),
+    machines: terms.map((t, i) => importMachine(t, { arity, locked: true,
+      constantName: (name) => terms.slice(0, i).some((d) => d.name === name) ? machineBlockName(core, name) : name,
+    })),
     noInfer: Object.fromEntries(terms.map((t, i) => [t.name, parseNoInfer(chapter.levels[i].noInfer)])),
   };
 }
