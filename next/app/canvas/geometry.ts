@@ -48,7 +48,7 @@ export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
 export const pillW = (s: string) => textW(s) + 20;
 export const portText = (p: PlugInfo) => [p.showName ? p.label : '', p.type === '…' ? '' : p.type].filter(Boolean).join(' : ');
 export const resultText = (p: PlugInfo) => p.type === '…' ? 'result' : p.type ?? 'result';
-const titleWidth = (part: PartInfo) => textW(part.title, 13) + 2 * K.TITLE_INSET;
+export const titleWidth = (part: PartInfo) => textW(part.title, 13) + 2 * K.TITLE_INSET;
 
 // The type socket of a zone's input, when it is shown: a λ's inferred
 // parameter type is not an inlet to fill.

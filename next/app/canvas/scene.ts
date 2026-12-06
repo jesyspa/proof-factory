@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, factor, fnPill, frameOf, inside, layerAt, layerRect, outletPill, portInset, portLayers, portText, portType, regionTop, regionUnit, resultText, resultW, socketTagW, socketText, tagAnchor, tagBox, tagW, tagsWidth, topSockets } from './geometry.ts';
+import { K, factor, fnPill, frameOf, inside, layerAt, layerRect, outletPill, portInset, portLayers, portText, portType, regionTop, regionUnit, resultText, resultW, socketTagW, socketText, tagAnchor, tagBox, tagW, tagsWidth, titleWidth, topSockets } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -248,8 +248,11 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
     }
   }
   for (const v of open) {
-    // A title band or Match header is solid; walls keep a wire at a distance.
-    const header = v.shape === 'match' ? { x: v.x, y: v.y, w: v.w, h: K.HEAD } : v.shape === 'zone' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE } : undefined;
+    // Keep titles clear, but leave the unlabeled rail above Match arms open
+    // to wires coming in from the enclosing zone.
+    const header = v.shape === 'match' || v.kind === 'arm'
+      ? { x: v.x, y: v.y, w: Math.min(headerWidth(v), titleWidth(v) * v.unit), h: (v.shape === 'match' ? K.HEAD : K.TITLE) * v.unit }
+      : v.shape === 'zone' && v.kind !== 'machine' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
     if (header && !inside(header, a.at) && !inside(header, b.at)) obstacles.push({ box: header });
     for (const r of [v, ...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
   }
