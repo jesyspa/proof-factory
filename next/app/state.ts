@@ -13,19 +13,19 @@ import { isGapError } from '../elaborate.ts';
 import type { ElabError, SocketInfo } from '../elaborate.ts';
 import type { Metas } from '../metas.ts';
 import type { End, Machine, Node, NodeId, Outlet, Port, PortId, Socket, Wire } from '../graph.ts';
-import { endKey, isAbstracted, outletScope, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
+import { endKey, isAbstracted, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
 import { makeBoard } from './board.ts';
-import type { Board, Presentation, Pt, Size } from './board.ts';
+import type { Board, Presentation, Pt, Rect, Size } from './board.ts';
 import { assignLayers, choosesLayer, layerFaults, layerOf, portLayer, shiftLayers, uphillLoops, wireFault } from './layers.ts';
 import type { ChosenLayers, Layers } from './layers.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
-import { compactSavedStatement, context, dividerRange, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
-import type { Ctx } from './canvas/geometry.ts';
+import { compactSavedStatement, context, dividerRange, factor, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
+import type { Ctx, Placed } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
-import { buildScene, local, routedWires } from './canvas/scene.ts';
+import { buildScene, local, plugOf, routedWires } from './canvas/scene.ts';
 import { Routes } from './canvas/routes.ts';
 import type { Scene } from './canvas/scene.ts';
 import { applyJobHint } from '../job-hint.ts';
@@ -35,6 +35,11 @@ import { SaveStore } from './persistence.ts';
 import type { JobId, Storage } from './persistence.ts';
 
 export type { Storage } from './persistence.ts';
+
+export type Placement = Template | { kind: 'build-from'; from: End<Outlet> };
+type PlacementOptions = { layer?: number | null; feeds?: End<Socket>; centred?: boolean };
+type Edit = (m: Machine, p: Presentation) => string | undefined | void;
+type CheckedEdit = { copy: Board; result: WorkspaceResult; layers: Layers };
 
 // The block a campaign's starting-block kind names.
 // A starting map or bind zone takes the family the job's reference solution
@@ -99,7 +104,8 @@ export class Game {
   private full!: Ctx; // the presentation with every layer, for layout edits
   private fullScene!: Scene;
   private workLayers = new Map<string, number>();
-  private placed?: { id: NodeId; at: Pt }; // where the edit being made puts its new block, in zone coordinates
+  private placed?: Placed;
+  private placementProbe?: { key: string; layout?: { ctx: Ctx; id: NodeId; root: NodeId } };
   // Read from the board and its analysis on demand; recompute drops them.
   private nodes?: Map<NodeId, Node>;
   private uphill?: Set<string>;
@@ -239,6 +245,7 @@ export class Game {
     if (!layoutReady) settle(ctx, root, this.placed);
     this.placed = undefined;
     this.board = board;
+    this.placementProbe = undefined;
     this.result = result;
     this.nodes = this.uphill = undefined;
     this.problems = diagnostics;
@@ -326,17 +333,14 @@ export class Game {
     this.store.visit(this.jobId);
   }
 
-  // Runs an edit on a copy. A refusal leaves everything as it was.
-  edit(fn: (m: Machine, p: Presentation) => string | undefined | void): string | undefined {
+  private checkEdit(fn: Edit): CheckedEdit | string {
     const copy = structuredClone(this.board);
-    this.placed = undefined;
     const refused = fn(copy.machine, copy.presentation);
-    this.message = typeof refused === 'string' ? refused : '';
-    if (typeof refused === 'string') { this.placed = undefined; return refused; }
+    if (typeof refused === 'string') return refused;
     const before = new Set(this.machine.wires.map(connectionKey));
     const added = copy.machine.wires.filter(w => !before.has(connectionKey(w)));
     const fault = connectionFault(copy.machine, added);
-    if (fault) { this.placed = undefined; return this.message = fault; }
+    if (fault) return fault;
     // An edit that only lays the board out keeps the checker's verdict.
     const unchanged = JSON.stringify(copy.machine) === JSON.stringify(this.machine);
     const result = unchanged ? this.result : this.checkMachine(copy.machine);
@@ -344,9 +348,17 @@ export class Game {
     const layers = assignLayers(copy.machine, analysis, copy.presentation.layers);
     const remaining = new Set(copy.machine.wires);
     const layerFault = this.wireLayerRefusal(copy.machine, analysis, layers, added.filter(w => remaining.has(w)));
-    if (layerFault) { this.placed = undefined; return this.message = layerFault; }
+    return layerFault ?? { copy, result, layers };
+  }
+
+  // Runs an edit on a copy. A refusal leaves everything as it was.
+  edit(fn: Edit): string | undefined {
+    this.placed = undefined;
+    const checked = this.checkEdit(fn);
+    if (typeof checked === 'string') { this.placed = undefined; return this.message = checked; }
+    this.message = '';
     const prior = this.layers;
-    this.recompute(copy, result, layers);
+    this.recompute(checked.copy, checked.result, checked.layers);
     this.revealEdited(prior);
     this.history.push(this.board);
     this.save();
@@ -454,11 +466,61 @@ export class Game {
     this.save();
   }
 
-  // Where a block placed at world point `at` in `zone` stands, in the zone's coordinates.
-  private placeAt(id: NodeId, zone: NodeId, at: Pt) {
-    const z = this.scene.byId.get(zone);
+  private placementAt(id: NodeId, zone: NodeId, at: Pt, anchor: 'corner' | 'centre' | 'above'): Placed | undefined {
+    const z = this.fullScene.byId.get(zone);
     if (!z) return;
-    this.placed = { id, at: local(z, at) };
+    const p = local(z, at);
+    return anchor === 'centre' ? { id, centre: p } : anchor === 'above' ? { id, above: p } : { id, corner: p };
+  }
+
+  private previewBox(ctx: Ctx, root: NodeId, placed: Placed): Rect {
+    const trial = { ...ctx, p: structuredClone(ctx.p) };
+    settle(trial, root, placed);
+    const box = { ...trial.p.boxes[placed.id] };
+    box.w *= factor(trial, placed.id);
+    box.h *= factor(trial, placed.id);
+    for (let up = ctx.parts.byId.get(placed.id)?.holder; up !== undefined; up = ctx.parts.byId.get(up)?.holder) {
+      const b = trial.p.boxes[up], unit = factor(trial, up);
+      Object.assign(box, { x: b.x + box.x * unit, y: b.y + box.y * unit, w: box.w * unit, h: box.h * unit });
+    }
+    return box;
+  }
+
+  // Check the prospective edit once per target, and leave routing to the commit.
+  private preview(key: string, zone: NodeId, at: Pt, anchor: 'corner' | 'centre',
+    prepare: (m: Machine, p: Presentation) => { id: NodeId } | { error: string }): Rect | undefined {
+    if (this.placementProbe?.key !== key) {
+      let id!: NodeId;
+      const checked = this.checkEdit((m, p) => {
+        const made = prepare(m, p);
+        if ('error' in made) return made.error;
+        id = made.id;
+      });
+      this.placementProbe = { key };
+      if (typeof checked !== 'string') {
+        const { copy: { machine, presentation }, result, layers } = checked;
+        const { analysis } = result.machines.at(-1)!;
+        const ctx = context(readParts(machine, analysis, result.core, [], layers), presentation, machine.wires);
+        this.placementProbe.layout = { ctx, id, root: rootOf(machine)!.id };
+      }
+    }
+    const layout = this.placementProbe.layout;
+    if (!layout) return;
+    const { ctx, id, root } = layout;
+    const placed = this.placementAt(id, zone, at, anchor);
+    if (placed) return this.previewBox(ctx, root, placed);
+  }
+
+  landing(t: Placement, zone: NodeId, pointer: Pt, { layer, feeds }: PlacementOptions): Rect | undefined {
+    return this.preview(JSON.stringify([t, zone, layer, feeds]), zone, pointer, 'centre',
+      (m, p) => this.addPlacement(m, p, t, zone, layer, feeds));
+  }
+
+  dropSpot(id: NodeId, zone: NodeId, at: Pt, relative: number): Rect | undefined {
+    return this.preview(JSON.stringify(['drop', id, zone, relative]), zone, at, 'corner', (m, p) => {
+      const error = this.movePlacement(m, p, id, zone, relative);
+      return error ? { error } : { id };
+    });
   }
 
   private connect(m: Machine, from: End<Outlet>, to: End<Socket>) {
@@ -466,14 +528,37 @@ export class Game {
   }
 
   // Places a block on the layer of the socket it feeds, else on `layer`, else on its zone's floor.
-  place = (t: Template, zone: NodeId, at?: Pt, { layer, feeds }: { layer?: number | null; feeds?: End<Socket> } = {}) => this.edit((m, p) => {
+  place = (t: Template, zone: NodeId, at?: Pt, { layer, feeds, centred }: PlacementOptions = {}) => this.edit((m, p) => {
+    const made = this.addPlacement(m, p, t, zone, layer, feeds);
+    if ('error' in made) return made.error;
+    if (at) {
+      this.placed = this.placementAt(made.id, zone, at, centred ? 'centre' : 'corner');
+      p.moved[made.id] = true;
+    }
+  });
+
+  private addPlacement(m: Machine, p: Presentation, t: Placement, zone: NodeId, layer?: number | null,
+    feeds?: End<Socket>): { id: NodeId } | { error: string } {
+    const target = m.nodes.find(n => n.id === zone);
+    if (!target || !this.fullScene.byId.has(zone)) return { error: 'Drop blocks inside the machine' };
+    if (t.kind === 'build-from') {
+      const { from } = t;
+      if (!this.canApplyFunction(from)) return { error: 'This outlet does not offer a function' };
+      const nodes = new Map(m.nodes.map(n => [n.id, n]));
+      if (target.kind !== 'machine' && isLocked(target)) return { error: 'The statement is fixed' };
+      if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return { error: 'The source is not visible here' };
+      const [id] = addBlock(m, { kind: 'build' }, zone);
+      // An input can feed any layer up to its own; another outlet only its own.
+      const own = portLayer(this.layers, from.node, from.port);
+      this.standOn(m, p, id, from.port.kind === 'port' ? Math.min(own, layer ?? own) : own);
+      const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
+      return typeof w === 'string' ? { error: w } : { id };
+    }
     const [id] = addBlock(m, t, zone);
     this.standOn(m, p, id, feeds ? portLayer(this.layers, feeds.node, feeds.port) : layer ?? 0);
-    if (at) { this.placeAt(id, zone, at); p.moved[id] = true; }
-    if (!feeds) return;
-    const w = this.connect(m, { node: id, port: { kind: 'out' } }, feeds);
-    return typeof w === 'string' ? w : undefined;
-  });
+    const w = feeds && this.connect(m, { node: id, port: { kind: 'out' } }, feeds);
+    return typeof w === 'string' ? { error: w } : { id };
+  }
 
   // Puts a new block on a layer, but not below its zone.
   standOn(m: Machine, p: Presentation, id: NodeId, layer: number) {
@@ -494,22 +579,20 @@ export class Game {
   // Moves a part to `at` (its corner, in world coordinates) in `zone`, on its relative layer `relLayer`.
   drop(id: NodeId, zone: NodeId, at: Pt, relLayer: number) {
     return this.edit((m, p) => {
-      const n = m.nodes.find(x => x.id === id);
-      const z = this.scene.byId.get(zone);
-      if (!n || !z || !('zone' in n)) return 'This part cannot move';
-      if (this.isFixed(id)) return 'The statement is fixed';
-      const layer = layerOf(this.layers, zone) + relLayer;
-      if (n.zone !== zone || layer !== layerOf(this.layers, id)) {
-        const refusal = n.zone === zone ? undefined : moveNode(m, id, zone);
-        if (refusal) return refusal;
-        const delta = layer - layerOf(this.layers, id);
-        const stuck = delta ? shiftLayers(m, this.layers, p.layers, [id], delta) : undefined;
-        if (stuck) return stuck;
-      }
-      const box = p.boxes[id];
-      if (box) Object.assign(box, local(z, at));
+      const refusal = this.movePlacement(m, p, id, zone, relLayer);
+      if (refusal) return refusal;
+      this.placed = this.placementAt(id, zone, at, 'corner');
       p.moved[id] = true;
     });
+  }
+  private movePlacement(m: Machine, p: Presentation, id: NodeId, zone: NodeId, relative: number) {
+    const n = m.nodes.find(x => x.id === id);
+    if (!n || !('zone' in n) || !this.fullScene.byId.has(zone)) return 'This part cannot move';
+    if (this.isFixed(id)) return 'The statement is fixed';
+    const refusal = n.zone === zone ? undefined : moveNode(m, id, zone);
+    if (refusal) return refusal;
+    const delta = layerOf(this.layers, zone) + relative - layerOf(this.layers, id);
+    if (delta) return shiftLayers(m, this.layers, p.layers, [id], delta);
   }
   wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m) => {
     const w = this.connect(m, from, to);
@@ -540,22 +623,14 @@ export class Game {
     const type = this.analysis.outlets.get(from.node)?.find((o) => samePort(o.outlet, from.port))?.type;
     return !!this.job.allows.build && !!type && this.analysis.metas.whnf(type).tag === 'pi';
   }
-  applyFunction(from: End<Outlet>, zone: NodeId, at: Pt, layer?: number | null): NodeId | undefined {
+  applyFunction(from: End<Outlet>, zone: NodeId, centre: Pt, layer?: number | null): NodeId | undefined {
     let id: NodeId | undefined;
     const refusal = this.edit((m, p) => {
-      if (!this.canApplyFunction(from)) return 'This outlet does not offer a function';
-      const nodes = new Map(m.nodes.map((n) => [n.id, n]));
-      const target = nodes.get(zone);
-      if (target?.kind !== 'machine' && isLocked(target)) return 'The statement is fixed';
-      if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return 'The source is not visible here';
-      [id] = addBlock(m, { kind: 'build' }, zone);
-      // An input can feed any layer up to its own; another outlet only its own.
-      const own = portLayer(this.layers, from.node, from.port);
-      this.standOn(m, p, id, from.port.kind === 'port' ? Math.min(own, layer ?? own) : own);
-      this.placeAt(id, zone, at);
+      const made = this.addPlacement(m, p, { kind: 'build-from', from }, zone, layer);
+      if ('error' in made) return made.error;
+      id = made.id;
+      this.placed = this.placementAt(id, zone, centre, 'centre');
       p.moved[id] = true;
-      const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
-      if (typeof w === 'string') return w;
     });
     return refusal ? undefined : id;
   }
@@ -603,8 +678,11 @@ export class Game {
       }
       const done = applyJobHint(m, step);
       placed = done.placed;
-      if (placed) {
-        if (step.kind === 'block' && step.feeds) this.standOn(m, p, placed, portLayer(layers, step.feeds.node, step.feeds.port));
+      if (placed && step.kind === 'block' && step.feeds) {
+        const { node, port } = step.feeds;
+        this.standOn(m, p, placed, portLayer(layers, node, port));
+        const socket = plugOf(this.fullScene.byId.get(node), 'socket', portKey(port));
+        if (socket) this.placed = this.placementAt(placed, step.zone, socket.at, 'above');
       }
       return done.error;
     });

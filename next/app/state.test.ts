@@ -3,6 +3,8 @@ import test from 'node:test';
 import { readChapter as load } from '../../campaign/read.mjs';
 import { addPort, addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
+import { nextJobHint } from '../job-hint.ts';
+import type { Rect } from './board.ts';
 import { elaborateWorkspace } from '../workspace.ts';
 import { selectionLean } from './lean-panel.ts';
 import { Game, loadShifts } from './state.ts';
@@ -487,4 +489,71 @@ test('a rewire is not judged against the expectations of the wire it replaces', 
   // An open socket is still judged by its type: the statement asks for a proof of p.
   game.load({ ...solution, wires: solution.wires.filter(w => !(w.to.node === intro.id && w.to.port.kind === 'arg' && w.to.port.index === 2)) });
   assert.equal(game.wireFits(hq, left), false);
+});
+
+const rect = ({ x, y, w, h }: Rect): Rect => ({ x, y, w, h });
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+function treeMap() {
+  const game = new Game(loadShifts([load('inductive.json')])).resume();
+  game.open(0, game.shift.index.get('tree_map')!, true);
+  return game;
+}
+
+test('placing and dropping on an occupied Match arm show the real landing without growing the Match', () => {
+  const game = treeMap();
+  const parts = () => game.scene.full!.byId;
+  const self = game.scene.nodes.find(n => n.kind === 'self')!;
+  const goal = () => game.scene.nodes[0].plugs.find(q => q.key === 'result')!.at;
+  const before = structuredClone(game.presentation.boxes), goalBefore = { ...goal() };
+  const at = { x: self.x + 10, y: self.y + 10 };
+  const template = { kind: 'const', name: 'Tree.leaf' } as const;
+  const options = { layer: self.layer, centred: true };
+  const landing = game.landing(template, self.holder!, at, options)!;
+  assert.notEqual(landing.w, 100);
+  assert.equal(game.place(template, self.holder!, at, options), undefined);
+  const id = game.machine.nodes.at(-1)!.id;
+  const block = parts().get(id)!;
+  assert.deepEqual(rect(block), landing);
+  assert.ok(!overlaps(block, self));
+  assert.ok(Math.hypot(block.x + block.w / 2 - at.x, block.y + block.h / 2 - at.y) < 130);
+
+  const corner = { x: self.x + 90, y: self.y + 2 };
+  const drop = game.dropSpot(id, self.holder!, corner, 0)!;
+  assert.notDeepEqual(drop, landing);
+  assert.equal(game.drop(id, self.holder!, corner, 0), undefined);
+  assert.deepEqual(rect(parts().get(id)!), drop);
+  for (const [other, box] of Object.entries(before)) {
+    assert.deepEqual(game.presentation.boxes[other], box, other);
+    if (parts().get(other)!.holder === self.holder) assert.ok(!overlaps(drop, parts().get(other)!));
+  }
+  assert.deepEqual(goal(), goalBefore);
+});
+
+test('a hinted producer goes above its consumer even when the row must widen', () => {
+  const game = treeMap();
+  const ref = game.shift.machine(game.i, { solution: true, locked: true });
+  const step = nextJobHint(game.machine, ref, game.analysis, { starter: game.start(), zones: game.shift.zones[game.i] });
+  assert.ok(step.kind === 'block' && step.feeds);
+  const before = game.scene.full!.byId.get(step.feeds.node)!;
+  const id = game.applyHint(step)!;
+  const after = game.scene.full!.byId;
+  assert.deepEqual(rect(after.get(before.id)!), rect(before));
+  const producer = after.get(id)!;
+  assert.ok(producer.y + producer.h < before.y);
+});
+
+test('applying a function previews the Build with the inferred inputs', () => {
+  const game = new Game(loadShifts([load('implication.json')])).resume();
+  game.open(0, game.shift.index.get('modus_ponens')!, true);
+  const root = game.scene.nodes[0];
+  const from = root.plugs.find(q => q.outlet && game.canApplyFunction({ node: root.id, port: q.outlet }))!;
+  const outlet = { node: root.id, port: from.outlet! };
+  const at = { x: root.floor!.x + root.floor!.w / 2, y: root.floor!.y + root.floor!.h / 2 };
+  const ghost = game.landing({ kind: 'build-from', from: outlet }, root.id, at, { layer: 0 });
+  const id = game.applyFunction(outlet, root.id, at, 0)!;
+  const block = game.scene.full!.byId.get(id)!;
+  assert.ok(block.plugs.some(q => q.socket?.kind === 'arg'));
+  assert.deepEqual(rect(block), ghost);
 });

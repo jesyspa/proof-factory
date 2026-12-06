@@ -55,7 +55,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   const place = (e: { clientX: number; clientY: number; shiftKey: boolean }) => {
     if (!view.placing) return false;
     view.carry.at = world(e);
-    const { zone, at, layer } = placementAt(game, view, view.carry.at);
+    const at = view.carry.at;
+    const { zone, layer } = placementAt(game, view, at);
     if (!zone) {
       game.message = 'Drop blocks inside the machine';
       ctx.refresh(); return true;
@@ -66,7 +67,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.selected = { kind: 'node', id };
       view.placing = null; view.carry.raise = 0;
     } else {
-      const refused = game.place(view.placing, zone, at, { layer, feeds: view.feeding ?? undefined });
+      const refused = game.place(view.placing, zone, at, { layer, feeds: view.feeding ?? undefined, centred: true });
       if (!refused) {
         if (!e.shiftKey || view.feeding) { view.placing = null; view.carry.raise = 0; }
         view.feeding = null;
@@ -251,7 +252,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.dividing = { id: drag.id, dx: Math.max(drag.min, Math.min(drag.max, deltaOf(drag, p).x)) };
       ctx.draw();
     } else if (drag.kind === 'move' && drag.moved && drag.id) {
-      view.moving = { chain: [drag.id], delta: deltaOf(drag, p), snap: false };
+      view.moving = { chain: [drag.id], delta: deltaOf(drag, p), pointer: world(e) };
       ctx.draw();
     } else if (drag.kind === 'wire' && view.preview) {
       movePreview(e);

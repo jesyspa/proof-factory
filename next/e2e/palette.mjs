@@ -26,9 +26,19 @@ try {
         r.top + (floor.y + floor.h * f - y) * scale]),
     };
   });
+  await page.mouse.move(...points[0]);
+  const ghost = await page.locator('[data-preview] rect').evaluate(el =>
+    ['x', 'y', 'width', 'height'].map(key => Number(el.getAttribute(key))));
+  assert.notEqual(ghost[2], 100);
   await page.keyboard.down('Shift');
   await page.mouse.click(...points[0]);
   await page.keyboard.up('Shift');
+  const placed = await page.evaluate(() => {
+    const { game } = window.__next;
+    const { x, y, w, h } = game.scene.byId.get(game.machine.nodes.at(-1).id);
+    return [x, y, w, h].map(v => +v.toFixed(1));
+  });
+  assert.deepEqual(placed, ghost);
   assert.equal(await build.evaluate(el => el.classList.contains('active')), true);
   await page.mouse.click(...points[1]);
   assert.equal(await page.evaluate(() => window.__next.game.machine.nodes.length), count + 2);

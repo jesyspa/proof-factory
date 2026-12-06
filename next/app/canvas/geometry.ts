@@ -438,31 +438,51 @@ function region(ctx: Ctx, zone: NodeId, r: number, skip: NodeId): { area: Rect; 
   return { area, blocked };
 }
 
-// The first free place for a box of `size` on layer r, near `near` when given.
-// `size` is the part's own.
-export function findSpot(ctx: Ctx, zone: NodeId, r: number, size: Size, skip: NodeId, near?: Pt): Pt {
+// In corner coordinates the obstacles are open rectangles. The nearest
+// feasible point has each coordinate on the pointer, a wall or an obstacle edge.
+function nearestFit(blocked: Rect[], lo: Pt, hi: Pt, near: Pt): Pt | undefined {
+  if (hi.x < lo.x || hi.y < lo.y) return;
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+  const x = clamp(near.x, lo.x, hi.x), y = clamp(near.y, lo.y, hi.y);
+  const fits = (x: number, y: number) => !blocked.some(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
+  if (fits(x, y)) return { x, y };
+  const xs = new Set([x, lo.x, hi.x]), ys = new Set([y, lo.y, hi.y]);
+  for (const b of blocked) {
+    if (b.x > hi.x || b.x + b.w < lo.x || b.y > hi.y || b.y + b.h < lo.y) continue;
+    for (const u of [b.x, b.x + b.w]) if (u >= lo.x && u <= hi.x) xs.add(u);
+    for (const v of [b.y, b.y + b.h]) if (v >= lo.y && v <= hi.y) ys.add(v);
+  }
+  let best: Pt | undefined, distance = Infinity;
+  for (const v of ys) for (const u of xs) {
+    const d = (u - near.x) ** 2 + (v - near.y) ** 2;
+    if (d < distance && fits(u, v)) { best = { x: u, y: v }; distance = d; }
+  }
+  return best;
+}
+
+// Keep a placement in the space already available before growing the zone.
+export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip: NodeId, near?: Pt, above?: number): Pt {
   const { area, blocked } = region(ctx, zone, r, skip);
-  const e = extent(ctx, skip, { x: 0, y: 0, ...scaled(size, factor(ctx, skip)) });
-  const fits = (x: number, y: number) => !blocked.some(b => overlaps(b, footprint({ ...e, x: x + e.x, y: y + e.y })));
-  const lo = { x: area.x + K.PAD / 2 - e.x, y: area.y - e.y };
-  if (near) {
-    const x = Math.max(lo.x, near.x), y = Math.max(lo.y, near.y);
-    if (fits(x, y)) return { x, y };
+  const e = footprint(extent(ctx, skip, held(ctx, skip, { x: 0, y: 0, w, h })));
+  const obstacles = blocked.map(b => ({ x: b.x - e.x - e.w, y: b.y - e.y - e.h, w: b.w + e.w, h: b.h + e.h }));
+  const lo = { x: area.x + 4 - e.x - 8, y: area.y - e.y - 8 };
+  const limitY = r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h;
+  const hi = { x: area.x + area.w - K.PAD - e.x - e.w + 8, y: limitY - e.y - e.h + 8 };
+  const aim = near ?? lo;
+  const right = () => Math.max(lo.x, hi.x, ...obstacles.map(b => b.x + b.w));
+  if (above !== undefined && above >= lo.y) {
+    // Hint can widen a crowded row to keep its new wire flowing down.
+    const y = Math.max(lo.y, Math.min(above, hi.y));
+    const upper = nearestFit(obstacles, lo, { x: hi.x, y }, aim)
+      ?? nearestFit(obstacles, lo, { x: right(), y }, aim);
+    if (upper) return upper;
   }
-  const floor = ctx.p.floors[zone];
-  const limitY = r === 1 ? floor.y - 12 : area.y + area.h;
-  for (let y = lo.y; y + e.y + e.h <= limitY; y += 12) {
-    for (let x = lo.x; x + e.x + e.w <= area.x + area.w - K.PAD / 2; x += 12) if (fits(x, y)) return { x, y };
-  }
-  if (r === 1) {
-    // Widen a full terrace instead of stacking blocks at its top left.
-    const neighbours = (ctx.children.get(zone) ?? []).filter(id => id !== skip && ctx.p.boxes[id] && layerOfPart(ctx, id) === 1);
-    const row = neighbours.map(id => footprint(extent(ctx, id))).filter(b => b.y < area.y + e.h + 8 && b.y + b.h > area.y - 8);
-    const x = Math.max(lo.x, ...row.map(b => b.x + b.w + 8 - e.x));
-    return { x, y: lo.y };
-  }
-  const bottom = Math.max(lo.y, ...blocked.filter(b => b.x < area.x + area.w && b.x + b.w > area.x && b.y + b.h > area.y && b.y < area.y + area.h).map(b => b.y + b.h + 12 - e.y));
-  return { x: lo.x, y: bottom };
+  const spot = nearestFit(obstacles, lo, hi, aim);
+  if (spot) return spot;
+  // Widen upper layers first: growing them vertically displaces the floor below.
+  if (r >= 1) return nearestFit(obstacles, lo, { x: right(), y: Math.max(lo.y, hi.y) }, aim)!;
+  const bottom = Math.max(lo.y, hi.y, ...obstacles.map(b => b.y + b.h));
+  return nearestFit(obstacles, lo, { x: Math.max(lo.x, hi.x), y: bottom }, aim)!;
 }
 
 // Gives a zone the layers its parts and inputs need.
@@ -603,7 +623,9 @@ export const centre = (b: Rect): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 // Brings the presentation up to date with the machine: new parts get a free
 // place on their layer, a part whose layer changed moves to it, and zones
 // grow just enough to hold what they hold. Nothing else moves.
-export function settle(ctx: Ctx, root: NodeId, placed?: { id: NodeId; at: Pt }) {
+export type Placed = { id: NodeId } & ({ corner: Pt } | { centre: Pt } | { above: Pt });
+
+export function settle(ctx: Ctx, root: NodeId, placed?: Placed) {
   const { p, parts } = ctx;
   for (const map of [p.boxes, p.floors, p.islands, p.moved]) for (const id of Object.keys(map)) if (!parts.byId.has(id)) delete map[id];
   if (!p.boxes[root] || !p.floors[root]) { arrange(ctx, root); return; }
@@ -622,10 +644,23 @@ export function settle(ctx: Ctx, root: NodeId, placed?: { id: NodeId; at: Pt }) 
     if (parts.byId.get(up)?.shape === 'zone') ensureLayers(ctx, up);
     const r = layerOfPart(ctx, id);
     const b = p.boxes[id];
-    if (!b) {
-      const size = arrangePart(ctx, id);
-      const at = placed?.id === id ? placed.at : undefined;
-      p.boxes[id] = { ...findSpot(ctx, up, r, size, id, at), ...size };
+    if (!b || placed?.id === id) {
+      const { w, h } = b ?? arrangePart(ctx, id);
+      let at: Pt | undefined, above: number | undefined;
+      if (placed?.id === id) {
+        if ('corner' in placed) at = placed.corner;
+        else {
+          const f = factor(ctx, id);
+          if ('centre' in placed) at = { x: placed.centre.x - w * f / 2, y: placed.centre.y - h * f / 2 };
+          else {
+            const out = outletPill(part, w, h), e = extent(ctx, id, held(ctx, id, { x: 0, y: 0, w, h }));
+            const typed = !!part.outlets.find(o => o.outlet?.kind === 'out')?.typeSlot;
+            above = placed.above.y - e.y - e.h - 16;
+            at = { x: placed.above.x - (out ? tagAnchor(out.rect, typed, false).x : w / 2) * f, y: above - 8 };
+          }
+        }
+      }
+      p.boxes[id] = { ...findSpot(ctx, up, r, { w, h }, id, at, above), w, h };
     } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, centre(held(ctx, id))) !== r) {
       Object.assign(b, findSpot(ctx, up, r, b, id));
     }

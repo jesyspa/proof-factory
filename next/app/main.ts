@@ -2,7 +2,7 @@
 // until the player chooses it.
 import { CampaignFiles } from './campaign-files.ts';
 import { copyLean, renderLean, renderSelectionLean } from './lean-panel.ts';
-import { setupBoard } from './interact/drag.ts';
+import { dropTarget, setupBoard } from './interact/drag.ts';
 import { setupBoardFocus } from './interact/board-focus.ts';
 import { setupBehavior } from './interact/behavior.ts';
 import { wireTargets } from './interact/wire.ts';
@@ -18,7 +18,7 @@ import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupToolbar } from './interact/toolbar.ts';
-import { GHOST, placementAt } from './interact/placement.ts';
+import { placementAt } from './interact/placement.ts';
 import { detailKey, ghost, gripTransform, previewPath, renderScene } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
@@ -74,11 +74,17 @@ function main() {
       }
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;
-        const { delta } = view.moving;
-        preview += ghost({ x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, P);
+        const { delta, pointer } = view.moving;
+        const target = dropTarget(ctx, id, delta, pointer);
+        const box = target && game.dropSpot(id, target.zone, target.at, target.relLayer);
+        preview += ghost(box ?? { x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, P, !!box);
       }
-      const placing = view.placing && view.carry.at && placementAt(game, view, view.carry.at);
-      if (placing) preview += ghost({ ...placing.at, ...GHOST }, P, !!placing.zone);
+      if (view.placing && view.carry.at) {
+        const at = view.carry.at;
+        const { zone, layer } = placementAt(game, view, at);
+        const box = zone && game.landing(view.placing, zone, at, { layer, feeds: view.feeding ?? undefined });
+        if (box) preview += ghost(box, P);
+      }
       if (view.resizing) {
         const v = game.scene.byId.get(view.resizing.id);
         if (v) preview += ghost({ x: v.x, y: v.y, w: view.resizing.w, h: view.resizing.h }, P);
