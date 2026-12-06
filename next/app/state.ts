@@ -118,6 +118,13 @@ export class Game {
     this.store = new SaveStore(storage, id);
   }
 
+  // Calls `warn` once, the first time saving progress or a board fails,
+  // including a failure before it was set.
+  onSaveFailed(warn: () => void) {
+    if (this.store.saveFailed) warn();
+    else this.store.onSaveFailed = warn;
+  }
+
   get outline(): readonly ChapterOutline[] { return this.source.outline; }
   get opened() { return this.shift !== undefined; }
   // Whether the player has opened a job before; known without the manifest.

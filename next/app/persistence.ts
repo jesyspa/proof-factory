@@ -9,7 +9,10 @@ import { legacyOrder } from './legacy-order.ts';
 export type JobId = readonly [topic: string, level: string];
 type StoredWire = Wire & { docked?: boolean };
 type StoredMachine = Omit<Machine, 'wires'> & { wires: StoredWire[]; pins?: unknown };
-export interface Storage { getItem(key: string): string | null; setItem(key: string, value: string): void }
+export interface Storage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
+
+// Keys earlier versions of this editor wrote and no version reads any more.
+const RETIRED = ['proving-with-pipes-next:deck-mode', 'proving-with-pipes-next-privacy-notice-v1', 'proving-with-pipes-next-privacy-notice-v2'];
 
 const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === 'string';
@@ -113,6 +116,9 @@ export class SaveStore {
   private storage: Storage | null;
   private prefix: string;
   private legacyPrefix: string;
+  private failed = false;
+  // Called the first time a save fails, when storage is full or refuses writes.
+  onSaveFailed?: () => void;
 
   constructor(storage: Storage | null, campaign: string) {
     this.storage = storage;
@@ -145,21 +151,53 @@ export class SaveStore {
       if (jobId(saved.current)) this.current = saved.current;
       if (Array.isArray(saved.solved)) for (const job of saved.solved) if (jobId(job)) this.win(job);
     }
+    this.retireLegacy(saved === undefined);
   }
+
+  // Moves this campaign's positional records to their current keys and
+  // deletes keys nothing reads any more. The old editor's keys stay: it
+  // still reads them. A legacy key goes only once its content is stored anew.
+  private retireLegacy(progressMigrated: boolean) {
+    const storage = this.storage;
+    if (!storage) return;
+    const remove = (key: string) => { try { storage.removeItem(key); } catch { /* Try again next start. */ } };
+    for (const key of RETIRED) remove(key);
+    if (!this.legacy.size) return;
+    for (const [key, pos] of this.legacyPositions) {
+      const old = `${this.legacyPrefix}m:${pos}`, now = `${this.prefix}m:${key}`;
+      let raw: string | null;
+      try { raw = storage.getItem(old); } catch { continue; }
+      if (raw == null) continue;
+      // Copied as stored, so the board decodes exactly as it did from the old key.
+      let present: string | null;
+      try { present = storage.getItem(now); } catch { continue; }
+      if (present != null || this.writeRaw(now, raw)) remove(old);
+    }
+    const legacyProgress = `${this.legacyPrefix}progress`;
+    if (!progressMigrated) remove(legacyProgress);
+    else if (this.read(legacyProgress) !== undefined && this.saveProgress()) remove(legacyProgress);
+  }
+
+  /** Whether a save has failed since this store opened. */
+  get saveFailed() { return this.failed; }
 
   won(job: JobId) { return this.wins.has(keyOf(job)); }
   win(job: JobId) { this.wins.set(keyOf(job), job); }
 
   visit(job: JobId) {
     this.current = job;
-    this.write(`${this.prefix}progress`, { current: job, solved: [...this.wins.values()] });
+    this.saveProgress();
+  }
+
+  private saveProgress() {
+    return this.write(`${this.prefix}progress`, { current: this.current, solved: [...this.wins.values()] });
   }
 
   loadBoard(job: JobId): Board | undefined {
     const key = keyOf(job);
     let saved = this.read(`${this.prefix}m:${key}`);
-    // Boards migrate independently of progress, only when opened. Even a
-    // corrupt new record takes precedence over a stale positional board.
+    // A positional board still here could not be copied at startup. Even a
+    // corrupt new record takes precedence over it.
     const pos = this.legacyPositions.get(key);
     if (saved === undefined && pos !== undefined) saved = this.read(`${this.legacyPrefix}m:${pos}`);
     return decodeBoard(saved, job[1]);
@@ -174,7 +212,17 @@ export class SaveStore {
     } catch { return null; }
   }
 
-  private write(key: string, value: unknown) {
-    try { this.storage?.setItem(key, JSON.stringify(value)); } catch { /* Storage may be unavailable or full. */ }
+  private write(key: string, value: unknown) { return this.writeRaw(key, JSON.stringify(value)); }
+
+  // Without storage nothing is saved, and nothing is expected to be.
+  private writeRaw(key: string, raw: string): boolean {
+    if (!this.storage) return false;
+    try {
+      this.storage.setItem(key, raw);
+      return true;
+    } catch {
+      if (!this.failed) { this.failed = true; this.onSaveFailed?.(); }
+      return false;
+    }
   }
 }

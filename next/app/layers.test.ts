@@ -32,7 +32,7 @@ const into = (node: string, index: number): End<Socket> => ({ node, port: { kind
 
 test("congrArg's function is on layer 1, and raising a block makes its wires Problems", () => {
   const data = new Map<string, string>();
-  const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } };
+  const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, removeItem: (k: string) => { data.delete(k); } };
   const game = open('succ_congr', store);
   const zone = game.machine.nodes[0].id;
   const succ = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ' && !n.locked)!.id;

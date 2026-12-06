@@ -150,6 +150,9 @@ function main() {
   const selection = setupSelection(ctx, $('selection-actions'), playtest.count);
   const layerRange = setupLayerRange(ctx, $('layer-range'));
   const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
+  const saveWarning = $('save-warning');
+  game.onSaveFailed(() => { saveWarning.hidden = false; });
+  $('save-warning-dismiss').addEventListener('click', () => { saveWarning.hidden = true; });
   const dialog = setupDialog($('dialog'));
   const hint = setupHint(ctx, $('job-hint'), () => files.manifest?.hint !== false, playtest.hintPressed);
   const campaign = setupCampaign(ctx, files, dialog, {

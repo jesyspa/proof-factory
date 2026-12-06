@@ -20,6 +20,18 @@ try {
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await page.textContent('#level-title'), 'Wiring · Job 2: Build');
 
+  // A full storage warns once, quietly, and the warning can be dismissed.
+  const warning = page.locator('#save-warning');
+  assert.equal(await warning.isHidden(), true);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await page.getByRole('button', { name: 'Menu' }).press('Enter');
+  await choose('Levels');
+  await dialog.locator('[data-job="0:0"]').press('Enter');
+  await dialog.waitFor({ state: 'hidden' });
+  await warning.waitFor();
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  assert.equal(await warning.isHidden(), true);
+
   assert.deepEqual(errors, []);
 } finally { await close(); }
 console.log('page: ok');

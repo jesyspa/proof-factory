@@ -102,7 +102,7 @@ test('a λ zone takes another input, and the statement does not', () => {
 
 function memory() {
   const data = new Map<string, string>();
-  return { data, getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
+  return { data, getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } };
 }
 
 test('a refused batch that would solve the job records neither a win nor a save', () => {
@@ -262,25 +262,78 @@ test('positional saves migrate by the frozen order, including boards not yet ope
   const board = shift.machine(1, { solution: true });
   const first = shift.machine(0, { solution: true });
   const old = 'proving-with-pipes-next:main:';
+  const v2 = 'proving-with-pipes-next:v2:["main"]:';
   store.setItem(`${old}progress`, JSON.stringify({ current: [0, 1], solved: { '0:0': true, '0:2': true, '1:0': 'true', '99:0': true } }));
   store.setItem(`${old}m:0:1`, JSON.stringify(board));
   store.setItem(`${old}m:0:0`, JSON.stringify(first));
 
   const reordered = loadShifts([b, { ...a, levels: [...a.levels].reverse() }]);
-  const resumed = new Game(reordered, store).resume();
+  const resumed = new Game(reordered, store);
+  assert.equal(store.getItem(`${v2}m:["Implication","first_delivery"]`), JSON.stringify(first), 'unopened boards move at startup');
+  assert.deepEqual([...store.data.keys()].filter(k => k.startsWith(old)), [], 'the positional keys are gone');
+  resumed.resume();
   assert.deepEqual([resumed.c, resumed.i, resumed.job.id, resumed.solved], [1, 0, 'deliver', true]);
   assert.equal(resumed.isSolved(1, 1), true);
   assert.equal(resumed.isSolved(0, 0), false);
   resumed.open(1, 1);
   assert.equal(resumed.solved, true);
-  assert.equal(store.getItem(`${old}m:0:0`), JSON.stringify(first));
-  store.data.delete(`${old}progress`);
-  store.data.delete(`${old}m:0:0`);
-  store.data.delete(`${old}m:0:1`);
   const migrated = new Game(reordered, store).resume();
   assert.deepEqual([migrated.job.id, migrated.solved, migrated.isSolved(1, 0)], ['first_delivery', true, true]);
   migrated.open(1, 0);
   assert.equal(migrated.solved, true);
+});
+
+function full() {
+  const store = memory();
+  let room = true;
+  return Object.assign(store, {
+    fill() { room = false; },
+    setItem: (key: string, value: string) => {
+      if (!room) throw new DOMException('quota', 'QuotaExceededError');
+      store.data.set(key, value);
+    },
+  });
+}
+
+test('a failed save warns once and keeps the positional records it could not copy', () => {
+  const [a] = firstJobs();
+  const shifts = loadShifts([a]);
+  const store = full();
+  const old = 'proving-with-pipes-next:main:';
+  const first = shifts[0].machine(0, { solution: true });
+  store.data.set(`${old}progress`, JSON.stringify({ current: [0, 0], solved: { '0:0': true } }));
+  store.data.set(`${old}m:0:0`, JSON.stringify(first));
+  store.fill();
+  let warned = 0;
+  const game = new Game(shifts, store);
+  game.onSaveFailed(() => warned++);
+  assert.equal(warned, 1, 'a failure at startup still warns');
+  assert.ok(store.data.has(`${old}progress`) && store.data.has(`${old}m:0:0`));
+  game.resume();
+  assert.deepEqual([game.job.id, game.solved], ['first_delivery', true], 'the old records still load');
+  game.open(0, 1);
+  assert.equal(warned, 1);
+
+  const fresh = full();
+  fresh.fill();
+  let later = 0;
+  const g = new Game(shifts, fresh);
+  g.onSaveFailed(() => later++);
+  assert.equal(later, 0);
+  g.resume();
+  g.open(0, 1);
+  assert.equal(later, 1);
+  assert.equal(new Game(shifts, null).resume().job.id, 'first_delivery', 'no storage is not a failure');
+});
+
+test('keys no version reads are deleted at startup; the old editor\'s stay', () => {
+  const store = memory();
+  const kept = ['proving-with-pipes-next:scheme', 'proving-with-pipes-next-privacy-notice-v3', 'proving-with-pipes-campaign', 'proving-with-pipes-workspace', 'proving-with-pipes-theme'];
+  for (const k of [...kept, 'proving-with-pipes-next:deck-mode', 'proving-with-pipes-next-privacy-notice-v1', 'proving-with-pipes-next-privacy-notice-v2']) store.setItem(k, '"x"');
+  store.setItem('proving-with-pipes-next:main:progress', '{}');
+  store.setItem('proving-with-pipes-next:v2:["main"]:progress', '{"solved":[]}');
+  new Game(loadShifts(firstJobs()), store);
+  assert.deepEqual([...store.data.keys()].sort(), [...kept, 'proving-with-pipes-next:v2:["main"]:progress'].sort());
 });
 
 test('the old editor\'s solved jobs count as solved on first load, on fresh boards', () => {
