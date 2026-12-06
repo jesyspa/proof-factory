@@ -363,11 +363,11 @@ export function createPlaytestServer({
         }
       }
       if (method !== 'GET' && method !== 'HEAD') throw new RequestError(405, 'Method not allowed');
-      if (path === '/' || path === '/editor') {
+      if (path === '/editor') {
         res.writeHead(302, { Location: `/editor/${req.url.slice(path.length)}` });
         return res.end();
       }
-      if (path === '/next' || path === '/next/' || path === '/next/app') {
+      if (path === '/' || path === '/next' || path === '/next/' || path === '/next/app') {
         res.writeHead(302, { Location: `/next/app/${req.url.slice(path.length)}` });
         return res.end();
       }

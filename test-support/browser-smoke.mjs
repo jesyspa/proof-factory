@@ -52,7 +52,7 @@ async function playNext(page, origin) {
 }
 
 async function playLegacy(page, origin) {
-  await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${origin}/editor`, { waitUntil: 'domcontentloaded' });
   assert.equal(new URL(page.url()).pathname, '/editor/');
   const button = name => page.getByRole('button', { name, exact: true });
   await button('Campaign (recommended)').press('Enter');

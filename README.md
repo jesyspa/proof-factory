@@ -7,9 +7,9 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 | directory | what it is |
 | --- | --- |
 | [core/](core/) | The logic: terms, the type checker, unification for implicit arguments, the Lean prelude signatures, the Lean printer, and the display printer both editors share. |
-| [editor/](editor/) | The browser machine editor served at `/` and `/editor/`: workspace model, analysis, layout, themes, campaign jobs, the interface, and a fuzzer. |
+| [editor/](editor/) | The earlier browser machine editor, served at `/editor/`: workspace model, analysis, layout, themes, campaign jobs, the interface, and a fuzzer. |
 | [campaign/](campaign/) | A teaching campaign as JSON shifts, with the parser and elaborator for its reference solutions. |
-| [next/](next/) | The editor at `/next/app/`, in TypeScript: the machine graph and the elaborator, decoupled from layout and drawing, and the browser app in `next/app/`. |
+| [next/](next/) | The editor served at `/` and `/next/app/`, in TypeScript: the machine graph and the elaborator, decoupled from layout and drawing, and the browser app in `next/app/`. |
 
 See [AGENTS.md](AGENTS.md) for contributor rules and [DESIGN.md](DESIGN.md) for design decisions.
 
@@ -22,7 +22,7 @@ node build-browser.mjs
 python3 -m http.server 8000
 ```
 
-The build strips TypeScript types and writes browser modules into the ignored `editor/dist/` and `next/app/dist/` directories. Open <http://localhost:8000/editor/> or <http://localhost:8000/next/app/> for the new editor (add `?campaign=cub-fp-2026` for the link-only campaign). The playtest server serves the same paths and redirects `/` to `editor/`.
+The build strips TypeScript types and writes browser modules into the ignored `editor/dist/` and `next/app/dist/` directories. Open <http://localhost:8000/editor/> or <http://localhost:8000/next/app/> for the new editor (add `?campaign=cub-fp-2026` for the link-only campaign). The playtest server serves the same paths and redirects `/` to `next/app/`.
 
 On its first load, the new editor marks as solved the jobs that the earlier editor's saved progress in the same browser lists as solved. Those jobs open on fresh boards, since the earlier editor's boards do not load.
 
