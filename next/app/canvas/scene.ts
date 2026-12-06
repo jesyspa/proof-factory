@@ -185,7 +185,8 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     if (!ends) continue;
     const { from, to, a, b, info } = ends;
     requests.push({ id: w.id, connection: JSON.stringify([from.id, a.key, to.id, b.key]), a, b,
-      width: wireWidth(info.carries) * wireUnit(a, b), ...wireObstacles(nodes, byId, from, a, to, b),
+      width: wireWidth(info.carries) * wireUnit(a, b), typeWire: info.carries === 'type',
+      ...wireObstacles(nodes, byId, from, a, to, b),
       fallback: () => route(a.at, a.side, b.at, b.side) });
   }
   routes.update(requests, routeBudget);

@@ -14,6 +14,16 @@ test('a type wire takes the gutter around a zone it does not enter', () => {
   assert.ok(side && side.x >= 124 && side.x < 130, 'takes the adjacent right-hand gutter');
 });
 
+test('a wire can go around the end of a short perpendicular track in an empty gutter', () => {
+  const width = wireWidth('type');
+  const track = remember([{ x: 45, y: 50 }, { x: 60, y: 50 }], width, from(45, 50));
+  const path = routeAround(from(50, 0), to(50, 80), width, [], track)!;
+  const across = path.findIndex((p, i) => i > 0 && path[i - 1].y < 50 && p.y > 50);
+  assert.ok(across > 0);
+  assert.ok(path[across].x < 45 - 2 * width || path[across].x > 60 + 2 * width);
+  assert.equal(path.at(-2)?.x, 50, 'enters the socket straight');
+});
+
 test('parallel paths leave more clearance beside thicker pipes', () => {
   const a = from(0, 0), b = to(150, 100);
   const lane = (kind: 'type' | 'proof') => {

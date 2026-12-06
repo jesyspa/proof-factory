@@ -14,6 +14,7 @@ export interface RouteRequest {
   obstacles: Obstacle[];
   room?: Room;
   fallback: () => Pt[];
+  typeWire?: boolean;
 }
 
 interface Entry {
@@ -91,6 +92,10 @@ export class Routes {
         affected.push({ req, ends, obstacles });
       }
     }
+    // Reserve the work connections first; contextual type wires take the
+    // remaining lanes. Short connections have less room to go around others.
+    const span = ({ a, b }: RouteRequest) => Math.abs(a.at.x - b.at.x) + Math.abs(a.at.y - b.at.y);
+    affected.sort(({ req: a }, { req: b }) => Number(!!a.typeWire) - Number(!!b.typeWire) || span(a) - span(b));
     const entries = this.entries;
     this.work = affected.length ? (function* () {
       for (const { req, ends, obstacles } of affected) {

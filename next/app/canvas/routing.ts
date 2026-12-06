@@ -145,6 +145,7 @@ export function* routeSteps(a: Lead, b: Lead, width: number, obstacles: Obstacle
 const SEARCH_MARGIN = 70;
 const SHARED_DISCOUNT = 0.08;
 const BEND_COST = 22;
+const CROSSING_COST = 128;
 const FINAL_RUN = 24;
 // The cost of the last turn, this far before the socket.
 const finalTurn = (remaining: number) => remaining > FINAL_RUN ? (remaining - FINAL_RUN) / 2 : 2 * (FINAL_RUN - remaining);
@@ -188,6 +189,16 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
     const d = separation(width, t.width);
     add(t.axis, t.lane - d); add(t.axis, t.lane + d);
     if (t.source === a) add(t.axis, t.lane);
+    else {
+      // A perpendicular lane must be able to go around the end of a track,
+      // even in an empty gutter where no obstacle edge supplies that lane.
+      const p = t.axis ? start.y : start.x, q = t.axis ? end.y : end.x;
+      if (overlap(Math.min(p, q) - d, Math.max(p, q) + d, t.lo, t.hi) > epsilon) {
+        const across = t.axis === 0 ? 1 : 0;
+        if (Math.abs(t.lo - Math.min(p, q)) < CROSSING_COST / 3) add(across, t.lo - d);
+        if (Math.abs(t.hi - Math.max(p, q)) < CROSSING_COST / 3) add(across, t.hi + d);
+      }
+    }
   }
   const x = [...xs].sort((a, b) => a - b), y = [...ys].sort((a, b) => a - b);
   const nx = x.length, ny = y.length;
@@ -239,8 +250,8 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       }
     }
     for (const t of across) {
-      if (t.lane > lo + epsilon && t.lane < hi - epsilon) c += 14;
-      else if (Math.abs(t.lane - lo) <= epsilon || Math.abs(t.lane - hi) <= epsilon) c += 7;
+      if (t.lane > lo + epsilon && t.lane < hi - epsilon) c += CROSSING_COST;
+      else if (Math.abs(t.lane - lo) <= epsilon || Math.abs(t.lane - hi) <= epsilon) c += CROSSING_COST / 2;
     }
     return edges[axis][k] = c - SHARED_DISCOUNT * shared;
   }
