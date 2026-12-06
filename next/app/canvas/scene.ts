@@ -6,10 +6,11 @@ import type { Pt, Rect } from '../board.ts';
 import { K, frameOf, inside, layerAt, layerRect, outletPill, portInset, portLayers, portText, portType, regionTop, resultText, resultW, socketTagW, socketText, tagAnchor, tagW, tagsWidth } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
-import { remember, routeAround, wireWidth } from './routing.ts';
-import type { Obstacle, Track } from './routing.ts';
+import { wireWidth } from './routing.ts';
+import type { Obstacle } from './routing.ts';
 import type { Range } from './visible.ts';
-import type { Routes } from './routes.ts';
+import { Routes } from './routes.ts';
+import type { RouteRequest } from './routes.ts';
 
 export type Side = 'top' | 'bottom' | 'left' | 'right';
 export interface Plug extends PlugInfo {
@@ -136,7 +137,7 @@ export function route(a: Pt, aSide: Side, b: Pt, bSide: Side): Pt[] {
   return pts.filter((q, i) => i === 0 || q.x !== pts[i - 1].x || q.y !== pts[i - 1].y);
 }
 
-export function buildScene(ctx: Ctx, wires: readonly Wire[], routes?: Routes): Scene {
+export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes(), routeBudget = Infinity): Scene {
   const { parts, p } = ctx;
   const nodes: Part[] = [];
   const byId = new Map<NodeId, Part>();
@@ -165,33 +166,34 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes?: Routes): S
     bounds.h = Math.max(bounds.h, v.y + v.h + 40 - bounds.y);
   }
   const scene: Scene = { nodes, byId, wires: [], bounds, errors: parts.errors, ctx, range: { lower: 0, upper: Infinity } };
-  return { ...scene, wires: routeWires(scene, wires, routes) };
+  const requests: RouteRequest[] = [];
+  for (const w of wires) {
+    const ends = wireEnds(scene, w);
+    if (!ends) continue;
+    const { from, to, a, b, info } = ends;
+    requests.push({ id: w.id, connection: JSON.stringify([from.id, a.key, to.id, b.key]), a, b,
+      width: wireWidth(info.carries), ...wireObstacles(nodes, byId, from, a, to, b),
+      fallback: () => route(a.at, a.side, b.at, b.side) });
+  }
+  routes.update(requests, routeBudget);
+  return { ...scene, wires: routedWires(scene, wires, routes) };
 }
 
-// Routes in order: each routed wire is a track the later ones keep clear of.
-// With `routes`, reuses what it can and finishes what time allows.
-export function routeWires({ nodes, byId, ctx: { parts } }: Scene, wires: readonly Wire[], routes?: Routes): WireView[] {
+function wireEnds({ byId, ctx: { parts } }: Scene, w: Wire) {
+  const from = byId.get(w.from.node), to = byId.get(w.to.node);
+  const a = plugOf(from, 'outlet', portKey(w.from.port));
+  const b = plugOf(to, 'socket', portKey(w.to.port));
+  const info = parts.wires.get(w.id);
+  if (info && from && to && a && b && !b.capped) return { from, to, a, b, info };
+}
+
+export function routedWires(scene: Scene, wires: readonly Wire[], routes: Routes): WireView[] {
   const views: WireView[] = [];
-  const tracks: Track[] = [];
-  routes?.keep(wires.map(w => w.id));
-  for (const w of wires) {
-    const from = byId.get(w.from.node), to = byId.get(w.to.node);
-    const a = plugOf(from, 'outlet', portKey(w.from.port));
-    const b = plugOf(to, 'socket', portKey(w.to.port));
-    const info = parts.wires.get(w.id);
-    if (!info || !from || !to || !a || !b || b.capped) continue;
-    const { obstacles, room } = wireObstacles(nodes, byId, from, a, to, b);
-    const width = wireWidth(info.carries);
-    const nearby = room ? tracks.filter(t => t.axis === 0
-      ? t.lane >= room.y && t.lane <= room.y + room.h && t.hi >= room.x && t.lo <= room.x + room.w
-      : t.lane >= room.x && t.lane <= room.x + room.w && t.hi >= room.y && t.lo <= room.y + room.h) : tracks;
-    const routed = routes ? routes.path(w.id, { a, b, width, obstacles, tracks: nearby, room })
-      : routeAround(a, b, width, obstacles, nearby, room);
-    // A wire still being routed waits for its path rather than cut through tags and blocks.
-    if (!routed && routes?.waiting(w.id)) continue;
-    const path = routed ?? route(a.at, a.side, b.at, b.side);
-    tracks.push(...remember(path, width, a));
-    views.push({ wire: w, info, from: a.at, to: b.at, path });
+  for (const wire of wires) {
+    const path = routes.path(wire.id);
+    if (!path) continue;
+    const ends = wireEnds(scene, wire);
+    if (ends) views.push({ wire, info: ends.info, from: ends.a.at, to: ends.b.at, path });
   }
   return views;
 }

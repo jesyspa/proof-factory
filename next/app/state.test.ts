@@ -35,6 +35,25 @@ test('the first blueprints start capped and retain their authored wiring on rest
   }
 });
 
+test('opening and restarting a job show the final routes even with no edit routing budget', () => {
+  const shifts = loadShifts([load('implication.json')]);
+  const paths = (game: Game) => (game.scene.full ?? game.scene).wires.map(w => w.path);
+  const open = () => {
+    const game = new Game(shifts, null, 'test', 0);
+    game.open(0, game.outline[0].levels.findIndex(j => j.id === 'machine_socket'));
+    return game;
+  };
+  const game = open();
+  const initial = paths(game);
+  assert.ok(initial.length > 1);
+  assert.equal(game.routesPending, false);
+  assert.deepEqual(paths(open()), initial);
+  game.restart();
+  assert.equal(game.routesPending, false);
+  assert.deepEqual(paths(game), initial);
+  assert.equal(game.refineRoutes(), false);
+});
+
 test('a λ binder is a source, never a value socket, even for an imported wire', () => {
   const game = new Game(loadShifts([load('implication.json')])).resume();
   game.open(0, game.shift.index.get('identity')!);

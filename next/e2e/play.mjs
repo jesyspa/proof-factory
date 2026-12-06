@@ -10,6 +10,15 @@ try {
   await start.waitFor();
   await start.press('Enter');
   await dialog.waitFor({ state: 'hidden' });
+  const camera = page.locator('[data-camera]');
+  const initialTransform = await camera.getAttribute('transform');
+  const scene = page.locator('[data-scene]');
+  const initialScene = await scene.innerHTML();
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ ...viewport, width: viewport.width + 90 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await camera.getAttribute('transform'), initialTransform);
+  assert.equal(await scene.innerHTML(), initialScene);
   const [proof, goal] = await page.evaluate(() => {
     const root = window.__next.game.machine.nodes[0];
     return [`[data-outlet="${root.id}|port:${root.ports[1].id}"]`, `[data-socket="${root.id}|result"]`].map(selector => {
@@ -26,6 +35,7 @@ try {
   await page.mouse.up();
   const solved = () => page.locator('html').getAttribute('data-solved');
   assert.equal(await solved(), 'true');
+  await page.waitForFunction(() => window.__next.game.scene.wires.some(w => w.wire.to.port.kind === 'result'));
   assert.deepEqual(await page.evaluate(() => {
     const w = window.__next.game.scene.wires.find(w => w.wire.to.port.kind === 'result');
     return [w.from, w.to];

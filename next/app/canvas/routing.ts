@@ -75,10 +75,6 @@ function mergeTracks(tracks: Track[]): Track[] {
 
 export interface Routed {
   path: Pt[];
-  // Every path that costs no more lies within this sum of distances from the two ends.
-  reach: number;
-  // An earlier, preferred attempt found no way through anywhere in its room.
-  blocked: boolean;
 }
 
 export function routeAround(a: Lead, b: Lead, width: number, obstacles: Obstacle[], tracks: Track[], room?: Room): Pt[] | undefined {
@@ -94,7 +90,6 @@ export function drain<T>(steps: Generator<void, T>): T {
 
 // Yields every few thousand search steps, so a caller can spread one route over several frames.
 export function* routeSteps(a: Lead, b: Lead, width: number, obstacles: Obstacle[], tracks: Track[], room?: Room): Generator<void, Routed | undefined> {
-  let blocked = false;
   // Make stroke clearance a preference beyond the solid boundary, so tight
   // gaps don't force a detour. Leave each socket face by just enough to turn.
   const clearance = 2 + width * 1.5;
@@ -132,7 +127,7 @@ export function* routeSteps(a: Lead, b: Lead, width: number, obstacles: Obstacle
     if (!start || !end) continue;
     // A wire with both ends off layer 0 keeps off it, running mid-gutter.
     const work = room?.floor && !within(start, room.floor) && !within(end, room.floor) ? apron(room.floor, room, clearance, [[a, start], [b, end]]) : undefined;
-    let found: Found | undefined;
+    let found: Pt[] | undefined;
     if (bound) {
       const area = neighborhood(start, end, bound);
       if (area) {
@@ -143,26 +138,8 @@ export function* routeSteps(a: Lead, b: Lead, width: number, obstacles: Obstacle
       }
     }
     found ??= yield* search(start, end, a, b, width, boxes, tracks, work, bound);
-    if (!found) { blocked = true; continue; }
-    const leads = Math.abs(a.at.x - start.x) + Math.abs(a.at.y - start.y) + Math.abs(b.at.x - end.x) + Math.abs(b.at.y - end.y);
-    return { path: simplify([a.at, ...found.middle, b.at]), reach: found.cost / LEAST_RATE + 2 * leads, blocked };
+    if (found) return { path: simplify([a.at, ...found, b.at]) };
   }
-}
-
-// A quick path for while the full search is still running: the same costs,
-// but greedy toward the target and given up after a bounded number of steps.
-export function quickRoute(a: Lead, b: Lead, width: number, obstacles: Obstacle[], tracks: Track[], room?: Room): Pt[] | undefined {
-  const boxes: PaddedObstacle[] = obstacles.map(o => ({ ...o, margin: grow(o.box, 2 + width * 1.5) }))
-    .filter(o => !room || touches(room, o.margin));
-  const exit = (t: Lead) => {
-    let distance = 0;
-    for (const { box, terminal } of boxes) if (terminal === t) distance = Math.max(distance, t.side === 'top' ? t.at.y - box.y
-      : t.side === 'bottom' ? box.y + box.h - t.at.y : t.side === 'left' ? t.at.x - box.x : box.x + box.w - t.at.x);
-    return offset(t, distance);
-  };
-  const start = exit(a), end = exit(b);
-  const found = drain(search(start, end, a, b, width, boxes, mergeTracks(tracks), undefined, room, Infinity, QUICK_STEPS));
-  return found && simplify([a.at, ...found.middle, b.at]);
 }
 
 const SEARCH_MARGIN = 70;
@@ -172,10 +149,7 @@ const FINAL_RUN = 24;
 // The cost of the last turn, this far before the socket.
 const finalTurn = (remaining: number) => remaining > FINAL_RUN ? (remaining - FINAL_RUN) / 2 : 2 * (FINAL_RUN - remaining);
 const SIDE_RATE = 0.02;
-const QUICK_STEPS = 4000;
 const YIELD_STEPS = 2048;
-// No edge costs less per unit of length than this.
-const LEAST_RATE = 1 - SIDE_RATE - SHARED_DISCOUNT;
 const minimumRate = (a: Lead, tracks: Track[]) => 1 - SIDE_RATE - (tracks.some(t => t.source === a) ? SHARED_DISCOUNT : 0);
 
 function neighborhood(a: Pt, b: Pt, room: Rect): Rect | undefined {
@@ -198,12 +172,9 @@ function simplify(points: Pt[]): Pt[] {
   return out;
 }
 
-interface Found { middle: Pt[]; cost: number }
-
 // Search the orthogonal grid induced by obstacle edges, terminals and track clearances.
 // This keeps the search independent of the dimensions of a board or zone.
-// With `greedy` set, take the first path found within that many steps.
-function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: PaddedObstacle[], tracks: Track[], keepClear?: Rect, room?: Rect, limit = Infinity, greedy = 0): Generator<void, Found | undefined> {
+function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: PaddedObstacle[], tracks: Track[], keepClear?: Rect, room?: Rect, limit = Infinity): Generator<void, Pt[] | undefined> {
   const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
   const add = (axis: 0 | 1, x: number) => {
     const lo = axis ? room?.x : room?.y, hi = axis ? room?.w : room?.h;
@@ -283,12 +254,10 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
   const queue = new MinQueue();
   best[first] = 0;
   queue.push(first, 0, 0);
-  const weight = greedy ? 3 : 1;
   const inlet = Math.abs(b.at.x - end.x) + Math.abs(b.at.y - end.y);
   let finish = -1, total = limit;
   for (let steps = 1; queue.size; steps++) {
     if (queue.top() >= total) break;
-    if (greedy && steps > greedy) return;
     if (steps % YIELD_STEPS === 0) yield;
     const cost = queue.cost(), key = queue.pop();
     if (cost !== best[key]) continue;
@@ -296,7 +265,6 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
     if (index === target && entered !== (into ^ 1)) {
       const c = cost + (entered === into ? 0 : BEND_COST + finalTurn(inlet));
       if (c < total) { finish = key; total = c; }
-      if (greedy) break;
       continue;
     }
     const i = index % nx, j = (index - i) / nx;
@@ -320,7 +288,7 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       const bend = (next < 2 ? hy : hx) > 0 ? BEND_COST : 0;
       best[k] = c;
       prev[k] = key;
-      queue.push(k, c, c + (hx + hy) * lengthRate * weight + bend * weight);
+      queue.push(k, c, c + (hx + hy) * lengthRate + bend);
     }
   }
   if (finish < 0) return;
@@ -329,7 +297,7 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
     const i = k >> 2;
     path.push({ x: x[i % nx], y: y[Math.floor(i / nx)] });
   }
-  return { middle: path.reverse(), cost: total };
+  return path.reverse();
 }
 
 // A binary heap of (key, cost) by priority, in flat arrays to keep the search off the garbage collector.

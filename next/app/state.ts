@@ -25,7 +25,7 @@ import { context, dividerRange, leastSize, resizeTo, settle, tradeArmWidth } fro
 import type { Ctx } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
-import { buildScene, routeWires } from './canvas/scene.ts';
+import { buildScene, routedWires } from './canvas/scene.ts';
 import { Routes } from './canvas/routes.ts';
 import type { Scene } from './canvas/scene.ts';
 import { applyJobHint } from '../job-hint.ts';
@@ -107,6 +107,7 @@ export class Game {
   // Milliseconds an edit may spend routing wires; `refineRoutes` finishes the rest.
   routeBudget: number;
   private routes = new Routes();
+  private openingRoutes?: { layout: string; routes: Routes };
   history!: History<Board>;
   message = '';
   private store: SaveStore;
@@ -180,14 +181,13 @@ export class Game {
     this.shift = shift;
     this.c = c; this.i = i;
     this.message = '';
-    this.routes = new Routes();
     const saved = fresh ? undefined : this.store.loadBoard(this.jobId);
     const restored = saved !== undefined && this.restore(saved);
     if (!restored) {
       const layers: ChosenLayers = {};
       this.board = makeBoard(this.start(layers));
       Object.assign(this.presentation.layers, layers);
-      this.recompute();
+      this.recompute(this.board, undefined, undefined, { opening: true });
     }
     this.setRange(this.defaultRange());
     this.history = new History(this.board);
@@ -199,7 +199,7 @@ export class Game {
   private restore(saved: Board): boolean {
     this.board = saved;
     try {
-      this.recompute();
+      this.recompute(saved, undefined, undefined, { opening: true });
       return true;
     } catch { return false; }
   }
@@ -219,7 +219,8 @@ export class Game {
   }
 
   private recompute(board = this.board, result = this.checkMachine(board.machine),
-    layers = assignLayers(board.machine, result.machines.at(-1)!.analysis, board.presentation.layers), layoutReady = false) {
+    layers = assignLayers(board.machine, result.machines.at(-1)!.analysis, board.presentation.layers),
+    { layoutReady = false, opening = false } = {}) {
     const { machine, presentation } = board;
     const { analysis, problems, verdict } = result.machines.at(-1)!;
     const { layers: chosen } = presentation;
@@ -238,8 +239,15 @@ export class Game {
     this.problems = diagnostics;
     this.layers = layers;
     this.full = ctx;
-    this.routes.begin(this.routeBudget);
-    this.fullScene = buildScene(ctx, machine.wires, this.routes);
+    if (opening) {
+      const layout = JSON.stringify([this.jobId, board]);
+      this.routes = this.openingRoutes?.layout === layout ? this.openingRoutes.routes.copy() : new Routes();
+      // Cache the last exact opening, never the paths the player changed later.
+      this.fullScene = buildScene(ctx, machine.wires, this.routes);
+      this.openingRoutes = { layout, routes: this.routes.copy() };
+    } else {
+      this.fullScene = buildScene(ctx, machine.wires, this.routes, this.routeBudget);
+    }
     this.scene = visibleScene(this.fullScene, this.range);
     this.solved = !faults.length && this.shift.solved(this.i, result);
     if (this.solved) this.store.win(this.jobId);
@@ -250,9 +258,9 @@ export class Game {
   // Continues routing for up to `ms`; true if the wires changed.
   refineRoutes(ms = Infinity): boolean {
     if (!this.routes.pending) return false;
-    this.routes.begin(ms);
+    this.routes.refine(ms);
     const before = this.fullScene.wires;
-    const wires = routeWires(this.fullScene, this.machine.wires, this.routes);
+    const wires = routedWires(this.fullScene, this.machine.wires, this.routes);
     if (wires.length === before.length && wires.every((w, i) => w.path === before[i].path)) return false;
     this.fullScene = { ...this.fullScene, wires };
     this.scene = visibleScene(this.fullScene, this.range);
@@ -435,7 +443,7 @@ export class Game {
 
   private commitLayout(p: Presentation) {
     this.message = '';
-    this.recompute({ machine: this.machine, presentation: p }, this.result, this.layers, true);
+    this.recompute({ machine: this.machine, presentation: p }, this.result, this.layers, { layoutReady: true });
     this.history.push(this.board);
     this.save();
   }

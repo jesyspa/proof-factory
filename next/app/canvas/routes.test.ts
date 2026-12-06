@@ -1,37 +1,50 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { routeAround, wireWidth } from './routing.ts';
+import { remember, routeAround, wireWidth } from './routing.ts';
 import { Routes } from './routes.ts';
 import type { RouteRequest } from './routes.ts';
 import type { Plug } from './scene.ts';
 
-const plug = (x: number, y: number, side: 'top' | 'bottom'): Plug =>
-  ({ key: `${x},${y}`, label: '', wired: true, capped: false, wireable: true, missing: false, at: { x, y }, side }) as Plug;
+const plug = (x: number, y: number, side: 'top' | 'bottom') => ({ at: { x, y }, side }) as Plug;
 const room = { x: 0, y: 0, w: 1000, h: 1000 };
-const request = (extra: RouteRequest['obstacles'] = []): RouteRequest => ({
-  a: plug(100, 100, 'bottom'), b: plug(300, 400, 'top'), width: wireWidth('type'),
-  obstacles: [{ box: { x: 150, y: 200, w: 120, h: 80 } }, ...extra], tracks: [], room,
+const obstacle = { box: { x: 150, y: 200, w: 120, h: 80 } };
+const request = (id = 'w', obstacles = [obstacle]): RouteRequest => ({
+  id, connection: id, a: plug(100, 100, 'bottom'), b: plug(300, 400, 'top'), width: wireWidth('type'),
+  obstacles, room, fallback: () => { throw new Error('test route should fit'); },
 });
 
-test('a route is kept when nothing near it changes', () => {
+test('removing a nearby obstacle does not replace a clear path with a cheaper one', () => {
   const routes = new Routes();
-  routes.begin();
-  const first = routes.path('w', request());
-  routes.begin();
-  assert.equal(routes.path('w', request([{ box: { x: 800, y: 800, w: 50, h: 50 } }])), first);
-  routes.begin();
-  const blocked = routes.path('w', request([{ box: { x: 90, y: 150, w: 260, h: 30 } }]));
-  assert.notEqual(blocked, first);
+  routes.update([request('w', [{ box: { x: 90, y: 200, w: 60, h: 80 } }])]);
+  const first = routes.path('w');
+  const clear = request('w', []);
+  assert.notDeepEqual(routeAround(clear.a, clear.b, clear.width, [], [], room), first);
+  routes.update([clear]);
+  assert.equal(routes.path('w'), first);
 });
 
-test('a route cut short by its time limit is finished later with the same path', () => {
-  const r = request();
-  const full = routeAround(r.a, r.b, r.width, r.obstacles, r.tracks, r.room);
+test('a room expansion keeps the path, but an obstacle across its lead blocks it', () => {
   const routes = new Routes();
-  routes.begin(0);
-  const quick = routes.path('w', request());
-  assert.ok(routes.pending && quick, 'a stand-in path while the search is under way');
-  while (routes.pending) { routes.begin(5); routes.path('w', request()); }
-  routes.begin(0);
-  assert.deepEqual(routes.path('w', request()), full);
+  routes.update([request()]);
+  const first = routes.path('w');
+  routes.update([{ ...request(), room: { ...room, w: 1300 } }]);
+  assert.equal(routes.path('w'), first);
+  routes.update([request('w', [obstacle, { box: { x: 90, y: 150, w: 260, h: 30 } }])]);
+  assert.notDeepEqual(routes.path('w'), first);
+});
+
+test('a new wire waits for its final route and routes around already settled tracks', () => {
+  const routes = new Routes();
+  const old = request();
+  routes.update([old]);
+  const first = routes.path('w')!;
+  const added = { ...request('new'), a: plug(101, 100, 'bottom'), b: plug(301, 400, 'top') };
+  routes.update([added, old], 0);
+  assert.equal(routes.path('w'), first);
+  assert.equal(routes.path('new'), undefined);
+  assert.equal(routes.pending, true);
+  routes.refine(Infinity);
+  assert.equal(routes.pending, false);
+  assert.equal(routes.path('w'), first);
+  assert.deepEqual(routes.path('new'), routeAround(added.a, added.b, added.width, added.obstacles, remember(first, old.width, old.a), room));
 });
