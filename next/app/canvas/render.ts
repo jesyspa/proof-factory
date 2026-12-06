@@ -5,7 +5,7 @@ import { CLOSED_START, PRESET } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
-import { K, socketName, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagPadding, textW } from './geometry.ts';
+import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagPadding, textW } from './geometry.ts';
 import { headerWidth, plugOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
@@ -53,7 +53,7 @@ function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
   return { fill: P.lambda, stroke: P.lambdaEdge };
 }
 
-const ADD_PORT_SIZE = 18, ADD_PORT_INSET = 5;
+const { ADD_PORT_SIZE, ADD_PORT_INSET } = K;
 
 function layerFill(box: Rect, fill: string, holes: Rect[]) {
   const outline = ({ x, y, w, h }: Rect) => `M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}Z`;
@@ -311,9 +311,8 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
     const cap = q.side === 'left' ? { x: q.at.x - 9, y: q.at.y - 8, w: 5, h: 16 } : { x: q.at.x - 8, y: q.at.y - 9, w: 16, h: 5 };
     s += rect(cap, `rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"`);
   }
-  const name = q.caption ? (q.socket?.kind === 'arg' && /^\d+$/.test(q.label) ? `arg ${q.label}` : socketName(q)) : q.label || q.text || q.key;
   const layer = q.socket && q.layer !== v.layer ? `layer ${q.layer}` : '';
-  const tip = [name, q.type === '…' ? undefined : q.type, layer, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
+  const tip = [portText(q), layer, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
   return `<g ${attr} class="plug">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
 }
 

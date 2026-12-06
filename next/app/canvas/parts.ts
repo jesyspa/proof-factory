@@ -4,7 +4,7 @@
 import { blockLabel } from '../../../core/notation.ts';
 import type { Core } from '../../../core/checker.ts';
 import { occurs } from '../../../core/terms.ts';
-import type { Term } from '../../../core/terms.ts';
+import type { Term, Var } from '../../../core/terms.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
 import { abstractedName, fixedSockets, isAbstracted, isZone, portKey, rootOf, samePort, typedPort } from '../../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket } from '../../graph.ts';
@@ -24,7 +24,7 @@ export interface PlugInfo {
   capped: boolean; // abstracted by a blueprint
   wireable: boolean;
   missing: boolean;
-  showName?: boolean; // a zone binding referred to by another type
+  showName?: boolean; // a binding referred to by another type
   echoed?: boolean; // every destination tag already shows the outlet's type
   filled?: string; // an inferred value
   typeSlot?: boolean; // reserve room for the inset's terminal without moving the value plug
@@ -163,7 +163,8 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
 }
 
 export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers): Parts {
-  const fmt = (t: Term) => elab.metas.show(t).replace(/\?/g, '…');
+  const referenced = new Set<Var>();
+  const bindings = new Map<PlugInfo, Var>();
   const errorAt = new Map<string, string>();
   const errors: string[] = [];
   for (const e of problems) {
@@ -171,11 +172,19 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) errors.push(e.message);
   }
-  const outletType = (id: NodeId, o: Outlet) => elab.outlets.get(id)?.find((x) => samePort(x.outlet, o))?.type;
-  const describeType = (t: Term | undefined): Pick<PlugInfo, 'type' | 'sort'> => {
+  const outletInfo = (id: NodeId, o: Outlet) => elab.outlets.get(id)?.find(x => samePort(x.outlet, o));
+  const outletType = (id: NodeId, o: Outlet) => outletInfo(id, o)?.type;
+  const describeType = (t: Term | undefined, type: string | undefined): Pick<PlugInfo, 'type' | 'sort'> => {
     if (!t) return {};
     const head = elab.metas.whnf(t);
-    return { type: fmt(t), ...(head.tag === 'sort' ? { sort: head.level } : {}) };
+    return { type, ...(head.tag === 'sort' ? { sort: head.level } : {}) };
+  };
+  const displayType = (t: Term | undefined, fallback?: Term) => {
+    const vars: Var[] = [];
+    const type = t && elab.metas.show(t, v => vars.push(v));
+    if ((!type || type === '?') && fallback) return describeType(fallback, elab.metas.show(fallback, v => referenced.add(v)));
+    for (const v of vars) referenced.add(v);
+    return describeType(t, type);
   };
   const appliedType = (id: NodeId): Term | undefined => {
     const w = machine.wires.find((x) => x.to.node === id && x.to.port.kind === 'fn');
@@ -188,23 +197,21 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     const wire = machine.wires.find((w) => w.to.node === n.id && samePort(w.to.port, socket));
     const capped = isAbstracted(n, socket);
     const error = errorAt.get(`socket:${n.id}/${portKey(socket)}`) ?? (wire ? errorAt.get(`wire:${wire.id}`) : undefined);
-    const expected = describeType(info?.expected);
-    const provided = wire && describeType(outletType(wire.from.node, wire.from.port));
     return {
       key: portKey(socket), socket, label: capped ? (abstractedName(n, socket) ?? label) : label,
       ...(socket.kind === 'arg' ? { showName: !!label } : {}),
-      ...((!expected.type || expected.type === '…') && provided?.type ? provided : expected),
+      ...displayType(info?.expected, wire && outletType(wire.from.node, wire.from.port)),
       layer: portLayer(layers, n.id, socket),
       wired: !!wire, capped,
       wireable: !capped && !wire?.locked && (!n.locked || (n.kind === 'machine' && socket.kind === 'result'))
         && !(socket.kind === 'type' && info?.filled && !wire),
       missing: !!info?.missing && !wire,
-      ...(info?.filled ? { filled: fmt(info.filled) } : {}),
+      ...(info?.filled ? { filled: elab.metas.show(info.filled) } : {}),
       ...(error ? { error } : {}),
     };
   };
   const outletPlug = (n: Node, outlet: Outlet, label: string): PlugInfo => {
-    return { key: portKey(outlet), outlet, label, ...describeType(outletType(n.id, outlet)), layer: portLayer(layers, n.id, outlet), wired: false, capped: false, wireable: true, missing: false };
+    return { key: portKey(outlet), outlet, label, ...displayType(outletType(n.id, outlet)), layer: portLayer(layers, n.id, outlet), wired: false, capped: false, wireable: true, missing: false };
   };
 
   const byId = new Map<NodeId, PartInfo>();
@@ -214,12 +221,15 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     if (zone) {
       for (const p of n.ports) {
         const value = { kind: 'port', port: p.id } as const;
-        const showName = mentioned(elab, n.id, value);
-        const outlet = { ...outletPlug(n, value, p.name), showName };
+        const outlet = outletPlug(n, value, p.name);
+        const binding = outletInfo(n.id, value)?.value;
+        if (binding?.tag === 'var') bindings.set(outlet, binding);
         if (typedPort(n, p.id)) sockets.push(socketPlug(n, { kind: 'type', port: p.id }, `${p.name} type`));
         else if (n.kind === 'lambda') {
           const gap = socketPlug(n, { kind: 'gap', port: p.id }, p.name);
-          sockets.push({ ...gap, type: gap.type ?? outlet.type, sort: gap.type ? gap.sort : outlet.sort, showName });
+          const input = { ...gap, type: gap.type ?? outlet.type, sort: gap.type ? gap.sort : outlet.sort };
+          sockets.push(input);
+          if (binding?.tag === 'var') bindings.set(input, binding);
         }
         outs.push(outlet);
       }
@@ -263,6 +273,8 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(signature ? { signature } : {}),
     });
   }
+  for (const [q, binding] of bindings) q.showName = referenced.has(binding);
+
   // A locked sort literal used as a type annotation is already expressed by
   // the typed value's badge. Leave editable wires and actual sort operands visible.
   const folded = new Set<string>();
@@ -307,13 +319,13 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     const s = byId.get(w.to.node)?.sockets.find(s => s.socket && samePort(s.socket, w.to.port));
     if (o?.outlet?.kind === 'out') {
       const embedded = w.to.port.kind === 'type' || w.to.port.kind === 'resultType';
-      uses.set(o, (uses.get(o) ?? true) && !embedded && !!o.type && s?.type === o.type && !s.error);
+      uses.set(o, (uses.get(o) ?? true) && !embedded && !!o.type && o.type !== '?' && s?.type === o.type && !s.error);
     }
     const t = outletType(w.from.node, w.from.port);
     const error = errorAt.get(`wire:${w.id}`);
     wires.set(w.id, {
       id: w.id, carries: carries(elab, core, w.to.port, t), layer: portLayer(layers, w.to.node, w.to.port),
-      ...(t ? { type: fmt(t) } : {}), ...(error ? { error } : {}), locked: !!w.locked,
+      ...(t ? { type: elab.metas.show(t) } : {}), ...(error ? { error } : {}), locked: !!w.locked,
     });
   }
   for (const [o, echoed] of uses) o.echoed = echoed;

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nightlyTest } from '../../../test-support/nightly.ts';
-import { campaignFixture, deferredGame } from '../game-fixture.ts';
+import { readManifest } from '../../../campaign/read.mjs';
+import { campaignFixture, deferredGame, shiftFixtures } from '../game-fixture.ts';
 import { tagBox } from './geometry.ts';
 import { renderScene } from './render.ts';
 import { plugOf } from './scene.ts';
-import { COVERED, SHARDS, checkShard } from './tags.check.ts';
+import { COVERED, SHARDS, checkCampaignTags, checkShard } from './tags.check.ts';
 import { PALETTES } from './theme.ts';
 
 const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
@@ -23,6 +24,35 @@ for (const job of Object.keys(SHARDS)) {
   const register = ['map_map', 'forall_chain'].includes(job) ? nightlyTest : test;
   register(`every port tag of ${job} has the job-port shape and lies flush on its edge`, () => checkShard(job, game));
 }
+
+nightlyTest('fresh and solved campaign boards attach type labels to their walls', () => {
+  checkCampaignTags(game);
+  const dir = 'cub-fp-2026/';
+  checkCampaignTags(deferredGame(shiftFixtures(...readManifest(dir).chapters.map(file => dir + file))));
+});
+
+test('or_swap centers arm inputs on the top walls and labels the unknown Match type', () => {
+  const i = open('or_swap');
+  const solution = game.shift.machine(i, { solution: true });
+  game.load({ ...game.machine,
+    nodes: [...game.machine.nodes, ...solution.nodes.filter(n => n.kind === 'match' || n.kind === 'arm')],
+    wires: [...game.machine.wires, ...solution.wires.filter(w => w.to.port.kind === 'scrutinee')],
+  });
+  const scene = game.scene.full!;
+  const match = scene.nodes.find(v => v.kind === 'match')!;
+  const arm = scene.nodes.find(v => v.kind === 'arm' && v.title === 'inl')!;
+  const input = arm.plugs.find(q => q.outlet?.kind === 'port')!;
+  assert.equal(input.text, 'p');
+  assert.equal(input.pill!.y, arm.y);
+  assert.ok(close(input.pill!.x + input.pill!.w / 2, arm.x + arm.w / 2));
+  assert.equal(plugOf(match, 'socket', 'motive')?.text, '?');
+  assert.equal(plugOf(match, 'outlet', 'out')?.text, '?');
+  const root = scene.nodes[0];
+  const proof = root.plugs.find(q => q.outlet?.kind === 'port' && q.type === 'p ∨ q')!;
+  assert.equal(proof.text, 'p ∨ q');
+  const proposition = root.plugs.find(q => q.outlet?.kind === 'port' && q.label === 'p')!;
+  assert.equal(proposition.text, 'p : Prop');
+});
 
 test('the tag shards together cover every kind of part, side and shape', () => {
   open('modus_ponens');
