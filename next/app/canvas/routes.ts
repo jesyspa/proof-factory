@@ -1,7 +1,7 @@
 // An edit reserves every path it can keep before routing a new or blocked wire.
 import type { Pt, Rect } from '../board.ts';
 import { remember, routeSteps } from './routing.ts';
-import type { Obstacle, Track } from './routing.ts';
+import type { Obstacle, Routed, Track } from './routing.ts';
 import type { Plug } from './scene.ts';
 
 interface Room extends Rect { floor?: Rect }
@@ -59,6 +59,73 @@ const inRoom = (t: Track, r: Room) => t.axis === 0
   ? t.lane >= r.y && t.lane <= r.y + r.h && t.hi >= r.x && t.lo <= r.x + r.w
   : t.lane >= r.x && t.lane <= r.x + r.w && t.hi >= r.y && t.lo <= r.y + r.h;
 
+function intersections(path: Track[], tracks: Track[]) {
+  let crossings = 0, contacts = 0, strokeOverlap = 0;
+  for (const p of path) for (const q of tracks) {
+    if (p.source === q.source) continue;
+    if (p.axis === q.axis) {
+      if (Math.abs(p.lane - q.lane) < (p.width + q.width) / 2 - epsilon) {
+        strokeOverlap += Math.max(0, Math.min(p.hi, q.hi) - Math.max(p.lo, q.lo));
+      }
+      continue;
+    }
+    if (q.lane < p.lo - epsilon || q.lane > p.hi + epsilon || p.lane < q.lo - epsilon || p.lane > q.hi + epsilon) continue;
+    contacts++;
+    if (q.lane > p.lo + epsilon && q.lane < p.hi - epsilon && p.lane > q.lo + epsilon && p.lane < q.hi - epsilon) crossings++;
+  }
+  return { crossings, contacts, strokeOverlap };
+}
+
+const nearbyTracks = (tracks: Track[], room?: Room) => room ? tracks.filter(t => inRoom(t, room)) : tracks;
+// One chunk advances the search to its next frame yield. Bound extra work
+// both for the batch and for a single expensive detour.
+const BATCH_REPAIR_CHUNKS = 340;
+const WIRE_REPAIR_CHUNKS = 70;
+
+function* repairCrossings(batch: { req: RouteRequest; routed?: Routed }[], entries: Map<string, Entry>, tracks: Map<string, Track[]>) {
+  if (batch.length < 2) return;
+  const batchTracks = batch.flatMap(({ req }) => tracks.get(req.id)!);
+  const candidates: { req: RouteRequest; routed: Routed; crossings: number }[] = [];
+  // Once all new paths are known, try either side of a crossing. Paths
+  // already settled before the edit are fixed tracks, not candidates.
+  for (let i = 0; i < batch.length; i++) {
+    const { req, routed } = batch[i];
+    if (routed) {
+      const { crossings } = intersections(tracks.get(req.id)!, batchTracks);
+      if (crossings) candidates.push({ req, routed, crossings });
+    }
+    if (i % 8 === 0) yield;
+  }
+  candidates.sort((a, b) => b.crossings - a.crossings);
+  let budget = BATCH_REPAIR_CHUNKS;
+  for (const { req: { id, a, width, room }, routed } of candidates) {
+    if (!budget) break;
+    const others: Track[] = [];
+    for (const [other, group] of tracks) if (other !== id) for (const t of group) others.push(t);
+    const before = intersections(tracks.get(id)!, others);
+    if (!before.crossings) continue;
+    const search = routed.retry(nearbyTracks(others, room));
+    for (let i = 0; budget && i < WIRE_REPAIR_CHUNKS; i++) {
+      budget--;
+      const step = search.next();
+      if (step.done) {
+        if (step.value) {
+          const runs = remember(step.value, width, a);
+          const after = intersections(runs, others);
+          // Do not trade a crossing for touching strokes at a bend or along a run.
+          if (after.crossings < before.crossings && after.contacts < before.contacts && after.strokeOverlap <= before.strokeOverlap + epsilon) {
+            tracks.set(id, runs);
+            entries.set(id, { ...entries.get(id)!, path: step.value });
+          }
+        }
+        break;
+      }
+      yield;
+    }
+    yield;
+  }
+}
+
 export class Routes {
   private entries = new Map<string, Entry>();
   private work?: Generator<void>;
@@ -76,7 +143,7 @@ export class Routes {
   update(requests: RouteRequest[], ms = Infinity) {
     const prior = this.entries;
     this.entries = new Map();
-    const tracks: Track[] = [];
+    const tracks = new Map<string, Track[]>();
     const affected: { req: RouteRequest; ends: string; obstacles: Set<string> }[] = [];
     const deadline = performance.now() + ms;
     for (const req of requests) {
@@ -87,7 +154,7 @@ export class Routes {
       const old = prior.get(id);
       if (old?.ends === ends && stillFits(old, req, keys)) {
         this.entries.set(id, { ...old, obstacles, room });
-        for (const t of remember(old.path, width, a)) tracks.push(t);
+        tracks.set(id, remember(old.path, width, a));
       } else {
         affected.push({ req, ends, obstacles });
       }
@@ -98,15 +165,17 @@ export class Routes {
     affected.sort(({ req: a }, { req: b }) => Number(!!a.typeWire) - Number(!!b.typeWire) || span(a) - span(b));
     const entries = this.entries;
     this.work = affected.length ? (function* () {
+      const batch: { req: RouteRequest; routed?: Routed }[] = [];
       for (const { req, ends, obstacles } of affected) {
         const { id, a, b, width, room } = req;
-        const nearby = room ? tracks.filter(t => inRoom(t, room)) : tracks;
-        const routed = yield* routeSteps(a, b, width, req.obstacles, nearby, room);
+        const routed = yield* routeSteps(a, b, width, req.obstacles, nearbyTracks([...tracks.values()].flat(), room), room);
         const path = routed?.path ?? req.fallback();
         entries.set(id, { ends, obstacles, room, path });
-        for (const t of remember(path, width, a)) tracks.push(t);
+        tracks.set(id, remember(path, width, a));
+        batch.push({ req, routed });
         yield;
       }
+      yield* repairCrossings(batch, entries, tracks);
     })() : undefined;
     this.runUntil(deadline);
   }

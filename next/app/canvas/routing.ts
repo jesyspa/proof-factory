@@ -6,7 +6,7 @@ export const wireWidth = (kind: WireInfo['carries']) => kind === 'proof' ? 4 : k
 
 interface Lead { at: Pt; side: Side }
 interface Room extends Rect { floor?: Rect }
-interface Lane { walls: Rect[]; margins: Rect[]; work?: Rect; sides: Rect[]; along: Track[]; across: Track[] }
+interface Lane { walls: Rect[]; margins: Rect[]; work?: Rect; sides: Rect[]; along: Track[]; across: Track[]; corridor?: Rect[] }
 // A zero-width obstacle, such as a wall, is only kept clear of, never blocked by.
 export interface Obstacle { box: Rect; terminal?: Lead }
 interface PaddedObstacle extends Obstacle { margin: Rect }
@@ -21,6 +21,7 @@ const overlap = (a: number, b: number, c: number, d: number) => Math.max(0, Math
 const intersects = (r: Run, b: Rect) => r.axis === 0
   ? r.lane > b.y + epsilon && r.lane < b.y + b.h - epsilon && overlap(r.lo, r.hi, b.x, b.x + b.w) > epsilon
   : r.lane > b.x + epsilon && r.lane < b.x + b.w - epsilon && overlap(r.lo, r.hi, b.y, b.y + b.h) > epsilon;
+const covers = (lo: number, hi: number, origin: number, size: number) => lo >= origin - epsilon && hi <= origin + size + epsilon;
 const grow = ({ x, y, w, h }: Rect, d: number): Rect => ({ x: x - d, y: y - d, w: w + 2 * d, h: h + 2 * d });
 const inBox = (p: Pt, b: Rect) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 const within = (p: Pt, b: Rect) => p.x > b.x + epsilon && p.x < b.x + b.w - epsilon && p.y > b.y + epsilon && p.y < b.y + b.h - epsilon;
@@ -75,6 +76,7 @@ function mergeTracks(tracks: Track[]): Track[] {
 
 export interface Routed {
   path: Pt[];
+  retry(tracks: Track[]): Generator<void, Pt[] | undefined>;
 }
 
 export function routeAround(a: Lead, b: Lead, width: number, obstacles: Obstacle[], tracks: Track[], room?: Room): Pt[] | undefined {
@@ -138,11 +140,21 @@ export function* routeSteps(a: Lead, b: Lead, width: number, obstacles: Obstacle
       }
     }
     found ??= yield* search(start, end, a, b, width, boxes, tracks, work, bound);
-    if (found) return { path: simplify([a.at, ...found, b.at]) };
+    if (found) {
+      const path = simplify([a.at, ...found, b.at]);
+      return { path, *retry(tracks) {
+        // Look for a nearby detour without relaxing the original route's clearances.
+        const runs = remember(path, width, a);
+        const corridor = runs.map(t => grow(trackBox(t), REPAIR_MARGIN));
+        const detour = yield* search(start, end, a, b, width, boxes, mergeTracks(tracks), work, bound, Infinity, { runs, corridor });
+        return detour && simplify([a.at, ...detour, b.at]);
+      } };
+    }
   }
 }
 
 const SEARCH_MARGIN = 70;
+const REPAIR_MARGIN = 42;
 const SHARED_DISCOUNT = 0.08;
 const BEND_COST = 22;
 const CROSSING_COST = 128;
@@ -173,15 +185,28 @@ function simplify(points: Pt[]): Pt[] {
   return out;
 }
 
+const trackBox = ({ axis, lane, lo, hi }: Run): Rect => axis
+  ? { x: lane, y: lo, w: 0, h: hi - lo }
+  : { x: lo, y: lane, w: hi - lo, h: 0 };
+interface RepairArea { runs: Run[]; corridor: Rect[] }
+
 // Search the orthogonal grid induced by obstacle edges, terminals and track clearances.
 // This keeps the search independent of the dimensions of a board or zone.
-function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: PaddedObstacle[], tracks: Track[], keepClear?: Rect, room?: Rect, limit = Infinity): Generator<void, Pt[] | undefined> {
+function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: PaddedObstacle[], tracks: Track[], keepClear?: Rect, room?: Rect, limit = Infinity, repair?: RepairArea): Generator<void, Pt[] | undefined> {
   const xs = new Set([start.x, end.x]), ys = new Set([start.y, end.y]);
+  if (repair) {
+    boxes = boxes.filter(o => repair.corridor.some(r => touches(r, o.margin)));
+    tracks = tracks.filter(t => {
+      const reach = grow(trackBox(t), separation(width, t.width));
+      return repair.corridor.some(r => touches(r, reach));
+    });
+  }
   const add = (axis: 0 | 1, x: number) => {
     const lo = axis ? room?.x : room?.y, hi = axis ? room?.w : room?.h;
     if (lo === undefined || (x >= lo && x <= lo + hi!)) (axis ? xs : ys).add(x);
   };
-  for (const r of [...boxes.flatMap(({ box, margin }) => [box, margin]), ...(keepClear ? [keepClear] : [])]) {
+  for (const t of repair?.runs ?? []) add(t.axis, t.lane);
+  for (const r of [...boxes.flatMap(({ box, margin }) => [box, margin]), ...(keepClear ? [keepClear] : []), ...(repair?.corridor ?? [])]) {
     add(1, r.x); add(1, r.x + r.w);
     add(0, r.y); add(0, r.y + r.h);
   }
@@ -222,15 +247,23 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
         : Math.abs(lane - box.y) <= epsilon || Math.abs(lane - box.y - box.h) <= epsilon),
       along: tracks.filter(t => t.axis === axis && Math.abs(t.lane - lane) < separation(width, t.width) - epsilon),
       across: tracks.filter(t => t.axis !== axis && t.source !== a && lane >= t.lo - epsilon && lane <= t.hi + epsilon),
+      corridor: repair?.corridor.filter(box => axis ? covers(lane, lane, box.x, box.w) : covers(lane, lane, box.y, box.h)),
     };
   })();
+  // A local retry can spend more on a detour without sending the wire across the board.
+  const clashScale = repair ? 3 : 1;
+  const crossingCost = clashScale * CROSSING_COST;
   function edgeCost(axis: number, i: number, j: number) {
     const k = j * nx + i;
     const known = edges[axis][k];
     if (known !== -1) return known;
     const lo = axis ? y[j] : x[i], hi = axis ? y[j + 1] : x[i + 1];
     const lane = axis ? x[i] : y[j];
-    const { walls, margins, work, sides, along, across } = laneAt(axis, axis ? i : j);
+    const { walls, margins, work, sides, along, across, corridor } = laneAt(axis, axis ? i : j);
+    // Corridor boundaries are grid lines, so an edge in the corridor fits one box.
+    if (corridor && !corridor.some(r => axis ? covers(lo, hi, r.y, r.h) : covers(lo, hi, r.x, r.w))) {
+      return edges[axis][k] = Infinity;
+    }
     const inside = (box: Rect) => axis ? overlap(lo, hi, box.y, box.y + box.h) : overlap(lo, hi, box.x, box.x + box.w);
     for (const box of walls) if (inside(box) > epsilon) return edges[axis][k] = Infinity;
     for (const t of leads) if (t.axis === axis && t.lane === lane && overlap(lo, hi, t.lo, t.hi) > epsilon) return edges[axis][k] = Infinity;
@@ -246,12 +279,12 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       else {
         const crowded = 1 - d / separation(width, t.width);
         const touching = d < (width + t.width) / 2 + epsilon;
-        c += (3 * crowded ** 2 + (touching ? 6 : 0)) * together;
+        c += (3 * crowded ** 2 + (touching ? 6 * clashScale : 0)) * together;
       }
     }
     for (const t of across) {
-      if (t.lane > lo + epsilon && t.lane < hi - epsilon) c += CROSSING_COST;
-      else if (Math.abs(t.lane - lo) <= epsilon || Math.abs(t.lane - hi) <= epsilon) c += CROSSING_COST / 2;
+      if (t.lane > lo + epsilon && t.lane < hi - epsilon) c += crossingCost;
+      else if (Math.abs(t.lane - lo) <= epsilon || Math.abs(t.lane - hi) <= epsilon) c += crossingCost / 2;
     }
     return edges[axis][k] = c - SHARED_DISCOUNT * shared;
   }
