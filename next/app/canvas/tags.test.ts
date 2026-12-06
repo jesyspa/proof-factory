@@ -23,6 +23,12 @@ const draw = () => renderScene(game.scene, 1, { P: PALETTES.dark, selected: null
 for (const job of Object.keys(SHARDS)) test(`every port tag of ${job} has the job-port shape and lies flush on its edge`, () => checkShard(job, game));
 
 test('the tag shards together cover every kind of part, side and shape', () => {
+  open('modus_ponens');
+  const build = (game.scene.full ?? game.scene).nodes.find(v => v.kind === 'build')!;
+  const output = plugOf(build, 'outlet', 'out')!;
+  assert.equal(output.type, 'q');
+  assert.equal(output.text, 'q');
+  assert.match(draw(), /data-outlet="[^"]*\|out"[^]*?>[^]*?<text[^>]*>q<\/text>/);
   const covered = new Set(Object.values(SHARDS).flat());
   for (const kind of COVERED) assert.ok(covered.has(kind), `no shard checks a ${kind}`);
 });

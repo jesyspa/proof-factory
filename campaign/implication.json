@@ -24,7 +24,7 @@
     {
       "id": "deliver_machine",
       "title": "Deliver a function",
-      "intro": "The input `h` proves `p → q`, which reads “if p, then q”. A proof like that is a function, which takes a proof of `p` and hands back a proof of `q`.",
+      "intro": "The input `h` proves `p → q`, which reads “if p, then q”. A proof like that is a function: give it a proof of `p` and it hands back a proof of `q`. Delivering this function proves the implication, ready for someone else to use when they have a proof of `p`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) : p → q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },

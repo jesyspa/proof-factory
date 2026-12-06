@@ -122,12 +122,12 @@ export function fnPill(part: PartInfo, h: number): Rect | undefined {
 }
 
 // The tag of what a part gives, relative to its box: under a block, Match,
-// λ or Π, or outside a blueprint's right side. Blank when the inputs it feeds
-// name its type.
+// λ or Π, or outside a blueprint's right side. Non-Build outputs are blank
+// when the inputs they feed name their type.
 export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide } | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!out) return undefined;
-  const text = out.echoed || !out.type || out.type.includes('…') ? '' : out.type;
+  const text = (part.kind !== 'build' && out.echoed) || !out.type || out.type.includes('…') ? '' : out.type;
   const pw = tagW(text, part.shape !== 'zone');
   if (part.blueprint) return { text, side: 'right', rect: { x: w + frameOf(part), y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
   const center = w / 2 - (pw - K.SLANT + K.TYPEBOX) / 2;
