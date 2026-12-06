@@ -34,6 +34,7 @@ test('given sort annotations fold into badges without altering the machine', () 
   const editable = structuredClone(game.machine);
   editable.wires.find(w => w.id === wires[0].id)!.locked = false;
   game.load(editable);
+  game.refineRoutes();
   const visible = game.scene.full ?? game.scene;
   assert.ok(visible.byId.has(wires[0].from.node));
   assert.ok(visible.wires.some(v => v.wire.id === wires[0].id));

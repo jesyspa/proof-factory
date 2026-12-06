@@ -33,6 +33,7 @@ test('zoom reveals dependencies without replacing tag labels or moving the value
     game.setRange({ lower: 0, upper: game.layers.max });
     return game.scene;
   };
+  let folded = 0;
   for (const id of ['two_sockets', 'forall_chain', 'pred_succ']) {
     const scene = open(id, id !== 'pred_succ');
     const opts = { core: game.shift.core, P: PALETTES.dark, selected: null };
@@ -47,6 +48,11 @@ test('zoom reveals dependencies without replacing tag labels or moving the value
         assert.equal(signatureInset(v, 1, opts.core), undefined);
         if (v.node.kind === 'const' && v.node.name === 'pred') assert.deepEqual(inset.blocks.map(b => b.text), ['Nat']);
         for (const q of v.plugs.filter(q => q.typeSlot)) {
+          if (!inset.keys.has(q.key)) {
+            assert.notEqual(q.sort, undefined, `${v.title}: ${q.key} has no type wire or badge`);
+            folded++;
+            continue;
+          }
           const x: number = (q.pill!.x + K.TYPEBOX * (q.unit ?? 1) / 2 - v.x) / inset.unit;
           const y: number = q.socket ? 0 : v.h / inset.unit;
           const w: ChartWire | undefined = inset.wires.find(w => w.kind === 'type' && w.path.at(-1)?.x === x && w.path.at(-1)?.y === y);
@@ -62,9 +68,10 @@ test('zoom reveals dependencies without replacing tag labels or moving the value
         assert.notEqual(q.text, undefined);
         const attr = `data-${q.socket ? 'socket' : 'outlet'}="${v.id}|${q.key}"`;
         const tags = markup.map(s => s.split(attr)[1]?.split('</g>')[0]);
-        assert.ok(tags.every(tag => tag?.includes(`<text `)), `${v.title}: ${q.key} has no tag`);
+        assert.ok(tags.every(tag => tag?.includes('<path data-plug-hit')), `${v.title}: ${q.key} has no tag`);
         assert.equal(tags[0]?.match(/<text[^>]+>[^<]*/u)?.[0], tags[1]?.match(/<text[^>]+>[^<]*/u)?.[0]);
       }
     }
   }
+  assert.ok(folded > 0);
 });
