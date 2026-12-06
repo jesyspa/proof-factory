@@ -75,6 +75,6 @@ node build-browser.mjs
 | `next/` | `build`, `hint`, `layer-range`, `page`, `palette`, `play`, `playtest`, `problems`, `theme` |
 | `editor/` | `campaign`, `draw`, `history`, `levels`, `playtest`, `specimen`, `workshop` |
 
-Each suite starts a local server and one Chromium session. Install Playwright in the project or globally and use system Chromium, or set `CHROMIUM` to another browser binary. Scope and timing rules are in [AGENTS.md](AGENTS.md); measurements are in [tests-report.md](tests-report.md).
+Each suite starts a local server and one Chromium session. Install Playwright in the project or globally and use system Chromium, or set `CHROMIUM` to another browser binary. Scope and timing rules are in [AGENTS.md](AGENTS.md).
 
 See [LICENSE](LICENSE) for licensing.
