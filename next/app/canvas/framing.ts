@@ -36,7 +36,10 @@ export function floorCamera(scene: Scene, w: number, h: number, rail = 0): Camer
   const centered = b.x + (b.w - widthAtScale) / 2;
   let x = centered;
   if (b.w + 2 * m > widthAtScale) {
-    if (gap) x = Math.max(b.x - m, Math.min(b.x + b.w + m - widthAtScale, gap.at.x - widthAtScale / 2));
+    // Start from the floor's left edge, where its inputs are, when the first
+    // unfinished socket still sits well inside that view; otherwise center it.
+    x = b.x - m;
+    if (gap && gap.at.x > x + widthAtScale * 0.7) x = Math.max(x, Math.min(b.x + b.w + m - widthAtScale, gap.at.x - widthAtScale / 2));
     const lo = Math.max(...tags.map(r => r.x + r.w + m - widthAtScale));
     const hi = Math.min(...tags.map(r => r.x - m));
     if (lo <= hi) x = Math.max(lo, Math.min(hi, x));
