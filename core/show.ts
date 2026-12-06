@@ -1,4 +1,4 @@
-// The display printer both editors use for board labels and messages. It
+// The display printer for board labels and messages. It
 // writes terms close to Lean's notation: `∀`/`∃` for propositions, dot
 // notation for projections, and no implicit arguments unless asked for.
 // What it knows about the board comes in through hooks.

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { floorConstant } from '../core/notation.ts';
 import { implicitInfo, printInductive } from '../core/lean.ts';
 import { printTacticDefinition } from '../core/lean-tactics.ts';
 import { leanCore } from '../core/prelude.ts';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { nightlyTest } from '../test-support/nightly.ts';
-import { analyzeWorkspace } from '../editor/analyze.mjs';
-import { Chapter, controlUses } from '../editor/level.mjs';
+import { assignLayers, layerOf } from '../next/app/layers.ts';
+import { Shift } from '../next/level.ts';
 import { declareTypes } from './elaborate.mjs';
+import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
 import { floorOf, parseSolution, requirements } from './solution.mjs';
@@ -89,57 +89,43 @@ test('the first job of each campaign has an intro, which the welcome dialog show
   for (const list of [chapters, workshopChapters]) assert.ok(list[0].levels[0].intro, `${list[0].id}: first job has no intro`);
 });
 
-const editorChapters = new WeakMap();
-function editorChapter(data) {
-  if (!editorChapters.has(data)) editorChapters.set(data, new Chapter(data));
-  return editorChapters.get(data);
+const shifts = new WeakMap();
+function shiftFor(data) {
+  if (!shifts.has(data)) shifts.set(data, new Shift(data));
+  return shifts.get(data);
 }
 
 nightlyTest('starting blocks start on the floor the reference solution uses them on', () => {
   for (const chapter of allChapters) {
-    const ch = editorChapter(chapter);
+    const shift = shiftFor(chapter);
     chapter.levels.forEach((level, i) => {
       if (!level.startingBlocks) return;
-      const workspace = ch.workspace(i, { solution: true, locked: true });
-      const floor = workspace.floors.at(-1);
-      const levels = analyzeWorkspace(workspace).floors.at(-1).levels;
+      const machine = shift.machine(i, { solution: true, locked: true });
+      const { analysis } = shift.check(i, machine).machines.at(-1);
+      const layers = assignLayers(machine, analysis);
       for (const block of level.startingBlocks) {
-        const used = floor.nodes.filter((n) => !n.locked && n.kind === block.kind && (block.name === undefined || n.name === block.name))
-          .map((n) => levels[n.id] ?? 0);
+        const kind = block.kind === 'built' ? 'build' : block.kind;
+        const used = machine.nodes.filter((n) => !n.locked && n.kind === kind && (block.name === undefined || n.name === block.name))
+          .map((n) => layerOf(layers, n.id));
         if (used.length) assert.ok(used.includes(block.level ?? 0), `${level.id}: ${block.name ?? block.kind} starts on floor ${block.level ?? 0}, the solution uses it on ${[...new Set(used)]}`);
       }
     });
   }
 });
 
-// How much of the player's own work is above the ground floor.
-function partsUpstairs(workspace) {
-  const floor = workspace.floors.at(-1);
-  const a = analyzeWorkspace(workspace).floors.at(-1);
-  return floor.nodes.filter((n) => !n.locked && a.levels[n.id] > 0).length +
-    floor.wires.filter((w) => !w.locked && a.wireLevels[w.id] > 0).length;
-}
-
-nightlyTest('the main campaign highlights each control in the first job that needs it', () => {
+test('the main campaign highlights newly introduced controls that the job makes available', () => {
   const tools = { built: 'build', lambda: 'lambda', input: 'lambda', blueprint: 'blueprint', match: 'match', self: 'self', pi: 'pi', map: 'map', bind: 'bind', number: 'numerals' };
   const seen = new Set();
   for (const chapter of chapters) {
-    const ch = editorChapter(chapter);
-    chapter.levels.forEach((level, i) => {
-      const before = controlUses(ch.floor(i));
-      const first = [];
-      if (!seen.has('up') && partsUpstairs(ch.workspace(i, { solution: true, locked: true })) > partsUpstairs(ch.workspace(i))) {
-        seen.add('up');
-        first.push('up');
+    for (const level of chapter.levels) {
+      for (const control of level.highlights ?? []) {
+        const tool = tools[control];
+        assert.ok(control === 'up' || (tool ? level.allows[tool] : level.allows.constants.includes(control)), `${level.id}: ${control} is unavailable`);
+        const key = tool || control === 'up' ? control : 'a named block';
+        assert.ok(!seen.has(key), `${level.id}: ${control} was already introduced`);
+        seen.add(key);
       }
-      for (const [control, n] of controlUses(ch.hintFloor(i))) {
-        const tool = tools[control] ? level.allows[tools[control]] && control : level.allows.constants.includes(control) && 'a named block';
-        if (!tool || seen.has(tool) || n <= (before.get(control) ?? 0)) continue;
-        seen.add(tool);
-        first.push(control);
-      }
-      assert.deepEqual([...(level.highlights ?? [])].sort(), first.sort(), `${chapter.id}/${level.id}`);
-    });
+    }
   }
 });
 
@@ -158,7 +144,7 @@ test('logical connective palettes include all and only the relevant proof machin
 
 for (const chapter of [...allChapters, load('fixtures/zones.json')]) {
   nightlyTest(`${chapter.id}: solutions use only what their level allows`, () => {
-    const zones = chapter.zones && editorChapter(chapter).zones;
+    const zones = chapter.zones && shiftFor(chapter).zones;
     const docks = new Map();
     const constantArity = chapterArity(chapter);
     for (const [i, level] of chapter.levels.entries()) {
@@ -190,15 +176,17 @@ for (const chapter of [...allChapters, load('fixtures/zones.json')]) {
 // Plain proofs, recursive proofs printed with induction, and ordinary definitions.
 for (const chapter of chapters.filter(({ id }) => id === 'Implication' || id === 'Naturals')) {
   nightlyTest(`${chapter.id}: Lean 4.33 accepts the tactic exports of the reference solutions`, () => {
-    const ch = editorChapter(chapter);
-    const source = (chapter.types ?? []).map(({ name }) => printInductive(ch.core, name));
+    const shift = shiftFor(chapter);
+    const source = (chapter.types ?? []).map(({ name }) => printInductive(shift.core, name));
     for (const [i, level] of chapter.levels.entries()) {
-      const { core, floors } = analyzeWorkspace(ch.workspace(i, { solution: true }));
-      const text = printTacticDefinition(core, floorConstant(level.id), { arity: ch.defs[i].docks.length, keepParameterNames: true });
-      if (level.kind === 'def') assert.equal(text, floors.at(-1).lean, level.id);
+      const { core, machines } = shift.check(i, shift.machine(i, { solution: true }));
+      const { definition, lean } = machines.at(-1).verdict;
+      assert.ok(definition, level.id);
+      const text = printTacticDefinition(core, definition.name, { arity: shift.defs[i].docks.length, keepParameterNames: true });
+      if (level.kind === 'def') assert.equal(text, lean, level.id);
       else {
         assert.match(text, / := by\n/, level.id);
-        if (core.declaration(floorConstant(level.id)).decreasing !== undefined) assert.match(text, /\binduction /, level.id);
+        if (definition.decreasing !== undefined) assert.match(text, /\binduction /, level.id);
         assert.doesNotMatch(text, /\bsorry\b/, level.id);
       }
       source.push(text);
@@ -206,6 +194,91 @@ for (const chapter of chapters.filter(({ id }) => id === 'Implication' || id ===
     leanAccepts(`set_option linter.unusedVariables false\nnamespace ${chapter.id}\n${source.join('\n')}\nend ${chapter.id}\n`);
   });
 }
+
+test('a starting block cannot name a later job', () => {
+  const data = load('implication.json');
+  const level = data.levels[0];
+  const later = data.levels[1].id;
+  level.startingBlocks = [{ kind: 'const', name: later, x: 0, y: 0 }];
+  assert.throws(() => new Shift(data).validate(), new RegExp(`Implication/${level.id}.*startingBlocks\\[0\\].*unavailable constant ${later}`));
+});
+
+test('a start must be well formed and not already solve the job', () => {
+  const data = load('implication.json');
+  for (const [start, error] of [
+    [{ detached: 'not_an_input' }, /Implication\/first_delivery: start\.detached: Unknown name/],
+    ['hp', /Implication\/first_delivery: start already solves the job/],
+  ]) {
+    data.levels[0].start = start;
+    assert.throws(() => new Shift(data).validate(), error);
+  }
+});
+
+test('a noInfer rule must name an existing block input', () => {
+  const data = load('implication.json');
+  const docks = new Shift(data).defs[0].docks.length;
+  for (const [entry, error] of [
+    ['Nat.nope 0', /names an unknown constant/],
+    ['Nat.succ 1', /past the block's 1 inputs/],
+    [`Self ${docks}`, new RegExp(`past the block's ${docks} inputs`)],
+    ['Classical.em', /is not "<block> <input index>"/],
+    ['Build -1', /is not "<block> <input index>"/],
+  ]) {
+    data.levels[0].noInfer = [entry];
+    assert.throws(() => new Shift(data).validate(), error, entry);
+  }
+  data.levels[0].noInfer = ['Build 3', 'Self 0', 'congrArg 4'];
+  assert.deepEqual(new Shift(data).noInferRules[0], [
+    { block: 'build', index: 3 }, { block: 'self', index: 0 }, { block: { const: 'congrArg' }, index: 4 }]);
+});
+
+test('noInfer rules leave only the listed input of the listed block uninferable', () => {
+  const rules = parseNoInfer(['congrArg 4', 'Self 1', 'Build 0']);
+  assert.deepEqual([
+    inferable(rules, 'const', 'congrArg', 4), inferable(rules, 'const', 'congrArg', 3), inferable(rules, 'const', 'Eq.refl', 4),
+    inferable(rules, 'self', undefined, 1), inferable(rules, 'self', undefined, 0),
+    inferable(rules, 'build', undefined, 0), inferable(rules, 'match', undefined, 0),
+  ], [false, true, true, false, true, false, true]);
+});
+
+test('container discovery preserves argument order and requires four explicit inputs', () => {
+  const data = load('fixtures/zones.json');
+  const i = data.levels.findIndex(({ id }) => id === 'map_crate');
+  assert.deepEqual(new Shift(data).zones[i].map, [
+    { family: 'Crate', name: 'crate_map', first: false },
+    { family: 'Option', name: 'option_map', first: true },
+    { family: 'List', name: 'list_map', first: false },
+  ]);
+  const crateMap = data.levels.find(({ id }) => id === 'crate_map');
+  crateMap.statement = '(α β : Type) (f : α → β) : Crate α → Crate β';
+  crateMap.solution = 'fun box => Crate.mk (f (Crate.item box))';
+  assert.throws(() => new Shift(data).validate(), /ContainerZones\/map_crate.*crate_map must have four explicit inputs/);
+});
+
+test('a permitted container implementation brings its own reference dependencies', () => {
+  const shift = shiftFor(chapters.find(({ id }) => id === 'FunctorsAndMonads'));
+  const i = shift.index.get('all_pairs');
+  assert.deepEqual(shift.dependencies(i).map(j => shift.level(j).id), ['option_bind', 'append', 'list_bind']);
+});
+
+test('container zones unlock only after their implementation jobs', () => {
+  const data = load('functors-monads.json');
+  data.levels.find(({ id }) => id === 'option_bind').allows.bind = true;
+  data.levels.find(({ id }) => id === 'state_bind').allows.bind = true;
+  const shift = new Shift(data);
+  for (const [id, expected] of [
+    ['option_bind', []],
+    ['chain_option', ['option_bind']],
+    ['all_pairs', ['option_bind', 'list_bind']],
+    ['state_bind', ['option_bind', 'list_bind']],
+    ['count_twice', ['option_bind', 'list_bind', 'state_bind']],
+  ]) {
+    const i = shift.index.get(id);
+    assert.deepEqual((shift.zones[i].bind ?? []).map(({ name }) => name), expected, id);
+    const available = shift.workspace(i, shift.machine(i)).machines.slice(0, -1).map(({ name }) => name);
+    for (const name of expected) assert.ok(available.includes(name), id);
+  }
+});
 
 test('the solution check rejects what a floor cannot express', () => {
   const check = (statement, solution) => {

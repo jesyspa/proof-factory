@@ -6,25 +6,25 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 
 | directory | what it is |
 | --- | --- |
-| [core/](core/) | The logic: terms, the type checker, unification for implicit arguments, the Lean prelude signatures, the Lean printer, and the display printer both editors share. |
-| [editor/](editor/) | The earlier browser machine editor, served at `/editor/`: workspace model, analysis, layout, themes, campaign jobs, the interface, and a fuzzer. |
-| [campaign/](campaign/) | A teaching campaign as JSON shifts, with the parser and elaborator for its reference solutions. |
-| [next/](next/) | The editor served at `/` and `/next/app/`, in TypeScript: the machine graph and the elaborator, decoupled from layout and drawing, and the browser app in `next/app/`. |
+| [core/](core/) | Terms, type checking, unification, the Lean prelude signatures, and printers for Lean and board labels. |
+| [campaign/](campaign/) | Campaign shifts as JSON, with the parser and elaborator for reference solutions. |
+| [next/](next/) | The machine graph and elaborator in TypeScript, with the browser editor in `next/app/`. |
+| [playtest/](playtest/) | Feedback and playtest recording in the browser, and the shared event schema. |
 
 See [AGENTS.md](AGENTS.md) for contributor rules and [DESIGN.md](DESIGN.md) for design decisions.
 
 ## Running the editor
 
-Build the browser modules with Node.js 26, then serve the repository root:
+Build the browser modules and start the local server with Node.js 26:
 
 ```sh
 node build-browser.mjs
-python3 -m http.server 8000
+node playtest-server.mjs
 ```
 
-The build strips TypeScript types and writes browser modules into the ignored `editor/dist/` and `next/app/dist/` directories. Open <http://localhost:8000/editor/> or <http://localhost:8000/next/app/> for the new editor (add `?campaign=cub-fp-2026` for the link-only campaign). The playtest server serves the same paths and redirects `/` to `next/app/`.
+Open <http://localhost:8000/editor/>. `/` and `/next/app/` redirect there with the query string intact. The browser build writes modules and their assets to `next/app/dist/`.
 
-On its first load, the new editor marks as solved the jobs that the earlier editor's saved progress in the same browser lists as solved. Those jobs open on fresh boards, since the earlier editor's boards do not load.
+On first load, the editor imports solved marks from the earlier editor's progress on the same origin. Imported jobs open on fresh boards.
 
 ## Hosting a playtest
 
@@ -35,9 +35,9 @@ HOST=127.0.0.1 PORT=8000 ORIGIN=https://playtest.example.org \
   DATA_DIR="$HOME/.proving-with-pipes-playtest" node playtest-server.mjs
 ```
 
-Set `ORIGIN` to the public HTTPS origin and point a reverse proxy at the Node server; the server refuses to listen beyond localhost without `ORIGIN`. To listen on a Unix socket instead of `HOST` and `PORT`, set `SOCKET` to its absolute path; the server replaces a socket left by an earlier run and makes it group-readable and writable (mode 0660), so put it in a directory whose group is the proxy's. Set `TRUST_PROXY=1` behind the proxy so rate limits key on the client address the proxy appends to `X-Forwarded-For` (only in memory; never stored). Each client may send about 60 events at once, then one every 2 seconds, and 16 MiB per hour; all clients together 64 MiB at once, then 256 MiB per day. The server stops accepting events once `DATA_DIR` holds `MAX_STORAGE_MIB` (default 1024). Pages carry a Content-Security-Policy that blocks inline script. [listeners/proving-with-pipes/units/proving-with-pipes-playtest.service](listeners/proving-with-pipes/units/proving-with-pipes-playtest.service) is the unit and [listeners/proving-with-pipes/playtest-hardening.conf](listeners/proving-with-pipes/playtest-hardening.conf) is a systemd drop-in that sandboxes it. Allow request bodies up to 4 MiB and send playtesters to `/`. For local testing, omit `ORIGIN` and open `http://localhost:8000/`; tab capture requires HTTPS or localhost. Where supported, select the Proving with Pipes tab to capture it. If tab sharing is unavailable or declined, feedback uses an image of the board instead. Review and annotate the image before sending, or send text only if no image could be captured.
+Set `ORIGIN` to the public HTTPS origin and point a reverse proxy at the Node server; the server refuses to listen beyond localhost without `ORIGIN`. To listen on a Unix socket instead of `HOST` and `PORT`, set `SOCKET` to its absolute path; the server replaces a socket left by an earlier run and makes it group-readable and writable (mode 0660), so put it in a directory whose group is the proxy's. Set `TRUST_PROXY=1` behind the proxy so rate limits key on the client address the proxy appends to `X-Forwarded-For` (only in memory; never stored). Each client may send about 60 events at once, then one every 2 seconds, and 16 MiB per hour; all clients together 64 MiB at once, then 256 MiB per day. The server stops accepting events once `DATA_DIR` holds `MAX_STORAGE_MIB` (default 1024). Pages carry a Content-Security-Policy that blocks inline script. [listeners/proving-with-pipes/units/proving-with-pipes-playtest.service](listeners/proving-with-pipes/units/proving-with-pipes-playtest.service) is the unit and [listeners/proving-with-pipes/playtest-hardening.conf](listeners/proving-with-pipes/playtest-hardening.conf) is a systemd drop-in that sandboxes it. Allow request bodies up to 4 MiB and send playtesters to `/editor/`. For local testing, omit `ORIGIN`; tab capture requires HTTPS or localhost. Where supported, select the Proving with Pipes tab to capture it. If tab sharing is unavailable or declined, feedback uses an image of the board instead. Review and annotate the image before sending, or send text only if no image could be captured.
 
-The server adds `<meta name="proving-with-pipes-playtest" content="enabled">` to both editors' pages, which turns on logging and feedback; each editor's Privacy notice lists the recorded fields. The editor at `/next/app/` sends only after the player acknowledges the notice. Its records carry `editor: "next"` and it counts Hint outcomes `highlight`, `apply`, and `output`; records without an `editor` are from the earlier editor at `/editor/`. A `level-attempt` event from the earlier editor carries `counters` with `hintPresses`, the number of Hint presses in the visit, and `hintActions`, a count per outcome that sums to `hintPresses`: `highlight` (first press, showing the next step), `preview` (second press, showing the result), `apply` (third press, making the change) and `output` (the fallback that only shows the floor output or an open socket). Campaigns that turn Hint off record none. The schema is `editor/playtest-schema.mjs`. Events go to `DATA_DIR/events.jsonl`, with submitted screenshots saved alongside as PNG files. Keep this directory private and decide when to delete the files. The app does not log IP addresses; review your proxy's access logs separately. Plain static hosting shows no feedback button and sends no playtest data.
+The server enables logging and feedback with the `proving-with-pipes-playtest` meta tag. The editor sends events only after the player acknowledges the Privacy notice, which lists the recorded fields. Events carry `editor: "next"`; the schema is in `playtest/playtest-schema.mjs`. Events go to `DATA_DIR/events.jsonl`, with submitted screenshots saved alongside as PNG files. Keep this directory private and decide when to delete the files. The app does not log IP addresses; review your proxy's access logs separately.
 
 ### Deploying
 
@@ -63,9 +63,9 @@ The script replays each saved To Lean program in isolation and prints disagreeme
 
 Run `./test.sh` (or `node --test`) for the fast suite. `proving-with-pipes.test.mjs` imports the `*.cases.*` files into one process, sharing fixtures and batching the Lean checks. To rerun a file, use `./test.sh next/level.cases.ts`. The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan.
 
-Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, legacy editor regressions, and the browser smoke test. Set the same variable when rerunning a file with nightly cases. Use `node editor/fuzz.mjs [runs] [steps] [seed]` for a longer manual fuzz session.
+Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, and the browser smoke test. Set the same variable when rerunning a file with nightly cases. Use `node next/fuzz.ts [runs] [edits] [seed]` for a longer manual fuzz session.
 
-The browser smoke test uses one Chromium session and the local playtest server. It opens and solves one job in each editor, moves the new editor’s layer range, and checks that feedback from the new editor reaches disk. To run it by itself:
+The browser smoke test opens the retired student campaign link, follows its button to the main campaign, solves one job, moves the layer range, and checks that feedback reaches disk. To run it by itself:
 
 ```sh
 node build-browser.mjs

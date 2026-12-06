@@ -4,23 +4,24 @@ import { constants, lstatSync, mkdirSync, readdirSync } from 'node:fs';
 import { chmod, lstat, open, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer } from 'node:http';
-import { extname, join, relative, resolve, sep } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { attemptCounters, chapterRatings, hasBoxComment, hintActions, linkCampaigns, maxBoxCommentLength,
-  maxFeedbackBoxes, problemCodes } from './editor/playtest-schema.mjs';
+import { archivedCampaigns, attemptCounters, chapterRatings, hasBoxComment, hintActions, maxBoxCommentLength,
+  maxFeedbackBoxes, problemCodes } from './playtest/playtest-schema.mjs';
 import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const defaultDataDir = join(homedir(), '.proving-with-pipes-playtest');
-// Pages use built scripts; the editor and campaign also supply static assets.
-const servedDirs = ['editor', 'campaign'];
-const nodeOnly = /\.test\.mjs$|\/e2e\/|\/fuzz\.mjs$/;
-const builtAsset = /^(?:(?:editor|next\/app)\/dist\/.+\.js|next\/app\/(?:index\.html|style\.css))$/;
-function servable(asset) {
-  const rel = relative(root, join(root, asset));
-  if (builtAsset.test(rel.split(sep).join('/'))) return true;
-  return servedDirs.includes(rel.split(sep)[0]) && Object.hasOwn(media, extname(rel)) && extname(rel) !== '.js'
-    && !nodeOnly.test(`/${rel}`);
+const editorPage = '/next/app/index.html';
+const editorAliases = new Set(['/', '/editor', '/next', '/next/', '/next/app', '/next/app/', '/next/app/index.html']);
+const editorAsset = /^\/editor\/(style\.css|dist\/(?:[\w-]+\/)*[\w.-]+\.(?:js|css))$/;
+const campaignAsset = /^\/campaign\/(?:[\w-]+\/)*[\w-]+\.json$/;
+function assetFor(path) {
+  if (path === '/editor/' || path === '/editor/index.html') return editorPage;
+  const editor = editorAsset.exec(path);
+  if (editor) return `/next/app/${editor[1]}`;
+  if (campaignAsset.test(path)) return path;
+  return null;
 }
 const media = {
   '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript',
@@ -136,7 +137,7 @@ function eventFrom(body) {
   const { browserId, campaign = 'main', editor, type, level, floor } = body;
   requireField(editor === undefined || editor === 'next' || editor === 'legacy', 'editor');
   requireField(typeof browserId === 'string' && uuid.test(browserId) && browserId.length === 36, 'browserId');
-  requireField(campaign === 'main' || linkCampaigns.includes(campaign), 'campaign');
+  requireField(campaign === 'main' || archivedCampaigns.includes(campaign), 'campaign');
   const nullable = type === 'runtime-error' || type === 'feedback';
   requireField((nullable && level === null) || (object(level)
     && string(level.chapterId, 128) && string(level.levelId, 128)), 'level');
@@ -363,20 +364,16 @@ export function createPlaytestServer({
         }
       }
       if (method !== 'GET' && method !== 'HEAD') throw new RequestError(405, 'Method not allowed');
-      if (path === '/editor') {
+      if (editorAliases.has(path)) {
         res.writeHead(302, { Location: `/editor/${req.url.slice(path.length)}` });
         return res.end();
       }
-      if (path === '/' || path === '/next' || path === '/next/' || path === '/next/app') {
-        res.writeHead(302, { Location: `/next/app/${req.url.slice(path.length)}` });
-        return res.end();
-      }
-      const asset = path === '/editor/' ? '/editor/index.html' : path === '/next/app/' ? '/next/app/index.html' : path;
-      if (!servable(asset)) throw new RequestError(404, 'Not found');
+      const asset = assetFor(path);
+      if (!asset) throw new RequestError(404, 'Not found');
       const file = join(root, asset);
       if (await realpath(file) !== file) throw new RequestError(404, 'Not found');
       let data = await readFile(file);
-      if (asset === '/editor/index.html' || asset === '/next/app/index.html') {
+      if (asset === editorPage) {
         data = Buffer.from(data.toString('utf8').replace('<head>',
           '<head>\n<meta name="proving-with-pipes-playtest" content="enabled">'));
       }

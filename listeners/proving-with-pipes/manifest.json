@@ -1,5 +1,5 @@
 {
   "host_only": true,
   "managed_units": ["proving-with-pipes-playtest.service"],
-  "description": "Proving with Pipes playtest server, run from the release hostbot publishes under /opt/bots/lib/proving-with-pipes"
+  "description": "Proving with Pipes editor at /editor/ and playtest API, served from /opt/bots/lib/proving-with-pipes"
 }

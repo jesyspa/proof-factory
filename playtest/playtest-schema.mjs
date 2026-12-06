@@ -1,5 +1,5 @@
-// Campaigns reached only by link, as /editor/?campaign=<id>; each lives in campaign/<id>/.
-export const linkCampaigns = ['cub-fp-2026'];
+// Accept queued events from the retired student campaign.
+export const archivedCampaigns = ['cub-fp-2026'];
 
 export const attemptCounters = [
   'zoneResizes', 'tidyPresses', 'fitFloorPresses', 'zoomChanges', 'canvasLevelSwitches',

@@ -1,5 +1,5 @@
-import { setupPlaytest as setupRecorder } from '../../../editor/playtest.mjs';
-import { diagnosticCode } from '../../../editor/playtest-schema.mjs';
+import { setupPlaytest as setupRecorder } from '../../../playtest/playtest.mjs';
+import { diagnosticCode } from '../../../playtest/playtest-schema.mjs';
 import { captureBoard } from './playtest-capture.ts';
 import type { Ctx } from '../view.ts';
 import type { HintAction } from './hint.ts';

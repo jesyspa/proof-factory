@@ -11,7 +11,7 @@ cd "$(dirname "$0")"
 app=$BOTS_DEPLOY_OUT/lib/proving-with-pipes
 kit=$BOTS_DEPLOY_OUT/lib/listeners/proving-with-pipes
 mkdir -p "$app" "$kit"
-git archive HEAD | tar -x -C "$app"
+git archive HEAD build-browser.mjs campaign core next playtest playtest-server.mjs playtest-retention.mjs | tar -x -C "$app"
 node "$app/build-browser.mjs"
 cp -a listeners/proving-with-pipes/. "$kit/"
 git rev-parse --verify HEAD > "$kit/.release"

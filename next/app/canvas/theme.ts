@@ -1,4 +1,4 @@
-// The legacy editor's workshop colours, and a light version of them.
+// Workshop colours in dark and light schemes.
 export type Scheme = 'light' | 'dark';
 
 export interface Palette {

@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { attemptCounters, maxBoxCommentLength, maxFeedbackBoxes } from './editor/playtest-schema.mjs';
+import { attemptCounters, maxBoxCommentLength, maxFeedbackBoxes } from './playtest/playtest-schema.mjs';
 import { createPlaytestServer, listenOnSocket } from './playtest-server.mjs';
 
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGl0AAAAASUVORK5CYII=';
@@ -234,25 +232,25 @@ test('rejects invalid, cross-origin, and oversized requests without writing file
   assert.deepEqual(await readdir(dataDir), []);
 });
 
-test('serves editor assets but not storage even under the editor directory', async (t) => {
-  const { dataDir, url, post } = await fixture(t, fileURLToPath(new URL('./editor/.playtest-test-', import.meta.url)), {
-    origin: 'https://playtest.example',
-  });
+test('serves the editor and campaign at their public paths', async (t) => {
+  const { url, post } = await fixture(t, undefined, { origin: 'https://playtest.example' });
   assert.equal((await post(solved, { origin: url })).status, 403);
   assert.equal((await post(solved, { origin: 'https://playtest.example' })).status, 200);
   const marker = /<head>\n<meta name="proving-with-pipes-playtest" content="enabled">/;
-  for (const path of ['/editor', '/editor/', '/editor/index.html']) {
+  for (const path of ['/editor/', '/editor/index.html']) {
     const page = await fetch(`${url}${path}`);
     assert.equal(page.status, 200, path);
-    if (path !== '/editor/index.html') assert.equal(page.url, `${url}/editor/`);
-    assert.match(await page.text(), marker);
+    const html = await page.text();
+    assert.match(html, marker);
+    assert.match(html, /src="dist\/app\/main\.js"/);
   }
-  const onDisk = await readFile(new URL('./editor/index.html', import.meta.url), 'utf8');
-  assert.doesNotMatch(onDisk, /proving-with-pipes-playtest/);
-  assert.match((await fetch(`${url}/editor/app.mjs`)).headers.get('content-type'), /^text\/javascript/);
-  const workshopPage = await fetch(`${url}/editor?campaign=cub-fp-2026`);
-  assert.equal(workshopPage.url, `${url}/editor/?campaign=cub-fp-2026`);
-  assert.match(await workshopPage.text(), marker);
+  assert.match((await fetch(`${url}/editor/style.css`)).headers.get('content-type'), /^text\/css/);
+  const query = '?campaign=cub-fp-2026&example=a%2Bb';
+  for (const path of ['/', '/editor', '/next', '/next/', '/next/app', '/next/app/', '/next/app/index.html']) {
+    const redirect = await fetch(`${url}${path}${query}`, { redirect: 'manual' });
+    assert.equal(redirect.status, 302, path);
+    assert.equal(redirect.headers.get('location'), `/editor/${query}`, path);
+  }
   for (const dir of ['campaign', 'campaign/cub-fp-2026']) {
     const manifest = await fetch(`${url}/${dir}/campaign.json`);
     assert.equal(manifest.status, 200, dir);
@@ -263,32 +261,17 @@ test('serves editor assets but not storage even under the editor directory', asy
       await shift.json();
     }
   }
-  for (const path of ['/next/app', '/next/app/', '/next/app/style.css']) {
-    assert.equal((await fetch(`${url}${path}`)).status, 200, path);
-  }
-  for (const path of ['/next/app/', '/next/app/index.html']) {
-    const page = await fetch(`${url}${path}`);
-    if (path !== '/next/app/index.html') assert.equal(page.url, `${url}/next/app/`);
-    assert.match(await page.text(), marker, path);
-  }
-  assert.equal((await fetch(`${url}/editor?campaign=x`)).url, `${url}/editor/?campaign=x`);
-  for (const path of ['/', '/next', '/next/', '/next/app']) {
-    assert.equal((await fetch(`${url}${path}?campaign=x`)).url, `${url}/next/app/?campaign=x`, path);
-  }
-  // The new editor's scripts exist once `node next/app/build.mjs` has run.
-  if (existsSync(new URL('./next/app/dist/app/main.js', import.meta.url))) {
-    assert.match((await fetch(`${url}/next/app/dist/app/main.js`)).headers.get('content-type'), /^text\/javascript/);
-  }
-  for (const path of [`/editor/${basename(dataDir)}/events.jsonl`, '/editor/.%2e/playtest-server.mjs',
-    '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/editor.test.mjs', '/next/app/main.ts',
-    '/next/package.json', '/test-support/browser-smoke.mjs', '/next/app/build.mjs', '/next/app/dist/../main.ts']) {
+  for (const path of ['/editor/events.jsonl', '/editor/.%2e/playtest-server.mjs',
+    '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/app.mjs', '/editor/specimen.html',
+    '/editor/main.ts', '/next/app/dist/app/main.js', '/next/app/style.css', '/next/app/main.ts',
+    '/next/package.json', '/test-support/browser-smoke.mjs', '/playtest/playtest-schema.mjs']) {
     assert.equal((await fetch(`${url}${path}`)).status, 404, path);
   }
 });
 
 test('sends security headers and a script-blocking policy for pages', async (t) => {
   const { url, endpoint } = await fixture(t);
-  for (const path of ['/editor/', '/editor/app.mjs', '/nowhere']) {
+  for (const path of ['/editor/', '/editor/style.css', '/nowhere']) {
     const response = await fetch(`${url}${path}`);
     assert.equal(response.headers.get('x-frame-options'), 'DENY', path);
     assert.equal(response.headers.get('referrer-policy'), 'no-referrer', path);

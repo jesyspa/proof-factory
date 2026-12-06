@@ -1,4 +1,4 @@
-import { inlineBoardStyles, rasterizeBoard } from '../../../editor/playtest-feedback.mjs';
+import { inlineBoardStyles, rasterizeBoard } from '../../../playtest/playtest-feedback.mjs';
 
 export function captureBoard(board: SVGSVGElement) {
   const { clientWidth: width, clientHeight: height } = board;

@@ -1,6 +1,6 @@
 // @ts-check
 // The authoring format of campaign files: the types of a manifest and a
-// chapter, and the parsers both editors load them through. A parser returns
+// chapter, and the parsers that validate them. A parser returns
 // the authored value unchanged or throws with the path of the bad field.
 // Canvas placement belongs to the source file, not to the proof or to either
 // editor's board.

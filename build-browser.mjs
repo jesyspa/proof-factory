@@ -1,6 +1,5 @@
-// Build both editors for static hosting. Follow the module graph through JS
-// as well as TS so campaign and editor imports also resolve to stripped core.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// Emit the browser module graph and assets addressed relative to its modules.
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { dirname, relative, resolve, sep } from 'node:path';
 
@@ -16,10 +15,12 @@ function relativeURL(from, to) {
 function build(distPath, entries, base = root) {
   const dist = resolve(root, distPath);
   const seen = new Set();
-  function emit(file) {
+  function output(file) {
     const path = relative(base, file);
-    const target = resolve(dist, path.startsWith(`..${sep}`) ? relative(root, file) : path)
-      .replace(/\.(mjs|ts)$/, '.js');
+    return resolve(dist, path.startsWith(`..${sep}`) ? relative(root, file) : path);
+  }
+  function emit(file) {
+    const target = output(file).replace(/\.(mjs|ts)$/, '.js');
     if (seen.has(file)) return target;
     seen.add(file);
     const text = readFileSync(file, 'utf8');
@@ -29,7 +30,10 @@ function build(distPath, entries, base = root) {
       return `${lead}${quote}${relativeURL(target, dep)}${quote}`;
     }).replace(ASSET, (_whole, lead, quote, spec) => {
       const asset = resolve(dirname(file), spec);
-      return `${lead}${quote}${relativeURL(target, asset)}${quote}`;
+      const copy = output(asset);
+      mkdirSync(dirname(copy), { recursive: true });
+      copyFileSync(asset, copy);
+      return `${lead}${quote}${relativeURL(target, copy)}${quote}`;
     });
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, code);
@@ -40,5 +44,4 @@ function build(distPath, entries, base = root) {
   console.log(`built ${seen.size} files into ${distPath}`);
 }
 
-build('editor/dist', ['editor/app.mjs', 'editor/specimen.mjs']);
 build('next/app/dist', ['next/app/main.ts', 'next/app/scheme.ts'], resolve(root, 'next'));

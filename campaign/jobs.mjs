@@ -1,5 +1,5 @@
 // @ts-check
-// A shift's jobs as both editors check them: the core with the shift's
+// A shift's jobs: the core with the shift's
 // types, each job's terms and container implementations, which earlier jobs
 // a job needs, and when a definition completes a job.
 import { leanCore } from '../core/prelude.ts';
@@ -79,8 +79,7 @@ export class ChapterJobs {
   }
 
   // Builds every job and checks what its authoring promises: each starting
-  // block is available. Tests and the legacy editor call this; next builds
-  // only the jobs it opens.
+  // block is available. Tests call this; play builds jobs on demand.
   validate() {
     const { chapter } = this;
     chapter.levels.forEach(({ id, startingBlocks }, i) => {

@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { leanAccepts } from '../core/lean-batch.ts';
-import { analyzeWorkspace } from '../editor/analyze.mjs';
-import { Chapter } from '../editor/level.mjs';
-import { addWire, placePaletteNode, upgrade } from '../editor/model.mjs';
 import { Shift } from '../next/level.ts';
 import { elaborateWorkspace } from '../next/workspace.ts';
 import { nightlyTest } from '../test-support/nightly.ts';
@@ -18,20 +15,13 @@ function checkProgram(chapter, id, solution, wins = false) {
   const candidate = structuredClone(prefix);
   candidate.levels[i].solution = solution;
 
-  const live = new Chapter(prefix);
-  const liveResult = analyzeWorkspace(live.workspace(i, { saved: new Chapter(candidate).floor(i, { solution: true }) }));
-  const floor = liveResult.floors.at(-1);
-  assert.deepEqual(floor.errors, []);
-  assert.ok(floor.lean && liveResult.core.convertible(floor.definition.type, live.reference(i).type));
-  assert.equal(live.solved(i, liveResult), wins, 'editor');
-
-  const next = new Shift(prefix);
-  const nextResult = next.check(i, new Shift(candidate).machine(i, { solution: true }));
-  const { verdict } = nextResult.machines.at(-1);
+  const shift = new Shift(prefix);
+  const result = shift.check(i, new Shift(candidate).machine(i, { solution: true }));
+  const { verdict } = result.machines.at(-1);
   assert.deepEqual(verdict.errors, []);
-  assert.ok(verdict.lean && nextResult.core.convertible(verdict.definition.type, next.reference(i).type));
-  assert.equal(next.solved(i, nextResult), wins, 'next');
-  return next.counterexample(i, nextResult);
+  assert.ok(verdict.lean && result.core.convertible(verdict.definition.type, shift.reference(i).type));
+  assert.equal(shift.solved(i, result), wins);
+  return shift.counterexample(i, result);
 }
 
 const staleState = load('functors-monads.json').levels.find((l) => l.id === 'state_bind').solution
@@ -57,11 +47,11 @@ for (const [file, programs] of Object.entries(regressions)) {
   const chapter = load(file);
   for (const [id, solution] of programs) {
     const register = file === 'data.json' && id === 'both' ? test : nightlyTest;
-    register(`${chapter.id}/${id} rejects ${solution.split('\n')[0]} in both editors`, () => checkProgram(chapter, id, solution));
+    register(`${chapter.id}/${id} rejects ${solution.split('\n')[0]}`, () => checkProgram(chapter, id, solution));
   }
 }
 
-test('a well-typed definition without cases cannot win in either editor', () => {
+test('a well-typed definition without cases cannot win', () => {
   const chapter = load('naturals.json');
   const two = chapter.levels.find((l) => l.id === 'two');
   chapter.levels = [{ ...two, id: 'uncovered' }];
@@ -113,51 +103,28 @@ test('the direct Chain proof still wins in both campaigns', () => {
 
 nightlyTest('scratch in a used Match arm does not block victory, even when it reads a used value', () => {
   const chapter = load('lists.json');
-  const live = new Chapter(chapter), next = new Shift(chapter);
-  const i = live.index.get('reverse'); // The nonempty arm calls an earlier job, append.
-  const workspace = live.workspace(i, { solution: true });
-  const floor = workspace.floors.at(-1);
-  const arm = floor.nodes.find((n) => n.kind === 'arm' && n.ctor === 'List.cons');
-  const delivery = floor.wires.find((w) => w.to.node === arm.id && w.to.port === 'result');
-  const succ = () => placePaletteNode(floor, { kind: 'const', name: 'Nat.succ' }, arm.x, arm.y, 0, arm.id);
-  const unwired = succ();
-  const bad = succ();
-  const scratch = addWire(floor, delivery.from, { node: bad.id, port: 'arg:0' });
-  assert.equal(typeof scratch, 'object');
-  const snapshot = structuredClone(workspace);
-  const liveResult = analyzeWorkspace(workspace);
-  assert.ok(live.solved(i, liveResult));
-  assert.equal(liveResult.floors.at(-1).status, 'complete');
-  assert.deepEqual(liveResult.floors.at(-1).wireErrors, {});
-  assert.ok(liveResult.floors.at(-1).sockets[unwired.id]['arg:0'].missing);
-  assert.deepEqual(workspace, snapshot);
-  const sandbox = analyzeWorkspace(upgrade(structuredClone(workspace))).floors.at(-1);
-  assert.match(sandbox.wireErrors[scratch.id], /Expected Nat, got List/);
-  assert.equal(sandbox.definition, undefined);
-  leanAccepts(liveResult.lean);
-
-  const machine = next.machine(i, { solution: true });
-  const nextArm = machine.nodes.find((n) => n.kind === 'arm' && n.ctor === 'List.cons');
-  const nextDelivery = machine.wires.find((w) => w.to.node === nextArm.id && w.to.port.kind === 'result');
-  const extra = { kind: 'const', name: 'Nat.succ', zone: nextArm.id };
+  const shift = new Shift(chapter);
+  const i = shift.index.get('reverse'); // The nonempty arm calls an earlier job, append.
+  const machine = shift.machine(i, { solution: true });
+  const arm = machine.nodes.find((n) => n.kind === 'arm' && n.ctor === 'List.cons');
+  const delivery = machine.wires.find((w) => w.to.node === arm.id && w.to.port.kind === 'result');
+  const extra = { kind: 'const', name: 'Nat.succ', zone: arm.id };
   machine.nodes.push({ ...extra, id: 'unwired' }, { ...extra, id: 'bad' });
-  machine.wires.push({ id: 'scratch', from: nextDelivery.from, to: { node: 'bad', port: { kind: 'arg', index: 0 } } });
-  const nextSnapshot = structuredClone(machine);
-  const nextResult = next.check(i, machine);
-  assert.ok(next.solved(i, nextResult));
-  const { analysis, verdict, problems } = nextResult.machines.at(-1);
+  machine.wires.push({ id: 'scratch', from: delivery.from, to: { node: 'bad', port: { kind: 'arg', index: 0 } } });
+  const snapshot = structuredClone(machine);
+  const result = shift.check(i, machine);
+  assert.ok(shift.solved(i, result));
+  const { analysis, verdict, problems } = result.machines.at(-1);
   assert.deepEqual(verdict.errors, []);
   assert.deepEqual(problems, []);
   assert.ok(analysis.sockets.get('unwired')[0].missing);
-  assert.deepEqual(machine, nextSnapshot);
-  const strict = elaborateWorkspace(next.workspace(i, machine)).machines.at(-1);
+  assert.deepEqual(machine, snapshot);
+  const strict = elaborateWorkspace(shift.workspace(i, machine)).machines.at(-1);
   assert.ok(strict.verdict.errors.some(({ at }) => at.kind === 'wire' && at.wire === 'scratch'));
   assert.equal(strict.verdict.lean, undefined);
-  leanAccepts(nextResult.lean);
+  leanAccepts(result.lean);
 
   // Deliver the mistyped scratch value into the arm and it becomes blocking.
-  addWire(floor, { node: bad.id, port: 'out' }, delivery.to);
-  assert.equal(live.solved(i, analyzeWorkspace(workspace)), false);
-  nextDelivery.from = { node: 'bad', port: { kind: 'out' } };
-  assert.equal(next.solved(i, next.check(i, machine)), false);
+  delivery.from = { node: 'bad', port: { kind: 'out' } };
+  assert.equal(shift.solved(i, shift.check(i, machine)), false);
 });

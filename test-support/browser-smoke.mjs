@@ -14,11 +14,14 @@ async function center(locator) {
   return [box.x + box.width / 2, box.y + box.height / 2];
 }
 
-async function playNext(page, origin) {
+async function play(page, origin) {
   // Headless Chromium has no share picker. Exercise the board capture fallback.
   await page.addInitScript(() => { navigator.mediaDevices.getDisplayMedia = undefined; });
-  await page.goto(`${origin}/next/app/`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${origin}/editor/?campaign=cub-fp-2026`, { waitUntil: 'domcontentloaded' });
   const button = name => page.getByRole('button', { name, exact: true });
+  assert.equal(await page.getByRole('dialog').getByRole('heading').textContent(), 'The student campaign has ended');
+  await button('Play the main campaign').press('Enter');
+  assert.equal(page.url(), `${origin}/editor/`);
   await button('Play').press('Enter');
   await button('Start job').press('Enter');
   assert.equal(await page.locator('#feedback-open').count(), 0);
@@ -56,20 +59,6 @@ async function playNext(page, origin) {
   assert.ok(response.ok(), `Feedback response: ${response.status()}`);
 }
 
-async function playLegacy(page, origin) {
-  await page.goto(`${origin}/editor`, { waitUntil: 'domcontentloaded' });
-  assert.equal(new URL(page.url()).pathname, '/editor/');
-  const button = name => page.getByRole('button', { name, exact: true });
-  await button('Campaign (recommended)').press('Enter');
-  await button('Play level').press('Enter');
-  const notice = button('Got it');
-  if (await notice.isVisible()) await notice.press('Enter');
-  const canvas = page.locator('#canvas');
-  await page.mouse.click(...await center(canvas.getByRole('button', { name: 'Outlet: p', exact: true })));
-  await page.mouse.click(...await center(canvas.locator('[data-in$="|result"]')));
-  assert.equal(await page.locator('#dialog-title').textContent(), 'Solved: Deliver a proof');
-}
-
 const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));
 const server = createPlaytestServer({ dataDir });
 try {
@@ -78,12 +67,9 @@ try {
   const session = await launchChromium();
   try {
     const errors = [];
-    // Independent contexts keep legacy progress from migrating into the new editor.
-    await Promise.all([playNext, playLegacy].map(async play => {
-      const page = await session.browser.newPage({ viewport: { width: 900, height: 650 }, colorScheme: 'dark' });
-      page.on('pageerror', error => errors.push(error.message));
-      await play(page, origin);
-    }));
+    const page = await session.browser.newPage({ viewport: { width: 900, height: 650 }, colorScheme: 'dark' });
+    page.on('pageerror', error => errors.push(error.message));
+    await play(page, origin);
     assert.deepEqual(errors, []);
   } finally {
     await session.close();
@@ -98,4 +84,4 @@ try {
   if (server.listening) await new Promise(resolve => server.close(resolve));
   await rm(dataDir, { recursive: true, force: true });
 }
-console.log('browser smoke: both editors passed');
+console.log('browser smoke: editor passed');

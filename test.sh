@@ -42,7 +42,6 @@ rc=0
 test-stats record --start "$start" --rc "$rc" --junit "$junit" || true
 
 if [[ ${BOTS_RUN_SLOW:-} == 1 ]]; then
-    "${unit[@]}" proving-with-pipes.nightly.mjs || rc=$?
     if node build-browser.mjs; then
         "${browser[@]}" || rc=$?
     else

@@ -28,11 +28,17 @@ import type { Ctx, View } from './view.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
-const params = new URLSearchParams(location.search);
-const campaignId = ['main', 'cub-fp-2026'].includes(params.get('campaign') ?? '') ? params.get('campaign')! : 'main';
-const dir = campaignId === 'main' ? '../../campaign/' : `../../campaign/${campaignId}/`;
 function main() {
-  const files = new CampaignFiles(campaignId, dir);
+  // Temporary notice for students returning through the workshop link.
+  if (new URLSearchParams(location.search).get('campaign') === 'cub-fp-2026') {
+    document.body.classList.remove('booting');
+    setupDialog($('dialog')).show('The student campaign has ended', '', [
+      ['Play the main campaign', () => location.assign('/editor/')],
+    ], { primary: true, escape: false });
+    return;
+  }
+  const campaignId = 'main';
+  const files = new CampaignFiles(campaignId, '/campaign/');
   // Keep edits responsive: route what fits in a frame, then finish the wires between frames.
   const game = new Game(files, localStorage, campaignId, 12);
   let refining = 0;
