@@ -704,9 +704,8 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed) {
           if ('centre' in placed) at = { x: placed.centre.x - w * f / 2, y: placed.centre.y - h * f / 2 };
           else {
             const out = outletPill(part, w, h), e = extent(ctx, id, held(ctx, id, { x: 0, y: 0, w, h }));
-            const typed = !!part.outlets.find(o => o.outlet?.kind === 'out')?.typeSlot;
             above = placed.above.y - e.y - e.h - 16;
-            at = { x: placed.above.x - (out ? tagAnchor(out.rect, typed, false).x : w / 2) * f, y: above - 8 };
+            at = { x: placed.above.x - (out ? tagAnchor(out.rect, out.side).x : w / 2) * f, y: above - 8 };
           }
         }
       }
