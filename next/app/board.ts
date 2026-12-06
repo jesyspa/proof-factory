@@ -14,6 +14,7 @@ export interface Presentation {
   moved: Record<NodeId, true>; // parts the player has placed or moved
   layers: ChosenLayers; // the layer each block the player owns stands on
   floorInputs?: { order: string[]; width: number }; // opening rail; keep it when the floor grows
+  legacyStatement?: true; // a saved layout with player work above the floor
 }
 
 // One undo and save unit. Only the machine reaches the proof checker.

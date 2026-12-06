@@ -5,7 +5,7 @@ import { CLOSED_START, PRESET } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
-import { K, socketName, tagBox, tagLabel, tagOutline, textW } from './geometry.ts';
+import { K, socketName, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagPadding, textW } from './geometry.ts';
 import { headerWidth, plugOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
@@ -192,8 +192,6 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
   return obscured(`<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}${w.wire.locked && w.info.layer > 0 ? ' context' : ''}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`, shade);
 }
 
-const sortBadgeWidth = (level: number) => level < 2 ? 14 : 14 + 5 * String(level - 1).length;
-
 function sortBadge(level: number, x: number, y: number, P: Palette) {
   const w = sortBadgeWidth(level);
   const glyph = level === 0 ? 'P' : level === 1 ? 'T' : `T${String(level - 1).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[+d])}`;
@@ -205,17 +203,11 @@ function sortBadge(level: number, x: number, y: number, P: Palette) {
 
 function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: boolean) {
   const y = room.y + room.h / 2;
-  const available = room.w - K.TAG_PAD + 1e-6;
-  let text = q.text ?? '';
-  const compact = textW(text) > available;
-  let prefix = 0;
-  if (q.sort !== undefined) {
-    const suffix = ` : ${q.type}`;
-    if (text === q.type) text = '';
-    else if (text.endsWith(suffix)) text = text.slice(0, -suffix.length);
-    if (typeSocket) prefix = sortBadgeWidth(q.sort) + (text ? 4 : 0);
-  }
-  if (compact) text = compactTagText(text, Math.floor((available - prefix) / textW('m')));
+  const available = room.w - tagPadding(q) + 1e-6;
+  let text = tagCaption(q, q.text ?? '');
+  const prefix = q.sort !== undefined && typeSocket ? sortBadgeWidth(q.sort) + (text ? 4 : 0) : 0;
+  const needed = q.layer > 0 ? textW(text) + prefix : textW(q.text ?? '');
+  if (needed > available) text = compactTagText(text, Math.floor((available - prefix) / textW('m')));
   const badge = q.sort === undefined ? '' : sortBadge(q.sort,
     prefix ? room.x + (room.w - prefix - textW(text) + sortBadgeWidth(q.sort)) / 2 : box.x + box.w / 2, y, P);
   return badge + (text ? label(text, room.x + (room.w + prefix) / 2, y, Infinity, { fill: P.text, anchor: 'middle' }) : '');

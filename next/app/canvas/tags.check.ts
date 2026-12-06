@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Game } from '../state.ts';
-import { K, frameOf, inside, portLayers, regionTop, tagBox, tagOutline, tagW } from './geometry.ts';
+import { K, frameOf, inside, portLayers, regionTop, tagBox, tagOutline, tagPadding, tagW } from './geometry.ts';
 import type { TagSide } from './geometry.ts';
 import { esc, renderScene } from './render.ts';
 import type { Part, Plug, Scene } from './scene.ts';
@@ -94,7 +94,7 @@ function checkCompactTags(scene: Scene) {
   }
   for (const [v, key] of [[block, 'arg:4'], [root, 'result']] as const) {
     const q = v.plugs.find(p => p.key === key)!;
-    assert.ok(close(q.pill!.w / (q.unit ?? 1), tagW(q.text!)));
+    assert.ok(close(q.pill!.w / (q.unit ?? 1), tagW(q.text!) - K.TAG_PAD + tagPadding(q)));
     assert.ok(markup(v, q).includes(`>${esc(q.text!)}</text>`));
   }
 }

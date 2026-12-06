@@ -100,7 +100,7 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   const presentation = blankPresentation();
   presentation.layers = chosen;
   const version = record(saved) ? saved.layoutVersion : undefined;
-  if (version === 2 || version === 3) {
+  if (version === 2 || version === 3 || version === 4) {
     const { boxes: b = {}, floors = {}, islands: i = {}, moved = {}, floorInputs } = stored;
     if (!boxes(b) || !boxes(floors) || !islands(i) || !marks(moved)) return undefined;
     Object.assign(presentation, { boxes: b, floors, islands: i, moved });
@@ -108,8 +108,10 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
       typeof floorInputs.width === 'number' && Number.isFinite(floorInputs.width) && floorInputs.width > 0) {
       presentation.floorInputs = { order: floorInputs.order, width: floorInputs.width };
     }
+    if (version === 4 && stored.legacyStatement === true) presentation.legacyStatement = true;
   }
-  return { machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) }, presentation, ...(version === 2 ? { compactStatement: true } : {}) };
+  return { machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) }, presentation,
+    ...(version === 2 || version === 3 ? { compactStatement: true } : {}) };
 }
 
 export class SaveStore {
@@ -207,7 +209,7 @@ export class SaveStore {
     return decodeBoard(saved, job[1]);
   }
 
-  saveBoard(job: JobId, board: Board) { this.write(`${this.prefix}m:${keyOf(job)}`, { ...board, layoutVersion: 3 }); }
+  saveBoard(job: JobId, board: Board) { this.write(`${this.prefix}m:${keyOf(job)}`, { ...board, layoutVersion: 4 }); }
 
   private read(key: string): unknown {
     try {

@@ -104,7 +104,9 @@ svg#board.placing { cursor: copy; }
 #board .part.block, #board [data-move-face] { cursor: move; }
 #board .layer-obscured, #board .layer-obscured * { pointer-events: none; }
 #board .layer-above { opacity: .12; }
-#board .context { opacity: .62; }
+#board .context { opacity: .82; }
+#board .wire.context:hover { opacity: 1; }
+#board .wire.context:hover > path[stroke="transparent"] { stroke: var(--ink); opacity: .12; }
 #board .statement-region { opacity: .38; }
 #board .layer-below { opacity: .32; filter: brightness(.42); }
 #board .plug { cursor: crosshair; }

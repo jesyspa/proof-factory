@@ -3,6 +3,7 @@ import test from 'node:test';
 import { toScreen } from '../camera.ts';
 import { campaignFixture, deferredGame } from '../game-fixture.ts';
 import { floorCamera, wholeCamera } from './framing.ts';
+import { CONTEXT, tagW } from './geometry.ts';
 import { renderScene } from './render.ts';
 import { PALETTES } from './theme.ts';
 
@@ -34,8 +35,15 @@ test('locked statement blocks above the work floor use a smaller scale', () => {
   const scene = game.scene.full!;
   const upper = scene.nodes.find(v => v.locked && v.holder === scene.nodes[0].id && v.layer > 0);
   assert.ok(upper);
-  assert.equal(upper.unit, 1 / 3);
-  assert.equal(upper.w, game.presentation.boxes[upper.id].w / 3);
+  assert.equal(upper.unit, CONTEXT);
+  assert.equal(upper.w, game.presentation.boxes[upper.id].w * CONTEXT);
+  const root = scene.nodes[0];
+  const tags = root.plugs.filter(q => q.tag && q.layer === 1);
+  assert.ok(tags.length);
+  for (const q of tags) {
+    assert.equal(q.pill!.y, root.islands[0] ? root.islands[0].y + root.islands[0].h : root.y);
+    assert.ok(q.pill!.w / q.unit! < tagW(q.text!));
+  }
 });
 
 test('a Build with an elevated input has body geometry on its input layer at every zoom', () => {
