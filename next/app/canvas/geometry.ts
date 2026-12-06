@@ -419,14 +419,25 @@ export function extent(ctx: Ctx, id: NodeId, b: Rect = held(ctx, id)): Rect {
   const x0 = Math.min(0, pill ? pill.rect.x : 0), x1 = Math.max(w, pill ? pill.rect.x + pill.rect.w : 0);
   return { x: b.x + x0 * f, y: b.y + y0 * f, w: (x1 - x0) * f, h: (y1 - y0) * f };
 }
-const footprint = (r: Rect): Rect => grown(r, 8, 8);
+// Keep the room beside tags available without allowing another block through them.
+function placementShapes(ctx: Ctx, id: NodeId, b: Rect): Rect[] {
+  const part = ctx.parts.byId.get(id)!;
+  const f = factor(ctx, id), box = held(ctx, id, b), frame = frameOf(part) * f, pill = K.PILL * f;
+  const shapes = [grown(box, frame, frame)];
+  if (topSockets(part).length) shapes.push({ x: box.x, y: box.y - frame - pill, w: box.w, h: pill });
+  const out = outletPill(part, b.w, b.h)?.rect;
+  if (out) shapes.push({ x: box.x + out.x * f, y: box.y + out.y * f, ...scaled(out, f) });
+  return shapes;
+}
 
 // The free regions where a part on layer r of a zone may stand, and what is in the way.
 function region(ctx: Ctx, zone: NodeId, r: number, skip: NodeId): { area: Rect; blocked: Rect[] } {
   const part = ctx.parts.byId.get(zone)!;
   const box = ctx.p.boxes[zone];
   const blocked: Rect[] = [];
-  for (const id of ctx.children.get(zone) ?? []) if (id !== skip && ctx.p.boxes[id]) blocked.push(footprint(extent(ctx, id)));
+  for (const id of ctx.children.get(zone) ?? []) {
+    if (id !== skip && ctx.p.boxes[id]) blocked.push(...placementShapes(ctx, id, ctx.p.boxes[id]));
+  }
   if (part.shape !== 'zone') return { area: { x: 10, y: K.HEAD, w: box.w - 20, h: box.h - K.HEAD - 10 }, blocked };
   const area = clone(layerRect(ctx, zone, r) ?? ctx.p.floors[zone]);
   const t = regionTop(ctx, zone, r) + (portLayers(ctx, zone).has(r) ? K.PORTS : 8) * regionUnit(ctx, zone, r);
@@ -463,11 +474,16 @@ function nearestFit(blocked: Rect[], lo: Pt, hi: Pt, near: Pt): Pt | undefined {
 // Keep a placement in the space already available before growing the zone.
 export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip: NodeId, near?: Pt, above?: number): Pt {
   const { area, blocked } = region(ctx, zone, r, skip);
-  const e = footprint(extent(ctx, skip, held(ctx, skip, { x: 0, y: 0, w, h })));
-  const obstacles = blocked.map(b => ({ x: b.x - e.x - e.w, y: b.y - e.y - e.h, w: b.w + e.w, h: b.h + e.h }));
-  const lo = { x: area.x + 4 - e.x - 8, y: area.y - e.y - 8 };
+  const box = { x: 0, y: 0, w, h };
+  const e = extent(ctx, skip, held(ctx, skip, box));
+  const shapes = placementShapes(ctx, skip, box);
+  const obstaclesFor = (gap: number) => shapes.flatMap(s => blocked.map(b => ({
+    x: b.x - s.x - s.w - gap, y: b.y - s.y - s.h - gap, w: b.w + s.w + 2 * gap, h: b.h + s.h + 2 * gap,
+  })));
+  const obstacles = obstaclesFor(16);
+  const lo = { x: area.x + 4 - e.x, y: area.y - e.y };
   const limitY = r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h;
-  const hi = { x: area.x + area.w - K.PAD - e.x - e.w + 8, y: limitY - e.y - e.h + 8 };
+  const hi = { x: area.x + area.w - K.PAD - e.x - e.w, y: limitY - e.y - e.h };
   const aim = near ?? lo;
   const right = () => Math.max(lo.x, hi.x, ...obstacles.map(b => b.x + b.w));
   if (above !== undefined && above >= lo.y) {
@@ -477,10 +493,17 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
       ?? nearestFit(obstacles, lo, { x: right(), y }, aim);
     if (upper) return upper;
   }
-  const spot = nearestFit(obstacles, lo, hi, aim);
+  // Use smaller clearance in a tight workspace before growing it.
+  const spot = nearestFit(obstacles, lo, hi, aim) ?? nearestFit(obstaclesFor(2), lo, hi, aim);
   if (spot) return spot;
   // Widen upper layers first: growing them vertically displaces the floor below.
   if (r >= 1) return nearestFit(obstacles, lo, { x: right(), y: Math.max(lo.y, hi.y) }, aim)!;
+  // The last arm can widen without moving another column or lowering its result rail.
+  const match = ctx.parts.byId.get(zone);
+  if (near && match?.kind === 'arm' && match.holder !== undefined && ctx.children.get(match.holder)?.at(-1) === zone) {
+    const beside = nearestFit(obstacles, lo, { x: right(), y: hi.y }, aim);
+    if (beside) return beside;
+  }
   const bottom = Math.max(lo.y, hi.y, ...obstacles.map(b => b.y + b.h));
   return nearestFit(obstacles, lo, { x: Math.max(lo.x, hi.x), y: bottom }, aim)!;
 }
