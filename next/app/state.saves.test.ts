@@ -124,13 +124,18 @@ test('the old editor\'s solved jobs count as solved on first load, on fresh boar
   const [c, i] = [0, shifts[0].index.get('deliver')!];
   assert.equal(game.isSolved(c, i), true);
   assert.equal(game.isSolved(0, shifts[0].index.get('keep') ?? 0), false);
-  game.open(c, i);
+  game.open(c, i, true);
   assert.equal(game.solved, false, 'the board starts fresh');
+  const rail = (game: Game) => game.scene.nodes[0].plugs.filter(q => q.layer === 0 && q.outlet).map(q => q.at.x);
+  const [left, right] = rail(game);
+  const floor = game.scene.nodes[0].floor!;
+  assert.ok(right - left > floor.w / 4, 'inputs use the width of the rail');
   // Once the new editor has saved progress, the old record no longer applies.
   store.setItem('proving-with-pipes-campaign', JSON.stringify({ solved: { 'Implication/first_delivery': true } }));
   const again = new Game(shifts, store).resume();
   assert.equal(again.isSolved(c, i), true);
   assert.equal(again.isSolved(0, 0), false);
+  assert.deepEqual(rail(again), [left, right], 'the saved rail retains its placement');
 });
 
 test('broken progress and wrong or incomplete boards do not block opening jobs', () => {

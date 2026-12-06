@@ -195,7 +195,9 @@ export class Game {
       const layers: ChosenLayers = {};
       this.board = makeBoard(this.start(layers));
       Object.assign(this.presentation.layers, layers);
-      this.recompute(this.board, undefined, undefined, { opening: true });
+      this.recompute(this.board, undefined, undefined, {
+        opening: true, freshFloor: () => shift.machine(i, { solution: true }).wires,
+      });
     }
     this.setRange(this.defaultRange());
     this.history = new History(this.board);
@@ -215,7 +217,7 @@ export class Game {
   load(machine: Machine) {
     this.routes = new Routes();
     this.board = makeBoard(machine);
-    this.recompute();
+    this.recompute(this.board, undefined, undefined, { freshFloor: true });
     this.history = new History(this.board);
   }
 
@@ -228,7 +230,9 @@ export class Game {
 
   private recompute(board = this.board, result = this.checkMachine(board.machine),
     layers = assignLayers(board.machine, result.machines.at(-1)!.analysis, board.presentation.layers),
-    { layoutReady = false, opening = false } = {}) {
+    { layoutReady = false, opening = false, freshFloor }: {
+      layoutReady?: boolean; opening?: boolean; freshFloor?: true | (() => readonly Wire[]);
+    } = {}) {
     const { machine, presentation } = board;
     const { analysis, problems, verdict } = result.machines.at(-1)!;
     const { layers: chosen } = presentation;
@@ -244,7 +248,7 @@ export class Game {
       compactSavedStatement(ctx, root);
       delete board.compactStatement;
     }
-    if (!layoutReady) settle(ctx, root, this.placed);
+    if (!layoutReady) settle(ctx, root, this.placed, freshFloor);
     this.placed = undefined;
     this.board = board;
     this.placementProbe = undefined;

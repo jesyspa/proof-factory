@@ -15,6 +15,7 @@ import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Presentation, Pt, Rect, Size } from '../board.ts';
 import type { PartInfo, Parts, PlugInfo } from './parts.ts';
+import { floorInputOrder } from './floor-inputs.ts';
 
 export const K = {
   BH: 40, // a block's height
@@ -348,13 +349,22 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     const above = r > 0 ? ctx.p.islands[part.id]?.[r - 1] : undefined;
     const rail = above ?? layerRect(ctx, part.id, r) ?? ctx.p.floors[part.id];
     const u = regionUnit(ctx, part.id, r), y = regionTop(ctx, part.id, r);
-    let x = rail.x + portInset(part) * u;
-    return ports.map(o => {
+    const opening = r === 0 && part.kind === 'machine' ? ctx.p.floorInputs : undefined;
+    const inset = portInset(part) * u;
+    let ordered = ports, gap = 0;
+    if (opening) {
+      const rank = new Map(opening.order.map((key, i) => [key, i]));
+      ordered = ports.toSorted((a, b) => (rank.get(a.key) ?? Infinity) - (rank.get(b.key) ?? Infinity));
+      const spare = Math.min(rail.w, opening.width) - 2 * inset - portsWidth(ports, u) + 12 * u;
+      gap = Math.max(0, spare) / (ports.length + 1);
+    }
+    let x = rail.x + inset + gap;
+    return ordered.map(o => {
       const text = portText(o), w = tagW(text);
       const pill = { x, y, w: w * u, h: K.PILL * u };
       const anchor = tagAnchor({ x: 0, y: 0, w, h: K.PILL }, 'bottom');
       const at = { x: x + anchor.x * u, y: y + pill.h };
-      x += (w + 12) * u;
+      x += (w + 12) * u + gap;
       return { o, pill, at, text, u };
     });
   });
@@ -567,10 +577,30 @@ function alignZone(ctx: Ctx, zone: NodeId, wires: readonly Wire[], uses: Readonl
   }
 }
 
-export function arrange(ctx: Ctx, root: NodeId) {
+// A flat floor has no nested rails constraining its placement. Keep its
+// dependency rows together and share spare space between the two wire runs.
+function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: () => readonly Wire[]) {
+  const floor = ctx.p.floors[root];
+  const kids = (ctx.children.get(root) ?? []).filter(id => layerOfPart(ctx, id) === 0);
+  if (kids.some(id => ctx.parts.byId.get(id)!.shape !== 'block')) return;
+  const ports = portLayers(ctx, root).get(0) ?? [];
+  if (ports.length) {
+    const keys = ports.map(p => p.key);
+    const loose = kids.toSorted((a, b) => ctx.p.boxes[a].x - ctx.p.boxes[b].x);
+    const order = floorInputOrder(root, keys, ctx.links, loose, keys.length > 1 ? reference?.() : undefined);
+    ctx.p.floorInputs = { order, width: floor.w };
+  }
+  if (!kids.length) return;
+  const bottom = Math.max(...kids.map(id => { const e = extent(ctx, id); return e.y + e.h; }));
+  const dy = Math.max(0, floor.y + floor.h - K.RESULT - bottom) / 2;
+  for (const id of kids) ctx.p.boxes[id].y += dy;
+}
+
+export function arrange(ctx: Ctx, root: NodeId, opening?: true | (() => readonly Wire[])) {
   ctx.p.boxes = {}; ctx.p.floors = {}; ctx.p.islands = {};
   const s = arrangePart(ctx, root);
   ctx.p.boxes[root] = { x: 0, y: 0, ...s };
+  if (opening) balanceOpeningFloor(ctx, root, opening === true ? undefined : opening);
   const wires = new Map<NodeId, Wire[]>(), uses = new Map<NodeId, number>();
   for (const w of ctx.links) {
     if (!ctx.parts.wires.has(w.id)) continue;
@@ -826,10 +856,10 @@ export const centre = (b: Rect): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 // grow just enough to hold what they hold. Nothing else moves.
 export type Placed = { id: NodeId } & ({ corner: Pt } | { centre: Pt } | { above: Pt });
 
-export function settle(ctx: Ctx, root: NodeId, placed?: Placed) {
+export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true | (() => readonly Wire[])) {
   const { p, parts } = ctx;
   for (const map of [p.boxes, p.floors, p.islands, p.moved]) for (const id of Object.keys(map)) if (!parts.byId.has(id)) delete map[id];
-  if (!p.boxes[root] || !p.floors[root]) { arrange(ctx, root); return; }
+  if (!p.boxes[root] || !p.floors[root]) { arrange(ctx, root, opening); return; }
   for (const id of parts.order) {
     const part = parts.byId.get(id)!;
     if (part.shape === 'zone' && !p.floors[id]) delete p.boxes[id];

@@ -101,9 +101,13 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   presentation.layers = chosen;
   const version = record(saved) ? saved.layoutVersion : undefined;
   if (version === 2 || version === 3) {
-    const { boxes: b = {}, floors = {}, islands: i = {}, moved = {} } = stored;
+    const { boxes: b = {}, floors = {}, islands: i = {}, moved = {}, floorInputs } = stored;
     if (!boxes(b) || !boxes(floors) || !islands(i) || !marks(moved)) return undefined;
     Object.assign(presentation, { boxes: b, floors, islands: i, moved });
+    if (record(floorInputs) && Array.isArray(floorInputs.order) && floorInputs.order.every(text) &&
+      typeof floorInputs.width === 'number' && Number.isFinite(floorInputs.width) && floorInputs.width > 0) {
+      presentation.floorInputs = { order: floorInputs.order, width: floorInputs.width };
+    }
   }
   return { machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) }, presentation, ...(version === 2 ? { compactStatement: true } : {}) };
 }
