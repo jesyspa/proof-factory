@@ -43,7 +43,7 @@ const node = (v: unknown): v is Node => {
   if (!text(v.zone)) return false;
   switch (v.kind) {
     case 'pi': case 'lambda': return ports(v.ports);
-    case 'const': return text(v.name);
+    case 'const': return text(v.name) && (v.applyCount === undefined || natural(v.applyCount));
     case 'sort': return natural(v.level);
     case 'build': return v.applyCount === undefined || natural(v.applyCount);
     case 'match': case 'arrow': case 'self': return true;

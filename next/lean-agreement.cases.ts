@@ -1,22 +1,16 @@
 import assert from 'node:assert/strict';
-import { test as nodeTest } from 'node:test';
 import { parseNoInfer } from '../campaign/no-infer.mjs';
 import type { DeclaredType, Level } from '../campaign/schema.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { runLean } from '../core/run-lean.ts';
 import { app, constant, lam, variable } from '../core/terms.ts';
-import { nightlyTest as test, runSlow } from '../test-support/nightly.ts';
+import { nightlyTest as test } from '../test-support/nightly.ts';
 import { addBlock, addWire, removeNode, removeWire } from './edit.ts';
 import { rootOf } from './graph.ts';
 import type { End, Machine, Outlet, Socket, Workspace } from './graph.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
-
-// Run the legacy expectations against the current editor even where it disagrees.
-function incompatibility(name: string, todo: string, fn: () => void) {
-  if (runSlow) nodeTest(name, { todo }, fn);
-}
 
 const level = (id: string, statement: string, solution: string): Level =>
   ({ id, title: id, kind: 'def', statement, solution, allows: { constants: [] } });
@@ -166,11 +160,11 @@ for (const [id, solution] of [['arrowSort', 'Type → Nat'], ['piSort', '∀ (A 
   });
 }
 
-incompatibility('import preserves the binder annotation of an applied lambda', 'The importer drops the Bool annotation on an applied λ port', () => {
+test('import preserves the binder annotation of an applied lambda', () => {
   rejected(machines([level('bad', ': Nat', '(fun (b : Bool) => 0) Nat.zero')]), /Bool/);
 });
 
-incompatibility('an imported applied lambda uses its annotation to infer List.nil', 'The importer drops the List Nat annotation', () => {
+test('an imported applied lambda uses its annotation to infer List.nil', () => {
   exportsToLean(machines([level('nilArg', ': Nat', '(fun (xs : List Nat) => 0) List.nil')]));
 });
 
@@ -352,13 +346,16 @@ const lateCount = [
   level('lateCount', '(f : Nat → Nat → Nat) : Nat', 'later _ _ f 1 2'),
 ];
 
-incompatibility('import sends the result type’s arguments to Build', 'The later block still requires the first argument of the result arrow', () => {
+test('import sends the result type’s arguments to Build', () => {
   exportsToLean(machines(lateCount));
 });
 
 test('a Build counts every Π of a machine’s result type once its inputs are wired', () => {
   exportsToLean(machines(lateCount, { edit({ machines: [, m] }) {
-    named(m, 'later').blueprint = { abstract: [{ socket: arg(3), name: 'a' }] };
+    const later = named(m, 'later');
+    // Legacy calls inferred the socket count from the entire signature.
+    delete later.applyCount;
+    later.blueprint = { abstract: [{ socket: arg(3), name: 'a' }] };
   } }));
 });
 

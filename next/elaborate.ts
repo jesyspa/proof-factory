@@ -499,7 +499,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     switch (n.kind) {
       case 'const': {
         const { name, type } = boardDeclaration(core, n.name);
-        const r = applySignature(n, type, piCount(type));
+        const r = applySignature(n, type, n.applyCount ?? piCount(type));
         return wrap(n, { term: app(constant(name), ...r.args), type: r.type });
       }
       case 'sort': return { term: { tag: 'sort', level: n.level }, type: { tag: 'sort', level: n.level + 1 } };
@@ -895,7 +895,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     for (const n of machine.nodes) {
       const count = (sockets.get(n.id) ?? []).filter((s) => s.socket.kind === 'arg').length;
       try {
-        if (n.kind === 'const') telescope(n.id, core.declaration(n.name).type, args(count), out_);
+        if (n.kind === 'const') telescope(n.id, boardDeclaration(core, n.name).type, args(count), out_);
         else if (n.kind === 'self' && machineTypeMemo) telescope(n.id, M.instantiate(machineTypeMemo), args(count), out_);
         else if (n.kind === 'build') {
           const w = wiresTo.get(endKey({ node: n.id, port: { kind: 'fn' } }));

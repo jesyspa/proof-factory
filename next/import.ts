@@ -7,7 +7,7 @@ import type { Core } from '../core/checker.ts';
 import { floorConstant } from '../core/notation.ts';
 import { occurs, spine } from '../core/terms.ts';
 import type { Lam, Pi, Term, Var } from '../core/terms.ts';
-import type { Blueprint, ZonePort, LambdaZone, Machine, Node, NodeId, Outlet, Socket, Wire, Workspace, Zone } from './graph.ts';
+import type { Blueprint, ConstNode, ZonePort, LambdaZone, Machine, Node, NodeId, Outlet, Socket, Wire, Workspace, Zone } from './graph.ts';
 
 type Source = { node: NodeId; port: Outlet } | null;
 
@@ -79,7 +79,7 @@ export function importMachine(def: LevelTerms, { arity, constantName = (name) =>
 
   // Missing arguments are abstracted: partial application is a blueprint.
   function constBlock(name: string, args: Term[], n: number, zone: NodeId): Source {
-    const node = add({ kind: 'const', id: id('n'), zone, name: constantName(name) } as Node & { kind: 'const' });
+    const node: ConstNode = add({ kind: 'const', id: id('n'), zone, name: constantName(name), applyCount: n });
     if (args.length < n) {
       node.blueprint = { abstract: [] };
       for (let i = args.length; i < n; i++) node.blueprint.abstract.push({ socket: { kind: 'arg', index: i }, name: `x${i}` });
@@ -118,7 +118,10 @@ export function importMachine(def: LevelTerms, { arity, constantName = (name) =>
     let t: Term = term;
     for (; t.tag === term.tag && (t.tag === 'lam' || occurs(t.v, t.body)); t = t.body) binders.push({ v: t.v, type: t.domain });
     const ports: ZonePort[] = binders.map(({ v }) => ({ id: id('d'), name: portName(v.hint) }));
-    const applied = args.slice(0, ports.length);
+    // A gap infers its type from the incoming wire. Keep written annotations
+    // by leaving the λ abstract and applying it through Build instead.
+    const annotated = binders.slice(0, args.length).some(({ type }) => type.tag !== 'hole');
+    const applied = annotated ? [] : args.slice(0, ports.length);
     let zone: Zone;
     if (term.tag === 'pi') zone = add({ kind: 'pi', id: id('n'), zone: outer, ports });
     else {

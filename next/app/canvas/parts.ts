@@ -109,7 +109,7 @@ function blockSockets(machine: Machine, elab: BoardAnalysis, core: Core, n: Node
   if (n.kind === 'const') {
     let t: Term | undefined;
     try { t = boardDeclaration(core, n.name).type; } catch { /* unknown constant */ }
-    if (t) named(t).forEach((label, i) => add({ kind: 'arg', index: i }, label));
+    if (t) named(t).slice(0, n.applyCount).forEach((label, i) => add({ kind: 'arg', index: i }, label));
   } else if (n.kind === 'self') {
     rootOf(machine)?.ports.forEach((p, i) => {
       const s = { kind: 'arg', index: i } as const;

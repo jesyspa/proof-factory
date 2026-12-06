@@ -36,7 +36,9 @@ export interface LambdaZone extends Blueprintable { kind: 'lambda'; ports: ZoneP
 export interface PiZone extends Placed { kind: 'pi'; ports: ZonePort[] }
 export interface ArmZone { kind: 'arm'; id: NodeId; match: NodeId; ctor: string; ports: ZonePort[]; locked?: boolean }
 export interface MatchNode extends Blueprintable { kind: 'match' }
-export interface ConstNode extends Blueprintable { kind: 'const'; name: string }
+// An imported call can stop at the declared inputs, leaving any function
+// returned by the declaration for Build.
+export interface ConstNode extends Blueprintable { kind: 'const'; name: string; applyCount?: number }
 export interface SortNode extends Placed { kind: 'sort'; level: number }
 export interface ArrowNode extends Blueprintable { kind: 'arrow' }
 export interface SelfNode extends Blueprintable { kind: 'self' }
