@@ -4,7 +4,7 @@ import { CheckError } from './checker.ts';
 import { printDefinition, printInductive } from './lean.ts';
 import { leanCore } from './prelude.ts';
 import { coreHooks, show, showDifference, sortOf } from './show.ts';
-import { leanAccepts } from './run-lean.ts';
+import { leanAccepts } from './lean-batch.ts';
 import { Prop, Type, Type1, app, arm, constant, lam, match, occurs, pi, replaceSelf, self, substitute, variable } from './terms.ts';
 import { alphaEqual } from './unify.ts';
 import type { App, Const, Lam, Match, Term, Var } from './terms.ts';

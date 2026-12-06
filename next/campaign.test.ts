@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { leanAccepts } from '../core/run-lean.ts';
+import { leanAccepts } from '../core/lean-batch.ts';
 import { parseChapter, parseManifest } from '../campaign/schema.mjs';
 import { readChapter } from '../campaign/read.mjs';
 import { campaignWorkspaces } from './campaign.ts';

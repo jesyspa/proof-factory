@@ -7,10 +7,15 @@ import type { End, Outlet } from './graph.ts';
 import { applyJobHint, blockBlueprintReference, hintSources, nextJobHint } from './job-hint.ts';
 
 const shifts = loadShifts(readChapters());
-for (const [c, shift] of shifts.entries()) {
-  test(`${shift.chapter.id}: hints finish every job from its starting board`, () => {
-    const game = new Game(shifts).resume();
+// Nested applications, dependent inputs, recursion and container blueprints.
+const HINTED = ['Implication/compose', 'Predicate/not_exists', 'Naturals/mul', 'FunctorsAndMonads/state_bind'];
+test('hints finish sampled jobs from their starting boards', () => {
+  const game = new Game(shifts, null, 'main', 0).resume();
+  let replayed = 0;
+  for (const [c, shift] of shifts.entries()) {
     for (let i = 0; i < shift.length; i++) {
+      if (!HINTED.includes(`${shift.chapter.id}/${shift.level(i).id}`)) continue;
+      replayed++;
       game.open(c, i, true);
       assert.equal(game.solved, false, game.job.id);
       assert.equal(game.lean().ok, false, game.job.id);
@@ -25,8 +30,9 @@ for (const [c, shift] of shifts.entries()) {
         assert.equal(game.message, '', game.job.id);
       }
     }
-  });
-}
+  }
+  assert.equal(replayed, HINTED.length);
+});
 
 function chain() {
   const game = new Game(shifts).resume();

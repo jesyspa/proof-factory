@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { leanAccepts } from '../core/run-lean.ts';
+import { leanAccepts } from '../core/lean-batch.ts';
 import { analyzeWorkspace } from '../editor/analyze.mjs';
 import { Chapter } from '../editor/level.mjs';
 import { addWire, placePaletteNode, upgrade } from '../editor/model.mjs';
@@ -10,19 +10,21 @@ import { readChapter as load, readChapters } from './read.mjs';
 
 // Import the candidate separately so victory is still judged against the job's reference.
 function checkProgram(chapter, id, solution, wins = false) {
-  const candidate = structuredClone(chapter);
-  const i = candidate.levels.findIndex((job) => job.id === id);
+  const i = chapter.levels.findIndex((job) => job.id === id);
   assert.notEqual(i, -1, id);
+  // Keep the full chapter when its zone registry names later jobs.
+  const prefix = chapter.zones ? chapter : { ...chapter, levels: chapter.levels.slice(0, i + 1) };
+  const candidate = structuredClone(prefix);
   candidate.levels[i].solution = solution;
 
-  const live = new Chapter(chapter);
+  const live = new Chapter(prefix);
   const liveResult = analyzeWorkspace(live.workspace(i, { saved: new Chapter(candidate).floor(i, { solution: true }) }));
   const floor = liveResult.floors.at(-1);
   assert.deepEqual(floor.errors, []);
   assert.ok(floor.lean && liveResult.core.convertible(floor.definition.type, live.reference(i).type));
   assert.equal(live.solved(i, liveResult), wins, 'editor');
 
-  const next = new Shift(chapter);
+  const next = new Shift(prefix);
   const nextResult = next.check(i, new Shift(candidate).machine(i, { solution: true }));
   const { verdict } = nextResult.machines.at(-1);
   assert.deepEqual(verdict.errors, []);
@@ -37,17 +39,12 @@ const leftRecursiveAdd = 'match m with\n| Nat.zero => n\n| Nat.succ k => Nat.suc
 const rightRecursivePlus = 'match n with\n| Nat.zero => m\n| Nat.succ k => Nat.succ (plus m k)';
 
 const regressions = {
-  'data.json': [
-    ['negate', 'b'], ['both', 'a'], ['with_default', 'd'], ['option_map', 'Option.none'], ['both', 'b'],
-  ],
-  'inductive.json': [['next', 'l'], ['mirror', 't'], ['tree_map', 'Tree.leaf']],
-  'records.json': [['swap', 'p'], ['step_right', 'p'], ['run_twice', 'Counter.start c']],
+  'data.json': [['both', 'a'], ['both', 'b'], ['option_map', 'Option.none']],
+  'inductive.json': [['tree_map', 'Tree.leaf']],
+  'records.json': [['run_twice', 'Counter.start c']],
   'functors-monads.json': [
-    ['option_bind', 'Option.none'], ['option_map', 'Option.none'], ['chain_again', 'box'],
     ['list_bind', 'List.nil'], ['state_bind', staleState],
     ['chain_again', 'option_bind _ _ box (fun x => step x)'],
-    ['all_pairs', 'List.nil'],
-    ['tick', 'State.mk (fun n => Prod.mk n n)'],
   ],
   'naturals.json': [['add', leftRecursiveAdd]],
   'lists.json': [['plus', rightRecursivePlus]],
@@ -102,6 +99,8 @@ test('equivalent implementations can win without using the reference constructio
   checkProgram(load('inductive.json'), 'double', 'n + n', true);
   checkProgram(load('functors-monads.json'), 'map_then_bind',
     'option_bind _ _ box (fun x => step (change x))', true);
+  checkProgram(load('naturals.json'), 'zero_add',
+    'match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (zero_add k)', true);
 });
 
 test('the direct Chain proof still wins in both campaigns', () => {

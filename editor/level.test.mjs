@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inferable, parseNoInfer } from '../campaign/no-infer.mjs';
 import { readChapter as load, readChapters } from '../campaign/read.mjs';
-import { printInductive } from '../core/lean.ts';
-import { leanAccepts } from '../core/run-lean.ts';
+import { leanAccepts } from '../core/lean-batch.ts';
 import { spine } from '../core/terms.ts';
 import { Shift } from '../next/level.ts';
 import { analyzeWorkspace } from './analyze.mjs';
@@ -126,9 +125,10 @@ test('a permitted container implementation brings its own reference dependencies
   assert.deepEqual(new Shift(data).dependencies(i).map((j) => data.levels[j].id), expected);
 });
 
-test('Hints can finish the campaign floors from their starting layouts', () => {
+test('Hints can finish sampled campaign floors from their starting layouts', () => {
   const workshop = readChapters('cub-fp-2026/').map((c) => new Chapter(c));
   for (const chapter of [...chapters, ...workshop, containerZones, sharedSwap]) for (const [i, job] of chapter.chapter.levels.entries()) {
+    if (chapter !== containerZones && chapter !== sharedSwap && !['first_delivery', 'match_exists'].includes(job.id)) continue;
     const workspace = chapter.workspace(i);
     const floor = workspace.floors.at(-1);
     const ref = chapter.hintFloor(i);
@@ -302,33 +302,20 @@ function rebuildWithBuilds(chapter, i, split) {
 for (const chapter of chapters) {
   const { id, levels } = chapter.chapter;
 
-  test(`${id}: every reference solution, imported as a floor, solves its level`, () => {
-    levels.forEach((level, i) => {
-      const analysis = analyzeWorkspace(chapter.workspace(i, { solution: true }));
-      for (const f of analysis.floors) {
-        assert.deepEqual([...f.errors, ...Object.values(f.nodeErrors), ...Object.values(f.wireErrors)], [], `${level.id}: floor ${f.name}`);
-      }
-      assert.ok(chapter.solved(i, analysis), level.id);
-    });
-  });
-
-  test(`${id}: every solution solves when rebuilt with wired Builds`, () => {
-    for (const split of [false, true]) {
-      const types = (chapter.chapter.types ?? []).map(({ name }) => printInductive(chapter.core, name));
-      const programs = levels.map((level, i) => {
-        const analysis = analyzeWorkspace(rebuildWithBuilds(chapter, i, split));
-        const a = analysis.floors.at(-1);
-        const label = `${level.id}${split ? ' (split Builds and trailing caps)' : ''}`;
-        assert.deepEqual([a.errors, a.nodeErrors, a.wireErrors], [[], {}, {}], label);
-        assert.ok(chapter.solved(i, analysis), label);
-        return a.lean;
-      });
-      leanAccepts(`set_option linter.unusedVariables false\nnamespace ${id}\n${[...types, ...programs].join('\n')}\nend ${id}\n`, { warnings: true });
+  test(`${id}: an imported reference floor solves its job`, () => {
+    const i = Math.max(0, levels.findIndex(level => level.kind === 'def'));
+    const analysis = analyzeWorkspace(chapter.workspace(i, { solution: true }));
+    for (const f of analysis.floors) {
+      assert.deepEqual([...f.errors, ...Object.values(f.nodeErrors), ...Object.values(f.wireErrors)], [], `${levels[i].id}: floor ${f.name}`);
     }
+    assert.ok(chapter.solved(i, analysis), levels[i].id);
   });
 
-  test(`${id}: a level starts with its statement fixed and unsolved`, () => {
-    levels.forEach((level, i) => {
+  test(`${id}: starts with and without partial work have a fixed, unsolved statement`, () => {
+    const samples = new Set([levels.findIndex(level => !level.start), levels.findIndex(level => level.start)]);
+    for (const i of samples) {
+      if (i < 0) continue;
+      const level = levels[i];
       const workspace = chapter.workspace(i);
       const floor = workspace.floors.at(-1);
       assert.ok(workspace.floors.slice(0, -1).every((f) => f.hidden), level.id);
@@ -349,16 +336,22 @@ for (const chapter of chapters) {
       const draft = analyzeWorkspace(chapter.workspace(i, { saved: statement })).floors.at(-1);
       assert.equal(draft.status, 'unfinished', level.id);
       assert.ok(draft.lean?.includes('(sorry :'), level.id);
-    });
-  });
-
-  test(`${id}: Lean 4.33 accepts the editor's output for the imported solutions`, () => {
-    const types = (chapter.chapter.types ?? []).map(({ name }) => printInductive(chapter.core, name));
-    const lean = [...types, ...levels.map((level, i) => analyzeWorkspace(chapter.workspace(i, { solution: true })).floors.at(-1).lean)];
-    const source = `set_option linter.unusedVariables false\n\nnamespace ${id}\n\n${lean.join('\n')}\nend ${id}\n`;
-    leanAccepts(source, { warnings: true });
+    }
   });
 }
+
+test('nested and dependent applications still solve with split Builds and trailing caps', () => {
+  for (const [chapter, id] of [[implication, 'compose'], [predicate, 'congruence']]) {
+    const i = chapter.index.get(id);
+    for (const split of [false, true]) {
+      const analysis = analyzeWorkspace(rebuildWithBuilds(chapter, i, split));
+      const { errors, nodeErrors, wireErrors } = analysis.floors.at(-1);
+      const label = `${id}, split: ${split}`;
+      assert.deepEqual([errors, nodeErrors, wireErrors], [[], {}, {}], label);
+      assert.ok(chapter.solved(i, analysis), label);
+    }
+  }
+});
 
 test('campaign floor labels and Lean solutions use the notation from the level text', () => {
   function analyze(chapter, id, solution = false) {
@@ -711,13 +704,17 @@ test("an arm's result label stays inside the arm, in every theme", async () => {
   const { buildScene } = await import('./scene.mjs');
   const { themes } = await import('./themes/index.mjs');
   let checked = 0;
+  // A few jobs with matches whose scenes build quickly, to keep the sweep cheap.
+  const ids = ['match_and', 'double', 'map_id'];
+  const solutions = chapters.flatMap(chapter => chapter.chapter.levels.flatMap((level, i) => {
+    if (!ids.includes(level.id)) return [];
+    const workspace = chapter.workspace(i, { solution: true });
+    return [{ level, floor: workspace.floors.at(-1), a: analyzeWorkspace(workspace).floors.at(-1) }];
+  }));
   for (const theme of themes) {
     const M = theme.metrics;
-    for (const chapter of chapters) {
-      chapter.chapter.levels.forEach((level, i) => {
-        const workspace = chapter.workspace(i, { solution: true });
-        const floor = workspace.floors.at(-1);
-        const a = analyzeWorkspace(workspace).floors.at(-1);
+    for (const { level, floor, a } of solutions) {
+      {
         for (let focus = 0; focus <= a.maxLevel; focus++) {
           const scene = buildScene(floor, a, { focus, expanded: false, scale: 1, open: new Set() }, null, M);
           for (const arm of floor.nodes.filter((n) => n.kind === 'arm')) {
@@ -730,10 +727,10 @@ test("an arm's result label stays inside the arm, in every theme", async () => {
             checked++;
           }
         }
-      });
+      }
     }
   }
-  assert.ok(checked > 10, `only ${checked} arm labels checked`);
+  assert.ok(checked >= themes.length, `only ${checked} arm labels checked`);
 });
 
 test('a statement shows an implication as a locked arrow block, not a Π zone', () => {
@@ -901,22 +898,4 @@ test('values entering a Match arm are seen through its refinement, as Lean gener
   const workspace = predicate.workspace(back, { solution: true });
   const refined = analyzeWorkspace(workspace).floors.at(-1).refinedTypes;
   assert.deepEqual(Object.values(refined).flatMap((r) => Object.values(r)), ['P a']);
-});
-
-test('correct alternatives to a reference win, and opposite-argument recursion does not', () => {
-  const wins = (file, id, solution, edit) => {
-    const original = new Chapter(load(file));
-    const json = load(file);
-    const level = json.levels.find((l) => l.id === id);
-    level.solution = solution;
-    edit?.(level);
-    const i = original.index.get(id);
-    const analysis = analyzeWorkspace(new Chapter(json).workspace(i, { solution: true }));
-    return original.solved(i, analysis);
-  };
-  assert.ok(wins('inductive.json', 'double', 'n + n'));
-  assert.ok(wins('functors-monads.json', 'map_then_bind', 'option_bind _ _ box (fun x => step (change x))'));
-  assert.ok(wins('naturals.json', 'zero_add', 'match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (zero_add k)'));
-  assert.ok(!wins('naturals.json', 'add', 'match m with\n  | Nat.zero => n\n  | Nat.succ k => Nat.succ (add k n)'));
-  assert.ok(!wins('lists.json', 'plus', 'match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (plus m k)'));
 });

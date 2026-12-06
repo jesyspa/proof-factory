@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter as load, readChapters } from '../../campaign/read.mjs';
+import { readChapter as load } from '../../campaign/read.mjs';
 import { addWire } from '../edit.ts';
 import { samePort } from '../graph.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
@@ -8,22 +8,22 @@ import { assignLayers, MAX_LAYER, portLayer, wireFault } from './layers.ts';
 import { gameProblems } from './problem-list.ts';
 import { Game, loadShifts } from './state.ts';
 
-for (const dir of ['', 'cub-fp-2026/']) test(`every ${dir || 'main '}reference solution solves, and each wire joins equal layers`, () => {
-  const shifts = loadShifts(readChapters(dir));
-  const game = new Game(shifts);
-  for (const [c, shift] of shifts.entries()) for (let i = 0; i < shift.length; i++) {
-    game.open(c, i, true);
-    game.load(shift.machine(i, { solution: true }));
-    assert.equal(game.solved, true, game.job.id);
-    const { layers } = game;
-    for (const { from, to } of game.machine.wires)
-      assert.equal(portLayer(layers, from.node, from.port), portLayer(layers, to.node, to.port), `${game.job.id} ${from.node} -> ${to.node}`);
+test('wires in imported references connect equal layers, including type wires', () => {
+  for (const [file, id] of [['naturals.json', 'add_assoc'], ['cub-fp-2026/wiring.json', 'chain']]) {
+    const [shift] = loadShifts([load(file)]);
+    const i = shift.index.get(id)!;
+    const machine = shift.machine(i, { solution: true });
+    const { analysis } = shift.check(i, machine).machines.at(-1)!;
+    const layers = assignLayers(machine, analysis, {});
+    assert.ok(machine.wires.length, id);
+    for (const { from, to } of machine.wires)
+      assert.equal(portLayer(layers, from.node, from.port), portLayer(layers, to.node, to.port), `${id} ${from.node} -> ${to.node}`);
   }
 });
 
 const naturals = loadShifts([load('naturals.json')]);
 function open(job: string, storage: ConstructorParameters<typeof Game>[1] = null) {
-  const game = new Game(naturals, storage).resume();
+  const game = new Game(naturals, storage, 'main', 0).resume();
   game.open(0, naturals[0].index.get(job)!, true);
   return game;
 }

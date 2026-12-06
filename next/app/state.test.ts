@@ -12,7 +12,7 @@ test('a starting bind zone takes the family the job works on', () => {
   const i = chapter.levels.findIndex((l) => l.id === 'all_pairs');
   delete chapter.levels[i].start;
   chapter.levels[i].startingBlocks = [{ kind: 'bind', x: 230, y: 145 }];
-  const game = new Game(loadShifts([chapter]), null, 'test').resume();
+  const game = new Game(loadShifts([chapter]), null, 'test', 0).resume();
   game.open(0, i, true);
   const zones = game.machine.nodes.filter((n) => n.kind === 'const' && !n.locked);
   assert.deepEqual(zones.map((n) => n.kind === 'const' && n.name), ['list_bind']);
@@ -58,7 +58,7 @@ test('a λ binder is a source, never a value socket, even for an imported wire',
 
 test('selected blocks show their Lean declarations or the function they apply', () => {
   const shifts = loadShifts([load('naturals.json'), load('predicate.json')]);
-  const game = new Game(shifts).resume();
+  const game = new Game(shifts, null, 'main', 0).resume();
   const succ = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ')!;
   assert.match(selectionLean(game, succ.id)!, /^Nat\.succ \(n : Nat\) : Nat$/);
 

@@ -1,6 +1,4 @@
 // Helpers for driving the board with the mouse: where a plug is on screen.
-export const ready = (page) => page.waitForFunction(() => window.__next, null, { timeout: 30000 });
-
 // Zooms to `scale` with the scene's top left in view.
 export async function view(page, scale = 0.55) {
   await page.evaluate((s) => {
@@ -55,12 +53,10 @@ export async function at(page, node, kind, key = '') {
 export async function drag(page, from, to) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
-  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
+  await page.mouse.move(to.x, to.y);
   await page.mouse.up();
 }
-
-export const rootId = (page) => page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').id);
 
 // Opens the job with this id, from its empty starting floor.
 export async function openJob(page, id) {

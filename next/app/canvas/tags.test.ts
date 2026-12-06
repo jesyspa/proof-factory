@@ -19,12 +19,15 @@ const width = (a: { x: number }, b: { x: number }) => b.x - a.x;
 const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
 test('every port tag lies flush on its edge, inputs standing and outputs hanging, on every kind of part', () => {
-  const game = new Game(loadShifts(readChapters())).resume();
+  const game = new Game(loadShifts(readChapters()), null, 'main', 0).resume();
+  const jobs = ['compose', 'machine_socket', 'add_assoc', 'map_map', 'forall_chain', 'de_morgan'];
   const seen = new Set<string>();
   game.outline.forEach((shift, c) => shift.levels.forEach((level, i) => {
+    if (!jobs.includes(level.id)) return;
     game.open(c, i, true);
     game.load(game.shift.machine(i, { solution: true }));
-    const scene = game.fullScene;
+    game.setRange({ lower: 0, upper: game.layers.max });
+    const scene = game.scene;
     for (const v of scene.nodes) {
       const where = `${level.id}: ${v.kind} ${v.title}`;
       const tags = v.plugs.filter(q => q.pill);

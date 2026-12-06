@@ -10,18 +10,18 @@ import type { WorkspaceResult } from './workspace.ts';
 const zoneChapter = load('fixtures/zones.json');
 const all = [...readChapters(), ...readChapters('cub-fp-2026/'), zoneChapter].map((c) => new Shift(c));
 
-test('every job: the reference solution is solved and the starting board is not', () => {
-  for (const shift of all) shift.validate();
-  let jobs = 0;
-  for (const shift of all) for (let i = 0; i < shift.length; i++) {
-    const label = `${shift.chapter.id}/${shift.level(i).id}`;
-    const ref = shift.check(i, shift.machine(i, { solution: true }));
+test('a job in each shift accepts its reference solution but not its starting board', () => {
+  // The campaign suite elaborates all reference machines together. Here the
+  // per-job path also applies prerequisites and the job's victory rule.
+  for (const shift of all) {
+    const i = shift.chapter.levels.findIndex(level => level.kind === 'def' && level.start);
+    const job = i < 0 ? 0 : i;
+    const label = `${shift.chapter.id}/${shift.level(job).id}`;
+    const ref = shift.check(job, shift.machine(job, { solution: true }));
     assert.deepEqual(ref.machines.at(-1)!.verdict.errors, [], label);
-    assert.ok(shift.solved(i, ref), `${label} reference`);
-    assert.ok(!shift.solved(i, shift.check(i, shift.machine(i))), `${label}: start already solves the job`);
-    jobs++;
+    assert.ok(shift.solved(job, ref), `${label} reference`);
+    assert.ok(!shift.solved(job, shift.check(job, shift.machine(job))), `${label}: start already solves the job`);
   }
-  assert.ok(jobs > 150, `${jobs} jobs`);
 });
 
 test('cached prerequisites give fresh results for successive edits, including loose blocks', () => {

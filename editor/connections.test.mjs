@@ -21,8 +21,8 @@ const TOL = 2;
 function cases() {
   const out = specimens.map((s) => ({ name: s.id, ws: s.workspace, views: [{ ...s.view }] }));
   const ws = upgrade(JSON.parse(readFileSync(new URL('examples/induction.json', import.meta.url), 'utf8')));
-  const views = [{}, { scale: 1.25 }, { focus: 1 }, { expanded: true }, { expanded: true, scale: 1.25, focus: 1 }];
-  ws.floors.forEach((_, i) => out.push({ name: `example ${ws.floors[i].name}`, ws, index: i, views }));
+  const views = [{}, { expanded: true, scale: 1.25, focus: 1 }];
+  out.push({ name: `example ${ws.floors[0].name}`, ws, views });
   return out;
 }
 
@@ -144,12 +144,12 @@ function check(theme, floor, A, view, label) {
   }
 }
 
-for (const theme of themes) {
-  test(`${theme.name}: every wire and route ends on what it connects, and each Match is one track`, () => {
-    for (const c of cases()) {
-      const A = analysed(c.ws, c.index);
-      const floor = c.ws.floors[c.index ?? 0];
-      for (const view of c.views) check(theme, floor, A, view, `${theme.id} ${c.name} ${JSON.stringify(view)}`);
+test('wires end on their ports and Matches form one track in each theme', () => {
+  for (const c of cases()) {
+    const A = analysed(c.ws);
+    const floor = c.ws.floors[0];
+    for (const theme of themes) for (const view of c.views) {
+      check(theme, floor, A, view, `${theme.id} ${c.name} ${JSON.stringify(view)}`);
     }
-  });
-}
+  }
+});

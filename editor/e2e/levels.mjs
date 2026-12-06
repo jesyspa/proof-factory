@@ -1,47 +1,24 @@
-// Screenshots every campaign level with its reference solution on the floor,
-// in dark mode at 1440×900, as a player opening it sees it, fitted to the
-// board, and at 100%. Fails on a page error.
-// Run it with `node editor/e2e/levels.mjs <output-dir> [theme] [level-id...]`.
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { openEditor } from './browser.mjs';
+// Resume a staged job and check that its controls, wiring guidance, and Hint agree.
+import assert from 'node:assert/strict';
+import { click, openEditor } from './browser.mjs';
 
-const [out, theme = 'workshop', ...only] = process.argv.slice(2);
-if (!out) throw new Error('usage: node editor/e2e/levels.mjs <output-dir> [theme] [level-id...]');
-mkdirSync(out, { recursive: true });
-const { page, errors, close } = await openEditor();
+const { page, errors, close } = await openEditor({
+  jobs: ['modus_ponens'],
+  initScript: () => localStorage.setItem('proving-with-pipes-campaign', JSON.stringify({ solved: {}, current: 'Implication/modus_ponens' })),
+});
 try {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ colorScheme: 'dark' });
-  const levels = await page.evaluate(async () => {
-    const { Chapter } = await import('./dist/editor/level.js');
-    const get = async (file) => (await fetch(`../campaign/${file}`)).json();
-    const index = await get('campaign.json');
-    const chapters = (await Promise.all(index.chapters.map(get))).map((c) => new Chapter(c));
-    return chapters.flatMap((ch, c) => ch.chapter.levels.map((l, i) =>
-      ({ c, i, key: `${ch.chapter.id}/${l.id}`, id: l.id, floor: ch.workspace(i, { solution: true }).floors.at(-1) })));
-  });
-  for (const { c, i, key, id, floor } of levels) {
-    if (only.length && !only.includes(id)) continue;
-    await page.evaluate(({ key, floor, theme }) => {
-      localStorage.setItem('proving-with-pipes-campaign', JSON.stringify({ solved: { [key]: true }, floors: { [key]: floor }, current: key }));
-      localStorage.setItem('proving-with-pipes-theme', theme);
-    }, { key, floor, theme });
-    await page.reload();
-    await page.locator('#level-heading').waitFor({ state: 'visible' });
-    await page.waitForTimeout(200);
-    const name = `${String(c).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}-${id}`;
-    await page.screenshot({ path: join(out, `${name}.png`) });
-    await page.click('#fit-floor');
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: join(out, `${name}-fit.png`) });
-    for (const scale of [0.8, 1, 1.5]) {
-      await page.evaluate((scale) => { window.provingWithPipes.view.scale = scale; dispatchEvent(new Event('resize')); }, scale);
-      await page.waitForTimeout(200);
-      await page.screenshot({ path: join(out, `${name}-${Math.round(scale * 100)}.png`) });
-    }
-  }
-  if (errors.length) throw new Error(errors.join('\n'));
+  await page.getByRole('heading', { name: /Prove q from p$/ }).waitFor();
+  const width = await page.locator('.tools').evaluate((bar) => bar.scrollWidth - bar.clientWidth);
+  assert.equal(width, 0, 'Toolbar must fit at laptop width');
+  assert.match(await page.locator('#problems').textContent(), /Build.*wire input 1 \(p\)/s);
+  const hint = page.locator('#job-hint');
+  await click(hint);
+  await click(hint);
+  assert.ok(await page.locator('.wire-fit [data-in$="|arg:0"]').count(), 'Hint must show the open Build input');
+  await click(hint);
+  assert.equal(await page.locator('#dialog-title').textContent(), 'Solved: Prove q from p');
+  assert.deepEqual(errors, []);
 } finally {
   await close();
 }
+console.log('levels: ok');

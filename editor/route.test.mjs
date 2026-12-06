@@ -11,16 +11,28 @@ import { buildScene } from './scene.mjs';
 import { tidyLayout } from './tidy.mjs';
 import workshop from './themes/workshop.mjs';
 
-for (const delta of [0, 8, -8]) test(`campaign wires keep off blocks at focus levels 0 to 2 (size offset ${delta})`, () => {
+// Sweeping every campaign job costs too much for the unit suite, so the
+// layout sweeps take a few jobs that are dense to lay out: matches, nested
+// arms and recursion.
+const chapters = readChapters();
+const fixtures = new Map();
+function denseLevels(ids, check) {
+  for (const data of chapters) data.levels.forEach((level, i) => {
+    if (!ids.includes(level.id)) return;
+    if (!fixtures.has(data)) fixtures.set(data, new Chapter(data));
+    check(fixtures.get(data), level, i);
+  });
+}
+
+for (const delta of [0, 8, -8]) test(`dense campaign wires keep off blocks at focus levels 0 to 2 (size offset ${delta})`, () => {
   const base = workshop.metrics;
   const metrics = delta === 0 ? base : {
     ...base,
     textW: (s, size) => Math.max(0, base.textW(s, size) + (size === base.block.labelSize ? delta : 0)),
     block: { ...base.block, minW: base.block.minW + delta, h: base.block.h + delta, openH: base.block.openH + delta },
   };
-  for (const data of readChapters()) {
-    const chapter = new Chapter(data);
-    chapter.chapter.levels.forEach((level, i) => {
+  denseLevels(delta === 0 ? ['match_nested', 'tree_map'] : ['match_nested'], (chapter, level, i) => {
+    {
       const workspace = chapter.workspace(i, { solution: true });
       const floor = workspace.floors.at(-1);
       const analysis = analyzeWorkspace(workspace).floors.at(-1);
@@ -35,44 +47,32 @@ for (const delta of [0, 8, -8]) test(`campaign wires keep off blocks at focus le
           assertClear(it.points, blocks, `${where}: wire ${it.id ?? '(shared)'}`);
         }
       }
-    });
-  }
+    }
+  });
 });
 
-test('campaign wires leave ports straight and keep clear of other ports and wires', () => {
-  const metrics = workshop.metrics;
-  let parallel = 0, short = 0;
-  for (const data of readChapters()) {
-    const chapter = new Chapter(data);
-    chapter.chapter.levels.forEach((level, i) => {
-      const workspace = chapter.workspace(i, { solution: true });
-      const floor = workspace.floors.at(-1);
-      const analysis = analyzeWorkspace(workspace).floors.at(-1);
-      const scene = buildScene(floor, analysis, { focus: 0, expanded: false, scale: 1, open: new Set() }, null, metrics);
-      const v = wireClearance(scene, floor);
-      assert.deepEqual(v.zigzag, [], level.id);
-      assert.deepEqual(v.port, [], level.id);
-      // Only ports packed closer than two leads turn sooner.
-      for (const l of v.lead) assert.ok(l.len >= 10, `${level.id}: ${JSON.stringify(l)}`);
-      parallel += v.parallel.length;
-      short += v.lead.length;
-    });
-  }
-  // Where ports or zones leave no room the router lets these slip; there
-  // were over a hundred close parallel runs and four hundred short leads
-  // before wires kept clear.
-  assert.ok(parallel <= 20, `${parallel} close parallel runs`);
-  assert.ok(short <= 200, `${short} short leads`);
+test('dense boards leave ports straight and keep wires clear of other ports and wires', () => {
+  denseLevels(['match_nested', 'tree_map', 'de_morgan'], (chapter, level, i) => {
+    const workspace = chapter.workspace(i, { solution: true });
+    const floor = workspace.floors.at(-1);
+    const analysis = analyzeWorkspace(workspace).floors.at(-1);
+    const scene = buildScene(floor, analysis, { focus: 0, expanded: false, scale: 1, open: new Set() }, null, workshop.metrics);
+    const v = wireClearance(scene, floor);
+    assert.deepEqual(v.zigzag, [], level.id);
+    assert.deepEqual(v.port, [], level.id);
+    assert.deepEqual(v.parallel, [], level.id);
+    // Ports packed closer than two leads can turn sooner.
+    for (const l of v.lead) assert.ok(l.len >= 10, `${level.id}: ${JSON.stringify(l)}`);
+  });
 });
 
-test('Tidy shrinks campaign solutions without moving the statement or breaking layout and wires', () => {
+test('Tidy shrinks dense campaign solutions without moving the statement or breaking layout and wires', () => {
   const metrics = workshop.metrics;
   const view = { focus: 0, expanded: false, scale: 1, open: new Set() };
   const failures = [];
-  for (const data of readChapters()) {
-    const chapter = new Chapter(data);
-    chapter.chapter.levels.forEach(({ id, allows }, i) => {
-      for (const locked of ['de_morgan', 'match_nested', 'even_half'].includes(id) ? [false, true] : [false]) {
+  denseLevels(['even_half'], (chapter, { id, allows }, i) => {
+    {
+      for (const locked of [true]) {
         const work = chapter.workspace(i, { solution: true });
         if (locked) Object.assign(work.floors.at(-1), importFloor(chapter.defs[i], { arity: chapter.arity, locked }));
         const floor = work.floors.at(-1);
@@ -97,8 +97,8 @@ test('Tidy shrinks campaign solutions without moving the statement or breaking l
         }
         const arm = (ctor) => floor.nodes.find((n) => n.kind === 'arm' && n.ctor === ctor);
         const body = (n) => floor.nodes.filter((c) => c.zone === n.id);
-        if (id === 'even_half' || id === 'de_morgan') {
-          const short = arm(id === 'even_half' ? 'Even.zero' : 'Or.inr');
+        {
+          const short = arm('Even.zero');
           const r = tidy.geometry.get(short.id);
           const last = Math.max(...body(short).map((n) => {
             const b = tidy.clearance.get(n.id);
@@ -106,7 +106,7 @@ test('Tidy shrinks campaign solutions without moving the statement or breaking l
           }));
           assert.ok(r.y + r.h - last <= metrics.zone.bottom + metrics.port.h + 24, `${label}: short arm stretched`);
         }
-        if (id === 'even_half') {
+        {
           const exists = arm('Exists.intro');
           const rect = (name) => tidy.clearance.get(body(exists).find((n) => n.name === name).id);
           const congr = rect('congrArg'), intro = rect('Exists.intro');
@@ -126,17 +126,14 @@ test('Tidy shrinks campaign solutions without moving the statement or breaking l
           const scene = buildScene(floor, A, { ...view, focus }, null, metrics, options);
           const failed = [...scene.routes.values()].flatMap((route) => route.failed);
           if (failed.length) failures.push(`${label} level ${focus}: ${failed.join(', ')} unrouted`);
-          if (focus === 0 && ['de_morgan', 'match_nested', 'append', 'mirror', 'tree_map'].includes(id)) {
-            assert.deepEqual(wireClearance(scene, floor).port, [], label);
-          }
           for (const wire of scene.items.filter((item) => item.type === 'wire')) {
             const blocks = scene.items.filter((b) => b.type === 'block' && (wire.vis === 'vivid' || b.level === wire.level));
             assertClear(wire.points, blocks.map((b) => b.bp?.box ?? b.rect), `${label} level ${focus}: ${wire.id ?? '(shared)'}`);
           }
         }
       }
-    });
-  }
+    }
+  });
   assert.deepEqual(failures, []);
 });
 

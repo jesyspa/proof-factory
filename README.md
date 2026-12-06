@@ -61,27 +61,20 @@ The script replays each saved To Lean program in isolation and prints disagreeme
 
 ## Tests
 
-The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan; they run Lean on the printed output.
+Run `./test.sh` (or `node --test`) for the non-browser tests. To rerun a file, use `./test.sh next/level.test.ts`. These tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan. They check campaign data and elaborate reference solutions without a browser. Use `node editor/fuzz.mjs [runs] [steps] [seed]` for a longer manual fuzz session.
+
+Browser smoke tests check UI wiring on at most two small jobs per suite. Build once, then run one suite at a time:
 
 ```sh
-node --test                                  # unit tests for core, editor, campaign and next
-node build-browser.mjs                       # before running browser suites for either editor
-node editor/e2e/draw.mjs [output-dir]        # draws two machines through the interface
-node editor/e2e/campaign.mjs [output-dir]    # plays the first campaign jobs
-node editor/e2e/workshop.mjs                 # the link-only campaign, and main jobs replayed through Hint
-node editor/e2e/levels.mjs <output-dir>      # screenshots every job with its reference solution
-node editor/e2e/history.mjs [output-dir]     # undo and redo
-node editor/e2e/playtest.mjs                 # annotates and submits feedback to the playtest server
-node next/e2e/playtest.mjs                   # checks the new editor's notice, records, and feedback
-node editor/fuzz.mjs [runs] [steps] [seed]   # random edits; node --test runs a short one
-node next/e2e/build.mjs [job-id ...]         # build every campaign reference by mouse and keyboard
-node next/e2e/play.mjs                       # every job from its reference solution; sample jobs by mouse
-node next/e2e/palette.mjs                    # palette shortcuts, Shift placing, choosing a layer by where a block goes
-node next/e2e/problems.mjs                   # the Problems panel: status lines, sockets to wire, pressing an entry
-node next/e2e/theme.mjs                      # the saved or preferred colour scheme shows while the campaign loads
-node next/e2e/layer-range.mjs [output-dir]   # the visible-layer rail, stable board geometry, and revealing hidden targets
+node build-browser.mjs
+./test.sh --browser next/e2e/play.mjs       # or: node next/e2e/play.mjs
 ```
 
-The end-to-end scripts need Playwright, installed in the project or globally, and the system Chromium; set `CHROMIUM` to use another browser binary. Each serves the repository itself.
+| Editor | Suite names (under its `e2e/` directory, with `.mjs`) |
+| --- | --- |
+| `next/` | `build`, `hint`, `layer-range`, `page`, `palette`, `play`, `playtest`, `problems`, `theme` |
+| `editor/` | `campaign`, `draw`, `history`, `levels`, `playtest`, `specimen`, `workshop` |
+
+Each suite starts a local server and one Chromium session. Install Playwright in the project or globally and use system Chromium, or set `CHROMIUM` to another browser binary. Scope and timing rules are in [AGENTS.md](AGENTS.md); measurements are in [tests-report.md](tests-report.md).
 
 See [LICENSE](LICENSE) for licensing.
