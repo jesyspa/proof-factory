@@ -4,7 +4,7 @@
 import { blockLabel } from '../../../core/notation.ts';
 import type { Core } from '../../../core/checker.ts';
 import { occurs } from '../../../core/terms.ts';
-import type { Term, Var } from '../../../core/terms.ts';
+import type { Term } from '../../../core/terms.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
 import { abstractedName, fixedSockets, isAbstracted, isZone, portKey, rootOf, samePort, typedPort } from '../../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket } from '../../graph.ts';
@@ -23,6 +23,7 @@ export interface PlugInfo {
   wireable: boolean;
   missing: boolean;
   filled?: string; // an inferred value
+  typeSlot?: boolean; // reserve room for the inset's terminal without moving the value plug
   error?: string;
 }
 
@@ -43,9 +44,7 @@ export interface PartInfo {
   locked: boolean;
   unused: boolean;
   error?: string;
-  // A Build's function type and the board's variables it mentions, with
-  // their types, once elaboration knows it fully.
-  applies?: { type: Term; scope: Map<Var, Term> };
+  signature?: Term; // a declaration or dependent function, before applying the arguments
 }
 
 export interface WireInfo {
@@ -88,7 +87,7 @@ const rank = (s: Socket) => ({ fn: 0, scrutinee: 0, domain: 0, codomain: 1, arg:
 
 // The names a declaration's inputs show: only an input that a later type
 // refers to needs one.
-export function named(type: Term): string[] {
+function named(type: Term): string[] {
   const names: string[] = [];
   for (; type.tag === 'pi'; type = type.body) names.push(occurs(type.v, type.body) && type.v.hint !== '_' && type.v.hint !== 'unused' ? type.v.hint : '');
   return names;
@@ -116,6 +115,17 @@ function blockSockets(machine: Machine, elab: BoardAnalysis, core: Core, n: Node
   for (const w of machine.wires) if (w.to.node === n.id) add(w.to.port, NAMES[w.to.port.kind] ?? '');
   if (n.kind === 'match') add({ kind: 'motive' }, NAMES.motive);
   return out.sort((a, b) => rank(a.socket) - rank(b.socket) || ('index' in a.socket && 'index' in b.socket ? a.socket.index - b.socket.index : 0));
+}
+
+// Only binders exposed on the block can supply a value to the chart.
+export function hasSignature(type: Term, count: number, requireDependency: boolean): boolean {
+  let dependent = false;
+  for (let i = 0; i < count; i++) {
+    if (type.tag !== 'pi') return false;
+    dependent ||= occurs(type.v, type.body);
+    type = type.body;
+  }
+  return count > 0 && (!requireDependency || dependent);
 }
 
 const TYPE_SOCKETS = new Set(['type', 'resultType', 'domain', 'codomain', 'motive', 'index']);
@@ -151,12 +161,11 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     const w = machine.wires.find((x) => x.to.node === n.id && samePort(x.to.port, socket));
     return (w && outletType(w.from.node, w.from.port)) ?? s;
   };
-  const appliedType = (id: NodeId) => {
+  const appliedType = (id: NodeId): Term | undefined => {
     const w = machine.wires.find((x) => x.to.node === id && x.to.port.kind === 'fn');
     const t = w && elab.outlets.get(w.from.node)?.find((x) => samePort(x.outlet, w.from.port))?.type;
     if (!t || elab.metas.hasMeta(t)) return;
-    const type = elab.metas.instantiate(t);
-    return { type, scope: elab.metas.scope(type) };
+    return elab.metas.instantiate(t);
   };
   const socketPlug = (n: Node, socket: Socket, label: string): PlugInfo => {
     const info = elab.sockets.get(n.id)?.find((s) => samePort(s.socket, socket));
@@ -202,12 +211,28 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       try { if (core.declaration(n.name).kind === 'constructor') kind = 'ctor'; } catch { /* unknown */ }
     }
     const error = errorAt.get(`node:${n.id}`);
-    const applies = n.kind === 'build' ? appliedType(n.id) : undefined;
+    let type: Term | undefined;
+    if (n.kind === 'build') type = appliedType(n.id);
+    if (n.kind === 'const') {
+      try { type = core.declaration(n.name).type; } catch { /* unknown constant */ }
+    }
+    const args = sockets.filter(s => s.socket?.kind === 'arg');
+    const signature = type && args.length && hasSignature(type, args.length, n.kind === 'build') ? type : undefined;
+    if (signature) {
+      let t = signature;
+      for (const q of args) {
+        if (t.tag !== 'pi') break;
+        q.typeSlot = true;
+        if (occurs(t.v, t.body) && t.v.hint !== '_' && t.v.hint !== 'unused') q.label = t.v.hint;
+        t = t.body;
+      }
+      outs[0].typeSlot = true;
+    }
     byId.set(n.id, {
       id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : title(n),
       layer: layerOf(layers, n.id), holder: holderOf(n), sockets, outlets: outs,
       blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked,
-      unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(applies ? { applies } : {}),
+      unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(signature ? { signature } : {}),
     });
   }
   // Outermost first: a node after its holder.

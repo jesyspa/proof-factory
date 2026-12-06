@@ -19,7 +19,7 @@ export interface Plug extends PlugInfo {
   pill?: Rect; // the bounds of its tag; see `tagOutline`
   tag?: { result: boolean; typed: boolean }; // a zone input's or result's tag
   text?: string;
-  caption?: boolean; // a block's or Match's input; signature charts leave out its tag
+  caption?: boolean; // a block's or Match's input
 }
 export interface Part extends PartInfo, Rect {
   depth: number;
@@ -51,9 +51,9 @@ export function inputTags(sockets: PlugInfo[], edge: { x: number; y: number; w: 
   let left = edge.x;
   return sockets.map(s => {
     const slot = socketTagW(s) + 4 + extra, width = Math.min(socketTagW(s), slot - 4);
-    const x = at(s), pill = { x: x === undefined ? left + (slot - width) / 2 : x - (width - K.SLANT) / 2, y, w: width, h: K.PILL };
+    const x = at(s), pill = { x: x === undefined ? left + (slot - width) / 2 : x - (width - K.SLANT + (s.typeSlot ? K.TYPEBOX : 0)) / 2, y, w: width, h: K.PILL };
     left += slot;
-    return { ...s, at: tagAnchor(pill, false, true), side: 'top' as const, pill, text: socketText(s), caption };
+    return { ...s, at: tagAnchor(pill, !!s.typeSlot, true), side: 'top' as const, pill, text: socketText(s), caption };
   });
 }
 
@@ -68,7 +68,7 @@ function outletPlug(part: PartInfo, w: number, h: number): Plug | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   const pill = outletPill(part, w, h);
   if (!out || !pill) return undefined;
-  return { ...out, at: tagAnchor(pill.rect, false, false), side: 'bottom', pill: pill.rect, text: pill.text };
+  return { ...out, at: tagAnchor(pill.rect, !!out.typeSlot, false), side: 'bottom', pill: pill.rect, text: pill.text };
 }
 
 function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {

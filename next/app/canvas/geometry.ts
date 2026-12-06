@@ -76,7 +76,7 @@ export function socketText(s: PlugInfo): string {
   const name = s.socket?.kind === 'arg' && !/^\d+$/.test(s.label) ? s.label : '';
   return type ? (name ? `${name} : ${type}` : type) : name || socketName(s);
 }
-export const socketTagW = (s: PlugInfo) => tagW(socketText(s), false);
+export const socketTagW = (s: PlugInfo) => tagW(socketText(s), !!s.typeSlot);
 
 // How far a part's frame stands out of its box.
 export const frameOf = (part: PartInfo) => part.blueprint && part.shape === 'block' ? K.BLUEPRINT : 0;
@@ -89,9 +89,10 @@ export const topSockets = (part: PartInfo) => part.shape === 'zone' ? part.socke
 export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string } | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!out) return undefined;
-  const text = out.type ?? '…';
-  const pw = tagW(text, false), y = h + frameOf(part);
-  const x = part.shape === 'zone' ? w - pw - K.PAD : w / 2 - (pw - K.SLANT) / 2;
+  const text = out.type || '…';
+  const pw = tagW(text, !!out.typeSlot), y = h + frameOf(part);
+  const center = w / 2 - (pw - K.SLANT + (out.typeSlot ? K.TYPEBOX : 0)) / 2;
+  const x = part.shape === 'zone' ? w - pw - K.PAD : out.typeSlot ? Math.max(4, center) : center;
   return { text, rect: { x, y, w: pw, h: K.PILL } };
 }
 
