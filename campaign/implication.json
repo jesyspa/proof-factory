@@ -6,176 +6,167 @@
     {
       "id": "first_delivery",
       "title": "Deliver a proof",
-      "intro": "The letter `p` stands for a claim. You have a proof of that claim, and the output asks for a proof of `p`.",
+      "intro": "`p` stands for some claim, and we don't know which. The input is a proof of it, and the output wants a proof of `p`.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "hp",
-      "outro": "Lean writes `hp : p` for an input named `hp` that proves `p`. The proof you delivered is just `hp`."
+      "outro": "That's your first proof. It never looked at what `p` says, so it works for every claim `p` could be."
     },
     {
       "id": "deliver",
       "title": "Pick the proof",
-      "intro": "You have proofs of two different claims, `p` and `q`. The output needs `p`; the proof of `q` can go unused.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "hp",
-      "outro": "Lean writes `(hp : p) (hq : q)` for the two proof inputs. The result is `hp`; `hq` isn't used."
+      "solution": "hp"
     },
     {
       "id": "deliver_machine",
       "title": "Deliver a function",
-      "intro": "A function `p → q` turns a proof of `p` into a proof of `q`. The output needs the function itself, not a proof of `q`.",
+      "intro": "The input `h` proves `p → q`, which reads “if p, then q”. A proof like that is a function, which takes a proof of `p` and hands back a proof of `q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) : p → q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "h",
-      "outro": "In Lean, `h : p → q` names the function, and `h` delivers it as is."
+      "solution": "h"
     },
     {
       "id": "modus_ponens",
       "title": "Prove q from p",
-      "intro": "You need a proof of `q`. A Build takes its function on the left. Here that function turns a proof of `p` into a proof of `q`.",
+      "intro": "This time you have a proof of `p` as well, so `h` can produce a `q`. The Build on the board runs `h`, and it still needs something to run it on.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h _",
       "solution": "h hp",
-      "outro": "Lean writes `h hp` to run `h` on `hp`."
+      "outro": "Logic books call this step modus ponens. To Lean shows the machine as Lean text, `h hp`, with the function first and what it runs on after it."
     },
     {
       "id": "chain",
       "title": "Prove r in two steps",
-      "intro": "Start with a proof of `p` and prove `r`. The functions `p → q` and `q → r` each cover one step.",
+      "intro": "Getting from `p` to `r` takes both functions, one after the other, so you need a second Build from the palette.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "hqr _",
       "highlights": ["built"],
       "solution": "hqr (hpq hp)",
-      "outro": "In Lean, `hqr (hpq hp)` feeds the result of `hpq hp` into `hqr`."
+      "outro": "In the Lean text, `hqr (hpq hp)`, the step that happens first sits inside the parentheses."
     },
     {
       "id": "choose_chain",
       "title": "Find a path from p to r",
-      "intro": "You have a proof of `p` and three functions to choose from. Which functions can get you to `r`?",
       "kind": "theorem",
       "statement": "(p q r s : Prop) (hp : p) (hps : p → s) (hqr : q → r) (hpq : p → q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "hqr (hpq hp)",
-      "outro": "The chain `hqr (hpq hp)` reaches `r`. The other function leads to `s`, so it goes unused."
+      "outro": "With several inputs to choose from, it helps to start at the output. Only `hqr` makes an `r`, so it has to be the last step, and it needs a `q`."
     },
     {
       "id": "two_sockets",
       "title": "Prove r from two proofs",
-      "intro": "The output needs a proof of `r`. A function `p → q → r` takes two proofs: first a proof of `p`, then a proof of `q`.",
+      "intro": "`p → q → r` takes two proofs, `p` and then `q`, so its Build has a socket for each.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → q → r) (hp : p) (hq : q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h hp _",
-      "solution": "h hp hq",
-      "outro": "Lean lists the arguments after the function in socket order: `h hp hq`."
+      "solution": "h hp hq"
     },
     {
       "id": "ready_made_function",
       "title": "Prove s from a function",
-      "intro": "Your goal is a proof of `s`. The λ zone is a blueprint for a function from `p` to `r`. On the wire outside the blueprint, `h` receives that whole function.",
+      "intro": "`h` wants a function from `p` to `r`, and none of your inputs is one. A λ zone builds one. Inside the zone you get a proof of `p`, and the `r` you make from it becomes the function's result.",
       "kind": "theorem",
       "statement": "(p q r s : Prop) (hpq : p → q) (hqr : q → r) (h : (p → r) → s) : s",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "h (fun (hp : p) => hqr (hpq _))",
       "solution": "h (fun (hp : p) => hqr (hpq hp))",
-      "outro": "The proof inside the blueprint has type `r`. The blueprint itself has type `p → r`, so it can travel on the wire to `h`."
+      "outro": "Mathematicians prove an “if” the same way, by assuming the condition and deriving the result. Lean writes the zone as `fun hp => …`, where `hp` names the assumed proof of `p`."
     },
     {
       "id": "identity",
       "title": "Return the same proof",
-      "intro": "Make a function `p → p` that returns the proof it receives. The λ zone is a blueprint: its output carries the whole function.",
+      "intro": "`p → p` is a function type, so this time the output itself is a function. Inside the zone you get a proof of `p`, and the function has to return one.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "fun x => _",
       "solution": "fun x => x",
-      "outro": "The blueprint carries a function on a wire, ready for a Build to run later. In Lean, `fun x => x` takes `x` and returns it unchanged."
+      "outro": "In Lean this is `fun x => x`, the identity function, which hands back whatever it receives."
     },
     {
       "id": "keep",
       "title": "Return a fixed proof",
-      "intro": "You already have a proof of `p`. Make a function `q → p` that returns that proof, no matter which proof of `q` it receives.",
+      "intro": "The zone gives you a proof of `q`, which you won't need. Wires can run into a zone, so the `p` from outside can reach its result.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": { "detached": "fun (_ : q) => _" },
       "solution": "fun (_ : q) => hp",
-      "outro": "In Lean, `fun (_ : q) => hp` ignores its own input and delivers `hp`."
+      "outro": "Read as logic, this says that once `p` is true, every claim implies it."
     },
     {
       "id": "assume",
       "title": "Return the first of two proofs",
-      "intro": "Make a function `p → q → p`. It receives two proofs and returns the first.",
+      "intro": "`p → q → p` takes two proofs, so the zone needs a second input. Use the zone's Add input button.",
       "kind": "theorem",
       "statement": "(p q : Prop) : p → q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "startingBlocks": [{ "kind": "lambda", "blueprint": true, "x": 360, "y": 220 }],
       "highlights": ["input"],
       "solution": "fun hp _ => hp",
-      "outro": "Each zone input binds another argument: `fun hp _ => hp` is short for `fun hp => fun _ => hp`."
+      "outro": "Lean treats a zone with two inputs as a function that returns another function. So `fun hp _ => hp` is shorthand for `fun hp => fun _ => hp`."
     },
     {
       "id": "build_inside",
       "title": "Prove r from the first input",
-      "intro": "Make a function that takes proofs of `p` and `q` and returns a proof of `r`. You already have a function `p → r`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → r) : p → q → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun hp _ => h _",
-      "solution": "fun hp _ => h hp",
-      "outro": "Lean puts the application in the function's body: `fun hp _ => h hp`."
+      "solution": "fun hp _ => h hp"
     },
     {
       "id": "compose",
       "title": "Make a function from p to r",
-      "intro": "Make a single function `p → r`. You have two functions that go by way of `q`.",
+      "intro": "This board starts empty. Make a function from `p` to `r` out of the two functions you have.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["lambda"],
       "solution": "fun hp => hqr (hpq hp)",
-      "outro": "Lean puts the whole chain inside the function: `fun hp => hqr (hpq hp)`."
+      "outro": "You've proved that implication is transitive. If `p` implies `q` and `q` implies `r`, then `p` implies `r`."
     },
     {
       "id": "machine_socket",
       "title": "Prove r with a supplied function",
-      "intro": "The output needs a proof of `r`. This time `h` takes a whole function as its argument.",
+      "intro": "Here `h` takes a whole function as its input, and one of your inputs fits.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : (p → q) → r) (hpq : p → q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h _",
-      "solution": "h hpq",
-      "outro": "Lean applies `h` to a function the same way it applies `h` to a plain proof: `h hpq`."
+      "solution": "h hpq"
     },
     {
       "id": "feed",
       "title": "Prove r with a fixed result",
-      "intro": "To prove `r`, you need a function `p → q`. You already have a proof of `q` that it can return every time.",
+      "intro": "`h` wants a function from `p` to `q` again, but this time you have to make it. Whatever proof of `p` the function receives, it can return your proof of `q`.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : (p → q) → r) (hq : q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "h (fun _ => _)",
-      "solution": "h (fun _ => hq)",
-      "outro": "In Lean, `h (fun _ => hq)` applies `h` to the function you made."
+      "solution": "h (fun _ => hq)"
     },
     {
       "id": "flip",
       "title": "Reverse the arguments",
-      "intro": "You receive a function that takes proofs of `p` and `q`, in that order. Make a function that accepts the proofs in the opposite order and gives the same result.",
+      "intro": "Your function receives `h` first, then a proof of `q`, then a proof of `p`. `h` wants the two proofs in the other order.",
       "kind": "theorem",
       "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun h hq hp => _",
       "solution": "fun h hq hp => h hp hq",
-      "outro": "In `fun h hq hp => h hp hq`, the function receives `hq` before `hp` but passes `hp` to `h` first. Next you'll use functions alongside proofs built by Lean's library constructors."
+      "outro": "Swapping the names `p` and `q` in this job gives the other direction, so `p → q → r` and `q → p → r` are equivalent. Next, Lean's library adds blocks for “and” and “or”."
     }
   ]
 }

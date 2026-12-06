@@ -143,10 +143,11 @@ await drag(page, await at(page, z, 'outlet', 'out'), await at(page, inner, 'sock
 assert.ok(await solved(), 'two = succ (succ zero) by hand');
 assert.match(await page.textContent('#lean-text'), /Nat\.succ/);
 
-// Campaign prose renders through campaign/text.mjs: a Lean block shows, highlighted.
-await openJob(page, 'twice');
-assert.equal(await page.textContent('#job .lean-example'), 'p ∧ p');
-assert.equal(await page.locator('#job .lean-example .lean-operator').count(), 1);
+// Campaign prose renders through campaign/text.mjs: inline Lean shows, highlighted.
+await openJob(page, 'both');
+const code = page.locator('#job .prose .lean-code').first();
+assert.equal(await code.textContent(), 'p ∧ q');
+assert.equal(await code.locator('.lean-operator').count(), 1);
 
 // Create the arms of a placed but unwired Match.
 await openJob(page, 'replace_zero');

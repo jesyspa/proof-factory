@@ -799,9 +799,7 @@ await wire(await dock('hp'), `${falseProof}|arg:0`);
 await wire(`${empty}|out`, await result());
 await wire(`${falseProof}|out`, `${empty}|scrutinee`);
 await expectDialog('Solved: Any claim follows from a contradiction');
-const nomatch = /nomatch hnp hp/;
-assert.match(await page.textContent('#dialog-text'), nomatch);
-assert.match(await page.textContent('#lean'), nomatch);
+assert.match(await page.textContent('#lean'), /nomatch hnp hp/);
 await page.click('#dialog-buttons button:has-text("Stay here")');
 if (out) await page.screenshot({ path: join(out, 'contradiction.png') });
 

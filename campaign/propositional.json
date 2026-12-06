@@ -1,220 +1,203 @@
 {
   "id": "Propositional",
   "title": "Propositional logic",
-  "intro": "Lean's library supplies ready-made blocks. They make and take apart proofs of “and”, “or” and “not”.",
+  "intro": "Lean's library supplies ready-made blocks for making and taking apart proofs of “and” and “or”.",
   "levels": [
     {
       "id": "trivial_truth",
       "title": "Prove True",
-      "intro": "Prove `True` without any inputs. Unlike a variable claim such as `p`, `True` always holds.",
+      "intro": "`True` is the claim that always holds, and the `True.intro` block in the palette proves it.",
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["True.intro"],
       "solution": "True.intro",
-      "outro": "Library blocks in the palette are Lean constants; a block with no sockets is just its name, `True.intro`."
+      "outro": "Palette blocks are Lean's own definitions, so this whole proof is the single name `True.intro`."
     },
     {
       "id": "both",
       "title": "Prove both claims",
-      "intro": "You know `p` and you know `q`. Prove `p ∧ q`, which means that both claims hold.",
+      "intro": "`p ∧ q` means that `p` and `q` both hold. `And.intro` takes a proof of each.",
       "start": "And.intro hp _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "And.intro hp hq",
-      "outro": "In Lean, feeding a block's sockets is writing the arguments after its name: `And.intro hp hq`."
+      "solution": "And.intro hp hq"
     },
     {
       "id": "twice",
       "title": "Prove the same claim twice",
-      "intro": "You know `p`. Prove that the following holds, even though you have only one proof as input.\n\n```lean\np ∧ p\n```",
+      "intro": "One outlet can feed as many sockets as you like.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "And.intro hp hp",
-      "outro": "In Lean, splitting a pipe means writing the same name twice: `And.intro hp hp`."
+      "solution": "And.intro hp hp"
     },
     {
       "id": "left_part",
       "title": "Recover the left claim",
-      "intro": "You know that `p` and `q` both hold. Prove just `p`.",
+      "intro": "A proof of `p ∧ q` comes apart again. `And.left` gets the proof of `p` back out, and `And.right` the proof of `q`.",
       "start": "And.left _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "And.left h",
-      "outro": "`And.left h` extracts the left proof from `h`, and `And.right h` extracts the right."
+      "solution": "And.left h"
     },
     {
       "id": "either_left",
       "title": "Prove an or from its left side",
-      "intro": "Prove `p ∨ q`, read “p or q”. You already know that `p` holds; you know nothing about `q`.",
+      "intro": "`p ∨ q` means that at least one of the two holds, so one side is enough to prove it. `Or.inl` makes it from the left side.",
       "start": "Or.inl _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Or.inl hp",
-      "outro": "Once `Or.inl` is connected to `p ∨ q`, the factory works out `q` from the goal, just as Lean infers `q` when you write `Or.inl hp`."
+      "outro": "You never told `Or.inl` what `q` is. The factory read it off the output, the same way Lean works it out when you write `Or.inl hp`."
     },
     {
       "id": "match_and",
       "title": "Swap two proofs",
-      "intro": "Turn a proof of `p ∧ q` into a proof of `q ∧ p`. Match opens the pair, so both proofs are available inside its arm.",
+      "intro": "Match opens a proof of `p ∧ q`, and inside its arm you get both halves. Put them back together the other way round.",
       "start": "match h with | And.intro k j => And.intro j _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | And.intro k j => And.intro j k",
-      "outro": "The pattern `And.intro k j` names the arm's two inputs in order. The result puts them back together in reverse order.\n\n```lean\nmatch h with\n  | And.intro k j => And.intro j k\n```"
+      "solution": "match h with\n  | And.intro k j => And.intro j k"
     },
     {
       "id": "cases",
       "title": "Prove a claim in either case",
-      "intro": "Prove `r` whether the input contains a proof of `p` or a proof of `q`. Each possibility has its own Match arm.",
+      "intro": "A proof of `p ∨ q` doesn't say which side holds, so Match gives you one arm for each side. The `p` arm is already done.",
       "start": "match h with | Or.inl k => hpr k | Or.inr j => _",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | Or.inl k => hpr k\n  | Or.inr j => hqr j",
-      "outro": "Whichever case holds, its arm delivers `r`.\n\n```lean\nmatch h with\n  | Or.inl k => hpr k\n  | Or.inr j => hqr j\n```"
+      "solution": "match h with\n  | Or.inl k => hpr k\n  | Or.inr j => hqr j"
     },
     {
       "id": "or_swap",
       "title": "Swap the sides of an or",
-      "intro": "You know `p ∨ q`, but not which side holds. Prove `q ∨ p`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "startingBlocks": [{ "kind": "match", "x": 200, "y": 220 }],
-      "solution": "match h with | Or.inl k => Or.inr k | Or.inr j => Or.inl j",
-      "outro": "A proof from the left becomes a proof on the right, and vice versa. Neither case needs a proof of the other side."
+      "solution": "match h with | Or.inl k => Or.inr k | Or.inr j => Or.inl j"
     },
     {
       "id": "match_nested",
       "title": "Regroup three proofs",
-      "intro": "You know `p ∧ (q ∧ r)`. Prove `(p ∧ q) ∧ r`: the claims stay in order, but the first two now form a pair.",
+      "intro": "Both pairs are already open, with the second Match inside the first one's arm. Regroup the three proofs.",
       "start": "match h with | And.intro hp hqr => match hqr with | And.intro hq hr => _",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ (q ∧ r)) : (p ∧ q) ∧ r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match h with\n  | And.intro hp hqr =>\n    match hqr with\n    | And.intro hq hr => And.intro (And.intro hp hq) hr",
-      "outro": "Lean nests the second `match` inside the first arm. The inner arm can still use the proof of `p` from the outer arm."
+      "solution": "match h with\n  | And.intro hp hqr =>\n    match hqr with\n    | And.intro hq hr => And.intro (And.intro hp hq) hr"
     },
     {
       "id": "explosion",
       "title": "Anything follows from False",
-      "intro": "Prove `p` from `False`. There is no way to make a proof of `False`, so there are no cases to handle.",
+      "intro": "A Match has one arm for each way its input could have been made. Nothing can make a proof of `False`, so how many arms does its Match have?",
       "highlights": ["match"],
       "kind": "theorem",
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "nomatch h",
-      "outro": "With zero constructors there are zero arms to fill, so `False` proves anything. Lean writes an empty match as `nomatch h`."
+      "outro": "With no arms there is nothing left to prove, so `False` proves anything. Lean writes the armless match as `nomatch h`."
     },
     {
       "id": "not_elim",
       "title": "A claim contradicts its negation",
-      "intro": "You have proofs of `p` and `¬p`; show that they lead to `False`. The symbol `¬p` means “not p”: a proof of it is a function from `p` to `False`.",
+      "intro": "`¬p` means “not p”, and Lean defines it as `p → False`. So `hnp` is a function, and you can run it.",
       "start": "hnp _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "hnp hp",
-      "outro": "Build applies `hnp` like any other implication: `hnp hp`. A proof of `False` is a contradiction."
+      "solution": "hnp hp"
     },
     {
       "id": "double_negation",
       "title": "Prove a double negation",
-      "intro": "You know `p`. Show that denying it would lead to `False`; this is what `¬¬p` means.",
+      "intro": "`¬¬p` is `¬p → False`. Your function receives a proof of `¬p` and has to reach `False`.",
       "start": "fun hnp => _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "fun hnp => hnp hp",
-      "outro": "In Lean the function is `fun hnp => hnp hp`: given a proof that `p` is false, it uses `hp` to reach `False`."
+      "solution": "fun hnp => hnp hp"
     },
     {
       "id": "contradiction",
       "title": "Any claim follows from a contradiction",
-      "intro": "You have proofs of `p` and `¬p`. Show that even an unrelated claim `q` would follow.",
+      "intro": "Once you can reach `False`, you can prove anything.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "nomatch hnp hp",
-      "outro": "In Lean, `hnp hp` reaches `False` and `nomatch hnp hp` turns that contradiction into any goal."
+      "solution": "nomatch hnp hp"
     },
     {
       "id": "modus_tollens",
       "title": "Rule out the premise",
-      "intro": "You know that `p` implies `q`, but `q` cannot hold. Show that `p` cannot hold either.",
+      "intro": "The output `¬p` is `p → False`, so it's a function.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hp => hnq (h hp)",
-      "outro": "In Lean, `fun hp => hnq (h hp)` sends a proof of `p` through `h` to `q`, then into `hnq` to reach `False`. This argument works backwards from a false conclusion to a false premise."
+      "outro": "This is modus tollens. If `p` leads to `q` and `q` is false, then `p` is false too."
     },
     {
       "id": "not_or_to_and_not",
       "title": "Rule out each side of an or",
-      "intro": "You know `¬(p ∨ q)`. Show that `p` is impossible and `q` is impossible.",
       "start": "And.intro (fun hp => h (Or.inl hp)) _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∨ q)) : ¬p ∧ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "And.intro\n  (fun hp => h (Or.inl hp))\n  (fun hq => h (Or.inr hq))",
-      "outro": "Either `hp` or `hq` is enough to build `p ∨ q`. Each blueprint uses its own input to build that disjunction, then uses `h` to reach `False`."
+      "solution": "And.intro\n  (fun hp => h (Or.inl hp))\n  (fun hq => h (Or.inr hq))"
     },
     {
       "id": "and_not_to_not_or",
       "title": "Neither claim can hold",
-      "intro": "You know `¬p` and `¬q`. Prove that either case of `p ∨ q` would lead to a contradiction.",
       "start": "fun hpq => match h with | And.intro hnp hnq => match hpq with | Or.inl hp => _ | Or.inr hq => _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬p ∧ ¬q) : ¬(p ∨ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "fun hpq => match h with\n  | And.intro hnp hnq => match hpq with\n    | Or.inl hp => hnp hp\n    | Or.inr hq => hnq hq",
-      "outro": "Both arms reach `False`, so the whole blueprint refutes `p ∨ q`."
+      "solution": "fun hpq => match h with\n  | And.intro hnp hnq => match hpq with\n    | Or.inl hp => hnp hp\n    | Or.inr hq => hnq hq"
     },
     {
       "id": "or_not_to_not_and",
       "title": "Not both",
-      "intro": "You know that at least one of `p` and `q` is impossible. Prove that they cannot both hold.",
       "start": "fun hpq => match h with | Or.inl hnp => hnp (And.left hpq) | Or.inr hnq => _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬p ∨ ¬q) : ¬(p ∧ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hpq =>\n  match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
-      "outro": "These three directions of De Morgan's laws are constructive: their blueprints use only the proofs supplied as inputs. The remaining direction will use classical reasoning."
+      "outro": "That makes three of the four directions of De Morgan's laws, each built from the proofs you were given. The fourth, from `¬(p ∧ q)` to `¬p ∨ ¬q`, needs the block that comes next."
     },
     {
       "id": "excluded_middle",
       "title": "Prove q whether p holds or not",
-      "intro": "Excluded middle says that either `p` or `¬p` holds. Prove `q` without knowing which is the case.",
+      "intro": "`Classical.em p` proves `p ∨ ¬p`, the law of excluded middle. A Match on it gives you one arm where `p` holds and one where it fails.",
       "start": "match Classical.em p with | Or.inl h => hp h | Or.inr h => _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "A Match on `Classical.em p` splits the proof into two cases: `p` holds, or it does not. This classical case split needs neither a proof nor a refutation of `p` as input."
+      "outro": "Until now, every proof was built from its inputs and the library's blocks for “and” and “or”. `Classical.em` rests on Lean's classical axioms instead, and the next three jobs need it."
     },
     {
       "id": "not_not_elim",
       "title": "Recover a claim from its double negation",
-      "intro": "You know `¬¬p`: denying `p` leads to a contradiction. This time the goal is `p` itself.",
       "start": "match Classical.em p with | Or.inl hp => hp | Or.inr hnp => _",
       "kind": "theorem",
       "statement": "(p : Prop) (h : ¬¬p) : p",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "In the `¬p` arm, `h hnp` proves `False`, and `nomatch` turns that into `p`. For an arbitrary proposition `p`, the step from `¬¬p` to `p` is not constructive."
+      "outro": "Without `Classical.em`, Lean can't prove this one."
     },
     {
       "id": "by_contrapositive",
       "title": "Prove q from the contrapositive",
-      "intro": "You know `p`. You also know that if `q` were false, `p` would be false too. Prove `q`.",
+      "intro": "`Classical.em` needs to be told which claim to split on, and the claim you want to prove is a good choice. Claims like `q` are on {canvasLevel:1}.",
       "highlights": ["up"],
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
@@ -222,52 +205,49 @@
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl hq => hq\n  | Or.inr hnq => _",
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "Proof by contrapositive proves `p → q` by proving `¬q → ¬p` instead. The other direction needs no classical case split."
+      "outro": "Going from `p → q` to `¬q → ¬p` needs no axiom, as the job Rule out the premise showed. Going back, as you just did, is proof by contrapositive, and it needs `Classical.em`."
     },
     {
       "id": "de_morgan",
       "title": "At least one claim is false",
-      "intro": "You know that `p` and `q` cannot both hold. Prove `¬p ∨ ¬q`.",
+      "intro": "If `p` holds, then `h` rules out `q`.",
       "start": "match Classical.em p with | Or.inl hp => Or.inr (fun hq => _) | Or.inr hnp => Or.inl hnp",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
-      "outro": "If `p` holds, a proof of `q` would complete `p ∧ q`, so `q` must be false.\n\nOf the four directions you proved, only this one uses excluded middle."
+      "outro": "Of the four, this is the only one that needed `Classical.em`."
     },
     {
       "id": "iff_use",
       "title": "Recover p from an equivalence",
-      "intro": "The claim `p ↔ q` means “p if and only if q”: each implies the other. You know `q`; prove `p`.",
+      "intro": "`p ↔ q` reads “p if and only if q”, and it packs two implications together. `Iff.mp` goes from `p` to `q`, and `Iff.mpr` goes back.",
       "start": "Iff.mpr h _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "Iff.mpr h hq",
-      "outro": "In Lean, `Iff.mpr h hq` steps backwards across `p ↔ q` from `q` to `p`."
+      "solution": "Iff.mpr h hq"
     },
     {
       "id": "iff_make",
       "title": "Prove two claims equivalent",
-      "intro": "You know that `p` implies `q` and that `q` implies `p`. Prove `p ↔ q`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hpq : p → q) (hqp : q → p) : p ↔ q",
       "allows": { "constants": ["Iff.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "Iff.intro hpq _",
-      "solution": "Iff.intro hpq hqp",
-      "outro": "Each implication supplies one direction of the equivalence."
+      "solution": "Iff.intro hpq hqp"
     },
     {
       "id": "and_comm_iff",
       "title": "Swapping a pair preserves the claim",
-      "intro": "Prove that `p ∧ q` and `q ∧ p` imply each other. You have already proved how to swap a pair in one direction.",
+      "intro": "Your proof from the job Swap two proofs is in the palette as `match_and`.",
       "start": "Iff.intro (fun h => match_and p q h) _",
       "kind": "theorem",
       "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Iff.intro", "Iff.mp", "Iff.mpr", "match_and"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Iff.intro (fun h => match_and p q h) (fun h => match_and q p h)",
-      "outro": "The same theorem works both ways: `match_and p q` swaps one pair and `match_and q p` swaps it back. Next come claims about individual values."
+      "outro": "Finished jobs become blocks you can reuse, the way Lean reuses theorems. The next shift brings in values for claims to talk about."
     }
   ]
 }

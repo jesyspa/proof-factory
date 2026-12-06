@@ -18,7 +18,7 @@ Campaigns teach Lean on factory machines. They are plain JSON and do not depend 
 | `id` | The Lean name of the definition. It is unique within its shift. Later jobs of the same shift can use it as a constant. |
 | `title` | The job's title. |
 | `star` | Optional. Set to `true` to mark the job with ★ beside its title in the Jobs list and job header. The mark shows only in a campaign whose `campaign.json` sets `"stars": true`. |
-| `intro` | One to three sentences introducing the job's one new idea: what a new machine, connective or tool means, not how to wire the solution. Name an interface control only where the job first needs it. |
+| `intro` | Optional, one to three sentences shown beside the board. Required for the first job of a campaign, which the welcome dialog shows. See [Writing job text](#writing-job-text). |
 | `kind` | `theorem` or `def`. For each `def`, register behavioral cases by shift and job ID in `behavior.mjs`. Both editors require a passing check. |
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. See [how statements appear on the board](../design/display.md#statements). |
 | `allows` | The editor features the job enables, listed below. |
@@ -27,7 +27,7 @@ Campaigns teach Lean on factory machines. They are plain JSON and do not depend 
 | `highlights` | Optional. Controls that pulse until the player uses them: `built`, `lambda`, `match`, `self`, `pi`, `map`, `bind` or `number` for a palette tool, a constant's name for its palette block, `input` or `blueprint` for a λ zone's Add input and To blueprint, and `up` for the button that goes up a floor. The main campaign highlights each tool in the first job whose player has to reach for it, and only the first named block, because highlighting a later one would give the job away. |
 | `start` | Optional. A [partial term](#partial-starts) that supplies editable parts and wires on a fresh board or restart. A saved board takes precedence. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
-| `outro` | Up to four sentences shown after the job is solved and before the next one: what the player just learned, how it reads in Lean, and what comes next. The last job's outro closes the shift. |
+| `outro` | Optional, up to four sentences shown after the job is solved. The last job's outro closes the shift. See [Writing job text](#writing-job-text). |
 
 Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, and a ` ```lean ` fence on its own line for a displayed formula or multi-line example. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the names of the board's levels, which each editor fills in with its own words (ground floor, floor 1, … in the legacy editor; bottom layer, layer 1, … in next), reserving “job” for a campaign puzzle.
 
@@ -44,6 +44,14 @@ Use blank lines (`\n\n` in JSON) between paragraphs, backticks for inline Lean, 
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
 The λ tool shows only with `lambda`. A newly placed campaign λ zone starts as a one-input blueprint. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
+
+## Writing job text
+
+Write what a tutor sitting beside the player would say at this job, and leave the field out when the tutor would say nothing. The board already shows the inputs, the output and the job's statement, and To Lean shows the finished machine as Lean, so text that restates them adds nothing.
+
+An intro gives what the player cannot work out from the board: what a new connective or block means, how a new control behaves, or a nudge where players get stuck. It does not describe how to wire the solution. An outro names what the player just did when the name is worth knowing (modus ponens, proof by cases), points out a Lean reading the player would miss, or says where the shift goes next. Most jobs that repeat a known pattern need neither.
+
+Write plainly, in the second person, and let the length follow the idea. Avoid the habits that make text read as generated: a negative followed by a reveal ("not X, but Y"), a colon before a punchline, a line that announces its own importance, and the same sentence shape in job after job.
 
 ## Partial starts
 
