@@ -28,7 +28,13 @@ test('the first frame fits the floor and job tags rather than the statement', ()
     const start = toScreen(camera, x, y), end = toScreen(camera, x + w, y + h);
     assert.ok(start.x >= 0 && start.y >= 0 && end.x <= width - rail && end.y <= height);
   }
-  const upper = scene.full!.nodes.find(v => v.locked && v.holder === root.id && v.layer > 0)!;
+});
+
+test('locked statement blocks above the work floor use a smaller scale', () => {
+  open('pred_succ');
+  const scene = game.scene.full!;
+  const upper = scene.nodes.find(v => v.locked && v.holder === scene.nodes[0].id && v.layer > 0);
+  assert.ok(upper);
   assert.equal(upper.unit, 1 / 3);
   assert.equal(upper.w, game.presentation.boxes[upper.id].w / 3);
 });

@@ -10,6 +10,8 @@ try {
   await start.waitFor();
   await start.press('Enter');
   await dialog.waitFor({ state: 'hidden' });
+  const board = page.locator('#board');
+  assert.equal((await board.boundingBox()).x, 0, 'a job without a palette uses the left column');
   const camera = page.locator('[data-camera]');
   const initialTransform = await camera.getAttribute('transform');
   const scene = page.locator('[data-scene]');

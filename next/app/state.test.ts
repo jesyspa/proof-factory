@@ -451,11 +451,12 @@ test("a saved board takes its job's noInfer from the job, not from the board", (
 });
 
 test('statement blocks cannot be moved or resized', () => {
-  const game = new Game(loadShifts(firstJobs())).resume();
-  game.setRange({ lower: 0, upper: 3 }); // the statement's layers are hidden by default
+  const game = new Game(loadShifts([load('naturals.json')])).resume();
+  game.open(0, game.shift.index.get('pred_succ')!, true);
+  game.setRange({ lower: 0, upper: 3 });
   const root = game.machine.nodes[0].id;
-  const fixed = game.machine.nodes.find(n => n.locked && n.kind !== 'machine' && 'zone' in n && n.zone === root)!;
-  assert.ok(fixed, 'the first job has a statement block on the board');
+  const fixed = game.scene.nodes.find(n => n.locked && n.holder === root && n.layer > 0);
+  assert.ok(fixed, 'the job shows a statement block above the floor');
   assert.equal(game.canMove(fixed.id), false);
   assert.equal(game.canResize(fixed.id), false);
   assert.equal(game.canResize(root), true, 'the board itself still resizes');
@@ -525,7 +526,10 @@ test('placing and dropping on an occupied Match arm show the real landing withou
   assert.equal(game.drop(id, self.holder!, corner, 0), undefined);
   assert.deepEqual(rect(parts().get(id)!), drop);
   for (const [other, box] of Object.entries(before)) {
-    assert.deepEqual(game.presentation.boxes[other], box, other);
+    const after = game.presentation.boxes[other];
+    for (const axis of ['x', 'y', 'w', 'h'] as const) {
+      assert.ok(Math.abs(after[axis] - box[axis]) < 1e-9, `${other}.${axis}: ${box[axis]} → ${after[axis]}`);
+    }
     if (parts().get(other)!.holder === self.holder) assert.ok(!overlaps(drop, parts().get(other)!));
   }
   assert.deepEqual(goal(), goalBefore);

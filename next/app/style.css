@@ -22,6 +22,15 @@ button.active { background: var(--accent); color: #fff; border-color: var(--acce
 main { grid-column: 2; grid-row: 1; }
 aside { grid-column: 3; grid-row: 1; border-inline-start: 1px solid var(--line); }
 .shelf:has(#palette:empty + #selection-actions[hidden]), #palette:empty { display: none; }
+@media (min-width: 561px) {
+  .layout:has(#palette:empty) { position: relative; }
+  .layout:has(#palette:empty) main { grid-column: 1 / 3; }
+  /* A selection can still have actions without a palette. Keep it off the grid. */
+  .shelf:has(#palette:empty) {
+    position: absolute; z-index: 3; inset-inline-start: 0; inset-block-end: 0;
+    grid-area: 1 / 1 / 2 / 2; width: 100%; max-height: 100%;
+  }
+}
 nav#palette, aside { background: var(--panel); overflow: auto; padding: 12px 16px; }
 nav#palette { min-height: 0; }
 aside { flex: 1; font-size: 14px; line-height: 1.5; }
