@@ -46,11 +46,9 @@ export const CONTEXT = 1 / 3;
 
 export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
 export const pillW = (s: string) => textW(s) + 20;
-export const portText = (p: { label: string; type?: string }) => p.type ? `${p.label} : ${p.type}` : p.label;
-export const resultText = (p: { type?: string; label: string }) => p.type ?? p.label;
-export const zoneTitle = (part: PartInfo) => part.kind === 'machine' || part.kind === 'arm' ? part.title
-  : [part.title, ...part.outlets.filter(q => q.outlet?.kind === 'port').map(q => q.label)].join(' ');
-const titleWidth = (part: PartInfo) => textW(zoneTitle(part), 13) + 2 * K.TITLE_INSET;
+export const portText = (p: PlugInfo) => [p.showName ? p.label : '', p.type === '…' ? '' : p.type].filter(Boolean).join(' : ');
+export const resultText = (p: PlugInfo) => p.type === '…' ? 'result' : p.type ?? 'result';
+const titleWidth = (part: PartInfo) => textW(part.title, 13) + 2 * K.TITLE_INSET;
 
 // The type socket of a zone's input, when it is shown: a λ's inferred
 // parameter type is not an inlet to fill.
@@ -59,49 +57,78 @@ export function portType(part: PartInfo, o: PlugInfo): PlugInfo | undefined {
   const t = part.sockets.find(s => s.socket?.kind === 'type' && s.socket.port === port);
   return t && (part.kind !== 'lambda' || t.wireable || t.wired) ? t : undefined;
 }
-// Port tags: one shape on every part. A tag lies with its long side flush
-// on the edge it belongs to and narrows to its slanted end away from it. An
-// input's tag stands on the edge, its wire entering at the top; an output's
-// hangs from the edge, its wire leaving at the bottom. On a block or Match
-// the inputs stand on the top edge and the output hangs from the bottom edge,
-// both outside; a zone's inputs hang inside the top of their layer and its
-// result stands inside the bottom of its floor.
-export const tagW = (text: string, typed: boolean) => pillW(text) + (typed ? K.TYPEBOX : 0) + K.SLANT;
-export const resultW = (part: PartInfo, result: PlugInfo) => tagW(resultText(result), part.sockets.some(s => s.key === 'resultType'));
-// Where a tag's wire meets it: the middle of its text, on its free side.
-export const tagAnchor = (pill: Rect, typed: boolean, input: boolean): Pt =>
-  ({ x: pill.x + (pill.w - K.SLANT + (typed ? K.TYPEBOX : 0)) / 2, y: input ? pill.y : pill.y + pill.h });
-// The outline of a tag, clockwise from the top left of its text.
-export function tagOutline(pill: Rect, typed: boolean, input: boolean): Pt[] {
-  const { x, y, w, h } = pill, left = x + (typed ? K.TYPEBOX : 0);
-  return input ? [{ x: left, y }, { x: x + w - K.SLANT, y }, { x: x + w, y: y + h }, { x: left, y: y + h }]
-    : [{ x: left, y }, { x: x + w, y }, { x: x + w - K.SLANT, y: y + h }, { x: left, y: y + h }];
+// Port tags: one shape on every port, on blocks and zones alike: a type box
+// at one end, where the port's type wire ends, the label, and a slanted end.
+// An input's tag stands on its edge, its wire entering at the top; an
+// output's hangs from its edge, flipped, its wire leaving at the bottom. On a
+// block or Match the inputs stand on the top edge and the output hangs from
+// the bottom edge, both outside; a zone's inputs hang inside the top of their
+// layer and its result stands inside the bottom of its floor. Two ports sit on
+// a side instead, outside, their type box against the edge and their wire at
+// the slanted end: a Build's function on its left and a blueprint's function
+// on its right.
+// A tag's `side` is the side its wire crosses.
+export type TagSide = 'top' | 'bottom' | 'left' | 'right';
+export const tagW = (text: string) => K.TYPEBOX + pillW(text) + K.SLANT;
+export const resultW = (result: PlugInfo) => tagW(resultText(result));
+// The type box, at the tag's left end, or its right end on a Build's left.
+export const tagBox = (pill: Rect, side: TagSide, unit = 1): Rect =>
+  ({ x: side === 'left' ? pill.x + pill.w - K.TYPEBOX * unit : pill.x, y: pill.y, w: K.TYPEBOX * unit, h: pill.h });
+// The label's room, between the type box and the slant.
+export const tagLabel = (pill: Rect, side: TagSide): Rect =>
+  ({ x: pill.x + (side === 'left' ? K.SLANT : K.TYPEBOX), y: pill.y, w: pill.w - K.TYPEBOX - K.SLANT, h: pill.h });
+// Where a tag's wire meets it: the middle of its label on its free side, or
+// the middle of its slanted end.
+export function tagAnchor(pill: Rect, side: TagSide): Pt {
+  const label = tagLabel(pill, side), my = pill.y + pill.h / 2;
+  return side === 'top' ? { x: label.x + label.w / 2, y: pill.y } : side === 'bottom' ? { x: label.x + label.w / 2, y: pill.y + pill.h }
+    : side === 'left' ? { x: pill.x + K.SLANT / 2, y: my } : { x: pill.x + pill.w - K.SLANT / 2, y: my };
+}
+// The outline of a tag beyond its type box, clockwise from its top left. An
+// input's long side is its bottom, an output's its top.
+export function tagOutline(pill: Rect, side: TagSide, unit = 1): Pt[] {
+  const { x, y, w, h } = pill, typeW = K.TYPEBOX * unit, b = x + typeW, r = x + w, S = K.SLANT * unit;
+  if (side === 'left') return [{ x: x + S, y }, { x: r - typeW, y }, { x: r - typeW, y: y + h }, { x, y: y + h }];
+  return side === 'top' ? [{ x: b, y }, { x: r - S, y }, { x: r, y: y + h }, { x: b, y: y + h }]
+    : [{ x: b, y }, { x: r, y }, { x: r - S, y: y + h }, { x: b, y: y + h }];
 }
 
 // What an input's tag says: its type, after its name when other types use it.
 export function socketText(s: PlugInfo): string {
   const type = s.type && s.type !== '…' ? s.type : '';
-  const name = s.socket?.kind === 'arg' && !/^\d+$/.test(s.label) ? s.label : '';
-  return type ? (name ? `${name} : ${type}` : type) : name || socketName(s);
+  const name = s.socket?.kind === 'arg' && s.showName ? s.label : '';
+  if (s.socket?.kind === 'gap') return portText(s);
+  return type ? (name ? `${name} : ${type}` : type) : name || (s.socket?.kind === 'arg' ? '' : socketName(s));
 }
-export const socketTagW = (s: PlugInfo) => tagW(socketText(s), !!s.typeSlot);
+export const socketTagW = (s: PlugInfo) => tagW(socketText(s));
 
 // How far a part's frame stands out of its box.
 export const frameOf = (part: PartInfo) => part.blueprint && part.shape === 'block' ? K.BLUEPRINT : 0;
 // The inputs whose tags stand on a part's top edge: a block's or Match's
-// sockets, a λ's gaps.
-export const topSockets = (part: PartInfo) => part.shape === 'zone' ? part.sockets.filter(s => s.socket?.kind === 'gap') : part.sockets;
+// sockets apart from a Build's function, a λ's gaps.
+export const topSockets = (part: PartInfo) => part.shape === 'zone' ? part.sockets.filter(s => s.socket?.kind === 'gap')
+  : part.sockets.filter(s => s.socket?.kind !== 'fn');
 
-// The tag of what a part gives, relative to its box: under a block or Match,
-// centred, or under a λ or Π, at its right.
-export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string } | undefined {
+// The tag of a Build's function, relative to its box: outside its left side.
+export function fnPill(part: PartInfo, h: number): Rect | undefined {
+  const fn = part.sockets.find(s => s.socket?.kind === 'fn');
+  if (!fn) return undefined;
+  const w = socketTagW(fn), f = frameOf(part);
+  return { x: -f - w, y: h / 2 - K.PILL / 2, w, h: K.PILL };
+}
+
+// The tag of what a part gives, relative to its box: under a block, Match,
+// λ or Π, or outside a blueprint's right side. Blank when the inputs it feeds
+// name its type.
+export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide } | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!out) return undefined;
-  const text = out.type || '…';
-  const pw = tagW(text, !!out.typeSlot), y = h + frameOf(part);
-  const center = w / 2 - (pw - K.SLANT + (out.typeSlot ? K.TYPEBOX : 0)) / 2;
+  const text = out.echoed || !out.type || out.type.includes('…') ? '' : out.type;
+  const pw = tagW(text);
+  if (part.blueprint) return { text, side: 'right', rect: { x: w + frameOf(part), y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
+  const center = w / 2 - (pw - K.SLANT + K.TYPEBOX) / 2;
   const x = part.shape === 'zone' ? w - pw - K.PAD : out.typeSlot ? Math.max(4, center) : center;
-  return { text, rect: { x, y, w: pw, h: K.PILL } };
+  return { text, side: 'bottom', rect: { x, y: h + frameOf(part), w: pw, h: K.PILL } };
 }
 
 const clone = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
@@ -116,7 +143,7 @@ export const tagsWidth = (sockets: readonly PlugInfo[]) => sockets.reduce((a, s)
 
 // A block's or Match's own size, from its name and input tags.
 export function naturalSize(part: PartInfo): Size {
-  const tags = tagsWidth(part.sockets);
+  const tags = tagsWidth(topSockets(part));
   if (part.shape === 'match') return { w: Math.max(220, tags), h: K.HEAD + 70 };
   return { w: Math.max(part.kind === 'build' ? K.BUILD_W : K.BW, textW(part.title, 13) + 30, tags), h: K.BH };
 }
@@ -277,9 +304,9 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u
 }
 
 export const portInset = (part: PartInfo) => part.kind === 'arm' ? K.TITLE_INSET : K.PAD;
-const portsWidth = (part: PartInfo, ports: PartInfo['outlets'] | undefined, u = 1) => (ports ?? []).reduce((a, p) => a + (tagW(portText(p), !!portType(part, p)) + 12) * u, 0);
+const portsWidth = (ports: PartInfo['outlets'] | undefined, u = 1) => (ports ?? []).reduce((a, p) => a + (tagW(portText(p)) + 12) * u, 0);
 const islandRailWidth = (part: PartInfo, ports: PartInfo['outlets'] | undefined, u = 1) =>
-  ports?.length ? portsWidth(part, ports, u) + (2 * portInset(part) - 12) * u : 0;
+  ports?.length ? portsWidth(ports, u) + (2 * portInset(part) - 12) * u : 0;
 
 // Lays out a zone and everything in it from scratch.
 function arrangeZone(ctx: Ctx, zone: NodeId): Size {
@@ -299,13 +326,13 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const flows = new Map<number, ReturnType<typeof flow>>();
   for (let r = 0; r <= top; r++) flows.set(r, flow(ctx, zone, by.get(r) ?? [], sizes, u(r)));
   const head = (r: number) => headOf(ctx, zone, r);
-  const contentW = (r: number) => Math.max(flows.get(r)!.w, portsWidth(part, ports.get(r), u(r)));
+  const contentW = (r: number) => Math.max(flows.get(r)!.w, portsWidth(ports.get(r), u(r)));
   const result = part.sockets.find(s => s.key === 'result');
   const flowH = flows.get(0)!.h;
   const emptyLambda = part.kind === 'lambda' && flowH === 0 && !result?.wired;
   const machine = part.kind === 'machine';
   const least = machine ? K.FLOOR_W : emptyLambda ? 300 : 170;
-  const floorW = Math.max(least, contentW(0) + 2 * K.PAD, result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
+  const floorW = Math.max(least, contentW(0) + 2 * K.PAD, result ? resultW(result) + 2 * K.PAD + 40 : 0);
   const workSpace = flowH === 0 ? 30 : result?.wired ? 0 : 16;
   const floorH = Math.max(emptyLambda ? 264 : machine ? K.FLOOR_H : 0, head(0) + flowH + K.RESULT + workSpace);
   const foot = floorFoot(part, top > 0);
@@ -411,13 +438,13 @@ export function arrange(ctx: Ctx, root: NodeId) {
 // What a part occupies, relative to its holder: its box and its tags outside it.
 // `b` is in the holder's coordinates.
 export function extent(ctx: Ctx, id: NodeId, b: Rect = held(ctx, id)): Rect {
-  const part = ctx.parts.byId.get(id)!, f = factor(ctx, id);
-  const w = b.w / f, h = b.h / f;
-  const pill = outletPill(part, w, h);
-  const y0 = topSockets(part).length ? -frameOf(part) - K.PILL : 0;
-  const y1 = pill ? pill.rect.y + pill.rect.h : h;
-  const x0 = Math.min(0, pill ? pill.rect.x : 0), x1 = Math.max(w, pill ? pill.rect.x + pill.rect.w : 0);
-  return { x: b.x + x0 * f, y: b.y + y0 * f, w: (x1 - x0) * f, h: (y1 - y0) * f };
+  const part = ctx.parts.byId.get(id)!, u = factor(ctx, id);
+  const w = b.w / u, h = b.h / u, frame = frameOf(part);
+  const pills = [outletPill(part, w, h)?.rect, fnPill(part, h)].filter((r): r is Rect => !!r);
+  const y0 = -frame - (topSockets(part).length ? K.PILL : 0);
+  const y1 = Math.max(h + frame, ...pills.map(r => r.y + r.h));
+  const x0 = Math.min(-frame, ...pills.map(r => r.x)), x1 = Math.max(w + frame, ...pills.map(r => r.x + r.w));
+  return { x: b.x + x0 * u, y: b.y + y0 * u, w: (x1 - x0) * u, h: (y1 - y0) * u };
 }
 // Keep the room beside tags available without allowing another block through them.
 function placementShapes(ctx: Ctx, id: NodeId, b: Rect): Rect[] {
@@ -545,7 +572,7 @@ function ensureLayers(ctx: Ctx, zone: NodeId) {
     ctx.p.floors[zone].y += h;
     ctx.p.boxes[zone].h += h;
     for (const isl of islands) isl.h += h;
-    islands.push({ x: under ? under.x + 8 * u : titleWidth(part), y: 0, w: Math.max(200 * u, portsWidth(part, portLayers(ctx, zone).get(r), u) + (2 * K.PAD + 60) * u), h });
+    islands.push({ x: under ? under.x + 8 * u : titleWidth(part), y: 0, w: Math.max(200 * u, portsWidth(portLayers(ctx, zone).get(r), u) + (2 * K.PAD + 60) * u), h });
   }
   if (islands.length) ctx.p.islands[zone] = islands;
 }
@@ -588,7 +615,7 @@ function fitContents(ctx: Ctx, id: NodeId) {
         isl.w = Math.max(isl.w, b.x + b.w + K.PAD * u - isl.x);
         isl.h = Math.max(isl.h, b.y + b.h + 12 * u - isl.y);
       }
-      isl.w = Math.max(isl.w, portsWidth(part, ports.get(i + 2), u) + (2 * K.PAD + (ports.has(i + 2) ? 60 : 0)) * u,
+      isl.w = Math.max(isl.w, portsWidth(ports.get(i + 2), u) + (2 * K.PAD + (ports.has(i + 2) ? 60 : 0)) * u,
         islandRailWidth(part, ports.get(i + 1), regionUnit(ctx, id, i + 1)));
     }
   }
@@ -615,7 +642,7 @@ function fitContents(ctx: Ctx, id: NodeId) {
   }
   const result = part.sockets.find(s => s.key === 'result');
   fl.h = Math.max(fl.h, regionTop(ctx, id, 0) + headOf(ctx, id, 0) + K.RESULT + 10);
-  fl.w = Math.max(fl.w, floor.x + portsWidth(part, ports.get(0)) + 2 * K.PAD, floor.x + (result ? resultW(part, result) + 2 * K.PAD + 40 : 0));
+  fl.w = Math.max(fl.w, floor.x + portsWidth(ports.get(0)) + 2 * K.PAD, floor.x + (result ? resultW(result) + 2 * K.PAD + 40 : 0));
   floor.w = fl.w - floor.x;
   floor.h = fl.h - floor.y;
   const hasBand = banded(ctx, id);
@@ -623,7 +650,7 @@ function fitContents(ctx: Ctx, id: NodeId) {
   for (const k of kids) want(extent(ctx, k), K.PAD, 14);
   for (const isl of islands) want(isl, K.BAND, 0);
   want(floor, hasBand ? K.BAND : 0, foot);
-  need.w = Math.max(need.w, portsWidth(part, ports.get(1), regionUnit(ctx, id, 1)) + 2 * K.PAD, titleWidth(part),
+  need.w = Math.max(need.w, portsWidth(ports.get(1), regionUnit(ctx, id, 1)) + 2 * K.PAD, titleWidth(part),
     islands[0] ? islands[0].x + islands[0].w + K.BAND : 0);
   box.w = Math.max(box.w, need.w);
   box.h = Math.max(box.h, need.h);

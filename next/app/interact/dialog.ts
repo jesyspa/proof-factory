@@ -1,5 +1,17 @@
 import { campaignHTML } from '../../../campaign/text.mjs';
 import type { BoardWords } from '../../../campaign/text.mjs';
+import { K, pillW, tagAnchor, tagBox, tagOutline, tagW } from '../canvas/geometry.ts';
+
+function diagramPort(wireX: number, y: number, text: string, side: 'top' | 'bottom', typed = false) {
+  const pill = { x: wireX - K.TYPEBOX - pillW(text) / 2, y, w: tagW(text), h: K.PILL };
+  const box = tagBox(pill, side), anchor = tagAnchor(pill, side);
+  return `<g class="ports"><rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}"/>
+    <path d="M${tagOutline(pill, side).map(p => `${p.x} ${p.y}`).join('L')}Z"/></g>
+    ${typed ? `<path class="callouts" stroke-dasharray="3 2" d="M${box.x + box.w / 2} ${side === 'top' ? y + 30 : y - 10}V${y + 10}"/>
+      <circle cx="${box.x + box.w / 2}" cy="${y + 10}" r="3" class="block"/>` : ''}
+    <circle cx="${anchor.x}" cy="${anchor.y}" r="4" class="block"/>
+    <text x="${anchor.x}" y="${y + 14}" text-anchor="middle">${text}</text>`;
+}
 
 const layers: BoardWords = { level: 'layer', levels: 'layers', name: (n) => (n ? `layer ${n}` : 'bottom layer') };
 export const prose = (text: string) => campaignHTML(text, layers);
@@ -51,19 +63,18 @@ export function setupDialog(dialog: HTMLDialogElement) {
 
 export const wiringExample = `<svg class="dialog-diagram" viewBox="0 0 310 94" role="img" aria-label="A wire carrying a proof of p from an outlet to a socket">
   <rect class="casing" x="2" y="2" width="306" height="90" rx="4"/>
-  <path class="pipe" d="M78 32v19h150v11"/>
-  <g class="ports"><rect x="54" y="14" width="43" height="23"/><rect x="204" y="62" width="43" height="18"/></g>
-  <path class="callouts" d="M61 18v12m150 37v8M72 33h12"/>
-  <text x="78" y="28" text-anchor="middle">p</text><text x="228" y="75" text-anchor="middle">p</text>
-  <text x="110" y="28">Outlet</text><text x="138" y="45">Wire</text><text x="159" y="75">Goal</text>
+  <path class="pipe" d="M78 32V47H234V62"/>
+  ${diagramPort(78, 12, 'p', 'bottom', true)}${diagramPort(234, 62, 'p', 'top', true)}
+  <text x="112" y="26">Outlet</text><text x="138" y="41">Wire</text><text x="154" y="77">Goal</text>
 </svg>`;
 
-export const machineExample = `<figure class="machine-example"><svg class="dialog-diagram" viewBox="0 0 310 178" role="img" aria-label="The addOne machine: a wire carries input n of type Nat into the Nat.succ block. Another carries the result to the output, also of type Nat.">
+export const machineExample = `<figure class="machine-example"><svg class="dialog-diagram" viewBox="0 0 310 178" role="img" aria-label="The addOne machine takes a Nat into the Nat.succ block and returns its result.">
   <rect class="casing" x="2" y="2" width="306" height="174" rx="4"/>
-  <path class="pipe" d="M100 29v34m0 47v45"/>
-  <rect class="block" x="56" y="62" width="88" height="49" rx="3"/>
-  <g class="ports"><rect x="74" y="15" width="52" height="18" rx="5"/><rect x="74" y="148" width="52" height="18" rx="5"/></g>
-  <text x="100" y="28" text-anchor="middle">n : Nat</text><text x="100" y="91" text-anchor="middle">Nat.succ</text><text x="100" y="161" text-anchor="middle">Nat</text>
-  <g aria-hidden="true"><path class="callouts" d="M132 24h69M150 86h51M109 126h92M132 157h69"/>
-    <text x="207" y="28">Input n</text><text x="207" y="90">Block</text><text x="207" y="130">Wire</text><text x="207" y="161">Output</text></g>
-</svg><figcaption>This machine adds one to <code>n</code>.</figcaption></figure>`;
+  <path class="pipe" d="M100 35V55M100 130V149"/>
+  <rect class="block" x="56" y="75" width="88" height="35" rx="3"/>
+  ${diagramPort(100, 15, 'Nat', 'bottom')}${diagramPort(100, 55, 'Nat', 'top')}
+  ${diagramPort(100, 110, 'Nat', 'bottom')}${diagramPort(100, 149, 'Nat', 'top')}
+  <text x="100" y="97" text-anchor="middle">Nat.succ</text>
+  <g aria-hidden="true"><path class="callouts" d="M133 25h68M150 92h51M109 139h92M133 159h68"/>
+    <text x="207" y="29">Input</text><text x="207" y="96">Block</text><text x="207" y="143">Wire</text><text x="207" y="163">Output</text></g>
+</svg><figcaption>This machine adds one to its input.</figcaption></figure>`;

@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, factor, frameOf, inside, layerAt, layerRect, outletPill, portInset, portLayers, portText, portType, regionTop, regionUnit, resultText, resultW, socketTagW, socketText, tagAnchor, tagW, tagsWidth } from './geometry.ts';
+import { K, factor, fnPill, frameOf, inside, layerAt, layerRect, outletPill, portInset, portLayers, portText, portType, regionTop, regionUnit, resultText, resultW, socketTagW, socketText, tagAnchor, tagBox, tagW, tagsWidth, topSockets } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -17,7 +17,7 @@ export interface Plug extends PlugInfo {
   at: Pt;
   side: Side; // the edge it is on; a wire leaves or enters across it
   pill?: Rect; // the bounds of its tag; see `tagOutline`
-  tag?: { result: boolean; typed: boolean }; // a zone input's or result's tag
+  tag?: { result: boolean }; // a zone input's or result's tag
   text?: string;
   caption?: boolean; // a block's or Match's input
   unit?: number; // its scale on the board
@@ -54,14 +54,16 @@ export function inputTags(sockets: PlugInfo[], edge: { x: number; y: number; w: 
   let left = edge.x;
   return sockets.map(s => {
     const slot = socketTagW(s) + 4 + extra, width = Math.min(socketTagW(s), slot - 4);
-    const x = at(s), pill = { x: x === undefined ? left + (slot - width) / 2 : x - (width - K.SLANT + (s.typeSlot ? K.TYPEBOX : 0)) / 2, y, w: width, h: K.PILL };
+    const x = at(s), pill = { x: x === undefined ? left + (slot - width) / 2 : x - K.TYPEBOX - (width - K.TYPEBOX - K.SLANT) / 2, y, w: width, h: K.PILL };
     left += slot;
-    return { ...s, at: tagAnchor(pill, !!s.typeSlot, true), side: 'top' as const, pill, text: socketText(s), caption };
+    return { ...s, at: tagAnchor(pill, 'top'), side: 'top' as const, pill, text: socketText(s), caption };
   });
 }
 
 function blockPlugs(part: PartInfo, w: number, h: number): Plug[] {
-  const plugs = inputTags(part.sockets, { x: 0, y: -frameOf(part), w }, true);
+  const plugs = inputTags(topSockets(part), { x: 0, y: -frameOf(part), w }, true);
+  const fn = part.sockets.find(s => s.socket?.kind === 'fn'), pill = fnPill(part, h);
+  if (fn && pill) plugs.push({ ...fn, at: tagAnchor(pill, 'left'), side: 'left', pill, text: socketText(fn), caption: true });
   const out = outletPlug(part, w, h);
   if (out) plugs.push(out);
   return plugs;
@@ -71,7 +73,7 @@ function outletPlug(part: PartInfo, w: number, h: number): Plug | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   const pill = outletPill(part, w, h);
   if (!out || !pill) return undefined;
-  return { ...out, at: tagAnchor(pill.rect, !!out.typeSlot, false), side: 'bottom', pill: pill.rect, text: pill.text };
+  return { ...out, at: tagAnchor(pill.rect, pill.side), side: pill.side, pill: pill.rect, text: pill.text };
 }
 
 function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
@@ -88,10 +90,11 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
     const small = (q: Pt): Pt => ({ x: x + (q.x - x) * u, y: y + (q.y - y) * u });
     for (const o of ports) {
       const type = portType(part, o);
-      const text = portText(o), pw = tagW(text, !!type);
-      const own = { x, y, w: pw, h: K.PILL }, pill = { x, y, w: pw * u, h: K.PILL * u }, at = small(tagAnchor(own, !!type, false));
-      plugs.push({ ...o, at, side: 'bottom', pill, text, tag: { result: false, typed: !!type }, ...unit });
-      if (type) plugs.push({ ...type, at: small({ x: x + K.TYPEBOX / 2, y: y + K.PILL / 2 }), side: 'top', ...unit });
+      const text = portText(o), pw = tagW(text);
+      const own = { x, y, w: pw, h: K.PILL }, pill = { x, y, w: pw * u, h: K.PILL * u };
+      const at = small(tagAnchor(own, 'bottom')), box = tagBox(own, 'bottom');
+      plugs.push({ ...o, at, side: 'bottom', pill, text, tag: { result: false }, ...unit });
+      if (type) plugs.push({ ...type, at: small({ x: box.x + box.w / 2, y: box.y + box.h / 2 }), side: 'top', ...unit });
       if (o.outlet?.kind === 'port') gapAt.set(o.outlet.port, at.x);
       x += (pw + 12) * u;
     }
@@ -100,11 +103,11 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const result = part.sockets.find(s => s.key === 'result');
   if (result && floor) {
     const type = part.sockets.find(s => s.key === 'resultType');
-    const text = resultText(result), pw = resultW(part, result), x = floor.x + (floor.w - pw) / 2, y = floor.y + floor.h - K.PILL;
-    const pill = { x, y, w: pw, h: K.PILL };
-    plugs.push({ ...result, at: tagAnchor(pill, !!type, true), side: 'top', pill, text, tag: { result: true, typed: !!type } });
+    const text = resultText(result), pw = resultW(result), x = floor.x + (floor.w - pw) / 2, y = floor.y + floor.h - K.PILL;
+    const pill = { x, y, w: pw, h: K.PILL }, box = tagBox(pill, 'top');
+    plugs.push({ ...result, at: tagAnchor(pill, 'top'), side: 'top', pill, text, tag: { result: true } });
     // Its wire comes from above layer 0, so it enters through the band below.
-    if (type) plugs.push({ ...type, at: { x: x + K.TYPEBOX / 2, y: y + K.PILL / 2 }, side: 'bottom' });
+    if (type) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: 'bottom' });
   }
   // A λ's gap takes its input's value from outside, above the input's tag.
   const gaps = part.sockets.filter(s => s.socket?.kind === 'gap');

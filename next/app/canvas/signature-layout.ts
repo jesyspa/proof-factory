@@ -9,7 +9,7 @@ export interface Expression {
   ports: number[]; // where this expression supplies a type; the last port is the result
 }
 
-interface Lead { at: Pt; side: 'top' | 'bottom' }
+interface Lead { at: Pt; side: 'top' | 'bottom' | 'left' }
 export interface ChartWire { path: Pt[]; kind: 'type' | 'data' }
 const EDGE = 8, GAP = 22, CHIP = 25;
 export const CHART_HEIGHT = 90;
@@ -17,10 +17,10 @@ const chipWidth = (e: Expression) => Math.max(34, textW(e.text) + 18, e.uses.len
 export const chartWidth = (expressions: Expression[]) =>
   2 * EDGE + expressions.reduce((w, e) => w + chipWidth(e) + GAP, 0);
 
-export function layoutSignature(expressions: Expression[], direct: [from: number, to: number][], inputX: number[], socketX: number[], width: number, height: number) {
+export function layoutSignature(expressions: Expression[], direct: [from: number, to: number][], inputX: number[], socketX: number[], width: number, height: number, resultY?: number) {
   const values: Lead[] = inputX.map(x => ({ at: { x, y: 0 }, side: 'bottom' }));
   const types: Lead[] = socketX.map((x, i) => i === inputX.length
-    ? { at: { x, y: height }, side: 'top' } : { at: { x, y: 0 }, side: 'bottom' });
+    ? resultY === undefined ? { at: { x, y: height }, side: 'top' } : { at: { x: width, y: resultY }, side: 'left' } : { at: { x, y: 0 }, side: 'bottom' });
   const positions = expressions.map(e => {
     const w = chipWidth(e);
     const middle = e.ports.map(i => socketX[i]).reduce((a, b) => a + b, 0) / e.ports.length;
@@ -43,8 +43,9 @@ export function layoutSignature(expressions: Expression[], direct: [from: number
     const stroke = wireWidth(kind);
     const obstacles = positions.map(({ box }) => ({ box, terminal: box === block ? kind === 'type' ? a : b : undefined }));
     // These small blocks on the rim enforce a straight lead before the first turn.
-    for (const q of [a, b]) if (q.at.y === 0 || q.at.y === height) {
-      obstacles.push({ box: { x: q.at.x - 2, w: 4, y: q.at.y === 0 ? 0 : height - 12, h: 12 }, terminal: q });
+    for (const q of [a, b]) {
+      if (q.at.y === 0 || q.at.y === height) obstacles.push({ box: { x: q.at.x - 2, w: 4, y: q.at.y === 0 ? 0 : height - 12, h: 12 }, terminal: q });
+      else if (q.at.x === width) obstacles.push({ box: { x: width - 12, w: 12, y: q.at.y - 2, h: 4 }, terminal: q });
     }
     obstacles.push({ box: boundary(0), terminal: undefined }, { box: boundary(height), terminal: undefined });
     const path = routeAround(a, b, stroke, obstacles, tracks, { x: 0, y: 0, w: width, h: height });

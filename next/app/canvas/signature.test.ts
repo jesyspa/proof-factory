@@ -36,18 +36,18 @@ test('zoom reveals dependencies without replacing tag labels or moving the value
   for (const id of ['two_sockets', 'forall_chain', 'pred_succ']) {
     const scene = open(id, id !== 'pred_succ');
     const opts = { core: game.shift.core, P: PALETTES.dark, selected: null };
-    const markup = [1, 4].map(scale => renderScene(scene, scale, opts));
+    const markup = [1, 12].map(scale => renderScene(scene, scale, opts));
     const targets = id === 'pred_succ' ? scene.nodes.filter(v => v.node.kind === 'const' && ['pred', 'Eq'].includes(v.node.name))
       : [scene.nodes.findLast(v => v.kind === 'build' && v.holder === scene.nodes[0].id)!];
     for (const v of targets) {
-      const inset = signatureInset(v, 4, opts.core);
+      const inset = signatureInset(v, 12, opts.core);
       if (id === 'two_sockets') { assert.equal(inset, undefined); }
       else {
         assert.ok(inset, `${id}: ${v.title} needs an inset`);
         assert.equal(signatureInset(v, 1, opts.core), undefined);
         if (v.node.kind === 'const' && v.node.name === 'pred') assert.deepEqual(inset.blocks.map(b => b.text), ['Nat']);
         for (const q of v.plugs.filter(q => q.typeSlot)) {
-          const x: number = (q.pill!.x + K.TYPEBOX / 2 - v.x) / inset.unit;
+          const x: number = (q.pill!.x + K.TYPEBOX * (q.unit ?? 1) / 2 - v.x) / inset.unit;
           const y: number = q.socket ? 0 : v.h / inset.unit;
           const w: ChartWire | undefined = inset.wires.find(w => w.kind === 'type' && w.path.at(-1)?.x === x && w.path.at(-1)?.y === y);
           assert.ok(w, `${v.title}: ${q.key} has no type wire`);
@@ -59,11 +59,11 @@ test('zoom reveals dependencies without replacing tag labels or moving the value
         }
       }
       for (const q of v.plugs.filter(q => q.pill)) {
-        assert.ok(q.text);
+        assert.notEqual(q.text, undefined);
         const attr = `data-${q.socket ? 'socket' : 'outlet'}="${v.id}|${q.key}"`;
         const tags = markup.map(s => s.split(attr)[1]?.split('</g>')[0]);
-        assert.ok(tags.every(tag => tag?.includes(`<text `)), `${v.title}: ${q.key} is blank`);
-        assert.equal(tags[0]?.match(/<text[^>]+>[^<]+/u)?.[0], tags[1]?.match(/<text[^>]+>[^<]+/u)?.[0]);
+        assert.ok(tags.every(tag => tag?.includes(`<text `)), `${v.title}: ${q.key} has no tag`);
+        assert.equal(tags[0]?.match(/<text[^>]+>[^<]*/u)?.[0], tags[1]?.match(/<text[^>]+>[^<]*/u)?.[0]);
       }
     }
   }

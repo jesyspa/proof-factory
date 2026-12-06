@@ -3,7 +3,7 @@ import { coreHooks, show } from '../../../core/show.ts';
 import { alphaEqual } from '../../../core/alpha-equal.ts';
 import { occurs } from '../../../core/terms.ts';
 import type { Term, Var } from '../../../core/terms.ts';
-import { K } from './geometry.ts';
+import { tagBox } from './geometry.ts';
 import { CHART_HEIGHT, chartWidth, layoutSignature } from './signature-layout.ts';
 import type { Expression } from './signature-layout.ts';
 import type { Part } from './scene.ts';
@@ -44,8 +44,14 @@ function makeChart(v: Part, core: Core) {
   const unit = Math.min(v.h / CHART_HEIGHT, v.w / chartWidth(expressions));
   const width = v.w / unit, height = v.h / unit;
   const inputs = ports.map(q => (q.at.x - v.x) / unit);
-  const sockets = [...ports, result].map(q => (q.pill!.x + K.TYPEBOX / 2 - v.x) / unit);
-  return { unit, layout: () => layoutSignature(expressions, direct, inputs, sockets, width, height), keys: new Set([...ports, result].map(q => q.key)) };
+  const box = tagBox(result.pill!, result.side, result.unit);
+  const resultY = result.side === 'right' ? (box.y + box.h / 2 - v.y) / unit : undefined;
+  const sockets = ports.map(q => {
+    const b = tagBox(q.pill!, q.side, q.unit);
+    return (b.x + b.w / 2 - v.x) / unit;
+  });
+  sockets.push(resultY === undefined ? (box.x + box.w / 2 - v.x) / unit : width);
+  return { unit, layout: () => layoutSignature(expressions, direct, inputs, sockets, width, height, resultY), keys: new Set([...ports, result].map(q => q.key)) };
 }
 
 function chart(v: Part, core: Core) {

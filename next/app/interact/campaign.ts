@@ -84,7 +84,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   const firstShift = () => files.shift(0)!;
   const firstGoal = () => prose(firstShift().level(0).intro ?? '')
-    + prose('Drag from the input’s type plate to the matching Goal type plate.');
+    + prose('Drag from the input’s port to the matching goal port.');
 
   function startJob() {
     dialog.show(label(...first), firstGoal() + wiringExample + prose(files.manifest!.intro),
@@ -152,7 +152,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   menuButton.onclick = menu;
   nextButton.onclick = () => { const job = following(); if (job) open(...job); };
-  helpButton.onclick = () => dialog.show('Help · Wiring', prose('Drag from an outlet to a socket, using either their plates or their openings. You can also click them in turn.') + wiringExample, [['Close']]);
+  helpButton.onclick = () => dialog.show('Help · Wiring', prose('Drag from an outlet to a socket, or click the two ports in turn.') + wiringExample, [['Close']]);
   return {
     open, refresh,
     title: () => `${game.shift.chapter.title} · ${label(game.c, game.i)}${game.solved ? ' ✓' : ''}`,

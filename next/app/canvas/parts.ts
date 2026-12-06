@@ -22,6 +22,8 @@ export interface PlugInfo {
   capped: boolean; // abstracted by a blueprint
   wireable: boolean;
   missing: boolean;
+  showName?: boolean; // a zone binding referred to by another type
+  echoed?: boolean; // every destination tag already shows the outlet's type
   filled?: string; // an inferred value
   typeSlot?: boolean; // reserve room for the inset's terminal without moving the value plug
   error?: string;
@@ -93,6 +95,9 @@ function named(type: Term): string[] {
   return names;
 }
 
+const mentioned = (elab: BoardAnalysis, node: NodeId, port: Parameters<typeof samePort>[0]) =>
+  elab.mentions.some(m => m.node === node && m.on.some(p => samePort(p, port)));
+
 // The sockets a block shows: its fixed ones, and the arguments elaboration
 // found or the constant's type promises.
 function blockSockets(machine: Machine, elab: BoardAnalysis, core: Core, n: Node): { socket: Socket; label: string }[] {
@@ -103,14 +108,26 @@ function blockSockets(machine: Machine, elab: BoardAnalysis, core: Core, n: Node
     try { t = core.declaration(n.name).type; } catch { /* unknown constant */ }
     if (t) named(t).forEach((label, i) => add({ kind: 'arg', index: i }, label));
   } else if (n.kind === 'self') {
-    rootOf(machine)?.ports.forEach((p, i) => add({ kind: 'arg', index: i }, p.name));
+    rootOf(machine)?.ports.forEach((p, i) => {
+      const s = { kind: 'arg', index: i } as const;
+      add(s, mentioned(elab, n.id, s) ? p.name : '');
+    });
   } else if (n.kind === 'build' || n.kind === 'match') {
     add(n.kind === 'build' ? { kind: 'fn' } : { kind: 'scrutinee' }, NAMES[n.kind === 'build' ? 'fn' : 'scrutinee']);
   } else {
     for (const s of fixedSockets(n)) add(s, NAMES[s.kind] ?? s.kind);
   }
-  for (const info of elab.sockets.get(n.id) ?? []) {
-    if (info.socket.kind === 'arg' || info.socket.kind === 'index') add(info.socket, info.socket.kind === 'index' ? `index ${info.socket.index + 1}` : (n.kind === 'build' ? `${info.socket.index + 1}` : ''));
+  const fn = n.kind === 'build' && machine.wires.find(w => w.to.node === n.id && w.to.port.kind === 'fn');
+  let applied = fn ? elab.outlets.get(fn.from.node)?.find(o => samePort(o.outlet, fn.from.port))?.type : undefined;
+  const args = (elab.sockets.get(n.id) ?? []).filter(({ socket }) => socket.kind === 'arg')
+    .toSorted((a, b) => ('index' in a.socket ? a.socket.index : 0) - ('index' in b.socket ? b.socket.index : 0));
+  for (const { socket } of args) {
+    const binder = applied && elab.metas.whnf(applied);
+    if (binder?.tag === 'pi') applied = binder.body;
+    add(socket, binder?.tag === 'pi' && mentioned(elab, n.id, socket) && !['_', 'unused'].includes(binder.v.hint) ? binder.v.hint : '');
+  }
+  for (const { socket } of elab.sockets.get(n.id) ?? []) {
+    if (socket.kind === 'index') add(socket, `index ${socket.index + 1}`);
   }
   for (const w of machine.wires) if (w.to.node === n.id) add(w.to.port, NAMES[w.to.port.kind] ?? '');
   if (n.kind === 'match') add({ kind: 'motive' }, NAMES.motive);
@@ -175,6 +192,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     const type = socketType(n, socket);
     return {
       key: portKey(socket), socket, label: capped ? (abstractedName(n, socket) ?? label) : label,
+      ...(socket.kind === 'arg' ? { showName: !!label } : {}),
       ...(type ? { type } : {}), layer: portLayer(layers, n.id, socket),
       wired: !!wire, capped,
       wireable: !capped && !wire?.locked && (!n.locked || (n.kind === 'machine' && socket.kind === 'result'))
@@ -195,9 +213,15 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     const sockets: PlugInfo[] = [], outs: PlugInfo[] = [];
     if (zone) {
       for (const p of n.ports) {
+        const value = { kind: 'port', port: p.id } as const;
+        const showName = mentioned(elab, n.id, value);
+        const outlet = { ...outletPlug(n, value, p.name), showName };
         if (typedPort(n, p.id)) sockets.push(socketPlug(n, { kind: 'type', port: p.id }, `${p.name} type`));
-        else if (n.kind === 'lambda') sockets.push(socketPlug(n, { kind: 'gap', port: p.id }, p.name));
-        outs.push(outletPlug(n, { kind: 'port', port: p.id }, p.name));
+        else if (n.kind === 'lambda') {
+          const gap = socketPlug(n, { kind: 'gap', port: p.id }, p.name);
+          sockets.push({ ...gap, type: gap.type ?? outlet.type, showName });
+        }
+        outs.push(outlet);
       }
       if (n.kind === 'machine') sockets.push(socketPlug(n, { kind: 'resultType' }, NAMES.resultType));
       sockets.push(socketPlug(n, { kind: 'result' }, NAMES.result));
@@ -249,7 +273,14 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
   for (const n of machine.nodes) visit(n.id);
 
   const wires = new Map<string, WireInfo>();
+  const uses = new Map<PlugInfo, boolean>();
   for (const w of machine.wires) {
+    const o = byId.get(w.from.node)?.outlets.find(o => o.outlet && samePort(o.outlet, w.from.port));
+    const s = byId.get(w.to.node)?.sockets.find(s => s.socket && samePort(s.socket, w.to.port));
+    if (o?.outlet?.kind === 'out') {
+      const embedded = w.to.port.kind === 'type' || w.to.port.kind === 'resultType';
+      uses.set(o, (uses.get(o) ?? true) && !embedded && !!o.type && s?.type === o.type && !s.error);
+    }
     const t = elab.outlets.get(w.from.node)?.find((o) => samePort(o.outlet, w.from.port))?.type;
     const error = errorAt.get(`wire:${w.id}`);
     wires.set(w.id, {
@@ -257,5 +288,6 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       ...(t ? { type: fmt(t) } : {}), ...(error ? { error } : {}), locked: !!w.locked,
     });
   }
+  for (const [o, echoed] of uses) o.echoed = echoed;
   return { byId, order, wires, errors };
 }

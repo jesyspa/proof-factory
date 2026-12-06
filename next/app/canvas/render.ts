@@ -5,7 +5,7 @@ import { CLOSED_START, PRESET } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
-import { K, socketName, tagOutline, textW, zoneTitle } from './geometry.ts';
+import { K, socketName, tagBox, tagLabel, tagOutline, textW } from './geometry.ts';
 import { headerWidth, plugOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { insetFits, signatureInset } from './signature.ts';
@@ -81,11 +81,11 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range): stri
   if (root && v.banded) shell = `<g class="statement-region">${shell}${border}</g>`;
   let s = obscured(shell, shade(v.banded ? 1 : 0));
   if (!root || !v.banded) s += border;
-  const title = root ? '' : zoneTitle(v);
+  const title = root ? '' : v.title;
   const titleW = headerWidth(v);
   const titleSpace = titleW - K.TITLE_INSET - (hasAddPort ? ADD_PORT_SIZE + 2 * ADD_PORT_INSET : K.TITLE_INSET);
   if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `${v.kind === 'arm' ? '' : 'data-move-face="" '}fill="${c.fill}"`);
-  if (title) s += label(titleSpace < 26 && v.kind === 'lambda' ? v.title : title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, titleSpace, { fill: P.text, font: SANS, size: 13, weight: 750 });
+  if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, titleSpace, { fill: P.text, font: SANS, size: 13, weight: 750 });
   if (v.banded) {
     v.islands.forEach((r, i) => {
       const above = v.islands[i + 1];
@@ -191,19 +191,14 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
 }
 
 // A port tag; see `tagOutline` for its shape.
-function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
+function drawPill(q: Plug, o: DrawOpts, kind: string) {
   const { P } = o;
-  if (!q.pill || !q.text) return '';
+  if (!q.pill || q.text === undefined) return '';
   const stroke = q.error ? P.bad : kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt;
-  const skipped = q.typeSlot && !typed ? K.TYPEBOX : 0;
-  const pill = { ...q.pill, x: q.pill.x + skipped, w: q.pill.w - skipped };
-  const { x, y, w, h } = pill;
-  const left = q.tag?.typed || typed ? K.TYPEBOX : 0;
-  const outline = `<path data-plug-hit="" d="M${tagOutline(pill, !!left, !!q.socket).map(p => `${n(p.x)} ${n(p.y)}`).join('L')}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
-  const compartment = left ? `<path d="M${n(x + left)} ${n(y)}H${n(x)}v${h}h${left}${typed ? 'Z' : ''}" fill="${typed ? P.pillFill : 'none'}" stroke="${stroke}" stroke-width="1.8" pointer-events="none"/>` : '';
-  const contentW = w - left - K.SLANT;
-  const maxW = contentW - 8;
-  return outline + compartment + label(q.text, x + left + contentW / 2, y + h / 2, maxW, { fill: P.text, anchor: 'middle' });
+  const side = q.side, room = tagLabel(q.pill, side);
+  const outline = `<path data-plug-hit="" d="M${tagOutline(q.pill, side).map(p => `${n(p.x)} ${n(p.y)}`).join('L')}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
+  const box = rect(tagBox(q.pill, side), `data-plug-hit="" fill="transparent" stroke="${stroke}" stroke-width="1.8"`);
+  return outline + box + label(q.text, room.x + room.w / 2, room.y + room.h / 2, Infinity, { fill: P.text, anchor: 'middle' });
 }
 
 // What a plug carries, for its colour: types are the type sockets and the outlets of types.
@@ -230,13 +225,14 @@ function drawInset(v: Part, inset: Inset, P: Palette): string {
 }
 
 function typeTerminal(v: Part, q: Plug, P: Palette, unit: number) {
-  const pill = q.pill!;
-  const x = pill.x + K.TYPEBOX / 2, y = pill.y + pill.h / 2;
-  const start = q.socket ? v.y : v.y + v.h;
-  const dir = q.socket ? -1 : 1;
+  const box = tagBox(q.pill!, q.side);
+  const x = box.x + box.w / 2, y = box.y + box.h / 2;
+  const angle = q.side === 'right' ? 0 : q.side === 'top' ? -90 : 90;
+  const start = q.side === 'right' ? v.x + v.w - x : q.side === 'top' ? y - v.y : v.y + v.h - y;
   const arrow = 3.5 * unit;
-  return `<g class="signature-type-socket" pointer-events="none"><path d="M${n(x)} ${n(start)}V${n(y - dir * arrow)}" fill="none" stroke="${P.type}" stroke-width="${wireWidth('type') * unit}"/>` +
-    `<path d="M${n(x)} ${n(y)}l${n(-arrow)} ${n(-dir * 2 * arrow)}h${n(2 * arrow)}Z" fill="${P.type}"/></g>`;
+  return `<g class="signature-type-socket" transform="translate(${n(x)} ${n(y)}) rotate(${angle})" pointer-events="none">` +
+    `<path d="M${n(start)} 0H${n(-arrow)}" fill="none" stroke="${P.type}" stroke-width="${wireWidth('type') * unit}"/>` +
+    `<path d="M0 0L${n(-2 * arrow)} ${n(-arrow)}V${n(arrow)}Z" fill="${P.type}"/></g>`;
 }
 
 // What is drawn at a smaller scale is drawn at its own size, then scaled about `at`.
@@ -276,13 +272,16 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
-  if (q.pill) s += drawPill(q, o, kind, typed);
+  if (q.pill) s += drawPill(q, o, kind);
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
-  if (q.capped) s += `<rect x="${n(q.at.x - 8)}" y="${n(q.at.y - 9)}" width="16" height="5" rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"/>`;
+  if (q.capped) {
+    const cap = q.side === 'left' ? { x: q.at.x - 9, y: q.at.y - 8, w: 5, h: 16 } : { x: q.at.x - 8, y: q.at.y - 9, w: 16, h: 5 };
+    s += rect(cap, `rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"`);
+  }
   const name = q.caption ? (q.socket?.kind === 'arg' && /^\d+$/.test(q.label) ? `arg ${q.label}` : socketName(q)) : q.label || q.text || q.key;
   const layer = q.socket && q.layer !== v.layer ? `layer ${q.layer}` : '';
-  const tip = [name, q.type, layer, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
+  const tip = [name, q.type === '…' ? undefined : q.type, layer, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
   return `<g ${attr} class="plug">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
 }
 
