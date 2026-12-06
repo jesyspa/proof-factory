@@ -21,11 +21,11 @@ import type { ChosenLayers, Layers } from './layers.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
-import { context, dividerRange, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
+import { compactSavedStatement, context, dividerRange, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
 import type { Ctx } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
-import { buildScene, routedWires } from './canvas/scene.ts';
+import { buildScene, local, routedWires } from './canvas/scene.ts';
 import { Routes } from './canvas/routes.ts';
 import type { Scene } from './canvas/scene.ts';
 import { applyJobHint } from '../job-hint.ts';
@@ -231,7 +231,12 @@ export class Game {
     const diagnostics = [...problems, ...faults];
     const parts = readParts(machine, analysis, result.core, diagnostics, layers);
     const ctx = context(parts, presentation, machine.wires);
-    if (!layoutReady) settle(ctx, rootOf(machine)!.id, this.placed);
+    const root = rootOf(machine)!.id;
+    if (board.compactStatement) {
+      compactSavedStatement(ctx, root);
+      delete board.compactStatement;
+    }
+    if (!layoutReady) settle(ctx, root, this.placed);
     this.placed = undefined;
     this.board = board;
     this.result = result;
@@ -248,7 +253,7 @@ export class Game {
     } else {
       this.fullScene = buildScene(ctx, machine.wires, this.routes, this.routeBudget);
     }
-    this.scene = visibleScene(this.fullScene, this.range);
+    this.setRange(this.range);
     this.solved = !faults.length && this.shift.solved(this.i, result);
     if (this.solved) this.store.win(this.jobId);
   }
@@ -349,7 +354,8 @@ export class Game {
   }
 
   setRange(range: Range) {
-    this.range = { lower: Math.max(0, Math.min(range.lower, range.upper)), upper: Math.max(range.lower, range.upper, 0) };
+    const bound = (n: number) => Math.min(this.layers.max, Math.max(0, n));
+    this.range = { lower: bound(Math.min(range.lower, range.upper)), upper: bound(Math.max(range.lower, range.upper)) };
     this.scene = visibleScene(this.fullScene, this.range);
   }
 
@@ -452,7 +458,7 @@ export class Game {
   private placeAt(id: NodeId, zone: NodeId, at: Pt) {
     const z = this.scene.byId.get(zone);
     if (!z) return;
-    this.placed = { id, at: { x: at.x - z.x, y: at.y - z.y } };
+    this.placed = { id, at: local(z, at) };
   }
 
   private connect(m: Machine, from: End<Outlet>, to: End<Socket>) {
@@ -501,7 +507,7 @@ export class Game {
         if (stuck) return stuck;
       }
       const box = p.boxes[id];
-      if (box) Object.assign(box, { x: at.x - z.x, y: at.y - z.y });
+      if (box) Object.assign(box, local(z, at));
       p.moved[id] = true;
     });
   }

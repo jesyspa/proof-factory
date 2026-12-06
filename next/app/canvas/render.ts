@@ -2,11 +2,11 @@
 // flat regions seen from above.
 import type { Core } from '../../../core/checker.ts';
 import { CLOSED_START, PRESET } from '../camera.ts';
-import type { Rect } from '../board.ts';
+import type { Pt, Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
 import { K, socketName, tagOutline, textW, zoneTitle } from './geometry.ts';
-import { headerWidth } from './scene.ts';
+import { headerWidth, plugOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { insetFits, signatureInset } from './signature.ts';
 type Inset = NonNullable<ReturnType<typeof signatureInset>>;
@@ -51,14 +51,11 @@ function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
   return { fill: P.lambda, stroke: P.lambdaEdge };
 }
 
-const layerLabel = (P: Palette, text: string, x: number, y: number, anchor = 'start') =>
-  `<text x="${n(x)}" y="${n(y)}" font-size="11" font-family="${SANS}" font-weight="700" letter-spacing=".06em" fill="${P.muted}" text-anchor="${anchor}" dominant-baseline="central" pointer-events="none">${text}</text>`;
-
 const ADD_PORT_SIZE = 18, ADD_PORT_INSET = 5;
 
 function layerFill(box: Rect, fill: string, holes: Rect[]) {
   const outline = ({ x, y, w, h }: Rect) => `M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}Z`;
-  return `<path d="${[box, ...holes].map(outline).join('')}" fill="${fill}" fill-rule="evenodd"/>`;
+  return `<path d="${[box, ...holes].map(outline).join('')}" fill="${fill}" fill-rule="evenodd" clip-rule="evenodd"/>`;
 }
 
 function obscured(markup: string, shade: ReturnType<typeof shadeOf>) {
@@ -79,20 +76,22 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range): stri
   const shade = (relative: number) => shadeOf(range, v.layer + relative);
   const holes = v.banded ? [v.floor, v.islands[0]].filter((r): r is Rect => !!r) : [];
   const fill = v.banded ? P.floor[1] : P.floor[0];
-  let s = obscured(holes.length ? layerFill(v, fill, holes) : rect(v, `fill="${fill}" rx="3"`), shade(v.banded ? 1 : 0));
-  s += rect(v, `fill="none" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 3 : sel ? 3.5 : 2.5}" rx="3"`);
-  const title = zoneTitle(v);
+  let shell = holes.length ? layerFill(v, fill, holes) : rect(v, `fill="${fill}" rx="3"`);
+  const border = rect(v, `fill="none" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 2 : sel ? 3.5 : 2.5}" rx="3"`);
+  if (root && v.banded) shell = `<g class="statement-region">${shell}${border}</g>`;
+  let s = obscured(shell, shade(v.banded ? 1 : 0));
+  if (!root || !v.banded) s += border;
+  const title = root ? '' : zoneTitle(v);
   const titleW = headerWidth(v);
   const titleSpace = titleW - K.TITLE_INSET - (hasAddPort ? ADD_PORT_SIZE + 2 * ADD_PORT_INSET : K.TITLE_INSET);
   if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `${v.kind === 'arm' ? '' : 'data-move-face="" '}fill="${c.fill}"`);
   if (title) s += label(titleSpace < 26 && v.kind === 'lambda' ? v.title : title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, titleSpace, { fill: P.text, font: SANS, size: 13, weight: 750 });
   if (v.banded) {
-    s += obscured(`<g${root && !shade(1) ? ' data-control="up"' : ''}>${layerLabel(P, 'LAYER 1', v.x + v.w - 10, v.y + K.TITLE / 2 + 6, 'end')}</g>`, shade(1));
     v.islands.forEach((r, i) => {
-      const above = v.islands[i + 1], top = above ? above.y + above.h : r.y;
+      const above = v.islands[i + 1];
       const body = above ? layerFill(r, P.floor[2], [above]) : rect(r, `fill="${P.floor[2]}"`);
-      s += obscured(body + rect(r, `fill="none" stroke="${P.edge}" stroke-opacity=".8" stroke-width="2"`) +
-        layerLabel(P, `LAYER ${i + 2}`, r.x + r.w - 8, top + 11, 'end'), shade(i + 2));
+      const island = body + rect(r, `fill="none" stroke="${P.edge}" stroke-opacity=".8" stroke-width="${root ? 1 : 2}"`);
+      s += obscured(root ? `<g class="statement-region">${island}</g>` : island, shade(i + 2));
     });
   }
   if (v.floor && v.banded) {
@@ -106,9 +105,6 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range): stri
     } else {
       body = rect(floor, `fill="${P.floor[0]}" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"`);
     }
-    const x = floor.x + 10, bottomY = bottom - 11;
-    const y = tag && tag.x < x + 54 && tag.y < bottomY + 6 ? tag.y - 9 : bottomY;
-    body += layerLabel(P, 'LAYER 0', x, y);
     s += obscured(body, shade(0));
   }
   return `<g data-node="${esc(v.id)}" class="part zone ${v.kind}">${s}</g>`;
@@ -136,6 +132,40 @@ function drawBlock(v: Part, o: DrawOpts, inset: string | undefined): string {
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
 }
 
+// Give each elevated plug a section of the body at the edge it attaches to.
+// These sections are geometry, not a zoom-dependent detail of the signature.
+function layeredBody(v: Part, o: DrawOpts, range: Range, base: string): string {
+  const sections: { box: Rect; layer: number }[] = [];
+  const depth = Math.min(14, v.h / 4, v.w / 4);
+  for (const side of ['top', 'bottom', 'left', 'right'] as const) {
+    const horizontal = side === 'top' || side === 'bottom';
+    const start = horizontal ? v.x : v.y + depth;
+    const end = horizontal ? v.x + v.w : v.y + v.h - depth;
+    const along = (q: Plug) => horizontal ? q.at.x : q.at.y;
+    const plugs = v.plugs.filter(q => q.side === side).toSorted((a, b) => along(a) - along(b));
+    plugs.forEach((q, i) => {
+      if (q.layer <= v.layer) return;
+      const p = along(q), lo = Math.max(start, p - 26, i ? (p + along(plugs[i - 1])) / 2 : start);
+      const hi = Math.min(end, p + 26, i + 1 < plugs.length ? (p + along(plugs[i + 1])) / 2 : end);
+      if (hi <= lo) return;
+      const box = horizontal ? { x: lo, y: side === 'top' ? v.y : v.y + v.h - depth, w: hi - lo, h: depth }
+        : { x: side === 'left' ? v.x : v.x + v.w - depth, y: lo, w: depth, h: hi - lo };
+      sections.push({ box, layer: q.layer });
+    });
+  }
+  const shade = shadeOf(range, v.layer);
+  if (!sections.length) return obscured(base, shade);
+  const id = `body-${esc(encodeURIComponent(v.id))}`;
+  const margin = 10;
+  const clip = { x: v.x - margin, y: v.y - margin, w: v.w + 2 * margin, h: v.h + 2 * margin };
+  const { fill, stroke } = v.shape === 'match' ? { fill: o.P.band, stroke: o.P.match } : blockColors(o.P, v);
+  const details = sections.map(({ box, layer }) => obscured(
+    `<g data-node="${esc(v.id)}" class="part ${v.shape}" data-body-layer="${layer}">${rect(box, `fill="${fill}" stroke="${stroke}" stroke-width="1.5"`)}</g>`,
+    shadeOf(range, layer))).join('');
+  return `<clipPath id="${id}">${layerFill(clip, 'white', sections.map(s => s.box))}</clipPath>` +
+    obscured(`<g clip-path="url(#${id})">${base}</g>`, shade) + details;
+}
+
 function wireColor(P: Palette, w: WireView) {
   return w.info.carries === 'proof' ? P.pipe : w.info.carries === 'type' ? P.type : P.belt;
 }
@@ -144,8 +174,12 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
   const { P } = o;
   const sel = o.selected?.kind === 'wire' && o.selected.id === w.wire.id;
   const color = w.info.error ? P.bad : wireColor(P, w);
-  const width = wireWidth(w.info.carries);
-  const dash = w.info.carries === 'type' ? '6 4' : w.info.error ? '3 3' : '';
+  const full = scene.full ?? scene;
+  const a = plugOf(full.byId.get(w.wire.from.node), 'outlet', portKey(w.wire.from.port));
+  const b = plugOf(full.byId.get(w.wire.to.node), 'socket', portKey(w.wire.to.port));
+  const unit = a && b ? wireUnit(a, b) : 1;
+  const width = wireWidth(w.info.carries) * unit;
+  const dash = w.info.carries === 'type' ? `${n(6 * unit)} ${n(4 * unit)}` : w.info.error ? `${n(3 * unit)} ${n(3 * unit)}` : '';
   const tip = [w.info.type, w.info.error].filter(Boolean).join(' · ');
   const shade = wireShade(scene, w);
   const d = 'M' + w.path.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
@@ -153,7 +187,7 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
   if (sel && !shade) s += `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="${width + 5}" stroke-linejoin="round" opacity=".7"/>`;
   s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
   if (!shade) s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="12" stroke-linejoin="round"/>`;
-  return obscured(`<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`, shade);
+  return obscured(`<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}${w.wire.locked && w.info.layer > 0 ? ' context' : ''}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`, shade);
 }
 
 // A port tag; see `tagOutline` for its shape.
@@ -205,7 +239,34 @@ function typeTerminal(v: Part, q: Plug, P: Palette, unit: number) {
     `<path d="M${n(x)} ${n(y)}l${n(-arrow)} ${n(-dir * 2 * arrow)}h${n(2 * arrow)}Z" fill="${P.type}"/></g>`;
 }
 
+// What is drawn at a smaller scale is drawn at its own size, then scaled about `at`.
+function scaledAbout(at: Pt, u: number, markup: string) {
+  return u === 1 ? markup : `<g transform="translate(${n(at.x)} ${n(at.y)}) scale(${+u.toFixed(4)}) translate(${n(-at.x)} ${n(-at.y)})">${markup}</g>`;
+}
+
+// A part at its own size, about its corner.
+function ownSize(v: Part): Part {
+  const u = v.unit;
+  if (u === 1) return v;
+  const pt = (p: Pt) => ({ x: v.x + (p.x - v.x) / u, y: v.y + (p.y - v.y) / u });
+  const box = (r: Rect) => ({ ...pt(r), w: r.w / u, h: r.h / u });
+  return {
+    ...v, w: v.w / u, h: v.h / u, ...(v.floor ? { floor: box(v.floor) } : {}), islands: v.islands.map(box), unit: 1,
+    plugs: v.plugs.map(q => ({ ...q, at: pt(q.at), ...(q.pill ? { pill: box(q.pill) } : {}), unit: (q.unit ?? u) / u })),
+  };
+}
+
 function drawPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
+  const u = q.unit ?? 1;
+  if (u === 1) return drawOwnPlug(v, q, o, inset);
+  // A small tag is drawn at its own size about its corner.
+  const anchor = q.pill ?? q.at;
+  const own: Plug = { ...q, unit: 1, at: { x: anchor.x + (q.at.x - anchor.x) / u, y: anchor.y + (q.at.y - anchor.y) / u },
+    ...(q.pill ? { pill: { x: q.pill.x, y: q.pill.y, w: q.pill.w / u, h: q.pill.h / u } } : {}) };
+  return scaledAbout(anchor, u, drawOwnPlug(v, own, o, inset));
+}
+
+function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   const { P } = o;
   const attr = q.socket ? `data-socket="${esc(`${v.id}|${q.key}`)}"` : `data-outlet="${esc(`${v.id}|${q.key}`)}"`;
   const selected = o.selected?.kind === 'socket' && o.selected.id === v.id && portKey(o.selected.socket) === q.key
@@ -251,18 +312,24 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
   let zones = '', blocks = '', wires = '', plugs = '', grips = '';
   const insets = new Map<string, Inset>();
   const full = scene.full ?? scene, quiet = { ...o, selected: null, highlightInput: false };
-  for (const v of full.nodes) {
+  // Small parts are drawn at their own size and scaled down.
+  const own = new Map<Part, Part>(full.nodes.map(v => [v, ownSize(v)]));
+  for (const part of full.nodes) {
+    // The statement above the floor is context, quieter than the work even when shown.
+    const v = own.get(part)!, seen = scale * part.unit;
+    const at = (markup: string) => part.unit < 1 ? `<g class="context">${scaledAbout(part, part.unit, markup)}</g>` : markup;
     // A banded zone obscures each of its layer regions by itself.
     const shade = v.shape === 'zone' && v.banded ? '' : partShade(scene, v), opts = shade ? quiet : o;
-    const inset = !shade && v.shape === 'block' && scale >= PRESET.open && o.core ? signatureInset(v, scale, o.core) : undefined;
+    const inset = !shade && v.shape === 'block' && seen >= PRESET.open && o.core ? signatureInset(v, seen, o.core) : undefined;
     if (inset) insets.set(v.id, inset);
-    if (v.shape === 'block') blocks += obscured(drawBlock(v, opts, inset && drawInset(v, inset, o.P)), shade);
+    if (v.shape === 'block') blocks += at(layeredBody(v, o, scene.range, drawBlock(v, opts, inset && drawInset(v, inset, o.P))));
+    else if (v.shape === 'match') zones += at(layeredBody(v, o, scene.range, drawZone(v, opts, false, scene.range)));
     else {
       const hasAddPort = !shade && v.shape === 'zone' && (o.canAddPort?.(v.id) ?? false);
-      zones += obscured(drawZone(v, opts, hasAddPort, shade ? full.range : scene.range), shade);
-      if (hasAddPort) plugs += addPort(v, o);
+      zones += obscured(at(drawZone(v, opts, hasAddPort, shade ? full.range : scene.range)), shade);
+      if (hasAddPort) plugs += at(addPort(v, o));
     }
-    if (!shade && v.kind !== 'arm' && (o.canResize?.(v.id) ?? true)) grips += grip(v, o, scale);
+    if (!shade && v.kind !== 'arm' && (o.canResize?.(v.id) ?? true)) grips += at(grip(v, o, seen));
     if (!shade && v.shape === 'match' && o.canDivide) {
       const arms = scene.ctx.children.get(v.id) ?? [];
       for (let i = 0; i + 1 < arms.length; i++) {
@@ -271,11 +338,12 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
       }
     }
   }
-  for (const v of full.nodes) {
-    const inset = insets.get(v.id);
+  for (const part of full.nodes) {
+    const v = own.get(part)!, inset = insets.get(v.id);
     const draw = (q: Plug) => {
       const state = shadeOf(scene.range, q.layer);
-      return obscured(drawPlug(v, q, state ? quiet : o, inset), state);
+      const markup = scaledAbout(part, part.unit, drawPlug(v, q, state ? quiet : o, inset));
+      return obscured((q.unit ?? 1) * part.unit < 1 ? `<g class="context">${markup}</g>` : markup, state);
     };
     for (const q of v.plugs) if (q.pill) plugs += draw(q);
     for (const q of v.plugs) if (!q.pill) plugs += draw(q);
@@ -288,7 +356,10 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
 // apart from the grips: plug titles and block insets.
 export function detailKey(scene: Scene, scale: number, core?: Core) {
   let key = `${scale < CLOSED_START}`;
-  if (scale >= PRESET.open && core) for (const v of (scene.full ?? scene).nodes) if (v.shape === 'block') key += insetFits(v, scale, core) ? 1 : 0;
+  if (scale >= PRESET.open && core) for (const v of (scene.full ?? scene).nodes) if (v.shape === 'block') {
+    const seen = scale * v.unit;
+    key += seen >= PRESET.open && insetFits(ownSize(v), seen, core) ? 1 : 0;
+  }
   return key;
 }
 

@@ -1,7 +1,7 @@
 import { CLOSED_START, MAX_SCALE, MIN_SCALE } from '../camera.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { wholeCamera, workCamera } from '../canvas/framing.ts';
+import { floorCamera, wholeCamera, workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
 import { zoomPreset } from './drag.ts';
 
@@ -18,13 +18,15 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   const zoom = (factor: number) => zoomPreset(ctx, view.camera.scale * factor);
   // A fit requested while the SVG is hidden completes when it has a size,
   // provided the player has not changed the camera in the meantime.
-  let pendingFit: typeof view.camera | undefined;
-  const frame = () => {
+  let pendingFit: { camera: typeof view.camera; whole: boolean } | undefined;
+  const reframe = (whole: boolean) => {
     const width = svg.clientWidth, height = svg.clientHeight;
-    view.camera = wholeCamera(game.scene, width, height);
-    pendingFit = width && height ? undefined : view.camera;
+    const rail = svg.parentElement?.querySelector<HTMLElement>('.layer-range')?.offsetWidth ?? 0;
+    view.camera = whole ? wholeCamera(game.scene, width, height, rail) : floorCamera(game.scene, width, height, rail);
+    pendingFit = width && height ? undefined : { camera: view.camera, whole };
   };
-  const fit = () => { count('fitFloorPresses'); frame(); ctx.draw(); };
+  const frame = () => reframe(false);
+  const fit = () => { count('fitFloorPresses'); reframe(true); ctx.draw(); };
   less.onclick = () => zoom(1 / 1.2);
   more.onclick = () => zoom(1.2);
   button('fit').onclick = fit;
@@ -60,7 +62,9 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
     },
     frame,
     resize() {
-      if (view.camera === pendingFit && svg.clientWidth && svg.clientHeight) { frame(); ctx.draw(); }
+      if (pendingFit?.camera === view.camera && svg.clientWidth && svg.clientHeight) {
+        reframe(pendingFit.whole); ctx.draw();
+      }
     },
     refresh() {
       undo.disabled = !game.history.canUndo;

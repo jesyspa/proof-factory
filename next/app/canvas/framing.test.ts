@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readChapters } from '../../../campaign/read.mjs';
+import { toScreen } from '../camera.ts';
+import { Game, loadShifts } from '../state.ts';
+import { floorCamera, wholeCamera } from './framing.ts';
+import { renderScene } from './render.ts';
+import { PALETTES } from './theme.ts';
+
+const game = new Game(loadShifts(readChapters()), null, 'main', 0).resume();
+function open(job: string) {
+  const c = game.outline.findIndex(topic => topic.levels.some(level => level.id === job));
+  const i = game.outline[c].levels.findIndex(level => level.id === job);
+  game.open(c, i, true);
+  return i;
+}
+
+test('the first frame fits the floor and job tags rather than the statement', () => {
+  open('first_delivery');
+  const scene = game.scene;
+  const rail = 104, width = 878, height = 737;
+  const camera = floorCamera(scene, width, height, rail);
+  assert.ok(camera.scale > wholeCamera(scene, width, height, rail).scale);
+  const root = scene.nodes[0];
+  assert.ok(root.floor!.h * camera.scale > height / 2);
+  for (const q of root.plugs.filter(q => q.tag && q.layer === 0)) {
+    const { x, y, w, h } = q.pill!;
+    const start = toScreen(camera, x, y), end = toScreen(camera, x + w, y + h);
+    assert.ok(start.x >= 0 && start.y >= 0 && end.x <= width - rail && end.y <= height);
+  }
+  const upper = scene.full!.nodes.find(v => v.locked && v.holder === root.id && v.layer > 0)!;
+  assert.equal(upper.unit, 1 / 3);
+  assert.equal(upper.w, game.presentation.boxes[upper.id].w / 3);
+});
+
+test('a Build with an elevated input has body geometry on its input layer at every zoom', () => {
+  const i = open('forall_chain');
+  game.load(game.shift.machine(i, { solution: true }));
+  const block = game.scene.full!.nodes.find(v => v.kind === 'build' && !v.locked && v.layer === 0 && v.plugs.some(q => q.layer === 1))!;
+  const body = `<g data-node="${block.id}" class="part block" data-body-layer="1">`;
+  const draw = (scale: number) => renderScene(game.scene, scale, { P: PALETTES.dark, selected: null, core: game.result.core });
+  game.setRange({ lower: 0, upper: 0 });
+  assert.ok(draw(1).includes(`layer-above" aria-hidden="true">${body}`));
+  game.setRange({ lower: 1, upper: 1 });
+  for (const scale of [0.3, 1, 4.4]) {
+    const markup = draw(scale);
+    assert.ok(markup.includes(body));
+    assert.ok(!markup.includes(`layer-above" aria-hidden="true">${body}`));
+    assert.match(markup, new RegExp(`layer-below" aria-hidden="true"><g clip-path="url\\(#body-${block.id}\\)`));
+    assert.doesNotMatch(markup, /LAYER \d/);
+  }
+});

@@ -170,7 +170,7 @@ function main() {
 
   function resetBoardPanel(opening = false) {
     toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();
-    toolbar.frame();
+    layerRange.draw(); toolbar.frame();
   }
   campaign.start();
   (window as unknown as { __next: unknown }).__next = {

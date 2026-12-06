@@ -13,7 +13,9 @@ try {
   assert.deepEqual(await range(), { lower: 0, upper: 0 });
   const { x, y, width, height } = await upper.boundingBox();
   assert.ok(width >= 44 && height >= 44);
-  await drag(page, { x: x + 5, y: y + 5 }, { x: x + 5, y: y + 5 - 64 });
+  assert.deepEqual(await page.locator('.layer-ticks span').allTextContents(), ['0', '1', '2']);
+  const track = await page.locator('.layer-track').boundingBox();
+  await drag(page, { x: x + 5, y: y + 5 }, { x: x + 5, y: y + 5 - track.height });
   assert.equal(await upper.getAttribute('aria-valuenow'), '2');
   const before = await build.boundingBox();
   assert.ok(before);

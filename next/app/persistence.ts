@@ -99,13 +99,13 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   if (!layers(chosen)) return undefined;
   const presentation = blankPresentation();
   presentation.layers = chosen;
-  // Boards from the earlier board keep their machine and are arranged afresh.
-  if (record(saved) && saved.layoutVersion === 2) {
+  const version = record(saved) ? saved.layoutVersion : undefined;
+  if (version === 2 || version === 3) {
     const { boxes: b = {}, floors = {}, islands: i = {}, moved = {} } = stored;
     if (!boxes(b) || !boxes(floors) || !islands(i) || !marks(moved)) return undefined;
     Object.assign(presentation, { boxes: b, floors, islands: i, moved });
   }
-  return { machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) }, presentation };
+  return { machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) }, presentation, ...(version === 2 ? { compactStatement: true } : {}) };
 }
 
 export class SaveStore {
@@ -203,7 +203,7 @@ export class SaveStore {
     return decodeBoard(saved, job[1]);
   }
 
-  saveBoard(job: JobId, board: Board) { this.write(`${this.prefix}m:${keyOf(job)}`, { ...board, layoutVersion: 2 }); }
+  saveBoard(job: JobId, board: Board) { this.write(`${this.prefix}m:${keyOf(job)}`, { ...board, layoutVersion: 3 }); }
 
   private read(key: string): unknown {
     try {

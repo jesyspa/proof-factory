@@ -1,6 +1,5 @@
 // The rail that sets the visible layers: a lower and an upper handle, dragged
 // or moved with the arrow keys. The range lives on the game; the rail shows it.
-import { MAX_LAYER } from '../layers.ts';
 import type { Range } from '../canvas/visible.ts';
 import { plugOf } from '../canvas/scene.ts';
 import { portKey } from '../../graph.ts';
@@ -14,14 +13,22 @@ export function setupLayerRange(ctx: Ctx, rail: HTMLElement) {
     upper: rail.querySelector<HTMLElement>('[data-bound="upper"]')!,
   };
   const track = rail.querySelector<HTMLElement>('.layer-track')!;
-  const position = (layer: number) => `${100 * (1 - layer / MAX_LAYER)}%`;
-  track.querySelector('.layer-ticks')!.innerHTML = Array.from({ length: MAX_LAYER + 1 }, (_, layer) =>
-    `<span style="top:${position(layer)}">${layer}</span>`).join('');
-  const min = (bound: keyof Range) => bound === 'lower' ? 0 : game.range.lower;
-  const max = (bound: keyof Range) => bound === 'upper' ? MAX_LAYER : game.range.upper;
+  // The rail runs up to the job's top layer.
+  const top = () => game.layers?.max ?? 0;
+  const position = (layer: number) => `${100 * (1 - Math.min(layer, top()) / Math.max(1, top()))}%`;
+  let ticks = 0;
+  const min = (bound: keyof Range) => bound === 'lower' ? 0 : Math.min(game.range.lower, top());
+  const max = (bound: keyof Range) => bound === 'upper' ? top() : Math.min(game.range.upper, top());
 
   function draw() {
-    const { range } = game;
+    rail.hidden = top() === 0;
+    if (rail.hidden) return;
+    if (ticks !== top()) {
+      ticks = top();
+      track.querySelector('.layer-ticks')!.innerHTML = Array.from({ length: ticks + 1 }, (_, layer) =>
+        `<span style="top:${position(layer)}">${layer}</span>`).join('');
+    }
+    const range = { lower: Math.min(game.range.lower, top()), upper: Math.min(game.range.upper, top()) };
     for (const bound of ['lower', 'upper'] as const) {
       const thumb = thumbs[bound];
       thumb.style.top = position(range[bound]);
@@ -59,15 +66,15 @@ export function setupLayerRange(ctx: Ctx, rail: HTMLElement) {
     thumb.addEventListener('pointermove', (event) => {
       if (drag?.id !== event.pointerId) return;
       const { bottom, height } = track.getBoundingClientRect();
-      set(bound, Math.round(MAX_LAYER * (bottom + drag.offset - event.clientY) / height));
+      set(bound, Math.round(top() * (bottom + drag.offset - event.clientY) / height));
     });
     thumb.addEventListener('lostpointercapture', (event) => { if (drag?.id === event.pointerId) drag = undefined; });
     thumb.addEventListener('keydown', (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       let layer: number;
       switch (event.key) {
-        case 'ArrowUp': case 'ArrowRight': case 'PageUp': layer = game.range[bound] + 1; break;
-        case 'ArrowDown': case 'ArrowLeft': case 'PageDown': layer = game.range[bound] - 1; break;
+        case 'ArrowUp': case 'ArrowRight': case 'PageUp': layer = Math.min(game.range[bound], top()) + 1; break;
+        case 'ArrowDown': case 'ArrowLeft': case 'PageDown': layer = Math.min(game.range[bound], top()) - 1; break;
         case 'Home': layer = min(bound); break;
         case 'End': layer = max(bound); break;
         default: return;

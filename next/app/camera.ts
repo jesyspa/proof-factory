@@ -49,9 +49,9 @@ export function tierOf(scale: number): Tier {
   return (Object.keys(w) as Tier[]).reduce((a, b) => w[a] >= w[b] ? a : b);
 }
 
-// Centre the scene at the largest scale that fits, up to natural size.
-export function fit(w: number, h: number, vw: number, vh: number): Camera {
-  const scale = clamp(Math.min(vw / w, vh / h), MIN_SCALE, 1);
+// Centre the scene at the largest scale that fits, up to `most`.
+export function fit(w: number, h: number, vw: number, vh: number, most = 1): Camera {
+  const scale = clamp(Math.min(vw / w, vh / h), MIN_SCALE, most);
   return { scale, x: -(vw / scale - w) / 2, y: -(vh / scale - h) / 2 };
 }
 

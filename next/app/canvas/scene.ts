@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, frameOf, inside, layerAt, layerRect, outletPill, portInset, portLayers, portText, portType, regionTop, resultText, resultW, socketTagW, socketText, tagAnchor, tagW, tagsWidth } from './geometry.ts';
+import { K, factor, frameOf, inside, layerAt, layerRect, outletPill, portInset, portLayers, portText, portType, regionTop, regionUnit, resultText, resultW, socketTagW, socketText, tagAnchor, tagW, tagsWidth } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -20,6 +20,7 @@ export interface Plug extends PlugInfo {
   tag?: { result: boolean; typed: boolean }; // a zone input's or result's tag
   text?: string;
   caption?: boolean; // a block's or Match's input
+  unit?: number; // its scale on the board
 }
 export interface Part extends PartInfo, Rect {
   depth: number;
@@ -27,6 +28,7 @@ export interface Part extends PartInfo, Rect {
   floor?: Rect; // a zone's layer 0
   islands: Rect[]; // a zone's layers 2 and up
   banded: boolean; // a zone with a layer 1 band
+  unit: number; // its scale on the board
 }
 export interface WireView { wire: Wire; info: WireInfo; from: Pt; to: Pt; path: Pt[] }
 export interface Scene {
@@ -40,7 +42,8 @@ export interface Scene {
   full?: Scene;
 }
 
-const shift = (r: Rect, o: Pt): Rect => ({ x: r.x + o.x, y: r.y + o.y, w: r.w, h: r.h });
+// A world point in a part's own coordinates.
+export const local = (part: Part, at: Pt): Pt => ({ x: (at.x - part.x) / part.unit, y: (at.y - part.y) / part.unit });
 
 // Input tags standing on an edge from `x` to `x + w` at height `y`, each in
 // its own slot unless `at` places it; the spare room is shared out between
@@ -78,16 +81,19 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   for (const [r, ports] of portLayers(ctx, part.id)) {
     const above = r > 0 ? p.islands[part.id]?.[r - 1] : undefined;
     const rail = above ?? layerRect(ctx, part.id, r) ?? p.floors[part.id];
-    let x = rail.x + portInset(part);
+    // The statement's inputs above the floor stand small, like its parts.
+    const u = regionUnit(ctx, part.id, r), unit = u === 1 ? {} : { unit: u };
+    let x = rail.x + portInset(part) * u;
     const y = regionTop(ctx, part.id, r);
+    const small = (q: Pt): Pt => ({ x: x + (q.x - x) * u, y: y + (q.y - y) * u });
     for (const o of ports) {
       const type = portType(part, o);
       const text = portText(o), pw = tagW(text, !!type);
-      const pill = { x, y, w: pw, h: K.PILL }, at = tagAnchor(pill, !!type, false);
-      plugs.push({ ...o, at, side: 'bottom', pill, text, tag: { result: false, typed: !!type } });
-      if (type) plugs.push({ ...type, at: { x: x + K.TYPEBOX / 2, y: y + K.PILL / 2 }, side: 'top' });
+      const own = { x, y, w: pw, h: K.PILL }, pill = { x, y, w: pw * u, h: K.PILL * u }, at = small(tagAnchor(own, !!type, false));
+      plugs.push({ ...o, at, side: 'bottom', pill, text, tag: { result: false, typed: !!type }, ...unit });
+      if (type) plugs.push({ ...type, at: small({ x: x + K.TYPEBOX / 2, y: y + K.PILL / 2 }), side: 'top', ...unit });
       if (o.outlet?.kind === 'port') gapAt.set(o.outlet.port, at.x);
-      x += pw + 12;
+      x += (pw + 12) * u;
     }
   }
   const floor = p.floors[part.id];
@@ -146,14 +152,17 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     const up = info.holder === undefined ? undefined : byId.get(info.holder);
     const box = p.boxes[id];
     if (!box || (info.holder !== undefined && !up)) continue;
-    const o = up ? { x: up.x + box.x, y: up.y + box.y } : { x: box.x, y: box.y };
+    const outer = up?.unit ?? 1, unit = outer * factor(ctx, id);
+    const o = up ? { x: up.x + box.x * outer, y: up.y + box.y * outer } : { x: box.x, y: box.y };
     const rel = info.shape === 'zone' ? zonePlugs(ctx, info, box.w, box.h) : blockPlugs(info, box.w, box.h);
     const floor = p.floors[id];
+    const at = (q: Pt): Pt => ({ x: o.x + q.x * unit, y: o.y + q.y * unit });
+    const place = (r: Rect): Rect => ({ ...at(r), w: r.w * unit, h: r.h * unit });
     const part: Part = {
-      ...info, x: o.x, y: o.y, w: box.w, h: box.h, depth: up ? up.depth + 1 : 0,
-      plugs: rel.map(q => ({ ...q, at: { x: q.at.x + o.x, y: q.at.y + o.y }, ...(q.pill ? { pill: shift(q.pill, o) } : {}) })),
-      ...(floor?.h ? { floor: shift(floor, o) } : {}),
-      islands: (p.islands[id] ?? []).map(r => shift(r, o)),
+      ...info, x: o.x, y: o.y, w: box.w * unit, h: box.h * unit, depth: up ? up.depth + 1 : 0, unit,
+      plugs: rel.map(q => ({ ...q, at: at(q.at), ...(q.pill ? { pill: place(q.pill) } : {}), ...(q.unit || unit !== 1 ? { unit: (q.unit ?? 1) * unit } : {}) })),
+      ...(floor?.h ? { floor: place(floor) } : {}),
+      islands: (p.islands[id] ?? []).map(place),
       banded: !!floor && floor.x > 0,
     };
     nodes.push(part);
@@ -161,9 +170,10 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
   }
   const root = nodes[0];
   const bounds = root ? { x: root.x, y: root.y, w: root.w, h: root.h } : { x: 0, y: 0, w: 400, h: 300 };
-  for (const v of nodes) {
-    bounds.w = Math.max(bounds.w, v.x + v.w + 200 - bounds.x);
-    bounds.h = Math.max(bounds.h, v.y + v.h + 40 - bounds.y);
+  // What is drawn: parts and their tags.
+  for (const r of nodes.flatMap(v => [v, ...v.plugs.flatMap(q => q.pill ? [q.pill] : [])])) {
+    bounds.w = Math.max(bounds.w, r.x + r.w - bounds.x);
+    bounds.h = Math.max(bounds.h, r.y + r.h - bounds.y);
   }
   const scene: Scene = { nodes, byId, wires: [], bounds, errors: parts.errors, ctx, range: { lower: 0, upper: Infinity } };
   const requests: RouteRequest[] = [];
@@ -172,12 +182,15 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     if (!ends) continue;
     const { from, to, a, b, info } = ends;
     requests.push({ id: w.id, connection: JSON.stringify([from.id, a.key, to.id, b.key]), a, b,
-      width: wireWidth(info.carries), ...wireObstacles(nodes, byId, from, a, to, b),
+      width: wireWidth(info.carries) * wireUnit(a, b), ...wireObstacles(nodes, byId, from, a, to, b),
       fallback: () => route(a.at, a.side, b.at, b.side) });
   }
   routes.update(requests, routeBudget);
   return { ...scene, wires: routedWires(scene, wires, routes) };
 }
+
+// A wire between two small plugs is drawn small.
+export const wireUnit = (a: Plug, b: Plug) => Math.max(a.unit ?? 1, b.unit ?? 1);
 
 function wireEnds({ byId, ctx: { parts } }: Scene, w: Wire) {
   const from = byId.get(w.from.node), to = byId.get(w.to.node);
@@ -220,7 +233,7 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
     }
     for (const q of v.plugs) {
       // Inside an unrelated container its own outline already protects these.
-      const r = 6;
+      const r = 6 * (q.unit ?? 1);
       const plug = { x: q.at.x - r, y: q.at.y - r, w: r * 2, h: r * 2 };
       const hidden = (box: Rect) => !open.has(v) && v !== from && v !== to && inside(v, box) && inside(v, { x: box.x + box.w, y: box.y + box.h });
       if (q.pill && !hidden(q.pill)) {
@@ -261,6 +274,6 @@ export function holderAt(scene: Scene, at: Pt, skip: ReadonlySet<NodeId> = new S
     if (at.x >= v.x && at.x <= v.x + v.w && at.y >= v.y && at.y <= v.y + v.h && (!found || v.depth >= found.depth)) found = v;
   }
   if (!found || !scene.byId.has(found.id)) return;
-  const layer = found.layer + layerAt(scene.ctx, found.id, { x: at.x - found.x, y: at.y - found.y });
+  const layer = found.layer + layerAt(scene.ctx, found.id, local(found, at));
   if (layer >= scene.range.lower && layer <= scene.range.upper) return found;
 }

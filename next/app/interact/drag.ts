@@ -4,7 +4,7 @@ import { otherKind, parseOutlet, parseSocket, pendingPlug, plugAt, plugBounds, p
 import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
 import type { End, Outlet } from '../../graph.ts';
-import { holderAt, plugOf, route } from '../canvas/scene.ts';
+import { holderAt, local, plugOf, route } from '../canvas/scene.ts';
 import { layerAt } from '../canvas/geometry.ts';
 import type { Pt } from '../board.ts';
 import { placementAt } from './placement.ts';
@@ -42,7 +42,7 @@ export function dropTarget(ctx: Ctx, id: string, delta: Pt, pointer: Pt) {
   if (!v) return;
   const zone = holderAt(game.scene, pointer, new Set([id]));
   if (!zone) return;
-  const relLayer = layerAt(game.scene.ctx, zone.id, { x: pointer.x - zone.x, y: pointer.y - zone.y });
+  const relLayer = layerAt(game.scene.ctx, zone.id, local(zone, pointer));
   return { zone: zone.id, relLayer, at: { x: v.x + delta.x, y: v.y + delta.y } };
 }
 

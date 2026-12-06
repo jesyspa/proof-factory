@@ -1,13 +1,47 @@
 // Cameras that frame the machine or a place in it.
-import { fit } from '../camera.ts';
+import { CLOSED_END, fit } from '../camera.ts';
 import type { Camera } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import type { Scene } from './scene.ts';
 
-export function wholeCamera(scene: Scene, w: number, h: number): Camera {
+export function wholeCamera(scene: Scene, w: number, h: number, rail = 0): Camera {
   const b = scene.bounds;
-  const c = fit(b.w + 40, b.h + 40, w, h);
+  const c = fit(b.w + 40, b.h + 40, available(w, rail), h);
   return { ...c, x: c.x + b.x - 20, y: c.y + b.y - 20 };
+}
+
+const available = (width: number, rail: number) => Math.max(1, width - (rail ? rail + 8 : 0));
+const READABLE = 0.72;
+
+// Frame the work, including any job tags that extend beyond the floor.
+export function floorCamera(scene: Scene, w: number, h: number, rail = 0): Camera {
+  const root = scene.nodes?.[0];
+  if (!root?.floor) return wholeCamera(scene, w, h, rail);
+  const b = { ...root.floor }, m = 24;
+  const tags = root.plugs.flatMap(q => q.pill && q.tag && q.layer === 0 ? [q.pill] : []);
+  for (const tag of tags) {
+    const right = Math.max(b.x + b.w, tag.x + tag.w);
+    const bottom = Math.max(b.y + b.h, tag.y + tag.h);
+    b.x = Math.min(b.x, tag.x);
+    b.y = Math.min(b.y, tag.y);
+    b.w = right - b.x;
+    b.h = bottom - b.y;
+  }
+  const width = available(w, rail);
+  const scale = Math.max(READABLE, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
+  // If the work area is larger than a legible view, start at its inputs.
+  const y = Math.min(b.y - m, b.y + (b.h - h / scale) / 2);
+  const widthAtScale = width / scale;
+  const gap = scene.nodes.flatMap(v => v.plugs).find(q => q.missing && q.wireable && q.at.x >= b.x && q.at.x <= b.x + b.w && q.at.y >= b.y && q.at.y <= b.y + b.h);
+  const centered = b.x + (b.w - widthAtScale) / 2;
+  let x = centered;
+  if (b.w + 2 * m > widthAtScale) {
+    if (gap) x = Math.max(b.x - m, Math.min(b.x + b.w + m - widthAtScale, gap.at.x - widthAtScale / 2));
+    const lo = Math.max(...tags.map(r => r.x + r.w + m - widthAtScale));
+    const hi = Math.min(...tags.map(r => r.x - m));
+    if (lo <= hi) x = Math.max(lo, Math.min(hi, x));
+  }
+  return { scale, x, y };
 }
 
 // Keep a point and its surroundings together when leaving an overview.
