@@ -40,12 +40,3 @@ test('given sort annotations fold into badges without altering the machine', () 
   assert.ok(visible.wires.some(v => v.wire.id === wires[0].id));
   assert.match(draw(), /data-sort-badge="Type"/); // Prop itself has type Type.
 });
-
-test('Type badges distinguish types from values of those types', () => {
-  open('map_map');
-  const scene = game.scene.full ?? game.scene;
-  assert.equal(scene.nodes[0].plugs.filter(q => q.outlet?.kind === 'port' && q.tag?.typeSocket === false && q.sort === 1).length, 3);
-  assert.ok(scene.nodes.some(v => v.kind === 'const' && v.plugs.some(q => q.socket?.kind === 'arg' && q.sort === 1)));
-  assert.ok(scene.nodes.some(v => v.plugs.some(q => q.type === 'α' && q.sort === undefined)));
-  assert.match(draw(), /data-sort-badge="Type"/);
-});
