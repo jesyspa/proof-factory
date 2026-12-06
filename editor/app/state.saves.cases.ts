@@ -130,7 +130,7 @@ test('the old editor\'s solved jobs count as solved on first load, on fresh boar
   const [left, right] = rail(game);
   const floor = game.scene.nodes[0].floor!;
   assert.ok(right - left > floor.w / 4, 'inputs use the width of the rail');
-  // Once the new editor has saved progress, the old record no longer applies.
+  // Once the editor has saved progress, the old record no longer applies.
   store.setItem('proving-with-pipes-campaign', JSON.stringify({ solved: { 'Implication/first_delivery': true } }));
   const again = new Game(shifts, store).resume();
   assert.equal(again.isSolved(c, i), true);

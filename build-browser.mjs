@@ -44,4 +44,4 @@ function build(distPath, entries, base = root) {
   console.log(`built ${seen.size} files into ${distPath}`);
 }
 
-build('next/app/dist', ['next/app/main.ts', 'next/app/scheme.ts'], resolve(root, 'next'));
+build('editor/app/dist', ['editor/app/main.ts', 'editor/app/scheme.ts'], resolve(root, 'editor'));

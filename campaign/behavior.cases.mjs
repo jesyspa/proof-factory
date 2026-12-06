@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { leanAccepts } from '../core/lean-batch.ts';
-import { Shift } from '../next/level.ts';
-import { elaborateWorkspace } from '../next/workspace.ts';
+import { Shift } from '../editor/level.ts';
+import { elaborateWorkspace } from '../editor/workspace.ts';
 import { nightlyTest } from '../test-support/nightly.ts';
 import { readChapter as load, readChapters } from './read.mjs';
 

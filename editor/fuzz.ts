@@ -1,7 +1,7 @@
 // Random edits to the campaign's reference solutions, comparing the
 // elaborator's verdict with Lean's: a machine it accepts must export Lean
 // that Lean accepts, and a complete machine it rejects must export Lean that
-// Lean rejects. Run with `node next/fuzz.ts [runs] [edits] [seed]`.
+// Lean rejects. Run with `node editor/fuzz.ts [runs] [edits] [seed]`.
 import { runLean } from '../core/run-lean.ts';
 import type { Term } from '../core/terms.ts';
 import { campaignWorkspaces } from './campaign.ts';

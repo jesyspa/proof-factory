@@ -263,8 +263,8 @@ test('serves the editor and campaign at their public paths', async (t) => {
   }
   for (const path of ['/editor/events.jsonl', '/editor/.%2e/playtest-server.mjs',
     '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/app.mjs', '/editor/specimen.html',
-    '/editor/main.ts', '/next/app/dist/app/main.js', '/next/app/style.css', '/next/app/main.ts',
-    '/next/package.json', '/test-support/browser-smoke.mjs', '/playtest/playtest-schema.mjs']) {
+    '/editor/main.ts', '/editor/app/dist/app/main.js', '/editor/app/style.css', '/editor/app/main.ts',
+    '/editor/package.json', '/test-support/browser-smoke.mjs', '/playtest/playtest-schema.mjs']) {
     assert.equal((await fetch(`${url}${path}`)).status, 404, path);
   }
 });

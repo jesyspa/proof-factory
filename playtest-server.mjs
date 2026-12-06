@@ -12,14 +12,14 @@ import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const defaultDataDir = join(homedir(), '.proving-with-pipes-playtest');
-const editorPage = '/next/app/index.html';
+const editorPage = '/editor/app/index.html';
 const editorAliases = new Set(['/', '/editor', '/next', '/next/', '/next/app', '/next/app/', '/next/app/index.html']);
 const editorAsset = /^\/editor\/(style\.css|dist\/(?:[\w-]+\/)*[\w.-]+\.(?:js|css))$/;
 const campaignAsset = /^\/campaign\/(?:[\w-]+\/)*[\w-]+\.json$/;
 function assetFor(path) {
   if (path === '/editor/' || path === '/editor/index.html') return editorPage;
   const editor = editorAsset.exec(path);
-  if (editor) return `/next/app/${editor[1]}`;
+  if (editor) return `/editor/app/${editor[1]}`;
   if (campaignAsset.test(path)) return path;
   return null;
 }

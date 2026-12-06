@@ -8,7 +8,7 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 | --- | --- |
 | [core/](core/) | Terms, type checking, unification, the Lean prelude signatures, and printers for Lean and board labels. |
 | [campaign/](campaign/) | Campaign shifts as JSON, with the parser and elaborator for reference solutions. |
-| [next/](next/) | The machine graph and elaborator in TypeScript, with the browser editor in `next/app/`. |
+| [editor/](editor/) | The machine graph and elaborator in TypeScript, with the browser editor in `editor/app/`. |
 | [playtest/](playtest/) | Feedback and playtest recording in the browser, and the shared event schema. |
 
 See [AGENTS.md](AGENTS.md) for contributor rules and [DESIGN.md](DESIGN.md) for design decisions.
@@ -22,7 +22,7 @@ node build-browser.mjs
 node playtest-server.mjs
 ```
 
-Open <http://localhost:8000/editor/>. `/` and `/next/app/` redirect there with the query string intact. The browser build writes modules and their assets to `next/app/dist/`.
+Open <http://localhost:8000/editor/>. `/` and `/next/app/` redirect there with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`.
 
 On first load, the editor imports solved marks from the earlier editor's progress on the same origin. Imported jobs open on fresh boards.
 
@@ -61,9 +61,9 @@ The script replays each saved To Lean program in isolation and prints disagreeme
 
 ## Tests
 
-Run `./test.sh` (or `node --test`) for the fast suite. `proving-with-pipes.test.mjs` imports the `*.cases.*` files into one process, sharing fixtures and batching the Lean checks. To rerun a file, use `./test.sh next/level.cases.ts`. The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan.
+Run `./test.sh` (or `node --test`) for the fast suite. `proving-with-pipes.test.mjs` imports the `*.cases.*` files into one process, sharing fixtures and batching the Lean checks. To rerun a file, use `./test.sh editor/level.cases.ts`. The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan.
 
-Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, and the browser smoke test. Set the same variable when rerunning a file with nightly cases. Use `node next/fuzz.ts [runs] [edits] [seed]` for a longer manual fuzz session.
+Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, and the browser smoke test. Set the same variable when rerunning a file with nightly cases. Use `node editor/fuzz.ts [runs] [edits] [seed]` for a longer manual fuzz session.
 
 The browser smoke test opens the retired student campaign link, follows its button to the main campaign, solves one job, moves the layer range, and checks that feedback reaches disk. To run it by itself:
 
