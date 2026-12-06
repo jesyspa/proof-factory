@@ -7,7 +7,7 @@ import { app, constant, lam, variable } from '../core/terms.ts';
 import { nightlyTest as test } from '../test-support/nightly.ts';
 import { addBlock, addWire, fresh, removeNode, removeWire, syncArms } from './edit.ts';
 import { rootOf } from './graph.ts';
-import type { End, Machine, Outlet, Socket, Workspace } from './graph.ts';
+import type { ConstNode, End, Machine, Outlet, Socket, Workspace } from './graph.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
@@ -42,7 +42,8 @@ function wire(m: Machine, from: End<Outlet>, node: string, port: Socket) {
 
 const out = (node: string): End<Outlet> => ({ node, port: { kind: 'out' } });
 const arg = (index: number): Socket => ({ kind: 'arg', index });
-const named = (m: Machine, name: string) => m.nodes.find(n => n.kind === 'const' && n.name === name)!;
+const named = (m: Machine, name: string) =>
+  m.nodes.find((n): n is ConstNode => n.kind === 'const' && n.name === name)!;
 function rejected(a: WorkspaceResult, message: RegExp) {
   const { verdict } = a.machines.at(-1)!;
   assert.equal(verdict.definition, undefined);
@@ -99,7 +100,7 @@ test('an earlier machine cannot shadow the generated match helper', () => {
     prepare(shift) {
       const d = shift.defs[1], m = d.docks[1].v, nat = constant('Nat');
       assert.equal(d.body.tag, 'match');
-      d.body.motive = lam(variable('i'), nat, app(constant('Eq'), nat, m, m));
+      Object.assign(d.body, { motive: lam(variable('i'), nat, app(constant('Eq'), nat, m, m)) });
     },
   });
   exportsToLean(a);

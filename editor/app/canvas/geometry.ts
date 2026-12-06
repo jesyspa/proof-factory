@@ -984,7 +984,7 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
     if (!b || placed?.id === id) {
       let size = b ?? arrangePart(ctx, id);
       if (placed?.id === id && 'corner' in placed && placed.size) {
-        p.boxes[id] = { x: 0, y: 0, ...size };
+        p.boxes[id] = { ...size };
         resizePart(ctx, id, placed.size);
         size = p.boxes[id];
       }

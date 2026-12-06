@@ -54,7 +54,7 @@ export function setupLeanPanel(game: Game, button: HTMLButtonElement, panel: HTM
     button.setAttribute('aria-expanded', String(open));
     if (open) draw();
   }
-  button.onclick = () => setOpen(panel.hidden);
+  button.onclick = () => setOpen(Boolean(panel.hidden));
   program.onclick = async (e) => {
     if ((e.target as Element).id !== 'copy-lean') return;
     const { text, ok } = game.lean();
