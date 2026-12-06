@@ -3,7 +3,7 @@ import type { Implementation } from '../campaign/container-implementations.mjs';
 import { addBlock, addPort, addWire, fresh, freshName, moveNode, renamePort, toggleCap } from './edit.ts';
 import type { Template } from './edit.ts';
 import type { BoardAnalysis } from './elaborate.ts';
-import { endKey, isAbstracted, isZone, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from './graph.ts';
+import { endKey, isAbstracted, isZone, portKey, rootOf, samePort } from './graph.ts';
 import type { End, Machine, Node, NodeId, Outlet, Port, Socket, Wire } from './graph.ts';
 
 type Block = Exclude<Node, { kind: 'machine' | 'arm' }>;
@@ -188,23 +188,10 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
   return (result && follow(result)) || output;
 }
 
-// Only suggest outlets the checker actually reads and accepts. Try each wire
-// on a copy, so even when the fallback names an occupied output it is read-only.
-export function hintSources(board: Machine, to: End<Socket>, outlets: End<Outlet>[],
-  check: (m: Machine) => Pick<BoardAnalysis, 'sockets' | 'errors'>): End<Outlet>[] {
-  const nodes = nodesOf(board), target = nodes.get(to.node);
-  if (!target || hasWireInto(board, to)) return [];
-  return outlets.filter(from => {
-    const source = nodes.get(from.node);
-    if (!source || !zonesBetween(nodes, socketScope(target, to.port), outletScope(nodes, source, from.port))) return false;
-    const trial = { ...board, wires: [...board.wires] };
-    const wire = addWire(trial, from, to);
-    if (typeof wire === 'string') return false;
-    const analysis = check(trial);
-    return analysis.sockets.get(to.node)?.some(s => s.wire === wire.id) &&
-      !analysis.errors.some(({ at }) => (at.kind === 'wire' && at.wire === wire.id) ||
-        (at.kind === 'node' && at.node === to.node));
-  });
+// The outlets that could feed an open socket, by `fits`, which must not
+// change the board.
+export function hintSources(board: Machine, to: End<Socket>, outlets: End<Outlet>[], fits: (from: End<Outlet>) => boolean): End<Outlet>[] {
+  return hasWireInto(board, to) ? [] : outlets.filter(fits);
 }
 
 const hasWireInto = (m: Machine, to: End<Socket>) => m.wires.some(w => endKey(w.to) === endKey(to));

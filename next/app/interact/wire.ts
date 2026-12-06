@@ -35,6 +35,7 @@ export function pendingPlug(value: string | null): Plug | undefined {
 
 export function plugAt(el: Element | null): Plug | undefined {
   const hit = el?.closest(plugSelector);
+  if (hit?.closest('.layer-obscured')) return;
   const value = hit?.getAttribute('data-outlet');
   if (value) return pendingPlug(value);
   const socket = hit?.getAttribute('data-socket');
@@ -52,7 +53,8 @@ export function plugNear(svg: SVGSVGElement, { clientX: x, clientY: y }: MouseEv
   if (direct) return !want || direct.kind === want ? direct : undefined;
   const board = svg.getBoundingClientRect();
   let best: Element | undefined, distance = PORT_REACH, centre = Infinity;
-  for (const el of svg.querySelectorAll(want ? `[data-${want}]` : plugSelector)) for (const area of hitAreas(el)) {
+  const active = [...svg.querySelectorAll(want ? `[data-${want}]` : plugSelector)].filter(el => !el.closest('.layer-obscured'));
+  for (const el of active) for (const area of hitAreas(el)) {
     const r = area.getBoundingClientRect();
     if (!r.width || !r.height || r.right <= board.left || r.left >= board.right || r.bottom <= board.top || r.top >= board.bottom) continue;
     const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
@@ -70,7 +72,7 @@ export function wireEnds(a: Plug, b: Plug): [End<Outlet>, End<Socket>] | undefin
 }
 
 export function wireTargets({ game, view, svg }: Ctx) {
-  let machine = game.machine, source = view.wiring;
+  let machine: typeof game.machine | undefined, source = view.wiring;
   const checked = new Map<string, boolean>();
   return () => {
     if (source !== view.wiring || machine !== game.machine) {
@@ -79,7 +81,8 @@ export function wireTargets({ game, view, svg }: Ctx) {
     const start = pendingPlug(source);
     if (!start) return;
     for (const el of svg.querySelectorAll(plugSelector)) {
-      const plug = plugAt(el)!;
+      const plug = plugAt(el);
+      if (!plug) continue;
       const key = plugKey(plug);
       if (key === source) { el.classList.add('wire-source'); continue; }
       let fits = checked.get(key);

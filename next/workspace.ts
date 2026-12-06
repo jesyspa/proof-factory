@@ -4,7 +4,7 @@ import { declareTypes } from '../campaign/elaborate.mjs';
 import type { NoInferRule } from '../campaign/no-infer.mjs';
 import { resultGraph } from '../campaign/result-graph.mjs';
 import type { Core, Definition, InductiveEntry } from '../core/checker.ts';
-import { printCandidate, printDefinition, printDraft, printInductive } from '../core/lean.ts';
+import { printCandidate, printConstantSignature, printDefinition, printDraft, printInductive } from '../core/lean.ts';
 import { leanCore } from '../core/prelude.ts';
 import { anyTerm } from '../core/terms.ts';
 import type { Term } from '../core/terms.ts';
@@ -38,6 +38,13 @@ export interface WorkspaceResult {
   rejectedLean?: string;
   // The last machine's draft is not part of the checked program.
   draftLean?: string;
+}
+
+export function constantLean({ core, machines }: WorkspaceResult, name: string) {
+  const entry = core.declaration(name);
+  if (entry.kind === 'inductive' && entry.declared) return printInductive(core, name).trimEnd();
+  const published = machines.find(({ verdict }) => verdict.definition?.name === name)?.verdict.lean;
+  return published?.trimEnd() ?? printConstantSignature(core, name);
 }
 
 const NAMESPACE = 'Floors';
@@ -110,7 +117,19 @@ function finish({ core, typeNames, machines, mentioned }: Compilation, last?: Ma
     return `namespace ${NAMESPACE}\n\n${[...inductives, ...definitions].join('\n')}\nend ${NAMESPACE}\n`;
   };
   const defs = machines.flatMap(({ verdict }) => (verdict.lean ? [verdict.lean] : []));
-  const result: WorkspaceResult = { core, machines, lean: program(defs, mentioned) };
+  // Only the Lean panel and exports read the printed programs, so print them on first read.
+  const result = { core, machines } as WorkspaceResult;
+  const lazy = (key: 'lean' | 'draftLean' | 'rejectedLean', print: () => string | undefined) => {
+    let value: string | undefined, done = false;
+    Object.defineProperty(result, key, {
+      enumerable: true, configurable: true,
+      get: () => {
+        if (!done) { value = print(); done = true; }
+        return value;
+      },
+    });
+  };
+  lazy('lean', () => program(defs, new Set(mentioned)));
   const report = machines.at(-1);
   if (last && report && machines.slice(0, -1).every((m) => m.verdict.lean)) {
     const render = (def: Definition, source: string) => {
@@ -118,14 +137,18 @@ function finish({ core, typeNames, machines, mentioned }: Compilation, last?: Ma
       mention(core, names, def.type, def.body);
       return program([...defs, source], names);
     };
-    if (report.draft) {
-      try { result.draftLean = render(report.draft, printDraft(core, report.draft, options(last))); }
-      catch { /* an ill-typed draft is not an export */ }
+    const { draft } = report, candidate = report.verdict.candidate;
+    if (draft) {
+      lazy('draftLean', () => {
+        try { return render(draft, printDraft(core, draft, options(last))); }
+        catch { return undefined; /* an ill-typed draft is not an export */ }
+      });
     }
-    const candidate = report.verdict.candidate;
     if (candidate) {
-      try { result.rejectedLean = render(candidate, printCandidate(core, candidate, { ...options(last), explicitInputs: true })); }
-      catch { /* some rejected terms cannot be printed */ }
+      lazy('rejectedLean', () => {
+        try { return render(candidate, printCandidate(core, candidate, { ...options(last), explicitInputs: true })); }
+        catch { return undefined; /* some rejected terms cannot be printed */ }
+      });
     }
   }
   return result;

@@ -1,12 +1,15 @@
-import type { CampaignManifest } from '../../../campaign/schema.mjs';
+import type { CampaignFiles } from '../campaign-files.ts';
+import type { Job } from '../state.ts';
 import type { Ctx } from '../view.ts';
-import { esc } from '../render/text.ts';
+import { esc } from '../canvas/render.ts';
 import { machineExample, prose, wiringExample } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
 
-type Job = [chapter: number, index: number];
-
-export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: ReturnType<typeof setupDialog>, hooks: {
+// A new player sees the welcome screen before anything of the campaign loads;
+// a returning player goes straight back to the saved job. Entering the
+// campaign fetches its manifest, which is all the menu reads; a job's shift
+// loads when the job opens, one shift at a time.
+export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType<typeof setupDialog>, hooks: {
   directStart: boolean;
   resetBoard(opening?: boolean): void;
   changeTheme(): void;
@@ -16,16 +19,30 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
   afterOutro(shift: string | null, action: () => void): void;
 }, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement, nextButton: HTMLButtonElement) {
   const { game, view } = ctx;
-  let started = game.hasSavedJob;
-  let won = game.solved;
-  let alreadyWon = game.isSolved(game.c, game.i);
+  let started = false;
+  let won = false;
+  let alreadyWon = false;
+  let request = 0; // the latest load the player asked for; earlier ones are dropped
   const first: Job = [0, 0];
-  const jobs = game.shifts.flatMap((shift, c) => shift.chapter.levels.map((_, i): Job => [c, i]));
-  const next = () => jobs[jobs.findIndex(([c, i]) => c === game.c && i === game.i) + 1];
-  const star = (c: number, i: number) => manifest.stars && game.shifts[c].level(i).star ? ' ★' : '';
-  const label = (c: number, i: number) => `Job ${i + 1}: ${game.shifts[c].level(i).title}${star(c, i)}`;
+  const jobs = () => game.outline.flatMap((shift, c) => shift.levels.map((_, i): Job => [c, i]));
+  const next = (): Job | undefined => { const all = jobs(); return all[all.findIndex(([c, i]) => c === game.c && i === game.i) + 1]; };
+  const star = (c: number, i: number) => files.manifest?.stars && game.outline[c].levels[i].star ? ' ★' : '';
+  const label = (c: number, i: number) => `Job ${i + 1}: ${game.outline[c].levels[i].title}${star(c, i)}`;
 
-  function open(c: number, i: number, fresh = false) {
+  function loading(what: string) {
+    dialog.show('Loading', prose(`Loading ${what}…`), [], { escape: false });
+  }
+  function failed(cause: unknown) {
+    const back = started ? menu : welcome;
+    dialog.show('Could not load the campaign', `<p>${esc(cause instanceof Error ? cause.message : String(cause))}</p>`, [['Back', back]], { escape: back });
+  }
+
+  async function open(c: number, i: number, fresh = false) {
+    const mine = ++request;
+    if (!game.outline[c]?.levels[i]) { c = 0; i = 0; }
+    if (!files.shift(c)) loading(game.outline[c].title);
+    try { await files.load(c); } catch (cause) { if (mine === request) failed(cause); return; }
+    if (mine !== request) return;
     dialog.close();
     hooks.leave();
     game.open(c, i, fresh);
@@ -36,30 +53,58 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
     ctx.refresh();
     hooks.visit();
     menuButton.focus({ preventScroll: true });
+    prepareNext();
+  }
+
+  // Builds the next job of this shift while the player reads the board.
+  function prepareNext() {
+    const { shift, i } = game;
+    const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
+    if (i + 1 < shift.length) idle(() => { if (game.shift === shift) shift.prepare(i + 1); });
+  }
+
+  // The player chose the campaign: resume the saved job, or introduce the first.
+  async function enter() {
+    const mine = ++request;
+    loading('the campaign');
+    try {
+      await files.open();
+      const saved = game.saved;
+      if (saved) { if (mine === request) await open(...saved); return; }
+      await files.load(0);
+    } catch (cause) { if (mine === request) failed(cause); return; }
+    if (mine !== request) return;
+    if (hooks.directStart) startJob(); else intro();
   }
 
   function welcome() {
     dialog.show('Welcome to Proving with Pipes', prose('Build machines that prove statements and compute results. Learn one topic at a time in the Campaign.'),
-      [['Campaign (recommended)', intro]], { primary: true, escape: false });
+      [['Campaign (recommended)', enter]], { primary: true, escape: false });
   }
 
-  const firstGoal = () => prose(game.shifts[0].level(0).intro)
+  const firstShift = () => files.shift(0)!;
+  const firstGoal = () => prose(firstShift().level(0).intro)
     + prose('Drag from the input’s type plate to the matching Goal type plate.');
 
+  function startJob() {
+    dialog.show(label(...first), firstGoal() + wiringExample + prose(files.manifest!.intro),
+      [['Start job', () => open(...first)], ['Back', welcome]], { primary: true, escape: welcome });
+  }
+
   function intro() {
-    dialog.show(label(...first), prose(manifest.intro || game.shifts[0].chapter.intro) + machineExample + firstGoal(),
+    dialog.show(label(...first), prose(files.manifest!.intro || firstShift().chapter.intro) + machineExample + firstGoal(),
       [['Play level', () => open(...first)], ['Back', welcome]], { primary: true, escape: welcome });
   }
 
   function levels() {
-    const firstUnsolved = jobs.find(([c, i]) => !game.isSolved(c, i));
-    const list = game.shifts.map(({ chapter }, c) => `<details class="shift"${c === game.c ? ' open' : ''}><summary>${esc(chapter.title)} <span>${chapter.levels.filter((_, i) => game.isSolved(c, i)).length}/${chapter.levels.length}</span></summary><ol>${chapter.levels.map((job, i) => {
+    const firstUnsolved = jobs().find(([c, i]) => !game.isSolved(c, i));
+    const list = game.outline.map((chapter, c) => `<details class="shift"${c === game.c ? ' open' : ''}><summary>${esc(chapter.title)} <span>${chapter.levels.filter((_, i) => game.isSolved(c, i)).length}/${chapter.levels.length}</span></summary><ol>${chapter.levels.map((job, i) => {
       const solved = game.isSolved(c, i);
       const current = game.c === c && game.i === i;
       const isNext = firstUnsolved?.[0] === c && firstUnsolved[1] === i;
       return `<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${esc(job.title)}${star(c, i)}</button></li>`;
     }).join('')}</ol></details>`).join('');
-    dialog.show(`Levels · ${manifest.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]' });
+    dialog.show(`Levels · ${files.manifest!.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]' });
     document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-job]').forEach((b) => {
       const [c, i] = b.dataset.job!.split(':').map(Number);
       b.onclick = () => open(c, i);
@@ -111,12 +156,7 @@ export function setupCampaign(ctx: Ctx, manifest: CampaignManifest, dialog: Retu
   return {
     open, refresh,
     title: () => `${game.shift.chapter.title} · ${label(game.c, game.i)}${game.solved ? ' ✓' : ''}`,
-    start() {
-      if (started) hooks.visit();
-      else if (hooks.directStart) dialog.show(label(...first), firstGoal() + wiringExample + prose(manifest.intro),
-        [['Start job', () => open(...first)]], { primary: true, escape: false });
-      else welcome();
-    },
+    start: () => game.returning ? enter() : welcome(),
     // Reference loads inspect the finished machine without the outro covering it.
     skipOutro() { won = game.solved; },
   };

@@ -1,4 +1,3 @@
-import { raiseCarried } from './palette.ts';
 import type { Ctx } from '../view.ts';
 
 export function setupKeyboard(ctx: Ctx, tools: {
@@ -16,18 +15,12 @@ export function setupKeyboard(ctx: Ctx, tools: {
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if ((k === 'pageup' || k === 'pagedown') && (view.placing || view.moving)) {
-      event.preventDefault();
-      raiseCarried(ctx, k === 'pageup' ? 1 : -1);
-      return;
-    }
     if (tools.selectionKey(k)) { event.preventDefault(); return; }
     if (k === 'escape') {
       if (view.placing?.kind === 'build-from') game.message = '';
       view.placing = null; view.feeding = null; view.carry.raise = 0; view.wiring = null; view.preview = null; view.selected = null;
       ctx.refresh();
-    } else if (k === 'd') { if (view.selected?.kind === 'wire') { game.dock(view.selected.id); ctx.refresh(); } }
-    else if (k === 't') tools.theme();
+    } else if (k === 't') tools.theme();
     else if (k === '-' || k === '=' || k === '+' || (k === 'f' && !event.shiftKey)) {
       event.preventDefault();
       if (k === 'f') tools.fit();

@@ -10,14 +10,15 @@ import type { WorkspaceResult } from './workspace.ts';
 const zoneChapter = load('fixtures/zones.json');
 const all = [...readChapters(), ...readChapters('cub-fp-2026/'), zoneChapter].map((c) => new Shift(c));
 
-test('every job: the reference solution is solved and the empty floor is not', () => {
+test('every job: the reference solution is solved and the starting board is not', () => {
+  for (const shift of all) shift.validate();
   let jobs = 0;
   for (const shift of all) for (let i = 0; i < shift.length; i++) {
     const label = `${shift.chapter.id}/${shift.level(i).id}`;
     const ref = shift.check(i, shift.machine(i, { solution: true }));
     assert.deepEqual(ref.machines.at(-1)!.verdict.errors, [], label);
     assert.ok(shift.solved(i, ref), `${label} reference`);
-    assert.ok(!shift.solved(i, shift.check(i, shift.machine(i))), `${label} empty`);
+    assert.ok(!shift.solved(i, shift.check(i, shift.machine(i))), `${label}: start already solves the job`);
     jobs++;
   }
   assert.ok(jobs > 150, `${jobs} jobs`);
@@ -112,4 +113,14 @@ test('container zone implementations are found for map and bind jobs', () => {
   const functors = all.find((s) => s.chapter.id === 'FunctorsMonads' || s.chapter.zones);
   assert.ok(functors);
   assert.ok(functors.zones.some((z) => z.bind?.length));
+});
+
+test('a shift builds only the jobs it opens and what they use', () => {
+  const data = load('implication.json');
+  const last = data.levels.length - 1;
+  data.levels[last] = { ...data.levels[last], solution: 'not_a_name' };
+  const shift = new Shift(data);
+  assert.ok(shift.solved(0, shift.check(0, shift.machine(0, { solution: true }))));
+  assert.throws(() => shift.machine(last), /not_a_name|Unknown name/);
+  assert.throws(() => new Shift(data).validate(), /Unknown name/);
 });

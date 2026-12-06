@@ -33,6 +33,14 @@ try {
     return (await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
   }
 
+  // The server enables the page; strip the switch to check the page without it.
+  const served = '**/next/app/';
+  await page.route(served, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace('<meta name="proving-with-pipes-playtest" content="enabled">', '');
+    await route.fulfill({ response, body });
+  });
+  await page.reload();
   await ready(page);
   await openJob(page, 'first_delivery');
   await hint.click();
@@ -45,13 +53,7 @@ try {
   assert.equal(await button('Privacy').count(), 0);
   await page.evaluate(() => localStorage.clear());
 
-  // Enable only the response for this browser, not the page or server switch.
-  await page.route('**/next/app/', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replace('</head>',
-      '<meta name="proving-with-pipes-playtest" content="enabled"></head>');
-    await route.fulfill({ response, body });
-  });
+  await page.unroute(served);
   await page.reload();
   await ready(page);
   await page.setViewportSize({ width: 1300, height: 900 });

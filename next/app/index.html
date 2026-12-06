@@ -8,6 +8,7 @@
 <title>Proving with Pipes</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<script src="dist/app/scheme.js"></script>
 </head>
 <body class="booting">
 <header class="bar">
@@ -32,19 +33,19 @@
         <button id="work-area" type="button" hidden>Work area</button>
       </div>
       <span id="placing-line" class="placing-line" role="status"></span>
-      <div id="carry" class="group" role="group" aria-label="Deck" hidden>
-        <button id="carry-lower" type="button" aria-keyshortcuts="PageDown" title="Lower (PageDown)">Lower</button><span id="carry-deck"></span><button id="carry-raise" data-control="up" type="button" aria-keyshortcuts="PageUp" title="Raise (PageUp)">Raise</button>
+      <div id="carry" class="group" role="group" aria-label="Layer" hidden>
+        <button id="carry-lower" type="button" aria-keyshortcuts="PageDown" title="Lower (PageDown)">Lower</button><span id="carry-layer"></span><button id="carry-raise" data-control="up" type="button" aria-keyshortcuts="PageUp" title="Raise (PageUp)">Raise</button>
       </div>
       <button id="job-hint" hidden>Show hint</button>
     </div>
     <div class="board-surface">
       <svg id="board" tabindex="-1" role="group" aria-label="Machine board" xmlns="http://www.w3.org/2000/svg"></svg>
-      <div id="deck-range" class="deck-range" role="group" aria-label="Deck range">
-        <div class="deck-heading" aria-hidden="true">Deck <span class="deck-readout"></span></div>
-        <div class="deck-track">
-          <div class="deck-ticks" aria-hidden="true"></div>
-          <div class="deck-thumb" data-bound="lower" tabindex="0" role="slider" aria-label="Lower deck" aria-orientation="vertical"></div>
-          <div class="deck-thumb" data-bound="upper" tabindex="0" role="slider" aria-label="Upper deck" aria-orientation="vertical"></div>
+      <div id="layer-range" class="layer-range" role="group" aria-label="Visible layers">
+        <div class="layer-heading" aria-hidden="true">Layers <span class="layer-readout"></span></div>
+        <div class="layer-track">
+          <div class="layer-ticks" aria-hidden="true"></div>
+          <div class="layer-thumb" data-bound="lower" tabindex="0" role="slider" aria-label="Lowest visible layer" aria-orientation="vertical"></div>
+          <div class="layer-thumb" data-bound="upper" tabindex="0" role="slider" aria-label="Highest visible layer" aria-orientation="vertical"></div>
         </div>
       </div>
       <div id="formula-tooltip" aria-hidden="true" hidden></div>
@@ -68,6 +69,10 @@
     </div>
     <aside aria-labelledby="level-title">
       <section id="job"></section>
+      <section id="selection-lean" aria-labelledby="selection-lean-title" hidden>
+        <h2 id="selection-lean-title">Selected block</h2>
+        <pre class="lean-block"></pre>
+      </section>
       <section id="check"></section>
       <details id="lean-host"><summary>To Lean</summary><div id="copy-lean-host"><div id="lean"></div></div></details>
     </aside>

@@ -5,9 +5,10 @@
 import { leanCore } from '../core/prelude.ts';
 import { behaviorVerdict } from './behavior.mjs';
 import { resolveContainerImplementations } from './container-implementations.mjs';
-import { elaborateChapter } from './elaborate.mjs';
+import { chapterElaborator } from './elaborate.mjs';
 import { parseNoInfer, showNoInferRule } from './no-infer.mjs';
 import { prerequisites } from './prerequisites.mjs';
+import { parseStatement } from './solution.mjs';
 
 /** @typedef {import('./schema.mjs').Chapter} Chapter */
 /** @typedef {import('../core/checker.ts').Core} Core */
@@ -24,6 +25,28 @@ const piArity = (t) => {
   return n;
 };
 
+// A list whose entries are computed on first read and kept. Indexing,
+// `length` and iteration work as on an array; computing one entry may read
+// others.
+/** @template T @param {number} length @param {(i: number) => T} entry @returns {readonly T[]} */
+export function lazyList(length, entry) {
+  /** @type {Map<number, T>} */
+  const done = new Map();
+  /** @param {number} i */
+  const at = (i) => {
+    if (!done.has(i)) done.set(i, entry(i));
+    return /** @type {T} */ (done.get(i));
+  };
+  return new Proxy(/** @type {T[]} */ (Array.from({ length })), {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^(?:0|[1-9]\d*)$/.test(key) && Number(key) < length) return at(Number(key));
+      return Reflect.get(target, key, receiver);
+    },
+  });
+}
+
+// Each job's terms, implementations and rules are built when the job, or a
+// later job that uses it, is first opened. `validate` builds them all.
 export class ChapterJobs {
   /** @param {Chapter} chapter */
   constructor(chapter) {
@@ -31,14 +54,16 @@ export class ChapterJobs {
     this.chapter = chapter;
     /** @type {Core} */
     this.core = leanCore();
-    /** @type {LevelTerms[]} */
-    this.defs = elaborateChapter(chapter, this.core);
+    const levels = chapter.levels.length;
     /** @type {Map<string, number>} */
     this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
-    /** @type {ContainerImplementations[]} Per job. */
-    this.zones = resolveContainerImplementations(chapter, this.core, this.defs, this.index);
-    /** @type {NoInferRule[][]} Per job: the inputs the checker leaves for the player to wire. */
-    this.noInferRules = chapter.levels.map(({ id, noInfer }, i) => {
+    /** @type {readonly LevelTerms[]} */
+    this.defs = lazyList(levels, chapterElaborator(chapter, this.core));
+    /** @type {readonly ContainerImplementations[]} Per job. */
+    this.zones = lazyList(levels, (i) => resolveContainerImplementations(chapter, this.core, this.defs, this.index, i));
+    /** @type {readonly NoInferRule[][]} Per job: the inputs the checker leaves for the player to wire. */
+    this.noInferRules = lazyList(levels, (i) => {
+      const { id, noInfer } = chapter.levels[i];
       const at = `${chapter.id}/${id}`;
       const rules = parseNoInfer(noInfer);
       for (const rule of rules) {
@@ -51,8 +76,16 @@ export class ChapterJobs {
       }
       return rules;
     });
+  }
+
+  // Builds every job and checks what its authoring promises: each starting
+  // block is available. Tests and the legacy editor call this; next builds
+  // only the jobs it opens.
+  validate() {
+    const { chapter } = this;
     chapter.levels.forEach(({ id, startingBlocks }, i) => {
       const at = `${chapter.id}/${id}`;
+      this.defs[i]; this.noInferRules[i];
       for (const [n, starter] of (startingBlocks ?? []).entries()) {
         const { kind } = starter;
         if ((kind === 'map' || kind === 'bind') && !this.zones[i][kind]?.length)
@@ -65,16 +98,28 @@ export class ChapterJobs {
             throw new Error(`${at}: startingBlocks[${n}] names unavailable constant ${starter.name}`);
         }
       }
+      this.zones[i];
     });
+    return this;
   }
 
   // A job's input count, or a prelude constant's; undefined for an unknown name.
   /** @param {string} name @returns {number | undefined} */
   arity = (name) => {
     const i = this.index.get(name);
-    if (i !== undefined) return this.defs[i].docks.length;
+    if (i !== undefined) return this.statementInputs(i);
     try { return piArity(this.core.declaration(name).type); } catch { return undefined; }
   };
+
+  // Job i's input count, from its statement alone.
+  /** @param {number} i */
+  statementInputs(i) {
+    let n = this.inputCounts.get(i);
+    if (n === undefined) this.inputCounts.set(i, n = parseStatement(this.chapter.levels[i].statement).binders.length);
+    return n;
+  }
+  /** @type {Map<number, number>} */
+  inputCounts = new Map();
 
   /** @param {number} i @returns {number[]} The earlier jobs job i needs, in order. */
   dependencies(i) {

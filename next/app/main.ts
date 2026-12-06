@@ -1,31 +1,29 @@
-// Load the campaign and connect the page to the game and board.
-import { parseChapter, parseManifest } from '../../campaign/schema.mjs';
-import { tierOf } from './camera.ts';
-import { copyLean, renderLean } from './lean-panel.ts';
+// Connect the page to the game and board. Nothing of the campaign loads
+// until the player chooses it.
+import { CampaignFiles } from './campaign-files.ts';
+import { copyLean, renderLean, renderSelectionLean } from './lean-panel.ts';
 import { setupBoard } from './interact/drag.ts';
-import { handle } from './interact/resize.ts';
 import { setupBoardFocus } from './interact/board-focus.ts';
 import { setupBehavior } from './interact/behavior.ts';
 import { wireTargets } from './interact/wire.ts';
 import { setupCampaign } from './interact/campaign.ts';
-import { setupDeckRange } from './interact/deck-range.ts';
 import { setupDialog } from './interact/dialog.ts';
 import { setupFirstUse } from './interact/first-use.ts';
 import { setupHint } from './interact/hint.ts';
 import { setupKeyboard } from './interact/keyboard.ts';
+import { setupLayerRange } from './interact/layer-range.ts';
 import { setupPalette } from './interact/palette.ts';
 import { renderJob } from './interact/panel.ts';
 import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupToolbar } from './interact/toolbar.ts';
-import { placementAt } from './interact/placement.ts';
-import { carried, placementGhost } from './render/kit.ts';
-import { renderScene } from './render/tiers.ts';
-import { curve, polyline } from './render/wires.ts';
-import { PALETTES } from './render/theme.ts';
-import type { Scheme } from './render/theme.ts';
-import { Game, loadShifts } from './state.ts';
+import { GHOST, placementAt } from './interact/placement.ts';
+import { detailKey, ghost, gripTransform, previewPath, renderScene } from './canvas/render.ts';
+import { K } from './canvas/geometry.ts';
+import { PALETTES } from './canvas/theme.ts';
+import type { Scheme } from './canvas/theme.ts';
+import { Game } from './state.ts';
 import type { Ctx, View } from './view.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -33,67 +31,110 @@ const $ = <T extends Element = HTMLElement>(id: string) => document.getElementBy
 const params = new URLSearchParams(location.search);
 const campaignId = ['main', 'cub-fp-2026'].includes(params.get('campaign') ?? '') ? params.get('campaign')! : 'main';
 const dir = campaignId === 'main' ? '../../campaign/' : `../../campaign/${campaignId}/`;
-async function get(file: string): Promise<unknown> {
-  try {
-    const response = await fetch(`${dir}${file}`);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return await response.json();
-  } catch (cause) {
-    throw new Error(`${campaignId}/${file}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
-  }
-}
-
-async function main() {
-  const index = parseManifest(await get('campaign.json'), `${campaignId}/campaign.json`);
-  const chapters = await Promise.all(index.chapters.map(async (file) => parseChapter(await get(file), `${campaignId}/${file}`)));
-  const game = new Game(loadShifts(chapters), localStorage, campaignId);
-  const saved = localStorage.getItem('proving-with-pipes-next:scheme');
-  const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+function main() {
+  const files = new CampaignFiles(campaignId, dir);
+  // Keep edits responsive: route what fits in a frame, then finish the wires between frames.
+  const game = new Game(files, localStorage, campaignId, 12);
+  let refining = 0;
+  const refine = () => {
+    refining = 0;
+    if (game.refineRoutes(12)) ctx.draw();
+    else if (game.routesPending) refining = window.setTimeout(refine);
+  };
   const view: View = {
-    camera: { x: 0, y: 0, scale: 1 }, scheme: saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light',
-    selected: null, wiring: null, feeding: null, placing: null, carry: { raise: 0, at: null }, preview: null, moving: null, resizing: null,
+    camera: { x: 0, y: 0, scale: 1 }, scheme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+    selected: null, wiring: null, feeding: null, placing: null, carry: { raise: 0, at: null }, preview: null, moving: null, resizing: null, dividing: null,
   };
   const svg = $<SVGSVGElement>('board');
-  const deckRange = setupDeckRange($('deck-range'), () => ctx.draw());
+  // The camera moves one root group. The scene is redrawn only when what it
+  // shows changes; previews of drags, wires and placements have their own layer.
+  svg.innerHTML = '<g data-camera=""><g data-scene=""></g><g data-preview="" pointer-events="none"></g></g>';
+  const cameraLayer = svg.firstElementChild as SVGGElement;
+  const [sceneLayer, previewLayer] = cameraLayer.children as unknown as [SVGGElement, SVGGElement];
+  let drawn: unknown[] = [];
+  let gripScale = NaN, previewShown = '';
+  // What the side panels show besides the camera: a frame that changes only
+  // the camera updates only the controls that follow it.
+  let panelsShown: unknown[] = [];
+  const panelState = () => [game.scene, game.machine, JSON.stringify(view.selected), view.wiring, view.placing, view.feeding,
+    !!view.moving, view.preview?.dragging, view.carry.at?.x, view.carry.at?.y, view.scheme];
+  let panelsStale = true;
+  let leanSelection: View['selected'] = null;
+  const selectionLeanHost = $('selection-lean');
 
   const ctx: Ctx = {
     game, view, svg,
     draw(countZoom) {
+      if (!game.opened) return;
       const P = PALETTES[view.scheme];
       let preview = '';
       if (view.preview) {
-        const { from, to, reverse, path } = view.preview;
-        const { d } = path ? polyline(path) : reverse ? curve(to, from) : curve(from, to);
-        preview = `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="5" stroke-dasharray="8 6" pointer-events="none"/>`;
+        const { from, to, path } = view.preview;
+        preview = previewPath(path ?? [from, to], P);
       }
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;
-        const { delta, snap } = view.moving;
-        preview += carried({ x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, mv.lift, view.carry.raise, P, snap);
+        const { delta } = view.moving;
+        preview += ghost({ x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, P);
       }
-      const placing = view.carry.at && placementAt(game, view, view.carry.at);
-      if (placing) preview += placementGhost(placing, P);
+      const placing = view.placing && view.carry.at && placementAt(game, view, view.carry.at);
+      if (placing) preview += ghost({ ...placing.at, ...GHOST }, P, !!placing.zone);
       if (view.resizing) {
         const v = game.scene.byId.get(view.resizing.id);
-        if (v) preview += `<rect x="${v.x}" y="${v.y}" width="${view.resizing.w}" height="${view.resizing.h}" fill="none" stroke="${P.select}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+        if (v) preview += ghost({ x: v.x, y: v.y, w: view.resizing.w, h: view.resizing.h }, P);
       }
-      if (!view.placing && !view.wiring && !view.moving) for (const v of game.scene.nodes) {
-        if (game.canResize(v.id)) preview += handle(v, view.camera.scale);
+      if (view.dividing) {
+        const v = game.scene.byId.get(view.dividing.id);
+        if (v) {
+          const x = v.x + v.w + K.ARM_GUTTER / 2 + view.dividing.dx;
+          preview += previewPath([{ x, y: v.y }, { x, y: v.y + v.h }], P);
+        }
       }
-      const body = renderScene(game.scene, view.camera, { P, selected: view.selected, highlightInput: firstUse.inputPending }, deckRange.range);
-      drawBoard(body.replace(/<\/g>$/, `${preview}</g>`));
-      markTargets();
-      svg.dataset.tier = tierOf(view.camera.scale);
+      const busy = !!(view.placing || view.wiring || view.moving);
+      const { x, y, scale } = view.camera;
+      const core = game.result.core;
+      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core)];
+      if (shown.some((v, i) => v !== drawn[i])) {
+        drawn = shown;
+        board.scene(renderScene(game.scene, scale, {
+          P, core, selected: view.selected, highlightInput: firstUse.inputPending,
+          canAddPort: (id) => !busy && game.canAddPort(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
+        }));
+        markTargets();
+        gripScale = scale;
+        panelsStale = true; // First-use and hint marks live on scene elements.
+      } else if (scale !== gripScale) {
+        gripScale = scale;
+        const t = gripTransform(scale);
+        for (const el of sceneLayer.querySelectorAll('[data-grip]')) el.setAttribute('transform', t);
+      }
+      cameraLayer.setAttribute('transform', `translate(${+(-x * scale).toFixed(1)} ${+(-y * scale).toFixed(1)}) scale(${scale})`);
+      if (preview !== previewShown) previewLayer.innerHTML = previewShown = preview;
+      board.moved();
       svg.dataset.scale = view.camera.scale.toFixed(3);
-      toolbar.draw(); palette.draw(); keyboard.draw(); selection.draw(); hint.draw(); firstUse.draw();
+      const panels = panelState();
+      if (panelsStale || panels.some((v, i) => v !== panelsShown[i])) {
+        panelsShown = panels; panelsStale = false;
+        toolbar.draw(); palette.draw(); keyboard.draw(); layerRange.draw(); selection.draw(); hint.draw(); firstUse.draw();
+      } else {
+        toolbar.zoomed(); hint.moved();
+      }
+      const selectedBlock = view.selected?.kind === 'node' && !view.selected.outlet ? view.selected : null;
+      if (selectedBlock !== leanSelection) {
+        leanSelection = selectedBlock;
+        renderSelectionLean(game, selectedBlock?.id ?? null, selectionLeanHost);
+      }
       playtest.viewChanged?.(countZoom);
+      if (game.routesPending && !refining) refining = window.setTimeout(refine);
     },
     refresh() {
+      if (!game.opened) return;
       $('level-title').textContent = campaign.title();
       document.documentElement.dataset.theme = view.scheme;
       document.documentElement.dataset.solved = String(game.solved);
       toolbar.refresh(); problems.refresh(); behavior?.refresh(); hint.refresh(); firstUse.refresh();
       renderLean(game, $('lean'));
+      panelsStale = true;
       ctx.draw();
       playtest.refresh(); campaign.refresh();
     },
@@ -107,10 +148,11 @@ async function main() {
   const firstUse = setupFirstUse(ctx, $('board-tools'));
   const palette = setupPalette(ctx, $('palette'), $('placing-line'));
   const selection = setupSelection(ctx, $('selection-actions'), playtest.count);
+  const layerRange = setupLayerRange(ctx, $('layer-range'));
   const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
   const dialog = setupDialog($('dialog'));
-  const hint = setupHint(ctx, $('job-hint'), index.hint !== false, playtest.hintPressed);
-  const campaign = setupCampaign(ctx, index, dialog, {
+  const hint = setupHint(ctx, $('job-hint'), () => files.manifest?.hint !== false, playtest.hintPressed);
+  const campaign = setupCampaign(ctx, files, dialog, {
     directStart: campaignId === 'main',
     resetBoard: resetBoardPanel,
     changeTheme: theme, leave: playtest.leave, visit: playtest.visit,
@@ -118,27 +160,25 @@ async function main() {
   }, $('menu-btn'), $('help-btn'), $('next-level'));
 
   setupBoard(ctx, selection.renameInput);
-  const drawBoard = setupBoardFocus(ctx, $('formula-tooltip'));
+  const board = setupBoardFocus(ctx, sceneLayer, $('formula-tooltip'));
   const markTargets = wireTargets(ctx);
   $('copy-lean-host').onclick = async (e) => { if ((e.target as Element).id === 'copy-lean') await copyLean(game); };
-  new ResizeObserver(toolbar.resize).observe(svg);
+  new ResizeObserver(() => { if (game.opened) toolbar.resize(); }).observe(svg);
 
   function resetBoardPanel(opening = false) {
-    if (opening) deckRange.reset();
     toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();
     toolbar.frame();
   }
-  resetBoardPanel();
-  ctx.refresh();
   campaign.start();
   (window as unknown as { __next: unknown }).__next = {
     game, view, ctx,
-    open(c: number, i: number) { campaign.open(c, i, true); },
+    files,
+    async open(c: number, i: number) { await files.open(); await campaign.open(c, i, true); },
     loadReference() { game.load(game.shift.machine(game.i, { solution: true })); campaign.skipOutro(); ctx.refresh(); return game.solved; },
     solved: () => game.solved,
   };
   document.body.classList.remove('booting');
 }
 
-main().catch((e) => { document.body.classList.remove('booting'); document.body.insertAdjacentHTML('beforeend', `<pre class="fatal">${String(e?.stack ?? e).replace(/</g, '&lt;')}</pre>`); throw e; });
+try { main(); } catch (e) { document.body.classList.remove('booting'); document.body.insertAdjacentHTML('beforeend', `<pre class="fatal">${String((e as Error)?.stack ?? e).replace(/</g, '&lt;')}</pre>`); throw e; }
 export type { Scheme };

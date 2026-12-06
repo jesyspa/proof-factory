@@ -11,6 +11,7 @@ try {
   await ready(page);
   assert.equal(await title(), 'Welcome to Proving with Pipes');
   await choose('Campaign (recommended)');
+  await dialog.getByRole('button', { name: 'Play level' }).waitFor();
   assert.equal(await dialog.getByRole('img', { name: /^The addOne machine/ }).count(), 1);
   await page.keyboard.press('Escape');
   assert.equal(await title(), 'Welcome to Proving with Pipes');
@@ -22,7 +23,8 @@ try {
   assert.equal(await page.textContent('#level-title'), 'Wiring · Job 1: Delivery');
   await page.reload();
   await ready(page);
-  assert.equal(await dialog.count(), 0, 'a started campaign resumes without the welcome');
+  await page.waitForFunction(() => window.__next.game.opened && !document.querySelector('dialog[open]'));
+  assert.equal(await page.textContent('#level-title'), 'Wiring · Job 1: Delivery', 'a started campaign resumes the saved job without the welcome');
 
   await page.setViewportSize({ width: 650, height: 650 });
   const help = page.getByRole('button', { name: 'Help' });
@@ -65,27 +67,29 @@ try {
   await solve();
   assert.match(await dialog.locator('#dialog-text').textContent(), /Last job of Wiring: \d+ jobs are still unsolved\./);
   await choose('Next level');
+  await page.waitForFunction(() => window.__next.game.c === 1, null, { timeout: 30000 });
   assert.deepEqual(await page.evaluate(() => [window.__next.game.c, window.__next.game.i]), [1, 0]);
 
   // Leave one earlier job unsolved to complete a shift out of order.
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const { game, open, loadReference } = window.__next;
-    for (let i = 2; i < game.shifts[0].length; i++) {
-      open(0, i);
+    for (let i = 2; i < game.outline[0].levels.length; i++) {
+      await open(0, i);
       loadReference();
       game.save();
     }
-    open(0, 1);
+    await open(0, 1);
   });
   await solve();
   assert.match(await dialog.locator('#dialog-text').textContent(), /Shift complete: Wiring\./);
   await choose('Stay here');
   await page.click('#next-level');
+  await page.waitForFunction(() => window.__next.game.i === 2);
   assert.deepEqual(await page.evaluate(() => [window.__next.game.c, window.__next.game.i]), [0, 2]);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const { game, open, loadReference } = window.__next;
-    const c = game.shifts.length - 1;
-    open(c, game.shifts[c].length - 1);
+    const c = game.outline.length - 1;
+    await open(c, game.outline[c].levels.length - 1);
     loadReference();
   });
   assert.equal(await page.isVisible('#next-level'), false);

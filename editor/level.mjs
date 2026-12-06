@@ -31,6 +31,7 @@ export function pendingHighlights(level, floor, start) {
 export class Chapter extends ChapterJobs {
   constructor(chapter) {
     super(chapter);
+    this.validate();
     this.defs.forEach(({ start, name }, i) => {
       if (start && this.solved(i, analyzeWorkspace(this.workspace(i))))
         throw new Error(`${chapter.id}/${name}: start already solves the job`);

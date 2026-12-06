@@ -74,6 +74,22 @@ test('mentions: Eq.refl’s value and result types mention its type input', () =
   assert.deepEqual(of('out'), ['arg:0', 'arg:1']);
 });
 
+test('an unwired Match arm field has an outlet type', () => {
+  const n = variable('n'), k = variable('k');
+  const m = importMachine({ name: 'zero', docks: [{ v: n, name: 'n', type: nat }],
+    resultType: nat, body: { tag: 'match', scrutinee: n, indices: [], motive: hole(), arms: [
+      { ctor: 'Nat.zero', fields: [], body: constant('Nat.zero') },
+      { ctor: 'Nat.succ', fields: [k], body: constant('Nat.zero') },
+    ] } }, { arity });
+  const arm = m.nodes.find((a) => a.kind === 'arm' && a.ctor === 'Nat.succ')!;
+  assert.ok(arm.kind === 'arm');
+  const outlet = { kind: 'port', port: arm.ports[0].id } as const;
+  assert.ok(m.wires.every((w) => endKey(w.from) !== endKey({ node: arm.id, port: outlet })));
+  const e = elaborateMachine(core, m);
+  assert.deepEqual(e.errors, []);
+  assert.deepEqual(e.outlets.get(arm.id)?.map((o) => [o.outlet, o.type]), [[outlet, nat]]);
+});
+
 test('a Match on a value that is not of an inductive type blames the scrutinee wire', () => {
   // (f : Nat → Nat) : Nat := match f with … has no arms to choose.
   const f = variable('f');

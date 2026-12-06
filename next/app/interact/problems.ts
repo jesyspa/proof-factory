@@ -2,13 +2,13 @@
 import { portKey, rootOf, samePort } from '../../graph.ts';
 import { gameProblems, STATUS_TEXT } from '../problem-list.ts';
 import type { Entry, ProblemList, Target } from '../problem-list.ts';
-import { esc } from '../render/text.ts';
+import { esc } from '../canvas/render.ts';
 import type { Ctx } from '../view.ts';
 import { CLOSED_START } from '../camera.ts';
-import { workCamera } from '../framing.ts';
+import { workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
 
-const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', decks: 'bad', unproved: 'open', solved: 'solved' } as const;
+const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', layers: 'bad', unproved: 'open', solved: 'solved' } as const;
 
 // Text with `code` spans.
 const rich = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -18,9 +18,9 @@ function entryHTML(e: Entry, i: number) {
   if (e.kind === 'error') return `<li>${e.target ? button(`data-entry="${i}"`, esc(e.text)) : esc(e.text)}</li>`;
   const links = e.sources.map((s, j) => {
     const link = button(`data-source="${i}:${j}"`, `<code>${esc(s.name)}</code>`);
-    return e.required ? `${link} on deck ${s.deck}` : link;
+    return e.required ? `${link} on layer ${s.layer}` : link;
   });
-  const from = links.length ? `, from ${links.join(' or ')}${e.required ? '' : ' on the deck above'}` : '';
+  const from = links.length ? `, from ${links.join(' or ')}${e.required ? '' : ' on the layer above'}` : '';
   const alternative = e.blueprint ? ' or use To blueprint' : '';
   return `<li class="gap">${button(`data-entry="${i}"`, rich(e.text))}${from}${alternative}</li>`;
 }
@@ -46,7 +46,7 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
     const v = game.scene.byId.get(t.node);
     if (!v) return undefined;
     if (t.kind === 'socket') {
-      const row = [...v.rows, ...v.right].find((r) => r.socket && samePort(r.socket, t.socket));
+      const row = v.plugs.find((r) => r.socket && samePort(r.socket, t.socket));
       if (row) return row.at;
     }
     return { x: v.x + v.w / 2, y: v.y + Math.min(v.h / 2, 120) };
@@ -58,6 +58,7 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
     const { entry, source } = b.dataset;
     let target: Target | undefined;
     let wiring: string | null = null;
+    let input: Parameters<typeof game.revealTargets>[number] | undefined;
     if (entry !== undefined) {
       target = list.entries[Number(entry)]?.target;
     } else if (source !== undefined) {
@@ -69,8 +70,15 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
       if (!s || !root || e.kind !== 'gap') return;
       target = e.target;
       wiring = `${root.id}|${portKey(s.outlet)}`;
+      input = { node: root.id, port: s.outlet };
     }
     if (!target) return;
+    if (target.kind === 'wire') {
+      const wire = game.machine.wires.find(w => w.id === target.wire);
+      if (wire) game.revealTargets(wire.from, wire.to);
+    } else {
+      game.revealTargets({ node: target.node, port: target.kind === 'socket' ? target.socket : undefined }, ...(input ? [input] : []));
+    }
     view.selected = wiring ? null : target.kind === 'wire' ? { kind: 'wire', id: target.wire }
       : target.kind === 'socket' ? { kind: 'socket', id: target.node, socket: target.socket } : { kind: 'node', id: target.node };
     view.wiring = wiring; view.preview = null;

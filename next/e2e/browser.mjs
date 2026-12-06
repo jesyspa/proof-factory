@@ -32,14 +32,15 @@ function serve() {
 }
 
 // Opens the new editor in a fresh page. Page errors collect in `errors`, and
-// confirmation dialogs are accepted.
-export async function openNext({ server = null, initScript, query = "" } = {}) {
+// confirmation dialogs are accepted. `colorScheme` sets the emulated
+// preference; `beforeGoto` runs on the page before navigation.
+export async function openNext({ server = null, initScript, query = "", colorScheme, beforeGoto } = {}) {
   const ownsServer = !server;
   server ??= await serve();
   const { chromium } = await playwright();
   const executablePath = process.env.CHROMIUM ?? ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
   const browser = await chromium.launch({ executablePath });
-  const page = await browser.newPage({ viewport: { width: 1900, height: 1600 } });
+  const page = await browser.newPage({ viewport: { width: 1900, height: 1600 }, colorScheme });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => d.accept());
@@ -49,6 +50,7 @@ export async function openNext({ server = null, initScript, query = "" } = {}) {
   };
   try {
     if (initScript) await page.addInitScript(initScript);
+    if (beforeGoto) await beforeGoto(page);
     await page.goto(`http://127.0.0.1:${server.address().port}/next/app/${query}`);
   } catch (error) {
     await close();

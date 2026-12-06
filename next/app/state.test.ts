@@ -4,6 +4,7 @@ import { readChapter as load } from '../../campaign/read.mjs';
 import { addPort, addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { elaborateWorkspace } from '../workspace.ts';
+import { selectionLean } from './lean-panel.ts';
 import { Game, loadShifts } from './state.ts';
 
 test('a starting bind zone takes the family the job works on', () => {
@@ -11,14 +12,14 @@ test('a starting bind zone takes the family the job works on', () => {
   const i = chapter.levels.findIndex((l) => l.id === 'all_pairs');
   delete chapter.levels[i].start;
   chapter.levels[i].startingBlocks = [{ kind: 'bind', x: 230, y: 145 }];
-  const game = new Game(loadShifts([chapter]), null, 'test');
+  const game = new Game(loadShifts([chapter]), null, 'test').resume();
   game.open(0, i, true);
   const zones = game.machine.nodes.filter((n) => n.kind === 'const' && !n.locked);
   assert.deepEqual(zones.map((n) => n.kind === 'const' && n.name), ['list_bind']);
 });
 
 test('the first blueprints start capped and retain their authored wiring on restart', () => {
-  const game = new Game(loadShifts([load('implication.json')]));
+  const game = new Game(loadShifts([load('implication.json')])).resume();
   for (const id of ['identity', 'keep']) {
     game.open(0, game.shift.index.get(id)!);
     game.restart();
@@ -35,7 +36,7 @@ test('the first blueprints start capped and retain their authored wiring on rest
 });
 
 test('a λ binder is a source, never a value socket, even for an imported wire', () => {
-  const game = new Game(loadShifts([load('implication.json')]));
+  const game = new Game(loadShifts([load('implication.json')])).resume();
   game.open(0, game.shift.index.get('identity')!);
   const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
   const port = zone.ports[0].id;
@@ -55,8 +56,27 @@ test('a λ binder is a source, never a value socket, even for an imported wire',
   assert.equal(game.solved, true);
 });
 
+test('selected blocks show their Lean declarations or the function they apply', () => {
+  const shifts = loadShifts([load('naturals.json'), load('predicate.json')]);
+  const game = new Game(shifts).resume();
+  const succ = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ')!;
+  assert.match(selectionLean(game, succ.id)!, /^Nat\.succ \(n : Nat\) : Nat$/);
+
+  game.open(0, game.shift.index.get('plusTwo_two')!, true);
+  const earlier = game.machine.nodes.find(n => n.kind === 'const' && n.name.endsWith('plusTwo'))!;
+  const definition = selectionLean(game, earlier.id)!;
+  assert.match(definition, /^def plusTwo \(n : Nat\) : Nat :=/);
+  assert.match(definition, /Nat\.succ \(Nat\.succ n\)/);
+
+  game.open(1, shifts[1].index.get('forall_chain')!, true);
+  game.load(game.shift.machine(game.i, { solution: true }));
+  const signatures = game.machine.nodes.filter(n => n.kind === 'build').map(n => selectionLean(game, n.id));
+  assert.ok(signatures.some(text => text && /^hpq : ∀ .*P x → Q x$/.test(text)));
+  assert.ok(signatures.some(text => text && /^hqr : ∀ .*Q x → R x$/.test(text)));
+});
+
 test('Lean lists distinct faults once without printing gap diagnostics', () => {
-  const game = new Game(loadShifts([load('implication.json')]));
+  const game = new Game(loadShifts([load('implication.json')])).resume();
   game.open(0, game.shift.index.get('chain')!, true);
   const machine = game.shift.machine(game.i, { solution: true });
   const root = machine.nodes.find(n => n.kind === 'machine')!;
@@ -72,7 +92,7 @@ test('Lean lists distinct faults once without printing gap diagnostics', () => {
 
 test('a λ zone takes another input, and the statement does not', () => {
   const chapter = load('implication.json');
-  const game = new Game(loadShifts([chapter]), null, 'test');
+  const game = new Game(loadShifts([chapter]), null, 'test').resume();
   game.open(0, chapter.levels.findIndex((l) => l.id === 'assume'), true);
   const lam = game.machine.nodes.find((n) => n.kind === 'lambda')!;
   assert.equal(game.addPort(lam.id), undefined);
@@ -87,13 +107,13 @@ function memory() {
 
 test('a refused batch that would solve the job records neither a win nor a save', () => {
   const store = memory();
-  const game = new Game(loadShifts([load('naturals.json')]), store);
+  const game = new Game(loadShifts([load('naturals.json')]), store).resume();
   const machine = game.shift.machine(game.i, { solution: true });
   const delivery = machine.wires.find(w => w.to.port.kind === 'result')!;
   machine.wires = machine.wires.filter(w => w !== delivery);
   game.load(machine);
   const zone = game.machine.nodes[0].id;
-  game.place({ kind: 'const', name: 'Nat.zero' }, zone, undefined, { deck: 1 });
+  game.place({ kind: 'const', name: 'Nat.zero' }, zone, undefined, { layer: 1 });
   const zero = game.machine.nodes.at(-1)!.id;
   game.place({ kind: 'const', name: 'Nat.succ' }, zone);
   const succ = game.machine.nodes.at(-1)!.id;
@@ -104,7 +124,7 @@ test('a refused batch that would solve the job records neither a win nor a save'
   assert.match(game.edit(m => {
     assert.equal(typeof addWire(m, delivery.from, delivery.to), 'object');
     assert.equal(typeof addWire(m, { node: zero, port: { kind: 'out' } }, { node: succ, port: { kind: 'arg', index: 0 } }), 'object');
-  })!, /outlet is on deck 1, but its socket is on deck 0/);
+  })!, /outlet is on layer 1, but its socket is on layer 0/);
   assert.equal(game.machine, board);
   assert.equal(game.scene, scene);
   assert.equal(game.solved, false);
@@ -121,18 +141,19 @@ test('resume, wins and boards follow authored IDs across reordered topics and jo
   const [a, otherTopic] = firstJobs();
   const b = { ...otherTopic, levels: [a.levels[0]] }; // Level IDs are only unique within a topic.
   const store = memory();
-  const game = new Game(loadShifts([a, b]), store);
+  const game = new Game(loadShifts([a, b]), store).resume();
   const board = game.shift.machine(0, { solution: true });
   game.load(board);
   game.save();
   game.open(0, 1);
   const root = game.machine.nodes[0];
-  assert.equal(game.edit((_, p) => { p.pins[root.id] = { x: 150, y: 200 }; }), undefined);
+  assert.equal(game.edit((_, p) => { p.boxes[root.id].w += 150; }), undefined);
+  const width = game.presentation.boxes[root.id].w;
 
   const reordered = [b, { ...a, levels: [...a.levels].reverse() }];
-  const resumed = new Game(loadShifts(reordered), store);
+  const resumed = new Game(loadShifts(reordered), store).resume();
   assert.deepEqual([resumed.c, resumed.i, resumed.job.id], [1, 0, 'deliver']);
-  assert.deepEqual(resumed.presentation.pins, { [root.id]: { x: 150, y: 200 } });
+  assert.equal(resumed.presentation.boxes[root.id].w, width);
   assert.equal(resumed.isSolved(1, 1), true);
   assert.equal(resumed.isSolved(0, 0), false);
   resumed.open(0, 0);
@@ -140,37 +161,98 @@ test('resume, wins and boards follow authored IDs across reordered topics and jo
   resumed.open(1, 1);
   assert.equal(resumed.solved, true);
   resumed.restart();
-  assert.equal(new Game(loadShifts([a, b]), store).solved, false);
+  assert.equal(new Game(loadShifts([a, b]), store).resume().solved, false);
   assert.equal(resumed.isSolved(1, 1), true, 'restart resets the board, not the win');
 
-  const other = new Game(loadShifts([a, b]), store, 'other');
+  const other = new Game(loadShifts([a, b]), store, 'other').resume();
   assert.equal(other.isSolved(0, 0), false);
   assert.equal(other.solved, false);
 });
 
-test('reflow updates old automatic placement but preserves a hand-arranged room until requested', () => {
+test('an edit moves nothing already placed, and Arrange lays the board out afresh', () => {
   const shifts = loadShifts(firstJobs());
-  const store = memory(), game = new Game(shifts, store);
-  game.save();
-  const key = 'proving-with-pipes-next:v2:["main"]:m:["Implication","first_delivery"]';
-  const old = JSON.parse(store.getItem(key)!);
-  delete old.layoutVersion;
-  const root = game.scene.nodes[0];
-  old.presentation.anchors[root.id].minW = root.w + 400;
-  store.setItem(key, JSON.stringify(old));
-  assert.equal(new Game(shifts, store).scene.nodes[0].w, root.w);
+  const store = memory(), game = new Game(shifts, store).resume();
+  const root = game.machine.nodes[0].id;
+  game.resize(root, { w: game.scene.byId.get(root)!.w + 300, h: game.scene.byId.get(root)!.h + 300 });
+  const before = structuredClone(game.presentation.boxes);
+  game.place({ kind: 'const', name: 'Or.inl' }, root);
+  const placed = game.machine.nodes.at(-1)!.id;
+  for (const [id, box] of Object.entries(before)) assert.deepEqual(game.presentation.boxes[id], box, id);
+  assert.ok(game.presentation.boxes[placed]);
+  assert.deepEqual(new Game(shifts, store).resume().presentation, game.presentation);
+  const graph = structuredClone(game.machine);
+  game.arrange();
+  assert.ok(game.presentation.boxes[root].w < before[root].w);
+  assert.deepEqual(game.machine, graph);
+  assert.ok(game.undo());
+  assert.equal(game.presentation.boxes[root].w, before[root].w);
+});
 
-  old.presentation.sizes[root.id] = { w: root.w + 50, h: root.h };
-  store.setItem(key, JSON.stringify(old));
-  const manual = new Game(shifts, store);
-  assert.equal(manual.scene.nodes[0].w, root.w + 400);
-  const graph = structuredClone(manual.machine);
-  manual.arrange();
-  assert.equal(manual.scene.nodes[0].w, root.w + 50);
-  assert.deepEqual(manual.machine, graph);
-  assert.ok(manual.undo());
-  assert.equal(manual.scene.nodes[0].w, root.w + 400);
-  assert.deepEqual(new Game(shifts, store).presentation, manual.presentation);
+test('a terrace grip grows its zone without relocating either terrace block', () => {
+  const shifts = loadShifts([load('naturals.json')]);
+  const store = memory(), game = new Game(shifts, store).resume();
+  const root = game.scene.nodes[0];
+  const zero = { kind: 'const', name: 'Nat.zero' } as const;
+  const place = (x: number, layer: number) => {
+    assert.equal(game.place(zero, root.id, { x, y: 0 }, { layer }), undefined);
+    return game.machine.nodes.at(-1)!.id;
+  };
+  const resized = place(80, 1), neighbor = place(300, 1), onFloor = place(200, 0);
+  const { boxes, floors } = game.presentation;
+  const before = boxes[resized];
+  // Its new centre crosses the old floor edge, but the terrace grows around it.
+  const h = before.h + 300;
+  game.resize(resized, { w: before.w, h });
+  const after = game.presentation;
+  assert.deepEqual(after.boxes[resized], { ...before, h });
+  assert.deepEqual(after.boxes[neighbor], boxes[neighbor]);
+  const floorShift = after.floors[root.id].y - floors[root.id].y;
+  assert.ok(floorShift > 0);
+  assert.deepEqual(after.boxes[onFloor], { ...boxes[onFloor], y: boxes[onFloor].y + floorShift });
+  assert.ok(game.undo());
+  assert.deepEqual(game.presentation.boxes, boxes);
+  assert.ok(game.redo());
+  assert.deepEqual(game.presentation, after);
+  assert.deepEqual(new Game(shifts, store).resume().presentation, after);
+});
+
+test('a Match divider changes only its two columns and keeps their contents in place locally', () => {
+  const game = new Game(loadShifts([load('naturals.json')])).resume();
+  game.open(0, game.shift.index.get('double')!);
+  const match = game.scene.nodes.find(n => n.kind === 'match')!;
+  game.resize(match.id, { w: match.w + 200, h: match.h });
+  const [left, right] = game.scene.nodes.filter(n => n.holder === match.id);
+  for (const zone of [left, right]) assert.equal(game.place({ kind: 'const', name: 'Nat.zero' }, zone.id), undefined);
+  const before = game.presentation.boxes;
+  game.resizeDivider(left.id, 12);
+  assert.deepEqual(game.presentation.boxes, {
+    ...before,
+    [left.id]: { ...before[left.id], w: before[left.id].w + 12 },
+    [right.id]: { ...before[right.id], x: before[right.id].x + 12, w: before[right.id].w - 12 },
+  });
+});
+
+test('raising a block finds room beside the blocks already on that layer', () => {
+  const game = new Game(loadShifts([load('naturals.json')])).resume();
+  const root = game.scene.nodes[0];
+  const zero = { kind: 'const', name: 'Nat.zero' } as const;
+  assert.equal(game.place(zero, root.id, undefined, { layer: 1 }), undefined);
+  const existing = game.machine.nodes.at(-1)!.id;
+  const floor = root.floor!;
+  assert.equal(game.place(zero, root.id, { x: floor.x + 180, y: floor.y + 25 }), undefined);
+  const moving = game.machine.nodes.at(-1)!.id;
+  assert.equal(game.shiftLayer(moving, 1), undefined);
+  const a = game.presentation.boxes[existing], b = game.presentation.boxes[moving];
+  assert.ok(a.x + a.w <= b.x, 'the raised block must clear its neighbor');
+});
+
+test('a returning player is known from saved progress alone, before the manifest loads', () => {
+  const store = memory();
+  const unloaded = { get outline(): never { throw new Error('manifest not loaded'); }, shift: () => undefined };
+  assert.equal(new Game(unloaded, store).returning, false);
+  new Game(loadShifts(firstJobs()), store).open(0, 1);
+  assert.equal(new Game(unloaded, store).returning, true);
+  assert.equal(new Game(unloaded, store, 'other').returning, false);
 });
 
 test('positional saves migrate by the frozen order, including boards not yet opened', () => {
@@ -185,7 +267,7 @@ test('positional saves migrate by the frozen order, including boards not yet ope
   store.setItem(`${old}m:0:0`, JSON.stringify(first));
 
   const reordered = loadShifts([b, { ...a, levels: [...a.levels].reverse() }]);
-  const resumed = new Game(reordered, store);
+  const resumed = new Game(reordered, store).resume();
   assert.deepEqual([resumed.c, resumed.i, resumed.job.id, resumed.solved], [1, 0, 'deliver', true]);
   assert.equal(resumed.isSolved(1, 1), true);
   assert.equal(resumed.isSolved(0, 0), false);
@@ -195,10 +277,28 @@ test('positional saves migrate by the frozen order, including boards not yet ope
   store.data.delete(`${old}progress`);
   store.data.delete(`${old}m:0:0`);
   store.data.delete(`${old}m:0:1`);
-  const migrated = new Game(reordered, store);
+  const migrated = new Game(reordered, store).resume();
   assert.deepEqual([migrated.job.id, migrated.solved, migrated.isSolved(1, 0)], ['first_delivery', true, true]);
   migrated.open(1, 0);
   assert.equal(migrated.solved, true);
+});
+
+test('the old editor\'s solved jobs count as solved on first load, on fresh boards', () => {
+  const shifts = loadShifts(firstJobs());
+  const store = memory();
+  store.setItem('proving-with-pipes-workspace', '{"floors":[]}');
+  store.setItem('proving-with-pipes-campaign', JSON.stringify({ solved: { 'Implication/deliver': true, 'Implication/keep': 'yes', bad: true }, floors: {} }));
+  const game = new Game(shifts, store).resume();
+  const [c, i] = [0, shifts[0].index.get('deliver')!];
+  assert.equal(game.isSolved(c, i), true);
+  assert.equal(game.isSolved(0, shifts[0].index.get('keep') ?? 0), false);
+  game.open(c, i);
+  assert.equal(game.solved, false, 'the board starts fresh');
+  // Once the new editor has saved progress, the old record no longer applies.
+  store.setItem('proving-with-pipes-campaign', JSON.stringify({ solved: { 'Implication/first_delivery': true } }));
+  const again = new Game(shifts, store).resume();
+  assert.equal(again.isSolved(c, i), true);
+  assert.equal(again.isSolved(0, 0), false);
 });
 
 test('broken progress and wrong or incomplete boards do not block opening jobs', () => {
@@ -211,13 +311,13 @@ test('broken progress and wrong or incomplete boards do not block opening jobs',
   const first = shifts[0].machine(0, { solution: true });
   store.setItem(`${old}progress`, JSON.stringify({ solved: { '0:1': true }, current: [0] }));
   store.setItem(`${old}m:0:0`, JSON.stringify(first));
-  const game = new Game(shifts, store, 'cub-fp-2026');
+  const game = new Game(shifts, store, 'cub-fp-2026').resume();
   assert.deepEqual([game.job.id, game.solved, game.isSolved(0, 1)], ['deliver', true, true]);
 
   store.setItem(`${v2}progress`, '{"current":');
   store.setItem(boardKey('build'), JSON.stringify(first));
   store.setItem(boardKey('chain'), JSON.stringify({ name: 'chain', nodes: [{ kind: 'machine', id: 'n1' }], wires: [] }));
-  const reopened = new Game(shifts, store, 'cub-fp-2026');
+  const reopened = new Game(shifts, store, 'cub-fp-2026').resume();
   assert.equal(reopened.solved, true, 'a migrated board survives truncated progress');
   reopened.open(0, 1);
   assert.deepEqual([reopened.machine.name, reopened.solved], ['build', false]);
@@ -226,38 +326,27 @@ test('broken progress and wrong or incomplete boards do not block opening jobs',
   assert.equal(store.getItem(boardKey('build')), JSON.stringify(first), 'opening a fallback leaves the unreadable save untouched');
 });
 
-test('flat boards restore pins and seams without leaving either on the proof graph', () => {
+test('boards saved by the earlier board keep their machine and layers and are arranged afresh', () => {
   const shifts = loadShifts([load('naturals.json')]);
-  const game = new Game(shifts);
+  const game = new Game(shifts).resume();
   const zone = game.machine.nodes[0].id;
-  game.place({ kind: 'const', name: 'Nat.zero' }, zone, { x: 180, y: 200 });
+  game.place({ kind: 'const', name: 'Nat.zero' }, zone);
   const source = game.machine.nodes.at(-1)!.id;
-  game.place({ kind: 'const', name: 'Nat.succ' }, zone, { x: 180, y: 370 });
+  game.place({ kind: 'const', name: 'Nat.succ' }, zone);
   const sink = game.machine.nodes.at(-1)!.id;
   assert.equal(game.wire({ node: source, port: { kind: 'out' } }, { node: sink, port: { kind: 'arg', index: 0 } }), undefined);
   const joint = game.machine.wires.at(-1)!;
-  const flat = { ...game.machine, pins: game.presentation.pins,
+  const flat = { ...game.machine, pins: { [source]: { x: 10, y: 20 } },
     wires: game.machine.wires.map(w => w === joint ? { ...w, docked: true } : w) };
   const v2 = 'proving-with-pipes-next:v2:["main"]:m:["Naturals","two"]';
-
-  for (const key of ['proving-with-pipes-next:main:m:3:0', v2]) {
+  const anchored = { machine: game.machine, presentation: { anchors: {}, sizes: {}, pins: {}, docks: { [joint.id]: true }, decks: game.presentation.layers }, layoutVersion: 1 };
+  for (const [key, saved] of [['proving-with-pipes-next:main:m:3:0', flat], [v2, flat], [v2, anchored]] as const) {
     const store = memory();
-    store.setItem(key, JSON.stringify(flat));
-    const resumed = new Game(shifts, store);
+    store.setItem(key, JSON.stringify(saved));
+    const resumed = new Game(shifts, store).resume();
     assert.deepEqual(resumed.machine, game.machine);
-    assert.deepEqual(resumed.presentation.pins, flat.pins);
-    assert.ok(resumed.scene.wires.some(w => w.wire.id === joint.id && w.docked));
-    if (key !== v2) store.data.delete(key);
-    const reopened = new Game(shifts, store);
-    assert.equal(reopened.presentation.docks[joint.id], true);
-    assert.deepEqual(reopened.presentation.anchors, resumed.presentation.anchors);
-    assert.deepEqual(reopened.scene, resumed.scene);
-
-    assert.equal(resumed.wire(joint.from, joint.to), undefined);
-    assert.equal(resumed.machine.wires.at(-1)!.id, joint.id, 'the replacement reused the wire ID');
-    assert.equal(resumed.presentation.docks[joint.id], undefined);
-    assert.ok(resumed.undo());
-    assert.equal(resumed.presentation.docks[joint.id], true);
+    assert.ok(resumed.presentation.boxes[source] && resumed.presentation.boxes[sink]);
+    assert.deepEqual(Object.keys(resumed.presentation).sort(), ['boxes', 'floors', 'islands', 'layers', 'moved']);
   }
 });
 
@@ -276,13 +365,54 @@ test("a saved board takes its job's noInfer from the job, not from the board", (
   for (const stored of [unwired, { ...unwired, noInfer: [] }, { ...unwired, noInfer: 'stale' }]) {
     const store = memory();
     store.setItem(key, JSON.stringify(stored));
-    const game = new Game(shifts, store);
+    const game = new Game(shifts, store).resume();
     game.open(0, i);
     assert.deepEqual(game.machine, unwired, 'the board loads without a noInfer field');
     assert.equal(game.solved, false, 'the witness still needs a wire');
   }
-  const game = new Game(shifts);
+  const game = new Game(shifts).resume();
   game.open(0, i);
   game.load(machine);
   assert.equal(game.solved, true);
+});
+
+test('statement blocks cannot be moved or resized', () => {
+  const game = new Game(loadShifts(firstJobs())).resume();
+  game.setRange({ lower: 0, upper: 3 }); // the statement's layers are hidden by default
+  const root = game.machine.nodes[0].id;
+  const fixed = game.machine.nodes.find(n => n.locked && n.kind !== 'machine' && 'zone' in n && n.zone === root)!;
+  assert.ok(fixed, 'the first job has a statement block on the board');
+  assert.equal(game.canMove(fixed.id), false);
+  assert.equal(game.canResize(fixed.id), false);
+  assert.equal(game.canResize(root), true, 'the board itself still resizes');
+  const before = structuredClone(game.presentation);
+  const box = game.scene.byId.get(fixed.id)!;
+  assert.equal(game.drop(fixed.id, root, { x: box.x + 40, y: box.y + 40 }, 0), 'The statement is fixed');
+  game.resize(fixed.id, { w: box.w + 100, h: box.h + 100 });
+  assert.deepEqual(game.presentation, before);
+
+  game.place({ kind: 'const', name: 'Or.inl' }, root);
+  const free = game.machine.nodes.at(-1)!.id;
+  assert.equal(game.canMove(free), true);
+  const at = game.scene.byId.get(free)!;
+  assert.equal(game.drop(free, root, { x: at.x + 40, y: at.y }, 0), undefined);
+});
+
+test('a rewire is not judged against the expectations of the wire it replaces', () => {
+  const game = new Game(loadShifts([load('propositional.json')])).resume();
+  const i = game.shift.index.get('both')!;
+  game.open(0, i, true);
+  const solution = game.shift.machine(i, { solution: true });
+  game.load(solution);
+  const root = game.machine.nodes.find(n => n.kind === 'machine')!;
+  const intro = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'And.intro')!;
+  const hq = { node: root.id, port: { kind: 'port', port: root.ports.find(p => p.name === 'hq')!.id } } as const;
+  const left = { node: intro.id, port: { kind: 'arg', index: 2 } } as const;
+  // The wired left socket expects p, partly through its own wire from hp.
+  assert.ok(game.machine.wires.some(w => w.to.node === intro.id && w.to.port.kind === 'arg' && w.to.port.index === 2));
+  assert.equal(game.wireFits(hq, left), true);
+  assert.equal(game.wire(hq, left), undefined);
+  // An open socket is still judged by its type: the statement asks for a proof of p.
+  game.load({ ...solution, wires: solution.wires.filter(w => !(w.to.node === intro.id && w.to.port.kind === 'arg' && w.to.port.index === 2)) });
+  assert.equal(game.wireFits(hq, left), false);
 });

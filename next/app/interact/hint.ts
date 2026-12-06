@@ -1,10 +1,10 @@
 import { blockLabel, numeral } from '../../../core/notation.ts';
-import { portKey } from '../../graph.ts';
+import { spine } from '../../../core/terms.ts';
+import { portKey, samePort } from '../../graph.ts';
 import type { End, Outlet, Port } from '../../graph.ts';
 import { blockBlueprintReference, hintSources, nextJobHint } from '../../job-hint.ts';
 import type { HintStep } from '../../job-hint.ts';
 import { MIN_SCALE } from '../camera.ts';
-import { deckOf, portDeck, wireFault } from '../decks.ts';
 import type { Ctx } from '../view.ts';
 import { paletteItems } from './palette.ts';
 
@@ -14,7 +14,7 @@ const selector = (attr: string, value: string) => `[data-${attr}="${CSS.escape(v
 const plug = (e: End<Port>) => selector(e.port.kind === 'out' || e.port.kind === 'port' ? 'outlet' : 'socket', `${e.node}|${portKey(e.port)}`);
 const inspectOnly = (step: HintStep) => step.kind === 'output' || step.kind === 'socket';
 
-export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean, log: (action: HintAction) => void) {
+export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => boolean, log: (action: HintAction) => void) {
   const { game, view, svg } = ctx;
   let pending: { step: HintStep; board: typeof game.machine; job: string; sources: End<Outlet>[] } | undefined;
   let reference: { job: string; ref: typeof game.machine; starter: typeof game.machine } | undefined;
@@ -22,8 +22,9 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
   const overlay = document.createElementNS(NS, 'g');
   overlay.classList.add('job-hint-overlay');
   overlay.setAttribute('aria-hidden', 'true');
-  const node = (id: string) => svg.querySelector(selector('node', id));
-  const endpoint = (e: End<Port>) => svg.querySelector(plug(e)) ?? node(e.node);
+  const target = (selector: string) => svg.querySelector(`${selector}:not(.layer-obscured *)`);
+  const node = (id: string) => target(selector('node', id));
+  const endpoint = (e: End<Port>) => svg.querySelector(plug(e)) ? target(plug(e)) : node(e.node);
 
   function targets(step: HintStep): (Element | null)[] {
     switch (step.kind) {
@@ -52,7 +53,7 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
     const boxes = targets(step).map(el => el?.getBoundingClientRect());
     const ring = (b: DOMRect | undefined, extra = {}) => b && shape('rect', { x: b.left - board.left - 3, y: b.top - board.top - 3, width: b.width + 6, height: b.height + 6, rx: 5, ...extra });
     for (const b of boxes) ring(b);
-    for (const from of pending.sources) ring(svg.querySelector(plug(from))?.getBoundingClientRect(), { class: 'job-hint-source' });
+    for (const from of pending.sources) ring(target(plug(from))?.getBoundingClientRect(), { class: 'job-hint-source' });
     const [a, b] = boxes;
     if (step.kind === 'wire' && a && b) {
       const x = a.left + a.width / 2 - board.left, y = a.top + a.height / 2 - board.top;
@@ -78,6 +79,15 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
     svg.append(overlay);
   }
 
+  function includeTargets(step: HintStep) {
+    switch (step.kind) {
+      case 'wire': game.revealTargets(step.from, step.to); break;
+      case 'output': case 'socket': game.revealTargets(step.to); break;
+      case 'block': game.revealTargets({ node: step.zone }, ...(step.reuse ? [{ node: step.reuse }] : [])); break;
+      case 'dock': case 'blueprint': game.revealTargets({ node: step.node }); break;
+    }
+  }
+
   function reveal(step: HintStep) {
     if (step.kind === 'blueprint' || step.kind === 'dock') view.selected = { kind: 'node', id: step.node };
     ctx.refresh();
@@ -98,11 +108,12 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
   }
 
   button.onclick = () => {
-    if (!enabled || game.solved || view.moving) return;
+    if (!enabled() || game.solved || view.moving) return;
     Object.assign(view, { placing: null, wiring: null, preview: null });
     const job = game.jobKey();
     if (pending?.board === game.machine && pending.job === job) {
       const { step } = pending;
+      includeTargets(step);
       if (inspectOnly(step)) { log('output'); reveal(step); return; }
       pending = undefined;
       log('apply');
@@ -118,15 +129,20 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
       reference = { job, ref: allows.blueprint && !allows.lambda ? blockBlueprintReference(ref, starter) : ref, starter };
     }
     const step = nextJobHint(game.machine, reference.ref, game.analysis, {
-      starter: reference.starter, moved: new Set(Object.keys(game.presentation.pins)), zones: game.shift.zones[game.i],
+      starter: reference.starter, moved: new Set(Object.keys(game.presentation.moved)), zones: game.shift.zones[game.i],
     });
+    includeTargets(step);
     let sources: End<Outlet>[] = [];
     if (inspectOnly(step)) {
-      const candidates = [...game.analysis.outlets].flatMap(([node, infos]) => infos.flatMap(({ outlet, type }) =>
-        type && svg.querySelector(plug({ node, port: outlet })) ? [{ node, port: outlet }] : []));
-      sources = hintSources(game.machine, step.to, candidates, m => game.shift.check(game.i, m).machines.at(-1)!.analysis)
-        // An input rises to the deck it is used on.
-        .filter(from => from.port.kind === 'port' || !wireFault(game.scene.decks, { from, to: step.to }));
+      // An outlet whose type is not known yet would fit anything; Hint does not suggest it.
+      const { metas, outlets } = game.analysis;
+      const known = (node: string, port: Outlet) => {
+        const type = outlets.get(node)?.find(o => samePort(o.outlet, port))?.type;
+        return !!type && !metas.isUnsolved(spine(metas.whnf(type))[0]);
+      };
+      const candidates = game.scene.nodes.flatMap(({ id: node, plugs }) => plugs.flatMap(({ outlet }) =>
+        outlet && known(node, outlet) ? [{ node, port: outlet }] : []));
+      sources = hintSources(game.machine, step.to, candidates, from => game.wireFits(from, step.to));
     }
     pending = { step, board: game.machine, job, sources };
     log(inspectOnly(step) ? 'output' : 'highlight');
@@ -141,10 +157,12 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: boolean,
 
   return {
     refresh() {
-      button.hidden = !enabled;
+      button.hidden = !enabled();
       button.disabled = game.solved;
       if (pending && (pending.board !== game.machine || pending.job !== game.jobKey() || game.solved)) pending = undefined;
     },
     draw,
+    // The overlay follows the board when the camera moves.
+    moved() { if (pending) draw(); },
   };
 }

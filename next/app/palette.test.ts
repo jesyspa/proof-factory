@@ -7,7 +7,7 @@ import { Game, loadShifts } from './state.ts';
 
 function open(file: string, id: string) {
   const chapter = load(file);
-  const game = new Game(loadShifts([chapter]), null, 'test');
+  const game = new Game(loadShifts([chapter]), null, 'test').resume();
   game.open(0, chapter.levels.findIndex((l) => l.id === id), true);
   return game;
 }

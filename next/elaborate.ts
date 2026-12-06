@@ -27,7 +27,7 @@ export type At =
   | { kind: 'node'; node: NodeId }
   | { kind: 'machine' };
 
-export interface ElabError { at: At; message: string; gap?: true; code?: 'wire-scope' | 'deck' }
+export interface ElabError { at: At; message: string; gap?: true; code?: 'wire-scope' | 'layer' }
 export const isGapError = (error: ElabError) => error.gap === true;
 
 export interface SocketInfo {
@@ -35,12 +35,14 @@ export interface SocketInfo {
   expected?: Term; // the type the socket expects
   wire?: WireId;
   filled?: Term; // an unwired inferable socket's inferred value
+  value?: Term; // what the rest of the board makes an unwired inferable socket's value, if it says anything
   inferable: boolean;
+  sort?: true; // the socket takes some type
   capped?: boolean;
   missing?: boolean; // unwired and not inferred
 }
 
-export interface OutletInfo { outlet: Outlet; type?: Term }
+export interface OutletInfo { outlet: Outlet; type?: Term; value?: Term }
 
 // `port`'s type mentions the values of the ports in `on`, all of one node.
 export interface Mention { node: NodeId; port: Port; on: Port[] }
@@ -57,6 +59,9 @@ export interface BoardAnalysis {
   // Nodes whose values the definition does not use.
   unused: NodeId[];
   metas: Metas;
+  // What each opened arm substitutes for its Match's indices and scrutinee,
+  // in values wired into the arm from outside.
+  refinements: Map<NodeId, Map<Var, Term>>;
 }
 
 export interface Elaboration extends BoardAnalysis {
@@ -270,7 +275,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   function socket(n: Node, s: Socket, expected: Term | 'sort' | undefined, kind: Kind): Val {
     const ctx = nodeCtx(n, s);
     const inferable = kind === 'inferable';
-    const info = record(n, s, { inferable, ...(expected && expected !== 'sort' ? { expected } : {}) });
+    const info = record(n, s, { inferable, ...(expected === 'sort' ? { sort: true as const } : expected ? { expected } : {}) });
     const w = wiresTo.get(endKey({ node: n.id, port: s }));
     if (w) info.wire = w.id;
     const exp = expected === 'sort' || expected === undefined ? undefined : expected;
@@ -379,7 +384,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       const n = nodes.get(end.node)!;
       const v = end.port.kind === 'port' ? portValue(n as Zone, end.port.port) : nodeValue(n);
       memo.set(key, { value: v });
-      (outletInfo.get(n.id) ?? outletInfo.set(n.id, []).get(n.id)!).push({ outlet: end.port, type: v.type });
+      (outletInfo.get(n.id) ?? outletInfo.set(n.id, []).get(n.id)!).push({ outlet: end.port, type: v.type, value: v.term });
       return v;
     } catch (error) {
       memo.set(key, { error });
@@ -681,16 +686,16 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     return true;
   }
 
-  // Elaborate what nothing reads yet, so every socket gets its type.
+  // Elaborate what nothing reads yet, so sockets and outlets get their types.
   const swept = new Set<NodeId>();
   function sweep() {
     for (const n of machine.nodes) {
-      if (swept.has(n.id) || !ready(n)) continue;
+      if (swept.has(n.id) || !ready(n) || (n.kind === 'arm' && !openedArms.has(n.id))) continue;
       swept.add(n.id);
       const outer = demand;
       demand = false;
       try {
-        if (isZone(n)) for (const d of n.ports) { if (n.kind !== 'arm' || openedArms.has(n.id)) value({ node: n.id, port: { kind: 'port', port: d.id } }); }
+        if (isZone(n)) for (const d of n.ports) value({ node: n.id, port: { kind: 'port', port: d.id } });
         if (n.kind !== 'arm' && n.kind !== 'machine') value({ node: n.id, port: { kind: 'out' } });
       } catch { /* reported where it arose */ } finally { demand = outer; }
     }
@@ -732,6 +737,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   for (const { info, meta } of socketMetas) {
     const v = M.instantiate(meta);
     if (info.wire) continue;
+    if (v !== meta && info.socket.kind !== 'motive') info.value = v;
     if (M.hasMeta(v)) info.missing = true;
     else info.filled = v;
   }
@@ -748,10 +754,13 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       }
     }
   }
-  for (const list of outletInfo.values()) for (const o of list) if (o.type) o.type = M.instantiate(o.type);
+  for (const list of outletInfo.values()) for (const o of list) {
+    if (o.type) o.type = M.instantiate(o.type);
+    if (o.value) o.value = M.instantiate(o.value);
+  }
 
   const result: Elaboration = {
-    name: machine.name, sockets, outlets: outletInfo, applications, errors, metas: M,
+    name: machine.name, sockets, outlets: outletInfo, applications, errors, metas: M, refinements,
     mentions: mentions(),
     waiting: machine.nodes.filter((n) => !ready(n)).map((n) => n.id),
     unused: machine.nodes.filter((n) => n.kind !== 'machine' && !used.has(n.id)).map((n) => n.id),

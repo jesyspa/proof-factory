@@ -376,7 +376,7 @@ export function createPlaytestServer({
       const file = join(root, asset);
       if (await realpath(file) !== file) throw new RequestError(404, 'Not found');
       let data = await readFile(file);
-      if (asset === '/editor/index.html') {
+      if (asset === '/editor/index.html' || asset === '/next/app/index.html') {
         data = Buffer.from(data.toString('utf8').replace('<head>',
           '<head>\n<meta name="proving-with-pipes-playtest" content="enabled">'));
       }
@@ -438,11 +438,11 @@ if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fil
   });
   if (SOCKET !== undefined) {
     await listenOnSocket(server, SOCKET);
-    console.log(`Playtest server: ${ORIGIN}/editor/ on ${SOCKET}`);
+    console.log(`Playtest server: ${ORIGIN}/ on ${SOCKET}`);
   } else {
     server.listen(Number(PORT), HOST, () => {
       const { address, port, family } = server.address();
-      console.log(`Playtest server: http://${family === 'IPv6' ? `[${address}]` : address}:${port}/editor/`);
+      console.log(`Playtest server: http://${family === 'IPv6' ? `[${address}]` : address}:${port}/`);
     });
   }
 }

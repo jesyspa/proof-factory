@@ -5,7 +5,7 @@ import { behaviorGoal } from '../campaign/behavior-goals.mjs';
 import { behaviorCounterexample, behaviorExamples } from '../campaign/behavior.mjs';
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
-import type { Chapter, Level } from '../campaign/schema.mjs';
+import type { Level } from '../campaign/schema.mjs';
 import type { Definition } from '../core/checker.ts';
 import { importMachine } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
@@ -15,13 +15,21 @@ import type { WorkspaceResult } from './workspace.ts';
 export class Shift extends ChapterJobs {
   private compiled = new Map<number, (own: Machine) => WorkspaceResult>();
   private references = new Map<number, Definition | null>();
+  private targets = new Map<number, ReturnType<Shift['findTarget']>>();
 
-  constructor(chapter: Chapter) {
-    super(chapter);
+  // A shift builds a job only when it is opened; `prepare` builds one ahead.
+  // Tests call `validate`, which also checks that no start already solves its job.
+  override validate() {
+    super.validate();
     this.defs.forEach(({ start, name }, i) => {
       if (start && this.solved(i, this.check(i, this.machine(i))))
-        throw new Error(`${chapter.id}/${name}: start already solves the job`);
+        throw new Error(`${this.chapter.id}/${name}: start already solves the job`);
     });
+    return this;
+  }
+
+  prepare(i: number) {
+    if (i < this.length) this.check(i, this.machine(i));
   }
 
   get length() { return this.chapter.levels.length; }
@@ -68,7 +76,13 @@ export class Shift extends ChapterJobs {
     return this.references.get(i)!;
   }
 
+  // What job i asks for, worked out once per job.
   target(i: number) {
+    if (!this.targets.has(i)) this.targets.set(i, this.findTarget(i));
+    return this.targets.get(i)!;
+  }
+
+  private findTarget(i: number) {
     const { id, kind } = this.level(i);
     if (kind !== 'def') return null;
     const goal = behaviorGoal(this.chapter.id, id);

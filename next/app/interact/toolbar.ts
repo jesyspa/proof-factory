@@ -1,7 +1,7 @@
 import { CLOSED_START, MAX_SCALE, MIN_SCALE } from '../camera.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { wholeCamera, workCamera } from '../framing.ts';
+import { wholeCamera, workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
 import { zoomPreset } from './drag.ts';
 
@@ -16,27 +16,32 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   undo.onclick = undoEdit;
   redo.onclick = () => { if (game.redo()) ctx.refresh(); };
   const zoom = (factor: number) => zoomPreset(ctx, view.camera.scale * factor);
-  // Pan, zoom and focus moves replace the camera. Only a fitted view follows the viewport.
-  let fitted: typeof view.camera;
-  let width = 0, height = 0;
+  // A fit requested while the SVG is hidden completes when it has a size,
+  // provided the player has not changed the camera in the meantime.
+  let pendingFit: typeof view.camera | undefined;
   const frame = () => {
-    width = svg.clientWidth;
-    height = svg.clientHeight;
-    view.camera = fitted = wholeCamera(game.scene, width, height);
+    const width = svg.clientWidth, height = svg.clientHeight;
+    view.camera = wholeCamera(game.scene, width, height);
+    pendingFit = width && height ? undefined : view.camera;
   };
   const fit = () => { count('fitFloorPresses'); frame(); ctx.draw(); };
   less.onclick = () => zoom(1 / 1.2);
   more.onclick = () => zoom(1.2);
   button('fit').onclick = fit;
   const work = button('work-area');
+  let siteOf: typeof game.scene | undefined, site: ReturnType<typeof findSite>;
   const workSite = () => {
-    for (const v of game.scene.nodes) {
-      const gap = [...v.rows, ...v.right].find(r => r.missing && r.wireable);
-      if (!gap?.socket) continue;
-      const parent = v.node.kind === 'machine' || v.node.kind === 'arm' ? undefined : game.scene.byId.get(v.node.zone);
-      return { room: v.isZone ? v : parent ?? v, at: gap.at, id: v.id, socket: gap.socket };
-    }
+    if (siteOf !== game.scene) { siteOf = game.scene; site = findSite(); }
+    return site;
   };
+  function findSite() {
+    for (const v of game.scene.nodes) {
+      const gap = v.plugs.find(r => r.missing && r.wireable);
+      if (!gap?.socket) continue;
+      const parent = v.holder === undefined ? undefined : game.scene.byId.get(v.holder);
+      return { room: v.shape === 'zone' ? v : parent ?? v, at: gap.at, id: v.id, socket: gap.socket };
+    }
+  }
   work.onclick = () => {
     const site = workSite();
     if (!site) return;
@@ -55,16 +60,20 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
     },
     frame,
     resize() {
-      if (view.camera === fitted && (width !== svg.clientWidth || height !== svg.clientHeight)) { frame(); ctx.draw(); }
+      if (view.camera === pendingFit && svg.clientWidth && svg.clientHeight) { frame(); ctx.draw(); }
     },
     refresh() {
       undo.disabled = !game.history.canUndo;
       redo.disabled = !game.history.canRedo;
     },
     draw() {
+      work.disabled = !!(view.wiring || view.placing || view.moving);
+      this.zoomed();
+    },
+    // The controls that follow the camera.
+    zoomed() {
       readout.textContent = `${Math.round(view.camera.scale * 100)}%`;
       work.hidden = view.camera.scale >= CLOSED_START - .01 || !workSite();
-      work.disabled = !!(view.wiring || view.placing || view.moving);
       less.disabled = view.camera.scale <= MIN_SCALE;
       more.disabled = view.camera.scale >= MAX_SCALE;
     },

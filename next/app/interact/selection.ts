@@ -66,7 +66,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     if (sel?.kind !== 'socket') return selectedNode();
     const n = findNode(sel.id);
     if (n?.kind !== 'lambda' || n.blueprint || sel.socket.kind !== 'gap') return;
-    if (game.scene.byId.get(sel.id)?.rows.some(r => r.key === portKey(sel.socket) && r.missing)) return n;
+    if (game.scene.byId.get(sel.id)?.plugs.some(r => r.socket && r.key === portKey(sel.socket) && r.missing)) return n;
   };
   const canDelete = () => {
     const sel = view.selected;
@@ -114,12 +114,12 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     else if (n.kind === 'const') game.stepNumber(n.id, delta);
     ctx.refresh();
   }
-  const canShift = () => { const n = selectedNode(); return !!n && game.canShiftDeck(n.id); };
+  const canShift = () => { const n = selectedNode(); return !!n && game.canShiftLayer(n.id); };
   function shift(delta: -1 | 1) {
     const n = selectedNode();
     if (!n || !canShift()) return false;
     disarm();
-    game.shiftDeck(n.id, delta);
+    game.shiftLayer(n.id, delta);
     ctx.refresh(); return true;
   }
   raise.onclick = () => shift(1); lower.onclick = () => shift(-1);
@@ -154,7 +154,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       blueprint.hidden = !bp || !game.canBlueprint(bp.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
       blueprint.textContent = blue ? 'Use in place' : 'To blueprint';
-      raise.hidden = lower.hidden = !(canShift() && game.hasDeckWork);
+      raise.hidden = lower.hidden = !(canShift() && game.hasLayerWork);
       del.hidden = !canDelete();
       const number = n?.kind === 'const' && !isLocked(n) && !!game.job.allows.numerals && numeral(n.name);
       const down = n?.kind === 'build' && game.buildStep(n.id, -1), up = n?.kind === 'build' && game.buildStep(n.id, 1);
@@ -169,11 +169,11 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       if (!carrier && [editInput, build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
 
       const v = game.scene.byId.get(sel.id);
-      const row = from && v?.rows.find(r => r.outlet && portKey(r.outlet) === portKey(from.port));
+      const row = from && v?.plugs.find(r => r.outlet && r.key === portKey(from.port));
       if (carrier) {
         const { from, to } = carrier.wire, source = game.scene.byId.get(from.node)!, sink = game.scene.byId.get(to.node)!;
-        const start = source.rows.find(r => r.outlet && portKey(r.outlet) === portKey(from.port))?.label ?? source.title;
-        const end = [...sink.rows, ...sink.right].find(r => r.key === portKey(to.port))?.label || portKey(to.port);
+        const start = from.port.kind === 'port' ? source.plugs.find(r => r.outlet && r.key === portKey(from.port))?.label ?? source.title : source.title;
+        const end = sink.plugs.find(r => r.socket && r.key === portKey(to.port))?.label || portKey(to.port);
         title.textContent = `${start} → ${sink.kind === 'machine' ? 'Goal' : sink.title} · ${end}`;
       } else title.textContent = row?.label ?? (v?.blueprint ? `${v.title} blueprint` : v?.title ?? 'Selection');
       host.hidden = false;

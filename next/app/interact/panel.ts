@@ -1,7 +1,7 @@
 // The job's statement and instructions beside the board.
 import { leanHTML } from '../../../campaign/text.mjs';
 import type { Game } from '../state.ts';
-import { esc } from '../render/text.ts';
+import { esc } from '../canvas/render.ts';
 import { prose } from './dialog.ts';
 
 export function renderJob(game: Game, el: HTMLElement) {

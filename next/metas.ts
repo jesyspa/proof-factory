@@ -323,6 +323,12 @@ export class Metas {
     return r;
   }
 
+  // Whether each pair may unify, together, leaving every metavariable as it was.
+  mayUnify(...pairs: [Term, Term][]): boolean {
+    const mark = this.#trail.length;
+    try { return pairs.every(([a, b]) => this.#unify(a, b) !== FAIL); } catch { return false; } finally { this.#rollback(mark); }
+  }
+
   // Defines a postponed value's metavariable, wherever elimMVarDeps has
   // moved it: it reads as its link applied to variables.
   define(m: Var, value: Term): Outcome {

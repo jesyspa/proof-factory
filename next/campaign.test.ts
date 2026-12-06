@@ -37,7 +37,7 @@ test('a starter cannot silently disappear when its zone has no implementation', 
   const level = chapter.levels[0];
   level.allows.bind = true;
   level.startingBlocks = [{ kind: 'bind', x: 0, y: 0 }];
-  assert.throws(() => new Shift(chapter), /Implication\/first_delivery.*startingBlocks\[0\].*no available bind/);
+  assert.throws(() => new Shift(chapter).validate(), /Implication\/first_delivery.*startingBlocks\[0\].*no available bind/);
 });
 
 for (const { chapter, workspace } of campaignWorkspaces()) {

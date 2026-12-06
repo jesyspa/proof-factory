@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { remember, routeAround, wireWidth } from './routing.ts';
+
+const from = (x: number, y: number) => ({ at: { x, y }, side: 'bottom' as const });
+const to = (x: number, y: number) => ({ at: { x, y }, side: 'top' as const });
+
+test('a type wire takes the gutter around a zone it does not enter', () => {
+  const zone = { x: 20, y: 30, w: 100, h: 140 };
+  const a = from(100, 0), b = to(100, 200);
+  const path = routeAround(a, b, wireWidth('type'), [{ box: zone }], [])!;
+  assert.deepEqual([path.at(0), path.at(-1)], [a.at, b.at]);
+  const side = path.find((p, i) => i && p.y >= 170 && path[i - 1].y <= 30);
+  assert.ok(side && side.x >= 124 && side.x < 130, 'takes the adjacent right-hand gutter');
+});
+
+test('parallel paths leave more clearance beside thicker pipes', () => {
+  const a = from(0, 0), b = to(150, 100);
+  const lane = (kind: 'type' | 'proof') => {
+    const width = wireWidth(kind);
+    const tracks = remember([{ x: -30, y: 85 }, { x: 180, y: 85 }], width, from(-30, 85));
+    const path = routeAround(a, b, width, [], tracks)!;
+    return path.find((p, i) => i && p.y === path[i - 1].y && p.x === 150)!.y;
+  };
+  assert.ok(85 - lane('type') >= 5);
+  assert.ok(lane('type') - lane('proof') >= 6);
+});
+
+test('a wire with both ends off layer 0 runs around it, mid-band, and enters from below', () => {
+  const room = { x: 0, y: 0, w: 300, h: 260, floor: { x: 30, y: 100, w: 240, h: 130 } };
+  const a = from(200, 60), b = { at: { x: 150, y: 220 }, side: 'bottom' as const };
+  const plate = { box: { x: 140, y: 210, w: 60, h: 20 }, terminal: b };
+  const path = routeAround(a, b, wireWidth('type'), [plate], [], room)!;
+  assert.deepEqual([path.at(0), path.at(-1)], [a.at, b.at]);
+  const { floor } = room;
+  for (const [i, p] of path.slice(1, -2).entries()) {
+    const q = path[i + 2];
+    const crosses = Math.max(p.x, q.x) > floor.x && Math.min(p.x, q.x) < floor.x + floor.w &&
+      Math.max(p.y, q.y) > floor.y && Math.min(p.y, q.y) < floor.y + floor.h;
+    assert.ok(!crosses, `stays off the floor: ${JSON.stringify([p, q])}`);
+  }
+  assert.ok(path.some(p => p.x === 285 || p.x === 15), 'takes the middle of a side band');
+  assert.ok(path.some(p => p.y === 245), 'takes the middle of the bottom band');
+});
+
+test('a wire keeps clear of a wall it may cross', () => {
+  const wall = { x: 0, y: 105, w: 200, h: 0 };
+  const path = routeAround(from(20, 0), to(180, 120), wireWidth('data'), [{ box: wall }], [])!;
+  for (const [i, p] of path.slice(1).entries()) {
+    const q = path[i];
+    if (p.y === q.y) assert.ok(Math.abs(p.y - wall.y) >= 2 + wireWidth('data') * 1.5 - 1e-6, `runs clear of the wall at y=${p.y}`);
+  }
+});

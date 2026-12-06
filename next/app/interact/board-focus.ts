@@ -5,7 +5,9 @@ import { plugAt, plugBounds, plugKey, plugSelector } from './wire.ts';
 const targets = `[data-node], [data-cap], ${plugSelector}`;
 const labelOf = (title: string, label: string) => `${label}, ${title}`;
 
-export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLElement) {
+// Returns the scene's redraw, which labels its targets and keeps focus on the
+// same target, and the tooltip's update for when only the camera moved.
+export function setupBoardFocus({ game, view, svg, draw }: Ctx, layer: SVGGElement, tooltip: HTMLElement) {
   let restoring = false;
   let job = game.jobKey();
   const bounds = (el: Element) => el.matches(plugSelector) ? plugBounds(el) : el.getBoundingClientRect();
@@ -49,27 +51,29 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLEle
   });
   svg.addEventListener('pointerleave', () => showFormula());
 
-  return (markup: string) => {
+  function scene(markup: string) {
     const key = job === game.jobKey() ? document.activeElement?.getAttribute('data-board-focus') : null;
     job = game.jobKey();
-    svg.innerHTML = markup;
-    for (const el of svg.querySelectorAll<SVGElement>(targets)) {
+    layer.innerHTML = markup;
+    for (const el of layer.querySelectorAll<SVGElement>(targets)) {
+      if (el.closest('.layer-obscured')) continue;
       const cap = el.getAttribute('data-cap');
       const plug = plugAt(el);
       const node = game.scene.byId.get(plug?.node ?? cap?.split('|')[0] ?? el.getAttribute('data-node')!);
       if (!node) continue;
       const { title } = node;
-      let label = title, formula = node.out?.type;
+      const out = node.plugs.find(q => q.outlet?.kind === 'out');
+      let label = title, formula = out?.type;
       if (cap) {
-        const row = node.rows.find(r => r.key === cap.split('|')[1]);
+        const row = node.plugs.find(r => r.socket && r.key === cap.split('|')[1]);
         label = `Uncap ${row?.label || title}`;
         formula = row?.type;
       } else if (plug) {
-        const row = plug.kind === 'outlet' ? node.rows.find(r => r.outlet?.kind === 'port' && `port:${r.outlet.port}` === plug.key)
-          : [...node.rows, ...node.right].find(r => r.key === plug.key);
+        const row = plug.kind === 'outlet' ? node.plugs.find(r => r.outlet?.kind === 'port' && r.key === plug.key)
+          : node.plugs.find(r => r.socket && r.key === plug.key);
         if (plug.kind === 'outlet') {
           label = row ? labelOf(`parameter ${row.label}`, 'Outlet') : labelOf(title, 'Outlet');
-          formula = row ? row.type : node.out?.type;
+          formula = row ? row.type : out?.type;
         } else {
           const name = row?.label || (plug.key.startsWith('arg:') ? `argument ${Number(plug.key.slice(4)) + 1}` : plug.key);
           label = title ? labelOf(title, `${name} socket`) : `${name} socket`;
@@ -88,6 +92,6 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, tooltip: HTMLEle
       (svg.querySelector<SVGElement>(`[data-board-focus="${CSS.escape(key)}"]`) ?? svg).focus({ preventScroll: true });
       restoring = false;
     }
-    showFormula();
-  };
+  }
+  return { scene, moved: () => showFormula() };
 }

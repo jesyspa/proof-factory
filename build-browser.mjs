@@ -41,4 +41,4 @@ function build(distPath, entries, base = root) {
 }
 
 build('editor/dist', ['editor/app.mjs', 'editor/specimen.mjs']);
-build('next/app/dist', ['next/app/main.ts'], resolve(root, 'next'));
+build('next/app/dist', ['next/app/main.ts', 'next/app/scheme.ts'], resolve(root, 'next'));

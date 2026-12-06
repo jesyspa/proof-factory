@@ -1,15 +1,16 @@
-// Pointer input on the board: pan, zoom, select, place, wire, resize.
+// Pointer input on the board: pan, zoom, select, place, wire, move, resize.
 import { pan, preset, toWorld, zoomAt } from '../camera.ts';
 import { otherKind, parseOutlet, parseSocket, pendingPlug, plugAt, plugBounds, plugKey, plugNear, socketSelector, wireEnds } from './wire.ts';
 import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
 import type { End, Outlet } from '../../graph.ts';
-import { chainBelow, snapNear } from '../docking.ts';
-import { inletPoint, outletPoint } from '../layout.ts';
-import { zoneAt } from './zones.ts';
+import { holderAt, plugOf, route } from '../canvas/scene.ts';
+import { layerAt } from '../canvas/geometry.ts';
+import type { Pt } from '../board.ts';
 import { placementAt } from './placement.ts';
-import { resized, RESIZE_STEP } from './resize.ts';
 import type { Ctx } from '../view.ts';
+
+export const RESIZE_STEP = 12;
 
 // Zooms around the selected socket or block, or else the board's centre.
 export function zoomPreset(ctx: Ctx, scale: number) {
@@ -34,6 +35,17 @@ export function zoomPreset(ctx: Ctx, scale: number) {
   ctx.draw();
 }
 
+// Where a part dragged by `delta` lands: its zone, its layer there, and its corner.
+export function dropTarget(ctx: Ctx, id: string, delta: Pt, pointer: Pt) {
+  const { game } = ctx;
+  const v = game.scene.byId.get(id);
+  if (!v) return;
+  const zone = holderAt(game.scene, pointer, new Set([id]));
+  if (!zone) return;
+  const relLayer = layerAt(game.scene.ctx, zone.id, { x: pointer.x - zone.x, y: pointer.y - zone.y });
+  return { zone: zone.id, relLayer, at: { x: v.x + delta.x, y: v.y + delta.y } };
+}
+
 export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean) {
   const { svg, view, game } = ctx;
   const point = (e: { clientX: number; clientY: number }) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -43,18 +55,18 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   const place = (e: { clientX: number; clientY: number; shiftKey: boolean }) => {
     if (!view.placing) return false;
     view.carry.at = world(e);
-    const { zone, at, requested, blocked } = placementAt(game, view, view.carry.at)!;
-    if (!zone || blocked) {
-      game.message = zone ? 'No clear space here' : 'Drop blocks inside the machine';
+    const { zone, at, layer } = placementAt(game, view, view.carry.at);
+    if (!zone) {
+      game.message = 'Drop blocks inside the machine';
       ctx.refresh(); return true;
     }
     if (view.placing.kind === 'build-from') {
-      const id = game.applyFunction(view.placing.from, zone, at, requested);
+      const id = game.applyFunction(view.placing.from, zone, at, layer);
       if (!id) { ctx.refresh(); return true; }
       view.selected = { kind: 'node', id };
       view.placing = null; view.carry.raise = 0;
     } else {
-      const refused = game.place(view.placing, zone, at, { deck: requested, feeds: view.feeding ?? undefined });
+      const refused = game.place(view.placing, zone, at, { layer, feeds: view.feeding ?? undefined });
       if (!refused) {
         if (!e.shiftKey || view.feeding) { view.placing = null; view.carry.raise = 0; }
         view.feeding = null;
@@ -77,9 +89,10 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
 
   function capSocket(plug: Plug) {
     if (plug.kind !== 'socket') return false;
-    const n = game.scene.byId.get(plug.node)?.node, s = parseSocket(plug.key);
+    const v = game.scene.byId.get(plug.node), n = v?.node, s = parseSocket(plug.key);
     if (!n || n.kind === 'lambda' || !('blueprint' in n) || !n.blueprint || !game.canBlueprint(n.id) || !s || !canCap(n, s)) return false;
-    if (game.scene.byId.get(plug.node)?.rows.some(r => r.key === plug.key && r.wired && !r.capped)) return false;
+    const q = plugOf(v, 'socket', plug.key);
+    if (q?.wired && !q.capped) return false;
     cancelWire();
     view.selected = { kind: 'node', id: n.id };
     game.cap(n.id, s);
@@ -95,27 +108,14 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     return true;
   };
 
-  const anchor = (plug: Plug) => {
-    const v = game.scene.byId.get(plug.node);
-    if (!v) return;
-    if (plug.kind === 'outlet') return outletPoint(v, plug.key);
-    const row = [...v.rows, ...v.right].find(r => r.key === plug.key);
-    return row && inletPoint(row);
-  };
-  let lastPreview: { scene: typeof game.scene; start: string | null; target: string; path: ReturnType<typeof game.previewResult> } | undefined;
+  const anchor = (plug: Plug) => plugOf(game.scene.byId.get(plug.node), plug.kind, plug.key);
   const movePreview = (e: PointerEvent) => {
     if (!view.preview) return;
     const start = pendingPlug(view.wiring);
     const target = start && plugNear(svg, e, otherKind(start));
-    view.preview.to = (target && anchor(target)) || world(e);
-    view.preview.path = undefined;
-    if (!start || !target) return;
-    const key = plugKey(target);
-    if (lastPreview?.scene !== game.scene || lastPreview.start !== view.wiring || lastPreview.target !== key) {
-      const ends = wireEnds(start, target);
-      lastPreview = { scene: game.scene, start: view.wiring, target: key, path: ends && game.previewResult(...ends) };
-    }
-    view.preview.path = lastPreview.path;
+    const a = start && anchor(start), b = target && anchor(target);
+    view.preview.to = b?.at ?? world(e);
+    view.preview.path = a && b ? (a.outlet ? route(a.at, a.side, b.at, b.side) : route(b.at, b.side, a.at, a.side)) : undefined;
   };
 
   function choosePlug(plug: Plug, to?: { x: number; y: number }) {
@@ -125,7 +125,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const key = plugKey(plug);
     if (pending === key) { ctx.draw(); return false; }
     if (!pending && !to && capSocket(plug)) return false;
-    const at = anchor(plug);
+    const at = anchor(plug)?.at;
     if (plug.kind === 'outlet') view.selected = { kind: 'node', id: plug.node, outlet: parseOutlet(plug.key) };
     view.wiring = key;
     view.preview = at && to ? { from: at, to, reverse: plug.kind === 'socket', dragging: true } : null;
@@ -139,30 +139,40 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     ctx.draw();
   }
 
-  type Drag = { kind: 'pan' | 'wire' | 'move' | 'resize'; x: number; y: number; moved: boolean; id?: string; capOnClick?: boolean };
+  type Origin = { x: number; y: number; moved: boolean };
+  type Drag = Origin & ({ kind: 'pan' | 'wire' | 'move' | 'resize'; id?: string; capOnClick?: boolean }
+    | { kind: 'divider'; id: string; min: number; max: number });
   let drag: Drag | null = null;
   let lastOutletClick: { key: string; at: number; x: number; y: number } | undefined;
-  const resizeAt = (d: Drag, p: { x: number; y: number }) => {
+  const resizeAt = (d: Drag, p: Pt) => {
     const v = game.scene.byId.get(d.id!);
-    if (v?.minSize) return { id: v.id, ...resized(v, (p.x - d.x) / view.camera.scale, (p.y - d.y) / view.camera.scale) };
+    if (!v) return;
+    const least = game.leastSize(v.id);
+    return { id: v.id, w: Math.max(least.w, v.w + (p.x - d.x) / view.camera.scale), h: Math.max(least.h, v.h + (p.y - d.y) / view.camera.scale) };
   };
-
-  const dropAt = (id: string, start: Drag, e: PointerEvent) => {
-    const chain = chainBelow(game.machine, game.presentation.docks, id);
-    const w = world(e), p = point(e);
-    const root = game.scene.nodes[0];
-    const zone = zoneAt(game.scene, w.x, w.y, chain) ?? (w.x >= root.x && w.y >= root.y ? root.id : undefined);
-    const delta = { x: (p.x - start.x) / view.camera.scale, y: (p.y - start.y) / view.camera.scale };
-    const snap = zone && !view.carry.raise && snapNear(game.machine, game.presentation.docks, game.scene, chain, zone, delta, 20 / view.camera.scale);
-    if (snap) { delta.x += snap.correction.x; delta.y += snap.correction.y; }
-    return { chain, zone, delta, joint: snap ? snap.wire : undefined };
-  };
+  const deltaOf = (d: Drag, p: Pt) => ({ x: (p.x - d.x) / view.camera.scale, y: (p.y - d.y) / view.camera.scale });
 
   let zoomFrame = 0;
   let targetScale = view.camera.scale;
   let lastFrame = view.camera;
 
+  // Pointer moves are handled once per frame, with the latest position. A
+  // press or release handles a pending move first.
+  let moveFrame = 0, pendingMove: PointerEvent | null = null;
+  const flushMove = () => {
+    cancelAnimationFrame(moveFrame);
+    moveFrame = 0;
+    const e = pendingMove;
+    pendingMove = null;
+    if (e) move(e);
+  };
+  svg.addEventListener('pointermove', (e) => {
+    pendingMove = e;
+    moveFrame ||= requestAnimationFrame(flushMove);
+  });
+
   svg.addEventListener('pointerdown', (e) => {
+    flushMove();
     cancelAnimationFrame(zoomFrame);
     zoomFrame = 0;
     if (e.button !== 0) return;
@@ -170,9 +180,15 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const p = point(e);
     const last = lastOutletClick;
     lastOutletClick = undefined;
-    if (place(e)) { return; }
+    if (place(e)) return;
+    const divider = t.closest('[data-divider]')?.getAttribute('data-divider');
+    const range = divider && game.dividerRange(divider);
+    if (divider && range) {
+      drag = { kind: 'divider', id: divider, x: p.x, y: p.y, moved: false, ...range };
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
     const resizeId = t.closest('[data-resize]')?.getAttribute('data-resize');
-    // At far zoom a fixed-size grip can overlap a fitting. Give the plug priority.
     const underGrip = resizeId ? document.elementsFromPoint(e.clientX, e.clientY).map(plugAt).find(Boolean) : undefined;
     if (resizeId && !underGrip && game.canResize(resizeId)) {
       drag = { kind: 'resize', x: p.x, y: p.y, moved: false, id: resizeId };
@@ -184,20 +200,10 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (addPort) { game.addPort(addPort); ctx.refresh(); return; }
     const pending = pendingPlug(view.wiring);
     const nid = t.closest('[data-node]')?.getAttribute('data-node');
-    // Leave the bodies of movable parts and separate controls available for their own gestures.
-    const onPart = (nid && game.scene.byId.get(nid)?.kind !== 'machine') || t.closest('[data-wire]');
+    const part = nid ? game.scene.byId.get(nid) : undefined;
+    const moveFace = part?.shape === 'block' || !!t.closest('[data-move-face]');
+    const onPart = (part && part.kind !== 'machine') || t.closest('[data-wire]');
     const plug = underGrip ?? plugAt(t) ?? (pending || !onPart ? plugNear(svg, e, pending && otherKind(pending)) : undefined);
-    // A dense room can have a carrier entirely under the result's transparent
-    // landing target. Select that carrier there, but leave the fitting itself
-    // and the landing for an in-progress connection available for wiring.
-    if (!pending && plug?.kind === 'socket' && plug.key === 'result' && t.hasAttribute('data-plug-hit')) {
-      const p = world(e);
-      const incoming = game.scene.wires.find(w => w.wire.to.node === plug.node && w.wire.to.port.kind === 'result');
-      if (incoming && p.y < incoming.to.y - 1 && Math.abs(p.x - incoming.to.x) <= 6 &&
-        document.elementsFromPoint(e.clientX, e.clientY).some(el => el.getAttribute('data-wire') === incoming.wire.id)) {
-        view.selected = { kind: 'wire', id: incoming.wire.id }; cancelWire(); ctx.draw(); return;
-      }
-    }
     if (plug) {
       const key = plugKey(plug);
       const outlet = plug.kind === 'outlet' && parseOutlet(plug.key);
@@ -212,20 +218,21 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
     const wid = t.closest('[data-wire]')?.getAttribute('data-wire');
     if (wid) { view.selected = { kind: 'wire', id: wid }; cancelWire(); ctx.draw(); return; }
-    if (nid) {
-      // Dragging a block drops it into the zone under the pointer.
-      const n = game.scene.byId.get(nid)?.node;
-      if (n && 'zone' in n && !n.locked) { drag = { kind: 'move', x: p.x, y: p.y, moved: false, id: nid }; svg.setPointerCapture(e.pointerId); }
+    if (nid && moveFace && part?.kind !== 'arm') {
+      if (!game.canMove(nid)) { selectNode(nid); return; }
+      drag = { kind: 'move', x: p.x, y: p.y, moved: false, id: nid };
+      svg.setPointerCapture(e.pointerId);
       selectNode(nid);
       return;
     }
-    view.selected = null; cancelWire();
+    view.selected = null;
+    cancelWire();
     drag = { kind: 'pan', x: p.x, y: p.y, moved: false };
     svg.setPointerCapture(e.pointerId);
     ctx.draw();
   });
 
-  svg.addEventListener('pointermove', (e) => {
+  function move(e: PointerEvent) {
     if (!drag && view.placing) { view.carry.at = world(e); ctx.draw(); return; }
     if (!drag) {
       if (view.preview && view.wiring) { movePreview(e); ctx.draw(); }
@@ -240,17 +247,20 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     } else if (drag.kind === 'resize' && drag.moved) {
       view.resizing = resizeAt(drag, p) ?? null;
       ctx.draw();
+    } else if (drag.kind === 'divider' && drag.moved) {
+      view.dividing = { id: drag.id, dx: Math.max(drag.min, Math.min(drag.max, deltaOf(drag, p).x)) };
+      ctx.draw();
     } else if (drag.kind === 'move' && drag.moved && drag.id) {
-      const { chain, delta, joint } = dropAt(drag.id, drag, e);
-      view.moving = { chain, delta, snap: !!joint };
+      view.moving = { chain: [drag.id], delta: deltaOf(drag, p), snap: false };
       ctx.draw();
     } else if (drag.kind === 'wire' && view.preview) {
       movePreview(e);
       ctx.draw();
     }
-  });
+  }
 
   svg.addEventListener('pointerup', (e) => {
+    flushMove();
     const d = drag;
     drag = null;
     if (!d) return;
@@ -261,12 +271,17 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       ctx.refresh();
       return;
     }
+    if (d.kind === 'divider') {
+      view.dividing = null;
+      if (d.moved) game.resizeDivider(d.id, deltaOf(d, point(e)).x);
+      ctx.refresh();
+      return;
+    }
     if (d.kind === 'move') {
       view.moving = null;
-      if (d.moved && d.id) {
-        const { zone, delta, joint } = dropAt(d.id, d, e);
-        if (zone) game.drop(d.id, zone, delta, joint, view.carry.raise);
-      }
+      const target = d.moved && d.id ? dropTarget(ctx, d.id, deltaOf(d, point(e)), world(e)) : undefined;
+      if (target && d.id) game.drop(d.id, target.zone, target.at, target.relLayer);
+      else if (d.moved) game.message = 'Drop parts inside the machine';
       view.carry.raise = 0;
       ctx.refresh();
       return;
@@ -284,19 +299,19 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
   });
 
-  svg.addEventListener('pointerleave', () => { if (view.carry.at) { view.carry.at = null; ctx.draw(); } });
-  svg.addEventListener('pointercancel', () => { drag = null; view.moving = null; view.resizing = null; view.carry.raise = 0; cancelWire(); ctx.draw(); });
+  svg.addEventListener('pointerleave', () => { flushMove(); if (view.carry.at) { view.carry.at = null; ctx.draw(); } });
+  svg.addEventListener('pointercancel', () => { cancelAnimationFrame(moveFrame); moveFrame = 0; pendingMove = null; drag = null; view.moving = null; view.resizing = null; view.dividing = null; view.carry.raise = 0; cancelWire(); ctx.draw(); });
 
-  function nudgeRoom(id: string, dx: number, dy: number) {
+  function nudge(id: string, dx: number, dy: number) {
     const v = game.scene.byId.get(id);
-    if (!v?.minSize || drag) return;
+    if (!v || drag) return;
     game.resize(id, { w: v.w + dx * RESIZE_STEP, h: v.h + dy * RESIZE_STEP });
     ctx.refresh();
   }
   function activate(el: Element) {
     if (view.placing || drag || !el.hasAttribute('data-board-focus')) return;
     const id = el.getAttribute('data-resize');
-    if (id) { nudgeRoom(id, 1, 1); return; }
+    if (id) { nudge(id, 1, 1); return; }
     if (uncap(el)) return;
     const plug = plugAt(el), node = el.getAttribute('data-node');
     if (plug) choosePlug(plug);
@@ -304,14 +319,21 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   }
   svg.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-    if (e.key === 'Escape' && drag?.kind === 'resize') {
-      drag = null; view.resizing = null;
+    if (e.key === 'Escape' && (drag?.kind === 'resize' || drag?.kind === 'divider')) {
+      drag = null; view.resizing = null; view.dividing = null;
       e.preventDefault(); ctx.draw(); return;
     }
-    const id = (e.target as Element).getAttribute('data-resize');
+    const target = e.target as Element;
+    const divider = target.getAttribute('data-divider');
+    if (divider && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      if (!drag && !e.repeat) { game.resizeDivider(divider, e.key === 'ArrowLeft' ? -RESIZE_STEP : RESIZE_STEP); ctx.refresh(); }
+      return;
+    }
+    const id = target.getAttribute('data-resize');
     if (id && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
       e.preventDefault();
-      if (!e.repeat) nudgeRoom(id, Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft'),
+      if (!e.repeat) nudge(id, Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft'),
         Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp'));
       return;
     }
@@ -322,16 +344,9 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   // Assistive technology may activate a button by sending a click without a press.
   svg.addEventListener('click', (e) => { if (e.detail === 0) activate(e.target as Element); });
 
-  svg.addEventListener('dblclick', (e) => {
-    // Pointer capture and redraw can both replace the original click target.
-    const wire = (e.target as Element).closest('[data-wire]') ?? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-wire]');
-    const wid = wire?.getAttribute('data-wire');
-    if (wid) { game.dock(wid); ctx.refresh(); }
-  });
-
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (drag?.kind === 'resize') return;
+    if (drag?.kind === 'resize' || drag?.kind === 'divider') return;
     const p = point(e);
     const start = view.camera;
     const from = zoomFrame && lastFrame === start ? targetScale : start.scale;

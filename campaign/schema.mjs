@@ -40,7 +40,9 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  * }} Chapter
  */
 /**
- * @typedef {{ title: string, intro: string, chapters: string[], stars?: boolean, hint?: boolean }} CampaignManifest
+ * @typedef {{ id: string, title: string, star?: boolean }} JobOutline
+ * @typedef {{ id: string, title: string, levels: JobOutline[] }} ChapterOutline
+ * @typedef {{ title: string, intro: string, chapters: string[], outline: ChapterOutline[], stars?: boolean, hint?: boolean }} CampaignManifest
  */
 
 /** @param {string} at @param {string} message @returns {never} */
@@ -80,17 +82,35 @@ function stringMap(value, at) {
   return Object.fromEntries(Object.entries(object(value, at)).map(([k, v]) => [k, text(v, `${at}.${k}`)]));
 }
 
+/** @param {unknown} value @param {string} at @returns {ChapterOutline} */
+function parseChapterOutline(value, at) {
+  const { id, title, levels } = object(value, at);
+  const jobs = list(levels, `${at}.levels`, (value, at) => {
+    const { id, title, star } = object(value, at);
+    return { id: text(id, `${at}.id`), title: text(title, `${at}.title`), ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }) };
+  });
+  if (!jobs.length) invalid(`${at}.levels`, 'expected at least one level');
+  return { id: text(id, `${at}.id`), title: text(title, `${at}.title`), levels: jobs };
+}
+
+/** What a manifest's outline says about a chapter: its id, title and jobs. @param {Chapter} chapter @returns {ChapterOutline} */
+export const outlineOf = ({ id, title, levels }) => ({
+  id, title, levels: levels.map(({ id, title, star }) => ({ id, title, ...(star === undefined ? {} : { star }) })),
+});
+
 /** @param {unknown} value @returns {CampaignManifest} */
 export function parseManifest(value, at = 'campaign.json') {
-  const { title, intro, chapters, stars, hint } = object(value, at);
+  const { title, intro, chapters, outline, stars, hint } = object(value, at);
   const files = list(chapters, `${at}.chapters`, (value, path) => {
     const file = text(value, path);
     if (!/^(?:[\w-]+\/)*[\w-]+\.json$/.test(file)) invalid(path, 'expected a relative chapter JSON path');
     return file;
   });
   if (!files.length || new Set(files).size !== files.length) invalid(`${at}.chapters`, 'expected a non-empty list of distinct chapter paths');
+  const shifts = list(outline, `${at}.outline`, parseChapterOutline);
+  if (shifts.length !== files.length) invalid(`${at}.outline`, 'expected one entry per chapter');
   return {
-    title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`), chapters: files,
+    title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`), chapters: files, outline: shifts,
     ...(stars === undefined ? {} : { stars: bool(stars, `${at}.stars`) }),
     ...(hint === undefined ? {} : { hint: bool(hint, `${at}.hint`) }),
   };

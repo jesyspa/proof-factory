@@ -9,7 +9,7 @@ import { applyJobHint, blockBlueprintReference, hintSources, nextJobHint } from 
 const shifts = loadShifts(readChapters());
 for (const [c, shift] of shifts.entries()) {
   test(`${shift.chapter.id}: hints finish every job from its starting board`, () => {
-    const game = new Game(shifts);
+    const game = new Game(shifts).resume();
     for (let i = 0; i < shift.length; i++) {
       game.open(c, i, true);
       assert.equal(game.solved, false, game.job.id);
@@ -29,7 +29,7 @@ for (const [c, shift] of shifts.entries()) {
 }
 
 function chain() {
-  const game = new Game(shifts);
+  const game = new Game(shifts).resume();
   game.open(0, shifts[0].index.get('choose_chain')!, true);
   const root = rootOf(game.machine)!;
   assert.equal(game.place({ kind: 'build' }, root.id), undefined);
@@ -63,7 +63,7 @@ test('a different path points to an open socket, then the output when no socket 
   const gap = { ...to, node: unwired.id };
   assert.deepEqual(next(), { kind: 'socket', to: gap });
   const beforeProbe = structuredClone(game.machine);
-  assert.deepEqual(hintSources(game.machine, gap, [input('hpq'), input('hp')], m => game.shift.check(game.i, m).machines.at(-1)!.analysis), [input('hpq')]);
+  assert.deepEqual(hintSources(game.machine, gap, [input('hpq'), input('hp')], from => game.wireFits(from, gap)), [input('hpq')]);
   assert.deepEqual(game.machine, beforeProbe);
   assert.equal(game.wire(input('hp'), gap), undefined);
   assert.deepEqual(next(), { kind: 'output', to: { node: root.id, port: { kind: 'result' } } });

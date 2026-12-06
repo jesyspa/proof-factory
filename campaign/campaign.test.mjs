@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { floorConstant } from '../core/notation.ts';
 import { implicitInfo, printInductive } from '../core/lean.ts';
@@ -8,12 +9,20 @@ import { leanAccepts } from '../core/run-lean.ts';
 import { analyzeWorkspace } from '../editor/analyze.mjs';
 import { Chapter, controlUses } from '../editor/level.mjs';
 import { declareTypes } from './elaborate.mjs';
+import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
 import { floorOf, parseSolution, requirements } from './solution.mjs';
 
 const chapters = readChapters();
 const workshopChapters = readChapters('cub-fp-2026/');
 const allChapters = [...chapters, ...workshopChapters];
+test('each manifest outlines its chapters; run node campaign/outline.mjs to update', () => {
+  for (const dir of manifests) {
+    const { file, manifest } = outlined(dir);
+    assert.equal(readFileSync(file, 'utf8'), format(manifest), `${dir}campaign.json`);
+  }
+});
+
 const features = ['match', 'self', 'blueprint', 'build', 'lambda'];
 const optional = ['numerals', 'map', 'bind', 'pi'];
 

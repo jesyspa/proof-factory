@@ -2,19 +2,48 @@
 // solved; a sample of jobs is played with the mouse.
 import assert from 'node:assert/strict';
 import { openNext } from './browser.mjs';
-import { at, drag, openJob, place, ready, rootId, view } from './helpers.mjs';
+import { at, drag, floorPoint, openJob, place, ready, rootId, view } from './helpers.mjs';
 
 for (const campaign of ['main', 'cub-fp-2026']) {
   const { page, errors, close } = await openNext({ query: `?campaign=${campaign}` });
   await ready(page);
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
+    const { isAbstracted } = await import('/next/app/dist/graph.js');
     const g = window.__next.game, bad = [];
+    const checkWires = () => {
+      while (g.routesPending) g.refineRoutes();
+      const nodes = new Map(g.machine.nodes.map(n => [n.id, n]));
+      const expected = g.machine.wires.filter(w => !isAbstracted(nodes.get(w.to.node), w.to.port)).map(w => w.id);
+      const actual = g.scene.wires.map(w => w.wire.id);
+      if (expected.join() !== actual.join()) bad.push(`${g.job.id}: missing or extra wire views`);
+      for (const { wire, path } of g.scene.wires) {
+        if (path.some((p, i) => i && p.x !== path[i - 1].x && p.y !== path[i - 1].y)) {
+          bad.push(`${g.job.id}: diagonal wire ${wire.id}`);
+        }
+      }
+      for (const v of g.scene.nodes) {
+        if (v.islands.some(r => r.y !== v.y || r.y + r.h > v.floor.y)) bad.push(`${g.job.id}: island not flush with the top or crosses the floor`);
+      }
+      if (g.job.id === 'add_assoc') {
+        const match = g.scene.nodes.find(n => n.kind === 'match');
+        const type = g.scene.wires.find(w => w.wire.to.node === g.scene.nodes[0].id && w.wire.to.port.kind === 'resultType');
+        if (match && !type?.path.some((p, i, path) => i && p.x === path[i - 1].x &&
+          (p.x < match.x - 3 || p.x > match.x + match.w + 3) &&
+          path[i - 1].y <= match.y && p.y >= match.y + match.h)) {
+          bad.push(`${g.job.id}: result type must pass the Match in a side gutter`);
+        }
+      }
+    };
     let n = 0;
-    for (let c = 0; c < g.shifts.length; c++) for (let i = 0; i < g.shifts[c].length; i++) {
-      window.__next.open(c, i);
+    await window.__next.files.open();
+    for (let c = 0; c < g.outline.length; c++) for (let i = 0; i < g.outline[c].levels.length; i++) {
+      await window.__next.open(c, i);
+      g.setRange({ lower: 0, upper: 3 }); // every wire is drawn in full
       if (g.c !== c || g.i !== i) bad.push(`job ${c}:${i} opened ${g.c}:${g.i}`);
       if (g.solved || !document.querySelector('#copy-lean').disabled) bad.push(`${g.job.id}: starting floor complete`);
+      checkWires();
       if (!window.__next.loadReference()) bad.push(`${g.job.id}: reference not solved`);
+      checkWires();
       n++;
     }
     return { n, bad };
@@ -31,13 +60,15 @@ await ready(page);
 const solved = () => page.evaluate(() => window.__next.game.solved);
 
 // Job 1: follow the lesson from a fresh start, without moving the camera.
+await page.getByRole('button', { name: 'Campaign (recommended)' }).click();
+await page.getByRole('button', { name: 'Start job' }).waitFor();
 assert.match(await page.getByRole('dialog').textContent(), /matching Goal type plate/);
 await page.getByRole('button', { name: 'Start job' }).click();
 let root = await rootId(page);
 const ports = await page.evaluate(() => window.__next.game.machine.nodes.find(n => n.kind === 'machine').ports.map(p => p.id));
 const label = async (id, kind, key) => {
   const selector = `[data-${kind}="${id}|${key}"]`;
-  const text = page.locator(`${selector} .type-tag text`);
+  const text = page.locator(`${selector} circle`);
   assert.ok(await text.isVisible(), selector);
   const b = await text.boundingBox();
   const p = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
@@ -54,7 +85,7 @@ assert.ok(await solved(), 'job 1 solved by dragging from plate to plate');
 assert.deepEqual(await page.evaluate(() => {
   const w = window.__next.game.scene.wires.find(w => w.wire.to.port.kind === 'result');
   return [w.from, w.to];
-}), [preview.from, preview.to], 'the preview and committed carrier meet the same mouths');
+}), [preview.from, preview.to], 'the preview and committed wire meet the same plugs');
 await page.getByRole('button', { name: 'Stay here' }).click();
 await page.keyboard.press('Control+z');
 assert.ok(!(await solved()), 'undo takes the wire back');
@@ -68,18 +99,12 @@ await view(page, 0.9);
 const identity = await page.evaluate(() => {
   const { scene, machine } = window.__next.game;
   const zone = scene.nodes.find(v => v.kind === 'lambda');
-  const wire = scene.wires.find(w => w.wire.from.node === zone.id && w.wire.to.port.kind === 'result');
-  return { id: zone.id, port: zone.node.ports[0].id, wires: machine.wires, from: wire.from, next: wire.path[1], mouth: zone.out.fitting.at, right: zone.x + zone.w };
+  return { id: zone.id, port: zone.node.ports[0].id, wires: machine.wires };
 });
-assert.deepEqual(identity.from, identity.mouth);
-assert.ok(identity.from.x > identity.right && identity.next.x === identity.from.x && identity.next.y > identity.from.y, 'the blueprint carrier drops from the lateral mouth');
 const x = await at(page, identity.id, 'outlet', `port:${identity.port}`);
-const ownType = await at(page, identity.id, 'socket', `type:${identity.port}`);
 assert.deepEqual(await page.locator(`[data-socket^="${identity.id}|"]`).evaluateAll(els => els.map(el => el.dataset.socket)), [`${identity.id}|result`]);
 await page.mouse.click(x.x, x.y);
-await page.mouse.click(ownType.x, ownType.y);
 await page.keyboard.press('Escape');
-await drag(page, x, ownType);
 const parameter = page.getByRole('button', { name: 'Outlet, parameter x', exact: true });
 await parameter.focus();
 await page.keyboard.press('Enter');
@@ -90,6 +115,7 @@ const unchanged = await page.evaluate(() => {
   return { wires: game.machine.wires, canUndo: game.history.canUndo };
 });
 assert.deepEqual(unchanged, { wires: identity.wires, canUndo: false });
+await page.waitForTimeout(500); // not a double-click on the outlet clicked above
 await drag(page, await label(identity.id, 'outlet', `port:${identity.port}`), await label(identity.id, 'socket', 'result'));
 assert.ok(await solved(), 'returning x as the body is legal');
 await page.getByRole('button', { name: 'Stay here' }).click();
@@ -107,7 +133,7 @@ assert.ok(await solved(), 'the first Build needs only the supplied proof');
 // Finish the prewired number by plugging zero into its open socket.
 await openJob(page, 'two');
 await view(page);
-await place(page, 'const:Nat.zero', [400, 120]);
+await place(page, 'const:Nat.zero', await floorPoint(page, 300, 60));
 const { z, inner } = await page.evaluate(() => {
   const m = window.__next.game.machine;
   return { z: m.nodes.find((n) => n.name === 'Nat.zero').id,
@@ -124,14 +150,77 @@ assert.equal(await page.locator('#job .lean-example .lean-operator').count(), 1)
 
 // Create the arms of a placed but unwired Match.
 await openJob(page, 'replace_zero');
-await view(page, 0.5);
+await view(page, 1);
 root = await rootId(page);
 const match = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'match').id);
+const motiveCaption = page.locator(`[data-socket="${match}|motive"]`);
+assert.deepEqual(await motiveCaption.locator('text').allTextContents(), ['result type']);
+await view(page, 0.8);
+assert.deepEqual(await motiveCaption.locator('text').allTextContents(), ['result type'], 'a tag keeps its text when zoomed out');
+assert.match(await motiveCaption.locator('title').textContent(), /^result type/);
+await view(page, 0.5);
 const nPort = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'machine').ports[1].id);
 await drag(page, await at(page, root, 'outlet', `port:${nPort}`), await at(page, match, 'socket', 'scrutinee'));
 const arms = await page.evaluate(() => window.__next.game.machine.nodes.filter((n) => n.kind === 'arm').map((n) => n.ctor));
 assert.deepEqual(arms.sort(), ['Nat.succ', 'Nat.zero'], 'arms appear for the scrutinee’s constructors');
+const [left, right, child] = await page.evaluate(id => {
+  const { game: g, ctx } = window.__next;
+  const m = g.scene.byId.get(id);
+  g.resize(id, { w: m.w + 200, h: m.h + 80 });
+  const [l, r] = g.scene.nodes.filter(v => v.holder === id);
+  g.place({ kind: 'const', name: 'Nat.zero' }, r.id, { x: r.x + 145, y: r.y + 75 });
+  ctx.refresh();
+  return [l.id, r.id, g.machine.nodes.at(-1).id];
+}, match);
+const columns = () => page.evaluate(ids => ids.map(id => window.__next.game.presentation.boxes[id]), [match, left, right, child]);
+const beforeSplit = await columns();
+const [m, l, r] = beforeSplit;
+assert.equal(l.y, r.y);
+assert.equal(l.h, r.h);
+assert.equal(m.h - l.y - l.h, l.x, 'arms reach the bottom frame');
+assert.equal(m.w - r.x - r.w, l.x, 'arms reach both side frames');
+assert.equal(await page.locator(`.resize-grip[data-resize="${left}"], .resize-grip[data-resize="${right}"]`).count(), 0);
+const divider = page.locator(`[data-divider="${left}"]`);
+const grip = await divider.boundingBox();
+const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+await drag(page, from, { ...from, x: from.x + 130 });
+const afterSplit = await columns();
+const [mm, ll, rr, bb] = afterSplit;
+assert.deepEqual(mm, m, 'divider drag leaves Match size and position alone');
+assert.ok(ll.w > l.w && rr.w < r.w, 'divider trades adjacent widths');
+assert.equal(rr.x - ll.x - ll.w, r.x - l.x - l.w, 'gutter keeps its width');
+assert.ok(rr.w >= bb.x + bb.w && rr.w > 170, 'a distant block stops the shrinking arm');
+assert.deepEqual(bb, beforeSplit[3], 'the block stays put within its arm');
+await page.keyboard.press('Control+z');
+assert.deepEqual(await columns(), beforeSplit, 'undo restores the divider');
+await page.keyboard.press('Control+y');
+assert.deepEqual(await columns(), afterSplit);
+await divider.focus();
+await page.keyboard.press('ArrowLeft');
+assert.ok((await columns())[1].w < ll.w, 'the focused divider responds to arrow keys');
+await page.keyboard.press('Control+z');
+await page.reload();
+await ready(page);
+await page.waitForFunction(() => window.__next.game.opened && !document.querySelector('dialog[open]'));
+assert.deepEqual(await columns(), afterSplit, 'reload preserves the divider');
+await view(page, 0.5);
 await drag(page, await at(page, match, 'outlet', 'out'), await at(page, root, 'socket', 'result'));
+
+// The floor of an arm pans rather than dragging the arm or its Match.
+const beforePan = await page.evaluate(() => {
+  const { ctx, game, view } = window.__next;
+  const arm = game.scene.nodes.find(n => n.kind === 'arm');
+  const r = ctx.svg.getBoundingClientRect();
+  const { x, y, w, h } = arm.floor;
+  const point = { x: r.left + (x + w / 2 - view.camera.x) * view.camera.scale,
+    y: r.top + (y + h / 2 - view.camera.y) * view.camera.scale };
+  return { point, camera: view.camera, boxes: game.presentation.boxes };
+});
+await drag(page, beforePan.point, { x: beforePan.point.x + 36, y: beforePan.point.y + 24 });
+const afterPan = await page.evaluate(() => ({ camera: window.__next.view.camera, boxes: window.__next.game.presentation.boxes }));
+assert.deepEqual(afterPan.boxes, beforePan.boxes);
+assert.ok(Math.abs(afterPan.camera.x - (beforePan.camera.x - 36 / beforePan.camera.scale)) < 1e-3);
+assert.ok(Math.abs(afterPan.camera.y - (beforePan.camera.y - 24 / beforePan.camera.scale)) < 1e-3);
 
 // Fill both arms of the prewired Match, using Self in the successor case.
 await openJob(page, 'double');
@@ -169,38 +258,39 @@ const connect = async (from, outlet, to, socket) => {
   const a = await at(page, from, 'outlet', outlet), b = await at(page, to, 'socket', socket);
   await drag(page, a, b);
   assert.ok(await page.evaluate(([from, to, socket]) => window.__next.game.machine.wires.some((w) => w.from.node === from && w.to.node === to &&
-    (w.to.port.kind === socket || `${w.to.port.kind}:${w.to.port.port ?? w.to.port.index}` === socket)), [from, to, socket]), `${from} → ${to} ${socket}`);
+    (w.to.port.kind === socket || `${w.to.port.kind}:${w.to.port.port ?? w.to.port.index}` === socket)), [from, to, socket]),
+    `${from} → ${to} ${socket}: ${await page.evaluate(() => window.__next.game.message)}`);
 };
-// Raises or lowers a block by key to the deck it has to connect on.
-const toDeck = async (id, deck) => {
-  const at = () => page.evaluate((id) => window.__next.game.presentation.decks[id], id);
+// Raises or lowers a block by key to the layer it has to connect on.
+const toLayer = async (id, layer) => {
+  const at = () => page.evaluate((id) => window.__next.game.presentation.layers[id], id);
   await page.evaluate((id) => { window.__next.view.selected = { kind: 'node', id }; window.__next.ctx.refresh(); }, id);
-  for (let k = 0; k < 4 && await at() !== deck; k++) await page.keyboard.press(await at() < deck ? 'PageUp' : 'PageDown');
-  assert.equal(await at(), deck);
+  for (let k = 0; k < 4 && await at() !== layer; k++) await page.keyboard.press(await at() < layer ? 'PageUp' : 'PageDown');
+  assert.equal(await at(), layer);
 };
 assert.ok(await page.evaluate(([em, root]) => window.__next.game.machine.wires.some((w) =>
   w.from.node === em && w.to.node === root && w.to.port.kind === 'result'), [em, root]), 'Classical.em delivers to the output');
 assert.ok(!(await solved()), 'the goal must not infer the proposition for excluded middle');
 const openFloor = await page.evaluate(() => {
-  const { interior } = window.__next.game.scene.nodes[0];
+  const { floor: interior } = window.__next.game.scene.nodes[0];
   return [interior.x + interior.w / 4, interior.y + interior.h - 100];
 });
 await place(page, 'pi', openFloor);
 const pi = await findPart('pi');
 assert.ok(pi, 'the player placed a Π zone');
-await toDeck(pi, 1);
+await toLayer(pi, 1);
 const binder = (zone) => page.evaluate((id) => window.__next.game.machine.nodes.find((n) => n.id === id).ports[0].id, zone);
 const placeInside = async (key, dy) => place(page, key, await page.evaluate(([id, dy]) => {
-  const { x, y } = window.__next.game.scene.byId.get(id);
-  return [x + 60, y + dy];
+  const { floor } = window.__next.game.scene.byId.get(id);
+  return [floor.x + 60, floor.y + dy];
 }, [pi, dy]));
-await placeInside('const:Nat', 76);
+await placeInside('const:Nat', 50);
 const nat = await findPart('const', 'Nat');
-await toDeck(nat, 2);
+await toLayer(nat, 2);
 await connect(nat, 'out', pi, `type:${await binder(pi)}`);
-await placeInside('build', 215);
+await placeInside('build', 50);
 const pred = await findPart('build');
-await toDeck(pred, 1);
+await toLayer(pred, 1);
 await connect(root, `port:${await binder(root)}`, pred, 'fn');
 await connect(pred, 'out', pi, 'result');
 await connect(pi, 'out', em, 'arg:0');
@@ -239,7 +329,7 @@ await openJob(page, 'reflexive');
 await view(page);
 root = await rootId(page);
 assert.ok(!(await solved()));
-await place(page, 'const:Eq.refl', [420, 200]);
+await place(page, 'const:Eq.refl', await floorPoint(page));
 await connect(await findPart('const', 'Eq.refl'), 'out', root, 'result');
 assert.ok(await solved(), 'reflexive solved without wiring the inferred value');
 await page.getByRole('button', { name: 'Stay here' }).click();
@@ -258,8 +348,12 @@ await page.keyboard.press('F2');
 assert.equal(await page.locator('#rename').isVisible(), false, 'the statement input cannot be renamed');
 await action('Apply function').click();
 assert.match(await page.textContent('#placing-line'), /Click where the Build goes/);
-const board = await page.locator('#board').boundingBox();
-await page.mouse.click(board.x + 370, board.y + 170);
+const spot = await page.evaluate(([x, y]) => {
+  const { view, ctx } = window.__next;
+  const r = ctx.svg.getBoundingClientRect();
+  return { x: r.left + (x - view.camera.x) * view.camera.scale, y: r.top + (y - view.camera.y) * view.camera.scale };
+}, await floorPoint(page, 200, 80));
+await page.mouse.click(spot.x, spot.y);
 const built = await findPart('build');
 assert.ok(built);
 assert.ok(await page.evaluate(([root, key, built]) => window.__next.game.machine.wires.some(w =>
@@ -277,7 +371,7 @@ assert.equal(await action('Apply one fewer input').isDisabled(), true, 'reducing
 // An editable λ: add, rename, blueprint, and uncap without leaving blueprint mode on the node.
 await openJob(page, 'generalize');
 await view(page);
-await place(page, 'lambda', [480, 200]);
+await place(page, 'lambda', await floorPoint(page, 150, 60));
 const lambda = await findPart('lambda');
 await clickAt(lambda, 'node');
 await action('Add input').click();
@@ -312,7 +406,7 @@ assert.equal(await readNode(lambda), undefined);
 // A Number can reach zero but cannot step below it. Its tools stay off the narrow board.
 await openJob(page, 'origin');
 await view(page);
-await place(page, 'number', [310, 170]);
+await place(page, 'number', await floorPoint(page));
 const zero = await findPart('const', '0');
 await clickAt(zero, 'node');
 assert.equal(await action('Decrease number').isDisabled(), true);
@@ -329,6 +423,64 @@ await action('Decrease number').click();
 assert.equal((await readNode(zero)).name, '0');
 await action('Delete').click();
 assert.equal(await readNode(zero), undefined);
+
+// Zoom reveals a dependent signature without adding any interactive parts.
+await openJob(page, 'congruence');
+const congrArg = await findPart('const', 'congrArg');
+const inset = page.locator(`[data-node="${congrArg}"] .signature-inset`);
+const targets = () => page.locator('#board :is([data-node], [data-wire], [data-socket], [data-outlet])').count();
+const outline = () => page.locator(`[data-node="${congrArg}"] rect`).first().evaluate(r =>
+  ['x', 'y', 'width', 'height'].map(a => r.getAttribute(a)));
+await view(page, 3.3);
+assert.equal(await inset.count(), 0);
+const frame = await outline(), targetCount = await targets();
+await view(page, 5.6);
+assert.deepEqual(await outline(), frame);
+assert.equal(await targets(), targetCount);
+const { svg, textPixels, widthUsed } = await inset.evaluate(async el => {
+  const image = new Image();
+  image.src = el.getAttribute('href');
+  await image.decode();
+  const svg = decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1));
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const [, , vw, vh] = doc.documentElement.getAttribute('viewBox').split(' ').map(Number);
+  const { width, height } = el.getBoundingClientRect();
+  const scale = Math.min(width / vw, height / vh);
+  const font = Math.min(...[...doc.querySelectorAll('text')].map(t => Number(t.getAttribute('font-size'))));
+  return { svg, textPixels: font * scale, widthUsed: vw * scale / el.parentElement.getBoundingClientRect().width };
+});
+assert.ok(textPixels >= 12, `signature text is ${textPixels}px`);
+assert.ok(widthUsed > 0.95, `${widthUsed * 100}% of the block's width used`);
+assert.doesNotMatch(svg, /sealed-hatch|LAYER/);
+assert.equal(svg.match(/class="part block sort"/g)?.length, 1, 'both type parameters share one Type');
+assert.doesNotMatch(svg, /signature-inset/);
+const innerRoot = svg.match(/data-node="([^"]+)" class="part zone machine"/)[1];
+assert.ok(!svg.includes(`data-socket="${innerRoot}|`) && !svg.includes(`data-outlet="${innerRoot}|`), 'the signature has no internal argument or result plugs');
+assert.equal(await page.locator(`[data-socket^="${congrArg}|arg:"] .signature-boundary`).count(), 5, 'every input but h, which nothing refers to, is named');
+assert.equal(await page.locator(`[data-outlet="${congrArg}|out"] text`).textContent(), 'f a = f b');
+await view(page, 2.2);
+assert.equal(await inset.count(), 0);
+
+await openJob(page, 'add_assoc');
+await view(page, 4.4);
+const eq = await page.locator('#board .part.block').filter({ has: page.locator('title', { hasText: /^Eq$/ }) }).first().getAttribute('data-node');
+assert.equal(await page.locator(`[data-outlet="${eq}|out"] text`).textContent(), 'Prop');
+
+// Zooming into a Build shows what the applied function expects: hqr's first
+// input is named, as the second input's type and the result refer to it.
+await openJob(page, 'forall_chain');
+await page.evaluate(() => window.__next.loadReference());
+const build = await page.evaluate(() => window.__next.game.machine.nodes.find((n) => n.kind === 'build' &&
+  window.__next.game.scene.byId.get(n.id).applies?.type.body.tag === 'pi')?.id);
+await page.evaluate((id) => {
+  const { view, ctx, game } = window.__next;
+  const v = game.scene.byId.get(id);
+  view.camera = { scale: 7, x: v.x - 20, y: v.y - 20 };
+  ctx.draw();
+}, build);
+assert.equal(await page.locator(`[data-node="${build}"] .signature-inset`).count(), 1);
+assert.deepEqual(await page.locator(`[data-socket^="${build}|arg:"] .signature-boundary`).allTextContents(), ['x']);
+assert.equal(await page.locator(`[data-outlet="${build}|out"] text`).textContent(), 'R x');
 
 assert.deepEqual(errors, []);
 await close();

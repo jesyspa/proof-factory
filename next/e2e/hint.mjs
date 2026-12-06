@@ -63,8 +63,7 @@ try {
   }
 
   const predicate = await page.evaluate(() => {
-    const shift = window.__next.game.shifts.find(s => s.chapter.id === 'Predicate');
-    return Array.from({ length: shift.length }, (_, i) => shift.level(i).id);
+    return window.__next.game.outline.find(s => s.id === 'Predicate').levels.map(l => l.id);
   });
   for (const id of predicate) {
     await openJob(page, id);

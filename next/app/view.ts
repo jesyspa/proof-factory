@@ -5,7 +5,7 @@ import type { Pt } from './board.ts';
 import type { Template } from '../edit.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
 import type { Game } from './state.ts';
-import type { Scheme } from './render/theme.ts';
+import type { Scheme } from './canvas/theme.ts';
 
 export type Selection =
   | { kind: 'node'; id: string; outlet?: Outlet }
@@ -23,6 +23,7 @@ export interface View {
   preview: { from: Pt; to: Pt; path?: Pt[]; reverse: boolean; dragging: boolean } | null;
   moving: { chain: string[]; delta: { x: number; y: number }; snap: boolean } | null;
   resizing: { id: string; w: number; h: number } | null;
+  dividing: { id: string; dx: number } | null;
 }
 
 export interface Ctx {

@@ -4,13 +4,13 @@ import { readChapter } from '../../campaign/read.mjs';
 import { addWire, removeWire } from '../edit.ts';
 import type { Machine, Socket } from '../graph.ts';
 import { rootOf, samePort } from '../graph.ts';
-import { portDeckKey } from './decks.ts';
+import { portLayerKey } from './layers.ts';
 import { gameProblems, problemList, STATUS_TEXT } from './problem-list.ts';
 import { Game, loadShifts } from './state.ts';
 
 function job(file: string, id: string) {
   const chapter = readChapter(file);
-  const game = new Game(loadShifts([chapter]), null, 'test');
+  const game = new Game(loadShifts([chapter]), null, 'test').resume();
   game.open(0, chapter.levels.findIndex((l) => l.id === id), true);
   return game;
 }
@@ -18,14 +18,14 @@ const texts = (game: Game) => gameProblems(game).entries.map((e) => e.text);
 const solution = (game: Game) => game.shift.machine(game.i, { solution: true, locked: true });
 const wireTo = (m: Machine, node: string, socket: Socket) => m.wires.find((w) => w.to.node === node && samePort(w.to.port, socket))!;
 
-test('a starting board lists each socket to wire by block, deck and type', () => {
+test('a starting board lists each socket to wire by block, layer and type', () => {
   const game = job('implication.json', 'modus_ponens');
   const list = gameProblems(game);
   assert.equal(list.status, 'unfinished');
   assert.equal(STATUS_TEXT[list.status], 'Machine unfinished');
-  assert.deepEqual(texts(game), ['Build (deck 0): wire input 1 (`p`)']);
+  assert.deepEqual(texts(game), ['Build (layer 0): wire input 1 (`p`)']);
   const build = game.machine.nodes.find((n) => n.kind === 'build')!;
-  assert.deepEqual(list.entries[0].target, { kind: 'socket', node: build.id, socket: { kind: 'arg', index: 0 }, deck: 0 });
+  assert.deepEqual(list.entries[0].target, { kind: 'socket', node: build.id, socket: { kind: 'arg', index: 0 }, layer: 0 });
 });
 
 test('the status line follows the machine to a solved job', () => {
@@ -40,7 +40,7 @@ test('an unwired Match asks for its top socket', () => {
   const game = job('functors-monads.json', 'option_map');
   assert.equal(gameProblems(game).status, 'invalid', 'Match advice takes the place of the unfinished status');
   assert.deepEqual(texts(game).slice(1), [
-    'Match (deck 0): wire top socket',
+    'Match (layer 0): wire top socket',
     "Wire a proof or value into the Match's top socket: its type decides the arms",
   ]);
 });
@@ -64,10 +64,10 @@ test('a Match on a predicate explains why it has no arms', () => {
   assert.equal(error?.target?.kind, 'wire');
 });
 
-test('a required wire names its type, and an input on a higher deck is offered', () => {
+test('a required wire names its type, and an input on a higher layer is offered', () => {
   const game = job('predicate.json', 'forall_em');
   assert.deepEqual(texts(game), [
-    'Classical.em (deck 1): this job requires a wire to input 1 of type `Prop`',
+    'Classical.em (layer 1): this job requires a wire to input 1 of type `Prop`',
   ]);
 
   // The output takes hp's type: hp is offered once it enters above the output.
@@ -77,14 +77,14 @@ test('a required wire names its type, and an input on a higher deck is offered',
   const hp = root.ports.find((d) => d.name === 'hp')!;
   const input = {
     core: deliver.result.core, machine: deliver.machine, analysis, problems,
-    decks: deliver.scene.decks, wireDecks: new Map(), solved: false, blueprintAllowed: false,
+    layers: deliver.layers, wireLayers: new Map(), solved: false, blueprintAllowed: false,
   };
   const [ground] = problemList(input).entries;
   assert.ok(ground.kind === 'gap' && ground.sources.length === 0);
-  const decks = { ...deliver.scene.decks, port: new Map([[portDeckKey(root.id, { kind: 'port', port: hp.id }), 1]]) };
-  const [raised] = problemList({ ...input, decks }).entries;
+  const layers = { ...deliver.layers, port: new Map([[portLayerKey(root.id, { kind: 'port', port: hp.id }), 1]]) };
+  const [raised] = problemList({ ...input, layers }).entries;
   assert.ok(raised.kind === 'gap');
-  assert.deepEqual(raised.sources, [{ name: 'hp', outlet: { kind: 'port', port: hp.id }, deck: 1 }]);
+  assert.deepEqual(raised.sources, [{ name: 'hp', outlet: { kind: 'port', port: hp.id }, layer: 1 }]);
 });
 
 test('an unwired λ value socket suggests the blueprint tool when the job allows it', () => {
@@ -125,7 +125,7 @@ test('an unfinished recursive definition is not accused of not terminating', () 
   removeWire(unfinished, base.id);
   game.load(unfinished);
   assert.equal(gameProblems(game).status, 'unfinished');
-  assert.deepEqual(texts(game), ['The Nat.zero arm (deck 0): wire result socket (`Nat`)']);
+  assert.deepEqual(texts(game), ['The Nat.zero arm (layer 0): wire result socket (`Nat`)']);
   assert.deepEqual(game.lean(), { text: '-- Machine unfinished', ok: false }, 'recursive gaps do not produce a draft');
 
   game.load(m);

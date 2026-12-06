@@ -34,34 +34,34 @@ function containerFirst(kind, family, type) {
  * @param {Pick<import('../core/checker.ts').Core, 'declaration'>} core
  * @param {readonly Signature[]} definitions
  * @param {ReadonlyMap<string, number>} index
- * @returns {ContainerImplementations[]} Implementations available at each job.
+ * @param {number} i
+ * @returns {ContainerImplementations} Implementations available at job i.
  */
-export function resolveContainerImplementations(chapter, core, definitions, index) {
-  return chapter.levels.map(({ allows, id }, i) => {
-    /** @type {ContainerImplementations} */
-    const zones = {};
-    for (const kind of CONTAINER_KINDS) {
-      if (!allows[kind]) continue;
-      for (const [family, name] of Object.entries(chapter.zones?.[kind] ?? {})) {
-        const j = index.get(name);
-        if (j !== undefined && j >= i) continue;
-        const at = `${chapter.id}/${id}: ${family} ${kind} zone`;
-        /** @type {Term} */
-        let type;
-        if (j === undefined) {
-          try { type = core.declaration(name).type; }
-          catch (cause) { throw new Error(`${at} names unknown constant ${name}`, { cause }); }
-        } else {
-          const { docks, resultType } = definitions[j];
-          // A returned function is not another input on the earlier job's machine.
-          if (docks.length !== 4) throw new Error(`${at}: ${name} must have four explicit inputs`);
-          type = docks.reduceRight((body, d) => pi(d.v, d.type, body), resultType);
-        }
-        const first = containerFirst(kind, family, type);
-        if (first === undefined) throw new Error(`${at}: ${name} has the wrong signature`);
-        (zones[kind] ??= []).push({ family, name, first });
+export function resolveContainerImplementations(chapter, core, definitions, index, i) {
+  const { allows, id } = chapter.levels[i];
+  /** @type {ContainerImplementations} */
+  const zones = {};
+  for (const kind of CONTAINER_KINDS) {
+    if (!allows[kind]) continue;
+    for (const [family, name] of Object.entries(chapter.zones?.[kind] ?? {})) {
+      const j = index.get(name);
+      if (j !== undefined && j >= i) continue;
+      const at = `${chapter.id}/${id}: ${family} ${kind} zone`;
+      /** @type {Term} */
+      let type;
+      if (j === undefined) {
+        try { type = core.declaration(name).type; }
+        catch (cause) { throw new Error(`${at} names unknown constant ${name}`, { cause }); }
+      } else {
+        const { docks, resultType } = definitions[j];
+        // A returned function is not another input on the earlier job's machine.
+        if (docks.length !== 4) throw new Error(`${at}: ${name} must have four explicit inputs`);
+        type = docks.reduceRight((body, d) => pi(d.v, d.type, body), resultType);
       }
+      const first = containerFirst(kind, family, type);
+      if (first === undefined) throw new Error(`${at}: ${name} has the wrong signature`);
+      (zones[kind] ??= []).push({ family, name, first });
     }
-    return zones;
-  });
+  }
+  return zones;
 }

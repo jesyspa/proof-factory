@@ -14,7 +14,7 @@ test('zooming keeps the world point under the pointer fixed', () => {
 });
 
 test('scale is clamped', () => {
-  assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 100, 0, 0).scale, 8);
+  assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 100, 0, 0).scale, 16);
   assert.equal(zoomAt({ x: 0, y: 0, scale: 1 }, 0.001, 0, 0).scale, 0.15);
 });
 

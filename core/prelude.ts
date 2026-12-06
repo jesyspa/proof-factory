@@ -30,7 +30,7 @@ export function leanCore(): Core {
   });
   const def = (name: string, type: Term, body: Term) => core.addDefinition({ name, type, body });
 
-  inductive('Nat', Type, 0, { 'Nat.zero': Nat, 'Nat.succ': arrow(Nat, Nat) });
+  inductive('Nat', Type, 0, { 'Nat.zero': Nat, 'Nat.succ': all('n', Nat, () => Nat) });
   const list = (A: Term) => call('List', A);
   inductive('List', arrow(Type, Type), 1, {
     'List.nil': all('A', Type, (A) => list(A)),

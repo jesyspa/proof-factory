@@ -155,6 +155,42 @@ function applyMotive(term: Term, args: readonly Term[]) {
   return app(term, ...args.slice(i));
 }
 
+export function printConstantSignature(core: Core, name: string) {
+  let { type } = core.declaration(name);
+  const { fresh, extend, typeOf, render } = printer(core, name, [type]);
+  const implicit = implicitInfo(core, name)?.skip ?? 0;
+  let scope: Names = new Map();
+  const params: string[] = [];
+  while (type.tag === 'pi' && (type.v.hint !== 'unused' || params.length < implicit)) {
+    const v = fresh(type.v.hint, scope);
+    const binder = `${v} : ${render(type.domain, scope, 2)}`;
+    params.push(params.length < implicit ? ` {${binder}}` : ` (${binder})`);
+    typeOf.set(type.v, type.domain);
+    scope = extend(scope, type.v, v);
+    type = type.body;
+  }
+  return `${globalName(name)}${params.join('')} : ${render(type, scope, 2)}`;
+}
+
+export function printLocalSignature(core: Core, type: Term, locals: ReadonlyMap<Var, Term>, source?: Var) {
+  const { fresh, extend, typeOf, render } = printer(core, '', [type]);
+  // The board analysis may include variables bound inside the type.
+  const bound = new Set<Var>();
+  for (const term of [type, ...locals.values()]) anyTerm(term, (t) => {
+    if (t.tag === 'pi' || t.tag === 'lam') bound.add(t.v);
+    if (t.tag === 'match') for (const arm of t.arms) for (const v of arm.fields) bound.add(v);
+    return false;
+  });
+  let scope: Names = new Map();
+  for (const [v, domain] of locals) {
+    if (bound.has(v)) continue;
+    scope = extend(scope, v, fresh(v.hint, scope));
+    typeOf.set(v, domain);
+  }
+  const prefix = source && scope.has(source) ? `${scope.get(source)} : ` : '';
+  return `${prefix}${render(type, scope, 2)}`;
+}
+
 export function printDefinition(core: Core, name: string, options?: PrintOptions) {
   const d = core.declaration(name);
   if (d.kind !== 'definition') throw new Error(`Not a definition: ${name}`);

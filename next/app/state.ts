@@ -2,24 +2,32 @@
 // it. No DOM here; the interaction code calls these and redraws.
 import { CONTAINER_KINDS } from '../../campaign/container-implementations.mjs';
 import type { ContainerKind } from '../../campaign/container-implementations.mjs';
-import type { Chapter, Starter } from '../../campaign/schema.mjs';
+import { outlineOf } from '../../campaign/schema.mjs';
+import type { Chapter, ChapterOutline, Starter } from '../../campaign/schema.mjs';
 import { numeral } from '../../core/notation.ts';
+import { spine } from '../../core/terms.ts';
+import type { Term } from '../../core/terms.ts';
 import { addBlock, addPort, addWire, canBlueprint, connectionFault, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import { isGapError } from '../elaborate.ts';
-import type { ElabError } from '../elaborate.ts';
-import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire } from '../graph.ts';
-import { endKey, isAbstracted, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
+import type { ElabError, SocketInfo } from '../elaborate.ts';
+import type { Metas } from '../metas.ts';
+import type { End, Machine, Node, NodeId, Outlet, Port, PortId, Socket, Wire } from '../graph.ts';
+import { endKey, isAbstracted, outletScope, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
 import { makeBoard } from './board.ts';
 import type { Board, Presentation, Pt, Size } from './board.ts';
-import { assignDecks, choosesDeck, deckFaults, deckOf, portDeck, shiftDecks, uphillLoops, wireFault } from './decks.ts';
-import type { ChosenDecks, Decks } from './decks.ts';
-import { chainBelow, dockedWith, repairDocks, setDocked } from './docking.ts';
-import { rise } from './project.ts';
+import { assignLayers, choosesLayer, layerFaults, layerOf, portLayer, shiftLayers, uphillLoops, wireFault } from './layers.ts';
+import type { ChosenLayers, Layers } from './layers.ts';
 import { Shift } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
-import { buildScene } from './layout.ts';
-import type { Scene } from './layout.ts';
+import { readParts } from './canvas/parts.ts';
+import { context, dividerRange, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
+import type { Ctx } from './canvas/geometry.ts';
+import { visibleScene } from './canvas/visible.ts';
+import type { Range } from './canvas/visible.ts';
+import { buildScene, routeWires } from './canvas/scene.ts';
+import { Routes } from './canvas/routes.ts';
+import type { Scene } from './canvas/scene.ts';
 import { applyJobHint } from '../job-hint.ts';
 import type { HintEdit } from '../job-hint.ts';
 import { History } from './history.ts';
@@ -59,53 +67,94 @@ function zonesInReference(shift: Shift, i: number): Map<ContainerKind, string[]>
   return used;
 }
 
+// Whether a value of `type` can go into a socket with no expected type: a
+// type socket takes a type, a Build a function, a Match a value of an
+// inductive type. An unknown head may still become any of these.
+function shapeFits(metas: Metas, type: Term, socket: SocketInfo) {
+  const t = metas.whnf(type);
+  const [head] = spine(t);
+  if (metas.isUnsolved(head)) return true;
+  if (socket.sort) return t.tag === 'sort';
+  switch (socket.socket.kind) {
+    case 'fn': return t.tag === 'pi';
+    case 'scrutinee':
+      try { return head.tag === 'const' && metas.core.declaration(head.name).kind === 'inductive'; } catch { return false; }
+    default: return true;
+  }
+}
+
 const connectionKey = ({ from, to }: Wire) => JSON.stringify([endKey(from), endKey(to)]);
-type EditPlacement = { dragging?: ReadonlySet<NodeId>; localZone?: NodeId };
 
 export class Game {
-  shifts: Shift[];
+  private source: ShiftSource;
+  shift!: Shift; // the shift of the open job; no job is open until `open` or `resume`
   c = 0;
   i = 0;
   private board!: Board;
   result!: WorkspaceResult;
-  problems!: ElabError[]; // the checker's and the decks'
-  scene!: Scene;
+  problems!: ElabError[]; // the checker's and the layers'
+  scene!: Scene; // the board as drawn; only the canvas reads it
+  layers!: Layers; // every block's and port's layer; the mechanics read these, never the scene
+  range: Range = { lower: 0, upper: 0 };
+  private full!: Ctx; // the presentation with every layer, for layout edits
+  private fullScene!: Scene;
+  private workLayers = new Map<string, number>();
+  private placed?: { id: NodeId; at: Pt }; // where the edit being made puts its new block, in zone coordinates
+  // Read from the board and its analysis on demand; recompute drops them.
+  private nodes?: Map<NodeId, Node>;
+  private uphill?: Set<string>;
   solved = false;
+  // Milliseconds an edit may spend routing wires; `refineRoutes` finishes the rest.
+  routeBudget: number;
+  private routes = new Routes();
   history!: History<Board>;
   message = '';
   private store: SaveStore;
-  readonly hasSavedJob: boolean;
 
-  constructor(shifts: Shift[], storage: Storage | null = null, id = 'main') {
-    this.shifts = shifts;
+  // `shifts` gives the shift at a position in the outline, if it is loaded.
+  constructor(shifts: Shift[] | ShiftSource, storage: Storage | null = null, id = 'main', routeBudget = Infinity) {
+    this.routeBudget = routeBudget;
+    this.source = Array.isArray(shifts) ? shiftSource(shifts) : shifts;
     this.store = new SaveStore(storage, id);
+  }
+
+  get outline(): readonly ChapterOutline[] { return this.source.outline; }
+  get opened() { return this.shift !== undefined; }
+  // Whether the player has opened a job before; known without the manifest.
+  get returning() { return this.store.current !== undefined; }
+  // Where the saved current job is in the outline, if it is still there.
+  get saved(): Job | undefined {
     const [topic, level] = this.store.current ?? [];
-    const c = shifts.findIndex(s => s.chapter.id === topic);
-    const i = level === undefined ? -1 : shifts[c]?.index.get(level) ?? -1;
-    this.hasSavedJob = i >= 0;
-    this.open(c, i, false, this.hasSavedJob);
+    const c = this.outline.findIndex(s => s.id === topic);
+    const i = c < 0 ? -1 : this.outline[c].levels.findIndex(l => l.id === level);
+    return i < 0 ? undefined : [c, i];
+  }
+  // Open the saved job, or the first one. Its shift must be loaded.
+  resume(): this {
+    const saved = this.saved;
+    this.open(...saved ?? [0, 0], false, !!saved);
+    return this;
   }
 
   get machine() { return this.board.machine; }
   get presentation() { return this.board.presentation; }
-  get shift() { return this.shifts[this.c]; }
   get job() { return this.shift.level(this.i); }
   jobKey = (c = this.c, i = this.i) => `${c}:${i}`;
   private get jobId(): JobId { return [this.shift.chapter.id, this.job.id]; }
   isSolved = (c: number, i: number) => {
-    const shift = this.shifts[c], level = shift?.level(i);
-    return !!level && this.store.won([shift.chapter.id, level.id]);
+    const shift = this.outline[c], level = shift?.levels[i];
+    return !!level && this.store.won([shift.id, level.id]);
   };
 
-  // `decks` takes the decks the job gives its loose starting blocks.
-  start(decks: ChosenDecks = {}): Machine {
+  // `layers` takes the layers the job gives its loose starting blocks.
+  start(layers: ChosenLayers = {}): Machine {
     const m = this.shift.machine(this.i);
     const root = rootOf(m)!;
     const blocks = this.job.startingBlocks ?? [];
     const used = blocks.some(({ kind }) => kind === 'map' || kind === 'bind') ? zonesInReference(this.shift, this.i) : new Map<ContainerKind, string[]>();
     for (const b of blocks) {
       const [id] = addBlock(m, startTemplate(this.shift, this.i, b, used), root.id);
-      if (b.level) decks[id] = b.level;
+      if (b.level) layers[id] = b.level;
       if (b.kind !== 'lambda') continue;
       const zone = m.nodes.find(n => n.id === id);
       if (zone?.kind !== 'lambda') continue;
@@ -118,17 +167,22 @@ export class Game {
   }
 
   open(c: number, i: number, fresh = false, visit = true) {
-    if (!this.shifts[c]?.level(i)) { c = 0; i = 0; }
+    if (!this.outline[c]?.levels[i]) { c = 0; i = 0; }
+    const shift = this.source.shift(c);
+    if (!shift) throw new Error(`shift ${this.outline[c].id} is not loaded`);
+    this.shift = shift;
     this.c = c; this.i = i;
     this.message = '';
+    this.routes = new Routes();
     const saved = fresh ? undefined : this.store.loadBoard(this.jobId);
     const restored = saved !== undefined && this.restore(saved);
     if (!restored) {
-      const decks: ChosenDecks = {};
-      this.board = makeBoard(this.start(decks));
-      Object.assign(this.presentation.decks, decks);
+      const layers: ChosenLayers = {};
+      this.board = makeBoard(this.start(layers));
+      Object.assign(this.presentation.layers, layers);
       this.recompute();
     }
+    this.setRange(this.defaultRange());
     this.history = new History(this.board);
     // Opening a fallback floor must not replace an unreadable saved board.
     if (restored || fresh) this.store.saveBoard(this.jobId, this.board);
@@ -144,6 +198,7 @@ export class Game {
   }
 
   load(machine: Machine) {
+    this.routes = new Routes();
     this.board = makeBoard(machine);
     this.recompute();
     this.history = new History(this.board);
@@ -157,88 +212,93 @@ export class Game {
   }
 
   private recompute(board = this.board, result = this.checkMachine(board.machine),
-    decks = assignDecks(board.machine, result.machines.at(-1)!.analysis, board.presentation.decks),
-    options: EditPlacement & { previous?: Scene; resizing?: boolean } = {}) {
-    const { previous, resizing } = options;
+    layers = assignLayers(board.machine, result.machines.at(-1)!.analysis, board.presentation.layers), layoutReady = false) {
     const { machine, presentation } = board;
     const { analysis, problems, verdict } = result.machines.at(-1)!;
-    const { pins, docks, decks: chosen, anchors, sizes } = presentation;
-    const live = new Set(machine.nodes.map(n => n.id));
-    for (const map of [pins, anchors, sizes]) for (const id of Object.keys(map)) if (!live.has(id)) delete map[id];
-    repairDocks(machine, docks);
-    // A wire can stay even when its plugs can no longer form a joint.
-    for (const { id, from, to } of machine.wires) if (docks[id] && portDeck(decks, from.node, from.port) !== portDeck(decks, to.node, to.port)) delete docks[id];
-    const choosing = new Set(machine.nodes.filter(choosesDeck).map(n => n.id));
+    const { layers: chosen } = presentation;
+    const choosing = new Set(machine.nodes.filter(choosesLayer).map(n => n.id));
     for (const id of Object.keys(chosen)) if (!choosing.has(id)) delete chosen[id];
-    for (const id of choosing) chosen[id] = deckOf(decks, id);
-    const faults = deckFaults(machine, decks, !!verdict.definition);
+    for (const id of choosing) chosen[id] = layerOf(layers, id);
+    const faults = layerFaults(machine, layers, !!verdict.definition);
     const diagnostics = [...problems, ...faults];
-    const scene = buildScene(machine, analysis, result.core, diagnostics, presentation, decks, options);
-    if (scene.refusedDrop || (resizing && scene.nodes.some(v => {
-      const old = previous?.byId.get(v.id);
-      return old && (Math.abs(old.x - v.x) > 1e-6 || Math.abs(old.y - v.y) > 1e-6);
-    }))) return 'No clear space here';
-    presentation.flowWidth = scene.flowWidth;
-    for (const v of scene.nodes) {
-      const n = v.node;
-      const parent = scene.byId.get(n.kind === 'machine' ? n.id : n.kind === 'arm' ? n.match : n.zone)!;
-      const resultX = v.right.find(r => r.key === 'result')?.at.x;
-      anchors[v.id] = {
-        ...anchors[v.id], parent: parent.id, x: v.x - parent.x, y: v.y - parent.y,
-        support: Math.max(0, v.deck - parent.deck - v.lift),
-        ...(v.isZone ? { minW: v.w, minH: v.h } : {}),
-        ...(resultX === undefined ? {} : { resultX: resultX - v.x }),
-      };
-    }
+    const parts = readParts(machine, analysis, result.core, diagnostics, layers);
+    const ctx = context(parts, presentation, machine.wires);
+    if (!layoutReady) settle(ctx, rootOf(machine)!.id, this.placed);
+    this.placed = undefined;
     this.board = board;
     this.result = result;
+    this.nodes = this.uphill = undefined;
     this.problems = diagnostics;
-    this.scene = scene;
+    this.layers = layers;
+    this.full = ctx;
+    this.routes.begin(this.routeBudget);
+    this.fullScene = buildScene(ctx, machine.wires, this.routes);
+    this.scene = visibleScene(this.fullScene, this.range);
     this.solved = !faults.length && this.shift.solved(this.i, result);
     if (this.solved) this.store.win(this.jobId);
   }
 
-  private wireDeckRefusal(machine: Machine, analysis: Game['analysis'], decks: Decks, added: readonly Wire[]) {
+  get routesPending() { return this.routes.pending; }
+
+  // Continues routing for up to `ms`; true if the wires changed.
+  refineRoutes(ms = Infinity): boolean {
+    if (!this.routes.pending) return false;
+    this.routes.begin(ms);
+    const before = this.fullScene.wires;
+    const wires = routeWires(this.fullScene, this.machine.wires, this.routes);
+    if (wires.length === before.length && wires.every((w, i) => w.path === before[i].path)) return false;
+    this.fullScene = { ...this.fullScene, wires };
+    this.scene = visibleScene(this.fullScene, this.range);
+    return true;
+  }
+
+  private wireLayerRefusal(machine: Machine, analysis: Game['analysis'], layers: Layers, added: readonly Wire[]) {
     if (!added.length) return;
     const loops = uphillLoops(machine, analysis);
     if (loops.size) {
-      const existing = uphillLoops(this.machine, this.analysis);
+      const existing = this.uphill ??= uphillLoops(this.machine, this.analysis);
       if ([...loops].some(rise => !existing.has(rise))) return 'This wire would create an uphill loop';
     }
     for (const w of added) {
-      const fault = wireFault(decks, w);
+      const fault = wireFault(layers, w);
       if (fault) return fault;
     }
   }
 
-  private wireTrial(from: End<Outlet>, to: End<Socket>) {
-    const trial = { ...this.machine, nodes: [...this.machine.nodes] };
-    const wire = addWire(trial, from, to);
-    if (typeof wire === 'string') return;
-    const result = this.checkMachine(trial);
-    const { analysis, problems } = result.machines.at(-1)!;
-    if (!analysis.sockets.get(to.node)?.some(s => s.wire === wire.id) ||
-      !analysis.outlets.get(from.node)?.some(o => o.type && samePort(o.outlet, from.port)) ||
-      analysis.errors.some(({ at }) => at.kind === 'wire' && at.wire === wire.id)) return;
-    const decks = assignDecks(trial, analysis, this.presentation.decks);
-    if (!this.wireDeckRefusal(trial, analysis, decks, [wire])) return { trial, wire, analysis, problems, core: result.core, decks };
-  }
-
+  // Whether a wire from `from` to `to` would be accepted, judged from the
+  // board's analysis without checking the board again: the outlet must be
+  // visible from the socket, its type must unify with an open socket's, and
+  // the wire must keep to the layers. Committing the wire checks it in full.
   wireFits(from: End<Outlet>, to: End<Socket>): boolean {
-    return !!this.wireTrial(from, to);
-  }
-
-  previewResult(from: End<Outlet>, to: End<Socket>) {
-    if (to.port.kind !== 'result' && to.port.kind !== 'resultType') return;
-    const fit = this.wireTrial(from, to);
-    if (!fit) return;
-    const { trial, wire, analysis, problems, core, decks } = fit;
-    const docks = { ...this.presentation.docks };
-    const old = this.machine.wires.find(w => endKey(w.to) === endKey(to));
-    if (old) delete docks[old.id];
-    const scene = buildScene(trial, analysis, core, problems, { ...this.presentation, docks }, decks,
-      { previous: this.scene, localZone: to.node });
-    if (!scene.refusedDrop) return scene.wires.find(w => w.wire.id === wire.id)?.path;
+    const nodes = this.nodes ??= new Map(this.machine.nodes.map(n => [n.id, n]));
+    const source = nodes.get(from.node), target = nodes.get(to.node);
+    if (!source || !target) return false;
+    const path = zonesBetween(nodes, socketScope(target, to.port), outletScope(nodes, source, from.port));
+    if (!path) return false;
+    const { analysis } = this;
+    const outlet = analysis.outlets.get(from.node)?.find(o => samePort(o.outlet, from.port));
+    const socket = analysis.sockets.get(to.node)?.find(s => samePort(s.socket, to.port));
+    if (!outlet?.type || !socket) return false;
+    const { metas } = analysis;
+    let { type, value } = outlet;
+    for (const id of path) {
+      const sigma = analysis.refinements.get(id);
+      if (sigma?.size) [type, value] = [metas.substitute(type, sigma), value && metas.substitute(value, sigma)];
+    }
+    // A wired socket's expectations may come from its own wire, so a rewire
+    // is left to the full check.
+    if (socket.wire === undefined) {
+      const pairs: [Term, Term][] = [];
+      if (socket.expected) pairs.push([type, socket.expected]);
+      else if (!shapeFits(metas, type, socket)) return false;
+      if (socket.value && value) pairs.push([socket.value, value]);
+      if (!metas.mayUnify(...pairs)) return false;
+    }
+    const trial = { ...this.machine };
+    const wire = addWire(trial, from, to);
+    if (typeof wire === 'string') return false;
+    const layers = assignLayers(trial, analysis, this.presentation.layers);
+    return !this.wireLayerRefusal(trial, analysis, layers, [wire]);
   }
 
   save() {
@@ -247,125 +307,193 @@ export class Game {
   }
 
   // Runs an edit on a copy. A refusal leaves everything as it was.
-  edit(fn: (m: Machine, p: Presentation) => string | undefined | void, placement?: EditPlacement): string | undefined {
+  edit(fn: (m: Machine, p: Presentation) => string | undefined | void): string | undefined {
     const copy = structuredClone(this.board);
+    this.placed = undefined;
     const refused = fn(copy.machine, copy.presentation);
     this.message = typeof refused === 'string' ? refused : '';
-    if (typeof refused === 'string') return refused;
+    if (typeof refused === 'string') { this.placed = undefined; return refused; }
     const before = new Set(this.machine.wires.map(connectionKey));
     const added = copy.machine.wires.filter(w => !before.has(connectionKey(w)));
     const fault = connectionFault(copy.machine, added);
-    if (fault) return this.message = fault;
-    const result = this.checkMachine(copy.machine);
+    if (fault) { this.placed = undefined; return this.message = fault; }
+    // An edit that only lays the board out keeps the checker's verdict.
+    const unchanged = JSON.stringify(copy.machine) === JSON.stringify(this.machine);
+    const result = unchanged ? this.result : this.checkMachine(copy.machine);
     const { analysis } = result.machines.at(-1)!;
-    const decks = assignDecks(copy.machine, analysis, copy.presentation.decks);
+    const layers = assignLayers(copy.machine, analysis, copy.presentation.layers);
     const remaining = new Set(copy.machine.wires);
-    const deckFault = this.wireDeckRefusal(copy.machine, analysis, decks, added.filter(w => remaining.has(w)));
-    if (deckFault) return this.message = deckFault;
-    const noSpace = this.recompute(copy, result, decks, { ...placement, previous: this.scene });
-    if (noSpace) return this.message = noSpace;
+    const layerFault = this.wireLayerRefusal(copy.machine, analysis, layers, added.filter(w => remaining.has(w)));
+    if (layerFault) { this.placed = undefined; return this.message = layerFault; }
+    const prior = this.layers;
+    this.recompute(copy, result, layers);
+    this.revealEdited(prior);
     this.history.push(this.board);
     this.save();
     return undefined;
   }
 
-  canResize = (id: NodeId) => {
-    const v = this.scene.byId.get(id);
-    return v?.kind === 'machine' || (v?.kind === 'lambda' && !v.locked);
-  };
+  setRange(range: Range) {
+    this.range = { lower: Math.max(0, Math.min(range.lower, range.upper)), upper: Math.max(range.lower, range.upper, 0) };
+    this.scene = visibleScene(this.fullScene, this.range);
+  }
 
+  // The layers the job's unfinished work is on: what the reference solution
+  // adds to the starting board, and the player's own blocks.
+  defaultRange(): Range {
+    const key = this.jobKey();
+    if (!this.workLayers.has(key)) this.workLayers.set(key, this.referenceWork());
+    let upper = this.workLayers.get(key)!;
+    for (const n of this.machine.nodes) if (choosesLayer(n)) upper = Math.max(upper, layerOf(this.layers, n.id));
+    return { lower: 0, upper };
+  }
+
+  private referenceWork(): number {
+    try {
+      const start = this.start();
+      const wires = new Set(start.wires.map(connectionKey));
+      const nodes = new Set(start.nodes.map(n => n.id));
+      const ref = this.shift.machine(this.i, { solution: true });
+      const layers = assignLayers(ref, this.checkMachine(ref).machines.at(-1)!.analysis);
+      return Math.max(0, ...ref.wires.filter(w => !wires.has(connectionKey(w))).map(w => portLayer(layers, w.from.node, w.from.port)),
+        ...ref.nodes.filter(n => !nodes.has(n.id)).map(n => layerOf(layers, n.id)));
+    } catch { return 0; }
+  }
+
+  private includeLayers(layers: Iterable<number>) {
+    let { lower, upper } = this.range;
+    for (const layer of layers) {
+      lower = Math.min(lower, layer);
+      upper = Math.max(upper, layer);
+    }
+    if (lower !== this.range.lower || upper !== this.range.upper) this.setRange({ lower, upper });
+  }
+
+  // A link to a plug needs its part and holders as well as the plug's layer.
+  // Zone type sockets are drawn on the tag of the value they type.
+  revealTargets(...targets: { node: NodeId; port?: Port }[]) {
+    const layers: number[] = [];
+    for (const { node, port } of targets) {
+      if (port) {
+        layers.push(portLayer(this.layers, node, port));
+        if (port.kind === 'type') layers.push(portLayer(this.layers, node, { kind: 'port', port: port.port }));
+        if (port.kind === 'resultType') layers.push(layerOf(this.layers, node));
+      }
+      for (let part = this.full.parts.byId.get(node); part?.holder !== undefined; part = this.full.parts.byId.get(part.holder)) {
+        layers.push(part.layer);
+      }
+    }
+    this.includeLayers(layers);
+  }
+
+  // Widens the range to a block an edit put on a hidden layer.
+  private revealEdited(before: Layers) {
+    const layers: number[] = [];
+    for (const n of this.machine.nodes) {
+      if (!choosesLayer(n)) continue;
+      const layer = layerOf(this.layers, n.id);
+      if (!before.node.has(n.id) || layerOf(before, n.id) !== layer) layers.push(layer);
+    }
+    this.includeLayers(layers);
+  }
+
+  // A statement part stays where the job put it; the board itself stays resizable.
+  isFixed = (id: NodeId) => this.machine.nodes.some(n => n.id === id && n.kind !== 'machine' && isLocked(n));
+  canMove = (id: NodeId) => this.machine.nodes.some(n => n.id === id && 'zone' in n) && !this.isFixed(id);
+  canResize = (id: NodeId) => this.scene.byId.has(id) && this.scene.byId.get(id)!.kind !== 'arm' && !this.isFixed(id);
+
+  // Resizes a part, not below what it holds.
   resize(id: NodeId, requested: Size) {
-    const v = this.scene.byId.get(id);
-    if (!v?.minSize || !this.canResize(id) || !Number.isFinite(requested.w) || !Number.isFinite(requested.h)) return;
-    const w = Math.max(v.minSize.w, requested.w), h = Math.max(v.minSize.h, requested.h);
     this.message = '';
-    if (w === v.w && h === v.h) return;
+    const box = this.presentation.boxes[id];
+    if (!box || !this.canResize(id) || !Number.isFinite(requested.w) || !Number.isFinite(requested.h)) return;
     const p = structuredClone(this.presentation);
-    p.sizes[id] = { w, h };
-    // Replace the settled bounds of this room only. Its children and the
-    // surrounding floor still reserve their established places.
-    if (w !== v.w) delete p.anchors[id].minW;
-    if (h !== v.h) delete p.anchors[id].minH;
-    const refusal = this.recompute({ machine: this.machine, presentation: p }, this.result, this.scene.decks, { previous: this.scene, resizing: true });
-    if (refusal) { this.message = refusal; return; }
+    const ctx = context(this.full.parts, p, this.machine.wires);
+    resizeTo(ctx, id, requested);
+    if (p.boxes[id].w === box.w && p.boxes[id].h === box.h) return;
+    this.commitLayout(p);
+  }
+  leastSize = (id: NodeId) => leastSize(this.full, id);
+  dividerRange = (left: NodeId) => dividerRange(this.full, left);
+
+  resizeDivider(left: NodeId, delta: number) {
+    const range = this.dividerRange(left);
+    if (!range || !Number.isFinite(delta)) return;
+    const dx = Math.max(range.min, Math.min(range.max, delta));
+    if (!dx) return;
+    const p = structuredClone(this.presentation);
+    tradeArmWidth({ ...this.full, p }, left, range.right, dx);
+    this.commitLayout(p);
+  }
+
+  private commitLayout(p: Presentation) {
+    this.message = '';
+    this.recompute({ machine: this.machine, presentation: p }, this.result, this.layers, true);
     this.history.push(this.board);
     this.save();
   }
 
-  private sameDeck(w: Wire) {
-    const source = this.scene.byId.get(w.from.node)?.out;
-    const inlet = this.scene.byId.get(w.to.node)?.rows.find(r => r.key === portKey(w.to.port));
-    return source && inlet && source.deck === inlet.deck;
+  // Where a block placed at world point `at` in `zone` stands, in the zone's coordinates.
+  private placeAt(id: NodeId, zone: NodeId, at: Pt) {
+    const z = this.scene.byId.get(zone);
+    if (!z) return;
+    this.placed = { id, at: { x: at.x - z.x, y: at.y - z.y } };
   }
 
-  // A pin is a place on the floor: a block drawn at `at` stands lower in the picture the higher its deck.
-  private pin(p: Presentation, id: NodeId, zone: NodeId, at: Pt, deck = p.decks[id] ?? 0) {
-    const parent = this.scene.byId.get(zone)!;
-    p.pins[id] = { x: at.x - parent.x, y: at.y - parent.y + rise(Math.max(0, deck - parent.deck)) };
-  }
-
-  private connect(m: Machine, p: Presentation, from: End<Outlet>, to: End<Socket>) {
-    // A replacement wire can reuse the old ID without inheriting its seam.
-    const old = m.wires.find(w => endKey(w.to) === endKey(to));
-    if (old) delete p.docks[old.id];
+  private connect(m: Machine, from: End<Outlet>, to: End<Socket>) {
     return addWire(m, from, to);
   }
 
-  // Places a block on the deck of the socket it feeds, else on `deck`, else on its zone's floor.
-  place = (t: Template, zone: NodeId, at?: Pt, { deck, feeds }: { deck?: number | null; feeds?: End<Socket> } = {}) => this.edit((m, p) => {
+  // Places a block on the layer of the socket it feeds, else on `layer`, else on its zone's floor.
+  place = (t: Template, zone: NodeId, at?: Pt, { layer, feeds }: { layer?: number | null; feeds?: End<Socket> } = {}) => this.edit((m, p) => {
     const [id] = addBlock(m, t, zone);
-    this.standOn(m, p, id, feeds ? portDeck(this.scene.decks, feeds.node, feeds.port) : deck ?? 0);
-    if (at) this.pin(p, id, zone, at);
+    this.standOn(m, p, id, feeds ? portLayer(this.layers, feeds.node, feeds.port) : layer ?? 0);
+    if (at) { this.placeAt(id, zone, at); p.moved[id] = true; }
     if (!feeds) return;
-    const w = this.connect(m, p, { node: id, port: { kind: 'out' } }, feeds);
+    const w = this.connect(m, { node: id, port: { kind: 'out' } }, feeds);
     return typeof w === 'string' ? w : undefined;
-  }, { localZone: zone });
+  });
 
-  // Puts a new block on a deck, but not below its zone.
-  standOn(m: Machine, p: Presentation, id: NodeId, deck: number) {
+  // Puts a new block on a layer, but not below its zone.
+  standOn(m: Machine, p: Presentation, id: NodeId, layer: number) {
     const n = m.nodes.find((x) => x.id === id);
-    if (n && choosesDeck(n)) p.decks[id] = Math.max(deck, deckOf(this.scene.decks, n.zone));
+    if (n && choosesLayer(n)) p.layers[id] = Math.max(layer, layerOf(this.layers, n.zone));
   }
 
   // Fixed statement terraces alone don't give a player a reason to lift a block.
-  get hasDeckWork() {
-    return this.job.highlights?.includes('up') || this.scene.nodes.some(v => !v.locked && (v.deck > 0 ||
-      [...v.rows, ...v.right].some(r => r.socket && r.deck > 0 && !r.capped && (r.missing || r.wired))));
+  get hasLayerWork() {
+    return !!this.job.highlights?.includes('up') || this.machine.nodes.some(n => !n.locked && (layerOf(this.layers, n.id) > 0 ||
+      !!this.analysis.sockets.get(n.id)?.some(({ socket, missing, wire }) =>
+        portLayer(this.layers, n.id, socket) > 0 && !isAbstracted(n, socket) && (missing || wire !== undefined))));
   }
-  canShiftDeck = (id: NodeId) => this.machine.nodes.some((n: Node) => n.id === id && choosesDeck(n));
+  canShiftLayer = (id: NodeId) => this.machine.nodes.some((n: Node) => n.id === id && choosesLayer(n));
   // Raises or lowers a block with everything docked to it.
-  shiftDeck = (id: NodeId, delta: -1 | 1) => this.edit((m, p) => shiftDecks(m, this.scene.decks, p.decks, dockedWith(m, p.docks, id), delta));
+  shiftLayer = (id: NodeId, delta: -1 | 1) => this.edit((m, p) => shiftLayers(m, this.layers, p.layers, [id], delta));
 
-  drop(id: NodeId, zone: NodeId, delta: Pt, joint?: Wire, raise = 0) {
-    const chain = chainBelow(this.machine, this.presentation.docks, id);
+  // Moves a part to `at` (its corner, in world coordinates) in `zone`, on its relative layer `relLayer`.
+  drop(id: NodeId, zone: NodeId, at: Pt, relLayer: number) {
     return this.edit((m, p) => {
-      // A zone on a higher deck lifts what is dropped in it.
-      const { decks } = this.scene;
-      const shift = Math.max(raise, deckOf(decks, zone) - Math.min(...chain.map(k => deckOf(decks, k))));
-      // Breaking a seam keeps the proof wire and the upstream block in place.
-      for (const w of m.wires) if (p.docks[w.id] === true && w.to.node === id) delete p.docks[w.id];
-      for (const k of chain) {
-        const refusal = moveNode(m, k, zone);
+      const n = m.nodes.find(x => x.id === id);
+      const z = this.scene.byId.get(zone);
+      if (!n || !z || !('zone' in n)) return 'This part cannot move';
+      if (this.isFixed(id)) return 'The statement is fixed';
+      const layer = layerOf(this.layers, zone) + relLayer;
+      if (n.zone !== zone || layer !== layerOf(this.layers, id)) {
+        const refusal = n.zone === zone ? undefined : moveNode(m, id, zone);
         if (refusal) return refusal;
-        const at = this.scene.byId.get(k)!;
-        this.pin(p, k, zone, { x: at.x + delta.x, y: at.y + delta.y - rise(raise) }, at.deck + shift);
+        const delta = layer - layerOf(this.layers, id);
+        const stuck = delta ? shiftLayers(m, this.layers, p.layers, [id], delta) : undefined;
+        if (stuck) return stuck;
       }
-      const stuck = shift ? shiftDecks(m, decks, p.decks, chain, shift) : undefined;
-      if (stuck) return stuck;
-      if (!joint) return;
-      const existing = m.wires.find(w => w.from.node === joint.from.node && w.from.port.kind === 'out' && w.to.node === joint.to.node && samePort(w.to.port, joint.to.port));
-      const wire = existing ?? this.connect(m, p, joint.from, joint.to);
-      if (typeof wire === 'string') return wire;
-      return setDocked(m, p.docks, wire.id, true);
-    }, { dragging: new Set(chain), localZone: zone });
+      const box = p.boxes[id];
+      if (box) Object.assign(box, { x: at.x - z.x, y: at.y - z.y });
+      p.moved[id] = true;
+    });
   }
-  wire = (from: End<Outlet>, to: End<Socket>) => {
-    const target = this.scene.byId.get(to.node)?.node;
-    return this.edit((m, p) => {
-      const w = this.connect(m, p, from, to);
-      return typeof w === 'string' ? w : undefined;
-    }, { localZone: target && socketScope(target, to.port) });
-  };
+  wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m) => {
+    const w = this.connect(m, from, to);
+    return typeof w === 'string' ? w : undefined;
+  });
   move = (id: NodeId, zone: NodeId) => this.edit((m) => moveNode(m, id, zone));
   remove = (sel: { kind: 'node' | 'wire'; id: string }) => this.edit((m) => (sel.kind === 'node' ? removeNode(m, sel.id) : removeWire(m, sel.id)));
   get analysis() { return this.result.machines.at(-1)!.analysis; }
@@ -391,7 +519,7 @@ export class Game {
     const type = this.analysis.outlets.get(from.node)?.find((o) => samePort(o.outlet, from.port))?.type;
     return !!this.job.allows.build && !!type && this.analysis.metas.whnf(type).tag === 'pi';
   }
-  applyFunction(from: End<Outlet>, zone: NodeId, at: Pt, deck?: number | null): NodeId | undefined {
+  applyFunction(from: End<Outlet>, zone: NodeId, at: Pt, layer?: number | null): NodeId | undefined {
     let id: NodeId | undefined;
     const refusal = this.edit((m, p) => {
       if (!this.canApplyFunction(from)) return 'This outlet does not offer a function';
@@ -400,13 +528,14 @@ export class Game {
       if (target?.kind !== 'machine' && isLocked(target)) return 'The statement is fixed';
       if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return 'The source is not visible here';
       [id] = addBlock(m, { kind: 'build' }, zone);
-      // An input can feed any deck up to its own; another outlet only its own.
-      const own = portDeck(this.scene.decks, from.node, from.port);
-      this.standOn(m, p, id, from.port.kind === 'port' ? Math.min(own, deck ?? own) : own);
-      this.pin(p, id, zone, at);
+      // An input can feed any layer up to its own; another outlet only its own.
+      const own = portLayer(this.layers, from.node, from.port);
+      this.standOn(m, p, id, from.port.kind === 'port' ? Math.min(own, layer ?? own) : own);
+      this.placeAt(id, zone, at);
+      p.moved[id] = true;
       const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
       if (typeof w === 'string') return w;
-    }, { localZone: zone });
+    });
     return refusal ? undefined : id;
   }
 
@@ -440,28 +569,21 @@ export class Game {
     if (bound === isAbstracted(n, gap)) return;
     if (!bound && n.blueprint.abstract.length === 1) return 'This is the blueprint’s last parameter';
     return toggleCap(m, zone, gap);
-  }, { localZone: zone });
-  dock = (id: string) => this.edit((m, p) => {
-    const w = m.wires.find(w => w.id === id);
-    const on = p.docks[id] !== true;
-    if (w && on && !this.sameDeck(w)) return 'These plugs are on different decks';
-    return setDocked(m, p.docks, id, on);
   });
-  // Applies a hint on the decks its wires need. Returns the block it placed.
+  // Applies a hint on the layers its wires need. Returns the block it placed.
   applyHint(step: HintEdit): NodeId | undefined {
     let placed: NodeId | undefined;
     const refused = this.edit((m, p) => {
-      const { decks } = this.scene;
+      const { layers } = this;
       if (step.kind === 'wire' && step.from.port.kind === 'out') {
-        const delta = portDeck(decks, step.to.node, step.to.port) - portDeck(decks, step.from.node, step.from.port);
-        const stuck = delta ? shiftDecks(m, decks, p.decks, dockedWith(m, p.docks, step.from.node), delta) : undefined;
+        const delta = portLayer(layers, step.to.node, step.to.port) - portLayer(layers, step.from.node, step.from.port);
+        const stuck = delta ? shiftLayers(m, layers, p.layers, [step.from.node], delta) : undefined;
         if (stuck) return stuck;
       }
       const done = applyJobHint(m, step);
       placed = done.placed;
       if (placed) {
-        delete p.pins[placed];
-        if (step.kind === 'block' && step.feeds) this.standOn(m, p, placed, portDeck(decks, step.feeds.node, step.feeds.port));
+        if (step.kind === 'block' && step.feeds) this.standOn(m, p, placed, portLayer(layers, step.feeds.node, step.feeds.port));
       }
       return done.error;
     });
@@ -469,9 +591,9 @@ export class Game {
   }
   arrange() {
     const p = structuredClone(this.presentation);
-    p.pins = {}; p.anchors = {}; delete p.flowWidth;
+    p.boxes = {}; p.floors = {}; p.islands = {};
     this.message = '';
-    this.recompute({ machine: this.machine, presentation: p }, this.result, this.scene.decks);
+    this.recompute({ machine: this.machine, presentation: p }, this.result, this.layers);
     this.history.push(this.board);
     this.save();
   }
@@ -503,3 +625,8 @@ export class Game {
 }
 
 export const loadShifts = (chapters: Chapter[]) => chapters.map((c) => new Shift(c));
+
+export type Job = [chapter: number, index: number];
+export interface ShiftSource { readonly outline: readonly ChapterOutline[]; shift(c: number): Shift | undefined }
+// Shifts already built, all at hand.
+export const shiftSource = (shifts: Shift[]): ShiftSource => ({ outline: shifts.map(s => outlineOf(s.chapter)), shift: c => shifts[c] });

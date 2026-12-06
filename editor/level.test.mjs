@@ -33,7 +33,7 @@ test('both editors refuse a starting block naming a later job', () => {
   level.startingBlocks = [{ kind: 'const', name: data.levels[1].id, x: 0, y: 0 }];
   const unavailable = new RegExp(`Implication/${level.id}.*startingBlocks\\[0\\].*unavailable constant ${data.levels[1].id}`);
   assert.throws(() => new Chapter(data), unavailable);
-  assert.throws(() => new Shift(data), unavailable);
+  assert.throws(() => new Shift(data).validate(), unavailable);
 });
 
 test('both editors reject a malformed or already solved start', () => {
@@ -45,7 +45,7 @@ test('both editors reject a malformed or already solved start', () => {
   ]) {
     level.start = start;
     assert.throws(() => new Chapter(data), error);
-    assert.throws(() => new Shift(data), error);
+    assert.throws(() => new Shift(data).validate(), error);
   }
 });
 
@@ -85,7 +85,7 @@ test("both editors refuse a noInfer entry that names no block input", () => {
     level.noInfer = [entry];
     const refused = new RegExp(`${error.replace(/[()<>"]/g, '.')}`);
     assert.throws(() => new Chapter(data), refused, entry);
-    assert.throws(() => new Shift(data), refused, entry);
+    assert.throws(() => new Shift(data).validate(), refused, entry);
   }
   level.noInfer = ['Build 3', 'Self 0', 'congrArg 4'];
   assert.deepEqual(new Chapter(data).noInferRules[0], [

@@ -1,7 +1,6 @@
 import type { NoInferRule } from '../campaign/no-infer.mjs';
 // The machine graph: nodes, zone nesting, wires and blueprint flags. It holds
-// no geometry; positions live in a Layout keyed by node id, and nothing here
-// checks terms.
+// no geometry, and nothing here checks terms.
 import type { DeclaredType } from '../campaign/schema.mjs';
 
 export type NodeId = string;
@@ -58,10 +57,6 @@ export interface Machine { name: string; nodes: Node[]; wires: Wire[] }
 // `noInfer` holds each job's inputs the elaborator leaves for the player to
 // wire, by machine name.
 export interface Workspace { types?: DeclaredType[]; machines: Machine[]; noInfer?: Record<string, NoInferRule[]> }
-
-// Geometry, kept apart from the graph. Not used by elaboration.
-export interface Box { x: number; y: number; w?: number; h?: number; level?: number }
-export type Layout = Map<NodeId, Box>;
 
 const ZONES = new Set(['machine', 'lambda', 'pi', 'arm']);
 export const isZone = (n: Node): n is Zone => ZONES.has(n.kind);

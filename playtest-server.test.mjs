@@ -266,6 +266,12 @@ test('serves editor assets but not storage even under the editor directory', asy
   for (const path of ['/next/app', '/next/app/', '/next/app/style.css']) {
     assert.equal((await fetch(`${url}${path}`)).status, 200, path);
   }
+  for (const path of ['/next/app/', '/next/app/index.html']) {
+    const page = await fetch(`${url}${path}`);
+    if (path !== '/next/app/index.html') assert.equal(page.url, `${url}/next/app/`);
+    assert.match(await page.text(), marker, path);
+  }
+  assert.equal((await fetch(`${url}/?campaign=x`)).url, `${url}/editor/?campaign=x`);
   for (const path of ['/next', '/next/', '/next/app']) {
     assert.equal((await fetch(`${url}${path}?campaign=x`)).url, `${url}/next/app/?campaign=x`, path);
   }

@@ -254,28 +254,48 @@ export function declareTypes(core, types = []) {
 /** @param {unknown} cause */
 const message = (cause) => (cause instanceof Error ? cause.message : String(cause));
 
-// Elaborates every level of a chapter in order; later levels see earlier
-// ones as constants whose arguments are all explicit.
+// A chapter's levels, each elaborated when first asked for. A level sees the
+// levels before it as constants whose arguments are all explicit; it needs
+// only their statements' binder names, so it elaborates no other level.
 // The chapter's own types are declared in the core first.
 /**
  * @param {Pick<Chapter, 'id' | 'types'> & { levels: Pick<Level, 'id' | 'statement' | 'solution' | 'start'>[] }} chapter
- * @param {Core} core @returns {LevelTerms[]}
+ * @param {Core} core @returns {(i: number) => LevelTerms}
  */
-export function elaborateChapter(chapter, core) {
+export function chapterElaborator(chapter, core) {
   try { declareTypes(core, chapter.types); }
   catch (cause) { throw new Error(`${chapter.id}: ${message(cause)}`, { cause }); }
   const prelude = preludeSignature(core);
-  /** @type {Map<string, NameSignature>} */
-  const earlier = new Map();
-  /** @param {string} name */
-  const signature = (name) => earlier.get(name) ?? prelude(name);
-  const lookups = { signature, ...constructorLookups(core) };
-  return chapter.levels.map((level) => {
-    try {
-      const floor = elaborateLevel(level, lookups);
-      earlier.set(level.id, { hints: floor.docks.map((d) => d.name), skip: 0 });
-      return floor;
-    } catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${message(cause)}`, { cause }); }
-  });
+  const constructors = constructorLookups(core);
+  const index = new Map(chapter.levels.map((l, i) => [l.id, i]));
+  /** @type {Map<number, NameSignature>} */
+  const signatures = new Map();
+  /** @param {number} j */
+  const signatureOf = (j) => {
+    let s = signatures.get(j);
+    if (!s) {
+      const { id, statement } = chapter.levels[j];
+      try { s = { hints: parseStatement(statement).binders.map((b) => b.name), skip: 0 }; }
+      catch (cause) { throw new Error(`${chapter.id}/${id}: ${message(cause)}`, { cause }); }
+      signatures.set(j, s);
+    }
+    return s;
+  };
+  return (i) => {
+    const level = chapter.levels[i];
+    /** @param {string} name */
+    const signature = (name) => {
+      const j = index.get(name);
+      return j !== undefined && j < i ? signatureOf(j) : prelude(name);
+    };
+    try { return elaborateLevel(level, { signature, ...constructors }); }
+    catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${message(cause)}`, { cause }); }
+  };
 }
 
+// Elaborates every level of a chapter in order.
+/** @param {Parameters<typeof chapterElaborator>[0]} chapter @param {Core} core @returns {LevelTerms[]} */
+export function elaborateChapter(chapter, core) {
+  const level = chapterElaborator(chapter, core);
+  return chapter.levels.map((_, i) => level(i));
+}

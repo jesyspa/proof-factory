@@ -9,21 +9,21 @@ import { isGapError } from '../elaborate.ts';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket, Wire, WireId } from '../graph.ts';
-import { deckOf, portDeck } from './decks.ts';
-import type { Decks } from './decks.ts';
+import { layerOf, portLayer } from './layers.ts';
+import type { Layers } from './layers.ts';
 import type { Game } from './state.ts';
 
 // At most this many sockets are listed; the rest are counted.
 export const MISSING_SHOWN = 6;
 
-// Where pressing an entry goes: the socket, block, or wire, and its deck.
+// Where pressing an entry goes: the socket, block, or wire, and its layer.
 export type Target =
-  | { kind: 'socket'; node: NodeId; socket: Socket; deck: number }
-  | { kind: 'node'; node: NodeId; deck: number }
-  | { kind: 'wire'; wire: WireId; deck: number };
+  | { kind: 'socket'; node: NodeId; socket: Socket; layer: number }
+  | { kind: 'node'; node: NodeId; layer: number }
+  | { kind: 'wire'; wire: WireId; layer: number };
 
-// A job input that can feed a missing socket. `deck` is where it enters.
-export interface Source { name: string; outlet: Outlet; deck: number }
+// A job input that can feed a missing socket. `layer` is where it enters.
+export interface Source { name: string; outlet: Outlet; layer: number }
 
 export type Entry =
   | {
@@ -32,11 +32,11 @@ export type Entry =
   }
   | { kind: 'error'; text: string; target?: Target };
 
-export type Status = 'unfinished' | 'invalid' | 'decks' | 'unproved' | 'solved';
+export type Status = 'unfinished' | 'invalid' | 'layers' | 'unproved' | 'solved';
 export const STATUS_TEXT: Record<Status, string> = {
   unfinished: 'Machine unfinished',
   invalid: 'Machine does not check',
-  decks: 'Machine has wires between decks',
+  layers: 'Machine has wires between layers',
   unproved: '✓ Machine checks, but does not prove the statement',
   solved: '✓ Level solved',
 };
@@ -48,8 +48,8 @@ export interface ProblemInput {
   machine: Machine;
   analysis: BoardAnalysis;
   problems: ElabError[];
-  decks: Decks;
-  wireDecks: Map<WireId, number>;
+  layers: Layers;
+  wireLayers: Map<WireId, number>;
   solved: boolean;
   blueprintAllowed: boolean;
   // The job's map and bind implementations, by name: their container
@@ -57,7 +57,7 @@ export interface ProblemInput {
   containers?: ReadonlyMap<string, Implementation>;
 }
 
-const deckName = (n: number) => `deck ${n}`;
+const layerName = (n: number) => `layer ${n}`;
 
 // What a problem calls a block: its constant's name, or what it is.
 function blockName(n: Node, s: Socket): string {
@@ -130,7 +130,7 @@ const TYPE_SOCKETS = new Set<Socket['kind']>(['type', 'resultType', 'domain', 'c
 const plumbing = (s: Socket) => s.kind === 'type' || s.kind === 'resultType' || s.kind === 'motive' || s.kind === 'index';
 
 export function problemList(input: ProblemInput): ProblemList {
-  const { core, machine, analysis, problems, decks, wireDecks } = input;
+  const { core, machine, analysis, problems, layers, wireLayers } = input;
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const root = rootOf(machine);
 
@@ -159,42 +159,42 @@ export function problemList(input: ProblemInput): ProblemList {
   const inputs = root ? root.ports.map((d) => {
     const outlet: Outlet = { kind: 'port', port: d.id };
     const type = analysis.outlets.get(root.id)?.find((o) => samePort(o.outlet, outlet))?.type;
-    return { name: d.name, outlet, type, deck: portDeck(decks, root.id, outlet) };
+    return { name: d.name, outlet, type, layer: portLayer(layers, root.id, outlet) };
   }) : [];
 
   const entries: Entry[] = listed.slice(0, MISSING_SHOWN).map(({ n, info }) => {
     const s = info.socket;
-    const deck = portDeck(decks, n.id, s);
+    const layer = portLayer(layers, n.id, s);
     const required = s.kind === 'arg' && !info.inferable;
     const type = typeLabel(analysis, info);
-    const location = n.kind === 'machine' && s.kind === 'result' ? 'machine' : deckName(deck);
+    const location = n.kind === 'machine' && s.kind === 'result' ? 'machine' : layerName(layer);
     const label = type ? (required ? ` of type \`${type}\`` : ` (\`${type}\`)`) : '';
     const text = `${blockName(n, s)} (${location}): ${required ? 'this job requires a wire to ' : 'wire '}${socketName(core, machine, input.containers ?? new Map(), n, s)}${label}`;
-    // Job inputs of the socket's type that enter on a higher deck, where
-    // they are easy to miss, or on its own deck when the job requires a wire.
+    // Job inputs of the socket's type that enter on a higher layer, where
+    // they are easy to miss, or on its own layer when the job requires a wire.
     const known = type !== undefined && !analysis.metas.hasMeta(info.expected!);
     const sources: Source[] = !root?.locked || !known || plumbing(s) ? [] : inputs.flatMap((x) =>
       x.type && !analysis.metas.hasMeta(x.type) && alphaEqual(analysis.metas.instantiate(x.type), analysis.metas.instantiate(info.expected!))
-        && (x.deck > deck || (required && x.deck === deck))
-        ? [{ name: x.name, outlet: x.outlet, deck: x.deck }] : []);
+        && (x.layer > layer || (required && x.layer === layer))
+        ? [{ name: x.name, outlet: x.outlet, layer: x.layer }] : []);
     const blueprint = input.blueprintAllowed && n.kind === 'lambda' && s.kind === 'gap' && !n.blueprint;
-    return { kind: 'gap', text, target: { kind: 'socket', node: n.id, socket: s, deck }, sources, required, blueprint };
+    return { kind: 'gap', text, target: { kind: 'socket', node: n.id, socket: s, layer }, sources, required, blueprint };
   });
 
   for (const p of problems) {
     if (isGapError(p)) continue;
     const at = p.at;
     const target: Target | undefined =
-      at.kind === 'wire' ? { kind: 'wire', wire: at.wire, deck: wireDecks.get(at.wire) ?? 0 }
-      : at.kind === 'socket' ? { kind: 'socket', node: at.node, socket: at.socket, deck: portDeck(decks, at.node, at.socket) }
-      : at.kind === 'node' ? { kind: 'node', node: at.node, deck: deckOf(decks, at.node) }
+      at.kind === 'wire' ? { kind: 'wire', wire: at.wire, layer: wireLayers.get(at.wire) ?? 0 }
+      : at.kind === 'socket' ? { kind: 'socket', node: at.node, socket: at.socket, layer: portLayer(layers, at.node, at.socket) }
+      : at.kind === 'node' ? { kind: 'node', node: at.node, layer: layerOf(layers, at.node) }
       : undefined;
     const wire = p.code === 'wire-scope' && at.kind === 'wire' && machine.wires.find(w => w.id === at.wire);
     const text = wire && root ? caseScopeMessage(input, nodes, root.id, wire) ?? p.message : p.message;
     entries.push({ kind: 'error', text, target });
   }
 
-  const status: Status = problems.some(p => !isGapError(p) && p.code !== 'deck') ? 'invalid' : problems.some(p => p.code === 'deck') ? 'decks' : missing.length ? 'unfinished' : input.solved ? 'solved' : 'unproved';
+  const status: Status = problems.some(p => !isGapError(p) && p.code !== 'layer') ? 'invalid' : problems.some(p => p.code === 'layer') ? 'layers' : missing.length ? 'unfinished' : input.solved ? 'solved' : 'unproved';
   return { status, entries, unlisted: Math.max(0, listed.length - MISSING_SHOWN) };
 }
 
@@ -203,7 +203,7 @@ export function gameProblems(game: Game): ProblemList {
   const { analysis } = game.result.machines.at(-1)!;
   return problemList({
     core: game.result.core, machine: game.machine, analysis, problems,
-    decks: game.scene.decks, wireDecks: new Map(game.scene.wires.map((w) => [w.wire.id, w.deck])),
+    layers: game.layers, wireLayers: new Map(game.machine.wires.map((w) => [w.id, portLayer(game.layers, w.from.node, w.from.port)])),
     solved: game.solved, blueprintAllowed: !!game.job.allows.blueprint,
     containers: new Map(Object.values(game.shift.zones[game.i]).flat().map((z) => [z.name, z])),
   });
