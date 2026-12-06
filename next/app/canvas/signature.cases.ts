@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapters } from '../../../campaign/read.mjs';
 import { show } from '../../../core/show.ts';
 import { Prop, pi, variable } from '../../../core/terms.ts';
 import type { Term } from '../../../core/terms.ts';
-import { deferredGame } from '../game-fixture.ts';
-import { loadShifts } from '../state.ts';
+import { nightlyTest } from '../../../test-support/nightly.ts';
+import { campaignFixture, deferredGame } from '../game-fixture.ts';
 import { K } from './geometry.ts';
 import { hasSignature } from './parts.ts';
 import { renderScene } from './render.ts';
@@ -24,8 +23,8 @@ test('only exposed binders count as dependencies; variable names alone do not', 
   });
 });
 
-test('zoom reveals dependencies without replacing tag labels or moving the value sockets', () => {
-  const game = deferredGame(loadShifts(readChapters()));
+nightlyTest('zoom reveals dependencies without replacing tag labels or moving the value sockets', () => {
+  const game = deferredGame(campaignFixture());
   const open = (id: string, solution = false) => {
     const c = game.outline.findIndex(s => s.levels.some(l => l.id === id));
     const i = game.outline[c].levels.findIndex(l => l.id === id);

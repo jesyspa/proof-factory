@@ -1,0 +1,25 @@
+// A single test process shares the elaborator, editor modules and Lean batch.
+import './campaign/behavior.cases.mjs';
+import './campaign/campaign.cases.mjs';
+import './campaign/text.cases.mjs';
+import './core/core.cases.ts';
+import './next/app/camera.cases.ts';
+import './next/app/canvas/framing.cases.ts';
+import './next/app/canvas/routes.cases.ts';
+import './next/app/canvas/routing.cases.ts';
+import './next/app/canvas/signature.cases.ts';
+import './next/app/canvas/tags.cases.ts';
+import './next/app/history.cases.ts';
+import './next/app/interact/toolbar.cases.ts';
+import './next/app/layers.cases.ts';
+import './next/app/palette.cases.ts';
+import './next/app/problem-list.cases.ts';
+import './next/app/state.cases.ts';
+import './next/app/state.saves.cases.ts';
+import './next/campaign.cases.ts';
+import './next/edit.cases.ts';
+import './next/elaborate.cases.ts';
+import './next/fuzz.cases.ts';
+import './next/job-hint.cases.ts';
+import './next/level.cases.ts';
+import './playtest-server.cases.mjs';

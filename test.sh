@@ -44,6 +44,7 @@ rc=0
 test-stats record --start "$start" --rc "$rc" --junit "$junit" || true
 
 if [[ ${BOTS_RUN_SLOW:-} == 1 ]]; then
+    "${unit[@]}" proving-with-pipes.nightly.mjs || rc=$?
     node build-browser.mjs || rc=1
     for suite in next/e2e/*.mjs editor/e2e/*.mjs; do
         case ${suite##*/} in browser.mjs | helpers.mjs) continue ;; esac

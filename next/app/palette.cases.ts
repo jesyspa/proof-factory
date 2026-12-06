@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter as load } from '../../campaign/read.mjs';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
 import { paletteItems, shortcutItem } from './interact/palette.ts';
-import { deferredGame } from './game-fixture.ts';
-import { loadShifts } from './state.ts';
+import { deferredGame, shiftFixtures } from './game-fixture.ts';
 import type { Game } from './state.ts';
 
 const files = ['inductive.json', 'implication.json', 'functors-monads.json'];
-const shifts = loadShifts(files.map(load));
+const shifts = shiftFixtures(...files);
 const game = deferredGame(shifts);
 function open(file: string, id: string) {
   const c = files.indexOf(file);

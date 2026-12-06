@@ -3,12 +3,12 @@ import test from 'node:test';
 import { readChapter as load } from '../../campaign/read.mjs';
 import { addPort, addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
-import { deferredGame } from './game-fixture.ts';
+import { deferredGame, shiftFixtures } from './game-fixture.ts';
 import { selectionLean } from './lean-panel.ts';
 import { Game, loadShifts } from './state.ts';
 
-const implication = loadShifts([load('implication.json')]);
-const naturals = loadShifts([load('naturals.json'), load('predicate.json')]);
+const implication = shiftFixtures('implication.json');
+const naturals = shiftFixtures('naturals.json', 'predicate.json');
 const plain = deferredGame([...implication, ...naturals]);
 
 test('a starting bind zone takes the family the job works on', () => {

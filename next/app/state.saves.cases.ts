@@ -6,12 +6,12 @@ import type { Wire } from '../graph.ts';
 import { nextJobHint } from '../job-hint.ts';
 import type { Rect } from './board.ts';
 import { elaborateWorkspace } from '../workspace.ts';
-import { deferredGame } from './game-fixture.ts';
+import { deferredGame, shiftFixtures } from './game-fixture.ts';
 import { Game, loadShifts } from './state.ts';
 
-const implication = loadShifts([load('implication.json')]);
-const naturals = loadShifts([load('naturals.json')]);
-const inductive = loadShifts([load('inductive.json')]);
+const implication = shiftFixtures('implication.json');
+const naturals = shiftFixtures('naturals.json');
+const inductive = shiftFixtures('inductive.json');
 
 function memory() {
   const data = new Map<string, string>();
@@ -148,13 +148,13 @@ test('broken progress and wrong or incomplete boards do not block opening jobs',
   const first = shifts[0].machine(0, { solution: true });
   store.setItem(`${old}progress`, JSON.stringify({ solved: { '0:1': true }, current: [0] }));
   store.setItem(`${old}m:0:0`, JSON.stringify(first));
-  const game = new Game(shifts, store, 'cub-fp-2026').resume();
+  const game = new Game(shifts, store, 'cub-fp-2026', 0).resume();
   assert.deepEqual([game.job.id, game.solved, game.isSolved(0, 1)], ['deliver', true, true]);
 
   store.setItem(`${v2}progress`, '{"current":');
   store.setItem(boardKey('build'), JSON.stringify(first));
   store.setItem(boardKey('chain'), JSON.stringify({ name: 'chain', nodes: [{ kind: 'machine', id: 'n1' }], wires: [] }));
-  const reopened = new Game(shifts, store, 'cub-fp-2026').resume();
+  const reopened = new Game(shifts, store, 'cub-fp-2026', 0).resume();
   assert.equal(reopened.solved, true, 'a migrated board survives truncated progress');
   reopened.open(0, 1);
   assert.deepEqual([reopened.machine.name, reopened.solved], ['build', false]);
@@ -188,7 +188,7 @@ test('boards saved by the earlier board keep their machine and layers and are ar
 });
 
 test("a saved board takes its job's noInfer from the job, not from the board", () => {
-  const shifts = loadShifts([load('predicate.json')]);
+  const shifts = shiftFixtures('predicate.json');
   const shift = shifts[0];
   const i = shift.index.get('witness')!;
   const machine = shift.machine(i, { solution: true });
@@ -237,7 +237,7 @@ test('statement blocks cannot be moved or resized', () => {
 });
 
 test('a rewire is not judged against the expectations of the wire it replaces', () => {
-  const shifts = loadShifts([load('propositional.json')]);
+  const shifts = shiftFixtures('propositional.json');
   const game = deferredGame(shifts);
   const i = shifts[0].index.get('both')!;
   game.open(0, i, true);

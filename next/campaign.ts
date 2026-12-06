@@ -6,10 +6,12 @@ import { leanCore } from '../core/prelude.ts';
 import { importChapter } from './import.ts';
 import type { Workspace } from './graph.ts';
 
-export function campaignWorkspaces(): { chapter: Chapter; workspace: Workspace }[] {
-  return readChapters().map((chapter) => {
-    const core = leanCore();
-    const terms = elaborateChapter(chapter, core);
-    return { chapter, workspace: importChapter(chapter, core, terms) };
-  });
+export function campaignWorkspace(chapter: Chapter): { chapter: Chapter; workspace: Workspace } {
+  const core = leanCore();
+  const terms = elaborateChapter(chapter, core);
+  return { chapter, workspace: importChapter(chapter, core, terms) };
+}
+
+export function campaignWorkspaces() {
+  return readChapters().map(campaignWorkspace);
 }

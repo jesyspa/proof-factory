@@ -1,17 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter } from '../../campaign/read.mjs';
 import { addWire, removeWire } from '../edit.ts';
 import type { Machine, Socket } from '../graph.ts';
 import { rootOf, samePort } from '../graph.ts';
 import { portLayerKey } from './layers.ts';
 import { gameProblems, problemList, STATUS_TEXT } from './problem-list.ts';
-import { deferredGame } from './game-fixture.ts';
-import { loadShifts } from './state.ts';
+import { deferredGame, shiftFixtures } from './game-fixture.ts';
 import type { Game } from './state.ts';
 
 const files = ['implication.json', 'functors-monads.json', 'predicate.json', 'naturals.json'];
-const shifts = loadShifts(files.map(readChapter));
+const shifts = shiftFixtures(...files);
 const fixture = deferredGame(shifts);
 function job(file: string, id: string) {
   const c = files.indexOf(file);

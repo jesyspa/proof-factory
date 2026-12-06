@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapters } from '../../../campaign/read.mjs';
-import { deferredGame } from '../game-fixture.ts';
-import { loadShifts } from '../state.ts';
+import { nightlyTest } from '../../../test-support/nightly.ts';
+import { campaignFixture, deferredGame } from '../game-fixture.ts';
 import { tagBox } from './geometry.ts';
 import { renderScene } from './render.ts';
 import { plugOf } from './scene.ts';
@@ -11,7 +10,7 @@ import { PALETTES } from './theme.ts';
 
 const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
-const game = deferredGame(loadShifts(readChapters()));
+const game = deferredGame(campaignFixture());
 function open(id: string) {
   const c = game.outline.findIndex(ch => ch.levels.some(level => level.id === id));
   const i = game.outline[c].levels.findIndex(level => level.id === id);
@@ -20,7 +19,10 @@ function open(id: string) {
 }
 const draw = () => renderScene(game.scene, 1, { P: PALETTES.dark, selected: null });
 
-for (const job of Object.keys(SHARDS)) test(`every port tag of ${job} has the job-port shape and lies flush on its edge`, () => checkShard(job, game));
+for (const job of Object.keys(SHARDS)) {
+  const register = ['map_map', 'forall_chain'].includes(job) ? nightlyTest : test;
+  register(`every port tag of ${job} has the job-port shape and lies flush on its edge`, () => checkShard(job, game));
+}
 
 test('the tag shards together cover every kind of part, side and shape', () => {
   open('modus_ponens');
@@ -33,7 +35,7 @@ test('the tag shards together cover every kind of part, side and shape', () => {
   for (const kind of COVERED) assert.ok(covered.has(kind), `no shard checks a ${kind}`);
 });
 
-test('captured Match-arm inputs go through the header, and type wires enter their box', () => {
+nightlyTest('captured Match-arm inputs go through the header, and type wires enter their box', () => {
   const i = open('tree_map');
   game.load(game.shift.machine(i, { solution: true }));
   game.refineRoutes();

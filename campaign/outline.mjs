@@ -2,7 +2,7 @@
 // Writes each manifest's `outline` from its chapter files: the chapter ids and
 // titles and the job ids, titles and stars, which the editors' menus show
 // without loading the chapters. Run `node campaign/outline.mjs` after changing
-// any of those; `campaign.test.mjs` checks the outlines are current.
+// any of those; the tests check the outlines are current.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { readChapter } from './read.mjs';
 import { outlineOf } from './schema.mjs';

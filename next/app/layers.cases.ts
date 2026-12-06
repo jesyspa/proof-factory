@@ -1,18 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter as load } from '../../campaign/read.mjs';
 import { addWire } from '../edit.ts';
 import { samePort } from '../graph.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
 import { assignLayers, MAX_LAYER, portLayer, wireFault } from './layers.ts';
-import { deferredGame } from './game-fixture.ts';
+import { deferredGame, shiftFixtures } from './game-fixture.ts';
 import { gameProblems } from './problem-list.ts';
-import { loadShifts } from './state.ts';
 import type { Storage } from './state.ts';
 
 test('wires in imported references connect equal layers, including type wires', () => {
   for (const [file, id] of [['naturals.json', 'add_assoc'], ['cub-fp-2026/wiring.json', 'chain']]) {
-    const [shift] = loadShifts([load(file)]);
+    const [shift] = shiftFixtures(file);
     const i = shift.index.get(id)!;
     const machine = shift.machine(i, { solution: true });
     const { analysis } = shift.check(i, machine).machines.at(-1)!;
@@ -23,7 +21,7 @@ test('wires in imported references connect equal layers, including type wires', 
   }
 });
 
-const naturals = loadShifts([load('naturals.json')]);
+const naturals = shiftFixtures('naturals.json');
 const fixture = deferredGame(naturals);
 function open(job: string, storage: Storage | null = null) {
   const game = storage ? deferredGame(naturals, storage) : fixture;
@@ -102,7 +100,7 @@ test('a loop across dependent sockets is refused even when the layer cap makes i
 });
 
 test('an input can feed a higher and a lower socket, including a repairable type error', () => {
-  const game = deferredGame(loadShifts([load('implication.json')])).resume();
+  const game = deferredGame(shiftFixtures('implication.json')).resume();
   const root = game.machine.nodes.find(n => n.kind === 'machine')!;
   const from = { node: root.id, port: { kind: 'port', port: root.ports[0].id } } as const;
   game.place({ kind: 'const', name: 'And' }, root.id, undefined, { layer: 1 });

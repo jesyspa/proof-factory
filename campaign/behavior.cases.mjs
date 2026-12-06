@@ -6,6 +6,7 @@ import { Chapter } from '../editor/level.mjs';
 import { addWire, placePaletteNode, upgrade } from '../editor/model.mjs';
 import { Shift } from '../next/level.ts';
 import { elaborateWorkspace } from '../next/workspace.ts';
+import { nightlyTest } from '../test-support/nightly.ts';
 import { readChapter as load, readChapters } from './read.mjs';
 
 // Import the candidate separately so victory is still judged against the job's reference.
@@ -55,7 +56,8 @@ const regressions = {
 for (const [file, programs] of Object.entries(regressions)) {
   const chapter = load(file);
   for (const [id, solution] of programs) {
-    test(`${chapter.id}/${id} rejects ${solution.split('\n')[0]} in both editors`, () => checkProgram(chapter, id, solution));
+    const register = file === 'data.json' && id === 'both' ? test : nightlyTest;
+    register(`${chapter.id}/${id} rejects ${solution.split('\n')[0]} in both editors`, () => checkProgram(chapter, id, solution));
   }
 }
 
@@ -66,7 +68,7 @@ test('a well-typed definition without cases cannot win in either editor', () => 
   assert.equal(checkProgram(chapter, 'uncovered', two.solution), null);
 });
 
-test('every definition in both campaigns has a separate target and reference examples', () => {
+nightlyTest('every definition in both campaigns has a separate target and reference examples', () => {
   for (const chapter of [...readChapters(), ...readChapters('cub-fp-2026/')]) {
     const shift = new Shift(chapter);
     for (const [i, job] of chapter.levels.entries()) {
@@ -77,7 +79,7 @@ test('every definition in both campaigns has a separate target and reference exa
   }
 });
 
-test('feedback shows a small failing example with numerals, lists and functions', () => {
+nightlyTest('feedback shows a small failing example with numerals, lists and functions', () => {
   const example = checkProgram(load('lists.json'), 'append', 'xs');
   assert.deepEqual(example, { input: 'append Nat [] [1, 3]', actual: '[]', expected: '[1, 3]', scope: undefined });
   const map = checkProgram(load('lists.json'), 'map', 'List.nil');
@@ -95,7 +97,7 @@ test('feedback can show a failed open equation even when all concrete examples p
   assert.equal(example.expected, 'm');
 });
 
-test('equivalent implementations can win without using the reference construction', () => {
+nightlyTest('equivalent implementations can win without using the reference construction', () => {
   checkProgram(load('inductive.json'), 'double', 'n + n', true);
   checkProgram(load('functors-monads.json'), 'map_then_bind',
     'option_bind _ _ box (fun x => step (change x))', true);
@@ -109,7 +111,7 @@ test('the direct Chain proof still wins in both campaigns', () => {
   }
 });
 
-test('scratch in a used Match arm does not block victory, even when it reads a used value', () => {
+nightlyTest('scratch in a used Match arm does not block victory, even when it reads a used value', () => {
   const chapter = load('lists.json');
   const live = new Chapter(chapter), next = new Shift(chapter);
   const i = live.index.get('reverse'); // The nonempty arm calls an earlier job, append.

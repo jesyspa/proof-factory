@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapters } from '../campaign/read.mjs';
-import { deferredGame } from './app/game-fixture.ts';
-import { loadShifts } from './app/state.ts';
+import { nightlyTest } from '../test-support/nightly.ts';
+import { campaignFixture, deferredGame } from './app/game-fixture.ts';
 import { rootOf } from './graph.ts';
 import type { End, Outlet } from './graph.ts';
 import { applyJobHint, blockBlueprintReference, hintSources, nextJobHint } from './job-hint.ts';
 
-const shifts = loadShifts(readChapters());
+const shifts = campaignFixture();
 const game = deferredGame(shifts);
 // Nested applications, dependent inputs, recursion and container blueprints.
 const HINTED = ['Implication/compose', 'Predicate/not_exists', 'Naturals/mul', 'FunctorsAndMonads/state_bind'];
-test('hints finish sampled jobs from their starting boards', () => {
+nightlyTest('hints finish sampled jobs from their starting boards', () => {
   let replayed = 0;
   for (const [c, shift] of shifts.entries()) {
     for (let i = 0; i < shift.length; i++) {

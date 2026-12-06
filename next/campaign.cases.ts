@@ -3,6 +3,7 @@ import test from 'node:test';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { parseChapter, parseManifest } from '../campaign/schema.mjs';
 import { readChapter } from '../campaign/read.mjs';
+import { runSlow } from '../test-support/nightly.ts';
 import { campaignWorkspaces } from './campaign.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
@@ -40,7 +41,7 @@ test('a starter cannot silently disappear when its zone has no implementation', 
   assert.throws(() => new Shift(chapter).validate(), /Implication\/first_delivery.*startingBlocks\[0\].*no available bind/);
 });
 
-for (const { chapter, workspace } of campaignWorkspaces()) {
+for (const { chapter, workspace } of runSlow ? campaignWorkspaces() : []) {
   test(`${chapter.id}: every reference solution elaborates and Lean accepts it`, () => {
     const result = elaborateWorkspace(workspace);
     for (const { analysis, verdict } of result.machines) {

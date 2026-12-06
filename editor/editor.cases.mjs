@@ -5,6 +5,7 @@ import test from 'node:test';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { runLean } from '../core/run-lean.ts';
 import { Prop, Type, app, arm as matchArm, constant, lam, match, pi, variable } from '../core/terms.ts';
+import { nightlyTest } from '../test-support/nightly.ts';
 import { analyzeWorkspace, wirePreview } from './analyze.mjs';
 import { importFloor } from './import.mjs';
 import { checkLean, fuzz } from './fuzz.mjs';
@@ -561,7 +562,7 @@ test('loading a damaged workspace repairs zone cycles, lost zones and dangling w
   assert.deepEqual(upgrade(example()), example());
 });
 
-test('random edit sequences keep the model consistent', () => {
+nightlyTest('random edit sequences keep the model consistent', () => {
   const problems = fuzz({ runs: 1, steps: 15, seed: 11, lean: false });
   assert.deepEqual(problems.map((p) => `${p.where}: ${p.message}`), []);
 });

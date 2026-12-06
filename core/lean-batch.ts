@@ -1,6 +1,5 @@
-// Lean checks for the unit tests, batched into one Lean run per test file:
-// starting Lean costs more than checking most sources. `leanAccepts` queues
-// a source; a hook after the file's tests runs Lean once on all of them and
+// Starting Lean costs more than checking most sources. `leanAccepts` queues
+// a source; a hook after the suite's tests runs Lean once on all of them and
 // fails naming each source Lean rejected and where it was queued. Node only.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

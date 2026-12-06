@@ -12,8 +12,12 @@ const load = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), '
 /** @param {string} file @returns {Chapter} */
 export const readChapter = (file) => parseChapter(load(file), file);
 
+export function readManifest(dir = '') {
+  const file = `${dir}campaign.json`;
+  return parseManifest(load(file), file);
+}
+
 /** The chapters `${dir}campaign.json` lists, in order. */
 export function readChapters(dir = '') {
-  const file = `${dir}campaign.json`;
-  return parseManifest(load(file), file).chapters.map((name) => readChapter(`${dir}${name}`));
+  return readManifest(dir).chapters.map((name) => readChapter(`${dir}${name}`));
 }

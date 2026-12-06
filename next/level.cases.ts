@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load, readChapters } from '../campaign/read.mjs';
+import { nightlyTest } from '../test-support/nightly.ts';
+import { shiftFixtures } from './app/game-fixture.ts';
 import { addBlock, addWire } from './edit.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
-const zoneChapter = load('fixtures/zones.json');
-const all = [...readChapters(), ...readChapters('cub-fp-2026/'), zoneChapter].map((c) => new Shift(c));
+const [functors] = shiftFixtures('functors-monads.json');
 
-test('a job in each shift accepts its reference solution but not its starting board', () => {
+nightlyTest('a job in each shift accepts its reference solution but not its starting board', () => {
+  const all = [...readChapters(), ...readChapters('cub-fp-2026/'), load('fixtures/zones.json')].map((c) => new Shift(c));
   // The campaign suite elaborates all reference machines together. Here the
   // per-job path also applies prerequisites and the job's victory rule.
   for (const shift of all) {
@@ -24,8 +26,8 @@ test('a job in each shift accepts its reference solution but not its starting bo
   }
 });
 
-test('cached prerequisites give fresh results for successive edits, including loose blocks', () => {
-  const shift = all.find((s) => s.chapter.id === 'FunctorsAndMonads')!;
+nightlyTest('cached prerequisites give fresh results for successive edits, including loose blocks', () => {
+  const shift = functors;
   const i = shift.index.get('all_pairs')!;
   const board = shift.machine(i, { solution: true });
   const prefixName = 'list_bind';
@@ -75,7 +77,7 @@ test('cached prerequisites give fresh results for successive edits, including lo
 });
 
 test('an invalid loose experiment is analyzed but does not spoil a valid proof', () => {
-  const shift = all.find((s) => s.chapter.id === 'FunctorsAndMonads')!;
+  const shift = functors;
   const i = shift.index.get('all_pairs')!;
   const board = shift.machine(i, { solution: true });
   const before = shift.check(i, board);
@@ -103,15 +105,14 @@ test('an invalid loose experiment is analyzed but does not spoil a valid proof',
 });
 
 test('the floor locks the statement and nothing else', () => {
-  const shift = all[0];
+  const [shift] = shiftFixtures('implication.json');
   const floor = shift.machine(0);
   assert.ok(floor.nodes.some((n) => n.kind === 'machine' && n.locked));
   assert.ok(floor.wires.every((w) => w.locked));
 });
 
 test('container zone implementations are found for map and bind jobs', () => {
-  const functors = all.find((s) => s.chapter.id === 'FunctorsMonads' || s.chapter.zones);
-  assert.ok(functors);
+  assert.ok(functors.chapter.zones);
   assert.ok(functors.zones.some((z) => z.bind?.length));
 });
 
