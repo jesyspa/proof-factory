@@ -14,7 +14,7 @@ try {
   const check = page.locator('#check');
   const problem = check.getByRole('button', { name: /λ zone .*wire result socket/ });
   const status = () => check.locator('[role="status"]').textContent();
-  assert.equal(await status(), 'Machine unfinished');
+  assert.equal(await status(), 'Still to wire');
   assert.equal(await page.isDisabled('#copy-lean'), true);
   await view(page, 6);
   assert.ok((await result.boundingBox()).y >= 900);
@@ -26,7 +26,7 @@ try {
   await view(page);
   const from = await at(page, id, 'outlet', `port:${port}`);
   await page.mouse.click(from.x, from.y);
-  assert.equal(await status(), '✓ Level solved');
+  assert.equal(await status(), '✓ Job solved');
   assert.equal(await page.isEnabled('#copy-lean'), true);
   assert.deepEqual(errors, []);
 } finally { await close(); }

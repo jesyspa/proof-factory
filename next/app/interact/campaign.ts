@@ -52,7 +52,6 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     hooks.resetBoard(true);
     ctx.refresh();
     hooks.visit();
-    menuButton.focus({ preventScroll: true });
     prepareNext();
   }
 
@@ -79,12 +78,11 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   function welcome() {
     dialog.show('Welcome to Proving with Pipes', prose('Build machines that prove statements and compute results. Learn one topic at a time in the Campaign.'),
-      [['Campaign (recommended)', enter]], { primary: true, escape: false });
+      [['Campaign', enter]], { primary: true, escape: false });
   }
 
   const firstShift = () => files.shift(0)!;
-  const firstGoal = () => prose(firstShift().level(0).intro ?? '')
-    + prose('Drag from the input’s port to the matching goal port.');
+  const firstGoal = () => prose(firstShift().level(0).intro ?? '');
 
   function startJob() {
     dialog.show(label(...first), firstGoal() + wiringExample + prose(files.manifest!.intro),
@@ -93,7 +91,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   function intro() {
     dialog.show(label(...first), prose(files.manifest!.intro || firstShift().chapter.intro) + machineExample + firstGoal(),
-      [['Play level', () => open(...first)], ['Back', welcome]], { primary: true, escape: welcome });
+      [['Start job', () => open(...first)], ['Back', welcome]], { primary: true, escape: welcome });
   }
 
   function levels() {
@@ -104,7 +102,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
       const isNext = firstUnsolved?.[0] === c && firstUnsolved[1] === i;
       return `<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${esc(job.title)}${star(c, i)}</button></li>`;
     }).join('')}</ol></details>`).join('');
-    dialog.show(`Levels · ${files.manifest!.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]' });
+    dialog.show(`Jobs · ${files.manifest!.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]' });
     document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-job]').forEach((b) => {
       const [c, i] = b.dataset.job!.split(':').map(Number);
       b.onclick = () => open(c, i);
@@ -116,11 +114,11 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   function menu() {
     const job = following();
     dialog.show('Menu', '', [
-      ['Resume level'],
-      ...(job ? [['Next level', () => open(...job)] as [string, () => void]] : []),
-      ['Levels', levels],
+      ['Resume job'],
+      ...(job ? [['Next job', () => open(...job)] as [string, () => void]] : []),
+      ['Jobs', levels],
       ['Arrange blocks', () => { dialog.close(); game.arrange(); hooks.resetBoard(); ctx.refresh(); }],
-      ['Restart level…', () => dialog.show('Restart this level?', prose('The wires and blocks on this board will be reset.'),
+      ['Restart job…', () => dialog.show('Restart this job?', prose('The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
       [view.scheme === 'dark' ? 'Light' : 'Dark', () => { hooks.changeTheme(); menu(); }, 'theme'],
       ['About', () => dialog.show('About Proving with Pipes', '<a href="https://jesyspa.dev">jesyspa.dev</a>', [
@@ -145,7 +143,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const stay = after(dialog.close);
     const job = following();
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [
-      ...(job ? [['Next level', after(() => open(...job))] as [string, () => void]] : []),
+      ...(job ? [['Next job', after(() => open(...job))] as [string, () => void]] : []),
       ['Stay here', stay],
     ], { primary: !!job, escape: stay });
   }

@@ -34,11 +34,11 @@ export type Entry =
 
 export type Status = 'unfinished' | 'invalid' | 'layers' | 'unproved' | 'solved';
 export const STATUS_TEXT: Record<Status, string> = {
-  unfinished: 'Machine unfinished',
-  invalid: 'Machine does not check',
+  unfinished: 'Still to wire',
+  invalid: 'Check the wiring',
   layers: 'Machine has wires between layers',
   unproved: '✓ Machine checks, but does not prove the statement',
-  solved: '✓ Level solved',
+  solved: '✓ Job solved',
 };
 
 export interface ProblemList { status: Status; entries: Entry[]; unlisted: number }
@@ -57,13 +57,12 @@ export interface ProblemInput {
   containers?: ReadonlyMap<string, Implementation>;
 }
 
-const layerName = (n: number) => `layer ${n}`;
 
 // What a problem calls a block: its constant's name, or what it is.
 function blockName(n: Node, s: Socket): string {
   switch (n.kind) {
     case 'machine': return s.kind === 'result' ? 'The output' : 'The statement';
-    case 'arm': return `The ${n.ctor} arm`;
+    case 'arm': return `the ${n.ctor === 'List.cons' ? 'head and tail' : n.ctor === 'List.nil' ? 'empty list' : n.ctor} case`;
     case 'const': return n.name;
     default: return { self: 'Self', build: 'Build', match: 'Match', lambda: 'λ zone', pi: 'Π zone', sort: 'Sort', arrow: '→' }[n.kind];
   }
@@ -167,9 +166,9 @@ export function problemList(input: ProblemInput): ProblemList {
     const layer = portLayer(layers, n.id, s);
     const required = s.kind === 'arg' && !info.inferable;
     const type = typeLabel(analysis, info);
-    const location = n.kind === 'machine' && s.kind === 'result' ? 'machine' : layerName(layer);
-    const label = type ? (required ? ` of type \`${type}\`` : ` (\`${type}\`)`) : '';
-    const text = `${blockName(n, s)} (${location}): ${required ? 'this job requires a wire to ' : 'wire '}${socketName(core, machine, input.containers ?? new Map(), n, s)}${label}`;
+    const label = type ? ` (\`${type}\`)` : '';
+    const destination = n.kind === 'machine' && s.kind === 'result' ? 'the output' : `the ${socketName(core, machine, input.containers ?? new Map(), n, s)} on ${blockName(n, s)}`;
+    const text = `${required ? 'This job requires a wire to' : 'Connect'} ${destination}${label}`;
     // Job inputs of the socket's type that enter on a higher layer, where
     // they are easy to miss, or on its own layer when the job requires a wire.
     const known = type !== undefined && !analysis.metas.hasMeta(info.expected!);

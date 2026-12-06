@@ -22,8 +22,8 @@ test('a starting board lists each socket to wire by block, layer and type', () =
   const game = job('implication.json', 'modus_ponens');
   const list = gameProblems(game);
   assert.equal(list.status, 'unfinished');
-  assert.equal(STATUS_TEXT[list.status], 'Machine unfinished');
-  assert.deepEqual(texts(game), ['Build (layer 0): wire input 1 (`p`)']);
+  assert.equal(STATUS_TEXT[list.status], 'Still to wire');
+  assert.deepEqual(texts(game), ['Connect the input 1 on Build (`p`)']);
   const build = game.machine.nodes.find((n) => n.kind === 'build')!;
   assert.deepEqual(list.entries[0].target, { kind: 'socket', node: build.id, socket: { kind: 'arg', index: 0 }, layer: 0 });
 });
@@ -32,7 +32,7 @@ test('the status line follows the machine to a solved job', () => {
   const game = job('implication.json', 'modus_ponens');
   game.load(solution(game));
   assert.equal(gameProblems(game).status, 'solved');
-  assert.equal(STATUS_TEXT.solved, '✓ Level solved');
+  assert.equal(STATUS_TEXT.solved, '✓ Job solved');
   assert.deepEqual(gameProblems(game).entries, []);
 });
 
@@ -40,7 +40,7 @@ test('an unwired Match asks for its top socket', () => {
   const game = job('functors-monads.json', 'option_map');
   assert.equal(gameProblems(game).status, 'invalid', 'Match advice takes the place of the unfinished status');
   assert.deepEqual(texts(game).slice(1), [
-    'Match (layer 0): wire top socket',
+    'Connect the top socket on Match',
     "Wire a proof or value into the Match's top socket: its type decides the arms",
   ]);
 });
@@ -67,7 +67,7 @@ test('a Match on a predicate explains why it has no arms', () => {
 test('a required wire names its type, and an input on a higher layer is offered', () => {
   const game = job('predicate.json', 'forall_em');
   assert.deepEqual(texts(game), [
-    'Classical.em (layer 1): this job requires a wire to input 1 of type `Prop`',
+    'This job requires a wire to the input 1 on Classical.em (`Prop`)',
   ]);
 
   // The output takes hp's type: hp is offered once it enters above the output.
@@ -105,7 +105,7 @@ test('only the first step of sockets is listed, and the rest are not errors', ()
   game.load(m);
   const list = gameProblems(game);
   assert.deepEqual(list.entries.filter((e) => e.kind === 'gap').map((e) => e.text), [
-    'The output (machine): wire result socket (`(p → q → r) → q → p → r`)',
+    'Connect the output (`(p → q → r) → q → p → r`)',
   ]);
   assert.ok(list.entries.every((e) => !/Cannot be inferred|Wire this input/.test(e.text)));
 });
@@ -125,12 +125,12 @@ test('an unfinished recursive definition is not accused of not terminating', () 
   removeWire(unfinished, base.id);
   game.load(unfinished);
   assert.equal(gameProblems(game).status, 'unfinished');
-  assert.deepEqual(texts(game), ['The Nat.zero arm (layer 0): wire result socket (`Nat`)']);
+  assert.deepEqual(texts(game), ['Connect the result socket on the Nat.zero case (`Nat`)']);
   assert.deepEqual(game.lean(), { text: '-- Machine unfinished', ok: false }, 'recursive gaps do not produce a draft');
 
   game.load(m);
   const list = gameProblems(game);
   assert.equal(list.status, 'invalid');
-  assert.equal(STATUS_TEXT.invalid, 'Machine does not check');
+  assert.equal(STATUS_TEXT.invalid, 'Check the wiring');
   assert.match(list.entries.map((e) => e.text).join('\n'), /Self needs a smaller constructor field/);
 });
