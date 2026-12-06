@@ -17,7 +17,7 @@ export interface Plug extends PlugInfo {
   at: Pt;
   side: Side; // the edge it is on; a wire leaves or enters across it
   pill?: Rect; // the bounds of its tag; see `tagOutline`
-  tag?: { result: boolean }; // a zone input's or result's tag
+  tag?: { result: boolean; typeSocket: boolean }; // a zone input's or result's tag
   text?: string;
   caption?: boolean; // a block's or Match's input
   unit?: number; // its scale on the board
@@ -93,8 +93,8 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
       const text = portText(o), pw = tagW(text);
       const own = { x, y, w: pw, h: K.PILL }, pill = { x, y, w: pw * u, h: K.PILL * u };
       const at = small(tagAnchor(own, 'bottom')), box = tagBox(own, 'bottom');
-      plugs.push({ ...o, at, side: 'bottom', pill, text, tag: { result: false }, ...unit });
-      if (type) plugs.push({ ...type, at: small({ x: box.x + box.w / 2, y: box.y + box.h / 2 }), side: 'top', ...unit });
+      plugs.push({ ...o, at, side: 'bottom', pill, text, tag: { result: false, typeSocket: !!type && !type.folded }, ...unit });
+      if (type && !type.folded) plugs.push({ ...type, at: small({ x: box.x + box.w / 2, y: box.y + box.h / 2 }), side: 'top', ...unit });
       if (o.outlet?.kind === 'port') gapAt.set(o.outlet.port, at.x);
       x += (pw + 12) * u;
     }
@@ -105,9 +105,9 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
     const type = part.sockets.find(s => s.key === 'resultType');
     const text = resultText(result), pw = resultW(result), x = floor.x + (floor.w - pw) / 2, y = floor.y + floor.h - K.PILL;
     const pill = { x, y, w: pw, h: K.PILL }, box = tagBox(pill, 'top');
-    plugs.push({ ...result, at: tagAnchor(pill, 'top'), side: 'top', pill, text, tag: { result: true } });
+    plugs.push({ ...result, at: tagAnchor(pill, 'top'), side: 'top', pill, text, tag: { result: true, typeSocket: !!type && !type.folded } });
     // Its wire comes from above layer 0, so it enters through the band below.
-    if (type) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: 'bottom' });
+    if (type && !type.folded) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: 'bottom' });
   }
   // A λ's gap takes its input's value from outside, above the input's tag.
   const gaps = part.sockets.filter(s => s.socket?.kind === 'gap');

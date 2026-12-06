@@ -10,7 +10,7 @@ import type { Part } from './scene.ts';
 
 // Read the declaration before substituting the supplied values. A type already
 // supplied by a port needs no block; equal expressions share a single source.
-export function signatureTypes(type: Term, count: number, print: (term: Term) => string) {
+export function signatureTypes(type: Term, count: number, print: (term: Term) => string, omit: (term: Term, index: number) => boolean = () => false) {
   const binders: Var[] = [], types: Term[] = [];
   for (let i = 0; i < count; i++) {
     if (type.tag !== 'pi') return;
@@ -22,6 +22,7 @@ export function signatureTypes(type: Term, count: number, print: (term: Term) =>
   const direct: [number, number][] = [];
   const groups: { term: Term; expression: Expression }[] = [];
   for (const [i, term] of types.entries()) {
+    if (omit(term, i)) continue;
     const from = term.tag === 'var' ? binders.indexOf(term) : -1;
     if (from >= 0) { direct.push([from, i]); continue; }
     const group = groups.find(g => alphaEqual(g.term, term));
@@ -38,9 +39,14 @@ function makeChart(v: Part, core: Core) {
   if (!v.signature) return;
   const ports = v.plugs.filter(q => q.socket?.kind === 'arg' && q.pill && q.typeSlot);
   const result = v.plugs.find(q => q.outlet?.kind === 'out' && q.pill && q.typeSlot);
-  const signature = result && signatureTypes(v.signature, ports.length, t => show(t, coreHooks(core)));
-  if (!result || !signature) return;
+  if (!result) return;
+  const boundary = [...ports, result];
+  const signature = signatureTypes(v.signature, ports.length, t => show(t, coreHooks(core)),
+    (t, i) => t.tag === 'sort' && boundary[i].sort === t.level);
+  if (!signature) return;
   const { direct, expressions } = signature;
+  const destinations = [...direct.map(([, to]) => to), ...expressions.flatMap(e => e.ports)];
+  if (!destinations.length) return;
   const unit = Math.min(v.h / CHART_HEIGHT, v.w / chartWidth(expressions));
   const width = v.w / unit, height = v.h / unit;
   const inputs = ports.map(q => (q.at.x - v.x) / unit);
@@ -51,7 +57,7 @@ function makeChart(v: Part, core: Core) {
     return (b.x + b.w / 2 - v.x) / unit;
   });
   sockets.push(resultY === undefined ? (box.x + box.w / 2 - v.x) / unit : width);
-  return { unit, layout: () => layoutSignature(expressions, direct, inputs, sockets, width, height, resultY), keys: new Set([...ports, result].map(q => q.key)) };
+  return { unit, layout: () => layoutSignature(expressions, direct, inputs, sockets, width, height, resultY), keys: new Set(destinations.map(i => boundary[i].key)) };
 }
 
 function chart(v: Part, core: Core) {

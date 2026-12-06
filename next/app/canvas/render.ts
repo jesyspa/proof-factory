@@ -8,6 +8,7 @@ import type { Selection } from '../view.ts';
 import { K, socketName, tagBox, tagLabel, tagOutline, textW } from './geometry.ts';
 import { headerWidth, plugOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
+import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
 type Inset = NonNullable<ReturnType<typeof signatureInset>>;
 import type { Palette } from './theme.ts';
@@ -190,20 +191,49 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
   return obscured(`<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}${w.wire.locked && w.info.layer > 0 ? ' context' : ''}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`, shade);
 }
 
+const sortBadgeWidth = (level: number) => level < 2 ? 14 : 14 + 5 * String(level - 1).length;
+
+function sortBadge(level: number, x: number, y: number, P: Palette) {
+  const w = sortBadgeWidth(level);
+  const glyph = level === 0 ? 'P' : level === 1 ? 'T' : `T${String(level - 1).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[+d])}`;
+  const name = sortName(level);
+  return `<g data-sort-badge="${name}" pointer-events="none"><title>Type: ${name}</title>` +
+    rect({ x: x - w / 2, y: y - 6, w, h: 12 }, `fill="${P.type}" rx="4"`) +
+    label(glyph, x, y, w, { size: 10, fill: P.pillFill, anchor: 'middle', font: SANS, weight: 750 }) + '</g>';
+}
+
+function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: boolean) {
+  const y = room.y + room.h / 2;
+  let text = q.text ?? '';
+  let badge = '', prefix = 0;
+  if (q.sort !== undefined) {
+    const suffix = ` : ${q.type}`;
+    if (text === q.type) text = '';
+    else if (text.endsWith(suffix)) text = text.slice(0, -suffix.length);
+    if (!typeSocket) badge = sortBadge(q.sort, box.x + box.w / 2, y, P);
+    else {
+      const w = sortBadgeWidth(q.sort);
+      prefix = text ? w + 4 : w;
+      badge = sortBadge(q.sort, room.x + (room.w - prefix - textW(text) + w) / 2, y, P);
+    }
+  }
+  return badge + (text ? label(text, room.x + (room.w + prefix) / 2, y, Infinity, { fill: P.text, anchor: 'middle' }) : '');
+}
+
 // A port tag; see `tagOutline` for its shape.
-function drawPill(q: Plug, o: DrawOpts, kind: string) {
+function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
   const { P } = o;
   if (!q.pill || q.text === undefined) return '';
   const stroke = q.error ? P.bad : kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt;
-  const side = q.side, room = tagLabel(q.pill, side);
+  const side = q.side, box = tagBox(q.pill, side);
   const outline = `<path data-plug-hit="" d="M${tagOutline(q.pill, side).map(p => `${n(p.x)} ${n(p.y)}`).join('L')}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
-  const box = rect(tagBox(q.pill, side), `data-plug-hit="" fill="transparent" stroke="${stroke}" stroke-width="1.8"`);
-  return outline + box + label(q.text, room.x + room.w / 2, room.y + room.h / 2, Infinity, { fill: P.text, anchor: 'middle' });
+  const compartment = rect(box, `data-plug-hit="" fill="transparent" stroke="${stroke}" stroke-width="1.8"`);
+  return outline + compartment + tagContent(q, tagLabel(q.pill, side), box, P, typed || !!q.tag?.typeSocket);
 }
 
 // What a plug carries, for its colour: types are the type sockets and the outlets of types.
 const plugKind = (q: Plug) => q.socket && ['type', 'resultType', 'domain', 'codomain', 'motive', 'index'].includes(q.socket.kind) ? 'type'
-  : q.type === 'Prop' || q.type?.startsWith('Type') || q.type?.startsWith('Sort') ? 'type' : 'data';
+  : q.sort !== undefined ? 'type' : 'data';
 
 function drawInset(v: Part, inset: Inset, P: Palette): string {
   let body = '';
@@ -272,7 +302,7 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
-  if (q.pill) s += drawPill(q, o, kind);
+  if (q.pill) s += drawPill(q, o, kind, typed);
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
   s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) {
