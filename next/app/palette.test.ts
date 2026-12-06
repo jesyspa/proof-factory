@@ -3,12 +3,16 @@ import test from 'node:test';
 import { readChapter as load } from '../../campaign/read.mjs';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
 import { paletteItems, shortcutItem } from './interact/palette.ts';
-import { Game, loadShifts } from './state.ts';
+import { deferredGame } from './game-fixture.ts';
+import { loadShifts } from './state.ts';
+import type { Game } from './state.ts';
 
+const files = ['inductive.json', 'implication.json', 'functors-monads.json'];
+const shifts = loadShifts(files.map(load));
+const game = deferredGame(shifts);
 function open(file: string, id: string) {
-  const chapter = load(file);
-  const game = new Game(loadShifts([chapter]), null, 'test').resume();
-  game.open(0, chapter.levels.findIndex((l) => l.id === id), true);
+  const c = files.indexOf(file);
+  game.open(c, shifts[c].index.get(id)!, true);
   return game;
 }
 const pending = (game: Game) => {

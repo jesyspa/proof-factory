@@ -1,13 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapters } from '../../../campaign/read.mjs';
-import { Game, loadShifts } from '../state.ts';
+import { deferredGame } from '../game-fixture.ts';
+import { loadShifts } from '../state.ts';
 import { tagBox } from './geometry.ts';
+import { renderScene } from './render.ts';
+import { plugOf } from './scene.ts';
 import { COVERED, SHARDS, checkShard } from './tags.check.ts';
+import { PALETTES } from './theme.ts';
 
 const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
-for (const job of Object.keys(SHARDS)) if (job !== 'map_map') test(`every port tag of ${job} has the job-port shape and lies flush on its edge`, () => checkShard(job));
+const game = deferredGame(loadShifts(readChapters()));
+function open(id: string) {
+  const c = game.outline.findIndex(ch => ch.levels.some(level => level.id === id));
+  const i = game.outline[c].levels.findIndex(level => level.id === id);
+  game.open(c, i, true);
+  return i;
+}
+const draw = () => renderScene(game.scene, 1, { P: PALETTES.dark, selected: null });
+
+for (const job of Object.keys(SHARDS)) test(`every port tag of ${job} has the job-port shape and lies flush on its edge`, () => checkShard(job, game));
 
 test('the tag shards together cover every kind of part, side and shape', () => {
   const covered = new Set(Object.values(SHARDS).flat());
@@ -15,11 +28,9 @@ test('the tag shards together cover every kind of part, side and shape', () => {
 });
 
 test('captured Match-arm inputs go through the header, and type wires enter their box', () => {
-  const chapter = readChapters().find(ch => ch.id === 'Inductive')!;
-  const game = new Game(loadShifts([chapter]));
-  const i = chapter.levels.findIndex(level => level.id === 'tree_map');
-  game.open(0, i, true);
+  const i = open('tree_map');
   game.load(game.shift.machine(i, { solution: true }));
+  game.refineRoutes();
   const scene = game.scene.full!;
   const match = scene.nodes.find(v => v.shape === 'match')!;
   const captured = scene.wires.filter(w => w.wire.from.node === scene.nodes[0].id && scene.byId.get(w.wire.to.node)?.kind === 'self');
@@ -33,4 +44,42 @@ test('captured Match-arm inputs go through the header, and type wires enter thei
     assert.ok(close(w.to.x, box.x + box.w / 2) && close(w.to.y, box.y));
     assert.equal(w.path.at(-2)?.x, w.to.x);
   }
+});
+
+test('given sort annotations fold into badges without altering the machine', () => {
+  open('machine_socket');
+  game.refineRoutes();
+  const given = game.machine.nodes.filter(n => n.kind === 'sort');
+  const wires = game.machine.wires.filter(w => given.some(n => n.id === w.from.node));
+  assert.equal(wires.length, 3);
+  const scene = game.scene.full ?? game.scene;
+  for (const w of wires) {
+    assert.equal(w.to.port.kind, 'type');
+    const part = scene.nodes[0];
+    const port = w.to.port.port;
+    assert.equal(plugOf(part, 'outlet', `port:${port}`)?.sort, 0);
+    assert.equal(plugOf(part, 'outlet', `port:${port}`)?.tag?.typeSocket, false);
+    assert.equal(plugOf(part, 'socket', `type:${port}`), undefined);
+    assert.ok(!scene.byId.has(w.from.node));
+    assert.ok(!scene.wires.some(v => v.wire.id === w.id));
+  }
+  assert.match(draw(), /data-sort-badge="Prop"/);
+
+  const editable = structuredClone(game.machine);
+  editable.wires.find(w => w.id === wires[0].id)!.locked = false;
+  game.load(editable);
+  game.refineRoutes();
+  const visible = game.scene.full ?? game.scene;
+  assert.ok(visible.byId.has(wires[0].from.node));
+  assert.ok(visible.wires.some(v => v.wire.id === wires[0].id));
+  assert.match(draw(), /data-sort-badge="Type"/); // Prop itself has type Type.
+});
+
+test('Type badges distinguish types from values of those types', () => {
+  open('map_map');
+  const scene = game.scene.full ?? game.scene;
+  assert.equal(scene.nodes[0].plugs.filter(q => q.outlet?.kind === 'port' && q.tag?.typeSocket === false && q.sort === 1).length, 3);
+  assert.ok(scene.nodes.some(v => v.kind === 'const' && v.plugs.some(q => q.socket?.kind === 'arg' && q.sort === 1)));
+  assert.ok(scene.nodes.some(v => v.plugs.some(q => q.type === 'α' && q.sort === undefined)));
+  assert.match(draw(), /data-sort-badge="Type"/);
 });

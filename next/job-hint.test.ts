@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapters } from '../campaign/read.mjs';
-import { Game, loadShifts } from './app/state.ts';
+import { deferredGame } from './app/game-fixture.ts';
+import { loadShifts } from './app/state.ts';
 import { rootOf } from './graph.ts';
 import type { End, Outlet } from './graph.ts';
 import { applyJobHint, blockBlueprintReference, hintSources, nextJobHint } from './job-hint.ts';
 
 const shifts = loadShifts(readChapters());
+const game = deferredGame(shifts);
 // Nested applications, dependent inputs, recursion and container blueprints.
 const HINTED = ['Implication/compose', 'Predicate/not_exists', 'Naturals/mul', 'FunctorsAndMonads/state_bind'];
 test('hints finish sampled jobs from their starting boards', () => {
-  const game = new Game(shifts, null, 'main', 0).resume();
   let replayed = 0;
   for (const [c, shift] of shifts.entries()) {
     for (let i = 0; i < shift.length; i++) {
@@ -35,7 +36,6 @@ test('hints finish sampled jobs from their starting boards', () => {
 });
 
 function chain() {
-  const game = new Game(shifts).resume();
   game.open(0, shifts[0].index.get('choose_chain')!, true);
   const root = rootOf(game.machine)!;
   assert.equal(game.place({ kind: 'build' }, root.id), undefined);

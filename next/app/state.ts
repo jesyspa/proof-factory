@@ -112,6 +112,8 @@ export class Game {
   solved = false;
   // Milliseconds an edit may spend routing wires; `refineRoutes` finishes the rest.
   routeBudget: number;
+  // Openings are fully routed unless the caller opts into deferral.
+  protected readonly openingRouteBudget: number = Infinity;
   private routes = new Routes();
   private openingRoutes?: { layout: string; routes: Routes };
   history!: History<Board>;
@@ -255,8 +257,8 @@ export class Game {
       const layout = JSON.stringify([this.jobId, board]);
       this.routes = this.openingRoutes?.layout === layout ? this.openingRoutes.routes.copy() : new Routes();
       // Cache the last exact opening, never the paths the player changed later.
-      this.fullScene = buildScene(ctx, machine.wires, this.routes);
-      this.openingRoutes = { layout, routes: this.routes.copy() };
+      this.fullScene = buildScene(ctx, machine.wires, this.routes, this.openingRouteBudget);
+      if (!this.routes.pending) this.openingRoutes = { layout, routes: this.routes.copy() };
     } else {
       this.fullScene = buildScene(ctx, machine.wires, this.routes, this.routeBudget);
     }

@@ -3,27 +3,29 @@ import test from 'node:test';
 import { readChapter as load } from '../../campaign/read.mjs';
 import { addPort, addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
-import { nextJobHint } from '../job-hint.ts';
-import type { Rect } from './board.ts';
-import { elaborateWorkspace } from '../workspace.ts';
+import { deferredGame } from './game-fixture.ts';
 import { selectionLean } from './lean-panel.ts';
 import { Game, loadShifts } from './state.ts';
+
+const implication = loadShifts([load('implication.json')]);
+const naturals = loadShifts([load('naturals.json'), load('predicate.json')]);
+const plain = deferredGame([...implication, ...naturals]);
 
 test('a starting bind zone takes the family the job works on', () => {
   const chapter = load('functors-monads.json');
   const i = chapter.levels.findIndex((l) => l.id === 'all_pairs');
   delete chapter.levels[i].start;
   chapter.levels[i].startingBlocks = [{ kind: 'bind', x: 230, y: 145 }];
-  const game = new Game(loadShifts([chapter]), null, 'test', 0).resume();
+  const game = deferredGame(loadShifts([chapter]));
   game.open(0, i, true);
   const zones = game.machine.nodes.filter((n) => n.kind === 'const' && !n.locked);
   assert.deepEqual(zones.map((n) => n.kind === 'const' && n.name), ['list_bind']);
 });
 
 test('the first blueprints start capped and retain their authored wiring on restart', () => {
-  const game = new Game(loadShifts([load('implication.json')])).resume();
+  const game = plain;
   for (const id of ['identity', 'keep']) {
-    game.open(0, game.shift.index.get(id)!);
+    game.open(0, implication[0].index.get(id)!, true);
     game.restart();
     const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
     assert.deepEqual(zone.blueprint?.abstract.map(a => a.socket), [{ kind: 'gap', port: zone.ports[0].id }]);
@@ -38,7 +40,7 @@ test('the first blueprints start capped and retain their authored wiring on rest
 });
 
 test('opening and restarting a job show the final routes even with no edit routing budget', () => {
-  const shifts = loadShifts([load('implication.json')]);
+  const shifts = implication;
   const paths = (game: Game) => (game.scene.full ?? game.scene).wires.map(w => w.path);
   const open = (id: string) => {
     const game = new Game(shifts, null, 'test', 0);
@@ -61,8 +63,8 @@ test('opening and restarting a job show the final routes even with no edit routi
 });
 
 test('an inlet aligns with its rail on a fresh board if the shift fits', () => {
-  const game = new Game(loadShifts([load('naturals.json')])).resume();
-  game.open(0, game.shift.index.get('mul')!);
+  const game = new Game(naturals);
+  game.open(0, naturals[0].index.get('mul')!);
   const root = game.machine.nodes.find(n => n.kind === 'machine')!;
   assert.equal(game.place({ kind: 'const', name: 'Nat.succ' }, root.id, { x: 300, y: 240 }), undefined);
   const id = game.machine.nodes.at(-1)!.id;
@@ -86,8 +88,8 @@ test('an inlet aligns with its rail on a fresh board if the shift fits', () => {
 });
 
 test('a λ binder is a source, never a value socket, even for an imported wire', () => {
-  const game = new Game(loadShifts([load('implication.json')])).resume();
-  game.open(0, game.shift.index.get('identity')!);
+  const game = new Game(implication);
+  game.open(0, implication[0].index.get('identity')!);
   const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
   const port = zone.ports[0].id;
   const from = { node: zone.id, port: { kind: 'port', port } } as const;
@@ -107,8 +109,8 @@ test('a λ binder is a source, never a value socket, even for an imported wire',
 });
 
 test('selected blocks show their Lean declarations or the function they apply', () => {
-  const shifts = loadShifts([load('naturals.json'), load('predicate.json')]);
-  const game = new Game(shifts, null, 'main', 0).resume();
+  const shifts = naturals;
+  const game = deferredGame(shifts).resume();
   const succ = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ')!;
   assert.match(selectionLean(game, succ.id)!, /^Nat\.succ \(n : Nat\) : Nat$/);
 
@@ -126,8 +128,8 @@ test('selected blocks show their Lean declarations or the function they apply', 
 });
 
 test('Lean lists distinct faults once without printing gap diagnostics', () => {
-  const game = new Game(loadShifts([load('implication.json')])).resume();
-  game.open(0, game.shift.index.get('chain')!, true);
+  const game = plain;
+  game.open(0, implication[0].index.get('chain')!, true);
   const machine = game.shift.machine(game.i, { solution: true });
   const root = machine.nodes.find(n => n.kind === 'machine')!;
   const out = machine.wires.find(w => w.to.node === root.id && w.to.port.kind === 'result')!;
@@ -141,9 +143,8 @@ test('Lean lists distinct faults once without printing gap diagnostics', () => {
 });
 
 test('a λ zone takes another input, and the statement does not', () => {
-  const chapter = load('implication.json');
-  const game = new Game(loadShifts([chapter]), null, 'test').resume();
-  game.open(0, chapter.levels.findIndex((l) => l.id === 'assume'), true);
+  const game = plain;
+  game.open(0, implication[0].index.get('assume')!, true);
   const lam = game.machine.nodes.find((n) => n.kind === 'lambda')!;
   assert.equal(game.addPort(lam.id), undefined);
   assert.equal((game.machine.nodes.find((n) => n.id === lam.id) as { ports: unknown[] }).ports.length, 2);
@@ -157,7 +158,7 @@ function memory() {
 
 test('a refused batch that would solve the job records neither a win nor a save', () => {
   const store = memory();
-  const game = new Game(loadShifts([load('naturals.json')]), store).resume();
+  const game = deferredGame(naturals, store).resume();
   const machine = game.shift.machine(game.i, { solution: true });
   const delivery = machine.wires.find(w => w.to.port.kind === 'result')!;
   machine.wires = machine.wires.filter(w => w !== delivery);
@@ -239,8 +240,8 @@ test('an edit moves nothing already placed, and Arrange lays the board out afres
 });
 
 test('a terrace grip grows its zone without relocating either terrace block', () => {
-  const shifts = loadShifts([load('naturals.json')]);
-  const store = memory(), game = new Game(shifts, store).resume();
+  const shifts = naturals;
+  const store = memory(), game = deferredGame(shifts, store).resume();
   const root = game.scene.nodes[0];
   const zero = { kind: 'const', name: 'Nat.zero' } as const;
   const place = (x: number, layer: number) => {
@@ -263,12 +264,12 @@ test('a terrace grip grows its zone without relocating either terrace block', ()
   assert.deepEqual(game.presentation.boxes, boxes);
   assert.ok(game.redo());
   assert.deepEqual(game.presentation, after);
-  assert.deepEqual(new Game(shifts, store).resume().presentation, after);
+  assert.deepEqual(deferredGame(shifts, store).resume().presentation, after);
 });
 
 test('a Match divider changes only its two columns and keeps their contents in place locally', () => {
-  const game = new Game(loadShifts([load('naturals.json')])).resume();
-  game.open(0, game.shift.index.get('double')!);
+  const game = plain;
+  game.open(1, naturals[0].index.get('double')!, true);
   const match = game.scene.nodes.find(n => n.kind === 'match')!;
   game.resize(match.id, { w: match.w + 200, h: match.h });
   const [left, right] = game.scene.nodes.filter(n => n.holder === match.id);
@@ -283,7 +284,8 @@ test('a Match divider changes only its two columns and keeps their contents in p
 });
 
 test('raising a block finds room beside the blocks already on that layer', () => {
-  const game = new Game(loadShifts([load('naturals.json')])).resume();
+  const game = plain;
+  game.open(1, 0, true);
   const root = game.scene.nodes[0];
   const zero = { kind: 'const', name: 'Nat.zero' } as const;
   assert.equal(game.place(zero, root.id, undefined, { layer: 1 }), undefined);

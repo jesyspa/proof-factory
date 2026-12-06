@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load } from '../../campaign/read.mjs';
-import { addPort, addWire } from '../edit.ts';
+import { addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { nextJobHint } from '../job-hint.ts';
 import type { Rect } from './board.ts';
 import { elaborateWorkspace } from '../workspace.ts';
-import { selectionLean } from './lean-panel.ts';
+import { deferredGame } from './game-fixture.ts';
 import { Game, loadShifts } from './state.ts';
+
+const implication = loadShifts([load('implication.json')]);
+const naturals = loadShifts([load('naturals.json')]);
+const inductive = loadShifts([load('inductive.json')]);
 
 function memory() {
   const data = new Map<string, string>();
@@ -155,8 +159,8 @@ test('broken progress and wrong or incomplete boards do not block opening jobs',
 });
 
 test('boards saved by the earlier board keep their machine and layers and are arranged afresh', () => {
-  const shifts = loadShifts([load('naturals.json')]);
-  const game = new Game(shifts).resume();
+  const shifts = naturals;
+  const game = deferredGame(shifts).resume();
   const zone = game.machine.nodes[0].id;
   game.place({ kind: 'const', name: 'Nat.zero' }, zone);
   const source = game.machine.nodes.at(-1)!.id;
@@ -171,7 +175,7 @@ test('boards saved by the earlier board keep their machine and layers and are ar
   for (const [key, saved] of [['proving-with-pipes-next:main:m:3:0', flat], [v2, flat], [v2, anchored]] as const) {
     const store = memory();
     store.setItem(key, JSON.stringify(saved));
-    const resumed = new Game(shifts, store).resume();
+    const resumed = deferredGame(shifts, store).resume();
     assert.deepEqual(resumed.machine, game.machine);
     assert.ok(resumed.presentation.boxes[source] && resumed.presentation.boxes[sink]);
     assert.deepEqual(Object.keys(resumed.presentation).sort(), ['boxes', 'floors', 'islands', 'layers', 'moved']);
@@ -193,20 +197,20 @@ test("a saved board takes its job's noInfer from the job, not from the board", (
   for (const stored of [unwired, { ...unwired, noInfer: [] }, { ...unwired, noInfer: 'stale' }]) {
     const store = memory();
     store.setItem(key, JSON.stringify(stored));
-    const game = new Game(shifts, store).resume();
+    const game = deferredGame(shifts, store);
     game.open(0, i);
     assert.deepEqual(game.machine, unwired, 'the board loads without a noInfer field');
     assert.equal(game.solved, false, 'the witness still needs a wire');
   }
-  const game = new Game(shifts).resume();
+  const game = deferredGame(shifts);
   game.open(0, i);
   game.load(machine);
   assert.equal(game.solved, true);
 });
 
 test('statement blocks cannot be moved or resized', () => {
-  const game = new Game(loadShifts([load('naturals.json')])).resume();
-  game.open(0, game.shift.index.get('pred_succ')!, true);
+  const game = deferredGame(naturals);
+  game.open(0, naturals[0].index.get('pred_succ')!, true);
   game.setRange({ lower: 0, upper: 3 });
   const root = game.machine.nodes[0].id;
   const fixed = game.scene.nodes.find(n => n.locked && n.holder === root && n.layer > 0);
@@ -228,8 +232,9 @@ test('statement blocks cannot be moved or resized', () => {
 });
 
 test('a rewire is not judged against the expectations of the wire it replaces', () => {
-  const game = new Game(loadShifts([load('propositional.json')])).resume();
-  const i = game.shift.index.get('both')!;
+  const shifts = loadShifts([load('propositional.json')]);
+  const game = deferredGame(shifts);
+  const i = shifts[0].index.get('both')!;
   game.open(0, i, true);
   const solution = game.shift.machine(i, { solution: true });
   game.load(solution);
@@ -250,10 +255,10 @@ const rect = ({ x, y, w, h }: Rect): Rect => ({ x, y, w, h });
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+const treeMapGame = deferredGame(inductive);
 function treeMap() {
-  const game = new Game(loadShifts([load('inductive.json')])).resume();
-  game.open(0, game.shift.index.get('tree_map')!, true);
-  return game;
+  treeMapGame.open(0, inductive[0].index.get('tree_map')!, true);
+  return treeMapGame;
 }
 
 test('placing and dropping on an occupied Match arm show the real landing without growing the Match', () => {
@@ -303,8 +308,8 @@ test('a hinted producer goes above its consumer even when the row must widen', (
 });
 
 test('applying a function previews the Build with the inferred inputs', () => {
-  const game = new Game(loadShifts([load('implication.json')])).resume();
-  game.open(0, game.shift.index.get('modus_ponens')!, true);
+  const game = deferredGame(implication);
+  game.open(0, implication[0].index.get('modus_ponens')!, true);
   const root = game.scene.nodes[0];
   const from = root.plugs.find(q => q.outlet && game.canApplyFunction({ node: root.id, port: q.outlet }))!;
   const outlet = { node: root.id, port: from.outlet! };

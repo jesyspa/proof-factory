@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapters } from '../../../campaign/read.mjs';
 import { toScreen } from '../camera.ts';
-import { Game, loadShifts } from '../state.ts';
+import { deferredGame } from '../game-fixture.ts';
+import { loadShifts } from '../state.ts';
 import { floorCamera, wholeCamera } from './framing.ts';
 import { renderScene } from './render.ts';
 import { PALETTES } from './theme.ts';
 
-const game = new Game(loadShifts(readChapters()), null, 'main', 0).resume();
+const game = deferredGame(loadShifts(readChapters()));
 function open(job: string) {
   const c = game.outline.findIndex(topic => topic.levels.some(level => level.id === job));
   const i = game.outline[c].levels.findIndex(level => level.id === job);

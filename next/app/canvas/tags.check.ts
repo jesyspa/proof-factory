@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readChapters } from '../../../campaign/read.mjs';
-import { Game, loadShifts } from '../state.ts';
+import type { Game } from '../state.ts';
 import { K, frameOf, inside, portLayers, regionTop, tagBox, tagOutline, tagW } from './geometry.ts';
 import type { TagSide } from './geometry.ts';
 import { esc, renderScene } from './render.ts';
@@ -22,9 +21,7 @@ function placement(scene: Scene, v: Part, q: Plug): { side: TagSide; at: number 
   return { side: 'bottom', at: v.y + regionTop(scene.ctx, v.id, r) * v.unit };
 }
 
-export const newGame = () => new Game(loadShifts(readChapters()), null, 'main', 0).resume();
-
-export function checkTags(jobs: string[], game = newGame()): Set<string> {
+function checkTags(jobs: string[], game: Game): Set<string> {
   const seen = new Set<string>();
   game.outline.forEach((shift, c) => shift.levels.forEach((level, i) => {
     if (!jobs.includes(level.id)) return;
@@ -117,7 +114,7 @@ export const SHARDS: Record<string, string[]> = {
 };
 export const COVERED = ['const', 'ctor', 'sort', 'arrow', 'build', 'self', 'match', 'arm', 'lambda', 'pi', 'machine', 'blueprint zone', 'blueprint block', 'build left', 'blueprint right', 'pi bottom'];
 
-export function checkShard(job: string, game = newGame()) {
+export function checkShard(job: string, game: Game) {
   const seen = checkTags([job], game);
   for (const kind of SHARDS[job]) assert.ok(seen.has(kind), `no tags checked on a ${kind} in ${job}`);
 }

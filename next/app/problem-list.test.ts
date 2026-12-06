@@ -6,13 +6,17 @@ import type { Machine, Socket } from '../graph.ts';
 import { rootOf, samePort } from '../graph.ts';
 import { portLayerKey } from './layers.ts';
 import { gameProblems, problemList, STATUS_TEXT } from './problem-list.ts';
-import { Game, loadShifts } from './state.ts';
+import { deferredGame } from './game-fixture.ts';
+import { loadShifts } from './state.ts';
+import type { Game } from './state.ts';
 
+const files = ['implication.json', 'functors-monads.json', 'predicate.json', 'naturals.json'];
+const shifts = loadShifts(files.map(readChapter));
+const fixture = deferredGame(shifts);
 function job(file: string, id: string) {
-  const chapter = readChapter(file);
-  const game = new Game(loadShifts([chapter]), null, 'test').resume();
-  game.open(0, chapter.levels.findIndex((l) => l.id === id), true);
-  return game;
+  const c = files.indexOf(file);
+  fixture.open(c, shifts[c].index.get(id)!, true);
+  return fixture;
 }
 const texts = (game: Game) => gameProblems(game).entries.map((e) => e.text);
 const solution = (game: Game) => game.shift.machine(game.i, { solution: true, locked: true });

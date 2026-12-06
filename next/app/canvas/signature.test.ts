@@ -4,7 +4,8 @@ import { readChapters } from '../../../campaign/read.mjs';
 import { show } from '../../../core/show.ts';
 import { Prop, pi, variable } from '../../../core/terms.ts';
 import type { Term } from '../../../core/terms.ts';
-import { Game, loadShifts } from '../state.ts';
+import { deferredGame } from '../game-fixture.ts';
+import { loadShifts } from '../state.ts';
 import { K } from './geometry.ts';
 import { hasSignature } from './parts.ts';
 import { renderScene } from './render.ts';
@@ -24,7 +25,7 @@ test('only exposed binders count as dependencies; variable names alone do not', 
 });
 
 test('zoom reveals dependencies without replacing tag labels or moving the value sockets', () => {
-  const game = new Game(loadShifts(readChapters()), null, 'main', 0).resume();
+  const game = deferredGame(loadShifts(readChapters()));
   const open = (id: string, solution = false) => {
     const c = game.outline.findIndex(s => s.levels.some(l => l.id === id));
     const i = game.outline[c].levels.findIndex(l => l.id === id);

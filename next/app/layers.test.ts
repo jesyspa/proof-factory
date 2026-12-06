@@ -5,8 +5,10 @@ import { addWire } from '../edit.ts';
 import { samePort } from '../graph.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
 import { assignLayers, MAX_LAYER, portLayer, wireFault } from './layers.ts';
+import { deferredGame } from './game-fixture.ts';
 import { gameProblems } from './problem-list.ts';
-import { Game, loadShifts } from './state.ts';
+import { loadShifts } from './state.ts';
+import type { Storage } from './state.ts';
 
 test('wires in imported references connect equal layers, including type wires', () => {
   for (const [file, id] of [['naturals.json', 'add_assoc'], ['cub-fp-2026/wiring.json', 'chain']]) {
@@ -22,8 +24,9 @@ test('wires in imported references connect equal layers, including type wires', 
 });
 
 const naturals = loadShifts([load('naturals.json')]);
-function open(job: string, storage: ConstructorParameters<typeof Game>[1] = null) {
-  const game = new Game(naturals, storage, 'main', 0).resume();
+const fixture = deferredGame(naturals);
+function open(job: string, storage: Storage | null = null) {
+  const game = storage ? deferredGame(naturals, storage) : fixture;
   game.open(0, naturals[0].index.get(job)!, true);
   return game;
 }
@@ -55,7 +58,7 @@ test("congrArg's function is on layer 1, and raising a block makes its wires Pro
   const wire = game.machine.wires.find(w => w.to.node === congr && samePort(w.to.port, fn))!;
   const faults = gameProblems(game).entries.filter(e => e.kind === 'error' && e.target?.kind === 'wire' && e.target.wire === wire.id);
   assert.ok(faults.some(e => e.text === "This wire's outlet is on layer 1, but its socket is on layer 2"));
-  const again = new Game(naturals, store).resume();
+  const again = deferredGame(naturals, store).resume();
   assert.equal(again.presentation.layers[congr], 1, 'a saved board keeps its layers');
   for (const [k, v] of data) {
     const saved = JSON.parse(v);
@@ -63,7 +66,7 @@ test("congrArg's function is on layer 1, and raising a block makes its wires Pro
     const { layers, ...rest } = saved.presentation;
     data.set(k, JSON.stringify({ ...saved, presentation: { ...rest, decks: layers } }));
   }
-  const legacy = new Game(naturals, store).resume();
+  const legacy = deferredGame(naturals, store).resume();
   assert.equal(legacy.presentation.layers[congr], 1, 'a board saved under the old field name keeps its layers');
   assert.ok(game.undo());
   assert.equal(game.presentation.layers[congr], 0);
@@ -99,7 +102,7 @@ test('a loop across dependent sockets is refused even when the layer cap makes i
 });
 
 test('an input can feed a higher and a lower socket, including a repairable type error', () => {
-  const game = new Game(loadShifts([load('implication.json')])).resume();
+  const game = deferredGame(loadShifts([load('implication.json')])).resume();
   const root = game.machine.nodes.find(n => n.kind === 'machine')!;
   const from = { node: root.id, port: { kind: 'port', port: root.ports[0].id } } as const;
   game.place({ kind: 'const', name: 'And' }, root.id, undefined, { layer: 1 });
