@@ -392,6 +392,15 @@ export function detailKey(scene: Scene, scale: number, core?: Core) {
   return key;
 }
 
+export function renderPlacementAreas(bounds: Rect, areas: readonly { box: Rect; fits: boolean }[]) {
+  const { x, y, w, h } = bounds;
+  const wash = (id: string, fits: boolean) =>
+    `<mask id="${id}" maskUnits="userSpaceOnUse" x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}">` +
+    areas.map(area => rect(area.box, `fill="${area.fits === fits ? 'white' : 'black'}"`)).join('') +
+    `</mask>${rect(bounds, `class="${id}" mask="url(#${id})"`)}`;
+  return wash('placement-dim', false) + wash('placement-fit', true);
+}
+
 // What follows the pointer: a placed block's outline.
 export function ghost(r: Rect, P: Palette, ok = true) {
   return rect(r, `fill="${P.select}" fill-opacity=".15" stroke="${ok ? P.select : P.bad}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`);

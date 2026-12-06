@@ -13,7 +13,7 @@ import { isGapError } from '../elaborate.ts';
 import type { ElabError, SocketInfo } from '../elaborate.ts';
 import type { Metas } from '../metas.ts';
 import type { End, Machine, Node, NodeId, Outlet, Port, PortId, Socket, Wire } from '../graph.ts';
-import { endKey, isAbstracted, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
+import { endKey, isAbstracted, isZone, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
 import { makeBoard } from './board.ts';
 import type { Board, Presentation, Pt, Rect, Size } from './board.ts';
 import { assignLayers, choosesLayer, layerFaults, layerOf, portLayer, shiftLayers, uphillLoops, wireFault } from './layers.ts';
@@ -37,7 +37,8 @@ import type { JobId, Storage } from './persistence.ts';
 export type { Storage } from './persistence.ts';
 
 export type Placement = Template | { kind: 'build-from'; from: End<Outlet> };
-type PlacementOptions = { layer?: number | null; feeds?: End<Socket>; centred?: boolean };
+type PlacementOptions = { layer?: number | null; feeds?: End<Socket>; centred?: boolean; size?: Size };
+type PlacementEdit = { id: NodeId; zoneBody?: NodeId } | { error: string };
 type Edit = (m: Machine, p: Presentation) => string | undefined | void;
 type CheckedEdit = { copy: Board; result: WorkspaceResult; layers: Layers };
 
@@ -105,7 +106,8 @@ export class Game {
   private fullScene!: Scene;
   private workLayers = new Map<string, number>();
   private placed?: Placed;
-  private placementProbe?: { key: string; layout?: { ctx: Ctx; id: NodeId; root: NodeId } };
+  private placementProbe?: { key: string; layout?: { ctx: Ctx; id: NodeId; zoneBody?: NodeId; root: NodeId } };
+  private placementFitsCache?: { tool: string; targets: Map<string, boolean> };
   // Read from the board and its analysis on demand; recompute drops them.
   private nodes?: Map<NodeId, Node>;
   private uphill?: Set<string>;
@@ -251,7 +253,7 @@ export class Game {
     if (!layoutReady) settle(ctx, root, this.placed, freshFloor);
     this.placed = undefined;
     this.board = board;
-    this.placementProbe = undefined;
+    this.placementProbe = this.placementFitsCache = undefined;
     this.result = result;
     this.nodes = this.uphill = undefined;
     this.problems = diagnostics;
@@ -472,10 +474,11 @@ export class Game {
     this.save();
   }
 
-  private placementAt(id: NodeId, zone: NodeId, at: Pt, anchor: 'corner' | 'centre' | 'above'): Placed | undefined {
+  private placementAt(id: NodeId, zone: NodeId, at: Pt, anchor: 'corner' | 'centre' | 'above', size?: Size): Placed | undefined {
     const z = this.fullScene.byId.get(zone);
     if (!z) return;
     const p = local(z, at);
+    if (size) return { id, corner: p, size: { w: size.w / z.unit, h: size.h / z.unit } };
     return anchor === 'centre' ? { id, centre: p } : anchor === 'above' ? { id, above: p } : { id, corner: p };
   }
 
@@ -494,32 +497,49 @@ export class Game {
 
   // Check the prospective edit once per target, and leave routing to the commit.
   private preview(key: string, zone: NodeId, at: Pt, anchor: 'corner' | 'centre',
-    prepare: (m: Machine, p: Presentation) => { id: NodeId } | { error: string }): Rect | undefined {
+    prepare: (m: Machine, p: Presentation) => PlacementEdit, size?: Size): Rect | undefined {
     if (this.placementProbe?.key !== key) {
-      let id!: NodeId;
+      let part!: { id: NodeId; zoneBody?: NodeId };
       const checked = this.checkEdit((m, p) => {
         const made = prepare(m, p);
         if ('error' in made) return made.error;
-        id = made.id;
+        part = made;
       });
       this.placementProbe = { key };
       if (typeof checked !== 'string') {
         const { copy: { machine, presentation }, result, layers } = checked;
         const { analysis } = result.machines.at(-1)!;
         const ctx = context(readParts(machine, analysis, result.core, [], layers), presentation, machine.wires);
-        this.placementProbe.layout = { ctx, id, root: rootOf(machine)!.id };
+        this.placementProbe.layout = { ctx, ...part, root: rootOf(machine)!.id };
       }
     }
     const layout = this.placementProbe.layout;
     if (!layout) return;
-    const { ctx, id, root } = layout;
-    const placed = this.placementAt(id, zone, at, anchor);
+    const { ctx, id, zoneBody, root } = layout;
+    const placed = this.placementAt(size && zoneBody ? zoneBody : id, zone, at, anchor, size);
     if (placed) return this.previewBox(ctx, root, placed);
   }
 
-  landing(t: Placement, zone: NodeId, pointer: Pt, { layer, feeds }: PlacementOptions): Rect | undefined {
+  landing(t: Placement, zone: NodeId, pointer: Pt, { layer, feeds, size }: PlacementOptions): Rect | undefined {
     return this.preview(JSON.stringify([t, zone, layer, feeds]), zone, pointer, 'centre',
-      (m, p) => this.addPlacement(m, p, t, zone, layer, feeds));
+      (m, p) => this.addPlacement(m, p, t, zone, layer, feeds), size);
+  }
+
+  placementFits(t: Placement, zone: NodeId, { layer, feeds }: PlacementOptions): boolean {
+    const tool = JSON.stringify([t, feeds]);
+    if (this.placementFitsCache?.tool !== tool) this.placementFitsCache = { tool, targets: new Map() };
+    const { targets } = this.placementFitsCache;
+    const key = JSON.stringify([zone, layer]);
+    if (!targets.has(key)) {
+      // Without a wire, the only refusal possible is an invalid holder.
+      const wired = !!feeds || t.kind === 'build-from' || t.kind === 'map' || t.kind === 'bind';
+      const refused = wired ? this.checkEdit((m, p) => {
+        const made = this.addPlacement(m, p, t, zone, layer, feeds);
+        if ('error' in made) return made.error;
+      }) : this.placementZone(this.machine, zone) ? undefined : 'Drop blocks inside the machine';
+      targets.set(key, typeof refused !== 'string');
+    }
+    return targets.get(key)!;
   }
 
   dropSpot(id: NodeId, zone: NodeId, at: Pt, relative: number): Rect | undefined {
@@ -534,19 +554,25 @@ export class Game {
   }
 
   // Places a block on the layer of the socket it feeds, else on `layer`, else on its zone's floor.
-  place = (t: Template, zone: NodeId, at?: Pt, { layer, feeds, centred }: PlacementOptions = {}) => this.edit((m, p) => {
+  place = (t: Template, zone: NodeId, at?: Pt, { layer, feeds, centred, size }: PlacementOptions = {}) => this.edit((m, p) => {
     const made = this.addPlacement(m, p, t, zone, layer, feeds);
     if ('error' in made) return made.error;
     if (at) {
-      this.placed = this.placementAt(made.id, zone, at, centred ? 'centre' : 'corner');
-      p.moved[made.id] = true;
+      const id = size && made.zoneBody ? made.zoneBody : made.id;
+      this.placed = this.placementAt(id, zone, at, centred ? 'centre' : 'corner', size);
+      p.moved[id] = true;
     }
   });
 
-  private addPlacement(m: Machine, p: Presentation, t: Placement, zone: NodeId, layer?: number | null,
-    feeds?: End<Socket>): { id: NodeId } | { error: string } {
+  private placementZone(m: Machine, zone: NodeId) {
     const target = m.nodes.find(n => n.id === zone);
-    if (!target || !this.fullScene.byId.has(zone)) return { error: 'Drop blocks inside the machine' };
+    return target && isZone(target) && this.fullScene.byId.has(zone) ? target : undefined;
+  }
+
+  private addPlacement(m: Machine, p: Presentation, t: Placement, zone: NodeId, layer?: number | null,
+    feeds?: End<Socket>): PlacementEdit {
+    const target = this.placementZone(m, zone);
+    if (!target) return { error: 'Drop blocks inside the machine' };
     if (t.kind === 'build-from') {
       const { from } = t;
       if (!this.canApplyFunction(from)) return { error: 'This outlet does not offer a function' };
@@ -560,10 +586,10 @@ export class Game {
       const w = addWire(m, from, { node: id, port: { kind: 'fn' } });
       return typeof w === 'string' ? { error: w } : { id };
     }
-    const [id] = addBlock(m, t, zone);
+    const [id, zoneBody] = addBlock(m, t, zone);
     this.standOn(m, p, id, feeds ? portLayer(this.layers, feeds.node, feeds.port) : layer ?? 0);
     const w = feeds && this.connect(m, { node: id, port: { kind: 'out' } }, feeds);
-    return typeof w === 'string' ? { error: w } : { id };
+    return typeof w === 'string' ? { error: w } : { id, zoneBody };
   }
 
   // Puts a new block on a layer, but not below its zone.

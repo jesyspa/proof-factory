@@ -950,7 +950,7 @@ export const centre = (b: Rect): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 // Brings the presentation up to date with the machine: new parts get a free
 // place on their layer, a part whose layer changed moves to it, and zones
 // grow just enough to hold what they hold. Nothing else moves.
-export type Placed = { id: NodeId } & ({ corner: Pt } | { centre: Pt } | { above: Pt });
+export type Placed = { id: NodeId } & ({ corner: Pt; size?: Size } | { centre: Pt } | { above: Pt });
 
 export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true | (() => readonly Wire[])) {
   const { p, parts } = ctx;
@@ -972,7 +972,13 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
     const r = layerOfPart(ctx, id);
     const b = p.boxes[id];
     if (!b || placed?.id === id) {
-      const { w, h } = b ?? arrangePart(ctx, id);
+      let size = b ?? arrangePart(ctx, id);
+      if (placed?.id === id && 'corner' in placed && placed.size) {
+        p.boxes[id] = { x: 0, y: 0, ...size };
+        resizePart(ctx, id, placed.size);
+        size = p.boxes[id];
+      }
+      const { w, h } = size;
       let at: Pt | undefined, above: number | undefined;
       if (placed?.id === id) {
         if ('corner' in placed) at = placed.corner;
@@ -1064,7 +1070,7 @@ export function tradeArmWidth(ctx: Ctx, left: NodeId, right: NodeId, dx: number)
 }
 
 // Resizes a part to at least its least size; a zone's floor follows.
-export function resizeTo(ctx: Ctx, id: NodeId, size: Size) {
+function resizePart(ctx: Ctx, id: NodeId, size: Size) {
   const least = leastSize(ctx, id);
   const b = ctx.p.boxes[id];
   const w = Math.max(least.w, size.w), h = Math.max(least.h, size.h);
@@ -1079,6 +1085,10 @@ export function resizeTo(ctx: Ctx, id: NodeId, size: Size) {
     }
   }
   sizeZone(ctx, id, w, h);
+}
+
+export function resizeTo(ctx: Ctx, id: NodeId, size: Size) {
+  resizePart(ctx, id, size);
   // Fit from the changed part outwards, keeping each part on its assigned
   // layer. Its resized centre can be across a boundary that must grow.
   for (let at: NodeId | undefined = id; at !== undefined; at = ctx.parts.byId.get(at)!.holder) fitContents(ctx, at);

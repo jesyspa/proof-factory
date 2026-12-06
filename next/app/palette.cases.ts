@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { inside } from './canvas/geometry.ts';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
+import { placementAim, placementAreas } from './interact/placement.ts';
+import type { Placement } from './state.ts';
+import type { View } from './view.ts';
 import { paletteItems, shortcutItem } from './interact/palette.ts';
 import { deferredGame, shiftFixtures } from './game-fixture.ts';
 import type { Game } from './state.ts';
@@ -68,6 +72,62 @@ test('a bind zone counts as bind, by its implementation block', () => {
   const impl = game.shift.zones[game.i].bind![0];
   game.place({ kind: 'bind', impl }, root(game));
   assert.deepEqual(pending(game), []);
+});
+
+test('drag sizing previews and commits the zone body, not the Map or Bind block', () => {
+  const game = open('functors-monads.json', 'map_then_bind');
+  const impl = game.shift.zones[game.i];
+  const templates = [{ kind: 'lambda' }, { kind: 'pi' }, { kind: 'match' },
+    { kind: 'map', impl: impl.map![0] }, { kind: 'bind', impl: impl.bind![0] }] as const;
+  for (const placing of templates) {
+    const floor = game.scene.nodes[0].floor!;
+    const press = { x: floor.x + floor.w - 24, y: floor.y + floor.h - 18 };
+    const camera = { x: 0, y: 0, scale: 1 };
+    const view = { placing, feeding: null, camera, zoneDraft: { tool: placing, presentation: game.presentation, range: game.range, camera, press } } as View;
+    const click = placementAim(game, view, press);
+    assert.equal(click.options.size, undefined);
+    const natural = game.landing(placing, click.zone!, click.at, click.options)!;
+    view.zoneDraft!.to = { x: press.x + 396, y: press.y + 344 };
+    const drag = placementAim(game, view, press);
+    assert.equal(drag.zone, root(game));
+    const ghost = game.landing(placing, drag.zone!, drag.at, drag.options)!;
+    assert.deepEqual([ghost.w, ghost.h], [396, 344]);
+    assert.ok(ghost.w > natural.w || ghost.h > natural.h);
+    assert.equal(game.place(placing, drag.zone!, drag.at, drag.options), undefined);
+    const id = game.machine.nodes.at(-1)!.id;
+    const { x, y, w, h, kind } = game.scene.full!.byId.get(id)!;
+    assert.equal(kind, placing.kind === 'map' || placing.kind === 'bind' ? 'lambda' : placing.kind);
+    assert.deepEqual({ x, y, w, h }, ghost);
+    assert.equal(game.undo(), true);
+  }
+});
+
+test('placement areas distinguish hidden layers from a visible zone that cannot feed the socket', () => {
+  const game = open('implication.json', 'first_delivery');
+  const zone = root(game);
+  const lambda = { kind: 'lambda' } as const;
+  assert.equal(game.place(lambda, zone, undefined, { layer: 1 }), undefined);
+  const high = game.machine.nodes.at(-1)!.id;
+  const space = game.scene.full!.byId.get(high)!;
+  const nested = { x: space.x + space.w / 2, y: space.y + space.h / 2 };
+  const floor = game.scene.nodes[0].floor!;
+  const main = { x: floor.x + floor.w / 2, y: floor.y + floor.h / 2 };
+  const placing: Placement = { kind: 'lambda' };
+  const view = { placing, feeding: null } as View;
+  const fits = (p: { x: number; y: number }) => placementAreas(game, view).findLast(a => inside(a.box, p))?.fits;
+  game.setRange({ lower: 0, upper: 0 });
+  assert.equal(fits(nested), false);
+  assert.equal(placementAim(game, view, nested).zone, undefined);
+  game.setRange({ lower: 0, upper: 1 });
+  assert.equal(fits(nested), true);
+  view.feeding = { node: zone, port: { kind: 'result' } };
+  assert.equal(fits(nested), false);
+  const refusal = placementAim(game, view, nested);
+  assert.equal(refusal.zone, high);
+  assert.match(game.place(placing, high, refusal.at, refusal.options) ?? '', /layer/);
+  assert.equal(fits(main), true);
+  const accept = placementAim(game, view, main);
+  assert.equal(game.place(placing, accept.zone!, accept.at, accept.options), undefined);
 });
 
 test('each highlight names its page control', () => {

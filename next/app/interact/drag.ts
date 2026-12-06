@@ -7,7 +7,7 @@ import type { End, Outlet } from '../../graph.ts';
 import { holderAt, local, plugOf, route } from '../canvas/scene.ts';
 import { layerAt } from '../canvas/geometry.ts';
 import type { Pt } from '../board.ts';
-import { placementAt } from './placement.ts';
+import { currentDraft, placementAim, sizesOnPlacement } from './placement.ts';
 import type { Ctx } from '../view.ts';
 
 export const RESIZE_STEP = 12;
@@ -52,22 +52,21 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   const world = (e: { clientX: number; clientY: number }) => { const p = point(e); return toWorld(view.camera, p.x, p.y); };
 
   // Shift keeps the block chosen for another one.
-  const place = (e: { clientX: number; clientY: number; shiftKey: boolean }) => {
+  const place = (e: PointerEvent, aim = placementAim(game, view, world(e))) => {
     if (!view.placing) return false;
     view.carry.at = world(e);
-    const at = view.carry.at;
-    const { zone, layer } = placementAt(game, view, at);
+    const { zone, at, options } = aim;
     if (!zone) {
       game.message = 'Drop blocks inside the machine';
       ctx.refresh(); return true;
     }
     if (view.placing.kind === 'build-from') {
-      const id = game.applyFunction(view.placing.from, zone, at, layer);
+      const id = game.applyFunction(view.placing.from, zone, at, options.layer);
       if (!id) { ctx.refresh(); return true; }
       view.selected = { kind: 'node', id };
       view.placing = null; view.carry.raise = 0;
     } else {
-      const refused = game.place(view.placing, zone, at, { layer, feeds: view.feeding ?? undefined, centred: true });
+      const refused = game.place(view.placing, zone, at, options);
       if (!refused) {
         if (!e.shiftKey || view.feeding) { view.placing = null; view.carry.raise = 0; }
         view.feeding = null;
@@ -142,7 +141,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
 
   type Origin = { x: number; y: number; moved: boolean };
   type Drag = Origin & ({ kind: 'pan' | 'wire' | 'move' | 'resize'; id?: string; capOnClick?: boolean }
-    | { kind: 'divider'; id: string; min: number; max: number });
+    | { kind: 'divider'; id: string; min: number; max: number }
+    | { kind: 'place-zone'; id?: never; pointerId: number });
   let drag: Drag | null = null;
   let lastOutletClick: { key: string; at: number; x: number; y: number } | undefined;
   const resizeAt = (d: Drag, p: Pt) => {
@@ -176,12 +176,20 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     flushMove();
     cancelAnimationFrame(zoomFrame);
     zoomFrame = 0;
-    if (e.button !== 0) return;
+    if (e.button !== 0 || drag) return;
     const t = e.target as Element;
     const p = point(e);
     const last = lastOutletClick;
     lastOutletClick = undefined;
-    if (place(e)) return;
+    if (view.placing && sizesOnPlacement(view.placing)) {
+      drag = { kind: 'place-zone', x: p.x, y: p.y, moved: false, pointerId: e.pointerId };
+      view.carry.at = world(e);
+      view.zoneDraft = { tool: view.placing, presentation: game.presentation, range: game.range, camera: view.camera, press: view.carry.at };
+      svg.setPointerCapture(e.pointerId);
+      ctx.draw();
+      return;
+    }
+    if (view.placing) { place(e); return; }
     const divider = t.closest('[data-divider]')?.getAttribute('data-divider');
     const range = divider && game.dividerRange(divider);
     if (divider && range) {
@@ -241,7 +249,10 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
     const p = point(e);
     if (Math.hypot(p.x - drag.x, p.y - drag.y) > 3) drag.moved = true;
-    if (drag.kind === 'pan') {
+    if (drag.kind === 'place-zone') {
+      const draft = currentDraft(game, view);
+      if (draft && drag.pointerId === e.pointerId && drag.moved) { draft.to = world(e); ctx.draw(); }
+    } else if (drag.kind === 'pan') {
       view.camera = pan(view.camera, p.x - drag.x, p.y - drag.y);
       drag.x = p.x; drag.y = p.y;
       ctx.draw();
@@ -263,8 +274,18 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   svg.addEventListener('pointerup', (e) => {
     flushMove();
     const d = drag;
+    if (!d || (d.kind === 'place-zone' && d.pointerId !== e.pointerId)) return;
     drag = null;
-    if (!d) return;
+    if (d.kind === 'place-zone') {
+      const draft = currentDraft(game, view);
+      if (!draft) { view.zoneDraft = undefined; ctx.draw(); return; }
+      const p = point(e);
+      if (d.moved || Math.hypot(p.x - d.x, p.y - d.y) > 3) draft.to = world(e);
+      const aim = placementAim(game, view, draft.press);
+      view.zoneDraft = undefined;
+      place(e, aim);
+      return;
+    }
     if (d.kind === 'resize') {
       view.resizing = null;
       const r = d.moved && resizeAt(d, point(e));
@@ -301,7 +322,11 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   });
 
   svg.addEventListener('pointerleave', () => { flushMove(); if (view.carry.at) { view.carry.at = null; ctx.draw(); } });
-  svg.addEventListener('pointercancel', () => { cancelAnimationFrame(moveFrame); moveFrame = 0; pendingMove = null; drag = null; view.moving = null; view.resizing = null; view.dividing = null; view.carry.raise = 0; cancelWire(); ctx.draw(); });
+  svg.addEventListener('pointercancel', () => { cancelAnimationFrame(moveFrame); moveFrame = 0; pendingMove = null; drag = null; view.zoneDraft = undefined; view.moving = null; view.resizing = null; view.dividing = null; view.carry.raise = 0; cancelWire(); ctx.draw(); });
+  svg.addEventListener('lostpointercapture', (e) => {
+    if (drag?.kind !== 'place-zone' || drag.pointerId !== e.pointerId) return;
+    drag = null; view.zoneDraft = undefined; ctx.draw();
+  });
 
   function nudge(id: string, dx: number, dy: number) {
     const v = game.scene.byId.get(id);
@@ -347,7 +372,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
 
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (drag?.kind === 'resize' || drag?.kind === 'divider') return;
+    if (drag?.kind === 'resize' || drag?.kind === 'divider' || drag?.kind === 'place-zone') return;
     const p = point(e);
     const start = view.camera;
     const from = zoomFrame && lastFrame === start ? targetScale : start.scale;

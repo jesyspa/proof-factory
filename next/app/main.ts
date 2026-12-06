@@ -18,8 +18,8 @@ import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupToolbar } from './interact/toolbar.ts';
-import { placementAt } from './interact/placement.ts';
-import { detailKey, ghost, gripTransform, previewPath, renderScene } from './canvas/render.ts';
+import { currentDraft, placementAim, placementAreas } from './interact/placement.ts';
+import { detailKey, ghost, gripTransform, previewPath, renderPlacementAreas, renderScene } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
 import type { Scheme } from './canvas/theme.ts';
@@ -48,10 +48,10 @@ function main() {
   const svg = $<SVGSVGElement>('board');
   // The camera moves one root group. The scene is redrawn only when what it
   // shows changes; previews of drags, wires and placements have their own layer.
-  svg.innerHTML = '<g data-camera=""><g data-scene=""></g><g data-preview="" pointer-events="none"></g></g>';
+  svg.innerHTML = '<g data-camera=""><g data-scene=""></g><g data-placement-areas="" pointer-events="none" aria-hidden="true"></g><g data-preview="" pointer-events="none"></g></g>';
   const cameraLayer = svg.firstElementChild as SVGGElement;
-  const [sceneLayer, previewLayer] = cameraLayer.children as unknown as [SVGGElement, SVGGElement];
-  let drawn: unknown[] = [];
+  const [sceneLayer, placementLayer, previewLayer] = cameraLayer.children as unknown as [SVGGElement, SVGGElement, SVGGElement];
+  let drawn: unknown[] = [], areasShown: unknown[] = [];
   let gripScale = NaN, previewShown = '';
   // What the side panels show besides the camera: a frame that changes only
   // the camera updates only the controls that follow it.
@@ -81,11 +81,17 @@ function main() {
         const box = target && game.dropSpot(id, target.zone, target.at, target.relLayer);
         preview += ghost(box ?? { x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, P, !!box);
       }
-      if (view.placing && view.carry.at) {
-        const at = view.carry.at;
-        const { zone, layer } = placementAt(game, view, at);
-        const box = zone && game.landing(view.placing, zone, at, { layer, feeds: view.feeding ?? undefined });
+      const pointer = currentDraft(game, view)?.press ?? view.carry.at;
+      if (view.placing && pointer) {
+        const { zone, at, options } = placementAim(game, view, pointer);
+        const box = zone && game.landing(view.placing, zone, at, options);
         if (box) preview += ghost(box, P);
+      }
+      const areasState = [view.placing, view.feeding, game.presentation, game.range];
+      if (areasState.some((v, i) => v !== areasShown[i])) {
+        areasShown = areasState;
+        if (view.placing || placementLayer.firstChild) placementLayer.innerHTML = view.placing
+          ? renderPlacementAreas(game.scene.bounds, placementAreas(game, view)) : '';
       }
       if (view.resizing) {
         const v = game.scene.byId.get(view.resizing.id);

@@ -6,6 +6,7 @@ import type { Template } from '../edit.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
 import type { Game } from './state.ts';
 import type { Scheme } from './canvas/theme.ts';
+import type { ZoneDraft } from './interact/placement.ts';
 
 export type Selection =
   | { kind: 'node'; id: string; outlet?: Outlet }
@@ -21,6 +22,7 @@ export interface View {
   placing: Template | { kind: 'build-from'; from: End<Outlet> } | null;
   carry: { raise: number; at: { x: number; y: number } | null }; // how far what is placed or dragged is raised, and the pointer
   preview: { from: Pt; to: Pt; path?: Pt[]; reverse: boolean; dragging: boolean } | null;
+  zoneDraft?: ZoneDraft;
   moving: { chain: string[]; delta: Pt; pointer: Pt } | null;
   resizing: { id: string; w: number; h: number } | null;
   dividing: { id: string; dx: number } | null;
