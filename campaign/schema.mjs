@@ -28,7 +28,7 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  */
 /**
  * @typedef {{
- *   id: string, title: string, intro: string, outro: string, star?: boolean,
+ *   id: string, title: string, intro?: string, outro?: string, star?: boolean,
  *   kind: 'theorem' | 'def', statement: string, solution: string,
  *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, highlights?: string[],
  * }} Level
@@ -203,7 +203,9 @@ function parseLevel(value, at) {
   const palette = { constants: list(a.constants, `${at}.allows.constants`, text) };
   for (const k of features) if (a[k] !== undefined) palette[k] = bool(a[k], `${at}.allows.${k}`);
   return {
-    id: text(id, `${at}.id`), title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`), outro: text(outro, `${at}.outro`),
+    id: text(id, `${at}.id`), title: text(title, `${at}.title`), 
+    ...(intro === undefined ? {} : { intro: text(intro, `${at}.intro`) }),
+    ...(outro === undefined ? {} : { outro: text(outro, `${at}.outro`) }),
     kind, statement: text(statement, `${at}.statement`), solution: text(solution, `${at}.solution`), allows: palette,
     ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }),
     ...(noInfer === undefined ? {} : { noInfer: list(noInfer, `${at}.noInfer`, noInferEntry) }),

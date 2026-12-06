@@ -75,13 +75,17 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
       assert.ok(level.title, `${level.id} has no title`);
       assert.ok(level.star === undefined || typeof level.star === 'boolean', `${level.id}: star must be a boolean`);
       const sentences = (text) => text.match(/[.!?](\s|$)/g)?.length ?? 0;
-      assert.ok(sentences(level.intro) >= 1 && sentences(level.intro) <= 3, `${level.id}: intro has ${sentences(level.intro)} sentences`);
-      assert.ok(sentences(level.outro) >= 1 && sentences(level.outro) <= 4, `${level.id}: outro has ${sentences(level.outro)} sentences`);
+      if (level.intro !== undefined) assert.ok(sentences(level.intro) >= 1 && sentences(level.intro) <= 3, `${level.id}: intro has ${sentences(level.intro)} sentences`);
+      if (level.outro !== undefined) assert.ok(sentences(level.outro) >= 1 && sentences(level.outro) <= 4, `${level.id}: outro has ${sentences(level.outro)} sentences`);
       assert.ok(['theorem', 'def'].includes(level.kind), `${level.id}: kind ${level.kind}`);
       assert.deepEqual(Object.keys(level.allows).filter((k) => !optional.includes(k)).sort(), ['constants', ...features].sort(), `${level.id}: allows`);
       for (const k of optional) assert.ok(level.allows[k] === undefined || typeof level.allows[k] === 'boolean', `${level.id}: allows.${k}`);
     }
   }
+});
+
+test('the first job of each campaign has an intro, which the welcome dialog shows', () => {
+  for (const list of [chapters, workshopChapters]) assert.ok(list[0].levels[0].intro, `${list[0].id}: first job has no intro`);
 });
 
 test('starting blocks start on the floor the reference solution uses them on', () => {

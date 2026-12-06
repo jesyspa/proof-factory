@@ -83,7 +83,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   }
 
   const firstShift = () => files.shift(0)!;
-  const firstGoal = () => prose(firstShift().level(0).intro)
+  const firstGoal = () => prose(firstShift().level(0).intro ?? '')
     + prose('Drag from the input’s type plate to the matching Goal type plate.');
 
   function startJob() {
@@ -140,7 +140,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const unsolved = chapter.levels.filter((_, i) => !game.isSolved(game.c, i)).length;
     const complete = !alreadyWon && !unsolved;
     const ending = unsolved ? `Last job of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'job is' : 'jobs are'} still unsolved.` : `Shift complete: ${chapter.title}.`;
-    const outro = game.job.outro + (complete || game.i === game.shift.length - 1 ? `\n\n${ending}` : '');
+    const outro = ((game.job.outro ?? '') + (complete || game.i === game.shift.length - 1 ? `\n\n${ending}` : '')).trim();
     const after = (action: () => void) => () => hooks.afterOutro(complete ? chapter.title : null, action);
     const stay = after(dialog.close);
     const job = following();

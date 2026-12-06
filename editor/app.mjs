@@ -212,7 +212,7 @@ function levelChanged() {
     const ending = unsolved ? `\n\nLast job of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'job is' : 'jobs are'} still unsolved.` :
       `\n\nShift complete: ${chapter.title}.`;
     const chapterCompleted = firstSolve && !unsolved;
-    const outro = levelData().outro + (chapterCompleted || level.i === chapter.levels.length - 1 ? ending : '');
+    const outro = ((levelData().outro ?? '') + (chapterCompleted || level.i === chapter.levels.length - 1 ? ending : '')).trim();
     const afterOutro = (action) => chapterCompleted && playtest
       ? () => playtest.chapterFeedback(chapter.title, action)
       : action;
@@ -295,7 +295,7 @@ async function enterCampaign(back = playerMenu) {
   const first = levelData(0, 0);
   showDialog(jobLabel(0, 0), campaign.intro ?? chapterOf(0).chapter.intro,
     [['Play level', () => startLevel(0, 0)], ['Back', back]], { primary: true, boardBackdrop: true });
-  $('dialog-text').insertAdjacentHTML('beforeend', machineExample(theme) + campaignHTML(first.intro));
+  $('dialog-text').insertAdjacentHTML('beforeend', machineExample(theme) + campaignHTML(first.intro ?? ''));
 }
 
 function welcome() {
@@ -713,7 +713,7 @@ function renderChrome() {
     const chapter = chapterOf(level.c).chapter;
     $('level-title').textContent = `${chapter.title} · ${jobLabel()}${level.solved ? ' ✓' : ''}`;
     $('level-heading').textContent = jobLabel();
-    $('level-intro').innerHTML = campaignHTML(levelData().intro);
+    $('level-intro').innerHTML = campaignHTML(levelData().intro ?? '');
     $('level-statement').innerHTML = leanHTML(`${levelData().kind} ${levelData().id} ${levelData().statement}`);
   }
   $('floor-controls').hidden = !hasFloorControls();
