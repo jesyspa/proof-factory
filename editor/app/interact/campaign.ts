@@ -5,7 +5,7 @@ import type { setupScenes } from '../scenes/player.ts';
 import type { Job } from '../state.ts';
 import type { Ctx, ThemeChoice } from '../view.ts';
 import { esc } from '../canvas/render.ts';
-import { machineExample, prose, wiringExample } from './dialog.ts';
+import { controlsTable, machineExample, prose, wiringExample } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
 
 // A new player sees the welcome screen before anything of the campaign loads;
@@ -206,7 +206,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   menuButton.onclick = menu;
   nextButton.onclick = () => { const job = following(); if (job) advance(job); };
-  helpButton.onclick = () => dialog.show('Help · Wiring', prose('Drag from an outlet to a socket, or click the two ports in turn.') + wiringExample, [['Close']]);
+  helpButton.onclick = () => dialog.show('Controls', controlsTable(game.opened && game.hasLayerWork), [['Close']]);
   return {
     open, refresh,
     start: () => game.returning ? enter() : welcome(),

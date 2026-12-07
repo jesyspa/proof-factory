@@ -61,6 +61,31 @@ export function setupDialog(dialog: HTMLDialogElement) {
   return { show, close };
 }
 
+// Every control, with how the mouse and the keyboard reach it.
+const CONTROLS: [action: string, mouse: string, key: string][] = [
+  ['Wire', 'Drag port to port, or click both', 'Enter on each port'],
+  ['Place block', 'Click it, then the machine; or drag it in', '1–9, 0 · P for list'],
+  ['Keep placing', 'Shift-click', ''],
+  ['Size zone or Match', 'Drag while placing; drag an edge later', 'Arrows on corner'],
+  ['Cancel', 'Right-click', 'Esc'],
+  ['Set hotkey slot', 'Drag a block onto the bar', ''],
+  ['Clear hotkey slot', 'Drag it off the bar', ''],
+  ['Move block', 'Drag', ''],
+  ['Delete', 'Hover or select, then Delete', 'Del'],
+  ['Edit input', 'Double-click its outlet', 'F2'],
+  ['Add input', '+ on the zone', 'I'],
+  ['Blueprint', 'Hover or select, then To blueprint', 'B'],
+  ['Raise or lower', 'Hover or select, then Raise or Lower', 'PgUp, PgDn'],
+  ['Pan', 'Drag empty space', ''],
+  ['Zoom', 'Wheel', '+, −'],
+  ['Fit machine', '', 'F'],
+  ['Undo, redo', 'Undo, Redo', 'Ctrl+Z, Ctrl+Y'],
+  ['Light or dark', 'Menu', 'T'],
+];
+export const controlsTable = (layers: boolean) => `<table class="controls"><thead><tr><th>Action</th><th>Mouse</th><th>Key</th></tr></thead><tbody>${
+  CONTROLS.filter(([action]) => layers || action !== 'Raise or lower')
+    .map(([action, mouse, key]) => `<tr><th scope="row">${action}</th><td>${mouse}</td><td>${key}</td></tr>`).join('')}</tbody></table>`;
+
 export const wiringExample = `<svg class="dialog-diagram" viewBox="0 0 310 94" role="img" aria-label="A wire carrying a proof of p from an outlet to a socket">
   <rect class="casing" x="2" y="2" width="306" height="90" rx="4"/>
   <path class="pipe" d="M78 28V47H234V62"/>
