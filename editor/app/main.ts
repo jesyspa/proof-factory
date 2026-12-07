@@ -212,7 +212,9 @@ function main() {
   function resetBoardPanel(opening = false) {
     if (opening) leanPanel.close();
     toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();
-    layerRange.draw(); toolbar.frame();
+    layerRange.draw();
+    // Framing measures the panels, so they show this job first.
+    ctx.refresh(); toolbar.frame(); ctx.draw();
   }
   if (authoring) authoring.start({ ctx, reset: () => resetBoardPanel(true) });
   else campaign.start();

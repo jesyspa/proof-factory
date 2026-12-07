@@ -62,7 +62,6 @@ function start({ ctx, reset }: { ctx: Ctx; reset(): void }) {
     svg.parentElement!.style.pointerEvents = mode === 'Solution' ? 'none' : '';
     written();
     reset();
-    ctx.refresh();
   }
 
   // Writes the board back after each change to its blocks and wires.

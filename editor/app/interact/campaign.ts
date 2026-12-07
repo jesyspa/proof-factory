@@ -66,7 +66,6 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     won = game.solved;
     alreadyWon = game.isSolved(game.c, game.i);
     hooks.resetBoard(true);
-    ctx.refresh();
     hooks.visit();
     prepareNext();
   }
