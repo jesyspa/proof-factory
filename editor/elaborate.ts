@@ -135,6 +135,11 @@ const piCount = (t: Term) => {
   return n;
 };
 
+// The most nodes a value a wire carries, or its type, may have written out.
+// Blocks that use a value twice double it, and every later step walks the whole
+// term, so a short chain of them would stall the editor.
+const MAX_TERM = 2000;
+
 export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly NoInferRule[] = []): Elaboration {
   const M = new Metas(core);
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
@@ -404,6 +409,9 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     try {
       const n = nodes.get(end.node)!;
       const v = end.port.kind === 'port' ? portValue(n as Zone, end.port.port) : nodeValue(n);
+      if (M.exceeds(MAX_TERM, v.term, wiredValues) || M.exceeds(MAX_TERM, v.type, wiredValues)) {
+        throw new Fault({ kind: 'node', node: end.node }, 'This value is too large');
+      }
       memo.set(key, { value: v });
       (outletInfo.get(n.id) ?? outletInfo.set(n.id, []).get(n.id)!).push({ outlet: end.port, type: v.type, value: v.term });
       return v;

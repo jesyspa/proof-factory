@@ -8,7 +8,7 @@
 // variable then needs no special care, and a solution found later reaches
 // every copy of the term through ?n.
 import type { Core } from '../core/checker.ts';
-import { anyTerm, app, instantiate as instantiateBinder, lam as rawLam, pi as rawPi, spine, substitute as rawSubstitute, variable } from '../core/terms.ts';
+import { anyTerm, children, app, instantiate as instantiateBinder, lam as rawLam, pi as rawPi, spine, substitute as rawSubstitute, variable } from '../core/terms.ts';
 import type { Binder, Term, Var } from '../core/terms.ts';
 import { alphaEqual } from '../core/alpha-equal.ts';
 import { coreHooks, show, showDifference, sortOf } from '../core/show.ts';
@@ -201,6 +201,25 @@ export class Metas {
     let i = 0;
     for (; fn.tag === 'lam' && i < args.length; i++) fn = instantiateBinder(fn, args[i]);
     return app(fn, ...args.slice(i));
+  }
+
+  // Whether t has more than `limit` nodes once written out with `values` and
+  // then the solutions filled in. Shared subterms count at every use but are
+  // visited once, so a term that doubles at each step is measured without
+  // being walked.
+  exceeds(limit: number, t: Term, values: ReadonlyMap<Var, Term>): boolean {
+    const sizes = new Map<Term, number>();
+    const size = (x: Term): number => {
+      let n = sizes.get(x);
+      if (n === undefined) {
+        const solution = x.tag === 'var' ? values.get(x) ?? this.#metas.get(x)?.solution : undefined;
+        sizes.set(x, 1);
+        n = solution ? size(solution) : children(x).reduce((total, c) => total + size(c), 1);
+        sizes.set(x, n);
+      }
+      return n;
+    };
+    return size(t) > limit;
   }
 
   unsolvedIn(t: Term): Var[] {

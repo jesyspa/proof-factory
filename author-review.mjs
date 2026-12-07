@@ -42,8 +42,8 @@ export function screenshot(dir, id) {
   return data;
 }
 
-// The recorded board's SVG, or null if it can't be drawn within the limits. A
-// small crafted board can take exponential time, so size alone does not bound it.
+// The recorded board's SVG, or null if it can't be drawn within the limits. The
+// record is untrusted, and its size alone does not bound the time it takes.
 export function drawRecorded(workerData, milliseconds = 5000) {
   return new Promise((done) => {
     const worker = new Worker(new URL('author-board-worker.mjs', import.meta.url),

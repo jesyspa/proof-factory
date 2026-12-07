@@ -157,3 +157,17 @@ test('labels write an unknown type as ?, whatever it may depend on', () => {
   assert.equal(e.metas.show(app(unknown, n)), '?');
   assert.equal(e.metas.show(pi(n, nat, app(unknown, n))), 'Nat → ?');
 });
+
+test('a chain of blocks that doubles its value stops with an error before it grows large', () => {
+  for (const [name, args, first] of [['And', [0, 1], { kind: 'sort', level: 0 }], ['And.intro', [2, 3], { kind: 'const', name: 'True.intro' }]] as const) {
+    const nodes: Node[] = [{ kind: 'machine', id: 'm', ports: [] }, { ...first, id: 'a0', zone: 'm' }];
+    const wires: Machine['wires'] = [];
+    // Large enough that walking the last value would not finish.
+    for (let i = 1; i <= 60; i++) {
+      nodes.push({ kind: 'const', name, id: `a${i}`, zone: 'm' });
+      for (const index of args) wires.push({ id: `w${i}-${index}`, from: { node: `a${i - 1}`, port: { kind: 'out' } }, to: { node: `a${i}`, port: { kind: 'arg', index } } });
+    }
+    const e = elaborateMachine(core, { name: 'doubling', nodes, wires });
+    assert.ok(e.errors.some((x) => x.message === 'This value is too large'), name);
+  }
+});
