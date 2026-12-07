@@ -28,11 +28,29 @@ export const shownName = (name: string): string => isFloorConstant(name) ? name.
 // A numeral is a constant named by its decimal digits; see Core.declaration.
 export const numeral = (name: string) => /^(0|[1-9][0-9]*)$/.test(name);
 
-// Blocks show a constant's name, knowing nothing about what it means, except
-// here: the arithmetic constants show as their operator, as Lean writes them.
-// A numeral's name is already how Lean writes it.
+// The board names these constants by what they do, with the symbol of the
+// connective they belong to. Match arms use their constructor's word.
+const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<string, [string, string?]>([
+  ['True.intro', ['trivial', '⊤']],
+  ['And.intro', ['both', '∧']], ['And.left', ['first', '∧']], ['And.right', ['second', '∧']],
+  ['Or.inl', ['left', '∨']], ['Or.inr', ['right', '∨']], ['Classical.em', ['excluded middle', '∨']],
+  ['Iff.intro', ['both ways', '↔']], ['Iff.mp', ['forwards', '↔']], ['Iff.mpr', ['backwards', '↔']],
+  ['Exists.intro', ['example', '∃']],
+  ['Eq.refl', ['same', '=']], ['Eq.symm', ['flip', '=']], ['Eq.trans', ['chain', '=']], ['congrArg', ['both sides', '=']],
+  ['Nat.succ', ['+1']],
+  ['Prod.mk', ['pair', '×']], ['Prod.fst', ['first', '×']], ['Prod.snd', ['second', '×']],
+  ['Sum.inl', ['left', '⊕']], ['Sum.inr', ['right', '⊕']],
+  ['Option.some', ['some']], ['Option.none', ['none']],
+  ['List.cons', ['add front']], ['List.nil', ['empty']],
+]);
+
+// Blocks otherwise show a constant's name, knowing nothing about what it
+// means, except that the arithmetic constants show as their operator, as Lean
+// writes them. A numeral's name is already how Lean writes it.
 const arithmetic = new Set(['Nat.add', 'Nat.mul', 'Nat.le', 'Nat.lt']);
-export const blockLabel = (name: string): string => (arithmetic.has(name) && infix.get(name)?.[0].trim()) || shownName(name);
+export const blockLabel = (name: string): string => words.get(name)?.[0] ?? ((arithmetic.has(name) && infix.get(name)?.[0].trim()) || shownName(name));
+export const blockSymbol = (name: string): string | undefined => words.get(name)?.[1];
+export const armLabel = (ctor: string): string => words.get(ctor)?.[0] ?? ctor.split('.').at(-1)!;
 
 // Terms show a constant's name the same way, except that `Nat.zero` shows as
 // `0`, as Lean writes the numeral.

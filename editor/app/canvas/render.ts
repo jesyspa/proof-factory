@@ -162,7 +162,24 @@ function blockColors(P: Palette, v: Part) {
   }
 }
 
-function drawBlock(v: Part, o: DrawOpts, opened: boolean): string {
+// A block's name: its connective's badge and word, with the Lean name under
+// them zoomed in. From far away only the connective is large enough to read.
+function blockTitle(v: Part, o: DrawOpts, scale: number): string {
+  const { P } = o, mid = v.x + v.w / 2, y = v.y + v.h / 2;
+  const text = (s: string, x: number, y: number, size: number, fill: string, w: number) => label(s, x, y, w, { fill, size, anchor: 'middle' });
+  if (v.symbol && scale < FAR_END) return text(v.symbol, mid, y, 26, P.text, v.w);
+  const sub = v.lean && scale >= OPEN_START;
+  const line = sub ? y - 5 : y;
+  if (!v.symbol) return text(v.title, mid, line, 13, P.text, v.w - 12) + (sub ? text(v.lean!, mid, y + 8, 9, P.muted, v.w - 6) : '');
+  const wide = Math.min(textW(v.title, 13), v.w - K.SYMBOL - 16), left = mid - (K.SYMBOL + 4 + wide) / 2;
+  const size = sub ? K.SYMBOL - 3 : K.SYMBOL;
+  return rect({ x: left, y: line - size / 2, w: K.SYMBOL, h: size }, `rx="3" fill="${v.kind === 'ctor' ? P.ctorEdge : P.edge}"`) +
+    text(v.symbol, left + K.SYMBOL / 2, line, 13, P.page, K.SYMBOL) +
+    text(v.title, left + K.SYMBOL + 4 + wide / 2, line, 13, P.text, wide + 1) +
+    (sub ? text(v.lean!, mid, y + 8, 9, P.muted, v.w - 6) : '');
+}
+
+function drawBlock(v: Part, o: DrawOpts, opened: boolean, scale: number): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   const c = blockColors(P, v);
@@ -171,15 +188,15 @@ function drawBlock(v: Part, o: DrawOpts, opened: boolean): string {
   const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`;
   s += rect(v, `fill="${c.fill}" ${frame}`);
   // A Build has no title: its function arrives at the plug on its left.
-  if (!opened && v.kind !== 'build') s += label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
-  return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
+  if (!opened && v.kind !== 'build') s += blockTitle(v, o, scale);
+  return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.lean ?? v.title)}</title>` : ''}${s}</g>`;
 }
 
 // Give each elevated plug a section of the body at the edge it attaches to.
 // These sections are geometry, not a zoom-dependent detail of the signature.
 function layeredBody(v: Part, o: DrawOpts, range: Range, base: string): string {
   const sections: { box: Rect; layer: number }[] = [];
-  const depth = Math.min(14, v.h / 4, v.w / 4);
+  const depth = Math.min(4, v.h / 6, v.w / 4); // clear of the block's name
   for (const side of ['top', 'bottom', 'left', 'right'] as const) {
     const horizontal = side === 'top' || side === 'bottom';
     const start = horizontal ? v.x : v.y + depth;
@@ -409,7 +426,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     const inset = !shade && signatureVisible && v.shape === 'block' && seen >= PRESET.open && o.core ? signatureInset(v, seen, o.core) : undefined;
     if (inset) insets.set(v.id, inset);
     if (v.shape === 'block') {
-      const body = layeredBody(v, o, scene.range, drawBlock(v, opts, !!inset));
+      const body = layeredBody(v, o, scene.range, drawBlock(v, opts, !!inset, seen));
       blocks += at(body + (inset ? drawInset(v, inset, o.P) : ''));
     }
     else if (v.shape === 'match') zones += at(layeredBody(v, o, scene.range, drawZone(v, opts, false, scene.range, seen, 0)));

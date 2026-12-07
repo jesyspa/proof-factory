@@ -1,6 +1,6 @@
 // The palette: the blocks a job allows, grouped as in the old editor, with
 // digit shortcuts and a line that says how placing works.
-import { blockLabel } from '../../../core/notation.ts';
+import { blockLabel, blockSymbol } from '../../../core/notation.ts';
 import type { Template } from '../../edit.ts';
 import type { Game } from '../state.ts';
 import { esc } from '../canvas/render.ts';
@@ -8,7 +8,7 @@ import type { Ctx } from '../view.ts';
 import { placementAt } from './placement.ts';
 import { parseSocket, pendingPlug } from './wire.ts';
 
-export interface Item { key: string; label: string; template: Template; shortcut?: string }
+export interface Item { key: string; label: string; symbol?: string; lean?: string; template: Template; shortcut?: string }
 export interface Section { title: string; family?: boolean; items: Item[] }
 
 const DIGITS = '1234567890';
@@ -24,7 +24,7 @@ export function paletteItems(game: Game): Section[] {
   const { allows } = game.job;
   const zones = game.shift.zones[game.i];
   const constant = (name: string): Item => ({
-    key: `const:${name}`, label: blockLabel(name), template: { kind: 'const', name: game.shift.blockName(game.i, name) },
+    key: `const:${name}`, label: blockLabel(name), symbol: blockSymbol(name), ...(blockLabel(name) !== name ? { lean: name } : {}), template: { kind: 'const', name: game.shift.blockName(game.i, name) },
   });
   const groups = Map.groupBy(allows.constants, family);
   const blocks = (groups.get(null) ?? []).map(constant);
@@ -113,8 +113,8 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
     reset() {
       sections = paletteItems(ctx.game);
       items = new Map(sections.flatMap((s) => s.items).map((i) => [i.key, i]));
-      const button = (i: Item) => `<button data-palette="${esc(i.key)}" title="${esc(i.shortcut ? `${i.label} (${i.shortcut})` : i.label)}"`
-        + `${i.shortcut ? ` aria-keyshortcuts="${i.shortcut}"` : ''}><span>${esc(i.label)}</span>`
+      const button = (i: Item) => `<button data-palette="${esc(i.key)}" title="${esc(i.shortcut ? `${i.lean ?? i.label} (${i.shortcut})` : i.lean ?? i.label)}"`
+        + `${i.shortcut ? ` aria-keyshortcuts="${i.shortcut}"` : ''}><span>${esc(i.symbol ? `${i.symbol} ${i.label}` : i.label)}</span>`
         + `${i.shortcut ? `<kbd aria-hidden="true">${i.shortcut.replace('Shift+', '⇧')}</kbd>` : ''}</button>`
         + (i.key === 'number' ? '<label class="num"><span>Value</span><input id="number" type="number" min="0" value="0" aria-label="Number value"></label>' : '');
       el.innerHTML = sections.map((s) => s.family

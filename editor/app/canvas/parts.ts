@@ -1,7 +1,7 @@
 // What the board shows of each node, before geometry: its name, drawing
 // style, and plugs with their labels, types, layers and state. Read from the
 // machine and its elaboration only.
-import { blockLabel } from '../../../core/notation.ts';
+import { armLabel, blockLabel, blockSymbol, shownName } from '../../../core/notation.ts';
 import type { Core } from '../../../core/checker.ts';
 import { occurs } from '../../../core/terms.ts';
 import type { Term, Var } from '../../../core/terms.ts';
@@ -41,6 +41,8 @@ export interface PartInfo {
   shape: Shape;
   kind: string; // the drawing style: const, ctor, sort, build, self, match, arrow, lambda, pi, machine, arm
   title: string;
+  symbol?: string; // the connective a constant belongs to
+  lean?: string; // a constant's Lean name, where the title says something else
   layer: number;
   holder?: NodeId; // the zone or Match it stands in
   sockets: PlugInfo[]; // a block's on its top edge; a zone's gaps and types by port, then result
@@ -71,7 +73,6 @@ export interface Parts {
 }
 
 const NAMES: Record<string, string> = { fn: 'function', domain: 'from', codomain: 'to', scrutinee: 'value', motive: 'motive', result: 'result', resultType: 'result type' };
-const shortCtor = (name: string) => name.split('.').at(-1)!;
 
 export const holderOf = (n: Node): NodeId | undefined => n.kind === 'machine' ? undefined : n.kind === 'arm' ? n.match : n.zone;
 
@@ -85,7 +86,7 @@ function title(n: Node): string {
     case 'match': return 'Match';
     case 'lambda': return 'λ';
     case 'pi': return 'Π';
-    case 'arm': return shortCtor(n.ctor);
+    case 'arm': return armLabel(n.ctor);
     case 'machine': return '';
   }
 }
@@ -272,6 +273,8 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     byId.set(n.id, {
       id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : title(n),
       layer: layerOf(layers, n.id), holder: holderOf(n), sockets, outlets: outs,
+      ...(n.kind === 'const' && blockSymbol(n.name) ? { symbol: blockSymbol(n.name) } : {}),
+      ...(n.kind === 'const' && blockLabel(n.name) !== shownName(n.name) ? { lean: n.name } : {}),
       blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked,
       unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(signature ? { signature } : {}),
     });

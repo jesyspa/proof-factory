@@ -19,6 +19,7 @@ import { floorInputOrder } from './floor-inputs.ts';
 
 export const K = {
   BH: 28, // a block's height
+  SYMBOL: 16, // the connective's badge beside a block's name
   BW: 84, // a block's least width
   SOCK: 30, // the spacing of sockets on an edge
   PILL: 16, // a type pill's height
@@ -194,7 +195,8 @@ export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect 
 export function naturalSize(part: PartInfo): Size {
   const tags = tagsWidth(topSockets(part), true);
   // A Build has no title.
-  const title = part.kind === 'build' ? 0 : textW(part.title, 13) + 30;
+  const title = part.kind === 'build' ? 0
+    : Math.max(textW(part.title, 13) + (part.symbol ? K.SYMBOL + 4 : 0) + 24, textW(part.lean ?? '', 9) + 12);
   if (part.shape === 'match') return { w: Math.max(220, tags, titleWidth(part) + badgeW(part) + 24), h: K.HEAD + 70 };
   return { w: Math.max(K.BW, title, tags), h: K.BH };
 }

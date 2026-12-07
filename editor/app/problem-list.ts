@@ -3,7 +3,7 @@
 // with where it sits on the board. No DOM here; interact/problems.ts draws it.
 import { alphaEqual } from '../../core/alpha-equal.ts';
 import { implicitInfo } from '../../core/lean.ts';
-import { blockLabel } from '../../core/notation.ts';
+import { armLabel, blockLabel } from '../../core/notation.ts';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.ts';
 import { isGapError } from '../elaborate.ts';
@@ -59,7 +59,7 @@ export interface ProblemInput {
 }
 
 // What a problem calls a block, as the board titles it.
-const armName = (ctor: string) => `the ${ctor.split('.').at(-1)} case`;
+const armName = (ctor: string) => `the ${armLabel(ctor)} case`;
 function blockName(n: Node, s: Socket): string {
   switch (n.kind) {
     case 'machine': return s.kind === 'result' ? 'the goal' : 'the statement';

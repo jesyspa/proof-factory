@@ -94,8 +94,8 @@ export const checkCampaignTags = (game: Game) => checkTags(undefined, game);
 
 function checkCompactTags(scene: Scene) {
   const svg = renderScene(scene, 1, { P: PALETTES.dark, selected: null });
-  const block = scene.nodes.find(v => v.layer === 0 && v.title === 'congrArg')!;
-  const arm = scene.nodes.find(v => v.kind === 'arm' && v.title === 'cons')!;
+  const block = scene.nodes.find(v => v.layer === 0 && v.title === 'both sides')!;
+  const arm = scene.nodes.find(v => v.kind === 'arm' && v.title === 'add front')!;
   const root = scene.nodes[0];
   const markup = (v: Part, q: Plug) => svg.split(`data-${q.socket ? 'socket' : 'outlet'}="${esc(v.id)}|${q.key}"`)[1].split('</g>')[0];
   for (const [v, key, heads] of [[block, 'arg:5', /map β .*… = map α .*…/],

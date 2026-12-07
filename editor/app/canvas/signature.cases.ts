@@ -29,13 +29,13 @@ test('an inset never crosses a hidden layer or repeats inferred proposition labe
   const i = game.outline[c].levels.findIndex(job => job.id === 'both');
   game.open(c, i, true);
   game.load(game.shift.machine(i, { solution: true }));
-  const intro = game.scene.full!.nodes.find(v => v.title === 'And.intro')!;
+  const intro = game.scene.full!.nodes.find(v => v.node.kind === 'const' && v.node.name === 'And.intro')!;
   const args = intro.plugs.filter(q => q.socket?.kind === 'arg');
   assert.deepEqual(args.map(q => q.showName), [false, false, false, false]);
   const draw = () => renderScene(game.scene, 12, { core: game.shift.core, P: PALETTES.dark, selected: null });
   game.setRange({ lower: 0, upper: 0 });
   assert.ok(!draw().includes('class="signature-inset"'));
-  assert.match(draw(), />And\.intro<\/text>/);
+  assert.match(draw(), />both<\/text>/);
   game.setRange({ lower: 0, upper: game.layers.max });
   assert.match(draw(), /class="signature-inset"/);
 });
