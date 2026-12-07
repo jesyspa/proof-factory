@@ -35,7 +35,7 @@ export function controlSelector(name: string) {
     : `#palette [data-palette="${palette ?? `const:${name}`}"]`;
 }
 
-export function setupFirstUse(ctx: Ctx, _toolbar: HTMLElement) {
+export function setupFirstUse(ctx: Ctx) {
   const { game } = ctx;
   let job = '', before = new Map<string, number>(), pending: string[] = [];
   const families = () => {

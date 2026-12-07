@@ -68,8 +68,8 @@ async function play(page, origin) {
   assert.equal(await page.locator('html').getAttribute('data-solved'), 'true');
   await button('Stay here').press('Enter');
 
-  assert.equal(await page.locator('aside pre:visible').count(), 0);
-  await button('Lean').press('Enter');
+  assert.equal(await page.locator('.side pre:visible').count(), 0);
+  await page.locator('#lean-box > summary').press('Enter');
   assert.match(await page.locator('#lean-text:visible').textContent(), /theorem first_delivery/);
   assert.equal(await button('Copy').isEnabled(), true);
 
@@ -83,7 +83,7 @@ async function play(page, origin) {
   assert.ok(response.ok(), `Feedback response: ${response.status()}`);
 
   await page.evaluate(() => window.__next.open(0, 3));
-  await button('Lean').press('Enter');
+  await page.locator('#lean-box > summary').press('Enter');
   assert.match(await page.locator('#lean-note:visible').textContent(), /modus ponens/);
 }
 

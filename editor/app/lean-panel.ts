@@ -45,24 +45,19 @@ function renderLean(game: Game, el: HTMLElement) {
   el.innerHTML = `<pre id="lean-text" class="lean-block">${leanHTML(text)}</pre><button id="copy-lean"${ok ? '' : ' disabled'}>Copy</button>`;
 }
 
-export function setupLeanPanel(game: Game, button: HTMLButtonElement, panel: HTMLElement, program: HTMLElement,
+export function setupLeanPanel(game: Game, panel: HTMLDetailsElement, program: HTMLElement,
   block: HTMLElement, note: HTMLElement, selectedId: () => NodeId | null) {
   let stale = true;
   let shownId: NodeId | null = null;
   function draw() {
-    if (panel.hidden || !game.opened) return;
+    if (!panel.open || !game.opened) return;
     const id = selectedId();
     if (stale) { renderLean(game, program); renderLeanNote(game, note); }
     if (stale || id !== shownId) renderSelectionLean(game, id, block);
     stale = false;
     shownId = id;
   }
-  function setOpen(open: boolean) {
-    panel.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-    if (open) draw();
-  }
-  button.onclick = () => setOpen(Boolean(panel.hidden));
+  panel.addEventListener('toggle', draw);
   program.onclick = async (e) => {
     if ((e.target as Element).id !== 'copy-lean') return;
     const { text, ok } = game.lean();
@@ -70,5 +65,5 @@ export function setupLeanPanel(game: Game, button: HTMLButtonElement, panel: HTM
       try { await navigator.clipboard.writeText(text); } catch { /* Clipboard unavailable. */ }
     }
   };
-  return { draw, invalidate: () => { stale = true; }, close: () => setOpen(false) };
+  return { draw, invalidate: () => { stale = true; }, close: () => { panel.open = false; } };
 }

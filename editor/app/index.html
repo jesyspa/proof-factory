@@ -11,85 +11,75 @@
 <script src="dist/app/scheme.js"></script>
 </head>
 <body class="booting">
-<header class="bar">
-  <strong>Proving with Pipes</strong>
-  <p id="save-warning" class="save-warning" role="status" hidden>Progress is not being saved: browser storage is full or blocked. <button id="save-warning-dismiss" type="button" aria-label="Dismiss">×</button></p>
-  <div class="group header-actions">
-    <button id="next-level" hidden>Next job</button>
-    <button id="menu-btn" aria-haspopup="dialog">Menu</button>
-    <button id="help-btn" aria-haspopup="dialog">Help</button>
+<div class="board-surface">
+  <svg id="board" tabindex="-1" role="group" aria-label="Machine board" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="formula-tooltip" aria-hidden="true" hidden></div>
+</div>
+<div id="corner" class="float corner">
+  <div class="group"><button id="menu-btn" aria-haspopup="dialog">Menu</button><button id="help-btn" aria-haspopup="dialog">Help</button></div>
+  <div class="group" role="group" aria-label="History">
+    <button id="undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z">Undo</button><button id="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y">Redo</button>
   </div>
-</header>
-<div class="layout">
-  <main>
-    <section id="job-target" aria-label="Target" hidden></section>
-    <div id="behavior-feedback" role="status" aria-atomic="true"></div>
-    <div id="board-tools" class="bar" aria-label="Board controls">
-      <div class="group" role="group" aria-label="History">
-        <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button>
-      </div>
-      <div class="group" role="group" aria-label="Zoom">
-        <button id="zoom-out" aria-label="Zoom out" title="Zoom out (−)" aria-keyshortcuts="-">−</button><span id="zoom-percent"></span><button id="zoom-in" aria-label="Zoom in" title="Zoom in (=)" aria-keyshortcuts="=">+</button><button id="fit" aria-label="Fit machine" title="Fit machine (F)" aria-keyshortcuts="F">⛶</button>
-        <button id="work-area" type="button" hidden>Work area</button>
-      </div>
-      <div id="examples" class="group" role="group" aria-label="Example" hidden></div>
-      <span id="placing-line" class="placing-line" role="status"></span>
-      <div id="carry" class="group" role="group" aria-label="Layer" hidden>
-        <button id="carry-lower" type="button" aria-keyshortcuts="PageDown" title="Lower (PageDown)">Lower</button><span id="carry-layer"></span><button id="carry-raise" type="button" aria-keyshortcuts="PageUp" title="Raise (PageUp)">Raise</button>
-      </div>
-      <button id="job-hint" hidden>Show hint</button>
-    </div>
-    <div class="board-surface">
-      <svg id="board" tabindex="-1" role="group" aria-label="Machine board" xmlns="http://www.w3.org/2000/svg"></svg>
-      <div id="layer-range" class="layer-range" role="group" aria-label="Visible layers">
-        <div class="layer-heading" aria-hidden="true">Layers <span class="layer-readout"></span></div>
-        <div class="layer-track">
-          <div class="layer-ticks" aria-hidden="true"></div>
-          <div class="layer-thumb" data-bound="lower" tabindex="0" role="slider" aria-label="Lowest visible layer" aria-orientation="vertical"></div>
-          <div class="layer-thumb" data-bound="upper" tabindex="0" role="slider" aria-label="Highest visible layer" aria-orientation="vertical"></div>
-        </div>
-      </div>
-      <div id="formula-tooltip" aria-hidden="true" hidden></div>
-    </div>
-  </main>
-  <div class="sidebar">
-    <div class="shelf">
-      <nav id="palette" aria-label="Blocks"></nav>
-      <section id="selection-actions" aria-labelledby="selection-title" hidden>
-        <h2 id="selection-title"></h2>
-        <p id="selection-type" hidden></p>
-        <button id="edit-input" type="button" aria-keyshortcuts="F2" hidden>Edit input…</button>
-        <button id="build" type="button" hidden>Apply function</button>
-        <button id="add-dock" type="button" aria-keyshortcuts="I" hidden>Add input</button>
-        <button id="blueprint" type="button" aria-keyshortcuts="B" hidden>To blueprint</button>
-        <button id="step-less" type="button" hidden>−</button>
-        <button id="step-more" type="button" hidden>+</button>
-        <button id="raise" type="button" aria-keyshortcuts="PageUp" hidden>Raise</button>
-        <button id="lower" type="button" aria-keyshortcuts="PageDown" hidden>Lower</button>
-        <button id="delete" type="button" aria-keyshortcuts="Delete" hidden>Delete</button>
-      </section>
-    </div>
-    <aside aria-label="Job">
-      <section id="job"></section>
-      <section id="check"></section>
-      <section>
-        <button id="lean-button" type="button" aria-expanded="false" aria-controls="lean-host">Lean</button>
-        <div id="lean-host" hidden>
-          <section id="selection-lean" aria-labelledby="selection-lean-title" hidden>
-            <h2 id="selection-lean-title">Selected block</h2>
-            <pre class="lean-block"></pre>
-          </section>
-          <section aria-labelledby="lean-export-title">
-            <h2 id="lean-export-title">To Lean</h2>
-            <div id="lean"></div>
-          </section>
-          <section id="lean-note" aria-labelledby="lean-note-title" hidden>
-            <h2 id="lean-note-title">About this job</h2>
-            <div class="prose"></div>
-          </section>
-        </div>
-      </section>
-    </aside>
+  <button id="job-hint" hidden>Show hint</button>
+  <button id="next-level" hidden>Next job</button>
+  <p id="save-warning" class="save-warning" role="status" hidden>Progress is not being saved: browser storage is full or blocked. <button id="save-warning-dismiss" type="button" aria-label="Dismiss">×</button></p>
+</div>
+<div id="board-tools" class="board-status" aria-label="Board controls">
+  <div id="examples" class="group" role="group" aria-label="Example" hidden></div>
+  <span id="placing-line" class="placing-line" role="status"></span>
+  <div id="carry" class="group" role="group" aria-label="Layer" hidden>
+    <button id="carry-lower" type="button" aria-keyshortcuts="PageDown" title="Lower (PageDown)">Lower</button><span id="carry-layer"></span><button id="carry-raise" type="button" aria-keyshortcuts="PageUp" title="Raise (PageUp)">Raise</button>
+  </div>
+  <button id="work-area" type="button" hidden>Work area</button>
+</div>
+<div class="float shelf">
+  <nav id="palette" aria-label="Blocks"></nav>
+</div>
+<div class="side" aria-label="Job">
+  <section id="job-target" class="float" aria-label="Target" hidden></section>
+  <div id="behavior-feedback" role="status" aria-atomic="true"></div>
+  <section id="job" class="float prose-box"></section>
+  <details id="selection-box" class="float box" open hidden>
+    <summary><h2 id="selection-title"></h2></summary>
+    <section id="selection-actions">
+      <p id="selection-type" hidden></p>
+      <button id="edit-input" type="button" aria-keyshortcuts="F2" hidden>Edit input…</button>
+      <button id="build" type="button" hidden>Apply function</button>
+      <button id="add-dock" type="button" aria-keyshortcuts="I" hidden>Add input</button>
+      <button id="blueprint" type="button" aria-keyshortcuts="B" hidden>To blueprint</button>
+      <button id="step-less" type="button" hidden>−</button>
+      <button id="step-more" type="button" hidden>+</button>
+      <button id="raise" type="button" aria-keyshortcuts="PageUp" hidden>Raise</button>
+      <button id="lower" type="button" aria-keyshortcuts="PageDown" hidden>Lower</button>
+      <button id="delete" type="button" aria-keyshortcuts="Delete" hidden>Delete</button>
+    </section>
+  </details>
+  <details id="problems-box" class="float box" open>
+    <summary>Problems <span class="count"></span></summary>
+    <div id="check"></div>
+  </details>
+  <details id="lean-box" class="float box">
+    <summary>Lean</summary>
+    <section id="selection-lean" aria-labelledby="selection-lean-title" hidden>
+      <h2 id="selection-lean-title">Selected block</h2>
+      <pre class="lean-block"></pre>
+    </section>
+    <section aria-labelledby="lean-export-title">
+      <h2 id="lean-export-title">To Lean</h2>
+      <div id="lean"></div>
+    </section>
+    <section id="lean-note" aria-labelledby="lean-note-title" hidden>
+      <h2 id="lean-note-title">About this job</h2>
+      <div class="prose"></div>
+    </section>
+  </details>
+</div>
+<div id="layer-range" class="float layer-range" role="group" aria-label="Visible layers">
+  <div class="layer-heading" aria-hidden="true">Layers <span class="layer-readout"></span></div>
+  <div class="layer-track">
+    <div class="layer-ticks" aria-hidden="true"></div>
+    <div class="layer-thumb" data-bound="lower" tabindex="0" role="slider" aria-label="Lowest visible layer" aria-orientation="vertical"></div>
+    <div class="layer-thumb" data-bound="upper" tabindex="0" role="slider" aria-label="Highest visible layer" aria-orientation="vertical"></div>
   </div>
 </div>
 <dialog id="dialog" aria-labelledby="dialog-title">

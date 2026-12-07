@@ -10,7 +10,7 @@ function board(clientWidth: number, clientHeight: number) {
   const view = { camera: { x: 0, y: 0, scale: 1 } };
   const ctx = { game: { scene }, svg, view, draw() {} } as unknown as Ctx;
   const el = { querySelector: () => ({}) } as unknown as HTMLElement;
-  return { toolbar: setupToolbar(ctx, el, () => {}), svg, view, scene: ctx.game.scene };
+  return { toolbar: setupToolbar(ctx, el, () => {}, () => ({ left: 0, right: 0, top: 0, bottom: 0 })), svg, view, scene: ctx.game.scene };
 }
 
 test('changing the viewport does not reframe a fitted board', () => {

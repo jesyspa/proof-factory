@@ -1,16 +1,16 @@
-import { CLOSED_START, MAX_SCALE, MIN_SCALE } from '../camera.ts';
+import { CLOSED_START } from '../camera.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
 import { floorCamera, wholeCamera, workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
 import { zoomPreset } from './drag.ts';
 
-export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCount) => void) {
+type Clear = { left: number; right: number; top: number; bottom: number };
+
+export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCount) => void, clearOf: () => Clear = () => clearArea(ctx.svg)) {
   const { game, view, svg } = ctx;
-  const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
+  const button = (id: string) => root.querySelector<HTMLButtonElement>(`#${id}`)!;
   const undo = button('undo'), redo = button('redo');
-  const readout = el.querySelector<HTMLElement>('#zoom-percent')!;
-  const less = button('zoom-out'), more = button('zoom-in');
 
   const undoEdit = () => { count('undos'); if (game.undo()) ctx.refresh(); };
   undo.onclick = undoEdit;
@@ -21,15 +21,14 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
   let pendingFit: { camera: typeof view.camera; whole: boolean } | undefined;
   const reframe = (whole: boolean) => {
     const width = svg.clientWidth, height = svg.clientHeight;
-    const rail = svg.parentElement?.querySelector<HTMLElement>('.layer-range')?.offsetWidth ?? 0;
-    view.camera = whole ? wholeCamera(game.scene, width, height, rail) : floorCamera(game.scene, width, height, rail);
+    const clear = clearOf();
+    const w = width - clear.left - clear.right, h = height - clear.top - clear.bottom;
+    const camera = whole ? wholeCamera(game.scene, w, h) : floorCamera(game.scene, w, h);
+    view.camera = { ...camera, x: camera.x - clear.left / camera.scale, y: camera.y - clear.top / camera.scale };
     pendingFit = width && height ? undefined : { camera: view.camera, whole };
   };
   const frame = () => reframe(false);
   const fit = () => { count('fitFloorPresses'); reframe(true); ctx.draw(); };
-  less.onclick = () => zoom(1 / 1.2);
-  more.onclick = () => zoom(1.2);
-  button('fit').onclick = fit;
   const work = button('work-area');
   let siteOf: typeof game.scene | undefined, site: ReturnType<typeof findSite>;
   const workSite = () => {
@@ -76,10 +75,28 @@ export function setupToolbar(ctx: Ctx, el: HTMLElement, count: (key: PlaytestCou
     },
     // The controls that follow the camera.
     zoomed() {
-      readout.textContent = `${Math.round(view.camera.scale * 100)}%`;
       work.hidden = view.camera.scale >= CLOSED_START - .01 || !workSite();
-      less.disabled = view.camera.scale <= MIN_SCALE;
-      more.disabled = view.camera.scale >= MAX_SCALE;
     },
   };
+}
+
+// The part of the board no floating panel covers. Each panel takes the board
+// edge whose strip it costs least, so the framed machine stays in the open.
+export function clearArea(svg: SVGSVGElement): Clear {
+  const board = svg.getBoundingClientRect();
+  const clear: Clear = { left: 0, right: 0, top: 0, bottom: 0 };
+  for (const panel of document.querySelectorAll<HTMLElement>('.float')) {
+    const r = panel.getBoundingClientRect();
+    if (!r.width || !r.height || r.right <= board.left || r.left >= board.right || r.bottom <= board.top || r.top >= board.bottom) continue;
+    const take = {
+      left: r.right - board.left, right: board.right - r.left,
+      top: r.bottom - board.top, bottom: board.bottom - r.top,
+    };
+    const cost = (side: keyof typeof take) => take[side] * (side === 'left' || side === 'right' ? board.height : board.width);
+    const side = (['left', 'right', 'top', 'bottom'] as const).reduce((a, b) => cost(b) < cost(a) ? b : a);
+    clear[side] = Math.max(clear[side], take[side]);
+  }
+  const margin = 8;
+  for (const side of ['left', 'right', 'top', 'bottom'] as const) if (clear[side]) clear[side] += margin;
+  return clear;
 }

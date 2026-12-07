@@ -72,7 +72,7 @@ function main() {
   const panelState = () => [game.scene, game.machine, JSON.stringify(view.selected), view.wiring, view.placing, view.feeding,
     !!view.moving, view.preview?.dragging, view.carry.at?.x, view.carry.at?.y, view.scheme];
   let panelsStale = true;
-  const leanPanel = setupLeanPanel(game, $('lean-button'), $('lean-host'), $('lean'), $('selection-lean'), $('lean-note'), () => {
+  const leanPanel = setupLeanPanel(game, $('lean-box'), $('lean'), $('selection-lean'), $('lean-note'), () => {
     const selected = view.selected;
     return selected?.kind === 'node' && !selected.outlet ? selected.id : null;
   });
@@ -180,12 +180,12 @@ function main() {
   systemDark.addEventListener('change', () => { if (themeChoice() === 'system') applyTheme(); });
   const theme = () => setTheme(view.scheme === 'dark' ? 'light' : 'dark');
   const behavior = campaignId === 'main' ? setupBehavior(game, $('job-target'), $('behavior-feedback')) : null;
-  const problems = setupProblems(ctx, $('check'), !!behavior);
-  const playtest = setupPlaytest(ctx, campaignId, problems.current, $('help-btn').parentElement!);
-  const toolbar = setupToolbar(ctx, $('board-tools'), playtest.count);
-  const firstUse = setupFirstUse(ctx, $('board-tools'));
+  const problems = setupProblems(ctx, $('problems-box'), !!behavior);
+  const playtest = setupPlaytest(ctx, campaignId, problems.current, $('corner'));
+  const toolbar = setupToolbar(ctx, document, playtest.count);
+  const firstUse = setupFirstUse(ctx);
   const palette = setupPalette(ctx, $('palette'), $('placing-line'));
-  const selection = setupSelection(ctx, $('selection-actions'), playtest.count);
+  const selection = setupSelection(ctx, $('selection-box'), playtest.count);
   const layerRange = setupLayerRange(ctx, $('layer-range'));
   const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
   const saveWarning = $('save-warning');

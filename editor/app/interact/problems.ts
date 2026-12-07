@@ -25,7 +25,9 @@ function entryHTML(e: Entry, i: number) {
   return `<li class="gap">${button(`data-entry="${i}"`, rich(e.text))}${from}${alternative}</li>`;
 }
 
-export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = false) {
+export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, definitionFeedback = false) {
+  const el = box.querySelector<HTMLElement>('#check')!;
+  const count = box.querySelector<HTMLElement>('.count')!;
   const { game, view, svg } = ctx;
   let list: ProblemList | null = null;
 
@@ -88,7 +90,6 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
     const room = target.kind !== 'wire' && game.scene.byId.get(target.node);
     if (room && point && view.camera.scale < CLOSED_START) {
       view.camera = workCamera(room, point, svg.clientWidth, svg.clientHeight);
-      svg.scrollIntoView({ block: 'nearest' });
     } else show(point);
     ctx.draw();
     if (target.kind === 'socket') {
@@ -102,8 +103,10 @@ export function setupProblems(ctx: Ctx, el: HTMLElement, definitionFeedback = fa
       list = gameProblems(game);
       const { status, entries, unlisted } = list;
       const hasBehavior = definitionFeedback && game.job.kind === 'def' && status === 'unproved';
-      el.hidden = hasBehavior && !entries.length && !game.message;
-      let html = '<h2>Problems</h2>';
+      box.hidden = hasBehavior && !entries.length && !game.message;
+      const total = entries.length + (unlisted ?? 0);
+      count.textContent = total ? String(total) : status === 'solved' ? '✓' : '';
+      let html = '';
       if (status !== 'invalid' && !hasBehavior) html += `<div class="${STATUS_CLASS[status]}" role="status">${esc(STATUS_TEXT[status])}</div>`;
       const rows = entries.map(entryHTML);
       if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more sockets to wire</li>`);
