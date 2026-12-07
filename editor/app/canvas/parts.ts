@@ -294,6 +294,13 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     });
   }
   for (const [q, binding] of bindings) q.showName = referenced.has(binding);
+  // An input whose type alone would read as the name of a binding above it
+  // keeps its own name: `hp : p` under `p : Prop`.
+  const inputs = [...byId.values()].filter(v => v.shape === 'zone')
+    .flatMap(v => [...v.outlets, ...v.sockets].filter(q => q.outlet?.kind === 'port' || q.socket?.kind === 'gap'));
+  const above = new Map<string, number>();
+  for (const q of inputs) if (q.showName) above.set(q.label, Math.max(q.layer, above.get(q.label) ?? 0));
+  for (const q of inputs) if (q.type !== undefined && (above.get(q.type) ?? 0) > q.layer) q.showName = true;
   for (const part of byId.values()) {
     if (part.kind === 'arm') part.scrutinee = byId.get(part.holder!)?.sockets.find(s => s.key === 'scrutinee')?.type;
     if (part.kind !== 'match') continue;

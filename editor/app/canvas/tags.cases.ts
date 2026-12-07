@@ -67,7 +67,7 @@ test('or_swap centers arm inputs on the top walls and labels the unknown Match t
   const match = scene.nodes.find(v => v.kind === 'match')!;
   const arm = scene.nodes.find(v => v.kind === 'arm' && v.title === 'left')!;
   const input = arm.plugs.find(q => q.outlet?.kind === 'port')!;
-  assert.equal(input.text, 'p');
+  assert.equal(input.text, 'k : p');
   assert.equal(input.pill!.y, arm.y);
   assert.ok(close(input.pill!.x + input.pill!.w / 2, arm.x + arm.w / 2));
   assert.equal(plugOf(match, 'socket', 'motive')?.text, '?');

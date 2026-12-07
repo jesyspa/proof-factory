@@ -157,3 +157,11 @@ test('a layer with nothing on it is neither offered nor drawn', () => {
   const after = game.scene.full!.byId.get(root)!;
   assert.deepEqual([game.layers.max, after.islands.length, Math.round(after.floor!.y)], [1, 0, Math.round(before.floor!.y)]);
 });
+
+test('an input never reads as the name of a binding above it', () => {
+  const [shift] = shiftFixtures('implication.json');
+  const game = deferredGame([shift]);
+  game.open(0, shift.index.get('first_delivery')!, true);
+  const inputs = game.scene.full!.nodes[0].plugs.filter(q => q.outlet?.kind === 'port');
+  assert.deepEqual(inputs.map(q => [q.layer, q.text]).toSorted(), [[0, 'hp : p'], [1, 'p : Prop']]);
+});
