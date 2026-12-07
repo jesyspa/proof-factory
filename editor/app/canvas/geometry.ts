@@ -42,6 +42,8 @@ export const K = {
   ARM_SIDE: 28, // the outer gutters
   ARM_GUTTER: 40, // between arm columns
   ARM_FOOT: 24, // under the arms
+  ARMLESS_W: 150, // a Match with no arms is its band and a line saying so
+  ARMLESS_BODY: 28,
   CHIP: 24, // the height of an arm's label and of the result badge's lane
   CHIP_GAP: 6, // between an arm's label and its input
   BADGE: 18, // the result type badge's height
@@ -203,6 +205,7 @@ export function naturalSize(part: PartInfo): Size {
   // A Build has no title.
   const title = part.kind === 'build' ? 0
     : Math.max(textW(part.title, 13) + (part.symbol ? K.SYMBOL + 4 : 0) + 24, textW(part.lean ?? '', 9) + 12);
+  if (part.armless) return { w: Math.max(K.ARMLESS_W, tags, titleWidth(part) + badgeW(part) + 24), h: K.TITLE + K.ARMLESS_BODY };
   if (part.shape === 'match') return { w: Math.max(220, tags, titleWidth(part) + badgeW(part) + 24), h: K.HEAD + 70 };
   return { w: Math.max(K.BW, title, tags), h: K.BH };
 }
@@ -909,6 +912,8 @@ function fitContents(ctx: Ctx, id: NodeId) {
     need.w = Math.max(need.w, r.x + r.w + right);
     need.h = Math.max(need.h, r.y + r.h + bottom);
   };
+  // Shrink what was placed with room for arms.
+  if (part.armless) { Object.assign(box, naturalSize(part)); return; }
   if (part.shape === 'match') { fillMatch(ctx, id, box); return; }
   if (part.shape !== 'zone') {
     const size = naturalSize(part);

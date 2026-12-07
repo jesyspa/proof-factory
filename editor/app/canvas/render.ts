@@ -110,6 +110,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale
     let s = rect(v, `fill="${P.floor[1]}" stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}" rx="3"`);
     s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.TITLE - 1.5 }, `data-move-face="" fill="${P.floor[2]}"`);
     s += label('Match', v.x + 10, v.y + K.TITLE / 2 + 1, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
+    if (v.armless) s += label('no arms', v.x + v.w / 2, v.y + (v.h + K.TITLE) / 2, v.w - 12, { fill: P.muted, font: SANS, size: 12, anchor: 'middle' });
     return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
   }
   const c = zoneColors(P, v);
@@ -452,7 +453,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
       zones += obscured(at(drawZone(v, opts, hasAddPort, shade ? full.range : scene.range, seen, index)), shade);
       if (hasAddPort) plugs += at(addPort(v, o));
     }
-    if (!shade && v.kind !== 'arm' && (o.canResize?.(v.id) ?? true)) grips += at(grip(v, o, seen));
+    if (!shade && v.kind !== 'arm' && !v.armless && (o.canResize?.(v.id) ?? true)) grips += at(grip(v, o, seen));
     if (!shade && v.shape === 'match' && o.canDivide) {
       const arms = scene.ctx.children.get(v.id) ?? [];
       for (let i = 0; i + 1 < arms.length; i++) {

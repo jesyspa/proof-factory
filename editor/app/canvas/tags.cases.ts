@@ -29,6 +29,19 @@ nightlyTest('fresh and solved campaign boards attach type labels to their walls'
   checkCampaignTags(deferredGame(shiftFixtures(...readManifest(dir).chapters.map(file => dir + file))));
 });
 
+test('a Match on False shrinks and says it has no arms', () => {
+  const i = open('explosion');
+  const solution = game.shift.machine(i, { solution: true });
+  const nodes = [...game.machine.nodes, ...solution.nodes.filter(n => n.kind === 'match')];
+  game.load({ ...game.machine, nodes });
+  const placed = game.scene.full!.nodes.find(v => v.kind === 'match')!;
+  assert.doesNotMatch(draw(), /no arms/);
+  game.load({ ...game.machine, wires: [...game.machine.wires, ...solution.wires.filter(w => w.to.port.kind === 'scrutinee')] });
+  const wired = game.scene.full!.byId.get(placed.id)!;
+  assert.ok(wired.h < placed.h);
+  assert.match(draw(), /no arms/);
+});
+
 test('or_swap centers arm inputs on the top walls and labels the unknown Match type', () => {
   const i = open('or_swap');
   const solution = game.shift.machine(i, { solution: true });

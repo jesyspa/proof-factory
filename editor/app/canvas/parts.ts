@@ -54,6 +54,7 @@ export interface PartInfo {
   signature?: Term; // a declaration or dependent function, before applying the arguments
   result?: { type: string; level: number }; // a Match's, once inferred
   scrutinee?: string; // the type an arm's Match splits
+  armless?: boolean; // a Match on a type with no cases to handle
 }
 
 export interface WireInfo {
@@ -297,6 +298,8 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
   for (const part of byId.values()) {
     if (part.kind === 'arm') part.scrutinee = byId.get(part.holder!)?.sockets.find(s => s.key === 'scrutinee')?.type;
     if (part.kind !== 'match') continue;
+    const split = part.sockets.find(s => s.key === 'scrutinee');
+    if (split?.wired && split.type && split.type !== '?' && !split.error && !part.error && !machine.nodes.some(n => n.kind === 'arm' && n.match === part.id)) part.armless = true;
     const type = outletType(part.id, { kind: 'out' }), shown = part.outlets[0].type;
     if (shown && shown !== '?') part.result = { type: shown, level: carries(elab, core, { kind: 'result' }, type) === 'proof' ? 0 : 1 };
   }
