@@ -47,7 +47,8 @@ function thread(c: Comment) {
     type: 'checkbox', checked: ticked.get(c.id) ?? c.author === 'operator',
     onchange: () => { ticked.set(c.id, pick!.checked); render(); },
   }) : null;
-  const where = [target!.job ?? target!.scene ? '' : c.anchor.job ?? c.anchor.scene ?? 'shift', c.anchor.field ?? ''].filter(Boolean).join(' · ');
+  const where = [target!.job ?? target!.scene ? '' : c.anchor.job ?? c.anchor.scene ?? 'shift',
+    c.anchor.beat === undefined ? '' : `beat ${c.anchor.beat + 1}`, c.anchor.field ?? ''].filter(Boolean).join(' · ');
   return el('article', { className: c.state },
     el('header', {}, ...(pick ? [pick, ' '] : []), `${c.author} · ${new Date(c.at).toLocaleString()} · ${c.state}`),
     ...(where ? [el('small', {}, where)] : []),

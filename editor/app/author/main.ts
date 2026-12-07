@@ -3,9 +3,11 @@
 // tree's state. Edits stay in the page until Save writes the shift file.
 import type { CampaignManifest, Chapter, Level } from '../../../campaign/schema.mjs';
 import { checkShift } from '../../check.ts';
-import { initComments, loadComments, setCommentField, showComments, startComment, waiting } from './comments.ts';
+import { initComments, loadComments, showComments, startComment, waiting } from './comments.ts';
 import { $, el, postJson } from './dom.ts';
+import { field, input, onEdit, toggle, words } from './fields.ts';
 import { initReview, renderReview } from './review.ts';
+import { sceneEditor } from './scene.ts';
 import { move, rows, setField } from './model.ts';
 import type { Row } from './model.ts';
 
@@ -87,52 +89,19 @@ function select(draft: Draft, row: Row | null) {
   say('');
   renderTree();
   renderForm();
-  showComments(anchorFor(draft, row));
 }
 
 let pending: ReturnType<typeof setTimeout> | undefined;
+// Redraws the screen's own pictures, which follow its fields.
+let repaint = () => {};
 function changed(draft: Draft) {
   renderTree();
   saveButton.disabled = !dirty(draft);
   clearTimeout(pending);
-  pending = setTimeout(renderChecks, 300);
+  pending = setTimeout(() => { repaint(); renderChecks(); }, 300);
 }
+onEdit(() => changed(selection!.draft));
 
-// A field with a key can be commented on: select its label or focus it.
-function field(name: string, control: Node, key?: string) {
-  const label = key ? el('button', { type: 'button', className: 'label' }, name) : el('span', {}, name);
-  const row = el('div', { className: 'field' }, label, control);
-  const pick = () => {
-    if (row.classList.contains('selected')) return;
-    document.querySelector('.field.selected')?.classList.remove('selected');
-    row.classList.add('selected');
-    setCommentField(key);
-  };
-  if (key) {
-    row.addEventListener('focusin', pick);
-    row.addEventListener('click', pick);
-  }
-  return row;
-}
-
-function input(name: string, value: string, set: (value: string) => void, { long = false, mono = false, key = name } = {}) {
-  const control = document.createElement(long ? 'textarea' : 'input') as HTMLInputElement;
-  if (!long) control.type = 'text';
-  control.value = value;
-  control.name = name;
-  control.className = mono ? 'mono' : '';
-  control.setAttribute('aria-label', name);
-  control.oninput = () => { set(control.value); changed(selection!.draft); };
-  return field(name, control, key);
-}
-
-function toggle(text: string, type: 'checkbox' | 'radio', checked: boolean, set: (checked: boolean) => void) {
-  const box = Object.assign(document.createElement('input'), { type, name: type === 'radio' ? 'kind' : text, checked });
-  box.onchange = () => { set(box.checked); changed(selection!.draft); };
-  return el('label', {}, box, ` ${text}`);
-}
-
-const words = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 const features = ['build', 'lambda', 'blueprint', 'match', 'self', 'pi', 'numerals', 'map', 'bind'] as const;
 
 function jobForm(job: Level): Node[] {
@@ -175,10 +144,15 @@ function renderForm() {
   const { draft, row } = selection!;
   const { chapter } = draft;
   let controls: Node[];
+  repaint = () => {};
+  let beat: number | undefined;
   if (row?.kind === 'job') controls = jobForm(chapter.levels.find((l) => l.id === row.id)!);
   else if (row?.kind === 'scene') {
     const scene = chapter.scenes!.find((s) => s.id === row.id)!;
-    controls = [field('id', el('span', { className: 'mono' }, scene.id)), field('beats', el('ol', {}, ...scene.beats.map((b) => el('li', {}, b.text))))];
+    const editor = sceneEditor(chapter, scene, (beat) => showComments({ ...anchorFor(draft, row), beat }), renderForm);
+    repaint = editor.repaint;
+    controls = editor.nodes;
+    beat = editor.beat;
   } else {
     controls = [
       field('file', el('span', { className: 'mono' }, `campaign/${draft.file}`)),
@@ -187,6 +161,7 @@ function renderForm() {
     ];
   }
   $('form').replaceChildren(...controls, field('checks', el('div', { id: 'checks' })));
+  showComments({ ...anchorFor(draft, row), ...(beat === undefined ? {} : { beat }) });
   saveButton.disabled = !dirty(draft);
   clearTimeout(pending);
   pending = setTimeout(renderChecks);
@@ -201,7 +176,8 @@ function renderChecks() {
   try {
     // Type-checking one job keeps typing responsive; Save checks them all.
     const problems = checkShift(draft.chapter, draft.file, { vocabulary: draft.dir === '', job: job ?? '' });
-    const mine = problems.filter((p) => job === undefined || p.job === job);
+    const scene = row?.kind === 'scene' ? row.id : undefined;
+    const mine = problems.filter((p) => job ? p.job === job : scene === undefined || p.scene === scene);
     out.replaceChildren(line(true, 'elaborates'),
       ...(job && !mine.some((p) => p.field === 'solution') ? [line(true, 'solution completes the job')] : []),
       ...mine.map((p) => line(false, `${job ? '' : `${p.job ?? p.scene ?? 'shift'} `}${p.field}: ${p.message}`)));

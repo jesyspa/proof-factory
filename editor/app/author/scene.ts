@@ -1,0 +1,157 @@
+// The scene screen: the selected beat in the player's 16:9 frame, the beats as
+// a filmstrip, and the beat's fields. Clicking something on the preview's board
+// puts it in `focus`; Shift-clicking, in `open`.
+import { parseChapter } from '../../../campaign/schema.mjs';
+import type { Beat, Chapter, Scene, SceneBoard } from '../../../campaign/schema.mjs';
+import { Shift } from '../../level.ts';
+import { PALETTES } from '../canvas/theme.ts';
+import { prose } from '../interact/dialog.ts';
+import { drawBoard } from '../scenes/draw.ts';
+import type { BoardDrawing } from '../scenes/draw.ts';
+import { edit, field, input, toggle, words } from './fields.ts';
+import { el } from './dom.ts';
+import { setKey, toggled } from './model.ts';
+
+const sceneOrder = ['id', 'before', 'title', 'card', 'beats'];
+const boardOrder = ['statement', 'term', 'focus', 'open', 'play'];
+
+// The beat on screen, kept while the same scene is redrawn.
+let current = 0;
+let of: Scene | undefined;
+
+export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: number) => void, rebuild: () => void) {
+  current = of === scene ? Math.min(current, scene.beats.length - 1) : 0;
+  of = scene;
+  const frame = el('div', { className: 'scene-frame' });
+  const strip = el('div', { className: 'filmstrip' });
+  const form = el('div');
+  const beat = (): Beat => scene.beats[current];
+  const select = (i: number) => { current = i; paint(); fill(); pickBeat(i); };
+  // A change of which beats there are, or their order, which the tree and checks follow.
+  const reorder = (from: number, to: number) => {
+    scene.beats.splice(to, 0, ...scene.beats.splice(from, 1));
+    edit();
+    select(to);
+  };
+
+  function drawings(): (BoardDrawing | Error | null)[] {
+    let shift: Shift;
+    try { shift = new Shift(parseChapter(chapter, chapter.id)); } catch (error) { return scene.beats.map(() => error as Error); }
+    return scene.beats.map(({ board }) => {
+      if (!board) return null;
+      try { return drawBoard(shift, shift.anchor(scene.before), board, PALETTES.dark); } catch (error) { return error as Error; }
+    });
+  }
+
+  // Each drawing clips by id, so each copy on the page needs its own.
+  const svg = (drawing: BoardDrawing, id: string) =>
+    `<svg class="scene-board" viewBox="${drawing.viewBox}" xmlns="http://www.w3.org/2000/svg">${drawing.markup.replaceAll('scene-frame', id)}</svg>`;
+
+  function paint() {
+    const drawn = drawings();
+    const shown = drawn[current];
+    const stage = el('div', { className: 'stage' });
+    if (shown instanceof Error) stage.append(el('p', { className: 'bad' }, shown.message));
+    else if (shown) {
+      stage.innerHTML = svg(shown, 'preview-clip');
+      stage.onclick = (event) => {
+        for (let at = event.target as Element | null; at && at !== stage; at = at.parentElement) {
+          for (const kind of ['outlet', 'socket', 'node', 'wire']) {
+            const name = shown.names.get(`${kind}:${at.getAttribute(`data-${kind}`)}`);
+            if (name === undefined) continue;
+            const board = beat().board!, key = event.shiftKey ? 'open' : 'focus';
+            setKey(board, key, toggled(board[key], name), boardOrder);
+            edit();
+            fill();
+            return;
+          }
+        }
+      };
+    } else if (scene.card && current === 0) stage.append(el('h2', {}, chapter.title));
+    const caption = el('div', { className: 'caption' });
+    caption.innerHTML = prose(beat().text);
+    frame.replaceChildren(stage, caption);
+
+    strip.replaceChildren(...scene.beats.map((b, i) => {
+      const thumb = el('button', { type: 'button', draggable: true, onclick: () => select(i) });
+      const drawing = drawn[i];
+      if (drawing && !(drawing instanceof Error)) thumb.innerHTML = svg(drawing, `thumb-clip-${i}`);
+      thumb.append(el('span', {}, `${i + 1} · ${b.text}`));
+      thumb.setAttribute('aria-current', String(i === current));
+      thumb.ondragstart = (event) => event.dataTransfer!.setData('text/beat', String(i));
+      thumb.ondragover = (event) => event.preventDefault();
+      thumb.ondrop = (event) => {
+        event.preventDefault();
+        const from = event.dataTransfer!.getData('text/beat');
+        if (from !== '') reorder(Number(from), i);
+      };
+      return thumb;
+    }), el('button', {
+      type: 'button', onclick: () => {
+        // A new beat starts from the board of the one it follows.
+        const { board } = beat();
+        scene.beats.splice(current + 1, 0, { text: 'New beat.', ...(board ? { board: structuredClone(board) } : {}) });
+        edit();
+        select(current + 1);
+      },
+    }, '+ beat'));
+  }
+
+  function boardFields(board: SceneBoard) {
+    const detached = typeof board.term !== 'string';
+    let isDetached = detached;
+    let term = typeof board.term === 'string' ? board.term : board.term.detached;
+    const setTerm = () => { board.term = isDetached ? { detached: term } : term; };
+    const names = (key: 'focus' | 'open') => input(key, (board[key] ?? []).join(', '), (v) => {
+      setKey(board, key, words(v).length ? words(v) : undefined, boardOrder);
+    }, { mono: true, key: `board.${key}` });
+    return [
+      input('statement', board.statement, (v) => { board.statement = v; }, { long: true, mono: true, key: 'board.statement' }),
+      input('term', term, (v) => { term = v; setTerm(); }, { long: true, mono: true, key: 'board.term' }),
+      field('', toggle('detached', 'checkbox', detached, (v) => { isDetached = v; setTerm(); })),
+      names('focus'), names('open'),
+      field('play', el('span', { className: 'checks' }, ...([undefined, 'deliver', 'run', 'seal'] as const).map((play) =>
+        toggle(play ?? 'none', 'radio', board.play === play, () => setKey(board, 'play', play, boardOrder), 'play'))), 'board.play'),
+    ];
+  }
+
+  function fill() {
+    const b = beat();
+    form.replaceChildren(
+      field('beat', el('span', {}, `${current + 1} of ${scene.beats.length} `, el('button', {
+        type: 'button', disabled: scene.beats.length === 1,
+        onclick: () => { scene.beats.splice(current, 1); edit(); select(Math.max(0, current - 1)); },
+      }, 'Delete beat'))),
+      input('text', b.text, (v) => { b.text = v; }, { long: true }),
+      field('board', toggle('has a board', 'checkbox', !!b.board, (v) => {
+        if (v) b.board = { statement: '(p : Prop) (hp : p) : p', term: 'hp' };
+        else delete b.board;
+        fill();
+      }), 'board'),
+      ...(b.board ? boardFields(b.board) : []));
+  }
+
+  const before = el('select', { onchange: () => { scene.before = before.value; edit(); rebuild(); } },
+    ...[...chapter.levels.map((job) => ({ id: job.id, title: job.title })), { id: 'end', title: 'after the last job' }]
+      .map(({ id, title }) => el('option', { value: id, selected: id === scene.before }, title)));
+  paint();
+  fill();
+  return {
+    repaint: paint,
+    beat: current,
+    nodes: [
+      el('div', { className: 'scene-bar' },
+        el('span', { className: 'mono' }, scene.id), ' before ', before, ' ',
+        el('button', {
+          type: 'button', onclick: () => {
+            sessionStorage.setItem('play', JSON.stringify({ chapter, scene: scene.id }));
+            open('play.html');
+          },
+        }, 'Play scene')),
+      frame, strip,
+      input('title', scene.title ?? '', (v) => setKey(scene, 'title', v.trim() ? v : undefined, sceneOrder)),
+      field('card', toggle('title card first', 'checkbox', !!scene.card, (v) => setKey(scene, 'card', v || undefined, sceneOrder)), 'card'),
+      form,
+    ],
+  };
+}

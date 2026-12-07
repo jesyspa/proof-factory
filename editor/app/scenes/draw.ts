@@ -15,7 +15,8 @@ import { assignLayers } from '../layers.ts';
 const LEAST = { w: 480, h: 270 };
 const MARGIN = 12;
 
-export interface BoardDrawing { viewBox: string; markup: string }
+// `names` says what `focus` calls a drawn element, keyed `kind:id` as its data attribute.
+export interface BoardDrawing { viewBox: string; markup: string; names: Map<string, string> }
 
 // The board as shown before job i.
 export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette): BoardDrawing {
@@ -35,7 +36,24 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
   const width = Math.max(LEAST.w, w), height = Math.max(LEAST.h, h);
-  return { viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup };
+  return { viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
+    names: elementNames(machine, shift.chapter.levels.slice(0, i).map((job) => job.id), (name) => shift.blockName(i, name)) };
+}
+
+function elementNames(machine: Machine, jobs: string[], blockName: (name: string) => string) {
+  const root = rootOf(machine)!;
+  const names = new Map([[`socket:${root.id}|${portKey({ kind: 'result' })}`, 'output']]);
+  for (const n of machine.nodes) {
+    // A block of an earlier job is called by the job's id.
+    if (n.kind === 'const') names.set(`node:${n.id}`, jobs.find((job) => blockName(job) === n.name) ?? n.name);
+    if (!('ports' in n)) continue;
+    for (const port of n.ports) {
+      const key = portKey({ kind: 'port', port: port.id });
+      names.set(`outlet:${n.id}|${key}`, port.name);
+      for (const w of machine.wires) if (w.from.node === n.id && portKey(w.from.port) === key) names.set(`wire:${w.id}`, port.name);
+    }
+  }
+  return names;
 }
 
 // What stays lit, keyed as the renderer's data attributes: `output`, or an

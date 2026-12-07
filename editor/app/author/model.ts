@@ -37,10 +37,18 @@ export function move(chapter: Chapter, from: Row, to: Row): string | null {
 
 const order = ['id', 'title', 'star', 'intro', 'kind', 'statement', 'allows', 'noInfer', 'highlights', 'startingBlocks', 'start', 'solution', 'outro', 'leanNote'];
 
+// A list with `name` added, or removed if it has it; undefined when left empty.
+export function toggled(names: string[] = [], name: string) {
+  const next = names.includes(name) ? names.filter((n) => n !== name) : [...names, name];
+  return next.length ? next : undefined;
+}
+
 // Sets or, with undefined, removes a field. A new field goes where the files
 // usually have it, so the diff stays at that line.
-export function setField(job: Level, key: keyof Level, value: unknown) {
-  const record = job as unknown as Record<string, unknown>;
+export const setField = (job: Level, key: keyof Level, value: unknown) => setKey(job, key, value, order);
+
+export function setKey(target: object, key: string, value: unknown, order: string[]) {
+  const record = target as Record<string, unknown>;
   if (value === undefined) { delete record[key]; return; }
   if (key in record) { record[key] = value; return; }
   const entries = Object.entries(record);

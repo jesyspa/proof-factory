@@ -8,7 +8,11 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { createAuthorServer, listenOnLoopback } from './author-server.mjs';
 import { formatChapter } from './campaign/format.mjs';
-import { move, rows, setField } from './editor/app/author/model.ts';
+import { move, rows, setField, setKey, toggled } from './editor/app/author/model.ts';
+import { PALETTES } from './editor/app/canvas/theme.ts';
+import { drawBoard } from './editor/app/scenes/draw.ts';
+import { Shift } from './editor/level.ts';
+import { parseChapter } from './campaign/schema.mjs';
 import { createPlaytestServer } from './playtest-server.mjs';
 
 const source = new URL('campaign/', import.meta.url);
@@ -179,4 +183,23 @@ test('a comment on a field is recorded with what it was about, then sent', async
     [id, 'operator', 'open', anchor, 'Pick the proof']);
   assert.equal((await post('comments/queue', { ids: [id] })).status, 200);
   assert.equal((await list())[0].state, 'queued');
+});
+
+test('a beat edited from its preview is saved elaborated and in house style', async (t) => {
+  const { read, put } = await fixture(t);
+  const chapter = JSON.parse(await read('implication.json'));
+  const scene = chapter.scenes.find((s) => s.beats.some((b) => b.board));
+  const { board } = scene.beats.find((b) => b.board);
+  const shift = new Shift(parseChapter(chapter, 'implication.json'));
+  const { names } = drawBoard(shift, shift.anchor(scene.before), board, PALETTES.dark);
+  assert.ok([...names.values()].includes('output'));
+  const input = [...names].find(([key]) => key.startsWith('outlet:'))[1];
+  setKey(board, 'focus', toggled(undefined, input), ['statement', 'term', 'focus']);
+  scene.beats.push({ text: 'Another look.', board: structuredClone(board) });
+  const response = await put('implication.json', chapter);
+  assert.equal(response.status, 200, await response.text());
+  const saved = await read('implication.json');
+  assert.equal(saved, formatChapter(JSON.parse(saved)));
+  assert.match(saved, /"Another look\."/);
+  assert.deepEqual(toggled([input], input), undefined);
 });

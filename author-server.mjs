@@ -218,7 +218,7 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
       }
       if (path === '/author/api/comments') return json(res, 200, readComments(commentsDir));
       if (path === '/author/api/status') return json(res, 200, { tree: await treeState(root), tests: tests.state() });
-      const own = /^\/author\/(style\.css|dist\/(?:[\w-]+\/)*[\w.-]+\.js)$/.exec(path)?.[1];
+      const own = /^\/author\/(style\.css|play\.html|dist\/(?:[\w-]+\/)*[\w.-]+\.js)$/.exec(path)?.[1];
       const asset = file ? `/campaign/${file}` : own ? `/editor/app/author/${own}`
         : path === '/author/' ? '/editor/app/author/index.html' : assetFor(path);
       if (!asset) throw new RequestError(404, 'Not found');
