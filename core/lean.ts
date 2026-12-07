@@ -593,8 +593,14 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
         // index from the proof without listing it as another discriminant.
         // A discriminant that only agrees with that index by reduction is
         // written, so that Lean generalizes it too.
-        const omitIndex = inferMotive && indices.length === 1 && familyArgs &&
+        const equationIndex = indices.length === 1 && familyArgs &&
           familyHead?.tag === 'const' && familyHead.name === 'Eq' && alphaEqual(indices[0], familyArgs[familyArgs.length - 1]);
+        const omitIndex = inferMotive && equationIndex;
+        // For `a = t` with t not a variable, `a` is t in the arms, but Lean
+        // rewrites only discriminants: `a` is one if the goal or a local uses it.
+        const lhs = equationIndex && indices[0].tag !== 'var' ? familyArgs[1] : undefined;
+        const solved = lhs?.tag === 'var' && !occurs(lhs, indices[0]) &&
+          (occurs(lhs, type) || [...locals(scope)].some(([v, t]) => v !== scrutinee && occurs(lhs, t))) ? lhs : undefined;
         // Lean leaves a constructor out only if it can tell the indices are
         // wrong for it; it unifies the scrutinee's type, not a discriminant
         // written for the index, so match on the scrutinee alone. `left` is
@@ -602,7 +608,8 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
         const left = !inferMotive && scrutineeType && indices.length &&
           arms.length < constructorOf(core, arms[0].ctor).family.constructors.size ? scrutineeType : undefined;
         const omitted = omitIndex || left;
-        const rendered = (omitted ? [scrutinee] : discriminants).map((t) =>
+        const written = solved ? [solved, scrutinee] : omitted ? [scrutinee] : discriminants;
+        const rendered = written.map((t) =>
           opaque && t.tag === 'var' ? `_root_.id ${render(t, scope, indent, atom)}` : render(t, scope, indent, arrow));
         // Inside an arm Lean's structural recursion sees a variable discriminant
         // only as the constructor pattern, so print the variables as the arm's
@@ -617,7 +624,7 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
         // Lean generalizes the hypotheses that depend on them only when it
         // infers the motive; otherwise generalize those the arms use by hand:
         // the motive takes them, each arm binds them, and the match gets them.
-        const refined = familyParams ? [...refinement(indices, familyParams, indices).keys()] : [];
+        const refined = solved ? [solved] : familyParams ? [...refinement(indices, familyParams, indices).keys()] : [];
         let general: Var[] = [];
         const generalTypes = locals(scope);
         const generalType = (v: Var) => (typeOf.get(v) as Term);
@@ -633,9 +640,15 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
           general = dependent.filter((v) => needed.has(v));
         }
         let motiveTerm = term.motive;
+        if (solved && familyArgs) {
+          const a = variable(solved.hint), x = variable('x');
+          const at = new Map([[solved, a]]);
+          motiveTerm = lam(a, familyArgs[0], lam(x, app(constant('Eq'), familyArgs[0], a, indices[0]),
+            substitute(applyMotive(term.motive, [indices[0], x]), at)));
+        }
         if (general.length) {
           const peeled: Lam[] = [];
-          let body = term.motive;
+          let body = motiveTerm;
           while (peeled.length < discriminants.length && body.tag === 'lam') {
             peeled.push(body);
             body = body.body;
@@ -643,7 +656,7 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
           if (peeled.length < discriminants.length) general = [];
           else {
             const rename: Map<Var, Term> = new Map();
-            indices.forEach((t, j) => { if (t.tag === 'var' && refined.includes(t)) rename.set(t, peeled[j].v); });
+            (solved ? [solved] : indices).forEach((t, j) => { if (t.tag === 'var' && refined.includes(t)) rename.set(t, peeled[j].v); });
             const fresh = general.map((g) => variable(g.hint));
             body = general.reduceRight((acc, g, i) => pi(fresh[i], substitute(generalType(g),
               new Map([...rename, ...bind(general.slice(0, i), fresh)])), acc), body);
@@ -678,8 +691,12 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
               body = substitute(body, replaced);
             }
             const sigma: Map<Var, Term> = new Map();
-            for (const d of refined) sigma.set(d, values[indices.indexOf(d)]);
+            for (const d of refined) sigma.set(d, solved ? indices[0] : values[indices.indexOf(d)]);
             if (sigma.size) body = substitute(body, sigma);
+            if (solved) {
+              replaced = sigma;
+              armType = substitute(armType, sigma);
+            }
             if (general.length) {
               const fresh = general.map((g) => variable(g.hint));
               const types = general.map((g, i) => substitute(generalType(g),
@@ -693,7 +710,7 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
           const outerTypes: [Var, Term][] = [];
           if (replaced) for (const v of scope.keys()) {
             const t = typeOf.get(v);
-            if (!t || !dependsOn(t)) continue;
+            if (!t || !(dependsOn(t) || (solved && occurs(solved, t)))) continue;
             outerTypes.push([v, t]);
             typeOf.set(v, substitute(t, replaced));
           }
@@ -706,7 +723,7 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
           const text = render(body, branch, indent + 2, 0, armType);
           for (const [v, t] of outerTypes) typeOf.set(v, t);
           pattern.push(...fields.map((field) => (printed.has(field) ? branch.get(field) : '_')));
-          return `${pad}| ${[...(omitted ? [] : indices.map(() => '_')), pattern.join(' ')].join(', ')} => ${text}`;
+          return `${pad}| ${[...written.slice(1).map(() => '_'), pattern.join(' ')].join(', ')} => ${text}`;
         });
         const text = `match ${annotation}${rendered.join(', ')} with\n${lines.join('\n')}`;
         if (general.length) return at(`(${text}) ${general.map((g) => render(g, scope, indent, atom)).join(' ')}`, call);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fastTest from 'node:test';
 import { parseNoInfer } from '../campaign/no-infer.mjs';
 import type { DeclaredType, Level } from '../campaign/schema.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
@@ -355,6 +356,25 @@ test('a Match index wired to a term that only reduces to the written one is the 
       wire(m, { node: root.id, port: { kind: 'port', port: dock.id } }, match.id, { kind: 'index', index: 0 });
     },
   }));
+});
+
+// The index is known before the wire is checked in the second row, so the
+// wired `b` does not become the discriminant.
+fastTest('Match on `a = t`, t not a variable, exports `a` as a discriminant', () => {
+  const inner = machines([level('eqField', '(P : Nat → Type) (a b : Nat) (w : a = Nat.add b 0 ∧ True) (x : P b) : P a',
+    'match w with\n| And.intro h _ =>\n  (match h with\n  | Eq.refl _ => x)')], {
+    edit({ machines: [m] }) {
+      const root = rootOf(m)!;
+      const match = m.nodes.find(n => n.kind === 'match' && n.zone !== root.id)!;
+      const dock = root.ports.find(d => d.name === 'b')!;
+      wire(m, { node: root.id, port: { kind: 'port', port: dock.id } }, match.id, { kind: 'index', index: 0 });
+    },
+  });
+  exportsToLean(inner);
+  for (const [id, statement] of [
+    ['eqComputed', '(P : Nat → Type) (a b : Nat) (h : a = Nat.add b 0) (x : P b) : P a'],
+    ['eqInGoal', '(Q : Nat → Nat → Type) (a b : Nat) (h : a = Nat.add b 0) (x : Q a a) : Q a (Nat.add b 0)'],
+  ]) exportsToLean(machines([level(id, statement, `${eqArm}x`)]));
 });
 
 const natHyp = 'match n with\n| Nat.zero => x\n| Nat.succ _ => x';
