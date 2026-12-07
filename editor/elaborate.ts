@@ -140,7 +140,19 @@ const piCount = (t: Term) => {
 // term, so a short chain of them would stall the editor.
 const MAX_TERM = 2000;
 
+const conflicts = ({ errors }: Elaboration) => errors.some((e) => !isGapError(e));
+
+// A board that elaborates without conflict means the same in any order. One
+// with a conflict is elaborated again with its wires joining oldest first,
+// so that what was already inferred stays and the newer wire takes the blame.
 export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly NoInferRule[] = []): Elaboration {
+  const together = elaborate(core, machine, noInfer, false);
+  if (!conflicts(together)) return together;
+  const byAge = elaborate(core, machine, noInfer, true);
+  return conflicts(byAge) ? byAge : together;
+}
+
+function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[], byAge: boolean): Elaboration {
   const M = new Metas(core);
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const errors: ElabError[] = [];
@@ -240,18 +252,25 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
     return true;
   }
 
+  // A wire's age is its place in the machine, which edits append to; what
+  // does not come from a wire is as old as the board.
+  const ages = new Map(machine.wires.map((w, i) => [w.id, i + 1]));
+  const age = (c: Constraint) => (c.kind === 'unify' && c.at?.kind === 'wire' ? ages.get(c.at.wire)! : 0);
+
   // Inference first, to a fixpoint. When it is stuck, check one wire against
   // its inferable socket, upstream first, and infer again. When that is stuck
   // too, try a constant approximation. The constraints of the values the
   // definition uses go first, so a block it does not use cannot move the
-  // blame for a conflict onto one it does.
+  // blame for a conflict onto one it does. By age, the same steps run as
+  // each wire joins, so it can only fill in what the older ones leave unknown.
   function solve() {
     run(true);
     run(false);
   }
   function run(demandedOnly: boolean) {
-    const open = (c: Constraint) => !c.done && (c.demanded || !demandedOnly);
-    for (;;) {
+    const wanted = (c: Constraint) => !c.done && (c.demanded || !demandedOnly);
+    for (let joined = byAge ? 0 : Infinity; ;) {
+      const open = (c: Constraint) => wanted(c) && age(c) <= joined;
       for (let progress = true; progress;) {
         progress = false;
         for (let i = 0; i < constraints.length; i++) {
@@ -262,6 +281,8 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
       const checks = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && !!c.check && open(c))
         .sort((a, b) => a.check!.rank - b.check!.rank);
       if (checks.some((c) => attempt(c))) continue;
+      const newer = constraints.filter((c) => wanted(c) && age(c) > joined).map(age);
+      if (newer.length) { joined = Math.min(...newer); continue; }
       const stuck = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && open(c) && !c.check);
       if (stuck.some((c) => M.constantApproximation(c.a, c.b))) continue;
       return;
