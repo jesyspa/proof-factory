@@ -189,6 +189,19 @@ test('a λ zone takes another input, and the statement does not', () => {
   assert.equal(typeof addPort(structuredClone(game.machine), game.machine.nodes.find((n) => n.kind === 'machine')!.id), 'string');
 });
 
+test('a blueprinted λ zone with a fixed type refuses an input that would break it', () => {
+  const game = plain;
+  game.open(0, implication[0].index.get('assume')!, true);
+  const lam = game.machine.nodes.find((n) => n.kind === 'lambda')!;
+  const root = game.machine.nodes.find((n) => n.kind === 'machine')!;
+  assert.equal(game.wire({ node: lam.id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } }), undefined);
+  // p → q → p has room for a second input, but not a third.
+  assert.equal(game.addPort(lam.id), undefined);
+  const refused = game.addPortRefusal(lam.id);
+  assert.equal(refused, 'This zone’s type is fixed as p → q → p: another input would not fit');
+  assert.equal(game.addPort(lam.id), refused);
+});
+
 function memory() {
   const data = new Map<string, string>();
   return { data, getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };

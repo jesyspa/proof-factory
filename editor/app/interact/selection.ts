@@ -152,6 +152,9 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       editInput.hidden = !owner || !isZone(owner) || owner.kind === 'arm' || isLocked(owner) || from?.port.kind !== 'port';
       build.hidden = !from || !game.canApplyFunction(from);
       add.hidden = !n || !game.canAddPort(n.id);
+      const noInput = add.hidden ? undefined : game.addPortRefusal(n!.id);
+      add.disabled = !!noInput;
+      add.title = noInput ?? '';
       blueprint.hidden = !bp || !game.canBlueprint(bp.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
       blueprint.textContent = blue ? 'Use in place' : 'To blueprint';

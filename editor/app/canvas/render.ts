@@ -44,6 +44,7 @@ export interface DrawOpts {
   core?: Core;
   highlightInput?: boolean;
   canAddPort?: (id: string) => boolean;
+  addPortRefusal?: (id: string) => string | undefined; // why the control is disabled
   canResize?: (id: string) => boolean;
   canDivide?: boolean;
 }
@@ -447,7 +448,8 @@ function grip(v: Part, o: DrawOpts, scale: number) {
 
 function addPort(v: Part, o: DrawOpts) {
   const w = ADD_PORT_SIZE, x = v.x + headerWidth(v) - ADD_PORT_INSET - w, y = v.y + (K.TITLE - w) / 2;
-  return `<g data-addport="${esc(v.id)}" class="add-port"><title>Add input</title>${rect({ x, y, w, h: w }, `fill="${o.P.plugFill}" stroke="${o.P.edge}" stroke-width="1.5" rx="4"`)}` +
+  const refused = o.addPortRefusal?.(v.id);
+  return `<g data-addport="${esc(v.id)}" class="add-port"${refused ? ' aria-disabled="true" opacity="0.45"' : ''}><title>${esc(refused ?? 'Add input')}</title>${rect({ x, y, w, h: w }, `fill="${o.P.plugFill}" stroke="${o.P.edge}" stroke-width="1.5" rx="4"`)}` +
     label('+', x + w / 2, y + w / 2, w, { fill: o.P.text, size: 14, anchor: 'middle' }) + '</g>';
 }
 

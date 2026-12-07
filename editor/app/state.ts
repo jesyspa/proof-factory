@@ -135,6 +135,7 @@ export class Game {
   private placed?: Placed;
   private placementProbe?: { key: string; refusal?: string; layout?: { ctx: Ctx; id: NodeId; zoneBody?: NodeId; root: NodeId } };
   private placementFitsCache?: { tool: string; targets: Map<string, boolean> };
+  private portRefusals = new WeakMap<WorkspaceResult, Map<NodeId, string | undefined>>();
   // Read from the board and its analysis on demand; recompute drops them.
   private nodes?: Map<NodeId, Node>;
   private uphill?: Set<string>;
@@ -693,8 +694,30 @@ export class Game {
     const n = this.machine.nodes.find((x) => x.id === id);
     return !!n && !isLocked(n) && (n.kind === 'lambda' || n.kind === 'pi') && !!this.job.allows[n.kind];
   }
+  // Why a blueprinted λ zone, whose inputs are part of its type, cannot take
+  // another: the board with one more has a type conflict it does not have now.
+  addPortRefusal(id: NodeId): string | undefined {
+    const n = this.machine.nodes.find((x) => x.id === id);
+    if (n?.kind !== 'lambda' || !n.blueprint || !this.canAddPort(id)) return;
+    let known = this.portRefusals.get(this.result);
+    if (!known) this.portRefusals.set(this.result, known = new Map());
+    if (!known.has(id)) {
+      const trial = structuredClone(this.machine);
+      addPort(trial, id);
+      const place = (e: ElabError) => JSON.stringify(e.at);
+      const now = new Set(this.analysis.errors.filter(e => !isGapError(e)).map(place));
+      const broken = this.checkMachine(trial).machines.at(-1)!.analysis.errors.find(e => !isGapError(e) && !now.has(place(e)));
+      const type = this.analysis.outlets.get(id)?.find(o => o.outlet.kind === 'out')?.type;
+      known.set(id, broken && (type
+        ? `This zone’s type is fixed as ${this.analysis.metas.show(type)}: another input would not fit`
+        : 'Another input would not type-check'));
+    }
+    return known.get(id);
+  }
   addPort = (zone: NodeId) => this.edit((m) => {
     if (!this.canAddPort(zone)) return 'This zone cannot take another input';
+    const refused = this.addPortRefusal(zone);
+    if (refused) return refused;
     const p = addPort(m, zone);
     return typeof p === 'string' ? p : undefined;
   });
