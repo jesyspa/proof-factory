@@ -8,6 +8,8 @@ import type { Game } from './state.ts';
 import type { Scheme } from './canvas/theme.ts';
 import type { ZoneDraft } from './interact/placement.ts';
 
+export type ThemeChoice = Scheme | 'system';
+
 export type Selection =
   | { kind: 'node'; id: string; outlet?: Outlet }
   | { kind: 'socket'; id: string; socket: Socket }

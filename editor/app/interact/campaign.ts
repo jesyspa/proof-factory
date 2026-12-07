@@ -3,7 +3,7 @@ import type { CampaignFiles } from '../campaign-files.ts';
 import type { Shift } from '../../level.ts';
 import type { setupScenes } from '../scenes/player.ts';
 import type { Job } from '../state.ts';
-import type { Ctx } from '../view.ts';
+import type { Ctx, ThemeChoice } from '../view.ts';
 import { esc } from '../canvas/render.ts';
 import { machineExample, prose, wiringExample } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
@@ -15,7 +15,7 @@ import type { setupDialog } from './dialog.ts';
 export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType<typeof setupDialog>, playScene: ReturnType<typeof setupScenes>, hooks: {
   directStart: boolean;
   resetBoard(opening?: boolean): void;
-  changeTheme(): void;
+  theme: { choice(): ThemeChoice; set(choice: ThemeChoice): void };
   leave(): void;
   visit(): void;
   showPrivacy?: () => void;
@@ -31,6 +31,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   const next = (): Job | undefined => { const all = jobs(); return all[all.findIndex(([c, i]) => c === game.c && i === game.i) + 1]; };
   const star = (c: number, i: number) => files.manifest?.stars && game.outline[c].levels[i].star ? ' ★' : '';
   const label = (c: number, i: number) => `Job ${i + 1}: ${game.outline[c].levels[i].title}${star(c, i)}`;
+  const shiftLabel = (c: number) => `Shift ${c + 1}: ${game.outline[c].title}`;
 
   function loading(what: string) {
     dialog.show('Loading', prose(`Loading ${what}…`), [], { escape: false });
@@ -116,11 +117,11 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const firstUnsolved = jobs().find(([c, i]) => !game.isSolved(c, i));
     const rows = (c: number, before: string) => (game.outline[c].scenes ?? []).filter((s) => s.before === before).map((s) =>
       `<li><button data-scene="${c}:${esc(s.id)}" class="scene-row">▸ ${esc(s.title ?? 'Opening')}</button></li>`).join('');
-    const list = game.outline.map((chapter, c) => `<details class="shift"${c === game.c ? ' open' : ''}><summary>${esc(chapter.title)} <span>${chapter.levels.filter((_, i) => game.isSolved(c, i)).length}/${chapter.levels.length}</span></summary><ol>${chapter.levels.map((job, i) => {
+    const list = game.outline.map((chapter, c) => `<details class="shift"${c === game.c ? ' open' : ''}><summary>${esc(shiftLabel(c))} <span>${chapter.levels.filter((_, i) => game.isSolved(c, i)).length}/${chapter.levels.length}</span></summary><ol>${chapter.levels.map((job, i) => {
       const solved = game.isSolved(c, i);
       const current = game.c === c && game.i === i;
       const isNext = firstUnsolved?.[0] === c && firstUnsolved[1] === i;
-      return `${rows(c, job.id)}<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${solved ? '✓ ' : ''}${esc(job.title)}${star(c, i)}</button></li>`;
+      return `${rows(c, job.id)}<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${i + 1}. ${esc(job.title)}${star(c, i)}${solved ? ' ✓' : ''}</button></li>`;
     }).join('')}${rows(c, 'end')}</ol></details>`).join('');
     dialog.show(`Jobs · ${files.manifest!.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]' });
     document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-job]').forEach((b) => {
@@ -146,22 +147,28 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   const following = () => won ? next() : undefined;
 
+  const themes: [ThemeChoice, string][] = [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']];
   function menu() {
     const job = following();
-    dialog.show('Menu', '', [
-      ['Resume job'],
+    const where = `<p class="menu-where"><span>${esc(shiftLabel(game.c))}</span><strong>${esc(label(game.c, game.i))}${game.solved ? ' ✓' : ''}</strong></p>`;
+    const theme = `<div class="theme-choice" role="group" aria-label="Theme">${themes.map(([value, name]) =>
+      `<button type="button" data-theme-choice="${value}" aria-pressed="${hooks.theme.choice() === value}">${name}</button>`).join('')}</div>`;
+    dialog.show('Menu', (started ? where : '') + theme, [
       ...(job ? [['Next job', () => open(...job)] as [string, () => void]] : []),
       ['Jobs', levels],
-      ['Arrange blocks', () => { dialog.close(); game.arrange(); hooks.resetBoard(); ctx.refresh(); }],
       ['Restart job…', () => dialog.show('Restart this job?', prose('The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
-      [view.scheme === 'dark' ? 'Light' : 'Dark', () => { hooks.changeTheme(); menu(); }, 'theme'],
       ['About', () => dialog.show('About Proving with Pipes', '<a href="https://jesyspa.dev">jesyspa.dev</a>', [
         ...(hooks.showPrivacy ? [['Privacy', hooks.showPrivacy] as [string, () => void]] : []),
         ['Back', menu],
       ], { escape: menu })],
       ['Close'],
     ], { stacked: true });
+    const boxes = document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-theme-choice]');
+    for (const box of boxes) box.onclick = () => {
+      hooks.theme.set(box.dataset.themeChoice as ThemeChoice);
+      for (const b of boxes) b.setAttribute('aria-pressed', String(b === box));
+    };
   }
 
   function refresh() {
@@ -192,7 +199,6 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   helpButton.onclick = () => dialog.show('Help · Wiring', prose('Drag from an outlet to a socket, or click the two ports in turn.') + wiringExample, [['Close']]);
   return {
     open, refresh,
-    title: () => `${game.shift.chapter.title} · ${label(game.c, game.i)}${game.solved ? ' ✓' : ''}`,
     start: () => game.returning ? enter() : welcome(),
     // Reference loads inspect the finished machine without the outro covering it.
     skipOutro() { won = game.solved; },

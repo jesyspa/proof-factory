@@ -43,7 +43,7 @@ async function play(page, origin) {
   await page.keyboard.press('Escape');
   assert.equal(await scene.count(), 0);
   await button('Back').press('Enter');
-  await button('Resume job').press('Enter');
+  await button('Close').press('Enter');
 
   const upper = page.getByRole('slider', { name: 'Highest visible layer' });
   assert.equal(await upper.getAttribute('aria-valuenow'), '0');

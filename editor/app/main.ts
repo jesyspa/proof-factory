@@ -26,7 +26,7 @@ import { PALETTES } from './canvas/theme.ts';
 import type { Scheme } from './canvas/theme.ts';
 import { Game } from './state.ts';
 import type { ShiftSource } from './state.ts';
-import type { Ctx, View } from './view.ts';
+import type { Ctx, ThemeChoice, View } from './view.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
@@ -151,7 +151,6 @@ function main() {
     },
     refresh() {
       if (!game.opened) return;
-      $('level-title').textContent = campaign.title();
       document.documentElement.dataset.theme = view.scheme;
       document.documentElement.dataset.solved = String(game.solved);
       toolbar.refresh(); problems.refresh(); behavior?.refresh(); hint.refresh(); firstUse.refresh();
@@ -162,7 +161,22 @@ function main() {
     },
   };
 
-  const theme = () => { view.scheme = view.scheme === 'dark' ? 'light' : 'dark'; localStorage.setItem('proving-with-pipes-next:scheme', view.scheme); ctx.refresh(); };
+  // The saved choice, or none to follow the system as it changes; scheme.js applied it before first paint.
+  const schemeKey = 'proving-with-pipes-next:scheme';
+  const systemDark = matchMedia('(prefers-color-scheme: dark)');
+  const themeChoice = (): ThemeChoice => { const saved = localStorage.getItem(schemeKey); return saved === 'light' || saved === 'dark' ? saved : 'system'; };
+  const applyTheme = () => {
+    const choice = themeChoice();
+    view.scheme = choice === 'system' ? (systemDark.matches ? 'dark' : 'light') : choice;
+    document.documentElement.dataset.theme = view.scheme;
+    ctx.refresh();
+  };
+  const setTheme = (choice: ThemeChoice) => {
+    if (choice === 'system') localStorage.removeItem(schemeKey); else localStorage.setItem(schemeKey, choice);
+    applyTheme();
+  };
+  systemDark.addEventListener('change', () => { if (themeChoice() === 'system') applyTheme(); });
+  const theme = () => setTheme(view.scheme === 'dark' ? 'light' : 'dark');
   const behavior = campaignId === 'main' ? setupBehavior(game, $('job-target'), $('behavior-feedback')) : null;
   const problems = setupProblems(ctx, $('check'), !!behavior);
   const playtest = setupPlaytest(ctx, campaignId, problems.current, $('help-btn').parentElement!);
@@ -181,7 +195,7 @@ function main() {
   const campaign = setupCampaign(ctx, files, dialog, scenes, {
     directStart: campaignId === 'main',
     resetBoard: resetBoardPanel,
-    changeTheme: theme, leave: playtest.leave, visit: playtest.visit,
+    theme: { choice: themeChoice, set: setTheme }, leave: playtest.leave, visit: playtest.visit,
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
   }, $('menu-btn'), $('help-btn'), $('next-level'));
 
