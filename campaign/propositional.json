@@ -251,12 +251,14 @@
       "before": "trivial_truth",
       "card": true,
       "beats": [
-        { "text": "New crates arrive on this floor, and many of them are packed from other crates." },
+        { "id": "b1", "text": "New crates arrive on this floor, and many of them are packed from other crates." },
         {
+          "id": "b2",
           "text": "Start with an easy one. This order wants `True`, the claim that always holds.",
           "board": { "statement": ": True", "term": { "detached": "_" }, "focus": ["output"] }
         },
         {
+          "id": "b3",
           "text": "The “trivial” block makes a `True` crate out of nothing. Here one goes straight into a machine that asks for it.",
           "board": { "statement": "(p : Prop) (h : True → p) : p", "term": "h True.intro" }
         }
@@ -268,14 +270,17 @@
       "title": "Two in one crate",
       "beats": [
         {
+          "id": "b1",
           "text": "A crate stamped `p ∧ q` reads “p and q”. It holds a `p` and a `q`.",
           "board": { "statement": "(p q : Prop) (h : p ∧ q) : p ∧ q", "term": "h", "focus": ["h"] }
         },
         {
+          "id": "b2",
           "text": "The “both” block packs two crates into one.",
           "board": { "statement": "(r s : Prop) (hr : r) (hs : s) : s ∧ r", "term": "And.intro hs hr" }
         },
         {
+          "id": "b3",
           "text": "“first” and “second” take a content back out. This is “second”.",
           "board": { "statement": "(p q : Prop) (h : p ∧ q) : q", "term": "And.right h" }
         }
@@ -287,10 +292,12 @@
       "title": "One of two",
       "beats": [
         {
+          "id": "b1",
           "text": "A crate stamped `p ∨ q` reads “p or q”. It holds a `p` or a `q`, and the stamp doesn’t say which.",
           "board": { "statement": "(p q : Prop) (h : p ∨ q) : p ∨ q", "term": "h", "focus": ["h"] }
         },
         {
+          "id": "b2",
           "text": "You need only one of them to pack it. The “left” block takes a `p`, and “right” takes a `q`, as here.",
           "board": { "statement": "(p q : Prop) (hq : q) : p ∨ q", "term": "Or.inr hq" }
         }
@@ -302,10 +309,12 @@
       "title": "Open the crate",
       "beats": [
         {
+          "id": "b1",
           "text": "A Match opens a crate. A `p ∧ q` has one arm, and both contents are yours inside it.",
           "board": { "statement": "(p q : Prop) (h : p ∧ q) : p", "term": "match h with | And.intro k j => k" }
         },
         {
+          "id": "b2",
           "text": "A `p ∨ q` was packed in one of two ways, so its Match has two arms. Each arm has to fill the order by itself.",
           "board": {
             "statement": "(p r : Prop) (h : p ∨ p) (f : p → r) : r",
@@ -320,10 +329,12 @@
       "title": "The crate nobody can pack",
       "beats": [
         {
+          "id": "b1",
           "text": "No block packs a crate stamped `False`. Yet this floor lists one among its inputs.",
           "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" }, "focus": ["h"] }
         },
         {
+          "id": "b2",
           "text": "A Match has one arm for each way its crate could have been packed.",
           "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" } }
         }
@@ -335,10 +346,12 @@
       "title": "Saying no",
       "beats": [
         {
+          "id": "b1",
           "text": "`¬p` reads “not p”. It is a machine from `p` to `False`.",
           "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "focus": ["hnp"], "open": ["hnp"] }
         },
         {
+          "id": "b2",
           "text": "Nothing can make a `False` honestly. So a working `¬p` machine tells you that no `p` crate can be had.",
           "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "play": "deliver" }
         }
@@ -350,6 +363,7 @@
       "title": "Split on a claim",
       "beats": [
         {
+          "id": "b1",
           "text": "Here one machine works if `p` holds and another if it fails. Nothing on the floor says which it is.",
           "board": {
             "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
@@ -358,6 +372,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "The “p or ¬p” block takes any claim and hands you `p ∨ ¬p` for it. Open that with a Match to work through both cases.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         }
@@ -369,10 +384,12 @@
       "title": "There and back",
       "beats": [
         {
+          "id": "b1",
           "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two machines, one in each direction.",
           "board": { "statement": "(p : Prop) (f : p → p) : p ↔ p", "term": "Iff.intro f f" }
         },
         {
+          "id": "b2",
           "text": "“forwards” runs the machine from `p` to `q`, as here. “backwards” runs the one from `q` to `p`.",
           "board": { "statement": "(p q : Prop) (h : p ↔ q) (hp : p) : q", "term": "Iff.mp h hp" }
         }
@@ -384,6 +401,7 @@
       "title": "Crates about things",
       "beats": [
         {
+          "id": "b1",
           "text": "You can now pack, open and refuse crates. Next, stamps talk about particular things, like this claim about `a`.",
           "board": { "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : P a", "term": "h" }
         }

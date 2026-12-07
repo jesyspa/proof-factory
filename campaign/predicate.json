@@ -206,12 +206,14 @@
       "before": "specialize",
       "card": true,
       "beats": [
-        { "text": "On this floor, claims are about particular things." },
+        { "id": "b1", "text": "On this floor, claims are about particular things." },
         {
+          "id": "b2",
           "text": "`α` is a type, `a` is a value of that type, and `P a` is a claim about `a`. A crate stamped `P a` proves it.",
           "board": { "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : P a", "term": "h", "focus": ["h"] }
         },
         {
+          "id": "b3",
           "text": "A machine stamped `∀ x, P x` reads “for every x”. Give it any value and it makes the proof about that value.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) (a b : α) : P a ∧ P b",
@@ -226,6 +228,7 @@
       "title": "Ready for any value",
       "beats": [
         {
+          "id": "b1",
           "text": "An order for `∀ x, …` wants a machine that works whichever value comes in.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) : ∀ x, P x ∧ P x",
@@ -234,6 +237,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "In a λ zone, the value `x` comes in through the wall. Whatever you make about `x` goes out the bottom.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) : ∀ x, P x ∧ P x",
@@ -248,10 +252,12 @@
       "title": "At least one",
       "beats": [
         {
+          "id": "b1",
           "text": "`∃ x, P x` reads “there is an x with P x”. Such a crate holds one value and a proof about it.",
           "board": { "statement": "(α : Type) (P : α → Prop) (h : ∃ x, P x) : ∃ x, P x", "term": "h", "focus": ["h"] }
         },
         {
+          "id": "b2",
           "text": "The “example” block packs a value together with its proof.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (b : α) (hb : P b ∧ P b) : ∃ x, P x",
@@ -259,6 +265,7 @@
           }
         },
         {
+          "id": "b3",
           "text": "A Match opens it again. Inside the arm you have a value and a proof about it, though you didn’t choose the value.",
           "board": {
             "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x) : ∃ x, Q x",
@@ -273,10 +280,12 @@
       "title": "Equal values",
       "beats": [
         {
+          "id": "b1",
           "text": "A crate stamped `a = b` proves that `a` and `b` are the same value.",
           "board": { "statement": "(α : Type) (a b : α) (h : a = b) : a = b", "term": "h", "focus": ["h"] }
         },
         {
+          "id": "b2",
           "text": "The “same” block proves that any value equals itself.",
           "board": { "statement": "(α : Type) (f : α → α) (b : α) : f b = f b", "term": "Eq.refl (f b)" }
         }
@@ -288,6 +297,7 @@
       "title": "Open an equality",
       "beats": [
         {
+          "id": "b1",
           "text": "A Match opens an equality too. It has one arm, because “same” is the only way to pack one from scratch.",
           "board": {
             "statement": "(α : Type) (f : α → α) (a b : α) (h : a = b) : f a = f b",
@@ -295,6 +305,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "Inside the arm, `b` is the same value as `a`. Stamps there that mentioned `b` now say `a`.",
           "board": {
             "statement": "(α : Type) (f : α → α) (a b : α) (h : a = b) : f a = f b",
@@ -309,14 +320,17 @@
       "title": "Tools for equalities",
       "beats": [
         {
+          "id": "b1",
           "text": "Three blocks save you a Match. “flip” turns `a = b` into `b = a`.",
           "board": { "statement": "(α : Type) (a b : α) (h : a = b) : b = a", "term": "Eq.symm h" }
         },
         {
+          "id": "b2",
           "text": "“chain” joins two equalities that meet in the middle.",
           "board": { "statement": "(α : Type) (a b c : α) (h : a = b) (k : b = c) : a = c", "term": "Eq.trans h k" }
         },
         {
+          "id": "b3",
           "text": "“both sides” runs one function on both sides of an equality. Here “chain” then carries on from `g b`.",
           "board": {
             "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
@@ -331,6 +345,7 @@
       "title": "Build a statement",
       "beats": [
         {
+          "id": "b1",
           "text": "So far your zones have built proofs. A Π zone builds the statement itself, here `∀ n : Nat, n = n`.",
           "board": { "statement": ": Prop", "term": "∀ (n : Nat), n = n" }
         }
@@ -342,6 +357,7 @@
       "title": "On to numbers",
       "beats": [
         {
+          "id": "b1",
           "text": "Next, crates hold numbers. Your machines will compute with them, and you will prove equations about the results.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
         }
