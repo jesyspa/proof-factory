@@ -29,7 +29,7 @@ Campaigns teach logic and programming through factory machines. They are plain J
 | `start` | Optional. A [partial term](#partial-starts) that supplies editable parts and wires on a fresh board or restart. A saved board takes precedence. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Optional, up to four sentences shown after the job is solved. The last job's outro closes the shift. See [Writing job text](#writing-job-text). |
-| `leanNote` | Optional. How Lean or a logic book names what the job does, shown only in the Lean panel, before and after solving. |
+| `leanNote` | Optional. How Lean or a logic book names what the job does, shown only in the Lean panel, before and after solving, so it must not contain the solution. |
 
 Use blank lines (`\n\n` in JSON) between paragraphs and backticks for types, formulas and block labels. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the board's layer names (bottom layer, layer 1, …), reserving “job” for a campaign puzzle.
 

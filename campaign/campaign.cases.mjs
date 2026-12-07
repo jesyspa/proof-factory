@@ -258,6 +258,18 @@ test('intros, outros and captions leave Lean vocabulary to the Lean note', () =>
   assert.deepEqual(found, []);
 });
 
+// The note is readable before the job is solved.
+test('no Lean note contains its job\'s solution', () => {
+  const squash = (text) => text.replace(/\s+/g, ' ').trim();
+  // Whole names only, so that the solution `h` is not found inside “the”.
+  const contains = (text, term) => squash(text).split(squash(term)).some((before, i, parts) =>
+    i > 0 && !/[\w']$/.test(parts[i - 1]) && !/^[\w']/.test(before));
+  const found = allChapters.flatMap((chapter) => chapter.levels
+    .filter((job) => job.leanNote && contains(job.leanNote, job.solution))
+    .map((job) => `${chapter.id} ${job.id}`));
+  assert.deepEqual(found, []);
+});
+
 test('a noInfer rule must name an existing block input', () => {
   const data = load('implication.json');
   const docks = new Shift(data).defs[0].docks.length;
