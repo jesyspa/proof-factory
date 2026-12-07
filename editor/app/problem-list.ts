@@ -3,7 +3,7 @@
 // with where it sits on the board. No DOM here; interact/problems.ts draws it.
 import { alphaEqual } from '../../core/alpha-equal.ts';
 import { implicitInfo } from '../../core/lean.ts';
-import { armLabel, blockLabel } from '../../core/notation.ts';
+import { armLabel, blockLabel, blockSymbol } from '../../core/notation.ts';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.ts';
 import { isGapError } from '../elaborate.ts';
@@ -58,13 +58,16 @@ export interface ProblemInput {
   containers?: ReadonlyMap<string, Implementation>;
 }
 
-// What a problem calls a block, as the board titles it.
+// What a problem calls a block, as the palette lists it.
 const armName = (ctor: string) => `the ${armLabel(ctor)} case`;
 function blockName(n: Node, s: Socket): string {
   switch (n.kind) {
     case 'machine': return s.kind === 'result' ? 'the goal' : 'the statement';
     case 'arm': return armName(n.ctor);
-    case 'const': return blockLabel(n.name);
+    case 'const': {
+      const symbol = blockSymbol(n.name);
+      return symbol ? `${symbol} ${blockLabel(n.name)}` : blockLabel(n.name);
+    }
     default: return { self: 'Self', build: 'Build', match: 'Match', lambda: 'λ', pi: 'Π', sort: 'Sort', arrow: '→' }[n.kind];
   }
 }

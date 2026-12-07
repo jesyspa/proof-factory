@@ -20,7 +20,7 @@
       "allows": { "constants": ["Bool.true", "Bool.false", "negate", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match b with\n  | Bool.false => Eq.refl Bool.false\n  | Bool.true => _",
       "solution": "match b with\n  | Bool.false => Eq.refl Bool.false\n  | Bool.true => Eq.refl Bool.true",
-      "outro": "In the “false” arm the goal reads `negate (negate Bool.false) = Bool.false`, which computes to `Bool.false = Bool.false`.\n\nNo Self is needed, because a `Bool` holds nothing smaller."
+      "outro": "In the “false” arm the goal reads `opposite (opposite Bool.false) = Bool.false`, which computes to `Bool.false = Bool.false`.\n\nNo Self is needed, because a `Bool` holds nothing smaller."
     },
     {
       "id": "both",
@@ -129,7 +129,7 @@
       "statement": ": safe_pred 3 = Option.some 2",
       "allows": { "constants": ["Option.none", "Option.some", "safe_pred", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
-      "outro": "`3` is `2` plus one, so `safe_pred 3` takes the “+1” arm and both sides compute to “some” `2`. Next, apply a function inside an `Option`."
+      "outro": "`3` is `2` plus one, so `−1 if possible 3` takes the “+1” arm and both sides compute to “some” `2`. Next, apply a function inside an `Option`."
     },
     {
       "id": "option_map",

@@ -3,7 +3,7 @@
 // notation for projections, and no implicit arguments unless asked for.
 // What it knows about the board comes in through hooks.
 import { implicitInfo } from './lean.ts';
-import { arrow, atom, call, inferBinder, logicNotation, numeral, termName } from './notation.ts';
+import { arrow, atom, boardName, call, inferBinder, logicNotation, numeral, termName } from './notation.ts';
 import { anyTerm, app, instantiate, occurs, spine, variable } from './terms.ts';
 import type { Term, Var, Pi } from './terms.ts';
 import type { Core } from './checker.ts';
@@ -31,6 +31,9 @@ export interface ShowHooks {
   // Use literal notation for lists, pairs and options, as Lean writes them,
   // leaving numerals and Match arms as they are.
   literals?: boolean;
+  // Name constants as the palette does (`boardName`); lists then show as their
+  // blocks, except in data notation.
+  boardNames?: boolean;
   // Show `p → False` as written rather than as `¬p`, and parentheses around
   // an arrow's arrow result.
   spelledOut?: boolean;
@@ -62,6 +65,8 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
     projection = () => undefined, hiddenPrefix = () => 0, onVariable, dataNotation = false, spelledOut = false,
   } = hooks;
   const literals = dataNotation || !!hooks.literals;
+  const asBlocks = !!hooks.boardNames && !dataNotation;
+  const nameOf = hooks.boardNames ? boardName : termName;
   const wrap = ([s, p]: [string, number], min: number) => (p < min ? `(${s})` : s);
   const bind = (scope: Scope, v: Var, type: Term) => new Map(scope).set(v, type);
   function pp(t: Term, scope: Scope): [string, number] {
@@ -76,7 +81,7 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
         if (!scope.has(t) && t.hint !== 'unused') onVariable?.(t);
         return [t.hint === 'unused' ? '_' : t.hint, atom];
       case 'sort': return [['Prop', 'Type'][t.level] ?? `Type ${t.level - 1}`, t.level < 2 ? atom : call];
-      case 'const': return [(literals && dataNames.get(t.name)) || termName(t.name), atom];
+      case 'const': return [(literals && !(asBlocks && t.name === 'List.nil') && dataNames.get(t.name)) || nameOf(t.name), atom];
       case 'hole': return ['_', atom];
       case 'sorry': return ['sorry', atom];
       case 'pi': {
@@ -95,7 +100,7 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
       case 'self': return [[selfName, ...t.args.map((a) => sub(a, atom))].join(' '), t.args.length ? call : atom];
       case 'app': {
         const [head, args] = spine(t);
-        const literal = literals && dataLiteral(head, args, sub, dataNotation);
+        const literal = literals && !(asBlocks && head.tag === 'const' && head.name === 'List.cons') && dataLiteral(head, args, sub, dataNotation);
         if (literal) return literal;
         if (head.tag === 'const' && head.name === 'Exists' && args.length === 2) {
           const [domain, pred] = args;

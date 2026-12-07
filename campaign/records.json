@@ -81,7 +81,7 @@
       "id": "run_count_up",
       "title": "Run the counter",
       "kind": "theorem",
-      "intro": "Stepping `count_up n` twice gives two more than `n`. The checker can compute through “count up”, including the machine in its `step` compartment.",
+      "intro": "Stepping `count up n` twice gives two more than `n`. The checker can compute through “count up”, including the machine in its `step` compartment.",
       "statement": "(n : Nat) : run_twice (count_up n) = n + 2",
       "allows": { "constants": ["run_twice", "count_up", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",

@@ -74,7 +74,7 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
     return bound;
   };
   const values = new Map<WireId, string>();
-  const hooks = { ...coreHooks(core), dataNotation: true };
+  const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
   for (const wire of machine.wires) {
     const term = outlet(wire.from), target = nodes.get(wire.to.node);
     if (!term || !target) continue;

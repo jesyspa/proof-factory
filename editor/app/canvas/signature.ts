@@ -41,7 +41,7 @@ function makeChart(v: Part, core: Core) {
   const result = v.plugs.find(q => q.outlet?.kind === 'out' && q.pill && q.typeSlot);
   if (!result) return;
   const boundary = [...ports, result];
-  const signature = signatureTypes(v.signature, ports.length, t => show(t, coreHooks(core)),
+  const signature = signatureTypes(v.signature, ports.length, t => show(t, { ...coreHooks(core), boardNames: true }),
     (t, i) => t.tag === 'sort' && boundary[i].sort === t.level);
   if (!signature) return;
   const { direct, expressions } = signature;

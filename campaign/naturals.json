@@ -229,13 +229,13 @@
       "statement": "(n : Nat) : mul n 1 = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "mul", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add", "add_comm"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "zero_add n",
-      "outro": "Computing `mul n 1` turns the goal into `add 0 n = n`, which the “0 + n = n” block proves for `n`. You can reuse that proof as it stands.",
+      "outro": "Computing `multiply n 1` turns the goal into `add 0 n = n`, which the “0 + n = n” block proves for `n`. You can reuse that proof as it stands.",
       "leanNote": "Lean calls two types that compute to the same thing definitionally equal, and accepts a proof of one as a proof of the other."
     },
     {
       "id": "iterate",
       "title": "Repeat a function",
-      "intro": "Define `iterate f n x` to apply the function `f` a total of `n` times, starting from `x`.",
+      "intro": "Define `repeat f n x` to apply the function `f` a total of `n` times, starting from `x`.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },

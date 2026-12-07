@@ -117,7 +117,7 @@ export class Metas {
         try { return this.core.declaration(head.name).type; } catch { return undefined; }
       },
     };
-    return { ...coreHooks(this.core), literals: true, spelledOut: this.spelledOut, isHole: this.isUnsolved, sortOf: (t, scope) => sortOf(t, env, scope) };
+    return { ...coreHooks(this.core), literals: true, boardNames: true, spelledOut: this.spelledOut, isHole: this.isUnsolved, sortOf: (t, scope) => sortOf(t, env, scope) };
   }
 
   // An instantiated term with the arguments of unsolved metavariables dropped.

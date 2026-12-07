@@ -78,6 +78,14 @@ export const armLabel = (ctor: string): string => words.get(ctor)?.[0] ?? ctor.s
 // `0`, as Lean writes the numeral.
 export const termName = (name: string): string => name === 'Nat.zero' ? '0' : shownName(name);
 
+// The board's printed terms say what the palette says for the blocks a player
+// places as words: the campaign's job machines and the list constructors. A name
+// of several words holds together where a long tag is shortened or wrapped.
+export const boardName = (name: string): string => {
+  const bare = shownName(name);
+  return name.startsWith('List.') || (!bare.includes('.') && bare !== 'congrArg') ? blockLabel(bare).replaceAll(' ', '\u00a0') : termName(name);
+};
+
 // Not is a leading parser: its operand extends through applications and equality.
 export function logicNotation(head: Term, args: readonly Term[], render: (t: Term, min?: number) => string): [string, number] | undefined {
   if (head.tag !== 'const') return;

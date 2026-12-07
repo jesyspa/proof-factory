@@ -275,7 +275,7 @@ function differs(core, a, b, scope) {
 }
 
 /** @param {Core} core */
-const displayHooks = (core) => ({ ...coreHooks(core), dataNotation: true });
+const displayHooks = (core) => ({ ...coreHooks(core), dataNotation: true, boardNames: true });
 
 // Reduce constructor fields and stuck applications as well as their heads.
 // Leave function literals intact so their computation is recognizable.

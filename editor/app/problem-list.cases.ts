@@ -69,7 +69,7 @@ test('a Match on a predicate explains why it has no arms', () => {
 test('a required wire names its type, and an input on a higher layer is offered', () => {
   const game = job('predicate.json', 'forall_em');
   assert.deepEqual(texts(game), [
-    'p or ¬p needs `Prop`',
+    '∨ p or ¬p needs `Prop`',
   ]);
 
   // The output takes hp's type: hp is offered once it enters above the output.
@@ -155,4 +155,14 @@ test('a wire out of a λ zone says that only the zone’s result leaves it', () 
   const zone = fixture.machine.nodes.find(n => n.kind === 'lambda')!;
   fixture.wire({ node: zone.id, port: { kind: 'port', port: zone.ports[0].id } }, { node: root.id, port: { kind: 'result' } });
   assert.ok(gameProblems(fixture).entries.some(e => /A wire from inside a λ zone cannot feed the goal: .*Only the zone’s own result leaves it/.test(e.text)));
+});
+
+test('problems call blocks and terms what the palette calls them', () => {
+  const [lists] = shiftFixtures('lists.json');
+  const game = deferredGame([lists]);
+  game.open(0, lists.index.get('reverse_append')!, true);
+  const said = texts(game).join('\n');
+  assert.match(said, /= flip needs `join /);
+  assert.match(said, /add\u00a0front/);
+  assert.doesNotMatch(said, /append|::|\[/);
 });

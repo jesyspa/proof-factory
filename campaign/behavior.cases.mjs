@@ -71,9 +71,9 @@ nightlyTest('every definition in both campaigns has a separate target and refere
 
 nightlyTest('feedback shows a small failing example with numerals, lists and functions', () => {
   const example = checkProgram(load('lists.json'), 'append', 'xs');
-  assert.deepEqual(example, { input: 'append Nat [] [1, 3]', actual: '[]', expected: '[1, 3]', scope: undefined });
+  assert.deepEqual(example, { input: 'join Nat [] [1, 3]', actual: '[]', expected: '[1, 3]', scope: undefined });
   const map = checkProgram(load('lists.json'), 'map', 'List.nil');
-  assert.equal(map.input, 'map Nat Nat (fun x => x + x) [2, 0, 1]');
+  assert.equal(map.input, 'change\u00a0each Nat Nat (fun x => x + x) [2, 0, 1]');
   assert.equal(map.expected, '[4, 0, 2]');
   const add = checkProgram(load('naturals.json'), 'add', 'm');
   assert.deepEqual(add, { input: 'add 0 3', actual: '0', expected: '3', scope: undefined });
