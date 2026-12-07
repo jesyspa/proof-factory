@@ -219,6 +219,8 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
       const { x, y, w, h } = v.sheet ?? v;
       obstacles.push({ box: { x, y, w, h }, terminal: v === from ? a : v === to ? b : undefined });
     }
+    // A sheet's border is drawn, whether the wire is inside or outside it.
+    if (v.sheet) obstacles.push(...edges(v.sheet).map(box => ({ box, rim: true as const })));
     for (const q of v.plugs) {
       // Inside an unrelated container its own outline already protects these.
       const r = 6 * (q.unit ?? 1);

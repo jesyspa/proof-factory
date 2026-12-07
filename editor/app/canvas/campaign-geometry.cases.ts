@@ -5,6 +5,7 @@ import type { Pt, Rect } from '../board.ts';
 import { campaignFixture, deferredGame } from '../game-fixture.ts';
 import { Game } from '../state.ts';
 import { K, tagOutline, textW } from './geometry.ts';
+import { RIM } from './routing.ts';
 import { headerWidth, plugOf } from './scene.ts';
 import type { Part, Plug, Scene } from './scene.ts';
 
@@ -151,7 +152,15 @@ function crossings(scene: Scene): string[] {
   const failures: string[] = [];
   // A blueprint is as solid as its sheet.
   const bodies = scene.nodes.flatMap(footprints).filter(f => f.kind === 'body' || f.kind === 'sheet');
+  const sheets = scene.nodes.flatMap(v => v.sheet ? [{ id: v.id, ...v.sheet }] : []);
   for (const { wire, path } of scene.wires) {
+    for (const { id, x, y, w, h } of sheets) {
+      if (path.some((q, i) => i > 0 && (path[i - 1].x === q.x
+        ? [x, x + w].some(e => Math.abs(q.x - e) < RIM) && overlap(Math.min(path[i - 1].y, q.y), Math.max(path[i - 1].y, q.y), y, y + h)
+        : [y, y + h].some(e => Math.abs(q.y - e) < RIM) && overlap(Math.min(path[i - 1].x, q.x), Math.max(path[i - 1].x, q.x), x, x + w)))) {
+        failures.push(`wire ${wire.id} runs along ${id} sheet`);
+      }
+    }
     const from = scene.byId.get(wire.from.node)!, to = scene.byId.get(wire.to.node)!;
     const a = plugOf(from, 'outlet', portKey(wire.from.port))!, b = plugOf(to, 'socket', portKey(wire.to.port))!;
     for (const f of bodies) {
@@ -172,8 +181,9 @@ function crossings(scene: Scene): string[] {
 
 // Routing is most of the cost of opening a board and never moves a part, so
 // only these crowded jobs are routed and have their wires checked.
-const ROUTED = ['Data/distribute', 'Inductive/even_cases', 'Inductive/even_half', 'Inductive/mirror_mirror', 'Inductive/tree_map',
-  'Lists/append_assoc', 'Lists/map_map', 'Predicate/forall_and', 'Predicate/forall_chain', 'Predicate/forall_split'];
+const ROUTED = ['Data/distribute', 'FunctorsAndMonads/bind_assoc', 'Implication/ready_made_function', 'Inductive/even_cases',
+  'Inductive/even_half', 'Inductive/mirror_mirror', 'Inductive/tree_map', 'Lists/append_assoc', 'Lists/map_map', 'Lists/reverse_append',
+  'Predicate/forall_and', 'Predicate/forall_chain', 'Predicate/forall_split', 'Predicate/witness_both', 'Propositional/de_morgan'];
 
 nightlyTest('campaign openings and reference solutions have clear board geometry', () => {
   const unrouted = deferredGame(campaignFixture());

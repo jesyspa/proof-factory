@@ -61,3 +61,15 @@ test('a wire keeps clear of a wall it may cross', () => {
     if (p.y === q.y) assert.ok(Math.abs(p.y - wall.y) >= 2 + wireWidth('data') * 1.5 - 1e-6, `runs clear of the wall at y=${p.y}`);
   }
 });
+
+test('a wire crosses a rim but never runs along it', () => {
+  // The straightest way runs down the rim; the walls beside it make leaving costly.
+  const rim = { x: 50, y: 20, w: 0, h: 60 };
+  const walls = [{ box: { x: 20, y: 20, w: 28, h: 60 } }, { box: { x: 52, y: 20, w: 28, h: 60 } }];
+  const path = routeAround(from(50, 0), to(50, 100), wireWidth('data'), [...walls, { box: rim, rim: true }], [])!;
+  assert.ok(path);
+  for (const [i, p] of path.slice(1).entries()) {
+    const q = path[i];
+    if (p.x === q.x && Math.max(p.y, q.y) > rim.y && Math.min(p.y, q.y) < rim.y + rim.h) assert.ok(Math.abs(p.x - rim.x) >= 3);
+  }
+});

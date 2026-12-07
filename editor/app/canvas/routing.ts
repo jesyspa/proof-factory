@@ -6,9 +6,11 @@ export const wireWidth = (kind: WireInfo['carries']) => kind === 'proof' ? 4 : k
 
 interface Lead { at: Pt; side: Side }
 interface Room extends Rect { floor?: Rect }
-interface Lane { walls: Rect[]; margins: Rect[]; work?: Rect; sides: Rect[]; along: Track[]; across: Track[]; corridor?: Rect[] }
+interface Lane { rims: Rect[]; walls: Rect[]; margins: Rect[]; work?: Rect; sides: Rect[]; along: Track[]; across: Track[]; corridor?: Rect[] }
 // A zero-width obstacle, such as a wall, is only kept clear of, never blocked by.
-export interface Obstacle { box: Rect; terminal?: Lead }
+// A rim is a drawn border, given as a zero-width box: wires cross it but never run on it.
+export interface Obstacle { box: Rect; terminal?: Lead; rim?: true }
+export const RIM = 3; // how close a wire may run beside a rim
 interface PaddedObstacle extends Obstacle { margin: Rect }
 interface Run { axis: 0 | 1; lane: number; lo: number; hi: number }
 export interface Track extends Run { width: number; source: Lead }
@@ -230,6 +232,7 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
   const leads = [run(a.at, start), run(end, b.at)];
   const lengthRate = minimumRate(a, tracks);
   const edges = [new Float64Array(nx * ny).fill(-1), new Float64Array(nx * ny).fill(-1)];
+  const rims = boxes.flatMap(o => o.rim ? [o.box] : []);
   const walls = boxes.map(o => o.box), margins = boxes.map(o => o.margin);
   // Built per line on first use: a search usually touches only a few of them.
   const lanes: (Lane | undefined)[][] = [new Array(ny), new Array(nx)];
@@ -239,6 +242,9 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       ? lane > box.x + epsilon && lane < box.x + box.w - epsilon
       : lane > box.y + epsilon && lane < box.y + box.h - epsilon;
     return {
+      rims: rims.filter(box => axis
+        ? !box.w && Math.abs(lane - box.x) < RIM
+        : !box.h && Math.abs(lane - box.y) < RIM),
       walls: walls.filter(within),
       margins: margins.filter(within),
       work: keepClear && within(keepClear) ? keepClear : undefined,
@@ -259,13 +265,13 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
     if (known !== -1) return known;
     const lo = axis ? y[j] : x[i], hi = axis ? y[j + 1] : x[i + 1];
     const lane = axis ? x[i] : y[j];
-    const { walls, margins, work, sides, along, across, corridor } = laneAt(axis, axis ? i : j);
+    const { rims, walls, margins, work, sides, along, across, corridor } = laneAt(axis, axis ? i : j);
     // Corridor boundaries are grid lines, so an edge in the corridor fits one box.
     if (corridor && !corridor.some(r => axis ? covers(lo, hi, r.y, r.h) : covers(lo, hi, r.x, r.w))) {
       return edges[axis][k] = Infinity;
     }
     const inside = (box: Rect) => axis ? overlap(lo, hi, box.y, box.y + box.h) : overlap(lo, hi, box.x, box.x + box.w);
-    for (const box of walls) if (inside(box) > epsilon) return edges[axis][k] = Infinity;
+    for (const box of [...walls, ...rims]) if (inside(box) > epsilon) return edges[axis][k] = Infinity;
     for (const t of leads) if (t.axis === axis && t.lane === lane && overlap(lo, hi, t.lo, t.hi) > epsilon) return edges[axis][k] = Infinity;
     let margin = 0, side = 0;
     for (const box of margins) margin = Math.max(margin, inside(box));
