@@ -182,7 +182,7 @@ test('a λ zone takes another input, and the statement does not', () => {
 
 function memory() {
   const data = new Map<string, string>();
-  return { data, getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } };
+  return { data, getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
 }
 
 test('a refused batch that would solve the job records neither a win nor a save', () => {

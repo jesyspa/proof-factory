@@ -14,11 +14,10 @@ export interface Presentation {
   moved: Record<NodeId, true>; // parts the player has placed or moved
   layers: ChosenLayers; // the layer each block the player owns stands on
   floorInputs?: { order: string[]; width: number; approaches?: Record<string, number> }; // opening rail and its socket approach limits
-  legacyStatement?: true; // a saved layout with player work above the floor
 }
 
 // One undo and save unit. Only the machine reaches the proof checker.
-export interface Board { machine: Machine; presentation: Presentation; compactStatement?: true; compactMatches?: true; compactBlocks?: true }
+export interface Board { machine: Machine; presentation: Presentation }
 
 export const blankPresentation = (): Presentation => ({ boxes: {}, floors: {}, islands: {}, moved: {}, layers: {} });
 export const makeBoard = (machine: Machine): Board => ({ machine, presentation: blankPresentation() });

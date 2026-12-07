@@ -20,8 +20,8 @@ export function outlined(dir, base = import.meta.url) {
 // One line per job and scene keeps the outline readable beside the chapter list.
 /** @param {unknown} manifest */
 export const format = (manifest) => `${JSON.stringify(manifest, null, 2)
-  .replace(/\{\n\s+("id": "[^"\n]*"),\n\s+((?:"before": "[^"\n]*"(?:,\n\s+)?)?)((?:"title": "(?:[^"\\\n]|\\.)*")?)(?:,\n\s+("star": true))?(?:,\n\s+("formerIds": \[[^\]]*\]))?\n\s+\}/g,
-    (_, id, before, title, star, former) => `{ ${[id, before.replace(/,\n\s+$/, ''), title, star, former?.replace(/\[\s+/, '[').replace(/\s+\]/, ']').replace(/,\s+/g, ', ')].filter(Boolean).join(', ')} }`)}\n`;
+  .replace(/\{\n\s+("id": "[^"\n]*"),\n\s+((?:"before": "[^"\n]*"(?:,\n\s+)?)?)((?:"title": "(?:[^"\\\n]|\\.)*")?)(?:,\n\s+("star": true))?\n\s+\}/g,
+    (_, id, before, title, star) => `{ ${[id, before.replace(/,\n\s+$/, ''), title, star].filter(Boolean).join(', ')} }`)}\n`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   for (const dir of manifests) {

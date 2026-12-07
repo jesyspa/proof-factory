@@ -22,7 +22,7 @@ import { Shift } from '../level.ts';
 import { placeWired } from '../wired-start.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
-import { compactSavedBlocks, compactSavedMatches, compactSavedStatement, context, dividerRange, factor, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
+import { context, dividerRange, factor, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
 import type { Ctx, Placed } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
@@ -159,13 +159,7 @@ export class Game {
     else this.store.onSaveFailed = warn;
   }
 
-  // Reading the outline, once there is one, first brings saved progress up to its ids.
-  get outline(): readonly ChapterOutline[] {
-    const { outline } = this.source;
-    if (outline.length && outline !== this.carried) this.store.carry(this.carried = outline);
-    return outline;
-  }
-  private carried?: readonly ChapterOutline[];
+  get outline(): readonly ChapterOutline[] { return this.source.outline; }
   get opened() { return this.shift !== undefined; }
   // Whether the player has opened a job before; known without the manifest.
   get returning() { return this.store.current !== undefined; }
@@ -269,18 +263,6 @@ export class Game {
     const parts = readParts(machine, analysis, result.core, diagnostics, layers);
     const ctx = context(parts, presentation, machine.wires);
     const root = rootOf(machine)!.id;
-    if (board.compactBlocks) {
-      compactSavedBlocks(ctx);
-      delete board.compactBlocks;
-    }
-    if (board.compactStatement) {
-      compactSavedStatement(ctx, root);
-      delete board.compactStatement;
-    }
-    if (board.compactMatches) {
-      compactSavedMatches(ctx);
-      delete board.compactMatches;
-    }
     if (!layoutReady) settle(ctx, root, this.placed, freshFloor);
     this.placed = undefined;
     this.board = board;

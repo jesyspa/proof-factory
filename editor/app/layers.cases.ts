@@ -33,7 +33,7 @@ const into = (node: string, index: number): End<Socket> => ({ node, port: { kind
 
 test("congrArg's function is on layer 1, and raising a block makes its wires Problems", () => {
   const data = new Map<string, string>();
-  const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, removeItem: (k: string) => { data.delete(k); } };
+  const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } };
   const game = open('succ_congr', store);
   const zone = game.machine.nodes[0].id;
   const succ = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ' && !n.locked)!.id;
@@ -58,14 +58,6 @@ test("congrArg's function is on layer 1, and raising a block makes its wires Pro
   assert.ok(faults.some(e => e.text === "This wire's outlet is on layer 1, but its socket is on layer 2"));
   const again = deferredGame(naturals, store).resume();
   assert.equal(again.presentation.layers[congr], 1, 'a saved board keeps its layers');
-  for (const [k, v] of data) {
-    const saved = JSON.parse(v);
-    if (!saved?.presentation?.layers) continue;
-    const { layers, ...rest } = saved.presentation;
-    data.set(k, JSON.stringify({ ...saved, presentation: { ...rest, decks: layers } }));
-  }
-  const legacy = deferredGame(naturals, store).resume();
-  assert.equal(legacy.presentation.layers[congr], 1, 'a board saved under the old field name keeps its layers');
   assert.ok(game.undo());
   assert.equal(game.presentation.layers[congr], 0);
   assert.ok(game.redo());

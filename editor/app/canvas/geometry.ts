@@ -60,7 +60,6 @@ export const K = {
 
 // The scale of the statement above the machine's floor.
 export const CONTEXT = 0.6;
-const SAVED_CONTEXT = 1 / 3;
 
 export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
 export const tagTextW = (s: string) => textW(s, K.TAG_FONT);
@@ -216,10 +215,9 @@ const rel = (parts: Parts, zone: NodeId, layer: number) => Math.max(0, layer - (
 // The job's solved machine, which orders an opening floor's inputs.
 type Reference = () => Pick<Machine, 'nodes' | 'wires'>;
 
-// `context` is the scale of the statement above the machine's floor.
-export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; context: number }
+export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[] }
 
-export function context(parts: Parts, p: Presentation, wires: readonly Wire[], scale = p.legacyStatement ? SAVED_CONTEXT : CONTEXT): Ctx {
+export function context(parts: Parts, p: Presentation, wires: readonly Wire[]): Ctx {
   const children = new Map<NodeId, NodeId[]>();
   for (const id of parts.order) {
     const up = parts.byId.get(id)!.holder;
@@ -227,7 +225,7 @@ export function context(parts: Parts, p: Presentation, wires: readonly Wire[], s
     if (!children.has(up)) children.set(up, []);
     children.get(up)!.push(id);
   }
-  return { parts, p, children, links: wires, context: scale };
+  return { parts, p, children, links: wires };
 }
 
 // The inputs of a zone by relative layer.
@@ -250,7 +248,7 @@ export const layerOfPart = (ctx: Ctx, id: NodeId) => {
 };
 
 // The scale of a region of a zone, and of the inputs on it.
-export const regionUnit = (ctx: Ctx, zone: NodeId, r: number) => r >= 1 && ctx.parts.byId.get(zone)?.kind === 'machine' ? ctx.context : 1;
+export const regionUnit = (ctx: Ctx, zone: NodeId, r: number) => r >= 1 && ctx.parts.byId.get(zone)?.kind === 'machine' ? CONTEXT : 1;
 
 // A part's scale relative to its holder: the statement's parts above the
 // machine's floor stand small, and what they hold follows them.
@@ -471,7 +469,7 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     return [r, tags] as const;
   }));
   const types = bands.get(1), values = bands.get(0);
-  if (part.kind === 'machine' && types && values && !ctx.p.islands[part.id]?.length && !ctx.p.legacyStatement) {
+  if (part.kind === 'machine' && types && values && !ctx.p.islands[part.id]?.length) {
     // Straighten direct annotations without reordering either row or moving
     // a floor input. Leave a rail slot for every neighboring tag.
     const targets = new Map(ctx.links.flatMap(w => w.locked && w.from.node === part.id && w.to.node === part.id && w.to.port.kind === 'type'
@@ -1083,75 +1081,6 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
   }
   ensure(root);
   for (const id of [...parts.order].reverse()) fitContents(ctx, id);
-}
-
-// Saved boards hold blocks at the earlier height and Builds at the earlier
-// width. Shrink the untouched ones about their centres.
-export function compactSavedBlocks(ctx: Ctx) {
-  for (const id of ctx.parts.order) {
-    const part = ctx.parts.byId.get(id)!, box = ctx.p.boxes[id];
-    if (part.shape !== 'block' || !box || box.h !== 40) continue;
-    const size = naturalSize(part);
-    if (part.kind === 'build' && box.w === 128) { box.x += (box.w - size.w) / 2; box.w = size.w; }
-    box.y += (box.h - size.h) / 2;
-    box.h = size.h;
-  }
-}
-
-// Old, untouched columns included spare vertical space even when the Match
-// was completely empty. Leave authored sizes and occupied columns alone.
-export function compactSavedMatches(ctx: Ctx) {
-  for (const id of ctx.parts.order) {
-    const part = ctx.parts.byId.get(id)!;
-    if (part.shape !== 'match') continue;
-    const arms = ctx.children.get(id) ?? [];
-    const box = ctx.p.boxes[id];
-    if (!box || !arms.length || arms.some(arm => {
-      const floor = ctx.p.floors[arm];
-      return ctx.children.get(arm)?.length || !ctx.p.boxes[arm] || !floor || floor.x !== 0 || floor.y !== K.TITLE ||
-        floor.h !== headOf(ctx, arm, 0) + K.RESULT + 30;
-    })) continue;
-    const old = matchSize(arms.map(arm => ctx.p.boxes[arm]));
-    if (box.h !== old.h) continue;
-    const h = Math.max(naturalSize(part).h, old.h - 20);
-    for (const arm of arms) {
-      const b = ctx.p.boxes[arm];
-      sizeZone(ctx, arm, b.w, b.h + h - old.h);
-    }
-    box.h = h;
-  }
-}
-
-// Refresh the statement of a saved board without changing the work's world positions.
-export function compactSavedStatement(ctx: Ctx, root: NodeId) {
-  const { p } = ctx, floor = p.floors[root], box = p.boxes[root];
-  if (!floor || !box) return;
-  const above = (ctx.children.get(root) ?? []).filter(id => layerOfPart(ctx, id) > 0);
-  const statement = new Set(above);
-  for (const id of statement) for (const child of ctx.children.get(id) ?? []) statement.add(child);
-  if ([...statement].some(id => !ctx.parts.byId.get(id)!.locked)) {
-    // Retain the old scale where moving the fixed parts could collide with
-    // work the player has placed above the floor.
-    p.legacyStatement = true;
-    ctx.context = SAVED_CONTEXT;
-  } else {
-    const fresh: Ctx = { ...ctx, p: { ...p, boxes: {}, floors: {}, islands: {} } };
-    arrange(fresh, root);
-    const dy = fresh.p.floors[root].y - floor.y;
-    box.y -= dy;
-    box.h += dy;
-    floor.y += dy;
-    p.islands[root] = fresh.p.islands[root] ?? [];
-    for (const id of statement) {
-      p.boxes[id] = fresh.p.boxes[id];
-      if (fresh.p.floors[id]) p.floors[id] = fresh.p.floors[id];
-      if (fresh.p.islands[id]) p.islands[id] = fresh.p.islands[id];
-      else delete p.islands[id];
-    }
-    for (const id of ctx.children.get(root) ?? []) if (!statement.has(id) && p.boxes[id]) p.boxes[id].y += dy;
-    sizeZone(ctx, root, Math.max(box.w, fresh.p.boxes[root].w), box.h);
-  }
-  sizeZone(ctx, root, box.w + Math.max(0, K.FLOOR_W - floor.w), box.h + Math.max(0, K.FLOOR_H - floor.h));
 }
 
 // The least size of a part: its contents and plugs.

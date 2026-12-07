@@ -12,7 +12,7 @@ import { PALETTES } from './app/canvas/theme.ts';
 import type { Scheme } from './app/canvas/theme.ts';
 import { assignLayers } from './app/layers.ts';
 import { makeBoard } from './app/board.ts';
-import { decodeBoard } from './app/persistence.ts';
+import { decodeBoard, LAYOUT_VERSION } from './app/persistence.ts';
 import { Game } from './app/state.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
@@ -70,7 +70,9 @@ export function recordedSvg({ file, job }: Anchor, chapter: unknown, floor: unkn
   // The job may have been renamed since the record was made.
   const name = (floor as { machine?: { name?: unknown } } | null)?.machine?.name;
   if (i === undefined || typeof name !== 'string') return null;
-  const board = decodeBoard({ ...(floor as object), layoutVersion: 6 }, name);
+  // Records hold the layers as `decks`.
+  const { machine, presentation } = floor as { machine: unknown; presentation?: { decks?: unknown } };
+  const board = decodeBoard({ machine, presentation: { ...presentation, layers: presentation?.decks }, layoutVersion: LAYOUT_VERSION }, name);
   if (!board) return null;
   board.machine.name = job!;
   const game = new Game([shift]);

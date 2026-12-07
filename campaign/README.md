@@ -71,8 +71,6 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 
 The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which closes the zone, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.
 
-Players' progress is saved by job and scene id. When renaming one by hand, add the old id to its `formerIds` and run `node campaign/outline.mjs`; the game then carries the progress over. A former id is not reused.
-
 ## Authoring comments
 
 Comments on shifts, jobs, scenes and boards are events in `$XDG_DATA_HOME/proving-with-pipes/authoring/comments.jsonl` (default `~/.local/share/…`), outside every checkout and shared by all of them. The log is append-only; `comments.mjs` folds it into each comment's state: `open`, `queued` (sent to an agent), `claimed`, `resolved` (to review), `accepted` (to land), `landed` or `discarded`. A reply to a resolved or accepted comment queues it again.
