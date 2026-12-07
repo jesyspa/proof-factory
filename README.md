@@ -41,7 +41,7 @@ The job screen lists both campaigns in play order. Drag a job or scene to move i
 
 Jobs and scenes are added, deleted and renamed from their forms. Renaming a job also rewrites the scene anchors, palettes and terms that name it, and comments move with it at the next save. The renamed job or scene lists its old ids in `formerIds`, and the game carries players' progress over from them. A job named in `campaign/behavior.mjs` or `behavior-goals.mjs` can only be renamed or deleted in code. A save that removes something with comments on it asks before discarding them.
 
-Edit starting board opens the job on the game's own board. Start writes what is on it to the job as `start`, with `startingBlocks` for single loose blocks, and says why when a board cannot be written, leaving the job as it was; Solution and Player view only look. The checkboxes set `highlights`. Layout is not saved. Select a port, block or zone and press C to comment on it; its numbered pin stays on the element however the board is laid out.
+Edit starting board opens the job on the game's own board. Start writes what is on it to the job as `start`, with `startingBlocks` for single loose blocks, or as wired `startingBlocks` when a term cannot say it; Solution and Player view only look. The checkboxes set `highlights`. Layout is not saved. Select a port, block or zone and press C to comment on it; its numbered pin stays on the element however the board is laid out.
 
 The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked.
 

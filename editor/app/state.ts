@@ -19,6 +19,7 @@ import type { Board, Presentation, Pt, Rect, Size } from './board.ts';
 import { assignLayers, choosesLayer, layerFaults, layerOf, portLayer, shiftLayers, uphillLoops, wireFault } from './layers.ts';
 import type { ChosenLayers, Layers } from './layers.ts';
 import { Shift } from '../level.ts';
+import { placeWired } from '../wired-start.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
 import { compactSavedBlocks, compactSavedMatches, compactSavedStatement, context, dividerRange, factor, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
@@ -179,7 +180,9 @@ export class Game {
     const root = rootOf(m)!;
     const blocks = this.job.startingBlocks ?? [];
     const used = blocks.some(({ kind }) => kind === 'map' || kind === 'bind') ? zonesInReference(this.shift, this.i) : new Map<ContainerKind, string[]>();
+    placeWired(m, blocks, (name) => this.shift.blockName(this.i, name), layers);
     for (const b of blocks) {
+      if (b.id !== undefined) continue;
       const [id] = addBlock(m, startTemplate(this.shift, this.i, b, used), root.id);
       if (b.level) layers[id] = b.level;
       if (b.kind !== 'lambda') continue;

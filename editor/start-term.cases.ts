@@ -51,3 +51,24 @@ test('a board comment finds its element again after the board is laid out afresh
   }
   assert.equal(findElement(game.machine, { block: 'result/arg:7' }), undefined);
 });
+
+test('a board no term can say is written as wired starting blocks that give the same machine', () => {
+  const built = (id: string, inputs: Record<string, string>, delivers?: boolean) =>
+    ({ kind: 'built' as const, id, inputs, ...(delivers ? { delivers } : {}), x: 0, y: 0 });
+  const shapes: Record<string, [string, NonNullable<Start['startingBlocks']>]> = {
+    'a shared block': ['apply', [built('a', { fn: '@h' }), built('b', { fn: '@h', 'arg:0': 'a' }), built('c', { fn: '@h', 'arg:0': 'a' })]],
+    'several loose trees': ['apply', [built('a', { fn: '@h' }), built('b', { fn: '@h', 'arg:0': '@hp' })]],
+    'a wire into a zone from outside': ['zone', [
+      built('a', { fn: '@h', 'arg:0': 'b' }, true),
+      { kind: 'lambda', id: 'b', ports: ['hp'], abstract: { 'gap:0': 'hp' }, inputs: { 'type:0': '@p', result: 'c' }, x: 0, y: 0 },
+      built('c', { fn: '@hq' }),
+    ]],
+  };
+  for (const [name, [id, startingBlocks]] of Object.entries(shapes)) {
+    const game = opened(chapter, id, { startingBlocks });
+    const written = startOf(chapter, id, game) as Start;
+    assert.ok(written.startingBlocks?.every((b) => 'id' in b), name);
+    const saved = parseChapter(JSON.parse(formatChapter({ ...chapter, levels: chapter.levels.map((l) => l.id === id ? { ...l, ...written } : l) })), 'saved');
+    assert.equal(shape(opened(saved, id, written)), shape(game), name);
+  }
+});

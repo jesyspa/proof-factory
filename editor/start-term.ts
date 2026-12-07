@@ -1,5 +1,5 @@
 // A board as a job authors it: `start`, a term, with `startingBlocks` for the
-// loose single blocks beside it. Whatever is written is opened again as the game
+// loose single blocks beside it, or all of it as wired `startingBlocks`. Whatever is written is opened again as the game
 // opens a job, and kept only if it gives the same machine.
 import { parseChapter } from '../campaign/schema.mjs';
 import type { Chapter, Level, StartingBlock } from '../campaign/schema.mjs';
@@ -8,14 +8,9 @@ import { Game } from './app/state.ts';
 import { isAbstracted, isZone, portKey, rootOf } from './graph.ts';
 import type { End, Machine, Node, NodeId, Outlet, Socket, Zone, ZonePort } from './graph.ts';
 import { Shift } from './level.ts';
+import { socketLabel, wiredBlocks } from './wired-start.ts';
 
 export type Start = Pick<Level, 'start' | 'startingBlocks'>;
-
-// A socket's name within its node, with a port by position, not id.
-export function socketLabel(n: Node, s: Socket): string {
-  if (s.kind === 'type' || s.kind === 'gap') return `${s.kind}:${isZone(n) ? n.ports.findIndex((p) => p.id === s.port) : 0}`;
-  return portKey(s);
-}
 
 function reader(m: Machine) {
   const byId = new Map(m.nodes.map((n) => [n.id, n]));
@@ -211,12 +206,12 @@ export function startOf(chapter: Chapter, id: string, game: Pick<Game, 'machine'
     if (!output && !others.length) add(undefined, starters);
     if (!output && trees.length === 1) add(detached(trees[0]), []);
     if (!output && others.length === 1) add(detached(others[0]), starters);
-  } catch (error) { return { problem: (error as Error).message }; }
+  } catch { /* A term cannot say it; the wired blocks below can. */ }
   const found = candidates.find(gives);
   if (found) return found;
-  return { problem: others.length > (output ? 0 : 1)
-    ? 'A start is one wired-up term and single blocks beside it'
-    : 'A term cannot say this board: check for a block feeding two places, or wired from outside its zone' };
+  const input = output?.node === root.id && output.port.kind === 'port' ? term : undefined;
+  const wired: Start = { startingBlocks: wiredBlocks(machine, write.jobName, game.presentation.layers), ...(input === undefined ? {} : { start: input }) };
+  return gives(wired) ? wired : { problem: 'This board cannot be written to the job' };
 }
 
 // A board element as a comment names it. Ids and positions change; these do not.

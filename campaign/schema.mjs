@@ -12,11 +12,19 @@ import { parseNoInferEntry } from './no-infer.mjs';
 
 /** @typedef {{ x: number, y: number, level?: number }} StarterPlacement */
 /**
- * @typedef {{ kind: 'const', name: string }
+ * @typedef {{ id?: never } & ({ kind: 'const', name: string }
  *   | { kind: 'lambda', name?: never, blueprint?: boolean, delivers?: boolean, inputType?: string }
- *   | { kind: 'built' | 'match' | 'self' | ContainerKind, name?: never }} Starter
+ *   | { kind: 'built' | 'match' | 'self' | ContainerKind, name?: never })} Starter
  */
-/** @typedef {Starter & StarterPlacement} StartingBlock */
+/**
+ * A block with its wiring, as `editor/wired-start.ts` reads it.
+ * @typedef {{
+ *   kind: 'const' | 'sort' | 'built' | 'match' | 'self' | 'lambda' | 'pi' | 'arrow', id: string, name?: string,
+ *   in?: string, universe?: number, ports?: string[], arms?: Record<string, string[]>,
+ *   abstract?: Record<string, string>, apply?: number, inputs?: Record<string, string>, delivers?: boolean, blueprint?: never, inputType?: never,
+ * }} WiredBlock
+ */
+/** @typedef {(Starter | WiredBlock) & StarterPlacement} StartingBlock */
 
 const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi', 'blueprint', 'numerals', ...CONTAINER_KINDS]);
 /** @typedef {(typeof features)[number]} Feature */
@@ -171,6 +179,8 @@ function parseStartingBlock(value, at, allows) {
     if (typeof level !== 'number' || !Number.isSafeInteger(level) || level < 0) invalid(`${at}.level`, 'expected a non-negative integer');
     placement.level = level;
   }
+  const raw = object(value, at);
+  if (raw.id !== undefined) return parseWiredBlock(raw, at, allows, placement);
   if (kind !== 'lambda') for (const [k, v] of Object.entries({ blueprint, delivers, inputType })) if (v !== undefined) invalid(`${at}.${k}`, 'only a λ zone starter has this option');
   switch (kind) {
     case 'const': {
@@ -193,6 +203,30 @@ function parseStartingBlock(value, at, allows) {
       return { kind, ...placement };
     default: return invalid(`${at}.kind`, 'expected const, built, match, self, lambda, map or bind');
   }
+}
+
+/** @param {Record<string, unknown>} raw @param {string} at @param {Allows} allows @param {StarterPlacement} placement @returns {StartingBlock} */
+function parseWiredBlock(raw, at, allows, placement) {
+  const { kind, id, name, universe, ports, arms, abstract, apply, inputs, delivers } = raw;
+  const needs = new Map(/** @type {const} */ ([['built', 'build'], ['match', 'match'], ['self', 'self'], ['lambda', 'lambda'], ['pi', 'pi']]));
+  const kinds = ['const', 'sort', 'arrow', ...needs.keys()];
+  if (typeof kind !== 'string' || !kinds.includes(kind)) invalid(`${at}.kind`, `expected one of ${kinds.join(', ')}`);
+  // A map or bind zone's constant is not in the palette's list.
+  if (kind === 'const' && !allows.constants.includes(text(name, `${at}.name`)) && !(allows.numerals && /^\d+$/.test(String(name))) && !CONTAINER_KINDS.some((k) => allows[k])) invalid(`${at}.name`, `${name} is not in the palette`);
+  const count = /** @param {unknown} v @param {string} path */ (v, path) => {
+    if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) invalid(path, 'expected a non-negative integer');
+  };
+  text(id, `${at}.id`);
+  if (/[.\/#@]/.test(/** @type {string} */ (id))) invalid(`${at}.id`, 'expected no . / # or @');
+  if (raw.in !== undefined) text(raw.in, `${at}.in`);
+  if (universe !== undefined) count(universe, `${at}.universe`);
+  if (apply !== undefined) count(apply, `${at}.apply`);
+  if (ports !== undefined) list(ports, `${at}.ports`, text);
+  if (arms !== undefined) for (const [ctor, names] of Object.entries(object(arms, `${at}.arms`))) list(names, `${at}.arms.${ctor}`, text);
+  if (abstract !== undefined) stringMap(abstract, `${at}.abstract`);
+  if (inputs !== undefined) stringMap(inputs, `${at}.inputs`);
+  if (delivers !== undefined) bool(delivers, `${at}.delivers`);
+  return /** @type {StartingBlock} */ ({ ...raw, ...placement });
 }
 
 /** @param {unknown} value @param {string} at @returns {string} */
