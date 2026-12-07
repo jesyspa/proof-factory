@@ -266,7 +266,7 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
   // Dots drift from outlet to socket. Large boards skip them to keep animation cheap.
   if (!shade && !w.info.error && full.wires.length <= FLOW_LIMIT) {
     const gap = n(16 * unit);
-    s += `<path class="flow" d="${d}" fill="none" stroke="${P.page}" stroke-opacity=".75" stroke-width="${n(Math.max(2, width * .45))}" stroke-linecap="round" stroke-dasharray="0.1 ${gap}" style="--gap:${gap}" pointer-events="none"/>`;
+    s += `<path class="flow" d="${d}" fill="none" stroke="${P.page}" stroke-opacity=".75" stroke-width="${n(Math.max(2, width * .45))}" stroke-linecap="round" stroke-dasharray="0.1 ${gap}" style="--gap:${gap}px" pointer-events="none"/>`;
   }
   if (!shade) s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="12" stroke-linejoin="round"/>`;
   return obscured(`<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}${w.wire.locked && w.info.layer > 0 ? ' context' : ''}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`, shade);
