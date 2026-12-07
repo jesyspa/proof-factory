@@ -256,7 +256,7 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
   const b = plugOf(full.byId.get(w.wire.to.node), 'socket', portKey(w.wire.to.port));
   const unit = a && b ? wireUnit(a, b) : 1;
   const width = wireWidth(w.info.carries) * unit;
-  const dash = w.info.carries === 'type' ? `${n(6 * unit)} ${n(4 * unit)}` : w.info.error ? `${n(3 * unit)} ${n(3 * unit)}` : '';
+  const dash = w.info.error ? `${n(3 * unit)} ${n(3 * unit)}` : '';
   const tip = [w.info.type, w.info.error].filter(Boolean).join(' · ');
   const shade = wireShade(scene, w);
   const d = 'M' + w.path.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
@@ -266,7 +266,7 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
   // Dots drift from outlet to socket. Large boards skip them to keep animation cheap.
   if (!shade && !w.info.error && full.wires.length <= FLOW_LIMIT) {
     const gap = n(16 * unit);
-    s += `<path class="flow" d="${d}" fill="none" stroke="${P.page}" stroke-opacity=".75" stroke-width="${n(Math.max(2, width * .45))}" stroke-linecap="round" stroke-dasharray="0.1 ${gap}" style="--gap:${gap}px" pointer-events="none"/>`;
+    s += `<path class="flow" d="${d}" fill="none" stroke="${P.page}" stroke-opacity=".75" stroke-width="${n(width * .5)}" stroke-linecap="round" stroke-dasharray="0.1 ${gap}" style="--gap:${gap}px" pointer-events="none"/>`;
   }
   if (!shade) s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="12" stroke-linejoin="round"/>`;
   return obscured(`<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}${w.wire.locked && w.info.layer > 0 ? ' context' : ''}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`, shade);
@@ -315,7 +315,7 @@ function drawInset(v: Part, inset: Inset, P: Palette): string {
   for (const w of inset.wires) {
     const color = w.kind === 'type' ? P.type : P.belt;
     const d = 'M' + w.path.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
-    body += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${wireWidth(w.kind)}" stroke-linejoin="round"${w.kind === 'type' ? ' stroke-dasharray="6 4"' : ''}/>`;
+    body += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${wireWidth(w.kind)}" stroke-linejoin="round"/>`;
   }
   const dot = ({ x, y }: { x: number; y: number }, color: string) => `<circle cx="${n(x)}" cy="${n(y)}" r="3" fill="${P.plugFill}" stroke="${color}" stroke-width="1.5"/>`;
   for (const b of inset.blocks) {

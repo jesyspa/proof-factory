@@ -58,7 +58,7 @@ export interface PartInfo {
 
 export interface WireInfo {
   id: string;
-  carries: 'proof' | 'data' | 'type'; // a proof is a pipe, data a belt, a type a dashed line
+  carries: 'proof' | 'data' | 'type'; // a proof is a pipe, data a belt, a type a thin line
   layer: number; // its socket's
   type?: string;
   error?: string;
