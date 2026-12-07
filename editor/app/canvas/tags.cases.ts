@@ -78,7 +78,7 @@ nightlyTest('captured Match-arm inputs go through the header, and type wires ent
     if (w.info.carries !== 'type') continue;
     const self = scene.byId.get(w.wire.to.node)!;
     const inlet = self.plugs.find(q => q.socket && q.at === w.to)!;
-    const box = tagBox(inlet.pill!, inlet.side, inlet.unit);
+    const box = tagBox(inlet.pill!, inlet.unit);
     assert.ok(close(w.to.x, box.x + box.w / 2) && close(w.to.y, box.y));
     assert.equal(w.path.at(-2)?.x, w.to.x);
   }

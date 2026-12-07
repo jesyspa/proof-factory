@@ -18,28 +18,31 @@ import type { PartInfo, Parts, PlugInfo } from './parts.ts';
 import { floorInputOrder } from './floor-inputs.ts';
 
 export const K = {
-  BH: 40, // a block's height
+  BH: 28, // a block's height
   BW: 84, // a block's least width
   SOCK: 30, // the spacing of sockets on an edge
-  PILL: 20, // a type pill's height
-  BUILD_W: 128, // room for the function's and arguments' tags
-  FN_APPROACH: 24, // straight run into the function tag's left side
+  PILL: 16, // a type pill's height
+  PLUG_R: 4, // a plug's dot
+  FN_STUB: 8, // how far a Build's function plug stands off its left wall
+  FN_APPROACH: 24, // straight run into a Build's function plug
   TITLE: 26, // a zone's title band
   TITLE_INSET: 9,
   ADD_PORT_SIZE: 18,
   ADD_PORT_INSET: 5,
-  PAD: 22, // a region's margin, wide enough for a wire
+  PAD: 40, // a region's margin, wide enough for a wire
   BAND: 30, // layer 1's band beside and below the floor
   GAPX: 30, // between blocks in a row
-  GAPY: 46, // between rows: a wire run from outlet tags to input tags
+  GAPY: 64, // between rows: a wire run from outlet tags to input tags
   PORTS: 56, // the input tags and the first row's wire lanes
   RESULT: 46, // the row of the result tag at a floor's bottom
   HEAD: 40, // a Match's header
   ARM_FRAME: 2, // inside the Match outline
   ARM_GUTTER: 24, // piping space between arm columns
-  TAG_PAD: 20, // horizontal padding around a tag's label
+  TAG_PAD: 10, // horizontal padding around a tag's label
+  TAG_FONT: 11,
   TAG_LABEL_CHARS: 22, // the most monospace characters a compact label holds
-  TYPEBOX: 20, // a port tag's type socket compartment
+  TYPEBOX: 16, // a port tag's type socket compartment
+  STEM: 4, // the end of a tag no type wire reaches
   SLANT: 10, // a port tag's slanted end
   BLUEPRINT: 6, // a blueprint's frame around its block
   FLOOR_W: 660, // the least size of the machine's floor: room to build
@@ -51,7 +54,8 @@ export const CONTEXT = 0.6;
 const SAVED_CONTEXT = 1 / 3;
 
 export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
-export const pillW = (s: string) => textW(s) + K.TAG_PAD;
+export const tagTextW = (s: string) => textW(s, K.TAG_FONT);
+export const pillW = (s: string) => tagTextW(s) + K.TAG_PAD;
 export const portText = (p: PlugInfo) => p.showName && p.label ? `${p.label} : ${p.type ?? '?'}` : p.type ?? '?';
 export const titleWidth = (part: PartInfo) => textW(part.title, 13) + 2 * K.TITLE_INSET;
 
@@ -62,54 +66,57 @@ export function portType(part: PartInfo, o: PlugInfo): PlugInfo | undefined {
   const t = part.sockets.find(s => s.socket?.kind === 'type' && s.socket.port === port);
   return t && (part.kind !== 'lambda' || t.wireable || t.wired) ? t : undefined;
 }
-// Port tags: one shape on every port, on blocks and zones alike: a type box
-// at one end, where the port's type wire ends, the label, and a slanted end.
+// Port tags: one shape on every port, on blocks and zones alike: an end, the
+// label, and a slanted end. The end is a type box, where the port's type wire
+// ends, only on a port that has one or shows a sort; otherwise it is a stem.
 // An input's tag stands on its edge, its wire entering at the top; an
 // output's hangs from its edge, flipped, its wire leaving at the bottom. On a
 // block or Match the inputs stand on the top edge and the output hangs from
 // the bottom edge, both outside; a zone's inputs hang inside the top of their
-// layer and its result stands inside the bottom of its floor. Two ports sit on
-// a side instead, outside, their type box against the edge and their wire at
-// the slanted end: a Build's function on its left and a blueprint's function
-// on its right.
+// layer and its result stands inside the bottom of its floor. A blueprint's
+// function sits on its right side, outside, its end against the edge and its
+// wire at the slanted end. A Build's function has no tag: its plug stands off
+// the left wall.
 // A tag's `side` is the side its wire crosses.
-export type TagSide = 'top' | 'bottom' | 'left' | 'right';
-export const tagW = (text: string, compact = false) => K.TYPEBOX + K.SLANT + Math.min(pillW(text), compact ? K.TAG_PAD + K.TAG_LABEL_CHARS * textW('m') : Infinity);
+export type TagSide = 'top' | 'bottom' | 'right';
+export const isBoxed = (q: PlugInfo, typeSocket = false) => typeSocket || !!q.typeSlot || q.sort !== undefined;
+export const endW = (boxed: boolean) => boxed ? K.TYPEBOX : K.STEM;
+export const tagW = (text: string, compact = false, boxed = false) => endW(boxed) + K.SLANT + Math.min(pillW(text), compact ? K.TAG_PAD + K.TAG_LABEL_CHARS * tagTextW('m') : Infinity);
 
-export const tagPadding = (q: PlugInfo) => q.layer > 0 ? 12 : K.TAG_PAD;
 export const sortBadgeWidth = (level: number) => level < 2 ? 14 : 14 + 5 * String(level - 1).length;
 export function tagCaption(q: PlugInfo, text: string) {
   const suffix = ` : ${q.type}`;
   return q.sort === undefined ? text : text === q.type ? '' : text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
 }
 function plugTagW(q: PlugInfo, text: string, compact: boolean, typeSocket = false) {
-  if (q.layer === 0) return tagW(text, compact);
+  const boxed = isBoxed(q, typeSocket);
+  if (q.layer === 0) return tagW(text, compact, boxed);
   const caption = tagCaption(q, text);
   const badge = typeSocket && q.sort !== undefined ? sortBadgeWidth(q.sort) + (caption ? 4 : 0) : 0;
   // Only reserve a label lane for the caption and any badge drawn there.
-  return K.TYPEBOX + K.SLANT + tagPadding(q) + badge + textW(compact ? [...caption].slice(0, K.TAG_LABEL_CHARS).join('') : caption);
+  return endW(boxed) + K.SLANT + K.TAG_PAD + badge + tagTextW(compact ? [...caption].slice(0, K.TAG_LABEL_CHARS).join('') : caption);
 }
 // An arm's local goal shouldn't make a column wider than its work. Keep the
 // actual job goal (and the goals of user-built zones) at full width.
-export const resultW = (part: PartInfo, result: PlugInfo) => plugTagW(result, portText(result), part.kind === 'arm', !!part.sockets.find(s => s.key === 'resultType' && !s.folded));
-// The type box, at the tag's left end, or its right end on a Build's left.
-export const tagBox = (pill: Rect, side: TagSide, unit = 1): Rect =>
-  ({ x: side === 'left' ? pill.x + pill.w - K.TYPEBOX * unit : pill.x, y: pill.y, w: K.TYPEBOX * unit, h: pill.h });
-// The label's room, between the type box and the slant.
-export const tagLabel = (pill: Rect, side: TagSide): Rect =>
-  ({ x: pill.x + (side === 'left' ? K.SLANT : K.TYPEBOX), y: pill.y, w: pill.w - K.TYPEBOX - K.SLANT, h: pill.h });
+export const resultTyped = (part: PartInfo) => !!part.sockets.find(s => s.key === 'resultType' && !s.folded);
+export const resultW = (part: PartInfo, result: PlugInfo) => plugTagW(result, portText(result), part.kind === 'arm', resultTyped(part));
+// The type box or stem, at the tag's left end.
+export const tagBox = (pill: Rect, unit = 1, boxed = true): Rect =>
+  ({ x: pill.x, y: pill.y, w: endW(boxed) * unit, h: pill.h });
+// The label's room, between the end and the slant.
+export const tagLabel = (pill: Rect, boxed: boolean): Rect =>
+  ({ x: pill.x + endW(boxed), y: pill.y, w: pill.w - endW(boxed) - K.SLANT, h: pill.h });
 // Where a tag's wire meets it: the middle of its label on its free side, or
 // the middle of its slanted end.
-export function tagAnchor(pill: Rect, side: TagSide): Pt {
-  const label = tagLabel(pill, side), my = pill.y + pill.h / 2;
+export function tagAnchor(pill: Rect, side: TagSide, boxed = false): Pt {
+  const label = tagLabel(pill, boxed), my = pill.y + pill.h / 2;
   return side === 'top' ? { x: label.x + label.w / 2, y: pill.y } : side === 'bottom' ? { x: label.x + label.w / 2, y: pill.y + pill.h }
-    : side === 'left' ? { x: pill.x + K.SLANT / 2, y: my } : { x: pill.x + pill.w - K.SLANT / 2, y: my };
+    : { x: pill.x + pill.w - K.SLANT / 2, y: my };
 }
-// The outline of a tag beyond its type box, clockwise from its top left. An
+// The outline of a tag beyond its end, clockwise from its top left. An
 // input's long side is its bottom, an output's its top.
-export function tagOutline(pill: Rect, side: TagSide, unit = 1): Pt[] {
-  const { x, y, w, h } = pill, typeW = K.TYPEBOX * unit, b = x + typeW, r = x + w, S = K.SLANT * unit;
-  if (side === 'left') return [{ x: x + S, y }, { x: r - typeW, y }, { x: r - typeW, y: y + h }, { x, y: y + h }];
+export function tagOutline(pill: Rect, side: TagSide, unit = 1, boxed = true): Pt[] {
+  const { x, y, w, h } = pill, b = x + endW(boxed) * unit, r = x + w, S = K.SLANT * unit;
   return side === 'top' ? [{ x: b, y }, { x: r - S, y }, { x: r, y: y + h }, { x: b, y: y + h }]
     : [{ x: b, y }, { x: r, y }, { x: r - S, y: y + h }, { x: b, y: y + h }];
 }
@@ -123,25 +130,23 @@ export const frameOf = (part: PartInfo) => part.blueprint && part.shape === 'blo
 export const topSockets = (part: PartInfo) => part.shape === 'zone' ? part.sockets.filter(s => s.socket?.kind === 'gap')
   : part.sockets.filter(s => s.socket?.kind !== 'fn');
 
-// The tag of a Build's function, relative to its box: outside its left side.
-export function fnPill(part: PartInfo, h: number): Rect | undefined {
-  const fn = part.sockets.find(s => s.socket?.kind === 'fn');
-  if (!fn) return undefined;
-  const w = socketTagW(fn, true), f = frameOf(part);
-  return { x: -f - w, y: h / 2 - K.PILL / 2, w, h: K.PILL };
+// A Build's function plug, relative to its box: off its left wall.
+export function fnPlug(part: PartInfo, h: number): Pt | undefined {
+  return part.sockets.some(s => s.socket?.kind === 'fn') ? { x: -frameOf(part) - K.FN_STUB, y: h / 2 } : undefined;
 }
 
 // The tag of what a part gives, relative to its box: under a block, Match,
 // λ or Π, or outside a blueprint's right side. Ordinary block outputs can
 // omit a known type when every destination displays it.
-export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide } | undefined {
+export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!out) return undefined;
   const text = part.shape === 'block' && part.kind !== 'build' && out.echoed ? '' : portText(out);
   const pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
-  if (part.blueprint) return { text, side: 'right', rect: { x: w + frameOf(part), y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
-  const center = w / 2 - (pw - K.SLANT + K.TYPEBOX) / 2;
-  return { text, side: 'bottom', rect: { x: center, y: h + frameOf(part), w: pw, h: K.PILL } };
+  const boxed = isBoxed(out, !!out.typeSlot);
+  if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + frameOf(part), y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
+  const center = w / 2 - (pw - K.SLANT + endW(boxed)) / 2;
+  return { text, boxed, side: 'bottom', rect: { x: center, y: h + frameOf(part), w: pw, h: K.PILL } };
 }
 
 const clone = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
@@ -160,9 +165,10 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
   let left = edge.x;
   return sockets.map(s => {
     const w = socketTagW(s, compact), slot = w + 4 + extra;
-    const x = at(s), pill = { x: x === undefined ? left + (slot - w) / 2 : x - K.TYPEBOX - (w - K.TYPEBOX - K.SLANT) / 2, y, w, h: K.PILL };
+    const boxed = isBoxed(s, !!s.typeSlot), end = endW(boxed);
+    const x = at(s), pill = { x: x === undefined ? left + (slot - w) / 2 : x - end - (w - end - K.SLANT) / 2, y, w, h: K.PILL };
     left += slot;
-    return { s, pill, at: s.sort === undefined ? tagAnchor(pill, 'top') : { x: pill.x + K.TYPEBOX / 2, y } };
+    return { s, pill, boxed, at: s.sort === undefined ? tagAnchor(pill, 'top', boxed) : { x: pill.x + K.TYPEBOX / 2, y } };
   });
 }
 
@@ -174,8 +180,10 @@ export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect 
 // A block's or Match's own size, from its name and input tags.
 export function naturalSize(part: PartInfo): Size {
   const tags = tagsWidth(topSockets(part), true);
+  // A Build has no title.
+  const title = part.kind === 'build' ? 0 : textW(part.title, 13) + 30;
   if (part.shape === 'match') return { w: Math.max(220, tags), h: K.HEAD + 70 };
-  return { w: Math.max(part.kind === 'build' ? K.BUILD_W : K.BW, textW(part.title, 13) + 30, tags), h: K.BH };
+  return { w: Math.max(K.BW, title, tags), h: K.BH };
 }
 
 // The relative layer each part and input of a zone stands on.
@@ -381,11 +389,12 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     let x = rail.x + (opening ? inset + gap : offset);
     const tags = ordered.map(o => {
       const text = portText(o), w = portW(part, o);
+      const type = portType(part, o), boxed = isBoxed(o, !!type && !type.folded);
       const pill = { x, y, w: w * u, h: K.PILL * u };
-      const anchor = tagAnchor({ x: 0, y: 0, w, h: K.PILL }, 'bottom');
+      const anchor = tagAnchor({ x: 0, y: 0, w, h: K.PILL }, 'bottom', boxed);
       const at = { x: x + anchor.x * u, y: y + pill.h };
       x += (w + 12) * u + gap;
-      return { o, pill, at, text, u };
+      return { o, pill, at, text, u, boxed };
     });
     if (opening?.approaches) {
       // Make room to the left without reordering or overlapping the tags.
@@ -575,7 +584,7 @@ function alignZone(ctx: Ctx, zone: NodeId, wires: readonly Wire[], uses: Readonl
   const floorTypes = new Set(ctx.links.filter(w => w.from.node === zone && w.to.node === zone &&
     (w.to.port.kind === 'type' || w.to.port.kind === 'resultType')).map(w => portKey(w.from.port)));
   const result = part.sockets.find(s => s.key === 'result' && !s.capped);
-  const goal = result && tagAnchor(resultPill(part, ctx.p.floors[zone], result), 'top');
+  const goal = result && tagAnchor(resultPill(part, ctx.p.floors[zone], result), 'top', isBoxed(result, resultTyped(part)));
   const settled = new Set<NodeId>();
   const lanes: Rect[] = [];
   const inlets = new Map<NodeId, ReturnType<typeof topTagLayout>>();
@@ -591,7 +600,7 @@ function alignZone(ctx: Ctx, zone: NodeId, wires: readonly Wire[], uses: Readonl
       if (!box) return [];
       const out = outletPill(ctx.parts.byId.get(a)!, box.w, box.h);
       if (out?.side !== 'bottom') return [];
-      start = anchor(tagAnchor(out.rect, 'bottom'), factor(ctx, a), box.y);
+      start = anchor(tagAnchor(out.rect, 'bottom', out.boxed), factor(ctx, a), box.y);
     } else {
       const tag = ports.find(t => t.o.key === portKey(from.port));
       if (!tag || (tag.o.layer > 0 && floorTypes.has(tag.o.key))) return [];
@@ -667,7 +676,7 @@ function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: () => readonly 
 }
 
 // A floor input feeding Build's side must drop to the left of the function
-// tag. Set the limit after aligning the boxes so the goal stays straight.
+// plug. Set the limit after aligning the boxes so the goal stays straight.
 function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[]) {
   const opening = ctx.p.floorInputs;
   if (!opening) return;
@@ -680,9 +689,9 @@ function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[])
     const tag = tags.find(t => t.o.key === key && t.o.layer === 0);
     if (!tag) continue;
     const box = ctx.p.boxes[to.node];
-    const fn = fnPill(ctx.parts.byId.get(to.node)!, box.h);
+    const fn = fnPlug(ctx.parts.byId.get(to.node)!, box.h);
     if (!fn) continue;
-    const limit = box.x + tagAnchor(fn, 'left').x - K.FN_APPROACH;
+    const limit = box.x + fn.x - K.FN_APPROACH;
     if (tag.at.x > limit) approaches[key] = Math.min(approaches[key] ?? Infinity, limit - floor.x);
   }
   if (Object.keys(approaches).length) opening.approaches = approaches;
@@ -715,7 +724,8 @@ export function arrange(ctx: Ctx, root: NodeId, opening?: true | (() => readonly
 export function extent(ctx: Ctx, id: NodeId, b: Rect = held(ctx, id)): Rect {
   const part = ctx.parts.byId.get(id)!, u = factor(ctx, id);
   const w = b.w / u, h = b.h / u, frame = frameOf(part);
-  const pills = [outletPill(part, w, h)?.rect, fnPill(part, h)].filter((r): r is Rect => !!r);
+  const fn = fnPlug(part, h);
+  const pills = [outletPill(part, w, h)?.rect, fn && { x: fn.x - K.PLUG_R, y: fn.y - K.PLUG_R, w: 2 * K.PLUG_R, h: 2 * K.PLUG_R }].filter((r): r is Rect => !!r);
   const y0 = -frame - (topSockets(part).length ? K.PILL : 0);
   const y1 = Math.max(h + frame, ...pills.map(r => r.y + r.h));
   const x0 = Math.min(-frame, ...pills.map(r => r.x)), x1 = Math.max(w + frame, ...pills.map(r => r.x + r.w));
@@ -998,7 +1008,7 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
           else {
             const out = outletPill(part, w, h), e = extent(ctx, id, held(ctx, id, { x: 0, y: 0, w, h }));
             above = placed.above.y - e.y - e.h - 16;
-            at = { x: placed.above.x - (out ? tagAnchor(out.rect, out.side).x : w / 2) * f, y: above - 8 };
+            at = { x: placed.above.x - (out ? tagAnchor(out.rect, out.side, out.boxed).x : w / 2) * f, y: above - 8 };
           }
         }
       }
@@ -1011,6 +1021,19 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
   }
   ensure(root);
   for (const id of [...parts.order].reverse()) fitContents(ctx, id);
+}
+
+// Saved boards hold blocks at the earlier height and Builds at the earlier
+// width. Shrink the untouched ones about their centres.
+export function compactSavedBlocks(ctx: Ctx) {
+  for (const id of ctx.parts.order) {
+    const part = ctx.parts.byId.get(id)!, box = ctx.p.boxes[id];
+    if (part.shape !== 'block' || !box || box.h !== 40) continue;
+    const size = naturalSize(part);
+    if (part.kind === 'build' && box.w === 128) { box.x += (box.w - size.w) / 2; box.w = size.w; }
+    box.y += (box.h - size.h) / 2;
+    box.h = size.h;
+  }
 }
 
 // Old, untouched columns included spare vertical space even when the Match

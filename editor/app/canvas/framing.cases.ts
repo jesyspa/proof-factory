@@ -42,7 +42,7 @@ test('locked statement blocks above the work floor use a smaller scale', () => {
   assert.ok(tags.length);
   for (const q of tags) {
     assert.equal(q.pill!.y, root.islands[0] ? root.islands[0].y + root.islands[0].h : root.y);
-    assert.ok(q.pill!.w / q.unit! < tagW(q.text!));
+    assert.ok(q.pill!.w / q.unit! <= tagW(q.text!, false, q.boxed) + 1e-6);
   }
 });
 

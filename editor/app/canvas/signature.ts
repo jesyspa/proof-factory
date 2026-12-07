@@ -50,10 +50,10 @@ function makeChart(v: Part, core: Core) {
   const unit = Math.min(v.h / CHART_HEIGHT, v.w / chartWidth(expressions));
   const width = v.w / unit, height = v.h / unit;
   const inputs = ports.map(q => (q.at.x - v.x) / unit);
-  const box = tagBox(result.pill!, result.side, result.unit);
+  const box = tagBox(result.pill!, result.unit);
   const resultY = result.side === 'right' ? (box.y + box.h / 2 - v.y) / unit : undefined;
   const sockets = ports.map(q => {
-    const b = tagBox(q.pill!, q.side, q.unit);
+    const b = tagBox(q.pill!, q.unit);
     return (b.x + b.w / 2 - v.x) / unit;
   });
   sockets.push(resultY === undefined ? (box.x + box.w / 2 - v.x) / unit : width);

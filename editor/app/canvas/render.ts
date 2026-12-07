@@ -5,7 +5,7 @@ import { CLOSED_START, PRESET } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
-import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagPadding, textW } from './geometry.ts';
+import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
 import { headerWidth, plugOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
@@ -130,7 +130,8 @@ function drawBlock(v: Part, o: DrawOpts, opened: boolean): string {
   if (v.blueprint) s += rect({ x: v.x - 6, y: v.y - 6, w: v.w + 12, h: v.h + 12 }, `fill="${P.pi}" stroke="${P.blue}" stroke-width="3" rx="5"`);
   const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`;
   s += rect(v, `fill="${c.fill}" ${frame}`);
-  if (!opened) s += label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
+  // A Build has no title: its function arrives at the plug on its left.
+  if (!opened && v.kind !== 'build') s += label(v.title, v.x + v.w / 2, v.y + v.h / 2, v.w - 12, { fill: P.text, size: 13, anchor: 'middle' });
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
 }
 
@@ -212,14 +213,14 @@ function sortBadge(level: number, x: number, y: number, P: Palette) {
 
 function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: boolean) {
   const y = room.y + room.h / 2;
-  const available = room.w - tagPadding(q) + 1e-6;
+  const available = room.w - K.TAG_PAD + 1e-6;
   let text = tagCaption(q, q.text ?? '');
   const prefix = q.sort !== undefined && typeSocket ? sortBadgeWidth(q.sort) + (text ? 4 : 0) : 0;
-  const needed = q.layer > 0 ? textW(text) + prefix : textW(q.text ?? '');
-  if (needed > available) text = compactTagText(text, Math.floor((available - prefix) / textW('m')));
+  const needed = q.layer > 0 ? tagTextW(text) + prefix : tagTextW(q.text ?? '');
+  if (needed > available) text = compactTagText(text, Math.floor((available - prefix) / tagTextW('m')));
   const badge = q.sort === undefined ? '' : sortBadge(q.sort,
-    prefix ? room.x + (room.w - prefix - textW(text) + sortBadgeWidth(q.sort)) / 2 : box.x + box.w / 2, y, P);
-  return badge + (text ? label(text, room.x + (room.w + prefix) / 2, y, Infinity, { fill: P.text, anchor: 'middle' }) : '');
+    prefix ? room.x + (room.w - prefix - tagTextW(text) + sortBadgeWidth(q.sort)) / 2 : box.x + box.w / 2, y, P);
+  return badge + (text ? label(text, room.x + (room.w + prefix) / 2, y, Infinity, { size: K.TAG_FONT, fill: P.text, anchor: 'middle' }) : '');
 }
 
 // A port tag; see `tagOutline` for its shape.
@@ -227,10 +228,12 @@ function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
   const { P } = o;
   if (!q.pill || q.text === undefined) return '';
   const stroke = q.error ? P.bad : kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt;
-  const side = q.side, box = tagBox(q.pill, side);
-  const outline = `<path data-plug-hit="" d="M${tagOutline(q.pill, side).map(p => `${n(p.x)} ${n(p.y)}`).join('L')}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
-  const compartment = rect(box, `data-plug-hit="" fill="transparent" stroke="${stroke}" stroke-width="1.8"`);
-  return outline + compartment + tagContent(q, tagLabel(q.pill, side), box, P, typed || !!q.tag?.typeSocket);
+  const side = q.side === 'left' ? 'right' : q.side, boxed = !!q.boxed, box = tagBox(q.pill, 1, boxed);
+  const outline = `<path data-plug-hit="" d="M${tagOutline(q.pill, side, 1, boxed).map(p => `${n(p.x)} ${n(p.y)}`).join('L')}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
+  // A stem, or a type socket reserved for the open zoom's inset, draws no box.
+  const compartment = q.sort === undefined && !q.tag?.typeSocket && !typed ? ''
+    : rect(box, `data-plug-hit="" fill="transparent" stroke="${stroke}" stroke-width="1.8"`);
+  return outline + compartment + tagContent(q, tagLabel(q.pill, boxed), box, P, typed || !!q.tag?.typeSocket);
 }
 
 // What a plug carries, for its colour: types are the type sockets and the outlets of types.
@@ -257,7 +260,7 @@ function drawInset(v: Part, inset: Inset, P: Palette): string {
 }
 
 function typeTerminal(v: Part, q: Plug, P: Palette, unit: number) {
-  const box = tagBox(q.pill!, q.side);
+  const box = tagBox(q.pill!);
   const x = box.x + box.w / 2, y = box.y + box.h / 2;
   const angle = q.side === 'right' ? 0 : q.side === 'top' ? -90 : 90;
   const start = q.side === 'right' ? v.x + v.w - x : q.side === 'top' ? y - v.y : v.y + v.h - y;
@@ -305,8 +308,10 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
   if (q.pill) s += drawPill(q, o, kind, typed);
+  // The stub joining a Build's function plug to its wall.
+  if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
-  s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="5" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
+  s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="${K.PLUG_R}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) {
     const cap = q.side === 'left' ? { x: q.at.x - 9, y: q.at.y - 8, w: 5, h: 16 } : { x: q.at.x - 8, y: q.at.y - 9, w: 16, h: 5 };
     s += rect(cap, `rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"`);

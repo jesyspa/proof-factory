@@ -100,7 +100,7 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
   const presentation = blankPresentation();
   presentation.layers = chosen;
   const version = record(saved) ? saved.layoutVersion : undefined;
-  if (version === 2 || version === 3 || version === 4 || version === 5) {
+  if (version === 2 || version === 3 || version === 4 || version === 5 || version === 6) {
     const { boxes: b = {}, floors = {}, islands: i = {}, moved = {}, floorInputs } = stored;
     if (!boxes(b) || !boxes(floors) || !islands(i) || !marks(moved)) return undefined;
     Object.assign(presentation, { boxes: b, floors, islands: i, moved });
@@ -112,11 +112,12 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
         presentation.floorInputs.approaches = approaches as Record<string, number>;
       }
     }
-    if ((version === 4 || version === 5) && stored.legacyStatement === true) presentation.legacyStatement = true;
+    if ((version === 4 || version === 5 || version === 6) && stored.legacyStatement === true) presentation.legacyStatement = true;
   }
   return { machine: { ...machine, wires: wires.map(({ docked: _docked, ...wire }) => wire) }, presentation,
     ...(version === 2 || version === 3 ? { compactStatement: true } : {}),
-    ...(version === 2 || version === 3 || version === 4 ? { compactMatches: true } : {}) };
+    ...(version === 2 || version === 3 || version === 4 ? { compactMatches: true } : {}),
+    ...(version === 2 || version === 3 || version === 4 || version === 5 ? { compactBlocks: true } : {}) };
 }
 
 export class SaveStore {
@@ -214,7 +215,7 @@ export class SaveStore {
     return decodeBoard(saved, job[1]);
   }
 
-  saveBoard(job: JobId, board: Board) { this.write(`${this.prefix}m:${keyOf(job)}`, { ...board, layoutVersion: 5 }); }
+  saveBoard(job: JobId, board: Board) { this.write(`${this.prefix}m:${keyOf(job)}`, { ...board, layoutVersion: 6 }); }
 
   private read(key: string): unknown {
     try {

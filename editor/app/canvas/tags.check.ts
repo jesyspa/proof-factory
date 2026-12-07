@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Game } from '../state.ts';
-import { K, frameOf, inside, tagBox, tagOutline, tagPadding, tagW } from './geometry.ts';
+import { K, endW, frameOf, inside, tagBox, tagOutline, tagW } from './geometry.ts';
 import type { TagSide } from './geometry.ts';
 import { esc, renderScene } from './render.ts';
 import type { Part, Plug, Scene } from './scene.ts';
@@ -12,7 +12,6 @@ const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 // coordinates: a horizontal edge's y or a vertical edge's x.
 function placement(v: Part, q: Plug): { side: TagSide; at: number } {
   const f = frameOf(v) * v.unit;
-  if (q.socket?.kind === 'fn') return { side: 'left', at: v.x - f };
   if (q.outlet?.kind === 'out') return v.blueprint ? { side: 'right', at: v.x + v.w + f } : { side: 'bottom', at: v.y + v.h + f };
   if (v.shape !== 'zone' || q.socket?.kind === 'gap') return { side: 'top', at: v.y - f };
   if (q.socket?.kind === 'result') return { side: 'top', at: v.banded ? v.floor!.y + v.floor!.h : v.y + v.h };
@@ -48,29 +47,33 @@ function checkScene(scene: Scene, job: string, seen: Set<string>) {
     const tags = v.plugs.filter(q => q.pill);
     for (const q of v.plugs) {
       if (q.pill) continue;
-      // A port without its own tag is a type socket, in another tag's type box.
-      assert.ok(tags.some(t => inside(tagBox(t.pill!, t.side, t.unit), q.at)), `${where}: ${q.key} has no tag`);
+      // A Build's function is a bare plug off its left wall; any other port
+      // without its own tag is a type socket, in another tag's type box.
+      if (q.socket?.kind === 'fn') {
+        assert.ok(q.side === 'left' && close(q.at.x, v.x - (frameOf(v) + K.FN_STUB) * v.unit), `${where}: the function plug is not off the left wall`);
+        seen.add('build left');
+      } else assert.ok(tags.some(t => t.boxed && inside(tagBox(t.pill!, t.unit), q.at)), `${where}: ${q.key} has no tag`);
     }
     for (const q of tags) {
       const pill = q.pill!, { side, at } = placement(v, q), u = q.unit ?? 1;
       assert.equal(q.side, side, `${where}: ${q.key} is on the wrong side`);
       // Flush on its edge, outside it for a block; the wire meets the free side.
-      const flush = side === 'top' ? pill.y + pill.h : side === 'bottom' ? pill.y : side === 'left' ? pill.x + pill.w : pill.x;
+      const flush = side === 'top' ? pill.y + pill.h : side === 'bottom' ? pill.y : pill.x;
       assert.ok(close(flush, at), `${where}: ${q.key} is not flush on its edge`);
       const free = side === 'top' ? close(q.at.y, pill.y) : side === 'bottom' ? close(q.at.y, pill.y + pill.h)
-        : side === 'left' ? q.at.x < pill.x + K.SLANT * u : q.at.x > pill.x + pill.w - K.SLANT * u;
+        : q.at.x > pill.x + pill.w - K.SLANT * u;
       assert.ok(free, `${where}: ${q.key}'s wire does not meet its free side`);
-      // The type box at one end, the slant at the other: standing inputs
-      // are long at the bottom, hanging outputs at the top.
-      const box = tagBox(pill, side, u);
-      assert.ok(box.w === K.TYPEBOX * u && box.h === pill.h && (close(box.x, pill.x) || close(box.x + box.w, pill.x + pill.w)), `${where}: ${q.key} has no type box`);
-      if (side === 'left' || side === 'right') assert.ok(side === 'left' ? close(box.x + box.w, at) : close(box.x, at), `${where}: ${q.key}'s type box is not against its edge`);
-      const [tl, tr, br, bl] = tagOutline(pill, side, u);
+      // The type box or stem at one end, the slant at the other: standing
+      // inputs are long at the bottom, hanging outputs at the top.
+      const box = tagBox(pill, u, q.boxed);
+      assert.ok(box.w === endW(!!q.boxed) * u && box.h === pill.h && close(box.x, pill.x), `${where}: ${q.key} has no end`);
+      assert.equal(!!q.boxed, q.sort !== undefined || !!q.typeSlot || !!q.tag?.typeSocket, `${where}: ${q.key} has the wrong end`);
+      const [tl, tr, br, bl] = tagOutline(pill, side, u, q.boxed);
       const top = tr.x - tl.x, bottom = br.x - bl.x;
       assert.ok(close(Math.abs(top - bottom), K.SLANT * u), `${where}: ${q.key} has no slanted end`);
-      assert.equal(bottom > top, side === 'top' || side === 'left', `${where}: ${q.key} is upside down`);
-      if (side === 'left' || side === 'right') {
-        assert.ok(close(q.at.x, side === 'left' ? (tl.x + bl.x) / 2 : (tr.x + br.x) / 2));
+      assert.equal(bottom > top, side === 'top', `${where}: ${q.key} is upside down`);
+      if (side === 'right') {
+        assert.ok(close(q.at.x, (tr.x + br.x) / 2));
         assert.ok(close(q.at.y, pill.y + pill.h / 2));
       }
       if (v.shape !== 'zone' && side === 'top') assert.ok(pill.x >= v.x - 1e-6 && pill.x + pill.w <= v.x + v.w + 1e-6, `${where}: ${q.key} overhangs its block`);
@@ -102,7 +105,7 @@ function checkCompactTags(scene: Scene) {
   }
   for (const [v, key] of [[block, 'arg:4'], [root, 'result']] as const) {
     const q = v.plugs.find(p => p.key === key)!;
-    assert.ok(close(q.pill!.w / (q.unit ?? 1), tagW(q.text!) - K.TAG_PAD + tagPadding(q)));
+    assert.ok(close(q.pill!.w / (q.unit ?? 1), tagW(q.text!, false, q.boxed)));
     assert.ok(markup(v, q).includes(`>${esc(q.text!)}</text>`));
   }
 }

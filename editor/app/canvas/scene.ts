@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, factor, fnPill, inside, layerAt, outletPill, portType, resultPill, portText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags } from './geometry.ts';
+import { K, factor, fnPlug, inside, isBoxed, layerAt, outletPill, portType, resultPill, resultTyped, portText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -17,6 +17,7 @@ export interface Plug extends PlugInfo {
   at: Pt;
   side: Side; // the edge it is on; a wire leaves or enters across it
   pill?: Rect; // the bounds of its tag; see `tagOutline`
+  boxed?: boolean; // its tag ends in a type box
   tag?: { result: boolean; typeSocket: boolean }; // a zone input's or result's tag
   text?: string;
   unit?: number; // its scale on the board
@@ -45,13 +46,13 @@ export interface Scene {
 export const local = (part: Part, at: Pt): Pt => ({ x: (at.x - part.x) / part.unit, y: (at.y - part.y) / part.unit });
 
 function topPlugs(ctx: Ctx, part: PartInfo, w: number, ports?: ReturnType<typeof zonePortTags>): Plug[] {
-  return topTagLayout(ctx, part, w, ports).map(({ s, at, pill }) => ({ ...s, at, side: 'top', pill, text: portText(s) }));
+  return topTagLayout(ctx, part, w, ports).map(({ s, at, pill, boxed }) => ({ ...s, at, side: 'top', pill, boxed, text: portText(s) }));
 }
 
 function blockPlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const plugs = topPlugs(ctx, part, w);
-  const fn = part.sockets.find(s => s.socket?.kind === 'fn'), pill = fnPill(part, h);
-  if (fn && pill) plugs.push({ ...fn, at: tagAnchor(pill, 'left'), side: 'left', pill, text: portText(fn) });
+  const fn = part.sockets.find(s => s.socket?.kind === 'fn'), at = fnPlug(part, h);
+  if (fn && at) plugs.push({ ...fn, at, side: 'left' });
   const out = outletPlug(part, w, h);
   if (out) plugs.push(out);
   return plugs;
@@ -61,24 +62,25 @@ function outletPlug(part: PartInfo, w: number, h: number): Plug | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   const pill = outletPill(part, w, h);
   if (!out || !pill) return undefined;
-  return { ...out, at: tagAnchor(pill.rect, pill.side), side: pill.side, pill: pill.rect, text: pill.text };
+  return { ...out, at: tagAnchor(pill.rect, pill.side, pill.boxed), side: pill.side, pill: pill.rect, boxed: pill.boxed, text: pill.text };
 }
 
 function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const plugs: Plug[] = [];
   const ports = zonePortTags(ctx, part);
-  for (const { o, at, pill, text, u } of ports) {
+  for (const { o, at, pill, text, u, boxed } of ports) {
     const type = portType(part, o), unit = u === 1 ? {} : { unit: u };
-    plugs.push({ ...o, at, side: 'bottom', pill, text, tag: { result: false, typeSocket: !!type && !type.folded }, ...unit });
-    const box = tagBox(pill, 'bottom', u);
+    plugs.push({ ...o, at, side: 'bottom', pill, boxed, text, tag: { result: false, typeSocket: !!type && !type.folded }, ...unit });
+    const box = tagBox(pill, u);
     if (type && !type.folded) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: 'top', ...unit });
   }
   const floor = ctx.p.floors[part.id];
   const result = part.sockets.find(s => s.key === 'result');
   if (result && floor) {
     const type = part.sockets.find(s => s.key === 'resultType');
-    const text = portText(result), pill = resultPill(part, floor, result), box = tagBox(pill, 'top');
-    plugs.push({ ...result, at: tagAnchor(pill, 'top'), side: 'top', pill, text, tag: { result: true, typeSocket: !!type && !type.folded } });
+    const text = portText(result), pill = resultPill(part, floor, result), box = tagBox(pill);
+    const boxed = isBoxed(result, resultTyped(part));
+    plugs.push({ ...result, at: tagAnchor(pill, 'top', boxed), side: 'top', pill, boxed, text, tag: { result: true, typeSocket: !!type && !type.folded } });
     // Its wire comes from above layer 0, so it enters through the band below.
     if (type && !type.folded) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: 'bottom' });
   }

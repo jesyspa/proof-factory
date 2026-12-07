@@ -282,6 +282,24 @@ test('an old empty Match reopens with compact arms without moving the Match', ()
   assert.equal(reopened.scene.byId.get(match.id)!.plugs.find(q => q.key === 'out')!.text, '?');
 });
 
+test('saved blocks of the earlier size reopen slim about their centres', () => {
+  const store = memory();
+  const game = new Game(implication, store);
+  game.open(0, implication[0].index.get('modus_ponens')!, true);
+  game.load(implication[0].machine(implication[0].index.get('modus_ponens')!, { solution: true }));
+  const build = game.machine.nodes.find(n => n.kind === 'build')!;
+  const key = [...store.data.keys()].find(k => k.endsWith('"modus_ponens"]'))!;
+  const saved = JSON.parse(store.getItem(key)!);
+  saved.layoutVersion = 5;
+  const old = { x: 200, y: 200, w: 128, h: 40 };
+  saved.presentation.boxes[build.id] = old;
+  store.setItem(key, JSON.stringify(saved));
+  const box = new Game(implication, store).resume().presentation.boxes[build.id];
+  assert.equal(box.h, 28);
+  assert.equal(box.y + box.h / 2, old.y + old.h / 2);
+  assert.equal(box.x + box.w / 2, old.x + old.w / 2);
+});
+
 const rect = ({ x, y, w, h }: Rect): Rect => ({ x, y, w, h });
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

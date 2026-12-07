@@ -81,16 +81,16 @@ function footprints(part: Part): Footprint[] {
   }
   for (const q of part.plugs) {
     // The visible dot, not the larger transparent hit target.
-    const radius = 5 * (q.unit ?? 1);
+    const radius = K.PLUG_R * (q.unit ?? 1);
     const { x, y } = q.at;
     result.push({ id: `${id} ${plugId(q)} port`, part, kind: 'port', plug: q,
       box: { x: x - radius, y: y - radius, w: 2 * radius, h: 2 * radius }, circle: { center: q.at, radius } });
     if (q.pill) {
-      const { x, y, w, h } = q.pill;
-      // Outer silhouette of the type compartment and the label together.
-      const [tl, tr, br, bl] = tagOutline(q.pill, q.side, q.unit);
-      const polygon = q.side === 'left' ? [tl, { x: x + w, y }, { x: x + w, y: y + h }, bl]
-        : [{ x, y }, tr, br, { x, y: y + h }];
+      const { x, y, h } = q.pill;
+      // Outer silhouette of the tag's end and the label together.
+      assert.ok(q.side !== 'left');
+      const [, tr, br] = tagOutline(q.pill, q.side, q.unit, q.boxed);
+      const polygon = [{ x, y }, tr, br, { x, y: y + h }];
       result.push({ id: `${id} ${plugId(q)} tag`, part, kind: 'tag', plug: q, box: q.pill, polygon });
     }
   }
