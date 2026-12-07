@@ -40,24 +40,23 @@ Follow [Running the editor](../README.md#running-the-editor) to build and serve 
 | `interact/`, `lean-panel.ts`, `main.ts` | Campaign dialogs, the job palette, board input, Problems navigation and the Lean export. Job prose uses `campaign/text.mjs` for Lean examples and layer names. |
 | `job-hint.ts`, `app/interact/hint.ts` | Find the next edit on the current board. The first Hint press points to the edit; the second applies it as one undoable change. If no edit fits, Hint points to an open socket without editing. |
 
-A new player sees the welcome screen before anything of the campaign loads; Campaign fetches the manifest and introduces the first job. A returning player goes straight back to the saved job: startup fetches the manifest and that job's shift and builds only that job. `app/campaign-files.ts` holds one shift at a time and loads another when a job in it opens; the Levels menu reads the manifest's outline and the saved progress. Menu opens Levels, resumes or restarts the current job, and switches the theme. Arrange blocks lays out the current proof again without changing its wires or layers. Undo restores the previous arrangement. The theme follows the system until you pick Light or Dark. Help shows an example of wiring. Problems entries select the affected block, socket or wire and bring it into view.
+A new player sees the welcome screen before anything of the campaign loads; Campaign fetches the manifest and introduces the first job. A returning player goes straight back to the saved job: startup fetches the manifest and that job's shift and builds only that job. `app/campaign-files.ts` holds one shift at a time and loads another when a job in it opens; the Levels menu reads the manifest's outline and the saved progress. Menu names the current shift and job, opens Levels, restarts the current job, and chooses a Light, Dark or System theme. System follows the system's theme as it changes. Help shows an example of wiring. Problems entries select the affected block, socket or wire and bring it into view.
 
-See [Board presentation](../design/display.md#board) for the shapes of parts, wire approaches and layers. Drag a part by its body to move it or by its lower-right grip to resize it. Match arms cannot move independently; drag the divider to resize neighboring arms. The containing zone can grow to keep its contents inside their layers. A fresh board and Arrange lay everything out.
+See [Board presentation](../design/display.md#board) for the shapes of parts, wire approaches and layers. Drag a part by its body to move it or by its lower-right grip to resize it. Match arms cannot move independently; drag the divider to resize neighboring arms. The containing zone can grow to keep its contents inside their layers. A fresh board lays everything out.
 
-Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its actions beside the palette. Double-click an editable input to change its name. In a λ blueprint, Edit input also sets whether the blueprint binds that parameter or takes a value from outside. Save commits the name and binding together. Select an open socket and choose a palette block to place that block on the socket's layer, wired to it. Hold Shift while placing to keep the palette block chosen.
+Drag between an outlet and a socket, or click the two ends in turn. Select a block, zone or outlet to see its actions beside the palette. Double-click an editable input to change its name. In a λ blueprint, Edit input also sets whether the blueprint binds that parameter or takes a value from outside. Save commits the name and binding together. Select an open socket and choose a palette block to place that block on the socket's layer, wired to it. Hold Shift while placing to keep the palette block chosen. Drag a palette entry onto the board to place it where you let go. Drag an entry onto a slot of the bottom bar to give it that slot's key; drag a slot onto another to swap them, or off the bar to empty it. The bar is kept across jobs; a slot never set holds the tool with that digit. Right click on the board cancels like Escape.
 
 | Keys | Action |
 | --- | --- |
 | `P` | Focus the palette |
-| `1` Build, `2` λ, `3` Match, `4` Self, `5` Number, `6` Π, `7` Map, `8` Bind | Choose that tool; the key is the same in every job |
-| Shift+`1`–`0` | Choose the job's constants in palette order; these vary with the job. A second Map or Bind family has no key |
+| `1`–`9`, `0` | Choose the block in that slot of the bottom bar. Unset, `1` is Build, `2` λ, `3` Match, `4` Self, `5` Number, `6` Π, `7` Map, `8` Bind |
 | Tab, Enter or Space | Focus a block, port or grip, then select, wire or grow it; focus on a port shows the full formula |
 | Arrow keys on a resize grip | Grow or shrink the part on one axis |
 | Left or Right on a Match divider | Resize the two neighboring arms |
-| `−`, `=`, `F` | Zoom out, zoom in, or fit the machine |
+| `−`, `=`, `F`, wheel | Zoom out, zoom in, or fit the machine |
 | PageUp, PageDown | Raise or lower the selected block a layer. The buttons appear when the job has editable work above the floor. |
 | `B`, `I`, `F2`, Delete | To blueprint, Add input, rename an input, or delete the selection, where allowed |
-| Escape | Cancel a placement, wire, resize or selection |
+| Escape, right click | Cancel a placement, wire, resize or selection |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo or redo |
 | `T` | Switch light and dark |
 

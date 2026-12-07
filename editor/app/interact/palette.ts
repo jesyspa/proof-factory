@@ -6,20 +6,24 @@ import type { Game } from '../state.ts';
 import { esc } from '../canvas/render.ts';
 import type { Ctx } from '../view.ts';
 import { placementAt } from './placement.ts';
+import { SLOT_KEYS, editBar, readBar, shownSlots } from '../hotbar.ts';
+import type { BarEdit } from '../hotbar.ts';
+
+const BAR_KEY = 'proving-with-pipes-next:hotbar';
+// Storage may be full or blocked; the bar then lasts for the visit.
+function storage<T>(use: () => T): T | undefined { try { return use(); } catch { return undefined; } }
 import { parseSocket, pendingPlug } from './wire.ts';
 
-export interface Item { key: string; label: string; symbol?: string; lean?: string; template: Template; shortcut?: string }
+export interface Item { key: string; label: string; symbol?: string; lean?: string; template: Template }
 export interface Section { title: string; family?: boolean; items: Item[] }
 
-const DIGITS = '1234567890';
-const TOOL_KEYS: Record<string, string> = { build: '1', lambda: '2', match: '3', self: '4', number: '5', pi: '6', map: '7', bind: '8' };
+export const TOOL_KEYS: Record<string, string> = { build: '1', lambda: '2', match: '3', self: '4', number: '5', pi: '6', map: '7', bind: '8' };
 export const PLACING_LINE = 'Click in the machine to place (Shift keeps placing)';
 
 const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
 
 // Blocks without a family and Number, each family of blocks, Structure, then
-// Functions. A tool has the same digit in every job (TOOL_KEYS); the job's
-// constants take Shift+1–0 in palette order. A second Map or Bind family has none.
+// Functions. A tool's digit (TOOL_KEYS) is its slot on an unset hotkey bar.
 export function paletteItems(game: Game): Section[] {
   const { allows } = game.job;
   const zones = game.shift.zones[game.i];
@@ -50,31 +54,20 @@ export function paletteItems(game: Game): Section[] {
     { title: 'Structure', items: structure },
     { title: 'Functions', items: functions },
   ].filter((s) => s.items.length);
-  const all = sections.flatMap((s) => s.items);
-  for (const item of all) item.shortcut = TOOL_KEYS[item.key];
-  all.filter((i) => i.key.startsWith('const:')).slice(0, DIGITS.length)
-    .forEach((item, i) => { item.shortcut = `Shift+${DIGITS[i]}`; });
   return sections;
-}
-
-// The palette item a key press chooses, if any.
-export function shortcutItem(sections: Section[], e: { key: string; code: string; shiftKey: boolean }) {
-  const digit = e.shiftKey ? e.code.match(/^Digit([0-9])$/)?.[1] : e.key;
-  if (!digit || digit.length !== 1 || !DIGITS.includes(digit)) return undefined;
-  const shortcut = `${e.shiftKey ? 'Shift+' : ''}${digit}`;
-  return sections.flatMap((s) => s.items).find((i) => i.shortcut === shortcut);
 }
 
 export const FEEDING_LINE = 'Click in the machine to place the block that feeds the socket';
 
 export interface BoardDrop {
+  over(e: { clientX: number; clientY: number }): boolean;
   carryTo(e: { clientX: number; clientY: number }): void;
   drop(e: { clientX: number; clientY: number; shiftKey: boolean }): void;
 }
 
 const same = (a: Ctx['view']['placing'], b: Ctx['view']['placing']) => JSON.stringify(a) === JSON.stringify(b);
 
-export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
+export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: HTMLElement) {
   const { view } = ctx;
   const carry = document.querySelector<HTMLElement>('#carry')!;
   const carryLayer = carry.querySelector<HTMLElement>('#carry-layer')!;
@@ -82,6 +75,9 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
   let sections: Section[] = [];
   let board: BoardDrop | undefined;
   let items = new Map<string, Item>();
+  let saved = readBar(storage(() => localStorage.getItem(BAR_KEY)) ?? null);
+  let slots: (string | undefined)[] = [];
+  const slotOf = (key: string) => { const i = slots.indexOf(key); return i < 0 ? undefined : SLOT_KEYS[i]; };
 
   const template = (item: Item): Template => item.key === 'number'
     ? { kind: 'const', name: String(Math.max(0, Math.floor(Number(el.querySelector<HTMLInputElement>('#number')?.value) || 0))) }
@@ -97,46 +93,100 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
     ctx.draw();
   };
 
-  const itemAt = (e: Event) => items.get((e.target as Element).closest<HTMLElement>('button[data-palette]')?.dataset.palette ?? '');
+  const itemAt = (e: Event) => items.get((e.target as Element).closest<HTMLElement>('[data-palette], [data-item]')?.getAttribute((e.currentTarget === bar ? 'data-item' : 'data-palette')) ?? '');
   let suppressClick = false;
-  el.onclick = (e) => {
+  const click = (e: MouseEvent) => {
     const item = itemAt(e);
     if (suppressClick) { suppressClick = false; return; }
     if (item) choose(item);
   };
-  // Dragging an entry onto the board places it where it is let go.
-  let press: { id: number; x: number; y: number; item: Item; dragging: boolean } | null = null;
-  el.addEventListener('pointerdown', (e) => {
+  el.onclick = bar.onclick = click;
+
+  function editSlots(edit: BarEdit) {
+    saved = editBar(saved, slots, edit);
+    storage(() => localStorage.setItem(BAR_KEY, JSON.stringify(saved)));
+    renderBar();
+    renderList();
+  }
+  // Dragging a list entry or a slot: onto the board places its block, onto a
+  // slot puts it there (a slot swaps), and a slot let go elsewhere is cleared.
+  let press: { id: number; x: number; y: number; item: Item; from?: number; dragging: boolean } | null = null;
+  const slotAt = (e: { clientX: number; clientY: number }) => {
+    const hit = Number.isFinite(e.clientX + e.clientY) ? document.elementFromPoint(e.clientX, e.clientY) : null;
+    const slot = hit?.closest<HTMLElement>('#hotbar [data-slot]');
+    return slot ? Number(slot.dataset.slot) : undefined;
+  };
+  const target = (i: number | undefined) => bar.querySelectorAll<HTMLElement>('[data-slot]').forEach((b, j) => b.classList.toggle('drop', j === i));
+  function pressed(e: PointerEvent) {
     const item = itemAt(e);
-    if (!item || e.button !== 0 || !board) return;
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, item, dragging: false };
-  });
-  el.addEventListener('pointermove', (e) => {
-    if (press?.id !== e.pointerId || !board) return;
+    if (!item || e.button !== 0) return;
+    const from = (e.target as Element).closest<HTMLElement>('[data-slot]')?.dataset.slot;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, item, from: from === undefined ? undefined : Number(from), dragging: false };
+  }
+  function moved(e: PointerEvent) {
+    if (press?.id !== e.pointerId) return;
     if (!press.dragging) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return;
       press.dragging = true;
       (e.target as Element).setPointerCapture?.(e.pointerId);
       if (!same(view.placing, template(press.item))) choose(press.item);
     }
-    board.carryTo(e);
-  });
-  const release = (e: PointerEvent) => {
+    target(slotAt(e));
+    board?.carryTo(e);
+  }
+  function release(e: PointerEvent) {
     if (press?.id !== e.pointerId) return;
-    const dragged = press.dragging;
+    const { dragging, item, from } = press;
     press = null;
-    if (!dragged || !board) return;
+    target(undefined);
+    if (!dragging) return;
     suppressClick = e.type === 'pointerup';
-    if (e.type === 'pointerup') board.drop(e); else board.drop({ clientX: NaN, clientY: NaN, shiftKey: false });
-  };
-  el.addEventListener('pointerup', release);
-  el.addEventListener('pointercancel', release);
+    const at = e.type === 'pointerup' ? e : { clientX: NaN, clientY: NaN, shiftKey: false };
+    const slot = slotAt(at);
+    if (slot !== undefined || (from !== undefined && !board?.over(at))) {
+      view.placing = null; view.feeding = null; view.carry = { raise: 0, at: null };
+      if (slot === undefined) editSlots({ clear: from! });
+      else if (from === undefined) editSlots({ put: item.key, at: slot });
+      else if (from !== slot) editSlots({ swap: [from, slot] });
+      ctx.draw();
+    } else board?.drop(at);
+  }
+  for (const host of [el, bar]) {
+    host.addEventListener('pointerdown', pressed);
+    host.addEventListener('pointermove', moved);
+    host.addEventListener('pointerup', release);
+    host.addEventListener('pointercancel', release);
+  }
+
+  const shown = (i: Item) => esc(i.symbol ? `${i.symbol} ${i.label}` : i.label);
+  function renderList() {
+    const button = (i: Item) => {
+      const key = slotOf(i.key);
+      return `<button data-palette="${esc(i.key)}" title="${esc(key ? `${i.lean ?? i.label} (${key})` : i.lean ?? i.label)}"`
+        + `${key ? ` aria-keyshortcuts="${key}"` : ''}><span>${shown(i)}</span>${key ? `<kbd aria-hidden="true">${key}</kbd>` : ''}</button>`
+        + (i.key === 'number' ? `<label class="num"><span>Value</span><input id="number" type="number" min="0" value="${esc(el.querySelector<HTMLInputElement>('#number')?.value ?? '0')}" aria-label="Number value"></label>` : '');
+    };
+    el.innerHTML = sections.map((s) => s.family
+      ? `<details open><summary>${esc(s.title)}</summary>${s.items.map(button).join('')}</details>`
+      : `<h3>${esc(s.title)}</h3>${s.items.map(button).join('')}`).join('');
+  }
+  function renderBar() {
+    slots = shownSlots(saved, new Set(items.keys()), TOOL_KEYS);
+    bar.innerHTML = slots.map((key, i) => {
+      const item = key ? items.get(key) : undefined;
+      return item
+        ? `<button type="button" data-slot="${i}" data-item="${esc(item.key)}" aria-keyshortcuts="${SLOT_KEYS[i]}" title="${esc(item.lean ?? item.label)} (${SLOT_KEYS[i]})"><kbd>${SLOT_KEYS[i]}</kbd><span>${shown(item)}</span></button>`
+        : `<span data-slot="${i}" class="empty"><kbd>${SLOT_KEYS[i]}</kbd></span>`;
+    }).join('');
+    bar.hidden = !items.size;
+  }
   // A new value re-arms Number when it is chosen.
   el.oninput = () => { const n = items.get('number'); if (n && view.placing?.kind === 'const' && /^\d+$/.test(view.placing.name)) { view.placing = template(n); ctx.draw(); } };
   addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     if ((e.target as Element).closest?.('input, textarea, select, [contenteditable]')) return;
-    const item = shortcutItem(sections, e);
+    const slot = e.shiftKey ? -1 : SLOT_KEYS.indexOf(e.key);
+    const item = slot >= 0 && e.key.length === 1 ? items.get(slots[slot] ?? '') : undefined;
     if (!item && e.key.toLowerCase() !== 'p') return;
     e.preventDefault();
     if (e.repeat) return;
@@ -150,17 +200,13 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
     reset() {
       sections = paletteItems(ctx.game);
       items = new Map(sections.flatMap((s) => s.items).map((i) => [i.key, i]));
-      const button = (i: Item) => `<button data-palette="${esc(i.key)}" title="${esc(i.shortcut ? `${i.lean ?? i.label} (${i.shortcut})` : i.lean ?? i.label)}"`
-        + `${i.shortcut ? ` aria-keyshortcuts="${i.shortcut}"` : ''}><span>${esc(i.symbol ? `${i.symbol} ${i.label}` : i.label)}</span>`
-        + `${i.shortcut ? `<kbd aria-hidden="true">${i.shortcut.replace('Shift+', '⇧')}</kbd>` : ''}</button>`
-        + (i.key === 'number' ? '<label class="num"><span>Value</span><input id="number" type="number" min="0" value="0" aria-label="Number value"></label>' : '');
-      el.innerHTML = sections.map((s) => s.family
-        ? `<details open><summary>${esc(s.title)}</summary>${s.items.map(button).join('')}</details>`
-        : `<h3>${esc(s.title)}</h3>${s.items.map(button).join('')}`).join('');
+      renderBar();
+      el.innerHTML = '';
+      renderList();
     },
     draw() {
-      for (const b of el.querySelectorAll<HTMLButtonElement>('button[data-palette]')) {
-        const item = items.get(b.dataset.palette!);
+      for (const b of [...el.querySelectorAll<HTMLButtonElement>('button[data-palette]'), ...bar.querySelectorAll<HTMLButtonElement>('button[data-item]')]) {
+        const item = items.get(b.dataset.palette ?? b.dataset.item!);
         b.classList.toggle('active', !!view.placing && !!item && (item.key === 'number'
           ? view.placing.kind === 'const' && /^\d+$/.test(view.placing.name) && !items.has(`const:${view.placing.name}`)
           : same(item.template, view.placing)));

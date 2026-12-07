@@ -7,7 +7,7 @@ import { placementAim, placementAreas } from './interact/placement.ts';
 import { GRID } from './canvas/geometry.ts';
 import type { Placement } from './state.ts';
 import type { View } from './view.ts';
-import { paletteItems, shortcutItem } from './interact/palette.ts';
+import { paletteItems } from './interact/palette.ts';
 import { campaignFixture, deferredGame, shiftFixtures } from './game-fixture.ts';
 import type { Game } from './state.ts';
 
@@ -30,21 +30,6 @@ test('the palette lists loose blocks and Number, then each family, Structure and
   const sections = paletteItems(open('inductive.json', 'even_half'));
   assert.deepEqual(sections.map((s) => [s.title, !!s.family]).slice(0, 3), [['Blocks', false], ['Nat', true], ['Even', true]]);
   assert.deepEqual(sections[0].items.map((i) => i.key), ['const:double', 'const:congrArg', 'number']);
-  const shortcuts = sections.flatMap((s) => s.items).map((i) => i.shortcut);
-  assert.deepEqual(shortcuts.slice(0, 3), ['Shift+1', 'Shift+2', '5']);
-});
-
-test('a tool has the same digit in every job and constants take Shift+digits', () => {
-  const keys = (file: string, id: string) => Object.fromEntries(paletteItems(open(file, id)).flatMap((s) => s.items).filter((i) => !i.key.startsWith('const:')).map((i) => [i.key, i.shortcut]));
-  const seen = new Map<string, string | undefined>();
-  for (const [f, id] of [['inductive.json', 'even_half'], ['implication.json', 'chain'], ['functors-monads.json', 'chain_again']])
-    for (const [k, v] of Object.entries(keys(f, id))) { assert.ok(!seen.has(k) || seen.get(k) === v, k); seen.set(k, v); }
-  assert.equal(seen.get('build'), '1');
-  const sections = paletteItems(open('inductive.json', 'even_half'));
-  const items = sections.flatMap((s) => s.items);
-  assert.equal(shortcutItem(sections, { key: '@', code: 'Digit2', shiftKey: true }), items[1]);
-  assert.equal(shortcutItem(sections, { key: '5', code: 'Digit5', shiftKey: false }), items.find((i) => i.key === 'number'));
-  assert.equal(shortcutItem(sections, { key: 'p', code: 'KeyP', shiftKey: false }), undefined);
 });
 
 test('a highlighted block stays lit until the player places one more than the job starts with', () => {

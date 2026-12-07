@@ -83,7 +83,22 @@ nav#palette input { width: 70px; font: inherit; }
   position: fixed; top: 8px; right: calc(clamp(240px, 22vw, 340px) + 20px); width: 104px;
   padding: 5px 2px 23px; user-select: none;
 }
+/* Ten slots of one size, so a filled or emptied slot moves nothing. */
+.hotbar { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(10, 84px); gap: 4px; padding: 4px; }
+.hotbar[hidden] { display: none; }
+.hotbar [data-slot] { position: relative; height: 44px; min-width: 0; display: grid; place-items: center; padding: 10px 4px 2px; border-radius: 6px; font-size: 13px; line-height: 1.15; }
+.hotbar button[data-slot] { touch-action: none; }
+.hotbar [data-slot] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hotbar .empty { border: 1px dashed var(--line); }
+.hotbar kbd { position: absolute; top: 1px; left: 5px; font: 11px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
+.hotbar button.active kbd { color: inherit; }
+.hotbar .drop { outline: 2px solid var(--accent); outline-offset: 1px; }
+nav#palette button[data-palette] { touch-action: none; }
+@media (max-width: 1100px) { .hotbar { grid-template-columns: repeat(10, 56px); } }
 @media (max-width: 700px) {
+  .hotbar { grid-template-columns: repeat(10, minmax(0, 1fr)); width: calc(100vw - 16px); }
+  .hotbar [data-slot] { height: 36px; font-size: 11px; }
+  .shelf, .side { bottom: 64px; }
   .corner { gap: 4px; padding: 4px; }
   .shelf { top: auto; bottom: 8px; width: 130px; max-height: 45dvh; }
   .side { top: auto; left: 146px; width: auto; max-height: 45dvh; flex-direction: column-reverse; justify-content: flex-start; }

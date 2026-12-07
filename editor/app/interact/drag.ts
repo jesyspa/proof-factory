@@ -410,6 +410,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   // A block dragged in from a list follows the pointer while over the board.
   const overBoard = (e: { clientX: number; clientY: number }) => Number.isFinite(e.clientX + e.clientY) && svg.contains(document.elementFromPoint(e.clientX, e.clientY));
   return {
+    over: overBoard,
     carryTo(e: { clientX: number; clientY: number }) {
       view.carry.at = overBoard(e) ? world(e) : null;
       ctx.draw();

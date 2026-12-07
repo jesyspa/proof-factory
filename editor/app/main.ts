@@ -184,7 +184,7 @@ function main() {
   const playtest = setupPlaytest(ctx, campaignId, problems.current, $('corner'));
   const toolbar = setupToolbar(ctx, document, playtest.count);
   const firstUse = setupFirstUse(ctx);
-  const palette = setupPalette(ctx, $('palette'), $('placing-line'));
+  const palette = setupPalette(ctx, $('palette'), $('placing-line'), $('hotbar'));
   const selection = setupSelection(ctx, $('selection-box'), playtest.count);
   const layerRange = setupLayerRange(ctx, $('layer-range'));
   const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
