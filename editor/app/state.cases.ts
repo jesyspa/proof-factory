@@ -335,6 +335,38 @@ test('resizing from the left and top keeps the far corner and the contents where
   }
 });
 
+test('a Match grows about its top middle for new arms, or waits small while a neighbour is in the way', () => {
+  const game = plain;
+  game.open(1, naturals[0].index.get('double')!, true);
+  const root = game.scene.nodes[0].id;
+  const source = game.machine.wires.find(w => w.to.port.kind === 'scrutinee')!;
+  const matched = () => game.scene.byId.get(source.to.node)!;
+  const arms = () => game.scene.nodes.filter(v => v.holder === source.to.node);
+  assert.equal(game.remove({ kind: 'node', id: source.to.node }), undefined);
+  const floor = game.scene.byId.get(root)!.floor!;
+  const add = (t: Parameters<Game['place']>[0], x: number) => {
+    assert.equal(game.place(t, root, { x: floor.x + x, y: floor.y + 120 }), undefined);
+    return game.machine.nodes.at(-1)!.id;
+  };
+  const wire = () => assert.equal(game.wire(source.from, { node: source.to.node, port: { kind: 'scrutinee' } }), undefined);
+  source.to.node = add({ kind: 'match' }, 250);
+  const small = matched();
+  wire();
+  assert.ok(matched().w > small.w && !matched().cramped && arms().length === 2);
+  assert.ok(Math.abs(matched().x + matched().w / 2 - small.x - small.w / 2) < 1e-6);
+
+  assert.ok(game.undo());
+  const neighbor = add({ kind: 'const', name: 'Nat.zero' }, 250 + small.w + 30);
+  wire();
+  assert.deepEqual([matched().cramped, matched().w, matched().x, arms().length], [true, small.w, small.x, 0]);
+  // Any drag of a wall opens it, and so does clearing the way.
+  game.resize(source.to.node, { w: small.w + 1, h: small.h });
+  assert.ok(!matched().cramped && arms().length === 2);
+  assert.ok(game.undo());
+  assert.equal(game.remove({ kind: 'node', id: neighbor }), undefined);
+  assert.ok(!matched().cramped && arms().length === 2);
+});
+
 test('a Match divider changes only its two columns and keeps their contents in place locally', () => {
   const game = plain;
   game.open(1, naturals[0].index.get('double')!, true);

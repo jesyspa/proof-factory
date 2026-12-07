@@ -181,9 +181,17 @@ test('a hinted producer goes above its consumer even when the row must widen', (
   const step = nextJobHint(game.machine, ref, game.analysis, { starter: game.start(), zones: game.shift.zones[game.i] });
   assert.ok(step.kind === 'block' && step.feeds);
   const before = game.scene.full!.byId.get(step.feeds.node)!;
+  const match = () => { const all = game.scene.full!.byId; return all.get(all.get(all.get(before.id)!.holder!)!.holder!)!; };
+  const was = match();
   const id = game.applyHint(step)!;
   const after = game.scene.full!.byId;
-  assert.deepEqual(rect(after.get(before.id)!), rect(before));
+  // The Match holding the row widens about its middle, as far as its holder's
+  // wall allows, carrying the row along.
+  const grown = match().w - was.w, left = was.x - match().x;
+  assert.ok(left > 0 && left <= grown / 2 + 1e-9);
+  const row = after.get(before.id)!;
+  assert.deepEqual(rect(row), { ...rect(before), x: row.x });
+  assert.ok(Math.abs(before.x - row.x - left) < 1e-9);
   const producer = after.get(id)!;
   assert.ok(producer.y + producer.h < before.y);
 });

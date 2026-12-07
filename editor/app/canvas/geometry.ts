@@ -999,6 +999,36 @@ function fitContents(ctx: Ctx, id: NodeId) {
   floor.h = box.h - floor.y - foot;
 }
 
+// A Match short of room for its arms keeps them out of sight until resized.
+export function cramped(ctx: Ctx, id: NodeId): boolean {
+  const arms = ctx.children.get(id) ?? [], b = ctx.p.boxes[id];
+  if (ctx.parts.byId.get(id)?.shape !== 'match' || !arms.length || !arms.every(arm => ctx.p.boxes[arm])) return false;
+  const need = matchSize(arms.map(arm => ctx.p.boxes[arm]));
+  return b.w < need.w - 0.5 || b.h < need.h - 0.5;
+}
+
+// Grows a standing Match about the middle of its top. With nothing in its arms
+// to hide, it stays small rather than grow over a neighbour.
+function growMatch(ctx: Ctx, id: NodeId) {
+  const b = ctx.p.boxes[id], up = ctx.parts.byId.get(id)!.holder!, arms = ctx.children.get(id) ?? [];
+  const need = matchSize(arms.map(arm => ctx.p.boxes[arm])), own = naturalSize(ctx.parts.byId.get(id)!);
+  const w = Math.max(b.w, need.w, own.w), h = Math.max(b.h, need.h, own.h);
+  if (w === b.w && h === b.h) return fitContents(ctx, id);
+  const { area } = region(ctx, up, layerOfPart(ctx, id), id);
+  const wall = area.x + 4 + b.x - extent(ctx, id).x;
+  const x = Math.max(b.x - (w - b.w) * factor(ctx, id) / 2, Math.min(b.x, wall));
+  const empty = !arms.some(arm => ctx.children.get(arm)?.length) && !ctx.links.some(l => arms.includes(l.from.node) || arms.includes(l.to.node));
+  if (empty) {
+    const now = placementShapes(ctx, id, b), next = placementShapes(ctx, id, { x, y: b.y, w, h });
+    const inTheWay = (ctx.children.get(up) ?? []).filter(k => k !== id && ctx.p.boxes[k])
+      .flatMap(k => placementShapes(ctx, k, ctx.p.boxes[k]))
+      .some(s => next.some(r => overlaps(r, s)) && !now.some(r => overlaps(r, s)));
+    if (inTheWay) return;
+  }
+  b.x = x;
+  fitContents(ctx, id);
+}
+
 // Keeps a part inside its region, moving it in from the left and top.
 function clampIn(ctx: Ctx, id: NodeId) {
   const up = ctx.parts.byId.get(id)!.holder;
@@ -1026,6 +1056,7 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
   };
   for (const map of [p.boxes, p.floors, p.islands, p.moved]) for (const id of Object.keys(map)) if (!parts.byId.has(id)) delete map[id];
   if (!p.boxes[root] || !p.floors[root]) { arrange(ctx, root, opening); return; }
+  const standing = new Set(Object.keys(p.boxes));
   for (const id of parts.order) {
     const part = parts.byId.get(id)!;
     if (part.shape === 'zone' && !p.floors[id]) delete p.boxes[id];
@@ -1071,7 +1102,10 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
     clampIn(ctx, id);
   }
   ensure(root);
-  for (const id of [...parts.order].reverse()) fitContents(ctx, id);
+  for (const id of [...parts.order].reverse()) {
+    if (standing.has(id) && parts.byId.get(id)!.shape === 'match') growMatch(ctx, id);
+    else fitContents(ctx, id);
+  }
 }
 
 // The least size of a part: its contents and plugs.
@@ -1194,7 +1228,7 @@ function stretchOut(ctx: Ctx, id: NodeId, dx: number, dy: number, into?: NodeId)
 
 // The least size a resize from these walls can reach.
 export function leastFrom(ctx: Ctx, id: NodeId, { left, top }: Sides): Size {
-  if (!left && !top) return leastSize(ctx, id);
+  if (!left && !top || cramped(ctx, id)) return leastSize(ctx, id);
   const probe: Ctx = { ...ctx, p: structuredClone(ctx.p) };
   const b = ctx.p.boxes[id], room = slack(ctx, id);
   const w = left ? room.w : 0, h = top ? room.h : 0;
@@ -1207,7 +1241,9 @@ export function resizeTo(ctx: Ctx, id: NodeId, size: Size, sides: Sides = {}) {
   if (sides.left || sides.top) {
     const least = leastFrom(ctx, id, sides), b = ctx.p.boxes[id];
     const dx = sides.left ? Math.max(least.w, size.w) - b.w : 0, dy = sides.top ? Math.max(least.h, size.h) - b.h : 0;
-    stretchOut(ctx, id, dx, dy);
+    // A cramped Match has nothing laid out to keep in place.
+    if (cramped(ctx, id)) { b.x -= dx; b.y -= dy; b.w += dx; b.h += dy; clampIn(ctx, id); }
+    else stretchOut(ctx, id, dx, dy);
     const now = ctx.p.boxes[id];
     size = { w: sides.left ? now.w : size.w, h: sides.top ? now.h : size.h };
   }

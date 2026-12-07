@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags, cramped } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -24,6 +24,7 @@ export interface Plug extends PlugInfo {
   unit?: number; // its scale on the board
 }
 export interface Part extends PartInfo, Rect {
+  cramped?: boolean; // a Match whose arms are not shown
   depth: number;
   plugs: Plug[];
   floor?: Rect; // a zone's layer 0
@@ -136,7 +137,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     const info = parts.byId.get(id)!;
     const up = info.holder === undefined ? undefined : byId.get(info.holder);
     const box = p.boxes[id];
-    if (!box || (info.holder !== undefined && !up)) continue;
+    if (!box || (info.holder !== undefined && !up) || (info.kind === 'arm' && cramped(ctx, info.holder!))) continue;
     const outer = up?.unit ?? 1, unit = outer * factor(ctx, id);
     const o = up ? { x: up.x + box.x * outer, y: up.y + box.y * outer } : { x: box.x, y: box.y };
     const rel = info.shape === 'zone' ? zonePlugs(ctx, info, box.w, box.h) : blockPlugs(ctx, info, box.w, box.h);
@@ -151,6 +152,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
       ...(sheet ? { sheet: place({ ...sheet, x: sheet.x, y: sheet.y }) } : {}),
       islands: (p.islands[id] ?? []).map(place),
       banded: !!floor && floor.x > 0,
+      ...(cramped(ctx, id) ? { cramped: true } : {}),
       ...(info.kind === 'arm' ? { chip: place(armChip(ctx, info, box.w, zonePortTags(ctx, info))) } : {}),
     };
     nodes.push(part);
