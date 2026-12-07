@@ -49,12 +49,12 @@ The λ tool shows only with `lambda`. A newly placed campaign λ zone starts as 
 
 ## Scenes
 
-A shift's `scenes` are short full-screen sequences of captions and boards, each shown before one of its jobs. A scene plays by itself the first time; the Jobs list replays it. Each animation plays once when its beat appears; with reduced motion the player shows how it ends.
+A shift's `scenes` are short full-screen sequences of captions and boards, each shown before one of its jobs, or on moving on from the last one. A scene plays by itself the first time; the Jobs list replays it. Each animation plays once when its beat appears; with reduced motion the player shows how it ends.
 
 | field | meaning |
 | --- | --- |
 | `id` | Unique within the shift. |
-| `before` | The job the scene precedes, or `end` for after the last job. A job has at most one scene. |
+| `before` | The job the scene precedes, or `end` for after the last job, when the player moves on from it. A job has at most one scene. |
 | `title` | The scene's name in the Jobs list. Optional on the opening scene, the one before the first job. |
 | `card` | Optional, opening scene only: draw the first beat, which then has no `board`, as a title card with the shift's title. |
 | `beats` | The frames in order, each an `id` unique in the scene, a `text` and an optional `board`. Comments name a beat by its `id`, so keep it when the beat moves. |

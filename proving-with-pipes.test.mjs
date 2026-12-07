@@ -15,6 +15,7 @@ import './editor/app/canvas/routing.cases.ts';
 import './editor/app/canvas/signature.cases.ts';
 import './editor/app/canvas/tags.cases.ts';
 import './editor/app/history.cases.ts';
+import './editor/app/interact/campaign.cases.ts';
 import './editor/app/interact/toolbar.cases.ts';
 import './editor/app/layers.cases.ts';
 import './editor/app/palette.cases.ts';

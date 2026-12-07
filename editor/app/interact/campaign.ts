@@ -147,6 +147,18 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   const following = () => won ? next() : undefined;
 
+  // The closing scene follows the last job, once the player moves on from it.
+  const closing = () => game.i === game.shift.length - 1 ? unseen(game.shift, 'end') : undefined;
+  async function close(scene: Scene) {
+    dialog.close();
+    await play(game.shift, game.c, scene, 'Done');
+  }
+  async function advance(job: Job) {
+    const scene = closing();
+    if (scene) await close(scene);
+    await open(...job);
+  }
+
   const themes: [ThemeChoice, string][] = [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']];
   function menu() {
     const job = following();
@@ -154,7 +166,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const theme = `<div class="theme-choice" role="group" aria-label="Theme">${themes.map(([value, name]) =>
       `<button type="button" data-theme-choice="${value}" aria-pressed="${hooks.theme.choice() === value}">${name}</button>`).join('')}</div>`;
     dialog.show('Menu', (started ? where : '') + theme, [
-      ...(job ? [['Next job', () => open(...job)] as [string, () => void]] : []),
+      ...(job ? [['Next job', () => advance(job)] as [string, () => void]] : []),
       ['Jobs', levels],
       ['Restart job…', () => dialog.show('Restart this job?', prose('The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
@@ -181,21 +193,19 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const complete = !alreadyWon && !unsolved;
     const ending = unsolved ? `Last job of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'job is' : 'jobs are'} still unsolved.` : `Shift complete: ${chapter.title}.`;
     const outro = ((game.job.outro ?? '') + (complete || game.i === game.shift.length - 1 ? `\n\n${ending}` : '')).trim();
-    // The closing scene follows the last job's outro.
-    const { shift, c, i } = game;
-    const closing = i === shift.length - 1 ? unseen(shift, 'end') : undefined;
-    const then = (action: () => void) => closing ? async () => { dialog.close(); await play(shift, c, closing, 'Done'); action(); } : action;
-    const after = (action: () => void) => () => hooks.afterOutro(complete ? chapter.title : null, then(action));
-    const stay = after(dialog.close);
+    const after = (action: () => void) => () => hooks.afterOutro(complete ? chapter.title : null, action);
     const job = following();
+    // With no job to move on to, leaving the outro is the end of the shift.
+    const last = job ? undefined : closing();
+    const stay = after(last ? () => close(last) : dialog.close);
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [
-      ...(job ? [['Next job', after(() => open(...job))] as [string, () => void]] : []),
+      ...(job ? [['Next job', after(() => advance(job))] as [string, () => void]] : []),
       ['Stay here', stay],
     ], { primary: !!job, escape: stay });
   }
 
   menuButton.onclick = menu;
-  nextButton.onclick = () => { const job = following(); if (job) open(...job); };
+  nextButton.onclick = () => { const job = following(); if (job) advance(job); };
   helpButton.onclick = () => dialog.show('Help · Wiring', prose('Drag from an outlet to a socket, or click the two ports in turn.') + wiringExample, [['Close']]);
   return {
     open, refresh,
