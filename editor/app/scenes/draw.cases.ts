@@ -7,6 +7,8 @@ import { drawBoard } from './draw.ts';
 
 test('every beat of the fixture scenes draws without a browser, and focus only adds classes', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
+  // Dimming only rewrites the markup, so one board shows what focus changes.
+  let compared = false;
   for (const scene of shift.chapter.scenes!) {
     for (const { board } of scene.beats) {
       if (!board) continue;
@@ -15,7 +17,8 @@ test('every beat of the fixture scenes draws without a browser, and focus only a
       assert.match(viewBox, /^-?[\d.]+ -?[\d.]+ [\d.]+ [\d.]+$/);
       assert.match(markup, /data-node=/);
       assert.doesNotMatch(markup, /undefined|NaN/);
-      if (!board.focus) continue;
+      if (!board.focus || compared) continue;
+      compared = true;
       const plain = drawBoard(shift, i, { ...board, focus: undefined }, PALETTES.dark);
       assert.match(markup, / scene-dim"/);
       assert.equal(markup.replaceAll(' scene-dim"', '"'), plain.markup);

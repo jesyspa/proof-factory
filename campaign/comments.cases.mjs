@@ -7,7 +7,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { anchorSvg } from '../editor/board-svg.ts';
-import { anchoredText, append, authoringDir, baseFor, claim, claimLifetime, find, fold, readEvents, readShift, resolve, show } from './comments.mjs';
+import { anchoredText, append, authoringDir, baseFor, claim, claimLifetime, find, fold, main, readEvents, readShift, resolve, show } from './comments.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'comments-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -82,7 +82,8 @@ test('concurrent writers append whole lines', async () => {
     assert.deepEqual(events.filter((e) => e.id === id).map((e) => e.text), Array.from({ length: 200 }, (_, i) => String(i).repeat(500)));
 });
 
-test('the command line lists, claims and resolves under XDG_DATA_HOME', () => {
+// Starting Node costs more than a command, so only the refusal runs the script.
+test('the command line lists, claims and resolves under XDG_DATA_HOME', async () => {
   const XDG_DATA_HOME = dataHome(), dir = authoringDir({ XDG_DATA_HOME });
   const now = new Date().toISOString();
   append({ ...comment(), at: now }, dir);
@@ -92,13 +93,17 @@ test('the command line lists, claims and resolves under XDG_DATA_HOME', () => {
   mkdirSync(join(dir, 'playtest'));
   writeFileSync(old, 'Past retention.');
   utimesSync(old, 0, 0);
-  const run = (...args) => execFileSync(process.execPath, [script, ...args], { env: { ...process.env, XDG_DATA_HOME }, encoding: 'utf8', stdio: 'pipe' });
-  assert.deepEqual(JSON.parse(run('list', '--queued', '--json')).map((c) => c.id), ['c1']);
+  const run = async (...args) => {
+    const lines = [];
+    await main(args, dir, (line) => lines.push(line));
+    return lines.join('\n');
+  };
+  assert.deepEqual(JSON.parse(await run('list', '--queued', '--json')).map((c) => c.id), ['c1']);
   assert.ok(!existsSync(old), 'any command expires playtest files');
-  run('claim', 'c1');
-  run('resolve', 'c1', '--commit', 'def', '--note', 'Cut.');
-  assert.match(run('list'), /c1 {2}resolved {2}implication\.json · first_delivery · title {2}Shorter\./);
-  assert.throws(() => run('claim', 'c2'), /is open, not queued/);
+  await run('claim', 'c1');
+  await run('resolve', 'c1', '--commit', 'def', '--note', 'Cut.');
+  assert.match(await run('list'), /c1 {2}resolved {2}implication\.json · first_delivery · title {2}Shorter\./);
+  assert.throws(() => execFileSync(process.execPath, [script, 'claim', 'c2'], { env: { ...process.env, XDG_DATA_HOME }, stdio: 'pipe' }), /is open, not queued/);
 });
 
 test('an anchor reads the value it names and the base records it', () => {

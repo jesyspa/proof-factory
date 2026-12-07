@@ -265,26 +265,26 @@ const described = (c) => [
 ].join('\n');
 
 /** @param {string[]} argv */
-async function main(argv) {
+export async function main(argv, dir = authoringDir(), print = console.log) {
   const { values, positionals: [command, id, ...extra] } = parseArgs({
     args: argv, allowPositionals: true,
     options: { queued: { type: 'boolean' }, json: { type: 'boolean' }, out: { type: 'string' }, by: { type: 'string', default: 'agent' }, commit: { type: 'string' }, note: { type: 'string' } },
   });
   if (extra.length) throw new Error(usage);
-  expirePlaytest();
+  expirePlaytest(dir);
   if (command === 'list' && id === undefined) {
-    const comments = readComments().filter((c) => !values.queued || c.state === 'queued');
-    if (values.json) console.log(JSON.stringify(comments, null, 2));
-    else for (const c of comments) console.log(`${c.id}  ${c.state.padEnd(9)} ${anchorName(c.anchor)}  ${c.text.split('\n', 1)[0]}`);
+    const comments = readComments(dir).filter((c) => !values.queued || c.state === 'queued');
+    if (values.json) print(JSON.stringify(comments, null, 2));
+    else for (const c of comments) print(`${c.id}  ${c.state.padEnd(9)} ${anchorName(c.anchor)}  ${c.text.split('\n', 1)[0]}`);
   } else if (command === 'show' && id) {
-    const shown = await show(id, { out: values.out });
-    console.log(values.json ? JSON.stringify(shown, null, 2) : described(shown));
+    const shown = await show(id, { out: values.out, dir });
+    print(values.json ? JSON.stringify(shown, null, 2) : described(shown));
   } else if (command === 'claim' && id) {
-    claim(id, values.by);
-    console.log(`claimed ${id} for 2 h`);
+    claim(id, values.by, dir);
+    print(`claimed ${id} for 2 h`);
   } else if (command === 'resolve' && id && values.commit && values.note) {
-    resolve(id, { by: values.by, commit: values.commit, note: values.note });
-    console.log(`resolved ${id}`);
+    resolve(id, { by: values.by, commit: values.commit, note: values.note }, dir);
+    print(`resolved ${id}`);
   } else throw new Error(usage);
 }
 

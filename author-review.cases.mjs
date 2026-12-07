@@ -54,7 +54,7 @@ test('accept lands a commit, and a conflict or a failing test reopens the commen
   const rival = await resolved('rival', () => retitle('Rival title'));
   const broken = await resolved('broken', () => writeFile(join(root, 'FAIL'), ''));
 
-  const testCommand = [process.execPath, '-e', 'if (require("node:fs").existsSync("FAIL")) { console.log("✖ the marker"); process.exit(1); }'];
+  const testCommand = ['sh', '-c', 'if [ -e FAIL ]; then echo "✖ the marker"; exit 1; fi'];
   const server = createAuthorServer({ root, commentsDir, testCommand });
   const origin = await listenOnLoopback(server, 0);
   t.after(() => new Promise((resolve) => server.close(resolve)));
