@@ -44,7 +44,10 @@ function checkTags(jobs: string[] | undefined, game: Game): Set<string> {
 function checkScene(scene: Scene, job: string, seen: Set<string>) {
   for (const v of scene.nodes) {
     const where = `${job}: ${v.kind} ${v.title}`;
-    const tags = v.plugs.filter(q => q.pill);
+    const tags = v.plugs.filter(q => q.pill && !q.badge);
+    for (const q of v.plugs.filter(q => q.badge)) {
+      assert.ok(inside(v, q.pill!) && q.pill!.y + q.pill!.h <= v.y + K.TITLE * v.unit && inside(q.pill!, q.at), `${where}: the result badge is off the band`);
+    }
     for (const q of v.plugs) {
       if (q.pill) continue;
       // A Build's function is a bare plug off its left wall; any other port

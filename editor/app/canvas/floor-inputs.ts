@@ -1,8 +1,10 @@
 import { portKey } from '../../graph.ts';
-import type { NodeId, Socket, Wire } from '../../graph.ts';
+import type { Machine, NodeId, Socket, Wire } from '../../graph.ts';
 
 // Read a dependency tree in socket order, starting at its result. A Build
 // takes its function on the left, before the subtrees feeding its arguments.
+// A Match takes what its first arm captures on the left, over that arm's
+// gutter, then its scrutinee, then what the other arms capture.
 function socketOrder(p: Socket) {
   switch (p.kind) {
     case 'fn': case 'scrutinee': case 'domain': return 0;
@@ -12,7 +14,7 @@ function socketOrder(p: Socket) {
   }
 }
 
-function usedInputs(root: NodeId, inputs: Set<string>, wires: readonly Wire[], loose: readonly NodeId[] = []) {
+function usedInputs(root: NodeId, inputs: Set<string>, wires: readonly Wire[], loose: readonly NodeId[] = [], nodes: Machine['nodes'] = []) {
   const incoming = new Map<NodeId, Wire[]>();
   for (const w of wires) {
     if (w.to.port.kind === 'type' || w.to.port.kind === 'resultType' ||
@@ -26,22 +28,25 @@ function usedInputs(root: NodeId, inputs: Set<string>, wires: readonly Wire[], l
     seen.add(id);
     const edges = incoming.get(id);
     edges?.sort((a, b) => socketOrder(a.to.port) - socketOrder(b.to.port));
+    const [first, ...others] = nodes.flatMap(n => n.kind === 'arm' && n.match === id ? [n.id] : []);
+    if (first !== undefined) visit(first);
     for (const { from } of edges ?? []) {
       if (from.port.kind !== 'port') visit(from.node);
       else if (from.node === root && inputs.has(portKey(from.port))) order.add(portKey(from.port));
     }
+    others.forEach(visit);
   };
   visit(root);
   for (const id of loose) visit(id);
   return [...order];
 }
 
-export function floorInputOrder(root: NodeId, keys: string[], wires: readonly Wire[], loose: readonly NodeId[], reference?: readonly Wire[]) {
+export function floorInputOrder(root: NodeId, keys: string[], board: Pick<Machine, 'nodes' | 'wires'>, loose: readonly NodeId[], reference?: Pick<Machine, 'nodes' | 'wires'>) {
   if (keys.length < 2) return keys;
   const inputs = new Set(keys);
-  const starting = usedInputs(root, inputs, wires, loose);
+  const starting = usedInputs(root, inputs, board.wires, loose, board.nodes);
   if (!reference) return [...new Set([...starting, ...keys])];
-  const order = [...new Set([...usedInputs(root, inputs, reference), ...keys])];
+  const order = [...new Set([...usedInputs(root, inputs, reference.wires, [], reference.nodes), ...keys])];
   // The reference fills holes in the plan, but cannot override the work
   // already on the floor. Keep the reference slots for the remaining inputs.
   const wired = new Set(starting);

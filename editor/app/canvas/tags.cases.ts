@@ -54,6 +54,26 @@ test('or_swap centers arm inputs on the top walls and labels the unknown Match t
   assert.equal(proposition.text, 'p : Prop');
 });
 
+test('outside wires reach their Match arms down the gutters without crossing', () => {
+  const i = open('cases');
+  game.load(game.shift.machine(i, { solution: true }));
+  game.refineRoutes();
+  const scene = game.scene.full!;
+  const segments = scene.wires.filter(w => w.info.carries !== 'type')
+    .flatMap(w => w.path.slice(1).map((b, i) => ({ id: w.wire.id, a: w.path[i], b })));
+  const strictly = (v: number, a: number, b: number) => v > Math.min(a, b) && v < Math.max(a, b);
+  for (const v of segments) for (const h of segments) {
+    if (v.id === h.id || v.a.x !== v.b.x || h.a.y !== h.b.y) continue;
+    assert.ok(!(strictly(v.a.x, h.a.x, h.b.x) && strictly(h.a.y, v.a.y, v.b.y)), `${v.id} crosses ${h.id}`);
+  }
+  const match = scene.nodes.find(v => v.kind === 'match')!;
+  assert.equal(plugOf(match, 'socket', 'motive')?.text, 'r');
+  for (const arm of scene.nodes.filter(v => v.kind === 'arm')) {
+    const input = arm.plugs.find(q => q.outlet?.kind === 'port')!.pill!;
+    assert.ok(arm.chip!.x + arm.chip!.w <= input.x && arm.chip!.y === input.y);
+  }
+});
+
 test('the tag shards together cover every kind of part, side and shape', () => {
   open('modus_ponens');
   const build = (game.scene.full ?? game.scene).nodes.find(v => v.kind === 'build')!;

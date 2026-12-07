@@ -70,12 +70,12 @@ function footprints(part: Part): Footprint[] {
   const result: Footprint[] = [{ id: `${id} body`, part, kind: 'body', box: pad(part, frameOf(part) * unit) }];
   // Block text is already protected by the solid body; container titles
   // need their own keep-clear area even for content inside that container.
-  if (part.shape !== 'block' && part.kind !== 'machine' && part.title) {
-    const match = part.shape === 'match';
-    const inset = (match ? 10 : K.TITLE_INSET) * unit;
+  if (part.chip) result.push({ id: `${id} title`, part, kind: 'title', box: part.chip });
+  else if (part.shape !== 'block' && part.kind !== 'machine' && part.title) {
+    const inset = (part.shape === 'match' ? 10 : K.TITLE_INSET) * unit;
     const available = headerWidth(part) - 2 * inset;
     if (available >= 13 * unit) result.push({ id: `${id} title`, part, kind: 'title', box: {
-      x: part.x + inset, y: part.y + ((match ? K.HEAD - 10 : K.TITLE / 2) - 6.5) * unit,
+      x: part.x + inset, y: part.y + (K.TITLE / 2 - 6.5) * unit,
       w: Math.min(textW(part.title, 13) * unit, available), h: 13 * unit,
     } });
   }
@@ -85,7 +85,8 @@ function footprints(part: Part): Footprint[] {
     const { x, y } = q.at;
     result.push({ id: `${id} ${plugId(q)} port`, part, kind: 'port', plug: q,
       box: { x: x - radius, y: y - radius, w: 2 * radius, h: 2 * radius }, circle: { center: q.at, radius } });
-    if (q.pill) {
+    if (q.badge) result.push({ id: `${id} ${plugId(q)} tag`, part, kind: 'tag', plug: q, box: q.pill! });
+    else if (q.pill) {
       const { x, y, h } = q.pill;
       // Outer silhouette of the tag's end and the label together.
       assert.ok(q.side !== 'left');
@@ -144,7 +145,7 @@ function collisions(scene: Scene): string[] {
       // endpoint itself, only internal zone ports open the container.
       if (ancestors.get(from)!.has(v) || ancestors.get(to)!.has(v)
         || v === from && a.outlet?.kind === 'port'
-        || v === to && v.shape === 'zone' && b.socket?.kind !== 'gap') continue;
+        || v === to && (v.shape === 'zone' && b.socket?.kind !== 'gap' || b.badge)) continue;
       if (path.some((p, i) => i > 0 && crosses(path[i - 1], p, f.box))) {
         failures.push(`${from.id} ${plugId(a)} -> ${to.id} ${plugId(b)} crosses ${f.id}`);
       }

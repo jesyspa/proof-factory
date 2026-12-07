@@ -1,7 +1,7 @@
 // Drawing the scene as SVG: flat outlined boxes, plain wires, the layers as
 // flat regions seen from above.
 import type { Core } from '../../../core/checker.ts';
-import { CLOSED_START, PRESET } from '../camera.ts';
+import { CLOSED_START, FAR_END, OPEN_START, PRESET } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
@@ -64,13 +64,52 @@ function obscured(markup: string, shade: ReturnType<typeof shadeOf>) {
   return shade ? `<g class="layer-obscured layer-${shade}" aria-hidden="true">${markup}</g>` : markup;
 }
 
-function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range): string {
+// The scrutinee's type with the part an arm receives lit: the occurrence of its
+// input's type, taking a later one for a later arm.
+export function splitType(scrutinee: string, input: string, index: number): [string, string, string] {
+  const word = /[\p{L}\p{N}_'.]/u, found: number[] = [];
+  for (let i = scrutinee.indexOf(input); input && i >= 0; i = scrutinee.indexOf(input, i + 1)) {
+    if (!word.test(scrutinee[i - 1] ?? '') && !word.test(scrutinee[i + input.length] ?? '')) found.push(i);
+  }
+  const at = found[Math.min(index, found.length - 1)];
+  return at === undefined ? [scrutinee, '', ''] : [scrutinee.slice(0, at), input, scrutinee.slice(at + input.length)];
+}
+
+const armInputs = (v: Part) => v.plugs.filter(q => q.outlet?.kind === 'port' && q.layer === v.layer).map(q => q.type ?? '?');
+
+function armLabel(v: Part, o: DrawOpts, scale: number, index: number): string {
+  const { P } = o, c = v.chip!, mid = c.x + c.w / 2;
+  const ctor = v.node.kind === 'arm' ? v.node.ctor : v.title;
+  let s = rect(c, `rx="4" fill="${P.ctor}" stroke="${P.arm}" stroke-width="1.5"`);
+  const name = (y: number, size: number) => label(v.title, mid, y, c.w, { fill: P.text, font: SANS, size, anchor: 'middle', weight: 700 });
+  if (scale >= OPEN_START && v.scrutinee) {
+    const [before, lit, after] = splitType(v.scrutinee, armInputs(v)[0] ?? '', index);
+    const dim = (t: string) => t && `<tspan fill="${P.muted}" font-weight="400">${esc(t)}</tspan>`;
+    const long = textW(v.scrutinee, 10) > c.w - 8;
+    s += name(c.y + 8, 11) + (long ? label(v.scrutinee, mid, c.y + 18, c.w - 8, { fill: P.muted, size: 10, anchor: 'middle' })
+      : `<text x="${n(mid)}" y="${n(c.y + 18)}" font-size="10" font-family="${MONO}" font-weight="700" fill="${P.text}" text-anchor="middle" dominant-baseline="central" xml:space="preserve">${dim(before)}${esc(lit)}${dim(after)}</text>`);
+  } else s += name(c.y + c.h / 2, 13);
+  return `<g class="arm-label"><title>${esc(ctor)}</title>${s}</g>`;
+}
+
+// From far away an arm is a labelled box: its constructor and what it turns into what.
+function farArm(v: Part, P: Palette): string {
+  const mid = v.x + v.w / 2, result = v.plugs.find(q => q.socket?.kind === 'result')?.type ?? '?';
+  const types = `${armInputs(v).join(', ')} ⇒ ${result}`.trim();
+  const fits = (s: string, most: number) => Math.min(most, (v.w - 16) / (textW(s, 1) || 1));
+  const big = fits(v.title, 40), small = Math.max(14, fits(types, 28));
+  return `<g class="arm-far" pointer-events="none">${rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: v.h - 3 }, `fill="${P.floor[0]}"`)}` +
+    label(v.title, mid, v.y + v.h / 2 - big / 2 - 2, v.w, { fill: P.text, font: SANS, size: big, anchor: 'middle', weight: 750 }) +
+    label(types, mid, v.y + v.h / 2 + small / 2 + 4, v.w - 8, { fill: P.muted, size: small, anchor: 'middle' }) + '</g>';
+}
+
+function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale: number, index: number): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   if (v.shape === 'match') {
     let s = rect(v, `fill="${P.floor[1]}" stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}" rx="3"`);
-    s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.HEAD - 6 }, `data-move-face="" fill="${P.band}"`);
-    s += label('Match', v.x + 10, v.y + K.HEAD - 10, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
+    s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.TITLE - 1.5 }, `data-move-face="" fill="${P.floor[2]}"`);
+    s += label('Match', v.x + 10, v.y + K.TITLE / 2 + 1, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
     return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
   }
   const c = zoneColors(P, v);
@@ -83,7 +122,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range): stri
   if (root && v.banded) shell = `<g class="statement-region">${shell}${border}</g>`;
   let s = obscured(shell, shade(v.banded ? 1 : 0));
   if (!root || !v.banded) s += border;
-  const title = root ? '' : v.title;
+  const title = root || v.kind === 'arm' ? '' : v.title;
   const titleW = headerWidth(v);
   const titleSpace = titleW - K.TITLE_INSET - (hasAddPort ? ADD_PORT_SIZE + 2 * ADD_PORT_INSET : K.TITLE_INSET);
   if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `${v.kind === 'arm' ? '' : 'data-move-face="" '}fill="${c.fill}"`);
@@ -109,6 +148,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range): stri
     }
     s += obscured(body, shade(0));
   }
+  if (v.chip) s += armLabel(v, o, scale, index);
   return `<g data-node="${esc(v.id)}" class="part zone ${v.kind}">${s}</g>`;
 }
 
@@ -147,7 +187,7 @@ function layeredBody(v: Part, o: DrawOpts, range: Range, base: string): string {
     const along = (q: Plug) => horizontal ? q.at.x : q.at.y;
     const plugs = v.plugs.filter(q => q.side === side).toSorted((a, b) => along(a) - along(b));
     plugs.forEach((q, i) => {
-      if (q.layer <= v.layer) return;
+      if (q.layer <= v.layer || q.badge) return; // The badge stands on the band.
       const p = along(q), lo = Math.max(start, p - 26, i ? (p + along(plugs[i - 1])) / 2 : start);
       const hi = Math.min(end, p + 26, i + 1 < plugs.length ? (p + along(plugs[i + 1])) / 2 : end);
       if (hi <= lo) return;
@@ -297,6 +337,14 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   return scaledAbout(anchor, u, drawOwnPlug(v, own, o, inset));
 }
 
+// A Match's result type on its band; its square is where a type wire ends.
+function drawBadge(q: Plug, o: DrawOpts, level: number | undefined) {
+  const { P } = o, { x, y, w, h } = q.pill!;
+  return rect(q.pill!, `data-plug-hit="" rx="3" fill="${P.pillFill}" stroke="${q.error ? P.bad : P.type}" stroke-width="1.5"`) +
+    (level === undefined ? rect({ x: x + 3, y: y + 3, w: h - 6, h: h - 6 }, `rx="2" fill="none" stroke="${P.type}"`) : sortBadge(level, q.at.x, q.at.y, P)) +
+    label(q.text ?? '?', x + (w + h) / 2 - 2, y + h / 2, w - h - 4, { size: K.TAG_FONT, fill: P.text, anchor: 'middle' });
+}
+
 function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   const { P } = o;
   const attr = q.socket ? `data-socket="${esc(`${v.id}|${q.key}`)}"` : `data-outlet="${esc(`${v.id}|${q.key}`)}"`;
@@ -307,11 +355,13 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
-  if (q.pill) s += drawPill(q, o, kind, typed);
+  if (q.badge) s += drawBadge(q, o, v.result?.level);
+  else if (q.pill) s += drawPill(q, o, kind, typed);
   // The stub joining a Build's function plug to its wall.
   if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
-  s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="${K.PLUG_R}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
+  // The badge shows a dot only while a wire ends there or one is missing.
+  if (!q.badge || q.wired || q.missing || selected) s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="${K.PLUG_R}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) {
     const cap = q.side === 'left' ? { x: q.at.x - 9, y: q.at.y - 8, w: 5, h: 16 } : { x: q.at.x - 8, y: q.at.y - 9, w: 16, h: 5 };
     s += rect(cap, `rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"`);
@@ -362,10 +412,11 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
       const body = layeredBody(v, o, scene.range, drawBlock(v, opts, !!inset));
       blocks += at(body + (inset ? drawInset(v, inset, o.P) : ''));
     }
-    else if (v.shape === 'match') zones += at(layeredBody(v, o, scene.range, drawZone(v, opts, false, scene.range)));
+    else if (v.shape === 'match') zones += at(layeredBody(v, o, scene.range, drawZone(v, opts, false, scene.range, seen, 0)));
     else {
       const hasAddPort = !shade && v.shape === 'zone' && (o.canAddPort?.(v.id) ?? false);
-      zones += obscured(at(drawZone(v, opts, hasAddPort, shade ? full.range : scene.range)), shade);
+      const index = v.kind === 'arm' ? scene.ctx.children.get(v.holder!)?.indexOf(v.id) ?? 0 : 0;
+      zones += obscured(at(drawZone(v, opts, hasAddPort, shade ? full.range : scene.range, seen, index)), shade);
       if (hasAddPort) plugs += at(addPort(v, o));
     }
     if (!shade && v.kind !== 'arm' && (o.canResize?.(v.id) ?? true)) grips += at(grip(v, o, seen));
@@ -388,13 +439,16 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     for (const q of v.plugs) if (!q.pill) plugs += draw(q);
   }
   for (const w of full.wires) wires += drawWire(w, scene, o);
-  return `${zones}${wires}${blocks}${grips}${plugs}`;
+  let far = '';
+  const inArm = (v: Part): boolean => { const up = full.byId.get(v.holder!); return !!up && (up.kind === 'arm' || inArm(up)); };
+  if (scale < FAR_END) for (const v of full.nodes) if (v.kind === 'arm' && !inArm(v) && !partShade(scene, v)) far += farArm(v, o.P);
+  return `${zones}${wires}${blocks}${grips}${plugs}${far}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,
 // apart from the grips: plug titles and block insets.
 export function detailKey(scene: Scene, scale: number, core?: Core) {
-  let key = `${scale < CLOSED_START}`;
+  let key = `${scale < CLOSED_START}${scale < FAR_END}${scale >= OPEN_START}`;
   if (scale >= PRESET.open && core) for (const v of (scene.full ?? scene).nodes) if (v.shape === 'block') {
     const seen = scale * v.unit;
     key += seen >= PRESET.open && insetFits(ownSize(v), seen, core) ? 1 : 0;

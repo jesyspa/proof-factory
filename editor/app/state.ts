@@ -201,7 +201,7 @@ export class Game {
       this.board = makeBoard(this.start(layers));
       Object.assign(this.presentation.layers, layers);
       this.recompute(this.board, undefined, undefined, {
-        opening: true, freshFloor: () => shift.machine(i, { solution: true }).wires,
+        opening: true, freshFloor: () => shift.machine(i, { solution: true }),
       });
     }
     this.setRange(this.defaultRange());
@@ -236,7 +236,7 @@ export class Game {
   private recompute(board = this.board, result = this.checkMachine(board.machine),
     layers = assignLayers(board.machine, result.machines.at(-1)!.analysis, board.presentation.layers),
     { layoutReady = false, opening = false, freshFloor }: {
-      layoutReady?: boolean; opening?: boolean; freshFloor?: true | (() => readonly Wire[]);
+      layoutReady?: boolean; opening?: boolean; freshFloor?: true | (() => Pick<Machine, 'nodes' | 'wires'>);
     } = {}) {
     const { machine, presentation } = board;
     const { analysis, problems, verdict } = result.machines.at(-1)!;

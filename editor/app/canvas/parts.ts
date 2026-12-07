@@ -50,6 +50,8 @@ export interface PartInfo {
   unused: boolean;
   error?: string;
   signature?: Term; // a declaration or dependent function, before applying the arguments
+  result?: { type: string; level: number }; // a Match's, once inferred
+  scrutinee?: string; // the type an arm's Match splits
 }
 
 export interface WireInfo {
@@ -275,6 +277,12 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     });
   }
   for (const [q, binding] of bindings) q.showName = referenced.has(binding);
+  for (const part of byId.values()) {
+    if (part.kind === 'arm') part.scrutinee = byId.get(part.holder!)?.sockets.find(s => s.key === 'scrutinee')?.type;
+    if (part.kind !== 'match') continue;
+    const type = outletType(part.id, { kind: 'out' }), shown = part.outlets[0].type;
+    if (shown && shown !== '?') part.result = { type: shown, level: carries(elab, core, { kind: 'result' }, type) === 'proof' ? 0 : 1 };
+  }
 
   // A locked sort literal used as a type annotation is already expressed by
   // the typed value's badge. Leave editable wires and actual sort operands visible.

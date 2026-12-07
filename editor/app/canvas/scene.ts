@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, factor, fnPlug, inside, isBoxed, layerAt, outletPill, portType, resultPill, resultTyped, portText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, portType, resultPill, resultTyped, portText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -18,6 +18,7 @@ export interface Plug extends PlugInfo {
   side: Side; // the edge it is on; a wire leaves or enters across it
   pill?: Rect; // the bounds of its tag; see `tagOutline`
   boxed?: boolean; // its tag ends in a type box
+  badge?: true; // a Match's result type, drawn as its motive socket
   tag?: { result: boolean; typeSocket: boolean }; // a zone input's or result's tag
   text?: string;
   unit?: number; // its scale on the board
@@ -28,6 +29,7 @@ export interface Part extends PartInfo, Rect {
   floor?: Rect; // a zone's layer 0
   islands: Rect[]; // a zone's layers 2 and up
   banded: boolean; // a zone with a layer 1 band
+  chip?: Rect; // an arm's label
   unit: number; // its scale on the board
 }
 export interface WireView { wire: Wire; info: WireInfo; from: Pt; to: Pt; path: Pt[] }
@@ -53,6 +55,11 @@ function blockPlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const plugs = topPlugs(ctx, part, w);
   const fn = part.sockets.find(s => s.socket?.kind === 'fn'), at = fnPlug(part, h);
   if (fn && at) plugs.push({ ...fn, at, side: 'left' });
+  const motive = part.shape === 'match' && part.sockets.find(s => s.socket?.kind === 'motive');
+  if (motive) {
+    const pill = badgeRect(part, w);
+    plugs.push({ ...motive, at: { x: pill.x + pill.h / 2, y: pill.y + pill.h / 2 }, side: 'top', pill, badge: true, text: part.result?.type ?? '?' });
+  }
   const out = outletPlug(part, w, h);
   if (out) plugs.push(out);
   return plugs;
@@ -141,6 +148,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
       ...(floor?.h ? { floor: place(floor) } : {}),
       islands: (p.islands[id] ?? []).map(place),
       banded: !!floor && floor.x > 0,
+      ...(info.kind === 'arm' ? { chip: place(armChip(ctx, info, box.w, zonePortTags(ctx, info))) } : {}),
     };
     nodes.push(part);
     byId.set(id, part);
@@ -198,7 +206,7 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
     return chain;
   };
   const start = enclosing(from, a.outlet?.kind === 'port');
-  const end = enclosing(to, to.shape === 'zone' && b.socket?.kind !== 'gap');
+  const end = enclosing(to, to.shape === 'zone' && b.socket?.kind !== 'gap' || !!b.badge);
   const open = new Set([...start, ...end]);
   const room = start.find(p => end.includes(p));
   const obstacles: Obstacle[] = [];
@@ -224,8 +232,8 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
   for (const v of open) {
     // Keep titles clear, but leave the unlabeled rail above Match arms open
     // to wires coming in from the enclosing zone.
-    const header = v.shape === 'match' || v.kind === 'arm'
-      ? { x: v.x, y: v.y, w: Math.min(headerWidth(v), titleWidth(v) * v.unit), h: (v.shape === 'match' ? K.HEAD : K.TITLE) * v.unit }
+    const header = v.kind === 'arm' ? v.chip
+      : v.shape === 'match' ? { x: v.x, y: v.y, w: Math.min(v.w, titleWidth(v) * v.unit), h: K.TITLE * v.unit }
       : v.shape === 'zone' && v.kind !== 'machine' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
     if (header && !inside(header, a.at) && !inside(header, b.at)) obstacles.push({ box: header });
     for (const r of [v, ...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
