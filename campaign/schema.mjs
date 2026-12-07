@@ -28,7 +28,7 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  */
 /**
  * @typedef {{
- *   id: string, title: string, intro?: string, outro?: string, star?: boolean,
+ *   id: string, title: string, intro?: string, outro?: string, leanNote?: string, star?: boolean,
  *   kind: 'theorem' | 'def', statement: string, solution: string,
  *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, highlights?: string[],
  * }} Level
@@ -215,7 +215,7 @@ function parseStart(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {Level} */
 function parseLevel(value, at) {
-  const { id, title, intro, outro, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights } = object(value, at);
+  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
   const a = object(allows, `${at}.allows`);
@@ -227,6 +227,7 @@ function parseLevel(value, at) {
     id: text(id, `${at}.id`), title: text(title, `${at}.title`), 
     ...(intro === undefined ? {} : { intro: text(intro, `${at}.intro`) }),
     ...(outro === undefined ? {} : { outro: text(outro, `${at}.outro`) }),
+    ...(leanNote === undefined ? {} : { leanNote: text(leanNote, `${at}.leanNote`) }),
     kind, statement: text(statement, `${at}.statement`), solution: text(solution, `${at}.solution`), allows: palette,
     ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }),
     ...(noInfer === undefined ? {} : { noInfer: list(noInfer, `${at}.noInfer`, noInferEntry) }),

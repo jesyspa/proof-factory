@@ -4,7 +4,7 @@ import { readChapter as load } from '../../campaign/read.mjs';
 import { addPort, addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { deferredGame, shiftFixtures } from './game-fixture.ts';
-import { selectionLean } from './lean-panel.ts';
+import { leanNoteHTML, selectionLean } from './lean-panel.ts';
 import { Game, loadShifts } from './state.ts';
 
 const implication = shiftFixtures('implication.json');
@@ -127,6 +127,14 @@ test('an unwired blueprint with inputs on two layers has two distinct rails', ()
   assert.ok(inputs[0].layer < inputs[1].layer);
   assert.equal(inputs[0].pill!.y, part.floor!.y);
   assert.ok(inputs[1].at.y < inputs[0].pill!.y);
+});
+
+test('the Lean panel renders the note of the open job', () => {
+  const game = deferredGame(implication);
+  game.open(0, implication[0].index.get('modus_ponens')!, true);
+  assert.match(leanNoteHTML(game), /^<p>Logic books call this step modus ponens.*<code/);
+  game.open(0, 0, true);
+  assert.equal(leanNoteHTML(game), '');
 });
 
 test('selected blocks show their Lean declarations or the function they apply', () => {

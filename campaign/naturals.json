@@ -88,7 +88,8 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (rebuild _)",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (rebuild k)",
-      "outro": "This is recursion. Self runs on the predecessor, so each call gets closer to zero."
+      "outro": "Self runs on the predecessor, so each call gets closer to zero.",
+      "leanNote": "A machine that runs itself like this is recursive."
     },
     {
       "id": "add",
@@ -153,14 +154,15 @@
     {
       "id": "rebuild_eq",
       "title": "Rebuilding preserves the number",
-      "intro": "Prove that `rebuild n` equals `n`. Using a smaller instance of the same claim in its proof is called induction.",
+      "intro": "Prove that `rebuild n` equals `n`. The proof can use the same claim about a smaller number.",
       "kind": "theorem",
       "statement": "(n : Nat) : rebuild n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (rebuild_eq _)",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (rebuild_eq k)",
-      "outro": "Self supplies the induction hypothesis: the same claim for a smaller input."
+      "outro": "Self supplies a proof of the same claim for a smaller number.",
+      "leanNote": "This is proof by induction. The claim Self proves for the smaller number is called the induction hypothesis."
     },
     {
       "id": "zero_add",
@@ -227,7 +229,7 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ", "double", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg Nat.succ\n      (Eq.trans (congrArg Nat.succ (double_eq_add k)) _)",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k =>\n    congrArg (fun x => Nat.succ x)\n      (Eq.trans (congrArg (fun x => Nat.succ x) (double_eq_add k)) (Eq.symm (succ_add k k)))",
-      "outro": "Even when two functions compute differently, induction can prove they agree on every input."
+      "leanNote": "Even when two functions compute differently, induction can prove they agree on every input."
     },
     {
       "id": "mul",
@@ -248,7 +250,8 @@
       "statement": "(n : Nat) : mul n 1 = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "mul", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add", "add_comm"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "zero_add n",
-      "outro": "The type of `zero_add n` is definitionally equal to the goal: computing `mul n 1` turns the goal into `add 0 n = n`. You can reuse the proof without a new induction."
+      "outro": "Computing `mul n 1` turns the goal into `add 0 n = n`, which is what `zero_add n` proves. You can reuse that proof as it stands.",
+      "leanNote": "Two types that compute to the same thing, like this goal and the type of `zero_add n`, are called definitionally equal."
     },
     {
       "id": "iterate",

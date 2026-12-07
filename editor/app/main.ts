@@ -65,7 +65,7 @@ function main() {
   const panelState = () => [game.scene, game.machine, JSON.stringify(view.selected), view.wiring, view.placing, view.feeding,
     !!view.moving, view.preview?.dragging, view.carry.at?.x, view.carry.at?.y, view.scheme];
   let panelsStale = true;
-  const leanPanel = setupLeanPanel(game, $('lean-button'), $('lean-host'), $('lean'), $('selection-lean'), () => {
+  const leanPanel = setupLeanPanel(game, $('lean-button'), $('lean-host'), $('lean'), $('selection-lean'), $('lean-note'), () => {
     const selected = view.selected;
     return selected?.kind === 'node' && !selected.outlet ? selected.id : null;
   });

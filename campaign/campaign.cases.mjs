@@ -239,6 +239,25 @@ test('a broken scene fails at the field that broke it', () => {
   fails((s) => { s[2].beats[0].board.open = ['hq']; }, /scenes\[2\] \(closing\)\.beats\[0\]\.board\.open\[0\]/);
 });
 
+// Names from Lean and logic books belong in a job's leanNote.
+const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|propositions?|witness)\b`, 'i');
+
+test('intros, outros and captions leave Lean vocabulary to the Lean note', () => {
+  const found = [];
+  for (const chapter of [...chapters, load('fixtures/scenes.json')]) {
+    const texts = [
+      ['intro', chapter.intro],
+      ...chapter.levels.flatMap((job) => [[`${job.id}.intro`, job.intro], [`${job.id}.outro`, job.outro]]),
+      ...(chapter.scenes ?? []).flatMap((scene) => scene.beats.map((beat, i) => [`${scene.id}.beats[${i}].text`, beat.text])),
+    ];
+    for (const [at, text] of texts) {
+      const word = text?.match(leanVocabulary);
+      if (word) found.push(`${chapter.id} ${at}: ${word[0]}`);
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
 test('a noInfer rule must name an existing block input', () => {
   const data = load('implication.json');
   const docks = new Shift(data).defs[0].docks.length;

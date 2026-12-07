@@ -57,6 +57,10 @@ async function play(page, origin) {
     button('Send').press('Enter'),
   ]);
   assert.ok(response.ok(), `Feedback response: ${response.status()}`);
+
+  await page.evaluate(() => window.__next.open(0, 3));
+  await button('Lean').press('Enter');
+  assert.match(await page.locator('#lean-note:visible').textContent(), /modus ponens/);
 }
 
 const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));

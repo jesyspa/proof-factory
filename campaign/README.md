@@ -28,6 +28,7 @@ Campaigns teach logic and programming through factory machines. They are plain J
 | `start` | Optional. A [partial term](#partial-starts) that supplies editable parts and wires on a fresh board or restart. A saved board takes precedence. |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Optional, up to four sentences shown after the job is solved. The last job's outro closes the shift. See [Writing job text](#writing-job-text). |
+| `leanNote` | Optional. How Lean or a logic book names what the job does, shown only in the Lean panel, before and after solving. |
 
 Use blank lines (`\n\n` in JSON) between paragraphs and backticks for types, formulas and block labels. Write `{canvasLevel}`, `{canvasLevels}` or `{canvasLevel:1}` for the board's layer names (bottom layer, layer 1, …), reserving “job” for a campaign puzzle.
 
@@ -71,9 +72,9 @@ The tests elaborate every scene board and reject type errors. A term may not equ
 
 ## Writing job text
 
-Write for a player who knows the game so far and has never used Lean. Explain ideas through machines, blocks, wires, zones and layers. Use types, formulas and block labels as they appear on the board when they help the player read it. Leave Lean syntax and library vocabulary out of the lesson; the Lean button is an optional export.
+Write for a player who knows the game so far and has never used Lean. Explain ideas through machines, blocks, wires, zones and layers. Use types, formulas and block labels as they appear on the board when they help the player read it. Keep Lean syntax and the names Lean and logic books use (modus ponens, induction, functor) out of intros, outros and captions; they go in `leanNote`, behind the optional Lean button. `campaign.cases.mjs` lists the words it rejects.
 
-Use an intro to explain a new connective, block or control, or to offer a nudge where players get stuck. Give the player room to work out the wiring. Use an outro to name an idea they just used (modus ponens, proof by cases), point out what their machine does, or connect it to the next job. Leave the field out when the board and earlier jobs already say enough.
+Use an intro to explain a new connective, block or control, or to offer a nudge where players get stuck. Give the player room to work out the wiring. Use an outro to point out what their machine does, or connect it to the next job. Leave the field out when the board and earlier jobs already say enough.
 
 Write plainly, in the second person, and let the length follow the idea. Avoid the habits that make text read as generated: a negative followed by a reveal ("not X, but Y"), a colon before a punchline, a line that announces its own importance, and the same sentence shape in job after job.
 

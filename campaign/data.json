@@ -75,7 +75,8 @@
       "statement": "(α β γ : Type) (f : α × β → γ) (a : α) (b : β) : γ",
       "allows": { "constants": ["Prod.mk", "swap"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "f (Prod.mk a b)",
-      "outro": "Turning a function that takes a pair into one that takes two separate inputs is called currying.\n\nAny function that takes a pair can be rewritten to take two inputs one after the other; the next job goes back the other way."
+      "outro": "Any function that takes a pair can be rewritten to take two inputs one after the other; the next job goes back the other way.",
+      "leanNote": "Turning a function that takes a pair into one that takes two separate inputs is called currying."
     },
     {
       "id": "uncurry",
@@ -108,7 +109,7 @@
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match x with\n  | Sum.inl a => f a\n  | Sum.inr b => _",
       "solution": "match x with\n  | Sum.inl a => f a\n  | Sum.inr b => g b",
-      "outro": "This is case analysis on a sum, just as a proof by cases handles both sides of `p ∨ q`."
+      "leanNote": "This is case analysis on a sum, just as a proof by cases handles both sides of `p ∨ q`."
     },
     {
       "id": "with_default",
@@ -162,7 +163,8 @@
       "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match x with\n  | Prod.mk a s =>\n    match s with\n    | Sum.inl b => Sum.inl (Prod.mk a b)\n    | Sum.inr c => _",
       "solution": "match x with\n  | Prod.mk a s =>\n    match s with\n    | Sum.inl b => Sum.inl (Prod.mk a b)\n    | Sum.inr c => Sum.inr (Prod.mk a c)",
-      "outro": "Read with `∧` for `×` and `∨` for `⊕`, this machine proves that `p ∧ (q ∨ r)` implies `(p ∧ q) ∨ (p ∧ r)`.\n\nPrograms on these types and proofs in logic are built the same way.\n\nNext, lists hold any number of values."
+      "outro": "Programs on these types and proofs of claims are built the same way.\n\nNext, lists hold any number of values.",
+      "leanNote": "Read with `∧` for `×` and `∨` for `⊕`, this machine proves that `p ∧ (q ∨ r)` implies `(p ∧ q) ∨ (p ∧ r)`."
     }
   ]
 }

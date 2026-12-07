@@ -187,7 +187,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (List.cons h) (reverse_reverse α t))",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (reverse_append_singleton α (reverse α t) h)\n      (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
-      "outro": "Once the head is back at the front, `congrArg` and Self finish the tail.\n\nAcross propositions, predicates, numbers and lists, the whole campaign rests on the same few tools: constructors, functions, Match and Self."
+      "outro": "Once the head is back at the front, `congrArg` and Self finish the tail.\n\nAcross claims, numbers and lists, the whole campaign rests on the same few tools: constructors, functions, Match and Self."
     }
   ]
 }

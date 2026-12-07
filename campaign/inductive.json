@@ -98,7 +98,7 @@
       "id": "mirror",
       "title": "Mirror",
       "kind": "def",
-      "intro": "Make the mirror image of a tree: a leaf stays a leaf, and a node keeps its value but swaps its two subtrees, each mirrored in turn. This is structural recursion: each Self is a recursive call on one of the node's subtrees.",
+      "intro": "Make the mirror image of a tree: a leaf stays a leaf, and a node keeps its value but swaps its two subtrees, each mirrored in turn. Each Self runs on one of the node's subtrees.",
       "statement": "(α : Type) (t : Tree α) : Tree α",
       "allows": {
         "constants": [
@@ -114,7 +114,8 @@
       },
       "start": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α _) x (mirror α _)",
       "solution": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α r) x (mirror α l)",
-      "outro": "Self may take either subtree, because both are smaller than the node they came from."
+      "outro": "Self may take either subtree, because both are smaller than the node they came from.",
+      "leanNote": "Calling Self only on parts of the input is called structural recursion."
     },
     {
       "id": "mirror_single",
@@ -143,7 +144,7 @@
       "id": "tree_map",
       "title": "Map over a tree",
       "kind": "def",
-      "intro": "As with map on lists, apply `f` to every value without changing the shape. Here a node has two recursive subtrees instead of one tail.",
+      "intro": "As with map on lists, apply `f` to every value without changing the shape. Here a node has two subtrees for Self to visit instead of one tail.",
       "statement": "(α β : Type) (f : α → β) (t : Tree α) : Tree β",
       "allows": {
         "constants": [
@@ -164,7 +165,7 @@
       "id": "mirror_mirror",
       "title": "Mirror twice",
       "kind": "theorem",
-      "intro": "Mirroring twice restores the tree. In a proof by induction on a tree, the node case has two induction hypotheses: Self on the left subtree proves that mirroring it twice restores it, and Self on the right proves the same for that subtree.",
+      "intro": "Mirroring twice restores the tree. The node case has two smaller proofs to use: Self on the left subtree proves that mirroring it twice restores it, and Self on the right proves the same for that subtree.",
       "statement": "(α : Type) (t : Tree α) : mirror α (mirror α t) = t",
       "allows": {
         "constants": [
@@ -183,7 +184,8 @@
       },
       "start": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r => Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) _) (congrArg (fun b => Tree.node l x b) _)",
       "solution": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r =>\n    Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) (mirror_mirror α l))\n      (congrArg (fun b => Tree.node l x b) (mirror_mirror α r))",
-      "outro": "Each subtree has its own Self call, and each `congrArg` rewrites one of them inside the node. That is induction on trees: one hypothesis for every subtree."
+      "outro": "Each subtree has its own Self call, and each `congrArg` rewrites one of them inside the node.",
+      "leanNote": "This is induction on trees, with one induction hypothesis for every subtree."
     },
     {
       "id": "even_four",
@@ -209,7 +211,7 @@
       "id": "even_cases",
       "title": "Case by case",
       "kind": "theorem",
-      "intro": "Matching on `h : Even n` is dependent pattern matching. Each arm learns the index `n` from its constructor: `0` in `Even.zero`'s arm and `m + 2` in `Even.step`'s. Inputs that mention `n` change with it.",
+      "intro": "Match on `h : Even n`. Each arm learns the index `n` from its constructor: `0` in `Even.zero`'s arm and `m + 2` in `Even.step`'s. Inputs that mention `n` change with it.",
       "statement": "(n : Nat) (h : Even n) (P : Nat → Prop) (Q : Prop) (p : P n) (z : P 0 → Q) (s : ∀ m, P (m + 2) → Q) : Q",
       "allows": {
         "constants": [],
@@ -221,7 +223,8 @@
       },
       "start": "match h with\n  | Even.zero => z p\n  | Even.step m _ => s m _",
       "solution": "match h with\n  | Even.zero => z p\n  | Even.step m _ => s m p",
-      "outro": "`p` entered each arm as a proof about that arm's `n`: `P 0`, then `P (m + 2)`."
+      "outro": "`p` entered each arm as a proof about that arm's `n`: `P 0`, then `P (m + 2)`.",
+      "leanNote": "A Match whose arms change the types around them is called dependent pattern matching."
     },
     {
       "id": "two_le_four",
@@ -288,13 +291,13 @@
         "lambda": false
       },
       "solution": "match n with\n  | Nat.zero => Even.zero\n  | Nat.succ k => Even.step _ (even_double k)",
-      "outro": "The proof follows the recursion of `double`: one arm per case of `n`, and Self for the smaller number. Next, go the other way and take an `Even` proof apart."
+      "outro": "The proof has the same shape as `double`: one arm per case of `n`, and Self for the smaller number. Next, go the other way and take an `Even` proof apart."
     },
     {
       "id": "even_half",
       "title": "Evens are doubles",
       "kind": "theorem",
-      "intro": "Every even number is a double. This time the induction is on the proof `h`, not on the number `n`. In the `Even.step` case the induction hypothesis supplies a witness for the smaller index `m`; the new witness must account for the two added by the step.",
+      "intro": "Every even number is a double. This time Self runs on the proof `h`, not on the number `n`. In the `Even.step` case, Self supplies a value for the smaller index `m`; your new value must account for the two added by the step.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, double k = n",
       "allows": {
         "constants": [
@@ -319,7 +322,8 @@
       "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) hk)",
       "noInfer": ["Exists.intro 2"],
       "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (k + 1) (congrArg (fun x => x + 2) hk)",
-      "outro": "A Match on a proof of `Even n` also learns what `n` is in each arm: zero, or two more than `m`. Self on the smaller proof is induction on how `n` was shown even.\n\nWith your own types, the same few tools reach any data a program needs."
+      "outro": "A Match on a proof of `Even n` also learns what `n` is in each arm: zero, or two more than `m`.",
+      "leanNote": "Running Self on the smaller proof is induction on how `n` was shown even."
     }
   ]
 }

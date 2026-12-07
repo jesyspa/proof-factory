@@ -1,7 +1,7 @@
 {
   "id": "Predicate",
   "title": "Predicate logic",
-  "intro": "Now proofs can talk about values. `α : Type` introduces a type, and `a : α` names a value of that type. A predicate `P : α → Prop` is a function that sends each value `a` to a proposition `P a`.",
+  "intro": "Now proofs can talk about values. `α : Type` introduces a type, and `a : α` names a value of that type. `P : α → Prop` is a function that sends each value `a` to a claim `P a`.",
   "levels": [
     {
       "id": "specialize",
@@ -78,7 +78,8 @@
       "start": "Exists.intro _ h",
       "noInfer": ["Exists.intro 2"],
       "solution": "Exists.intro a h",
-      "outro": "The value `a` is called the witness. The block packs it together with the proof that `P` holds at that value."
+      "outro": "The block packs the value `a` together with the proof that `P` holds at it.",
+      "leanNote": "In a proof of `∃ x, P x`, the value you supply is called the witness."
     },
     {
       "id": "witness_both",
@@ -90,18 +91,18 @@
       "start": "Exists.intro a (And.intro _ _)",
       "noInfer": ["Exists.intro 2"],
       "solution": "Exists.intro a (And.intro hp hq)",
-      "outro": "The witness `a` determines the proof you need: `P a ∧ Q a`, with both claims about `a`."
+      "outro": "The value `a` determines the proof you need: `P a ∧ Q a`, with both claims about `a`."
     },
     {
       "id": "match_exists",
       "title": "Keep the witness for P",
-      "intro": "Some value satisfies both `P` and `Q`. Show that a value satisfies `P`, using that same witness.",
+      "intro": "Some value satisfies both `P` and `Q`. Show that a value satisfies `P`, using that same value.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match h with\n  | Exists.intro w k => Exists.intro w (And.left _)",
       "solution": "match h with\n  | Exists.intro w k => Exists.intro w (And.left k)",
-      "outro": "Opening an existence proof with Match gives you both the witness and the proof about it."
+      "outro": "Opening a proof of `∃ x, …` with Match gives you both the value and the proof about it."
     },
     {
       "id": "match_exists_build",
@@ -112,12 +113,12 @@
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match he with\n  | Exists.intro w k => h w _",
       "solution": "match he with\n  | Exists.intro w k => h w k",
-      "outro": "The function on input `h` can run inside the Match arm, where the witness and its proof are available."
+      "outro": "The function on input `h` can run inside the Match arm, where the value and its proof are available."
     },
     {
       "id": "not_exists",
       "title": "Show P holds nowhere",
-      "intro": "You know `P` is false at every value. Show that any witness claiming otherwise would lead to `False`.",
+      "intro": "You know `P` is false at every value. Show that any value claimed to satisfy `P` would lead to `False`.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": ["Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -174,7 +175,8 @@
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (hb : P b) : P a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match h with\n  | Eq.refl _ => hb",
-      "outro": "In the arm, `hb` proves `P a`, which is what the arm needs. This is dependent pattern matching: in the `Eq.refl` case, the type of the input reflects the equality."
+      "outro": "In the arm, `hb` proves `P a`, which is what the arm needs. In the `Eq.refl` case, the type of the input reflects the equality.",
+      "leanNote": "This is dependent pattern matching: the types in an arm change to fit the case it handles."
     },
     {
       "id": "congruence",

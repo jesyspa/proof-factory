@@ -3,6 +3,7 @@ import { printLocalSignature } from '../../core/lean.ts';
 import { samePort } from '../graph.ts';
 import type { NodeId } from '../graph.ts';
 import { constantLean } from '../workspace.ts';
+import { prose } from './interact/dialog.ts';
 import type { Game } from './state.ts';
 
 export function selectionLean(game: Game, id: NodeId): string | undefined {
@@ -26,6 +27,13 @@ export function selectionLean(game: Game, id: NodeId): string | undefined {
   }
 }
 
+export const leanNoteHTML = (game: Game): string => prose(game.job.leanNote ?? '');
+
+function renderLeanNote(game: Game, el: HTMLElement) {
+  el.hidden = !game.job.leanNote;
+  el.querySelector('.prose')!.innerHTML = leanNoteHTML(game);
+}
+
 function renderSelectionLean(game: Game, id: NodeId | null, el: HTMLElement) {
   const text = id === null ? undefined : selectionLean(game, id);
   el.hidden = !text;
@@ -38,13 +46,13 @@ function renderLean(game: Game, el: HTMLElement) {
 }
 
 export function setupLeanPanel(game: Game, button: HTMLButtonElement, panel: HTMLElement, program: HTMLElement,
-  block: HTMLElement, selectedId: () => NodeId | null) {
+  block: HTMLElement, note: HTMLElement, selectedId: () => NodeId | null) {
   let stale = true;
   let shownId: NodeId | null = null;
   function draw() {
     if (panel.hidden || !game.opened) return;
     const id = selectedId();
-    if (stale) renderLean(game, program);
+    if (stale) { renderLean(game, program); renderLeanNote(game, note); }
     if (stale || id !== shownId) renderSelectionLean(game, id, block);
     stale = false;
     shownId = id;

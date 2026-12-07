@@ -140,7 +140,7 @@
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hp => hnq (h hp)",
-      "outro": "This is modus tollens. If `p` leads to `q` and `q` is false, then `p` is false too."
+      "leanNote": "This is modus tollens. If `p` leads to `q` and `q` is false, then `p` is false too."
     },
     {
       "id": "not_or_to_and_not",
@@ -168,19 +168,21 @@
       "statement": "(p q : Prop) (h : ¬p ∨ ¬q) : ¬(p ∧ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hpq =>\n  match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
-      "outro": "That makes three of the four directions of De Morgan's laws, each built from the proofs you were given. The fourth, from `¬(p ∧ q)` to `¬p ∨ ¬q`, needs the block that comes next."
+      "outro": "The one direction left, from `¬(p ∧ q)` to `¬p ∨ ¬q`, needs the block that comes next.",
+      "leanNote": "These last three jobs are three of the four directions of De Morgan's laws, each built from the proofs you were given."
     },
     {
       "id": "excluded_middle",
       "title": "Prove q whether p holds or not",
-      "intro": "Give the `Classical.em` block a claim `p` and it delivers `p ∨ ¬p`, the law of excluded middle. A Match on it gives you one arm where `p` holds and one where it fails.",
+      "intro": "Give the `Classical.em` block a claim `p` and it delivers `p ∨ ¬p`. A Match on it gives you one arm where `p` holds and one where it fails.",
       "start": "match Classical.em p with | Or.inl h => hp h | Or.inr h => _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "Excluded middle is an axiom: you can use it without first proving or disproving the claim. The next three jobs use it to split a proof into cases."
+      "outro": "You can use `Classical.em` on any claim, without first proving or disproving it. The next three jobs use it to split a proof into cases.",
+      "leanNote": "`p ∨ ¬p` is called the law of excluded middle. It is an axiom: a statement taken as true without proof."
     },
     {
       "id": "not_not_elim",
@@ -191,7 +193,8 @@
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "This direction of double negation uses excluded middle. Earlier you proved the other direction directly by making a function."
+      "outro": "This direction needed `Classical.em`. Earlier you proved the other direction directly by making a function.",
+      "leanNote": "`¬¬p → p` is double negation elimination, which relies on the law of excluded middle."
     },
     {
       "id": "by_contrapositive",
@@ -203,7 +206,8 @@
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl hq => hq\n  | Or.inr hnq => _",
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "You made the two cases for `q`. In the case where `q` fails, the rule `¬q → ¬p` contradicts your proof of `p`. This is proof by contrapositive."
+      "outro": "You made the two cases for `q`. In the case where `q` fails, the rule `¬q → ¬p` contradicts your proof of `p`.",
+      "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
     },
     {
       "id": "de_morgan",

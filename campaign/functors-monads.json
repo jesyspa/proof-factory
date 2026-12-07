@@ -46,13 +46,14 @@
     {
       "id": "option_map",
       "title": "Change a value without failing",
-      "intro": "Recall map from the Data shift: unlike bind, it takes a function `f : α → β` whose result needs wrapping. Define this functor operation for `Option`, leaving an empty box empty.",
+      "intro": "Recall map from the Data shift: unlike bind, it takes a function `f : α → β` whose result needs wrapping. Define it for `Option`, leaving an empty box empty.",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → β) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => Option.some (f x)",
-      "outro": "Map puts the changed value back into an `Option`. A type constructor with a map that respects identity and composition is called a functor."
+      "outro": "Map puts the changed value back into an `Option`.",
+      "leanNote": "A type constructor with a map that respects identity and composition is called a functor."
     },
     {
       "id": "map_then_bind",
@@ -99,46 +100,50 @@
     {
       "id": "map_id",
       "title": "Map without changing anything",
-      "intro": "The identity function hands back whatever it receives. The functor identity law says that mapping it changes nothing. Prove that mapping it over `box` gives back `box`.",
+      "intro": "A function that hands back whatever it receives should change nothing when mapped. Prove that mapping it over `box` gives back `box`.",
       "kind": "theorem",
       "statement": "(α : Type) (box : Option α) : option_map α α box (fun x => x) = box",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "In the empty arm there's nothing to change. In the other arm the function keeps the item, so there too the box stays the same."
+      "outro": "In the empty arm there's nothing to change. In the other arm the function keeps the item, so there too the box stays the same.",
+      "leanNote": "This is the functor identity law: mapping the identity function changes nothing."
     },
     {
       "id": "pure_bind",
       "title": "Wrap first, then Bind",
-      "intro": "`pure` puts a value into a monad; for `Option` it is `Option.some`, which always succeeds. This job is the left identity law for bind. Prove that wrapping `x` and then binding `f` gives the same result as `f x`.",
+      "intro": "`Option.some` puts a value in a box that always succeeds. Prove that wrapping `x` and then binding `f` gives the same result as `f x`.",
       "kind": "theorem",
       "statement": "(α β : Type) (x : α) (f : α → Option β) : option_bind α β (Option.some x) f = f x",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "const", "name": "Eq.refl", "x": 400, "y": 300 }],
       "solution": "Eq.refl _",
-      "outro": "The box you made is already known to contain a value. Bind can run the step without waiting for a Match on an unknown input."
+      "outro": "The box you made is already known to contain a value. Bind can run the step without waiting for a Match on an unknown input.",
+      "leanNote": "Lean calls this wrapping step `pure`. This job is the left identity law of a monad."
     },
     {
       "id": "bind_pure",
       "title": "Bind, then wrap",
-      "intro": "The right identity law says that binding `pure` after `box` gives back `box`. This time `box` could be empty, so split on it.",
+      "intro": "Prove that binding `Option.some` after `box` gives back `box`. This time `box` could be empty, so split on it.",
       "kind": "theorem",
       "statement": "(α : Type) (box : Option α) : option_bind α α box (fun x => Option.some x) = box",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "An empty box stays empty, and a box with a value is rebuilt with the same value inside."
+      "outro": "An empty box stays empty, and a box with a value is rebuilt with the same value inside.",
+      "leanNote": "This is the right identity law of a monad."
     },
     {
       "id": "bind_assoc",
       "title": "Regroup two Binds",
-      "intro": "Associativity says that grouping two binds differently does not change the result. Prove it whether or not `box` contains a value.",
+      "intro": "Prove that grouping two binds differently does not change the result, whether or not `box` contains a value.",
       "kind": "theorem",
       "statement": "(α β γ : Type) (box : Option α) (f : α → Option β) (g : β → Option γ) : option_bind β γ (option_bind α β box f) g = option_bind α γ box (fun x => option_bind β γ (f x) g)",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "In the nonempty case, both groupings run `f` on the item and then bind `g` to that result. This law and the two laws for `pure` are the monad laws."
+      "outro": "In the nonempty case, both groupings run `f` on the item and then bind `g` to that result.",
+      "leanNote": "This is associativity. With the two identity laws, it makes up the monad laws."
     },
     {
       "id": "tick",
@@ -154,13 +159,14 @@
     {
       "id": "state_bind",
       "title": "Pass the state along",
-      "intro": "For this state monad, bind passes two things forward: the value chooses the next computation, and the updated counter becomes its starting state. Define the combined computation.",
+      "intro": "Here bind passes two things forward: the value chooses the next computation, and the updated counter becomes its starting state. Define the combined computation.",
       "kind": "def",
       "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "State.mk (fun s => match State.run first s with | Prod.mk x next => State.run (f x) _)",
       "solution": "State.mk (fun s =>\n  match State.run first s with\n  | Prod.mk x next => State.run (f x) next)",
-      "outro": "The combined machine delivers a function ready to run when it receives a starting counter. Each step uses the counter left behind by the previous one."
+      "outro": "The combined machine delivers a function ready to run when it receives a starting counter. Each step uses the counter left behind by the previous one.",
+      "leanNote": "`State` with this bind is known as the state monad."
     },
     {
       "id": "count_twice",
