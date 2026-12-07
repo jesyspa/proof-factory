@@ -1,0 +1,27 @@
+:root { color-scheme: dark; --bg: #1b211e; --panel: #2a3630; --line: #3a4a42; --text: #e6eee8; --muted: #93a89c; --pink: #e2a3c7; --ok: #7fd49a; --warn: #e8c46a; --bad: #ef8a7f; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+button, input, textarea { font: inherit; color: inherit; }
+button, input[type=text], textarea { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+#bar { display: flex; gap: 14px; align-items: center; padding: 7px 12px; background: #161c19; border-bottom: 1px solid var(--line); }
+#message { flex: 1; color: var(--warn); }
+main { flex: 1; display: flex; min-height: 0; }
+#tree { width: 280px; overflow: auto; border-right: 1px solid var(--line); padding: 6px 0; }
+#tree h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: 8px 12px 4px; }
+#tree button { display: block; width: 100%; border: 0; border-radius: 0; background: none; text-align: left; padding: 2px 12px; }
+#tree button.row { padding-left: 28px; }
+#tree button.scene { color: var(--pink); }
+#tree button.end { color: var(--muted); font-style: italic; }
+#tree button[aria-current=true] { background: var(--panel); }
+#form { flex: 1; overflow: auto; padding: 12px 20px 40px; }
+.field { display: grid; grid-template-columns: 110px minmax(0, 760px); gap: 10px; margin-bottom: 8px; }
+.field > :first-child { color: var(--muted); text-align: right; padding-top: 4px; }
+.field input[type=text], .field textarea { width: 100%; }
+.field textarea { resize: vertical; field-sizing: content; }
+.mono { font-family: ui-monospace, monospace; font-size: 13px; }
+.checks label { display: inline-block; margin-right: 12px; }
+#checks p { margin: 0; }
+.ok { color: var(--ok); }
+.bad { color: var(--bad); }

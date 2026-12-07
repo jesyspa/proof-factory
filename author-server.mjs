@@ -1,18 +1,21 @@
 // The local campaign editor's server: the game and /author/ from this checkout,
 // and the routes that read and save campaign files in the working tree. It
 // listens on loopback only and is not part of the deployed site.
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 import { expirePlaytest } from './campaign/comments.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { format as formatManifest, manifests, outlined } from './campaign/outline.mjs';
-import { parseChapter, parseManifest } from './campaign/schema.mjs';
-import { Shift } from './editor/level.ts';
+import { highlightProblems } from './campaign/lints.mjs';
+import { parseManifest } from './campaign/schema.mjs';
+import { checkShift } from './editor/check.ts';
 import { assetFor, editorAliases, media, pagePolicy, securityHeaders } from './playtest-server.mjs';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
@@ -58,31 +61,84 @@ function replace(file, text) {
   renameSync(`${file}.tmp`, file);
 }
 
+// Names a file's content, so a save from a stale page is refused.
+const versionOf = (text) => `"${createHash('sha1').update(text).digest('hex')}"`;
+
 // Checks a shift as the tests do, writes it, and refreshes the outlines that
 // name its ids, titles and scene anchors. Nothing is written if a check fails.
-function saveShift(root, name, value) {
+function saveShift(root, name, value, version) {
   const campaign = pathToFileURL(join(root, 'campaign/'));
   const load = (file) => JSON.parse(readFileSync(new URL(file, campaign), 'utf8'));
   const listed = manifests.flatMap((dir) => parseManifest(load(`${dir}campaign.json`)).chapters.map((file) => ({ dir, file: `${dir}${file}` })));
-  if (!listed.some(({ file }) => file === name)) throw new RequestError(404, `No campaign lists ${name}`);
+  const entry = listed.find(({ file }) => file === name);
+  if (!entry) throw new RequestError(404, `No campaign lists ${name}`);
+  const target = fileURLToPath(new URL(name, campaign));
+  if (version !== undefined && version !== versionOf(readFileSync(target))) {
+    throw new RequestError(412, `${name} changed on disk since it was loaded; reload it`);
+  }
   try {
-    const chapter = parseChapter(value, name);
-    const twin = listed.find(({ file }) => file !== name && load(file).id === chapter.id);
-    if (twin) throw new Error(`${name}.id: ${twin.file} already has the id ${chapter.id}`);
-    new Shift(chapter).validate();
+    // The archived campaign predates the vocabulary rule.
+    const problems = checkShift(value, name, { vocabulary: entry.dir === '' });
+    const twin = listed.find(({ file }) => file !== name && load(file).id === value.id);
+    if (twin) throw new Error(`${name}.id: ${twin.file} already has the id ${value.id}`);
+    const siblings = listed.filter(({ dir }) => dir === entry.dir).map(({ file }) => file === name ? value : load(file));
+    if (entry.dir === '') problems.push(...highlightProblems(siblings).filter((p) => p.chapter === value.id));
+    const first = value.levels[0];
+    if (siblings[0] === value && !first.intro && !value.scenes?.some((scene) => scene.before === first.id)) {
+      problems.push({ job: first.id, field: 'intro', message: 'the welcome dialog needs it, or an opening scene' });
+    }
+    if (problems.length) {
+      const [{ job, scene, field, message }] = problems;
+      throw new Error(`${value.id}/${job ?? (scene === undefined ? '' : `scene ${scene}`)}: ${field}: ${message}`);
+    }
   } catch (error) {
     throw new RequestError(422, error.message);
   }
-  replace(fileURLToPath(new URL(name, campaign)), formatChapter(value));
+  const text = formatChapter(value);
+  replace(target, text);
   for (const dir of manifests) {
     const { file, manifest } = outlined(dir, campaign);
-    const text = formatManifest(manifest);
-    if (readFileSync(file, 'utf8') !== text) replace(fileURLToPath(file), text);
+    const outline = formatManifest(manifest);
+    if (readFileSync(file, 'utf8') !== outline) replace(fileURLToPath(file), outline);
   }
+  return versionOf(text);
 }
 
-export function createAuthorServer({ root = checkout } = {}) {
+const run = promisify(execFile);
+
+// The working tree against origin/main, as of the last fetch.
+async function treeState(root) {
+  const git = async (...args) => (await run('git', ['--no-optional-locks', '-C', root, ...args])).stdout.trim();
+  try {
+    const [branch, counts, status] = await Promise.all([
+      git('rev-parse', '--abbrev-ref', 'HEAD'), git('rev-list', '--left-right', '--count', 'origin/main...HEAD'),
+      git('status', '--porcelain'),
+    ]);
+    const [behind, ahead] = counts.split(/\s+/).map(Number);
+    return { branch, ahead, behind, changed: status ? status.split('\n').length : 0 };
+  } catch { return null; }
+}
+
+// One background run of the tests at a time, with its last result.
+function testRunner(root, [command, ...args]) {
+  let state = { running: false };
+  return {
+    state: () => state,
+    start() {
+      if (state.running) return;
+      state = { running: true };
+      // Inherited, this would make the child report to a surrounding test run.
+      const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+      execFile(command, args, { cwd: root, env, maxBuffer: 16 * maxBody }, (error, stdout, stderr) => {
+        state = { running: false, ok: !error, at: new Date().toISOString(), tail: `${stdout}${stderr}`.slice(-4000) };
+      });
+    },
+  };
+}
+
+export function createAuthorServer({ root = checkout, testCommand = [process.execPath, '--test'] } = {}) {
   root = resolve(root);
+  const tests = testRunner(root, testCommand);
   return createServer(async (req, res) => {
     for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value);
     try {
@@ -96,17 +152,28 @@ export function createAuthorServer({ root = checkout } = {}) {
       }
       const file = fileRoute.exec(path)?.[1];
       if (file && req.method === 'PUT') {
-        saveShift(root, file, await readJson(req));
+        const value = await readJson(req);
+        res.setHeader('ETag', saveShift(root, file, value, req.headers['if-match']));
         return json(res, 200, { ok: true });
+      }
+      if (path === '/author/api/tests' && req.method === 'POST') {
+        await readJson(req);
+        tests.start();
+        return json(res, 202, tests.state());
       }
       if (req.method !== 'GET') throw new RequestError(405, 'Method not allowed');
       if (editorAliases.has(path) || path === '/author') {
         res.writeHead(302, { Location: `${path === '/author' ? '/author/' : '/editor/'}${req.url.slice(path.length)}` });
         return res.end();
       }
-      const asset = file ? `/campaign/${file}` : path === '/author/' ? '/editor/app/author/index.html' : assetFor(path);
+      if (path === '/author/api/status') return json(res, 200, { tree: await treeState(root), tests: tests.state() });
+      const own = /^\/author\/(style\.css|dist\/(?:[\w-]+\/)*[\w.-]+\.js)$/.exec(path)?.[1];
+      const asset = file ? `/campaign/${file}` : own ? `/editor/app/author/${own}`
+        : path === '/author/' ? '/editor/app/author/index.html' : assetFor(path);
       if (!asset) throw new RequestError(404, 'Not found');
-      return send(res, 200, media[extname(asset)], await readFile(join(root, asset)));
+      const body = await readFile(join(root, asset));
+      if (file) res.setHeader('ETag', versionOf(body));
+      return send(res, 200, media[extname(asset)], body);
     } catch (error) {
       if (res.destroyed) return;
       if (!req.complete) res.setHeader('Connection', 'close');

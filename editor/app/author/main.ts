@@ -1,0 +1,243 @@
+// The campaign editor's job screen: the tree of both campaigns in play order, a
+// form for the selected job with live checks, and a bar with the working
+// tree's state. Edits stay in the page until Save writes the shift file.
+import type { CampaignManifest, Chapter, Level } from '../../../campaign/schema.mjs';
+import { checkShift } from '../../check.ts';
+import { move, rows, setField } from './model.ts';
+import type { Row } from './model.ts';
+
+// A shift file as loaded, with the page's edits.
+interface Draft { file: string; dir: string; chapter: Chapter; version: string; saved: string }
+interface Selection { draft: Draft; row: Row | null }
+
+const campaigns = [{ dir: '', title: 'Main campaign' }, { dir: 'cub-fp-2026/', title: 'cub-fp-2026' }];
+// A shift's file is fetched when it is first opened.
+interface Entry { file: string; dir: string; title: string; draft?: Draft }
+const lists: { title: string; entries: Entry[] }[] = [];
+const open = new Set<Draft>();
+let selection: Selection | null = null;
+let dragged: { draft: Draft; row: Row } | null = null;
+
+const $ = (id: string) => document.getElementById(id)!;
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+const saveButton = $('save') as HTMLButtonElement;
+const say = (text: string) => { $('message').textContent = text; };
+const dirty = (draft: Draft) => JSON.stringify(draft.chapter) !== draft.saved;
+
+async function load(file: string, dir: string): Promise<Draft> {
+  const response = await fetch(`api/file/campaign/${file}`);
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  const chapter: Chapter = await response.json();
+  return { file, dir, chapter, version: response.headers.get('etag')!, saved: JSON.stringify(chapter) };
+}
+
+function renderTree() {
+  $('tree').replaceChildren(...lists.flatMap(({ title, entries }) => [
+    el('h2', {}, title),
+    ...entries.flatMap((entry) => {
+      const { draft } = entry;
+      const shown = draft && open.has(draft);
+      const current = (row: Row | null) => String(!!draft && selection?.draft === draft && key(selection.row) === key(row));
+      const shift = el('button', { type: 'button', onclick: () => void toggleShift(entry) },
+        `${shown ? '▾' : '▸'} ${draft?.chapter.title ?? entry.title}${draft && dirty(draft) ? ' •' : ''}`);
+      shift.setAttribute('aria-current', current(null));
+      return [shift, ...(shown ? rows(draft.chapter).map((row) => treeRow(draft, row, current(row))) : [])];
+    }),
+  ]));
+}
+
+// Opens and selects a shift; closes it when it is already selected.
+async function toggleShift(entry: Entry) {
+  const draft = entry.draft ??= await load(entry.file, entry.dir);
+  if (open.has(draft) && selection?.draft === draft && !selection.row) open.delete(draft);
+  else open.add(draft);
+  select(draft, null);
+}
+const key = (row: Row | null) => row === null ? '' : row.kind === 'end' ? 'end' : `${row.kind}:${row.id}`;
+
+function treeRow(draft: Draft, row: Row, current: string) {
+  const text = row.kind === 'end' ? 'after the last job' : row.kind === 'scene' ? `▸ ${row.title}` : `${row.number}  ${row.title}`;
+  const button = el('button', { type: 'button', className: `row ${row.kind}`, draggable: row.kind !== 'end' }, text);
+  button.setAttribute('aria-current', current);
+  if (row.kind !== 'end') button.onclick = () => select(draft, row);
+  button.ondragstart = (event) => { dragged = { draft, row }; event.dataTransfer!.setData('text/plain', text); };
+  button.ondragover = (event) => event.preventDefault();
+  button.ondrop = (event) => {
+    event.preventDefault();
+    if (!dragged) return;
+    const refusal = dragged.draft !== draft ? 'Jobs and scenes stay in their shift' : move(draft.chapter, dragged.row, row);
+    dragged = null;
+    say(refusal ?? '');
+    if (!refusal) changed(draft);
+  };
+  return button;
+}
+
+function select(draft: Draft, row: Row | null) {
+  selection = { draft, row };
+  say('');
+  renderTree();
+  renderForm();
+}
+
+let pending: ReturnType<typeof setTimeout> | undefined;
+function changed(draft: Draft) {
+  renderTree();
+  saveButton.disabled = !dirty(draft);
+  clearTimeout(pending);
+  pending = setTimeout(renderChecks, 300);
+}
+
+function field(name: string, control: Node) {
+  return el('div', { className: 'field' }, el('span', {}, name), control);
+}
+
+function input(name: string, value: string, set: (value: string) => void, { long = false, mono = false } = {}) {
+  const control = document.createElement(long ? 'textarea' : 'input') as HTMLInputElement;
+  if (!long) control.type = 'text';
+  control.value = value;
+  control.name = name;
+  control.className = mono ? 'mono' : '';
+  control.setAttribute('aria-label', name);
+  control.oninput = () => { set(control.value); changed(selection!.draft); };
+  return field(name, control);
+}
+
+function toggle(text: string, type: 'checkbox' | 'radio', checked: boolean, set: (checked: boolean) => void) {
+  const box = Object.assign(document.createElement('input'), { type, name: type === 'radio' ? 'kind' : text, checked });
+  box.onchange = () => { set(box.checked); changed(selection!.draft); };
+  return el('label', {}, box, ` ${text}`);
+}
+
+const words = (text: string) => text.split(/[\s,]+/).filter(Boolean);
+const features = ['build', 'lambda', 'blueprint', 'match', 'self', 'pi', 'numerals', 'map', 'bind'] as const;
+
+function jobForm(job: Level): Node[] {
+  const optional = (key: 'intro' | 'outro' | 'leanNote', name: string) =>
+    input(name, job[key] ?? '', (v) => setField(job, key, v.trim() ? v : undefined), { long: true });
+  const names = (key: 'noInfer' | 'highlights') =>
+    input(key, (job[key] ?? []).join(', '), (v) => {
+      // A noInfer entry is a block and an index, so only commas separate them.
+      const list = key === 'noInfer' ? v.split(',').map((s) => s.trim()).filter(Boolean) : words(v);
+      setField(job, key, list.length ? list : undefined);
+    }, { mono: true });
+  const detached = typeof job.start === 'object';
+  let isDetached = detached;
+  let start = typeof job.start === 'object' ? job.start.detached : job.start ?? '';
+  const setStart = () => setField(job, 'start', !start.trim() ? undefined : isDetached ? { detached: start } : start);
+  const startRow = input('start', start, (v) => { start = v; setStart(); }, { mono: true });
+  startRow.append(el('span'), toggle('detached', 'checkbox', detached, (v) => { isDetached = v; setStart(); }));
+  return [
+    field('id', el('span', { className: 'mono' }, job.id)),
+    input('title', job.title, (v) => { job.title = v; }),
+    field('kind', el('span', { className: 'checks' },
+      ...(['theorem', 'def'] as const).map((kind) => toggle(kind, 'radio', job.kind === kind, () => { job.kind = kind; })),
+      toggle('star', 'checkbox', !!job.star, (v) => setField(job, 'star', v || undefined)))),
+    input('statement', job.statement, (v) => { job.statement = v; }, { long: true, mono: true }),
+    field('allows', el('span', { className: 'checks' },
+      ...features.map((name) => toggle(name, 'checkbox', !!job.allows[name], (v) => { job.allows[name] = v; })))),
+    input('constants', job.allows.constants.join(', '), (v) => { job.allows.constants = words(v); }, { mono: true }),
+    optional('intro', 'intro'),
+    input('solution', job.solution, (v) => { job.solution = v; }, { long: true, mono: true }),
+    startRow,
+    optional('outro', 'outro'),
+    optional('leanNote', 'lean note'),
+    names('noInfer'),
+    names('highlights'),
+    ...(job.startingBlocks ? [field('blocks', el('span', {}, `${job.startingBlocks.length} starting blocks`))] : []),
+  ];
+}
+
+function renderForm() {
+  const { draft, row } = selection!;
+  const { chapter } = draft;
+  let controls: Node[];
+  if (row?.kind === 'job') controls = jobForm(chapter.levels.find((l) => l.id === row.id)!);
+  else if (row?.kind === 'scene') {
+    const scene = chapter.scenes!.find((s) => s.id === row.id)!;
+    controls = [field('id', el('span', { className: 'mono' }, scene.id)), field('beats', el('ol', {}, ...scene.beats.map((b) => el('li', {}, b.text))))];
+  } else {
+    controls = [
+      field('file', el('span', { className: 'mono' }, `campaign/${draft.file}`)),
+      input('title', chapter.title, (v) => { chapter.title = v; }),
+      input('intro', chapter.intro, (v) => { chapter.intro = v; }, { long: true }),
+    ];
+  }
+  $('form').replaceChildren(...controls, field('checks', el('div', { id: 'checks' })));
+  saveButton.disabled = !dirty(draft);
+  clearTimeout(pending);
+  pending = setTimeout(renderChecks);
+}
+
+function renderChecks() {
+  const out = document.getElementById('checks');
+  if (!out || !selection) return;
+  const { draft, row } = selection;
+  const job = row?.kind === 'job' ? row.id : undefined;
+  const line = (ok: boolean, text: string) => el('p', { className: ok ? 'ok' : 'bad' }, `${ok ? '✓' : '✗'} ${text}`);
+  try {
+    // Type-checking one job keeps typing responsive; Save checks them all.
+    const problems = checkShift(draft.chapter, draft.file, { vocabulary: draft.dir === '', job: job ?? '' });
+    const mine = problems.filter((p) => job === undefined || p.job === job);
+    out.replaceChildren(line(true, 'elaborates'),
+      ...(job && !mine.some((p) => p.field === 'solution') ? [line(true, 'solution completes the job')] : []),
+      ...mine.map((p) => line(false, `${job ? '' : `${p.job ?? p.scene ?? 'shift'} `}${p.field}: ${p.message}`)));
+  } catch (error) {
+    out.replaceChildren(line(false, (error as Error).message));
+  }
+}
+
+async function save() {
+  const draft = selection?.draft;
+  if (!draft || !dirty(draft)) return;
+  const sent = JSON.stringify(draft.chapter);
+  const response = await fetch(`api/file/campaign/${draft.file}`, {
+    method: 'PUT', headers: { 'content-type': 'application/json', 'if-match': draft.version }, body: sent,
+  });
+  if (!response.ok) { say(`Not saved: ${(await response.json()).error}`); return; }
+  draft.version = response.headers.get('etag')!;
+  draft.saved = sent;
+  changed(draft);
+  say(`Saved campaign/${draft.file}`);
+  await status();
+}
+
+let polling: ReturnType<typeof setTimeout> | undefined;
+async function status() {
+  clearTimeout(polling);
+  const { tree, tests } = await (await fetch('api/status')).json();
+  $('tree-state').textContent = tree
+    ? `${tree.branch} · ${tree.changed} uncommitted · ${tree.ahead} ahead, ${tree.behind} behind origin/main` : 'not a git tree';
+  const result = tests.running ? 'tests running…' : tests.at ? `tests ${tests.ok ? '✓' : '✗'} ${new Date(tests.at).toLocaleTimeString()}` : '';
+  $('tests-state').textContent = result;
+  $('tests-state').title = tests.tail ?? '';
+  $('tests-state').className = tests.at ? (tests.ok ? 'ok' : 'bad') : '';
+  if (tests.running) polling = setTimeout(status, 2000);
+}
+
+saveButton.onclick = save;
+$('run-tests').onclick = async () => {
+  await fetch('api/tests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  await status();
+};
+addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === 's') { event.preventDefault(); void save(); }
+});
+addEventListener('beforeunload', (event) => {
+  if (lists.some((l) => l.entries.some(({ draft }) => draft && dirty(draft)))) event.preventDefault();
+});
+addEventListener('focus', () => void status());
+
+for (const { dir, title } of campaigns) {
+  const manifest: CampaignManifest = await (await fetch(`/campaign/${dir}campaign.json`)).json();
+  lists.push({ title, entries: manifest.chapters.map((file, i) => ({ file: `${dir}${file}`, dir, title: manifest.outline[i].title })) });
+}
+const first = lists[0].entries[0];
+const draft = first.draft = await load(first.file, first.dir);
+open.add(draft);
+select(draft, rows(draft.chapter).find((r) => r.kind === 'job')!);
+await status();

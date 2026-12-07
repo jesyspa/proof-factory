@@ -7,24 +7,25 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { createAuthorServer, listenOnLoopback } from './author-server.mjs';
 import { formatChapter } from './campaign/format.mjs';
+import { move, rows, setField } from './editor/app/author/model.ts';
 import { createPlaytestServer } from './playtest-server.mjs';
 
 const source = new URL('campaign/', import.meta.url);
 
 // An author server over a scratch copy of the campaign files.
-async function fixture(t) {
+async function fixture(t, options) {
   const root = await mkdtemp(join(tmpdir(), 'pf-author-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await cp(source, join(root, 'campaign'), { recursive: true, filter: (path) => !path.endsWith('.mjs') });
   await cp(new URL('editor/app/author/', import.meta.url), join(root, 'editor/app/author'), { recursive: true });
-  const server = createAuthorServer({ root });
+  const server = createAuthorServer({ root, ...options });
   const origin = await listenOnLoopback(server, 0);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const read = (name) => readFile(join(root, 'campaign', name), 'utf8');
   const put = (name, value, headers) => fetch(`${origin}/author/api/file/campaign/${name}`, {
     method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(value),
   });
-  return { origin, read, put };
+  return { origin, read, put, root };
 }
 
 test('every shift file is in house style', async () => {
@@ -66,6 +67,10 @@ test('an invalid save names the field and changes nothing', async (t) => {
   };
   await rejects((s) => { s.levels[0].kind = 'lemma'; }, /levels\[0\] \(first_delivery\)\.kind/);
   await rejects((s) => { s.levels[0].solution = 'nothing'; }, /Implication\/first_delivery: solution: /);
+  // The names elaborate, but the proof is of the wrong proposition.
+  await rejects((s) => { s.levels[1].solution = 'hq'; }, /Implication\/deliver: solution: /);
+  await rejects((s) => { s.levels[1].outro = 'Lean calls this modus ponens.'; }, /Implication\/deliver: outro: “Lean”/);
+  await rejects((s) => { delete s.levels[0].intro; delete s.scenes; }, /Implication\/first_delivery: intro: the welcome dialog needs/);
   await rejects((s) => { s.id = 'Propositional'; }, /implication\.json\.id: propositional\.json/);
   await rejects((s) => { s.scenes = [{ id: 'a', before: 'deliver', title: 'A', beats: [{ text: 'B.', board: { statement: '(p q : Prop) (hq : q) : p', term: 'hq' } }] }]; },
     /scenes\[0\] \(a\)\.beats\[0\]\.board\.term: /);
@@ -100,4 +105,53 @@ test('the playtest server serves nothing of the author tool', async (t) => {
     assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
     assert.equal((await fetch(`${origin}${path}`, { method: 'PUT' })).status, 405, path);
   }
+});
+
+test('one edited field round-trips through the server', async (t) => {
+  const { origin, read, put } = await fixture(t);
+  const url = `${origin}/author/api/file/campaign/implication.json`;
+  const loaded = await fetch(url);
+  const version = loaded.headers.get('etag');
+  const chapter = await loaded.json();
+  const before = await read('implication.json');
+  setField(chapter.levels[1], 'leanNote', 'A note.');
+  const saved = await put('implication.json', chapter, { 'if-match': version });
+  assert.equal(saved.status, 200, await saved.text());
+  const reloaded = await fetch(url);
+  assert.equal(reloaded.headers.get('etag'), saved.headers.get('etag'));
+  assert.equal((await reloaded.json()).levels[1].leanNote, 'A note.');
+  // The note's own line, and at most the comma before it.
+  const lines = new Set(before.split('\n'));
+  assert.ok((await read('implication.json')).split('\n').filter((line) => !lines.has(line)).length <= 2);
+
+  const stale = await put('implication.json', chapter, { 'if-match': version });
+  assert.equal(stale.status, 412);
+});
+
+test('the tree orders jobs with their scenes and moves them', async () => {
+  const chapter = JSON.parse(await readFile(new URL('fixtures/scenes.json', source), 'utf8'));
+  const ids = () => rows(chapter).map((row) => row.id ?? row.kind);
+  const start = ids();
+  const [first, second] = rows(chapter).filter((row) => row.kind === 'job');
+  const scene = rows(chapter).find((row) => row.kind === 'scene');
+  assert.equal(start.indexOf(scene.id) + 1, start.indexOf(first.id));
+  assert.equal(move(chapter, second, first), null);
+  assert.deepEqual(chapter.levels.slice(0, 2).map((l) => l.id), [second.id, first.id]);
+  assert.equal(ids().indexOf(scene.id) + 1, ids().indexOf(first.id));
+  assert.match(move(chapter, scene, rows(chapter).findLast((row) => row.kind !== 'job')), /already has a scene/);
+  chapter.scenes = chapter.scenes.filter((s) => s.before !== 'end');
+  assert.equal(move(chapter, scene, rows(chapter).at(-1)), null);
+  assert.equal(chapter.scenes.find((s) => s.id === scene.id).before, 'end');
+});
+
+test('the bar reports the tree and runs the tests in the background', async (t) => {
+  const { origin } = await fixture(t, { testCommand: [process.execPath, '-e', 'console.log("ran"); process.exit(1)'] });
+  const status = async () => (await fetch(`${origin}/author/api/status`)).json();
+  assert.deepEqual(await status(), { tree: null, tests: { running: false } });
+  const started = await fetch(`${origin}/author/api/tests`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(started.status, 202);
+  let tests;
+  do ({ tests } = await status()); while (tests.running);
+  assert.equal(tests.ok, false);
+  assert.match(tests.tail, /ran/);
 });

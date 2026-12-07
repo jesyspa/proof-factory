@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createAuthorServer, listenOnLoopback } from '../author-server.mjs';
 import { createPlaytestServer } from '../playtest-server.mjs';
 import { launchChromium } from './chromium.mjs';
 
@@ -77,8 +78,16 @@ async function play(page, origin) {
   assert.match(await page.locator('#lean-note:visible').textContent(), /modus ponens/);
 }
 
+// The job screen loads both campaigns and checks the first job.
+async function author(page, origin) {
+  await page.goto(`${origin}/author/`, { waitUntil: 'domcontentloaded' });
+  await page.getByText('solution completes the job').waitFor();
+  assert.equal(await page.getByRole('textbox', { name: 'title' }).inputValue(), 'Deliver a proof');
+}
+
 const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));
 const server = createPlaytestServer({ dataDir });
+const authorServer = createAuthorServer();
 try {
   await once(server.listen(0, '127.0.0.1'), 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -87,7 +96,10 @@ try {
     const errors = [];
     const page = await session.browser.newPage({ viewport: { width: 900, height: 650 }, colorScheme: 'dark' });
     page.on('pageerror', error => errors.push(error.message));
-    await play(page, origin);
+    // A second page beside the game keeps the run within the Chromium budget.
+    const authorPage = await session.browser.newPage();
+    authorPage.on('pageerror', error => errors.push(error.message));
+    await Promise.all([play(page, origin), author(authorPage, await listenOnLoopback(authorServer, 0))]);
     assert.deepEqual(errors, []);
   } finally {
     await session.close();
@@ -99,6 +111,7 @@ try {
   assert.equal(feedback.text, 'Browser smoke feedback');
   assert.ok((await readFile(join(dataDir, feedback.screenshotFile))).length > 0);
 } finally {
+  if (authorServer.listening) await new Promise(resolve => authorServer.close(resolve));
   if (server.listening) await new Promise(resolve => server.close(resolve));
   await rm(dataDir, { recursive: true, force: true });
 }

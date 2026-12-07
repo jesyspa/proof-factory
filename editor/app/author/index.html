@@ -4,9 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Proving with Pipes · Author</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<h1>Proving with Pipes · Author</h1>
-<p><a href="/editor/">Play the campaign in this working tree</a></p>
+<header id="bar">
+  <b>Proving with Pipes · Author</b>
+  <span id="tree-state"></span>
+  <button id="run-tests" type="button">Tests</button>
+  <span id="tests-state"></span>
+  <span id="message" role="status"></span>
+  <button id="save" type="button" disabled>Save</button>
+</header>
+<main>
+  <nav id="tree" aria-label="Campaigns"></nav>
+  <section id="form" aria-label="Job"></section>
+</main>
+<script type="module" src="dist/app/author/main.js"></script>
 </body>
 </html>
