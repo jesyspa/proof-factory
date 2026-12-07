@@ -9,7 +9,7 @@ function diagramPort(wireX: number, y: number, text: string, side: 'top' | 'bott
     <path d="M${tagOutline(pill, side, 1, typed).map(p => `${p.x} ${p.y}`).join('L')}Z"/></g>
     ${typed ? `<path class="callouts" stroke-dasharray="3 2" d="M${box.x + box.w / 2} ${side === 'top' ? y + 26 : y - 10}V${y + 8}"/>
       <circle cx="${box.x + box.w / 2}" cy="${y + 8}" r="3" class="block"/>` : ''}
-    <circle cx="${anchor.x}" cy="${anchor.y}" r="4" class="block"/>
+    <circle cx="${anchor.x}" cy="${anchor.y + (side === 'top' ? -K.DOT_OUT : K.DOT_OUT)}" r="4" class="block"/>
     <text x="${anchor.x}" y="${y + 12}" text-anchor="middle">${text}</text>`;
 }
 

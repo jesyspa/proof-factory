@@ -24,6 +24,7 @@ export const K = {
   SOCK: 30, // the spacing of sockets on an edge
   PILL: 16, // a type pill's height
   PLUG_R: 4, // a plug's dot
+  DOT_OUT: 3, // how far a tag's dot stands out from the edge
   FN_STUB: 8, // how far a Build's function plug stands off its left wall
   FN_APPROACH: 24, // straight run into a Build's function plug
   TITLE: 26, // a zone's title band

@@ -3,9 +3,9 @@ import test from 'node:test';
 import { nightlyTest } from '../../../test-support/nightly.ts';
 import { readManifest } from '../../../campaign/read.mjs';
 import { campaignFixture, deferredGame, layered, shiftFixtures } from '../game-fixture.ts';
-import { tagBox } from './geometry.ts';
+import { K, tagBox } from './geometry.ts';
 import { renderScene } from './render.ts';
-import { plugOf } from './scene.ts';
+import { dotCentre, plugOf } from './scene.ts';
 import { checkCampaignTags, checkJobTags } from './tags.check.ts';
 import { PALETTES } from './theme.ts';
 
@@ -192,13 +192,15 @@ test('an excluded middle block names the proposition it is applied to', () => {
   shows('forall_em', '(∀ n, P n) or ¬(∀ n, P n)', 'p or ¬p');
 });
 
-test('a label stands clear of a dot on its tag’s bottom edge', () => {
+test('a plug’s dot stands clear of its tag’s label', () => {
   const i = open('or_swap');
   game.load(game.shift.machine(i, { solution: true }));
-  const arm = game.scene.full!.nodes.find(v => v.kind === 'arm')!;
-  const input = arm.plugs.find(q => q.outlet?.kind === 'port')!;
-  assert.ok(close(input.at.y, input.pill!.y + input.pill!.h), 'the dot is on the bottom edge');
-  const markup = draw().split(`data-outlet="${arm.id}|${input.key}"`)[1];
-  const y = Number(/<text x="[^"]*" y="([^"]*)"/.exec(markup)![1]);
-  assert.ok(y < input.pill!.y + input.pill!.h / 2 - 1);
+  const plugs = game.scene.full!.nodes.flatMap(v => v.plugs)
+    .filter(q => q.pill && !q.badge && (q.side === 'top' || q.side === 'bottom'));
+  assert.ok(plugs.length);
+  for (const q of plugs) {
+    const { y } = dotCentre(q), u = q.unit ?? 1, r = K.PLUG_R * u;
+    const into = q.side === 'top' ? y + r - q.pill!.y : q.pill!.y + q.pill!.h - (y - r);
+    assert.ok(into <= u + 1e-6, `${q.key} reaches ${into} into its tag`);
+  }
 });

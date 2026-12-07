@@ -8,7 +8,7 @@ import type { Selection } from '../view.ts';
 import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
 import type { Area } from '../interact/placement.ts';
 import type { Aim } from '../state.ts';
-import { headerWidth, plugOf, wireUnit } from './scene.ts';
+import { dotCentre, headerWidth, plugOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
@@ -312,8 +312,8 @@ function sortBadge(level: number, x: number, y: number, P: Palette) {
 }
 
 function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: boolean) {
-  // A dot on the tag's bottom edge would cover the descenders of a centred label.
-  const y = room.y + room.h / 2 - (q.at.y >= room.y + room.h - 0.1 ? 2 : 0);
+  // The label gives way to the dot on its edge.
+  const y = room.y + room.h / 2 + (q.pill && (q.side === 'top' || q.side === 'bottom') ? q.side === 'top' ? 1 : -1 : 0);
   const available = room.w - K.TAG_PAD + 1e-6;
   let text = tagCaption(q, q.text ?? '');
   const prefix = q.sort !== undefined && typeSocket ? sortBadgeWidth(q.sort) + (text ? 4 : 0) : 0;
@@ -422,7 +422,8 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
   // The badge shows a dot only while a wire ends there or one is missing.
-  if (!q.badge || q.wired || q.missing || selected) s += `<circle cx="${n(q.at.x)}" cy="${n(q.at.y)}" r="${K.PLUG_R}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
+  const dot = dotCentre(q);
+  if (!q.badge || q.wired || q.missing || selected) s += `<circle cx="${n(dot.x)}" cy="${n(dot.y)}" r="${K.PLUG_R}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) {
     const cap = q.side === 'left' ? { x: q.at.x - 9, y: q.at.y - 8, w: 5, h: 16 } : { x: q.at.x - 8, y: q.at.y - 9, w: 16, h: 5 };
     s += rect(cap, `rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"`);

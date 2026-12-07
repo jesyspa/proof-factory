@@ -34,6 +34,12 @@ export interface Part extends PartInfo, Rect {
   sheet?: Rect; // a blueprint's sheet
   unit: number; // its scale on the board
 }
+// Where a plug's dot is drawn: mostly outside its tag's edge, clear of the
+// label. Wires still end on the edge, at `at`.
+export function dotCentre({ at, side, pill, badge, unit = 1 }: Plug): Pt {
+  if (!pill || badge || side === 'left' || side === 'right') return at;
+  return { x: at.x, y: at.y + (side === 'top' ? -1 : 1) * K.DOT_OUT * unit };
+}
 export interface WireView { wire: Wire; info: WireInfo; from: Pt; to: Pt; path: Pt[] }
 export interface Scene {
   nodes: Part[]; // outermost first

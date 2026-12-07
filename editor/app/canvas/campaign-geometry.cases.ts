@@ -6,7 +6,7 @@ import { campaignFixture, deferredGame } from '../game-fixture.ts';
 import { Game } from '../state.ts';
 import { K, tagOutline, textW } from './geometry.ts';
 import { RIM } from './routing.ts';
-import { headerWidth, plugOf } from './scene.ts';
+import { dotCentre, headerWidth, plugOf } from './scene.ts';
 import type { Part, Plug, Scene } from './scene.ts';
 
 const epsilon = 1e-6;
@@ -83,9 +83,9 @@ function footprints(part: Part): Footprint[] {
   for (const q of part.plugs) {
     // The visible dot, not the larger transparent hit target.
     const radius = K.PLUG_R * (q.unit ?? 1);
-    const { x, y } = q.at;
+    const center = dotCentre(q), { x, y } = center;
     result.push({ id: `${id} ${plugId(q)} port`, part, kind: 'port', plug: q,
-      box: { x: x - radius, y: y - radius, w: 2 * radius, h: 2 * radius }, circle: { center: q.at, radius } });
+      box: { x: x - radius, y: y - radius, w: 2 * radius, h: 2 * radius }, circle: { center, radius } });
     if (q.badge) result.push({ id: `${id} ${plugId(q)} tag`, part, kind: 'tag', plug: q, box: q.pill! });
     else if (q.pill) {
       const { x, y, h } = q.pill;
