@@ -4,7 +4,7 @@ import { addWire } from '../edit.ts';
 import { samePort } from '../graph.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
 import { assignLayers, MAX_LAYER, portLayer, wireFault } from './layers.ts';
-import { deferredGame, shiftFixtures } from './game-fixture.ts';
+import { deferredGame, layered, shiftFixtures } from './game-fixture.ts';
 import { gameProblems } from './problem-list.ts';
 import type { Storage } from './state.ts';
 
@@ -144,7 +144,7 @@ test('an input of unknown type raises no earlier input', () => {
 });
 
 test('a layer with nothing on it is neither offered nor drawn', () => {
-  const [shift] = shiftFixtures('implication.json');
+  const [shift] = layered(shiftFixtures('implication.json'));
   const game = deferredGame([shift]);
   game.open(0, shift.index.get('first_delivery')!, true);
   const root = game.machine.nodes[0].id;
@@ -159,9 +159,23 @@ test('a layer with nothing on it is neither offered nor drawn', () => {
 });
 
 test('an input never reads as the name of a binding above it', () => {
-  const [shift] = shiftFixtures('implication.json');
+  const [shift] = layered(shiftFixtures('implication.json'));
   const game = deferredGame([shift]);
   game.open(0, shift.index.get('first_delivery')!, true);
   const inputs = game.scene.full!.nodes[0].plugs.filter(q => q.outlet?.kind === 'port');
   assert.deepEqual(inputs.map(q => [q.layer, q.text]).toSorted(), [[0, 'hp : p'], [1, 'p : Prop']]);
+});
+
+test('a shift without layers shows its floor alone', () => {
+  const [shift] = shiftFixtures('propositional.json');
+  assert.equal(shift.chapter.layers, false);
+  const game = deferredGame([shift]);
+  game.open(0, shift.index.get('both')!, true);
+  const root = game.machine.nodes[0].id;
+  assert.equal(game.place({ kind: 'const', name: 'And.intro' }, root), undefined);
+  const block = game.machine.nodes.at(-1)!.id;
+  const scene = game.scene.full!;
+  assert.deepEqual(scene.byId.get(block)!.plugs.map(q => q.key), ['arg:2', 'arg:3', 'out']);
+  assert.deepEqual(scene.nodes.filter(v => v.layer || v.banded || v.plugs.some(q => q.layer)), []);
+  assert.deepEqual([game.layers.max, game.canShiftLayer(block), game.hasLayerWork], [0, false, false]);
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nightlyTest } from '../../../test-support/nightly.ts';
 import { readManifest } from '../../../campaign/read.mjs';
-import { campaignFixture, deferredGame, shiftFixtures } from '../game-fixture.ts';
+import { campaignFixture, deferredGame, layered, shiftFixtures } from '../game-fixture.ts';
 import { tagBox } from './geometry.ts';
 import { renderScene } from './render.ts';
 import { plugOf } from './scene.ts';
@@ -11,7 +11,7 @@ import { PALETTES } from './theme.ts';
 
 const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
-const game = deferredGame(campaignFixture());
+const game = deferredGame(layered(campaignFixture()));
 function open(id: string) {
   const c = game.outline.findIndex(ch => ch.levels.some(level => level.id === id));
   const i = game.outline[c].levels.findIndex(level => level.id === id);
@@ -24,7 +24,7 @@ nightlyTest('map_map shortens long types in its port tags', () => checkJobTags('
 test('a blueprint block has its port tags flush on its edges', () => checkJobTags('pred_succ', game));
 
 nightlyTest('fresh and solved campaign boards attach type labels to their walls', () => {
-  checkCampaignTags(game);
+  checkCampaignTags(deferredGame(campaignFixture()));
   const dir = 'cub-fp-2026/';
   checkCampaignTags(deferredGame(shiftFixtures(...readManifest(dir).chapters.map(file => dir + file))));
 });
@@ -189,7 +189,7 @@ test('an excluded middle block names the proposition it is applied to', () => {
     game.load(game.shift.machine(i, { solution: true }));
     assert.ok(draw().includes(`>${solved}<`), `${id} shows ${solved}`);
   };
-  shows('by_contrapositive', 'q or ¬q', 'p or ¬p');
+  shows('by_contrapositive', 'q or ¬q', 'q or ¬q');
   shows('forall_em', '(∀ n, P n) or ¬(∀ n, P n)', 'p or ¬p');
 });
 

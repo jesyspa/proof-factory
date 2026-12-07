@@ -2,6 +2,7 @@
   "id": "Implication",
   "title": "Crates and machines",
   "intro": "In this shift, the wires carry proofs and functions that turn one proof into another.",
+  "layers": false,
   "levels": [
     {
       "id": "first_delivery",

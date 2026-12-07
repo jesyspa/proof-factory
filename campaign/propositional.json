@@ -2,6 +2,7 @@
   "id": "Propositional",
   "title": "Pairs and choices",
   "intro": "In this shift, crates are packed from other crates, and you pack and unpack them.",
+  "layers": false,
   "levels": [
     {
       "id": "trivial_truth",
@@ -198,7 +199,7 @@
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
-      "start": "match Classical.em _ with\n  | Or.inl hq => hq\n  | Or.inr hnq => _",
+      "start": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => _",
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
       "outro": "You made the two cases for `q`. In the case where `q` fails, the rule `¬q → ¬p` contradicts your proof of `p`.",
       "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."

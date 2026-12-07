@@ -29,7 +29,7 @@ import type { Range } from './canvas/visible.ts';
 import { buildScene, local, plugOf, routedWires } from './canvas/scene.ts';
 import { Routes } from './canvas/routes.ts';
 import type { Scene } from './canvas/scene.ts';
-import { applyJobHint } from '../job-hint.ts';
+import { applyJobHint, blockBlueprintReference } from '../job-hint.ts';
 import type { HintEdit } from '../job-hint.ts';
 import { History } from './history.ts';
 import { SaveStore } from './persistence.ts';
@@ -187,6 +187,11 @@ export class Game {
   get machine() { return this.board.machine; }
   get presentation() { return this.board.presentation; }
   get job() { return this.shift.level(this.i); }
+  // The shift shows layer 0 alone, and nothing in it stands higher by choice.
+  get flat() { return this.shift.chapter.layers === false; }
+  private assign(machine: Machine, analysis: Game['analysis'], chosen: ChosenLayers) {
+    return assignLayers(machine, analysis, this.flat ? {} : chosen);
+  }
   jobKey = (c = this.c, i = this.i) => `${c}:${i}`;
   private get jobId(): JobId { return [this.shift.chapter.id, this.job.id]; }
   isSolved = (c: number, i: number) => {
@@ -252,7 +257,7 @@ export class Game {
   }
 
   private recompute(board = this.board, result = this.checkMachine(board.machine),
-    layers = assignLayers(board.machine, result.machines.at(-1)!.analysis, board.presentation.layers),
+    layers = this.assign(board.machine, result.machines.at(-1)!.analysis, board.presentation.layers),
     { layoutReady = false, opening = false, freshFloor }: {
       layoutReady?: boolean; opening?: boolean; freshFloor?: true | (() => Pick<Machine, 'nodes' | 'wires'>);
     } = {}) {
@@ -263,8 +268,9 @@ export class Game {
     for (const id of Object.keys(chosen)) if (!choosing.has(id)) delete chosen[id];
     for (const id of choosing) chosen[id] = layerOf(layers, id);
     const faults = layerFaults(machine, layers, !!verdict.definition);
-    const diagnostics = [...problems, ...faults];
-    const parts = readParts(machine, analysis, result.core, diagnostics, layers);
+    // An unfilled input that is not shown is not the player's to wire.
+    const diagnostics = [...problems, ...faults].filter(e => !(this.flat && isGapError(e) && e.at.kind === 'socket' && portLayer(layers, e.at.node, e.at.socket) > 0));
+    const parts = readParts(machine, analysis, result.core, diagnostics, layers, this.flat);
     const ctx = context(parts, presentation, machine.wires);
     const root = rootOf(machine)!.id;
     if (!layoutReady) settle(ctx, root, this.placed, freshFloor);
@@ -360,7 +366,7 @@ export class Game {
     const trial = { ...this.machine };
     const wire = addWire(trial, from, to);
     if (typeof wire === 'string') return false;
-    const layers = assignLayers(trial, analysis, this.presentation.layers);
+    const layers = this.assign(trial, analysis, this.presentation.layers);
     return !this.wireLayerRefusal(trial, analysis, layers, [wire]);
   }
 
@@ -381,7 +387,7 @@ export class Game {
     const unchanged = JSON.stringify(copy.machine) === JSON.stringify(this.machine);
     const result = unchanged ? this.result : this.checkMachine(copy.machine);
     const { analysis } = result.machines.at(-1)!;
-    const layers = assignLayers(copy.machine, analysis, copy.presentation.layers);
+    const layers = this.assign(copy.machine, analysis, copy.presentation.layers);
     const remaining = new Set(copy.machine.wires);
     const layerFault = this.wireLayerRefusal(copy.machine, analysis, layers, added.filter(w => remaining.has(w)));
     return layerFault ?? { copy, result, layers };
@@ -415,6 +421,17 @@ export class Game {
     let upper = this.workLayers.get(key)!;
     for (const n of this.machine.nodes) if (choosesLayer(n)) upper = Math.max(upper, layerOf(this.layers, n.id));
     return { lower: 0, upper };
+  }
+
+  // The solution Hint follows from the starting board `starter`, and the wires
+  // of it that the shift does not show, which the checker is left to fill.
+  hintGuide(starter: Machine): { ref: Machine; unseen: Set<string> } {
+    const { allows } = this.job;
+    let ref = this.shift.machine(this.i, { solution: true, locked: true });
+    if (allows.blueprint && !allows.lambda) ref = blockBlueprintReference(ref, starter);
+    if (!this.flat) return { ref, unseen: new Set() };
+    const layers = assignLayers(ref, this.checkMachine(ref).machines.at(-1)!.analysis);
+    return { ref, unseen: new Set(ref.wires.filter(w => portLayer(layers, w.to.node, w.to.port) > 0).map(w => w.id)) };
   }
 
   private referenceWork(): number {
@@ -545,7 +562,7 @@ export class Game {
       else {
         const { copy: { machine, presentation }, result, layers } = checked;
         const { analysis } = result.machines.at(-1)!;
-        const ctx = context(readParts(machine, analysis, result.core, [], layers), presentation, machine.wires);
+        const ctx = context(readParts(machine, analysis, result.core, [], layers, this.flat), presentation, machine.wires);
         this.placementProbe.layout = { ctx, ...part, root: rootOf(machine)!.id };
       }
     }
@@ -652,11 +669,11 @@ export class Game {
 
   // Fixed statement terraces alone don't give a player a reason to lift a block.
   get hasLayerWork() {
-    return this.machine.nodes.some(n => !n.locked && (layerOf(this.layers, n.id) > 0 ||
+    return !this.flat && this.machine.nodes.some(n => !n.locked && (layerOf(this.layers, n.id) > 0 ||
       !!this.analysis.sockets.get(n.id)?.some(({ socket, missing, wire }) =>
         portLayer(this.layers, n.id, socket) > 0 && !isAbstracted(n, socket) && (missing || wire !== undefined))));
   }
-  canShiftLayer = (id: NodeId) => this.machine.nodes.some((n: Node) => n.id === id && choosesLayer(n));
+  canShiftLayer = (id: NodeId) => !this.flat && this.machine.nodes.some((n: Node) => n.id === id && choosesLayer(n));
   // Raises or lowers a block with everything docked to it.
   shiftLayer = (id: NodeId, delta: -1 | 1) => this.edit((m, p) => shiftLayers(m, this.layers, p.layers, [id], delta));
 

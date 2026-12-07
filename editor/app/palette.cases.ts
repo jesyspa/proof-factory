@@ -8,11 +8,11 @@ import { GRID } from './canvas/geometry.ts';
 import type { Placement } from './state.ts';
 import type { View } from './view.ts';
 import { paletteItems } from './interact/palette.ts';
-import { campaignFixture, deferredGame, shiftFixtures } from './game-fixture.ts';
+import { campaignFixture, deferredGame, layered, shiftFixtures } from './game-fixture.ts';
 import type { Game } from './state.ts';
 
 const files = ['inductive.json', 'implication.json', 'functors-monads.json'];
-const shifts = shiftFixtures(...files);
+const shifts = layered(shiftFixtures(...files));
 const game = deferredGame(shifts);
 function open(file: string, id: string) {
   const c = files.indexOf(file);

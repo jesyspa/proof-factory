@@ -2,7 +2,7 @@ import { blockLabel, numeral } from '../../../core/notation.ts';
 import { spine } from '../../../core/terms.ts';
 import { portKey, samePort } from '../../graph.ts';
 import type { End, Outlet, Port } from '../../graph.ts';
-import { blockBlueprintReference, hintSources, nextJobHint } from '../../job-hint.ts';
+import { hintSources, nextJobHint } from '../../job-hint.ts';
 import type { HintStep } from '../../job-hint.ts';
 import { MIN_SCALE } from '../camera.ts';
 import type { Ctx } from '../view.ts';
@@ -17,7 +17,7 @@ const inspectOnly = (step: HintStep) => step.kind === 'output' || step.kind === 
 export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => boolean, log: (action: HintAction) => void) {
   const { game, view, svg } = ctx;
   let pending: { step: HintStep; board: typeof game.machine; job: string; sources: End<Outlet>[] } | undefined;
-  let reference: { job: string; ref: typeof game.machine; starter: typeof game.machine } | undefined;
+  let reference: { job: string; ref: typeof game.machine; starter: typeof game.machine; unseen: Set<string> } | undefined;
   let paletteMark: Element | null = null;
   const overlay = document.createElementNS(NS, 'g');
   overlay.classList.add('job-hint-overlay');
@@ -123,13 +123,11 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
       return;
     }
     if (reference?.job !== job) {
-      const { allows } = game.job;
-      const ref = game.shift.machine(game.i, { solution: true, locked: true });
       const starter = game.start();
-      reference = { job, ref: allows.blueprint && !allows.lambda ? blockBlueprintReference(ref, starter) : ref, starter };
+      reference = { job, ...game.hintGuide(starter), starter };
     }
     const step = nextJobHint(game.machine, reference.ref, game.analysis, {
-      starter: reference.starter, moved: new Set(Object.keys(game.presentation.moved)), zones: game.shift.zones[game.i],
+      starter: reference.starter, moved: new Set(Object.keys(game.presentation.moved)), zones: game.shift.zones[game.i], unseen: reference.unseen,
     });
     includeTargets(step);
     let sources: End<Outlet>[] = [];

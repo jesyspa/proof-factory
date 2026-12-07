@@ -179,7 +179,7 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
-export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers): Parts {
+export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false): Parts {
   const referenced = new Set<Var>();
   const bindings = new Map<PlugInfo, Var>();
   const errorAt = new Map<string, string>();
@@ -294,6 +294,14 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     });
   }
   for (const [q, binding] of bindings) q.showName = referenced.has(binding);
+  // A shift without layers shows the floor alone.
+  if (flat) for (const part of byId.values()) {
+    if (part.layer > 0) { byId.delete(part.id); continue; }
+    part.sockets = part.sockets.filter(q => q.layer === 0);
+    part.outlets = part.outlets.filter(q => q.layer === 0);
+    for (const q of [...part.sockets, ...part.outlets]) delete q.typeSlot;
+    delete part.signature;
+  }
   // An input whose type alone would read as the name of a binding above it
   // keeps its own name: `hp : p` under `p : Prop`.
   const inputs = [...byId.values()].filter(v => v.shape === 'zone')
@@ -348,7 +356,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
 
   const wires = new Map<string, WireInfo>();
   for (const w of machine.wires) {
-    if (folded.has(w.id)) continue;
+    if (folded.has(w.id) || flat && portLayer(layers, w.to.node, w.to.port) > 0) continue;
     const t = outletType(w.from.node, w.from.port);
     const error = errorAt.get(`wire:${w.id}`);
     wires.set(w.id, {

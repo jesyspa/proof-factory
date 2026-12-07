@@ -4,7 +4,7 @@ import { show } from '../../../core/show.ts';
 import { Prop, pi, variable } from '../../../core/terms.ts';
 import type { Term } from '../../../core/terms.ts';
 import { nightlyTest } from '../../../test-support/nightly.ts';
-import { campaignFixture, deferredGame } from '../game-fixture.ts';
+import { campaignFixture, deferredGame, layered } from '../game-fixture.ts';
 import { K } from './geometry.ts';
 import { hasSignature } from './parts.ts';
 import { renderScene } from './render.ts';
@@ -25,7 +25,7 @@ test('only exposed binders count as dependencies; variable names alone do not', 
 });
 
 test('an inset never crosses a hidden layer or repeats inferred proposition labels', () => {
-  const game = deferredGame(campaignFixture());
+  const game = deferredGame(layered(campaignFixture()));
   const c = game.outline.findIndex(topic => topic.id === 'Propositional');
   const i = game.outline[c].levels.findIndex(job => job.id === 'both');
   game.open(c, i, true);
@@ -42,7 +42,7 @@ test('an inset never crosses a hidden layer or repeats inferred proposition labe
 });
 
 test('inset sources and turns stay below the tags’ feet', () => {
-  const game = deferredGame(campaignFixture());
+  const game = deferredGame(layered(campaignFixture()));
   const c = game.outline.findIndex(topic => topic.id === 'Propositional');
   game.open(c, game.outline[c].levels.findIndex(job => job.id === 'both'), true);
   const intro = game.scene.full!.nodes.find(v => v.node.kind === 'const' && v.node.name === 'And.intro')!;

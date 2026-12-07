@@ -16,6 +16,17 @@ export function shiftFixtures(...files: string[]): Shift[] {
   });
 }
 
+const shown = new Map<Shift, Shift>();
+// For tests of layers on a shift that hides them.
+export function layered(shifts: Shift[]): Shift[] {
+  return shifts.map(shift => {
+    if (shift.chapter.layers !== false) return shift;
+    let all = shown.get(shift);
+    if (!all) shown.set(shift, all = new Shift({ ...shift.chapter, layers: true }));
+    return all;
+  });
+}
+
 export function campaignFixture(): Shift[] {
   return campaign ??= shiftFixtures(...readManifest().chapters);
 }

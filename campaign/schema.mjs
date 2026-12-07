@@ -56,7 +56,7 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
 /**
  * @typedef {{
  *   id: string, title: string, intro: string, levels: Level[], types?: DeclaredType[],
- *   zones?: ZoneConfigurations, scenes?: Scene[],
+ *   zones?: ZoneConfigurations, scenes?: Scene[], layers?: boolean,
  * }} Chapter
  */
 /**
@@ -340,7 +340,7 @@ function parseScenes(value, at, jobs) {
 
 /** @param {unknown} value @param {string} at @returns {Chapter} */
 export function parseChapter(value, at) {
-  const { id, title, intro, levels, types, zones, scenes } = object(value, at);
+  const { id, title, intro, levels, types, zones, scenes, layers } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   const jobs = list(levels, `${at}.levels`, parseLevel);
   if (!jobs.length) invalid(`${at}.levels`, 'expected at least one level');
@@ -357,6 +357,7 @@ export function parseChapter(value, at) {
   }
   return {
     id: text(id, `${at}.id`), title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`), levels: jobs,
+    ...(layers === undefined ? {} : { layers: bool(layers, `${at}.layers`) }),
     ...(types === undefined ? {} : { types: list(types, `${at}.types`, parseType) }),
     ...(containerZones === undefined ? {} : { zones: containerZones }),
     ...(scenes === undefined ? {} : { scenes: parseScenes(scenes, `${at}.scenes`, jobs) }),

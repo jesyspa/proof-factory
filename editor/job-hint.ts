@@ -86,11 +86,12 @@ type Container = Extract<Template, { kind: 'map' | 'bind' }>;
 export interface HintOptions {
   starter?: Machine;
   moved?: ReadonlySet<NodeId>;
+  unseen?: ReadonlySet<string>; // reference wires the board does not show
   zones?: Partial<Record<'map' | 'bind', Implementation[]>>;
 }
 
 export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAnalysis, 'sockets'>,
-  { starter, moved, zones }: HintOptions = {}): HintStep {
+  { starter, moved, zones, unseen }: HintOptions = {}): HintStep {
   const output = { kind: 'output', to: { node: rootOf(board)!.id, port: { kind: 'result' } } } as const;
   const into = new Set(board.wires.map(w => endKey(w.to)));
   const start = starter && nodesOf(starter);
@@ -110,7 +111,7 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
   }
   const { mapped, spare } = match;
   const nodes = nodesOf(ref);
-  const incoming = Map.groupBy(ref.wires.filter(w => !w.locked), w => w.to.node);
+  const incoming = Map.groupBy(ref.wires.filter(w => !w.locked && !unseen?.has(w.id)), w => w.to.node);
   const visiting = new Set<NodeId>();
   function container(r: Node): Container | undefined {
     if (r.kind !== 'const') return;

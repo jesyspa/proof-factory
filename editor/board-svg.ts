@@ -44,7 +44,7 @@ function beatSvg(shift: Shift, before: string, board: Parameters<Shift['sceneBoa
   const { analysis, problems } = result.machines.at(-1)!;
   const { presentation } = makeBoard(machine);
   const layers = assignLayers(machine, analysis, presentation.layers);
-  const ctx = context(readParts(machine, analysis, result.core, problems, layers), presentation, machine.wires);
+  const ctx = context(readParts(machine, analysis, result.core, problems, layers, shift.chapter.layers === false), presentation, machine.wires);
   settle(ctx, rootOf(machine)!.id, undefined, true);
   return svgOf(buildScene(ctx, machine.wires), result.core, colours);
 }

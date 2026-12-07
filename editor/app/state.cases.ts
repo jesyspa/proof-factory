@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readChapter as load } from '../../campaign/read.mjs';
 import { addPort, addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
-import { deferredGame, shiftFixtures } from './game-fixture.ts';
+import { deferredGame, layered, shiftFixtures } from './game-fixture.ts';
 import { leanNoteHTML, selectionLean } from './lean-panel.ts';
 import { Game, loadShifts } from './state.ts';
 
@@ -121,7 +121,7 @@ test('a λ binder is a source, never a value socket, even for an imported wire',
 });
 
 test('an unwired blueprint with inputs on two layers has two distinct rails', () => {
-  const game = deferredGame(implication);
+  const game = deferredGame(layered(implication));
   game.open(0, implication[0].index.get('assume')!);
   assert.equal(game.place({ kind: 'lambda', blueprint: true }, game.scene.nodes[0].id), undefined);
   const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
