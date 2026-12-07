@@ -19,7 +19,7 @@ async function center(locator) {
 }
 
 async function play(page, origin) {
-  // Headless Chromium has no share picker. Exercise the board capture fallback.
+  // Headless Chromium has no share picker. Exercise the page image fallback.
   await page.addInitScript(() => { navigator.mediaDevices.getDisplayMedia = undefined; });
   await page.goto(`${origin}/editor/?campaign=cub-fp-2026`, { waitUntil: 'domcontentloaded' });
   const button = name => page.getByRole('button', { name, exact: true });
@@ -40,6 +40,12 @@ async function play(page, origin) {
   await button('Jobs').press('Enter');
   await button('▸ Opening').press('Enter');
   await scene.waitFor();
+  // Feedback is reachable over the scene, and pressing it leaves the beat alone.
+  const caption = await scene.locator('.scene-caption').textContent();
+  await button('Send feedback').click();
+  await page.getByRole('img', { name: 'Screenshot preview' }).waitFor();
+  await button('Cancel').click();
+  assert.equal(await scene.locator('.scene-caption').textContent(), caption);
   await page.keyboard.press('Escape');
   assert.equal(await scene.count(), 0);
   await button('Back').press('Enter');

@@ -20,7 +20,7 @@ function anonymousId() {
   return id;
 }
 
-/** @param {{ editor?: 'next', privacy?: { key: string, summary: string, details: string }, onAcknowledge?: () => void, feedback?: { captureBoard: () => () => Promise<HTMLCanvasElement>, host: HTMLElement } }} [options] */
+/** @param {{ editor?: 'next', privacy?: { key: string, summary: string, details: string }, onAcknowledge?: () => void, feedback?: { host: HTMLElement } }} [options] */
 export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
   if (!document.querySelector('meta[name="proving-with-pipes-playtest"][content="enabled"]')) return;
   const { editor, privacy, onAcknowledge, feedback } = options;

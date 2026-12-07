@@ -67,50 +67,82 @@ async function captureTab() {
   }
 }
 
-function boardImage() {
-  const board = document.querySelector('#board > svg');
-  const viewport = board.parentElement;
-  const { clientWidth: width, clientHeight: height, scrollLeft, scrollTop } = viewport;
-  if (!(width > 0 && height > 0 && Number(board.getAttribute('width')) > 0 && Number(board.getAttribute('height')) > 0)) {
-    throw new Error('No board dimensions');
-  }
-  if (!document.querySelector('link[data-theme-css][media="all"]')?.sheet) throw new Error('No board theme');
+// The visible page as a standalone SVG, for when there is no tab capture. The
+// DOM is copied at once; the returned function draws the copy.
+// `modals` is the open modal dialogs, bottom to top.
+function pageImage(modals) {
+  const { innerWidth: width, innerHeight: height, scrollX, scrollY } = window;
+  const body = document.body.cloneNode(true);
+  const originals = document.body.querySelectorAll('*');
+  const copies = body.querySelectorAll('*');
+  copies.forEach((copy, i) => copyState(originals[i], copy));
+  // A copy has no top layer: pin each modal where it is, over its backdrop.
+  modals.forEach((modal, i) => {
+    const copy = copies[Array.prototype.indexOf.call(originals, modal)];
+    const { left, top, width, height } = modal.getBoundingClientRect();
+    const layer = { position: 'fixed', zIndex: 1000 + i };
+    Object.assign(copy.style, layer, { boxSizing: 'border-box', margin: '0', inset: `${top}px auto auto ${left}px`,
+      width: `${width}px`, height: `${height}px`, maxWidth: 'none', maxHeight: 'none' });
+    const backdrop = document.createElement('div');
+    Object.assign(backdrop.style, layer, { inset: '0', background: getComputedStyle(modal, '::backdrop').backgroundColor });
+    copy.before(backdrop);
+  });
+  body.querySelectorAll('script').forEach((script) => script.remove());
 
-  const clone = board.cloneNode(true);
-  const scale = Math.min(1, 1280 / Math.max(width, height));
-  clone.setAttribute('viewBox', `${scrollLeft} ${scrollTop} ${width} ${height}`);
-  clone.setAttribute('width', Math.max(1, Math.round(width * scale)));
-  clone.setAttribute('height', Math.max(1, Math.round(height * scale)));
-  const visual = getComputedStyle(board);
-  clone.style.color = visual.color;
-  clone.style.font = visual.font;
-  clone.style.shapeRendering = visual.shapeRendering;
-  const background = getComputedStyle(viewport).backgroundColor;
-  clone.style.background = background;
-  inlineBoardStyles(clone);
-  return () => rasterizeBoard(clone, background);
-}
-
-export function inlineBoardStyles(clone) {
-  // The standalone SVG needs the whole active cascade, not just the theme sheet.
-  const style = document.createElementNS(clone.namespaceURI, 'style');
+  const html = document.documentElement.cloneNode(false);
+  Object.assign(html.style, { position: 'relative', left: `${-scrollX}px`, top: `${-scrollY}px` });
+  // The standalone image needs the whole active cascade. Animations would be
+  // drawn at their first frame; without them everything is at rest.
+  const style = document.createElement('style');
   style.textContent = Array.from(document.styleSheets)
     .filter((sheet) => !sheet.disabled && (!sheet.media.mediaText || matchMedia(sheet.media.mediaText).matches))
-    .flatMap((sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText)).join('\n');
-  clone.prepend(style);
+    .flatMap((sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText))
+    .concat('*, *::before, *::after { animation: none !important; transition: none !important }').join('\n');
+  html.append(style, body);
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  // `:root` rules match the SVG, whose size also answers media queries.
+  Object.assign(svg.dataset, document.documentElement.dataset);
+  svg.setAttribute('width', width);
+  svg.setAttribute('height', height);
+  const page = document.createElementNS(ns, 'foreignObject');
+  page.setAttribute('width', width);
+  page.setAttribute('height', height);
+  page.append(html);
+  svg.append(page);
+  const background = getComputedStyle(document.body).backgroundColor;
+  return () => rasterize(svg, width, height, background);
 }
 
-export async function rasterizeBoard(clone, background) {
+// What cloning and serializing lose: form values, scroll positions and the top
+// layer that modal dialogs are drawn in.
+function copyState(original, copy) {
+  if (original.matches('textarea')) copy.textContent = original.value;
+  else if (original.matches('input[type="checkbox"], input[type="radio"]')) copy.toggleAttribute('checked', original.checked);
+  else if (original.matches('input')) copy.setAttribute('value', original.value);
+  else if (original.matches('option')) copy.toggleAttribute('selected', original.selected);
+  const { scrollLeft, scrollTop } = original;
+  if (scrollLeft || scrollTop) {
+    copy.style.overflow = 'hidden';
+    Array.from(original.children, (child, i) => {
+      if (getComputedStyle(child).position !== 'fixed') copy.children[i].style.translate = `${-scrollLeft}px ${-scrollTop}px`;
+    });
+  }
+}
+
+async function rasterize(svg, width, height, background) {
   const image = new Image();
-  image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+  image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
   await image.decode();
+  const scale = Math.min(1, 1600 / Math.max(width, height));
   const frame = document.createElement('canvas');
-  frame.width = image.naturalWidth;
-  frame.height = image.naturalHeight;
+  frame.width = Math.max(1, Math.round(width * scale));
+  frame.height = Math.max(1, Math.round(height * scale));
   const ctx = frame.getContext('2d');
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, frame.width, frame.height);
-  ctx.drawImage(image, 0, 0);
+  ctx.drawImage(image, 0, 0, frame.width, frame.height);
   // A non-exportable preview cannot be attached.
   ctx.getImageData(0, 0, 1, 1);
   return frame;
@@ -190,7 +222,7 @@ export function installChapterFeedback(send) {
   };
 }
 
-export function installFeedback({ snapshot, send, captureBoard = boardImage, host = document.body }) {
+export function installFeedback({ snapshot, send, host = document.body }) {
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
   stylesheet.href = new URL('./playtest-feedback.css', import.meta.url);
@@ -201,7 +233,8 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
   open.id = 'feedback-open';
   open.textContent = 'Send feedback';
   open.setAttribute('aria-haspopup', 'dialog');
-  host.append(open);
+  const home = document.createComment('feedback');
+  host.append(home, open);
 
   const sent = document.createElement('span');
   sent.className = 'feedback-announcement';
@@ -242,6 +275,27 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
       </div>
     </form>`;
   document.body.append(dialog);
+
+  // Open modal dialogs, bottom to top. Only the top one takes input, so the
+  // button moves into it, and back to its host when none is left.
+  const modals = [...document.querySelectorAll('dialog:modal')];
+  function followModals(records = []) {
+    for (const { target } of records) {
+      if (!(target instanceof HTMLDialogElement)) continue;
+      const at = modals.indexOf(target);
+      if (at >= 0) modals.splice(at, 1);
+      if (target.matches(':modal')) modals.push(target);
+    }
+    const top = modals.findLast((modal) => modal !== dialog);
+    if (top) {
+      if (open.parentElement !== top) top.append(open, sent);
+    } else if (home.nextSibling !== open) {
+      home.after(open, sent);
+    }
+  }
+  const observer = new MutationObserver(followModals);
+  observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  followModals();
 
   const byId = (id) => dialog.querySelector(`#feedback-${id}`);
   const form = dialog.querySelector('form');
@@ -306,20 +360,18 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     }
     // The picker needs the click's user activation; the captured editor must not include this modal.
     if (dialog.open) dialog.close();
-    open.disabled = true;
+    followModals(observer.takeRecords());
     status.textContent = captureStatus.textContent = '';
     try {
-      let renderBoard;
-      try { renderBoard = captureBoard(); } catch { /* The board or its theme is unavailable. */ }
+      let renderPage;
+      try { renderPage = pageImage(modals); } catch { /* The tab capture may still work. */ }
+      open.disabled = true;
       let image;
       if (tabCaptureAvailable()) {
-        try { image = await captureTab(); } catch { /* A refused tab capture still allows board capture. */ }
+        try { image = await captureTab(); } catch { /* A refused tab capture still allows a page image. */ }
       }
-      if (!image) {
-        image = await renderBoard?.();
-        if (!image) throw new Error('No board image');
-        captureStatus.textContent = 'Board screenshot';
-      }
+      image ??= await renderPage?.();
+      if (!image) throw new Error('No page image');
       resetBoxes();
       frame = image;
       canvas.width = frame.width;
@@ -338,7 +390,9 @@ export function installFeedback({ snapshot, send, captureBoard = boardImage, hos
     }
   }
 
-  open.addEventListener('click', () => {
+  open.addEventListener('click', (event) => {
+    // A click inside a cutscene would otherwise advance it.
+    event.stopPropagation();
     sent.textContent = '';
     context = structuredClone(snapshot());
     void takeScreenshot({ first: true });
