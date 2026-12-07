@@ -45,7 +45,7 @@ Use blank lines (`\n\n` in JSON) between paragraphs and backticks for types, for
 - `blueprint`: the Blueprint button.
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
-The λ tool shows only with `lambda`. A newly placed campaign λ zone starts as a one-input blueprint. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
+The λ tool shows only with `lambda`. A newly placed campaign λ zone has one input. It starts as a blueprint in a job with `blueprint`, and in place otherwise. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
 
 ## Scenes
 
