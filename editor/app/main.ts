@@ -19,6 +19,7 @@ import { renderJob } from './interact/panel.ts';
 import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
 import { setupSelection } from './interact/selection.ts';
+import { setupHoverActions } from './interact/hover-actions.ts';
 import { setupToolbar } from './interact/toolbar.ts';
 import { currentDraft, noZone, placementAim, placementAreas } from './interact/placement.ts';
 import { detailKey, dragged, ghost, gripTransform, previewPath, renderPlacementAreas, renderScene } from './canvas/render.ts';
@@ -143,7 +144,7 @@ function main() {
       const panels = panelState();
       if (panelsStale || panels.some((v, i) => v !== panelsShown[i])) {
         panelsShown = panels; panelsStale = false;
-        toolbar.draw(); palette.draw(); keyboard.draw(); layerRange.draw(); selection.draw(); hint.draw(); firstUse.draw();
+        toolbar.draw(); palette.draw(); keyboard.draw(); layerRange.draw(); selection.draw(); hover.draw(); hint.draw(); firstUse.draw();
       } else {
         toolbar.zoomed(); hint.moved();
       }
@@ -187,7 +188,8 @@ function main() {
   const palette = setupPalette(ctx, $('palette'), $('placing-line'), $('hotbar'));
   const selection = setupSelection(ctx, $('selection-box'), playtest.count);
   const layerRange = setupLayerRange(ctx, $('layer-range'));
-  const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: selection.key });
+  const hover = setupHoverActions(ctx, $('hover-actions'), selection);
+  const keyboard = setupKeyboard(ctx, { ...toolbar, theme, selectionKey: (k) => hover.key(k) || selection.key(k) });
   const saveWarning = $('save-warning');
   game.onSaveFailed(() => { saveWarning.hidden = false; });
   $('save-warning-dismiss').addEventListener('click', () => { saveWarning.hidden = true; });

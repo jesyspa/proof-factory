@@ -83,6 +83,12 @@ nav#palette input { width: 70px; font: inherit; }
   position: fixed; top: 8px; right: calc(clamp(240px, 22vw, 340px) + 20px); width: 104px;
   padding: 5px 2px 23px; user-select: none;
 }
+/* Outside the panels whose edges frame the board. */
+.hover-actions { position: fixed; z-index: 4; display: flex; flex-direction: column; gap: 2px; padding: 4px; font-size: 13px; }
+.hover-actions[hidden] { display: none; }
+.hover-actions button { display: flex; justify-content: space-between; gap: 12px; min-height: 26px; padding: 2px 8px; background: transparent; border-color: transparent; text-align: left; }
+.hover-actions button:hover { background: var(--btn); }
+.hover-actions kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
 /* Ten slots of one size, so a filled or emptied slot moves nothing. */
 .hotbar { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(10, 84px); gap: 4px; padding: 4px; }
 .hotbar[hidden] { display: none; }

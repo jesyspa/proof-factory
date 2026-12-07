@@ -2,7 +2,9 @@ import { numeral } from '../../../core/notation.ts';
 import { isLocked, nodeDeleteRefusal, portDeleteRefusal } from '../../edit.ts';
 import { isAbstracted, isZone, portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';
-import type { Ctx } from '../view.ts';
+import type { Ctx, Selection } from '../view.ts';
+
+export interface Action { id: 'edit' | 'add' | 'blueprint' | 'raise' | 'lower' | 'delete'; label: string; key: string; press: string }
 import type { PlaytestCount } from './playtest.ts';
 import { socketSelector } from './wire.ts';
 
@@ -128,8 +130,33 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
   build.onclick = apply; add.onclick = addInput; blueprint.onclick = toggle; del.onclick = remove;
   less.onclick = () => step(-1); more.onclick = () => step(1);
 
+  // The actions that apply to `sel`, each with the key that runs it.
+  function actionsFor(sel: Selection): Action[] {
+    const saved = view.selected;
+    view.selected = sel;
+    try {
+      const list: Action[] = [];
+      const n = selectedNode(), from = selectedOutlet(), bp = blueprintNode();
+      const owner = from && findNode(from.node);
+      if (from && owner && isZone(owner) && owner.kind !== 'arm' && !isLocked(owner) && from.port.kind === 'port') list.push({ id: 'edit', label: 'Edit input', key: 'F2', press: 'f2' });
+      if (n && game.canAddPort(n.id)) list.push({ id: 'add', label: 'Add input', key: 'I', press: 'i' });
+      if (bp && game.canBlueprint(bp.id)) list.push({ id: 'blueprint', label: 'blueprint' in bp && bp.blueprint ? 'Use in place' : 'To blueprint', key: 'B', press: 'b' });
+      if (canShift() && game.hasLayerWork) list.push({ id: 'raise', label: 'Raise', key: 'PgUp', press: 'pageup' }, { id: 'lower', label: 'Lower', key: 'PgDn', press: 'pagedown' });
+      if (canDelete()) list.push({ id: 'delete', label: 'Delete', key: 'Del', press: 'delete' });
+      return list;
+    } finally { view.selected = saved; }
+  }
+
   return {
-    renameInput,
+    renameInput, actionsFor,
+    // Selects `sel` and runs one of its actions.
+    run(sel: Selection, action: Action['id']) {
+      view.selected = sel;
+      cancelWire();
+      const done = action === 'edit' ? !!selectedOutlet() && renameInput(selectedOutlet()!) : action === 'add' ? addInput() : action === 'blueprint' ? toggle()
+        : action === 'raise' ? shift(1) : action === 'lower' ? shift(-1) : remove();
+      if (!done) ctx.draw();
+    },
     key(k: string) {
       if (view.placing) return false;
       if (k === 'i') return addInput();
