@@ -51,7 +51,7 @@ export const K = {
   TYPEBOX: 16, // a port tag's type socket compartment
   STEM: 4, // the end of a tag no type wire reaches
   SLANT: 10, // a port tag's slanted end
-  BLUEPRINT: 6, // a blueprint's frame around its block
+  SHEET: 14, // a blueprint sheet's margin around what it is a blueprint of
   FLOOR_W: 660, // the least size of the machine's floor: room to build
   FLOOR_H: 500,
 } as const;
@@ -88,8 +88,8 @@ export function portType(part: PartInfo, o: PlugInfo): PlugInfo | undefined {
 // block or Match the inputs stand on the top edge and the output hangs from
 // the bottom edge, both outside; a zone's inputs hang inside the top of their
 // layer and its result stands inside the bottom of its floor. A blueprint's
-// function sits on its right side, outside, its end against the edge and its
-// wire at the slanted end. A Build's function has no tag: its plug stands off
+// function sits outside the right side of its sheet, its end against the edge
+// and its wire at the slanted end. A Build's function has no tag: its plug stands off
 // the left wall.
 // A tag's `side` is the side its wire crosses.
 export type TagSide = 'top' | 'bottom' | 'right';
@@ -137,8 +137,14 @@ export function tagOutline(pill: Rect, side: TagSide, unit = 1, boxed = true): P
 
 export const socketTagW = (s: PlugInfo, compact: boolean) => plugTagW(s, portText(s), compact, !!s.typeSlot);
 
-// How far a part's frame stands out of its box.
-export const frameOf = (part: PartInfo) => part.blueprint && part.shape === 'block' ? K.BLUEPRINT : 0;
+// A blueprint's sheet around its block or zone, relative to the part's box,
+// with room for the inputs standing on the part. The function it gives leaves
+// the sheet's right side.
+export function sheetOf(part: PartInfo, w: number, h: number): Rect | undefined {
+  if (!part.blueprint) return undefined;
+  const top = K.SHEET + (topSockets(part).length ? K.PILL : 0);
+  return { x: -K.SHEET, y: -top, w: w + 2 * K.SHEET, h: h + top + K.SHEET };
+}
 // The inputs whose tags stand on a part's top edge: a block's or Match's
 // sockets apart from a Build's function, a λ's gaps.
 export const topSockets = (part: PartInfo) => part.shape === 'zone' ? part.sockets.filter(s => s.socket?.kind === 'gap')
@@ -146,7 +152,7 @@ export const topSockets = (part: PartInfo) => part.shape === 'zone' ? part.socke
 
 // A Build's function plug, relative to its box: off its left wall.
 export function fnPlug(part: PartInfo, h: number): Pt | undefined {
-  return part.sockets.some(s => s.socket?.kind === 'fn') ? { x: -frameOf(part) - K.FN_STUB, y: h / 2 } : undefined;
+  return part.sockets.some(s => s.socket?.kind === 'fn') ? { x: -K.FN_STUB, y: h / 2 } : undefined;
 }
 
 // The tag of what a part gives, relative to its box: under a block, Match,
@@ -158,9 +164,9 @@ export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; 
   const text = part.shape === 'block' && part.kind !== 'build' && out.echoed ? '' : portText(out);
   const pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   const boxed = isBoxed(out, !!out.typeSlot);
-  if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + frameOf(part), y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
+  if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + K.SHEET, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
   const center = w / 2 - (pw - K.SLANT + endW(boxed)) / 2;
-  return { text, boxed, side: 'bottom', rect: { x: center, y: h + frameOf(part), w: pw, h: K.PILL } };
+  return { text, boxed, side: 'bottom', rect: { x: center, y: h, w: pw, h: K.PILL } };
 }
 
 const clone = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
@@ -467,7 +473,7 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
 
 export function topTagLayout(ctx: Ctx, part: PartInfo, w: number, portTags?: ReturnType<typeof zonePortTags>) {
   const sockets = topSockets(part);
-  if (part.shape !== 'zone') return inputTagLayout(sockets, { x: 0, y: -frameOf(part), w }, true);
+  if (part.shape !== 'zone') return inputTagLayout(sockets, { x: 0, y: 0, w }, true);
   if (!sockets.length) return [];
   const xs = new Map((portTags ?? zonePortTags(ctx, part)).map(({ o, at }) => [o.key, at.x]));
   return inputTagLayout(sockets, { x: 0, y: 0, w }, false, s => s.socket?.kind === 'gap' ? xs.get(portKey({ kind: 'port', port: s.socket.port })) : undefined);
@@ -751,20 +757,22 @@ export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
 // `b` is in the holder's coordinates.
 export function extent(ctx: Ctx, id: NodeId, b: Rect = held(ctx, id)): Rect {
   const part = ctx.parts.byId.get(id)!, u = factor(ctx, id);
-  const w = b.w / u, h = b.h / u, frame = frameOf(part);
+  const w = b.w / u, h = b.h / u;
+  const sheet = sheetOf(part, w, h);
   const fn = fnPlug(part, h);
   const pills = [outletPill(part, w, h)?.rect, fn && { x: fn.x - K.PLUG_R, y: fn.y - K.PLUG_R, w: 2 * K.PLUG_R, h: 2 * K.PLUG_R }].filter((r): r is Rect => !!r);
-  const y0 = -frame - (topSockets(part).length ? K.PILL : 0);
-  const y1 = Math.max(h + frame, ...pills.map(r => r.y + r.h));
-  const x0 = Math.min(-frame, ...pills.map(r => r.x)), x1 = Math.max(w + frame, ...pills.map(r => r.x + r.w));
+  const y0 = sheet ? sheet.y : topSockets(part).length ? -K.PILL : 0;
+  const y1 = Math.max(sheet ? sheet.y + sheet.h : h, ...pills.map(r => r.y + r.h));
+  const x0 = Math.min(sheet?.x ?? 0, ...pills.map(r => r.x)), x1 = Math.max(sheet ? sheet.x + sheet.w : w, ...pills.map(r => r.x + r.w));
   return { x: b.x + x0 * u, y: b.y + y0 * u, w: (x1 - x0) * u, h: (y1 - y0) * u };
 }
 // Keep the room beside tags available without allowing another block through them.
 function placementShapes(ctx: Ctx, id: NodeId, b: Rect): Rect[] {
   const part = ctx.parts.byId.get(id)!;
-  const f = factor(ctx, id), box = held(ctx, id, b), frame = frameOf(part) * f, pill = K.PILL * f;
-  const shapes = [grown(box, frame, frame)];
-  if (topSockets(part).length) shapes.push({ x: box.x, y: box.y - frame - pill, w: box.w, h: pill });
+  const f = factor(ctx, id), box = held(ctx, id, b), pill = K.PILL * f;
+  const sheet = sheetOf(part, b.w, b.h);
+  const shapes = [sheet ? { x: box.x + sheet.x * f, y: box.y + sheet.y * f, ...scaled(sheet, f) } : box];
+  if (!sheet && topSockets(part).length) shapes.push({ x: box.x, y: box.y - pill, w: box.w, h: pill });
   const out = outletPill(part, b.w, b.h)?.rect;
   if (out) shapes.push({ x: box.x + out.x * f, y: box.y + out.y * f, ...scaled(out, f) });
   return shapes;

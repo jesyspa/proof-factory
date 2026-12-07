@@ -4,7 +4,7 @@ import { portKey } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
 import { campaignFixture } from '../game-fixture.ts';
 import { Game } from '../state.ts';
-import { K, frameOf, tagOutline, textW } from './geometry.ts';
+import { K, tagOutline, textW } from './geometry.ts';
 import { headerWidth, plugOf } from './scene.ts';
 import type { Part, Plug, Scene } from './scene.ts';
 
@@ -14,14 +14,13 @@ interface Footprint {
   id: string;
   part: Part;
   box: Rect;
-  kind: 'body' | 'title' | 'tag' | 'port';
+  kind: 'body' | 'sheet' | 'title' | 'tag' | 'port';
   plug?: Plug;
   polygon?: Pt[];
   circle?: { center: Pt; radius: number };
 }
 
 const corners = ({ x, y, w, h }: Rect) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
-const pad = ({ x, y, w, h }: Rect, d: number): Rect => ({ x: x - d, y: y - d, w: w + 2 * d, h: h + 2 * d });
 const overlap = (a: number, b: number, c: number, d: number) => Math.min(b, d) - Math.max(a, c) > epsilon;
 const distanceSquared = (a: Pt, b: Pt) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 
@@ -67,7 +66,8 @@ const plugId = (q: Plug) => `${q.socket ? 'socket' : 'outlet'}:${q.key}`;
 
 function footprints(part: Part): Footprint[] {
   const { id, unit } = part;
-  const result: Footprint[] = [{ id: `${id} body`, part, kind: 'body', box: pad(part, frameOf(part) * unit) }];
+  const result: Footprint[] = [{ id: `${id} body`, part, kind: 'body', box: part }];
+  if (part.sheet) result.push({ id: `${id} sheet`, part, kind: 'sheet', box: part.sheet });
   // Block text is already protected by the solid body; container titles
   // need their own keep-clear area even for content inside that container.
   if (part.chip) result.push({ id: `${id} title`, part, kind: 'title', box: part.chip });
@@ -125,7 +125,10 @@ function collisions(scene: Scene): string[] {
     (container === part || ancestors.get(part)!.has(container));
   // Ignore container backgrounds under their own contents, but not their titles.
   const intentional = (a: Footprint, b: Footprint) =>
-    a.kind === 'body' && contains(a.part, b.part)
+    // A sheet lies under its own part and what that holds.
+    a.kind === 'sheet' && (a.part === b.part || ancestors.get(b.part)!.has(a.part))
+    || b.kind === 'sheet' && (a.part === b.part || ancestors.get(a.part)!.has(b.part))
+    || a.kind === 'body' && contains(a.part, b.part)
     || b.kind === 'body' && contains(b.part, a.part)
     || a.part === b.part && (a.kind === 'tag' && b.kind === 'port' && attached(b.plug!, a.plug!)
       || b.kind === 'tag' && a.kind === 'port' && attached(a.plug!, b.plug!));
@@ -135,7 +138,8 @@ function collisions(scene: Scene): string[] {
     const a = shapes[i], b = shapes[j];
     if (!intentional(a, b) && intersects(a, b)) failures.push([a.id, b.id].sort().join(' overlaps '));
   }
-  const bodies = shapes.filter(f => f.kind === 'body');
+  // A blueprint is as solid as its sheet.
+  const bodies = shapes.filter(f => f.kind === 'body' || f.kind === 'sheet');
   for (const { wire, path } of scene.wires) {
     const from = scene.byId.get(wire.from.node)!, to = scene.byId.get(wire.to.node)!;
     const a = plugOf(from, 'outlet', portKey(wire.from.port))!, b = plugOf(to, 'socket', portKey(wire.to.port))!;
@@ -144,6 +148,7 @@ function collisions(scene: Scene): string[] {
       // A route may be inside the containers of either endpoint. At the
       // endpoint itself, only internal zone ports open the container.
       if (ancestors.get(from)!.has(v) || ancestors.get(to)!.has(v)
+        || f.kind === 'sheet' && (v === from || v === to)
         || v === from && a.outlet?.kind === 'port'
         || v === to && (v.shape === 'zone' && b.socket?.kind !== 'gap' || b.badge)) continue;
       if (path.some((p, i) => i > 0 && crosses(path[i - 1], p, f.box))) {

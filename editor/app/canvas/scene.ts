@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, portType, resultPill, resultTyped, portText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -30,6 +30,7 @@ export interface Part extends PartInfo, Rect {
   islands: Rect[]; // a zone's layers 2 and up
   banded: boolean; // a zone with a layer 1 band
   chip?: Rect; // an arm's label
+  sheet?: Rect; // a blueprint's sheet
   unit: number; // its scale on the board
 }
 export interface WireView { wire: Wire; info: WireInfo; from: Pt; to: Pt; path: Pt[] }
@@ -142,10 +143,12 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     const floor = p.floors[id];
     const at = (q: Pt): Pt => ({ x: o.x + q.x * unit, y: o.y + q.y * unit });
     const place = (r: Rect): Rect => ({ ...at(r), w: r.w * unit, h: r.h * unit });
+    const sheet = sheetOf(info, box.w, box.h);
     const part: Part = {
       ...info, x: o.x, y: o.y, w: box.w * unit, h: box.h * unit, depth: up ? up.depth + 1 : 0, unit,
       plugs: rel.map(q => ({ ...q, at: at(q.at), ...(q.pill ? { pill: place(q.pill) } : {}), ...(q.unit || unit !== 1 ? { unit: (q.unit ?? 1) * unit } : {}) })),
       ...(floor?.h ? { floor: place(floor) } : {}),
+      ...(sheet ? { sheet: place({ ...sheet, x: sheet.x, y: sheet.y }) } : {}),
       islands: (p.islands[id] ?? []).map(place),
       banded: !!floor && floor.x > 0,
       ...(info.kind === 'arm' ? { chip: place(armChip(ctx, info, box.w, zonePortTags(ctx, info))) } : {}),
@@ -156,7 +159,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
   const root = nodes[0];
   const bounds = root ? { x: root.x, y: root.y, w: root.w, h: root.h } : { x: 0, y: 0, w: 400, h: 300 };
   // What is drawn: parts and their tags.
-  for (const r of nodes.flatMap(v => [v, ...v.plugs.flatMap(q => q.pill ? [q.pill] : [])])) {
+  for (const r of nodes.flatMap(v => [v.sheet ?? v, ...v.plugs.flatMap(q => q.pill ? [q.pill] : [])])) {
     bounds.w = Math.max(bounds.w, r.x + r.w - bounds.x);
     bounds.h = Math.max(bounds.h, r.y + r.h - bounds.y);
   }
@@ -213,9 +216,8 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
   for (const v of nodes) {
     if (!open.has(v)) {
       if (v.holder !== undefined && !open.has(byId.get(v.holder)!)) continue;
-      const pad = v.shape === 'block' && v.blueprint ? 7 : 0;
-      obstacles.push({ box: { x: v.x - pad, y: v.y - pad, w: v.w + 2 * pad, h: v.h + 2 * pad },
-        terminal: v === from ? a : v === to ? b : undefined });
+      const { x, y, w, h } = v.sheet ?? v;
+      obstacles.push({ box: { x, y, w, h }, terminal: v === from ? a : v === to ? b : undefined });
     }
     for (const q of v.plugs) {
       // Inside an unrelated container its own outline already protects these.

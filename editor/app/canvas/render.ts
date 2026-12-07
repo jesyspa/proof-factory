@@ -49,7 +49,7 @@ export interface DrawOpts {
 function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
   if (v.kind === 'machine') return { fill: P.floor[1], stroke: P.edge };
   if (v.kind === 'arm') return { fill: P.floor[0], stroke: P.arm };
-  if (v.kind === 'pi' || v.blueprint) return { fill: P.pi, stroke: P.blue };
+  if (v.kind === 'pi') return { fill: P.pi, stroke: P.blue };
   return { fill: P.lambda, stroke: P.lambdaEdge };
 }
 
@@ -179,12 +179,25 @@ function blockTitle(v: Part, o: DrawOpts, scale: number): string {
     (sub ? text(v.lean!, mid, y + 8, 9, P.muted, v.w - 6) : '');
 }
 
+const GRID = 'blueprint-grid';
+const grid = (P: Palette) => `<defs><pattern id="${GRID}" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="${P.blue}" stroke-opacity=".16"/></pattern></defs>`;
+
+// A blueprint is a sheet of gridded paper with a folded corner, under what it
+// is a blueprint of.
+function drawSheet(v: Part, o: DrawOpts): string {
+  const { P } = o, { x, y, w, h } = v.sheet!, f = K.SHEET;
+  const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
+  const d = `M${n(x)} ${n(y)}H${n(x + w - f)}L${n(x + w)} ${n(y + f)}V${n(y + h)}H${n(x)}Z`;
+  return `<g data-node="${esc(v.id)}" class="part sheet"><path data-move-face="" d="${d}" fill="${P.sheet}" stroke="${sel ? P.select : P.blue}" stroke-width="1.8"/>` +
+    `<path d="${d}" fill="url(#${GRID})" pointer-events="none"/>` +
+    `<path d="M${n(x + w - f)} ${n(y)}V${n(y + f)}H${n(x + w)}Z" fill="${P.fold}" stroke="${P.blue}" stroke-width="1.5"/></g>`;
+}
+
 function drawBlock(v: Part, o: DrawOpts, opened: boolean, scale: number): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   const c = blockColors(P, v);
   let s = '';
-  if (v.blueprint) s += rect({ x: v.x - 6, y: v.y - 6, w: v.w + 12, h: v.h + 12 }, `fill="${P.pi}" stroke="${P.blue}" stroke-width="3" rx="5"`);
   const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`;
   s += rect(v, `fill="${c.fill}" ${frame}`);
   // A Build has no title: its function arrives at the plug on its left.
@@ -339,7 +352,7 @@ function ownSize(v: Part): Part {
   const pt = (p: Pt) => ({ x: v.x + (p.x - v.x) / u, y: v.y + (p.y - v.y) / u });
   const box = (r: Rect) => ({ ...pt(r), w: r.w / u, h: r.h / u });
   return {
-    ...v, w: v.w / u, h: v.h / u, ...(v.floor ? { floor: box(v.floor) } : {}), islands: v.islands.map(box), unit: 1,
+    ...v, w: v.w / u, h: v.h / u, ...(v.floor ? { floor: box(v.floor) } : {}), ...(v.sheet ? { sheet: box(v.sheet) } : {}), islands: v.islands.map(box), unit: 1,
     plugs: v.plugs.map(q => ({ ...q, at: pt(q.at), ...(q.pill ? { pill: box(q.pill) } : {}), unit: (q.unit ?? u) / u })),
   };
 }
@@ -425,6 +438,8 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     const signatureVisible = v.plugs.every(q => !q.typeSlot || !shadeOf(scene.range, q.layer));
     const inset = !shade && signatureVisible && v.shape === 'block' && seen >= PRESET.open && o.core ? signatureInset(v, seen, o.core) : undefined;
     if (inset) insets.set(v.id, inset);
+    // Under the wires, which cross it to reach what stands on it.
+    if (v.sheet) zones += obscured(at(drawSheet(v, opts)), partShade(scene, v));
     if (v.shape === 'block') {
       const body = layeredBody(v, o, scene.range, drawBlock(v, opts, !!inset, seen));
       blocks += at(body + (inset ? drawInset(v, inset, o.P) : ''));
@@ -459,7 +474,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
   let far = '';
   const inArm = (v: Part): boolean => { const up = full.byId.get(v.holder!); return !!up && (up.kind === 'arm' || inArm(up)); };
   if (scale < FAR_END) for (const v of full.nodes) if (v.kind === 'arm' && !inArm(v) && !partShade(scene, v)) far += farArm(v, o.P);
-  return `${zones}${wires}${blocks}${grips}${plugs}${far}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${far}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Game } from '../state.ts';
-import { K, endW, frameOf, inside, tagBox, tagOutline, tagW } from './geometry.ts';
+import { K, endW, inside, tagBox, tagOutline, tagW } from './geometry.ts';
 import type { TagSide } from './geometry.ts';
 import { esc, renderScene } from './render.ts';
 import type { Part, Plug, Scene } from './scene.ts';
@@ -11,9 +11,8 @@ const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 // The side a port's wire crosses, and the edge its tag lies on, in world
 // coordinates: a horizontal edge's y or a vertical edge's x.
 function placement(v: Part, q: Plug): { side: TagSide; at: number } {
-  const f = frameOf(v) * v.unit;
-  if (q.outlet?.kind === 'out') return v.blueprint ? { side: 'right', at: v.x + v.w + f } : { side: 'bottom', at: v.y + v.h + f };
-  if (v.shape !== 'zone' || q.socket?.kind === 'gap') return { side: 'top', at: v.y - f };
+  if (q.outlet?.kind === 'out') return v.sheet ? { side: 'right', at: v.sheet.x + v.sheet.w } : { side: 'bottom', at: v.y + v.h };
+  if (v.shape !== 'zone' || q.socket?.kind === 'gap') return { side: 'top', at: v.y };
   if (q.socket?.kind === 'result') return { side: 'top', at: v.banded ? v.floor!.y + v.floor!.h : v.y + v.h };
   const r = Math.max(0, q.layer - v.layer);
   const above = r > 0 ? v.islands[r - 1] : undefined;
@@ -53,7 +52,7 @@ function checkScene(scene: Scene, job: string, seen: Set<string>) {
       // A Build's function is a bare plug off its left wall; any other port
       // without its own tag is a type socket, in another tag's type box.
       if (q.socket?.kind === 'fn') {
-        assert.ok(q.side === 'left' && close(q.at.x, v.x - (frameOf(v) + K.FN_STUB) * v.unit), `${where}: the function plug is not off the left wall`);
+        assert.ok(q.side === 'left' && close(q.at.x, v.x - K.FN_STUB * v.unit), `${where}: the function plug is not off the left wall`);
         seen.add('build left');
       } else assert.ok(tags.some(t => t.boxed && inside(tagBox(t.pill!, t.unit), q.at)), `${where}: ${q.key} has no tag`);
     }
