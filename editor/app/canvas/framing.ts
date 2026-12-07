@@ -2,7 +2,6 @@
 import { CLOSED_END, fit } from '../camera.ts';
 import type { Camera } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K } from './geometry.ts';
 import type { Scene } from './scene.ts';
 
 export function wholeCamera(scene: Scene, w: number, h: number, rail = 0): Camera {
@@ -12,10 +11,7 @@ export function wholeCamera(scene: Scene, w: number, h: number, rail = 0): Camer
 }
 
 const available = (width: number, rail: number) => Math.max(1, width - (rail ? rail + 8 : 0));
-// A job opens with tag text at its own size. A view too small for the least
-// floor at that size shrinks it to fit, down to SMALLEST.
-const READABLE = 1, SMALLEST = 0.72;
-
+// A job opens with tag text at its own size or larger.
 // Frame the work, including any job tags that extend beyond the floor.
 export function floorCamera(scene: Scene, w: number, h: number, rail = 0): Camera {
   const root = scene.nodes?.[0];
@@ -31,15 +27,15 @@ export function floorCamera(scene: Scene, w: number, h: number, rail = 0): Camer
     b.h = bottom - b.y;
   }
   const width = available(w, rail);
-  const least = Math.min(READABLE, Math.max(SMALLEST, Math.min(width / (K.FLOOR_W + 2 * m), h / (K.FLOOR_H + 2 * m))));
-  const scale = Math.max(least, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
-  // If the work area is larger than a legible view, start at its inputs.
-  const y = Math.min(b.y - m, b.y + (b.h - h / scale) / 2);
+  const scale = Math.max(1, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
+  // Work that fits is centered, giving up margin first; larger work starts at
+  // its inputs.
+  const y = b.h > h / scale ? b.y - m : b.y + (b.h - h / scale) / 2;
   const widthAtScale = width / scale;
   const gap = scene.nodes.flatMap(v => v.plugs).find(q => q.missing && q.wireable && q.at.x >= b.x && q.at.x <= b.x + b.w && q.at.y >= b.y && q.at.y <= b.y + b.h);
   const centered = b.x + (b.w - widthAtScale) / 2;
   let x = centered;
-  if (b.w + 2 * m > widthAtScale) {
+  if (b.w > widthAtScale + m / 2) {
     // Start from the floor's left edge, where its inputs are, when the first
     // unfinished socket still sits well inside that view; otherwise center it.
     x = b.x - m;

@@ -22,6 +22,7 @@ test('the first frame fits the floor and job tags rather than the statement', ()
   const rail = 104, width = 878, height = 737;
   const camera = floorCamera(scene, width, height, rail);
   assert.ok(camera.scale > wholeCamera(scene, width, height, rail).scale);
+  assert.equal(floorCamera(scene, 500, 400).scale, 1);
   const root = scene.nodes[0];
   assert.ok(root.floor!.h * camera.scale > height / 2);
   for (const q of root.plugs.filter(q => q.tag && q.layer === 0)) {
