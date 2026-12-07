@@ -37,7 +37,7 @@ node author-server.mjs   # --port 8010
 
 Open <http://127.0.0.1:8010/author/>. Its pages and boards take their light or dark colours as the game does, when they load. The server listens on 127.0.0.1 only, serves the game at `/editor/` from the same working tree, and saves shift files through `PUT /author/api/file/campaign/<name>.json`. A save is written only if the shift passes what the tests check of a shift: it parses and builds, its scenes elaborate, every reference solution type-checks and completes its job, and the writing and palette rules in `campaign/lints.mjs` hold. A save from a page loaded before the file last changed is refused. Saving also refreshes the manifest outlines, and changes the working tree and nothing else.
 
-The job screen lists both campaigns in play order. Drag a job or scene to move it within its shift. The bar compares the working tree with `origin/main` as of the last fetch, and Tests runs `node --test` in the background.
+The job screen lists both campaigns in play order. Drag a job or scene to move it within its shift. The bar compares the working tree with `origin/main` as of the last fetch.
 
 Jobs and scenes are added, deleted and renamed from their forms. Renaming a job also rewrites the scene anchors, palettes and terms that name it, and comments move with it at the next save. The renamed job or scene lists its old ids in `formerIds`, and the game carries players' progress over from them. A job named in `campaign/behavior.mjs` or `behavior-goals.mjs` can only be renamed or deleted in code. A save that removes something with comments on it asks before discarding them.
 

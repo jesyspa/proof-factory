@@ -5,7 +5,7 @@ import type { CampaignManifest, Chapter, Level } from '../../../campaign/schema.
 import { checkShift } from '../../check.ts';
 import type { BoardHost } from './board.ts';
 import { boardComments, initComments, loadComments, setCommentElement, showComments, startComment, waiting } from './comments.ts';
-import { $, el, postJson } from './dom.ts';
+import { $, el } from './dom.ts';
 import { field, input, onEdit, toggle, words } from './fields.ts';
 import { initReview, renderReview } from './review.ts';
 import { sceneEditor } from './scene.ts';
@@ -281,24 +281,13 @@ async function save() {
   await Promise.all([status(), loadComments()]);
 }
 
-let polling: ReturnType<typeof setTimeout> | undefined;
 async function status() {
-  clearTimeout(polling);
-  const { tree, tests } = await (await fetch('api/status')).json();
+  const { tree } = await (await fetch('api/status')).json();
   $('tree-state').textContent = tree
     ? `${tree.branch} · ${tree.changed} uncommitted · ${tree.ahead} ahead, ${tree.behind} behind origin/main` : 'not a git tree';
-  const result = tests.running ? 'tests running…' : tests.at ? `tests ${tests.ok ? '✓' : '✗'} ${new Date(tests.at).toLocaleTimeString()}` : '';
-  $('tests-state').textContent = result;
-  $('tests-state').title = tests.tail ?? '';
-  $('tests-state').className = tests.at ? (tests.ok ? 'ok' : 'bad') : '';
-  if (tests.running) polling = setTimeout(status, 2000);
 }
 
 saveButton.onclick = save;
-$('run-tests').onclick = async () => {
-  await postJson('api/tests', {});
-  await status();
-};
 addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key === 's') { event.preventDefault(); void save(); return; }
   const typing = (event.target as Element).matches('textarea, input[type=text]');

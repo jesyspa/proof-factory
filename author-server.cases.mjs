@@ -154,18 +154,6 @@ test('jobs and scenes are added, deleted and renamed in place', async () => {
   assert.match(deleteJob(lists, 'append'), /behavior\.mjs/);
 });
 
-test('the bar reports the tree and runs the tests in the background', async (t) => {
-  const { origin } = await fixture(t, { testCommand: [process.execPath, '-e', 'console.log("ran"); process.exit(1)'] });
-  const status = async () => (await fetch(`${origin}/author/api/status`)).json();
-  assert.deepEqual(await status(), { tree: null, tests: { running: false } });
-  const started = await fetch(`${origin}/author/api/tests`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-  assert.equal(started.status, 202);
-  let tests;
-  do ({ tests } = await status()); while (tests.running);
-  assert.equal(tests.ok, false);
-  assert.match(tests.tail, /ran/);
-});
-
 test('a comment is recorded and sent, and follows what it is about through edits', async (t) => {
   const commentsDir = await mkdtemp(join(tmpdir(), 'pf-comments-'));
   t.after(() => rm(commentsDir, { recursive: true, force: true }));

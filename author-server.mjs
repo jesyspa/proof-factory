@@ -149,23 +149,6 @@ async function treeState(root) {
   } catch { return null; }
 }
 
-// One background run of the tests at a time, with its last result.
-function testRunner(root, [command, ...args]) {
-  let state = { running: false };
-  return {
-    state: () => state,
-    start() {
-      if (state.running) return;
-      state = { running: true };
-      // Inherited, this would make the child report to a surrounding test run.
-      const { NODE_TEST_CONTEXT: _, ...env } = process.env;
-      execFile(command, args, { cwd: root, env, maxBuffer: 16 * maxBody }, (error, stdout, stderr) => {
-        state = { running: false, ok: !error, at: new Date().toISOString(), tail: `${stdout}${stderr}`.slice(-4000) };
-      });
-    },
-  };
-}
-
 // A port, block or zone on a job's board.
 function boardElement(element, job) {
   if (element === undefined) return true;
@@ -212,9 +195,8 @@ function answerComment(dir, id, action, { text }) {
   return { ok: true };
 }
 
-export function createAuthorServer({ root = checkout, testCommand = [process.execPath, '--test'], commentsDir = authoringDir() } = {}) {
+export function createAuthorServer({ root = checkout, commentsDir = authoringDir() } = {}) {
   root = resolve(root);
-  const tests = testRunner(root, testCommand);
   return createServer(async (req, res) => {
     for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value);
     try {
@@ -231,11 +213,6 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
         const value = await readJson(req);
         res.setHeader('ETag', saveShift(root, file, value, req.headers['if-match'], commentsDir));
         return json(res, 200, { ok: true });
-      }
-      if (path === '/author/api/tests' && req.method === 'POST') {
-        await readJson(req);
-        tests.start();
-        return json(res, 202, tests.state());
       }
       if (path === '/author/api/comments' && req.method === 'POST') return json(res, 201, addComment(root, commentsDir, await readJson(req)));
       if (path === '/author/api/comments/queue' && req.method === 'POST') return json(res, 200, queueComments(commentsDir, await readJson(req)));
@@ -258,7 +235,7 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
         return res.end();
       }
       if (path === '/author/api/comments') return json(res, 200, readComments(commentsDir));
-      if (path === '/author/api/status') return json(res, 200, { tree: await treeState(root), tests: tests.state() });
+      if (path === '/author/api/status') return json(res, 200, { tree: await treeState(root) });
       if (path === '/author/board.html') {
         // The game's page with the board script ahead of the game's, framed by the editor.
         const page = (await readFile(join(root, 'editor/app/index.html'), 'utf8'))
