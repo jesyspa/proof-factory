@@ -4,7 +4,8 @@
 import { parseChapter } from '../campaign/schema.mjs';
 import type { Chapter, Level, StartingBlock } from '../campaign/schema.mjs';
 import { implicitInfo } from '../core/lean.ts';
-import { Game } from './app/state.ts';
+import { Game, startMachine } from './app/state.ts';
+import { syncArms } from './edit.ts';
 import { isAbstracted, isZone, portKey, rootOf } from './graph.ts';
 import type { End, Machine, Node, NodeId, Outlet, Socket, Zone, ZonePort } from './graph.ts';
 import { Shift } from './level.ts';
@@ -157,17 +158,33 @@ function starter(m: Machine, n: Node, shift: Shift, i: number, jobName: (name: s
   return null;
 }
 
-// The job with this start, opened afresh.
-export function opened(chapter: Chapter, id: string, start: Start) {
+function withStart(chapter: Chapter, id: string, start: Start) {
   const levels = chapter.levels.map((job) => {
     if (job.id !== id) return job;
     const { start: _, startingBlocks: __, ...rest } = job;
     return { ...rest, ...start };
   });
   const shift = new Shift(parseChapter({ ...chapter, levels }, chapter.id));
+  return { shift, i: shift.index.get(id)! };
+}
+
+// The job with this start, opened afresh.
+export function opened(chapter: Chapter, id: string, start: Start) {
+  const { shift, i } = withStart(chapter, id, start);
   const game = new Game([shift]);
-  game.open(0, shift.index.get(id)!, true);
+  game.open(0, i, true);
   return game;
+}
+
+// The machine `opened` would show, checked but not laid out.
+function checked(chapter: Chapter, id: string, start: Start) {
+  const { shift, i } = withStart(chapter, id, start);
+  const machine = startMachine(shift, i);
+  for (let round = 0; ; round++) {
+    const result = shift.check(i, machine);
+    const { analysis } = result.machines.at(-1)!;
+    if (round >= 4 || !syncArms(result.core, machine, analysis)) return { machine, analysis };
+  }
 }
 
 // How job `id` would author the board in `game`, or why it cannot. A board that
@@ -177,7 +194,7 @@ export function startOf(chapter: Chapter, id: string, game: Pick<Game, 'machine'
   const { start, startingBlocks } = chapter.levels.find((job) => job.id === id)!;
   const authored: Start = { ...(startingBlocks ? { startingBlocks } : {}), ...(start === undefined ? {} : { start }) };
   const gives = (candidate: Start) => {
-    try { return shape(opened(chapter, id, candidate)) === wanted; } catch { return false; }
+    try { return shape(checked(chapter, id, candidate)) === wanted; } catch { return false; }
   };
   if (gives(authored)) return authored;
   const shift = new Shift(parseChapter(chapter, chapter.id));

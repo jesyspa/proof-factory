@@ -74,6 +74,28 @@ function zonesInReference(shift: Shift, i: number): Map<ContainerKind, string[]>
   return used;
 }
 
+// Job i's board before anyone has touched it. `layers` takes the layers the job gives its loose starting blocks.
+export function startMachine(shift: Shift, i: number, layers: ChosenLayers = {}): Machine {
+  const m = shift.machine(i);
+  const root = rootOf(m)!;
+  const blocks = shift.level(i).startingBlocks ?? [];
+  const used = blocks.some(({ kind }) => kind === 'map' || kind === 'bind') ? zonesInReference(shift, i) : new Map<ContainerKind, string[]>();
+  placeWired(m, blocks, (name) => shift.blockName(i, name), layers);
+  for (const b of blocks) {
+    if (b.id !== undefined) continue;
+    const [id] = addBlock(m, startTemplate(shift, i, b, used), root.id);
+    if (b.level) layers[id] = b.level;
+    if (b.kind !== 'lambda') continue;
+    const zone = m.nodes.find(n => n.id === id);
+    if (zone?.kind !== 'lambda') continue;
+    const port = zone.ports[0];
+    if (b.delivers) addWire(m, { node: id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } });
+    const input = root.ports.find(p => p.name === b.inputType);
+    if (input) addWire(m, { node: root.id, port: { kind: 'port', port: input.id } }, { node: id, port: { kind: 'type', port: port.id } });
+  }
+  return m;
+}
+
 // Whether a value of `type` can go into a socket with no expected type: a
 // type socket takes a type, a Build a function, a Match a value of an
 // inductive type. An unknown head may still become any of these.
@@ -174,27 +196,7 @@ export class Game {
     return !!level && this.store.won([shift.id, level.id]);
   };
 
-  // `layers` takes the layers the job gives its loose starting blocks.
-  start(layers: ChosenLayers = {}): Machine {
-    const m = this.shift.machine(this.i);
-    const root = rootOf(m)!;
-    const blocks = this.job.startingBlocks ?? [];
-    const used = blocks.some(({ kind }) => kind === 'map' || kind === 'bind') ? zonesInReference(this.shift, this.i) : new Map<ContainerKind, string[]>();
-    placeWired(m, blocks, (name) => this.shift.blockName(this.i, name), layers);
-    for (const b of blocks) {
-      if (b.id !== undefined) continue;
-      const [id] = addBlock(m, startTemplate(this.shift, this.i, b, used), root.id);
-      if (b.level) layers[id] = b.level;
-      if (b.kind !== 'lambda') continue;
-      const zone = m.nodes.find(n => n.id === id);
-      if (zone?.kind !== 'lambda') continue;
-      const port = zone.ports[0];
-      if (b.delivers) addWire(m, { node: id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } });
-      const input = root.ports.find(p => p.name === b.inputType);
-      if (input) addWire(m, { node: root.id, port: { kind: 'port', port: input.id } }, { node: id, port: { kind: 'type', port: port.id } });
-    }
-    return m;
-  }
+  start(layers: ChosenLayers = {}): Machine { return startMachine(this.shift, this.i, layers); }
 
   open(c: number, i: number, fresh = false, visit = true) {
     if (!this.outline[c]?.levels[i]) { c = 0; i = 0; }
