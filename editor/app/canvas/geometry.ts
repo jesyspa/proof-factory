@@ -400,7 +400,17 @@ const portsWidth = (part: PartInfo, ports: PartInfo['outlets'] | undefined, u = 
 const islandRailWidth = (part: PartInfo, ports: PartInfo['outlets'] | undefined, u = 1) =>
   ports?.length ? portsWidth(part, ports, u) + (2 * portInset(part) - 12) * u : 0;
 
+// Where a zone with one input has it and its result: the x of the result's
+// plug, which the input's plug takes too, so that a column between them is straight.
+function column(ctx: Ctx, part: PartInfo): number | undefined {
+  const result = part.sockets.find(s => s.key === 'result');
+  const floor = ctx.p.floors[part.id];
+  if (!result || !floor || part.outlets.filter(o => o.outlet?.kind === 'port').length !== 1) return;
+  return tagAnchor(resultPill(part, floor, result), 'top', isBoxed(result, resultTyped(part))).x;
+}
+
 export function zonePortTags(ctx: Ctx, part: PartInfo) {
+  const goal = column(ctx, part);
   const bands = new Map([...portLayers(ctx, part.id)].map(([r, ports]) => {
     const above = r > 0 ? ctx.p.islands[part.id]?.[r - 1] : undefined;
     const rail = above ?? layerRect(ctx, part.id, r) ?? ctx.p.floors[part.id];
@@ -423,8 +433,14 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     const tags = ordered.map(o => {
       const text = portText(o), w = portW(part, o);
       const type = portType(part, o), boxed = isBoxed(o, !!type && !type.folded);
-      const pill = { x, y, w: w * u, h: K.PILL * u };
       const anchor = tagAnchor({ x: 0, y: 0, w, h: K.PILL }, 'bottom', boxed);
+      // An island stands over the column itself; elsewhere the tag moves to it,
+      // short of the zone's title and input button.
+      if (goal !== undefined && !above && r <= 1 && part.kind !== 'arm') {
+        const least = topWall && part.kind !== 'machine' ? rail.x + titleWidth(part) : rail.x;
+        x = Math.max(least, Math.min(goal - anchor.x * u, rail.x + rail.w - w * u - addPortSpace(part)));
+      }
+      const pill = { x, y, w: w * u, h: K.PILL * u };
       const at = { x: x + anchor.x * u, y: y + pill.h };
       x += (w + 12) * u + gap;
       return { o, pill, at, text, u, boxed };
@@ -550,7 +566,25 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const statementW = Math.max(contentW(1), portsWidth(part, ports.get(0)));
   place(1, machine ? bandInset : 0, oneTop + head(1), machine ? statementW : w);
   place(0, K.BAND, floorY + head(0), w - 2 * K.BAND);
-  return { w, h: floorY + floorH + foot };
+  const size = { w, h: floorY + floorH + foot };
+  if (machine && islands.length) centreStatement(ctx, part, size);
+  return size;
+}
+
+// Stands the machine's statement over its one input's column.
+function centreStatement(ctx: Ctx, part: PartInfo, size: Size) {
+  ctx.p.boxes[part.id] = { x: 0, y: 0, ...size };
+  const goal = column(ctx, part);
+  if (goal === undefined) return;
+  const [port] = zonePortTags(ctx, part);
+  const islands = ctx.p.islands[part.id];
+  const above = (ctx.children.get(part.id) ?? []).filter(id => layerOfPart(ctx, id) > 0);
+  const shift = (rights: number[]) => Math.max(0, Math.min(goal - port.at.x, size.w - K.BAND - Math.max(...rights)));
+  // A wide statement moves less than the islands over it.
+  const dx = shift(islands.map(r => r.x + r.w));
+  const below = above.length ? shift(above.filter(id => layerOfPart(ctx, id) === 1).map(id => { const e = extent(ctx, id); return e.x + e.w; })) : 0;
+  for (const r of islands) r.x += dx;
+  for (const id of above) ctx.p.boxes[id].x += layerOfPart(ctx, id) === 1 ? below : dx;
 }
 
 const matchSize = (arms: Size[]): Size => ({

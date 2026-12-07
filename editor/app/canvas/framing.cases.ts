@@ -30,6 +30,17 @@ test('the first frame fits the floor and job tags rather than the statement', ()
   }
 });
 
+test('a zone with one input stands it in the result\'s column', () => {
+  for (const job of ['pred_succ', 'witness', 'assume', 'plusTwo']) {
+    open(job);
+    for (const zone of game.scene.full!.nodes.filter(v => v.shape === 'zone')) {
+      const inputs = zone.plugs.filter(q => q.tag && !q.tag.result && q.outlet);
+      const result = zone.plugs.find(q => q.tag?.result && q.socket);
+      if (inputs.length === 1 && result) assert.ok(Math.abs(inputs[0].at.x - result.at.x) < 1e-6, `${job}: ${zone.id}`);
+    }
+  }
+});
+
 test('locked statement blocks above the work floor use a smaller scale', () => {
   open('pred_succ');
   const scene = game.scene.full!;
