@@ -33,15 +33,27 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, highlights?: string[],
  * }} Level
  */
+const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
+/**
+ * @typedef {{
+ *   statement: string, term: string | { detached: string },
+ *   focus?: string[], open?: string[], play?: (typeof animations)[number],
+ * }} SceneBoard
+ * @typedef {{ text: string, board?: SceneBoard }} Beat
+ * A full-screen sequence shown before the job `before`, or after the last job
+ * when `before` is `end`.
+ * @typedef {{ id: string, before: string, title?: string, card?: boolean, beats: Beat[] }} Scene
+ */
 /**
  * @typedef {{
  *   id: string, title: string, intro: string, levels: Level[], types?: DeclaredType[],
- *   zones?: ZoneConfigurations,
+ *   zones?: ZoneConfigurations, scenes?: Scene[],
  * }} Chapter
  */
 /**
  * @typedef {{ id: string, title: string, star?: boolean }} JobOutline
- * @typedef {{ id: string, title: string, levels: JobOutline[] }} ChapterOutline
+ * @typedef {{ id: string, before: string, title?: string }} SceneOutline
+ * @typedef {{ id: string, title: string, levels: JobOutline[], scenes?: SceneOutline[] }} ChapterOutline
  * @typedef {{ title: string, intro: string, chapters: string[], outline: ChapterOutline[], stars?: boolean, hint?: boolean }} CampaignManifest
  */
 
@@ -84,18 +96,28 @@ function stringMap(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {ChapterOutline} */
 function parseChapterOutline(value, at) {
-  const { id, title, levels } = object(value, at);
+  const { id, title, levels, scenes } = object(value, at);
   const jobs = list(levels, `${at}.levels`, (value, at) => {
     const { id, title, star } = object(value, at);
     return { id: text(id, `${at}.id`), title: text(title, `${at}.title`), ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }) };
   });
   if (!jobs.length) invalid(`${at}.levels`, 'expected at least one level');
-  return { id: text(id, `${at}.id`), title: text(title, `${at}.title`), levels: jobs };
+  return {
+    id: text(id, `${at}.id`), title: text(title, `${at}.title`), levels: jobs,
+    ...(scenes === undefined ? {} : { scenes: list(scenes, `${at}.scenes`, parseSceneOutline) }),
+  };
 }
 
-/** What a manifest's outline says about a chapter: its id, title and jobs. @param {Chapter} chapter @returns {ChapterOutline} */
-export const outlineOf = ({ id, title, levels }) => ({
+/** @param {unknown} value @param {string} at @returns {SceneOutline} */
+function parseSceneOutline(value, at) {
+  const { id, before, title } = object(value, at);
+  return { id: text(id, `${at}.id`), before: text(before, `${at}.before`), ...(title === undefined ? {} : { title: text(title, `${at}.title`) }) };
+}
+
+/** What a manifest's outline says about a chapter: its id, title, jobs and scenes. @param {Chapter} chapter @returns {ChapterOutline} */
+export const outlineOf = ({ id, title, levels, scenes }) => ({
   id, title, levels: levels.map(({ id, title, star }) => ({ id, title, ...(star === undefined ? {} : { star }) })),
+  ...(scenes === undefined ? {} : { scenes: scenes.map(({ id, before, title }) => ({ id, before, ...(title === undefined ? {} : { title }) })) }),
 });
 
 /** @param {unknown} value @returns {CampaignManifest} */
@@ -214,9 +236,60 @@ function parseLevel(value, at) {
   };
 }
 
+/** @param {unknown} value @param {string} at @returns {SceneBoard} */
+function parseSceneBoard(value, at) {
+  const { statement, term, focus, open, play, ...rest } = object(value, at);
+  for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown board field');
+  const animation = animations.find((name) => name === play);
+  if (play !== undefined && !animation) invalid(`${at}.play`, `expected ${animations.join(', ')}`);
+  return {
+    statement: text(statement, `${at}.statement`), term: parseStart(term, `${at}.term`),
+    ...(focus === undefined ? {} : { focus: list(focus, `${at}.focus`, text) }),
+    ...(open === undefined ? {} : { open: list(open, `${at}.open`, text) }),
+    ...(animation === undefined ? {} : { play: animation }),
+  };
+}
+
+/** @param {unknown} value @param {string} at @returns {Beat} */
+function parseBeat(value, at) {
+  const { text: caption, board, ...rest } = object(value, at);
+  for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown beat field');
+  const prose = text(caption, `${at}.text`);
+  if (prose.includes('```')) invalid(`${at}.text`, 'a caption has no code blocks');
+  return { text: prose, ...(board === undefined ? {} : { board: parseSceneBoard(board, `${at}.board`) }) };
+}
+
+/** @param {unknown} value @param {string} at @param {Level[]} jobs @returns {Scene[]} */
+function parseScenes(value, at, jobs) {
+  const ids = new Set(), anchors = new Set();
+  return list(value, at, (value, at) => {
+    const { id, before, title, card, beats, ...rest } = object(value, at);
+    if (typeof id === 'string') at = `${at} (${id})`;
+    for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown scene field');
+    const name = text(id, `${at}.id`), anchor = text(before, `${at}.before`);
+    if (ids.has(name)) invalid(`${at}.id`, `duplicate scene ${name}`);
+    if (anchor !== 'end' && !jobs.some((job) => job.id === anchor)) invalid(`${at}.before`, `expected a job of this shift or end, got ${anchor}`);
+    if (anchors.has(anchor)) invalid(`${at}.before`, `a second scene before ${anchor}`);
+    ids.add(name);
+    anchors.add(anchor);
+    const opening = anchor === jobs[0].id;
+    if (title === undefined && !opening) invalid(`${at}.title`, 'only the opening scene may omit its title');
+    if (card !== undefined && !opening) invalid(`${at}.card`, 'only the opening scene has a title card');
+    const frames = list(beats, `${at}.beats`, parseBeat);
+    if (!frames.length) invalid(`${at}.beats`, 'expected at least one beat');
+    if (card && frames[0].board) invalid(`${at}.beats[0].board`, 'a title card has no board');
+    return {
+      id: name, before: anchor,
+      ...(title === undefined ? {} : { title: text(title, `${at}.title`) }),
+      ...(card === undefined ? {} : { card: bool(card, `${at}.card`) }),
+      beats: frames,
+    };
+  });
+}
+
 /** @param {unknown} value @param {string} at @returns {Chapter} */
 export function parseChapter(value, at) {
-  const { id, title, intro, levels, types, zones } = object(value, at);
+  const { id, title, intro, levels, types, zones, scenes } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   const jobs = list(levels, `${at}.levels`, parseLevel);
   if (!jobs.length) invalid(`${at}.levels`, 'expected at least one level');
@@ -235,5 +308,6 @@ export function parseChapter(value, at) {
     id: text(id, `${at}.id`), title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`), levels: jobs,
     ...(types === undefined ? {} : { types: list(types, `${at}.types`, parseType) }),
     ...(containerZones === undefined ? {} : { zones: containerZones }),
+    ...(scenes === undefined ? {} : { scenes: parseScenes(scenes, `${at}.scenes`, jobs) }),
   };
 }

@@ -12,6 +12,7 @@ import { declareTypes } from './elaborate.mjs';
 import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
+import { parseChapter } from './schema.mjs';
 import { floorOf, parseSolution, requirements } from './solution.mjs';
 
 const chapters = readChapters();
@@ -212,6 +213,30 @@ test('a start must be well formed and not already solve the job', () => {
     data.levels[0].start = start;
     assert.throws(() => new Shift(data).validate(), error);
   }
+});
+
+test('scene boards elaborate, in every shift and the scene fixture', () => {
+  for (const chapter of [...allChapters, load('fixtures/scenes.json')]) {
+    if (chapter.scenes) shiftFor(chapter).validate();
+  }
+});
+
+test('a broken scene fails at the field that broke it', () => {
+  const read = () => JSON.parse(readFileSync(new URL('fixtures/scenes.json', import.meta.url), 'utf8'));
+  const fails = (change, error) => {
+    const data = read();
+    change(data.scenes);
+    assert.throws(() => new Shift(parseChapter(data, 'fixture')).validate(), error);
+  };
+  fails((s) => { s[1].before = 'nowhere'; }, /scenes\[1\] \(workshop\)\.before: expected a job of this shift or end, got nowhere/);
+  fails((s) => { s[1].before = 'first_delivery'; }, /scenes\[1\] \(workshop\)\.before: a second scene before first_delivery/);
+  fails((s) => { delete s[1].title; }, /scenes\[1\] \(workshop\)\.title/);
+  fails((s) => { s[0].beats[2].board.term = 'p'; }, /scenes\[0\] \(opening\)\.beats\[2\]\.board\.term: This socket takes/);
+  fails((s) => { s[0].beats[1].board.term = { detached: 'nope' }; }, /beats\[1\]\.board: Unknown name nope/);
+  fails((s) => { s[1].beats[2].board.term = 'h (fun x => hqr (hpq x))'; delete s[1].beats[2].board.play; },
+    /scenes\[1\] \(workshop\)\.beats\[2\]\.board\.term: shows the solution of ready_made_function/);
+  fails((s) => { s[1].beats[0].board.focus = ['h', 'hz']; }, /beats\[0\]\.board\.focus\[1\]: the board has no hz/);
+  fails((s) => { s[2].beats[0].board.open = ['hq']; }, /scenes\[2\] \(closing\)\.beats\[0\]\.board\.open\[0\]/);
 });
 
 test('a noInfer rule must name an existing block input', () => {

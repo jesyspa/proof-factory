@@ -2,8 +2,8 @@
 
 Campaigns teach logic and programming through factory machines. They are plain JSON and do not depend on the editor.
 
-- `campaign.json` names the main campaign and lists its shift files in order. Its `outline` gives, per shift, the shift's `id` and `title` and each job's `id`, `title` and `star`: what the menus show without loading a shift. Run `node campaign/outline.mjs` after changing any of these; `campaign.cases.mjs` fails while an outline is stale. An optional `"stars": true` shows the jobs' ★ marks; the main campaign leaves it off. An optional `"hint": false` hides the job Hint button, for a campaign played with a person present who gives the hints; Hint is on by default. `cub-fp-2026/` holds the archived student campaign, which remains in campaign tests.
-- Each shift file has an `id`, a `title`, an `intro`, optionally its own `types` and `zones`, and its `levels`. The shifts are implication, which builds and uses functions with `→` alone, propositional logic with its classical jobs, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, types the shift declares (an enumeration, binary trees and an inductive predicate), records (structures for points and counters), and functors and monads (`Option`, `List`, and state computations).
+- `campaign.json` names the main campaign and lists its shift files in order. Its `outline` gives, per shift, the shift's `id` and `title` each job's `id`, `title` and `star`, and each scene's `id`, `before` and `title`: what the menus show without loading a shift. Run `node campaign/outline.mjs` after changing any of these; `campaign.cases.mjs` fails while an outline is stale. An optional `"stars": true` shows the jobs' ★ marks; the main campaign leaves it off. An optional `"hint": false` hides the job Hint button, for a campaign played with a person present who gives the hints; Hint is on by default. `cub-fp-2026/` holds the archived student campaign, which remains in campaign tests.
+- Each shift file has an `id`, a `title`, an `intro`, optionally its own `types`, `zones` and [`scenes`](#scenes), and its `levels`. The shifts are implication, which builds and uses functions with `→` alone, propositional logic with its classical jobs, predicate logic, functions on the naturals with proofs about them, data types (`Bool`, `Unit`, pairs, sums and `Option`), lists, types the shift declares (an enumeration, binary trees and an inductive predicate), records (structures for points and counters), and functors and monads (`Option`, `List`, and state computations).
 - `schema.mjs` is the authoring format: the types of a manifest and a shift, and `parseManifest` and `parseChapter`, which validate campaign files. A parser returns the authored value unchanged or throws with the path of the bad field. `read.mjs` reads and validates a campaign from disk for Node scripts and tests (`readChapters(dir)`, `readChapter(file)`). `fixtures/zones.json` is a shift no campaign lists, for the map and bind zone tests.
 - `text.mjs` renders the prose fields of a job (the format is under [Jobs](#jobs)). `editor/app/interact/dialog.ts::prose` supplies the board's names for layers.
 - `solution.mjs` parses the Lean subset that solutions use and lists the editor features and constants a solution needs.
@@ -44,6 +44,30 @@ Use blank lines (`\n\n` in JSON) between paragraphs and backticks for types, for
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
 The λ tool shows only with `lambda`. A newly placed campaign λ zone starts as a one-input blueprint. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
+
+## Scenes
+
+A shift's `scenes` are short sequences of captions and boards, each shown before one of its jobs.
+
+| field | meaning |
+| --- | --- |
+| `id` | Unique within the shift. |
+| `before` | The job the scene precedes, or `end` for after the last job. A job has at most one scene. |
+| `title` | The scene's name in the Jobs list. Optional on the opening scene, the one before the first job. |
+| `card` | Optional, opening scene only: draw the first beat, which then has no `board`, as a title card with the shift's title. |
+| `beats` | The frames in order, each a `text` and an optional `board`. |
+
+A `text` is one or two sentences, written as [job text](#writing-job-text) without code blocks. A `board` has:
+
+| field | meaning |
+| --- | --- |
+| `statement` | As in a job. It need not be the next job's. |
+| `term` | What the board shows, written as a [partial start](#partial-starts). It may solve the statement. It may use the prelude, the shift's types and the jobs before `before`. |
+| `focus` | Optional. Names to spotlight while the rest dims: `output`, inputs, and the binders and constants of the term. |
+| `open` | Optional. Function-valued ports to draw as machines, named as in `focus`. |
+| `play` | Optional animation: `deliver`, `run` or `seal`. |
+
+The tests elaborate every scene board and reject type errors. A term may not equal the solution of the job it precedes unless `play` is `seal`, which shows the zone closed; a solution that is a single input is exempt. `fixtures/scenes.json` is a test-only shift with scenes.
 
 ## Writing job text
 

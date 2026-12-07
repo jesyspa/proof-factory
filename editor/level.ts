@@ -5,11 +5,14 @@ import { behaviorGoal } from '../campaign/behavior-goals.mjs';
 import { behaviorCounterexample, behaviorExamples } from '../campaign/behavior.mjs';
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
-import type { Level } from '../campaign/schema.mjs';
+import { boardPrerequisites } from '../campaign/prerequisites.mjs';
+import type { Level, SceneBoard } from '../campaign/schema.mjs';
 import type { Definition } from '../core/checker.ts';
+import { anyTerm } from '../core/terms.ts';
+import type { Term } from '../core/terms.ts';
 import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
-import { prepareWorkspace } from './workspace.ts';
+import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
 export class Shift extends ChapterJobs {
@@ -25,7 +28,51 @@ export class Shift extends ChapterJobs {
       if (start && this.solved(i, this.check(i, this.machine(i))))
         throw new Error(`${this.chapter.id}/${name}: start already solves the job`);
     });
+    this.validateScenes();
     return this;
+  }
+
+  // The job a scene precedes; `length` for a scene after the last job.
+  anchor(before: string) { return before === 'end' ? this.length : this.index.get(before)!; }
+
+  // A scene board as the game draws it, shown before job i.
+  sceneBoard(i: number, { statement, term }: SceneBoard) {
+    const detached = typeof term !== 'string';
+    const terms: LevelTerms = { ...this.boardTerms(i, statement, typeof term === 'string' ? term : term.detached), name: 'scene' };
+    const jobs = boardPrerequisites(i, terms, this.index, this.defs);
+    const own = importMachine(terms, { arity: this.arity, constantName: (name) => this.blockName(i, name), locked: true, detached });
+    const result = elaborateWorkspace({ types: this.chapter.types,
+      machines: [...jobs.map((j) => this.machine(j, { solution: true })), own],
+      noInfer: Object.fromEntries(jobs.map((j) => [this.defs[j].name, this.noInferRules[j]])) });
+    return { terms, machine: own, result };
+  }
+
+  // Every scene board elaborates without a type error, names what it spotlights
+  // or opens, and does not give away the job it precedes.
+  private validateScenes() {
+    for (const [k, scene] of (this.chapter.scenes ?? []).entries()) {
+      const i = this.anchor(scene.before);
+      for (const [b, { board }] of scene.beats.entries()) {
+        if (!board) continue;
+        const at = `${this.chapter.id}.scenes[${k}] (${scene.id}).beats[${b}].board`;
+        const field = typeof board.term === 'string' ? 'term' : 'term.detached';
+        let shown: ReturnType<Shift['sceneBoard']>;
+        try { shown = this.sceneBoard(i, board); }
+        catch (cause) { throw new Error(`${at}: ${cause instanceof Error ? cause.message : cause}`, { cause }); }
+        const error = shown.result.machines.at(-1)!.analysis.errors.find((e) => !e.gap);
+        if (error) throw new Error(`${at}.${field}: ${error.message}`);
+        const names = boardNames(shown.terms);
+        for (const key of ['focus', 'open'] as const) {
+          for (const [n, name] of (board[key] ?? []).entries()) {
+            if (!names.has(name)) throw new Error(`${at}.${key}[${n}]: the board has no ${name}`);
+          }
+        }
+        // A bare input has nothing to give away, and a sealed zone hides its inside.
+        const job = i < this.length ? this.defs[i] : undefined;
+        if (job && job.body.tag !== 'var' && board.play !== 'seal' && shape(shown.terms) === shape(job))
+          throw new Error(`${at}.${field}: shows the solution of ${job.name}`);
+      }
+    }
   }
 
   prepare(i: number) {
@@ -115,4 +162,27 @@ export class Shift extends ChapterJobs {
     if (!verdict?.definition || !verdict.lean || verdict.errors.length) return false;
     return this.completes(i, result.core, verdict.definition, this.reference(i));
   }
+}
+
+// What a scene's focus and open may name: the output, the inputs, and the
+// binders and constants of the term.
+function boardNames({ docks, body }: LevelTerms) {
+  const names = new Set(['output', ...docks.map((d) => d.name)]);
+  anyTerm(body, (t: Term) => {
+    if (t.tag === 'const') names.add(t.name);
+    if (t.tag === 'lam' || t.tag === 'pi') names.add(t.v.hint);
+    if (t.tag === 'match') for (const arm of t.arms) for (const v of arm.fields) names.add(v.hint);
+    return false;
+  });
+  return names;
+}
+
+// A body up to the names of its binders; inputs keep theirs.
+function shape({ docks, body }: LevelTerms) {
+  const vars = new Map<unknown, string>(docks.map((d) => [d.v, d.name]));
+  return JSON.stringify(body, (_, value) => {
+    if (value?.tag !== 'var') return value;
+    if (!vars.has(value)) vars.set(value, `#${vars.size}`);
+    return vars.get(value);
+  });
 }

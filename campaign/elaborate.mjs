@@ -260,7 +260,7 @@ const message = (cause) => (cause instanceof Error ? cause.message : String(caus
 // The chapter's own types are declared in the core first.
 /**
  * @param {Pick<Chapter, 'id' | 'types'> & { levels: Pick<Level, 'id' | 'statement' | 'solution' | 'start'>[] }} chapter
- * @param {Core} core @returns {(i: number) => LevelTerms}
+ * @param {Core} core
  */
 export function chapterElaborator(chapter, core) {
   try { declareTypes(core, chapter.types); }
@@ -281,21 +281,31 @@ export function chapterElaborator(chapter, core) {
     }
     return s;
   };
-  return (i) => {
-    const level = chapter.levels[i];
-    /** @param {string} name */
-    const signature = (name) => {
+  // The names visible to job i: the prelude and the jobs before it.
+  /** @param {number} i @returns {Lookups} */
+  const lookups = (i) => ({
+    signature: (name) => {
       const j = index.get(name);
       return j !== undefined && j < i ? signatureOf(j) : prelude(name);
-    };
-    try { return elaborateLevel(level, { signature, ...constructors }); }
-    catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${message(cause)}`, { cause }); }
+    },
+    ...constructors,
+  });
+  return {
+    /** @param {number} i */
+    level: (i) => {
+      const level = chapter.levels[i];
+      try { return elaborateLevel(level, lookups(i)); }
+      catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${message(cause)}`, { cause }); }
+    },
+    // A scene board shown before job i. It is no job, so nothing in it recurses.
+    /** @param {number} i @param {string} statement @param {string} term */
+    board: (i, statement, term) => elaborateLevel({ id: '', statement, solution: term }, lookups(i)),
   };
 }
 
 // Elaborates every level of a chapter in order.
 /** @param {Parameters<typeof chapterElaborator>[0]} chapter @param {Core} core @returns {LevelTerms[]} */
 export function elaborateChapter(chapter, core) {
-  const level = chapterElaborator(chapter, core);
+  const { level } = chapterElaborator(chapter, core);
   return chapter.levels.map((_, i) => level(i));
 }

@@ -29,6 +29,19 @@ function mentions({ body, resultType, docks, start }, includeStart = false) {
  * @returns {number[]} Earlier jobs, in chapter order.
  */
 export function prerequisites(i, index, references, palette, zones) {
+  const implementations = Object.values(zones).flatMap((entries) => entries?.map(({ name }) => name) ?? []);
+  return closure(i, [...mentions(references[i], true), ...palette, ...implementations], index, references);
+}
+
+// The jobs before `i` that a scene board's terms need.
+/** @param {number} i @param {Reference} board @param {ReadonlyMap<string, number>} index @param {readonly Reference[]} references */
+export const boardPrerequisites = (i, board, index, references) => closure(i, mentions(board), index, references);
+
+/**
+ * @param {number} i @param {Iterable<string>} names
+ * @param {ReadonlyMap<string, number>} index @param {readonly Reference[]} references
+ */
+function closure(i, names, index, references) {
   /** @type {Set<number>} */
   const needed = new Set();
   /** @param {number} before @param {Iterable<string>} names */
@@ -40,7 +53,6 @@ export function prerequisites(i, index, references, palette, zones) {
       visit(j, mentions(references[j]));
     }
   }
-  const implementations = Object.values(zones).flatMap((entries) => entries?.map(({ name }) => name) ?? []);
-  visit(i, [...mentions(references[i], true), ...palette, ...implementations]);
+  visit(i, names);
   return [...needed].sort((a, b) => a - b);
 }

@@ -57,8 +57,11 @@ export class ChapterJobs {
     const levels = chapter.levels.length;
     /** @type {Map<string, number>} */
     this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
+    const elaborator = chapterElaborator(chapter, this.core);
+    /** A scene board's terms, with the names visible before job i. */
+    this.boardTerms = elaborator.board;
     /** @type {readonly LevelTerms[]} */
-    this.defs = lazyList(levels, chapterElaborator(chapter, this.core));
+    this.defs = lazyList(levels, elaborator.level);
     /** @type {readonly ContainerImplementations[]} Per job. */
     this.zones = lazyList(levels, (i) => resolveContainerImplementations(chapter, this.core, this.defs, this.index, i));
     /** @type {readonly NoInferRule[][]} Per job: the inputs the checker leaves for the player to wire. */
