@@ -8,6 +8,7 @@ import { holderAt, local, plugOf, route } from '../canvas/scene.ts';
 import { layerAt } from '../canvas/geometry.ts';
 import type { Pt } from '../board.ts';
 import { currentDraft, noZone, placementAim, sizesOnPlacement } from './placement.ts';
+import { cancelAction } from './keyboard.ts';
 import type { Ctx } from '../view.ts';
 
 export const RESIZE_STEP = 12;
@@ -172,6 +173,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (e) move(e);
   };
   svg.addEventListener('pointermove', (e) => {
+    // A right press during a drag arrives as a chord change on the same pointer.
+    if (e.button === 2) { cancel(); return; }
     pendingMove = e;
     moveFrame ||= requestAnimationFrame(flushMove);
   });
@@ -180,6 +183,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     flushMove();
     cancelAnimationFrame(zoomFrame);
     zoomFrame = 0;
+    if (e.button === 2) { cancel(); return; }
     if (e.button !== 0 || drag) return;
     const t = e.target as Element;
     const p = point(e);
@@ -328,7 +332,11 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   });
 
   svg.addEventListener('pointerleave', () => { flushMove(); if (view.carry.at) { view.carry.at = null; ctx.draw(); } });
-  svg.addEventListener('pointercancel', () => { cancelAnimationFrame(moveFrame); moveFrame = 0; pendingMove = null; drag = null; view.zoneDraft = undefined; view.moving = null; view.resizing = null; view.dividing = null; view.carry.raise = 0; cancelWire(); ctx.draw(); });
+  function abortDrag() { cancelAnimationFrame(moveFrame); moveFrame = 0; pendingMove = null; drag = null; view.zoneDraft = undefined; view.moving = null; view.resizing = null; view.dividing = null; view.carry.raise = 0; cancelWire(); ctx.draw(); }
+  svg.addEventListener('pointercancel', abortDrag);
+  // Right click cancels: a drag in progress, else whatever Esc would.
+  function cancel() { if (drag) abortDrag(); else cancelAction(ctx); }
+  svg.addEventListener('contextmenu', (e) => e.preventDefault());
   svg.addEventListener('lostpointercapture', (e) => {
     if (drag?.kind !== 'place-zone' || drag.pointerId !== e.pointerId) return;
     drag = null; view.zoneDraft = undefined; ctx.draw();
