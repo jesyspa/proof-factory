@@ -167,13 +167,16 @@
       "card": true,
       "beats": [
         {
+          "id": "b1",
           "text": "This floor has kinds of crate designed just for it. Each kind comes with a list of the ways to make one."
         },
         {
+          "id": "b2",
           "text": "A `Light` crate is red, amber or green. There is no fourth way to make one.",
           "board": { "statement": "(l : Light) : Light", "term": { "detached": "_" }, "focus": ["l"] }
         },
         {
+          "id": "b3",
           "text": "So a Match on a `Light` has three arms, and inside each one you know which light you have.",
           "board": {
             "statement": "(l : Light) : Light",
@@ -188,10 +191,12 @@
       "title": "Crates inside crates",
       "beats": [
         {
+          "id": "b1",
           "text": "A `Tree Nat` crate holds numbers. Like a list, it can be small or very large.",
           "board": { "statement": "(t : Tree Nat) : Tree Nat", "term": { "detached": "_" }, "focus": ["t"] }
         },
         {
+          "id": "b2",
           "text": "It is either an empty leaf or a node with a left tree, a number and a right tree. Those inner trees can be nodes too.",
           "board": {
             "statement": "(t : Tree Nat) : Tree Nat",
@@ -206,10 +211,12 @@
       "title": "Stamps with a number",
       "beats": [
         {
+          "id": "b1",
           "text": "A crate stamped `Even 0` is a proof that `0` is even. The zero block makes one from nothing.",
           "board": { "statement": ": Even 0", "term": "Even.zero" }
         },
         {
+          "id": "b2",
           "text": "The step block takes a proof that a number is even and makes one for the number two higher.",
           "board": { "statement": "(n : Nat) (h : Even n) : Even (n + 2)", "term": "Even.step _ h" }
         }
@@ -221,10 +228,12 @@
       "title": "At most",
       "beats": [
         {
+          "id": "b1",
           "text": "A crate stamped `m ≤ n` proves that `m` is at most `n`. Every number is at most itself, and one block proves that.",
           "board": { "statement": "(m n : Nat) (h : m ≤ n) : m ≤ n", "term": { "detached": "_" }, "focus": ["h"] }
         },
         {
+          "id": "b2",
           "text": "A step block raises the right-hand number by one.",
           "board": { "statement": "(m n : Nat) (h : m ≤ n) : m ≤ n + 1", "term": "Nat.le.step h" }
         }
@@ -236,6 +245,7 @@
       "title": "How was it made?",
       "beats": [
         {
+          "id": "b1",
           "text": "You can Match on a proof too, to find out how it was made.",
           "board": {
             "statement": "(n : Nat) (h : Even n) (P : Nat → Prop) (p : P n) : P n",
@@ -244,6 +254,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "Each arm also tells you what `n` is. It is `0` in the first arm and two more than some `m` in the second.",
           "board": {
             "statement": "(n : Nat) (h : Even n) (P : Nat → Prop) (p : P n) : P n",

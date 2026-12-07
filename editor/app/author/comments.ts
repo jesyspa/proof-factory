@@ -7,6 +7,8 @@ let comments: Comment[] = [];
 // What is selected, and the field a new comment is about.
 let target: Anchor | null = null;
 let redraw = () => {};
+// The selected scene's beats, which number a comment's beat by where it is now.
+let beats: { id: string }[] = [];
 // Open comments the operator has ticked or unticked.
 const ticked = new Map<string, boolean>();
 
@@ -28,7 +30,8 @@ export const said = (c: Comment) => [
 
 const box = () => $('comment-text') as HTMLTextAreaElement;
 
-export function showComments(anchor: Anchor) {
+export function showComments(anchor: Anchor, shown: { id: string }[] = []) {
+  beats = shown;
   if (target && JSON.stringify({ ...target, field: undefined }) !== JSON.stringify(anchor)) box().value = '';
   target = anchor;
   render();
@@ -48,7 +51,7 @@ function thread(c: Comment) {
     onchange: () => { ticked.set(c.id, pick!.checked); render(); },
   }) : null;
   const where = [target!.job ?? target!.scene ? '' : c.anchor.job ?? c.anchor.scene ?? 'shift',
-    c.anchor.beat === undefined ? '' : `beat ${c.anchor.beat + 1}`, c.anchor.field ?? ''].filter(Boolean).join(' · ');
+    c.anchor.beat === undefined ? '' : `beat ${beats.findIndex((b) => b.id === c.anchor.beat) + 1 || c.anchor.beat}`, c.anchor.field ?? ''].filter(Boolean).join(' · ');
   return el('article', { className: c.state },
     el('header', {}, ...(pick ? [pick, ' '] : []), `${c.author} · ${new Date(c.at).toLocaleString()} · ${c.state}`),
     ...(where ? [el('small', {}, where)] : []),

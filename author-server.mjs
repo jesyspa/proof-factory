@@ -141,8 +141,7 @@ function testRunner(root, [command, ...args]) {
 function addComment(root, dir, { anchor, text }) {
   const { campaign, file, job, scene, beat, field } = anchor ?? {};
   const named = (value) => value === undefined || (typeof value === 'string' && value !== '');
-  if (typeof text !== 'string' || !text.trim() || ![job, scene, field].every(named)
-    || !(beat === undefined || (Number.isSafeInteger(beat) && beat >= 0))) throw new RequestError(400, 'Invalid comment');
+  if (typeof text !== 'string' || !text.trim() || ![job, scene, beat, field].every(named)) throw new RequestError(400, 'Invalid comment');
   const clean = JSON.parse(JSON.stringify({ campaign, file, job, scene, beat, field }));
   const files = pathToFileURL(join(root, 'campaign/'));
   let base;

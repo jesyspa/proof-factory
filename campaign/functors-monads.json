@@ -190,8 +190,12 @@
       "before": "option_bind",
       "card": true,
       "beats": [
-        { "text": "Some crates have to be opened before you can use what is inside, and some turn out to be empty." },
         {
+          "id": "b1",
+          "text": "Some crates have to be opened before you can use what is inside, and some turn out to be empty."
+        },
+        {
+          "id": "b2",
           "text": "This `Option` crate holds an item or nothing. The machine `f` takes an item, and what it makes can be empty too.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
@@ -201,6 +205,7 @@
           }
         },
         {
+          "id": "b3",
           "text": "You'll build the step that joins them, called bind. It runs `f` on the item if there is one, and otherwise stays empty.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
@@ -215,6 +220,7 @@
       "title": "The Bind zone",
       "beats": [
         {
+          "id": "b1",
           "text": "A Bind zone is a λ zone set on top of the bind you just built. Inside you get the item from the crate, and the result wants the next `Option`.",
           "board": {
             "statement": "(α β : Type) (item : Option α) (step : α → Option β) : Option β",
@@ -229,6 +235,7 @@
       "title": "The Map zone",
       "beats": [
         {
+          "id": "b1",
           "text": "A Map zone is for a step that makes a plain value. The zone packs that value back into an `Option` for you.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → β) : Option β",
@@ -243,6 +250,7 @@
       "title": "Once for each item",
       "beats": [
         {
+          "id": "b1",
           "text": "On a list, a Bind zone runs its inside once for each item. It joins the lists that come out, in order.",
           "board": {
             "statement": "(xs : List Nat) (f : Nat → List Nat) : List Nat",
@@ -257,6 +265,7 @@
       "title": "A counter passed along",
       "beats": [
         {
+          "id": "b1",
           "text": "A `State` crate holds a machine in `run`. Feed it a counter and it hands back a value together with the new counter.",
           "board": { "statement": "(s : State Nat) (n : Nat) : Nat × Nat", "term": "State.run s n" }
         }
@@ -268,6 +277,7 @@
       "title": "Bind keeps count",
       "beats": [
         {
+          "id": "b1",
           "text": "A Bind zone on a `State` gives its inside the value and passes the counter along by itself.",
           "board": {
             "statement": "(first : State Nat) (f : Nat → State Nat) : State Nat",

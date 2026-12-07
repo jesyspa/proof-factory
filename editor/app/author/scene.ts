@@ -15,18 +15,21 @@ import { setKey, toggled } from './model.ts';
 const sceneOrder = ['id', 'before', 'title', 'card', 'beats'];
 const boardOrder = ['statement', 'term', 'focus', 'open', 'play'];
 
+// Random, so that a deleted beat's id does not come back under its comments.
+const newBeatId = () => `b${Math.random().toString(36).slice(2, 7)}`;
+
 // The beat on screen, kept while the same scene is redrawn.
 let current = 0;
 let of: Scene | undefined;
 
-export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: number) => void, rebuild: () => void) {
+export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: string) => void, rebuild: () => void) {
   current = of === scene ? Math.min(current, scene.beats.length - 1) : 0;
   of = scene;
   const frame = el('div', { className: 'scene-frame' });
   const strip = el('div', { className: 'filmstrip' });
   const form = el('div');
   const beat = (): Beat => scene.beats[current];
-  const select = (i: number) => { current = i; paint(); fill(); pickBeat(i); };
+  const select = (i: number) => { current = i; paint(); fill(); pickBeat(beat().id); };
   // A change of which beats there are, or their order, which the tree and checks follow.
   const reorder = (from: number, to: number) => {
     scene.beats.splice(to, 0, ...scene.beats.splice(from, 1));
@@ -90,7 +93,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: num
       type: 'button', onclick: () => {
         // A new beat starts from the board of the one it follows.
         const { board } = beat();
-        scene.beats.splice(current + 1, 0, { text: 'New beat.', ...(board ? { board: structuredClone(board) } : {}) });
+        scene.beats.splice(current + 1, 0, { id: newBeatId(), text: 'New beat.', ...(board ? { board: structuredClone(board) } : {}) });
         edit();
         select(current + 1);
       },
@@ -138,7 +141,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: num
   fill();
   return {
     repaint: paint,
-    beat: current,
+    beat: beat().id,
     nodes: [
       el('div', { className: 'scene-bar' },
         el('span', { className: 'mono' }, scene.id), ' before ', before, ' ',

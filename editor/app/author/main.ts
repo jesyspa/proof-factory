@@ -145,11 +145,11 @@ function renderForm() {
   const { chapter } = draft;
   let controls: Node[];
   repaint = () => {};
-  let beat: number | undefined;
+  let beat: string | undefined;
   if (row?.kind === 'job') controls = jobForm(chapter.levels.find((l) => l.id === row.id)!);
   else if (row?.kind === 'scene') {
     const scene = chapter.scenes!.find((s) => s.id === row.id)!;
-    const editor = sceneEditor(chapter, scene, (beat) => showComments({ ...anchorFor(draft, row), beat }), renderForm);
+    const editor = sceneEditor(chapter, scene, (beat) => showComments({ ...anchorFor(draft, row), beat }, scene.beats), renderForm);
     repaint = editor.repaint;
     controls = editor.nodes;
     beat = editor.beat;
@@ -161,7 +161,8 @@ function renderForm() {
     ];
   }
   $('form').replaceChildren(...controls, field('checks', el('div', { id: 'checks' })));
-  showComments({ ...anchorFor(draft, row), ...(beat === undefined ? {} : { beat }) });
+  showComments({ ...anchorFor(draft, row), ...(beat === undefined ? {} : { beat }) },
+    row?.kind === 'scene' ? chapter.scenes!.find((s) => s.id === row.id)!.beats : []);
   saveButton.disabled = !dirty(draft);
   clearTimeout(pending);
   pending = setTimeout(renderChecks);

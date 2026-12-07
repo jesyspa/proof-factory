@@ -182,8 +182,12 @@
       "before": "nums",
       "card": true,
       "beats": [
-        { "text": "Some crates hold a whole row of things. A crate stamped `List Nat` holds numbers in order." },
         {
+          "id": "b1",
+          "text": "Some crates hold a whole row of things. A crate stamped `List Nat` holds numbers in order."
+        },
+        {
+          "id": "b2",
           "text": "Every list starts from an `empty` block. An `add front` block then takes one item and a list, and puts the item at the front.",
           "board": { "statement": "(n : Nat) (rest : List Nat) : List Nat", "term": "List.cons n rest", "play": "run" }
         }
@@ -195,6 +199,7 @@
       "title": "Open a list",
       "beats": [
         {
+          "id": "b1",
           "text": "A list is either empty or an item added to the front of another list. A Match has one arm for each.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
@@ -203,6 +208,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "The second arm gets the first item and the rest of the list. The rest is shorter, so Self can work through it.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
@@ -218,10 +224,12 @@
       "title": "One machine for every item",
       "beats": [
         {
+          "id": "b1",
           "text": "A machine from `Nat` to `Bool` turns one number into a flag. It takes one number at a time, so it can’t be run on a list.",
           "board": { "statement": "(g : Nat → Bool) (n : Nat) : Bool", "term": "g n", "focus": ["g"], "play": "run" }
         },
         {
+          "id": "b2",
           "text": "The order wants a whole list of results, in the same order as the items you start with.",
           "board": {
             "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
@@ -237,10 +245,11 @@
       "title": "Your own kinds of crates",
       "beats": [
         {
+          "id": "b1",
           "text": "Your machines can work through a list of any length, and your proofs can too.",
           "board": { "statement": "(α : Type) (xs : List α) : List α", "term": "reverse α xs", "focus": ["reverse"] }
         },
-        { "text": "Next come kinds of crates declared for the shift, such as traffic lights and trees." }
+        { "id": "b2", "text": "Next come kinds of crates declared for the shift, such as traffic lights and trees." }
       ]
     }
   ]

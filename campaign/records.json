@@ -95,9 +95,11 @@
       "card": true,
       "beats": [
         {
+          "id": "b1",
           "text": "Some crates are divided into compartments. Every crate of one kind has the same compartments, each with a name."
         },
         {
+          "id": "b2",
           "text": "A `Point` has two, `x` and `y`, and each holds a number. The block that packs a point takes them in that order.",
           "board": { "statement": "(a b : Nat) : Point", "term": "Point.mk a b" }
         }
@@ -109,6 +111,7 @@
       "title": "Reading a compartment",
       "beats": [
         {
+          "id": "b1",
           "text": "To read one compartment, run the block named after it on the whole crate. This one reads `x`.",
           "board": { "statement": "(q : Point) : Nat", "term": "Point.x q" }
         }
@@ -120,6 +123,7 @@
       "title": "Unpack the whole crate",
       "beats": [
         {
+          "id": "b1",
           "text": "A Match on a `Point` has one arm, because there is one way to pack a point. The arm hands you both compartments at once.",
           "board": { "statement": "(p : Point) : Nat", "term": "match p with | Point.mk a b => a" }
         }
@@ -131,10 +135,12 @@
       "title": "A machine in a compartment",
       "beats": [
         {
+          "id": "b1",
           "text": "A `Counter` keeps the number it begins at in `start`.",
           "board": { "statement": "(d : Counter) : Nat", "term": "Counter.start d" }
         },
         {
+          "id": "b2",
           "text": "Its `step` compartment holds a machine that moves a number on. The `step` block takes the counter first, then the number to feed that machine.",
           "board": { "statement": "(d : Counter) (n : Nat) : Nat", "term": "Counter.step d n" }
         }

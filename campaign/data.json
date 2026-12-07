@@ -160,8 +160,9 @@
       "before": "negate",
       "card": true,
       "beats": [
-        { "text": "Some crates hold a flag, which is either true or false. They are stamped `Bool`." },
+        { "id": "b1", "text": "Some crates hold a flag, which is either true or false. They are stamped `Bool`." },
         {
+          "id": "b2",
           "text": "A Match opens a flag and has one arm for each value. The arms get nothing else, because a flag holds nothing inside.",
           "board": {
             "statement": "(flag : Bool) : Bool",
@@ -177,10 +178,12 @@
       "title": "Two things in one crate",
       "beats": [
         {
+          "id": "b1",
           "text": "A crate stamped `Nat × Bool` holds two things, a number and a flag. A `pair` block packs them.",
           "board": { "statement": "(n : Nat) : Nat × Bool", "term": "Prod.mk n Bool.true", "play": "run" }
         },
         {
+          "id": "b2",
           "text": "A Match unpacks the crate, and its one arm gets both things.",
           "board": {
             "statement": "(α β : Type) (x : α × β) : α",
@@ -196,10 +199,12 @@
       "title": "A crate with a label",
       "beats": [
         {
+          "id": "b1",
           "text": "A crate stamped `Bool ⊕ Nat` holds a flag labelled left or a number labelled right. A `left` block or a `right` block packs it and adds the label.",
           "board": { "statement": ": Bool ⊕ Nat", "term": "Sum.inl Bool.true", "play": "run" }
         },
         {
+          "id": "b2",
           "text": "A Match reads the label. Each of its two arms gets what that kind of crate holds.",
           "board": {
             "statement": "(α β : Type) (x : α ⊕ β) : α ⊕ β",
@@ -215,10 +220,12 @@
       "title": "A crate that may be empty",
       "beats": [
         {
+          "id": "b1",
           "text": "A crate stamped `Option α` holds one `α` or nothing. A `some` block packs a value, and a `none` block makes an empty crate.",
           "board": { "statement": "(α : Type) (a : α) : Option α", "term": "Option.some a", "play": "run" }
         },
         {
+          "id": "b2",
           "text": "A Match has an arm for the empty crate too, so your machine has to say what happens then.",
           "board": {
             "statement": "(α : Type) (o : Option α) : Option α",
@@ -234,10 +241,12 @@
       "title": "Crates in a row",
       "beats": [
         {
+          "id": "b1",
           "text": "You can pack, unpack and sort these crates, and prove facts one case at a time.",
           "board": { "statement": "(α β : Type) (x : α ⊕ β) : α ⊕ β", "term": "x" }
         },
         {
+          "id": "b2",
           "text": "Next come lists, which hold any number of things in a row.",
           "board": { "statement": "(xs : List Nat) : List Nat", "term": "xs", "focus": ["xs"] }
         }

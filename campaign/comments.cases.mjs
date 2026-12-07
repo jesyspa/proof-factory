@@ -109,9 +109,9 @@ test('the command line lists, claims and resolves under XDG_DATA_HOME', async ()
 test('an anchor reads the value it names and the base records it', () => {
   const shift = JSON.parse(readFileSync(new URL('fixtures/scenes.json', import.meta.url), 'utf8'));
   const scene = { campaign: 'main', file: 'scenes.json', scene: 'workshop' };
-  assert.equal(anchoredText({ ...scene, beat: 1, field: 'text' }, shift), shift.scenes[1].beats[1].text);
-  assert.equal(anchoredText({ ...scene, beat: 1, element: { zone: 'x' } }, shift), shift.scenes[1].beats[1].board.term);
-  assert.equal(anchoredText({ ...scene, beat: 9 }, shift), null);
+  assert.equal(anchoredText({ ...scene, beat: 'b2', field: 'text' }, shift), shift.scenes[1].beats[1].text);
+  assert.equal(anchoredText({ ...scene, beat: 'b2', element: { zone: 'x' } }, shift), shift.scenes[1].beats[1].board.term);
+  assert.equal(anchoredText({ ...scene, beat: 'gone' }, shift), null);
   assert.equal(anchoredText({ campaign: 'main', file: 'scenes.json', field: 'title' }, shift), shift.title);
   assert.equal(baseFor(anchor).text, readShift(anchor).levels[0].title);
   assert.throws(() => readShift({ campaign: '..', file: 'x.json' }), /bad anchor/);
@@ -121,8 +121,8 @@ test('job and beat anchors draw their board without a browser', () => {
   assert.match(anchorSvg(anchor, readShift(anchor)), /^<svg .*data-node=.*<\/svg>$/s);
   const shift = JSON.parse(readFileSync(new URL('fixtures/scenes.json', import.meta.url), 'utf8'));
   const scene = { campaign: 'main', file: 'scenes.json', scene: 'workshop' };
-  assert.match(anchorSvg({ ...scene, beat: 1 }, shift), /class="part zone lambda".*class="part block build"/s);
-  assert.equal(anchorSvg({ campaign: 'main', file: 'scenes.json', scene: 'opening', beat: 0 }, shift), null);
+  assert.match(anchorSvg({ ...scene, beat: 'b2' }, shift), /class="part zone lambda".*class="part block build"/s);
+  assert.equal(anchorSvg({ campaign: 'main', file: 'scenes.json', scene: 'opening', beat: 'b1' }, shift), null);
 });
 
 let rasteriser = true;

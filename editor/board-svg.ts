@@ -56,6 +56,6 @@ export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown):
     return i === undefined ? null : jobSvg(shift, i);
   }
   const found = shift.chapter.scenes?.find((s) => s.id === scene);
-  const frame = beat === undefined ? found?.beats.find((b) => b.board) : found?.beats[beat];
+  const frame = beat === undefined ? found?.beats.find((b) => b.board) : found?.beats.find((b) => b.id === beat);
   return found && frame?.board ? beatSvg(shift, found.before, frame.board) : null;
 }

@@ -39,7 +39,8 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
  *   statement: string, term: string | { detached: string },
  *   focus?: string[], open?: string[], play?: (typeof animations)[number],
  * }} SceneBoard
- * @typedef {{ text: string, board?: SceneBoard }} Beat
+ * A beat's id is unique in its scene and stays when beats move: comments name it.
+ * @typedef {{ id: string, text: string, board?: SceneBoard }} Beat
  * A full-screen sequence shown before the job `before`, or after the last job
  * when `before` is `end`.
  * @typedef {{ id: string, before: string, title?: string, card?: boolean, beats: Beat[] }} Scene
@@ -253,11 +254,11 @@ function parseSceneBoard(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {Beat} */
 function parseBeat(value, at) {
-  const { text: caption, board, ...rest } = object(value, at);
+  const { id, text: caption, board, ...rest } = object(value, at);
   for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown beat field');
   const prose = text(caption, `${at}.text`);
   if (prose.includes('```')) invalid(`${at}.text`, 'a caption has no code blocks');
-  return { text: prose, ...(board === undefined ? {} : { board: parseSceneBoard(board, `${at}.board`) }) };
+  return { id: text(id, `${at}.id`), text: prose, ...(board === undefined ? {} : { board: parseSceneBoard(board, `${at}.board`) }) };
 }
 
 /** @param {unknown} value @param {string} at @param {Level[]} jobs @returns {Scene[]} */
@@ -278,6 +279,8 @@ function parseScenes(value, at, jobs) {
     if (card !== undefined && !opening) invalid(`${at}.card`, 'only the opening scene has a title card');
     const frames = list(beats, `${at}.beats`, parseBeat);
     if (!frames.length) invalid(`${at}.beats`, 'expected at least one beat');
+    const twin = frames.findIndex((beat, i) => frames.findIndex((other) => other.id === beat.id) !== i);
+    if (twin >= 0) invalid(`${at}.beats[${twin}].id`, `duplicate beat ${frames[twin].id}`);
     if (card && frames[0].board) invalid(`${at}.beats[0].board`, 'a title card has no board');
     return {
       id: name, before: anchor,

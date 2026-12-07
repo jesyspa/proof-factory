@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createAuthorServer, listenOnLoopback } from './author-server.mjs';
+import { anchoredText } from './campaign/comments.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { move, rows, setField, setKey, toggled } from './editor/app/author/model.ts';
 import { PALETTES } from './editor/app/canvas/theme.ts';
@@ -77,7 +78,7 @@ test('an invalid save names the field and changes nothing', async (t) => {
   await rejects((s) => { s.levels[1].outro = 'Lean calls this modus ponens.'; }, /Implication\/deliver: outro: “Lean”/);
   await rejects((s) => { delete s.levels[0].intro; delete s.scenes; }, /Implication\/first_delivery: intro: the welcome dialog needs/);
   await rejects((s) => { s.id = 'Propositional'; }, /implication\.json\.id: propositional\.json/);
-  await rejects((s) => { s.scenes = [{ id: 'a', before: 'deliver', title: 'A', beats: [{ text: 'B.', board: { statement: '(p q : Prop) (hq : q) : p', term: 'hq' } }] }]; },
+  await rejects((s) => { s.scenes = [{ id: 'a', before: 'deliver', title: 'A', beats: [{ id: 'b', text: 'B.', board: { statement: '(p q : Prop) (hq : q) : p', term: 'hq' } }] }]; },
     /scenes\[0\] \(a\)\.beats\[0\]\.board\.term: /);
   assert.equal(await read('implication.json'), before);
   assert.equal(await read('campaign.json'), manifest);
@@ -161,10 +162,10 @@ test('the bar reports the tree and runs the tests in the background', async (t) 
   assert.match(tests.tail, /ran/);
 });
 
-test('a comment on a field is recorded with what it was about, then sent', async (t) => {
+test('a comment is recorded and sent, and stays on its beat through a reorder', async (t) => {
   const commentsDir = await mkdtemp(join(tmpdir(), 'pf-comments-'));
   t.after(() => rm(commentsDir, { recursive: true, force: true }));
-  const { origin, root } = await fixture(t, { commentsDir });
+  const { origin, read, put, root } = await fixture(t, { commentsDir });
   const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.org', ...args]);
   git('init', '-q');
   git('commit', '-q', '--allow-empty', '-m', 'fixture');
@@ -183,6 +184,21 @@ test('a comment on a field is recorded with what it was about, then sent', async
     [id, 'operator', 'open', anchor, 'Pick the proof']);
   assert.equal((await post('comments/queue', { ids: [id] })).status, 200);
   assert.equal((await list())[0].state, 'queued');
+
+  const chapter = JSON.parse(await read('implication.json'));
+  const scene = chapter.scenes.find((s) => !s.card && s.beats.length > 1);
+  const { id: beat, text } = scene.beats[0];
+  const beatAnchor = { campaign: 'main', file: 'implication.json', scene: scene.id, beat, field: 'text' };
+  const added = await post('comments', { anchor: beatAnchor, text: 'Shorter.' });
+  assert.equal(added.status, 201, await added.text());
+
+  scene.beats.push(scene.beats.shift());
+  const reordered = await put('implication.json', chapter);
+  assert.equal(reordered.status, 200, await reordered.text());
+  const [, onBeat] = await list();
+  const saved = JSON.parse(await read('implication.json'));
+  assert.equal(saved.scenes.find((s) => s.id === scene.id).beats.at(-1).id, beat);
+  assert.equal(anchoredText(onBeat.anchor, saved), text);
 });
 
 test('a beat edited from its preview is saved elaborated and in house style', async (t) => {
@@ -195,7 +211,7 @@ test('a beat edited from its preview is saved elaborated and in house style', as
   assert.ok([...names.values()].includes('output'));
   const input = [...names].find(([key]) => key.startsWith('outlet:'))[1];
   setKey(board, 'focus', toggled(undefined, input), ['statement', 'term', 'focus']);
-  scene.beats.push({ text: 'Another look.', board: structuredClone(board) });
+  scene.beats.push({ id: 'another', text: 'Another look.', board: structuredClone(board) });
   const response = await put('implication.json', chapter);
   assert.equal(response.status, 200, await response.text());
   const saved = await read('implication.json');

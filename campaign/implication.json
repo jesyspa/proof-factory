@@ -169,12 +169,14 @@
       "before": "first_delivery",
       "card": true,
       "beats": [
-        { "text": "Every crate on this floor is stamped with what it holds." },
+        { "id": "b1", "text": "Every crate on this floor is stamped with what it holds." },
         {
+          "id": "b2",
           "text": "An order comes in at the bottom of the floor. It wants a `p`.",
           "board": { "statement": "(p : Prop) (hp : p) : p", "term": { "detached": "_" }, "focus": ["output"] }
         },
         {
+          "id": "b3",
           "text": "You don't need to know what is inside. A crate stamped `p` fills any order for `p`.",
           "board": { "statement": "(p : Prop) (hp : p) : p", "term": "hp", "play": "deliver" }
         }
@@ -186,6 +188,7 @@
       "title": "Some crates are machines",
       "beats": [
         {
+          "id": "b1",
           "text": "This crate is a machine. Feed it a `p` and it makes a `q`.",
           "board": {
             "statement": "(p q : Prop) (h : p → q) : p → q",
@@ -195,10 +198,12 @@
           }
         },
         {
+          "id": "b2",
           "text": "An order can ask for the machine itself. You can ship it as it is.",
           "board": { "statement": "(p q : Prop) (h : p → q) : p → q", "term": "h", "play": "deliver" }
         },
         {
+          "id": "b3",
           "text": "With a `p` in hand you can also run the machine. A Build does that and gives you the `q`.",
           "board": { "statement": "(p q : Prop) (hp : p) (h : p → q) : q", "term": "h hp", "play": "run" }
         }
@@ -210,6 +215,7 @@
       "title": "Make your own machine",
       "beats": [
         {
+          "id": "b1",
           "text": "This machine needs a machine from `p` to `r`, and you have none.",
           "board": {
             "statement": "(p q r s : Prop) (hpq : p → q) (hqr : q → r) (h : (p → r) → s) : s",
@@ -218,10 +224,12 @@
           }
         },
         {
+          "id": "b2",
           "text": "A λ zone makes a machine. A `p` comes in through its wall, and whatever `r` you make from it goes out the bottom.",
           "board": { "statement": "(p q r : Prop) (h : p → q → r) (hq : q) : p → r", "term": "fun hp => h hp hq" }
         },
         {
+          "id": "b3",
           "text": "From outside, a λ zone is a machine from `p` to `r`, and you can wire it in like any other.",
           "board": { "statement": "(p r s : Prop) (f : p → r) (h : (p → r) → s) : s", "term": "h f" }
         }
@@ -233,6 +241,7 @@
       "title": "The order is a machine",
       "beats": [
         {
+          "id": "b1",
           "text": "This time the order at the bottom of the floor wants a whole machine.",
           "board": {
             "statement": "(p q : Prop) (h : p → q) : p → q",
@@ -241,6 +250,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "You can build it in a λ zone and ship the zone. This one takes in a `p`, runs it through `h` and sends out a `q`.",
           "board": { "statement": "(p q : Prop) (h : p → q) : p → q", "term": "fun hp => h hp" }
         }
@@ -252,6 +262,7 @@
       "title": "Machines that take machines",
       "beats": [
         {
+          "id": "b1",
           "text": "Your machines can now take other machines as inputs, the way `h` does here.",
           "board": {
             "statement": "(p q r : Prop) (h : (p → q) → r) (hpq : p → q) : r",
@@ -260,6 +271,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "Next come new crates. One stamped `p ∧ q` holds both things, and one stamped `p ∨ q` holds one of the two.",
           "board": { "statement": "(p q : Prop) (both : p ∧ q) (either : p ∨ q) : p ∧ q", "term": "both" }
         }

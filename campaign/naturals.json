@@ -281,12 +281,14 @@
       "before": "two",
       "card": true,
       "beats": [
-        { "text": "The crates on this floor hold numbers. Each one is stamped `Nat`." },
+        { "id": "b1", "text": "The crates on this floor hold numbers. Each one is stamped `Nat`." },
         {
+          "id": "b2",
           "text": "A zero block makes a crate holding zero, and it needs no input.",
           "board": { "statement": ": Nat", "term": "Nat.zero", "play": "run" }
         },
         {
+          "id": "b3",
           "text": "A `+1` block takes a number and makes the next one. Every number is zero followed by some `+1` blocks.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "play": "run" }
         }
@@ -298,10 +300,12 @@
       "title": "The checker runs machines",
       "beats": [
         {
+          "id": "b1",
           "text": "This order wants proof that your `two` and the number `2` are equal.",
           "board": { "statement": ": two = 2", "term": { "detached": "_" }, "focus": ["output"] }
         },
         {
+          "id": "b2",
           "text": "A `same` block proves that a value equals itself. The checker runs both sides first, so they only need to come out as the same number.",
           "board": { "statement": ": two = 2", "term": "Eq.refl two", "play": "deliver" }
         }
@@ -313,6 +317,7 @@
       "title": "Open a number",
       "beats": [
         {
+          "id": "b1",
           "text": "Every number came out of a zero block or a `+1` block. A Match opens the crate to see which, with one arm for each.",
           "board": {
             "statement": "(n : Nat) : Nat",
@@ -321,6 +326,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "In the `+1` arm you get the number that went into the block. For a three, that is a two.",
           "board": {
             "statement": "(n : Nat) : Nat",
@@ -336,6 +342,7 @@
       "title": "A machine inside itself",
       "beats": [
         {
+          "id": "b1",
           "text": "Your finished machines are blocks, so an arm can run `pred` on the smaller number it gets.",
           "board": {
             "statement": "(n : Nat) : Nat",
@@ -344,6 +351,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "A Self block runs the machine you are still building. Give it the smaller number, and each run gets closer to zero until it stops.",
           "board": {
             "statement": "(n : Nat) : Nat",
@@ -359,6 +367,7 @@
       "title": "A proof that uses itself",
       "beats": [
         {
+          "id": "b1",
           "text": "This order is a claim about every number. A Match splits it into the claim for zero and the claim for a number made by `+1`.",
           "board": {
             "statement": "(n : Nat) : rebuild n = n",
@@ -367,6 +376,7 @@
           }
         },
         {
+          "id": "b2",
           "text": "Self works in proofs too. Run on `k`, it hands you the same claim about `k`, and you build on that.",
           "board": {
             "statement": "(n : Nat) : rebuild n = n",
@@ -382,10 +392,12 @@
       "title": "Other kinds of crates",
       "beats": [
         {
+          "id": "b1",
           "text": "You can build machines that count, and prove what they do for every number.",
           "board": { "statement": "(m n : Nat) : Nat", "term": "add m n", "focus": ["add"] }
         },
         {
+          "id": "b2",
           "text": "Next come other crates, such as true-or-false flags and pairs.",
           "board": { "statement": "(flag : Bool) (both : Nat × Bool) : Bool", "term": "flag" }
         }

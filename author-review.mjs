@@ -49,7 +49,8 @@ function fields(chapter) {
   for (const job of chapter?.levels ?? []) add(`${job.id} · `, job, ['id']);
   for (const scene of chapter?.scenes ?? []) {
     add(`scene ${scene.id} · `, scene, ['id', 'beats']);
-    scene.beats.forEach((beat, i) => add(`scene ${scene.id} · beat ${i + 1} · `, beat));
+    found.set(`scene ${scene.id} · beat order`, scene.beats.map((beat) => beat.id).join(', '));
+    for (const beat of scene.beats) add(`scene ${scene.id} · beat ${beat.id} · `, beat, ['id']);
   }
   return found;
 }

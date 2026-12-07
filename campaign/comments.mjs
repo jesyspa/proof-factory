@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util';
 /**
  * What a comment is about. `file` is a shift file of `campaign`; without `job`
  * or `scene` the comment is about the shift.
- * @typedef {{ campaign: string, file: string, job?: string, scene?: string, beat?: number, field?: string, element?: Element }} Anchor
+ * @typedef {{ campaign: string, file: string, job?: string, scene?: string, beat?: string, field?: string, element?: Element }} Anchor
  */
 /** @typedef {{ commit: string, text: string | null }} Base */
 /**
@@ -197,7 +197,7 @@ export function anchoredText({ job, scene, beat, field, element }, shift) {
   let value = shift;
   if (job !== undefined) value = shift.levels.find((/** @type {any} */ l) => l.id === job);
   if (scene !== undefined) value = shift.scenes?.find((/** @type {any} */ s) => s.id === scene);
-  if (beat !== undefined) value = value?.beats?.[beat];
+  if (beat !== undefined) value = value?.beats?.find((/** @type {any} */ b) => b.id === beat);
   const path = element ? (scene === undefined ? ['start'] : ['board', 'term']) : field?.split('.') ?? [];
   for (const key of path) value = value?.[key];
   return value === undefined ? null : typeof value === 'string' ? value : JSON.stringify(value, null, 2);
@@ -207,7 +207,7 @@ export function anchoredText({ job, scene, beat, field, element }, shift) {
 export function anchorName({ campaign, file, job, scene, beat, field, element }) {
   return [
     `${campaign === 'main' ? '' : `${campaign}/`}${file}`, job ?? (scene === undefined ? '' : `scene ${scene}`),
-    beat === undefined ? '' : `beat ${beat + 1}`, field ?? '',
+    beat === undefined ? '' : `beat ${beat}`, field ?? '',
     element ? Object.entries(element).map(([kind, name]) => `${kind} ${name}`).join() : '',
   ].filter(Boolean).join(' · ');
 }

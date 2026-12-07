@@ -57,7 +57,7 @@ A shift's `scenes` are short full-screen sequences of captions and boards, each 
 | `before` | The job the scene precedes, or `end` for after the last job. A job has at most one scene. |
 | `title` | The scene's name in the Jobs list. Optional on the opening scene, the one before the first job. |
 | `card` | Optional, opening scene only: draw the first beat, which then has no `board`, as a title card with the shift's title. |
-| `beats` | The frames in order, each a `text` and an optional `board`. |
+| `beats` | The frames in order, each an `id` unique in the scene, a `text` and an optional `board`. Comments name a beat by its `id`, so keep it when the beat moves. |
 
 A `text` is one or two sentences, written as [job text](#writing-job-text) without code blocks. A `board` has:
 
