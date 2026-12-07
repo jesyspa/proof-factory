@@ -2,6 +2,7 @@
 import { coreHooks, show, showDifference } from '../core/show.ts';
 import { numeral } from '../core/notation.ts';
 import { app, arm, constant, lam, match, variable } from '../core/terms.ts';
+import { behaviorGoal } from './behavior-goals.mjs';
 
 /** @typedef {import('../core/terms.ts').Term} Term */
 /** @typedef {import('../core/terms.ts').Var} Var */
@@ -257,6 +258,9 @@ function casesFor(chapter, job) {
   const suite = suites.get(chapter);
   return suite && Object.hasOwn(suite, job) ? suite[job] : [];
 }
+
+/** Whether this file or the goals name the job, so that its id is part of the code. @param {string} chapter @param {string} job */
+export const namedInCode = (chapter, job) => casesFor(chapter, job).length > 0 || behaviorGoal(chapter, job) !== '';
 
 /** @param {Case} c @param {Term} player @param {Term} ref */
 function comparison(c, player, ref) {

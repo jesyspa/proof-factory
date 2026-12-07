@@ -144,7 +144,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
     beat: beat().id,
     nodes: [
       el('div', { className: 'scene-bar' },
-        el('span', { className: 'mono' }, scene.id), ' before ', before, ' ',
+        'before ', before, ' ',
         el('button', {
           type: 'button', onclick: () => {
             sessionStorage.setItem('play', JSON.stringify({ chapter, scene: scene.id }));

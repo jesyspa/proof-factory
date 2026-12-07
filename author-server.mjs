@@ -11,7 +11,8 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { acceptor, review, ReviewError } from './author-review.mjs';
-import { anchoredText, append, authoringDir, baseFor, expirePlaytest, find, newId, readComments, readShift } from './campaign/comments.mjs';
+import { anchorChanges, anchoredText, anchorName, append, authoringDir, baseFor, expirePlaytest, find, newId, readComments, readShift } from './campaign/comments.mjs';
+import { namedInCode } from './campaign/behavior.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { format as formatManifest, manifests, outlined } from './campaign/outline.mjs';
 import { highlightProblems } from './campaign/lints.mjs';
@@ -25,9 +26,10 @@ const maxBody = 1024 * 1024;
 const fileRoute = /^\/author\/api\/file\/campaign\/((?:[\w-]+\/)?[\w-]+\.json)$/;
 
 class RequestError extends Error {
-  constructor(status, message) {
+  constructor(status, message, details = {}) {
     super(message);
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -65,9 +67,33 @@ function replace(file, text) {
 // Names a file's content, so a save from a stale page is refused.
 const versionOf = (text) => `"${createHash('sha1').update(text).digest('hex')}"`;
 
+// What the save does to the shift's comments. Refused when it would leave behind
+// one that is not in `discard`, or change an id the code depends on.
+function commentChanges(before, after, anchor, { was = {}, discard = [] }, dir) {
+  for (const { id } of before.levels) {
+    const to = Object.hasOwn(was.job ?? {}, id) ? was.job[id] : id;
+    if ((to !== id || !after.levels.some((job) => job.id === id)) && namedInCode(before.id, id)) {
+      throw new RequestError(422, `${before.id}/${id}: campaign/behavior.mjs names this job; change the code first`);
+    }
+  }
+  const mine = readComments(dir).filter((c) => c.anchor.campaign === anchor.campaign && c.anchor.file === anchor.file);
+  const { moved, orphaned } = anchorChanges(before, after, was, mine);
+  const waiting = orphaned.filter((c) => c.state !== 'accepted' && c.state !== 'discarded');
+  const kept = waiting.filter((c) => !discard.includes(c.id));
+  if (kept.length) {
+    throw new RequestError(409, `Comments are attached to what this removes: ${kept.map((c) => anchorName(c.anchor)).join('; ')}`,
+      { orphans: kept.map((c) => c.id) });
+  }
+  const at = new Date().toISOString();
+  return [...moved.map((m) => ({ type: 'moved', at, ...m })), ...waiting.map(({ id }) => ({ type: 'discarded', id, at }))];
+}
+
 // Checks a shift as the tests do, writes it, and refreshes the outlines that
 // name its ids, titles and scene anchors. Nothing is written if a check fails.
-function saveShift(root, name, value, version) {
+// `body` is the shift, or `{ chapter, was, discard }` with the ids it renames.
+function saveShift(root, name, body, version, commentsDir) {
+  const wrapped = body?.chapter !== undefined;
+  const value = wrapped ? body.chapter : body;
   const campaign = pathToFileURL(join(root, 'campaign/'));
   const load = (file) => JSON.parse(readFileSync(new URL(file, campaign), 'utf8'));
   const listed = manifests.flatMap((dir) => parseManifest(load(`${dir}campaign.json`)).chapters.map((file) => ({ dir, file: `${dir}${file}` })));
@@ -95,8 +121,11 @@ function saveShift(root, name, value, version) {
   } catch (error) {
     throw new RequestError(422, error.message);
   }
+  const anchor = { campaign: entry.dir ? entry.dir.slice(0, -1) : 'main', file: name.slice(entry.dir.length) };
+  const events = commentChanges(load(name), value, anchor, wrapped ? body : {}, commentsDir);
   const text = formatChapter(value);
   replace(target, text);
+  for (const event of events) append(event, commentsDir);
   for (const dir of manifests) {
     const { file, manifest } = outlined(dir, campaign);
     const outline = formatManifest(manifest);
@@ -194,7 +223,7 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
       const file = fileRoute.exec(path)?.[1];
       if (file && req.method === 'PUT') {
         const value = await readJson(req);
-        res.setHeader('ETag', saveShift(root, file, value, req.headers['if-match']));
+        res.setHeader('ETag', saveShift(root, file, value, req.headers['if-match'], commentsDir));
         return json(res, 200, { ok: true });
       }
       if (path === '/author/api/tests' && req.method === 'POST') {
@@ -227,7 +256,7 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
     } catch (error) {
       if (res.destroyed) return;
       if (!req.complete) res.setHeader('Connection', 'close');
-      if (error instanceof RequestError || error instanceof ReviewError) return json(res, error.status, { error: error.message });
+      if (error instanceof RequestError || error instanceof ReviewError) return json(res, error.status, { error: error.message, ...error.details });
       if (error.code === 'ENOENT') return json(res, 404, { error: 'Not found' });
       console.error(error);
       json(res, 500, { error: error.message });

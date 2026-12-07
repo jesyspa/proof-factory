@@ -8,11 +8,11 @@ import { $, el, postJson } from './dom.ts';
 import { field, input, onEdit, toggle, words } from './fields.ts';
 import { initReview, renderReview } from './review.ts';
 import { sceneEditor } from './scene.ts';
-import { move, rows, setField } from './model.ts';
+import { addJob, addScene, deleteJob, deleteScene, identities, move, renameJob, renameScene, rows, setField } from './model.ts';
 import type { Row } from './model.ts';
 
 // A shift file as loaded, with the page's edits.
-interface Draft { file: string; dir: string; chapter: Chapter; version: string; saved: string }
+interface Draft { file: string; dir: string; chapter: Chapter; version: string; saved: string; was: ReturnType<typeof identities> }
 interface Selection { draft: Draft; row: Row | null }
 
 const campaigns = [{ dir: '', title: 'Main campaign' }, { dir: 'cub-fp-2026/', title: 'cub-fp-2026' }];
@@ -38,7 +38,7 @@ async function load(file: string, dir: string): Promise<Draft> {
   const response = await fetch(`api/file/campaign/${file}`);
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
   const chapter: Chapter = await response.json();
-  return { file, dir, chapter, version: response.headers.get('etag')!, saved: JSON.stringify(chapter) };
+  return { file, dir, chapter, version: response.headers.get('etag')!, saved: JSON.stringify(chapter), was: identities(chapter) };
 }
 
 function renderTree() {
@@ -102,9 +102,35 @@ function changed(draft: Draft) {
 }
 onEdit(() => changed(selection!.draft));
 
+// After adding, deleting or renaming: why it was refused, or the row to show.
+function restructured(refusal: string | null, kind?: 'job' | 'scene', id?: string) {
+  const { draft } = selection!;
+  if (refusal !== null) {
+    renderForm();
+    say(refusal);
+    return;
+  }
+  open.add(draft);
+  changed(draft);
+  select(draft, rows(draft.chapter).find((r) => r.kind === kind && r.id === id) ?? null);
+}
+const action = (text: string, onclick: () => void) => el('button', { type: 'button', onclick }, text);
+// An id is renamed when the field is left, not as it is typed.
+function idField(id: string, rename: (to: string) => void) {
+  const control = document.createElement('input');
+  Object.assign(control, { type: 'text', value: id, name: 'id', className: 'mono', onchange: () => rename(control.value.trim()) });
+  control.setAttribute('aria-label', 'id');
+  return field('id', control);
+}
+function newScene(chapter: Chapter, before: string) {
+  const scene = addScene(chapter, before);
+  if (typeof scene === 'string') restructured(scene);
+  else restructured(null, 'scene', scene.id);
+}
+
 const features = ['build', 'lambda', 'blueprint', 'match', 'self', 'pi', 'numerals', 'map', 'bind'] as const;
 
-function jobForm(job: Level): Node[] {
+function jobForm(chapter: Chapter, job: Level): Node[] {
   const optional = (key: 'intro' | 'outro' | 'leanNote', name: string) =>
     input(name, job[key] ?? '', (v) => setField(job, key, v.trim() ? v : undefined), { long: true, key });
   const names = (key: 'noInfer' | 'highlights') =>
@@ -120,7 +146,15 @@ function jobForm(job: Level): Node[] {
   const startRow = input('start', start, (v) => { start = v; setStart(); }, { mono: true });
   startRow.append(el('span'), toggle('detached', 'checkbox', detached, (v) => { isDetached = v; setStart(); }));
   return [
-    field('id', el('span', { className: 'mono' }, job.id)),
+    idField(job.id, (to) => {
+      const refusal = renameJob(chapter, job.id, to);
+      restructured(refusal, 'job', to);
+      if (!refusal) say('Renamed. Players lose their progress on the old id.');
+    }),
+    field('', el('span', { className: 'checks' },
+      action('+ job after', () => restructured(null, 'job', addJob(chapter, job.id).id)),
+      action('+ scene before', () => newScene(chapter, job.id)),
+      action('Delete job', () => restructured(deleteJob(chapter, job.id))))),
     input('title', job.title, (v) => { job.title = v; }),
     field('kind', el('span', { className: 'checks' },
       ...(['theorem', 'def'] as const).map((kind) => toggle(kind, 'radio', job.kind === kind, () => { job.kind = kind; })),
@@ -146,18 +180,25 @@ function renderForm() {
   let controls: Node[];
   repaint = () => {};
   let beat: string | undefined;
-  if (row?.kind === 'job') controls = jobForm(chapter.levels.find((l) => l.id === row.id)!);
+  if (row?.kind === 'job') controls = jobForm(chapter, chapter.levels.find((l) => l.id === row.id)!);
   else if (row?.kind === 'scene') {
     const scene = chapter.scenes!.find((s) => s.id === row.id)!;
     const editor = sceneEditor(chapter, scene, (beat) => showComments({ ...anchorFor(draft, row), beat }, scene.beats), renderForm);
     repaint = editor.repaint;
-    controls = editor.nodes;
+    controls = [
+      idField(scene.id, (to) => restructured(renameScene(chapter, scene.id, to), 'scene', to)),
+      field('', el('span', {}, action('Delete scene', () => { deleteScene(chapter, scene.id); restructured(null); }))),
+      ...editor.nodes,
+    ];
     beat = editor.beat;
   } else {
     controls = [
       field('file', el('span', { className: 'mono' }, `campaign/${draft.file}`)),
       input('title', chapter.title, (v) => { chapter.title = v; }),
       input('intro', chapter.intro, (v) => { chapter.intro = v; }, { long: true }),
+      field('', el('span', { className: 'checks' },
+        action('+ job', () => restructured(null, 'job', addJob(chapter).id)),
+        action('+ scene at the end', () => newScene(chapter, 'end')))),
     ];
   }
   $('form').replaceChildren(...controls, field('checks', el('div', { id: 'checks' })));
@@ -191,15 +232,25 @@ async function save() {
   const draft = selection?.draft;
   if (!draft || !dirty(draft)) return;
   const sent = JSON.stringify(draft.chapter);
-  const response = await fetch(`api/file/campaign/${draft.file}`, {
-    method: 'PUT', headers: { 'content-type': 'application/json', 'if-match': draft.version }, body: sent,
+  const now = identities(draft.chapter);
+  const body = { chapter: draft.chapter, was: draft.was(), discard: [] as string[] };
+  const put = () => fetch(`api/file/campaign/${draft.file}`, {
+    method: 'PUT', headers: { 'content-type': 'application/json', 'if-match': draft.version }, body: JSON.stringify(body),
   });
+  let response = await put();
+  if (response.status === 409) {
+    const { error, orphans } = await response.json();
+    if (!confirm(`${error}\n\nSave and discard these comments?`)) { say('Not saved'); return; }
+    body.discard = orphans;
+    response = await put();
+  }
   if (!response.ok) { say(`Not saved: ${(await response.json()).error}`); return; }
+  draft.was = now;
   draft.version = response.headers.get('etag')!;
   draft.saved = sent;
   changed(draft);
   say(`Saved campaign/${draft.file}`);
-  await status();
+  await Promise.all([status(), loadComments()]);
 }
 
 let polling: ReturnType<typeof setTimeout> | undefined;

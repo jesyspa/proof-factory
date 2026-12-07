@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import test from 'node:test';
 import { createAuthorServer, listenOnLoopback } from './author-server.mjs';
 import { anchoredText } from './campaign/comments.mjs';
 import { formatChapter } from './campaign/format.mjs';
-import { move, rows, setField, setKey, toggled } from './editor/app/author/model.ts';
+import { addJob, addScene, deleteJob, deleteScene, identities, move, renameJob, renameScene, rows, setField, setKey, toggled } from './editor/app/author/model.ts';
 import { PALETTES } from './editor/app/canvas/theme.ts';
 import { drawBoard } from './editor/app/scenes/draw.ts';
 import { Shift } from './editor/level.ts';
@@ -150,6 +150,22 @@ test('the tree orders jobs with their scenes and moves them', async () => {
   assert.equal(chapter.scenes.find((s) => s.id === scene.id).before, 'end');
 });
 
+test('jobs and scenes are added, deleted and renamed in place', async () => {
+  const chapter = JSON.parse(await readFile(new URL('implication.json', source), 'utf8'));
+  const [first, second] = chapter.levels;
+  const added = addJob(chapter, first.id);
+  assert.deepEqual([chapter.levels[1], added.id, addJob(chapter).id], [added, 'new_job', 'new_job_2']);
+  assert.equal(addScene(chapter, added.id).id, 'new_scene');
+  assert.match(addScene(chapter, added.id), /already has a scene/);
+  assert.equal(deleteJob(chapter, added.id), null);
+  assert.equal(chapter.scenes.find((s) => s.id === 'new_scene').before, second.id);
+  assert.match(renameJob(chapter, first.id, second.id), /already a job/);
+  assert.match(renameJob(chapter, first.id, 'hp'), /already use the name/);
+  const lists = JSON.parse(await readFile(new URL('lists.json', source), 'utf8'));
+  assert.match(renameJob(lists, 'append', 'joined'), /behavior\.mjs/);
+  assert.match(deleteJob(lists, 'append'), /behavior\.mjs/);
+});
+
 test('the bar reports the tree and runs the tests in the background', async (t) => {
   const { origin } = await fixture(t, { testCommand: [process.execPath, '-e', 'console.log("ran"); process.exit(1)'] });
   const status = async () => (await fetch(`${origin}/author/api/status`)).json();
@@ -162,7 +178,7 @@ test('the bar reports the tree and runs the tests in the background', async (t) 
   assert.match(tests.tail, /ran/);
 });
 
-test('a comment is recorded and sent, and stays on its beat through a reorder', async (t) => {
+test('a comment is recorded and sent, and follows what it is about through edits', async (t) => {
   const commentsDir = await mkdtemp(join(tmpdir(), 'pf-comments-'));
   t.after(() => rm(commentsDir, { recursive: true, force: true }));
   const { origin, read, put, root } = await fixture(t, { commentsDir });
@@ -199,6 +215,34 @@ test('a comment is recorded and sent, and stays on its beat through a reorder', 
   const saved = JSON.parse(await read('implication.json'));
   assert.equal(saved.scenes.find((s) => s.id === scene.id).beats.at(-1).id, beat);
   assert.equal(anchoredText(onBeat.anchor, saved), text);
+
+  // Renaming takes references and comments along; deleting asks about comments.
+  // Cut down to a job, one that uses it and its scene, so the saves stay cheap.
+  const shift = JSON.parse(await read('propositional.json'));
+  shift.levels = shift.levels.filter((job) => ['match_and', 'and_comm_iff'].includes(job.id));
+  shift.scenes = shift.scenes.filter((scene) => scene.id === 'unpacking');
+  await writeFile(join(root, 'campaign/propositional.json'), formatChapter(shift));
+  const on = { campaign: 'main', file: 'propositional.json' };
+  await post('comments', { anchor: { ...on, job: 'match_and', field: 'title' }, text: 'On the job.' });
+  await post('comments', { anchor: { ...on, scene: 'unpacking' }, text: 'On the scene.' });
+  let was = identities(shift);
+  assert.equal(renameJob(shift, 'match_and', 'unpack_pair'), null);
+  assert.equal(renameScene(shift, 'unpacking', 'unpack'), null);
+  const renamed = await put('propositional.json', { chapter: shift, was: was() });
+  assert.equal(renamed.status, 200, await renamed.text());
+  assert.doesNotMatch(await read('propositional.json'), /match_and\b/);
+  assert.match(await read('campaign.json'), /\{ "id": "unpack", "before": "unpack_pair",/);
+  const anchors = async () => (await list()).filter((c) => c.anchor.file === on.file).map((c) => [c.anchor.job ?? c.anchor.scene, c.state]);
+  assert.deepEqual(await anchors(), [['unpack_pair', 'open'], ['unpack', 'open']]);
+
+  was = identities(shift);
+  deleteScene(shift, 'unpack');
+  const asked = await put('propositional.json', { chapter: shift, was: was() });
+  const { orphans } = await asked.json();
+  assert.deepEqual([asked.status, orphans.length], [409, 1]);
+  assert.match(await read('propositional.json'), /"id": "unpack",/);
+  assert.equal((await put('propositional.json', { chapter: shift, was: was(), discard: orphans })).status, 200);
+  assert.deepEqual(await anchors(), [['unpack_pair', 'open'], ['unpack', 'discarded']]);
 });
 
 test('a beat edited from its preview is saved elaborated and in house style', async (t) => {

@@ -24,7 +24,8 @@ import { parseArgs } from 'node:util';
  *   | { type: 'queued' | 'accepted' | 'discarded' }
  *   | { type: 'claimed', by: string, token: string }
  *   | { type: 'resolved', by: string, commit: string, note: string }
- *   | { type: 'reply', author: string, text: string })} Event
+ *   | { type: 'reply', author: string, text: string }
+ *   | { type: 'moved', anchor: Anchor })} Event
  */
 /** @typedef {'open' | 'queued' | 'claimed' | 'resolved' | 'accepted' | 'discarded'} State */
 /**
@@ -102,6 +103,10 @@ function apply(c, event) {
       // A reply to finished work goes back to the agent; to a closed comment, reopens it.
       if (c.state === 'resolved') c.state = 'queued';
       else if (c.state === 'accepted' || c.state === 'discarded') c.state = 'open';
+      break;
+    // The job or scene it is about was renamed.
+    case 'moved':
+      c.anchor = event.anchor;
       break;
     case 'accepted':
       if (c.state === 'resolved') c.state = 'accepted';
@@ -201,6 +206,38 @@ export function anchoredText({ job, scene, beat, field, element }, shift) {
   const path = element ? (scene === undefined ? ['start'] : ['board', 'term']) : field?.split('.') ?? [];
   for (const key of path) value = value?.[key];
   return value === undefined ? null : typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+}
+
+/**
+ * Old id to new, or to null when deleted, for the jobs and scenes of a shift.
+ * @typedef {{ job?: Record<string, string | null>, scene?: Record<string, string | null> }} Was
+ */
+// What saving `after` over `before` does to the comments on that shift: those to
+// move to a new id, and those whose job, scene or beat is gone.
+/** @param {any} before @param {any} after @param {Was} was @param {Comment[]} comments */
+export function anchorChanges(before, after, was, comments) {
+  /** @type {{ id: string, anchor: Anchor }[]} */
+  const moved = [];
+  /** @type {Comment[]} */
+  const orphaned = [];
+  const has = (/** @type {any[] | undefined} */ list, /** @type {unknown} */ id) => !!list?.some((item) => item.id === id);
+  const beats = (/** @type {any} */ shift, /** @type {unknown} */ id) => shift.scenes?.find((/** @type {any} */ s) => s.id === id)?.beats;
+  for (const c of comments) {
+    const anchor = { ...c.anchor };
+    let gone = false;
+    for (const [kind, key] of /** @type {const} */ ([['job', 'levels'], ['scene', 'scenes']])) {
+      const id = c.anchor[kind];
+      if (id === undefined || !has(before[key], id)) continue;
+      const to = Object.hasOwn(was[kind] ?? {}, id) ? was[kind]?.[id] : id;
+      if (to && has(after[key], to)) anchor[kind] = to;
+      else gone = true;
+    }
+    const { beat, scene } = c.anchor;
+    if (!gone && beat !== undefined) gone = has(beats(before, scene), beat) && !has(beats(after, anchor.scene), beat);
+    if (gone) orphaned.push(c);
+    else if (anchor.job !== c.anchor.job || anchor.scene !== c.anchor.scene) moved.push({ id: c.id, anchor });
+  }
+  return { moved, orphaned };
 }
 
 /** @param {Anchor} anchor */
