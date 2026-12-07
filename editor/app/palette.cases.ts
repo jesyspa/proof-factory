@@ -4,6 +4,7 @@ import test from 'node:test';
 import { inside } from './canvas/geometry.ts';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
 import { placementAim, placementAreas } from './interact/placement.ts';
+import { GRID } from './canvas/geometry.ts';
 import type { Placement } from './state.ts';
 import type { View } from './view.ts';
 import { paletteItems, shortcutItem } from './interact/palette.ts';
@@ -161,6 +162,8 @@ test('a dragged part lands where it is held unless something is in the way, and 
   assert.deepEqual(free.box, free.ghost);
   assert.ok(game.placementCheck(sort, zone, { x: floor.x, y: middle.y }, {}).wall, 'the margin');
   assert.equal(game.place(sort, zone, middle, { centred: true }), undefined);
+  const { x, y } = game.presentation.boxes[game.machine.nodes.at(-1)!.id];
+  assert.deepEqual([x % GRID, y % GRID], [0, 0], 'hand-placed parts snap to the grid');
   assert.ok(game.placementCheck(sort, zone, middle, {}).hits.length, 'another part');
   const lambda = { kind: 'lambda' } as const;
   assert.equal(game.place(lambda, zone, undefined, { layer: 1 }), undefined);

@@ -1094,6 +1094,15 @@ export const centre = (b: Rect): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 // grow just enough to hold what they hold. Nothing else moves.
 export type Placed = { id: NodeId } & ({ corner: Pt; size?: Size } | { centre: Pt } | { above: Pt });
 
+export const GRID = 6;
+const snapped = ({ x, y }: Pt): Pt => ({ x: Math.round(x / GRID) * GRID, y: Math.round(y / GRID) * GRID });
+// The corner a hand-placed part is held at, snapped to a fine grid. `w` and `h`
+// are its size in its holder's coordinates.
+export function heldCorner(placed: Placed, { w, h }: Size): Pt | undefined {
+  if ('corner' in placed) return snapped(placed.corner);
+  if ('centre' in placed) return snapped({ x: placed.centre.x - w / 2, y: placed.centre.y - h / 2 });
+}
+
 export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true | Reference) {
   const { p, parts } = ctx;
   const ready = new Set<NodeId>();
@@ -1131,16 +1140,12 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
       const { w, h } = size;
       let at: Pt | undefined, above: number | undefined;
       if (placed?.id === id) {
-        if ('corner' in placed) at = placed.corner;
-        else {
-          const f = factor(ctx, id);
-          if ('centre' in placed) at = { x: placed.centre.x - w * f / 2, y: placed.centre.y - h * f / 2 };
-          else {
-            const out = outletPill(part, w, h), e = extent(ctx, id, held(ctx, id, { x: 0, y: 0, w, h }));
-            above = placed.above.y - e.y - e.h - 16;
-            at = { x: placed.above.x - (out ? tagAnchor(out.rect, out.side, out.boxed).x : w / 2) * f, y: above - 8 };
-          }
-        }
+        const f = factor(ctx, id);
+        if ('above' in placed) {
+          const out = outletPill(part, w, h), e = extent(ctx, id, held(ctx, id, { x: 0, y: 0, w, h }));
+          above = placed.above.y - e.y - e.h - 16;
+          at = { x: placed.above.x - (out ? tagAnchor(out.rect, out.side, out.boxed).x : w / 2) * f, y: above - 8 };
+        } else at = heldCorner(placed, { w: w * f, h: h * f });
       }
       p.boxes[id] = { ...findSpot(ctx, up, r, { w, h }, id, at, above), w, h };
     } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, centre(held(ctx, id))) !== r) {

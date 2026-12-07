@@ -22,7 +22,7 @@ import { Shift } from '../level.ts';
 import { placeWired } from '../wired-start.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
-import { context, dividerRange, factor, layerOfPart, leastFrom, obstructions, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
+import { context, dividerRange, factor, heldCorner, layerOfPart, leastFrom, obstructions, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
 import type { Ctx, Placed, Sides } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
@@ -512,8 +512,7 @@ export class Game {
     const box = { ...trial.p.boxes[placed.id] };
     // Where the pointer holds it, before it settles.
     const f = factor(trial, placed.id);
-    const held = 'corner' in placed ? { ...box, ...placed.corner }
-      : 'centre' in placed ? { ...box, x: placed.centre.x - box.w * f / 2, y: placed.centre.y - box.h * f / 2 } : box;
+    const held = { ...box, ...heldCorner(placed, { w: box.w * f, h: box.h * f }) };
     const z = this.fullScene.byId.get(zone)!;
     const world = (r: Rect): Rect => ({ x: z.x + r.x * z.unit, y: z.y + r.y * z.unit, w: r.w * z.unit, h: r.h * z.unit });
     const { hits, wall } = obstructions(this.full, trial, zone, layerOfPart(trial, placed.id), placed.id, held);
