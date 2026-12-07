@@ -136,6 +136,9 @@ try {
     authorPage.on('console', message => { if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`); });
     await Promise.all([play(page, origin), author(authorPage, await listenOnLoopback(authorServer, 0))]);
     assert.deepEqual(errors, []);
+  } catch (error) {
+    console.error(error); // The budget check on close would otherwise replace it.
+    throw error;
   } finally {
     await session.close();
   }

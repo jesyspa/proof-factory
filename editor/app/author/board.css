@@ -1,9 +1,9 @@
 /* The starting-board screen's additions to the game's page. */
-header.bar [hidden] { display: none; }
-#authoring { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+/* The player's own controls make way; Undo and Redo stay. */
+#corner > .group:first-child, #next-level, #feedback-open { display: none; }
+#authoring-bar { position: fixed; bottom: 8px; left: calc(clamp(160px, 15vw, 220px) + 20px); right: calc(clamp(240px, 22vw, 340px) + 20px); padding: 6px; }
+#authoring { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 #authoring button[aria-pressed=true] { font-weight: bold; text-decoration: underline; }
-#start-as { flex-basis: 100%; margin: 0; max-height: 3.2em; overflow: auto; white-space: pre-wrap; font-size: 12px; }
+#start-as { margin: 0; max-height: 3.2em; overflow: auto; white-space: pre-wrap; font-size: 12px; }
 .pins circle { fill: var(--scene); stroke: var(--bg); }
 .pins text { font: bold 11px system-ui, sans-serif; text-anchor: middle; fill: var(--bg); }
-header.bar[hidden] { display: none; }
-header.bar { flex-wrap: wrap; height: auto; }

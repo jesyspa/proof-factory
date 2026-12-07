@@ -47,11 +47,8 @@ function start({ ctx, reset }: { ctx: Ctx; reset(): void }) {
     box.onchange = () => { host.highlight(name); rebuild(); };
     return el('label', {}, box, ` ${name} `);
   }));
-  // The game's header makes way; its title stays, hidden, for the game to write.
-  const header = document.querySelector<HTMLElement>('header.bar')!;
-  for (const child of header.children) (child as HTMLElement).hidden = true;
-  header.append(el('span', { id: 'authoring', title: 'Press C to comment on the selected port, block or zone.' },
-    ...modes, el('button', { type: 'button', onclick: () => { host.write(original); show('Start'); } }, 'Reset'), ' Highlight: ', highlights), state);
+  document.body.append(el('div', { id: 'authoring-bar', className: 'float' }, el('span', { id: 'authoring', title: 'Press C to comment on the selected port, block or zone.' },
+    ...modes, el('button', { type: 'button', onclick: () => { host.write(original); show('Start'); } }, 'Reset'), ' Highlight: ', highlights), state));
 
   const written = () => { state.textContent = 'Start as ' + (Object.keys(pick(job())).length ? JSON.stringify(pick(job())) : 'an empty board'); };
 
