@@ -26,6 +26,6 @@ class DeferredGame extends Game {
   protected override readonly openingRouteBudget = 0;
 }
 
-export function deferredGame(shifts: Shift[], storage: Storage | null = null): Game {
-  return new DeferredGame(shifts, storage, 'main', 0);
+export function deferredGame(shifts: Shift[], storage: Storage | null = null, id = 'main'): Game {
+  return new DeferredGame(shifts, storage, id, 0);
 }

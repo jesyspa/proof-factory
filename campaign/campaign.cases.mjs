@@ -9,6 +9,7 @@ import { nightlyTest } from '../test-support/nightly.ts';
 import { assignLayers, layerOf } from '../editor/app/layers.ts';
 import { Shift } from '../editor/level.ts';
 import { declareTypes } from './elaborate.mjs';
+import { ChapterJobs } from './jobs.mjs';
 import { highlightProblems, paletteShapeProblems, paletteUseProblems, writingProblems } from './lints.mjs';
 import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
@@ -164,8 +165,16 @@ test('a start must be well formed and not already solve the job', () => {
 
 test('scene boards elaborate, in every shift and the scene fixture', () => {
   for (const chapter of [...allChapters, load('fixtures/scenes.json')]) {
-    if (chapter.scenes) shiftFor(chapter).validate();
+    if (!chapter.scenes) continue;
+    const shift = shiftFor(chapter);
+    ChapterJobs.prototype.validate.call(shift);
+    shift.validateScenes();
   }
+});
+
+// Checking every starting board is slow; the author server does it before it writes.
+nightlyTest('no starting board already solves its job', () => {
+  for (const chapter of allChapters) shiftFor(chapter).validate();
 });
 
 test('a broken scene fails at the field that broke it', () => {

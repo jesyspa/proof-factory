@@ -48,7 +48,7 @@ test('positional saves migrate by the frozen order, including boards not yet ope
   store.setItem(`${old}m:0:0`, JSON.stringify(first));
 
   const reordered = loadShifts([b, { ...a, levels: [...a.levels].reverse() }]);
-  const resumed = new Game(reordered, store);
+  const resumed = deferredGame(reordered, store);
   assert.equal(store.getItem(`${v2}m:["Implication","first_delivery"]`), JSON.stringify(first), 'unopened boards move at startup');
   assert.deepEqual([...store.data.keys()].filter(k => k.startsWith(old)), [], 'the positional keys are gone');
   resumed.resume();
@@ -57,7 +57,7 @@ test('positional saves migrate by the frozen order, including boards not yet ope
   assert.equal(resumed.isSolved(0, 0), false);
   resumed.open(1, 1);
   assert.equal(resumed.solved, true);
-  const migrated = new Game(reordered, store).resume();
+  const migrated = deferredGame(reordered, store).resume();
   assert.deepEqual([migrated.job.id, migrated.solved, migrated.isSolved(1, 0)], ['first_delivery', true, true]);
   migrated.open(1, 0);
   assert.equal(migrated.solved, true);
@@ -149,13 +149,13 @@ test('broken progress and wrong or incomplete boards do not block opening jobs',
   const first = shifts[0].machine(0, { solution: true });
   store.setItem(`${old}progress`, JSON.stringify({ solved: { '0:1': true }, current: [0] }));
   store.setItem(`${old}m:0:0`, JSON.stringify(first));
-  const game = new Game(shifts, store, 'cub-fp-2026', 0).resume();
+  const game = deferredGame(shifts, store, 'cub-fp-2026').resume();
   assert.deepEqual([game.job.id, game.solved, game.isSolved(0, 1)], ['deliver', true, true]);
 
   store.setItem(`${v2}progress`, '{"current":');
   store.setItem(boardKey('build'), JSON.stringify(first));
   store.setItem(boardKey('chain'), JSON.stringify({ name: 'chain', nodes: [{ kind: 'machine', id: 'n1' }], wires: [] }));
-  const reopened = new Game(shifts, store, 'cub-fp-2026', 0).resume();
+  const reopened = deferredGame(shifts, store, 'cub-fp-2026').resume();
   assert.equal(reopened.solved, true, 'a migrated board survives truncated progress');
   reopened.open(0, 1);
   assert.deepEqual([reopened.machine.name, reopened.solved], ['build', false]);
@@ -260,7 +260,7 @@ test('a rewire is not judged against the expectations of the wire it replaces', 
 test('an old empty Match reopens with compact arms without moving the Match', () => {
   const shifts = shiftFixtures('propositional.json');
   const store = memory();
-  const game = new Game(shifts, store);
+  const game = deferredGame(shifts, store);
   const i = shifts[0].index.get('or_swap')!;
   game.open(0, i, true);
   const match = game.machine.nodes.find(n => n.kind === 'match')!;
@@ -277,7 +277,7 @@ test('an old empty Match reopens with compact arms without moving the Match', ()
     saved.presentation.floors[n.id].h += 20;
   }
   store.setItem(key, JSON.stringify(saved));
-  const reopened = new Game(shifts, store).resume();
+  const reopened = deferredGame(shifts, store).resume();
   assert.deepEqual(reopened.presentation.boxes[match.id], { ...box, h: box.h - 20 });
   assert.deepEqual(reopened.machine, game.machine);
   assert.equal(reopened.scene.byId.get(match.id)!.plugs.find(q => q.key === 'out')!.text, '?');
@@ -285,7 +285,7 @@ test('an old empty Match reopens with compact arms without moving the Match', ()
 
 test('saved blocks of the earlier size reopen slim about their centres', () => {
   const store = memory();
-  const game = new Game(implication, store);
+  const game = deferredGame(implication, store);
   game.open(0, implication[0].index.get('modus_ponens')!, true);
   game.load(implication[0].machine(implication[0].index.get('modus_ponens')!, { solution: true }));
   const build = game.machine.nodes.find(n => n.kind === 'build')!;
@@ -295,7 +295,7 @@ test('saved blocks of the earlier size reopen slim about their centres', () => {
   const old = { x: 200, y: 200, w: 128, h: 40 };
   saved.presentation.boxes[build.id] = old;
   store.setItem(key, JSON.stringify(saved));
-  const box = new Game(implication, store).resume().presentation.boxes[build.id];
+  const box = deferredGame(implication, store).resume().presentation.boxes[build.id];
   assert.equal(box.h, 28);
   assert.equal(box.y + box.h / 2, old.y + old.h / 2);
   assert.equal(box.x + box.w / 2, old.x + old.w / 2);
@@ -382,12 +382,12 @@ test('renaming a solved job keeps it solved, with its boards and seen scene', ()
   const prefix = 'proving-with-pipes-next:v2:["main"]:';
   for (const i of [0, 1]) store.setItem(`${prefix}m:["Propositional","${chapter.levels[i].id}"]`, JSON.stringify(before.machine(i, { solution: true })));
   store.setItem(`${prefix}progress`, JSON.stringify({ current: ['Propositional', 'match_and'], solved: [['Propositional', 'match_and']] }));
-  new Game([before], store).markScene('Propositional', 'unpacking');
+  deferredGame([before], store).markScene('Propositional', 'unpacking');
 
   const renamed = structuredClone(chapter);
   assert.equal(renameJob(renamed, 'match_and', 'unpack_pair'), null);
   assert.equal(renameScene(renamed, 'unpacking', 'unpack'), null);
-  const game = new Game(loadShifts([renamed]), store);
+  const game = deferredGame(loadShifts([renamed]), store);
   assert.equal(game.isSolved(0, 0), true);
   assert.deepEqual(game.saved, [0, 0]);
   assert.equal(game.sawScene('Propositional', 'unpack'), true);

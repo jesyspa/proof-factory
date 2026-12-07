@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatChapter } from '../campaign/format.mjs';
 import { parseChapter } from '../campaign/schema.mjs';
+import { deferredGame } from './app/game-fixture.ts';
 import { elementOf, findElement, opened, shape, startOf } from './start-term.ts';
 import type { Start } from './start-term.ts';
 
@@ -15,7 +16,7 @@ const chapter = parseChapter({ id: 'boards', title: 'Boards', intro: 'Boards.', 
 
 test('an edited starting board is written as a term that gives the same machine', () => {
   const id = 'apply';
-  const game = opened(chapter, id, {});
+  const game = opened(chapter, id, {}, deferredGame);
   const root = game.machine.nodes[0];
   assert.ok(root.kind === 'machine');
   assert.deepEqual(startOf(chapter, id, game), {}, 'an untouched board keeps what was authored');
@@ -31,19 +32,19 @@ test('an edited starting board is written as a term that gives the same machine'
   assert.deepEqual(written, { startingBlocks: [{ kind: 'built', x: 0, y: 0 }], start: 'h _' });
 
   const saved = parseChapter(JSON.parse(formatChapter({ ...chapter, levels: chapter.levels.map((l) => l.id === id ? { ...l, ...written } : l) })), 'saved');
-  assert.equal(shape(opened(saved, id, written)), shape(game));
+  assert.equal(shape(opened(saved, id, written, deferredGame)), shape(game));
 });
 
 test('a board comment finds its element again after the board is laid out afresh', () => {
   const start = { start: 'h (fun (hp : p) => hq _)' };
-  const game = opened(chapter, 'zone', start);
+  const game = opened(chapter, 'zone', start, deferredGame);
   const zone = game.machine.nodes.find((n) => n.kind === 'lambda')!;
   const inner = game.machine.nodes.find((n) => 'zone' in n && n.zone === zone.id && n.kind === 'build')!;
   const root = game.machine.nodes[0];
   const pins = [elementOf(game.machine, zone.id), elementOf(game.machine, inner.id), elementOf(game.machine, root.id, { kind: 'result' })];
   assert.deepEqual(pins, [{ zone: 'hp' }, { block: 'result/arg:0/result' }, { port: 'output' }]);
   game.arrange();
-  const again = opened(chapter, 'zone', start);
+  const again = opened(chapter, 'zone', start, deferredGame);
   for (const [machine, ids] of [[game.machine, [zone.id, inner.id, root.id]], [again.machine, undefined]] as const) {
     const found: NonNullable<ReturnType<typeof findElement>>[] = pins.map((pin) => findElement(machine, pin)!);
     if (ids) assert.deepEqual(found.map((f) => f.node), ids);
@@ -65,10 +66,10 @@ test('a board no term can say is written as wired starting blocks that give the 
     ]],
   };
   for (const [name, [id, startingBlocks]] of Object.entries(shapes)) {
-    const game = opened(chapter, id, { startingBlocks });
+    const game = opened(chapter, id, { startingBlocks }, deferredGame);
     const written = startOf(chapter, id, game) as Start;
     assert.ok(written.startingBlocks?.every((b) => 'id' in b), name);
     const saved = parseChapter(JSON.parse(formatChapter({ ...chapter, levels: chapter.levels.map((l) => l.id === id ? { ...l, ...written } : l) })), 'saved');
-    assert.equal(shape(opened(saved, id, written)), shape(game), name);
+    assert.equal(shape(opened(saved, id, written, deferredGame)), shape(game), name);
   }
 });

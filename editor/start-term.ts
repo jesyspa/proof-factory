@@ -168,10 +168,10 @@ function withStart(chapter: Chapter, id: string, start: Start) {
   return { shift, i: shift.index.get(id)! };
 }
 
-// The job with this start, opened afresh.
-export function opened(chapter: Chapter, id: string, start: Start) {
+// The job with this start, opened afresh in a game from `play`.
+export function opened(chapter: Chapter, id: string, start: Start, play = (shifts: Shift[]) => new Game(shifts)) {
   const { shift, i } = withStart(chapter, id, start);
-  const game = new Game([shift]);
+  const game = play([shift]);
   game.open(0, i, true);
   return game;
 }

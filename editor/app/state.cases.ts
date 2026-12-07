@@ -116,7 +116,7 @@ test('a λ binder is a source, never a value socket, even for an imported wire',
 });
 
 test('an unwired blueprint with inputs on two layers has two distinct rails', () => {
-  const game = new Game(implication);
+  const game = deferredGame(implication);
   game.open(0, implication[0].index.get('assume')!);
   assert.equal(game.place({ kind: 'lambda', blueprint: true }, game.scene.nodes[0].id), undefined);
   const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
@@ -221,7 +221,7 @@ test('resume, wins and boards follow authored IDs across reordered topics and jo
   const [a, otherTopic] = firstJobs();
   const b = { ...otherTopic, levels: [a.levels[0]] }; // Level IDs are only unique within a topic.
   const store = memory();
-  const game = new Game(loadShifts([a, b]), store).resume();
+  const game = deferredGame(loadShifts([a, b]), store).resume();
   const board = game.shift.machine(0, { solution: true });
   game.load(board);
   game.save();
@@ -231,7 +231,7 @@ test('resume, wins and boards follow authored IDs across reordered topics and jo
   const width = game.presentation.boxes[root.id].w;
 
   const reordered = [b, { ...a, levels: [...a.levels].reverse() }];
-  const resumed = new Game(loadShifts(reordered), store).resume();
+  const resumed = deferredGame(loadShifts(reordered), store).resume();
   assert.deepEqual([resumed.c, resumed.i, resumed.job.id], [1, 0, 'deliver']);
   assert.equal(resumed.presentation.boxes[root.id].w, width);
   assert.equal(resumed.isSolved(1, 1), true);
@@ -241,17 +241,17 @@ test('resume, wins and boards follow authored IDs across reordered topics and jo
   resumed.open(1, 1);
   assert.equal(resumed.solved, true);
   resumed.restart();
-  assert.equal(new Game(loadShifts([a, b]), store).resume().solved, false);
+  assert.equal(deferredGame(loadShifts([a, b]), store).resume().solved, false);
   assert.equal(resumed.isSolved(1, 1), true, 'restart resets the board, not the win');
 
-  const other = new Game(loadShifts([a, b]), store, 'other').resume();
+  const other = deferredGame(loadShifts([a, b]), store, 'other').resume();
   assert.equal(other.isSolved(0, 0), false);
   assert.equal(other.solved, false);
 });
 
 test('an edit moves nothing already placed, and Arrange lays the board out afresh', () => {
   const shifts = loadShifts(firstJobs());
-  const store = memory(), game = new Game(shifts, store).resume();
+  const store = memory(), game = deferredGame(shifts, store).resume();
   const root = game.machine.nodes[0].id;
   game.resize(root, { w: game.scene.byId.get(root)!.w + 300, h: game.scene.byId.get(root)!.h + 300 });
   const before = structuredClone(game.presentation.boxes);
@@ -259,7 +259,7 @@ test('an edit moves nothing already placed, and Arrange lays the board out afres
   const placed = game.machine.nodes.at(-1)!.id;
   for (const [id, box] of Object.entries(before)) assert.deepEqual(game.presentation.boxes[id], box, id);
   assert.ok(game.presentation.boxes[placed]);
-  assert.deepEqual(new Game(shifts, store).resume().presentation, game.presentation);
+  assert.deepEqual(deferredGame(shifts, store).resume().presentation, game.presentation);
   const graph = structuredClone(game.machine);
   game.arrange();
   assert.ok(game.presentation.boxes[root].w < before[root].w);
