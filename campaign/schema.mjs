@@ -212,6 +212,9 @@ const controls = new Map(/** @type {[string, keyof Allows][]} */ ([
   ['self', 'self'], ['pi', 'pi'], ['map', 'map'], ['bind', 'bind'], ['number', 'numerals'],
 ]));
 
+/** What a job with this palette can highlight. @param {Allows} allows */
+export const highlightable = (allows) => [...[...controls].filter(([, key]) => allows[key]).map(([name]) => name), ...allows.constants];
+
 /** @param {unknown} value @param {string} at @param {Allows} allows @returns {string} */
 function parseHighlight(value, at, allows) {
   const name = text(value, at);

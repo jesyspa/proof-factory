@@ -3,12 +3,13 @@
 // tree's state. Edits stay in the page until Save writes the shift file.
 import type { CampaignManifest, Chapter, Level } from '../../../campaign/schema.mjs';
 import { checkShift } from '../../check.ts';
-import { initComments, loadComments, showComments, startComment, waiting } from './comments.ts';
+import type { BoardHost } from './board.ts';
+import { boardComments, initComments, loadComments, setCommentElement, showComments, startComment, waiting } from './comments.ts';
 import { $, el, postJson } from './dom.ts';
 import { field, input, onEdit, toggle, words } from './fields.ts';
 import { initReview, renderReview } from './review.ts';
 import { sceneEditor } from './scene.ts';
-import { addJob, addScene, deleteJob, deleteScene, identities, move, renameJob, renameScene, rows, setField } from './model.ts';
+import { addJob, addScene, deleteJob, deleteScene, identities, move, renameJob, renameScene, rows, setField, toggled } from './model.ts';
 import type { Row } from './model.ts';
 
 // A shift file as loaded, with the page's edits.
@@ -21,6 +22,8 @@ interface Entry { file: string; dir: string; title: string; draft?: Draft }
 const lists: { title: string; entries: Entry[] }[] = [];
 const open = new Set<Draft>();
 let selection: Selection | null = null;
+// The job whose starting board is open in place of its form.
+let boardOf: Level | null = null;
 let dragged: { draft: Draft; row: Row } | null = null;
 
 const saveButton = $('save') as HTMLButtonElement;
@@ -86,6 +89,7 @@ function treeRow(draft: Draft, row: Row, current: string) {
 
 function select(draft: Draft, row: Row | null) {
   selection = { draft, row };
+  boardOf = null;
   say('');
   renderTree();
   renderForm();
@@ -169,6 +173,30 @@ function jobForm(chapter: Chapter, job: Level): Node[] {
     names('noInfer'),
     names('highlights'),
     ...(job.startingBlocks ? [field('blocks', el('span', {}, `${job.startingBlocks.length} starting blocks`))] : []),
+    field('board', el('span', {}, action('Edit starting board', () => { boardOf = job; renderForm(); }))),
+  ];
+}
+
+// The board runs in a frame, on the game's own page, and writes to the draft.
+function boardScreen(draft: Draft, job: Level, row: Row): Node[] {
+  const host: BoardHost = {
+    chapter: draft.chapter,
+    job: job.id,
+    write(start) {
+      for (const key of ['startingBlocks', 'start'] as const) setField(job, key, start[key]);
+      changed(draft);
+    },
+    highlight(name) {
+      setField(job, 'highlights', toggled(job.highlights, name));
+      changed(draft);
+    },
+    pins: () => boardComments(anchorFor(draft, row)),
+    comment: setCommentElement,
+  };
+  Object.assign(window, { boardHost: host });
+  return [
+    el('p', {}, action('‹ Fields', () => { boardOf = null; renderForm(); }), ` ${job.title} · board`),
+    el('iframe', { src: 'board.html', title: 'Starting board' }),
   ];
 }
 
@@ -178,7 +206,8 @@ function renderForm() {
   let controls: Node[];
   repaint = () => {};
   let beat: string | undefined;
-  if (row?.kind === 'job') controls = jobForm(chapter, chapter.levels.find((l) => l.id === row.id)!);
+  const onBoard = boardOf;
+  if (row?.kind === 'job') controls = onBoard ? boardScreen(draft, onBoard, row) : jobForm(chapter, chapter.levels.find((l) => l.id === row.id)!);
   else if (row?.kind === 'scene') {
     const scene = chapter.scenes!.find((s) => s.id === row.id)!;
     const editor = sceneEditor(chapter, scene, (beat) => showComments({ ...anchorFor(draft, row), beat }, scene.beats), renderForm);
@@ -199,6 +228,7 @@ function renderForm() {
         action('+ scene at the end', () => newScene(chapter, 'end')))),
     ];
   }
+  $('form').classList.toggle('board', !!onBoard);
   $('form').replaceChildren(...controls, field('checks', el('div', { id: 'checks' })));
   showComments({ ...anchorFor(draft, row), ...(beat === undefined ? {} : { beat }) },
     row?.kind === 'scene' ? chapter.scenes!.find((s) => s.id === row.id)!.beats : []);
@@ -279,7 +309,11 @@ addEventListener('beforeunload', (event) => {
   if (lists.some((l) => l.entries.some(({ draft }) => draft && dirty(draft)))) event.preventDefault();
 });
 addEventListener('focus', () => { void status(); void loadComments(); });
-initComments(() => { renderTree(); renderReview(); });
+initComments(() => {
+  renderTree();
+  renderReview();
+  (document.querySelector('iframe')?.contentWindow as { redrawPins?: () => void } | undefined)?.redrawPins?.();
+});
 // A comment's job or scene on the editing screen.
 initReview(async ({ campaign, file, job, scene }) => {
   const path = `${campaign === 'main' ? '' : `${campaign}/`}${file}`;

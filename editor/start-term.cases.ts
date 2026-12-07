@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { formatChapter } from '../campaign/format.mjs';
+import { parseChapter } from '../campaign/schema.mjs';
+import { elementOf, findElement, opened, shape, startOf } from './start-term.ts';
+import type { Start } from './start-term.ts';
+
+// Two jobs with no constants, so that opening one builds nothing else.
+const allows = { constants: [], match: false, self: false, blueprint: true, build: true, lambda: true };
+const job = (id: string, statement: string, solution: string) => ({ id, title: id, kind: 'theorem' as const, statement, solution, allows });
+const chapter = parseChapter({ id: 'boards', title: 'Boards', intro: 'Boards.', levels: [
+  job('apply', '(p q : Prop) (hp : p) (h : p → q) : q', 'h hp'),
+  job('zone', '(p q : Prop) (hq : p → q) (h : (p → q) → q) : q', 'h (fun hp => hq hp)'),
+] }, 'boards');
+
+test('an edited starting board is written as a term that gives the same machine', () => {
+  const id = 'apply';
+  const game = opened(chapter, id, {});
+  const root = game.machine.nodes[0];
+  assert.ok(root.kind === 'machine');
+  assert.deepEqual(startOf(chapter, id, game), {}, 'an untouched board keeps what was authored');
+  // A Build of the machine input, left loose: a detached term.
+  const input = root.ports.find((p) => p.name === 'h')!;
+  game.applyFunction({ node: root.id, port: { kind: 'port', port: input.id } }, root.id, { x: 0, y: 0 });
+  assert.deepEqual(startOf(chapter, id, game), { start: { detached: 'h _' } });
+  // Wired to the output it is the start itself, and a block beside it is a starting block.
+  const build = game.machine.nodes.find((n) => n.kind === 'build' && !n.locked)!;
+  game.wire({ node: build.id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } });
+  game.place({ kind: 'build' }, root.id);
+  const written = startOf(chapter, id, game) as Start;
+  assert.deepEqual(written, { startingBlocks: [{ kind: 'built', x: 0, y: 0 }], start: 'h _' });
+
+  const saved = parseChapter(JSON.parse(formatChapter({ ...chapter, levels: chapter.levels.map((l) => l.id === id ? { ...l, ...written } : l) })), 'saved');
+  assert.equal(shape(opened(saved, id, written)), shape(game));
+});
+
+test('a board comment finds its element again after the board is laid out afresh', () => {
+  const start = { start: 'h (fun (hp : p) => hq _)' };
+  const game = opened(chapter, 'zone', start);
+  const zone = game.machine.nodes.find((n) => n.kind === 'lambda')!;
+  const inner = game.machine.nodes.find((n) => 'zone' in n && n.zone === zone.id && n.kind === 'build')!;
+  const root = game.machine.nodes[0];
+  const pins = [elementOf(game.machine, zone.id), elementOf(game.machine, inner.id), elementOf(game.machine, root.id, { kind: 'result' })];
+  assert.deepEqual(pins, [{ zone: 'hp' }, { block: 'result/arg:0/result' }, { port: 'output' }]);
+  game.arrange();
+  const again = opened(chapter, 'zone', start);
+  for (const [machine, ids] of [[game.machine, [zone.id, inner.id, root.id]], [again.machine, undefined]] as const) {
+    const found: NonNullable<ReturnType<typeof findElement>>[] = pins.map((pin) => findElement(machine, pin)!);
+    if (ids) assert.deepEqual(found.map((f) => f.node), ids);
+    assert.deepEqual(found.map((f) => machine.nodes.find((n) => n.id === f.node)!.kind), ['lambda', 'build', 'machine']);
+  }
+  assert.equal(findElement(game.machine, { block: 'result/arg:7' }), undefined);
+});

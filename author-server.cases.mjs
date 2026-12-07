@@ -192,6 +192,7 @@ test('a comment is recorded and sent, and follows what it is about through edits
   const anchor = { campaign: 'main', file: 'implication.json', job: 'deliver', field: 'title' };
   assert.equal((await post('comments', { anchor: { ...anchor, job: 'nowhere' }, text: 'x' })).status, 422);
   assert.equal((await post('comments', { anchor: { ...anchor, file: '../x.json' }, text: 'x' })).status, 422);
+  assert.equal((await post('comments', { anchor: { ...anchor, element: { wire: 'w1' } }, text: 'x' })).status, 400);
   assert.equal((await post('comments', { anchor, text: ' ' })).status, 400);
 
   const { id } = await (await post('comments', { anchor, text: 'Say which proof.' })).json();

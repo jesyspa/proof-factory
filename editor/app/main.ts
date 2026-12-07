@@ -25,11 +25,16 @@ import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
 import type { Scheme } from './canvas/theme.ts';
 import { Game } from './state.ts';
+import type { ShiftSource } from './state.ts';
 import type { Ctx, View } from './view.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
+// The author tool's board page puts its own job on this page's board.
+interface Authoring { files: ShiftSource; start(app: { ctx: Ctx; reset(): void }): void }
+
 function main() {
+  const authoring = (window as unknown as { authoring?: Authoring }).authoring;
   // Temporary notice for students returning through the workshop link.
   if (new URLSearchParams(location.search).get('campaign') === 'cub-fp-2026') {
     document.body.classList.remove('booting');
@@ -39,9 +44,9 @@ function main() {
     return;
   }
   const campaignId = 'main';
-  const files = new CampaignFiles(campaignId, '/campaign/');
+  const files = (authoring?.files ?? new CampaignFiles(campaignId, '/campaign/')) as CampaignFiles;
   // Keep edits responsive: route what fits in a frame, then finish the wires between frames.
-  const game = new Game(files, localStorage, campaignId, 12);
+  const game = new Game(files, authoring ? null : localStorage, campaignId, 12);
   let refining = 0;
   const refine = () => {
     refining = 0;
@@ -190,7 +195,8 @@ function main() {
     toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();
     layerRange.draw(); toolbar.frame();
   }
-  campaign.start();
+  if (authoring) authoring.start({ ctx, reset: () => resetBoardPanel(true) });
+  else campaign.start();
   (window as unknown as { __next: unknown }).__next = {
     game, view, ctx,
     files,

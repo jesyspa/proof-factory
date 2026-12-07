@@ -166,12 +166,19 @@ function testRunner(root, [command, ...args]) {
   };
 }
 
+// A port, block or zone on a job's board.
+function boardElement(element, job) {
+  if (element === undefined) return true;
+  const entries = Object.entries(element ?? {});
+  return job !== undefined && entries.length === 1 && ['port', 'block', 'zone'].includes(entries[0][0]) && typeof entries[0][1] === 'string';
+}
+
 // Appends the operator's comment on a shift, job or scene of this tree.
 function addComment(root, dir, { anchor, text }) {
-  const { campaign, file, job, scene, beat, field } = anchor ?? {};
+  const { campaign, file, job, scene, beat, field, element } = anchor ?? {};
   const named = (value) => value === undefined || (typeof value === 'string' && value !== '');
-  if (typeof text !== 'string' || !text.trim() || ![job, scene, beat, field].every(named)) throw new RequestError(400, 'Invalid comment');
-  const clean = JSON.parse(JSON.stringify({ campaign, file, job, scene, beat, field }));
+  if (typeof text !== 'string' || !text.trim() || ![job, scene, beat, field].every(named) || !boardElement(element, job)) throw new RequestError(400, 'Invalid comment');
+  const clean = JSON.parse(JSON.stringify({ campaign, file, job, scene, beat, field, element }));
   const files = pathToFileURL(join(root, 'campaign/'));
   let base;
   try {
@@ -246,7 +253,17 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
       }
       if (path === '/author/api/comments') return json(res, 200, readComments(commentsDir));
       if (path === '/author/api/status') return json(res, 200, { tree: await treeState(root), tests: tests.state() });
-      const own = /^\/author\/(style\.css|play\.html|dist\/(?:[\w-]+\/)*[\w.-]+\.js)$/.exec(path)?.[1];
+      if (path === '/author/board.html') {
+        // The game's page with the board script ahead of the game's, framed by the editor.
+        const page = (await readFile(join(root, 'editor/app/index.html'), 'utf8'))
+          .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '<base href="/editor/">')
+          .replace('<script type="module"', '<link rel="stylesheet" href="/author/board.css">\n<script type="module" src="/author/dist/app/author/board.js"></script>\n<script type="module"');
+        res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+          'Content-Security-Policy': pagePolicy.replace("base-uri 'none'", "base-uri 'self'").replace("frame-ancestors 'none'", "frame-ancestors 'self'") });
+        return res.end(page);
+      }
+      const own = /^\/author\/(style\.css|board\.css|play\.html|dist\/(?:[\w-]+\/)*[\w.-]+\.js)$/.exec(path)?.[1];
       const asset = file ? `/campaign/${file}` : own ? `/editor/app/author/${own}`
         : path === '/author/' ? '/editor/app/author/index.html' : assetFor(path);
       if (!asset) throw new RequestError(404, 'Not found');

@@ -63,3 +63,6 @@ select { font: inherit; color: inherit; background: var(--panel); border: 1px so
 .scene-board .layer-below { opacity: .32; }
 .scene-board .flow { display: none; }
 .scene-board .scene-dim { opacity: .2; }
+#form.board { display: flex; flex-direction: column; padding: 6px; }
+#form.board iframe { flex: 1; border: 1px solid var(--line); }
+#form.board > p { margin: 0 0 6px; }

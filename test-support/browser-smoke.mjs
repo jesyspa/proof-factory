@@ -78,11 +78,14 @@ async function play(page, origin) {
   assert.match(await page.locator('#lean-note:visible').textContent(), /modus ponens/);
 }
 
-// The job screen loads both campaigns and checks the first job.
+// The job screen loads both campaigns, checks the first job and opens its board.
 async function author(page, origin) {
   await page.goto(`${origin}/author/`, { waitUntil: 'domcontentloaded' });
   await page.getByText('solution completes the job').waitFor();
   assert.equal(await page.getByRole('textbox', { name: 'title' }).inputValue(), 'Deliver a proof');
+  // The starting board is the game's page in a frame.
+  await page.getByRole('button', { name: 'Edit starting board' }).click();
+  await page.frameLocator('iframe').getByText('Start as an empty board').waitFor();
 }
 
 const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));
