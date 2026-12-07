@@ -1,4 +1,4 @@
-import { installChapterFeedback, installFeedback } from './playtest-feedback.mjs';
+import { followModals, installChapterFeedback, installFeedback } from './playtest-feedback.mjs';
 import { attemptCounters } from './playtest-schema.mjs';
 
 const ENDPOINT = '/__playtest';
@@ -58,7 +58,13 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
     notice.setAttribute('aria-label', 'Playtest privacy notice');
     notice.innerHTML = `<p>${privacy?.summary ?? 'This playtest saves what you build, how levels go, and any feedback you send. Records use a random browser ID and are deleted after 90 days.'}</p>
       <div><button type="button" id="privacy-details">Privacy details</button> <button type="button" id="privacy-dismiss">Got it</button></div>`;
-    document.body.prepend(notice);
+    // The notice stays in reach over a modal; its own details dialog covers it.
+    const follow = followModals(dialog, (modal) => {
+      const parent = modal ?? document.body;
+      if (notice.parentElement !== parent) parent.prepend(notice);
+    });
+    // A click inside a cutscene would otherwise advance it.
+    notice.addEventListener('click', (event) => event.stopPropagation());
     const resize = new ResizeObserver(() => {
       document.documentElement.style.setProperty('--privacy-notice-height', `${notice.offsetHeight}px`);
     });
@@ -69,7 +75,10 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
       try { localStorage.setItem(noticeKey, 'seen'); } catch { /* Show the notice again next time. */ }
       resize.disconnect();
       document.documentElement.style.removeProperty('--privacy-notice-height');
+      follow.stop();
+      const modal = notice.closest('dialog');
       notice.remove();
+      modal?.focus();
       if (editor) enableFeedback();
       onAcknowledge?.();
     });

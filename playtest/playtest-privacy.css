@@ -4,6 +4,9 @@
   padding:10px 20px; border-bottom:1px solid var(--edge);
   background:var(--panel); color:var(--text);
 }
+/* The campaign dialog holds the notice in its flow; over others it floats. */
+dialog:not(#dialog) > #privacy-notice { position:fixed; inset:0 0 auto; cursor:auto }
+#privacy-notice ~ .scene-stage { padding-top:calc(var(--privacy-notice-height, 0px) + 16px) }
 #privacy-notice p { margin:0; max-width:650px; line-height:1.45 }
 #privacy-notice div { display:flex; gap:8px }
 body:has(#privacy-notice) .overlay { top:var(--privacy-notice-height, 0px) }

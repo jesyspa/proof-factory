@@ -48,18 +48,6 @@ export function setupPlaytest({ game, view }: Ctx, campaignId: string, problems:
     if (visiting && !game.solved && recorder?.acknowledged) recorder.start();
   }
 
-  const notice = document.getElementById('privacy-notice');
-  if (notice) {
-    const campaignDialog = document.getElementById('dialog') as HTMLDialogElement;
-    // The notice must stay reachable when the native campaign dialog makes the page inert.
-    const place = () => (campaignDialog.open ? campaignDialog : document.body).prepend(notice);
-    const observer = new MutationObserver(() => {
-      if (notice.isConnected) place(); else observer.disconnect();
-    });
-    observer.observe(campaignDialog, { attributes: true, attributeFilter: ['open'] });
-    place();
-  }
-
   return {
     showPrivacy: recorder?.showPrivacy,
     leave() { recorder?.leave(); visiting = false; },

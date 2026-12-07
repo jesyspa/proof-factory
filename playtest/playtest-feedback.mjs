@@ -222,6 +222,25 @@ export function installChapterFeedback(send) {
   };
 }
 
+// Only the topmost modal dialog takes input. Calls `place` with it, passing
+// over `own`, or with nothing when none is open, whenever dialogs open or close.
+export function followModals(own, place) {
+  const modals = [...document.querySelectorAll('dialog:modal')]; // bottom to top
+  function update(records) {
+    for (const { target } of records) {
+      if (!(target instanceof HTMLDialogElement)) continue;
+      const at = modals.indexOf(target);
+      if (at >= 0) modals.splice(at, 1);
+      if (target.matches(':modal')) modals.push(target);
+    }
+    place(modals.findLast((modal) => modal !== own));
+  }
+  const observer = new MutationObserver(update);
+  observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  update([]);
+  return { modals, flush: () => update(observer.takeRecords()), stop: () => observer.disconnect() };
+}
+
 export function installFeedback({ snapshot, send, host = document.body }) {
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
@@ -276,26 +295,13 @@ export function installFeedback({ snapshot, send, host = document.body }) {
     </form>`;
   document.body.append(dialog);
 
-  // Open modal dialogs, bottom to top. Only the top one takes input, so the
-  // button moves into it, and back to its host when none is left.
-  const modals = [...document.querySelectorAll('dialog:modal')];
-  function followModals(records = []) {
-    for (const { target } of records) {
-      if (!(target instanceof HTMLDialogElement)) continue;
-      const at = modals.indexOf(target);
-      if (at >= 0) modals.splice(at, 1);
-      if (target.matches(':modal')) modals.push(target);
-    }
-    const top = modals.findLast((modal) => modal !== dialog);
-    if (top) {
-      if (open.parentElement !== top) top.append(open, sent);
+  const top = followModals(dialog, (modal) => {
+    if (modal) {
+      if (open.parentElement !== modal) modal.append(open, sent);
     } else if (home.nextSibling !== open) {
       home.after(open, sent);
     }
-  }
-  const observer = new MutationObserver(followModals);
-  observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
-  followModals();
+  });
 
   const byId = (id) => dialog.querySelector(`#feedback-${id}`);
   const form = dialog.querySelector('form');
@@ -360,11 +366,11 @@ export function installFeedback({ snapshot, send, host = document.body }) {
     }
     // The picker needs the click's user activation; the captured editor must not include this modal.
     if (dialog.open) dialog.close();
-    followModals(observer.takeRecords());
+    top.flush();
     status.textContent = captureStatus.textContent = '';
     try {
       let renderPage;
-      try { renderPage = pageImage(modals); } catch { /* The tab capture may still work. */ }
+      try { renderPage = pageImage(top.modals); } catch { /* The tab capture may still work. */ }
       open.disabled = true;
       let image;
       if (tabCaptureAvailable()) {

@@ -31,21 +31,21 @@ async function play(page, origin) {
   // The opening scene plays over the first job; Esc skips to it, and the Jobs list replays it.
   const scene = page.locator('#scene[open]');
   await scene.waitFor();
+  assert.equal(await page.locator('#feedback-open').count(), 0);
+  // The notice and then feedback are reachable over the scene, and pressing them leaves the beat alone.
+  const caption = await scene.locator('.scene-caption').textContent();
+  await button('Got it').click();
+  await button('Send feedback').click();
+  await page.getByRole('img', { name: 'Screenshot preview' }).waitFor();
+  await button('Cancel').click();
+  assert.equal(await scene.locator('.scene-caption').textContent(), caption);
   await page.keyboard.press('Escape');
   assert.equal(await scene.count(), 0);
-  assert.equal(await page.locator('#feedback-open').count(), 0);
-  await button('Got it').press('Enter');
 
   await button('Menu').press('Enter');
   await button('Jobs').press('Enter');
   await button('▸ Opening').press('Enter');
   await scene.waitFor();
-  // Feedback is reachable over the scene, and pressing it leaves the beat alone.
-  const caption = await scene.locator('.scene-caption').textContent();
-  await button('Send feedback').click();
-  await page.getByRole('img', { name: 'Screenshot preview' }).waitFor();
-  await button('Cancel').click();
-  assert.equal(await scene.locator('.scene-caption').textContent(), caption);
   await page.keyboard.press('Escape');
   assert.equal(await scene.count(), 0);
   await button('Back').press('Enter');
