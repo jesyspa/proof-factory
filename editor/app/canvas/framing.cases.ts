@@ -30,6 +30,11 @@ test('the first frame fits the floor and job tags rather than the statement', ()
   }
 });
 
+test('a board too large for the view still opens with its tags at their own size', () => {
+  open('mirror_mirror');
+  assert.equal(floorCamera(game.scene, 830, 600, 104).scale, 1);
+});
+
 test('a zone with one input stands it in the result\'s column', () => {
   for (const job of ['pred_succ', 'witness', 'assume', 'plusTwo']) {
     open(job);

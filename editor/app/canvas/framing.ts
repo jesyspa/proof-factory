@@ -2,6 +2,7 @@
 import { CLOSED_END, fit } from '../camera.ts';
 import type { Camera } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
+import { K } from './geometry.ts';
 import type { Scene } from './scene.ts';
 
 export function wholeCamera(scene: Scene, w: number, h: number, rail = 0): Camera {
@@ -11,7 +12,9 @@ export function wholeCamera(scene: Scene, w: number, h: number, rail = 0): Camer
 }
 
 const available = (width: number, rail: number) => Math.max(1, width - (rail ? rail + 8 : 0));
-const READABLE = 0.72;
+// A job opens with tag text at its own size. A view too small for the least
+// floor at that size shrinks it to fit, down to SMALLEST.
+const READABLE = 1, SMALLEST = 0.72;
 
 // Frame the work, including any job tags that extend beyond the floor.
 export function floorCamera(scene: Scene, w: number, h: number, rail = 0): Camera {
@@ -28,7 +31,8 @@ export function floorCamera(scene: Scene, w: number, h: number, rail = 0): Camer
     b.h = bottom - b.y;
   }
   const width = available(w, rail);
-  const scale = Math.max(READABLE, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
+  const least = Math.min(READABLE, Math.max(SMALLEST, Math.min(width / (K.FLOOR_W + 2 * m), h / (K.FLOOR_H + 2 * m))));
+  const scale = Math.max(least, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
   // If the work area is larger than a legible view, start at its inputs.
   const y = Math.min(b.y - m, b.y + (b.h - h / scale) / 2);
   const widthAtScale = width / scale;
