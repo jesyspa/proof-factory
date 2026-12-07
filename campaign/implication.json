@@ -218,11 +218,8 @@
           }
         },
         {
-          "text": "Build one in a λ zone. A `p` comes in through its wall. Whatever `r` you make from it goes out the bottom.",
-          "board": {
-            "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
-            "term": "fun hp => hqr (hpq hp)"
-          }
+          "text": "A λ zone makes a machine. A `p` comes in through its wall, and whatever `r` you make from it goes out the bottom.",
+          "board": { "statement": "(p q r : Prop) (h : p → q → r) (hq : q) : p → r", "term": "fun hp => h hp hq" }
         },
         {
           "text": "From outside, the zone is a machine from `p` to `r`.",

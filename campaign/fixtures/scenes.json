@@ -53,8 +53,8 @@
         {
           "text": "Build one in a λ zone.",
           "board": {
-            "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
-            "term": "fun hp => hqr (hpq hp)",
+            "statement": "(p q r : Prop) (h : p → q → r) (hq : q) : p → r",
+            "term": "fun hp => h hp hq",
             "focus": ["hp"]
           }
         },

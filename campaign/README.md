@@ -69,7 +69,7 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 | `open` | Optional. Function-valued ports to draw as machines, named as in `focus`. |
 | `play` | Optional animation: `deliver`, `run` or `seal`. |
 
-The tests elaborate every scene board and reject type errors. A term may not equal the solution of the job it precedes unless `play` is `seal`, which shows the zone closed; a solution that is a single input is exempt. `fixtures/scenes.json` is a test-only shift with scenes.
+The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which shows the zone closed, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.
 
 ## Authoring comments
 

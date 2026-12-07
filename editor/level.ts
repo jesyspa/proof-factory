@@ -8,8 +8,8 @@ import { ChapterJobs } from '../campaign/jobs.mjs';
 import { boardPrerequisites } from '../campaign/prerequisites.mjs';
 import type { Level, SceneBoard } from '../campaign/schema.mjs';
 import type { Definition } from '../core/checker.ts';
-import { anyTerm } from '../core/terms.ts';
-import type { Term } from '../core/terms.ts';
+import { anyTerm, children } from '../core/terms.ts';
+import type { Term, Var } from '../core/terms.ts';
 import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
@@ -67,10 +67,10 @@ export class Shift extends ChapterJobs {
             if (!names.has(name)) throw new Error(`${at}.${key}[${n}]: the board has no ${name}`);
           }
         }
-        // A bare input has nothing to give away, and a sealed zone hides its inside.
+        // A sealed zone hides its inside.
         const job = i < this.length ? this.defs[i] : undefined;
-        if (job && job.body.tag !== 'var' && board.play !== 'seal' && shape(shown.terms) === shape(job))
-          throw new Error(`${at}.${field}: shows the solution of ${job.name}`);
+        if (job && board.play !== 'seal' && sharesWiring(shown.terms, job))
+          throw new Error(`${at}.${field}: shows part of the solution of ${job.name}`);
       }
     }
   }
@@ -177,12 +177,44 @@ function boardNames({ docks, body }: LevelTerms) {
   return names;
 }
 
-// A body up to the names of its binders; inputs keep theirs.
-function shape({ docks, body }: LevelTerms) {
-  const vars = new Map<unknown, string>(docks.map((d) => [d.v, d.name]));
-  return JSON.stringify(body, (_, value) => {
-    if (value?.tag !== 'var') return value;
-    if (!vars.has(value)) vars.set(value, `#${vars.size}`);
-    return vars.get(value);
-  });
+// Whether the two bodies have wiring in common: a part larger than a single
+// input or constant, leaving out binder types and match motives. Inputs go by
+// name; what a binder inside a body names matches any variable, so renaming
+// it hides nothing.
+function sharesWiring(shown: LevelTerms, job: LevelTerms) {
+  const inputs = new Set([...shown.docks, ...job.docks].map((d) => d.v));
+  const same = (a: Term, b: Term, bound: ReadonlyMap<Var, Var>): boolean => {
+    if (a.tag === 'var') {
+      if (b.tag !== 'var') return false;
+      const paired = bound.get(a);
+      if (paired || [...bound.values()].includes(b)) return paired === b;
+      return a.hint === b.hint || !inputs.has(a) || !inputs.has(b);
+    }
+    if (a.tag !== b.tag) return false;
+    switch (a.tag) {
+      case 'const': return a.name === (b as typeof a).name;
+      case 'sort': return a.level === (b as typeof a).level;
+      case 'lam': case 'pi': {
+        const other = b as typeof a;
+        return (a.tag === 'lam' || same(a.domain, other.domain, bound)) && same(a.body, other.body, new Map(bound).set(a.v, other.v));
+      }
+      case 'match': {
+        const other = b as typeof a;
+        return same(a.scrutinee, other.scrutinee, bound) && a.arms.length === other.arms.length && a.arms.every((arm, i) => {
+          const { ctor, fields, body } = other.arms[i];
+          return arm.ctor === ctor && same(arm.body, body, new Map([...bound, ...arm.fields.map((v, n) => [v, fields[n]] as const)]));
+        });
+      }
+      default: {
+        const left = children(a), right = children(b);
+        return left.length === right.length && left.every((t, i) => same(t, right[i], bound));
+      }
+    }
+  };
+  const parts = (t: Term): Term[] => {
+    const inner = t.tag === 'lam' ? [t.body] : t.tag === 'match' ? [t.scrutinee, ...t.arms.map((a) => a.body)] : children(t);
+    return [...(['var', 'const', 'sort', 'hole'].includes(t.tag) ? [] : [t]), ...inner.flatMap(parts)];
+  };
+  const theirs = parts(job.body);
+  return parts(shown.body).some((a) => theirs.some((b) => same(a, b, new Map())));
 }

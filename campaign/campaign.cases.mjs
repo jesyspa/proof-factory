@@ -181,7 +181,12 @@ test('a broken scene fails at the field that broke it', () => {
   fails((s) => { s[0].beats[2].board.term = 'p'; }, /scenes\[0\] \(opening\)\.beats\[2\]\.board\.term: This socket takes/);
   fails((s) => { s[0].beats[1].board.term = { detached: 'nope' }; }, /beats\[1\]\.board: Unknown name nope/);
   fails((s) => { s[1].beats[2].board.term = 'h (fun x => hqr (hpq x))'; delete s[1].beats[2].board.play; },
-    /scenes\[1\] \(workshop\)\.beats\[2\]\.board\.term: shows the solution of ready_made_function/);
+    /scenes\[1\] \(workshop\)\.beats\[2\]\.board\.term: shows part of the solution of ready_made_function/);
+  // The inside of the zone alone, with its binder renamed, and one step of it fed from an input.
+  for (const board of [{ statement: '(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r', term: 'fun x => hqr (hpq x)' },
+    { statement: '(p q : Prop) (a : p) (hpq : p → q) : q', term: 'hpq a' }]) {
+    fails((s) => { s[1].beats[1].board = board; }, /beats\[1\]\.board\.term: shows part of the solution of ready_made_function/);
+  }
   fails((s) => { s[1].beats[0].board.focus = ['h', 'hz']; }, /beats\[0\]\.board\.focus\[1\]: the board has no hz/);
   fails((s) => { s[2].beats[0].board.open = ['hq']; }, /scenes\[2\] \(closing\)\.beats\[0\]\.board\.open\[0\]/);
 });
