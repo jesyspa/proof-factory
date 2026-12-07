@@ -26,6 +26,17 @@ Open <http://localhost:8000/editor/>. `/` and `/next/app/` redirect there with t
 
 On first load, the editor imports solved marks from the earlier editor's progress on the same origin. Imported jobs open on fresh boards.
 
+## Authoring
+
+The campaign editor runs locally from a checkout:
+
+```sh
+node build-browser.mjs
+node author-server.mjs   # --port 8010
+```
+
+Open <http://127.0.0.1:8010/author/>. The server listens on 127.0.0.1 only, serves the game at `/editor/` from the same working tree, and saves shift files through `PUT /author/api/file/campaign/<name>.json`. A save is written only if the shift parses, builds and elaborates its scenes; it also refreshes the manifest outlines. Saving changes the working tree and nothing else.
+
 ## Hosting a playtest
 
 Build the browser modules as above, then run the dependency-free server with Node.js 26:

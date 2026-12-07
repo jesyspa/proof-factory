@@ -13,17 +13,17 @@ import { prunePlaytest } from './playtest-retention.mjs';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const defaultDataDir = join(homedir(), '.proving-with-pipes-playtest');
 const editorPage = '/editor/app/index.html';
-const editorAliases = new Set(['/', '/editor', '/next', '/next/', '/next/app', '/next/app/', '/next/app/index.html']);
+export const editorAliases = new Set(['/', '/editor', '/next', '/next/', '/next/app', '/next/app/', '/next/app/index.html']);
 const editorAsset = /^\/editor\/(style\.css|dist\/(?:[\w-]+\/)*[\w.-]+\.(?:js|css))$/;
 const campaignAsset = /^\/campaign\/(?:[\w-]+\/)*[\w-]+\.json$/;
-function assetFor(path) {
+export function assetFor(path) {
   if (path === '/editor/' || path === '/editor/index.html') return editorPage;
   const editor = editorAsset.exec(path);
   if (editor) return `/editor/app/${editor[1]}`;
   if (campaignAsset.test(path)) return path;
   return null;
 }
-const media = {
+export const media = {
   '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript',
   '.json': 'application/json',
 };
@@ -37,7 +37,7 @@ const object = (value) => value !== null && typeof value === 'object' && !Array.
 const string = (value, max) => typeof value === 'string' && value.length <= max && value.trim() !== '';
 
 // Every response; pages also get a CSP so markup injected from a stored floor cannot run script.
-const securityHeaders = {
+export const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'X-Frame-Options': 'DENY',
@@ -45,7 +45,7 @@ const securityHeaders = {
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), display-capture=(self)',
 };
-const pagePolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+export const pagePolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
   + "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 // JSON escapes C0 controls but not C1 controls, line separators or bidi overrides,
 // which could mislead someone reading the log in a terminal.

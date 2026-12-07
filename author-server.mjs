@@ -1,0 +1,130 @@
+// The local campaign editor's server: the game and /author/ from this checkout,
+// and the routes that read and save campaign files in the working tree. It
+// listens on loopback only and is not part of the deployed site.
+import { once } from 'node:events';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFile, realpath } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { formatChapter } from './campaign/format.mjs';
+import { format as formatManifest, manifests, outlined } from './campaign/outline.mjs';
+import { parseChapter, parseManifest } from './campaign/schema.mjs';
+import { Shift } from './editor/level.ts';
+import { assetFor, editorAliases, media, pagePolicy, securityHeaders } from './playtest-server.mjs';
+
+const checkout = fileURLToPath(new URL('.', import.meta.url));
+const HOST = '127.0.0.1';
+const maxBody = 1024 * 1024;
+const fileRoute = /^\/author\/api\/file\/campaign\/((?:[\w-]+\/)?[\w-]+\.json)$/;
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function send(res, status, type, body) {
+  res.writeHead(status, {
+    'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store',
+    ...(type === 'text/html' ? { 'Content-Security-Policy': pagePolicy } : {}),
+  });
+  res.end(body);
+}
+const json = (res, status, body) => send(res, status, 'application/json', JSON.stringify(body));
+
+async function readJson(req) {
+  // Requiring the JSON type makes a cross-origin page preflight, which is never answered.
+  if (req.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
+    throw new RequestError(415, 'Expected application/json');
+  }
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBody) throw new RequestError(413, 'Body too large');
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw new RequestError(400, 'Invalid JSON'); }
+}
+
+// A rename keeps a reader from ever seeing half a file.
+function replace(file, text) {
+  writeFileSync(`${file}.tmp`, text);
+  renameSync(`${file}.tmp`, file);
+}
+
+// Checks a shift as the tests do, writes it, and refreshes the outlines that
+// name its ids, titles and scene anchors. Nothing is written if a check fails.
+function saveShift(root, name, value) {
+  const campaign = pathToFileURL(join(root, 'campaign/'));
+  const load = (file) => JSON.parse(readFileSync(new URL(file, campaign), 'utf8'));
+  const listed = manifests.flatMap((dir) => parseManifest(load(`${dir}campaign.json`)).chapters.map((file) => ({ dir, file: `${dir}${file}` })));
+  if (!listed.some(({ file }) => file === name)) throw new RequestError(404, `No campaign lists ${name}`);
+  try {
+    const chapter = parseChapter(value, name);
+    const twin = listed.find(({ file }) => file !== name && load(file).id === chapter.id);
+    if (twin) throw new Error(`${name}.id: ${twin.file} already has the id ${chapter.id}`);
+    new Shift(chapter).validate();
+  } catch (error) {
+    throw new RequestError(422, error.message);
+  }
+  replace(fileURLToPath(new URL(name, campaign)), formatChapter(value));
+  for (const dir of manifests) {
+    const { file, manifest } = outlined(dir, campaign);
+    const text = formatManifest(manifest);
+    if (readFileSync(file, 'utf8') !== text) replace(fileURLToPath(file), text);
+  }
+}
+
+export function createAuthorServer({ root = checkout } = {}) {
+  root = resolve(root);
+  return createServer(async (req, res) => {
+    for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value);
+    try {
+      const path = req.url.split('?', 1)[0];
+      // A name that resolves to loopback must not reach the write routes (DNS rebinding).
+      const { port } = req.socket.address();
+      const hosts = [`${HOST}:${port}`, `localhost:${port}`];
+      if (!hosts.includes(req.headers.host)) throw new RequestError(403, 'Host not allowed');
+      if (req.headers.origin !== undefined && !hosts.some((host) => req.headers.origin === `http://${host}`)) {
+        throw new RequestError(403, 'Origin not allowed');
+      }
+      const file = fileRoute.exec(path)?.[1];
+      if (file && req.method === 'PUT') {
+        saveShift(root, file, await readJson(req));
+        return json(res, 200, { ok: true });
+      }
+      if (req.method !== 'GET') throw new RequestError(405, 'Method not allowed');
+      if (editorAliases.has(path) || path === '/author') {
+        res.writeHead(302, { Location: `${path === '/author' ? '/author/' : '/editor/'}${req.url.slice(path.length)}` });
+        return res.end();
+      }
+      const asset = file ? `/campaign/${file}` : path === '/author/' ? '/editor/app/author/index.html' : assetFor(path);
+      if (!asset) throw new RequestError(404, 'Not found');
+      return send(res, 200, media[extname(asset)], await readFile(join(root, asset)));
+    } catch (error) {
+      if (res.destroyed) return;
+      if (!req.complete) res.setHeader('Connection', 'close');
+      if (error instanceof RequestError) return json(res, error.status, { error: error.message });
+      if (error.code === 'ENOENT') return json(res, 404, { error: 'Not found' });
+      console.error(error);
+      json(res, 500, { error: error.message });
+    }
+  });
+}
+
+export async function listenOnLoopback(server, port, host = HOST) {
+  if (host !== HOST) throw new Error(`The author server listens on ${HOST} only, not ${host}`);
+  server.listen(port, host);
+  await once(server, 'listening');
+  return `http://${host}:${server.address().port}`;
+}
+
+if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
+  const { values: { port } } = parseArgs({ options: { port: { type: 'string', default: '8010' } } });
+  console.log(`Author server: ${await listenOnLoopback(createAuthorServer(), Number(port))}/author/`);
+}

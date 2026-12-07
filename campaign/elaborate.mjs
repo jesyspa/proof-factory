@@ -163,26 +163,34 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
 // explicit binders only. A solution's leading λ is a function on the floor,
 // not more docks, so an arrow, ∀ or ¬ in the result type stays as written.
 /** @param {Pick<Level, 'id' | 'statement' | 'solution' | 'start'>} level @param {Lookups} lookups @returns {LevelTerms} */
-function elaborateLevel(level, lookups) {
+function elaborateLevel(level, lookups, nameFields = false) {
   const term = elaborator({ ...lookups, selfName: level.id });
-  const statement = parseStatement(level.statement);
+  /** @template T @param {string} field @param {() => T} read @returns {T} */
+  const within = (field, read) => {
+    try { return read(); }
+    catch (cause) { throw nameFields ? new Error(`${field}: ${message(cause)}`, { cause }) : cause; }
+  };
+  const statement = within('statement', () => parseStatement(level.statement));
   /** @type {Map<string, Var>} */
   const scope = new Map();
   /** @type {Dock[]} */
   const docks = [];
-  for (const { name, type } of statement.binders) {
-    const v = variable(name);
-    docks.push({ v, name, type: term(type, scope) });
-    scope.set(name, v);
-  }
-  const resultType = term(statement.type, scope);
-  const body = term(parseSolution(level.solution), scope);
+  const resultType = within('statement', () => {
+    for (const { name, type } of statement.binders) {
+      const v = variable(name);
+      docks.push({ v, name, type: term(type, scope) });
+      scope.set(name, v);
+    }
+    return term(statement.type, scope);
+  });
+  const body = within('solution', () => term(parseSolution(level.solution), scope));
   if (level.start === undefined) return { name: level.id, docks, resultType, body };
   const detached = typeof level.start !== 'string';
-  try {
-    const source = typeof level.start === 'string' ? level.start : level.start.detached;
-    return { name: level.id, docks, resultType, body, start: { body: term(parseSolution(source), scope), detached } };
-  } catch (cause) { throw new Error(`start${detached ? '.detached' : ''}: ${message(cause)}`, { cause }); }
+  const source = typeof level.start === 'string' ? level.start : level.start.detached;
+  let start;
+  try { start = term(parseSolution(source), scope); }
+  catch (cause) { throw new Error(`start${detached ? '.detached' : ''}: ${message(cause)}`, { cause }); }
+  return { name: level.id, docks, resultType, body, start: { body: start, detached } };
 }
 
 // Declares a chapter's inductive types in the core, in order. Each is
@@ -294,7 +302,7 @@ export function chapterElaborator(chapter, core) {
     /** @param {number} i */
     level: (i) => {
       const level = chapter.levels[i];
-      try { return elaborateLevel(level, lookups(i)); }
+      try { return elaborateLevel(level, lookups(i), true); }
       catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${message(cause)}`, { cause }); }
     },
     // A scene board shown before job i. It is no job, so nothing in it recurses.

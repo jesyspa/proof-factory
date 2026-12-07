@@ -5,17 +5,16 @@
 // without loading the chapters. Run `node campaign/outline.mjs` after changing
 // any of those; the tests check the outlines are current.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { readChapter } from './read.mjs';
-import { outlineOf } from './schema.mjs';
+import { outlineOf, parseChapter } from './schema.mjs';
 
 export const manifests = ['', 'cub-fp-2026/'];
 
-/** The manifest in `dir` with its outline rebuilt from its chapters. @param {string} dir */
-export function outlined(dir) {
-  const file = new URL(`${dir}campaign.json`, import.meta.url);
+/** The manifest in `dir` with its outline rebuilt from its chapters. @param {string} dir @param {string | URL} base */
+export function outlined(dir, base = import.meta.url) {
+  const file = new URL(`${dir}campaign.json`, base);
   const { outline: _old, ...manifest } = JSON.parse(readFileSync(file, 'utf8'));
   const chapters = /** @type {string[]} */ (manifest.chapters);
-  return { file, manifest: { ...manifest, outline: chapters.map((name) => outlineOf(readChapter(`${dir}${name}`))) } };
+  return { file, manifest: { ...manifest, outline: chapters.map((name) => outlineOf(parseChapter(JSON.parse(readFileSync(new URL(`${dir}${name}`, base), 'utf8')), `${dir}${name}`))) } };
 }
 
 // One line per job and scene keeps the outline readable beside the chapter list.
