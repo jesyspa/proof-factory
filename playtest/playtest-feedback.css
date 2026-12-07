@@ -1,6 +1,6 @@
 #feedback-open { position:fixed; right:16px; bottom:16px; z-index:5 }
-/* Top corner: a cutscene's controls are at the bottom. */
-dialog > #feedback-open { position:fixed; inset:12px 12px auto auto; margin:0 }
+/* Moved into a modal to stay usable, it keeps its place. */
+dialog > #feedback-open { margin:0 }
 #feedback-dialog, #chapter-feedback {
   box-sizing:border-box;
   width:min(54rem, calc(100% - 2rem));

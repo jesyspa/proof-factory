@@ -286,6 +286,8 @@ dialog.scene[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto
 .scene-caption { background: var(--panel); border-top: 1px solid var(--line); padding: 16px 24px 4px; text-align: center; font-size: clamp(17px, 2.4vw, 22px); min-height: 5.5em; }
 .scene-caption p { max-width: 36em; margin: 0 auto; }
 .scene-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; background: var(--panel); padding: 8px 16px 12px; }
+/* Send feedback has the corner. */
+dialog.scene:has(> #feedback-open) .scene-controls { padding: 8px 160px 16px 16px; }
 .scene-dots { display: flex; gap: 6px; margin-inline-end: auto; }
 .scene-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
 .scene-dots i.current { background: var(--ink); }
