@@ -5,7 +5,7 @@ import type { Template } from '../../edit.ts';
 import type { Game } from '../state.ts';
 import { esc } from '../canvas/render.ts';
 import type { Ctx } from '../view.ts';
-import { placementAt } from './placement.ts';
+import { placementAt, sizesOnPlacement } from './placement.ts';
 import { SLOT_KEYS, editBar, readBar, shownSlots } from '../hotbar.ts';
 import type { BarEdit } from '../hotbar.ts';
 
@@ -21,6 +21,7 @@ export interface Section { title: string; family?: boolean; items: Item[] }
 
 export const TOOL_KEYS: Record<string, string> = { build: '1', lambda: '2', match: '3', self: '4', number: '5', pi: '6', map: '7', bind: '8' };
 export const PLACING_LINE = 'Click in the machine to place (Shift keeps placing)';
+export const SIZING_LINE = 'Click to place, or drag to size (Shift keeps placing)';
 
 const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
 
@@ -60,6 +61,7 @@ export function paletteItems(game: Game): Section[] {
 }
 
 export const FEEDING_LINE = 'Click in the machine to place the block that feeds the socket';
+const SIZED_FEEDING_LINE = 'Click to place the block that feeds the socket, or drag to size it';
 
 export interface BoardDrop {
   over(e: { clientX: number; clientY: number }): boolean;
@@ -215,14 +217,16 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
           ? view.placing.kind === 'const' && /^\d+$/.test(view.placing.name) && !items.has(`const:${view.placing.name}`)
           : same(item.template, view.placing)));
       }
+      const sized = !!view.placing && sizesOnPlacement(view.placing);
       ctx.svg.classList.toggle('placing', !!view.placing);
+      ctx.svg.classList.toggle('sizing', sized);
       // The layer under the pointer is the one a placed block stands on.
       const { at } = view.carry;
       const layer = view.placing && at ? placementAt(ctx.game, view, at).layer : 0;
       carry.hidden = !view.placing || !at || (layer === 0 && !ctx.game.hasLayerWork);
       carryLayer.textContent = `Layer ${Math.max(0, layer)}`;
       raise.hidden = lower.hidden = true;
-      line.textContent = view.placing?.kind === 'build-from' ? 'Click where the Build goes' : view.placing && view.feeding ? FEEDING_LINE : view.placing ? PLACING_LINE : '';
+      line.textContent = view.placing?.kind === 'build-from' ? 'Click where the Build goes' : view.placing && view.feeding ? sized ? SIZED_FEEDING_LINE : FEEDING_LINE : view.placing ? sized ? SIZING_LINE : PLACING_LINE : '';
     },
   };
 }

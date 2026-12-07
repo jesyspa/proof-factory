@@ -173,6 +173,7 @@ body.booting::after { content: "Loading…"; position: fixed; inset: 50% auto au
 #rename :is(input, select) { font: inherit; min-width: 0; max-width: 100%; }
 svg#board { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; background: var(--bg); shape-rendering: geometricPrecision; }
 svg#board.placing { cursor: copy; }
+svg#board.placing.sizing { cursor: crosshair; }
 #board .part.block, #board [data-move-face] { cursor: move; }
 #board.placing :is(.part.block, [data-move-face], .plug) { cursor: inherit; }
 #board .placement-dim { fill: var(--bg); opacity: .58; }

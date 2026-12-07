@@ -434,7 +434,7 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
 }
 
 // Grips keep a readable size on screen, so they follow the scale between redraws.
-export const gripTransform = (scale: number) => `scale(${n(Math.max(9, 12 / scale))})`;
+export const gripTransform = (scale: number) => `scale(${n(Math.max(12, 16 / scale))})`;
 
 // Every side and corner resizes; the mark stands in the bottom right one.
 function grip(v: Part, o: DrawOpts, scale: number) {
@@ -592,6 +592,13 @@ export function aimed(held: Rect, { box, grown, refusal }: Aim, P: Palette, scal
     `<text x="${n(held.x)}" y="${n(held.y - 6 / scale)}" font-family="${SANS}" font-size="${n(13 / scale)}" font-weight="650" fill="${P.bad}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">${esc(refusal)}</text>`;
   const edges = (grown ?? []).map(r => rect(r, `fill="none" stroke="${P.accent}" stroke-width="2" stroke-dasharray="10 6" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`));
   return edges.join('') + ghost(box ?? held, P);
+}
+// The rectangle dragged out for a part, over where it lands; says so when that
+// is larger because the part cannot be so small.
+export function sizing(drawn: Rect, { box, refusal }: Aim, P: Palette, scale: number) {
+  const outline = rect(drawn, `fill="none" stroke="${refusal ? P.bad : P.accent}" stroke-width="1.5" vector-effect="non-scaling-stroke" pointer-events="none"`);
+  if (!box || refusal || (box.w <= drawn.w + 0.5 && box.h <= drawn.h + 0.5)) return outline;
+  return outline + `<text x="${n(box.x)}" y="${n(box.y - 6 / scale)}" font-family="${SANS}" font-size="${n(13 / scale)}" font-weight="650" fill="${P.accent}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">Minimum size</text>`;
 }
 export function previewPath(points: { x: number; y: number }[], P: Palette) {
   const d = 'M' + points.map(p => `${n(p.x)} ${n(p.y)}`).join('L');

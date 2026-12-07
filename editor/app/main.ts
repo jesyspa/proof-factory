@@ -22,7 +22,7 @@ import { setupSelection } from './interact/selection.ts';
 import { setupHoverActions } from './interact/hover-actions.ts';
 import { setupToolbar } from './interact/toolbar.ts';
 import { currentDraft, noZone, placementAim, placementAreas } from './interact/placement.ts';
-import { detailKey, aimed, ghost, gripTransform, previewPath, renderPlacementAreas, renderScene } from './canvas/render.ts';
+import { detailKey, aimed, ghost, gripTransform, previewPath, renderPlacementAreas, renderScene, sizing } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
 import type { Scheme } from './canvas/theme.ts';
@@ -102,6 +102,7 @@ function main() {
         const aim = zone ? game.placementCheck(view.placing, zone, at, options) : { refusal: noZone(game, at) };
         const unknown = { x: at.x - K.BW / 2, y: at.y - K.BH / 2, w: K.BW, h: K.BH };
         preview += aimed(unknown, aim, P, view.camera.scale);
+        if (options.size) preview += sizing({ ...at, ...options.size }, aim, P, view.camera.scale);
       }
       const areasState = [view.placing, view.feeding, view.moving?.chain[0], game.presentation, game.range];
       if (areasState.some((v, i) => v !== areasShown[i])) {
