@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import { expirePlaytest } from './campaign/comments.mjs';
+import { anchoredText, append, authoringDir, baseFor, expirePlaytest, newId, readComments, readShift } from './campaign/comments.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { format as formatManifest, manifests, outlined } from './campaign/outline.mjs';
 import { highlightProblems } from './campaign/lints.mjs';
@@ -136,7 +136,37 @@ function testRunner(root, [command, ...args]) {
   };
 }
 
-export function createAuthorServer({ root = checkout, testCommand = [process.execPath, '--test'] } = {}) {
+// Appends the operator's comment on a shift, job or scene of this tree.
+function addComment(root, dir, { anchor, text }) {
+  const { campaign, file, job, scene, beat, field } = anchor ?? {};
+  const named = (value) => value === undefined || (typeof value === 'string' && value !== '');
+  if (typeof text !== 'string' || !text.trim() || ![job, scene, field].every(named)
+    || !(beat === undefined || (Number.isSafeInteger(beat) && beat >= 0))) throw new RequestError(400, 'Invalid comment');
+  const clean = JSON.parse(JSON.stringify({ campaign, file, job, scene, beat, field }));
+  const files = pathToFileURL(join(root, 'campaign/'));
+  let base;
+  try {
+    const target = { campaign, file, job, scene, beat };
+    if (anchoredText(target, readShift(target, files)) === null) throw new Error('nothing at that anchor; save the shift first');
+    base = baseFor(clean, files);
+  } catch (error) {
+    throw new RequestError(422, error.message);
+  }
+  const id = newId();
+  append({ type: 'comment', id, at: new Date().toISOString(), author: 'operator', anchor: clean, text: text.trim(), base }, dir);
+  return { id };
+}
+
+// Sends the open ones among `ids` to an agent.
+function queueComments(dir, { ids }) {
+  if (!Array.isArray(ids)) throw new RequestError(400, 'Invalid ids');
+  for (const { id, state } of readComments(dir)) {
+    if (state === 'open' && ids.includes(id)) append({ type: 'queued', id, at: new Date().toISOString() }, dir);
+  }
+  return { ok: true };
+}
+
+export function createAuthorServer({ root = checkout, testCommand = [process.execPath, '--test'], commentsDir = authoringDir() } = {}) {
   root = resolve(root);
   const tests = testRunner(root, testCommand);
   return createServer(async (req, res) => {
@@ -161,11 +191,14 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
         tests.start();
         return json(res, 202, tests.state());
       }
+      if (path === '/author/api/comments' && req.method === 'POST') return json(res, 201, addComment(root, commentsDir, await readJson(req)));
+      if (path === '/author/api/comments/queue' && req.method === 'POST') return json(res, 200, queueComments(commentsDir, await readJson(req)));
       if (req.method !== 'GET') throw new RequestError(405, 'Method not allowed');
       if (editorAliases.has(path) || path === '/author') {
         res.writeHead(302, { Location: `${path === '/author' ? '/author/' : '/editor/'}${req.url.slice(path.length)}` });
         return res.end();
       }
+      if (path === '/author/api/comments') return json(res, 200, readComments(commentsDir));
       if (path === '/author/api/status') return json(res, 200, { tree: await treeState(root), tests: tests.state() });
       const own = /^\/author\/(style\.css|dist\/(?:[\w-]+\/)*[\w.-]+\.js)$/.exec(path)?.[1];
       const asset = file ? `/campaign/${file}` : own ? `/editor/app/author/${own}`

@@ -25,3 +25,11 @@ main { flex: 1; display: flex; min-height: 0; }
 #checks p { margin: 0; }
 .ok { color: var(--ok); }
 .bad { color: var(--bad); }
+#tree em { color: var(--warn); font-style: normal; }
+.field > button.label { background: none; border: 0; text-align: right; align-self: start; }
+.field.selected > :first-child { color: var(--warn); }
+#comments { width: 300px; overflow: auto; border-left: 1px solid var(--line); padding: 8px 12px; }
+#comments article { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; margin-bottom: 8px; }
+#comments article p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#comments header, #comments small { color: var(--muted); font-size: 12px; }
+#comments textarea { width: 100%; margin-bottom: 6px; }

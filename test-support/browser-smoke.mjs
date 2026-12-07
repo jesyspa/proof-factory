@@ -87,7 +87,8 @@ async function author(page, origin) {
 
 const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));
 const server = createPlaytestServer({ dataDir });
-const authorServer = createAuthorServer();
+// An empty comment log, never the machine's own.
+const authorServer = createAuthorServer({ commentsDir: join(dataDir, 'authoring') });
 try {
   await once(server.listen(0, '127.0.0.1'), 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;

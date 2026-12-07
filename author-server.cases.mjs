@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { cp, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { request } from 'node:http';
@@ -154,4 +155,28 @@ test('the bar reports the tree and runs the tests in the background', async (t) 
   do ({ tests } = await status()); while (tests.running);
   assert.equal(tests.ok, false);
   assert.match(tests.tail, /ran/);
+});
+
+test('a comment on a field is recorded with what it was about, then sent', async (t) => {
+  const commentsDir = await mkdtemp(join(tmpdir(), 'pf-comments-'));
+  t.after(() => rm(commentsDir, { recursive: true, force: true }));
+  const { origin, root } = await fixture(t, { commentsDir });
+  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.org', ...args]);
+  git('init', '-q');
+  git('commit', '-q', '--allow-empty', '-m', 'fixture');
+  const post = (path, body) => fetch(`${origin}/author/api/${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const list = async () => (await fetch(`${origin}/author/api/comments`)).json();
+  const anchor = { campaign: 'main', file: 'implication.json', job: 'deliver', field: 'title' };
+  assert.equal((await post('comments', { anchor: { ...anchor, job: 'nowhere' }, text: 'x' })).status, 422);
+  assert.equal((await post('comments', { anchor: { ...anchor, file: '../x.json' }, text: 'x' })).status, 422);
+  assert.equal((await post('comments', { anchor, text: ' ' })).status, 400);
+
+  const { id } = await (await post('comments', { anchor, text: 'Say which proof.' })).json();
+  const [comment] = await list();
+  assert.deepEqual([comment.id, comment.author, comment.state, comment.anchor, comment.base.text],
+    [id, 'operator', 'open', anchor, 'Pick the proof']);
+  assert.equal((await post('comments/queue', { ids: [id] })).status, 200);
+  assert.equal((await list())[0].state, 'queued');
 });

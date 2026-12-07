@@ -3,6 +3,8 @@
 // tree's state. Edits stay in the page until Save writes the shift file.
 import type { CampaignManifest, Chapter, Level } from '../../../campaign/schema.mjs';
 import { checkShift } from '../../check.ts';
+import { initComments, loadComments, setCommentField, showComments, startComment, waiting } from './comments.ts';
+import { $, el, postJson } from './dom.ts';
 import { move, rows, setField } from './model.ts';
 import type { Row } from './model.ts';
 
@@ -18,15 +20,16 @@ const open = new Set<Draft>();
 let selection: Selection | null = null;
 let dragged: { draft: Draft; row: Row } | null = null;
 
-const $ = (id: string) => document.getElementById(id)!;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
 const saveButton = $('save') as HTMLButtonElement;
 const say = (text: string) => { $('message').textContent = text; };
 const dirty = (draft: Draft) => JSON.stringify(draft.chapter) !== draft.saved;
+
+// A shift file, or one of its jobs or scenes, as comments name it.
+const anchorFor = ({ file, dir }: { file: string; dir: string }, row: Row | null = null) => ({
+  campaign: dir ? dir.slice(0, -1) : 'main', file: file.slice(dir.length),
+  ...(row?.kind === 'job' ? { job: row.id } : row?.kind === 'scene' ? { scene: row.id } : {}),
+});
+const count = (n: number) => n ? [el('em', {}, ` ${n}`)] : [];
 
 async function load(file: string, dir: string): Promise<Draft> {
   const response = await fetch(`api/file/campaign/${file}`);
@@ -43,7 +46,7 @@ function renderTree() {
       const shown = draft && open.has(draft);
       const current = (row: Row | null) => String(!!draft && selection?.draft === draft && key(selection.row) === key(row));
       const shift = el('button', { type: 'button', onclick: () => void toggleShift(entry) },
-        `${shown ? '▾' : '▸'} ${draft?.chapter.title ?? entry.title}${draft && dirty(draft) ? ' •' : ''}`);
+        `${shown ? '▾' : '▸'} ${draft?.chapter.title ?? entry.title}${draft && dirty(draft) ? ' •' : ''}`, ...count(waiting(anchorFor(entry))));
       shift.setAttribute('aria-current', current(null));
       return [shift, ...(shown ? rows(draft.chapter).map((row) => treeRow(draft, row, current(row))) : [])];
     }),
@@ -62,6 +65,7 @@ const key = (row: Row | null) => row === null ? '' : row.kind === 'end' ? 'end' 
 function treeRow(draft: Draft, row: Row, current: string) {
   const text = row.kind === 'end' ? 'after the last job' : row.kind === 'scene' ? `▸ ${row.title}` : `${row.number}  ${row.title}`;
   const button = el('button', { type: 'button', className: `row ${row.kind}`, draggable: row.kind !== 'end' }, text);
+  if (row.kind !== 'end') button.append(...count(waiting(anchorFor(draft, row))));
   button.setAttribute('aria-current', current);
   if (row.kind !== 'end') button.onclick = () => select(draft, row);
   button.ondragstart = (event) => { dragged = { draft, row }; event.dataTransfer!.setData('text/plain', text); };
@@ -82,6 +86,7 @@ function select(draft: Draft, row: Row | null) {
   say('');
   renderTree();
   renderForm();
+  showComments(anchorFor(draft, row));
 }
 
 let pending: ReturnType<typeof setTimeout> | undefined;
@@ -92,11 +97,24 @@ function changed(draft: Draft) {
   pending = setTimeout(renderChecks, 300);
 }
 
-function field(name: string, control: Node) {
-  return el('div', { className: 'field' }, el('span', {}, name), control);
+// A field with a key can be commented on: select its label or focus it.
+function field(name: string, control: Node, key?: string) {
+  const label = key ? el('button', { type: 'button', className: 'label' }, name) : el('span', {}, name);
+  const row = el('div', { className: 'field' }, label, control);
+  const pick = () => {
+    if (row.classList.contains('selected')) return;
+    document.querySelector('.field.selected')?.classList.remove('selected');
+    row.classList.add('selected');
+    setCommentField(key);
+  };
+  if (key) {
+    row.addEventListener('focusin', pick);
+    row.addEventListener('click', pick);
+  }
+  return row;
 }
 
-function input(name: string, value: string, set: (value: string) => void, { long = false, mono = false } = {}) {
+function input(name: string, value: string, set: (value: string) => void, { long = false, mono = false, key = name } = {}) {
   const control = document.createElement(long ? 'textarea' : 'input') as HTMLInputElement;
   if (!long) control.type = 'text';
   control.value = value;
@@ -104,7 +122,7 @@ function input(name: string, value: string, set: (value: string) => void, { long
   control.className = mono ? 'mono' : '';
   control.setAttribute('aria-label', name);
   control.oninput = () => { set(control.value); changed(selection!.draft); };
-  return field(name, control);
+  return field(name, control, key);
 }
 
 function toggle(text: string, type: 'checkbox' | 'radio', checked: boolean, set: (checked: boolean) => void) {
@@ -118,7 +136,7 @@ const features = ['build', 'lambda', 'blueprint', 'match', 'self', 'pi', 'numera
 
 function jobForm(job: Level): Node[] {
   const optional = (key: 'intro' | 'outro' | 'leanNote', name: string) =>
-    input(name, job[key] ?? '', (v) => setField(job, key, v.trim() ? v : undefined), { long: true });
+    input(name, job[key] ?? '', (v) => setField(job, key, v.trim() ? v : undefined), { long: true, key });
   const names = (key: 'noInfer' | 'highlights') =>
     input(key, (job[key] ?? []).join(', '), (v) => {
       // A noInfer entry is a block and an index, so only commas separate them.
@@ -136,11 +154,11 @@ function jobForm(job: Level): Node[] {
     input('title', job.title, (v) => { job.title = v; }),
     field('kind', el('span', { className: 'checks' },
       ...(['theorem', 'def'] as const).map((kind) => toggle(kind, 'radio', job.kind === kind, () => { job.kind = kind; })),
-      toggle('star', 'checkbox', !!job.star, (v) => setField(job, 'star', v || undefined)))),
+      toggle('star', 'checkbox', !!job.star, (v) => setField(job, 'star', v || undefined))), 'kind'),
     input('statement', job.statement, (v) => { job.statement = v; }, { long: true, mono: true }),
     field('allows', el('span', { className: 'checks' },
-      ...features.map((name) => toggle(name, 'checkbox', !!job.allows[name], (v) => { job.allows[name] = v; })))),
-    input('constants', job.allows.constants.join(', '), (v) => { job.allows.constants = words(v); }, { mono: true }),
+      ...features.map((name) => toggle(name, 'checkbox', !!job.allows[name], (v) => { job.allows[name] = v; }))), 'allows'),
+    input('constants', job.allows.constants.join(', '), (v) => { job.allows.constants = words(v); }, { mono: true, key: 'allows.constants' }),
     optional('intro', 'intro'),
     input('solution', job.solution, (v) => { job.solution = v; }, { long: true, mono: true }),
     startRow,
@@ -221,16 +239,20 @@ async function status() {
 
 saveButton.onclick = save;
 $('run-tests').onclick = async () => {
-  await fetch('api/tests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  await postJson('api/tests', {});
   await status();
 };
 addEventListener('keydown', (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key === 's') { event.preventDefault(); void save(); }
+  if ((event.ctrlKey || event.metaKey) && event.key === 's') { event.preventDefault(); void save(); return; }
+  const typing = (event.target as Element).matches('textarea, input[type=text]');
+  if (event.key === 'Escape' && typing) (event.target as HTMLElement).blur();
+  else if (event.key === 'c' && !typing && !event.ctrlKey && !event.metaKey) { event.preventDefault(); startComment(); }
 });
 addEventListener('beforeunload', (event) => {
   if (lists.some((l) => l.entries.some(({ draft }) => draft && dirty(draft)))) event.preventDefault();
 });
-addEventListener('focus', () => void status());
+addEventListener('focus', () => { void status(); void loadComments(); });
+initComments(renderTree);
 
 for (const { dir, title } of campaigns) {
   const manifest: CampaignManifest = await (await fetch(`/campaign/${dir}campaign.json`)).json();
@@ -240,4 +262,4 @@ const first = lists[0].entries[0];
 const draft = first.draft = await load(first.file, first.dir);
 open.add(draft);
 select(draft, rows(draft.chapter).find((r) => r.kind === 'job')!);
-await status();
+await Promise.all([status(), loadComments()]);

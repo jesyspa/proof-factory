@@ -39,6 +39,8 @@ Open <http://127.0.0.1:8010/author/>. The server listens on 127.0.0.1 only, serv
 
 The job screen lists both campaigns in play order. Drag a job or scene to move it within its shift. The bar compares the working tree with `origin/main` as of the last fetch, and Tests runs `node --test` in the background.
 
+The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked.
+
 ## Hosting a playtest
 
 Build the browser modules as above, then run the dependency-free server with Node.js 26:
