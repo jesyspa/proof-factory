@@ -1,11 +1,12 @@
-:root { color-scheme: dark; --bg: #1b211e; --panel: #2a3630; --line: #3a4a42; --text: #e6eee8; --muted: #93a89c; --pink: #e2a3c7; --ok: #7fd49a; --warn: #e8c46a; --bad: #ef8a7f; }
+:root { color-scheme: light; --bg: #e9e8e2; --panel: #f4f2eb; --bar: #dcdad2; --current: #dcdad2; --line: #b4b3ab; --text: #1d2022; --muted: #5c6165; --pink: #c2387a; --ok: #2f7d43; --warn: #7a5000; --bad: #c4291c; }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #1b211e; --panel: #2a3630; --bar: #161c19; --current: #2a3630; --line: #3a4a42; --text: #e6eee8; --muted: #93a89c; --pink: #e2a3c7; --ok: #7fd49a; --warn: #e8c46a; --bad: #ef8a7f; }
 * { box-sizing: border-box; }
 body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
 button, input, textarea { font: inherit; color: inherit; }
 button, input[type=text], textarea { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; }
 button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
-#bar { display: flex; gap: 14px; align-items: center; padding: 7px 12px; background: #161c19; border-bottom: 1px solid var(--line); }
+#bar { display: flex; gap: 14px; align-items: center; padding: 7px 12px; background: var(--bar); border-bottom: 1px solid var(--line); }
 #message { flex: 1; color: var(--warn); }
 main { flex: 1; display: flex; min-height: 0; }
 #tree, #queue { width: 280px; overflow: auto; border-right: 1px solid var(--line); padding: 6px 0; }
@@ -14,7 +15,7 @@ main { flex: 1; display: flex; min-height: 0; }
 #tree button.row { padding-left: 28px; }
 #tree button.scene { color: var(--pink); }
 #tree button.end { color: var(--muted); font-style: italic; }
-#tree button[aria-current=true], #queue button[aria-current=true] { background: var(--panel); }
+#tree button[aria-current=true], #queue button[aria-current=true] { background: var(--current); }
 #form { flex: 1; overflow: auto; padding: 12px 20px 40px; }
 .field { display: grid; grid-template-columns: 110px minmax(0, 760px); gap: 10px; margin-bottom: 8px; }
 .field > :first-child { color: var(--muted); text-align: right; padding-top: 4px; }

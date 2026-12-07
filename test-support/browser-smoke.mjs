@@ -86,6 +86,10 @@ async function author(page, origin) {
   // The starting board is the game's page in a frame.
   await page.getByRole('button', { name: 'Edit starting board' }).click();
   await page.frameLocator('iframe').getByText('Start as an empty board').waitFor();
+  // The page and the framed board follow the system's colours.
+  for (const root of [page.locator('html'), page.frameLocator('iframe').locator('html')]) {
+    assert.equal(await root.getAttribute('data-theme'), 'light');
+  }
 }
 
 const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));

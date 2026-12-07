@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createAuthorServer, listenOnLoopback } from './author-server.mjs';
+import { PALETTES } from './editor/app/canvas/theme.ts';
 import { append, find } from './campaign/comments.mjs';
 import { formatChapter } from './campaign/format.mjs';
 
@@ -69,6 +70,8 @@ test('accept lands a commit, and a conflict or a failing test reopens the commen
   assert.deepEqual(shown.files, [{ path: 'campaign/implication.json',
     changes: [{ at: 'deliver · title', before: 'Pick the proof', after: 'First title' }] }]);
   assert.match(shown.after, /^<svg /);
+  const dark = await (await fetch(`${origin}/author/api/comments/first/review?scheme=dark`)).json();
+  assert.ok(dark.after.includes(`fill="${PALETTES.dark.page}"`));
 
   assert.equal((await post('first/accept', { sha: rival })).status, 409);
   assert.deepEqual(await accept('first', first), { accepted: true });

@@ -2,7 +2,7 @@
 // resolved one the change it would land, with Accept, Reply and Discard.
 import type { Anchor, Comment, State } from '../../../campaign/comments.mjs';
 import { allComments, loadComments, said } from './comments.ts';
-import { $, el, postJson } from './dom.ts';
+import { $, el, postJson, scheme } from './dom.ts';
 
 interface Change {
   sha: string; commits: string[]; patch: string; before: string | null; after: string | null;
@@ -65,7 +65,7 @@ async function select(id: string) {
     ...(closed ? [] : [button('Discard', () => void answer(comment, 'discard', {}), 'discard')]),
     change);
   if (comment.state !== 'resolved') return;
-  const response = await fetch(`api/comments/${id}/review`);
+  const response = await fetch(`api/comments/${id}/review?scheme=${scheme()}`);
   const body = await response.json();
   if (selected !== id) return;
   if (!response.ok) { change.textContent = body.error; return; }

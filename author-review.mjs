@@ -64,14 +64,14 @@ export function changedFields(before, after) {
 const shiftFile = /^campaign\/(?:[\w-]+\/)?(?!campaign\.json)[\w-]+\.json$/;
 
 // The anchored board at one version of its shift, drawn by this tree's renderer.
-function picture(anchor, chapter) {
+function picture(anchor, chapter, scheme) {
   if (!chapter || (anchor.job === undefined && anchor.scene === undefined)) return null;
-  try { return anchorSvg(anchor, chapter); } catch { return null; }
+  try { return anchorSvg(anchor, chapter, scheme); } catch { return null; }
 }
 
 // What Accept would land: the commits, the shift files field by field, the
 // rest as a patch, and the anchored board before and after.
-export async function review(root, dir, id) {
+export async function review(root, dir, id, scheme) {
   const { comment, sha, base } = await resolved(root, dir, id);
   const show = async (commit, path) => {
     try { return JSON.parse(await git(root, 'show', `${commit}:${path}`)); } catch { return null; }
@@ -87,7 +87,7 @@ export async function review(root, dir, id) {
     sha, files,
     commits: (await git(root, 'log', '--format=%h %s', `${base}..${sha}`)).split('\n').filter(Boolean),
     patch: other.length ? await git(root, 'diff', '--no-ext-diff', base, sha, '--', ...other) : '',
-    before: picture(comment.anchor, before), after: picture(comment.anchor, after),
+    before: picture(comment.anchor, before, scheme), after: picture(comment.anchor, after, scheme),
   };
 }
 

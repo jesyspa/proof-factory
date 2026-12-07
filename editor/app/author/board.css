@@ -3,7 +3,7 @@ header.bar [hidden] { display: none; }
 #authoring { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
 #authoring button[aria-pressed=true] { font-weight: bold; text-decoration: underline; }
 #start-as { flex-basis: 100%; margin: 0; max-height: 3.2em; overflow: auto; white-space: pre-wrap; font-size: 12px; }
-.pins circle { fill: #e2a3c7; stroke: #1b211e; }
-.pins text { font: bold 11px system-ui, sans-serif; text-anchor: middle; fill: #1b211e; }
+.pins circle { fill: var(--scene); stroke: var(--bg); }
+.pins text { font: bold 11px system-ui, sans-serif; text-anchor: middle; fill: var(--bg); }
 header.bar[hidden] { display: none; }
 header.bar { flex-wrap: wrap; height: auto; }

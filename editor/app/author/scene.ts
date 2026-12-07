@@ -9,7 +9,7 @@ import { prose } from '../interact/dialog.ts';
 import { drawBoard } from '../scenes/draw.ts';
 import type { BoardDrawing } from '../scenes/draw.ts';
 import { edit, field, input, toggle, words } from './fields.ts';
-import { el } from './dom.ts';
+import { el, scheme } from './dom.ts';
 import { setKey, toggled } from './model.ts';
 
 const sceneOrder = ['id', 'before', 'title', 'card', 'beats'];
@@ -42,7 +42,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
     try { shift = new Shift(parseChapter(chapter, chapter.id)); } catch (error) { return scene.beats.map(() => error as Error); }
     return scene.beats.map(({ board }) => {
       if (!board) return null;
-      try { return drawBoard(shift, shift.anchor(scene.before), board, PALETTES.dark); } catch (error) { return error as Error; }
+      try { return drawBoard(shift, shift.anchor(scene.before), board, PALETTES[scheme()]); } catch (error) { return error as Error; }
     });
   }
 

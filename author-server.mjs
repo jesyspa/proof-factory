@@ -246,7 +246,10 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
         return json(res, 200, action === 'accept' ? await accept(id, body.sha) : answerComment(commentsDir, id, action, body));
       }
       if (req.method !== 'GET') throw new RequestError(405, 'Method not allowed');
-      if (action === 'review') return json(res, 200, await review(root, commentsDir, id));
+      if (action === 'review') {
+        const scheme = new URLSearchParams(req.url.slice(path.length)).get('scheme') === 'dark' ? 'dark' : 'light';
+        return json(res, 200, await review(root, commentsDir, id, scheme));
+      }
       if (editorAliases.has(path) || path === '/author') {
         res.writeHead(302, { Location: `${path === '/author' ? '/author/' : '/editor/'}${req.url.slice(path.length)}` });
         return res.end();

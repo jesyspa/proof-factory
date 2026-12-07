@@ -9,6 +9,7 @@ import { renderScene } from './app/canvas/render.ts';
 import { buildScene } from './app/canvas/scene.ts';
 import type { Scene } from './app/canvas/scene.ts';
 import { PALETTES } from './app/canvas/theme.ts';
+import type { Scheme } from './app/canvas/theme.ts';
 import { assignLayers } from './app/layers.ts';
 import { makeBoard } from './app/board.ts';
 import { Game } from './app/state.ts';
@@ -18,8 +19,8 @@ import { Shift } from './level.ts';
 // The parts of the editor's stylesheet that change what a still board shows.
 const style = '.context{opacity:.82}.statement-region{opacity:.38}.layer-above{opacity:.12}.layer-below{opacity:.32}.flow{display:none}';
 
-function svgOf(scene: Scene, core: Core) {
-  const palette = PALETTES.light;
+function svgOf(scene: Scene, core: Core, colours: Scheme) {
+  const palette = PALETTES[colours];
   const parts = (scene.full ?? scene).nodes;
   const margin = 40;
   const x = Math.min(...parts.map((p) => p.x)) - margin, y = Math.min(...parts.map((p) => p.y)) - margin;
@@ -31,31 +32,31 @@ function svgOf(scene: Scene, core: Core) {
 }
 
 // The job's board as a player first sees it.
-function jobSvg(shift: Shift, i: number) {
+function jobSvg(shift: Shift, i: number, colours: Scheme) {
   const game = new Game([shift]);
   game.open(0, i, true);
-  return svgOf(game.scene, game.result.core);
+  return svgOf(game.scene, game.result.core, colours);
 }
 
-function beatSvg(shift: Shift, before: string, board: Parameters<Shift['sceneBoard']>[1]) {
+function beatSvg(shift: Shift, before: string, board: Parameters<Shift['sceneBoard']>[1], colours: Scheme) {
   const { machine, result } = shift.sceneBoard(shift.anchor(before), board);
   const { analysis, problems } = result.machines.at(-1)!;
   const { presentation } = makeBoard(machine);
   const layers = assignLayers(machine, analysis, presentation.layers);
   const ctx = context(readParts(machine, analysis, result.core, problems, layers), presentation, machine.wires);
   settle(ctx, rootOf(machine)!.id, undefined, true);
-  return svgOf(buildScene(ctx, machine.wires), result.core);
+  return svgOf(buildScene(ctx, machine.wires), result.core, colours);
 }
 
 // The anchored board, or null when the anchor names none. A scene anchored
 // without a beat shows its first board.
-export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown): string | null {
+export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown, colours: Scheme = 'light'): string | null {
   const shift = new Shift(parseChapter(chapter, file));
   if (job !== undefined) {
     const i = shift.index.get(job);
-    return i === undefined ? null : jobSvg(shift, i);
+    return i === undefined ? null : jobSvg(shift, i, colours);
   }
   const found = shift.chapter.scenes?.find((s) => s.id === scene);
   const frame = beat === undefined ? found?.beats.find((b) => b.board) : found?.beats.find((b) => b.id === beat);
-  return found && frame?.board ? beatSvg(shift, found.before, frame.board) : null;
+  return found && frame?.board ? beatSvg(shift, found.before, frame.board, colours) : null;
 }
