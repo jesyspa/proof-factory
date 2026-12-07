@@ -1,5 +1,5 @@
-:root { --bg: #e9e8e2; --panel: #f4f2eb; --ink: #1d2022; --quiet: #5c6165; --line: #b4b3ab; --accent: #1f6feb; --good: #2f7d43; --bad: #c4291c; --btn: #dcdad2; }
-:root[data-theme="dark"] { --bg: #1b1e21; --panel: #25292c; --ink: #ebe8df; --quiet: #a2a6a9; --line: #3a3f43; --accent: #6aa6ff; --good: #62c27a; --bad: #ff6a58; --btn: #343a3e; }
+:root { --bg: #e9e8e2; --panel: #f4f2eb; --ink: #1d2022; --quiet: #5c6165; --line: #b4b3ab; --accent: #1f6feb; --good: #2f7d43; --bad: #c4291c; --open: #e8a317; --btn: #dcdad2; }
+:root[data-theme="dark"] { --bg: #1b1e21; --panel: #25292c; --ink: #ebe8df; --quiet: #a2a6a9; --line: #3a3f43; --accent: #6aa6ff; --good: #62c27a; --bad: #ff6a58; --open: #f2cb91; --btn: #343a3e; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", sans-serif; }
@@ -158,6 +158,8 @@ aside code { background: var(--btn); padding: 0 3px; border-radius: 2px; }
 .errors { padding-left: 18px; margin: 0; color: var(--bad); }
 .errors code { font: .95em ui-monospace, monospace; padding: 0; background: none; }
 .errors li.gap { color: var(--quiet); }
+/* The dot of a socket still to wire, as the board draws it. */
+.errors li.gap::marker { color: var(--open); font-size: 1.4em; }
 .errors .goto { all: unset; display: inline; vertical-align: top; cursor: pointer; text-decoration: underline dotted; }
 .errors .goto:hover { color: var(--accent); }
 .errors .goto:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
