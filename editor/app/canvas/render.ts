@@ -282,7 +282,8 @@ function sortBadge(level: number, x: number, y: number, P: Palette) {
 }
 
 function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: boolean) {
-  const y = room.y + room.h / 2;
+  // A dot on the tag's bottom edge would cover the descenders of a centred label.
+  const y = room.y + room.h / 2 - (q.at.y >= room.y + room.h - 0.1 ? 2 : 0);
   const available = room.w - K.TAG_PAD + 1e-6;
   let text = tagCaption(q, q.text ?? '');
   const prefix = q.sort !== undefined && typeSocket ? sortBadgeWidth(q.sort) + (text ? 4 : 0) : 0;

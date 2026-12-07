@@ -148,3 +148,14 @@ test('an excluded middle block names the proposition it is applied to', () => {
   shows('by_contrapositive', 'q or ¬q', 'p or ¬p');
   shows('forall_em', '(∀ n, P n) or ¬(∀ n, P n)', 'p or ¬p');
 });
+
+test('a label stands clear of a dot on its tag’s bottom edge', () => {
+  const i = open('or_swap');
+  game.load(game.shift.machine(i, { solution: true }));
+  const arm = game.scene.full!.nodes.find(v => v.kind === 'arm')!;
+  const input = arm.plugs.find(q => q.outlet?.kind === 'port')!;
+  assert.ok(close(input.at.y, input.pill!.y + input.pill!.h), 'the dot is on the bottom edge');
+  const markup = draw().split(`data-outlet="${arm.id}|${input.key}"`)[1];
+  const y = Number(/<text x="[^"]*" y="([^"]*)"/.exec(markup)![1]);
+  assert.ok(y < input.pill!.y + input.pill!.h / 2 - 1);
+});
