@@ -10,6 +10,7 @@ import type { Level, SceneBoard } from '../campaign/schema.mjs';
 import type { Definition } from '../core/checker.ts';
 import { anyTerm, children } from '../core/terms.ts';
 import type { Term, Var } from '../core/terms.ts';
+import { rootOf } from './graph.ts';
 import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
@@ -67,6 +68,17 @@ export class Shift extends ChapterJobs {
             if (!names.has(name)) throw new Error(`${at}.${key}[${n}]: the board has no ${name}`);
           }
         }
+        const { machine, result } = shown, root = rootOf(machine)!;
+        const { outlets, metas } = result.machines.at(-1)!.analysis;
+        for (const [n, name] of (board.open ?? []).entries()) {
+          const opens = machine.nodes.some((node) => 'ports' in node && node.ports.some((port) => port.name === name &&
+            outlets.get(node.id)?.some((o) => o.outlet.kind === 'port' && o.outlet.port === port.id && o.type && metas.whnf(o.type).tag === 'pi')));
+          if (!opens) throw new Error(`${at}.open[${n}]: ${name} is not a function input`);
+        }
+        if (board.play === 'seal' && !machine.nodes.some((node) => node.kind === 'lambda' && node.zone === root.id))
+          throw new Error(`${at}.play: no λ zone on the floor to seal`);
+        if ((board.play === 'deliver' || board.play === 'run') && !machine.wires.some((w) => w.to.node === root.id && w.to.port.kind === 'result'))
+          throw new Error(`${at}.play: nothing is wired to the output`);
         // A sealed zone hides its inside.
         const job = i < this.length ? this.defs[i] : undefined;
         if (job && board.play !== 'seal' && sharesWiring(shown.terms, job))

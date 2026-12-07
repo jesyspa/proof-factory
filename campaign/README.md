@@ -49,7 +49,7 @@ The λ tool shows only with `lambda`. A newly placed campaign λ zone starts as 
 
 ## Scenes
 
-A shift's `scenes` are short full-screen sequences of captions and boards, each shown before one of its jobs. A scene plays by itself the first time; the Jobs list replays it. The player draws `focus` and `card`, and ignores `open` and `play`, so a `seal` beat is drawn open: to show a sealed machine, give the board an input of its type instead.
+A shift's `scenes` are short full-screen sequences of captions and boards, each shown before one of its jobs. A scene plays by itself the first time; the Jobs list replays it. Each animation plays once when its beat appears; with reduced motion the player shows how it ends.
 
 | field | meaning |
 | --- | --- |
@@ -66,10 +66,10 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 | `statement` | As in a job. It need not be the next job's. |
 | `term` | What the board shows, written as a [partial start](#partial-starts). It may solve the statement. It may use the prelude, the shift's types and the jobs before `before`. |
 | `focus` | Optional. Names to spotlight while the rest dims: `output`, inputs, and the binders and constants of the term. |
-| `open` | Optional. Function-valued ports to draw as machines, named as in `focus`. |
-| `play` | Optional animation: `deliver`, `run` or `seal`. |
+| `open` | Optional. Function-valued inputs, or zone inputs, to draw as machines. |
+| `play` | Optional animation. `deliver` and `run` send crates along the wires to the output, one step after another. `seal` folds each λ zone on the floor into a closed block where its output leaves. |
 
-The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which shows the zone closed, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.
+The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which closes the zone, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.
 
 Players' progress is saved by job and scene id. When renaming one by hand, add the old id to its `formerIds` and run `node campaign/outline.mjs`; the game then carries the progress over. A former id is not reused.
 

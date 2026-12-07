@@ -231,7 +231,11 @@
         {
           "id": "b3",
           "text": "From outside, a λ zone is a machine from `p` to `r`, and you can wire it in like any other.",
-          "board": { "statement": "(p r s : Prop) (f : p → r) (h : (p → r) → s) : s", "term": "h f" }
+          "board": {
+            "statement": "(p q r s : Prop) (hpq : p → q) (hqr : q → r) (h : (p → r) → s) : s",
+            "term": "h (fun hp => hqr (hpq hp))",
+            "play": "seal"
+          }
         }
       ]
     },

@@ -10,24 +10,29 @@ import { renderScene } from '../canvas/render.ts';
 import { buildScene } from '../canvas/scene.ts';
 import type { Palette } from '../canvas/theme.ts';
 import { assignLayers } from '../layers.ts';
+import { overlay } from './animate.ts';
 
 // A small board keeps the scale of one this size instead of filling the screen.
 const LEAST = { w: 480, h: 270 };
 const MARGIN = 12;
 
 // `names` says what `focus` calls a drawn element, keyed `kind:id` as its data attribute.
-export interface BoardDrawing { viewBox: string; markup: string; names: Map<string, string> }
+// `animation` goes over `markup` to play the beat; without the editor's styles
+// the board stands still as `markup` draws it.
+export interface BoardDrawing { viewBox: string; markup: string; animation: string; names: Map<string, string> }
 
 // The board as shown before job i.
 export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette): BoardDrawing {
   const { machine, result } = shift.sceneBoard(i, board);
   const { analysis } = result.machines.at(-1)!;
   const layers = assignLayers(machine, analysis);
-  const ctx = context(readParts(machine, analysis, result.core, [], layers), blankPresentation(), machine.wires);
+  const ctx = context(readParts(machine, analysis, result.core, [], layers, board.open), blankPresentation(), machine.wires);
   settle(ctx, rootOf(machine)!.id, undefined, true);
   const scene = buildScene(ctx, machine.wires);
   let markup = renderScene(scene, 1, { P, selected: null, core: result.core, canResize: () => false });
-  if (board.focus) markup = dim(markup, spotlight(machine, board.focus, (name) => shift.blockName(i, name)));
+  if (board.focus) markup = classed(markup, 'scene-dim', spotlight(machine, board.focus, (name) => shift.blockName(i, name)));
+  const played = board.play ? overlay(board.play, scene, P) : undefined;
+  if (played?.folded.size) markup = classed(markup, 'scene-fold', (kind, id) => !(kind === 'wire' && played.folded.has(id)));
   // Show the floor and its tags, as a job's first view does; the statement
   // blocks above them are cut off.
   const root = scene.nodes[0];
@@ -36,7 +41,7 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
   const width = Math.max(LEAST.w, w), height = Math.max(LEAST.h, h);
-  return { viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
+  return { animation: played?.markup ?? '', viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
     names: elementNames(machine, shift.chapter.levels.slice(0, i).map((job) => job.id), (name) => shift.blockName(i, name)) };
 }
 
@@ -88,7 +93,7 @@ function spotlight(machine: Machine, names: readonly string[], blockName: (name:
   return (kind: string, id: string) => lit.has(`${kind}:${id}`) || whole.has(kind === 'node' ? id : id.split('|')[0]);
 }
 
-// Dimming adds a class to what the renderer drew, so nothing moves.
-const dim = (markup: string, lit: (kind: string, id: string) => boolean) => markup.replace(
+// Adds a class to what the renderer drew, so nothing moves.
+const classed = (markup: string, name: string, spared: (kind: string, id: string) => boolean) => markup.replace(
   /data-(node|socket|outlet|wire)="([^"]*)" class="([^"]*)"/g,
-  (all, kind, id, classes) => lit(kind, id) ? all : `data-${kind}="${id}" class="${classes} scene-dim"`);
+  (all, kind, id, classes) => spared(kind, id) ? all : `data-${kind}="${id}" class="${classes} ${name}"`);

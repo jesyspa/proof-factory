@@ -81,7 +81,7 @@
         {
           "id": "b1",
           "text": "Your workshop can use the jobs you finished.",
-          "board": { "statement": "(p : Prop) (hp : p) : p", "term": "first_delivery p hp", "open": ["hp"] }
+          "board": { "statement": "(p : Prop) (hp : p) : p", "term": "first_delivery p hp" }
         }
       ]
     }

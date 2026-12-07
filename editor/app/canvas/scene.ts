@@ -79,7 +79,8 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   for (const { o, at, pill, text, u, boxed } of ports) {
     const type = portType(part, o), unit = u === 1 ? {} : { unit: u };
     plugs.push({ ...o, at, side: 'bottom', pill, boxed, text, tag: { result: false, typeSocket: !!type && !type.folded }, ...unit });
-    const box = tagBox(pill, u);
+    // An opened input's type socket stays in its top corner.
+    const box = tagBox({ ...pill, h: K.PILL * u }, u);
     if (type && !type.folded) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: 'top', ...unit });
   }
   const floor = ctx.p.floors[part.id];

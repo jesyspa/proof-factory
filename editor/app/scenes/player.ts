@@ -21,8 +21,8 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
     const { shift, number, scene, beat, last } = playing!;
     const { text, board } = scene.beats[beat];
     if (board) {
-      const { viewBox, markup } = drawBoard(shift, shift.anchor(scene.before), board, palette());
-      stage.innerHTML = `<svg class="scene-board" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${markup}</svg>`;
+      const { viewBox, markup, animation } = drawBoard(shift, shift.anchor(scene.before), board, palette());
+      stage.innerHTML = `<svg class="scene-board" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${markup}${animation}</svg>`;
     } else {
       stage.innerHTML = scene.card && beat === 0
         ? `<div class="scene-card"><p>Shift ${number}</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';

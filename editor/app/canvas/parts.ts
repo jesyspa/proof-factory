@@ -28,6 +28,7 @@ export interface PlugInfo {
   showName?: boolean; // a binding referred to by another type
   echoed?: boolean; // every destination tag already shows the outlet's type
   filled?: string; // an inferred value
+  opened?: { sockets: string[]; result: string }; // a function-valued input drawn as its machine
   typeSlot?: boolean; // reserve room for the inset's terminal without moving the value plug
   error?: string;
 }
@@ -179,7 +180,8 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
-export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers): Parts {
+// `open` names the zone inputs to draw as machines.
+export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, open: readonly string[] = []): Parts {
   const referenced = new Set<Var>();
   const bindings = new Map<PlugInfo, Var>();
   const errorAt = new Map<string, string>();
@@ -202,6 +204,17 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     if ((!type || type === '?') && fallback) return describeType(fallback, elab.metas.show(fallback, v => referenced.add(v)));
     for (const v of vars) referenced.add(v);
     return describeType(t, type);
+  };
+  const asMachine = (t: Term | undefined): PlugInfo['opened'] => {
+    if (!t) return;
+    // Unfolded once, so `¬p` opens and a `¬q` it gives stays as written.
+    let body = elab.metas.whnf(t);
+    const sockets: string[] = [];
+    for (; body.tag === 'pi'; body = body.body) {
+      const named = occurs(body.v, body.body) && body.v.hint !== '_' && body.v.hint !== 'unused';
+      sockets.push(`${named ? `${body.v.hint} : ` : ''}${elab.metas.show(body.domain)}`);
+    }
+    if (sockets.length) return { sockets, result: elab.metas.show(body) };
   };
   const appliedType = (id: NodeId): Term | undefined => {
     const w = machine.wires.find((x) => x.to.node === id && x.to.port.kind === 'fn');
@@ -249,6 +262,8 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
           sockets.push(input);
           if (binding?.tag === 'var') bindings.set(input, binding);
         }
+        const opened = open.includes(p.name) ? asMachine(outletType(n.id, value)) : undefined;
+        if (opened) outlet.opened = opened;
         outs.push(outlet);
       }
       if (n.kind === 'machine') sockets.push(socketPlug(n, { kind: 'resultType' }, NAMES.resultType));
