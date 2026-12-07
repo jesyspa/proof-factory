@@ -297,9 +297,8 @@ export function layerAt(ctx: Ctx, zone: NodeId, at: Pt): number {
 }
 
 // The relative layers a zone needs: those of its parts and inputs.
-// The machine always has a band: the player can stand blocks on layer 1.
 function neededLayers(ctx: Ctx, zone: NodeId): number {
-  let top = ctx.parts.byId.get(zone)?.kind === 'machine' ? 1 : 0;
+  let top = 0;
   for (const id of ctx.children.get(zone) ?? []) top = Math.max(top, layerOfPart(ctx, id));
   for (const r of portLayers(ctx, zone).keys()) top = Math.max(top, r);
   return top;
@@ -917,6 +916,28 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   return nearestFit(obstacles, lo, { x: Math.max(lo.x, hi.x), y: bottom }, aim)!;
 }
 
+// Takes away the islands and band a zone no longer has anything on.
+function dropLayers(ctx: Ctx, zone: NodeId, top: number) {
+  const islands = ctx.p.islands[zone] ?? [];
+  const floor = ctx.p.floors[zone], box = ctx.p.boxes[zone];
+  const kids = (ctx.children.get(zone) ?? []).flatMap(id => ctx.p.boxes[id] ?? []);
+  while (islands.length && islands.length + 1 > top) {
+    // The highest island starts at the top; the rest shrink and move up by its height.
+    const { h } = islands.pop()!;
+    for (const isl of islands) isl.h -= h;
+    for (const b of kids) b.y -= h;
+    floor.y -= h;
+    box.h -= h;
+  }
+  if (!islands.length) delete ctx.p.islands[zone];
+  if (top > 0 || !banded(ctx, zone)) return;
+  const dx = floor.x, dy = floor.y - K.TITLE;
+  for (const b of kids) { b.x -= dx; b.y -= dy; }
+  ctx.p.floors[zone] = { x: 0, y: K.TITLE, w: floor.w, h: floor.h };
+  box.w -= 2 * dx;
+  box.h -= dy + floorFoot(true);
+}
+
 // Gives a zone the layers its parts and inputs need.
 function ensureLayers(ctx: Ctx, zone: NodeId) {
   const top = neededLayers(ctx, zone);
@@ -930,6 +951,7 @@ function ensureLayers(ctx: Ctx, zone: NodeId) {
     ctx.p.boxes[zone].w += 2 * K.BAND;
     ctx.p.boxes[zone].h += room + floorFoot(true);
   }
+  dropLayers(ctx, zone, top);
   const part = ctx.parts.byId.get(zone)!;
   const islands = ctx.p.islands[zone] ?? [];
   if (islands.length) {

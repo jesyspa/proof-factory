@@ -142,3 +142,18 @@ test('an input of unknown type raises no earlier input', () => {
   assert.ok(node.kind === 'lambda');
   assert.deepEqual(node.ports.map(d => portLayer(game.layers, node.id, { kind: 'port', port: d.id })), [0, 0]);
 });
+
+test('a layer with nothing on it is neither offered nor drawn', () => {
+  const [shift] = shiftFixtures('implication.json');
+  const game = deferredGame([shift]);
+  game.open(0, shift.index.get('first_delivery')!, true);
+  const root = game.machine.nodes[0].id;
+  // The statement's folded Prop literals stand on layer 2.
+  assert.equal(game.layers.max, 1);
+  const before = game.scene.full!.byId.get(root)!;
+  assert.equal(game.place({ kind: 'arrow' }, root, undefined, { layer: 2 }), undefined);
+  assert.equal(game.scene.full!.byId.get(root)!.islands.length, 1);
+  assert.equal(game.remove({ kind: 'node', id: game.machine.nodes.at(-1)!.id }), undefined);
+  const after = game.scene.full!.byId.get(root)!;
+  assert.deepEqual([game.layers.max, after.islands.length, Math.round(after.floor!.y)], [1, 0, Math.round(before.floor!.y)]);
+});

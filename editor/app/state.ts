@@ -284,6 +284,9 @@ export class Game {
       this.openingLayout = undefined;
     }
     this.fullScene = buildScene(ctx, machine.wires, this.routes, this.routeBudget);
+    // The layers on offer are those with something drawn on them: a folded sort
+    // stands on a layer without showing there.
+    this.layers = { ...layers, max: Math.max(0, ...this.fullScene.nodes.flatMap(v => [v.layer, ...v.plugs.map(q => q.layer)])) };
     this.keepOpening();
     this.setRange(this.range);
     this.solved = !faults.length && this.shift.solved(this.i, result);
