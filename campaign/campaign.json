@@ -196,7 +196,7 @@
     },
     {
       "id": "Inductive",
-      "title": "Types of your own",
+      "title": "Crates of your own design",
       "levels": [
         { "id": "next", "title": "Traffic light" },
         { "id": "next_cycle", "title": "Full cycle" },
@@ -211,11 +211,18 @@
         { "id": "double", "title": "Double" },
         { "id": "even_double", "title": "Doubles are even" },
         { "id": "even_half", "title": "Evens are doubles" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "next" },
+        { "id": "trees", "before": "single", "title": "Crates inside crates" },
+        { "id": "even", "before": "even_four", "title": "Stamps with a number" },
+        { "id": "at_most", "before": "two_le_four", "title": "At most" },
+        { "id": "which_way", "before": "even_cases", "title": "How was it made?" }
       ]
     },
     {
       "id": "Records",
-      "title": "Records",
+      "title": "Crates with compartments",
       "levels": [
         { "id": "origin", "title": "The origin" },
         { "id": "swap", "title": "Swap the coordinates" },
@@ -225,11 +232,17 @@
         { "id": "run_twice", "title": "Step twice" },
         { "id": "count_up", "title": "Count up" },
         { "id": "run_count_up", "title": "Run the counter" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "origin" },
+        { "id": "reading", "before": "swap", "title": "Reading a compartment" },
+        { "id": "unpack", "before": "swap_swap", "title": "Unpack the whole crate" },
+        { "id": "counters", "before": "run_twice", "title": "A machine in a compartment" }
       ]
     },
     {
       "id": "FunctorsAndMonads",
-      "title": "Functors and monads",
+      "title": "Work inside the crate",
       "levels": [
         { "id": "option_bind", "title": "Continue only with a value" },
         { "id": "chain_option", "title": "Two steps that can fail" },
@@ -246,6 +259,14 @@
         { "id": "tick", "title": "Read and advance the counter" },
         { "id": "state_bind", "title": "Pass the state along" },
         { "id": "count_twice", "title": "Two ticks" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "option_bind" },
+        { "id": "bind_zone", "before": "chain_option", "title": "The Bind zone" },
+        { "id": "map_zone", "before": "map_then_bind", "title": "The Map zone" },
+        { "id": "choices", "before": "all_pairs", "title": "Once for each item" },
+        { "id": "state", "before": "tick", "title": "A counter passed along" },
+        { "id": "state_zone", "before": "count_twice", "title": "Bind keeps count" }
       ]
     }
   ]

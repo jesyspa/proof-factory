@@ -1,7 +1,7 @@
 {
   "id": "Inductive",
-  "title": "Types of your own",
-  "intro": "A type's constructors say how you can build its values. In this shift they build traffic lights, binary trees and proofs that a number is even.",
+  "title": "Crates of your own design",
+  "intro": "In this shift you work with new kinds of crate: traffic lights, trees and proofs that a number is even.",
   "types": [
     {
       "name": "Light",
@@ -24,11 +24,11 @@
       "id": "next",
       "title": "Traffic light",
       "kind": "def",
-      "intro": "You have a `Light`, and the output needs the next light: red turns green, green turns amber, and amber turns red. Each of the three constructors takes no inputs, so each case already tells you which light you have.",
+      "intro": "The output needs the next light. Red turns green, green turns amber, and amber turns red.",
       "statement": "(l : Light) : Light",
       "allows": { "constants": ["Light.red", "Light.amber", "Light.green"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match l with\n  | Light.red => Light.green\n  | Light.amber => Light.red\n  | Light.green => Light.amber",
-      "outro": "A Match on an enumeration has one arm per constructor, like a Match on `Bool`."
+      "leanNote": "Lean calls a type defined by the ways to build it an inductive type, and each of those ways a constructor. One whose constructors take nothing is an enumeration."
     },
     {
       "id": "next_cycle",
@@ -44,7 +44,6 @@
       "id": "single",
       "title": "A one-value tree",
       "kind": "def",
-      "intro": "You have one value `x`, and the output needs a tree holding just that value. A `Tree.node` holds a left tree, a value, and a right tree; `Tree.leaf` is the empty tree for either side.",
       "statement": "(α : Type) (x : α) : Tree α",
       "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Tree.node Tree.leaf x Tree.leaf",
@@ -66,7 +65,6 @@
       "id": "mirror_single",
       "title": "Nothing to swap",
       "kind": "theorem",
-      "intro": "A tree with one value looks the same in the mirror. Prove it.",
       "statement": "(α : Type) (x : α) : mirror α (single α x) = single α x",
       "allows": { "constants": ["Tree.leaf", "Tree.node", "single", "mirror", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
@@ -76,7 +74,7 @@
       "id": "tree_map",
       "title": "Map over a tree",
       "kind": "def",
-      "intro": "As with map on lists, apply `f` to every value without changing the shape. Here a node has two subtrees for Self to visit instead of one tail.",
+      "intro": "Apply `f` to every value without changing the shape. A node has two subtrees for Self to visit.",
       "statement": "(α β : Type) (f : α → β) (t : Tree α) : Tree β",
       "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (tree_map α β f l) (f x) _",
@@ -99,17 +97,17 @@
       "id": "even_four",
       "title": "Four is even",
       "kind": "theorem",
-      "intro": "The output needs `Even 4`. `Even` is indexed by a number, so each constructor proves it at a particular number: `Even.zero` proves `Even 0`, and `Even.step` takes a number `n` and a proof of `Even n` to `Even (n + 2)`.",
       "statement": ": Even 4",
       "allows": { "constants": ["Even.zero", "Even.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Even.step _ (Even.step _ Even.zero)",
-      "outro": "The index in the result of each `Even.step` determines which number its input must prove even. The checker uses that information to fill in the number sockets."
+      "outro": "The index in the result of each `Even.step` determines which number its input must prove even. The checker uses that information to fill in the number sockets.",
+      "leanNote": "`Even` is an inductive predicate, indexed by the number it is about."
     },
     {
       "id": "even_cases",
       "title": "Case by case",
       "kind": "theorem",
-      "intro": "Match on `h : Even n`. Each arm learns the index `n` from its constructor: `0` in `Even.zero`'s arm and `m + 2` in `Even.step`'s. Inputs that mention `n` change with it.",
+      "intro": "Inputs that mention `n` change along with it, so read what each one says inside the arms.",
       "statement": "(n : Nat) (h : Even n) (P : Nat → Prop) (Q : Prop) (p : P n) (z : P 0 → Q) (s : ∀ m, P (m + 2) → Q) : Q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match h with\n  | Even.zero => z p\n  | Even.step m _ => s m _",
@@ -120,7 +118,6 @@
     {
       "id": "two_le_four",
       "title": "Counting steps",
-      "intro": "On natural numbers, `m ≤ n` means “`m` is at most `n`”. The `Nat.le.refl` block starts with equal numbers, and `Nat.le.step` increases the right-hand side by one. Prove `2 ≤ 4`.",
       "kind": "theorem",
       "statement": ": 2 ≤ 4",
       "allows": { "constants": ["Nat.le.refl", "Nat.le.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -161,6 +158,99 @@
       "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (k + 1) (congrArg (fun x => x + 2) hk)",
       "outro": "A Match on a proof of `Even n` also learns what `n` is in each arm: zero, or two more than `m`.",
       "leanNote": "Running Self on the smaller proof is induction on how `n` was shown even."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening",
+      "before": "next",
+      "card": true,
+      "beats": [
+        {
+          "text": "This floor has kinds of crate designed just for it. Each kind comes with a list of the ways to make one."
+        },
+        {
+          "text": "A `Light` crate is red, amber or green. There is no fourth way to make one.",
+          "board": { "statement": "(l : Light) : Light", "term": { "detached": "_" }, "focus": ["l"] }
+        },
+        {
+          "text": "So a Match on a `Light` has three arms, and inside each one you know which light you have.",
+          "board": {
+            "statement": "(l : Light) : Light",
+            "term": "match l with | Light.red => _ | Light.amber => _ | Light.green => _"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trees",
+      "before": "single",
+      "title": "Crates inside crates",
+      "beats": [
+        {
+          "text": "A `Tree Nat` crate holds numbers. Like a list, it can be small or very large.",
+          "board": { "statement": "(t : Tree Nat) : Tree Nat", "term": { "detached": "_" }, "focus": ["t"] }
+        },
+        {
+          "text": "It is either an empty leaf or a node with a left tree, a number and a right tree. Those inner trees can be nodes too.",
+          "board": {
+            "statement": "(t : Tree Nat) : Tree Nat",
+            "term": "match t with | Tree.leaf => _ | Tree.node l x r => _"
+          }
+        }
+      ]
+    },
+    {
+      "id": "even",
+      "before": "even_four",
+      "title": "Stamps with a number",
+      "beats": [
+        {
+          "text": "A crate stamped `Even 0` is a proof that `0` is even. The zero block makes one from nothing.",
+          "board": { "statement": ": Even 0", "term": "Even.zero" }
+        },
+        {
+          "text": "The step block takes a proof that a number is even and makes one for the number two higher.",
+          "board": { "statement": "(n : Nat) (h : Even n) : Even (n + 2)", "term": "Even.step _ h" }
+        }
+      ]
+    },
+    {
+      "id": "at_most",
+      "before": "two_le_four",
+      "title": "At most",
+      "beats": [
+        {
+          "text": "A crate stamped `m ≤ n` proves that `m` is at most `n`. Every number is at most itself, and one block proves that.",
+          "board": { "statement": "(m n : Nat) (h : m ≤ n) : m ≤ n", "term": { "detached": "_" }, "focus": ["h"] }
+        },
+        {
+          "text": "A step block raises the right-hand number by one.",
+          "board": { "statement": "(m n : Nat) (h : m ≤ n) : m ≤ n + 1", "term": "Nat.le.step h" }
+        }
+      ]
+    },
+    {
+      "id": "which_way",
+      "before": "even_cases",
+      "title": "How was it made?",
+      "beats": [
+        {
+          "text": "You can Match on a proof too, to find out how it was made.",
+          "board": {
+            "statement": "(n : Nat) (h : Even n) (P : Nat → Prop) (p : P n) : P n",
+            "term": { "detached": "_" },
+            "focus": ["h"]
+          }
+        },
+        {
+          "text": "Each arm also tells you what `n` is. It is `0` in the first arm and two more than some `m` in the second.",
+          "board": {
+            "statement": "(n : Nat) (h : Even n) (P : Nat → Prop) (p : P n) : P n",
+            "term": "match h with | Even.zero => p | Even.step m h' => p"
+          }
+        }
+      ]
     }
   ]
 }

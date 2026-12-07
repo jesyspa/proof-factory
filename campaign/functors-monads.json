@@ -1,7 +1,7 @@
 {
   "id": "FunctorsAndMonads",
-  "title": "Functors and monads",
-  "intro": "Map and Bind zones let you work with what's inside a container. Each zone uses the machine you define for that kind of container.\n\nYou'll use Bind to handle missing values, gather choices from lists, and carry a counter between steps.",
+  "title": "Work inside the crate",
+  "intro": "In this shift you handle crates that may be empty, lists of choices and a counter passed from step to step.",
   "types": [
     { "name": "State", "signature": "(α : Type) : Type", "fields": { "run": "Nat → α × Nat" } }
   ],
@@ -13,24 +13,24 @@
     {
       "id": "option_bind",
       "title": "Continue only with a value",
-      "intro": "You have an `Option` called `box` and a function `f` that can itself return no value. The output needs the result of `f` if `box` contains an item, and `Option.none` if it is empty. This operation is called bind.",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => f x",
-      "outro": "The step already delivers an `Option β`. The nonempty arm can pass that result straight through, whether the step found a value or not."
+      "outro": "The step already delivers an `Option β`. The nonempty arm can pass that result straight through, whether the step found a value or not.",
+      "leanNote": "Lean writes bind as `>>=`."
     },
     {
       "id": "chain_option",
       "title": "Two steps that can fail",
-      "intro": "You have `box` and two steps, `f` and `g`; the output needs the result after both, or no value if any step fails. A Bind zone calls the bind you just defined: inside it, the input supplies the item from the box and the result needs the next `Option`.",
+      "intro": "The output needs the result after `f` and then `g`, or nothing if either step fails.",
       "kind": "def",
       "statement": "(α β γ : Type) (box : Option α) (f : α → Option β) (g : β → Option γ) : Option γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
       "start": "option_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g _)",
       "solution": "option_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g y)",
-      "outro": "Each Bind unwraps the value for its step if there is one. If the first step delivers an empty box, the second is skipped."
+      "outro": "Each Bind unwraps the value for its step if there is one. If the first step delivers an empty crate, the second is skipped."
     },
     {
       "id": "chain_again",
@@ -46,7 +46,7 @@
     {
       "id": "option_map",
       "title": "Change a value without failing",
-      "intro": "Recall map from the Data shift: unlike bind, it takes a function `f : α → β` whose result needs wrapping. Define it for `Option`, leaving an empty box empty.",
+      "intro": "Unlike bind, map takes a function `f : α → β` whose result needs wrapping. Define it for `Option`, leaving an empty crate empty.",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → β) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -58,7 +58,7 @@
     {
       "id": "map_then_bind",
       "title": "Map, then Bind",
-      "intro": "You have `box`, a change that returns a plain value, and a step that returns an `Option`. The output needs the step's result after the change, if there is a value to begin with. The Map zone needs a plain result inside because it wraps the value; Bind needs an `Option` inside because the step can fail.",
+      "intro": "The output needs the step's result after the change, if there is a value to begin with.",
       "kind": "def",
       "statement": "(α β γ : Type) (box : Option α) (change : α → β) (step : β → Option γ) : Option γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "map": true, "bind": true },
@@ -112,13 +112,13 @@
     {
       "id": "pure_bind",
       "title": "Wrap first, then Bind",
-      "intro": "`Option.some` puts a value in a box that always succeeds. Prove that wrapping `x` and then binding `f` gives the same result as `f x`.",
+      "intro": "`Option.some` puts a value in a crate that always succeeds. Prove that wrapping `x` and then binding `f` gives the same result as `f x`.",
       "kind": "theorem",
       "statement": "(α β : Type) (x : α) (f : α → Option β) : option_bind α β (Option.some x) f = f x",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "const", "name": "Eq.refl", "x": 400, "y": 300 }],
       "solution": "Eq.refl _",
-      "outro": "The box you made is already known to contain a value. Bind can run the step without waiting for a Match on an unknown input.",
+      "outro": "The crate you made is already known to contain a value. Bind can run the step without waiting for a Match on an unknown input.",
       "leanNote": "Lean calls this wrapping step `pure`. This job is the left identity law of a monad."
     },
     {
@@ -130,7 +130,7 @@
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "An empty box stays empty, and a box with a value is rebuilt with the same value inside.",
+      "outro": "An empty crate stays empty, and a crate with a value is rebuilt with the same value inside.",
       "leanNote": "This is the right identity law of a monad."
     },
     {
@@ -148,7 +148,7 @@
     {
       "id": "tick",
       "title": "Read and advance the counter",
-      "intro": "The output needs a `State Nat`: a computation that takes a counter, returns its old reading as the value, and advances the counter by one. `State` has one field, `run`; the function in that field returns a pair of the value and the next counter.",
+      "intro": "The output needs a `State Nat` that takes a counter, returns its old reading as the value and advances the counter by one.",
       "kind": "def",
       "statement": ": State Nat",
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -174,13 +174,107 @@
     {
       "id": "count_twice",
       "title": "Two ticks",
-      "intro": "Run `tick` twice and return the two readings in order. Bind on `State` now uses `state_bind` to pass the counter along; returning the pair without another change to the counter is `pure` for state.",
+      "intro": "Run `tick` twice and return the two readings in order. Returning the pair leaves the counter as it is.",
       "kind": "def",
       "statement": ": State (Nat × Nat)",
       "allows": { "constants": ["tick", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true, "bind": true },
       "start": "state_bind _ _ tick (fun before => state_bind _ _ tick (fun after => State.mk (fun n => Prod.mk _ n)))",
       "solution": "state_bind _ _ tick (fun before =>\n  state_bind _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
-      "outro": "Starting from zero, the machine collects the readings `0` and `1` and leaves the counter at `2`."
+      "outro": "Starting from zero, the machine collects the readings `0` and `1` and leaves the counter at `2`.",
+      "leanNote": "Returning a value and leaving the state alone is `pure` for the state monad."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening",
+      "before": "option_bind",
+      "card": true,
+      "beats": [
+        { "text": "Some crates have to be opened before you can use what is inside, and some turn out to be empty." },
+        {
+          "text": "This `Option` crate holds an item or nothing. The machine `f` takes an item, and what it makes can be empty too.",
+          "board": {
+            "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
+            "term": { "detached": "_" },
+            "focus": ["box", "f"],
+            "open": ["f"]
+          }
+        },
+        {
+          "text": "You'll build the step that joins them, called bind. It runs `f` on the item if there is one, and otherwise stays empty.",
+          "board": {
+            "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
+            "term": "match box with | Option.none => _ | Option.some x => _"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bind_zone",
+      "before": "chain_option",
+      "title": "The Bind zone",
+      "beats": [
+        {
+          "text": "A Bind zone is a λ zone set on top of the bind you just built. Inside you get the item from the crate, and the result wants the next `Option`.",
+          "board": {
+            "statement": "(α β : Type) (item : Option α) (step : α → Option β) : Option β",
+            "term": "option_bind _ _ item (fun a => step a)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "map_zone",
+      "before": "map_then_bind",
+      "title": "The Map zone",
+      "beats": [
+        {
+          "text": "A Map zone is for a step that makes a plain value. The zone packs that value back into an `Option` for you.",
+          "board": {
+            "statement": "(α β : Type) (box : Option α) (f : α → β) : Option β",
+            "term": "option_map _ _ box (fun x => f x)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "choices",
+      "before": "all_pairs",
+      "title": "Once for each item",
+      "beats": [
+        {
+          "text": "On a list, a Bind zone runs its inside once for each item. It joins the lists that come out, in order.",
+          "board": {
+            "statement": "(xs : List Nat) (f : Nat → List Nat) : List Nat",
+            "term": "list_bind _ _ xs (fun x => f x)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "state",
+      "before": "tick",
+      "title": "A counter passed along",
+      "beats": [
+        {
+          "text": "A `State` crate holds a machine in `run`. Feed it a counter and it hands back a value together with the new counter.",
+          "board": { "statement": "(s : State Nat) (n : Nat) : Nat × Nat", "term": "State.run s n" }
+        }
+      ]
+    },
+    {
+      "id": "state_zone",
+      "before": "count_twice",
+      "title": "Bind keeps count",
+      "beats": [
+        {
+          "text": "A Bind zone on a `State` gives its inside the value and passes the counter along by itself.",
+          "board": {
+            "statement": "(first : State Nat) (f : Nat → State Nat) : State Nat",
+            "term": "state_bind _ _ first (fun x => f x)"
+          }
+        }
+      ]
     }
   ]
 }
