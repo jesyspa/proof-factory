@@ -174,7 +174,7 @@ function boardNames({ docks, body }: LevelTerms) {
   const names = new Set(['output', ...docks.map((d) => d.name)]);
   anyTerm(body, (t: Term) => {
     if (t.tag === 'const') names.add(t.name);
-    if (t.tag === 'lam' || t.tag === 'pi') names.add(t.v.hint);
+    if ((t.tag === 'lam' && !t.shared) || t.tag === 'pi') names.add(t.v.hint);
     if (t.tag === 'match') for (const arm of t.arms) for (const v of arm.fields) names.add(v.hint);
     return false;
   });

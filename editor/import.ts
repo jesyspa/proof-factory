@@ -41,7 +41,7 @@ export function importMachine(def: LevelTerms, { arity, constantName = (name) =>
       case 'hole': return null;
       case 'var': {
         const src = scope.get(term);
-        if (!src) throw new Error(`Unbound variable ${term.hint}`);
+        if (src === undefined) throw new Error(`Unbound variable ${term.hint}`);
         return src;
       }
       case 'sort': return out(add({ kind: 'sort', id: id('n'), zone, level: term.level }).id);
@@ -58,6 +58,13 @@ export function importMachine(def: LevelTerms, { arity, constantName = (name) =>
       case 'self': return block({ kind: 'self', id: id('n'), zone }, term.args, zone);
       case 'app': {
         const [head, args] = spine(term);
+        // A `let` adds no zone: every use is wired from the one value.
+        if (head.tag === 'lam' && head.shared) {
+          const [value, ...rest] = args;
+          scope.set(head.v, emit(value, zone));
+          const src = emit(head.body, zone);
+          return rest.length ? applyBuild(src, rest, zone) : src;
+        }
         if (head.tag === 'lam') return binderZone(head, zone, args);
         if (head.tag === 'const') {
           const n = arity(head.name);

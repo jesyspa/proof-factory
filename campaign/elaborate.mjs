@@ -112,6 +112,11 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
           return arm(a.ctor, fields, term(a.body, inner));
         }));
       }
+      case 'let': {
+        const value = term(ast.value, scope);
+        const v = variable(ast.name);
+        return app({ ...lam(v, hole(), term(ast.body, new Map(scope).set(ast.name, v))), shared: true }, value);
+      }
       case 'nomatch': return match(term(ast.scrutinee, scope), [], hole(), []);
       default: throw new Error(`Cannot elaborate ${/** @type {{ tag: string }} */ (ast).tag}`);
     }

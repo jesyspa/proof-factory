@@ -15,13 +15,14 @@ import { numeral } from '../core/notation.ts';
  *   | { tag: 'forall' | 'exists', binders: { name: string, type?: Ast }[], body: Ast }
  *   | { tag: 'fun', binders: string[], types: (Ast | undefined)[], body: Ast }
  *   | { tag: 'match', scrutinee: Ast, arms: MatchArm[] }
+ *   | { tag: 'let', name: string, value: Ast, body: Ast }
  *   | { tag: 'nomatch', scrutinee: Ast }} Ast
  * A statement's binders, each with its type, and the type after the colon.
  * @typedef {{ parameters: string[], binders: { name: string, type: Ast }[], type: Ast }} Statement
  */
 
-const symbols = ['=>', ':=', '(', ')', '|', ',', ':', '→', '∧', '∨', '×', '⊕', '¬', '↔', '=', '∀', '∃', '+', '*', '≤', '<'];
-const keywords = new Set(['fun', 'match', 'with', 'nomatch']);
+const symbols = ['=>', ':=', '(', ')', '|', ',', ':', '→', '∧', '∨', '×', '⊕', '¬', '↔', '=', '∀', '∃', '+', '*', '≤', '<', ';'];
+const keywords = new Set(['fun', 'let', 'match', 'with', 'nomatch']);
 
 function tokenize(source) {
   const tokens = [];
@@ -139,6 +140,14 @@ class Parser {
           arms.push({ ctor, fields, body: this.term() });
         }
         return { tag: 'match', scrutinee, arms };
+      }
+      case 'let': {
+        this.next();
+        const name = this.name();
+        this.expect(':=');
+        const value = this.term();
+        this.expect(';');
+        return { tag: 'let', name, value, body: this.term() };
       }
       case 'nomatch':
         this.next();
@@ -267,6 +276,9 @@ export function requirements(body, docks, { arity, self, zones = {}, supplied })
           walk(arm.body, new Set([...scope, ...arm.fields]));
         }
         return;
+      case 'let':
+        walk(term.value, scope);
+        return walk(term.body, new Set([...scope, term.name]));
       case 'nomatch':
         needs.match = true;
         return walk(term.scrutinee, scope);

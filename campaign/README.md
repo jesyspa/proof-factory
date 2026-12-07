@@ -173,6 +173,7 @@ A solution uses only what a machine can express:
 
 - names of docks, of the binders of λ zones and Match arms, and of palette constants;
 - applications of constants, of Self and of local functions;
+- `let x := v; body`, which makes `v` once and wires it to every use of `x`: `let double := fun (x : Nat) => x + x; double (double n)` is one blueprinted zone feeding two Builds;
 - `fun`, `match` on a single scrutinee with one arm per constructor (a constructor whose indices cannot match the scrutinee's may be left out), and `nomatch`;
 - `_` for an input the checker fills in, like the editor's forced connections;
 - numerals, which need `numerals`, and `+`, `*`, `≤` and `<` on `Nat`, which are the constants `Nat.add`, `Nat.mul`, `Nat.le` and `Nat.lt` and need them in the palette.

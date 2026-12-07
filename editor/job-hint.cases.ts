@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseChapter } from '../campaign/schema.mjs';
 import { nightlyTest } from '../test-support/nightly.ts';
 import { campaignFixture, deferredGame } from './app/game-fixture.ts';
+import { Game } from './app/state.ts';
 import { rootOf } from './graph.ts';
 import type { End, Outlet } from './graph.ts';
+import { Shift } from './level.ts';
 import { applyJobHint, blockBlueprintReference, hintSources, nextJobHint } from './job-hint.ts';
 
 const shifts = campaignFixture();
@@ -75,4 +78,22 @@ test('a different path points to an open socket, then the output when no socket 
   const before = structuredClone(game.machine);
   assert.deepEqual(applyJobHint(game.machine, { kind: 'wire', from: input('hpq'), to }), { error: 'This socket is already wired' });
   assert.deepEqual(game.machine, before);
+});
+
+nightlyTest('hints finish a let as one blueprint feeding two Builds', () => {
+  const shift = new Shift(parseChapter({ id: 'T', title: 'T', intro: 'i', levels: [{
+    id: 'twice', title: 't', kind: 'theorem', statement: '(n : Nat) : Nat',
+    allows: { constants: ['Nat.add'], match: false, self: false, build: true, lambda: true, blueprint: true },
+    solution: 'let double := fun (x : Nat) => x + x; double (double n)' }] }, 'T'));
+  const own = new Game([shift]);
+  own.open(0, 0, true);
+  const ref = shift.machine(0, { solution: true, locked: true });
+  for (let remaining = 30; !own.solved; remaining--) {
+    const step = nextJobHint(own.machine, ref, own.analysis, { starter: own.start() });
+    assert.ok(step.kind !== 'output' && step.kind !== 'socket' && remaining > 0);
+    own.applyHint(step);
+  }
+  const [zone, ...rest] = own.machine.nodes.filter(n => n.kind === 'lambda');
+  assert.equal(rest.length, 0);
+  assert.equal(own.machine.wires.filter(w => w.from.node === zone.id && w.to.port.kind === 'fn').length, 2);
 });
