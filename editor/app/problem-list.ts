@@ -94,7 +94,7 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
     case 'codomain': return 'to';
     case 'fn': return 'function';
     case 'scrutinee': return 'value';
-    case 'motive': return 'motive';
+    case 'motive': return 'result type';
     case 'result': return 'result';
     case 'resultType': return 'result type';
   }

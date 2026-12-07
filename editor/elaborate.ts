@@ -662,7 +662,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
         // Check a written motive's inputs in its own binder context before
         // checking its applications, which can conflate a binder and a local.
         const check = motiveChecked;
-        task(at, 'Waiting for the written motive', () => {
+        task(at, 'Match’s output waits for its result type', () => {
           if (!check.done) return 'stuck';
           define(p.type, typeOf.type, at);
           return 'done';
@@ -740,7 +740,7 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
             const application = expected;
             const armAt: At = { kind: 'node', node: a.id };
             const refined = M.fresh(zoneCtx(a.id), 'arm type', { opaque: true });
-            task(armAt, 'Waiting for the Match motive', () => {
+            task(armAt, 'Waiting for Match’s result type', () => {
               if (M.isUnsolved(spine(M.instantiate(motive))[0])) return 'stuck';
               define(refined, M.substitute(application, computed), armAt);
               return 'done';
@@ -768,12 +768,13 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
   // family that eliminates only into Prop.
   function motiveCheck(m: MatchNode, motive: Term, ivars: Var[], x: Var, propOnly?: string): Task {
     const at: At = { kind: 'socket', node: m.id, socket: { kind: 'motive' } };
-    return task(at, 'Waiting for the motive', () => {
+    const fed = machine.wires.some((w) => w.from.node === m.id || (w.to.node === m.id && w.to.port.kind === 'motive'));
+    return task(at, `Match’s result type is not known yet${fed ? '' : ': wire its output'}`, () => {
       const applied = M.whnf(app(motive, ...ivars, x));
       if (M.hasMeta(applied)) return 'stuck';
       let t: Term;
-      try { t = M.whnf(core.infer(applied, M.scope(applied))); } catch { throw new Fault(at, `The motive does not fit the scrutinee`); }
-      if (t.tag !== 'sort') throw new Fault(at, `The motive must give a type`);
+      try { t = M.whnf(core.infer(applied, M.scope(applied))); } catch { throw new Fault(at, `The result type does not fit Match’s value`); }
+      if (t.tag !== 'sort') throw new Fault(at, `Match’s result type must be a type`);
       if (propOnly && t.level !== 0) throw new Fault(at, `${propOnly} can only eliminate into Prop`);
       return 'done';
     });
