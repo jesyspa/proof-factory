@@ -45,7 +45,7 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
 /**
  * @typedef {{
  *   statement: string, term: string | { detached: string },
- *   focus?: string[], play?: (typeof animations)[number], spelledOut?: boolean,
+ *   focus?: string[], play?: (typeof animations)[number], spelledOut?: boolean, values?: Record<string, string>,
  * }} SceneBoard
  * A beat's id is unique in its scene and stays when beats move: comments name it.
  * @typedef {{ id: string, text: string, board?: SceneBoard }} Beat
@@ -251,6 +251,11 @@ function parseStart(value, at) {
   return { detached: text(start.detached, `${at}.detached`) };
 }
 
+/** @param {unknown} value @param {string} at @returns {Record<string, string>} */
+function parseExample(value, at) {
+  return Object.fromEntries(Object.entries(object(value, at)).map(([name, v]) => [name, text(v, `${at}.${name}`)]));
+}
+
 /** @param {unknown} value @param {string} at @returns {Level} */
 function parseLevel(value, at) {
   const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights } = object(value, at);
@@ -277,7 +282,7 @@ function parseLevel(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {SceneBoard} */
 function parseSceneBoard(value, at) {
-  const { statement, term, focus, play, spelledOut, ...rest } = object(value, at);
+  const { statement, term, focus, play, spelledOut, values, ...rest } = object(value, at);
   for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown board field');
   const animation = animations.find((name) => name === play);
   if (play !== undefined && !animation) invalid(`${at}.play`, `expected ${animations.join(', ')}`);
@@ -286,6 +291,7 @@ function parseSceneBoard(value, at) {
     ...(focus === undefined ? {} : { focus: list(focus, `${at}.focus`, text) }),
     ...(animation === undefined ? {} : { play: animation }),
     ...(spelledOut === undefined ? {} : { spelledOut: bool(spelledOut, `${at}.spelledOut`) }),
+    ...(values === undefined ? {} : { values: parseExample(values, `${at}.values`) }),
   };
 }
 

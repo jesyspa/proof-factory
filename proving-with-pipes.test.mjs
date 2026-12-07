@@ -30,5 +30,6 @@ import './editor/fuzz.cases.ts';
 import './editor/job-hint.cases.ts';
 import './editor/lean-agreement.cases.ts';
 import './editor/level.cases.ts';
+import './editor/values.cases.ts';
 import './editor/start-term.cases.ts';
 import './playtest-server.cases.mjs';

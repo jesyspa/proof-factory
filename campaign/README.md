@@ -68,6 +68,7 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 | `focus` | Optional. Names to spotlight while the rest dims: `output`, inputs, and the binders and constants of the term. |
 | `spelledOut` | Optional. `true` keeps parentheses around an arrow's arrow result, `p → (q → r)`, and shows `p → False` as written instead of `¬p`. A `¬p` written in the statement stays `¬p`. |
 | `play` | Optional animation. `deliver` and `run` send crates along the wires to the output, one step after another. `seal` folds each λ zone on the floor into a closed block where its output leaves. |
+| `values` | Optional. An expression for each input of `statement`, by name, such as `{ "n": "3" }`, or `{}` for a statement without inputs. The board writes on each wire the value it then carries, and `deliver` and `run` bring the values with the crates. Types, proofs, functions and wires still waiting on something show none. |
 
 The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which closes the zone, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.
 

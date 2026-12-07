@@ -10,7 +10,8 @@ import { renderScene } from '../canvas/render.ts';
 import { buildScene } from '../canvas/scene.ts';
 import type { Palette } from '../canvas/theme.ts';
 import { assignLayers } from '../layers.ts';
-import { overlay } from './animate.ts';
+import { exampleInputs, wireValues } from '../../values.ts';
+import { overlay, valueRuns } from './animate.ts';
 
 // A small board keeps the scale of one this size instead of filling the screen.
 const LEAST = { w: 480, h: 270 };
@@ -24,7 +25,7 @@ export interface BoardDrawing { viewBox: string; markup: string; animation: stri
 // The board as shown before job i.
 export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette): BoardDrawing {
   const { machine, result } = shift.sceneBoard(i, board);
-  const { analysis } = result.machines.at(-1)!;
+  const report = result.machines.at(-1)!, { analysis } = report;
   const layers = assignLayers(machine, analysis);
   const ctx = context(readParts(machine, analysis, result.core, [], layers), blankPresentation(), machine.wires);
   settle(ctx, rootOf(machine)!.id, undefined, true);
@@ -32,6 +33,8 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   let markup = renderScene(scene, 1, { P, selected: null, core: result.core, canResize: () => false });
   if (board.focus) markup = classed(markup, 'scene-dim', spotlight(machine, board.focus, (name) => shift.blockName(i, name)));
   const played = board.play ? overlay(board.play, scene, P) : undefined;
+  const values = board.values && wireValues(machine, report, result.core, exampleInputs(shift, i, board.statement, board.values));
+  const tags = values ? valueRuns(scene, values, P) : '';
   if (played?.folded.size) markup = classed(markup, 'scene-fold', (kind, id) => !(kind === 'wire' && played.folded.has(id)));
   // Show the floor and its tags, as a job's first view does; the statement
   // blocks above them are cut off.
@@ -39,9 +42,11 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const shown = [root.floor ?? root, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
   const x = Math.min(...shown.map((r) => r.x)) - MARGIN, y = Math.min(...shown.map((r) => r.y)) - MARGIN;
   const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
+  // A run brings the values with it; a still board has them all along.
+  if (!played) markup += tags;
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
   const width = Math.max(LEAST.w, w), height = Math.max(LEAST.h, h);
-  return { animation: played?.markup ?? '', viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
+  return { animation: played ? played.markup + tags : '', viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
     names: elementNames(machine, shift.chapter.levels.slice(0, i).map((job) => job.id), (name) => shift.blockName(i, name)) };
 }
 

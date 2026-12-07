@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readChapter } from '../campaign/read.mjs';
+import { parseChapter } from '../campaign/schema.mjs';
+import { Shift } from './level.ts';
+import { exampleInputs, wireValues } from './values.ts';
+
+const shift = new Shift(readChapter('fixtures/values.json'));
+function carried(statement: string, term: string, example: Record<string, string>) {
+  const { machine, result } = shift.sceneBoard(0, { statement, term });
+  return [...wireValues(machine, result.machines.at(-1)!, result.core, exampleInputs(shift, 0, statement, example)).values()].sort();
+}
+
+test('wires carry the values an example gives', () => {
+  assert.deepEqual(carried('(m : Nat) : Nat', 'Nat.succ (Nat.succ m)', { m: '3' }), ['3', '4', '5']);
+  // What waits on a missing wire has no value.
+  assert.deepEqual(carried('(m : Nat) : Nat', 'Nat.add m (Nat.succ _)', { m: '3' }), ['3']);
+  assert.deepEqual(carried('(m : Nat) : Nat', 'Nat.succ m', {}), []);
+});
+
+test('only the arm an example takes has values', () => {
+  const term = 'match m with\n  | Nat.zero => Nat.succ 7\n  | Nat.succ k => Nat.succ (Nat.succ k)';
+  assert.deepEqual(carried('(m : Nat) : Nat', term, { m: '3' }), ['2', '3', '3', '4', '4']);
+});
+
+test('scene values name inputs of the statement', () => {
+  const chapter = structuredClone(shift.chapter);
+  chapter.scenes![0].beats[0].board!.values = { n: '3' };
+  assert.throws(() => new Shift(parseChapter(chapter, 'values')).validate(), /values: no input n/);
+});
+
+test('a shift with values is valid', () => { new Shift(readChapter('fixtures/values.json')).validate(); });

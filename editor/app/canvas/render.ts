@@ -47,6 +47,7 @@ export interface DrawOpts {
   addPortRefusal?: (id: string) => string | undefined; // why the control is disabled
   canResize?: (id: string) => boolean;
   canDivide?: boolean;
+  values?: ReadonlyMap<string, string>; // by wire
 }
 
 function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
@@ -461,6 +462,30 @@ function armDivider(left: Part, right: Part, P: Palette) {
     rect({ x: x - 2, y: y - 8, w: 4, h: 16 }, `fill="${P.edge}" rx="2" pointer-events="none"`) + '</g>';
 }
 
+// The point halfway along a path.
+function halfway(path: readonly Pt[]): Pt {
+  const lengths = path.slice(1).map((p, i) => Math.hypot(p.x - path[i].x, p.y - path[i].y));
+  let left = lengths.reduce((a, b) => a + b, 0) / 2;
+  for (const [i, length] of lengths.entries()) {
+    if (length && left <= length) {
+      const a = path[i], b = path[i + 1], t = left / length;
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+    left -= length;
+  }
+  return path[0];
+}
+
+// What a wire carries, written on a tag over its middle.
+export function valueTag(w: WireView, scene: Scene, value: string, P: Palette) {
+  if (w.info.error || w.info.carries !== 'data' || wireShade(scene, w)) return '';
+  const { x, y } = halfway(w.path);
+  const width = Math.min(180, textW(value, 13) + 12);
+  return `<g data-value="${esc(w.wire.id)}">` +
+    rect({ x: x - width / 2, y: y - 10, w: width, h: 20 }, `rx="10" fill="${P.page}" stroke="${wireColor(P, w)}" stroke-width="2"`) +
+    label(value, x, y, width - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
+}
+
 // The scene in world coordinates. The scale picks the detail drawn; see `detailKey`.
 export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
   let zones = '', blocks = '', wires = '', plugs = '', grips = '';
@@ -518,10 +543,15 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     for (const q of v.plugs) if (!q.pill) plugs += draw(q);
   }
   for (const w of full.wires) wires += drawWire(w, scene, o);
+  let values = '';
+  for (const w of full.wires) {
+    const value = o.values?.get(w.wire.id);
+    if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P)}</g>`;
+  }
   let far = '';
   const inArm = (v: Part): boolean => { const up = full.byId.get(v.holder!); return !!up && (up.kind === 'arm' || inArm(up)); };
   if (scale < FAR_END) for (const v of full.nodes) if (v.kind === 'arm' && !inArm(v) && !partShade(scene, v)) far += farArm(v, o.P);
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${far}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${values}${far}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,

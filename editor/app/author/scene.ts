@@ -13,7 +13,7 @@ import { el, scheme } from './dom.ts';
 import { setKey, toggled } from './model.ts';
 
 const sceneOrder = ['id', 'before', 'title', 'card', 'beats'];
-const boardOrder = ['statement', 'term', 'focus', 'play', 'spelledOut'];
+const boardOrder = ['statement', 'term', 'focus', 'play', 'spelledOut', 'values'];
 
 // Random, so that a deleted beat's id does not come back under its comments.
 const newBeatId = () => `b${Math.random().toString(36).slice(2, 7)}`;

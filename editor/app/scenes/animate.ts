@@ -3,7 +3,7 @@
 import type { SceneBoard } from '../../../campaign/schema.mjs';
 import type { NodeId } from '../../graph.ts';
 import { K } from '../canvas/geometry.ts';
-import { drawSheet, label, SANS } from '../canvas/render.ts';
+import { drawSheet, label, SANS, valueTag } from '../canvas/render.ts';
 import type { Scene, WireView } from '../canvas/scene.ts';
 import type { Palette } from '../canvas/theme.ts';
 
@@ -56,6 +56,18 @@ function seal(scene: Scene, P: Palette) {
       label(zone.title, x + w / 2, y + h / 2, w, { fill: P.text, font: SANS, size: 13, weight: 750, anchor: 'middle' }) + '</g>';
   }).join('');
   return { markup, folded };
+}
+
+// Each value appears as its crate passes the middle of the wire; one on a wire
+// no crate runs along is there from the start.
+export function valueRuns(scene: Scene, values: ReadonlyMap<string, string>, P: Palette) {
+  const steps = new Map(crateRuns(scene).map(({ wire, step }) => [wire.wire.id, step]));
+  return scene.wires.map((w) => {
+    const value = values.get(w.wire.id), step = steps.get(w.wire.id);
+    if (value === undefined) return '';
+    const tag = valueTag(w, scene, value, P);
+    return step === undefined ? tag : `<g class="scene-arrived" style="${timed(START + (step + .5) * RUN, .3)}">${tag}</g>`;
+  }).join('');
 }
 
 export const overlay = (play: NonNullable<SceneBoard['play']>, scene: Scene, P: Palette) =>

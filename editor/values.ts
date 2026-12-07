@@ -1,0 +1,88 @@
+// What each wire of a board carries for one choice of the machine's inputs.
+// No DOM here.
+import { evaluate } from '../campaign/behavior.mjs';
+import type { Core } from '../core/checker.ts';
+import { numeral } from '../core/notation.ts';
+import { show, coreHooks } from '../core/show.ts';
+import { app, constant, replaceSelf, spine, substitute } from '../core/terms.ts';
+import type { Term, Var } from '../core/terms.ts';
+import { parentZone, portKey, rootOf, socketScope } from './graph.ts';
+import type { Machine, Node, NodeId, Wire, WireId } from './graph.ts';
+import type { Shift } from './level.ts';
+import type { MachineResult } from './workspace.ts';
+
+// Input names to the expressions an author chose for them.
+export type Example = Record<string, string>;
+
+export function exampleInputs(shift: Shift, i: number, statement: string, example: Example): Map<string, Term> {
+  return new Map(Object.entries(example).map(([name, expression]) => {
+    const { docks, body } = shift.boardTerms(i, statement, expression);
+    if (!docks.some((d) => d.name === name)) throw new Error(`no input ${name}`);
+    return [name, body];
+  }));
+}
+
+// A value to print: a numeral, or a constructor of values. Types, functions
+// and what still waits on an input or a wire are not.
+function isData(core: Core, term: Term): boolean {
+  const [head, args] = spine(term);
+  if (head.tag !== 'const') return false;
+  if (numeral(head.name)) return !args.length;
+  const entry = core.declaration(head.name);
+  return entry.kind === 'constructor' && args.slice(entry.family.parameters).every((a) => isData(core, a));
+}
+
+export function wireValues(machine: Machine, { analysis, verdict }: MachineResult, core: Core, inputs: ReadonlyMap<string, Term>) {
+  const nodes = new Map<NodeId, Node>(machine.nodes.map((n) => [n.id, n]));
+  const outlet = ({ node, port }: Wire['from']) => analysis.outlets.get(node)?.find((o) => portKey(o.outlet) === portKey(port))?.value;
+  const root = rootOf(machine)!;
+  const given = new Map<Var, Term>();
+  for (const d of root.ports) {
+    const v = outlet({ node: root.id, port: { kind: 'port', port: d.id } }), value = inputs.get(d.name);
+    if (v?.tag === 'var' && value) given.set(v, value);
+  }
+  // Recursive calls run the checked definition, so wait for one.
+  const owner = verdict.definition?.name;
+  const run = (term: Term, bound: ReadonlyMap<Var, Term>) => {
+    const own = owner === undefined ? term : replaceSelf(term, (args) => app(constant(owner), ...args));
+    return evaluate(core, substitute(own, bound));
+  };
+  // What is bound inside a zone; undefined in an arm the example does not take.
+  const within = (zone: NodeId | undefined): ReadonlyMap<Var, Term> | undefined => {
+    const z = zone === undefined ? undefined : nodes.get(zone);
+    if (!z || z.kind === 'machine') return given;
+    const outer = within(parentZone(nodes, z));
+    if (!outer || z.kind !== 'arm') return outer;
+    const feed = machine.wires.find((w) => w.to.node === z.match && w.to.port.kind === 'scrutinee');
+    const scrutinee = feed && outlet(feed.from);
+    if (!scrutinee) return undefined;
+    let [head, args] = spine(run(scrutinee, outer));
+    // A numeral is `Nat.zero` or `Nat.succ` of the one before.
+    if (head.tag === 'const' && numeral(head.name)) {
+      const n = BigInt(head.name);
+      [head, args] = n ? [constant('Nat.succ'), [constant(String(n - 1n))]] : [constant('Nat.zero'), []];
+    }
+    if (head.tag !== 'const' || head.name !== z.ctor) return undefined;
+    const entry = core.declaration(head.name);
+    if (entry.kind !== 'constructor') return undefined;
+    const fields = args.slice(entry.family.parameters);
+    const bound = new Map(outer);
+    z.ports.forEach((d, k) => {
+      const v = outlet({ node: z.id, port: { kind: 'port', port: d.id } });
+      if (v?.tag === 'var' && fields[k]) bound.set(v, fields[k]);
+    });
+    return bound;
+  };
+  const values = new Map<WireId, string>();
+  const hooks = { ...coreHooks(core), dataNotation: true };
+  for (const wire of machine.wires) {
+    const term = outlet(wire.from), target = nodes.get(wire.to.node);
+    if (!term || !target) continue;
+    try {
+      const bound = within(socketScope(target, wire.to.port));
+      const value = bound && run(term, bound);
+      if (value && isData(core, value)) values.set(wire.id, show(value, hooks));
+    } catch { /* An ill-typed wire has no value. */ }
+  }
+  return values;
+}

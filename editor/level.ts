@@ -13,6 +13,7 @@ import type { Term, Var } from '../core/terms.ts';
 import { rootOf } from './graph.ts';
 import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
+import { exampleInputs } from './values.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
@@ -72,6 +73,8 @@ export class Shift extends ChapterJobs {
           throw new Error(`${at}.play: no λ zone on the floor to seal`);
         if ((board.play === 'deliver' || board.play === 'run') && !machine.wires.some((w) => w.to.node === root.id && w.to.port.kind === 'result'))
           throw new Error(`${at}.play: nothing is wired to the output`);
+        try { exampleInputs(this, i, board.statement, board.values ?? {}); }
+        catch (cause) { throw new Error(`${at}.values: ${cause instanceof Error ? cause.message : cause}`, { cause }); }
         // A sealed zone hides its inside.
         const job = i < this.length ? this.defs[i] : undefined;
         if (job && board.play !== 'seal' && sharesWiring(shown.terms, job))

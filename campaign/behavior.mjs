@@ -280,11 +280,11 @@ const displayHooks = (core) => ({ ...coreHooks(core), dataNotation: true });
 // Reduce constructor fields and stuck applications as well as their heads.
 // Leave function literals intact so their computation is recognizable.
 /** @param {Core} core @param {Term} term @param {{left: number}} [fuel] @returns {Term} */
-function result(core, term, fuel = { left: 512 }) {
+export function evaluate(core, term, fuel = { left: 512 }) {
   if (--fuel.left < 0) return term;
   const t = core.whnf(term);
-  if (t.tag === 'app') return app(t.fn, ...t.args.map((a) => result(core, a, fuel)));
-  if (t.tag === 'match') return { ...t, scrutinee: result(core, t.scrutinee, fuel) };
+  if (t.tag === 'app') return app(t.fn, ...t.args.map((a) => evaluate(core, a, fuel)));
+  if (t.tag === 'match') return { ...t, scrutinee: evaluate(core, t.scrutinee, fuel) };
   return t;
 }
 
@@ -297,7 +297,7 @@ export function behaviorExamples(chapter, job, core, reference) {
   const hooks = displayHooks(core);
   return shown.map((c) => ({
     input: show(c.observe(app(ref, ...c.args)), hooks),
-    expected: show(result(core, c.observe(app(ref, ...c.args))), hooks),
+    expected: show(evaluate(core, c.observe(app(ref, ...c.args))), hooks),
   }));
 }
 
@@ -334,7 +334,7 @@ export function behaviorCounterexample(chapter, job, core, name, reference) {
     const { a, b, scope } = comparison(c, player, ref);
     if (!differs(core, a, b, scope)) continue;
     const input = show(a, hooks);
-    const [actual, expected] = showDifference(result(core, a), scope ? b : result(core, b), hooks);
+    const [actual, expected] = showDifference(evaluate(core, a), scope ? b : evaluate(core, b), hooks);
     return {
       input, actual: scope && actual === input ? actual + behaviorCopy.stuck : actual, expected,
       scope: scope && [...scope].map(([v, type]) => `${v.hint} : ${show(type, hooks)}`).join(', '),
