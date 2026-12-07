@@ -44,7 +44,7 @@
     },
     {
       "id": "Propositional",
-      "title": "Propositional logic",
+      "title": "Pairs and choices",
       "levels": [
         { "id": "trivial_truth", "title": "Prove True" },
         { "id": "both", "title": "Prove both claims" },
@@ -70,11 +70,22 @@
         { "id": "iff_use", "title": "Recover p from an equivalence" },
         { "id": "iff_make", "title": "Prove two claims equivalent" },
         { "id": "and_comm_iff", "title": "Swapping a pair preserves the claim" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "trivial_truth" },
+        { "id": "pairs", "before": "both", "title": "Two in one crate" },
+        { "id": "choices", "before": "either_left", "title": "One of two" },
+        { "id": "unpacking", "before": "match_and", "title": "Open the crate" },
+        { "id": "nothing", "before": "explosion", "title": "The crate nobody can pack" },
+        { "id": "not", "before": "not_elim", "title": "Saying no" },
+        { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" },
+        { "id": "both_ways", "before": "iff_use", "title": "There and back" },
+        { "id": "closing", "before": "end", "title": "Crates about things" }
       ]
     },
     {
       "id": "Predicate",
-      "title": "Predicate logic",
+      "title": "Every, some and same",
       "levels": [
         { "id": "specialize", "title": "Prove P at a" },
         { "id": "specialize_imp", "title": "Get Q from P at a" },
@@ -95,6 +106,16 @@
         { "id": "congruence", "title": "Prove equal outputs" },
         { "id": "equation_chain", "title": "Join equalities that face opposite ways" },
         { "id": "forall_em", "title": "Either every number satisfies P or not" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "specialize" },
+        { "id": "any_value", "before": "generalize", "title": "Ready for any value" },
+        { "id": "some_value", "before": "witness", "title": "At least one" },
+        { "id": "same", "before": "reflexive", "title": "Equal values" },
+        { "id": "opening_equality", "before": "symmetric", "title": "Open an equality" },
+        { "id": "equality_tools", "before": "congruence", "title": "Tools for equalities" },
+        { "id": "statements", "before": "forall_em", "title": "Build a statement" },
+        { "id": "closing", "before": "end", "title": "On to numbers" }
       ]
     },
     {

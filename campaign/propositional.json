@@ -1,12 +1,11 @@
 {
   "id": "Propositional",
-  "title": "Propositional logic",
-  "intro": "This shift introduces blocks for making and taking apart proofs of “and” and “or”.",
+  "title": "Pairs and choices",
+  "intro": "In this shift, crates are packed from other crates, and you pack and unpack them.",
   "levels": [
     {
       "id": "trivial_truth",
       "title": "Prove True",
-      "intro": "`True` is the claim that always holds, and the `True.intro` block in the palette proves it.",
       "kind": "theorem",
       "statement": ": True",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -16,7 +15,6 @@
     {
       "id": "both",
       "title": "Prove both claims",
-      "intro": "`p ∧ q` means that `p` and `q` both hold. `And.intro` takes a proof of each.",
       "start": "And.intro hp _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
@@ -35,7 +33,6 @@
     {
       "id": "left_part",
       "title": "Recover the left claim",
-      "intro": "A proof of `p ∧ q` comes apart again. `And.left` gets the proof of `p` back out, and `And.right` the proof of `q`.",
       "start": "And.left _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : p",
@@ -45,7 +42,6 @@
     {
       "id": "either_left",
       "title": "Prove an or from its left side",
-      "intro": "`p ∨ q` means that at least one of the two holds, so one side is enough to prove it. `Or.inl` makes it from the left side.",
       "start": "Or.inl _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
@@ -56,7 +52,7 @@
     {
       "id": "match_and",
       "title": "Swap two proofs",
-      "intro": "Match opens a proof of `p ∧ q`, and inside its arm you get both halves. Put them back together the other way round.",
+      "intro": "Open the crate with a Match, then pack the two halves the other way round.",
       "start": "match h with | And.intro k j => And.intro j _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
@@ -66,7 +62,7 @@
     {
       "id": "cases",
       "title": "Prove a claim in either case",
-      "intro": "A proof of `p ∨ q` doesn't say which side holds, so Match gives you one arm for each side. The `p` arm is already done.",
+      "intro": "The `p` arm is already done.",
       "start": "match h with | Or.inl k => hpr k | Or.inr j => _",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
@@ -95,7 +91,7 @@
     {
       "id": "explosion",
       "title": "Anything follows from False",
-      "intro": "A Match has one arm for each way its input could have been made. Nothing can make a proof of `False`, so how many arms does its Match have?",
+      "intro": "How many arms does a Match on `h` have?",
       "highlights": ["match"],
       "kind": "theorem",
       "statement": "(p : Prop) (h : False) : p",
@@ -106,7 +102,6 @@
     {
       "id": "not_elim",
       "title": "A claim contradicts its negation",
-      "intro": "A proof of `¬p` (“not p”) is a function of type `p → False`. Give it a proof of `p` and it produces a contradiction.",
       "start": "hnp _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
@@ -116,7 +111,7 @@
     {
       "id": "double_negation",
       "title": "Prove a double negation",
-      "intro": "`¬¬p` is `¬p → False`. Your function receives a proof of `¬p` and has to reach `False`.",
+      "intro": "`¬¬p` is `¬p → False`. Your machine receives a `¬p` and has to reach `False`.",
       "start": "fun hnp => _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
@@ -168,20 +163,19 @@
       "statement": "(p q : Prop) (h : ¬p ∨ ¬q) : ¬(p ∧ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hpq =>\n  match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
-      "outro": "The one direction left, from `¬(p ∧ q)` to `¬p ∨ ¬q`, needs the block that comes next.",
+      "outro": "The one direction left, from `¬(p ∧ q)` to `¬p ∨ ¬q`, needs a new block.",
       "leanNote": "These last three jobs are three of the four directions of De Morgan's laws, each built from the proofs you were given."
     },
     {
       "id": "excluded_middle",
       "title": "Prove q whether p holds or not",
-      "intro": "Give the `Classical.em` block a claim `p` and it delivers `p ∨ ¬p`. A Match on it gives you one arm where `p` holds and one where it fails.",
       "start": "match Classical.em p with | Or.inl h => hp h | Or.inr h => _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "You can use `Classical.em` on any claim, without first proving or disproving it. The next three jobs use it to split a proof into cases.",
+      "outro": "You can use “p or ¬p” on any claim, without first proving or disproving it.",
       "leanNote": "`p ∨ ¬p` is called the law of excluded middle. It is an axiom: a statement taken as true without proof."
     },
     {
@@ -193,13 +187,13 @@
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "This direction needed `Classical.em`. Earlier you proved the other direction directly by making a function.",
+      "outro": "This direction needed “p or ¬p”. Earlier you proved the other direction by making a machine.",
       "leanNote": "`¬¬p → p` is double negation elimination, which relies on the law of excluded middle."
     },
     {
       "id": "by_contrapositive",
       "title": "Prove q from the contrapositive",
-      "intro": "`Classical.em` needs to be told which claim to split on, and the claim you want to prove is a good choice. Claims like `q` are on {canvasLevel:1}.",
+      "intro": "The “p or ¬p” block needs to be told which claim to split on, and the one you want is a good choice. Claims like `q` are on {canvasLevel:1}.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -219,12 +213,11 @@
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
-      "outro": "Of the four, this is the only one that needed `Classical.em`."
+      "outro": "Of the four, this is the only one that needed “p or ¬p”."
     },
     {
       "id": "iff_use",
       "title": "Recover p from an equivalence",
-      "intro": "`p ↔ q` reads “p if and only if q”, and it packs two implications together. `Iff.mp` goes from `p` to `q`, and `Iff.mpr` goes back.",
       "start": "Iff.mpr h _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
@@ -249,7 +242,152 @@
       "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Iff.intro", "Iff.mp", "Iff.mpr", "match_and"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Iff.intro (fun h => match_and p q h) (fun h => match_and q p h)",
-      "outro": "Finished jobs become blocks you can reuse. Next, you'll build proofs about values."
+      "outro": "Finished jobs become blocks you can reuse."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening",
+      "before": "trivial_truth",
+      "card": true,
+      "beats": [
+        { "text": "New crates arrive on this floor, and many of them are packed from other crates." },
+        {
+          "text": "Start with an easy one. This order wants `True`, the claim that always holds.",
+          "board": { "statement": ": True", "term": { "detached": "_" }, "focus": ["output"] }
+        },
+        {
+          "text": "The “trivial” block makes a `True` crate out of nothing. Here one goes straight into a machine that asks for it.",
+          "board": { "statement": "(p : Prop) (h : True → p) : p", "term": "h True.intro" }
+        }
+      ]
+    },
+    {
+      "id": "pairs",
+      "before": "both",
+      "title": "Two in one crate",
+      "beats": [
+        {
+          "text": "A crate stamped `p ∧ q` reads “p and q”. It holds a `p` and a `q`.",
+          "board": { "statement": "(p q : Prop) (h : p ∧ q) : p ∧ q", "term": "h", "focus": ["h"] }
+        },
+        {
+          "text": "The “both” block packs two crates into one.",
+          "board": { "statement": "(r s : Prop) (hr : r) (hs : s) : s ∧ r", "term": "And.intro hs hr" }
+        },
+        {
+          "text": "“first” and “second” take a content back out. This is “second”.",
+          "board": { "statement": "(p q : Prop) (h : p ∧ q) : q", "term": "And.right h" }
+        }
+      ]
+    },
+    {
+      "id": "choices",
+      "before": "either_left",
+      "title": "One of two",
+      "beats": [
+        {
+          "text": "A crate stamped `p ∨ q` reads “p or q”. It holds a `p` or a `q`, and the stamp doesn’t say which.",
+          "board": { "statement": "(p q : Prop) (h : p ∨ q) : p ∨ q", "term": "h", "focus": ["h"] }
+        },
+        {
+          "text": "You need only one of them to pack it. The “left” block takes a `p`, and “right” takes a `q`, as here.",
+          "board": { "statement": "(p q : Prop) (hq : q) : p ∨ q", "term": "Or.inr hq" }
+        }
+      ]
+    },
+    {
+      "id": "unpacking",
+      "before": "match_and",
+      "title": "Open the crate",
+      "beats": [
+        {
+          "text": "A Match opens a crate. A `p ∧ q` has one arm, and both contents are yours inside it.",
+          "board": { "statement": "(p q : Prop) (h : p ∧ q) : p", "term": "match h with | And.intro k j => k" }
+        },
+        {
+          "text": "A `p ∨ q` was packed in one of two ways, so its Match has two arms. Each arm has to fill the order by itself.",
+          "board": {
+            "statement": "(p r : Prop) (h : p ∨ p) (f : p → r) : r",
+            "term": "match h with | Or.inl k => f k | Or.inr j => f j"
+          }
+        }
+      ]
+    },
+    {
+      "id": "nothing",
+      "before": "explosion",
+      "title": "The crate nobody can pack",
+      "beats": [
+        {
+          "text": "No block packs a crate stamped `False`. Yet this floor lists one among its inputs.",
+          "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" }, "focus": ["h"] }
+        },
+        {
+          "text": "A Match has one arm for each way its crate could have been packed.",
+          "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" } }
+        }
+      ]
+    },
+    {
+      "id": "not",
+      "before": "not_elim",
+      "title": "Saying no",
+      "beats": [
+        {
+          "text": "`¬p` reads “not p”. It is a machine from `p` to `False`.",
+          "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "focus": ["hnp"], "open": ["hnp"] }
+        },
+        {
+          "text": "Nothing can make a `False` honestly. So a working `¬p` machine tells you that no `p` crate can be had.",
+          "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "play": "deliver" }
+        }
+      ]
+    },
+    {
+      "id": "either_way",
+      "before": "excluded_middle",
+      "title": "Split on a claim",
+      "beats": [
+        {
+          "text": "Here one machine works if `p` holds and another if it fails. Nothing on the floor says which it is.",
+          "board": {
+            "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
+            "term": { "detached": "_" },
+            "focus": ["hp", "hnp"]
+          }
+        },
+        {
+          "text": "The “p or ¬p” block takes any claim and hands you `p ∨ ¬p` for it. Open that with a Match to work through both cases.",
+          "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
+        }
+      ]
+    },
+    {
+      "id": "both_ways",
+      "before": "iff_use",
+      "title": "There and back",
+      "beats": [
+        {
+          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two machines, one in each direction.",
+          "board": { "statement": "(p : Prop) (f : p → p) : p ↔ p", "term": "Iff.intro f f" }
+        },
+        {
+          "text": "“forwards” runs the machine from `p` to `q`, as here. “backwards” runs the one from `q` to `p`.",
+          "board": { "statement": "(p q : Prop) (h : p ↔ q) (hp : p) : q", "term": "Iff.mp h hp" }
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "before": "end",
+      "title": "Crates about things",
+      "beats": [
+        {
+          "text": "You can now pack, open and refuse crates. Next, stamps talk about particular things, like this claim about `a`.",
+          "board": { "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : P a", "term": "h" }
+        }
+      ]
     }
   ]
 }
