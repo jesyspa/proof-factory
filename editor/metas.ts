@@ -103,8 +103,7 @@ export class Metas {
   // How labels and messages write a term: an unsolved metavariable shows as `?`
   // without the variables it may depend on.
   spelledOut = false;
-  show = (t: Term, onVariable?: ShowHooks['onVariable']): string =>
-    show(this.bare(this.instantiate(t)), { ...this.#showHooks(), onVariable });
+  show = (t: Term): string => show(this.bare(this.instantiate(t)), this.#showHooks());
   // Two types for a message about how they differ; see showDifference.
   showDifference = (a: Term, b: Term): [string, string] =>
     showDifference(this.instantiate(a), this.instantiate(b), this.#showHooks());

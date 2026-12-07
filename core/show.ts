@@ -24,8 +24,6 @@ export interface ShowHooks {
   projection?: (name: string) => { family: { name: string, parameters: number, projections?: string[] }, index: number } | undefined;
   // How many leading arguments of a constant to leave out.
   hiddenPrefix?: (name: string) => number;
-  // Called for each variable not bound in the term and not a hole.
-  onVariable?: (v: Var) => void;
   // Use literal notation and show Match arms in worked examples.
   dataNotation?: boolean;
   // Use literal notation for lists, pairs and options, as Lean writes them,
@@ -62,7 +60,7 @@ export function normalize(t: Term, fuel: { n: number } = { n: 2000 }): Term {
 export function show(term: Term, hooks: ShowHooks = {}): string {
   const {
     isHole = () => false, isSortHole = () => false, selfName = 'self', sortOf = () => undefined,
-    projection = () => undefined, hiddenPrefix = () => 0, onVariable, dataNotation = false, spelledOut = false,
+    projection = () => undefined, hiddenPrefix = () => 0, dataNotation = false, spelledOut = false,
   } = hooks;
   const literals = dataNotation || !!hooks.literals;
   const asBlocks = !!hooks.boardNames && !dataNotation;
@@ -78,7 +76,6 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
     switch (t.tag) {
       case 'var':
         if (isHole(t)) return [isSortHole(t) ? 'type' : '?', atom];
-        if (!scope.has(t) && t.hint !== 'unused') onVariable?.(t);
         return [t.hint === 'unused' ? '_' : t.hint, atom];
       case 'sort': return [['Prop', 'Type'][t.level] ?? `Type ${t.level - 1}`, t.level < 2 ? atom : call];
       case 'const': return [(literals && !(asBlocks && t.name === 'List.nil') && dataNames.get(t.name)) || nameOf(t.name), atom];

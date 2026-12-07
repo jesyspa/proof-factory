@@ -25,7 +25,7 @@ export interface PlugInfo {
   capped: boolean; // abstracted by a blueprint
   wireable: boolean;
   missing: boolean;
-  showName?: boolean; // a binding referred to by another type
+  showName?: boolean; // a zone's input, or a binding another type refers to
   filled?: string; // an inferred value
   typeSlot?: boolean; // reserve room for the inset's terminal without moving the value plug
   error?: string;
@@ -92,7 +92,7 @@ function title(n: Node): string {
 }
 
 // `q or ¬q` for a `Classical.em` block whose input is `q`.
-function appliedLabel(elab: BoardAnalysis, n: Node, onVar?: (v: Var) => void): string | undefined {
+function appliedLabel(elab: BoardAnalysis, n: Node): string | undefined {
   if (n.kind !== 'const' || n.name !== 'Classical.em') return;
   // An empty input has no proposition, even where the board implies one.
   if (elab.sockets.get(n.id)?.some(s => s.missing)) return;
@@ -100,7 +100,7 @@ function appliedLabel(elab: BoardAnalysis, n: Node, onVar?: (v: Var) => void): s
   const p = type && spine(elab.metas.whnf(type))[1][0];
   if (!p || elab.metas.hasMeta(p)) return;
   // Printing the negation brackets the proposition as both sides need.
-  const not = elab.metas.show(app(constant('Not'), p), onVar);
+  const not = elab.metas.show(app(constant('Not'), p));
   return `${not.slice(1)} or ${not}`;
 }
 
@@ -180,8 +180,6 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
 }
 
 export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false): Parts {
-  const referenced = new Set<Var>();
-  const bindings = new Map<PlugInfo, Var>();
   const errorAt = new Map<string, string>();
   const errors: string[] = [];
   for (const e of problems) {
@@ -189,18 +187,15 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     if (key && !errorAt.has(key)) errorAt.set(key, e.message);
     else if (!key) errors.push(e.message);
   }
-  const outletInfo = (id: NodeId, o: Outlet) => elab.outlets.get(id)?.find(x => samePort(x.outlet, o));
-  const outletType = (id: NodeId, o: Outlet) => outletInfo(id, o)?.type;
+  const outletType = (id: NodeId, o: Outlet) => elab.outlets.get(id)?.find(x => samePort(x.outlet, o))?.type;
   const describeType = (t: Term | undefined, type: string | undefined): Pick<PlugInfo, 'type' | 'sort'> => {
     if (!t) return {};
     const head = elab.metas.whnf(t);
     return { type, ...(head.tag === 'sort' ? { sort: head.level } : {}) };
   };
   const displayType = (t: Term | undefined, fallback?: Term) => {
-    const vars: Var[] = [];
-    const type = t && elab.metas.show(t, v => vars.push(v));
-    if ((!type || type === '?') && fallback) return describeType(fallback, elab.metas.show(fallback, v => referenced.add(v)));
-    for (const v of vars) referenced.add(v);
+    const type = t && elab.metas.show(t);
+    if ((!type || type === '?') && fallback) return describeType(fallback, elab.metas.show(fallback));
     return describeType(t, type);
   };
   const appliedType = (id: NodeId): Term | undefined => {
@@ -233,21 +228,17 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
 
   const byId = new Map<NodeId, PartInfo>();
   for (const n of machine.nodes) {
-    const label = appliedLabel(elab, n, v => referenced.add(v)) ?? title(n);
+    const label = appliedLabel(elab, n) ?? title(n);
     const zone = isZone(n);
     const sockets: PlugInfo[] = [], outs: PlugInfo[] = [];
     if (zone) {
       for (const p of n.ports) {
         const value = { kind: 'port', port: p.id } as const;
-        const outlet = outletPlug(n, value, p.name);
-        const binding = outletInfo(n.id, value)?.value;
-        if (binding?.tag === 'var') bindings.set(outlet, binding);
+        const outlet = { ...outletPlug(n, value, p.name), showName: !!p.name };
         if (typedPort(n, p.id)) sockets.push(socketPlug(n, { kind: 'type', port: p.id }, `${p.name} type`));
         else if (n.kind === 'lambda') {
           const gap = socketPlug(n, { kind: 'gap', port: p.id }, p.name);
-          const input = { ...gap, type: gap.type ?? outlet.type, sort: gap.type ? gap.sort : outlet.sort };
-          sockets.push(input);
-          if (binding?.tag === 'var') bindings.set(input, binding);
+          sockets.push({ ...gap, showName: !!p.name, type: gap.type ?? outlet.type, sort: gap.type ? gap.sort : outlet.sort });
         }
         outs.push(outlet);
       }
@@ -293,7 +284,6 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(signature ? { signature } : {}),
     });
   }
-  for (const [q, binding] of bindings) q.showName = referenced.has(binding);
   // A shift without layers shows the floor alone.
   if (flat) for (const part of byId.values()) {
     if (part.layer > 0) { byId.delete(part.id); continue; }
@@ -302,13 +292,6 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     for (const q of [...part.sockets, ...part.outlets]) delete q.typeSlot;
     delete part.signature;
   }
-  // An input whose type alone would read as the name of a binding above it
-  // keeps its own name: `hp : p` under `p : Prop`.
-  const inputs = [...byId.values()].filter(v => v.shape === 'zone')
-    .flatMap(v => [...v.outlets, ...v.sockets].filter(q => q.outlet?.kind === 'port' || q.socket?.kind === 'gap'));
-  const above = new Map<string, number>();
-  for (const q of inputs) if (q.showName) above.set(q.label, Math.max(q.layer, above.get(q.label) ?? 0));
-  for (const q of inputs) if (q.type !== undefined && (above.get(q.type) ?? 0) > q.layer) q.showName = true;
   for (const part of byId.values()) {
     if (part.kind === 'arm') part.scrutinee = byId.get(part.holder!)?.sockets.find(s => s.key === 'scrutinee')?.type;
     if (part.kind !== 'match') continue;
