@@ -15,7 +15,7 @@
   "outline": [
     {
       "id": "Implication",
-      "title": "Implication",
+      "title": "Crates and machines",
       "levels": [
         { "id": "first_delivery", "title": "Deliver a proof" },
         { "id": "deliver", "title": "Pick the proof" },
@@ -33,6 +33,13 @@
         { "id": "machine_socket", "title": "Prove r with a supplied function" },
         { "id": "feed", "title": "Prove r with a fixed result" },
         { "id": "flip", "title": "Reverse the arguments" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "first_delivery" },
+        { "id": "machines", "before": "deliver_machine", "title": "Some crates are machines" },
+        { "id": "workshop", "before": "ready_made_function", "title": "Make your own machine" },
+        { "id": "machine_order", "before": "identity", "title": "The order is a machine" },
+        { "id": "closing", "before": "end", "title": "Machines that take machines" }
       ]
     },
     {

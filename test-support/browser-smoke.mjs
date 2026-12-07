@@ -24,8 +24,22 @@ async function play(page, origin) {
   assert.equal(page.url(), `${origin}/editor/`);
   await button('Play').press('Enter');
   await button('Start job').press('Enter');
+  // The opening scene plays over the first job; Esc skips to it, and the Jobs list replays it.
+  const scene = page.locator('#scene[open]');
+  await scene.waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await scene.count(), 0);
   assert.equal(await page.locator('#feedback-open').count(), 0);
   await button('Got it').press('Enter');
+
+  await button('Menu').press('Enter');
+  await button('Jobs').press('Enter');
+  await button('▸ Opening').press('Enter');
+  await scene.waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await scene.count(), 0);
+  await button('Back').press('Enter');
+  await button('Resume job').press('Enter');
 
   const upper = page.getByRole('slider', { name: 'Highest visible layer' });
   assert.equal(await upper.getAttribute('aria-valuenow'), '0');

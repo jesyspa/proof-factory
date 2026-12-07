@@ -16,7 +16,7 @@ const script = fileURLToPath(new URL('comments.mjs', import.meta.url));
 
 const start = Date.parse('2026-01-01T00:00:00Z');
 const at = (ms = 0) => new Date(start + ms).toISOString();
-const anchor = { campaign: 'main', file: 'implication.json', job: 'first_delivery', field: 'intro' };
+const anchor = { campaign: 'main', file: 'implication.json', job: 'first_delivery', field: 'title' };
 const comment = (id = 'c1') => ({ type: 'comment', id, at: at(), author: 'operator', anchor, text: 'Shorter.', base: { commit: 'abc', text: 'Old.' } });
 const queued = { type: 'queued', id: 'c1', at: at(1) };
 const claimed = (by, ms = 2) => ({ type: 'claimed', id: 'c1', at: at(ms), by, token: by });
@@ -97,7 +97,7 @@ test('the command line lists, claims and resolves under XDG_DATA_HOME', () => {
   assert.ok(!existsSync(old), 'any command expires playtest files');
   run('claim', 'c1');
   run('resolve', 'c1', '--commit', 'def', '--note', 'Cut.');
-  assert.match(run('list'), /c1 {2}resolved {2}implication\.json · first_delivery · intro {2}Shorter\./);
+  assert.match(run('list'), /c1 {2}resolved {2}implication\.json · first_delivery · title {2}Shorter\./);
   assert.throws(() => run('claim', 'c2'), /is open, not queued/);
 });
 
@@ -108,7 +108,7 @@ test('an anchor reads the value it names and the base records it', () => {
   assert.equal(anchoredText({ ...scene, beat: 1, element: { zone: 'x' } }, shift), shift.scenes[1].beats[1].board.term);
   assert.equal(anchoredText({ ...scene, beat: 9 }, shift), null);
   assert.equal(anchoredText({ campaign: 'main', file: 'scenes.json', field: 'title' }, shift), shift.title);
-  assert.equal(baseFor(anchor).text, readShift(anchor).levels[0].intro);
+  assert.equal(baseFor(anchor).text, readShift(anchor).levels[0].title);
   assert.throws(() => readShift({ campaign: '..', file: 'x.json' }), /bad anchor/);
 });
 
@@ -128,7 +128,7 @@ test('show gives the current value, the base and a PNG', { skip: !rasteriser && 
   append({ ...comment(), attachments: ['shot.png', 'expired.png'] }, dir);
   writeFileSync(join(dir, 'shot.png'), '');
   const shown = await show('c1', { dir, out: dir });
-  assert.equal(shown.current, readShift(anchor).levels[0].intro);
+  assert.equal(shown.current, readShift(anchor).levels[0].title);
   assert.equal(shown.base.text, 'Old.');
   assert.equal(readFileSync(shown.png).subarray(1, 4).toString(), 'PNG');
   assert.deepEqual(shown.attachments, [join(dir, 'shot.png')]);

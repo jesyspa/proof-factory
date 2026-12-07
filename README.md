@@ -76,7 +76,7 @@ Run `./test.sh` (or `node --test`) for the fast suite. `proving-with-pipes.test.
 
 Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, and the browser smoke test. Set the same variable when rerunning a file with nightly cases. Use `node editor/fuzz.ts [runs] [edits] [seed]` for a longer manual fuzz session.
 
-The browser smoke test opens the retired student campaign link, follows its button to the main campaign, solves one job, moves the layer range, and checks that feedback reaches disk. To run it by itself:
+The browser smoke test opens the retired student campaign link, follows its button to the main campaign, skips and replays the opening scene, solves one job, moves the layer range, and checks that feedback reaches disk. To run it by itself:
 
 ```sh
 node build-browser.mjs
