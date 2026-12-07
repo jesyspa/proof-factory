@@ -99,6 +99,13 @@ test('outside wires reach their Match arms down the gutters without crossing', (
   }
 });
 
+test('a block shows its output type even where its destination shows it too', () => {
+  const i = open('match_and');
+  game.load(game.shift.machine(i, { solution: true }));
+  const block = game.scene.full!.nodes.find(v => v.kind === 'ctor' && v.title === 'both')!;
+  assert.equal(plugOf(block, 'outlet', 'out')?.text, 'q ∧ p');
+});
+
 test('a Build shows the type of its output', () => {
   open('modus_ponens');
   const build = (game.scene.full ?? game.scene).nodes.find(v => v.kind === 'build')!;

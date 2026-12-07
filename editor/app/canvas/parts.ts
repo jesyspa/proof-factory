@@ -26,7 +26,6 @@ export interface PlugInfo {
   wireable: boolean;
   missing: boolean;
   showName?: boolean; // a binding referred to by another type
-  echoed?: boolean; // every destination tag already shows the outlet's type
   filled?: string; // an inferred value
   typeSlot?: boolean; // reserve room for the inset's terminal without moving the value plug
   error?: string;
@@ -341,15 +340,8 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
   for (const id of byId.keys()) visit(id);
 
   const wires = new Map<string, WireInfo>();
-  const uses = new Map<PlugInfo, boolean>();
   for (const w of machine.wires) {
     if (folded.has(w.id)) continue;
-    const o = byId.get(w.from.node)?.outlets.find(o => o.outlet && samePort(o.outlet, w.from.port));
-    const s = byId.get(w.to.node)?.sockets.find(s => s.socket && samePort(s.socket, w.to.port));
-    if (o?.outlet?.kind === 'out') {
-      const embedded = w.to.port.kind === 'type' || w.to.port.kind === 'resultType';
-      uses.set(o, (uses.get(o) ?? true) && !embedded && !!o.type && o.type !== '?' && s?.type === o.type && !s.error);
-    }
     const t = outletType(w.from.node, w.from.port);
     const error = errorAt.get(`wire:${w.id}`);
     wires.set(w.id, {
@@ -357,6 +349,5 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       ...(t ? { type: elab.metas.show(t) } : {}), ...(error ? { error } : {}), locked: !!w.locked,
     });
   }
-  for (const [o, echoed] of uses) o.echoed = echoed;
   return { byId, order, wires, errors };
 }

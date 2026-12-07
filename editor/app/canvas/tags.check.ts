@@ -77,7 +77,7 @@ function checkScene(scene: Scene, job: string) {
       }
       if (v.shape !== 'zone' && side === 'top') assert.ok(pill.x >= v.x - 1e-6 && pill.x + pill.w <= v.x + v.w + 1e-6, `${where}: ${q.key} overhangs its block`);
       const type = q.type ?? '?';
-      const bare = q.outlet?.kind === 'out' && (v.blueprint || v.shape === 'block' && v.kind !== 'build' && q.echoed);
+      const bare = q.outlet?.kind === 'out' && v.blueprint;
       assert.equal(q.text, bare ? '' : q.showName && q.label ? `${q.label} : ${type}` : type, `${where}: ${q.key} does not show its type`);
     }
   }

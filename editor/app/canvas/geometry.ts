@@ -157,13 +157,12 @@ export function fnPlug(part: PartInfo, h: number): Pt | undefined {
 }
 
 // The tag of what a part gives, relative to its box: under a block, Match,
-// λ or Π, or outside a blueprint's right side. A blueprint's is a bare plug;
-// ordinary block outputs can omit a known type when every destination displays
-// it.
+// λ or Π, or outside a blueprint's right side. It shows its type, except a
+// blueprint's: a bare plug, whose function type the selection panel shows.
 export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!out) return undefined;
-  const text = part.blueprint || part.shape === 'block' && part.kind !== 'build' && out.echoed ? '' : portText(out);
+  const text = part.blueprint ? '' : portText(out);
   const pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   const boxed = isBoxed(out, !!out.typeSlot);
   if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + K.SHEET, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
