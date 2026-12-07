@@ -83,8 +83,8 @@ function checkScene(scene: Scene, job: string, seen: Set<string>) {
       if (v.blueprint) seen.add(`blueprint ${v.shape}`);
       seen.add(v.blueprint ? `blueprint ${side}` : `${v.kind} ${side}`);
       const type = q.type ?? '?';
-      const duplicate = q.outlet?.kind === 'out' && v.shape === 'block' && v.kind !== 'build' && q.echoed;
-      assert.equal(q.text, duplicate ? '' : q.showName && q.label ? `${q.label} : ${type}` : type, `${where}: ${q.key} does not show its type`);
+      const bare = q.outlet?.kind === 'out' && (v.blueprint || v.shape === 'block' && v.kind !== 'build' && q.echoed);
+      assert.equal(q.text, bare ? '' : q.showName && q.label ? `${q.label} : ${type}` : type, `${where}: ${q.key} does not show its type`);
     }
   }
 }

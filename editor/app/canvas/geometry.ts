@@ -91,7 +91,7 @@ export function portType(part: PartInfo, o: PlugInfo): PlugInfo | undefined {
 // the bottom edge, both outside; a zone's inputs hang inside the top of their
 // layer and its result stands inside the bottom of its floor. A blueprint's
 // function sits outside the right side of its sheet, its end against the edge
-// and its wire at the slanted end. A Build's function has no tag: its plug stands off
+// and its wire at the slanted end, and shows no type. A Build's function has no tag: its plug stands off
 // the left wall.
 // A tag's `side` is the side its wire crosses.
 export type TagSide = 'top' | 'bottom' | 'right';
@@ -158,12 +158,13 @@ export function fnPlug(part: PartInfo, h: number): Pt | undefined {
 }
 
 // The tag of what a part gives, relative to its box: under a block, Match,
-// λ or Π, or outside a blueprint's right side. Ordinary block outputs can
-// omit a known type when every destination displays it.
+// λ or Π, or outside a blueprint's right side. A blueprint's is a bare plug;
+// ordinary block outputs can omit a known type when every destination displays
+// it.
 export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!out) return undefined;
-  const text = part.shape === 'block' && part.kind !== 'build' && out.echoed ? '' : portText(out);
+  const text = part.blueprint || part.shape === 'block' && part.kind !== 'build' && out.echoed ? '' : portText(out);
   const pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   const boxed = isBoxed(out, !!out.typeSlot);
   if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + K.SHEET, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
