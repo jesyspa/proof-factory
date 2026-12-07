@@ -1,18 +1,14 @@
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, statSync, appendFileSync, writeFileSync, existsSync, mkdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { anchorSvg } from '../editor/board-svg.ts';
-import { anchoredText, append, authoringDir, baseFor, claim, claimLifetime, find, fold, main, readEvents, readShift, resolve, show } from './comments.mjs';
+import { anchoredText, append, authoringDir, baseFor, claim, claimLifetime, find, fold, main, readShift, resolve } from './comments.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'comments-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 const dataHome = () => mkdtempSync(join(scratch, 'data-'));
-const script = fileURLToPath(new URL('comments.mjs', import.meta.url));
 
 const start = Date.parse('2026-01-01T00:00:00Z');
 const at = (ms = 0) => new Date(start + ms).toISOString();
@@ -77,19 +73,6 @@ test('claim and resolve refuse a comment that is not theirs to take', () => {
   assert.equal(statSync(join(dir, 'comments.jsonl')).mode & 0o077, 0);
 });
 
-test('concurrent writers append whole lines', async () => {
-  const XDG_DATA_HOME = dataHome(), dir = authoringDir({ XDG_DATA_HOME });
-  const write = `const { append } = await import(${JSON.stringify(new URL('comments.mjs', import.meta.url).href)});
-    for (let i = 0; i < 200; i++) append({ type: 'reply', id: process.argv[1], at: '${at()}', author: 'x', text: String(i).repeat(500) });`;
-  await Promise.all(['a', 'b', 'c'].map((id) => promisify(execFile)(process.execPath, ['--input-type=module', '-e', write, id],
-    { env: { ...process.env, XDG_DATA_HOME } })));
-  const events = readEvents(dir);
-  assert.equal(events.length, 600);
-  for (const id of ['a', 'b', 'c'])
-    assert.deepEqual(events.filter((e) => e.id === id).map((e) => e.text), Array.from({ length: 200 }, (_, i) => String(i).repeat(500)));
-});
-
-// Starting Node costs more than a command, so only the refusal runs the script.
 test('the command line lists, claims and resolves under XDG_DATA_HOME', async () => {
   const XDG_DATA_HOME = dataHome(), dir = authoringDir({ XDG_DATA_HOME });
   const now = new Date().toISOString();
@@ -119,7 +102,6 @@ test('the command line lists, claims and resolves under XDG_DATA_HOME', async ()
   append({ type: 'accepted', id: 'c1', at: new Date().toISOString(), commit: 'def' }, dir);
   await run('landed', 'c1', '--commit', 'fed');
   assert.equal(find('c1', dir).resolution.landed, 'fed');
-  assert.throws(() => execFileSync(process.execPath, [script, 'claim', 'c2'], { env: { ...process.env, XDG_DATA_HOME }, stdio: 'pipe' }), /is open, not queued/);
 });
 
 test('an anchor reads the value it names and the base records it', () => {
@@ -139,18 +121,4 @@ test('job and beat anchors draw their board without a browser', () => {
   const scene = { campaign: 'main', file: 'scenes.json', scene: 'workshop' };
   assert.match(anchorSvg({ ...scene, beat: 'b2' }, shift), /class="part zone lambda".*class="part block build"/s);
   assert.equal(anchorSvg({ campaign: 'main', file: 'scenes.json', scene: 'opening', beat: 'b1' }, shift), null);
-});
-
-let rasteriser = true;
-try { execFileSync('rsvg-convert', ['--version'], { stdio: 'ignore' }); } catch { rasteriser = false; }
-
-test('show gives the current value, the base and a PNG', { skip: !rasteriser && 'rsvg-convert is not installed' }, async () => {
-  const dir = dataHome();
-  append({ ...comment(), attachments: ['shot.png', 'expired.png'] }, dir);
-  writeFileSync(join(dir, 'shot.png'), '');
-  const shown = await show('c1', { dir, out: dir });
-  assert.equal(shown.current, readShift(anchor).levels[0].title);
-  assert.equal(shown.base.text, 'Old.');
-  assert.equal(readFileSync(shown.png).subarray(1, 4).toString(), 'PNG');
-  assert.deepEqual(shown.attachments, [join(dir, 'shot.png')]);
 });

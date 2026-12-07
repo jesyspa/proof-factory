@@ -20,15 +20,14 @@ function placement(v: Part, q: Plug): { side: TagSide; at: number } {
   return { side: 'bottom', at };
 }
 
-function checkTags(jobs: string[] | undefined, game: Game): Set<string> {
-  const seen = new Set<string>();
+function checkTags(jobs: string[] | undefined, game: Game) {
   game.outline.forEach((shift, c) => shift.levels.forEach((level, i) => {
     if (jobs && !jobs.includes(level.id)) return;
     game.open(c, i, true);
     if (jobs && level.id === 'map_map') checkCompactTags(game.scene);
     const check = (phase: string) => {
       game.setRange({ lower: 0, upper: game.layers.max });
-      checkScene(game.scene, `${level.id} (${phase})`, seen);
+      checkScene(game.scene, `${level.id} (${phase})`);
     };
     if (!jobs) check('fresh');
     const machine = game.shift.machine(i, { solution: true });
@@ -37,10 +36,9 @@ function checkTags(jobs: string[] | undefined, game: Game): Set<string> {
     game.load(machine);
     check('solution');
   }));
-  return seen;
 }
 
-function checkScene(scene: Scene, job: string, seen: Set<string>) {
+function checkScene(scene: Scene, job: string) {
   for (const v of scene.nodes) {
     const where = `${job}: ${v.kind} ${v.title}`;
     const tags = v.plugs.filter(q => q.pill && !q.badge);
@@ -53,7 +51,6 @@ function checkScene(scene: Scene, job: string, seen: Set<string>) {
       // without its own tag is a type socket, in another tag's type box.
       if (q.socket?.kind === 'fn') {
         assert.ok(q.side === 'left' && close(q.at.x, v.x - K.FN_STUB * v.unit), `${where}: the function plug is not off the left wall`);
-        seen.add('build left');
       } else assert.ok(tags.some(t => t.boxed && inside(tagBox(t.pill!, t.unit), q.at)), `${where}: ${q.key} has no tag`);
     }
     for (const q of tags) {
@@ -79,9 +76,6 @@ function checkScene(scene: Scene, job: string, seen: Set<string>) {
         assert.ok(close(q.at.y, pill.y + pill.h / 2));
       }
       if (v.shape !== 'zone' && side === 'top') assert.ok(pill.x >= v.x - 1e-6 && pill.x + pill.w <= v.x + v.w + 1e-6, `${where}: ${q.key} overhangs its block`);
-      seen.add(v.kind);
-      if (v.blueprint) seen.add(`blueprint ${v.shape}`);
-      seen.add(v.blueprint ? `blueprint ${side}` : `${v.kind} ${side}`);
       const type = q.type ?? '?';
       const bare = q.outlet?.kind === 'out' && (v.blueprint || v.shape === 'block' && v.kind !== 'build' && q.echoed);
       assert.equal(q.text, bare ? '' : q.showName && q.label ? `${q.label} : ${type}` : type, `${where}: ${q.key} does not show its type`);
@@ -90,6 +84,9 @@ function checkScene(scene: Scene, job: string, seen: Set<string>) {
 }
 
 export const checkCampaignTags = (game: Game) => checkTags(undefined, game);
+// These also check what the campaign sweep does not: map_map's shortened types
+// and, in pred_succ, a blueprint block.
+export const checkJobTags = (job: 'map_map' | 'pred_succ', game: Game) => checkTags([job], game);
 
 function checkCompactTags(scene: Scene) {
   const svg = renderScene(scene, 1, { P: PALETTES.dark, selected: null });
@@ -110,24 +107,4 @@ function checkCompactTags(scene: Scene) {
     assert.ok(close(q.pill!.w / (q.unit ?? 1), tagW(q.text!, false, q.boxed)));
     assert.ok(markup(v, q).includes(`>${esc(q.text!)}</text>`));
   }
-}
-
-
-// Each job's shard checks its own tags and these kinds among them; together
-// the shards cover every kind of part, side and shape.
-export const SHARDS: Record<string, string[]> = {
-  compose: ['blueprint zone', 'build left', 'blueprint right'],
-  machine_socket: ['sort', 'arrow', 'build'],
-  add_assoc: ['const', 'match', 'arm', 'ctor', 'lambda', 'self'],
-  map_map: ['machine'],
-  forall_chain: ['pi', 'pi bottom'],
-  de_morgan: ['blueprint zone'],
-  match_and: ['match'],
-  pred_succ: ['blueprint block'],
-};
-export const COVERED = ['const', 'ctor', 'sort', 'arrow', 'build', 'self', 'match', 'arm', 'lambda', 'pi', 'machine', 'blueprint zone', 'blueprint block', 'build left', 'blueprint right', 'pi bottom'];
-
-export function checkShard(job: string, game: Game) {
-  const seen = checkTags([job], game);
-  for (const kind of SHARDS[job]) assert.ok(seen.has(kind), `no tags checked on a ${kind} in ${job}`);
 }

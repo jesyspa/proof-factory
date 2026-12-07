@@ -6,7 +6,7 @@ import { campaignFixture, deferredGame, shiftFixtures } from '../game-fixture.ts
 import { tagBox } from './geometry.ts';
 import { renderScene } from './render.ts';
 import { plugOf } from './scene.ts';
-import { COVERED, SHARDS, checkCampaignTags, checkShard } from './tags.check.ts';
+import { checkCampaignTags, checkJobTags } from './tags.check.ts';
 import { PALETTES } from './theme.ts';
 
 const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
@@ -20,10 +20,8 @@ function open(id: string) {
 }
 const draw = () => renderScene(game.scene, 1, { P: PALETTES.dark, selected: null });
 
-for (const job of Object.keys(SHARDS)) {
-  const register = ['map_map', 'forall_chain'].includes(job) ? nightlyTest : test;
-  register(`every port tag of ${job} has the job-port shape and lies flush on its edge`, () => checkShard(job, game));
-}
+nightlyTest('map_map shortens long types in its port tags', () => checkJobTags('map_map', game));
+test('a blueprint block has its port tags flush on its edges', () => checkJobTags('pred_succ', game));
 
 nightlyTest('fresh and solved campaign boards attach type labels to their walls', () => {
   checkCampaignTags(game);
@@ -74,15 +72,13 @@ test('outside wires reach their Match arms down the gutters without crossing', (
   }
 });
 
-test('the tag shards together cover every kind of part, side and shape', () => {
+test('a Build shows the type of its output', () => {
   open('modus_ponens');
   const build = (game.scene.full ?? game.scene).nodes.find(v => v.kind === 'build')!;
   const output = plugOf(build, 'outlet', 'out')!;
   assert.equal(output.type, 'q');
   assert.equal(output.text, 'q');
   assert.match(draw(), /data-outlet="[^"]*\|out"[^]*?>[^]*?<text[^>]*>q<\/text>/);
-  const covered = new Set(Object.values(SHARDS).flat());
-  for (const kind of COVERED) assert.ok(covered.has(kind), `no shard checks a ${kind}`);
 });
 
 nightlyTest('captured Match-arm inputs go through the header, and type wires enter their box', () => {

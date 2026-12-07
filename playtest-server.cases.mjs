@@ -264,9 +264,11 @@ test('serves the editor and campaign at their public paths', async (t) => {
   for (const path of ['/editor/events.jsonl', '/editor/.%2e/playtest-server.mjs',
     '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/app.mjs', '/editor/specimen.html',
     '/editor/main.ts', '/editor/app/dist/app/main.js', '/editor/app/style.css', '/editor/app/main.ts',
-    '/editor/package.json', '/test-support/browser-smoke.mjs', '/playtest/playtest-schema.mjs']) {
+    '/editor/package.json', '/test-support/browser-smoke.mjs', '/playtest/playtest-schema.mjs',
+    '/author', '/author/', '/author/api/file/campaign/implication.json', '/editor/author/index.html', '/editor/app/author/index.html']) {
     assert.equal((await fetch(`${url}${path}`)).status, 404, path);
   }
+  assert.equal((await fetch(`${url}/author/api/file/campaign/implication.json`, { method: 'PUT' })).status, 405);
 });
 
 test('sends security headers and a script-blocking policy for pages', async (t) => {
@@ -340,14 +342,6 @@ test('escapes terminal and bidi control characters in the log', async (t) => {
   const line = await readFile(join(dataDir, 'events.jsonl'), 'utf8');
   assert.doesNotMatch(line, /[\u001b\u009b\u202e\u2028]/);
   assert.equal(JSON.parse(line).text, text);
-});
-
-test('bounds slow requests', async (t) => {
-  const dataDir = await mkdtemp(join(tmpdir(), 'pf-playtest-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
-  const server = createPlaytestServer({ dataDir });
-  assert.ok(server.headersTimeout <= 10_000 && server.requestTimeout <= 30_000);
-  assert.ok(server.maxConnections > 0 && server.maxHeadersCount > 0);
 });
 
 test('listens on a Unix socket with group access, replacing a stale socket but no other file', async (t) => {

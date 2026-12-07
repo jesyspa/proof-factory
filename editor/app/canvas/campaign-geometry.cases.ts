@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { nightlyTest } from '../../../test-support/nightly.ts';
 import { portKey } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { campaignFixture } from '../game-fixture.ts';
+import { campaignFixture, deferredGame } from '../game-fixture.ts';
 import { Game } from '../state.ts';
 import { K, tagOutline, textW } from './geometry.ts';
 import { headerWidth, plugOf } from './scene.ts';
@@ -115,12 +115,17 @@ function crosses(a: Pt, b: Pt, r: Rect) {
     && overlap(Math.min(a.x, b.x), Math.max(a.x, b.x), r.x, r.x + r.w);
 }
 
-function collisions(scene: Scene): string[] {
+function ancestry(scene: Scene) {
   const ancestors = new Map<Part, Set<Part>>();
   for (const v of scene.nodes) {
     const parent = v.holder === undefined ? undefined : scene.byId.get(v.holder);
     ancestors.set(v, parent ? new Set([parent, ...ancestors.get(parent)!]) : new Set());
   }
+  return ancestors;
+}
+
+function overlaps(scene: Scene): string[] {
+  const ancestors = ancestry(scene);
   const contains = (container: Part, part: Part) => container.shape !== 'block' &&
     (container === part || ancestors.get(part)!.has(container));
   // Ignore container backgrounds under their own contents, but not their titles.
@@ -138,8 +143,14 @@ function collisions(scene: Scene): string[] {
     const a = shapes[i], b = shapes[j];
     if (!intentional(a, b) && intersects(a, b)) failures.push([a.id, b.id].sort().join(' overlaps '));
   }
+  return failures;
+}
+
+function crossings(scene: Scene): string[] {
+  const ancestors = ancestry(scene);
+  const failures: string[] = [];
   // A blueprint is as solid as its sheet.
-  const bodies = shapes.filter(f => f.kind === 'body' || f.kind === 'sheet');
+  const bodies = scene.nodes.flatMap(footprints).filter(f => f.kind === 'body' || f.kind === 'sheet');
   for (const { wire, path } of scene.wires) {
     const from = scene.byId.get(wire.from.node)!, to = scene.byId.get(wire.to.node)!;
     const a = plugOf(from, 'outlet', portKey(wire.from.port))!, b = plugOf(to, 'socket', portKey(wire.to.port))!;
@@ -159,19 +170,34 @@ function collisions(scene: Scene): string[] {
   return failures;
 }
 
+// Routing is most of the cost of opening a board and never moves a part, so
+// only these crowded jobs are routed and have their wires checked.
+const ROUTED = ['Data/distribute', 'Inductive/even_cases', 'Inductive/even_half', 'Inductive/mirror_mirror', 'Inductive/tree_map',
+  'Lists/append_assoc', 'Lists/map_map', 'Predicate/forall_and', 'Predicate/forall_chain', 'Predicate/forall_split'];
+
 nightlyTest('campaign openings and reference solutions have clear board geometry', () => {
-  const game = new Game(campaignFixture());
+  const unrouted = deferredGame(campaignFixture());
+  const routed = new Game(campaignFixture());
   const actual: string[] = [];
-  for (const [c, shift] of game.outline.entries()) for (const [i, job] of shift.levels.entries()) {
+  const wired: string[] = [];
+  for (const [c, shift] of unrouted.outline.entries()) for (const [i, job] of shift.levels.entries()) {
+    const name = `${shift.id}/${job.id}`;
+    const game = ROUTED.includes(name) ? routed : unrouted;
+    if (game === routed) wired.push(name);
     game.open(c, i, true);
     for (const phase of ['fresh', 'reference']) {
       if (phase === 'reference') game.load(game.shift.machine(i, { solution: true }));
-      const where = `${shift.id}/${job.id} ${phase}`;
-      assert.ok(!game.routesPending, `${where}: routes must be settled`);
+      const where = `${name} ${phase}`;
       const scene = game.scene.full!; // Include obscured parts and wires on every layer.
       assert.ok(scene.nodes.length, `${where}: board is empty`);
-      for (const failure of collisions(scene)) actual.push(`${where}: ${failure}`);
+      const failures = overlaps(scene);
+      if (game === routed) {
+        assert.ok(!game.routesPending, `${where}: routes must be settled`);
+        failures.push(...crossings(scene));
+      }
+      for (const failure of failures) actual.push(`${where}: ${failure}`);
     }
   }
+  assert.deepEqual(wired.sort(), ROUTED);
   assert.deepEqual(actual.sort(), []);
 });

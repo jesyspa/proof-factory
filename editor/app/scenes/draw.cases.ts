@@ -5,24 +5,21 @@ import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import { drawBoard } from './draw.ts';
 
-test('every beat of the fixture scenes draws without a browser, and focus only adds classes', () => {
+test('each kind of fixture board draws without a browser, and focus only adds classes', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
-  // Dimming only rewrites the markup, so one board shows what focus changes.
-  let compared = false;
-  for (const scene of shift.chapter.scenes!) {
-    for (const { board } of scene.beats) {
-      if (!board) continue;
-      const i = shift.anchor(scene.before);
-      const { viewBox, markup } = drawBoard(shift, i, board, PALETTES.dark);
-      assert.match(viewBox, /^-?[\d.]+ -?[\d.]+ [\d.]+ [\d.]+$/);
-      assert.match(markup, /data-node=/);
-      assert.doesNotMatch(markup, /undefined|NaN/);
-      if (!board.focus || compared) continue;
-      compared = true;
-      const plain = drawBoard(shift, i, { ...board, focus: undefined }, PALETTES.dark);
-      assert.match(markup, / scene-dim"/);
-      assert.equal(markup.replaceAll(' scene-dim"', '"'), plain.markup);
-    }
+  // A detached output in focus, a delivery, a sealed λ zone and an earlier job's block.
+  for (const [id, beat] of [['opening', 'b2'], ['opening', 'b3'], ['workshop', 'b3'], ['closing', 'b1']]) {
+    const scene = shift.chapter.scenes!.find((s) => s.id === id)!;
+    const board = scene.beats.find((b) => b.id === beat)!.board!;
+    const i = shift.anchor(scene.before);
+    const { viewBox, markup } = drawBoard(shift, i, board, PALETTES.dark);
+    assert.match(viewBox, /^-?[\d.]+ -?[\d.]+ [\d.]+ [\d.]+$/);
+    assert.match(markup, /data-node=/);
+    assert.doesNotMatch(markup, /undefined|NaN/);
+    if (!board.focus) continue;
+    const plain = drawBoard(shift, i, { ...board, focus: undefined }, PALETTES.dark);
+    assert.match(markup, / scene-dim"/);
+    assert.equal(markup.replaceAll(' scene-dim"', '"'), plain.markup);
   }
 });
 

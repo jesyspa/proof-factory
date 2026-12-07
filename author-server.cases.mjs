@@ -15,7 +15,6 @@ import { PALETTES } from './editor/app/canvas/theme.ts';
 import { drawBoard } from './editor/app/scenes/draw.ts';
 import { Shift } from './editor/level.ts';
 import { parseChapter } from './campaign/schema.mjs';
-import { createPlaytestServer } from './playtest-server.mjs';
 
 const source = new URL('campaign/', import.meta.url);
 
@@ -98,20 +97,6 @@ test('only loopback requests to listed shifts can save', async (t) => {
   const [response] = await once(rebound, 'response');
   response.resume();
   assert.equal(response.statusCode, 403);
-});
-
-test('the playtest server serves nothing of the author tool', async (t) => {
-  const dataDir = await mkdtemp(join(tmpdir(), 'pf-author-playtest-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
-  const server = createPlaytestServer({ dataDir });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const origin = `http://127.0.0.1:${server.address().port}`;
-  for (const path of ['/author', '/author/', '/author/api/file/campaign/implication.json', '/editor/author/index.html', '/editor/app/author/index.html']) {
-    assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
-    assert.equal((await fetch(`${origin}${path}`, { method: 'PUT' })).status, 405, path);
-  }
 });
 
 test('one edited field round-trips through the server', async (t) => {
