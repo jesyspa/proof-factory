@@ -179,8 +179,7 @@ const controls = new Map(/** @type {[string, keyof Allows][]} */ ([
 function parseHighlight(value, at, allows) {
   const name = text(value, at);
   const control = controls.get(name);
-  // Every job that needs the upper floors shows the floor buttons.
-  if (name !== 'up' && (control ? !allows[control] : !allows.constants.includes(name))) invalid(at, `${name} is not enabled`);
+  if (control ? !allows[control] : !allows.constants.includes(name)) invalid(at, `${name} is not enabled`);
   return name;
 }
 

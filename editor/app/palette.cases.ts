@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inside } from './canvas/geometry.ts';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
@@ -6,7 +7,7 @@ import { placementAim, placementAreas } from './interact/placement.ts';
 import type { Placement } from './state.ts';
 import type { View } from './view.ts';
 import { paletteItems, shortcutItem } from './interact/palette.ts';
-import { deferredGame, shiftFixtures } from './game-fixture.ts';
+import { campaignFixture, deferredGame, shiftFixtures } from './game-fixture.ts';
 import type { Game } from './state.ts';
 
 const files = ['inductive.json', 'implication.json', 'functors-monads.json'];
@@ -133,7 +134,23 @@ test('placement areas distinguish hidden layers from a visible zone that cannot 
 test('each highlight names its page control', () => {
   assert.match(controlSelector('built'), /\[data-palette="build"\]/);
   assert.match(controlSelector('True.intro'), /\[data-palette="const:True\.intro"\]/);
-  assert.match(controlSelector('up'), /\[data-control="up"\]/);
   assert.match(controlSelector('input'), /\[data-addport\]/);
-  assert.match(controlSelector('blueprint'), /\[data-control="blueprint"\]/);
+  assert.equal(controlSelector('blueprint'), '#blueprint');
+});
+
+test('every job highlight names a control the editor has', () => {
+  const page = readFileSync(new URL('index.html', import.meta.url), 'utf8');
+  for (const shift of campaignFixture()) {
+    shift.chapter.levels.forEach((job, i) => {
+      const keys = paletteItems({ job, shift, i } as unknown as Game).flatMap((s) => s.items).map((item) => item.key);
+      for (const name of job.highlights ?? []) {
+        const selector = controlSelector(name);
+        // Add input is drawn on λ zones; the other controls are in the palette or the page.
+        const found = selector === '#board [data-addport]' ? job.allows.lambda
+          : selector === '#blueprint' ? page.includes('id="blueprint"')
+          : [...selector.matchAll(/data-palette(\^?)="([^"]+)"/g)].some(([, prefix, key]) => keys.some((k) => prefix ? k.startsWith(key) : k === key));
+        assert.ok(found, `${job.id}: no control for ${name}`);
+      }
+    });
+  }
 });

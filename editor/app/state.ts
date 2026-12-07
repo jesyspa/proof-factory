@@ -604,7 +604,7 @@ export class Game {
 
   // Fixed statement terraces alone don't give a player a reason to lift a block.
   get hasLayerWork() {
-    return !!this.job.highlights?.includes('up') || this.machine.nodes.some(n => !n.locked && (layerOf(this.layers, n.id) > 0 ||
+    return this.machine.nodes.some(n => !n.locked && (layerOf(this.layers, n.id) > 0 ||
       !!this.analysis.sockets.get(n.id)?.some(({ socket, missing, wire }) =>
         portLayer(this.layers, n.id, socket) > 0 && !isAbstracted(n, socket) && (missing || wire !== undefined))));
   }

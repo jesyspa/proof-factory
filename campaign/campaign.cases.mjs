@@ -120,8 +120,8 @@ test('the main campaign highlights newly introduced controls that the job makes 
     for (const level of chapter.levels) {
       for (const control of level.highlights ?? []) {
         const tool = tools[control];
-        assert.ok(control === 'up' || (tool ? level.allows[tool] : level.allows.constants.includes(control)), `${level.id}: ${control} is unavailable`);
-        const key = tool || control === 'up' ? control : 'a named block';
+        assert.ok(tool ? level.allows[tool] : level.allows.constants.includes(control), `${level.id}: ${control} is unavailable`);
+        const key = tool ? control : 'a named block';
         assert.ok(!seen.has(key), `${level.id}: ${control} was already introduced`);
         seen.add(key);
       }

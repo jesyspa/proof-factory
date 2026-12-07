@@ -27,14 +27,12 @@ export function pendingHighlights(highlights: readonly string[] | undefined, use
   return (highlights ?? []).filter((c) => (uses.get(c) ?? 0) <= (before.get(c) ?? 0));
 }
 
-// The page controls that stand for a highlighted name. Controls added by
-// other parts of the page can carry `data-control` to be lit.
+// The page controls that stand for a highlighted name.
 export function controlSelector(name: string) {
   const palette = name === 'built' ? 'build' : name === 'number' ? 'number' : ['match', 'self', 'lambda', 'pi'].includes(name) ? name : null;
-  const own = name === 'blueprint' ? '#blueprint' : name === 'input' ? '#board [data-addport]'
+  return name === 'blueprint' ? '#blueprint' : name === 'input' ? '#board [data-addport]'
     : name === 'map' || name === 'bind' ? `#palette [data-palette="${name}"], #palette [data-palette^="${name}:"]`
     : `#palette [data-palette="${palette ?? `const:${name}`}"]`;
-  return `${own}, [data-control="${name}"]`;
 }
 
 export function setupFirstUse(ctx: Ctx, _toolbar: HTMLElement) {
@@ -52,7 +50,6 @@ export function setupFirstUse(ctx: Ctx, _toolbar: HTMLElement) {
         before = controlUses(game.start(), families());
       }
       const uses = controlUses(game.machine, families());
-      if (Object.values(game.presentation.layers).some(layer => layer > 0)) uses.set('up', 1);
       pending = game.solved ? [] : pendingHighlights(game.job.highlights, uses, before);
     },
     draw() {

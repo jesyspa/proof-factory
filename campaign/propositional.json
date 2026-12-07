@@ -197,7 +197,6 @@
       "id": "by_contrapositive",
       "title": "Prove q from the contrapositive",
       "intro": "`Classical.em` needs to be told which claim to split on, and the claim you want to prove is a good choice. Claims like `q` are on {canvasLevel:1}.",
-      "highlights": ["up"],
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
