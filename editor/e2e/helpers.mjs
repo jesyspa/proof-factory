@@ -5,7 +5,16 @@ export async function openJob(page, id) {
     await files.open();
     for (const [c, shift] of game.outline.entries()) {
       const i = shift.levels.findIndex((l) => l.id === id);
-      if (i >= 0) { await window.__next.open(c, i); return true; }
+      if (i < 0) continue;
+      // A scene the player hasn't seen plays first and holds open() until it ends.
+      let opened = false;
+      const opening = window.__next.open(c, i).finally(() => { opened = true; });
+      while (!opened) {
+        document.querySelector('#scene[open] [data-step="skip"]')?.click();
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      await opening;
+      return true;
     }
     return false;
   }, id);
