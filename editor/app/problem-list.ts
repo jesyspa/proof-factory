@@ -185,7 +185,8 @@ export function problemList(input: ProblemInput): ProblemList {
     const type = typeLabel(analysis, info);
     // The type when it is known, which is what a player matches against;
     // otherwise which socket.
-    const text = type !== undefined ? `${capital(destination(input, n, s, true))} needs \`${type}\``
+    const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs a value to split'
+      : type !== undefined ? `${capital(destination(input, n, s, true))} needs \`${type}\``
       : `Wire ${destination(input, n, s)}`;
     // Job inputs of the socket's type that enter on a higher layer, where
     // they are easy to miss, or on its own layer when the job requires a wire.

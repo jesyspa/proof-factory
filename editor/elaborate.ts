@@ -90,8 +90,6 @@ export interface Elaboration extends BoardAnalysis {
   draft?: Definition;
 }
 
-const UNWIRED_SCRUTINEE = "Wire a proof or value into the Match's top socket: its type decides the arms";
-
 // Why a Match cannot split a scrutinee whose type's head is `head`.
 function noArms(head: Term, scrutinee: string, type: string) {
   if (head.tag === 'sort') return `“${scrutinee}” is ${head.level === 0 ? 'a proposition, not a proof' : 'a type, not a value of that type'}`;
@@ -639,8 +637,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       try { family = head.tag === 'const' ? core.declaration(head.name) : undefined; } catch { /* not a constant */ }
       if (family?.kind !== 'inductive' || actual.length !== family.arity) {
         const w = wiresTo.get(endKey({ node: m.id, port: { kind: 'scrutinee' } }));
-        if (!w) throw new Fault(at, UNWIRED_SCRUTINEE);
-        throw new Fault({ kind: 'wire', wire: w.id }, `Match has no arms: ${noArms(head, fmt(scrutinee.term), fmt(t))}.`);
+        throw new Fault(w ? { kind: 'wire', wire: w.id } : at, `Match has no arms: ${noArms(head, fmt(scrutinee.term), fmt(t))}.`);
       }
       const P = family.parameters;
       const params = actual.slice(0, P);
@@ -778,7 +775,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       }
       matchInfo.set(m.id, { motive, discriminants: [...indices.map((_, j): Port => ({ kind: 'index', index: j })), { kind: 'scrutinee' }] });
       return 'done';
-    }, { socket: { kind: 'scrutinee' }, message: UNWIRED_SCRUTINEE });
+    }, { socket: { kind: 'scrutinee' } });
     return { term: p.out, type: p.type };
   }
   const armExpected = new Map<NodeId, { expected: Term; fields: Var[] }>();
