@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync, appendFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, appendFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -120,7 +120,8 @@ try { execFileSync('rsvg-convert', ['--version'], { stdio: 'ignore' }); } catch 
 
 test('show gives the current value, the base and a PNG', { skip: !rasteriser && 'rsvg-convert is not installed' }, async () => {
   const dir = dataHome();
-  append({ ...comment(), attachments: ['shot.png'] }, dir);
+  append({ ...comment(), attachments: ['shot.png', 'expired.png'] }, dir);
+  writeFileSync(join(dir, 'shot.png'), '');
   const shown = await show('c1', { dir, out: dir });
   assert.equal(shown.current, readShift(anchor).levels[0].intro);
   assert.equal(shown.base.text, 'Old.');

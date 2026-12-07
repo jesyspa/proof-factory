@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { expireAttachments, fold, readEvents, retention } from './comments.mjs';
+import { importFeedback } from './import-feedback.mjs';
+import { readChapter } from './read.mjs';
+
+// fixtures/feedback.jsonl is made up.
+test('a feedback export becomes comments on its jobs, once, with screenshots beside the log', (t) => {
+  const scratch = mkdtempSync(join(tmpdir(), 'feedback-'));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const events = join(scratch, 'events.jsonl'), dir = join(scratch, 'authoring');
+  copyFileSync(new URL('fixtures/feedback.jsonl', import.meta.url), events);
+  writeFileSync(join(scratch, '00000000-0000-4000-8000-00000000000a.png'), 'png bytes');
+  const now = Date.parse('2026-01-11T00:00:00Z');
+
+  assert.deepEqual(importFeedback(events, { dir, now }), {
+    imported: 2, present: 0, lost: 0,
+    skipped: { 'no text': 1, 'not sent from a job': 1, 'unknown shift or job': 1, 'past retention': 1 },
+  });
+  const [job, shift] = fold(readEvents(dir), now);
+  assert.deepEqual(job.anchor, { campaign: 'main', file: 'implication.json', job: 'first_delivery' });
+  assert.equal(job.text, 'I was not sure where to start.[2J\nBox 1: What is this socket?');
+  assert.deepEqual([job.state, job.author, job.at], ['open', 'playtester', '2026-01-10T10:00:00.000Z']);
+  assert.deepEqual(JSON.parse(job.base.text), readChapter('implication.json').levels[0]);
+  const [png, board] = job.attachments.map((name) => join(dir, name));
+  assert.equal(readFileSync(png, 'utf8'), 'png bytes');
+  assert.deepEqual(JSON.parse(readFileSync(board, 'utf8')).machine, { nodes: [], wires: [] });
+  assert.doesNotMatch(readFileSync(join(dir, 'comments.jsonl'), 'utf8'), /example\.org|00000000-0000/);
+  assert.deepEqual(shift.anchor, { campaign: 'main', file: 'implication.json' });
+  assert.equal(shift.text, 'Shift rated hard: The wording lost me.');
+
+  assert.equal(importFeedback(events, { dir, now }).present, 2);
+  assert.equal(readEvents(dir).length, 2);
+  expireAttachments(dir, Date.parse(job.at) + retention);
+  assert.ok(!existsSync(png) && !existsSync(board));
+});

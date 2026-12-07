@@ -4,7 +4,7 @@
 // describes the loop.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -36,6 +36,8 @@ import { parseArgs } from 'node:util';
  */
 
 export const claimLifetime = 2 * 60 * 60 * 1000;
+// How long playtest records are kept, as the privacy notice promises.
+export const retention = 90 * 24 * 60 * 60 * 1000;
 
 export function authoringDir(env = process.env) {
   return join(env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'proving-with-pipes', 'authoring');
@@ -159,6 +161,15 @@ export function resolve(id, resolution, dir = authoringDir(), now = Date.now()) 
   return find(id, dir, now);
 }
 
+/** Deletes the imported screenshots and boards that are past retention. */
+export function expireAttachments(dir = authoringDir(), now = Date.now()) {
+  const folder = join(dir, 'playtest');
+  if (!existsSync(folder)) return;
+  for (const name of readdirSync(folder)) {
+    if (now - statSync(join(folder, name)).mtimeMs >= retention) rmSync(join(folder, name), { force: true });
+  }
+}
+
 const campaignRoot = new URL('./', import.meta.url);
 
 /** The anchored shift file as it is under `root`, unvalidated. @param {Anchor} anchor */
@@ -217,7 +228,7 @@ export async function show(id, { out, dir = authoringDir() } = {}) {
     png = await picture(comment.anchor, out ?? mkdtempSync(join(tmpdir(), `comment-${id}-`)));
   } catch (error) { problem = error instanceof Error ? error.message : String(error); }
   return {
-    ...comment, ...(comment.attachments ? { attachments: comment.attachments.map((name) => join(dir, name)) } : {}),
+    ...comment, ...(comment.attachments ? { attachments: comment.attachments.map((name) => join(dir, name)).filter((path) => existsSync(path)) } : {}),
     current, png, ...(problem ? { problem } : {}),
   };
 }
@@ -249,6 +260,7 @@ async function main(argv) {
   });
   if (extra.length) throw new Error(usage);
   if (command === 'list' && id === undefined) {
+    expireAttachments();
     const comments = fold(readEvents()).filter((c) => !values.queued || c.state === 'queued');
     if (values.json) console.log(JSON.stringify(comments, null, 2));
     else for (const c of comments) console.log(`${c.id}  ${c.state.padEnd(9)} ${anchorName(c.anchor)}  ${c.text.split('\n', 1)[0]}`);
