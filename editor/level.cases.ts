@@ -32,10 +32,19 @@ nightlyTest('cached prerequisites give fresh results for successive edits, inclu
   const i = shift.index.get('all_pairs')!;
   const board = shift.machine(i, { solution: true });
   const prefixName = 'list_bind';
-  const report = ({ machines, lean, rejectedLean }: WorkspaceResult) => ({
+  // `born` numbers variables in the order made, so two elaborations differ in it.
+  const unborn = <T>(value: T, seen = new Set<unknown>()): T => {
+    if (value && typeof value === 'object' && !seen.has(value)) {
+      seen.add(value);
+      delete (value as { born?: number }).born;
+      for (const part of value instanceof Map ? [...value].flat() : value instanceof Set ? value : Object.values(value)) unborn(part, seen);
+    }
+    return value;
+  };
+  const report = ({ machines, lean, rejectedLean }: WorkspaceResult) => unborn(structuredClone({
     machines: machines.map(({ analysis: { metas, ...analysis }, ...result }) => ({ ...result, analysis })),
     lean, rejectedLean,
-  });
+  }));
   const compare = (own: typeof board) => {
     const fresh = elaborateWorkspace(shift.workspace(i, own), { resultOnly: true });
     const cached = shift.check(i, own);

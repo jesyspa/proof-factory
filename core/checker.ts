@@ -39,11 +39,29 @@ function bind(scope: Scope, v: Var, type: Term) {
 export class Core {
   #declarations: Map<string, Entry> = new Map();
 
-  // Entries never change once added, so a fork shares them and only its table
-  // is its own. The new core starts with an empty numeral cache.
+  // A fork has its own entries, so that changing one cannot reach the core it
+  // came from, and shares their terms, which are never changed. The new core
+  // starts with an empty numeral cache.
   fork() {
     const core = new Core();
-    core.#declarations = new Map(this.#declarations);
+    const families = new Map<InductiveEntry, InductiveEntry>();
+    const familyOf = (family: InductiveEntry) => families.get(family)!;
+    // A family is added before its constructors and projections.
+    for (const [name, entry] of this.#declarations) {
+      let own: Entry;
+      if (entry.kind === 'inductive') {
+        own = { ...entry, constructors: new Map() };
+        families.set(entry, own);
+      } else if (entry.kind === 'constructor') {
+        own = { ...entry, family: familyOf(entry.family) };
+        own.family.constructors.set(name, own);
+      } else if (entry.kind === 'definition' && entry.projection) {
+        own = { ...entry, projection: { ...entry.projection, family: familyOf(entry.projection.family) } };
+      } else {
+        own = { ...entry };
+      }
+      core.#declarations.set(name, own);
+    }
     return core;
   }
 
