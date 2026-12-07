@@ -27,10 +27,14 @@
       "card": true,
       "beats": [
         { "text": "Every crate on this floor is stamped with what it holds." },
-        { "text": "An order wants a `p`.",
-          "board": { "statement": "(p : Prop) (hp : p) : p", "term": { "detached": "_" }, "focus": ["output"] } },
-        { "text": "A crate stamped `p` fills any order for `p`.",
-          "board": { "statement": "(p : Prop) (hp : p) : p", "term": "hp", "play": "deliver" } }
+        {
+          "text": "An order wants a `p`.",
+          "board": { "statement": "(p : Prop) (hp : p) : p", "term": { "detached": "_" }, "focus": ["output"] }
+        },
+        {
+          "text": "A crate stamped `p` fills any order for `p`.",
+          "board": { "statement": "(p : Prop) (hp : p) : p", "term": "hp", "play": "deliver" }
+        }
       ]
     },
     {
@@ -38,13 +42,30 @@
       "before": "ready_made_function",
       "title": "Make your own machine",
       "beats": [
-        { "text": "This machine needs a machine from `p` to `r`, and you have none.",
-          "board": { "statement": "(p q r s : Prop) (hpq : p → q) (hqr : q → r) (h : (p → r) → s) : s", "term": "h _", "focus": ["h"] } },
-        { "text": "Build one in a λ zone.",
-          "board": { "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r", "term": "fun hp => hqr (hpq hp)", "focus": ["hp"] } },
-        { "text": "From outside, the zone is a machine from `p` to `r`.",
-          "board": { "statement": "(p q r s : Prop) (hpq : p → q) (hqr : q → r) (h : (p → r) → s) : s",
-            "term": "h (fun hp => hqr (hpq hp))", "play": "seal" } }
+        {
+          "text": "This machine needs a machine from `p` to `r`, and you have none.",
+          "board": {
+            "statement": "(p q r s : Prop) (hpq : p → q) (hqr : q → r) (h : (p → r) → s) : s",
+            "term": "h _",
+            "focus": ["h"]
+          }
+        },
+        {
+          "text": "Build one in a λ zone.",
+          "board": {
+            "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
+            "term": "fun hp => hqr (hpq hp)",
+            "focus": ["hp"]
+          }
+        },
+        {
+          "text": "From outside, the zone is a machine from `p` to `r`.",
+          "board": {
+            "statement": "(p q r s : Prop) (hpq : p → q) (hqr : q → r) (h : (p → r) → s) : s",
+            "term": "h (fun hp => hqr (hpq hp))",
+            "play": "seal"
+          }
+        }
       ]
     },
     {
@@ -52,8 +73,10 @@
       "before": "end",
       "title": "Machines that take machines",
       "beats": [
-        { "text": "Your workshop can use the jobs you finished.",
-          "board": { "statement": "(p : Prop) (hp : p) : p", "term": "first_delivery p hp", "open": ["hp"] } }
+        {
+          "text": "Your workshop can use the jobs you finished.",
+          "board": { "statement": "(p : Prop) (hp : p) : p", "term": "first_delivery p hp", "open": ["hp"] }
+        }
       ]
     }
   ]

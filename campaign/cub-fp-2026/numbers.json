@@ -10,7 +10,10 @@
       "kind": "def",
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "startingBlocks": [{ "kind": "const", "name": "Nat.zero", "x": 340, "y": 150 }, { "kind": "const", "name": "Nat.succ", "x": 340, "y": 250 }],
+      "startingBlocks": [
+        { "kind": "const", "name": "Nat.zero", "x": 340, "y": 150 },
+        { "kind": "const", "name": "Nat.succ", "x": 340, "y": 250 }
+      ],
       "solution": "Nat.succ (Nat.succ Nat.zero)",
       "outro": "Lean writes the two steps as `Nat.succ (Nat.succ Nat.zero)`, or just `2`."
     },
@@ -89,7 +92,10 @@
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
-      "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }, { "kind": "const", "name": "congrArg", "x": 470, "y": 320 }],
+      "startingBlocks": [
+        { "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 },
+        { "kind": "const", "name": "congrArg", "x": 470, "y": 320 }
+      ],
       "noInfer": ["congrArg 4"],
       "solution": "congrArg (fun x => Nat.succ x) h",
       "outro": "Blueprint turns the open input of `Nat.succ` into the function parameter `x`. The proof is `congrArg (fun x => Nat.succ x) h`."

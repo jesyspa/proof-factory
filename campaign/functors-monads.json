@@ -152,7 +152,10 @@
       "kind": "def",
       "statement": ": State Nat",
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "startingBlocks": [{ "kind": "lambda", "x": 220, "y": 150 }, { "kind": "const", "name": "State.mk", "x": 350, "y": 430 }],
+      "startingBlocks": [
+        { "kind": "lambda", "x": 220, "y": 150 },
+        { "kind": "const", "name": "State.mk", "x": 350, "y": 430 }
+      ],
       "solution": "State.mk (fun n => Prod.mk n (Nat.succ n))",
       "outro": "The two halves of the output pair serve different purposes: one is the reading, and the other is the counter the next computation will receive."
     },

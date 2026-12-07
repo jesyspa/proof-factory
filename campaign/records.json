@@ -3,22 +3,8 @@
   "title": "Records",
   "intro": "A structure is a type whose values all hold the same named fields, like a record.\n\nThis shift declares two: `Point`, with coordinates `x` and `y`, and `Counter`, whose `step` field holds a function.",
   "types": [
-    {
-      "name": "Point",
-      "signature": ": Type",
-      "fields": {
-        "x": "Nat",
-        "y": "Nat"
-      }
-    },
-    {
-      "name": "Counter",
-      "signature": ": Type",
-      "fields": {
-        "start": "Nat",
-        "step": "Nat → Nat"
-      }
-    }
+    { "name": "Point", "signature": ": Type", "fields": { "x": "Nat", "y": "Nat" } },
+    { "name": "Counter", "signature": ": Type", "fields": { "start": "Nat", "step": "Nat → Nat" } }
   ],
   "levels": [
     {
@@ -27,17 +13,7 @@
       "kind": "def",
       "intro": "The output needs a `Point` with both coordinates zero. `Point.mk` takes the coordinates `x` and `y` in that order, both of type `Nat`. A Number block starts at `0`.",
       "statement": ": Point",
-      "allows": {
-        "constants": [
-          "Point.mk"
-        ],
-        "match": false,
-        "self": false,
-        "blueprint": false,
-        "build": false,
-        "lambda": false,
-        "numerals": true
-      },
+      "allows": { "constants": ["Point.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "solution": "Point.mk 0 0",
       "outro": "Like a pair, a point is built from two values. Its fields have names, so you can ask for `x` or `y` by name."
     },
@@ -47,18 +23,7 @@
       "kind": "def",
       "intro": "You have a point `p`, and the output needs a point whose `x` is `p.y` and whose `y` is `p.x`. Each field has a projection that reads it: `Point.x` supplies the first coordinate and `Point.y` the second.",
       "statement": "(p : Point) : Point",
-      "allows": {
-        "constants": [
-          "Point.mk",
-          "Point.x",
-          "Point.y"
-        ],
-        "match": false,
-        "self": false,
-        "blueprint": false,
-        "build": false,
-        "lambda": false
-      },
+      "allows": { "constants": ["Point.mk", "Point.x", "Point.y"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Point.mk (Point.y p) (Point.x p)"
     },
     {
@@ -67,20 +32,7 @@
       "kind": "def",
       "intro": "Move `p` one step to the right: its `x` grows by one and its `y` stays the same.",
       "statement": "(p : Point) : Point",
-      "allows": {
-        "constants": [
-          "Point.mk",
-          "Point.x",
-          "Point.y",
-          "Nat.add"
-        ],
-        "match": false,
-        "self": false,
-        "blueprint": false,
-        "build": false,
-        "lambda": false,
-        "numerals": true
-      },
+      "allows": { "constants": ["Point.mk", "Point.x", "Point.y", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "start": "Point.mk _ (Point.y p)",
       "solution": "Point.mk (Point.x p + 1) (Point.y p)",
       "outro": "A new point takes each field from somewhere: here `y` is copied from `p` and `x` is computed from it. Next, prove what a projection gives."
@@ -91,17 +43,7 @@
       "kind": "theorem",
       "intro": "The output asks you to compare the first coordinate of the swapped point with the original second coordinate. Reading a field of a point you've just built gives back the value you put in.",
       "statement": "(p : Point) : Point.x (swap p) = Point.y p",
-      "allows": {
-        "constants": [
-          "swap",
-          "Eq.refl"
-        ],
-        "match": false,
-        "self": false,
-        "blueprint": false,
-        "build": false,
-        "lambda": false
-      },
+      "allows": { "constants": ["swap", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
       "outro": "A projection of a constructor computes, just as a Match with one arm would. That is all `Eq.refl` needed here."
     },
@@ -111,17 +53,7 @@
       "kind": "theorem",
       "intro": "Swapping twice gives back `p`. Pattern matching on a structure has just one case, because there is only one constructor. The arm has an input for each field.",
       "statement": "(p : Point) : swap (swap p) = p",
-      "allows": {
-        "constants": [
-          "swap",
-          "Eq.refl"
-        ],
-        "match": true,
-        "self": false,
-        "blueprint": false,
-        "build": false,
-        "lambda": false
-      },
+      "allows": { "constants": ["swap", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match p with\n  | Point.mk a b => Eq.refl _",
       "outro": "A Match on a structure gives you all its fields at once. The checker also recognizes that a point rebuilt from its own fields is the same point."
     },
@@ -131,17 +63,7 @@
       "kind": "def",
       "intro": "You have a counter `c`, and the output needs its reading after two steps. The counter supplies the starting number and the step function. `Counter.step` takes the counter first and then the number to advance.",
       "statement": "(c : Counter) : Nat",
-      "allows": {
-        "constants": [
-          "Counter.start",
-          "Counter.step"
-        ],
-        "match": false,
-        "self": false,
-        "blueprint": false,
-        "build": false,
-        "lambda": false
-      },
+      "allows": { "constants": ["Counter.start", "Counter.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Counter.step c (Counter.step c (Counter.start c))",
       "outro": "The same step function runs on the starting number and then on the first result. Bundling a value with a function that acts on it is useful when different counters need different rules."
     },
@@ -151,18 +73,7 @@
       "kind": "def",
       "intro": "Make the counter that starts at `n` and adds one at each step. The `step` field holds the function itself: a blueprint of `+` with its second input fixed at `1` makes a function that adds one to any number it receives.",
       "statement": "(n : Nat) : Counter",
-      "allows": {
-        "constants": [
-          "Counter.mk",
-          "Nat.add"
-        ],
-        "match": false,
-        "self": false,
-        "blueprint": true,
-        "build": false,
-        "lambda": false,
-        "numerals": true
-      },
+      "allows": { "constants": ["Counter.mk", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false, "numerals": true },
       "solution": "Counter.mk n (fun k => k + 1)",
       "outro": "The constructor takes a function like any other value, so a structure can hold functions as well as other data. Next, run this counter."
     },
@@ -172,18 +83,7 @@
       "kind": "theorem",
       "intro": "Stepping `count_up n` twice gives two more than `n`. The projections compute on the `Counter.mk` inside `count_up`, and so does the function they hand out.",
       "statement": "(n : Nat) : run_twice (count_up n) = n + 2",
-      "allows": {
-        "constants": [
-          "run_twice",
-          "count_up",
-          "Eq.refl"
-        ],
-        "match": false,
-        "self": false,
-        "blueprint": false,
-        "build": false,
-        "lambda": false
-      },
+      "allows": { "constants": ["run_twice", "count_up", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
       "outro": "Structures bundle named fields: the constructor builds one, projections or a single Match take it apart, and facts about fields often follow by computation.\n\nWith records and your own types, you can model the data of real programs."
     }

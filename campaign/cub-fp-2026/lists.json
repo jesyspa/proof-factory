@@ -44,7 +44,10 @@
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
-      "startingBlocks": [{ "kind": "built", "x": 340, "y": 200 }, { "kind": "const", "name": "List.nil", "x": 550, "y": 200 }],
+      "startingBlocks": [
+        { "kind": "built", "x": 340, "y": 200 },
+        { "kind": "const", "name": "List.nil", "x": 550, "y": 200 }
+      ],
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.cons (f x) (map α β f rest)",
       "outro": "Build on the item `x` is the application `f x` in Lean, and `List.cons (f x) (map α β f rest)` puts it in front of the transformed rest. The empty arm delivers `List.nil`."
     },
