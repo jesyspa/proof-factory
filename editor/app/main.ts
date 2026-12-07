@@ -99,11 +99,12 @@ function main() {
         const box = zone && game.landing(view.placing, zone, at, options);
         if (box) preview += ghost(box, P);
       }
-      const areasState = [view.placing, view.feeding, game.presentation, game.range];
+      const areasState = [view.placing, view.feeding, view.moving?.chain[0], game.presentation, game.range];
       if (areasState.some((v, i) => v !== areasShown[i])) {
         areasShown = areasState;
-        if (view.placing || placementLayer.firstChild) placementLayer.innerHTML = view.placing
-          ? renderPlacementAreas(game.scene.bounds, placementAreas(game, view)) : '';
+        const dragging = view.placing || view.moving;
+        if (dragging || placementLayer.firstChild) placementLayer.innerHTML = dragging
+          ? renderPlacementAreas(game.scene.bounds, placementAreas(game, view), !!view.placing) : '';
       }
       if (view.resizing) {
         const v = game.scene.byId.get(view.resizing.id);

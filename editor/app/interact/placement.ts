@@ -1,6 +1,7 @@
 import type { Presentation, Pt, Rect } from '../board.ts';
 import type { Camera } from '../camera.ts';
-import { layerAt } from '../canvas/geometry.ts';
+import { layerAt, standingRoom } from '../canvas/geometry.ts';
+import type { NodeId } from '../../graph.ts';
 import { holderAt, local } from '../canvas/scene.ts';
 import { layerOf, portLayer } from '../layers.ts';
 import { shows } from '../canvas/visible.ts';
@@ -45,18 +46,28 @@ export function placementAim(game: Game, view: View, pointer: Pt) {
   return { zone: target.zone, at, options: { layer: target.layer, feeds: view.feeding ?? undefined, centred: !size, size } };
 }
 
+// A layer of a zone: its area, the room inside its margins, and whether it
+// accepts what is being placed.
+export type Area = { box: Rect; room: Rect; shown: boolean; fits: boolean };
+
 // Paint in hit-test order: deeper holders win, and within each holder the
 // floor wins over islands, then higher islands win over lower ones.
-export function placementAreas(game: Game, view: View): { box: Rect; fits: boolean }[] {
+export function placementAreas(game: Game, view: View): Area[] {
   const { placing, feeding } = view, { scene } = game;
-  if (!placing) return [];
-  const zones = (scene.full ?? scene).nodes.filter(v => v.shape === 'zone').sort((a, b) => a.depth - b.depth);
+  const moving = view.moving?.chain[0];
+  if (!placing && !moving) return [];
+  const full = scene.full ?? scene;
+  const carried = (id: NodeId | undefined): boolean => id !== undefined && (id === moving || carried(full.byId.get(id)?.holder));
+  const zones = full.nodes.filter(v => v.shape === 'zone' && !carried(v.id)).sort((a, b) => a.depth - b.depth);
   return zones.flatMap(v => {
-    const area = (box: Rect, relative: number) => {
+    const area = (box: Rect, relative: number): Area => {
       const layer = v.layer + relative;
-      const fits = scene.byId.has(v.id) && shows(scene.range, layer) &&
+      const r = standingRoom(scene.ctx, v.id, relative);
+      const room = { x: v.x + r.x * v.unit, y: v.y + r.y * v.unit, w: r.w * v.unit, h: r.h * v.unit };
+      const shown = scene.byId.has(v.id) && shows(scene.range, layer);
+      const fits = shown && !!placing &&
         game.placementFits(placing, v.id, { layer: targetLayer(game, view, layer), feeds: feeding ?? undefined });
-      return { box, fits };
+      return { box, room, shown, fits };
     };
     const areas = [area(v, v.banded ? 1 : 0)];
     if (v.banded) {

@@ -798,6 +798,13 @@ function region(ctx: Ctx, zone: NodeId, r: number, skip: NodeId): { area: Rect; 
   return { area, blocked };
 }
 
+// Where the parts of layer r stand: the region inside the margins kept for
+// tags and wires.
+export function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area } = region(ctx, zone, r, zone)): Rect {
+  const bottom = r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h;
+  return { x: area.x + 4, y: area.y, w: Math.max(0, area.w - 4 - K.PAD), h: Math.max(0, bottom - area.y) };
+}
+
 // In corner coordinates the obstacles are open rectangles. The nearest
 // feasible point has each coordinate on the pointer, a wall or an obstacle edge.
 function nearestFit(blocked: Rect[], lo: Pt, hi: Pt, near: Pt): Pt | undefined {
@@ -830,9 +837,10 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
     x: b.x - s.x - s.w - gap, y: b.y - s.y - s.h - gap, w: b.w + s.w + 2 * gap, h: b.h + s.h + 2 * gap,
   })));
   const obstacles = obstaclesFor(16);
-  const lo = { x: area.x + 4 - e.x, y: area.y - e.y };
-  const limitY = r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h;
-  const hi = { x: area.x + area.w - K.PAD - e.x - e.w, y: limitY - e.y - e.h };
+  const room = standingRoom(ctx, zone, r, { area });
+  const lo = { x: room.x - e.x, y: room.y - e.y };
+  // Not `room.w` and `room.h`, which stop at zero: a region can be too small.
+  const hi = { x: area.x + area.w - K.PAD - e.x - e.w, y: (r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h) - e.y - e.h };
   const aim = near ?? lo;
   const right = () => Math.max(lo.x, hi.x, ...obstacles.map(b => b.x + b.w));
   if (above !== undefined && above >= lo.y) {

@@ -104,6 +104,8 @@ svg#board.placing { cursor: copy; }
 #board.placing :is(.part.block, [data-move-face], .plug) { cursor: inherit; }
 #board .placement-dim { fill: var(--bg); opacity: .58; }
 #board .placement-fit { fill: var(--accent); opacity: .15; }
+#board #placement-hatch line { stroke: var(--ink); stroke-width: 3; }
+#board .placement-margin { opacity: .16; }
 #board .layer-obscured, #board .layer-obscured * { pointer-events: none; }
 :is(#board, .scene-board) .layer-above { opacity: .12; }
 :is(#board, .scene-board) .context { opacity: .82; }
