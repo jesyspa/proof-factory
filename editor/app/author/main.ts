@@ -147,9 +147,7 @@ function jobForm(chapter: Chapter, job: Level): Node[] {
   startRow.append(el('span'), toggle('detached', 'checkbox', detached, (v) => { isDetached = v; setStart(); }));
   return [
     idField(job.id, (to) => {
-      const refusal = renameJob(chapter, job.id, to);
-      restructured(refusal, 'job', to);
-      if (!refusal) say('Renamed. Players lose their progress on the old id.');
+      restructured(renameJob(chapter, job.id, to), 'job', to);
     }),
     field('', el('span', { className: 'checks' },
       action('+ job after', () => restructured(null, 'job', addJob(chapter, job.id).id)),

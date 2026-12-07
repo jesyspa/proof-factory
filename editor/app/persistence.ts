@@ -1,3 +1,5 @@
+import type { ChapterOutline } from '../../campaign/schema.mjs';
+import { floorConstant } from '../../core/notation.ts';
 import { isZone, parentZone } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket, Wire, ZonePort } from '../graph.ts';
 import { blankPresentation } from './board.ts';
@@ -208,6 +210,47 @@ export class SaveStore {
     const key = this.sceneKey(shift, scene);
     this.seen.add(key);
     this.write(key, true);
+  }
+
+  // Moves what was saved under a renamed job's or scene's former ids to its id
+  // now: wins, the current job, boards with the blocks on them, and seen scenes.
+  carry(outline: readonly ChapterOutline[]) {
+    let moved = false;
+    for (const { id: shift, levels, scenes = [] } of outline) {
+      for (const { id, formerIds = [] } of scenes) for (const old of formerIds) {
+        this.rekey(this.sceneKey(shift, old), this.sceneKey(shift, id));
+      }
+      const renames = new Map<string, string>();
+      for (const { id, formerIds = [] } of levels) for (const old of formerIds) {
+        renames.set(old, id).set(floorConstant(old), floorConstant(id));
+        const from = keyOf([shift, old]);
+        if (this.wins.delete(from)) { this.win([shift, id]); moved = true; }
+        if (this.current && keyOf(this.current) === from) { this.current = [shift, id]; moved = true; }
+        this.rekey(`${this.prefix}m:${from}`, `${this.prefix}m:${keyOf([shift, id])}`);
+      }
+      if (renames.size) for (const { id } of levels) this.renameOnBoard(`${this.prefix}m:${keyOf([shift, id])}`, renames);
+    }
+    if (moved) this.saveProgress();
+  }
+
+  private rekey(from: string, to: string) {
+    const value = this.read(from);
+    if (value === undefined || (this.read(to) === undefined && !this.write(to, value))) return;
+    try { this.storage?.removeItem(from); } catch { /* Try again next start. */ }
+  }
+
+  private renameOnBoard(key: string, renames: Map<string, string>) {
+    const saved = this.read(key);
+    const machine = record(saved) && 'machine' in saved ? saved.machine : saved;
+    if (!record(machine) || !Array.isArray(machine.nodes)) return;
+    let changed = false;
+    const rename = (item: Record<string, unknown>) => {
+      const to = text(item.name) ? renames.get(item.name) : undefined;
+      if (to !== undefined) { item.name = to; changed = true; }
+    };
+    rename(machine);
+    for (const n of machine.nodes) if (record(n) && n.kind === 'const') rename(n);
+    if (changed) this.write(key, saved);
   }
 
   visit(job: JobId) {

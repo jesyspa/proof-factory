@@ -136,7 +136,13 @@ export class Game {
     else this.store.onSaveFailed = warn;
   }
 
-  get outline(): readonly ChapterOutline[] { return this.source.outline; }
+  // Reading the outline, once there is one, first brings saved progress up to its ids.
+  get outline(): readonly ChapterOutline[] {
+    const { outline } = this.source;
+    if (outline.length && outline !== this.carried) this.store.carry(this.carried = outline);
+    return outline;
+  }
+  private carried?: readonly ChapterOutline[];
   get opened() { return this.shift !== undefined; }
   // Whether the player has opened a job before; known without the manifest.
   get returning() { return this.store.current !== undefined; }

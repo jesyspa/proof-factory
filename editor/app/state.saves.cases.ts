@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load } from '../../campaign/read.mjs';
+import { renameJob, renameScene } from './author/model.ts';
 import { addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { nextJobHint } from '../job-hint.ts';
@@ -368,4 +369,30 @@ test('applying a function previews the Build with the inferred inputs', () => {
   const block = game.scene.full!.byId.get(id)!;
   assert.ok(block.plugs.some(q => q.socket?.kind === 'arg'));
   assert.deepEqual(rect(block), ghost);
+});
+
+test('renaming a solved job keeps it solved, with its boards and seen scene', () => {
+  const source = load('propositional.json');
+  const chapter = {
+    ...source, levels: source.levels.filter((job) => ['match_and', 'and_comm_iff'].includes(job.id)),
+    scenes: source.scenes!.filter((scene) => scene.id === 'unpacking'),
+  };
+  const store = memory();
+  const [before] = loadShifts([chapter]);
+  const prefix = 'proving-with-pipes-next:v2:["main"]:';
+  for (const i of [0, 1]) store.setItem(`${prefix}m:["Propositional","${chapter.levels[i].id}"]`, JSON.stringify(before.machine(i, { solution: true })));
+  store.setItem(`${prefix}progress`, JSON.stringify({ current: ['Propositional', 'match_and'], solved: [['Propositional', 'match_and']] }));
+  new Game([before], store).markScene('Propositional', 'unpacking');
+
+  const renamed = structuredClone(chapter);
+  assert.equal(renameJob(renamed, 'match_and', 'unpack_pair'), null);
+  assert.equal(renameScene(renamed, 'unpacking', 'unpack'), null);
+  const game = new Game(loadShifts([renamed]), store);
+  assert.equal(game.isSolved(0, 0), true);
+  assert.deepEqual(game.saved, [0, 0]);
+  assert.equal(game.sawScene('Propositional', 'unpack'), true);
+  game.open(0, 1);
+  const names = game.machine.nodes.flatMap((n) => n.kind === 'const' ? [n.name] : []);
+  assert.ok(names.includes('unpack_pair') && !names.includes('match_and'), names.join());
+  assert.deepEqual(game.problems, []);
 });

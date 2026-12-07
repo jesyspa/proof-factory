@@ -36,7 +36,7 @@ export function move(chapter: Chapter, from: Row, to: Row): string | null {
   return null;
 }
 
-const order = ['id', 'title', 'star', 'intro', 'kind', 'statement', 'allows', 'noInfer', 'highlights', 'startingBlocks', 'start', 'solution', 'outro', 'leanNote'];
+const order = ['id', 'formerIds', 'title', 'star', 'intro', 'kind', 'statement', 'allows', 'noInfer', 'highlights', 'startingBlocks', 'start', 'solution', 'outro', 'leanNote'];
 
 // A list with `name` added, or removed if it has it; undefined when left empty.
 export function toggled(names: string[] = [], name: string) {
@@ -59,9 +59,9 @@ export function setKey(target: object, key: string, value: unknown, order: strin
   Object.assign(record, Object.fromEntries(entries));
 }
 
-const unused = (taken: { id: string }[], stem: string) => {
+const unused = (taken: { id: string; formerIds?: string[] }[], stem: string) => {
   let id = stem;
-  for (let n = 2; taken.some((item) => item.id === id); n++) id = `${stem}_${n}`;
+  for (let n = 2; taken.some((item) => item.id === id || item.formerIds?.includes(id)); n++) id = `${stem}_${n}`;
   return id;
 };
 
@@ -110,10 +110,21 @@ export function deleteScene(chapter: Chapter, id: string) {
   else delete chapter.scenes;
 }
 
+// Records the id a job or scene gives up, under which players have progress.
+// The editor's placeholder ids are not worth keeping.
+function rename(target: Level | Scene, to: string, order: string[]) {
+  const former = [...target.formerIds ?? [], target.id].filter((id) => id !== to && !/^new_(job|scene)(_\d+)?$/.test(id));
+  target.id = to;
+  setKey(target, 'formerIds', former.length ? former : undefined, order);
+}
+const reserved = (items: { id: string; formerIds?: string[] }[], from: string, to: string) =>
+  items.some((item) => item.id !== from && item.formerIds?.includes(to));
+
 export function renameScene(chapter: Chapter, from: string, to: string): string | null {
   if (!/^[\w-]+$/.test(to)) return 'An id has letters, digits, _ and -';
   if (chapter.scenes!.some((s) => s.id === to)) return `There is already a scene ${to}`;
-  chapter.scenes!.find((s) => s.id === from)!.id = to;
+  if (reserved(chapter.scenes!, from, to)) return `${to} is a former id of another scene`;
+  rename(chapter.scenes!.find((s) => s.id === from)!, to, ['id', 'formerIds', 'before', 'title', 'card', 'beats']);
   return null;
 }
 
@@ -132,6 +143,7 @@ export function renameJob(chapter: Chapter, from: string, to: string): string | 
   if (!/^[A-Za-z_][\w']*$/.test(to)) return 'A job id is a name: letters, digits and _';
   const { levels, scenes = [] } = chapter;
   if (levels.some((l) => l.id === to)) return `There is already a job ${to}`;
+  if (reserved(levels, from, to)) return `${to} is a former id of another job`;
   const refusal = coded(chapter, from);
   if (refusal) return refusal;
   const i = levels.findIndex((l) => l.id === from);
@@ -167,7 +179,7 @@ export function renameJob(chapter: Chapter, from: string, to: string): string | 
     for (const [family, name] of Object.entries(entries)) if (name === from) entries[family] = to;
   }
   for (const scene of scenes) if (scene.before === from) scene.before = to;
-  levels[i].id = to;
+  rename(levels[i], to, order);
   return null;
 }
 

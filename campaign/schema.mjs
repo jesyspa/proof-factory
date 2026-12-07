@@ -28,7 +28,7 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  */
 /**
  * @typedef {{
- *   id: string, title: string, intro?: string, outro?: string, leanNote?: string, star?: boolean,
+ *   id: string, formerIds?: string[], title: string, intro?: string, outro?: string, leanNote?: string, star?: boolean,
  *   kind: 'theorem' | 'def', statement: string, solution: string,
  *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, highlights?: string[],
  * }} Level
@@ -43,7 +43,7 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
  * @typedef {{ id: string, text: string, board?: SceneBoard }} Beat
  * A full-screen sequence shown before the job `before`, or after the last job
  * when `before` is `end`.
- * @typedef {{ id: string, before: string, title?: string, card?: boolean, beats: Beat[] }} Scene
+ * @typedef {{ id: string, formerIds?: string[], before: string, title?: string, card?: boolean, beats: Beat[] }} Scene
  */
 /**
  * @typedef {{
@@ -52,8 +52,8 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
  * }} Chapter
  */
 /**
- * @typedef {{ id: string, title: string, star?: boolean }} JobOutline
- * @typedef {{ id: string, before: string, title?: string }} SceneOutline
+ * @typedef {{ id: string, title: string, star?: boolean, formerIds?: string[] }} JobOutline
+ * @typedef {{ id: string, before: string, title?: string, formerIds?: string[] }} SceneOutline
  * @typedef {{ id: string, title: string, levels: JobOutline[], scenes?: SceneOutline[] }} ChapterOutline
  * @typedef {{ title: string, intro: string, chapters: string[], outline: ChapterOutline[], stars?: boolean, hint?: boolean }} CampaignManifest
  */
@@ -95,12 +95,26 @@ function stringMap(value, at) {
   return Object.fromEntries(Object.entries(object(value, at)).map(([k, v]) => [k, text(v, `${at}.${k}`)]));
 }
 
+// The ids a job or scene had before, under which players have progress saved.
+/** @param {unknown} value @param {string} at @returns {{ formerIds?: string[] }} */
+const former = (value, at) => value === undefined ? {} : { formerIds: list(value, `${at}.formerIds`, text) };
+/** A former id names one thing, so it is not reused. @param {{ id: string, formerIds?: string[] }[]} items @param {string} at */
+function distinctFormer(items, at) {
+  const taken = new Set(items.map((item) => item.id));
+  for (const { id, formerIds = [] } of items) {
+    for (const old of formerIds) {
+      if (taken.has(old)) invalid(`${at} (${id}).formerIds`, `${old} is already an id here`);
+      taken.add(old);
+    }
+  }
+}
+
 /** @param {unknown} value @param {string} at @returns {ChapterOutline} */
 function parseChapterOutline(value, at) {
   const { id, title, levels, scenes } = object(value, at);
   const jobs = list(levels, `${at}.levels`, (value, at) => {
-    const { id, title, star } = object(value, at);
-    return { id: text(id, `${at}.id`), title: text(title, `${at}.title`), ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }) };
+    const { id, title, star, formerIds } = object(value, at);
+    return { id: text(id, `${at}.id`), title: text(title, `${at}.title`), ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }), ...former(formerIds, at) };
   });
   if (!jobs.length) invalid(`${at}.levels`, 'expected at least one level');
   return {
@@ -111,14 +125,14 @@ function parseChapterOutline(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {SceneOutline} */
 function parseSceneOutline(value, at) {
-  const { id, before, title } = object(value, at);
-  return { id: text(id, `${at}.id`), before: text(before, `${at}.before`), ...(title === undefined ? {} : { title: text(title, `${at}.title`) }) };
+  const { id, before, title, formerIds } = object(value, at);
+  return { id: text(id, `${at}.id`), before: text(before, `${at}.before`), ...(title === undefined ? {} : { title: text(title, `${at}.title`) }), ...former(formerIds, at) };
 }
 
 /** What a manifest's outline says about a chapter: its id, title, jobs and scenes. @param {Chapter} chapter @returns {ChapterOutline} */
 export const outlineOf = ({ id, title, levels, scenes }) => ({
-  id, title, levels: levels.map(({ id, title, star }) => ({ id, title, ...(star === undefined ? {} : { star }) })),
-  ...(scenes === undefined ? {} : { scenes: scenes.map(({ id, before, title }) => ({ id, before, ...(title === undefined ? {} : { title }) })) }),
+  id, title, levels: levels.map(({ id, title, star, formerIds }) => ({ id, title, ...(star === undefined ? {} : { star }), ...(formerIds === undefined ? {} : { formerIds }) })),
+  ...(scenes === undefined ? {} : { scenes: scenes.map(({ id, before, title, formerIds }) => ({ id, before, ...(title === undefined ? {} : { title }), ...(formerIds === undefined ? {} : { formerIds }) })) }),
 });
 
 /** @param {unknown} value @returns {CampaignManifest} */
@@ -216,7 +230,7 @@ function parseStart(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {Level} */
 function parseLevel(value, at) {
-  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights } = object(value, at);
+  const { id, formerIds, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
   const a = object(allows, `${at}.allows`);
@@ -225,7 +239,7 @@ function parseLevel(value, at) {
   const palette = { constants: list(a.constants, `${at}.allows.constants`, text) };
   for (const k of features) if (a[k] !== undefined) palette[k] = bool(a[k], `${at}.allows.${k}`);
   return {
-    id: text(id, `${at}.id`), title: text(title, `${at}.title`), 
+    id: text(id, `${at}.id`), ...former(formerIds, at), title: text(title, `${at}.title`),
     ...(intro === undefined ? {} : { intro: text(intro, `${at}.intro`) }),
     ...(outro === undefined ? {} : { outro: text(outro, `${at}.outro`) }),
     ...(leanNote === undefined ? {} : { leanNote: text(leanNote, `${at}.leanNote`) }),
@@ -265,7 +279,7 @@ function parseBeat(value, at) {
 function parseScenes(value, at, jobs) {
   const ids = new Set(), anchors = new Set();
   return list(value, at, (value, at) => {
-    const { id, before, title, card, beats, ...rest } = object(value, at);
+    const { id, formerIds, before, title, card, beats, ...rest } = object(value, at);
     if (typeof id === 'string') at = `${at} (${id})`;
     for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown scene field');
     const name = text(id, `${at}.id`), anchor = text(before, `${at}.before`);
@@ -283,7 +297,7 @@ function parseScenes(value, at, jobs) {
     if (twin >= 0) invalid(`${at}.beats[${twin}].id`, `duplicate beat ${frames[twin].id}`);
     if (card && frames[0].board) invalid(`${at}.beats[0].board`, 'a title card has no board');
     return {
-      id: name, before: anchor,
+      id: name, ...former(formerIds, at), before: anchor,
       ...(title === undefined ? {} : { title: text(title, `${at}.title`) }),
       ...(card === undefined ? {} : { card: bool(card, `${at}.card`) }),
       beats: frames,
@@ -302,16 +316,19 @@ export function parseChapter(value, at) {
     if (ids.has(job.id)) invalid(`${at}.levels`, `duplicate level ${job.id}`);
     ids.add(job.id);
   }
+  distinctFormer(jobs, `${at}.levels`);
   /** @type {ZoneConfigurations | undefined} */
   const containerZones = zones === undefined ? undefined : {};
   if (containerZones) {
     const z = object(zones, `${at}.zones`);
     for (const k of CONTAINER_KINDS) if (z[k] !== undefined) containerZones[k] = stringMap(z[k], `${at}.zones.${k}`);
   }
+  const parsed = scenes === undefined ? undefined : parseScenes(scenes, `${at}.scenes`, jobs);
+  distinctFormer(parsed ?? [], `${at}.scenes`);
   return {
     id: text(id, `${at}.id`), title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`), levels: jobs,
     ...(types === undefined ? {} : { types: list(types, `${at}.types`, parseType) }),
     ...(containerZones === undefined ? {} : { zones: containerZones }),
-    ...(scenes === undefined ? {} : { scenes: parseScenes(scenes, `${at}.scenes`, jobs) }),
+    ...(parsed === undefined ? {} : { scenes: parsed }),
   };
 }

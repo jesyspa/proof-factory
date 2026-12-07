@@ -39,7 +39,7 @@ Open <http://127.0.0.1:8010/author/>. The server listens on 127.0.0.1 only, serv
 
 The job screen lists both campaigns in play order. Drag a job or scene to move it within its shift. The bar compares the working tree with `origin/main` as of the last fetch, and Tests runs `node --test` in the background.
 
-Jobs and scenes are added, deleted and renamed from their forms. Renaming a job also rewrites the scene anchors, palettes and terms that name it, and comments move with it at the next save. Players' progress is stored by job id, so a renamed job reads as unsolved. A job named in `campaign/behavior.mjs` or `behavior-goals.mjs` can only be renamed or deleted in code. A save that removes something with comments on it asks before discarding them.
+Jobs and scenes are added, deleted and renamed from their forms. Renaming a job also rewrites the scene anchors, palettes and terms that name it, and comments move with it at the next save. The renamed job or scene lists its old ids in `formerIds`, and the game carries players' progress over from them. A job named in `campaign/behavior.mjs` or `behavior-goals.mjs` can only be renamed or deleted in code. A save that removes something with comments on it asks before discarding them.
 
 The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked.
 
