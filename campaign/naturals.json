@@ -1,12 +1,11 @@
 {
   "id": "Naturals",
-  "title": "Functions on the naturals",
-  "intro": "Every natural number is built from `Nat.zero` and `Nat.succ`. Here you define functions on numbers and prove equations about them.",
+  "title": "Counting crates",
+  "intro": "The crates in this shift hold numbers, and your machines count with them.",
   "levels": [
     {
       "id": "two",
       "title": "Make the number two",
-      "intro": "This machine defines the number `2`. `Nat.zero` is zero, and `Nat.succ` adds one.",
       "kind": "def",
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +15,6 @@
     {
       "id": "plusTwo",
       "title": "Add two to a number",
-      "intro": "Define a machine that delivers the number two greater than its input `n`.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -27,25 +25,21 @@
     {
       "id": "plusTwo_two",
       "title": "Two plus two is four",
-      "intro": "Prove that running `plusTwo` on `two` gives `4`.",
       "kind": "theorem",
       "statement": ": plusTwo two = 4",
       "allows": { "constants": ["two", "plusTwo", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Eq.refl 1", "plusTwo 0"],
       "start": "Eq.refl (plusTwo _)",
-      "solution": "Eq.refl (plusTwo two)",
-      "outro": "Running `plusTwo` on `two` gives `4`. The checker computes both sides, so a block that proves a value equal to itself is enough."
+      "solution": "Eq.refl (plusTwo two)"
     },
     {
       "id": "pred",
       "title": "Subtract one, stopping at zero",
-      "intro": "Define the predecessor of `n`, with zero staying zero. Match distinguishes zero from a successor, which contains a smaller number.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
-      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k",
-      "outro": "The successor arm gives you the number before the last step. The zero arm has no smaller number to hand you."
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k"
     },
     {
       "id": "pred_or",
@@ -72,7 +66,6 @@
     {
       "id": "pred_succ",
       "title": "A successor’s predecessor is its input",
-      "intro": "Prove that the predecessor of `Nat.succ n` is `n`, even without knowing `n`.",
       "kind": "theorem",
       "statement": "(n : Nat) : pred (Nat.succ n) = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "pred", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -82,19 +75,17 @@
     {
       "id": "rebuild",
       "title": "Rebuild the number",
-      "intro": "Define a machine that rebuilds `n` without changing it. Self runs the same machine again on a smaller input.",
+      "intro": "Self is already on the board. Give it a number to run on, so that you get `n` back.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (rebuild _)",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (rebuild k)",
-      "outro": "Self runs on the predecessor, so each call gets closer to zero.",
       "leanNote": "A machine that runs itself like this is recursive."
     },
     {
       "id": "add",
       "title": "Add two numbers",
-      "intro": "Define `add m n` to compute the sum of `m` and `n`.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -106,7 +97,6 @@
     {
       "id": "double",
       "title": "Double a number",
-      "intro": "Define `double n` to deliver twice `n`.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "plusTwo"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -119,7 +109,6 @@
     {
       "id": "add_succ",
       "title": "Adding a successor adds one more",
-      "intro": "Prove that increasing the second input to `add` by one increases its result by one.",
       "kind": "theorem",
       "statement": "(m n : Nat) : add m (Nat.succ n) = Nat.succ (add m n)",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -129,7 +118,7 @@
     {
       "id": "plusTwo_congr",
       "title": "Adding two preserves equality",
-      "intro": "Given `a = b`, prove `plusTwo a = plusTwo b`. `congrArg` applies the same function to both sides of an equation.",
+      "intro": "The function is already wired in. It still needs your proof that `a = b`.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : plusTwo a = plusTwo b",
       "allows": { "constants": ["plusTwo", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -140,7 +129,7 @@
     {
       "id": "succ_congr",
       "title": "Successor preserves equality",
-      "intro": "Given `a = b`, prove that their successors are equal. A block can become a function with Blueprint; its open inputs become parameters.",
+      "intro": "Press Blueprint on the loose block to turn it into a function. Its open input becomes the function’s input.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -154,20 +143,17 @@
     {
       "id": "rebuild_eq",
       "title": "Rebuilding preserves the number",
-      "intro": "Prove that `rebuild n` equals `n`. The proof can use the same claim about a smaller number.",
       "kind": "theorem",
       "statement": "(n : Nat) : rebuild n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (rebuild_eq _)",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (rebuild_eq k)",
-      "outro": "Self supplies a proof of the same claim for a smaller number.",
       "leanNote": "This is proof by induction. The claim Self proves for the smaller number is called the induction hypothesis."
     },
     {
       "id": "zero_add",
       "title": "Adding to zero gives the same number",
-      "intro": "Prove that adding `n` to zero gives `n`.",
       "kind": "theorem",
       "statement": "(n : Nat) : add 0 n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -179,7 +165,6 @@
     {
       "id": "succ_add",
       "title": "Move a successor out of a sum",
-      "intro": "Prove that increasing the first input to `add` by one increases its result by one.",
       "kind": "theorem",
       "statement": "(m n : Nat) : add (Nat.succ m) n = Nat.succ (add m n)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -190,7 +175,6 @@
     {
       "id": "add_assoc",
       "title": "Regroup a sum",
-      "intro": "Prove that regrouping three numbers does not change their sum.",
       "kind": "theorem",
       "statement": "(a b c : Nat) : add (add a b) c = add a (add b c)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
@@ -202,7 +186,6 @@
     {
       "id": "chain_equations",
       "title": "Prove equality through a common value",
-      "intro": "Prove `a = c` given that `a` and `c` both equal `b`.",
       "kind": "theorem",
       "statement": "(a b c : Nat) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -212,7 +195,6 @@
     {
       "id": "add_comm",
       "title": "Swap the inputs of a sum",
-      "intro": "Prove that swapping `m` and `n` does not change their sum.",
       "kind": "theorem",
       "statement": "(m n : Nat) : add m n = add n m",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
@@ -223,7 +205,6 @@
     {
       "id": "double_eq_add",
       "title": "Doubling equals adding a number to itself",
-      "intro": "Prove that `double n` and `add n n` give the same result for every `n`.",
       "kind": "theorem",
       "statement": "(n : Nat) : double n = add n n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "double", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
@@ -234,7 +215,6 @@
     {
       "id": "mul",
       "title": "Multiply two numbers",
-      "intro": "Define `mul m n` to compute the product of `m` and `n`.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -245,7 +225,6 @@
     {
       "id": "mul_one",
       "title": "Multiplying by one changes nothing",
-      "intro": "Prove that `mul n 1` equals `n`.",
       "kind": "theorem",
       "statement": "(n : Nat) : mul n 1 = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "mul", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add", "add_comm"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -262,12 +241,11 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
-      "outro": "Functions on data can take other functions as inputs, as proofs did in the Implication shift."
+      "outro": "Functions on data can take other functions as inputs, as proofs did in Crates and machines."
     },
     {
       "id": "iterate_succ",
       "title": "Repeated successor is addition",
-      "intro": "Prove that applying `Nat.succ` to `x` a total of `n` times gives `add x n`.",
       "kind": "theorem",
       "statement": "(n x : Nat) : iterate (fun y => Nat.succ y) n x = add x n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "iterate", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
@@ -279,7 +257,7 @@
     {
       "id": "add_one",
       "title": "Adding one gives the successor",
-      "intro": "The palette's `+` block adds two numbers. Prove that adding one with it gives the same result as one successor step.",
+      "intro": "The `+` here is the built-in addition, which is a different machine from your `add`.",
       "kind": "theorem",
       "statement": "(n : Nat) : n + 1 = Nat.succ n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -288,15 +266,130 @@
     },
     {
       "id": "add_eq_plus",
-      "title": "Your addition agrees with Lean’s",
-      "intro": "Prove that your `add` machine and the palette's `+` agree for every pair of inputs.",
+      "title": "Your addition agrees with the built-in one",
       "kind": "theorem",
       "statement": "(m n : Nat) : add m n = m + n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
       "noInfer": ["Self 1"],
-      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_eq_plus m k)",
-      "outro": "Next come small data types, such as true-or-false values and pairs, which programs use alongside numbers."
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_eq_plus m k)"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening",
+      "before": "two",
+      "card": true,
+      "beats": [
+        { "text": "The crates on this floor hold numbers. Each one is stamped `Nat`." },
+        {
+          "text": "A zero block makes a crate holding zero, and it needs no input.",
+          "board": { "statement": ": Nat", "term": "Nat.zero", "play": "run" }
+        },
+        {
+          "text": "A `+1` block takes a number and makes the next one. Every number is zero followed by some `+1` blocks.",
+          "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "play": "run" }
+        }
+      ]
+    },
+    {
+      "id": "running",
+      "before": "plusTwo_two",
+      "title": "The checker runs machines",
+      "beats": [
+        {
+          "text": "This order wants proof that your `two` and the number `2` are equal.",
+          "board": { "statement": ": two = 2", "term": { "detached": "_" }, "focus": ["output"] }
+        },
+        {
+          "text": "A `same` block proves that a value equals itself. The checker runs both sides first, so they only need to come out as the same number.",
+          "board": { "statement": ": two = 2", "term": "Eq.refl two", "play": "deliver" }
+        }
+      ]
+    },
+    {
+      "id": "opening_numbers",
+      "before": "pred",
+      "title": "Open a number",
+      "beats": [
+        {
+          "text": "Every number came out of a zero block or a `+1` block. A Match opens the crate to see which, with one arm for each.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
+            "focus": ["n"]
+          }
+        },
+        {
+          "text": "In the `+1` arm you get the number that went into the block. For a three, that is a two.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
+            "focus": ["k"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "self",
+      "before": "rebuild",
+      "title": "A machine inside itself",
+      "beats": [
+        {
+          "text": "Your finished machines are blocks, so an arm can run `pred` on the smaller number it gets.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => pred k",
+            "focus": ["pred"]
+          }
+        },
+        {
+          "text": "A Self block runs the machine you are still building. Give it the smaller number, and each run gets closer to zero until it stops.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
+            "focus": ["k"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "self_proof",
+      "before": "rebuild_eq",
+      "title": "A proof that uses itself",
+      "beats": [
+        {
+          "text": "This order is a claim about every number. A Match splits it into the claim for zero and the claim for a number made by `+1`.",
+          "board": {
+            "statement": "(n : Nat) : rebuild n = n",
+            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
+            "focus": ["n"]
+          }
+        },
+        {
+          "text": "Self works in proofs too. Run on `k`, it hands you the same claim about `k`, and you build on that.",
+          "board": {
+            "statement": "(n : Nat) : rebuild n = n",
+            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
+            "focus": ["k"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "before": "end",
+      "title": "Other kinds of crates",
+      "beats": [
+        {
+          "text": "You can build machines that count, and prove what they do for every number.",
+          "board": { "statement": "(m n : Nat) : Nat", "term": "add m n", "focus": ["add"] }
+        },
+        {
+          "text": "Next come other crates, such as true-or-false flags and pairs.",
+          "board": { "statement": "(flag : Bool) (both : Nat × Bool) : Bool", "term": "flag" }
+        }
+      ]
     }
   ]
 }

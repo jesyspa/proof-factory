@@ -99,7 +99,7 @@
     },
     {
       "id": "Naturals",
-      "title": "Functions on the naturals",
+      "title": "Counting crates",
       "levels": [
         { "id": "two", "title": "Make the number two" },
         { "id": "plusTwo", "title": "Add two to a number" },
@@ -126,12 +126,20 @@
         { "id": "iterate", "title": "Repeat a function" },
         { "id": "iterate_succ", "title": "Repeated successor is addition" },
         { "id": "add_one", "title": "Adding one gives the successor" },
-        { "id": "add_eq_plus", "title": "Your addition agrees with Lean’s" }
+        { "id": "add_eq_plus", "title": "Your addition agrees with the built-in one" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "two" },
+        { "id": "running", "before": "plusTwo_two", "title": "The checker runs machines" },
+        { "id": "opening_numbers", "before": "pred", "title": "Open a number" },
+        { "id": "self", "before": "rebuild", "title": "A machine inside itself" },
+        { "id": "self_proof", "before": "rebuild_eq", "title": "A proof that uses itself" },
+        { "id": "closing", "before": "end", "title": "Other kinds of crates" }
       ]
     },
     {
       "id": "Data",
-      "title": "Data types",
+      "title": "Packing and sorting",
       "levels": [
         { "id": "negate", "title": "Flip a Boolean" },
         { "id": "negate_negate", "title": "Flipping twice gives the original" },
@@ -148,11 +156,18 @@
         { "id": "safe_pred_three", "title": "Check the predecessor of three" },
         { "id": "option_map", "title": "Transform an optional value" },
         { "id": "distribute", "title": "Move the tag to the whole pair" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "negate" },
+        { "id": "pairs", "before": "swap", "title": "Two things in one crate" },
+        { "id": "tags", "before": "mirror", "title": "A crate with a label" },
+        { "id": "maybe", "before": "with_default", "title": "A crate that may be empty" },
+        { "id": "closing", "before": "end", "title": "Crates in a row" }
       ]
     },
     {
       "id": "Lists",
-      "title": "Lists",
+      "title": "Crates in a row",
       "levels": [
         { "id": "nums", "title": "Zero followed by one" },
         { "id": "length", "title": "Count the items" },
@@ -171,6 +186,12 @@
         { "id": "reverse_append", "title": "Reverse a join" },
         { "id": "reverse_append_singleton", "title": "The last item becomes the first" },
         { "id": "reverse_reverse", "title": "Reversing twice restores the list" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "nums" },
+        { "id": "head_tail", "before": "length", "title": "Open a list" },
+        { "id": "every_item", "before": "map", "title": "One machine for every item" },
+        { "id": "closing", "before": "end", "title": "Your own kinds of crates" }
       ]
     },
     {
