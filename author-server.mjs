@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import { accept, review, ReviewError } from './author-review.mjs';
+import { accept, playtest, review, ReviewError, screenshot } from './author-review.mjs';
 import { anchorChanges, anchoredText, anchorName, append, authoringDir, baseFor, expirePlaytest, find, newId, readComments, readShift } from './campaign/comments.mjs';
 import { namedInCode } from './campaign/behavior.mjs';
 import { formatChapter } from './campaign/format.mjs';
@@ -239,15 +239,19 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
       }
       if (path === '/author/api/comments' && req.method === 'POST') return json(res, 201, addComment(root, commentsDir, await readJson(req)));
       if (path === '/author/api/comments/queue' && req.method === 'POST') return json(res, 200, queueComments(commentsDir, await readJson(req)));
-      const [, id, action] = /^\/author\/api\/comments\/([\w-]+)\/(review|accept|reply|discard)$/.exec(path) ?? [];
-      if (action && req.method === 'POST' && action !== 'review') {
+      const [, id, action] = /^\/author\/api\/comments\/([\w-]+)\/(review|playtest|screenshot|accept|reply|discard)$/.exec(path) ?? [];
+      if (['accept', 'reply', 'discard'].includes(action) && req.method === 'POST') {
         const body = await readJson(req);
         return json(res, 200, action === 'accept' ? await accept(root, commentsDir, id, body.sha) : answerComment(commentsDir, id, action, body));
       }
       if (req.method !== 'GET') throw new RequestError(405, 'Method not allowed');
-      if (action === 'review') {
-        const scheme = new URLSearchParams(req.url.slice(path.length)).get('scheme') === 'dark' ? 'dark' : 'light';
-        return json(res, 200, await review(root, commentsDir, id, scheme));
+      const scheme = new URLSearchParams(req.url.slice(path.length)).get('scheme') === 'dark' ? 'dark' : 'light';
+      if (action === 'review') return json(res, 200, await review(root, commentsDir, id, scheme));
+      if (action === 'playtest') return json(res, 200, playtest(root, commentsDir, id, scheme));
+      if (action === 'screenshot') {
+        const png = screenshot(commentsDir, id);
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+        return res.end(png);
       }
       if (editorAliases.has(path) || path === '/author') {
         res.writeHead(302, { Location: `${path === '/author' ? '/author/' : '/editor/'}${req.url.slice(path.length)}` });

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createAuthorServer, listenOnLoopback } from './author-server.mjs';
-import { anchoredText } from './campaign/comments.mjs';
+import { anchoredText, readComments, retention } from './campaign/comments.mjs';
+import { importFeedback } from './campaign/import-feedback.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { addJob, addScene, deleteJob, deleteScene, identities, move, renameJob, renameScene, rows, setField, setKey, toggled } from './editor/app/author/model.ts';
 import { PALETTES } from './editor/app/canvas/theme.ts';
@@ -263,4 +264,42 @@ test('a beat edited from its preview is saved elaborated and in house style', as
   assert.equal(saved, formatChapter(JSON.parse(saved)));
   assert.match(saved, /"Another look\."/);
   assert.deepEqual(toggled([input], input), undefined);
+});
+
+test('review is given a playtest record as a PNG and a freshly drawn board, until it expires', async (t) => {
+  const scratch = await mkdtemp(join(tmpdir(), 'pf-playtest-'));
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const commentsDir = join(scratch, 'authoring');
+  const { origin } = await fixture(t, { commentsDir });
+  // Made up: a good record, and one whose files are markup under the expected names.
+  const png = Buffer.from('89504e470d0a1a0a', 'hex');
+  const machine = new Shift(parseChapter(JSON.parse(await readFile(new URL('implication.json', source))), 'implication.json')).machine(0);
+  const record = (screenshotFile, floor) => JSON.stringify({ type: 'feedback', timestamp: new Date().toISOString(),
+    level: { chapterId: 'Implication', levelId: 'first_delivery' }, text: 'Made up.', screenshotFile, floor });
+  await writeFile(join(scratch, 'good.png'), png);
+  await writeFile(join(scratch, 'bad.png'), '<svg onload="alert(1)"/>');
+  await writeFile(join(scratch, 'events.jsonl'), [record('good.png', { machine, presentation: { decks: {} } }),
+    record('bad.png', { svg: '<script>alert(1)</script>' })].join('\n'));
+  importFeedback(join(scratch, 'events.jsonl'), { dir: commentsDir });
+  const [good, bad] = readComments(commentsDir).map((c) => c.id);
+  const get = (id, what, options) => fetch(`${origin}/author/api/comments/${id}/${what}`, options);
+
+  const served = await get(good, 'screenshot');
+  assert.deepEqual([served.status, served.headers.get('content-type'), served.headers.get('x-content-type-options')], [200, 'image/png', 'nosniff']);
+  assert.deepEqual(Buffer.from(await served.arrayBuffer()), png);
+  const shown = await (await get(good, 'playtest')).json();
+  assert.deepEqual([shown.screenshot, shown.problem], [true, null]);
+  assert.match(shown.board, /^<svg [^]*data-node=/);
+
+  assert.equal((await get(bad, 'screenshot')).status, 404);
+  const refused = await (await get(bad, 'playtest')).json();
+  assert.deepEqual([refused.screenshot, refused.board], [false, null]);
+  assert.ok(refused.problem);
+  // Reading routes are not ways to write.
+  assert.equal((await get(good, 'playtest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"text":"x"}' })).status, 405);
+
+  const old = new Date(Date.now() - retention);
+  for (const name of await readdir(join(commentsDir, 'playtest'))) await utimes(join(commentsDir, 'playtest', name), old, old);
+  assert.deepEqual(await (await get(good, 'playtest')).json(), { screenshot: false, board: null, problem: null });
+  assert.equal((await get(good, 'screenshot')).status, 404);
 });

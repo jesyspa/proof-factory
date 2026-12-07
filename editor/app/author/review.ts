@@ -33,10 +33,25 @@ export function renderReview() {
   }));
 }
 
+const svgImage = (svg: string, alt: string) => el('img', { src: `data:image/svg+xml,${encodeURIComponent(svg)}`, alt });
+
+// What a playtester saw: the screenshot they marked up and the board they had.
+async function seen(id: string, into: HTMLElement) {
+  const response = await fetch(`api/comments/${id}/playtest?scheme=${scheme()}`);
+  const body = await response.json();
+  if (!response.ok) { into.textContent = body.error; return; }
+  const url = `api/comments/${id}/screenshot`;
+  const figure = (title: string, content: Node) => el('figure', {}, el('figcaption', {}, title), content);
+  into.replaceChildren(
+    ...(body.screenshot ? [figure('Screenshot', el('a', { href: url, target: '_blank' }, el('img', { src: url, alt: 'playtest screenshot' })))] : []),
+    ...(body.board ? [figure('Board when sent', svgImage(body.board, 'playtest board'))] : []),
+    ...(body.problem ? [el('p', {}, body.problem)] : []));
+}
+
 function diff(change: Change) {
   const side = (className: string, text: string | null) => el('pre', { className }, text ?? '(nothing)');
   const image = (title: string, svg: string | null) => svg
-    ? [el('figure', {}, el('figcaption', {}, title), el('img', { src: `data:image/svg+xml,${encodeURIComponent(svg)}`, alt: `board ${title}` }))] : [];
+    ? [el('figure', {}, el('figcaption', {}, title), svgImage(svg, `board ${title}`))] : [];
   return [
     el('p', { className: 'mono' }, change.commits.join('\n') || 'Already on origin/main.'),
     ...change.files.flatMap(({ path, changes }) => [el('h3', {}, path),
@@ -53,17 +68,19 @@ async function select(id: string) {
   const comment = current();
   if (!comment) { $('item').replaceChildren(); return; }
   const change = el('div');
+  const playtest = el('div', { className: 'playtest' });
   const reply = el('textarea', { rows: 3, id: 'reply-text' });
   reply.setAttribute('aria-label', 'Reply');
   const button = (text: string, onclick: () => void, id: string) => el('button', { type: 'button', id, onclick }, text);
   const closed = comment.state === 'landed' || comment.state === 'discarded';
   $('item').replaceChildren(
-    el('h2', {}, where(comment.anchor)), ...said(comment), reply,
+    el('h2', {}, where(comment.anchor)), ...said(comment), playtest, reply,
     ...(comment.state === 'resolved' ? [button('Accept', () => void accept(), 'accept')] : []),
     button(comment.state === 'resolved' ? 'Reply and reopen' : 'Reply', () => void answer(comment, 'reply', { text: reply.value }), 'reply'),
     button('Open job', () => openJob(comment.anchor), 'open-job'),
     ...(closed ? [] : [button('Discard', () => void answer(comment, 'discard', {}), 'discard')]),
     change);
+  if (comment.attachments) void seen(id, playtest);
   if (comment.state !== 'resolved') return;
   const response = await fetch(`api/comments/${id}/review?scheme=${scheme()}`);
   const body = await response.json();

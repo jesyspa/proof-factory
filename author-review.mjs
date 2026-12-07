@@ -1,9 +1,12 @@
-// The author server's review of an agent's commit: what it changes, and Accept,
-// which records the approval for the agent to land.
+// The author server's review screen: what an agent's commit changes, Accept,
+// which records the approval for the agent to land, and what a playtester saw.
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { append, find } from './campaign/comments.mjs';
-import { anchorSvg } from './editor/board-svg.ts';
+import { append, expirePlaytest, find, readShift } from './campaign/comments.mjs';
+import { anchorSvg, recordedSvg } from './editor/board-svg.ts';
 
 const run = promisify(execFile);
 const maxBuffer = 16 * 1024 * 1024;
@@ -16,10 +19,47 @@ export class ReviewError extends Error {
   }
 }
 
+function existing(dir, id) {
+  try { return find(id, dir); } catch (error) { throw new ReviewError(404, error.message); }
+}
+
+// An imported comment's side file, unless it has none or retention has ended.
+function attachment(dir, comment, suffix) {
+  const name = `playtest/${comment.id}${suffix}`;
+  if (!comment.attachments?.includes(name)) return null;
+  try { return readFileSync(join(dir, name)); } catch { return null; }
+}
+
+const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
+
+// The playtester's screenshot. The file is from the public, so only a PNG is served.
+export function screenshot(dir, id) {
+  expirePlaytest(dir);
+  const data = attachment(dir, existing(dir, id), '.png');
+  if (!data?.subarray(0, 8).equals(pngSignature)) throw new ReviewError(404, 'No screenshot');
+  return data;
+}
+
+// Whether a comment has a screenshot, and its recorded board drawn afresh on the
+// shift as it is in this tree.
+export function playtest(root, dir, id, scheme) {
+  expirePlaytest(dir);
+  const comment = existing(dir, id);
+  const record = attachment(dir, comment, '.board.json');
+  let board = null, problem = null;
+  if (record) {
+    try {
+      const shift = readShift(comment.anchor, pathToFileURL(join(root, 'campaign/')));
+      board = recordedSvg(comment.anchor, shift, JSON.parse(record), scheme);
+    } catch { /* A board the editor can't open is reported below. */ }
+    if (!board) problem = 'The recorded board can’t be drawn on this shift.';
+  }
+  return { screenshot: !!attachment(dir, comment, '.png')?.subarray(0, 8).equals(pngSignature), board, problem };
+}
+
 // The comment, its resolving commit's full sha, and where that commit left main.
 async function resolved(root, dir, id) {
-  let comment;
-  try { comment = find(id, dir); } catch (error) { throw new ReviewError(404, error.message); }
+  const comment = existing(dir, id);
   if (comment.state !== 'resolved') throw new ReviewError(409, `${id} is ${comment.state}, not waiting for review`);
   const name = comment.resolution.commit;
   // The name comes from the log: never let it read as an option.

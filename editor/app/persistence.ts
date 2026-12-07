@@ -87,7 +87,7 @@ function storedMachine(v: unknown, level: string): v is StoredMachine {
   return true;
 }
 
-function decodeBoard(saved: unknown, level: string): Board | undefined {
+export function decodeBoard(saved: unknown, level: string): Board | undefined {
   const split = record(saved) && 'machine' in saved;
   const graph = split ? saved.machine : saved;
   if (!storedMachine(graph, level)) return undefined;

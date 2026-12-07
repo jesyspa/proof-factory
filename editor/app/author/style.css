@@ -44,6 +44,9 @@ main[hidden] { display: none; }
 .renders { display: flex; gap: 12px; }
 .renders figure { flex: 1; min-width: 0; margin: 8px 0; }
 .renders img { max-width: 100%; }
+#item > p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.playtest figure { margin: 8px 0; }
+.playtest img { max-width: 100%; max-height: 60vh; border: 1px solid var(--line); }
 #item textarea { display: block; width: 100%; margin: 12px 0 8px; }
 #item button { margin-right: 6px; }
 select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }

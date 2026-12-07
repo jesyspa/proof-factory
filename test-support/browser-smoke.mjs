@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAuthorServer, listenOnLoopback } from '../author-server.mjs';
+import { importFeedback } from '../campaign/import-feedback.mjs';
+import { readChapter } from '../campaign/read.mjs';
+import { Shift } from '../editor/level.ts';
 import { createPlaytestServer } from '../playtest-server.mjs';
 import { launchChromium } from './chromium.mjs';
 
@@ -78,6 +81,15 @@ async function play(page, origin) {
   assert.match(await page.locator('#lean-note:visible').textContent(), /modus ponens/);
 }
 
+// Review shows a made-up playtest record's screenshot and board under the page's policy.
+async function review(page) {
+  await page.getByRole('button', { name: /^Review/ }).click();
+  await page.getByRole('button', { name: 'implication.json · first_delivery' }).click();
+  for (const name of ['playtest screenshot', 'playtest board']) {
+    await page.getByRole('img', { name }).evaluate(image => image.decode());
+  }
+}
+
 // The job screen loads both campaigns, checks the first job and opens its board.
 async function author(page, origin) {
   await page.goto(`${origin}/author/`, { waitUntil: 'domcontentloaded' });
@@ -90,11 +102,19 @@ async function author(page, origin) {
   for (const root of [page.locator('html'), page.frameLocator('iframe').locator('html')]) {
     assert.equal(await root.getAttribute('data-theme'), 'light');
   }
+  await review(page);
 }
 
 const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));
 const server = createPlaytestServer({ dataDir });
-// An empty comment log, never the machine's own.
+// A scratch comment log, never the machine's own, holding one made-up record.
+const shift = new Shift(readChapter('implication.json'));
+await writeFile(join(dataDir, 'made-up.png'), Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+await writeFile(join(dataDir, 'made-up.jsonl'), JSON.stringify({ type: 'feedback', timestamp: new Date().toISOString(),
+  level: { chapterId: 'Implication', levelId: 'first_delivery' }, text: 'Made up.', screenshotFile: 'made-up.png',
+  floor: { machine: shift.machine(0), presentation: {} } }));
+importFeedback(join(dataDir, 'made-up.jsonl'), { dir: join(dataDir, 'authoring') });
 const authorServer = createAuthorServer({ commentsDir: join(dataDir, 'authoring') });
 try {
   await once(server.listen(0, '127.0.0.1'), 'listening');

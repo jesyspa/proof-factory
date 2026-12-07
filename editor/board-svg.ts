@@ -12,6 +12,7 @@ import { PALETTES } from './app/canvas/theme.ts';
 import type { Scheme } from './app/canvas/theme.ts';
 import { assignLayers } from './app/layers.ts';
 import { makeBoard } from './app/board.ts';
+import { decodeBoard } from './app/persistence.ts';
 import { Game } from './app/state.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
@@ -59,4 +60,20 @@ export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown, 
   const found = shift.chapter.scenes?.find((s) => s.id === scene);
   const frame = beat === undefined ? found?.beats.find((b) => b.board) : found?.beats.find((b) => b.id === beat);
   return found && frame?.board ? beatSvg(shift, found.before, frame.board, colours) : null;
+}
+
+// A job's board as a playtest record holds it, or null when it can't be read.
+// The record is untrusted; only what the editor accepts of a saved board is drawn.
+export function recordedSvg({ file, job }: Anchor, chapter: unknown, floor: unknown, colours: Scheme = 'light'): string | null {
+  const shift = new Shift(parseChapter(chapter, file));
+  const i = job === undefined ? undefined : shift.index.get(job);
+  // The job may have been renamed since the record was made.
+  const name = (floor as { machine?: { name?: unknown } } | null)?.machine?.name;
+  if (i === undefined || typeof name !== 'string') return null;
+  const board = decodeBoard({ ...(floor as object), layoutVersion: 6 }, name);
+  if (!board) return null;
+  board.machine.name = job!;
+  const game = new Game([shift]);
+  game.view(i, board);
+  return svgOf(game.scene, game.result.core, colours);
 }

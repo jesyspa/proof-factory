@@ -222,6 +222,15 @@ export class Game {
     if (visit) this.store.visit(this.jobId);
   }
 
+  // Draws a board of job i that is not the player's own; nothing is saved.
+  view(i: number, board: Board) {
+    this.shift = this.source.shift(0)!;
+    this.c = 0; this.i = i;
+    this.board = board;
+    this.recompute(board, undefined, undefined, { opening: true });
+    this.setRange(this.defaultRange());
+  }
+
   private restore(saved: Board): boolean {
     this.board = saved;
     try {
