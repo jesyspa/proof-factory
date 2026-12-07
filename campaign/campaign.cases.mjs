@@ -7,6 +7,7 @@ import { leanCore } from '../core/prelude.ts';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { nightlyTest } from '../test-support/nightly.ts';
 import { assignLayers, layerOf } from '../editor/app/layers.ts';
+import { boardWords } from '../core/notation.ts';
 import { Shift } from '../editor/level.ts';
 import { declareTypes } from './elaborate.mjs';
 import { ChapterJobs } from './jobs.mjs';
@@ -209,10 +210,16 @@ test('player text follows the writing rules', () => {
 test('player text uses the board word for a constant', () => {
   const chapter = load('implication.json');
   chapter.title = 'Using `Eq.refl`';
-  chapter.levels[0].outro = 'Apply Nat.succ. Nat.le.refl and succ_add are other names.';
+  chapter.levels[0].outro = 'Apply Nat.succ. Nat.add and succ_add stay, as does `add Nat.zero n`.';
+  chapter.levels[1].outro = 'Reuse `succ_add`.';
   assert.deepEqual(writingProblems(chapter).map((p) => p.message), [
-    'the board calls Eq.refl “same”', 'the board calls Nat.succ “+1”',
+    'the board calls Eq.refl “same”', 'the board calls Nat.succ “+1”', 'the board calls succ_add “move +1 out”',
   ]);
+});
+
+test('every job with a board word exists', () => {
+  const jobs = new Set(chapters.flatMap((chapter) => chapter.levels.map((level) => level.id)));
+  assert.deepEqual([...boardWords.keys()].filter((name) => !name.includes('.') && name !== 'congrArg' && !jobs.has(name)), []);
 });
 
 test('a noInfer rule must name an existing block input', () => {

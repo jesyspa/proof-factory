@@ -31,6 +31,8 @@ export const numeral = (name: string) => /^(0|[1-9][0-9]*)$/.test(name);
 // The board names these constants by what they do, with the symbol of the
 // connective they belong to. Match arms use their constructor's word. A
 // `Classical.em` block names its own proposition in place of `p` once known.
+// Names without a dot, other than `congrArg`, are main-campaign jobs, whose
+// finished machines are blocks of later jobs.
 const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<string, [string, string?]>([
   ['True.intro', ['trivial', '⊤']],
   ['And.intro', ['both', '∧']], ['And.left', ['first', '∧']], ['And.right', ['second', '∧']],
@@ -43,6 +45,24 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Sum.inl', ['left', '⊕']], ['Sum.inr', ['right', '⊕']],
   ['Option.some', ['some']], ['Option.none', ['none']],
   ['List.cons', ['add front']], ['List.nil', ['empty']],
+  ['Nat.zero', ['0']], ['Nat.le.refl', ['same', '≤']], ['Nat.le.step', ['one more', '≤']],
+  ['Bool.false', ['false']], ['Bool.true', ['true']], ['Unit.unit', ['only value']],
+  ['Even.zero', ['0 is even']], ['Even.step', ['two more']],
+  ['Light.red', ['red']], ['Light.amber', ['amber']], ['Light.green', ['green']],
+  ['Tree.leaf', ['leaf']], ['Tree.node', ['branch']],
+  ['Point.mk', ['point']], ['Point.x', ['x']], ['Point.y', ['y']],
+  ['Counter.mk', ['counter']], ['Counter.start', ['start']], ['Counter.step', ['step']],
+  ['State.mk', ['state']], ['State.run', ['run']],
+
+  ['match_and', ['swap', '∧']],
+  ['two', ['two']], ['plusTwo', ['+2']], ['pred', ['−1']], ['add', ['add']], ['double', ['double']], ['mul', ['multiply']],
+  ['succ_congr', ['+1 both sides']], ['zero_add', ['0 + n = n']], ['succ_add', ['move +1 out']], ['add_comm', ['swap the sum']],
+  ['iterate', ['repeat']], ['negate', ['opposite']], ['swap', ['swap']], ['safe_pred', ['−1 if possible']],
+  ['nums', ['0, 1']], ['length', ['length']], ['append', ['join']], ['map', ['change each']], ['plus', ['add by counting']],
+  ['append_nil', ['join with empty']], ['append_assoc', ['regroup joins']], ['reverse', ['reverse']],
+  ['reverse_append', ['reverse a join']], ['reverse_append_singleton', ['last to first']],
+  ['next', ['next light']], ['single', ['one-value tree']], ['mirror', ['mirror']],
+  ['count_up', ['count up']], ['run_twice', ['step twice']], ['tick', ['tick']],
 ]);
 export const boardWords: ReadonlyMap<string, string> = new Map([...words].map(([name, [word]]) => [name, word]));
 
@@ -50,8 +70,8 @@ export const boardWords: ReadonlyMap<string, string> = new Map([...words].map(([
 // means, except that the arithmetic constants show as their operator, as Lean
 // writes them. A numeral's name is already how Lean writes it.
 const arithmetic = new Set(['Nat.add', 'Nat.mul', 'Nat.le', 'Nat.lt']);
-export const blockLabel = (name: string): string => words.get(name)?.[0] ?? ((arithmetic.has(name) && infix.get(name)?.[0].trim()) || shownName(name));
-export const blockSymbol = (name: string): string | undefined => words.get(name)?.[1];
+export const blockLabel = (name: string): string => words.get(shownName(name))?.[0] ?? ((arithmetic.has(name) && infix.get(name)?.[0].trim()) || shownName(name));
+export const blockSymbol = (name: string): string | undefined => words.get(shownName(name))?.[1];
 export const armLabel = (ctor: string): string => words.get(ctor)?.[0] ?? ctor.split('.').at(-1)!;
 
 // Terms show a constant's name the same way, except that `Nat.zero` shows as

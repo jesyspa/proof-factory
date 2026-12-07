@@ -20,7 +20,7 @@
       "allows": { "constants": ["Bool.true", "Bool.false", "negate", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match b with\n  | Bool.false => Eq.refl Bool.false\n  | Bool.true => _",
       "solution": "match b with\n  | Bool.false => Eq.refl Bool.false\n  | Bool.true => Eq.refl Bool.true",
-      "outro": "In the `Bool.false` arm the goal reads `negate (negate Bool.false) = Bool.false`, which computes to `Bool.false = Bool.false`.\n\nNo Self is needed, because a `Bool` holds nothing smaller."
+      "outro": "In the “false” arm the goal reads `negate (negate Bool.false) = Bool.false`, which computes to `Bool.false = Bool.false`.\n\nNo Self is needed, because a `Bool` holds nothing smaller."
     },
     {
       "id": "both",
@@ -39,7 +39,7 @@
       "statement": "(u : Unit) : u = Unit.unit",
       "allows": { "constants": ["Unit.unit", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match u with\n  | Unit.unit => Eq.refl Unit.unit",
-      "outro": "A Match on `u` has one arm, where `u` is `Unit.unit`. A printing action, for example, returns `Unit` when only the effect of running it matters."
+      "outro": "A Match on `u` has one arm, where `u` is the “only value”. A printing action, for example, returns `Unit` when only the effect of running it matters."
     },
     {
       "id": "swap",

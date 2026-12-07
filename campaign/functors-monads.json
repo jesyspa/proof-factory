@@ -174,7 +174,7 @@
     {
       "id": "count_twice",
       "title": "Two ticks",
-      "intro": "Run `tick` twice and return the two readings in order. Returning the pair leaves the counter as it is.",
+      "intro": "Run “tick” twice and return the two readings in order. Returning the pair leaves the counter as it is.",
       "kind": "def",
       "statement": ": State (Nat × Nat)",
       "allows": { "constants": ["tick", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true, "bind": true },

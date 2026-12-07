@@ -39,7 +39,7 @@
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => ys\n  | List.cons h t => List.cons h (append α t ys)",
-      "outro": "`append` peels elements off `xs` one by one and leaves `ys` untouched at the end."
+      "outro": "“join” peels elements off `xs` one by one and leaves `ys` untouched at the end."
     },
     {
       "id": "nil_append",
@@ -48,7 +48,7 @@
       "statement": "(α : Type) (ys : List α) : append α List.nil ys = ys",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.refl ys",
-      "outro": "Because `append` matches on its first list, appending `ys` to the “empty” list reduces straight to `ys`."
+      "outro": "Because “join” matches on its first list, appending `ys` to the “empty” list reduces straight to `ys`."
     },
     {
       "id": "map",
@@ -58,7 +58,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match xs with\n  | List.nil => _\n  | List.cons h t => List.cons _ _",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons (f h) (map α β f t)",
-      "outro": "Because `f` has type `α → β`, `map` can change the element type from `α` to `β`."
+      "outro": "Because `f` has type `α → β`, “change each” can change the element type from `α` to `β`."
     },
     {
       "id": "length_map",
@@ -74,7 +74,7 @@
     {
       "id": "append_nil",
       "title": "Joining an empty list on the right",
-      "intro": "`append` cannot compute until it knows the shape of `xs`.",
+      "intro": "“join” cannot compute until it knows the shape of `xs`.",
       "start": "match xs with\n  | List.nil => _\n  | List.cons k j => congrArg (fun r => List.cons k r) _",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
@@ -101,7 +101,7 @@
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = plus (length α xs) (length α ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length", "append", "plus"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun n => Nat.succ n) (length_append α t ys)",
-      "outro": "Had the statement used `add` instead of `plus`, the right-hand side would have been stuck on `length α ys` and needed `succ_add`."
+      "outro": "Had the statement used “add” instead of “add by counting”, the right-hand side would have been stuck on `length α ys` and needed “move +1 out”."
     },
     {
       "id": "append_assoc",
@@ -153,7 +153,7 @@
       "statement": "(α : Type) (xs ys : List α) : reverse α (append α xs ys) = append α (reverse α ys) (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "append_nil", "append_assoc"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.symm (append_nil α (reverse α ys))\n  | List.cons h t =>\n    Eq.trans (congrArg (fun r => append α r (List.cons h List.nil)) (reverse_append α t ys))\n      (append_assoc _ _ _ _)",
-      "outro": "Appending that one-element list onto Self's equation leaves the three pieces grouped on the left, and `append_assoc` regroups them to match the right-hand side."
+      "outro": "Appending that one-element list onto Self's equation leaves the three pieces grouped on the left, and “regroup joins” regroups them to match the right-hand side."
     },
     {
       "id": "reverse_append_singleton",
@@ -162,7 +162,7 @@
       "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "reverse_append"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "reverse_append α xs (List.cons h List.nil)",
-      "outro": "`reverse_append` proves an equation whose right side joins the reversed singleton to `reverse α xs`, in that order. That singleton reverses to itself, so the right side reduces to “add front” of `h` onto `reverse α xs`."
+      "outro": "“reverse a join” proves an equation whose right side joins the reversed singleton to `reverse α xs`, in that order. That singleton reverses to itself, so the right side reduces to “add front” of `h` onto `reverse α xs`."
     },
     {
       "id": "reverse_reverse",

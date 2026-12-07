@@ -20,7 +20,7 @@
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Nat.succ _",
       "solution": "Nat.succ (Nat.succ n)",
-      "outro": "This machine joins the palette as `plusTwo`. Like the blocks that came with the shift, it can take a wire as input and deliver a result."
+      "outro": "This machine joins the palette as “+2”. Like the blocks that came with the shift, it can take a wire as input and deliver a result."
     },
     {
       "id": "plusTwo_two",
@@ -50,7 +50,7 @@
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => k",
-      "outro": "Each arm can deliver a different value. The zero arm can use the outside input `m`; the successor arm has its own input `k`."
+      "outro": "Each arm can deliver a different value. The “0” arm can use the outside input `m`; the successor arm has its own input `k`."
     },
     {
       "id": "replace_zero",
@@ -104,7 +104,7 @@
       "highlights": ["self"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => plusTwo (double k)",
-      "outro": "Self doubles the smaller input; `plusTwo` adds two to its result. Each step in the input becomes two steps in the output."
+      "outro": "Self doubles the smaller input; “+2” adds two to its result. Each step in the input becomes two steps in the output."
     },
     {
       "id": "add_succ",
@@ -170,7 +170,7 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) _",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (succ_add m k)",
-      "outro": "Together, `zero_add` and `succ_add` give `add` the same rules on its left input that its definition gave it on its right."
+      "outro": "Together, “0 + n = n” and “move +1 out” give “add” the same rules on its left input that its definition gave it on its right."
     },
     {
       "id": "add_assoc",
@@ -181,7 +181,7 @@
       "start": "match c with\n  | Nat.zero => _\n  | Nat.succ k => _",
       "noInfer": ["Self 2"],
       "solution": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun x => Nat.succ x) (add_assoc a b k)",
-      "outro": "Matching on `c` lets the outer `add` on the left and `add b c` on the right reduce together."
+      "outro": "Matching on `c` lets the outer “add” on the left and `add b c` on the right reduce together."
     },
     {
       "id": "chain_equations",
@@ -200,7 +200,7 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg Nat.succ (add_comm m k)) _",
       "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg (fun x => Nat.succ x) (add_comm m k)) (Eq.symm (succ_add k m))",
-      "outro": "In the “+1” arm, the two steps meet at `add k m` plus one: Self swaps the smaller sum under the “+1”, and `succ_add` pulls that “+1” into the first input."
+      "outro": "In the “+1” arm, the two steps meet at `add k m` plus one: Self swaps the smaller sum under the “+1”, and “move +1 out” pulls that “+1” into the first input."
     },
     {
       "id": "double_eq_add",
@@ -220,7 +220,7 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "startingBlocks": [{ "kind": "match", "x": 170, "y": 160 }],
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => add (mul m k) m",
-      "outro": "Because finished definitions join the palette, `mul` builds on `add` just as `add` built on “+1”."
+      "outro": "Because finished definitions join the palette, “multiply” builds on “add” just as “add” built on “+1”."
     },
     {
       "id": "mul_one",
@@ -229,7 +229,7 @@
       "statement": "(n : Nat) : mul n 1 = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "mul", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add", "add_comm"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "zero_add n",
-      "outro": "Computing `mul n 1` turns the goal into `add 0 n = n`, which is what `zero_add n` proves. You can reuse that proof as it stands.",
+      "outro": "Computing `mul n 1` turns the goal into `add 0 n = n`, which the “0 + n = n” block proves for `n`. You can reuse that proof as it stands.",
       "leanNote": "Lean calls two types that compute to the same thing definitionally equal, and accepts a proof of one as a proof of the other."
     },
     {
@@ -257,7 +257,7 @@
     {
       "id": "add_one",
       "title": "Adding one gives the successor",
-      "intro": "The `+` here is the built-in addition, which is a different machine from your `add`.",
+      "intro": "The `+` here is the built-in addition, which is a different machine from your “add”.",
       "kind": "theorem",
       "statement": "(n : Nat) : n + 1 = Nat.succ n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -301,7 +301,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "This order wants proof that your `two` and the number `2` are equal.",
+          "text": "This order wants proof that your “two” and the number `2` are equal.",
           "board": { "statement": ": two = 2", "term": { "detached": "_" }, "focus": ["output"] }
         },
         {
@@ -343,7 +343,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Your finished machines are blocks, so an arm can run `pred` on the smaller number it gets.",
+          "text": "Your finished machines are blocks, so an arm can run “−1” on the smaller number it gets.",
           "board": {
             "statement": "(n : Nat) : Nat",
             "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => pred k",

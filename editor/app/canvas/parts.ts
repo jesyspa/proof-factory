@@ -303,7 +303,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : label,
       layer: layerOf(layers, n.id), holder: holderOf(n), sockets, outlets: outs,
       ...(n.kind === 'const' && blockSymbol(n.name) ? { symbol: blockSymbol(n.name) } : {}),
-      ...(n.kind === 'const' && blockLabel(n.name) !== shownName(n.name) ? { lean: n.name } : {}),
+      ...(n.kind === 'const' && blockLabel(n.name) !== shownName(n.name) ? { lean: shownName(n.name) } : {}),
       blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked,
       unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(signature ? { signature } : {}),
     });

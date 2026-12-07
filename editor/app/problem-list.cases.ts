@@ -127,7 +127,7 @@ test('an unfinished recursive definition is not accused of not terminating', () 
   removeWire(unfinished, base.id);
   game.load(unfinished);
   assert.equal(gameProblems(game).status, 'unfinished');
-  assert.deepEqual(texts(game), ['The zero case needs `Nat`']);
+  assert.deepEqual(texts(game), ['The 0 case needs `Nat`']);
   assert.deepEqual(game.lean(), { text: '-- Machine unfinished', ok: false }, 'recursive gaps do not produce a draft');
 
   game.load(m);

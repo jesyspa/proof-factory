@@ -236,7 +236,7 @@
     {
       "id": "and_comm_iff",
       "title": "Swapping a pair preserves the claim",
-      "intro": "Your proof from the job Swap two proofs is in the palette as `match_and`.",
+      "intro": "Your proof from the job Swap two proofs is in the palette as “swap”.",
       "start": "Iff.intro (fun h => match_and p q h) _",
       "kind": "theorem",
       "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",

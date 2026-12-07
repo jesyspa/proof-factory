@@ -17,8 +17,12 @@ const optional = /** @type {const} */ (['numerals', 'map', 'bind', 'pi']);
 // Names from Lean and logic books belong in a job's leanNote.
 const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|propositions?|witness)\b`, 'i');
 
-// Blocks show a word for these, so player text uses the word too.
-const leanConstant = new RegExp(String.raw`(?<![\w.'])(?:${[...boardWords.keys()].join('|').replaceAll('.', '\\.')})(?![\w']|\.\w)`);
+// Blocks show a word for these, so player text uses the word too. A job's name
+// can be an English word, so only a code span of the name alone refers to its
+// block. A longer code span quotes an expression as wires write it.
+const isJobName = (/** @type {string} */ name) => !name.includes('.') && name !== 'congrArg';
+const names = [...boardWords.keys()];
+const leanConstant = new RegExp(String.raw`(?<![\w.'])(?:${names.filter((n) => !isJobName(n)).join('|').replaceAll('.', '\\.')})(?![\w']|\.\w)|(?<=\x60)(?:${names.filter(isJobName).join('|')})(?=\x60)`);
 
 /** @param {string} text */
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
@@ -33,7 +37,7 @@ export function writingProblems(chapter, { vocabulary = true } = {}) {
   const found = [];
   /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
   const named = (at, text) => {
-    const name = vocabulary && text?.match(leanConstant)?.[0];
+    const name = vocabulary && text?.replace(/`[^`]*\s[^`]*`/g, '…').match(leanConstant)?.[0];
     if (name) found.push({ ...at, message: `the board calls ${name} “${boardWords.get(name)}”` });
   };
   /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
