@@ -8,6 +8,7 @@ import { campaignFixture, deferredGame } from '../game-fixture.ts';
 import { K } from './geometry.ts';
 import { hasSignature } from './parts.ts';
 import { renderScene } from './render.ts';
+import { TOP } from './signature-layout.ts';
 import type { ChartWire } from './signature-layout.ts';
 import { signatureInset, signatureTypes } from './signature.ts';
 import { PALETTES } from './theme.ts';
@@ -38,6 +39,16 @@ test('an inset never crosses a hidden layer or repeats inferred proposition labe
   assert.match(draw(), />both<\/text>/);
   game.setRange({ lower: 0, upper: game.layers.max });
   assert.match(draw(), /class="signature-inset"/);
+});
+
+test('inset sources and turns stay below the tags’ feet', () => {
+  const game = deferredGame(campaignFixture());
+  const c = game.outline.findIndex(topic => topic.id === 'Propositional');
+  game.open(c, game.outline[c].levels.findIndex(job => job.id === 'both'), true);
+  const intro = game.scene.full!.nodes.find(v => v.node.kind === 'const' && v.node.name === 'And.intro')!;
+  const inset = signatureInset(intro, 12, game.shift.core)!;
+  assert.deepEqual(inset.values.map(q => q.at.y), [TOP, TOP]);
+  for (const { path } of inset.wires) for (const p of path.slice(1, -1)) assert.ok(p.y > TOP);
 });
 
 nightlyTest('zoom reveals dependencies without replacing tag labels or moving the value sockets', () => {

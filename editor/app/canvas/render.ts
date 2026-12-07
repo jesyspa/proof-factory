@@ -318,7 +318,7 @@ function drawInset(v: Part, inset: Inset, P: Palette): string {
     const d = 'M' + w.path.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
     body += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${wireWidth(w.kind)}" stroke-linejoin="round"/>`;
   }
-  const dot = ({ x, y }: { x: number; y: number }, color: string) => `<circle cx="${n(x)}" cy="${n(y)}" r="3" fill="${P.plugFill}" stroke="${color}" stroke-width="1.5"/>`;
+  const dot = ({ x, y }: { x: number; y: number }, color: string, r = 3) => `<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="${P.plugFill}" stroke="${color}" stroke-width="1.5"/>`;
   for (const b of inset.blocks) {
     const { x, y, w, h } = b.box;
     body += rect(b.box, `fill="${P.typePlate}" stroke="${P.edge}" stroke-width="1.5" rx="3"`) +
@@ -326,7 +326,7 @@ function drawInset(v: Part, inset: Inset, P: Palette): string {
     for (const q of b.inputs) body += dot(q.at, P.belt);
     body += dot(b.output.at, P.type);
   }
-  for (const q of inset.values) body += dot(q.at, P.edge);
+  for (const q of inset.values) body += dot(q.at, P.edge, 4);
   return `<g class="signature-inset" transform="translate(${v.x} ${v.y}) scale(${inset.unit})" pointer-events="none">${body}</g>`;
 }
 
