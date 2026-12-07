@@ -1,4 +1,6 @@
-import { CLOSED_START, keepShown } from '../camera.ts';
+import { CLOSED_START, keepShown, toScreen } from '../camera.ts';
+import type { Camera } from '../camera.ts';
+import type { Scene } from '../canvas/scene.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
 import { floorCamera, wholeCamera, workCamera } from '../canvas/framing.ts';
@@ -43,6 +45,18 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
       return { room: v.shape === 'zone' ? v : parent ?? v, at: gap.at, id: v.id, socket: gap.socket };
     }
   }
+  // The way back once panning or zooming has left the board out of the open.
+  const toBoard = button('to-board');
+  toBoard.onclick = () => { fit(); svg.focus({ preventScroll: true }); };
+  const point = () => {
+    const width = svg.clientWidth, height = svg.clientHeight;
+    const cue = width && height ? offscreenCue(game.scene, view.camera, width, height, clearOf()) : null;
+    toBoard.hidden = !cue;
+    if (!cue) return;
+    toBoard.style.left = `${cue.x}px`;
+    toBoard.style.top = `${cue.y}px`;
+    toBoard.querySelector<HTMLElement>('.arrow')!.style.rotate = `${cue.angle}rad`;
+  };
   work.onclick = () => {
     const site = workSite();
     if (!site) return;
@@ -65,6 +79,7 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
         reframe(pendingFit.whole); ctx.draw();
       }
     },
+    point,
     refresh() {
       undo.disabled = !game.history.canUndo;
       redo.disabled = !game.history.canRedo;
@@ -75,6 +90,7 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
     },
     // The controls that follow the camera.
     zoomed() {
+      point();
       work.hidden = view.camera.scale >= CLOSED_START - .01 || !workSite();
     },
   };
@@ -91,6 +107,26 @@ export function followGrowth(ctx: Ctx, edit: () => void) {
     w: ctx.svg.clientWidth - clear.left - clear.right, h: ctx.svg.clientHeight - clear.top - clear.bottom,
   });
   if (camera) { ctx.view.camera = camera; ctx.draw(); }
+}
+
+// Where to point when no block, the machine's floor included, shows in the open
+// part of the view by more than a sliver: a place near the edge of that part, on
+// the line from its middle to the machine's.
+export function offscreenCue(scene: Scene, camera: Camera, width: number, height: number, clear: Clear) {
+  const left = clear.left, right = width - clear.right, top = clear.top, bottom = height - clear.bottom;
+  const seen = (start: number, size: number, from: number, to: number) =>
+    Math.min(start + size, to) - Math.max(start, from) >= Math.min(size, 48);
+  const shows = scene.nodes.some(v => {
+    const p = toScreen(camera, v.x, v.y);
+    return seen(p.x, v.w * camera.scale, left, right) && seen(p.y, v.h * camera.scale, top, bottom);
+  });
+  const machine = scene.nodes[0];
+  if (shows || !machine) return null;
+  const to = toScreen(camera, machine.x + machine.w / 2, machine.y + machine.h / 2);
+  const x = (left + right) / 2, y = (top + bottom) / 2, dx = to.x - x, dy = to.y - y;
+  // Half the cue's size, so it stays inside the open part.
+  const reach = Math.min(1, Math.max(0, right - left - 128) / 2 / Math.abs(dx), Math.max(0, bottom - top - 48) / 2 / Math.abs(dy));
+  return { x: x + dx * reach, y: y + dy * reach, angle: Math.atan2(dy, dx) };
 }
 
 // The part of the board no floating panel covers: each panel takes a strip

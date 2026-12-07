@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { wholeCamera } from '../canvas/framing.ts';
 import type { Ctx } from '../view.ts';
-import { setupToolbar } from './toolbar.ts';
+import { offscreenCue, setupToolbar } from './toolbar.ts';
 
 function board(clientWidth: number, clientHeight: number) {
   const svg = { clientWidth, clientHeight };
@@ -36,4 +36,16 @@ test('a fit made without a measurable SVG completes once when it is visible', ()
   svg.clientHeight = 550;
   toolbar.resize();
   assert.deepEqual(view.camera, wholeCamera(scene, 700, 350));
+});
+
+test('a cue points toward a board left out of the open part of the view', () => {
+  const scene = { nodes: [{ x: 0, y: 0, w: 660, h: 500 }] } as unknown as Parameters<typeof offscreenCue>[0];
+  const clear = { left: 200, right: 300, top: 50, bottom: 60 };
+  const cue = (x: number, y: number) => offscreenCue(scene, { x, y, scale: 1 }, 1280, 720, clear);
+  assert.equal(cue(-250, -80), null);
+  // Only a sliver behind the right-hand panels remains.
+  const right = cue(-960, -80)!;
+  assert.ok(right.x > 590 && right.x < 980 && Math.abs(right.angle) < .1);
+  const above = cue(-250, 900)!;
+  assert.ok(above.y < 100 && above.angle < -1.4 && above.angle > -1.7);
 });

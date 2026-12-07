@@ -25,6 +25,10 @@ button.active { background: var(--accent); color: #fff; border-color: var(--acce
 .placing-line { background: var(--panel); border-radius: 6px; padding: 4px 10px; color: var(--quiet); box-shadow: 0 1px 3px rgb(0 0 0 / .22); }
 .placing-line:empty { display: none; }
 #examples:not([hidden]), #carry, #work-area { background: var(--panel); border-radius: 6px; padding: 2px; box-shadow: 0 1px 3px rgb(0 0 0 / .22); }
+.to-board { position: fixed; z-index: 3; translate: -50% -50%; display: flex; align-items: center; gap: 8px; white-space: nowrap; background: var(--panel); border-color: var(--accent); border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
+.to-board[hidden] { display: none; }
+.to-board .arrow { display: inline-block; color: var(--accent); font-weight: 700; }
+.to-board kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
 #carry-layer { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }
 .shelf {
   --frame-edge: left; position: fixed; top: 60px; left: 8px; width: var(--shelf-w); max-height: calc(100dvh - 68px);

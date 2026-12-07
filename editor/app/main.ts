@@ -208,7 +208,7 @@ function main() {
   const examples = setupExamples(ctx, $('examples'));
   const board = setupBoardFocus(ctx, sceneLayer, $('formula-tooltip'));
   const markTargets = wireTargets(ctx);
-  new ResizeObserver(() => { if (game.opened) toolbar.resize(); }).observe(svg);
+  new ResizeObserver(() => { if (game.opened) { toolbar.resize(); toolbar.point(); } }).observe(svg);
 
   function resetBoardPanel(opening = false) {
     if (opening) leanPanel.close();
