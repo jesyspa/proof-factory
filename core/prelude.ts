@@ -22,7 +22,11 @@ const eqParams: Telescope = (binder, body) => binder('A', Type, (A) => binder('a
 const propPair: Telescope = (binder, body) => binder('p', Prop, (p) => binder('q', Prop, (q) => body(p, q)));
 const existsParams: Telescope = (binder, body) => binder('A', Type, (A) => binder('P', arrow(A, Prop), (P) => body(A, P)));
 
-export function leanCore(): Core {
+// Checking the prelude costs far more than copying its table.
+let prelude: Core | undefined;
+export const leanCore = (): Core => (prelude ??= checkedPrelude()).fork();
+
+function checkedPrelude(): Core {
   const core = new Core();
   const inductive = (name: string, type: Term, parameters: number, ctors: Record<string, Term>, elimination?: 'prop') => core.addInductive({
     name, type, parameters, elimination,

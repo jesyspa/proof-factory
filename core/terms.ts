@@ -1,6 +1,6 @@
 // The shared term shapes used by the core and its consumers.
 export interface Sort { readonly tag: 'sort'; readonly level: number }
-export interface Var { readonly tag: 'var'; readonly hint: string }
+export interface Var { readonly tag: 'var'; readonly hint: string; readonly born: number }
 export interface Const { readonly tag: 'const'; readonly name: string }
 export interface Pi { readonly tag: 'pi'; readonly v: Var; readonly domain: Term; readonly body: Term }
 export interface Lam { readonly tag: 'lam'; readonly v: Var; readonly domain: Term; readonly body: Term }
@@ -25,15 +25,11 @@ export const Type1: Sort = Object.freeze({ tag: 'sort', level: 2 });
 
 // Variables are identities, not names; hints are only for the printer.
 // Variables are told apart by identity; their birth order says which holes
-// were made before a binder and so cannot mention it.
-const births = new WeakMap<Var, number>();
+// were made before a binder and so cannot mention it. The order is a field
+// because substitution makes variables fast enough for a side table to cost.
 let clock = 0;
-export const variable = (hint = 'x'): Var => {
-  const v = Object.freeze({ tag: 'var', hint });
-  births.set(v, ++clock);
-  return v;
-};
-export const bornBefore = (a: Var, b: Var) => (births.get(a) as number) < (births.get(b) as number);
+export const variable = (hint = 'x'): Var => Object.freeze({ tag: 'var', hint, born: ++clock });
+export const bornBefore = (a: Var, b: Var) => a.born < b.born;
 export const constant = (name: string): Const => ({ tag: 'const', name });
 export const pi = (v: Var, domain: Term, body: Term): Pi => ({ tag: 'pi', v, domain, body });
 export const lam = (v: Var, domain: Term, body: Term): Lam => ({ tag: 'lam', v, domain, body });

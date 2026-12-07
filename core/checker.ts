@@ -39,11 +39,11 @@ function bind(scope: Scope, v: Var, type: Term) {
 export class Core {
   #declarations: Map<string, Entry> = new Map();
 
-  // Copy checked declarations together to preserve binder and family identities
-  // within the copy. The new core starts with an empty numeral cache.
+  // Entries never change once added, so a fork shares them and only its table
+  // is its own. The new core starts with an empty numeral cache.
   fork() {
     const core = new Core();
-    core.#declarations = structuredClone(this.#declarations);
+    core.#declarations = new Map(this.#declarations);
     return core;
   }
 
