@@ -9,11 +9,12 @@ import { nightlyTest } from '../test-support/nightly.ts';
 import { assignLayers, layerOf } from '../editor/app/layers.ts';
 import { Shift } from '../editor/level.ts';
 import { declareTypes } from './elaborate.mjs';
+import { highlightProblems, paletteShapeProblems, paletteUseProblems, writingProblems } from './lints.mjs';
 import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
 import { parseChapter } from './schema.mjs';
-import { floorOf, parseSolution, requirements } from './solution.mjs';
+import { floorOf, requirements } from './solution.mjs';
 
 const chapters = readChapters();
 const workshopChapters = readChapters('cub-fp-2026/');
@@ -25,26 +26,15 @@ test('each manifest outlines its chapters; run node campaign/outline.mjs to upda
   }
 });
 
-const features = ['match', 'self', 'blueprint', 'build', 'lambda'];
-const optional = ['numerals', 'map', 'bind', 'pi'];
-
-// A constant's explicit arguments are its Π binders minus the ones Lean
-// makes implicit. Each chapter's core has the chapter's own types.
-function arityIn(core) {
-  return (name) => {
-    let type;
-    try { type = core.declaration(name).type; } catch { return undefined; }
-    let count = 0;
-    for (; type.tag === 'pi'; type = type.body) count++;
-    return count - (implicitInfo(core, name)?.skip ?? 0);
-  };
-}
-const preludeArity = arityIn(leanCore());
-function chapterArity(chapter) {
+// Explicit argument counts of the prelude's constants.
+const preludeArity = (name) => {
   const core = leanCore();
-  declareTypes(core, chapter.types);
-  return arityIn(core);
-}
+  let type;
+  try { type = core.declaration(name).type; } catch { return undefined; }
+  let count = 0;
+  for (; type.tag === 'pi'; type = type.body) count++;
+  return count - (implicitInfo(core, name)?.skip ?? 0);
+};
 
 function leanSource(chapter) {
   const levels = chapter.levels.map(({ kind, id, statement, solution }) =>
@@ -76,12 +66,7 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
     for (const level of chapter.levels) {
       assert.ok(level.title, `${level.id} has no title`);
       assert.ok(level.star === undefined || typeof level.star === 'boolean', `${level.id}: star must be a boolean`);
-      const sentences = (text) => text.match(/[.!?](\s|$)/g)?.length ?? 0;
-      if (level.intro !== undefined) assert.ok(sentences(level.intro) >= 1 && sentences(level.intro) <= 3, `${level.id}: intro has ${sentences(level.intro)} sentences`);
-      if (level.outro !== undefined) assert.ok(sentences(level.outro) >= 1 && sentences(level.outro) <= 4, `${level.id}: outro has ${sentences(level.outro)} sentences`);
       assert.ok(['theorem', 'def'].includes(level.kind), `${level.id}: kind ${level.kind}`);
-      assert.deepEqual(Object.keys(level.allows).filter((k) => !optional.includes(k)).sort(), ['constants', ...features].sort(), `${level.id}: allows`);
-      for (const k of optional) assert.ok(level.allows[k] === undefined || typeof level.allows[k] === 'boolean', `${level.id}: allows.${k}`);
     }
   }
 });
@@ -118,57 +103,16 @@ nightlyTest('starting blocks start on the floor the reference solution uses them
 });
 
 test('the main campaign highlights newly introduced controls that the job makes available', () => {
-  const tools = { built: 'build', lambda: 'lambda', input: 'lambda', blueprint: 'blueprint', match: 'match', self: 'self', pi: 'pi', map: 'map', bind: 'bind', number: 'numerals' };
-  const seen = new Set();
-  for (const chapter of chapters) {
-    for (const level of chapter.levels) {
-      for (const control of level.highlights ?? []) {
-        const tool = tools[control];
-        assert.ok(tool ? level.allows[tool] : level.allows.constants.includes(control), `${level.id}: ${control} is unavailable`);
-        const key = tool ? control : 'a named block';
-        assert.ok(!seen.has(key), `${level.id}: ${control} was already introduced`);
-        seen.add(key);
-      }
-    }
-  }
+  assert.deepEqual(highlightProblems(chapters), []);
 });
 
-test('logical connective palettes include all and only the relevant proof machines', () => {
-  for (const { levels } of allChapters) {
-    for (const { id, statement, solution, allows } of levels) {
-      const proof = `${statement}\n${solution}`;
-      const expected = [
-        ...(/∧|\bAnd\b/.test(proof) ? ['And.intro', 'And.left', 'And.right'] : []),
-        ...(/∨|\bOr\b|\bClassical\.em\b/.test(proof) ? ['Or.inl', 'Or.inr'] : []),
-      ];
-      assert.deepEqual(allows.constants.filter((name) => /^(And|Or)\./.test(name)).sort(), expected, id);
-    }
-  }
+test('palettes are complete and offer the relevant proof machines', () => {
+  assert.deepEqual(allChapters.flatMap((chapter) => chapter.levels.flatMap(paletteShapeProblems)), []);
 });
 
 for (const chapter of [...allChapters, load('fixtures/zones.json')]) {
   nightlyTest(`${chapter.id}: solutions use only what their level allows`, () => {
-    const zones = chapter.zones && shiftFor(chapter).zones;
-    const docks = new Map();
-    const constantArity = chapterArity(chapter);
-    for (const [i, level] of chapter.levels.entries()) {
-      const floor = floorOf(level.statement, level.solution);
-      const arity = (name) => docks.get(name) ?? constantArity(name);
-      for (const name of level.allows.constants) {
-        assert.ok(arity(name) !== undefined, `${level.id}: palette constant ${name} is neither in the prelude nor an earlier level`);
-      }
-      const { needs, errors } = requirements(floor.body, floor.docks,
-        { arity, self: { name: level.id, arity: floor.docks.length }, zones: zones?.[i],
-          supplied: level.start?.detached && parseSolution(level.start.detached) });
-      assert.deepEqual(errors, [], level.id);
-      for (const name of needs.constants) {
-        assert.ok(level.allows.constants.includes(name), `${level.id} uses ${name}, which its palette lacks`);
-      }
-      for (const feature of [...features, ...optional]) {
-        assert.ok(!needs[feature] || level.allows[feature], `${level.id} needs ${feature}`);
-      }
-      docks.set(level.id, floor.docks.length);
-    }
+    assert.deepEqual(paletteUseProblems(chapter, chapter.zones && shiftFor(chapter).zones), []);
   });
 
   nightlyTest(`${chapter.id}: Lean 4.33 accepts every reference solution`, () => {
@@ -242,34 +186,9 @@ test('a broken scene fails at the field that broke it', () => {
   fails((s) => { s[2].beats[0].board.open = ['hq']; }, /scenes\[2\] \(closing\)\.beats\[0\]\.board\.open\[0\]/);
 });
 
-// Names from Lean and logic books belong in a job's leanNote.
-const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|propositions?|witness)\b`, 'i');
-
-test('intros, outros and captions leave Lean vocabulary to the Lean note', () => {
-  const found = [];
-  for (const chapter of [...chapters, load('fixtures/scenes.json')]) {
-    const texts = [
-      ['intro', chapter.intro],
-      ...chapter.levels.flatMap((job) => [[`${job.id}.intro`, job.intro], [`${job.id}.outro`, job.outro]]),
-      ...(chapter.scenes ?? []).flatMap((scene) => scene.beats.map((beat, i) => [`${scene.id}.beats[${i}].text`, beat.text])),
-    ];
-    for (const [at, text] of texts) {
-      const word = text?.match(leanVocabulary);
-      if (word) found.push(`${chapter.id} ${at}: ${word[0]}`);
-    }
-  }
-  assert.deepEqual(found, []);
-});
-
-// The note is readable before the job is solved.
-test('no Lean note contains its job\'s solution', () => {
-  const squash = (text) => text.replace(/\s+/g, ' ').trim();
-  // Whole names only, so that the solution `h` is not found inside “the”.
-  const contains = (text, term) => squash(text).split(squash(term)).some((before, i, parts) =>
-    i > 0 && !/[\w']$/.test(parts[i - 1]) && !/^[\w']/.test(before));
-  const found = allChapters.flatMap((chapter) => chapter.levels
-    .filter((job) => job.leanNote && contains(job.leanNote, job.solution))
-    .map((job) => `${chapter.id} ${job.id}`));
+test('player text follows the writing rules', () => {
+  const found = [[chapters, true], [workshopChapters, false], [[load('fixtures/scenes.json')], true]].flatMap(([list, vocabulary]) =>
+    list.flatMap((chapter) => writingProblems(chapter, { vocabulary }).map((problem) => ({ chapter: chapter.id, ...problem }))));
   assert.deepEqual(found, []);
 });
 

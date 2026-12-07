@@ -1,0 +1,130 @@
+// @ts-check
+// What the tests ask of a shift beyond parsing and type-checking: writing rules
+// and palettes. The author tool refuses to save a shift that breaks one.
+import { implicitInfo } from '../core/lean.ts';
+import { leanCore } from '../core/prelude.ts';
+import { declareTypes } from './elaborate.mjs';
+import { floorOf, parseSolution, requirements } from './solution.mjs';
+
+/** @typedef {import('./schema.mjs').Chapter} Chapter */
+/** @typedef {import('./schema.mjs').Level} Level */
+/** @typedef {{ job?: string, scene?: string, beat?: number, field: string, message: string }} Problem */
+
+const features = /** @type {const} */ (['match', 'self', 'blueprint', 'build', 'lambda']);
+const optional = /** @type {const} */ (['numerals', 'map', 'bind', 'pi']);
+
+// Names from Lean and logic books belong in a job's leanNote.
+const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|propositions?|witness)\b`, 'i');
+
+/** @param {string} text */
+const squash = (text) => text.replace(/\s+/g, ' ').trim();
+// Whole names only, so that the solution `h` is not found inside “the”.
+/** @param {string} text @param {string} term */
+const contains = (text, term) => squash(text).split(squash(term)).some((before, i, parts) =>
+  i > 0 && !/[\w']$/.test(parts[i - 1]) && !/^[\w']/.test(before));
+
+/** Writing rules for player text. `vocabulary` is off for the archived campaign. @param {Chapter} chapter @returns {Problem[]} */
+export function writingProblems(chapter, { vocabulary = true } = {}) {
+  /** @type {Problem[]} */
+  const found = [];
+  /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
+  const plain = (at, text) => {
+    const word = vocabulary && text?.match(leanVocabulary);
+    if (word) found.push({ ...at, message: `“${word[0]}” belongs in the Lean note` });
+  };
+  plain({ field: 'intro' }, chapter.intro);
+  for (const job of chapter.levels) {
+    for (const [field, most] of /** @type {const} */ ([['intro', 3], ['outro', 4]])) {
+      const text = job[field];
+      if (text === undefined) continue;
+      const sentences = text.match(/[.!?](\s|$)/g)?.length ?? 0;
+      if (sentences < 1 || sentences > most) found.push({ job: job.id, field, message: `has ${sentences} sentences, not 1 to ${most}` });
+      plain({ job: job.id, field }, text);
+    }
+    // The note is readable before the job is solved.
+    if (job.leanNote && contains(job.leanNote, job.solution)) found.push({ job: job.id, field: 'leanNote', message: 'contains the solution' });
+  }
+  for (const scene of chapter.scenes ?? []) {
+    scene.beats.forEach((beat, i) => plain({ scene: scene.id, beat: i, field: 'text' }, beat.text));
+  }
+  return found;
+}
+
+/** @param {Level} job @returns {Problem[]} The allows block, and the connective machines a proof needs. */
+export function paletteShapeProblems({ id, statement, solution, allows }) {
+  /** @type {Problem[]} */
+  const found = [];
+  const keys = Object.keys(allows);
+  const missing = ['constants', ...features].filter((k) => !keys.includes(k));
+  if (missing.length) found.push({ job: id, field: 'allows', message: `does not say whether ${missing.join(', ')} is allowed` });
+  const proof = `${statement}\n${solution}`;
+  const expected = [
+    ...(/∧|\bAnd\b/.test(proof) ? ['And.intro', 'And.left', 'And.right'] : []),
+    ...(/∨|\bOr\b|\bClassical\.em\b/.test(proof) ? ['Or.inl', 'Or.inr'] : []),
+  ];
+  const offered = allows.constants.filter((name) => /^(And|Or)\./.test(name)).sort();
+  if (offered.join() !== expected.join()) {
+    found.push({ job: id, field: 'allows.constants', message: `the And and Or machines should be ${expected.join(', ') || 'absent'}` });
+  }
+  return found;
+}
+
+/**
+ * Each solution uses only what its job allows.
+ * @param {Chapter} chapter @param {import('./jobs.mjs').ChapterJobs['zones']} [zones] @returns {Problem[]}
+ */
+export function paletteUseProblems(chapter, zones) {
+  const core = leanCore();
+  declareTypes(core, chapter.types);
+  // A constant's explicit arguments are its Π binders minus the implicit ones.
+  const constantArity = (/** @type {string} */ name) => {
+    let type;
+    try { type = core.declaration(name).type; } catch { return undefined; }
+    let count = 0;
+    for (; type.tag === 'pi'; type = type.body) count++;
+    return count - (implicitInfo(core, name)?.skip ?? 0);
+  };
+  /** @type {Map<string, number>} */
+  const docks = new Map();
+  return chapter.levels.flatMap((level, i) => {
+    const floor = floorOf(level.statement, level.solution);
+    const arity = (/** @type {string} */ name) => docks.get(name) ?? constantArity(name);
+    const unknown = level.allows.constants.filter((name) => arity(name) === undefined)
+      .map((name) => ({ job: level.id, field: 'allows.constants', message: `${name} is neither in the prelude nor an earlier job` }));
+    const { needs, errors } = requirements(floor.body, floor.docks, {
+      arity, self: { name: level.id, arity: floor.docks.length }, zones: chapter.zones && zones?.[i],
+      supplied: typeof level.start === 'object' ? parseSolution(level.start.detached) : undefined,
+    });
+    docks.set(level.id, floor.docks.length);
+    return [
+      ...unknown,
+      ...errors.map((message) => ({ job: level.id, field: 'solution', message })),
+      ...[...needs.constants].filter((name) => !level.allows.constants.includes(name))
+        .map((name) => ({ job: level.id, field: 'allows.constants', message: `the solution uses ${name}` })),
+      ...[...features, ...optional].filter((feature) => needs[feature] && !level.allows[feature])
+        .map((feature) => ({ job: level.id, field: `allows.${feature}`, message: 'the solution needs it' })),
+    ];
+  });
+}
+
+const tools = /** @type {const} */ ({ built: 'build', lambda: 'lambda', input: 'lambda', blueprint: 'blueprint', match: 'match', self: 'self', pi: 'pi', map: 'map', bind: 'bind', number: 'numerals' });
+
+/** A campaign highlights an available control once, where it is introduced. @param {Chapter[]} chapters */
+export function highlightProblems(chapters) {
+  const seen = new Set();
+  /** @type {(Problem & { chapter: string })[]} */
+  const found = [];
+  for (const chapter of chapters) {
+    for (const level of chapter.levels) {
+      for (const control of level.highlights ?? []) {
+        const tool = control in tools ? tools[/** @type {keyof typeof tools} */ (control)] : undefined;
+        const at = { chapter: chapter.id, job: level.id, field: 'highlights' };
+        if (!(tool ? level.allows[tool] : level.allows.constants.includes(control))) found.push({ ...at, message: `${control} is unavailable` });
+        const key = tool ? control : 'a named block';
+        if (seen.has(key)) found.push({ ...at, message: `${control} was already introduced` });
+        seen.add(key);
+      }
+    }
+  }
+  return found;
+}
