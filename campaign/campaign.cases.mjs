@@ -164,14 +164,19 @@ test('a start must be well formed and not already solve the job', () => {
   }
 });
 
-test('scene boards elaborate, in every shift and the scene fixture', () => {
-  for (const chapter of [...allChapters, load('fixtures/scenes.json')]) {
+function checkScenes(chapters) {
+  for (const chapter of chapters) {
     if (!chapter.scenes) continue;
     const shift = shiftFor(chapter);
     ChapterJobs.prototype.validate.call(shift);
     shift.validateScenes();
   }
-});
+}
+
+test('the scene fixture\'s boards elaborate', () => checkScenes([load('fixtures/scenes.json')]));
+
+// The author server checks a shift's scenes before it writes.
+nightlyTest('scene boards elaborate in every shift', () => checkScenes(allChapters));
 
 // Checking every starting board is slow; the author server does it before it writes.
 nightlyTest('no starting board already solves its job', () => {

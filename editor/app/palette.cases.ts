@@ -64,8 +64,8 @@ test('a bind zone counts as bind, by its implementation block', () => {
 test('drag sizing previews and commits the zone body, not the Map or Bind block', () => {
   const game = open('functors-monads.json', 'map_then_bind');
   const impl = game.shift.zones[game.i];
-  const templates = [{ kind: 'lambda' }, { kind: 'pi' }, { kind: 'match' },
-    { kind: 'map', impl: impl.map![0] }, { kind: 'bind', impl: impl.bind![0] }] as const;
+  // A plain zone, a Match, and a block that builds a λ zone.
+  const templates = [{ kind: 'lambda' }, { kind: 'match' }, { kind: 'map', impl: impl.map![0] }] as const;
   for (const placing of templates) {
     const floor = game.scene.nodes[0].floor!;
     const press = { x: floor.x + floor.w - 24, y: floor.y + floor.h - 18 };

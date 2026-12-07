@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { nightlyTest } from '../test-support/nightly.ts';
 import { mkdtempSync, readFileSync, rmSync, statSync, appendFileSync, writeFileSync, existsSync, mkdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -115,8 +116,11 @@ test('an anchor reads the value it names and the base records it', () => {
   assert.throws(() => readShift({ campaign: '..', file: 'x.json' }), /bad anchor/);
 });
 
-test('job and beat anchors draw their board without a browser', () => {
+test('a job anchor draws its board without a browser', () => {
   assert.match(anchorSvg(anchor, readShift(anchor)), /^<svg .*data-node=.*<\/svg>$/s);
+});
+
+nightlyTest('a beat anchor draws its board, or nothing where the beat has none', () => {
   const shift = JSON.parse(readFileSync(new URL('fixtures/scenes.json', import.meta.url), 'utf8'));
   const scene = { campaign: 'main', file: 'scenes.json', scene: 'workshop' };
   assert.match(anchorSvg({ ...scene, beat: 'b2' }, shift), /class="part zone lambda".*class="part block build"/s);

@@ -6,6 +6,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { nightlyTest } from './test-support/nightly.ts';
 import { drawRecorded } from './author-review.mjs';
 import { createAuthorServer, listenOnLoopback } from './author-server.mjs';
 import { anchoredText, readComments, retention } from './campaign/comments.mjs';
@@ -45,8 +46,18 @@ test('every shift file is in house style', async () => {
   }
 });
 
+// Cuts the shift down to its first two jobs and their scenes, so saves stay cheap.
+async function cutImplication({ read, root }) {
+  const shift = JSON.parse(await read('implication.json'));
+  shift.levels = shift.levels.slice(0, 2);
+  shift.scenes = shift.scenes.filter((scene) => shift.levels.some((job) => job.id === scene.before));
+  await writeFile(join(root, 'campaign/implication.json'), formatChapter(shift));
+}
+
 test('a save writes the shift and refreshes the outline', async (t) => {
-  const { origin, read, put } = await fixture(t);
+  const files = await fixture(t);
+  const { origin, read, put } = files;
+  await cutImplication(files);
   const served = await fetch(`${origin}/author/api/file/campaign/implication.json`);
   const shift = await served.json();
   const before = await read('implication.json');
@@ -62,7 +73,9 @@ test('a save writes the shift and refreshes the outline', async (t) => {
 });
 
 test('an invalid save names the field and changes nothing', async (t) => {
-  const { read, put } = await fixture(t);
+  const files = await fixture(t);
+  const { read, put } = files;
+  await cutImplication(files);
   const before = await read('implication.json');
   const manifest = await read('campaign.json');
   const rejects = async (change, pattern) => {
@@ -241,7 +254,7 @@ test('a beat edited from its preview is saved elaborated and in house style', as
   assert.deepEqual(toggled([input], input), undefined);
 });
 
-test('review is given a playtest record as a PNG and a freshly drawn board, until it expires', async (t) => {
+nightlyTest('review is given a playtest record as a PNG and a freshly drawn board, until it expires', async (t) => {
   const scratch = await mkdtemp(join(tmpdir(), 'pf-playtest-'));
   t.after(() => rm(scratch, { recursive: true, force: true }));
   const commentsDir = join(scratch, 'authoring');

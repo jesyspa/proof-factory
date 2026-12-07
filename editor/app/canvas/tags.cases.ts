@@ -89,7 +89,7 @@ test('wiring a Match with no value to the job output shows what it must make', (
   assert.equal(plugOf(part, 'socket', 'motive')?.text, 'q ∨ p');
 });
 
-test('outside wires reach their Match arms down the gutters without crossing', () => {
+nightlyTest('outside wires reach their Match arms down the gutters without crossing', () => {
   const i = open('cases');
   game.load(game.shift.machine(i, { solution: true }));
   game.refineRoutes();
@@ -146,7 +146,6 @@ nightlyTest('captured Match-arm inputs go through the header, and type wires ent
 
 test('given sort annotations fold into badges without altering the machine', () => {
   open('machine_socket');
-  game.refineRoutes();
   const given = game.machine.nodes.filter(n => n.kind === 'sort');
   const wires = game.machine.wires.filter(w => given.some(n => n.id === w.from.node));
   assert.equal(wires.length, 3);

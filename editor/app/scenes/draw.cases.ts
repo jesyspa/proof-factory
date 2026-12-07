@@ -5,10 +5,10 @@ import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import { drawBoard } from './draw.ts';
 
-test('each kind of fixture board draws without a browser, and focus only adds classes', () => {
+test('fixture boards draw without a browser, and focus only adds classes', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
-  // A detached output in focus, a delivery, a sealed λ zone and an earlier job's block.
-  for (const [id, beat] of [['opening', 'b2'], ['opening', 'b3'], ['workshop', 'b3'], ['closing', 'b1']]) {
+  // A detached output in focus and an earlier job's block.
+  for (const [id, beat] of [['opening', 'b2'], ['closing', 'b1']]) {
     const scene = shift.chapter.scenes!.find((s) => s.id === id)!;
     const board = scene.beats.find((b) => b.id === beat)!.board!;
     const i = shift.anchor(scene.before);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { nightlyTest } from '../../../test-support/nightly.ts';
 import { toScreen } from '../camera.ts';
 import { campaignFixture, deferredGame } from '../game-fixture.ts';
 import { floorCamera, wholeCamera } from './framing.ts';
@@ -30,7 +31,7 @@ test('the first frame fits the floor and job tags rather than the statement', ()
   }
 });
 
-test('a board too large for the view still opens with its tags at their own size', () => {
+nightlyTest('a board too large for the view still opens with its tags at their own size', () => {
   open('mirror_mirror');
   assert.equal(floorCamera(game.scene, 830, 600, 104).scale, 1);
 });
