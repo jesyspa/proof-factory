@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createAuthorServer, listenOnLoopback } from '../author-server.mjs';
 import { importFeedback } from '../campaign/import-feedback.mjs';
 import { readChapter } from '../campaign/read.mjs';
+import { openJob } from '../editor/e2e/helpers.mjs';
 import { Shift } from '../editor/level.ts';
 import { createPlaytestServer } from '../playtest-server.mjs';
 import { launchChromium } from './chromium.mjs';
@@ -51,13 +52,6 @@ async function play(page, origin) {
   await button('Back').press('Enter');
   await button('Close').press('Enter');
 
-  const upper = page.getByRole('slider', { name: 'Highest visible layer' });
-  assert.equal(await upper.getAttribute('aria-valuenow'), '0');
-  await upper.press('ArrowUp');
-  assert.equal(await upper.getAttribute('aria-valuenow'), '1');
-  assert.equal(await page.locator('.layer-readout').textContent(), '0–1');
-  await upper.press('Home');
-
   const board = page.locator('#board');
   const proof = await center(board.getByRole('button', { name: 'Outlet, parameter hp' }).locator('circle'));
   const goal = await center(board.locator('[data-socket$="|result"] circle'));
@@ -85,6 +79,15 @@ async function play(page, origin) {
   await page.evaluate(() => window.__next.open(0, 3));
   await page.locator('#lean-box > summary').press('Enter');
   assert.match(await page.locator('#lean-note:visible').textContent(), /modus ponens/);
+
+  // The first shifts hide layers; a later job has the range.
+  await openJob(page, 'symmetric');
+  const upper = page.getByRole('slider', { name: 'Highest visible layer' });
+  await upper.press('Home');
+  assert.equal(await upper.getAttribute('aria-valuenow'), '0');
+  await upper.press('ArrowUp');
+  assert.equal(await upper.getAttribute('aria-valuenow'), '1');
+  assert.equal(await page.locator('.layer-readout').textContent(), '0–1');
 }
 
 // Review shows a made-up playtest record's screenshot and board under the page's policy.
