@@ -83,7 +83,7 @@ test('drag sizing previews and commits the zone body, not the Map or Bind block'
     assert.equal(game.place(placing, drag.zone!, drag.at, drag.options), undefined);
     const id = game.machine.nodes.at(-1)!.id;
     const { x, y, w, h, kind } = game.scene.full!.byId.get(id)!;
-    assert.equal(kind, placing.kind === 'map' || placing.kind === 'bind' ? 'lambda' : placing.kind);
+    assert.equal(kind, placing.kind === 'map' ? 'lambda' : placing.kind);
     assert.deepEqual({ x, y, w, h }, ghost);
     assert.equal(game.undo(), true);
   }
