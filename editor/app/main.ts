@@ -201,7 +201,7 @@ function main() {
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
   }, $('menu-btn'), $('help-btn'), $('next-level'));
 
-  setupBoard(ctx, selection.renameInput);
+  palette.connect(setupBoard(ctx, selection.renameInput));
   const examples = setupExamples(ctx, $('examples'));
   const board = setupBoardFocus(ctx, sceneLayer, $('formula-tooltip'));
   const markTargets = wireTargets(ctx);

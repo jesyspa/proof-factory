@@ -67,6 +67,11 @@ export function shortcutItem(sections: Section[], e: { key: string; code: string
 
 export const FEEDING_LINE = 'Click in the machine to place the block that feeds the socket';
 
+export interface BoardDrop {
+  carryTo(e: { clientX: number; clientY: number }): void;
+  drop(e: { clientX: number; clientY: number; shiftKey: boolean }): void;
+}
+
 const same = (a: Ctx['view']['placing'], b: Ctx['view']['placing']) => JSON.stringify(a) === JSON.stringify(b);
 
 export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
@@ -75,6 +80,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
   const carryLayer = carry.querySelector<HTMLElement>('#carry-layer')!;
   const raise = carry.querySelector<HTMLButtonElement>('#carry-raise')!, lower = carry.querySelector<HTMLButtonElement>('#carry-lower')!;
   let sections: Section[] = [];
+  let board: BoardDrop | undefined;
   let items = new Map<string, Item>();
 
   const template = (item: Item): Template => item.key === 'number'
@@ -91,10 +97,40 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
     ctx.draw();
   };
 
+  const itemAt = (e: Event) => items.get((e.target as Element).closest<HTMLElement>('button[data-palette]')?.dataset.palette ?? '');
+  let suppressClick = false;
   el.onclick = (e) => {
-    const item = items.get((e.target as Element).closest<HTMLElement>('button[data-palette]')?.dataset.palette ?? '');
+    const item = itemAt(e);
+    if (suppressClick) { suppressClick = false; return; }
     if (item) choose(item);
   };
+  // Dragging an entry onto the board places it where it is let go.
+  let press: { id: number; x: number; y: number; item: Item; dragging: boolean } | null = null;
+  el.addEventListener('pointerdown', (e) => {
+    const item = itemAt(e);
+    if (!item || e.button !== 0 || !board) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, item, dragging: false };
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (press?.id !== e.pointerId || !board) return;
+    if (!press.dragging) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return;
+      press.dragging = true;
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+      if (!same(view.placing, template(press.item))) choose(press.item);
+    }
+    board.carryTo(e);
+  });
+  const release = (e: PointerEvent) => {
+    if (press?.id !== e.pointerId) return;
+    const dragged = press.dragging;
+    press = null;
+    if (!dragged || !board) return;
+    suppressClick = e.type === 'pointerup';
+    if (e.type === 'pointerup') board.drop(e); else board.drop({ clientX: NaN, clientY: NaN, shiftKey: false });
+  };
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
   // A new value re-arms Number when it is chosen.
   el.oninput = () => { const n = items.get('number'); if (n && view.placing?.kind === 'const' && /^\d+$/.test(view.placing.name)) { view.placing = template(n); ctx.draw(); } };
   addEventListener('keydown', (e) => {
@@ -109,6 +145,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement) {
   });
 
   return {
+    connect(target: BoardDrop) { board = target; },
     // A new job: its blocks.
     reset() {
       sections = paletteItems(ctx.game);

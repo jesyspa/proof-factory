@@ -53,7 +53,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   const world = (e: { clientX: number; clientY: number }) => { const p = point(e); return toWorld(view.camera, p.x, p.y); };
 
   // Shift keeps the block chosen for another one.
-  const place = (e: PointerEvent, aim = placementAim(game, view, world(e))) => {
+  const place = (e: { clientX: number; clientY: number; shiftKey: boolean }, aim = placementAim(game, view, world(e))) => {
     if (!view.placing) return false;
     view.carry.at = world(e);
     const { zone, at, options } = aim;
@@ -406,4 +406,19 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     };
     tick(begin, true);
   }, { passive: false });
+
+  // A block dragged in from a list follows the pointer while over the board.
+  const overBoard = (e: { clientX: number; clientY: number }) => Number.isFinite(e.clientX + e.clientY) && svg.contains(document.elementFromPoint(e.clientX, e.clientY));
+  return {
+    carryTo(e: { clientX: number; clientY: number }) {
+      view.carry.at = overBoard(e) ? world(e) : null;
+      ctx.draw();
+    },
+    // Places it where it is let go; where it cannot go, it is dropped.
+    drop(e: { clientX: number; clientY: number; shiftKey: boolean }) {
+      if (overBoard(e)) place({ ...e, shiftKey: false });
+      view.placing = null; view.feeding = null; view.carry = { raise: 0, at: null };
+      ctx.draw();
+    },
+  };
 }
