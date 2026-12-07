@@ -115,7 +115,10 @@ test('placement areas distinguish hidden layers from a visible zone that cannot 
   const main = { x: floor.x + floor.w / 2, y: floor.y + floor.h / 2 };
   const placing: Placement = { kind: 'lambda' };
   const view = { placing, feeding: null } as View;
-  const fits = (p: { x: number; y: number }) => placementAreas(game, view).findLast(a => inside(a.box, p))?.fits;
+  const fits = (p: { x: number; y: number }) => {
+    const a = placementAreas(game, view).findLast(a => inside(a.box, p));
+    return !!a?.fits && inside(a.room, p) && !a.taken.some(r => inside(r, p));
+  };
   game.setRange({ lower: 0, upper: 0 });
   assert.equal(fits(nested), false);
   assert.equal(placementAim(game, view, nested).zone, undefined);
@@ -129,6 +132,22 @@ test('placement areas distinguish hidden layers from a visible zone that cannot 
   assert.equal(fits(main), true);
   const accept = placementAim(game, view, main);
   assert.equal(game.place(placing, accept.zone!, accept.at, accept.options), undefined);
+});
+
+test('only free room is highlighted, for a placement and for a move', () => {
+  const game = open('implication.json', 'first_delivery');
+  const zone = root(game);
+  const lambda = { kind: 'lambda' } as const;
+  assert.equal(game.place(lambda, zone), undefined);
+  const id = game.machine.nodes.at(-1)!.id;
+  const part = game.scene.byId.get(id)!;
+  const centre = { x: part.x + part.w / 2, y: part.y + part.h / 2 };
+  const floor = (view: View) => placementAreas(game, view).findLast(a => inside(a.box, centre) && a.box.w > part.w)!;
+  const placing = floor({ placing: { kind: 'sort', level: 0 }, feeding: null } as View);
+  assert.ok(placing.taken.some(r => inside(r, centre)));
+  const moving = floor({ placing: null, feeding: null, moving: { chain: [id] } } as unknown as View);
+  assert.ok(moving.fits);
+  assert.ok(!moving.taken.some(r => inside(r, centre)), 'a moved part is not in its own way');
 });
 
 test('each highlight names its page control', () => {

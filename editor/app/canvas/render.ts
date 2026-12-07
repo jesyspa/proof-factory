@@ -534,13 +534,14 @@ export function detailKey(scene: Scene, scale: number, core?: Core) {
 
 // While something is dragged: a wash over where it is accepted, and hatching
 // on each layer's margins, where nothing stands.
-export function renderPlacementAreas(bounds: Rect, areas: readonly Area[], wash: boolean) {
+export function renderPlacementAreas(bounds: Rect, areas: readonly Area[]) {
   const { x, y, w, h } = bounds;
   const fill = (r: Rect, on: boolean) => rect(r, `fill="${on ? 'white' : 'black'}"`);
   const masked = (id: string, paint: (a: Area) => string, extra = '') =>
     `<mask id="${id}" maskUnits="userSpaceOnUse" x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}">` +
     areas.map(paint).join('') + `</mask>${rect(bounds, `class="${id}" mask="url(#${id})"${extra}`)}`;
-  const washes = wash ? masked('placement-dim', a => fill(a.box, !a.fits)) + masked('placement-fit', a => fill(a.box, a.fits)) : '';
+  const free = (a: Area, on: boolean) => fill(a.box, !on) + (a.fits ? fill(a.room, on) + a.taken.map(r => fill(r, !on)).join('') : '');
+  const washes = masked('placement-dim', a => free(a, false)) + masked('placement-fit', a => free(a, true));
   return washes + `<pattern id="placement-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><line y2="8"/></pattern>` +
     masked('placement-margin', a => fill(a.box, a.shown) + fill(a.room, false), ' fill="url(#placement-hatch)"');
 }

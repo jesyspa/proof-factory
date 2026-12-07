@@ -805,6 +805,10 @@ export function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area } = regio
   return { x: area.x + 4, y: area.y, w: Math.max(0, area.w - 4 - K.PAD), h: Math.max(0, bottom - area.y) };
 }
 
+// What already stands in the way on layer r: parts with their tags, and the
+// layers above.
+export const takenRoom = (ctx: Ctx, zone: NodeId, r: number, skip: NodeId = zone) => region(ctx, zone, r, skip).blocked;
+
 // In corner coordinates the obstacles are open rectangles. The nearest
 // feasible point has each coordinate on the pointer, a wall or an obstacle edge.
 function nearestFit(blocked: Rect[], lo: Pt, hi: Pt, near: Pt): Pt | undefined {

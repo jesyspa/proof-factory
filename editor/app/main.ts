@@ -104,7 +104,7 @@ function main() {
         areasShown = areasState;
         const dragging = view.placing || view.moving;
         if (dragging || placementLayer.firstChild) placementLayer.innerHTML = dragging
-          ? renderPlacementAreas(game.scene.bounds, placementAreas(game, view), !!view.placing) : '';
+          ? renderPlacementAreas(game.scene.bounds, placementAreas(game, view)) : '';
       }
       if (view.resizing && game.scene.byId.has(view.resizing.id)) preview += ghost(view.resizing, P);
       if (view.dividing) {

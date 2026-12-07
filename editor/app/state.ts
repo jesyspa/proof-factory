@@ -545,21 +545,29 @@ export class Game {
       (m, p) => this.addPlacement(m, p, t, zone, layer, feeds), size);
   }
 
-  placementFits(t: Placement, zone: NodeId, { layer, feeds }: PlacementOptions): boolean {
-    const tool = JSON.stringify([t, feeds]);
+  // Whether `tool` is accepted at `target`, checked once until the board changes.
+  private fitsCached(tool: string, target: string, check: () => boolean): boolean {
     if (this.placementFitsCache?.tool !== tool) this.placementFitsCache = { tool, targets: new Map() };
     const { targets } = this.placementFitsCache;
-    const key = JSON.stringify([zone, layer]);
-    if (!targets.has(key)) {
+    if (!targets.has(target)) targets.set(target, check());
+    return targets.get(target)!;
+  }
+
+  placementFits(t: Placement, zone: NodeId, { layer, feeds }: PlacementOptions): boolean {
+    return this.fitsCached(JSON.stringify([t, feeds]), JSON.stringify([zone, layer]), () => {
       // Without a wire, the only refusal possible is an invalid holder.
       const wired = !!feeds || t.kind === 'build-from' || t.kind === 'map' || t.kind === 'bind';
       const refused = wired ? this.checkEdit((m, p) => {
         const made = this.addPlacement(m, p, t, zone, layer, feeds);
         if ('error' in made) return made.error;
       }) : this.placementZone(this.machine, zone) ? undefined : 'Drop blocks inside the machine';
-      targets.set(key, typeof refused !== 'string');
-    }
-    return targets.get(key)!;
+      return typeof refused !== 'string';
+    });
+  }
+
+  dropFits(id: NodeId, zone: NodeId, relative: number): boolean {
+    return this.fitsCached(JSON.stringify(['drop', id]), JSON.stringify([zone, relative]),
+      () => typeof this.checkEdit((m, p) => this.movePlacement(m, p, id, zone, relative)) !== 'string');
   }
 
   dropSpot(id: NodeId, zone: NodeId, at: Pt, relative: number): Rect | undefined {
