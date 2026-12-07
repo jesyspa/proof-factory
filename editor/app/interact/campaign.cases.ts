@@ -16,14 +16,17 @@ async function lastJob() {
   };
   const played: string[] = [];
   let choices = new Map<string, () => unknown>();
+  let open = false;
   const dialog = {
-    show: (_title: string, _html: string, shown: [string, () => unknown][]) => { choices = new Map(shown); },
-    close() {},
+    show: (_title: string, _html: string, shown: [string, () => unknown][]) => { choices = new Map(shown); open = true; },
+    close() { open = false; },
   };
   const next = {} as HTMLButtonElement;
   const campaign = setupCampaign({ game, refresh() {} } as unknown as Ctx, { shift: () => shift, load: async () => shift } as unknown as CampaignFiles,
     dialog as unknown as Parameters<typeof setupCampaign>[2], async (_shift, _number, scene) => { played.push(scene.id); },
-    { directStart: true, resetBoard() {}, theme: { choice: () => 'system', set() {} }, leave() {}, visit() {}, afterOutro: (_shift, action) => action() },
+    { directStart: true, resetBoard() {}, theme: { choice: () => 'system', set() {} }, leave() {}, visit() {},
+      // The shift feedback prompt opens here, so the outro must be gone.
+      afterOutro: (_shift, action) => { assert.equal(open, false); action(); } },
     {} as HTMLButtonElement, {} as HTMLButtonElement, next);
   await campaign.open(0, 0);
   game.solved = true;

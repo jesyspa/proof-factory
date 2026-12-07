@@ -193,11 +193,11 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const complete = !alreadyWon && !unsolved;
     const ending = unsolved ? `Last job of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'job is' : 'jobs are'} still unsolved.` : `Shift complete: ${chapter.title}.`;
     const outro = ((game.job.outro ?? '') + (complete || game.i === game.shift.length - 1 ? `\n\n${ending}` : '')).trim();
-    const after = (action: () => void) => () => hooks.afterOutro(complete ? chapter.title : null, action);
+    const after = (action: () => void) => () => { dialog.close(); hooks.afterOutro(complete ? chapter.title : null, action); };
     const job = following();
     // With no job to move on to, leaving the outro is the end of the shift.
     const last = job ? undefined : closing();
-    const stay = after(last ? () => close(last) : dialog.close);
+    const stay = after(last ? () => close(last) : () => {});
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [
       ...(job ? [['Next job', after(() => advance(job))] as [string, () => void]] : []),
       ['Stay here', stay],
