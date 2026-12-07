@@ -45,7 +45,7 @@ function main() {
   }
   const campaignId = 'main';
   const files = (authoring?.files ?? new CampaignFiles(campaignId, '/campaign/')) as CampaignFiles;
-  // Keep edits responsive: route what fits in a frame, then finish the wires between frames.
+  // Keep openings and edits responsive: route what fits in a frame, then finish the wires between frames.
   const game = new Game(files, authoring ? null : localStorage, campaignId, 12);
   let refining = 0;
   const refine = () => {

@@ -135,12 +135,11 @@ export class Game {
   private nodes?: Map<NodeId, Node>;
   private uphill?: Set<string>;
   solved = false;
-  // Milliseconds an edit may spend routing wires; `refineRoutes` finishes the rest.
+  // Milliseconds an opening or edit may spend routing wires; `refineRoutes` finishes the rest.
   routeBudget: number;
-  // Openings are fully routed unless the caller opts into deferral.
-  protected readonly openingRouteBudget: number = Infinity;
   private routes = new Routes();
   private openingRoutes?: { layout: string; routes: Routes };
+  private openingLayout?: string; // of the opening still being routed
   history!: History<Board>;
   message = '';
   private store: SaveStore;
@@ -275,15 +274,22 @@ export class Game {
     if (opening) {
       const layout = JSON.stringify([this.jobId, board]);
       this.routes = this.openingRoutes?.layout === layout ? this.openingRoutes.routes.copy() : new Routes();
-      // Cache the last exact opening, never the paths the player changed later.
-      this.fullScene = buildScene(ctx, machine.wires, this.routes, this.openingRouteBudget);
-      if (!this.routes.pending) this.openingRoutes = { layout, routes: this.routes.copy() };
+      this.openingLayout = layout;
     } else {
-      this.fullScene = buildScene(ctx, machine.wires, this.routes, this.routeBudget);
+      this.openingLayout = undefined;
     }
+    this.fullScene = buildScene(ctx, machine.wires, this.routes, this.routeBudget);
+    this.keepOpening();
     this.setRange(this.range);
     this.solved = !faults.length && this.shift.solved(this.i, result);
     if (this.solved) this.store.win(this.jobId);
+  }
+
+  // Cache the last exact opening, never the paths the player changed later.
+  private keepOpening() {
+    if (this.openingLayout === undefined || this.routes.pending) return;
+    this.openingRoutes = { layout: this.openingLayout, routes: this.routes.copy() };
+    this.openingLayout = undefined;
   }
 
   get routesPending() { return this.routes.pending; }
@@ -292,6 +298,7 @@ export class Game {
   refineRoutes(ms = Infinity): boolean {
     if (!this.routes.pending) return false;
     this.routes.refine(ms);
+    this.keepOpening();
     const before = this.fullScene.wires;
     const wires = routedWires(this.fullScene, this.machine.wires, this.routes);
     if (wires.length === before.length && wires.every((w, i) => w.path === before[i].path)) return false;

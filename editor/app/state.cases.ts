@@ -39,7 +39,7 @@ test('the first blueprints start capped and retain their authored wiring on rest
   }
 });
 
-test('opening and restarting a job show the final routes even with no edit routing budget', () => {
+test('an opening routes in slices to the final paths, which a restart shows at once', () => {
   const shifts = implication;
   const paths = (game: Game) => (game.scene.full ?? game.scene).wires.map(w => w.path);
   const open = (id: string) => {
@@ -49,6 +49,9 @@ test('opening and restarting a job show the final routes even with no edit routi
   };
   for (const id of ['modus_ponens', 'machine_socket']) {
     const game = open(id);
+    assert.equal(game.routesPending, true);
+    assert.deepEqual(paths(game), []);
+    game.refineRoutes();
     const initial = paths(game);
     const { from, to, path } = game.scene.wires.find(w => w.wire.to.port.kind === 'result')!;
     const fn = game.scene.wires.find(w => w.wire.to.port.kind === 'fn')!;
@@ -61,7 +64,9 @@ test('opening and restarting a job show the final routes even with no edit routi
     assert.equal(from.x, to.x, id);
     assert.deepEqual(path, [from, to], id);
     assert.equal(game.routesPending, false);
-    assert.deepEqual(paths(open(id)), initial);
+    const again = open(id);
+    again.refineRoutes();
+    assert.deepEqual(paths(again), initial);
     game.restart();
     assert.equal(game.routesPending, false);
     assert.deepEqual(paths(game), initial);

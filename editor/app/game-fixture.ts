@@ -22,10 +22,6 @@ export function campaignFixture(): Shift[] {
 
 // Model and layout checks don't need to search for wire paths. Tests that
 // inspect paths can refine the scene explicitly or use Game's normal budgets.
-class DeferredGame extends Game {
-  protected override readonly openingRouteBudget = 0;
-}
-
 export function deferredGame(shifts: Shift[], storage: Storage | null = null, id = 'main'): Game {
-  return new DeferredGame(shifts, storage, id, 0);
+  return new Game(shifts, storage, id, 0);
 }
