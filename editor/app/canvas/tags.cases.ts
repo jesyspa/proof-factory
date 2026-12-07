@@ -42,6 +42,20 @@ test('a Match on False shrinks and says it has no arms', () => {
   assert.match(draw(), /no arms/);
 });
 
+test('a Match draws its value going into every arm and their results coming out', () => {
+  const i = open('cases');
+  game.load(game.shift.machine(i, { solution: true }));
+  const flow = draw().match(/class="match-flow".*?<path d="([^"]*)".*?<path d="([^"]*)"/)!;
+  const match = game.scene.full!.nodes.find(v => v.kind === 'match')!;
+  // A head into each arm's input and one out of the Match; both results join below.
+  assert.equal(flow[2].split('M').length - 1, 3);
+  for (const arm of game.scene.full!.nodes.filter(v => v.holder === match.id)) {
+    for (const q of arm.plugs.filter(q => q.outlet?.kind === 'port' || q.socket?.kind === 'result')) {
+      assert.ok(flow[1].includes(`M${+q.at.x.toFixed(1)} `), `${arm.title} ${q.key} has no branch`);
+    }
+  }
+});
+
 test('or_swap centers arm inputs on the top walls and labels the unknown Match type', () => {
   const i = open('or_swap');
   const solution = game.shift.machine(i, { solution: true });

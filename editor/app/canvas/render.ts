@@ -103,12 +103,37 @@ function farArm(v: Part, P: Palette): string {
     label(types, mid, v.y + v.h / 2 + small / 2 + 4, v.w - 8, { fill: P.muted, size: small, anchor: 'middle' }) + '</g>';
 }
 
-function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale: number, index: number): string {
+// How a Match passes values on, drawn as broad bands unlike any wire: the
+// matched value goes to the inputs of every arm (to the label of an arm without
+// any), and each arm's result becomes what the Match gives.
+function matchFlow(v: Part, arms: Part[], P: Palette): string {
+  const from = v.plugs.find(q => q.socket?.kind === 'scrutinee'), to = v.plugs.find(q => q.outlet?.kind === 'out');
+  if (!from || !to || !arms.length) return '';
+  const inputs = arms.flatMap(a => {
+    const ports = a.plugs.filter(q => q.outlet?.kind === 'port').map(q => q.at.x);
+    return (ports.length ? ports : [a.chip!.x + a.chip!.w / 2]).map(x => ({ x, y: a.y }));
+  });
+  const results = arms.flatMap(a => a.plugs.filter(q => q.socket?.kind === 'result').map(q => ({ x: q.at.x, y: a.y + a.h })));
+  // Branches off one rail, which spans them and the trunk.
+  const fork = (x: number, end: number, rail: number, branches: Pt[]) => {
+    const xs = [x, ...branches.map(p => p.x)];
+    return `M${n(x)} ${n(end)}V${n(rail)}M${n(Math.min(...xs))} ${n(rail)}H${n(Math.max(...xs))}` +
+      branches.map(p => `M${n(p.x)} ${n(rail)}V${n(p.y)}`).join('');
+  };
+  const bottom = v.y + v.h;
+  const d = fork(from.at.x, v.y, v.y + K.HEAD - 10, inputs.map(p => ({ x: p.x, y: p.y - 4 }))) +
+    fork(to.at.x, bottom - 4, bottom - K.ARM_FOOT / 2 - 2, results);
+  const heads = [...inputs, { x: to.at.x, y: bottom }].map(p => `M${n(p.x)} ${n(p.y)}l-6 -7h12Z`).join('');
+  return `<g class="match-flow" opacity=".6" pointer-events="none"><path d="${d}" fill="none" stroke="${P.match}" stroke-width="6" stroke-linejoin="round"/><path d="${heads}" fill="${P.match}"/></g>`;
+}
+
+function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale: number, index: number, arms: Part[] = []): string {
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   if (v.shape === 'match') {
     let s = rect(v, `fill="${P.floor[1]}" stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}" rx="3"`);
     s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.TITLE - 1.5 }, `data-move-face="" fill="${P.floor[2]}"`);
+    s += matchFlow(v, arms, P);
     s += label('Match', v.x + 10, v.y + K.TITLE / 2 + 1, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
     if (v.armless) s += label('no arms', v.x + v.w / 2, v.y + (v.h + K.TITLE) / 2, v.w - 12, { fill: P.muted, font: SANS, size: 12, anchor: 'middle' });
     return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
@@ -446,7 +471,15 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
       const body = layeredBody(v, o, scene.range, drawBlock(v, opts, !!inset, seen));
       blocks += at(body + (inset ? drawInset(v, inset, o.P) : ''));
     }
-    else if (v.shape === 'match') zones += at(layeredBody(v, o, scene.range, drawZone(v, opts, false, scene.range, seen, 0)));
+    else if (v.shape === 'match') {
+      // The arms, in the coordinates the Match is drawn in.
+      const arms = (scene.ctx.children.get(v.id) ?? []).flatMap(id => full.byId.get(id) ?? []).map(arm => {
+        const pt = (p: Pt) => ({ x: part.x + (p.x - part.x) / part.unit, y: part.y + (p.y - part.y) / part.unit });
+        return { ...arm, ...pt(arm), w: arm.w / part.unit, h: arm.h / part.unit,
+          chip: arm.chip && { ...arm.chip, ...pt(arm.chip), w: arm.chip.w / part.unit }, plugs: arm.plugs.map(q => ({ ...q, at: pt(q.at) })) };
+      });
+      zones += at(layeredBody(v, o, scene.range, drawZone(v, opts, false, scene.range, seen, 0, arms)));
+    }
     else {
       const hasAddPort = !shade && v.shape === 'zone' && (o.canAddPort?.(v.id) ?? false);
       const index = v.kind === 'arm' ? scene.ctx.children.get(v.holder!)?.indexOf(v.id) ?? 0 : 0;
