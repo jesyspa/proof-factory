@@ -5,6 +5,7 @@ import { setupLeanPanel } from './lean-panel.ts';
 import { dropTarget, setupBoard } from './interact/drag.ts';
 import { setupBoardFocus } from './interact/board-focus.ts';
 import { setupBehavior } from './interact/behavior.ts';
+import { setupExamples } from './interact/examples.ts';
 import { wireTargets } from './interact/wire.ts';
 import { setupCampaign } from './interact/campaign.ts';
 import { setupDialog } from './interact/dialog.ts';
@@ -119,11 +120,12 @@ function main() {
       const busy = !!(view.placing || view.wiring || view.moving);
       const { x, y, scale } = view.camera;
       const core = game.result.core;
-      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core)];
+      const values = examples.values();
+      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values];
       if (shown.some((v, i) => v !== drawn[i])) {
         drawn = shown;
         board.scene(renderScene(game.scene, scale, {
-          P, core, selected: view.selected, highlightInput: firstUse.inputPending,
+          P, core, values, selected: view.selected, highlightInput: firstUse.inputPending,
           canAddPort: (id) => !busy && game.canAddPort(id), addPortRefusal: (id) => game.addPortRefusal(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
         }));
         markTargets();
@@ -200,6 +202,7 @@ function main() {
   }, $('menu-btn'), $('help-btn'), $('next-level'));
 
   setupBoard(ctx, selection.renameInput);
+  const examples = setupExamples(ctx, $('examples'));
   const board = setupBoardFocus(ctx, sceneLayer, $('formula-tooltip'));
   const markTargets = wireTargets(ctx);
   new ResizeObserver(() => { if (game.opened) toolbar.resize(); }).observe(svg);

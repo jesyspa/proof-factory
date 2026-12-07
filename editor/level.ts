@@ -30,6 +30,12 @@ export class Shift extends ChapterJobs {
       if (start && this.solved(i, this.check(i, this.machine(i))))
         throw new Error(`${this.chapter.id}/${name}: start already solves the job`);
     });
+    this.chapter.levels.forEach(({ id, statement, values }, i) => {
+      for (const [k, example] of (values ?? []).entries()) {
+        try { exampleInputs(this, i, statement, example); }
+        catch (cause) { throw new Error(`${this.chapter.id}/${id}: values[${k}]: ${cause instanceof Error ? cause.message : cause}`, { cause }); }
+      }
+    });
     this.validateScenes();
     return this;
   }

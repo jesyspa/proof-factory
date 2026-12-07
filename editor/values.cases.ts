@@ -29,4 +29,12 @@ test('scene values name inputs of the statement', () => {
   assert.throws(() => new Shift(parseChapter(chapter, 'values')).validate(), /values: no input n/);
 });
 
+test('only def jobs take examples, and of their own inputs', () => {
+  const chapter = structuredClone(shift.chapter);
+  chapter.levels[0].values = [{ m: '3' }];
+  assert.throws(() => new Shift(parseChapter(chapter, 'values')).validate(), /values\[0\]: no input m/);
+  chapter.levels[0].kind = 'theorem';
+  assert.throws(() => parseChapter(chapter, 'values'), /only a def job has examples/);
+});
+
 test('a shift with values is valid', () => { new Shift(readChapter('fixtures/values.json')).validate(); });
