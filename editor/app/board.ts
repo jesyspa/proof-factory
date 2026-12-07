@@ -8,7 +8,7 @@ export interface Rect extends Pt, Size {}
 // Where everything stands. Parts keep their place and size until the player
 // moves or resizes them; only a part placed into a full zone grows it.
 export interface Presentation {
-  boxes: Record<NodeId, Rect>; // relative to the holder's corner; the machine's at the origin
+  boxes: Record<NodeId, Rect>; // relative to the holder's corner; the machine's to the world
   floors: Record<NodeId, Rect>; // a zone's layer 0, relative to the zone; the rest of the zone under its title is layer 1
   islands: Record<NodeId, Rect[]>; // a zone's layers 2 and up, relative to the zone
   moved: Record<NodeId, true>; // parts the player has placed or moved

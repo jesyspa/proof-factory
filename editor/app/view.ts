@@ -1,7 +1,7 @@
 // What the interface shares between its parts: the game, the view's own
 // state, and the two ways to redraw.
 import type { Camera } from './camera.ts';
-import type { Pt } from './board.ts';
+import type { Pt, Rect } from './board.ts';
 import type { Template } from '../edit.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
 import type { Game } from './state.ts';
@@ -26,7 +26,7 @@ export interface View {
   preview: { from: Pt; to: Pt; path?: Pt[]; reverse: boolean; dragging: boolean } | null;
   zoneDraft?: ZoneDraft;
   moving: { chain: string[]; delta: Pt; pointer: Pt } | null;
-  resizing: { id: string; w: number; h: number } | null;
+  resizing: ({ id: string } & Rect) | null;
   dividing: { id: string; dx: number } | null;
 }
 

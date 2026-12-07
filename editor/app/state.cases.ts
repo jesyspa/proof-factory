@@ -305,6 +305,36 @@ test('a terrace grip grows its zone without relocating either terrace block', ()
   assert.deepEqual(deferredGame(shifts, store).resume().presentation, after);
 });
 
+test('resizing from the left and top keeps the far corner and the contents where they stand', () => {
+  const game = plain;
+  game.open(1, naturals[0].index.get('double')!, true);
+  const root = game.scene.nodes[0].id;
+  const match = game.scene.nodes.find(n => n.kind === 'match')!.id;
+  const arm = game.scene.nodes.find(n => n.holder === match)!.id;
+  assert.equal(game.place({ kind: 'const', name: 'Nat.zero' }, arm), undefined);
+  const block = game.machine.nodes.at(-1)!.id;
+  const at = (id: string) => { const v = game.scene.byId.get(id)!; return { x: v.x, y: v.y, r: v.x + v.w, b: v.y + v.h }; };
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≠ ${b}`);
+  const sides = { left: true, top: true };
+  // Spare room added on these walls can be taken back, and no more than there is.
+  const size = () => { const v = game.scene.byId.get(root)!; return { w: v.w, h: v.h }; };
+  const start = size(), corner = at(block);
+  game.resize(root, { w: start.w + 90, h: start.h + 90 }, sides);
+  game.resize(root, { w: 1, h: 1 }, sides);
+  near(at(block).x, corner.x); near(at(block).y, corner.y);
+  assert.ok(size().w <= start.w && size().h <= start.h && size().w > 1);
+  for (const [id, by] of [[root, 90], [match, 60], [block, 400], [match, -30], [root, -20]] as const) {
+    const before = at(id), held = at(block), v = game.scene.byId.get(id)!;
+    game.resize(id, { w: v.w + by, h: v.h + by }, sides);
+    near(at(id).r, before.r); near(at(id).b, before.b);
+    if (id === root) { near(at(block).x, held.x); near(at(block).y, held.y); }
+    for (const part of [block, match]) {
+      const inner = at(part), outer = at(game.scene.byId.get(part)!.holder!);
+      assert.ok(inner.x >= outer.x - 1e-6 && inner.y >= outer.y - 1e-6, 'the holder grows with it');
+    }
+  }
+});
+
 test('a Match divider changes only its two columns and keeps their contents in place locally', () => {
   const game = plain;
   game.open(1, naturals[0].index.get('double')!, true);

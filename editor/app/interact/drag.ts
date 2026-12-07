@@ -139,7 +139,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     ctx.draw();
   }
 
-  type Origin = { x: number; y: number; moved: boolean };
+  type Origin = { x: number; y: number; moved: boolean; edges?: string };
   type Drag = Origin & ({ kind: 'pan' | 'wire' | 'move' | 'resize'; id?: string; capOnClick?: boolean }
     | { kind: 'divider'; id: string; min: number; max: number }
     | { kind: 'place-zone'; id?: never; pointerId: number });
@@ -148,8 +148,12 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   const resizeAt = (d: Drag, p: Pt) => {
     const v = game.scene.byId.get(d.id!);
     if (!v) return;
-    const least = game.leastSize(v.id);
-    return { id: v.id, w: Math.max(least.w, v.w + (p.x - d.x) / view.camera.scale), h: Math.max(least.h, v.h + (p.y - d.y) / view.camera.scale) };
+    const edges = d.edges ?? 'se';
+    const sides = { left: edges.includes('w'), top: edges.includes('n') };
+    const least = game.leastSize(v.id, sides), by = deltaOf(d, p);
+    const w = Math.max(least.w, v.w + (sides.left ? -by.x : edges.includes('e') ? by.x : 0));
+    const h = Math.max(least.h, v.h + (sides.top ? -by.y : edges.includes('s') ? by.y : 0));
+    return { id: v.id, x: sides.left ? v.x + v.w - w : v.x, y: sides.top ? v.y + v.h - h : v.y, w, h, sides };
   };
   const deltaOf = (d: Drag, p: Pt) => ({ x: (p.x - d.x) / view.camera.scale, y: (p.y - d.y) / view.camera.scale });
 
@@ -197,10 +201,11 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       svg.setPointerCapture(e.pointerId);
       return;
     }
-    const resizeId = t.closest('[data-resize]')?.getAttribute('data-resize');
+    const handle = t.closest('[data-resize]');
+    const resizeId = handle?.getAttribute('data-resize');
     const underGrip = resizeId ? document.elementsFromPoint(e.clientX, e.clientY).map(plugAt).find(Boolean) : undefined;
     if (resizeId && !underGrip && game.canResize(resizeId)) {
-      drag = { kind: 'resize', x: p.x, y: p.y, moved: false, id: resizeId };
+      drag = { kind: 'resize', x: p.x, y: p.y, moved: false, id: resizeId, edges: handle!.getAttribute('data-edges') ?? undefined };
       svg.setPointerCapture(e.pointerId);
       return;
     }
@@ -290,7 +295,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (d.kind === 'resize') {
       view.resizing = null;
       const r = d.moved && resizeAt(d, point(e));
-      if (r) game.resize(r.id, r);
+      if (r) game.resize(r.id, r, r.sides);
       ctx.refresh();
       return;
     }

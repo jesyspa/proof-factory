@@ -432,8 +432,16 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
 // Grips keep a readable size on screen, so they follow the scale between redraws.
 export const gripTransform = (scale: number) => `scale(${n(Math.max(9, 12 / scale))})`;
 
+// Every side and corner resizes; the mark stands in the bottom right one.
 function grip(v: Part, o: DrawOpts, scale: number) {
-  return `<g data-resize="${esc(v.id)}" class="resize-grip" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${o.P.edge}"/></g>`;
+  const data = (edges: string) => `data-resize="${esc(v.id)}" data-edges="${edges}" class="resize-edge ${edges}"`;
+  const side = (edges: string, x: number, y: number, d: string) => `<path ${data(edges)} d="M${n(x)} ${n(y)}${d}"/>`;
+  const corner = (edges: string, x: number, y: number) =>
+    `<g ${data(edges)} transform="translate(${n(x)} ${n(y)})"><rect data-grip="" transform="${gripTransform(scale)}" x="-.5" y="-.5" width="1" height="1"/></g>`;
+  const r = v.x + v.w, b = v.y + v.h;
+  return side('n', v.x, v.y, `h${n(v.w)}`) + side('s', v.x, b, `h${n(v.w)}`) + side('w', v.x, v.y, `v${n(v.h)}`) + side('e', r, v.y, `v${n(v.h)}`) +
+    corner('nw', v.x, v.y) + corner('ne', r, v.y) + corner('sw', v.x, b) + corner('se', r, b) +
+    `<g data-resize="${esc(v.id)}" class="resize-grip" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${o.P.edge}"/></g>`;
 }
 
 function addPort(v: Part, o: DrawOpts) {

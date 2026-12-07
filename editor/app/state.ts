@@ -22,8 +22,8 @@ import { Shift } from '../level.ts';
 import { placeWired } from '../wired-start.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
-import { context, dividerRange, factor, leastSize, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
-import type { Ctx, Placed } from './canvas/geometry.ts';
+import { context, dividerRange, factor, leastFrom, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
+import type { Ctx, Placed, Sides } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
 import { buildScene, local, plugOf, routedWires } from './canvas/scene.ts';
@@ -464,17 +464,17 @@ export class Game {
   canResize = (id: NodeId) => this.scene.byId.has(id) && this.scene.byId.get(id)!.kind !== 'arm' && !this.isFixed(id);
 
   // Resizes a part, not below what it holds.
-  resize(id: NodeId, requested: Size) {
+  resize(id: NodeId, requested: Size, sides?: Sides) {
     this.message = '';
     const box = this.presentation.boxes[id];
     if (!box || !this.canResize(id) || !Number.isFinite(requested.w) || !Number.isFinite(requested.h)) return;
     const p = structuredClone(this.presentation);
     const ctx = context(this.full.parts, p, this.machine.wires);
-    resizeTo(ctx, id, requested);
+    resizeTo(ctx, id, requested, sides);
     if (p.boxes[id].w === box.w && p.boxes[id].h === box.h) return;
     this.commitLayout(p);
   }
-  leastSize = (id: NodeId) => leastSize(this.full, id);
+  leastSize = (id: NodeId, sides: Sides = {}) => leastFrom(this.full, id, sides);
   dividerRange = (left: NodeId) => dividerRange(this.full, left);
 
   resizeDivider(left: NodeId, delta: number) {

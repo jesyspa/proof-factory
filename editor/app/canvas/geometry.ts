@@ -1123,7 +1123,90 @@ function resizePart(ctx: Ctx, id: NodeId, size: Size) {
   sizeZone(ctx, id, w, h);
 }
 
-export function resizeTo(ctx: Ctx, id: NodeId, size: Size) {
+// The walls a resize drags; the opposite ones stay put.
+export interface Sides { left?: boolean; top?: boolean }
+
+// How far a part's left and top walls can move in before meeting its contents.
+function slack(ctx: Ctx, id: NodeId): Size {
+  const part = ctx.parts.byId.get(id)!, b = ctx.p.boxes[id];
+  const kids = ctx.children.get(id) ?? [];
+  if (part.shape === 'match') {
+    return { w: kids.reduce((w, arm) => w + armSlack(ctx, arm), 0), h: Math.min(b.h, ...kids.map(arm => slack(ctx, arm).h)) };
+  }
+  let { w, h } = b;
+  for (const k of kids) {
+    const r = layerOfPart(ctx, k), e = extent(ctx, k), { area } = region(ctx, id, r, k);
+    w = Math.min(w, e.x - area.x - K.PAD * regionUnit(ctx, id, r));
+    h = Math.min(h, e.y - area.y);
+  }
+  const islands = ctx.p.islands[id] ?? [], top = islands.at(-1);
+  if (top) {
+    w = Math.min(w, islands[0].x - titleWidth(part));
+    h = Math.min(h, top.h - headOf(ctx, id, islands.length + 1) - 12 * regionUnit(ctx, id, islands.length + 1));
+  }
+  return { w: Math.max(0, w), h: Math.max(0, h) };
+}
+const armSlack = (ctx: Ctx, arm: NodeId) => Math.max(0, Math.min(slack(ctx, arm).w, ctx.p.boxes[arm].w - leastSize(ctx, arm).w));
+
+// Moves a part's left wall out by dx and its top wall out by dy, leaving what
+// it holds where it stands. A Match gives new width to the column `into`, or
+// shares it, and takes width from its first columns.
+function stretch(ctx: Ctx, id: NodeId, dx: number, dy: number, into?: NodeId) {
+  const b = ctx.p.boxes[id], kids = ctx.children.get(id) ?? [];
+  if (ctx.parts.byId.get(id)!.shape === 'match') {
+    let trim = Math.max(0, -dx), x: number = K.ARM_SIDE;
+    for (const arm of kids) {
+      const cut = Math.min(trim, armSlack(ctx, arm));
+      trim -= cut;
+      stretch(ctx, arm, dx < 0 ? -cut : into === undefined ? dx / kids.length : arm === into ? dx : 0, dy);
+      ctx.p.boxes[arm].x = x;
+      x += ctx.p.boxes[arm].w + K.ARM_GUTTER;
+    }
+    b.w += dx; b.h += dy;
+    return;
+  }
+  for (const k of kids) { ctx.p.boxes[k].x += dx; ctx.p.boxes[k].y += dy; }
+  for (const isl of ctx.p.islands[id] ?? []) { isl.x += dx; isl.h += dy; }
+  const approaches = ctx.parts.byId.get(id)!.kind === 'machine' ? ctx.p.floorInputs?.approaches : undefined;
+  for (const key in approaches) approaches[key] += dx;
+  sizeZone(ctx, id, b.w + dx, b.h + dy);
+}
+
+// `stretch`, with the part's far corner fixed. A holder without room for the
+// moved wall stretches the same way.
+function stretchOut(ctx: Ctx, id: NodeId, dx: number, dy: number, into?: NodeId) {
+  stretch(ctx, id, dx, dy, into);
+  const b = ctx.p.boxes[id], f = factor(ctx, id);
+  b.x -= dx * f; b.y -= dy * f;
+  const up = ctx.parts.byId.get(id)!.holder;
+  if (up === undefined) return;
+  const e = extent(ctx, id), { area } = region(ctx, up, layerOfPart(ctx, id), id);
+  const over = { x: dx > 0 ? Math.max(0, area.x + 4 - e.x) : 0, y: dy > 0 ? Math.max(0, area.y - e.y) : 0 };
+  if (!over.x && !over.y) return;
+  const holder = ctx.parts.byId.get(up)!;
+  if (holder.kind === 'arm') stretchOut(ctx, holder.holder!, over.x, over.y, up);
+  else stretchOut(ctx, up, over.x, over.y);
+}
+
+// The least size a resize from these walls can reach.
+export function leastFrom(ctx: Ctx, id: NodeId, { left, top }: Sides): Size {
+  if (!left && !top) return leastSize(ctx, id);
+  const probe: Ctx = { ...ctx, p: structuredClone(ctx.p) };
+  const b = ctx.p.boxes[id], room = slack(ctx, id);
+  const w = left ? room.w : 0, h = top ? room.h : 0;
+  stretch(probe, id, -w, -h);
+  const least = leastSize(probe, id);
+  return { w: left ? Math.max(least.w, b.w - w) : least.w, h: top ? Math.max(least.h, b.h - h) : least.h };
+}
+
+export function resizeTo(ctx: Ctx, id: NodeId, size: Size, sides: Sides = {}) {
+  if (sides.left || sides.top) {
+    const least = leastFrom(ctx, id, sides), b = ctx.p.boxes[id];
+    const dx = sides.left ? Math.max(least.w, size.w) - b.w : 0, dy = sides.top ? Math.max(least.h, size.h) - b.h : 0;
+    stretchOut(ctx, id, dx, dy);
+    const now = ctx.p.boxes[id];
+    size = { w: sides.left ? now.w : size.w, h: sides.top ? now.h : size.h };
+  }
   resizePart(ctx, id, size);
   // Fit from the changed part outwards, keeping each part on its assigned
   // layer. Its resized centre can be across a boundary that must grow.

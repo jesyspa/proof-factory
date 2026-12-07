@@ -106,10 +106,7 @@ function main() {
         if (dragging || placementLayer.firstChild) placementLayer.innerHTML = dragging
           ? renderPlacementAreas(game.scene.bounds, placementAreas(game, view), !!view.placing) : '';
       }
-      if (view.resizing) {
-        const v = game.scene.byId.get(view.resizing.id);
-        if (v) preview += ghost({ x: v.x, y: v.y, w: view.resizing.w, h: view.resizing.h }, P);
-      }
+      if (view.resizing && game.scene.byId.has(view.resizing.id)) preview += ghost(view.resizing, P);
       if (view.dividing) {
         const v = game.scene.byId.get(view.dividing.id);
         if (v) {
