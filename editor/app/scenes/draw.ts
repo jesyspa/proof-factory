@@ -1,0 +1,76 @@
+// A scene board as static SVG, drawn by the game's renderer. No DOM here.
+import type { SceneBoard } from '../../../campaign/schema.mjs';
+import { portKey, rootOf } from '../../graph.ts';
+import type { Machine } from '../../graph.ts';
+import type { Shift } from '../../level.ts';
+import { blankPresentation } from '../board.ts';
+import { context, settle } from '../canvas/geometry.ts';
+import { readParts } from '../canvas/parts.ts';
+import { renderScene } from '../canvas/render.ts';
+import { buildScene } from '../canvas/scene.ts';
+import type { Palette } from '../canvas/theme.ts';
+import { assignLayers } from '../layers.ts';
+
+// A small board keeps the scale of one this size instead of filling the screen.
+const LEAST = { w: 480, h: 270 };
+const MARGIN = 12;
+
+export interface BoardDrawing { viewBox: string; markup: string }
+
+// The board as shown before job i.
+export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette): BoardDrawing {
+  const { machine, result } = shift.sceneBoard(i, board);
+  const { analysis } = result.machines.at(-1)!;
+  const layers = assignLayers(machine, analysis);
+  const ctx = context(readParts(machine, analysis, result.core, [], layers), blankPresentation(), machine.wires);
+  settle(ctx, rootOf(machine)!.id, undefined, true);
+  const scene = buildScene(ctx, machine.wires);
+  let markup = renderScene(scene, 1, { P, selected: null, core: result.core, canResize: () => false });
+  if (board.focus) markup = dim(markup, spotlight(machine, board.focus, (name) => shift.blockName(i, name)));
+  // Show the floor and its tags, as a job's first view does; the statement
+  // blocks above them are cut off.
+  const root = scene.nodes[0];
+  const shown = [root.floor ?? root, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
+  const x = Math.min(...shown.map((r) => r.x)) - MARGIN, y = Math.min(...shown.map((r) => r.y)) - MARGIN;
+  const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
+  markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
+  const width = Math.max(LEAST.w, w), height = Math.max(LEAST.h, h);
+  return { viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup };
+}
+
+// What stays lit, keyed as the renderer's data attributes: `output`, or an
+// input or binder with its wires and what they reach, or a constant's blocks.
+function spotlight(machine: Machine, names: readonly string[], blockName: (name: string) => string) {
+  const root = rootOf(machine)!;
+  const lit = new Set<string>([`node:${root.id}`]);
+  const whole = new Set<string>();
+  for (const name of names) {
+    if (name === 'output') {
+      const key = portKey({ kind: 'result' });
+      lit.add(`socket:${root.id}|${key}`);
+      for (const w of machine.wires) if (w.to.node === root.id && portKey(w.to.port) === key) lit.add(`wire:${w.id}`);
+      continue;
+    }
+    for (const n of machine.nodes) {
+      if (n.kind === 'const' && (n.name === name || n.name === blockName(name))) whole.add(n.id);
+      if (!('ports' in n)) continue;
+      for (const port of n.ports) {
+        if (port.name !== name) continue;
+        const key = portKey({ kind: 'port', port: port.id });
+        lit.add(`outlet:${n.id}|${key}`);
+        for (const w of machine.wires) {
+          if (w.from.node !== n.id || portKey(w.from.port) !== key) continue;
+          lit.add(`wire:${w.id}`);
+          if (w.to.node === root.id) lit.add(`socket:${root.id}|${portKey(w.to.port)}`);
+          else whole.add(w.to.node);
+        }
+      }
+    }
+  }
+  return (kind: string, id: string) => lit.has(`${kind}:${id}`) || whole.has(kind === 'node' ? id : id.split('|')[0]);
+}
+
+// Dimming adds a class to what the renderer drew, so nothing moves.
+const dim = (markup: string, lit: (kind: string, id: string) => boolean) => markup.replace(
+  /data-(node|socket|outlet|wire)="([^"]*)" class="([^"]*)"/g,
+  (all, kind, id, classes) => lit(kind, id) ? all : `data-${kind}="${id}" class="${classes} scene-dim"`);

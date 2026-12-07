@@ -154,6 +154,9 @@ export class Game {
     return this;
   }
 
+  sawScene = (shift: string, scene: string) => this.store.sawScene(shift, scene);
+  markScene = (shift: string, scene: string) => this.store.markScene(shift, scene);
+
   get machine() { return this.board.machine; }
   get presentation() { return this.board.presentation; }
   get job() { return this.shift.level(this.i); }

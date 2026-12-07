@@ -17,6 +17,7 @@ import './editor/app/interact/toolbar.cases.ts';
 import './editor/app/layers.cases.ts';
 import './editor/app/palette.cases.ts';
 import './editor/app/problem-list.cases.ts';
+import './editor/app/scenes/draw.cases.ts';
 import './editor/app/state.cases.ts';
 import './editor/app/state.saves.cases.ts';
 import './editor/campaign.cases.ts';

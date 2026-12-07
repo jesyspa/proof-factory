@@ -86,8 +86,11 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
   }
 });
 
-test('the first job of each campaign has an intro, which the welcome dialog shows', () => {
-  for (const list of [chapters, workshopChapters]) assert.ok(list[0].levels[0].intro, `${list[0].id}: first job has no intro`);
+test('each campaign opens with a scene or a first-job intro, which the welcome dialog shows', () => {
+  for (const [shift] of [chapters, workshopChapters]) {
+    const [first] = shift.levels;
+    assert.ok(first.intro || shift.scenes?.some(({ before }) => before === first.id), `${shift.id}: nothing introduces the first job`);
+  }
 });
 
 const shifts = new WeakMap();

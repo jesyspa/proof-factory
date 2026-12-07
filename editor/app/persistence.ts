@@ -123,6 +123,7 @@ function decodeBoard(saved: unknown, level: string): Board | undefined {
 export class SaveStore {
   current?: JobId;
   private wins = new Map<string, JobId>();
+  private seen = new Set<string>();
   private legacy = new Map<string, JobId>();
   private legacyPositions = new Map<string, string>();
   private storage: Storage | null;
@@ -195,6 +196,19 @@ export class SaveStore {
 
   won(job: JobId) { return this.wins.has(keyOf(job)); }
   win(job: JobId) { this.wins.set(keyOf(job), job); }
+
+  private sceneKey(shift: string, scene: string) { return `${this.prefix}scene:${shift}/${scene}`; }
+
+  sawScene(shift: string, scene: string) {
+    const key = this.sceneKey(shift, scene);
+    return this.seen.has(key) || this.read(key) === true;
+  }
+
+  markScene(shift: string, scene: string) {
+    const key = this.sceneKey(shift, scene);
+    this.seen.add(key);
+    this.write(key, true);
+  }
 
   visit(job: JobId) {
     this.current = job;

@@ -8,6 +8,7 @@ import { setupBehavior } from './interact/behavior.ts';
 import { wireTargets } from './interact/wire.ts';
 import { setupCampaign } from './interact/campaign.ts';
 import { setupDialog } from './interact/dialog.ts';
+import { setupScenes } from './scenes/player.ts';
 import { setupFirstUse } from './interact/first-use.ts';
 import { setupHint } from './interact/hint.ts';
 import { setupKeyboard } from './interact/keyboard.ts';
@@ -171,7 +172,8 @@ function main() {
   $('save-warning-dismiss').addEventListener('click', () => { saveWarning.hidden = true; });
   const dialog = setupDialog($('dialog'));
   const hint = setupHint(ctx, $('job-hint'), () => files.manifest?.hint !== false, playtest.hintPressed);
-  const campaign = setupCampaign(ctx, files, dialog, {
+  const scenes = setupScenes($('scene'), () => PALETTES[view.scheme]);
+  const campaign = setupCampaign(ctx, files, dialog, scenes, {
     directStart: campaignId === 'main',
     resetBoard: resetBoardPanel,
     changeTheme: theme, leave: playtest.leave, visit: playtest.visit,

@@ -19,7 +19,7 @@ Campaigns teach logic and programming through factory machines. They are plain J
 | `id` | The Lean name of the definition. It is unique within its shift. Later jobs of the same shift can use it as a constant. |
 | `title` | The job's title. |
 | `star` | Optional. Set to `true` to mark the job with ★ beside its title in the Jobs list and job header. The mark shows only in a campaign whose `campaign.json` sets `"stars": true`. |
-| `intro` | Optional, one to three sentences shown beside the board. Required for the first job of a campaign, which the welcome dialog shows. See [Writing job text](#writing-job-text). |
+| `intro` | Optional, one to three sentences shown beside the board. The first job of a campaign needs one, which the welcome dialog shows, unless its shift has an opening [scene](#scenes). See [Writing job text](#writing-job-text). |
 | `kind` | `theorem` or `def`. For each `def`, register behavioral cases by shift and job ID in `behavior.mjs`. Both editors require a passing check. |
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. See [how statements appear on the board](../design/display.md#statements). |
 | `allows` | The editor features the job enables, listed below. |
@@ -49,7 +49,7 @@ The λ tool shows only with `lambda`. A newly placed campaign λ zone starts as 
 
 ## Scenes
 
-A shift's `scenes` are short sequences of captions and boards, each shown before one of its jobs.
+A shift's `scenes` are short full-screen sequences of captions and boards, each shown before one of its jobs. A scene plays by itself the first time; the Jobs list replays it. The player draws `focus` and `card`, and ignores `open` and `play`.
 
 | field | meaning |
 | --- | --- |
