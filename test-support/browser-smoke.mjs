@@ -124,7 +124,6 @@ try {
     const errors = [];
     const page = await session.browser.newPage({ viewport: { width: 900, height: 650 }, colorScheme: 'dark' });
     page.on('pageerror', error => errors.push(error.message));
-    // A second page beside the game keeps the run within the Chromium budget.
     const authorPage = await session.browser.newPage();
     authorPage.on('pageerror', error => errors.push(error.message));
     // Failed loads, a missing icon included, are only reported to the console.

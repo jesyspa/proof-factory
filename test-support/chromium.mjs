@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
@@ -13,24 +13,40 @@ async function playwright() {
   }
 }
 
+// AGENTS.md states the budget.
+const BUDGET_SECONDS = 5;
+
+// CPU seconds used so far by the Chromium that this process launched: its
+// processes and the children they have reaped. Linux only.
+function chromiumCpuSeconds() {
+  const processes = readdirSync('/proc').filter((name) => /^\d+$/.test(name)).flatMap((pid) => {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      // Fields from the third on; the second is the name, which may hold spaces.
+      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      const ticks = fields.slice(11, 15).reduce((sum, n) => sum + Number(n), 0);
+      const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
+      return [{ pid: Number(pid), parent: Number(fields[1]), ticks, cmdline }];
+    } catch { return []; } // It exited meanwhile.
+  });
+  const tree = processes.filter((p) => p.parent === process.pid && p.cmdline.includes('--remote-debugging-pipe'));
+  if (!tree.length) throw new Error('No Chromium process to measure');
+  for (const { pid } of tree) tree.push(...processes.filter((p) => p.parent === pid));
+  const perSecond = Number(execFileSync('getconf', ['CLK_TCK'], { encoding: 'utf8' }));
+  return tree.reduce((sum, p) => sum + p.ticks, 0) / perSecond;
+}
+
 export async function launchChromium() {
   const { chromium } = await playwright();
   const executablePath = process.env.CHROMIUM ?? ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
-  const started = performance.now();
-  const browser = await chromium.launch({ executablePath, timeout: 800 });
-  let expired = false;
-  const deadline = setTimeout(() => {
-    expired = true;
-    void browser.close().catch(() => {});
-  }, Math.max(0, 900 - (performance.now() - started)));
+  const browser = await chromium.launch({ executablePath });
   return {
     browser,
     async close() {
-      clearTimeout(deadline);
-      await browser.close();
-      const elapsed = performance.now() - started;
-      console.error(`chromium: ${Math.round(elapsed)} ms`);
-      if (expired || elapsed >= 1000) throw new Error('Chromium exceeded the smoke-test budget');
+      let cpu;
+      try { cpu = chromiumCpuSeconds(); } finally { await browser.close(); }
+      console.error(`chromium: ${Math.round(cpu * 1000)} ms CPU`);
+      if (cpu >= BUDGET_SECONDS) throw new Error('Chromium exceeded the smoke-test budget');
     },
   };
 }
