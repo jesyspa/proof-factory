@@ -1,0 +1,61 @@
+// A job's or a scene beat's board as a standalone SVG, drawn by the editor's
+// renderer without a browser.
+import type { Anchor } from '../campaign/comments.mjs';
+import { parseChapter } from '../campaign/schema.mjs';
+import type { Core } from '../core/checker.ts';
+import { context, settle } from './app/canvas/geometry.ts';
+import { readParts } from './app/canvas/parts.ts';
+import { renderScene } from './app/canvas/render.ts';
+import { buildScene } from './app/canvas/scene.ts';
+import type { Scene } from './app/canvas/scene.ts';
+import { PALETTES } from './app/canvas/theme.ts';
+import { assignLayers } from './app/layers.ts';
+import { makeBoard } from './app/board.ts';
+import { Game } from './app/state.ts';
+import { rootOf } from './graph.ts';
+import { Shift } from './level.ts';
+
+// The parts of the editor's stylesheet that change what a still board shows.
+const style = '.context{opacity:.82}.statement-region{opacity:.38}.layer-above{opacity:.12}.layer-below{opacity:.32}.flow{display:none}';
+
+function svgOf(scene: Scene, core: Core) {
+  const palette = PALETTES.light;
+  const parts = (scene.full ?? scene).nodes;
+  const margin = 40;
+  const x = Math.min(...parts.map((p) => p.x)) - margin, y = Math.min(...parts.map((p) => p.y)) - margin;
+  const w = Math.max(...parts.map((p) => p.x + p.w)) + margin - x, h = Math.max(...parts.map((p) => p.y + p.h)) + margin - y;
+  const scale = Math.min(2, 1600 / w, 1200 / h);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${Math.round(w * scale)}" height="${Math.round(h * scale)}">` +
+    `<style>${style}</style><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${palette.page}"/>` +
+    `${renderScene(scene, scale, { P: palette, selected: null, core })}</svg>`;
+}
+
+// The job's board as a player first sees it.
+function jobSvg(shift: Shift, i: number) {
+  const game = new Game([shift]);
+  game.open(0, i, true);
+  return svgOf(game.scene, game.result.core);
+}
+
+function beatSvg(shift: Shift, before: string, board: Parameters<Shift['sceneBoard']>[1]) {
+  const { machine, result } = shift.sceneBoard(shift.anchor(before), board);
+  const { analysis, problems } = result.machines.at(-1)!;
+  const { presentation } = makeBoard(machine);
+  const layers = assignLayers(machine, analysis, presentation.layers);
+  const ctx = context(readParts(machine, analysis, result.core, problems, layers), presentation, machine.wires);
+  settle(ctx, rootOf(machine)!.id, undefined, true);
+  return svgOf(buildScene(ctx, machine.wires), result.core);
+}
+
+// The anchored board, or null when the anchor names none. A scene anchored
+// without a beat shows its first board.
+export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown): string | null {
+  const shift = new Shift(parseChapter(chapter, file));
+  if (job !== undefined) {
+    const i = shift.index.get(job);
+    return i === undefined ? null : jobSvg(shift, i);
+  }
+  const found = shift.chapter.scenes?.find((s) => s.id === scene);
+  const frame = beat === undefined ? found?.beats.find((b) => b.board) : found?.beats[beat];
+  return found && frame?.board ? beatSvg(shift, found.before, frame.board) : null;
+}

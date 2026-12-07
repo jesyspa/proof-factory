@@ -2,6 +2,7 @@
 import './author-server.cases.mjs';
 import './campaign/behavior.cases.mjs';
 import './campaign/campaign.cases.mjs';
+import './campaign/comments.cases.mjs';
 import './campaign/text.cases.mjs';
 import './core/core.cases.ts';
 import './editor/app/camera.cases.ts';

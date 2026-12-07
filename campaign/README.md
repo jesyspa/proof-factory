@@ -71,6 +71,28 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 
 The tests elaborate every scene board and reject type errors. A term may not equal the solution of the job it precedes unless `play` is `seal`, which shows the zone closed; a solution that is a single input is exempt. `fixtures/scenes.json` is a test-only shift with scenes.
 
+## Authoring comments
+
+Comments on shifts, jobs, scenes and boards are events in `$XDG_DATA_HOME/proving-with-pipes/authoring/comments.jsonl` (default `~/.local/share/…`), outside every checkout and shared by all of them. The log is append-only; `comments.mjs` folds it into each comment's state: `open`, `queued` (sent to an agent), `claimed`, `resolved` (to review), `accepted` or `discarded`. A reply to a resolved comment queues it again.
+
+An agent's commands:
+
+| command | effect |
+| --- | --- |
+| `node campaign/comments.mjs list [--queued] [--json]` | The comments, one per line. |
+| `node campaign/comments.mjs show <id> [--out <dir>] [--json]` | The thread, the anchored text as commented on (`base`) and as it is in this checkout, a PNG of the anchored board or beat, and any attachments. The PNG needs `rsvg-convert`. |
+| `node campaign/comments.mjs claim <id> [--by <name>]` | Takes a queued comment for 2 hours; an unresolved claim then lapses. |
+| `node campaign/comments.mjs resolve <id> --commit <sha> --note <text> [--by <name>]` | Hands the commit over for review. `--by` matches the claim. |
+
+The agent loop:
+
+1. Wait for `comments.jsonl` to change (a file-change wake), or be started by hand, and `list --queued`.
+2. `claim` a comment, then `show` it.
+3. In the agent's own worktree, on branch `authoring/<id>` from `origin/main`, edit the campaign file, or the code for a display bug. A comment queued again after a reply continues the same branch.
+4. Run `node --test`, commit, and `resolve` with the commit's sha.
+
+The agent lands nothing: the commit stays on its branch until it is reviewed.
+
 ## Writing job text
 
 Write for a player who knows the game so far and has never used Lean. Explain ideas through machines, blocks, wires, zones and layers. Use types, formulas and block labels as they appear on the board when they help the player read it. Keep Lean syntax and the names Lean and logic books use (modus ponens, induction, functor) out of intros, outros and captions; they go in `leanNote`, behind the optional Lean button. `campaign.cases.mjs` lists the words it rejects.

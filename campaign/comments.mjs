@@ -1,0 +1,272 @@
+// @ts-check
+// Authoring comments: an append-only event log outside every repository, its
+// fold into current state, and the agent's command line. campaign/README.md
+// describes the loop.
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+/** @typedef {{ port: string } | { block: string } | { zone: string }} Element */
+/**
+ * What a comment is about. `file` is a shift file of `campaign`; without `job`
+ * or `scene` the comment is about the shift.
+ * @typedef {{ campaign: string, file: string, job?: string, scene?: string, beat?: number, field?: string, element?: Element }} Anchor
+ */
+/** @typedef {{ commit: string, text: string | null }} Base */
+/**
+ * @typedef {{ id: string, at: string } & (
+ *   | { type: 'comment', author: string, anchor: Anchor, text: string, base: Base, attachments?: string[] }
+ *   | { type: 'queued' | 'accepted' | 'discarded' }
+ *   | { type: 'claimed', by: string, token: string }
+ *   | { type: 'resolved', by: string, commit: string, note: string }
+ *   | { type: 'reply', author: string, text: string })} Event
+ */
+/** @typedef {'open' | 'queued' | 'claimed' | 'resolved' | 'accepted' | 'discarded'} State */
+/**
+ * @typedef {{
+ *   id: string, at: string, author: string, anchor: Anchor, text: string, base: Base, attachments?: string[],
+ *   state: State, claim?: { by: string, at: string, token: string },
+ *   resolution?: { by: string, at: string, commit: string, note: string },
+ *   replies: { author: string, at: string, text: string }[],
+ * }} Comment
+ */
+
+export const claimLifetime = 2 * 60 * 60 * 1000;
+
+export function authoringDir(env = process.env) {
+  return join(env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'proving-with-pipes', 'authoring');
+}
+const logFile = (dir = authoringDir()) => join(dir, 'comments.jsonl');
+
+/** One write on an append-mode file, so concurrent writers never interleave. @param {Event} event */
+export function append(event, dir = authoringDir()) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const line = Buffer.from(`${JSON.stringify(event)}\n`);
+  const file = openSync(logFile(dir), 'a', 0o600);
+  try {
+    if (writeSync(file, line) !== line.length) throw new Error(`${logFile(dir)}: short write`);
+  } finally { closeSync(file); }
+}
+
+/** The log's complete lines; one still being written is left for later. @returns {Event[]} */
+export function readEvents(dir = authoringDir()) {
+  let text;
+  try { text = readFileSync(logFile(dir), 'utf8'); } catch (error) {
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return [];
+    throw error;
+  }
+  return text.split('\n').slice(0, -1).flatMap((line, i) => {
+    try { return [JSON.parse(line)]; } catch {
+      console.error(`${logFile(dir)}:${i + 1}: skipped an unreadable line`);
+      return [];
+    }
+  });
+}
+
+/** @param {Comment['claim']} claim @param {number} time */
+const live = (claim, time) => !!claim && time - Date.parse(claim.at) < claimLifetime;
+
+// Events that don't apply to the state they meet are ignored, so the first of
+// two racing claims wins.
+/** @param {Comment} c @param {Event} event */
+function apply(c, event) {
+  const time = Date.parse(event.at);
+  const held = c.state === 'claimed' && live(c.claim, time);
+  switch (event.type) {
+    case 'queued':
+      if (c.state === 'open') c.state = 'queued';
+      break;
+    case 'claimed':
+      if (c.state !== 'queued' && (c.state !== 'claimed' || held)) break;
+      c.state = 'claimed';
+      c.claim = { by: event.by, at: event.at, token: event.token };
+      break;
+    case 'resolved':
+      if (c.state !== 'queued' && c.state !== 'claimed') break;
+      if (held && c.claim?.by !== event.by) break;
+      c.state = 'resolved';
+      delete c.claim;
+      c.resolution = { by: event.by, at: event.at, commit: event.commit, note: event.note };
+      break;
+    case 'reply':
+      c.replies.push({ author: event.author, at: event.at, text: event.text });
+      // A reply to finished work goes back to the agent; to a closed comment, reopens it.
+      if (c.state === 'resolved') c.state = 'queued';
+      else if (c.state === 'accepted' || c.state === 'discarded') c.state = 'open';
+      break;
+    case 'accepted':
+      if (c.state === 'resolved') c.state = 'accepted';
+      break;
+    case 'discarded':
+      if (c.state !== 'accepted') c.state = 'discarded';
+      break;
+  }
+}
+
+/** The comments in the order they were made. An expired claim reads as queued. @param {Event[]} events */
+export function fold(events, now = Date.now()) {
+  /** @type {Map<string, Comment>} */
+  const comments = new Map();
+  for (const event of events) {
+    if (event.type === 'comment') {
+      const { type: _, ...record } = event;
+      if (!comments.has(event.id)) comments.set(event.id, { ...record, state: 'open', replies: [] });
+    } else {
+      const comment = comments.get(event.id);
+      if (comment) apply(comment, event);
+    }
+  }
+  for (const c of comments.values()) {
+    if (c.state === 'claimed' && !live(c.claim, now)) {
+      c.state = 'queued';
+      delete c.claim;
+    }
+  }
+  return [...comments.values()];
+}
+
+/** @param {string} id @returns {Comment} */
+export function find(id, dir = authoringDir(), now = Date.now()) {
+  const comment = fold(readEvents(dir), now).find((c) => c.id === id);
+  if (!comment) throw new Error(`no comment ${id}`);
+  return comment;
+}
+
+export const newId = () => randomUUID().slice(0, 8);
+
+/** @param {string} id @param {string} by */
+export function claim(id, by, dir = authoringDir(), now = Date.now()) {
+  const before = find(id, dir, now);
+  if (before.state !== 'queued') throw new Error(`${id} is ${before.state}${before.claim ? ` by ${before.claim.by}` : ''}, not queued`);
+  const token = randomUUID();
+  append({ type: 'claimed', id, at: new Date(now).toISOString(), by, token }, dir);
+  // Another claim may have reached the log first.
+  const after = find(id, dir, now);
+  if (after.claim?.token !== token) throw new Error(`${id} was claimed by ${after.claim?.by ?? 'someone else'} first`);
+  return after;
+}
+
+/** @param {string} id @param {{ by: string, commit: string, note: string }} resolution */
+export function resolve(id, resolution, dir = authoringDir(), now = Date.now()) {
+  const before = find(id, dir, now);
+  if (before.state !== 'queued' && before.state !== 'claimed') throw new Error(`${id} is ${before.state}; nothing to resolve`);
+  if (before.claim && before.claim.by !== resolution.by) throw new Error(`${id} is claimed by ${before.claim.by}`);
+  append({ type: 'resolved', id, at: new Date(now).toISOString(), ...resolution }, dir);
+  return find(id, dir, now);
+}
+
+const campaignRoot = new URL('./', import.meta.url);
+
+/** The anchored shift file as it is under `root`, unvalidated. @param {Anchor} anchor */
+export function readShift({ campaign, file }, root = campaignRoot) {
+  if (!/^[\w-]+$/.test(campaign) || !/^[\w-]+\.json$/.test(file)) throw new Error(`bad anchor file ${campaign}/${file}`);
+  return JSON.parse(readFileSync(new URL(`${campaign === 'main' ? '' : `${campaign}/`}${file}`, root), 'utf8'));
+}
+
+// The text of what an anchor names, or null when it is no longer there. A board
+// element stands for the term it is part of.
+/** @param {Anchor} anchor @param {any} shift @returns {string | null} */
+export function anchoredText({ job, scene, beat, field, element }, shift) {
+  let value = shift;
+  if (job !== undefined) value = shift.levels.find((/** @type {any} */ l) => l.id === job);
+  if (scene !== undefined) value = shift.scenes?.find((/** @type {any} */ s) => s.id === scene);
+  if (beat !== undefined) value = value?.beats?.[beat];
+  const path = element ? (scene === undefined ? ['start'] : ['board', 'term']) : field?.split('.') ?? [];
+  for (const key of path) value = value?.[key];
+  return value === undefined ? null : typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+}
+
+/** @param {Anchor} anchor */
+export function anchorName({ campaign, file, job, scene, beat, field, element }) {
+  return [
+    `${campaign === 'main' ? '' : `${campaign}/`}${file}`, job ?? (scene === undefined ? '' : `scene ${scene}`),
+    beat === undefined ? '' : `beat ${beat + 1}`, field ?? '',
+    element ? Object.entries(element).map(([kind, name]) => `${kind} ${name}`).join() : '',
+  ].filter(Boolean).join(' · ');
+}
+
+/** The commit and anchored text a new comment records. @param {Anchor} anchor @returns {Base} */
+export function baseFor(anchor, root = campaignRoot) {
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: fileURLToPath(root), encoding: 'utf8' }).trim();
+  return { commit, text: anchoredText(anchor, readShift(anchor, root)) };
+}
+
+// A PNG of the anchored board or beat, or null when the anchor has no board.
+/** @param {Anchor} anchor @param {string} out */
+async function picture(anchor, out) {
+  if (anchor.job === undefined && anchor.scene === undefined) return null;
+  const { anchorSvg } = await import('../editor/board-svg.ts');
+  const svg = anchorSvg(anchor, readShift(anchor));
+  if (!svg) return null;
+  const png = join(out, 'board.png');
+  writeFileSync(join(out, 'board.svg'), svg);
+  execFileSync('rsvg-convert', ['--output', png, join(out, 'board.svg')]);
+  return png;
+}
+
+/** @param {string} id @param {{ out?: string, dir?: string }} options */
+export async function show(id, { out, dir = authoringDir() } = {}) {
+  const comment = find(id, dir);
+  let current = null, png = null, problem;
+  try {
+    current = anchoredText(comment.anchor, readShift(comment.anchor));
+    png = await picture(comment.anchor, out ?? mkdtempSync(join(tmpdir(), `comment-${id}-`)));
+  } catch (error) { problem = error instanceof Error ? error.message : String(error); }
+  return {
+    ...comment, ...(comment.attachments ? { attachments: comment.attachments.map((name) => join(dir, name)) } : {}),
+    current, png, ...(problem ? { problem } : {}),
+  };
+}
+
+const usage = `usage: node campaign/comments.mjs
+  list [--queued] [--json]
+  show <id> [--out <dir>] [--json]
+  claim <id> [--by <name>]
+  resolve <id> --commit <sha> --note <text> [--by <name>]`;
+
+/** @param {Awaited<ReturnType<typeof show>>} c */
+const described = (c) => [
+  `${c.id}  ${c.state}${c.claim ? ` by ${c.claim.by}` : ''}  ${anchorName(c.anchor)}`,
+  `${c.author} ${c.at}: ${c.text}`,
+  ...c.replies.map((r) => `${r.author} ${r.at}: ${r.text}`),
+  ...(c.resolution ? [`resolved by ${c.resolution.by} in ${c.resolution.commit}: ${c.resolution.note}`] : []),
+  `--- base (${c.base.commit})`, c.base.text ?? '(nothing)',
+  '--- current', c.current ?? '(nothing)',
+  ...(c.png ? [`picture: ${c.png}`] : []),
+  ...(c.attachments ?? []).map((path) => `attachment: ${path}`),
+  ...(c.problem ? [`problem: ${c.problem}`] : []),
+].join('\n');
+
+/** @param {string[]} argv */
+async function main(argv) {
+  const { values, positionals: [command, id, ...extra] } = parseArgs({
+    args: argv, allowPositionals: true,
+    options: { queued: { type: 'boolean' }, json: { type: 'boolean' }, out: { type: 'string' }, by: { type: 'string', default: 'agent' }, commit: { type: 'string' }, note: { type: 'string' } },
+  });
+  if (extra.length) throw new Error(usage);
+  if (command === 'list' && id === undefined) {
+    const comments = fold(readEvents()).filter((c) => !values.queued || c.state === 'queued');
+    if (values.json) console.log(JSON.stringify(comments, null, 2));
+    else for (const c of comments) console.log(`${c.id}  ${c.state.padEnd(9)} ${anchorName(c.anchor)}  ${c.text.split('\n', 1)[0]}`);
+  } else if (command === 'show' && id) {
+    const shown = await show(id, { out: values.out });
+    console.log(values.json ? JSON.stringify(shown, null, 2) : described(shown));
+  } else if (command === 'claim' && id) {
+    claim(id, values.by);
+    console.log(`claimed ${id} for 2 h`);
+  } else if (command === 'resolve' && id && values.commit && values.note) {
+    resolve(id, { by: values.by, commit: values.commit, note: values.note });
+    console.log(`resolved ${id}`);
+  } else throw new Error(usage);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
