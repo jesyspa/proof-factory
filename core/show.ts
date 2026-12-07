@@ -31,6 +31,9 @@ export interface ShowHooks {
   // Use literal notation for lists, pairs and options, as Lean writes them,
   // leaving numerals and Match arms as they are.
   literals?: boolean;
+  // Show `p → False` as written rather than as `¬p`, and parentheses around
+  // an arrow's arrow result.
+  spelledOut?: boolean;
 }
 
 // Beta-normalizes for display; definitions stay folded.
@@ -56,7 +59,7 @@ export function normalize(t: Term, fuel: { n: number } = { n: 2000 }): Term {
 export function show(term: Term, hooks: ShowHooks = {}): string {
   const {
     isHole = () => false, isSortHole = () => false, selfName = 'self', sortOf = () => undefined,
-    projection = () => undefined, hiddenPrefix = () => 0, onVariable, dataNotation = false,
+    projection = () => undefined, hiddenPrefix = () => 0, onVariable, dataNotation = false, spelledOut = false,
   } = hooks;
   const literals = dataNotation || !!hooks.literals;
   const wrap = ([s, p]: [string, number], min: number) => (p < min ? `(${s})` : s);
@@ -78,9 +81,9 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
       case 'sorry': return ['sorry', atom];
       case 'pi': {
         const dependent = occurs(t.v, t.body);
-        if (t.body.tag === 'const' && t.body.name === 'False') return (logicNotation({ tag: 'const', name: 'Not' }, [t.domain], sub) as [string, number]);
+        if (!spelledOut && t.body.tag === 'const' && t.body.name === 'False') return (logicNotation({ tag: 'const', name: 'Not' }, [t.domain], sub) as [string, number]);
         if (dependent && sortOf(t, scope) === 0) return quantifier('∀', t.v, t.domain, t.body);
-        const body = wrap(pp(t.body, bind(scope, t.v, t.domain)), arrow);
+        const body = wrap(pp(t.body, bind(scope, t.v, t.domain)), spelledOut ? arrow + 1 : arrow);
         const domain = dependent ? `(${t.v.hint} : ${sub(t.domain)})` : sub(t.domain, arrow + 1);
         return [`${domain} → ${body}`, arrow];
       }

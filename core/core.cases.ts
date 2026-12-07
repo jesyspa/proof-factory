@@ -724,6 +724,8 @@ test('shows terms as the board writes them: quantifiers, dot projections, hidden
   assert.equal(show(C('Exists', nat, lam(x, nat, app(p, x))), hooks), '∃ x, p x');
   assert.equal(show(C('Exists', nat, p), hooks), '∃ x, p x');
   assert.equal(show(arrow(app(p, zero), C('False')), hooks), '¬p 0');
+  const nested = arrow(Prop, arrow(Prop, C('False')));
+  assert.equal(show(nested, { ...hooks, spelledOut: true }), 'Prop → (Prop → False)');
   const pt = variable('pt');
   core.addStructure({ name: 'Pt', type: Type, parameters: 0, fields: ['x'],
     constructor: { name: 'Pt.mk', type: arrow(nat, C('Pt')) } });

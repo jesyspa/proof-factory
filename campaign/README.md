@@ -66,6 +66,7 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 | `statement` | As in a job. It need not be the next job's. |
 | `term` | What the board shows, written as a [partial start](#partial-starts). It may solve the statement. It may use the prelude, the shift's types and the jobs before `before`. |
 | `focus` | Optional. Names to spotlight while the rest dims: `output`, inputs, and the binders and constants of the term. |
+| `spelledOut` | Optional. `true` keeps parentheses around an arrow's arrow result, `p → (q → r)`, and shows `p → False` as written instead of `¬p`. A `¬p` written in the statement stays `¬p`. |
 | `play` | Optional animation. `deliver` and `run` send crates along the wires to the output, one step after another. `seal` folds each λ zone on the floor into a closed block where its output leaves. |
 
 The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which closes the zone, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.

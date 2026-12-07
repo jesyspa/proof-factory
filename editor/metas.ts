@@ -102,6 +102,7 @@ export class Metas {
 
   // How labels and messages write a term: an unsolved metavariable shows as `?`
   // without the variables it may depend on.
+  spelledOut = false;
   show = (t: Term, onVariable?: ShowHooks['onVariable']): string =>
     show(this.bare(this.instantiate(t)), { ...this.#showHooks(), onVariable });
   // Two types for a message about how they differ; see showDifference.
@@ -116,7 +117,7 @@ export class Metas {
         try { return this.core.declaration(head.name).type; } catch { return undefined; }
       },
     };
-    return { ...coreHooks(this.core), literals: true, isHole: this.isUnsolved, sortOf: (t, scope) => sortOf(t, env, scope) };
+    return { ...coreHooks(this.core), literals: true, spelledOut: this.spelledOut, isHole: this.isUnsolved, sortOf: (t, scope) => sortOf(t, env, scope) };
   }
 
   // An instantiated term with the arguments of unsolved metavariables dropped.

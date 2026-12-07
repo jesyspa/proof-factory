@@ -37,7 +37,7 @@ export class Shift extends ChapterJobs {
   anchor(before: string) { return before === 'end' ? this.length : this.index.get(before)!; }
 
   // A scene board as the game draws it, shown before job i.
-  sceneBoard(i: number, { statement, term }: SceneBoard) {
+  sceneBoard(i: number, { statement, term, spelledOut = false }: SceneBoard) {
     const detached = typeof term !== 'string';
     const terms: LevelTerms = { ...this.boardTerms(i, statement, typeof term === 'string' ? term : term.detached), name: 'scene' };
     const jobs = boardPrerequisites(i, terms, this.index, this.defs);
@@ -45,6 +45,7 @@ export class Shift extends ChapterJobs {
     const result = elaborateWorkspace({ types: this.chapter.types,
       machines: [...jobs.map((j) => this.machine(j, { solution: true })), own],
       noInfer: Object.fromEntries(jobs.map((j) => [this.defs[j].name, this.noInferRules[j]])) });
+    result.machines.at(-1)!.analysis.metas.spelledOut = spelledOut;
     return { terms, machine: own, result };
   }
 
