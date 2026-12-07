@@ -211,6 +211,7 @@ svg#board.placing.sizing { cursor: crosshair; }
 #board .wire-miss > rect[fill="transparent"]:only-child { fill: var(--bg); rx: 4px; }
 #board :is(.wire-fit, .wire-source) > rect[fill="transparent"] { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 #board .socket-selected > rect[fill="transparent"] { stroke: var(--accent); stroke-width: 3px; vector-effect: non-scaling-stroke; rx: 4px; }
+#faults p { position: fixed; z-index: 1; width: max-content; max-width: min(18rem, 45vw); margin: 0; padding: 4px 8px; border: 1px solid var(--bad); border-radius: 4px; background: var(--panel); color: var(--bad); font-size: 13px; overflow-wrap: anywhere; pointer-events: none; }
 #formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; pointer-events: none; }
 .prose code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; }
 .prose .lean-example { background: var(--bg); border: 1px solid var(--line); padding: 6px 8px; overflow: auto; margin: 6px 0; font-size: 14px; }

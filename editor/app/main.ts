@@ -141,6 +141,7 @@ function main() {
       cameraLayer.setAttribute('transform', `translate(${+(-x * scale).toFixed(1)} ${+(-y * scale).toFixed(1)}) scale(${scale})`);
       if (preview !== previewShown) previewLayer.innerHTML = previewShown = preview;
       board.moved();
+      problems.moved();
       svg.dataset.scale = view.camera.scale.toFixed(3);
       const panels = panelState();
       if (panelsStale || panels.some((v, i) => v !== panelsShown[i])) {
@@ -182,7 +183,7 @@ function main() {
   systemDark.addEventListener('change', () => { if (themeChoice() === 'system') applyTheme(); });
   const theme = () => setTheme(view.scheme === 'dark' ? 'light' : 'dark');
   const behavior = campaignId === 'main' ? setupBehavior(game, $('job-target'), $('behavior-feedback')) : null;
-  const problems = setupProblems(ctx, $('problems-box'), !!behavior);
+  const problems = setupProblems(ctx, $('problems-box'), $('faults'), !!behavior);
   const playtest = setupPlaytest(ctx, campaignId, problems.current, $('corner'));
   const toolbar = setupToolbar(ctx, document, playtest.count);
   const firstUse = setupFirstUse(ctx);

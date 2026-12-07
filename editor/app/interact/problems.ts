@@ -25,7 +25,7 @@ function entryHTML(e: Entry, i: number) {
   return `<li class="gap">${button(`data-entry="${i}"`, rich(e.text))}${from}${alternative}</li>`;
 }
 
-export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, definitionFeedback = false) {
+export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLElement, definitionFeedback = false) {
   const el = box.querySelector<HTMLElement>('#check')!;
   const count = box.querySelector<HTMLElement>('.count')!;
   const { game, view, svg } = ctx;
@@ -97,8 +97,28 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, definitionFeedb
     }
   };
 
+  // Each wrong socket's error, beside its tag while that is in view.
+  function moved() {
+    const { scale, x, y } = view.camera;
+    const frame = svg.getBoundingClientRect();
+    const errors = list?.entries.flatMap((e) => e.kind === 'error' && e.beside ? [e] : []) ?? [];
+    errors.forEach((e, i) => {
+      const note = faults.children[i] as HTMLElement;
+      const plug = game.scene.byId.get(e.beside!.node)?.plugs.find((q) => q.socket && samePort(q.socket, e.beside!.socket));
+      const tag = plug?.pill ?? (plug && { ...plug.at, w: 0, h: 0 });
+      const left = tag ? frame.left + (tag.x - x) * scale : 0, right = tag ? left + tag.w * scale : 0;
+      const middle = tag ? frame.top + (tag.y + tag.h / 2 - y) * scale : 0;
+      note.hidden = !tag || right < frame.left || left > frame.right || middle < frame.top || middle > frame.bottom;
+      if (note.hidden) return;
+      const { offsetWidth: w, offsetHeight: h } = note;
+      note.style.left = `${right + 10 + w <= frame.right ? right + 10 : left - 10 - w}px`;
+      note.style.top = `${middle - h / 2}px`;
+    });
+  }
+
   return {
     current: () => list,
+    moved,
     refresh() {
       list = gameProblems(game);
       const { status, entries, unlisted } = list;
@@ -113,6 +133,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, definitionFeedb
       if (rows.length) html += `<ul class="errors">${rows.join('')}</ul>`;
       if (game.message) html += `<p class="refused">${esc(game.message)}</p>`;
       el.innerHTML = html;
+      faults.innerHTML = entries.map((e) => e.kind === 'error' && e.beside ? `<p hidden>${esc(e.text)}</p>` : '').join('');
     },
   };
 }

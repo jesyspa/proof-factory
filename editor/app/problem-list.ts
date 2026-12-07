@@ -31,7 +31,8 @@ export type Entry =
     kind: 'gap'; text: string; target: Target; sources: Source[];
     required: boolean; blueprint: boolean;
   }
-  | { kind: 'error'; text: string; target?: Target };
+  // `beside` is the socket the board shows the text next to.
+  | { kind: 'error'; text: string; target?: Target; beside?: { node: NodeId; socket: Socket } };
 
 export type Status = 'unfinished' | 'invalid' | 'layers' | 'unproved' | 'solved';
 export const STATUS_TEXT: Record<Status, string> = {
@@ -74,6 +75,8 @@ function blockName(n: Node, s: Socket): string {
 // Capitalizes `the`, leaving block names such as λ as the board writes them.
 const capital = (s: string) => s.startsWith('the ') ? `The${s.slice(3)}` : s;
 
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+
 function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string, Implementation>, n: Node, s: Socket): string {
   switch (s.kind) {
     case 'arg': {
@@ -84,7 +87,9 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
         if (name) return `input \`${name}\``;
       }
       const skip = n.kind === 'const' ? implicitInfo(core, n.name)?.skip ?? 0 : 0;
-      return s.index < skip ? `hidden input ${s.index + 1}` : `input ${s.index - skip + 1}`;
+      if (s.index < skip) return `hidden input ${s.index + 1}`;
+      const i = s.index - skip;
+      return ORDINALS[i] ? `${ORDINALS[i]} input` : `input ${i + 1}`;
     }
     case 'type': case 'gap': {
       const ports = 'ports' in n ? n.ports : [];
@@ -128,7 +133,7 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
 function destination(input: ProblemInput, n: Node, s: Socket, typed = false): string {
   if (n.kind === 'machine' && s.kind === 'result') return 'the goal';
   const name = socketName(input.core, input.machine, input.containers ?? new Map(), n, s);
-  if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^input \d/.test(name))) return blockName(n, s);
+  if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^(\w+ input|input \d+)$/.test(name))) return blockName(n, s);
   return `${blockName(n, s)}’s ${name}`;
 }
 
@@ -208,8 +213,13 @@ export function problemList(input: ProblemInput): ProblemList {
       : at.kind === 'node' ? { kind: 'node', node: at.node, layer: layerOf(layers, at.node) }
       : undefined;
     const wire = p.code === 'wire-scope' && at.kind === 'wire' && machine.wires.find(w => w.id === at.wire);
-    const text = wire && root ? scopeMessage(input, nodes, root.id, wire) ?? p.message : p.message;
-    entries.push({ kind: 'error', text, target });
+    const beside = at.kind === 'wire' ? machine.wires.find(w => w.id === at.wire)?.to
+      : at.kind === 'socket' ? { node: at.node, port: at.socket } : undefined;
+    let text = wire && root ? scopeMessage(input, nodes, root.id, wire) ?? p.message : p.message;
+    const to = beside && nodes.get(beside.node);
+    // The checker says `This socket`; a player needs to know which.
+    if (to) text = text.replace(/^This socket/, () => capital(destination(input, to, beside.port)));
+    entries.push({ kind: 'error', text, target, ...(beside ? { beside: { node: beside.node, socket: beside.port } } : {}) });
   }
 
   const status: Status = problems.some(p => !isGapError(p) && p.code !== 'layer') ? 'invalid' : problems.some(p => p.code === 'layer') ? 'layers' : missing.length ? 'unfinished' : input.solved ? 'solved' : 'unproved';

@@ -163,3 +163,19 @@ test('problems call blocks and terms what the palette calls them', () => {
   assert.match(said, /add\u00a0front/);
   assert.doesNotMatch(said, /append|::|\[/);
 });
+
+test('a wrong wire’s error names its socket and stands beside it', () => {
+  const [shift] = shiftFixtures('propositional.json');
+  const game = deferredGame([shift]);
+  game.open(0, shift.index.get('both')!, true);
+  const m = solution(game);
+  const both = m.nodes.find((n) => n.kind === 'const' && n.name === 'And.intro')!;
+  const socket = { kind: 'arg', index: 3 } as const;
+  // The newest wire takes the blame, so the wrong one goes last.
+  const wrong = wireTo(m, both.id, socket);
+  m.wires = [...m.wires.filter((w) => w !== wrong), { ...wrong, from: wireTo(m, both.id, { kind: 'arg', index: 2 }).from }];
+  game.load(m);
+  const [error] = gameProblems(game).entries.flatMap((e) => e.kind === 'error' ? [e] : []);
+  assert.equal(error.text, '∧ both’s second input takes q, but the wire carries p');
+  assert.deepEqual(error.beside, { node: both.id, socket });
+});
