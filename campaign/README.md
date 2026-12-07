@@ -49,7 +49,7 @@ The λ tool shows only with `lambda`. A newly placed campaign λ zone starts as 
 
 ## Scenes
 
-A shift's `scenes` are short full-screen sequences of captions and boards, each shown before one of its jobs. A scene plays by itself the first time; the Jobs list replays it. The player draws `focus` and `card`, and ignores `open` and `play`.
+A shift's `scenes` are short full-screen sequences of captions and boards, each shown before one of its jobs. A scene plays by itself the first time; the Jobs list replays it. The player draws `focus` and `card`, and ignores `open` and `play`, so a `seal` beat is drawn open: to show a sealed machine, give the board an input of its type instead.
 
 | field | meaning |
 | --- | --- |

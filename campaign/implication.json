@@ -222,12 +222,8 @@
           "board": { "statement": "(p q r : Prop) (h : p → q → r) (hq : q) : p → r", "term": "fun hp => h hp hq" }
         },
         {
-          "text": "From outside, the zone is a machine from `p` to `r`.",
-          "board": {
-            "statement": "(p q r s : Prop) (hpq : p → q) (hqr : q → r) (h : (p → r) → s) : s",
-            "term": "h (fun hp => hqr (hpq hp))",
-            "play": "seal"
-          }
+          "text": "From outside, a λ zone is a machine from `p` to `r`, and you can wire it in like any other.",
+          "board": { "statement": "(p r s : Prop) (f : p → r) (h : (p → r) → s) : s", "term": "h f" }
         }
       ]
     },
