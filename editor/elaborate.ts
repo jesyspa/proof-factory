@@ -359,7 +359,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     if (!from) { fail(at, 'Source block is gone'); brokenWires.add(w.id); return undefined; }
     const path = zonesBetween(nodes, socketScope(n, s), outletScope(nodes, from, w.from.port));
     if (!path) {
-      errors.push({ at, message: 'The source is not visible here', code: 'wire-scope' });
+      errors.push({ at, message: 'A wire cannot leave its zone: what it carries exists only inside it', code: 'wire-scope' });
       brokenWires.add(w.id);
       return undefined;
     }

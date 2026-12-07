@@ -100,19 +100,24 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
   }
 }
 
-function caseScopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, root: NodeId, wire: Wire): string | undefined {
+function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, root: NodeId, wire: Wire): string | undefined {
   const from = nodes.get(wire.from.node), to = nodes.get(wire.to.node);
   if (!from || !to) return;
   const socket = wire.to.port;
   const source = zonesBetween(nodes, outletScope(nodes, from, wire.from.port), root);
   const dest = zonesBetween(nodes, socketScope(to, socket), root);
   if (!source || !dest) return;
-  const arm = source.map(id => nodes.get(id)).findLast(n => n?.kind === 'arm' && !dest.includes(n.id));
-  if (arm?.kind !== 'arm') return;
+  const left = source.filter(id => !dest.includes(id)).map(id => nodes.get(id)!);
+  const arm = left.findLast(n => n.kind === 'arm');
+  const zone = arm ?? left.at(-1);
+  if (!zone) return;
 
   const destArm = dest.map(id => nodes.get(id)).findLast(n => n?.kind === 'arm');
   const location = destArm?.kind === 'arm' && destArm !== to ? ` in ${armName(destArm.ctor)}` : '';
-  return `A wire from ${armName(arm.ctor)} cannot feed ${destination(input, to, socket)}${location}: what it carries exists only inside its own case.`;
+  const feeds = `cannot feed ${destination(input, to, socket)}${location}`;
+  if (arm?.kind === 'arm') return `A wire from ${armName(arm.ctor)} ${feeds}: what it carries exists only inside its own case.`;
+  const name = `${blockName(zone, socket)} zone`;
+  return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that zone. Only the zone’s own result leaves it.`;
 }
 
 // The socket a problem names: `Build's input 1`, `the goal`. With `typed`, the
@@ -199,7 +204,7 @@ export function problemList(input: ProblemInput): ProblemList {
       : at.kind === 'node' ? { kind: 'node', node: at.node, layer: layerOf(layers, at.node) }
       : undefined;
     const wire = p.code === 'wire-scope' && at.kind === 'wire' && machine.wires.find(w => w.id === at.wire);
-    const text = wire && root ? caseScopeMessage(input, nodes, root.id, wire) ?? p.message : p.message;
+    const text = wire && root ? scopeMessage(input, nodes, root.id, wire) ?? p.message : p.message;
     entries.push({ kind: 'error', text, target });
   }
 

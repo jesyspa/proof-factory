@@ -627,7 +627,7 @@ export class Game {
       if (!this.canApplyFunction(from)) return { error: 'This outlet does not offer a function' };
       const nodes = new Map(m.nodes.map(n => [n.id, n]));
       if (target.kind !== 'machine' && isLocked(target)) return { error: 'The statement is fixed' };
-      if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return { error: 'The source is not visible here' };
+      if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return { error: 'A wire cannot leave its zone: what it carries exists only inside it' };
       const [id] = addBlock(m, { kind: 'build' }, zone);
       // An input can feed any layer up to its own; another outlet only its own.
       const own = portLayer(this.layers, from.node, from.port);
