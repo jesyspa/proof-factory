@@ -127,6 +127,8 @@ try {
     // A second page beside the game keeps the run within the Chromium budget.
     const authorPage = await session.browser.newPage();
     authorPage.on('pageerror', error => errors.push(error.message));
+    // Failed loads, a missing icon included, are only reported to the console.
+    authorPage.on('console', message => { if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`); });
     await Promise.all([play(page, origin), author(authorPage, await listenOnLoopback(authorServer, 0))]);
     assert.deepEqual(errors, []);
   } finally {
