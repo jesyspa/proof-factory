@@ -899,17 +899,19 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
 
   function mentions(): Mention[] {
     const out: Mention[] = [];
+    // An unsolved type may come to depend on a variable, but mentions none yet.
+    const uses = (v: Var, t: Term) => occurs(v, M.bare(M.instantiate(t)));
     const add = (node: NodeId, port: Port, on: Port[]) => { if (on.length) out.push({ node, port, on }); };
     const telescope = (node: NodeId, t: Term, ports: Port[], resultPort: Port) => {
       const seen: [Var, Port][] = [];
       for (const port of ports) {
         const b = M.whnf(t);
         if (b.tag !== 'pi') return;
-        add(node, port, seen.filter(([v]) => occurs(v, b.domain)).map(([, p]) => p));
+        add(node, port, seen.filter(([v]) => uses(v, b.domain)).map(([, p]) => p));
         seen.push([b.v, port]);
         t = b.body;
       }
-      add(node, resultPort, seen.filter(([v]) => occurs(v, M.instantiate(t))).map(([, p]) => p));
+      add(node, resultPort, seen.filter(([v]) => uses(v, t)).map(([, p]) => p));
     };
     const args = (n: number): Port[] => Array.from({ length: n }, (_, i) => ({ kind: 'arg', index: i }));
     const out_: Port = { kind: 'out' };
@@ -941,21 +943,21 @@ export function elaborateMachine(core: Core, machine: Machine, noInfer: readonly
           const ports: Port[] = n.ports.map((d) => ({ kind: 'port', port: d.id }));
           info.fields.forEach((_, i) => {
             const t = M.instantiate(M.types.get(info.fields[i])!);
-            add(n.id, ports[i], info.fields.slice(0, i).flatMap((v, j) => (occurs(v, t) ? [ports[j]] : [])));
+            add(n.id, ports[i], info.fields.slice(0, i).flatMap((v, j) => (uses(v, t) ? [ports[j]] : [])));
           });
           const expected = M.instantiate(info.expected);
-          if (!M.hasMeta(expected)) add(n.id, { kind: 'result' }, info.fields.flatMap((v, j) => (occurs(v, expected) ? [ports[j]] : [])));
+          if (!M.hasMeta(expected)) add(n.id, { kind: 'result' }, info.fields.flatMap((v, j) => (uses(v, expected) ? [ports[j]] : [])));
         }
         if (isZone(n) && n.kind !== 'arm') {
           const vars = n.ports.map((d) => portVar(n.id, d.id, d.name));
           const ports: Port[] = n.ports.map((d) => ({ kind: 'port', port: d.id }));
           n.ports.forEach((d, i) => {
             const t = portTypes.get(`${n.id}/${d.id}`);
-            if (t) add(n.id, ports[i], vars.slice(0, i).flatMap((v, j) => (occurs(v, M.instantiate(t)) ? [ports[j]] : [])));
+            if (t) add(n.id, ports[i], vars.slice(0, i).flatMap((v, j) => (uses(v, t) ? [ports[j]] : [])));
           });
           if (n.kind === 'machine' && resultTypeTerm) {
             const t = M.instantiate(resultTypeTerm);
-            add(n.id, { kind: 'result' }, vars.flatMap((v, j) => (occurs(v, t) ? [ports[j]] : [])));
+            add(n.id, { kind: 'result' }, vars.flatMap((v, j) => (uses(v, t) ? [ports[j]] : [])));
           }
         }
       } catch { /* no signature to read */ }

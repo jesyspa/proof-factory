@@ -103,7 +103,7 @@ export class Metas {
   // How labels and messages write a term: an unsolved metavariable shows as `?`
   // without the variables it may depend on.
   show = (t: Term, onVariable?: ShowHooks['onVariable']): string =>
-    show(this.#bare(this.instantiate(t)), { ...this.#showHooks(), onVariable });
+    show(this.bare(this.instantiate(t)), { ...this.#showHooks(), onVariable });
   // Two types for a message about how they differ; see showDifference.
   showDifference = (a: Term, b: Term): [string, string] =>
     showDifference(this.instantiate(a), this.instantiate(b), this.#showHooks());
@@ -120,8 +120,8 @@ export class Metas {
   }
 
   // An instantiated term with the arguments of unsolved metavariables dropped.
-  #bare(t: Term): Term {
-    const go = (x: Term) => this.#bare(x);
+  bare(t: Term): Term {
+    const go = (x: Term) => this.bare(x);
     switch (t.tag) {
       case 'pi': case 'lam': return { ...t, domain: go(t.domain), body: go(t.body) };
       case 'app': {

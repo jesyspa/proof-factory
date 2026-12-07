@@ -126,6 +126,10 @@ test('an unwired blueprint with inputs on two layers has two distinct rails', ()
   assert.equal(game.place({ kind: 'lambda', blueprint: true }, game.scene.nodes[0].id), undefined);
   const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
   assert.equal(game.addPort(zone.id), undefined);
+  assert.equal(game.place({ kind: 'arrow' }, zone.id, undefined, { layer: 1 }), undefined);
+  const arrow = game.machine.nodes.at(-1)!.id;
+  const first = game.machine.nodes.find(n => n.id === zone.id) as Extract<typeof zone, { kind: 'lambda' }>;
+  assert.equal(game.wire({ node: zone.id, port: { kind: 'port', port: first.ports[0].id } }, { node: arrow, port: { kind: 'domain' } }), undefined);
   const part = game.scene.full!.byId.get(zone.id)!;
   const inputs = part.plugs.filter(q => q.outlet?.kind === 'port').sort((a, b) => a.layer - b.layer);
   assert.equal(inputs.length, 2);

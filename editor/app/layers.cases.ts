@@ -131,3 +131,14 @@ test('a block placed for a socket feeds it from its layer', () => {
   const wire = game.machine.wires.find(w => w.from.node === zero)!;
   assert.deepEqual([wire.to, game.presentation.layers[zero]], [into(succ, 0), 1]);
 });
+
+test('an input of unknown type raises no earlier input', () => {
+  const [shift] = shiftFixtures('implication.json');
+  const game = deferredGame([shift]);
+  game.open(0, shift.index.get('assume')!, true);
+  const lambda = game.machine.nodes.find(n => n.kind === 'lambda')!;
+  assert.equal(game.addPort(lambda.id), undefined);
+  const node = game.machine.nodes.find(n => n.id === lambda.id)!;
+  assert.ok(node.kind === 'lambda');
+  assert.deepEqual(node.ports.map(d => portLayer(game.layers, node.id, { kind: 'port', port: d.id })), [0, 0]);
+});
