@@ -14,6 +14,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
   const raise = button('raise'), lower = button('lower');
   const editInput = button('edit-input');
   const title = host.querySelector<HTMLElement>('#selection-title')!;
+  const typeLine = host.querySelector<HTMLElement>('#selection-type')!;
   const rename = document.querySelector<HTMLDialogElement>('#rename')!;
   const modeField = rename.querySelector<HTMLElement>('#argument-mode-field')!;
   const mode = rename.querySelector<HTMLSelectElement>('#argument-mode')!;
@@ -166,9 +167,14 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       less.setAttribute('aria-label', number ? 'Decrease number' : 'Apply one fewer input');
       more.setAttribute('aria-label', number ? 'Increase number' : 'Apply one more input');
       const carrier = sel.kind === 'wire' && game.scene.wires.find(w => w.wire.id === sel.id);
-      if (!carrier && [editInput, build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
-
       const v = game.scene.byId.get(sel.id);
+      // A blueprint's plug is bare on the board, so its type is read here.
+      const type = v?.blueprint && sel.kind === 'node' && (!from || from.port.kind === 'out')
+        ? v.outlets.find(o => o.outlet?.kind === 'out')?.type : undefined;
+      typeLine.hidden = !type;
+      typeLine.textContent = type ? `: ${type}` : '';
+      if (!carrier && !type && [editInput, build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
+
       const row = from && v?.plugs.find(r => r.outlet && r.key === portKey(from.port));
       if (carrier) {
         const { from, to } = carrier.wire, source = game.scene.byId.get(from.node)!, sink = game.scene.byId.get(to.node)!;

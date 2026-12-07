@@ -234,7 +234,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       selectNode(nid);
       return;
     }
-    view.selected = null;
+    // A blueprint is selected from anywhere on it, floor included, to read its type.
+    view.selected = part?.blueprint ? { kind: 'node', id: part.id } : null;
     cancelWire();
     drag = { kind: 'pan', x: p.x, y: p.y, moved: false };
     svg.setPointerCapture(e.pointerId);
