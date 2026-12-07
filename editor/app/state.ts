@@ -22,7 +22,7 @@ import { Shift } from '../level.ts';
 import { placeWired } from '../wired-start.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
-import { context, dividerRange, factor, leastFrom, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
+import { context, dividerRange, factor, layerOfPart, leastFrom, obstructions, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
 import type { Ctx, Placed, Sides } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
@@ -39,6 +39,10 @@ export type { Storage } from './persistence.ts';
 
 export type Placement = Template | { kind: 'build-from'; from: End<Outlet> };
 type PlacementOptions = { layer?: number | null; feeds?: End<Socket>; centred?: boolean; size?: Size };
+// A dragged part over a zone: where it would land, where the pointer holds it,
+// what it collides with there (parts, or the wall of the room), and why it is
+// refused.
+export type Aim = { box?: Rect; ghost?: Rect; hits: Rect[]; wall?: Rect; refusal?: string };
 type PlacementEdit = { id: NodeId; zoneBody?: NodeId } | { error: string };
 type Edit = (m: Machine, p: Presentation) => string | undefined | void;
 type CheckedEdit = { copy: Board; result: WorkspaceResult; layers: Layers };
@@ -129,7 +133,7 @@ export class Game {
   private fullScene!: Scene;
   private workLayers = new Map<string, number>();
   private placed?: Placed;
-  private placementProbe?: { key: string; layout?: { ctx: Ctx; id: NodeId; zoneBody?: NodeId; root: NodeId } };
+  private placementProbe?: { key: string; refusal?: string; layout?: { ctx: Ctx; id: NodeId; zoneBody?: NodeId; root: NodeId } };
   private placementFitsCache?: { tool: string; targets: Map<string, boolean> };
   // Read from the board and its analysis on demand; recompute drops them.
   private nodes?: Map<NodeId, Node>;
@@ -502,22 +506,30 @@ export class Game {
     return anchor === 'centre' ? { id, centre: p } : anchor === 'above' ? { id, above: p } : { id, corner: p };
   }
 
-  private previewBox(ctx: Ctx, root: NodeId, placed: Placed): Rect {
+  private previewBox(ctx: Ctx, root: NodeId, placed: Placed, zone: NodeId): Aim {
     const trial = { ...ctx, p: structuredClone(ctx.p) };
     settle(trial, root, placed);
     const box = { ...trial.p.boxes[placed.id] };
+    // Where the pointer holds it, before it settles.
+    const f = factor(trial, placed.id);
+    const held = 'corner' in placed ? { ...box, ...placed.corner }
+      : 'centre' in placed ? { ...box, x: placed.centre.x - box.w * f / 2, y: placed.centre.y - box.h * f / 2 } : box;
+    const z = this.fullScene.byId.get(zone)!;
+    const world = (r: Rect): Rect => ({ x: z.x + r.x * z.unit, y: z.y + r.y * z.unit, w: r.w * z.unit, h: r.h * z.unit });
+    const { hits, wall } = obstructions(this.full, trial, zone, layerOfPart(trial, placed.id), placed.id, held);
+    const ghost = world({ ...held, w: held.w * f, h: held.h * f });
     box.w *= factor(trial, placed.id);
     box.h *= factor(trial, placed.id);
     for (let up = ctx.parts.byId.get(placed.id)?.holder; up !== undefined; up = ctx.parts.byId.get(up)?.holder) {
       const b = trial.p.boxes[up], unit = factor(trial, up);
       Object.assign(box, { x: b.x + box.x * unit, y: b.y + box.y * unit, w: box.w * unit, h: box.h * unit });
     }
-    return box;
+    return { box, ghost, hits: hits.map(world), wall: wall && world(wall) };
   }
 
   // Check the prospective edit once per target, and leave routing to the commit.
   private preview(key: string, zone: NodeId, at: Pt, anchor: 'corner' | 'centre',
-    prepare: (m: Machine, p: Presentation) => PlacementEdit, size?: Size): Rect | undefined {
+    prepare: (m: Machine, p: Presentation) => PlacementEdit, size?: Size): Aim {
     if (this.placementProbe?.key !== key) {
       let part!: { id: NodeId; zoneBody?: NodeId };
       const checked = this.checkEdit((m, p) => {
@@ -526,21 +538,26 @@ export class Game {
         part = made;
       });
       this.placementProbe = { key };
-      if (typeof checked !== 'string') {
+      if (typeof checked === 'string') this.placementProbe.refusal = checked;
+      else {
         const { copy: { machine, presentation }, result, layers } = checked;
         const { analysis } = result.machines.at(-1)!;
         const ctx = context(readParts(machine, analysis, result.core, [], layers), presentation, machine.wires);
         this.placementProbe.layout = { ctx, ...part, root: rootOf(machine)!.id };
       }
     }
-    const layout = this.placementProbe.layout;
-    if (!layout) return;
+    const { layout, refusal } = this.placementProbe;
+    if (!layout) return { hits: [], refusal };
     const { ctx, id, zoneBody, root } = layout;
     const placed = this.placementAt(size && zoneBody ? zoneBody : id, zone, at, anchor, size);
-    if (placed) return this.previewBox(ctx, root, placed);
+    return placed ? this.previewBox(ctx, root, placed, zone) : { hits: [] };
   }
 
-  landing(t: Placement, zone: NodeId, pointer: Pt, { layer, feeds, size }: PlacementOptions): Rect | undefined {
+  landing(t: Placement, zone: NodeId, pointer: Pt, options: PlacementOptions): Rect | undefined {
+    return this.placementCheck(t, zone, pointer, options).box;
+  }
+
+  placementCheck(t: Placement, zone: NodeId, pointer: Pt, { layer, feeds, size }: PlacementOptions): Aim {
     return this.preview(JSON.stringify([t, zone, layer, feeds]), zone, pointer, 'centre',
       (m, p) => this.addPlacement(m, p, t, zone, layer, feeds), size);
   }
@@ -571,6 +588,10 @@ export class Game {
   }
 
   dropSpot(id: NodeId, zone: NodeId, at: Pt, relative: number): Rect | undefined {
+    return this.dropCheck(id, zone, at, relative).box;
+  }
+
+  dropCheck(id: NodeId, zone: NodeId, at: Pt, relative: number): Aim {
     return this.preview(JSON.stringify(['drop', id, zone, relative]), zone, at, 'corner', (m, p) => {
       const error = this.movePlacement(m, p, id, zone, relative);
       return error ? { error } : { id };

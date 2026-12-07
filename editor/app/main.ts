@@ -19,8 +19,8 @@ import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupToolbar } from './interact/toolbar.ts';
-import { currentDraft, placementAim, placementAreas } from './interact/placement.ts';
-import { detailKey, ghost, gripTransform, previewPath, renderPlacementAreas, renderScene } from './canvas/render.ts';
+import { currentDraft, noZone, placementAim, placementAreas } from './interact/placement.ts';
+import { detailKey, dragged, ghost, gripTransform, previewPath, renderPlacementAreas, renderScene } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
 import type { Scheme } from './canvas/theme.ts';
@@ -90,14 +90,16 @@ function main() {
         const mv = game.scene.byId.get(id)!;
         const { delta, pointer } = view.moving;
         const target = dropTarget(ctx, id, delta, pointer);
-        const box = target && game.dropSpot(id, target.zone, target.at, target.relLayer);
-        preview += ghost(box ?? { x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, P, !!box);
+        const aim = target ? game.dropCheck(id, target.zone, target.at, target.relLayer)
+          : { hits: [], refusal: noZone(game, pointer) };
+        preview += dragged({ ghost: { x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, ...aim }, P, view.camera.scale);
       }
       const pointer = currentDraft(game, view)?.press ?? view.carry.at;
       if (view.placing && pointer) {
         const { zone, at, options } = placementAim(game, view, pointer);
-        const box = zone && game.landing(view.placing, zone, at, options);
-        if (box) preview += ghost(box, P);
+        const aim = zone ? game.placementCheck(view.placing, zone, at, options) : { hits: [], refusal: noZone(game, at) };
+        const unknown = { x: at.x - K.BW / 2, y: at.y - K.BH / 2, w: K.BW, h: K.BH };
+        preview += dragged({ ghost: unknown, ...aim }, P, view.camera.scale);
       }
       const areasState = [view.placing, view.feeding, view.moving?.chain[0], game.presentation, game.range];
       if (areasState.some((v, i) => v !== areasShown[i])) {

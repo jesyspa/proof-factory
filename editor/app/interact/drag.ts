@@ -7,7 +7,7 @@ import type { End, Outlet } from '../../graph.ts';
 import { holderAt, local, plugOf, route } from '../canvas/scene.ts';
 import { layerAt } from '../canvas/geometry.ts';
 import type { Pt } from '../board.ts';
-import { currentDraft, placementAim, sizesOnPlacement } from './placement.ts';
+import { currentDraft, noZone, placementAim, sizesOnPlacement } from './placement.ts';
 import type { Ctx } from '../view.ts';
 
 export const RESIZE_STEP = 12;
@@ -57,7 +57,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     view.carry.at = world(e);
     const { zone, at, options } = aim;
     if (!zone) {
-      game.message = 'Drop blocks inside the machine';
+      game.message = noZone(game, view.carry.at);
       ctx.refresh(); return true;
     }
     if (view.placing.kind === 'build-from') {
@@ -309,7 +309,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.moving = null;
       const target = d.moved && d.id ? dropTarget(ctx, d.id, deltaOf(d, point(e)), world(e)) : undefined;
       if (target && d.id) game.drop(d.id, target.zone, target.at, target.relLayer);
-      else if (d.moved) game.message = 'Drop parts inside the machine';
+      else if (d.moved) game.message = noZone(game, world(e));
       view.carry.raise = 0;
       ctx.refresh();
       return;

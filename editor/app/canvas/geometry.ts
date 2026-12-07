@@ -800,7 +800,7 @@ function region(ctx: Ctx, zone: NodeId, r: number, skip: NodeId): { area: Rect; 
 
 // Where the parts of layer r stand: the region inside the margins kept for
 // tags and wires.
-export function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area } = region(ctx, zone, r, zone)): Rect {
+export function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area }: { area: Rect } = region(ctx, zone, r, zone)): Rect {
   const bottom = r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h;
   return { x: area.x + 4, y: area.y, w: Math.max(0, area.w - 4 - K.PAD), h: Math.max(0, bottom - area.y) };
 }
@@ -808,6 +808,18 @@ export function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area } = regio
 // What already stands in the way on layer r: parts with their tags, and the
 // layers above.
 export const takenRoom = (ctx: Ctx, zone: NodeId, r: number, skip: NodeId = zone) => region(ctx, zone, r, skip).blocked;
+
+// What keeps a part at `box` from staying there on layer r of the laid-out
+// `board`: what it crowds, and the room if it reaches outside. `part` knows the
+// dragged part, which the board may not hold yet.
+export function obstructions(board: Ctx, part: Ctx, zone: NodeId, r: number, id: NodeId, box: Rect): { hits: Rect[]; wall?: Rect } {
+  if (!layerRect(board, zone, r)) return { hits: [] };
+  const shapes = placementShapes(part, id, box), e = extent(part, id, held(part, id, box));
+  const hits = takenRoom(board, zone, r, id).filter(b => shapes.some(s => overlaps(grown(s, SPACE, SPACE), b)));
+  const room = standingRoom(board, zone, r);
+  const outside = e.x < room.x - 0.5 || e.y < room.y - 0.5 || e.x + e.w > room.x + room.w + 0.5 || e.y + e.h > room.y + room.h + 0.5;
+  return { hits, wall: outside ? room : undefined };
+}
 
 // In corner coordinates the obstacles are open rectangles. The nearest
 // feasible point has each coordinate on the pointer, a wall or an obstacle edge.
@@ -831,6 +843,8 @@ function nearestFit(blocked: Rect[], lo: Pt, hi: Pt, near: Pt): Pt | undefined {
   return best;
 }
 
+const SPACE = 16; // between a placed part and its neighbours
+
 // Keep a placement in the space already available before growing the zone.
 export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip: NodeId, near?: Pt, above?: number): Pt {
   const { area, blocked } = region(ctx, zone, r, skip);
@@ -840,7 +854,7 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   const obstaclesFor = (gap: number) => shapes.flatMap(s => blocked.map(b => ({
     x: b.x - s.x - s.w - gap, y: b.y - s.y - s.h - gap, w: b.w + s.w + 2 * gap, h: b.h + s.h + 2 * gap,
   })));
-  const obstacles = obstaclesFor(16);
+  const obstacles = obstaclesFor(SPACE);
   const room = standingRoom(ctx, zone, r, { area });
   const lo = { x: room.x - e.x, y: room.y - e.y };
   // Not `room.w` and `room.h`, which stop at zero: a region can be too small.

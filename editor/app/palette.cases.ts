@@ -150,6 +150,25 @@ test('only free room is highlighted, for a placement and for a move', () => {
   assert.ok(!moving.taken.some(r => inside(r, centre)), 'a moved part is not in its own way');
 });
 
+test('a dragged part lands where it is held unless something is in the way, and a refusal says why', () => {
+  const game = open('implication.json', 'first_delivery');
+  const zone = root(game);
+  const sort = { kind: 'sort', level: 0 } as const;
+  const floor = game.scene.nodes[0].floor!;
+  const middle = { x: floor.x + floor.w / 2, y: floor.y + floor.h / 2 };
+  const free = game.placementCheck(sort, zone, middle, { centred: true });
+  assert.deepEqual([free.hits, free.wall], [[], undefined]);
+  assert.deepEqual(free.box, free.ghost);
+  assert.ok(game.placementCheck(sort, zone, { x: floor.x, y: middle.y }, {}).wall, 'the margin');
+  assert.equal(game.place(sort, zone, middle, { centred: true }), undefined);
+  assert.ok(game.placementCheck(sort, zone, middle, {}).hits.length, 'another part');
+  const lambda = { kind: 'lambda' } as const;
+  assert.equal(game.place(lambda, zone, undefined, { layer: 1 }), undefined);
+  const high = game.machine.nodes.at(-1)!.id;
+  const refused = game.placementCheck(lambda, high, middle, { feeds: { node: zone, port: { kind: 'result' } } });
+  assert.match(refused.refusal ?? '', /layer/);
+});
+
 test('each highlight names its page control', () => {
   assert.match(controlSelector('built'), /\[data-palette="build"\]/);
   assert.match(controlSelector('True.intro'), /\[data-palette="const:True\.intro"\]/);

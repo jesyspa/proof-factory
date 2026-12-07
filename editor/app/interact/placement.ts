@@ -1,6 +1,6 @@
 import type { Presentation, Pt, Rect } from '../board.ts';
 import type { Camera } from '../camera.ts';
-import { layerAt, standingRoom, takenRoom } from '../canvas/geometry.ts';
+import { inside, layerAt, standingRoom, takenRoom } from '../canvas/geometry.ts';
 import type { NodeId } from '../../graph.ts';
 import { holderAt, local } from '../canvas/scene.ts';
 import { layerOf, portLayer } from '../layers.ts';
@@ -17,6 +17,12 @@ export function placementAt(game: Game, view: View, pointer: Pt) {
   if (!zone) return { zone: undefined, layer: 0 };
   const relLayer = layerAt(game.scene.ctx, zone.id, local(zone, pointer));
   return { zone: zone.id, layer: targetLayer(game, view, layerOf(game.layers, zone.id) + relLayer) };
+}
+
+// Why there is no zone to drop into at `pointer`.
+export function noZone(game: Game, pointer: Pt) {
+  const root = (game.scene.full ?? game.scene).nodes[0];
+  return inside(root, pointer) ? 'That layer is hidden' : 'Drop blocks inside the machine';
 }
 
 export function sizesOnPlacement(tool: Placement) {
