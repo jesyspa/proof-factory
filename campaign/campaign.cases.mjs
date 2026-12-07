@@ -198,7 +198,6 @@ test('a broken scene fails at the field that broke it', () => {
     fails((s) => { s[1].beats[1].board = board; }, /beats\[1\]\.board\.term: shows part of the solution of ready_made_function/);
   }
   fails((s) => { s[1].beats[0].board.focus = ['h', 'hz']; }, /beats\[0\]\.board\.focus\[1\]: the board has no hz/);
-  fails((s) => { s[2].beats[0].board.open = ['hq']; }, /scenes\[2\] \(closing\)\.beats\[0\]\.board\.open\[0\]/);
 });
 
 test('player text follows the writing rules', () => {

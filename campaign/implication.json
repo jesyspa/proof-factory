@@ -190,12 +190,7 @@
         {
           "id": "b1",
           "text": "This crate is a machine. Feed it a `p` and it makes a `q`.",
-          "board": {
-            "statement": "(p q : Prop) (h : p → q) : p → q",
-            "term": { "detached": "_" },
-            "focus": ["h"],
-            "open": ["h"]
-          }
+          "board": { "statement": "(p q : Prop) (h : p → q) : p → q", "term": { "detached": "_" }, "focus": ["h"] }
         },
         {
           "id": "b2",

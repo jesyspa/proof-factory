@@ -66,17 +66,3 @@ test('seal closes the λ zone into a block at its output and takes the wires ins
   assert.equal(starts.filter((s) => s.folded).length, 3);
   assert.ok(starts.some((s) => !s.folded && s.from[0] >= x + w && Math.abs(s.from[1] - y - h / 2) < 1));
 });
-
-test('open draws a function input as its machine, centred, with the wire leaving below', () => {
-  const board = { statement: '(p q : Prop) (h : p → q → p) : p → q → p', term: 'h' };
-  const closed = draw(board), opened = draw({ ...board, open: ['h'] });
-  assert.doesNotMatch(closed.markup, /data-opened/);
-  const [x, y, width, height] = opened.markup.match(/<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)" data-plug-hit="" data-opened/)!.slice(1).map(Number);
-  const starts = [...opened.markup.matchAll(/data-wire="[^"]*"[\s\S]*?<path d="([^"]*)"/g)].map(([, d]) => String(points(d)[0]));
-  assert.ok(starts.includes(String([x + width / 2, y + height])), 'the wire leaves the middle of the lower side');
-  // Two sockets and an outlet.
-  const group = opened.markup.slice(opened.markup.indexOf('data-opened'), opened.markup.indexOf('</g>', opened.markup.indexOf('data-opened')));
-  assert.equal(group.match(/<text /g)!.length, 3);
-  // Only a function opens.
-  assert.doesNotMatch(draw({ ...board, open: ['p'] }).markup, /data-opened/);
-});

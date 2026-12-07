@@ -63,18 +63,10 @@ export class Shift extends ChapterJobs {
         const error = shown.result.machines.at(-1)!.analysis.errors.find((e) => !e.gap);
         if (error) throw new Error(`${at}.${field}: ${error.message}`);
         const names = boardNames(shown.terms);
-        for (const key of ['focus', 'open'] as const) {
-          for (const [n, name] of (board[key] ?? []).entries()) {
-            if (!names.has(name)) throw new Error(`${at}.${key}[${n}]: the board has no ${name}`);
-          }
+        for (const [n, name] of (board.focus ?? []).entries()) {
+          if (!names.has(name)) throw new Error(`${at}.focus[${n}]: the board has no ${name}`);
         }
-        const { machine, result } = shown, root = rootOf(machine)!;
-        const { outlets, metas } = result.machines.at(-1)!.analysis;
-        for (const [n, name] of (board.open ?? []).entries()) {
-          const opens = machine.nodes.some((node) => 'ports' in node && node.ports.some((port) => port.name === name &&
-            outlets.get(node.id)?.some((o) => o.outlet.kind === 'port' && o.outlet.port === port.id && o.type && metas.whnf(o.type).tag === 'pi')));
-          if (!opens) throw new Error(`${at}.open[${n}]: ${name} is not a function input`);
-        }
+        const { machine } = shown, root = rootOf(machine)!;
         if (board.play === 'seal' && !machine.nodes.some((node) => node.kind === 'lambda' && node.zone === root.id))
           throw new Error(`${at}.play: no λ zone on the floor to seal`);
         if ((board.play === 'deliver' || board.play === 'run') && !machine.wires.some((w) => w.to.node === root.id && w.to.port.kind === 'result'))
@@ -176,7 +168,7 @@ export class Shift extends ChapterJobs {
   }
 }
 
-// What a scene's focus and open may name: the output, the inputs, and the
+// What a scene's focus may name: the output, the inputs, and the
 // binders and constants of the term.
 function boardNames({ docks, body }: LevelTerms) {
   const names = new Set(['output', ...docks.map((d) => d.name)]);

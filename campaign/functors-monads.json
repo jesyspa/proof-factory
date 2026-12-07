@@ -200,8 +200,7 @@
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
             "term": { "detached": "_" },
-            "focus": ["box", "f"],
-            "open": ["f"]
+            "focus": ["box", "f"]
           }
         },
         {

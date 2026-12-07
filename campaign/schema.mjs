@@ -45,7 +45,7 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
 /**
  * @typedef {{
  *   statement: string, term: string | { detached: string },
- *   focus?: string[], open?: string[], play?: (typeof animations)[number],
+ *   focus?: string[], play?: (typeof animations)[number],
  * }} SceneBoard
  * A beat's id is unique in its scene and stays when beats move: comments name it.
  * @typedef {{ id: string, text: string, board?: SceneBoard }} Beat
@@ -277,14 +277,13 @@ function parseLevel(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {SceneBoard} */
 function parseSceneBoard(value, at) {
-  const { statement, term, focus, open, play, ...rest } = object(value, at);
+  const { statement, term, focus, play, ...rest } = object(value, at);
   for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown board field');
   const animation = animations.find((name) => name === play);
   if (play !== undefined && !animation) invalid(`${at}.play`, `expected ${animations.join(', ')}`);
   return {
     statement: text(statement, `${at}.statement`), term: parseStart(term, `${at}.term`),
     ...(focus === undefined ? {} : { focus: list(focus, `${at}.focus`, text) }),
-    ...(open === undefined ? {} : { open: list(open, `${at}.open`, text) }),
     ...(animation === undefined ? {} : { play: animation }),
   };
 }

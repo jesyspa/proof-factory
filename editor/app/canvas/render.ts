@@ -5,8 +5,7 @@ import { CLOSED_START, FAR_END, OPEN_START, PRESET } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
-import { K, openedTags, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
-import type { TagSide } from './geometry.ts';
+import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
 import { headerWidth, plugOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
@@ -307,20 +306,6 @@ function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
   return outline + compartment + tagContent(q, tagLabel(q.pill, boxed), box, P, typed || !!q.tag?.typeSocket);
 }
 
-// An input as its machine, drawn like a small λ zone.
-function drawOpened(q: Plug, o: DrawOpts, kind: string) {
-  const { P } = o, { x, y } = q.pill!;
-  const stroke = kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt;
-  const { inputs, output } = openedTags(q.opened!);
-  const tag = ({ text, pill }: typeof output, side: TagSide) => {
-    const at = { ...pill, x: x + pill.x, y: y + pill.y }, room = tagLabel(at, false);
-    return `<path d="M${tagOutline(at, side, 1, false).map(p => `${n(p.x)} ${n(p.y)}`).join('L')}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>` +
-      label(compactTagText(text, K.TAG_LABEL_CHARS), room.x + room.w / 2, room.y + room.h / 2, Infinity, { size: K.TAG_FONT, fill: P.text, anchor: 'middle' });
-  };
-  return rect(q.pill!, `data-plug-hit="" data-opened="" rx="3" fill="${P.lambda}" stroke="${P.lambdaEdge}" stroke-width="2.5"`) +
-    inputs.map(t => tag(t, 'bottom')).join('') + tag(output, 'top');
-}
-
 // What a plug carries, for its colour: types are the type sockets and the outlets of types.
 const plugKind = (q: Plug) => q.socket && ['type', 'resultType', 'domain', 'codomain', 'motive', 'index'].includes(q.socket.kind) ? 'type'
   : q.sort !== undefined ? 'type' : 'data';
@@ -401,7 +386,6 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
   if (q.badge) s += drawBadge(q, o, v.result?.level);
-  else if (q.opened && q.pill) s += drawOpened(q, o, kind);
   else if (q.pill) s += drawPill(q, o, kind, typed);
   // The stub joining a Build's function plug to its wall.
   if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;

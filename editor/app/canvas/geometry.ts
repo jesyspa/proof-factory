@@ -52,8 +52,6 @@ export const K = {
   STEM: 4, // the end of a tag no type wire reaches
   SLANT: 10, // a port tag's slanted end
   SHEET: 14, // a blueprint sheet's margin around what it is a blueprint of
-  OPENED_H: 50, // an input drawn as its machine
-  OPENED_PAD: 16, // its side margins, which hold a type socket
   FLOOR_W: 660, // the least size of the machine's floor: room to build
   FLOOR_H: 500,
 } as const;
@@ -306,12 +304,7 @@ function neededLayers(ctx: Ctx, zone: NodeId): number {
 }
 
 // The head of a layer's region: its row of inputs, or a margin.
-// The room a row of inputs takes, which an opened one deepens.
-const portRoom = (ports: PartInfo['outlets']) => K.PORTS + (ports.some(o => o.opened) ? K.OPENED_H - K.PILL : 0);
-export const headOf = (ctx: Ctx, zone: NodeId, r: number) => {
-  const ports = portLayers(ctx, zone).get(r);
-  return (ports ? portRoom(ports) : 14) * regionUnit(ctx, zone, r);
-};
+export const headOf = (ctx: Ctx, zone: NodeId, r: number) => (portLayers(ctx, zone).has(r) ? K.PORTS : 14) * regionUnit(ctx, zone, r);
 
 // Dependency rows: a part sits below the parts that feed it.
 function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u = 1): { w: number; h: number; at: Map<NodeId, Pt> } {
@@ -396,24 +389,7 @@ export function armChip(ctx: Ctx, part: PartInfo, w: number, ports: ReturnType<t
   const cw = chipW(part);
   return first ? { x: first.pill.x - K.CHIP_GAP - cw, y: first.pill.y, w: cw, h: K.CHIP } : { x: (w - cw) / 2, y: 0, w: cw, h: K.CHIP };
 }
-// The tags inside an opened input, relative to its box: a socket for each
-// argument along the top, and what it gives at the bottom.
-export function openedTags({ sockets, result }: NonNullable<PlugInfo['opened']>) {
-  const widths = sockets.map(s => tagW(s, true));
-  const row = widths.reduce((a, w) => a + w + 4, -4);
-  const w = Math.max(row, tagW(result, true)) + 2 * K.OPENED_PAD;
-  const centred = (text: string, x: number, y: number) => ({ text, pill: { x, y, w: tagW(text, true), h: K.PILL } });
-  let x = (w - row) / 2;
-  const inputs = sockets.map((text, i) => {
-    const tag = centred(text, x, 0);
-    x += widths[i] + 4;
-    return tag;
-  });
-  const label = tagLabel({ x: 0, y: 0, w: tagW(result, true), h: K.PILL }, false);
-  return { w, inputs, output: centred(result, w / 2 - label.x - label.w / 2, K.OPENED_H - K.PILL) };
-}
 const portW = (part: PartInfo, o: PlugInfo) => {
-  if (o.opened) return openedTags(o.opened).w;
   const type = portType(part, o);
   return plugTagW(o, portText(o), false, !!type && !type.folded);
 };
@@ -445,9 +421,9 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     const tags = ordered.map(o => {
       const text = portText(o), w = portW(part, o);
       const type = portType(part, o), boxed = isBoxed(o, !!type && !type.folded);
-      const pill = { x, y, w: w * u, h: (o.opened ? K.OPENED_H : K.PILL) * u };
-      const anchor = o.opened ? w / 2 : tagAnchor({ x: 0, y: 0, w, h: K.PILL }, 'bottom', boxed).x;
-      const at = { x: x + anchor * u, y: y + pill.h };
+      const pill = { x, y, w: w * u, h: K.PILL * u };
+      const anchor = tagAnchor({ x: 0, y: 0, w, h: K.PILL }, 'bottom', boxed);
+      const at = { x: x + anchor.x * u, y: y + pill.h };
       x += (w + 12) * u + gap;
       return { o, pill, at, text, u, boxed };
     });
@@ -811,8 +787,7 @@ function region(ctx: Ctx, zone: NodeId, r: number, skip: NodeId): { area: Rect; 
   }
   if (part.shape !== 'zone') return { area: { x: 10, y: K.HEAD, w: box.w - 20, h: box.h - K.HEAD - 10 }, blocked };
   const area = clone(layerRect(ctx, zone, r) ?? ctx.p.floors[zone]);
-  const ports = portLayers(ctx, zone).get(r);
-  const t = regionTop(ctx, zone, r) + (ports ? portRoom(ports) : 8) * regionUnit(ctx, zone, r);
+  const t = regionTop(ctx, zone, r) + (portLayers(ctx, zone).has(r) ? K.PORTS : 8) * regionUnit(ctx, zone, r);
   area.h -= t - area.y; area.y = t;
   if (r === 0) area.h -= K.RESULT;
   if (r >= 1) blocked.push(grown(ctx.p.floors[zone], 4, 4));

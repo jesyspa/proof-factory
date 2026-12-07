@@ -1,6 +1,6 @@
 // The scene screen: the selected beat in the player's 16:9 frame, the beats as
 // a filmstrip, and the beat's fields. Clicking something on the preview's board
-// puts it in `focus`; Shift-clicking, in `open`.
+// toggles it in `focus`.
 import { parseChapter } from '../../../campaign/schema.mjs';
 import type { Beat, Chapter, Scene, SceneBoard } from '../../../campaign/schema.mjs';
 import { Shift } from '../../level.ts';
@@ -13,7 +13,7 @@ import { el, scheme } from './dom.ts';
 import { setKey, toggled } from './model.ts';
 
 const sceneOrder = ['id', 'before', 'title', 'card', 'beats'];
-const boardOrder = ['statement', 'term', 'focus', 'open', 'play'];
+const boardOrder = ['statement', 'term', 'focus', 'play'];
 
 // Random, so that a deleted beat's id does not come back under its comments.
 const newBeatId = () => `b${Math.random().toString(36).slice(2, 7)}`;
@@ -62,8 +62,8 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
           for (const kind of ['outlet', 'socket', 'node', 'wire']) {
             const name = shown.names.get(`${kind}:${at.getAttribute(`data-${kind}`)}`);
             if (name === undefined) continue;
-            const board = beat().board!, key = event.shiftKey ? 'open' : 'focus';
-            setKey(board, key, toggled(board[key], name), boardOrder);
+            const board = beat().board!;
+            setKey(board, 'focus', toggled(board.focus, name), boardOrder);
             edit();
             fill();
             return;
@@ -105,14 +105,14 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
     let isDetached = detached;
     let term = typeof board.term === 'string' ? board.term : board.term.detached;
     const setTerm = () => { board.term = isDetached ? { detached: term } : term; };
-    const names = (key: 'focus' | 'open') => input(key, (board[key] ?? []).join(', '), (v) => {
-      setKey(board, key, words(v).length ? words(v) : undefined, boardOrder);
-    }, { mono: true, key: `board.${key}` });
+    const focus = input('focus', (board.focus ?? []).join(', '), (v) => {
+      setKey(board, 'focus', words(v).length ? words(v) : undefined, boardOrder);
+    }, { mono: true, key: 'board.focus' });
     return [
       input('statement', board.statement, (v) => { board.statement = v; }, { long: true, mono: true, key: 'board.statement' }),
       input('term', term, (v) => { term = v; setTerm(); }, { long: true, mono: true, key: 'board.term' }),
       field('', toggle('detached', 'checkbox', detached, (v) => { isDetached = v; setTerm(); })),
-      names('focus'), names('open'),
+      focus,
       field('play', el('span', { className: 'checks' }, ...([undefined, 'deliver', 'run', 'seal'] as const).map((play) =>
         toggle(play ?? 'none', 'radio', board.play === play, () => setKey(board, 'play', play, boardOrder), 'play'))), 'board.play'),
     ];

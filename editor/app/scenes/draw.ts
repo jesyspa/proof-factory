@@ -26,7 +26,7 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const { machine, result } = shift.sceneBoard(i, board);
   const { analysis } = result.machines.at(-1)!;
   const layers = assignLayers(machine, analysis);
-  const ctx = context(readParts(machine, analysis, result.core, [], layers, board.open), blankPresentation(), machine.wires);
+  const ctx = context(readParts(machine, analysis, result.core, [], layers), blankPresentation(), machine.wires);
   settle(ctx, rootOf(machine)!.id, undefined, true);
   const scene = buildScene(ctx, machine.wires);
   let markup = renderScene(scene, 1, { P, selected: null, core: result.core, canResize: () => false });

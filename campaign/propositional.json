@@ -348,7 +348,7 @@
         {
           "id": "b1",
           "text": "`¬p` reads “not p”. It is a machine from `p` to `False`.",
-          "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "focus": ["hnp"], "open": ["hnp"] }
+          "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "focus": ["hnp"] }
         },
         {
           "id": "b2",
