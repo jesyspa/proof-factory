@@ -1,4 +1,5 @@
 // A single test process shares the elaborator, editor modules and Lean batch.
+import './author-review.cases.mjs';
 import './author-server.cases.mjs';
 import './campaign/behavior.cases.mjs';
 import './campaign/campaign.cases.mjs';

@@ -5,6 +5,7 @@ import type { CampaignManifest, Chapter, Level } from '../../../campaign/schema.
 import { checkShift } from '../../check.ts';
 import { initComments, loadComments, setCommentField, showComments, startComment, waiting } from './comments.ts';
 import { $, el, postJson } from './dom.ts';
+import { initReview, renderReview } from './review.ts';
 import { move, rows, setField } from './model.ts';
 import type { Row } from './model.ts';
 
@@ -252,7 +253,16 @@ addEventListener('beforeunload', (event) => {
   if (lists.some((l) => l.entries.some(({ draft }) => draft && dirty(draft)))) event.preventDefault();
 });
 addEventListener('focus', () => { void status(); void loadComments(); });
-initComments(renderTree);
+initComments(() => { renderTree(); renderReview(); });
+// A comment's job or scene on the editing screen.
+initReview(async ({ campaign, file, job, scene }) => {
+  const path = `${campaign === 'main' ? '' : `${campaign}/`}${file}`;
+  const entry = lists.flatMap((l) => l.entries).find((e) => e.file === path);
+  if (!entry) return;
+  const draft = entry.draft ??= await load(entry.file, entry.dir);
+  open.add(draft);
+  select(draft, rows(draft.chapter).find((r) => r.kind !== 'end' && r.id === (job ?? scene)) ?? null);
+});
 
 for (const { dir, title } of campaigns) {
   const manifest: CampaignManifest = await (await fetch(`/campaign/${dir}campaign.json`)).json();

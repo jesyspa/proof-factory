@@ -17,6 +17,15 @@ const closed = (c: Comment) => c.state === 'accepted' || c.state === 'discarded'
 // How many comments on the anchor still want something.
 export const waiting = (anchor: Anchor) => comments.filter((c) => !closed(c) && about(c, anchor)).length;
 
+export const allComments = () => comments;
+
+// A comment's text, replies and resolution.
+export const said = (c: Comment) => [
+  el('p', {}, c.text),
+  ...c.replies.map((r) => el('p', {}, `${r.author}: ${r.text}`)),
+  ...(c.resolution ? [el('p', {}, `${c.resolution.by} resolved in ${c.resolution.commit.slice(0, 7)}: ${c.resolution.note}`)] : []),
+];
+
 const box = () => $('comment-text') as HTMLTextAreaElement;
 
 export function showComments(anchor: Anchor) {
@@ -42,9 +51,7 @@ function thread(c: Comment) {
   return el('article', { className: c.state },
     el('header', {}, ...(pick ? [pick, ' '] : []), `${c.author} · ${new Date(c.at).toLocaleString()} · ${c.state}`),
     ...(where ? [el('small', {}, where)] : []),
-    el('p', {}, c.text),
-    ...c.replies.map((r) => el('p', {}, `${r.author}: ${r.text}`)),
-    ...(c.resolution ? [el('p', {}, `${c.resolution.by} resolved in ${c.resolution.commit.slice(0, 7)}: ${c.resolution.note}`)] : []));
+    ...said(c));
 }
 
 function render() {

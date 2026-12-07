@@ -10,7 +10,8 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import { anchoredText, append, authoringDir, baseFor, expirePlaytest, newId, readComments, readShift } from './campaign/comments.mjs';
+import { acceptor, review, ReviewError } from './author-review.mjs';
+import { anchoredText, append, authoringDir, baseFor, expirePlaytest, find, newId, readComments, readShift } from './campaign/comments.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { format as formatManifest, manifests, outlined } from './campaign/outline.mjs';
 import { highlightProblems } from './campaign/lints.mjs';
@@ -166,9 +167,20 @@ function queueComments(dir, { ids }) {
   return { ok: true };
 }
 
+// Reply (which reopens finished work) or discard.
+function answerComment(dir, id, action, { text }) {
+  try { find(id, dir); } catch (error) { throw new RequestError(404, error.message); }
+  const at = new Date().toISOString();
+  if (action === 'discard') append({ type: 'discarded', id, at }, dir);
+  else if (typeof text === 'string' && text.trim()) append({ type: 'reply', id, at, author: 'operator', text: text.trim() }, dir);
+  else throw new RequestError(400, 'Invalid reply');
+  return { ok: true };
+}
+
 export function createAuthorServer({ root = checkout, testCommand = [process.execPath, '--test'], commentsDir = authoringDir() } = {}) {
   root = resolve(root);
   const tests = testRunner(root, testCommand);
+  const accept = acceptor(root, commentsDir, testCommand);
   return createServer(async (req, res) => {
     for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value);
     try {
@@ -193,7 +205,13 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
       }
       if (path === '/author/api/comments' && req.method === 'POST') return json(res, 201, addComment(root, commentsDir, await readJson(req)));
       if (path === '/author/api/comments/queue' && req.method === 'POST') return json(res, 200, queueComments(commentsDir, await readJson(req)));
+      const [, id, action] = /^\/author\/api\/comments\/([\w-]+)\/(review|accept|reply|discard)$/.exec(path) ?? [];
+      if (action && req.method === 'POST' && action !== 'review') {
+        const body = await readJson(req);
+        return json(res, 200, action === 'accept' ? await accept(id, body.sha) : answerComment(commentsDir, id, action, body));
+      }
       if (req.method !== 'GET') throw new RequestError(405, 'Method not allowed');
+      if (action === 'review') return json(res, 200, await review(root, commentsDir, id));
       if (editorAliases.has(path) || path === '/author') {
         res.writeHead(302, { Location: `${path === '/author' ? '/author/' : '/editor/'}${req.url.slice(path.length)}` });
         return res.end();
@@ -210,7 +228,7 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
     } catch (error) {
       if (res.destroyed) return;
       if (!req.complete) res.setHeader('Connection', 'close');
-      if (error instanceof RequestError) return json(res, error.status, { error: error.message });
+      if (error instanceof RequestError || error instanceof ReviewError) return json(res, error.status, { error: error.message });
       if (error.code === 'ENOENT') return json(res, 404, { error: 'Not found' });
       console.error(error);
       json(res, 500, { error: error.message });

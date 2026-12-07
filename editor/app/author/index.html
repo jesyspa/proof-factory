@@ -13,9 +13,10 @@
   <button id="run-tests" type="button">Tests</button>
   <span id="tests-state"></span>
   <span id="message" role="status"></span>
+  <button id="show-review" type="button">Review</button>
   <button id="save" type="button" disabled>Save</button>
 </header>
-<main>
+<main id="editor">
   <nav id="tree" aria-label="Campaigns"></nav>
   <section id="form" aria-label="Job"></section>
   <aside id="comments" aria-label="Comments">
@@ -24,6 +25,10 @@
     <button id="add-comment" type="button">Comment</button>
     <button id="send" type="button" disabled>Send to agent</button>
   </aside>
+</main>
+<main id="review" hidden>
+  <nav id="queue" aria-label="Comments by state"></nav>
+  <article id="item"></article>
 </main>
 <script type="module" src="dist/app/author/main.js"></script>
 </body>

@@ -8,13 +8,13 @@ button:disabled { opacity: .5; cursor: default; }
 #bar { display: flex; gap: 14px; align-items: center; padding: 7px 12px; background: #161c19; border-bottom: 1px solid var(--line); }
 #message { flex: 1; color: var(--warn); }
 main { flex: 1; display: flex; min-height: 0; }
-#tree { width: 280px; overflow: auto; border-right: 1px solid var(--line); padding: 6px 0; }
-#tree h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: 8px 12px 4px; }
-#tree button { display: block; width: 100%; border: 0; border-radius: 0; background: none; text-align: left; padding: 2px 12px; }
+#tree, #queue { width: 280px; overflow: auto; border-right: 1px solid var(--line); padding: 6px 0; }
+#tree h2, #queue h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: 8px 12px 4px; }
+#tree button, #queue button { display: block; width: 100%; border: 0; border-radius: 0; background: none; text-align: left; padding: 2px 12px; }
 #tree button.row { padding-left: 28px; }
 #tree button.scene { color: var(--pink); }
 #tree button.end { color: var(--muted); font-style: italic; }
-#tree button[aria-current=true] { background: var(--panel); }
+#tree button[aria-current=true], #queue button[aria-current=true] { background: var(--panel); }
 #form { flex: 1; overflow: auto; padding: 12px 20px 40px; }
 .field { display: grid; grid-template-columns: 110px minmax(0, 760px); gap: 10px; margin-bottom: 8px; }
 .field > :first-child { color: var(--muted); text-align: right; padding-top: 4px; }
@@ -33,3 +33,15 @@ main { flex: 1; display: flex; min-height: 0; }
 #comments article p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 #comments header, #comments small { color: var(--muted); font-size: 12px; }
 #comments textarea { width: 100%; margin-bottom: 6px; }
+main[hidden] { display: none; }
+#item { flex: 1; overflow: auto; padding: 12px 20px 40px; max-width: 900px; }
+#item h2 { font-size: 16px; } #item h3 { font-size: 14px; } #item h4 { font-size: 12px; color: var(--muted); margin: 8px 0 2px; }
+#item pre, #item .mono { white-space: pre-wrap; overflow-wrap: anywhere; }
+#item pre { margin: 0 0 2px; padding: 4px 8px; background: var(--panel); }
+#item pre.removed { border-left: 3px solid var(--bad); }
+#item pre.added { border-left: 3px solid var(--ok); }
+.renders { display: flex; gap: 12px; }
+.renders figure { flex: 1; min-width: 0; margin: 8px 0; }
+.renders img { max-width: 100%; }
+#item textarea { display: block; width: 100%; margin: 12px 0 8px; }
+#item button { margin-right: 6px; }

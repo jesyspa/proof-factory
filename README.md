@@ -41,6 +41,8 @@ The job screen lists both campaigns in play order. Drag a job or scene to move i
 
 The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked.
 
+Review lists every comment by state. For one an agent has resolved it shows the commits, each changed shift field before and after, other changes as a patch, and the anchored board before and after (drawn by this checkout's renderer). Accept (A) fetches, rebases the commit onto `origin/main` in a scratch worktree, runs `node --test` there and pushes to `origin/main`, which deploys; a conflict or a failing test sends the comment back to the agent. R replies, which reopens resolved work, and O opens the job. Discard closes the comment and leaves the agent's branch.
+
 ## Hosting a playtest
 
 Build the browser modules as above, then run the dependency-free server with Node.js 26:
