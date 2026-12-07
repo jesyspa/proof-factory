@@ -10,6 +10,8 @@ import { SLOT_KEYS, editBar, readBar, shownSlots } from '../hotbar.ts';
 import type { BarEdit } from '../hotbar.ts';
 
 const BAR_KEY = 'proving-with-pipes-next:hotbar';
+// A drag this near the window's bottom edge shows the bar's empty slots.
+const NEAR_BAR = 120;
 // Storage may be full or blocked; the bar then lasts for the visit.
 function storage<T>(use: () => T): T | undefined { try { return use(); } catch { return undefined; } }
 import { parseSocket, pendingPlug } from './wire.ts';
@@ -131,6 +133,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
       (e.target as Element).setPointerCapture?.(e.pointerId);
       if (!same(view.placing, template(press.item))) choose(press.item);
     }
+    if (e.clientY > innerHeight - NEAR_BAR) bar.classList.add('open');
     target(slotAt(e));
     board?.carryTo(e);
   }
@@ -143,6 +146,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     suppressClick = e.type === 'pointerup';
     const at = e.type === 'pointerup' ? e : { clientX: NaN, clientY: NaN, shiftKey: false };
     const slot = slotAt(at);
+    bar.classList.remove('open');
     if (slot !== undefined || (from !== undefined && !board?.over(at))) {
       view.placing = null; view.feeding = null; view.carry = { raise: 0, at: null };
       if (slot === undefined) editSlots({ clear: from! });
