@@ -19,7 +19,8 @@ import { parseArgs } from 'node:util';
 /** @typedef {{ commit: string, text: string | null }} Base */
 /**
  * @typedef {{ id: string, at: string } & (
- *   | { type: 'comment', author: string, anchor: Anchor, text: string, base: Base, attachments?: string[] }
+ *   | ({ type: 'comment', author: string, anchor: Anchor, base: Base, attachments?: string[] }
+ *     & ({ text: string, textFile?: never } | { textFile: string, text?: never }))
  *   | { type: 'queued' | 'accepted' | 'discarded' }
  *   | { type: 'claimed', by: string, token: string }
  *   | { type: 'resolved', by: string, commit: string, note: string }
@@ -28,7 +29,7 @@ import { parseArgs } from 'node:util';
 /** @typedef {'open' | 'queued' | 'claimed' | 'resolved' | 'accepted' | 'discarded'} State */
 /**
  * @typedef {{
- *   id: string, at: string, author: string, anchor: Anchor, text: string, base: Base, attachments?: string[],
+ *   id: string, at: string, author: string, anchor: Anchor, text: string, textFile?: string, base: Base, attachments?: string[],
  *   state: State, claim?: { by: string, at: string, token: string },
  *   resolution?: { by: string, at: string, commit: string, note: string },
  *   replies: { author: string, at: string, text: string }[],
@@ -38,6 +39,8 @@ import { parseArgs } from 'node:util';
 export const claimLifetime = 2 * 60 * 60 * 1000;
 // How long playtest records are kept, as the privacy notice promises.
 export const retention = 90 * 24 * 60 * 60 * 1000;
+// Stands for imported text whose side file is gone.
+export const expiredText = '(playtest text expired)';
 
 export function authoringDir(env = process.env) {
   return join(env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'proving-with-pipes', 'authoring');
@@ -116,7 +119,7 @@ export function fold(events, now = Date.now()) {
   for (const event of events) {
     if (event.type === 'comment') {
       const { type: _, ...record } = event;
-      if (!comments.has(event.id)) comments.set(event.id, { ...record, state: 'open', replies: [] });
+      if (!comments.has(event.id)) comments.set(event.id, { ...record, text: record.text ?? expiredText, state: 'open', replies: [] });
     } else {
       const comment = comments.get(event.id);
       if (comment) apply(comment, event);
@@ -131,9 +134,18 @@ export function fold(events, now = Date.now()) {
   return [...comments.values()];
 }
 
+/** The log's comments, with the text of imported ones read from their side files. */
+export function readComments(dir = authoringDir(), now = Date.now()) {
+  const comments = fold(readEvents(dir), now);
+  for (const c of comments) {
+    if (c.textFile && existsSync(join(dir, c.textFile))) c.text = readFileSync(join(dir, c.textFile), 'utf8');
+  }
+  return comments;
+}
+
 /** @param {string} id @returns {Comment} */
 export function find(id, dir = authoringDir(), now = Date.now()) {
-  const comment = fold(readEvents(dir), now).find((c) => c.id === id);
+  const comment = readComments(dir, now).find((c) => c.id === id);
   if (!comment) throw new Error(`no comment ${id}`);
   return comment;
 }
@@ -161,8 +173,8 @@ export function resolve(id, resolution, dir = authoringDir(), now = Date.now()) 
   return find(id, dir, now);
 }
 
-/** Deletes the imported screenshots and boards that are past retention. */
-export function expireAttachments(dir = authoringDir(), now = Date.now()) {
+/** Deletes the imported text, screenshots and boards that are past retention. */
+export function expirePlaytest(dir = authoringDir(), now = Date.now()) {
   const folder = join(dir, 'playtest');
   if (!existsSync(folder)) return;
   for (const name of readdirSync(folder)) {
@@ -259,9 +271,9 @@ async function main(argv) {
     options: { queued: { type: 'boolean' }, json: { type: 'boolean' }, out: { type: 'string' }, by: { type: 'string', default: 'agent' }, commit: { type: 'string' }, note: { type: 'string' } },
   });
   if (extra.length) throw new Error(usage);
+  expirePlaytest();
   if (command === 'list' && id === undefined) {
-    expireAttachments();
-    const comments = fold(readEvents()).filter((c) => !values.queued || c.state === 'queued');
+    const comments = readComments().filter((c) => !values.queued || c.state === 'queued');
     if (values.json) console.log(JSON.stringify(comments, null, 2));
     else for (const c of comments) console.log(`${c.id}  ${c.state.padEnd(9)} ${anchorName(c.anchor)}  ${c.text.split('\n', 1)[0]}`);
   } else if (command === 'show' && id) {

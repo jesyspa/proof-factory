@@ -7,7 +7,7 @@ import { lstatSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'n
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { archivedCampaigns } from '../playtest/playtest-schema.mjs';
-import { append, authoringDir, baseFor, expireAttachments, readEvents, retention } from './comments.mjs';
+import { append, authoringDir, baseFor, expirePlaytest, readEvents, retention } from './comments.mjs';
 import { readManifest } from './read.mjs';
 
 /** @typedef {import('./comments.mjs').Anchor} Anchor */
@@ -49,7 +49,7 @@ function plainFile(file) {
  * @param {string} events
  */
 export function importFeedback(events, { dir = authoringDir(), now = Date.now() } = {}) {
-  expireAttachments(dir, now);
+  expirePlaytest(dir, now);
   const known = new Set(readEvents(dir).map((event) => event.id));
   const manifests = new Map();
   /** @type {Record<string, number>} */
@@ -80,17 +80,17 @@ export function importFeedback(events, { dir = authoringDir(), now = Date.now() 
       writeFileSync(path, data, { mode: 0o600 });
       // Retention counts from when the feedback was sent.
       utimesSync(path, time / 1000, time / 1000);
-      attachments.push(`playtest/${name}`);
+      return `playtest/${name}`;
     };
     const { screenshotFile, floor } = record;
     if (screenshotFile !== undefined) {
       const png = /^[\w-]+\.png$/.test(screenshotFile) ? plainFile(join(dirname(events), screenshotFile)) : null;
-      if (png) keep(`${id}.png`, png);
+      if (png) attachments.push(keep(`${id}.png`, png));
       else lost++;
     }
-    if (floor) keep(`${id}.board.json`, JSON.stringify(floor));
+    if (floor) attachments.push(keep(`${id}.board.json`, JSON.stringify(floor)));
     append({
-      type: 'comment', id, at: new Date(time).toISOString(), author: 'playtester', anchor, text, base: baseFor(anchor),
+      type: 'comment', id, at: new Date(time).toISOString(), author: 'playtester', anchor, textFile: keep(`${id}.txt`, text), base: baseFor(anchor),
       ...(attachments.length ? { attachments } : {}),
     }, dir);
     known.add(id);

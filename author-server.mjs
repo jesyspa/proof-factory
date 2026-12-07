@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { expirePlaytest } from './campaign/comments.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { format as formatManifest, manifests, outlined } from './campaign/outline.mjs';
 import { parseChapter, parseManifest } from './campaign/schema.mjs';
@@ -126,5 +127,6 @@ export async function listenOnLoopback(server, port, host = HOST) {
 
 if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
   const { values: { port } } = parseArgs({ options: { port: { type: 'string', default: '8010' } } });
+  expirePlaytest();
   console.log(`Author server: ${await listenOnLoopback(createAuthorServer(), Number(port))}/author/`);
 }

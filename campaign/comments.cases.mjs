@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync, appendFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, appendFileSync, writeFileSync, existsSync, mkdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -88,8 +88,13 @@ test('the command line lists, claims and resolves under XDG_DATA_HOME', () => {
   append({ ...comment(), at: now }, dir);
   append({ ...comment('c2'), at: now }, dir);
   append({ type: 'queued', id: 'c1', at: now }, dir);
+  const old = join(dir, 'playtest', 'old.txt');
+  mkdirSync(join(dir, 'playtest'));
+  writeFileSync(old, 'Past retention.');
+  utimesSync(old, 0, 0);
   const run = (...args) => execFileSync(process.execPath, [script, ...args], { env: { ...process.env, XDG_DATA_HOME }, encoding: 'utf8', stdio: 'pipe' });
   assert.deepEqual(JSON.parse(run('list', '--queued', '--json')).map((c) => c.id), ['c1']);
+  assert.ok(!existsSync(old), 'any command expires playtest files');
   run('claim', 'c1');
   run('resolve', 'c1', '--commit', 'def', '--note', 'Cut.');
   assert.match(run('list'), /c1 {2}resolved {2}implication\.json · first_delivery · intro {2}Shorter\./);

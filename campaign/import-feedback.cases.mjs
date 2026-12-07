@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { expireAttachments, fold, readEvents, retention } from './comments.mjs';
+import { expiredText, expirePlaytest, readComments, readEvents, retention } from './comments.mjs';
 import { importFeedback } from './import-feedback.mjs';
 import { readChapter } from './read.mjs';
 
@@ -20,7 +20,7 @@ test('a feedback export becomes comments on its jobs, once, with screenshots bes
     imported: 2, present: 0, lost: 0,
     skipped: { 'no text': 1, 'not sent from a job': 1, 'unknown shift or job': 1, 'past retention': 1 },
   });
-  const [job, shift] = fold(readEvents(dir), now);
+  const [job, shift] = readComments(dir, now);
   assert.deepEqual(job.anchor, { campaign: 'main', file: 'implication.json', job: 'first_delivery' });
   assert.equal(job.text, 'I was not sure where to start.[2J\nBox 1: What is this socket?');
   assert.deepEqual([job.state, job.author, job.at], ['open', 'playtester', '2026-01-10T10:00:00.000Z']);
@@ -28,12 +28,15 @@ test('a feedback export becomes comments on its jobs, once, with screenshots bes
   const [png, board] = job.attachments.map((name) => join(dir, name));
   assert.equal(readFileSync(png, 'utf8'), 'png bytes');
   assert.deepEqual(JSON.parse(readFileSync(board, 'utf8')).machine, { nodes: [], wires: [] });
-  assert.doesNotMatch(readFileSync(join(dir, 'comments.jsonl'), 'utf8'), /example\.org|00000000-0000/);
+  assert.doesNotMatch(readFileSync(join(dir, 'comments.jsonl'), 'utf8'), /example\.org|00000000-0000|where to start|socket\?|lost me/);
   assert.deepEqual(shift.anchor, { campaign: 'main', file: 'implication.json' });
   assert.equal(shift.text, 'Shift rated hard: The wording lost me.');
 
   assert.equal(importFeedback(events, { dir, now }).present, 2);
   assert.equal(readEvents(dir).length, 2);
-  expireAttachments(dir, Date.parse(job.at) + retention);
-  assert.ok(!existsSync(png) && !existsSync(board));
+  const log = readFileSync(join(dir, 'comments.jsonl'), 'utf8');
+  expirePlaytest(dir, Date.parse(job.at) + retention);
+  assert.ok(!existsSync(png) && !existsSync(board) && !existsSync(join(dir, job.textFile)));
+  assert.deepEqual(readComments(dir, now).map((c) => c.text), [expiredText, shift.text]);
+  assert.equal(readFileSync(join(dir, 'comments.jsonl'), 'utf8'), log);
 });
