@@ -48,7 +48,7 @@
       "statement": "(α : Type) (ys : List α) : append α List.nil ys = ys",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.refl ys",
-      "outro": "Because `append` matches on its first list, `append α List.nil ys` reduces straight to `ys`."
+      "outro": "Because `append` matches on its first list, appending `ys` to the “empty” list reduces straight to `ys`."
     },
     {
       "id": "map",
@@ -111,7 +111,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "append_nil"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => _\n  | List.cons h t => _",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_assoc α t ys zs)",
-      "outro": "Matching on `xs` peels the same head off both sides, leaving `congrArg` to put it back onto Self's equation."
+      "outro": "Matching on `xs` peels the same head off both sides, leaving the “both sides” block to put it back onto Self's equation."
     },
     {
       "id": "map_append",
@@ -162,7 +162,7 @@
       "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "reverse_append"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "reverse_append α xs (List.cons h List.nil)",
-      "outro": "`reverse_append` proves an equation whose right side joins the reversed singleton to `reverse α xs`, in that order. That singleton reverses to itself, so the right side reduces to `List.cons h (reverse α xs)`."
+      "outro": "`reverse_append` proves an equation whose right side joins the reversed singleton to `reverse α xs`, in that order. That singleton reverses to itself, so the right side reduces to “add front” of `h` onto `reverse α xs`."
     },
     {
       "id": "reverse_reverse",
@@ -173,7 +173,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (List.cons h) (reverse_reverse α t))",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (reverse_append_singleton α (reverse α t) h)\n      (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
-      "outro": "Once the head is back at the front, `congrArg` and Self finish the tail."
+      "outro": "Once the head is back at the front, the “both sides” block and Self finish the tail."
     }
   ],
   "scenes": [

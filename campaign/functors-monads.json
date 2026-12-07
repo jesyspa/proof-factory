@@ -112,7 +112,7 @@
     {
       "id": "pure_bind",
       "title": "Wrap first, then Bind",
-      "intro": "`Option.some` puts a value in a crate that always succeeds. Prove that wrapping `x` and then binding `f` gives the same result as `f x`.",
+      "intro": "The “some” block puts a value in a crate that always succeeds. Prove that wrapping `x` and then binding `f` gives the same result as `f x`.",
       "kind": "theorem",
       "statement": "(α β : Type) (x : α) (f : α → Option β) : option_bind α β (Option.some x) f = f x",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -124,7 +124,7 @@
     {
       "id": "bind_pure",
       "title": "Bind, then wrap",
-      "intro": "Prove that binding `Option.some` after `box` gives back `box`. This time `box` could be empty, so split on it.",
+      "intro": "Prove that binding “some” after `box` gives back `box`. This time `box` could be empty, so split on it.",
       "kind": "theorem",
       "statement": "(α : Type) (box : Option α) : option_bind α α box (fun x => Option.some x) = box",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },

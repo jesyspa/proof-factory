@@ -141,3 +141,14 @@ test('Type badges distinguish types from values of those types', () => {
   assert.ok(scene.nodes.some(v => v.plugs.some(q => q.type === 'α' && q.sort === undefined)));
   assert.match(draw(), /data-sort-badge="Type"/);
 });
+
+test('an excluded middle block names the proposition it is applied to', () => {
+  const shows = (id: string, solved: string, fresh: string) => {
+    const i = open(id);
+    assert.ok(draw().includes(`>${fresh}<`), `${id} starts as ${fresh}`);
+    game.load(game.shift.machine(i, { solution: true }));
+    assert.ok(draw().includes(`>${solved}<`), `${id} shows ${solved}`);
+  };
+  shows('by_contrapositive', 'q or ¬q', 'p or ¬p');
+  shows('forall_em', '(∀ n, P n) or ¬(∀ n, P n)', 'p or ¬p');
+});

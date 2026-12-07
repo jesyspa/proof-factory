@@ -190,7 +190,7 @@
       "statement": "(a b c : Nat) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.trans hab (Eq.symm hcb)",
-      "outro": "`Eq.trans` expects `a = b` and `b = c` pointing the same way; when both equations point at the middle term, `Eq.symm` turns the second one around."
+      "outro": "The “chain” block expects `a = b` and `b = c` pointing the same way; when both equations point at the middle term, the “flip” block turns the second one around."
     },
     {
       "id": "add_comm",
@@ -200,7 +200,7 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "zero_add", "succ_add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg Nat.succ (add_comm m k)) _",
       "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (congrArg (fun x => Nat.succ x) (add_comm m k)) (Eq.symm (succ_add k m))",
-      "outro": "In the `Nat.succ` arm, the two steps meet at `Nat.succ (add k m)`: Self swaps the smaller sum under `Nat.succ`, and `succ_add` pulls that `Nat.succ` into the first input."
+      "outro": "In the “+1” arm, the two steps meet at `add k m` plus one: Self swaps the smaller sum under the “+1”, and `succ_add` pulls that “+1” into the first input."
     },
     {
       "id": "double_eq_add",
@@ -220,7 +220,7 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "startingBlocks": [{ "kind": "match", "x": 170, "y": 160 }],
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => add (mul m k) m",
-      "outro": "Because finished definitions join the palette, `mul` builds on `add` just as `add` built on `Nat.succ`."
+      "outro": "Because finished definitions join the palette, `mul` builds on `add` just as `add` built on “+1”."
     },
     {
       "id": "mul_one",
@@ -252,7 +252,7 @@
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg Nat.succ (iterate_succ _ x)",
       "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => congrArg (fun y => Nat.succ y) (iterate_succ k x)",
-      "outro": "Starting at `x` and applying `Nat.succ` at each step is just what `add x n` does. Next, compare your machine with the palette's addition block."
+      "outro": "Starting at `x` and applying “+1” at each step is just what `add x n` does. Next, compare your machine with the palette's addition block."
     },
     {
       "id": "add_one",

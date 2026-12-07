@@ -197,6 +197,15 @@ test('player text follows the writing rules', () => {
   assert.deepEqual(found, []);
 });
 
+test('player text uses the board word for a constant', () => {
+  const chapter = load('implication.json');
+  chapter.title = 'Using `Eq.refl`';
+  chapter.levels[0].outro = 'Apply Nat.succ. Nat.le.refl and succ_add are other names.';
+  assert.deepEqual(writingProblems(chapter).map((p) => p.message), [
+    'the board calls Eq.refl “same”', 'the board calls Nat.succ “+1”',
+  ]);
+});
+
 test('a noInfer rule must name an existing block input', () => {
   const data = load('implication.json');
   const docks = new Shift(data).defs[0].docks.length;

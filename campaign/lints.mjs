@@ -2,6 +2,7 @@
 // What the tests ask of a shift beyond parsing and type-checking: writing rules
 // and palettes. The author tool refuses to save a shift that breaks one.
 import { implicitInfo } from '../core/lean.ts';
+import { boardWords } from '../core/notation.ts';
 import { leanCore } from '../core/prelude.ts';
 import { declareTypes } from './elaborate.mjs';
 import { floorOf, parseSolution, requirements } from './solution.mjs';
@@ -16,6 +17,9 @@ const optional = /** @type {const} */ (['numerals', 'map', 'bind', 'pi']);
 // Names from Lean and logic books belong in a job's leanNote.
 const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|propositions?|witness)\b`, 'i');
 
+// Blocks show a word for these, so player text uses the word too.
+const leanConstant = new RegExp(String.raw`(?<![\w.'])(?:${[...boardWords.keys()].join('|').replaceAll('.', '\\.')})(?![\w']|\.\w)`);
+
 /** @param {string} text */
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
 // Whole names only, so that the solution `h` is not found inside “the”.
@@ -28,12 +32,20 @@ export function writingProblems(chapter, { vocabulary = true } = {}) {
   /** @type {Problem[]} */
   const found = [];
   /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
+  const named = (at, text) => {
+    const name = vocabulary && text?.match(leanConstant)?.[0];
+    if (name) found.push({ ...at, message: `the board calls ${name} “${boardWords.get(name)}”` });
+  };
+  /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
   const plain = (at, text) => {
+    named(at, text);
     const word = vocabulary && text?.match(leanVocabulary);
     if (word) found.push({ ...at, message: `“${word[0]}” belongs in the Lean note` });
   };
+  named({ field: 'title' }, chapter.title);
   plain({ field: 'intro' }, chapter.intro);
   for (const job of chapter.levels) {
+    named({ job: job.id, field: 'title' }, job.title);
     for (const [field, most] of /** @type {const} */ ([['intro', 3], ['outro', 4]])) {
       const text = job[field];
       if (text === undefined) continue;

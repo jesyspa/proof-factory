@@ -29,11 +29,12 @@ export const shownName = (name: string): string => isFloorConstant(name) ? name.
 export const numeral = (name: string) => /^(0|[1-9][0-9]*)$/.test(name);
 
 // The board names these constants by what they do, with the symbol of the
-// connective they belong to. Match arms use their constructor's word.
+// connective they belong to. Match arms use their constructor's word. A
+// `Classical.em` block names its own proposition in place of `p` once known.
 const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<string, [string, string?]>([
   ['True.intro', ['trivial', '⊤']],
   ['And.intro', ['both', '∧']], ['And.left', ['first', '∧']], ['And.right', ['second', '∧']],
-  ['Or.inl', ['left', '∨']], ['Or.inr', ['right', '∨']], ['Classical.em', ['excluded middle', '∨']],
+  ['Or.inl', ['left', '∨']], ['Or.inr', ['right', '∨']], ['Classical.em', ['p or ¬p', '∨']],
   ['Iff.intro', ['both ways', '↔']], ['Iff.mp', ['forwards', '↔']], ['Iff.mpr', ['backwards', '↔']],
   ['Exists.intro', ['example', '∃']],
   ['Eq.refl', ['same', '=']], ['Eq.symm', ['flip', '=']], ['Eq.trans', ['chain', '=']], ['congrArg', ['both sides', '=']],
@@ -43,6 +44,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Option.some', ['some']], ['Option.none', ['none']],
   ['List.cons', ['add front']], ['List.nil', ['empty']],
 ]);
+export const boardWords: ReadonlyMap<string, string> = new Map([...words].map(([name, [word]]) => [name, word]));
 
 // Blocks otherwise show a constant's name, knowing nothing about what it
 // means, except that the arithmetic constants show as their operator, as Lean

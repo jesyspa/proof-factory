@@ -3,7 +3,7 @@
 // machine and its elaboration only.
 import { armLabel, blockLabel, blockSymbol, shownName } from '../../../core/notation.ts';
 import type { Core } from '../../../core/checker.ts';
-import { occurs } from '../../../core/terms.ts';
+import { app, constant, occurs, spine } from '../../../core/terms.ts';
 import type { Term, Var } from '../../../core/terms.ts';
 import { boardDeclaration } from '../../elaborate.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
@@ -89,6 +89,19 @@ function title(n: Node): string {
     case 'arm': return armLabel(n.ctor);
     case 'machine': return '';
   }
+}
+
+// `q or ¬q` for a `Classical.em` block whose input is `q`.
+function appliedLabel(elab: BoardAnalysis, n: Node, onVar?: (v: Var) => void): string | undefined {
+  if (n.kind !== 'const' || n.name !== 'Classical.em') return;
+  // An empty input has no proposition, even where the board implies one.
+  if (elab.sockets.get(n.id)?.some(s => s.missing)) return;
+  const type = elab.outlets.get(n.id)?.find(o => o.outlet.kind === 'out')?.type;
+  const p = type && spine(elab.metas.whnf(type))[1][0];
+  if (!p || elab.metas.hasMeta(p)) return;
+  // Printing the negation brackets the proposition as both sides need.
+  const not = elab.metas.show(app(constant('Not'), p), onVar);
+  return `${not.slice(1)} or ${not}`;
 }
 
 const rank = (s: Socket) => ({ fn: 0, scrutinee: 0, domain: 0, codomain: 1, arg: 2, index: 2, motive: 3 } as Record<string, number>)[s.kind] ?? 4;
@@ -220,6 +233,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
 
   const byId = new Map<NodeId, PartInfo>();
   for (const n of machine.nodes) {
+    const label = appliedLabel(elab, n, v => referenced.add(v)) ?? title(n);
     const zone = isZone(n);
     const sockets: PlugInfo[] = [], outs: PlugInfo[] = [];
     if (zone) {
@@ -242,7 +256,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       if (n.kind === 'lambda' || n.kind === 'pi') outs.push(outletPlug(n, { kind: 'out' }, title(n)));
     } else {
       for (const { socket, label } of blockSockets(machine, elab, core, n)) sockets.push(socketPlug(n, socket, label));
-      outs.push(outletPlug(n, { kind: 'out' }, title(n)));
+      outs.push(outletPlug(n, { kind: 'out' }, label));
     }
     let kind: string = n.kind;
     if (n.kind === 'const') {
@@ -271,7 +285,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       outs[0].typeSlot = true;
     }
     byId.set(n.id, {
-      id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : title(n),
+      id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : label,
       layer: layerOf(layers, n.id), holder: holderOf(n), sockets, outlets: outs,
       ...(n.kind === 'const' && blockSymbol(n.name) ? { symbol: blockSymbol(n.name) } : {}),
       ...(n.kind === 'const' && blockLabel(n.name) !== shownName(n.name) ? { lean: n.name } : {}),

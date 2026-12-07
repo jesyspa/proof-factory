@@ -49,7 +49,7 @@
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match x with\n  | Prod.mk a b => Prod.mk b _",
       "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
-      "outro": "This is the machine you built for `q ∧ p` from `p ∧ q`, with `Prod.mk` in place of `And.intro`.\n\nA pair of values has the same shape as a proof of an “and”."
+      "outro": "This is the machine you built for `q ∧ p` from `p ∧ q`, with the “pair” block in place of “both”.\n\nA pair of values has the same shape as a proof of an “and”."
     },
     {
       "id": "swap_swap",
@@ -59,7 +59,7 @@
       "allows": { "constants": ["Prod.mk", "swap", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match x with\n  | Prod.mk a b => _",
       "solution": "match x with\n  | Prod.mk a b => Eq.refl (Prod.mk a b)",
-      "outro": "Inside the arm, both sides compute to `Prod.mk a b`. Proving a fact about a program usually starts with a Match on its input, just as the program does."
+      "outro": "Inside the arm, both sides compute to the pair of `a` and `b`. Proving a fact about a program usually starts with a Match on its input, just as the program does."
     },
     {
       "id": "curry",
@@ -74,13 +74,13 @@
     {
       "id": "uncurry",
       "title": "Call a function that takes two inputs",
-      "intro": "`Prod.fst` and `Prod.snd` each take one half out of `x`, without a Match.",
+      "intro": "The “first” and “second” blocks each take one half out of `x`, without a Match.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → β → γ) (x : α × β) : γ",
       "allows": { "constants": ["Prod.mk", "Prod.fst", "Prod.snd"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "f (Prod.fst x) _",
       "solution": "f (Prod.fst x) (Prod.snd x)",
-      "outro": "A projection like `Prod.fst` does the work of opening the pair and keeping one half. Together these two jobs show that you can go between a pair and separate inputs in either direction."
+      "outro": "A projection like “first” does the work of opening the pair and keeping one half. Together these two jobs show that you can go between a pair and separate inputs in either direction."
     },
     {
       "id": "mirror",
@@ -114,7 +114,7 @@
     {
       "id": "safe_pred",
       "title": "Step back only when possible",
-      "intro": "Return `Option.none` for zero. For any other number, return its predecessor wrapped in `Option.some`.",
+      "intro": "Return “none” for zero. For any other number, return its predecessor wrapped in “some”.",
       "kind": "def",
       "statement": "(n : Nat) : Option Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -129,7 +129,7 @@
       "statement": ": safe_pred 3 = Option.some 2",
       "allows": { "constants": ["Option.none", "Option.some", "safe_pred", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
-      "outro": "`3` is `Nat.succ 2`, so `safe_pred 3` takes the successor arm and both sides compute to `Option.some 2`. Next, apply a function inside an `Option`."
+      "outro": "`3` is `2` plus one, so `safe_pred 3` takes the “+1” arm and both sides compute to “some” `2`. Next, apply a function inside an `Option`."
     },
     {
       "id": "option_map",

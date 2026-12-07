@@ -38,7 +38,7 @@
       "statement": "(l : Light) : next (next (next l)) = l",
       "allows": { "constants": ["Light.red", "Light.amber", "Light.green", "next", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match l with\n  | Light.red => Eq.refl _\n  | Light.amber => Eq.refl _\n  | Light.green => Eq.refl _",
-      "outro": "In each arm the light is known, so `next` computes and `Eq.refl` closes the equation. Proofs about enumerations often go case by case like this."
+      "outro": "In each arm the light is known, so `next` computes and the “same” block closes the equation. Proofs about enumerations often go case by case like this."
     },
     {
       "id": "single",
@@ -68,7 +68,7 @@
       "statement": "(α : Type) (x : α) : mirror α (single α x) = single α x",
       "allows": { "constants": ["Tree.leaf", "Tree.node", "single", "mirror", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
-      "outro": "Both sides compute to the same tree, so `Eq.refl` proves the equation without a Match."
+      "outro": "Both sides compute to the same tree, so the “same” block proves the equation without a Match."
     },
     {
       "id": "tree_map",
@@ -90,7 +90,7 @@
       "allows": { "constants": ["Tree.leaf", "Tree.node", "mirror", "Eq.refl", "congrArg", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r => Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) _) (congrArg (fun b => Tree.node l x b) _)",
       "solution": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r =>\n    Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) (mirror_mirror α l))\n      (congrArg (fun b => Tree.node l x b) (mirror_mirror α r))",
-      "outro": "Each subtree has its own Self call, and each `congrArg` rewrites one of them inside the node.",
+      "outro": "Each subtree has its own Self call, and each “both sides” block rewrites one of them inside the node.",
       "leanNote": "This is induction on trees, with one induction hypothesis for every subtree."
     },
     {
@@ -128,7 +128,7 @@
       "id": "double",
       "title": "Double",
       "kind": "def",
-      "intro": "Make the function that doubles a number: zero stays zero, and doubling `Nat.succ k` gives two more than doubling `k`.",
+      "intro": "Make the function that doubles a number: zero stays zero, and doubling `k` plus one gives two more than doubling `k`.",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "highlights": ["number"],
@@ -140,7 +140,7 @@
       "id": "even_double",
       "title": "Doubles are even",
       "kind": "theorem",
-      "intro": "Prove that `double n` is even for every `n`. Match on `n`: zero gives `Even.zero`, and for `Nat.succ k`, `double` adds two, so one `Even.step` on the proof Self gives for `k` finishes the arm.",
+      "intro": "Prove that `double n` is even for every `n`. Match on `n`: zero gives `Even.zero`, and for `k` plus one, `double` adds two, so one `Even.step` on the proof Self gives for `k` finishes the arm.",
       "statement": "(n : Nat) : Even (double n)",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Even.zero", "Even.step", "double"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "solution": "match n with\n  | Nat.zero => Even.zero\n  | Nat.succ k => Even.step _ (even_double k)",
