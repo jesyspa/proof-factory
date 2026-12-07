@@ -45,7 +45,7 @@ Edit starting board opens the job on the game's own board. Start writes what is 
 
 The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked.
 
-A scene opens its beat in the player's 16:9 frame above a filmstrip: drag to reorder, + adds. Clicking something on the preview's board toggles it in `focus`, Shift-clicking in `open`; the player does not yet draw `open` or `play`. Play scene opens the game's player on the unsaved draft.
+A scene opens its beat in the player's 16:9 frame above a filmstrip: drag to reorder, + adds. Clicking something on the preview's board toggles it in `focus`, Shift-clicking in `open`. The player draws `open` and runs `play`. Play scene opens the game's player on the unsaved draft.
 
 Review lists every comment by state. For one an agent has resolved it shows the commits, each changed shift field before and after, other changes as a patch, and the anchored board before and after (drawn by this checkout's renderer). Accept (A) fetches, rebases the commit onto `origin/main` in a scratch worktree, runs `node --test` there and pushes to `origin/main`, which deploys; a conflict or a failing test sends the comment back to the agent. R replies, which reopens resolved work, and O opens the job. Discard closes the comment and leaves the agent's branch.
 
