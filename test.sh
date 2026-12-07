@@ -11,13 +11,14 @@ unset _scratch_lib
 cd "$SCRIPT_DIR"
 
 # The timeouts only stop hung runs; the time budget is in AGENTS.md.
-# Run the browser smoke on an existing build when requested by hand.
+# --browser runs only the browser smoke, on a fresh build.
 browser=(timeout --kill-after=1s 60s node test-support/browser-smoke.mjs)
 if [[ ${1:-} == --browser ]]; then
     if [[ $# != 1 ]]; then
         echo 'Usage: ./test.sh --browser' >&2
         exit 2
     fi
+    node build-browser.mjs
     exec "${browser[@]}"
 fi
 
