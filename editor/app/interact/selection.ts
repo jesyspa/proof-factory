@@ -198,9 +198,12 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       more.setAttribute('aria-label', number ? 'Increase number' : 'Apply one more input');
       const carrier = sel.kind === 'wire' && game.scene.wires.find(w => w.wire.id === sel.id);
       const v = game.scene.byId.get(sel.id);
-      // A blueprint's plug is bare on the board, so its type is read here.
-      const type = v?.blueprint && sel.kind === 'node' && (!from || from.port.kind === 'out')
-        ? v.outlets.find(o => o.outlet?.kind === 'out')?.type : undefined;
+      // A selected outlet's or socket's type, a wire's cargo, or a part's value.
+      const plug = sel.kind === 'socket' ? v?.plugs.find(r => r.socket && r.key === portKey(sel.socket))
+        : from ? v?.plugs.find(r => r.outlet && r.key === portKey(from.port)) : undefined;
+      const known = (t: string | undefined) => t && t !== '?' ? t : undefined;
+      const type = known(carrier ? carrier.info.type : plug ? plug.type
+        : sel.kind === 'node' ? v?.outlets.find(o => o.outlet?.kind === 'out')?.type ?? v?.result?.type : undefined);
       typeLine.hidden = !type;
       typeLine.textContent = type ? `: ${type}` : '';
       if (!carrier && !type && [editInput, build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
