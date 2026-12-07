@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { archivedCampaigns } from '../playtest/playtest-schema.mjs';
+import { archivedCampaigns, maxBoardBytes } from '../playtest/playtest-schema.mjs';
 import { append, authoringDir, baseFor, expirePlaytest, readEvents, retention } from './comments.mjs';
 import { readManifest } from './read.mjs';
 
@@ -54,7 +54,7 @@ export function importFeedback(events, { dir = authoringDir(), now = Date.now() 
   const manifests = new Map();
   /** @type {Record<string, number>} */
   const skipped = {};
-  let imported = 0, present = 0, lost = 0;
+  let imported = 0, present = 0, lost = 0, oversized = 0;
   const skip = (/** @type {string} */ why) => { skipped[why] = (skipped[why] ?? 0) + 1; };
   for (const line of readFileSync(events, 'utf8').split('\n')) {
     if (!line.trim()) continue;
@@ -88,7 +88,11 @@ export function importFeedback(events, { dir = authoringDir(), now = Date.now() 
       if (png) attachments.push(keep(`${id}.png`, png));
       else lost++;
     }
-    if (floor) attachments.push(keep(`${id}.board.json`, JSON.stringify(floor)));
+    if (floor) {
+      const board = JSON.stringify(floor);
+      if (Buffer.byteLength(board) <= maxBoardBytes) attachments.push(keep(`${id}.board.json`, board));
+      else oversized++;
+    }
     append({
       type: 'comment', id, at: new Date(time).toISOString(), author: 'playtester', anchor, textFile: keep(`${id}.txt`, text), base: baseFor(anchor),
       ...(attachments.length ? { attachments } : {}),
@@ -96,7 +100,7 @@ export function importFeedback(events, { dir = authoringDir(), now = Date.now() 
     known.add(id);
     imported++;
   }
-  return { imported, present, lost, skipped };
+  return { imported, present, lost, oversized, skipped };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -105,9 +109,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error('usage: node campaign/import-feedback.mjs <events.jsonl>');
     process.exitCode = 1;
   } else {
-    const { imported, present, lost, skipped } = importFeedback(events);
+    const { imported, present, lost, oversized, skipped } = importFeedback(events);
     console.log(`imported ${imported}, already there ${present}`);
     for (const [why, count] of Object.entries(skipped)) console.log(`skipped ${count}: ${why}`);
+    if (oversized) console.log(`${oversized} board(s) too large to keep`);
     if (lost) console.log(`${lost} screenshot(s) not found beside ${events}`);
   }
 }

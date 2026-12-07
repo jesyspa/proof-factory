@@ -25,6 +25,11 @@ export const chapterRatings = ['easy', 'about-right', 'hard'];
 export const maxFeedbackBoxes = 50;
 export const maxBoxCommentLength = 2048;
 
+// A feedback floor can be nearly as large as a whole submission, and drawing it
+// costs more than storing it. Larger ones are neither imported nor drawn; the
+// campaign's own boards are under 16 KiB.
+export const maxBoardBytes = 256 * 1024;
+
 export const hasBoxComment = (boxes = []) => boxes.some(({ comment }) => comment.trim());
 
 export function diagnosticCode(text) {

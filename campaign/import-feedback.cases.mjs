@@ -17,7 +17,7 @@ test('a feedback export becomes comments on its jobs, once, with screenshots bes
   const now = Date.parse('2026-01-11T00:00:00Z');
 
   assert.deepEqual(importFeedback(events, { dir, now }), {
-    imported: 2, present: 0, lost: 0,
+    imported: 2, present: 0, lost: 0, oversized: 0,
     skipped: { 'no text': 1, 'not sent from a job': 1, 'unknown shift or job': 1, 'past retention': 1 },
   });
   const [job, shift] = readComments(dir, now);

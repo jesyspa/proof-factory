@@ -43,7 +43,7 @@ Jobs and scenes are added, deleted and renamed from their forms. Renaming a job 
 
 Edit starting board opens the job on the game's own board. Start writes what is on it to the job as `start`, with `startingBlocks` for single loose blocks, or as wired `startingBlocks` when a term cannot say it; Solution and Player view only look. The checkboxes set `highlights`. Layout is not saved. Select a port, block or zone and press C to comment on it; its numbered pin stays on the element however the board is laid out.
 
-The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked. Review shows a playtest comment’s screenshot and board until they expire.
+The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked. Review shows a playtest comment’s screenshot and board until they expire; a board too large or slow to draw is left out.
 
 A scene opens its beat in the player's 16:9 frame above a filmstrip: drag to reorder, + adds. Clicking something on the preview's board toggles it in `focus`, Shift-clicking in `open`. The player draws `open` and runs `play`. Play scene opens the game's player on the unsaved draft.
 

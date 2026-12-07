@@ -5,8 +5,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { Worker } from 'node:worker_threads';
 import { append, expirePlaytest, find, readShift } from './campaign/comments.mjs';
-import { anchorSvg, recordedSvg } from './editor/board-svg.ts';
+import { anchorSvg } from './editor/board-svg.ts';
+import { maxBoardBytes } from './playtest/playtest-schema.mjs';
 
 const run = promisify(execFile);
 const maxBuffer = 16 * 1024 * 1024;
@@ -40,18 +42,32 @@ export function screenshot(dir, id) {
   return data;
 }
 
+// The recorded board's SVG, or null if it can't be drawn within the limits. A
+// small crafted board can take exponential time, so size alone does not bound it.
+export function drawRecorded(workerData, milliseconds = 5000) {
+  return new Promise((done) => {
+    const worker = new Worker(new URL('author-board-worker.mjs', import.meta.url),
+      { workerData, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+    const timer = setTimeout(() => void worker.terminate(), milliseconds);
+    worker.once('message', done);
+    worker.once('error', () => done(null));
+    worker.once('exit', () => { clearTimeout(timer); done(null); });
+  });
+}
+
 // Whether a comment has a screenshot, and its recorded board drawn afresh on the
 // shift as it is in this tree.
-export function playtest(root, dir, id, scheme) {
+export async function playtest(root, dir, id, scheme) {
   expirePlaytest(dir);
   const comment = existing(dir, id);
   const record = attachment(dir, comment, '.board.json');
   let board = null, problem = null;
-  if (record) {
+  if (record?.length > maxBoardBytes) problem = 'The recorded board is too large to draw.';
+  else if (record) {
     try {
       const shift = readShift(comment.anchor, pathToFileURL(join(root, 'campaign/')));
-      board = recordedSvg(comment.anchor, shift, JSON.parse(record), scheme);
-    } catch { /* A board the editor can't open is reported below. */ }
+      board = await drawRecorded({ anchor: comment.anchor, shift, record: record.toString(), scheme });
+    } catch { /* A shift that can't be read is reported below. */ }
     if (!board) problem = 'The recorded board can’t be drawn on this shift.';
   }
   return { screenshot: !!attachment(dir, comment, '.png')?.subarray(0, 8).equals(pngSignature), board, problem };

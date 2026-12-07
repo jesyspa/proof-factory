@@ -6,9 +6,11 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { drawRecorded } from './author-review.mjs';
 import { createAuthorServer, listenOnLoopback } from './author-server.mjs';
 import { anchoredText, readComments, retention } from './campaign/comments.mjs';
 import { importFeedback } from './campaign/import-feedback.mjs';
+import { maxBoardBytes } from './playtest/playtest-schema.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { addJob, addScene, deleteJob, deleteScene, identities, move, renameJob, renameScene, rows, setField, setKey, toggled } from './editor/app/author/model.ts';
 import { PALETTES } from './editor/app/canvas/theme.ts';
@@ -264,9 +266,10 @@ test('review is given a playtest record as a PNG and a freshly drawn board, unti
   await writeFile(join(scratch, 'good.png'), png);
   await writeFile(join(scratch, 'bad.png'), '<svg onload="alert(1)"/>');
   await writeFile(join(scratch, 'events.jsonl'), [record('good.png', { machine, presentation: { decks: {} } }),
-    record('bad.png', { svg: '<script>alert(1)</script>' })].join('\n'));
-  importFeedback(join(scratch, 'events.jsonl'), { dir: commentsDir });
-  const [good, bad] = readComments(commentsDir).map((c) => c.id);
+    record('bad.png', { svg: '<script>alert(1)</script>' }),
+    record('good.png', { padding: 'x'.repeat(maxBoardBytes) })].join('\n'));
+  assert.equal(importFeedback(join(scratch, 'events.jsonl'), { dir: commentsDir }).oversized, 1);
+  const [good, bad, large] = readComments(commentsDir).map((c) => c.id);
   const get = (id, what, options) => fetch(`${origin}/author/api/comments/${id}/${what}`, options);
 
   const served = await get(good, 'screenshot');
@@ -280,6 +283,12 @@ test('review is given a playtest record as a PNG and a freshly drawn board, unti
   const refused = await (await get(bad, 'playtest')).json();
   assert.deepEqual([refused.screenshot, refused.board], [false, null]);
   assert.ok(refused.problem);
+  // An oversized board is dropped at import, and refused if one is on disk anyway.
+  assert.deepEqual(await (await get(large, 'playtest')).json(), { screenshot: true, board: null, problem: null });
+  await writeFile(join(commentsDir, 'playtest', `${bad}.board.json`), ' '.repeat(maxBoardBytes + 1));
+  assert.match((await (await get(bad, 'playtest')).json()).problem, /too large/);
+  // Drawing is abandoned at its time limit.
+  assert.equal(await drawRecorded({}, 1), null);
   // Reading routes are not ways to write.
   assert.equal((await get(good, 'playtest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"text":"x"}' })).status, 405);
 

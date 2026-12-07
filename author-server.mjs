@@ -247,7 +247,7 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
       if (req.method !== 'GET') throw new RequestError(405, 'Method not allowed');
       const scheme = new URLSearchParams(req.url.slice(path.length)).get('scheme') === 'dark' ? 'dark' : 'light';
       if (action === 'review') return json(res, 200, await review(root, commentsDir, id, scheme));
-      if (action === 'playtest') return json(res, 200, playtest(root, commentsDir, id, scheme));
+      if (action === 'playtest') return json(res, 200, await playtest(root, commentsDir, id, scheme));
       if (action === 'screenshot') {
         const png = screenshot(commentsDir, id);
         res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
