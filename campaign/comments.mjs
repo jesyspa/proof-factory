@@ -21,18 +21,19 @@ import { parseArgs } from 'node:util';
  * @typedef {{ id: string, at: string } & (
  *   | ({ type: 'comment', author: string, anchor: Anchor, base: Base, attachments?: string[] }
  *     & ({ text: string, textFile?: never } | { textFile: string, text?: never }))
- *   | { type: 'queued' | 'accepted' | 'discarded' }
+ *   | { type: 'queued' | 'discarded' }
+ *   | { type: 'accepted' | 'landed', commit: string }
  *   | { type: 'claimed', by: string, token: string }
  *   | { type: 'resolved', by: string, commit: string, note: string }
  *   | { type: 'reply', author: string, text: string }
  *   | { type: 'moved', anchor: Anchor })} Event
  */
-/** @typedef {'open' | 'queued' | 'claimed' | 'resolved' | 'accepted' | 'discarded'} State */
+/** @typedef {'open' | 'queued' | 'claimed' | 'resolved' | 'accepted' | 'landed' | 'discarded'} State */
 /**
  * @typedef {{
  *   id: string, at: string, author: string, anchor: Anchor, text: string, textFile?: string, base: Base, attachments?: string[],
  *   state: State, claim?: { by: string, at: string, token: string },
- *   resolution?: { by: string, at: string, commit: string, note: string },
+ *   resolution?: { by: string, at: string, commit: string, note: string, landed?: string },
  *   replies: { author: string, at: string, text: string }[],
  * }} Comment
  */
@@ -100,9 +101,9 @@ function apply(c, event) {
       break;
     case 'reply':
       c.replies.push({ author: event.author, at: event.at, text: event.text });
-      // A reply to finished work goes back to the agent; to a closed comment, reopens it.
-      if (c.state === 'resolved') c.state = 'queued';
-      else if (c.state === 'accepted' || c.state === 'discarded') c.state = 'open';
+      // A reply to unlanded work goes back to the agent; to a closed comment, reopens it.
+      if (c.state === 'resolved' || c.state === 'accepted') c.state = 'queued';
+      else if (c.state === 'landed' || c.state === 'discarded') c.state = 'open';
       break;
     // The job or scene it is about was renamed.
     case 'moved':
@@ -111,8 +112,13 @@ function apply(c, event) {
     case 'accepted':
       if (c.state === 'resolved') c.state = 'accepted';
       break;
+    case 'landed':
+      if (c.state !== 'accepted' || !c.resolution) break;
+      c.state = 'landed';
+      c.resolution.landed = event.commit;
+      break;
     case 'discarded':
-      if (c.state !== 'accepted') c.state = 'discarded';
+      if (c.state !== 'landed') c.state = 'discarded';
       break;
   }
 }
@@ -176,6 +182,13 @@ export function resolve(id, resolution, dir = authoringDir(), now = Date.now()) 
   if (before.claim && before.claim.by !== resolution.by) throw new Error(`${id} is claimed by ${before.claim.by}`);
   append({ type: 'resolved', id, at: new Date(now).toISOString(), ...resolution }, dir);
   return find(id, dir, now);
+}
+
+/** @param {string} id @param {string} commit */
+export function land(id, commit, dir = authoringDir()) {
+  const before = find(id, dir);
+  if (before.state !== 'accepted') throw new Error(`${id} is ${before.state}, not accepted`);
+  append({ type: 'landed', id, at: new Date().toISOString(), commit }, dir);
 }
 
 /** Deletes the imported text, screenshots and boards that are past retention. */
@@ -283,10 +296,12 @@ export async function show(id, { out, dir = authoringDir() } = {}) {
 }
 
 const usage = `usage: node campaign/comments.mjs
-  list [--queued] [--json]
+  list [--queued | --accepted] [--json]
   show <id> [--out <dir>] [--json]
   claim <id> [--by <name>]
-  resolve <id> --commit <sha> --note <text> [--by <name>]`;
+  resolve <id> --commit <sha> --note <text> [--by <name>]
+  landed <id> --commit <sha>
+  reply <id> --text <text> [--by <name>]`;
 
 /** @param {Awaited<ReturnType<typeof show>>} c */
 const described = (c) => [
@@ -294,6 +309,7 @@ const described = (c) => [
   `${c.author} ${c.at}: ${c.text}`,
   ...c.replies.map((r) => `${r.author} ${r.at}: ${r.text}`),
   ...(c.resolution ? [`resolved by ${c.resolution.by} in ${c.resolution.commit}: ${c.resolution.note}`] : []),
+  ...(c.resolution?.landed ? [`landed in ${c.resolution.landed}`] : []),
   `--- base (${c.base.commit})`, c.base.text ?? '(nothing)',
   '--- current', c.current ?? '(nothing)',
   ...(c.png ? [`picture: ${c.png}`] : []),
@@ -305,12 +321,12 @@ const described = (c) => [
 export async function main(argv, dir = authoringDir(), print = console.log) {
   const { values, positionals: [command, id, ...extra] } = parseArgs({
     args: argv, allowPositionals: true,
-    options: { queued: { type: 'boolean' }, json: { type: 'boolean' }, out: { type: 'string' }, by: { type: 'string', default: 'agent' }, commit: { type: 'string' }, note: { type: 'string' } },
+    options: { queued: { type: 'boolean' }, accepted: { type: 'boolean' }, text: { type: 'string' }, json: { type: 'boolean' }, out: { type: 'string' }, by: { type: 'string', default: 'agent' }, commit: { type: 'string' }, note: { type: 'string' } },
   });
   if (extra.length) throw new Error(usage);
   expirePlaytest(dir);
   if (command === 'list' && id === undefined) {
-    const comments = readComments(dir).filter((c) => !values.queued || c.state === 'queued');
+    const comments = readComments(dir).filter((c) => values.queued ? c.state === 'queued' : !values.accepted || c.state === 'accepted');
     if (values.json) print(JSON.stringify(comments, null, 2));
     else for (const c of comments) print(`${c.id}  ${c.state.padEnd(9)} ${anchorName(c.anchor)}  ${c.text.split('\n', 1)[0]}`);
   } else if (command === 'show' && id) {
@@ -322,6 +338,13 @@ export async function main(argv, dir = authoringDir(), print = console.log) {
   } else if (command === 'resolve' && id && values.commit && values.note) {
     resolve(id, { by: values.by, commit: values.commit, note: values.note }, dir);
     print(`resolved ${id}`);
+  } else if (command === 'landed' && id && values.commit) {
+    land(id, values.commit, dir);
+    print(`landed ${id}`);
+  } else if (command === 'reply' && id && values.text) {
+    find(id, dir);
+    append({ type: 'reply', id, at: new Date().toISOString(), author: values.by, text: values.text }, dir);
+    print(`replied to ${id}`);
   } else throw new Error(usage);
 }
 

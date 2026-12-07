@@ -1,9 +1,6 @@
 // The author server's review of an agent's commit: what it changes, and Accept,
-// which lands it from a scratch worktree behind the tests.
+// which records the approval for the agent to land.
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { append, find } from './campaign/comments.mjs';
 import { anchorSvg } from './editor/board-svg.ts';
@@ -11,7 +8,6 @@ import { anchorSvg } from './editor/board-svg.ts';
 const run = promisify(execFile);
 const maxBuffer = 16 * 1024 * 1024;
 const git = async (cwd, ...args) => (await run('git', args, { cwd, maxBuffer })).stdout.trimEnd();
-const stamp = () => new Date().toISOString();
 
 export class ReviewError extends Error {
   constructor(status, message) {
@@ -69,7 +65,7 @@ function picture(anchor, chapter, scheme) {
   try { return anchorSvg(anchor, chapter, scheme); } catch { return null; }
 }
 
-// What Accept would land: the commits, the shift files field by field, the
+// What Accept approves: the commits, the shift files field by field, the
 // rest as a patch, and the anchored board before and after.
 export async function review(root, dir, id, scheme) {
   const { comment, sha, base } = await resolved(root, dir, id);
@@ -91,49 +87,9 @@ export async function review(root, dir, id, scheme) {
   };
 }
 
-// Rebases the commit onto origin/main in a scratch worktree, runs the tests
-// there and pushes. A conflict or a failure goes back to the agent as a reply.
-async function land(root, dir, id, reviewed, testCommand) {
+export async function accept(root, dir, id, reviewed) {
   const { sha } = await resolved(root, dir, id);
   if (sha !== reviewed) throw new ReviewError(409, 'The comment was resolved again since you opened it');
-  await git(root, 'fetch', '--quiet', 'origin', 'main');
-  const reopen = (text) => {
-    append({ type: 'reply', id, at: stamp(), author: 'accept', text }, dir);
-    return { accepted: false, reason: text };
-  };
-  const scratch = await mkdtemp(join(tmpdir(), 'pf-accept-'));
-  const tree = join(scratch, 'tree');
-  try {
-    await git(root, 'worktree', 'add', '--quiet', '--detach', tree, sha);
-    try { await git(tree, 'rebase', '--quiet', 'origin/main'); } catch {
-      const conflicts = await git(tree, 'diff', '--name-only', '--diff-filter=U');
-      return reopen(`Rebasing ${sha.slice(0, 7)} onto origin/main conflicts in ${conflicts.split('\n').join(', ')}.`);
-    }
-    const [command, ...args] = testCommand;
-    const { NODE_TEST_CONTEXT: _, ...env } = process.env;
-    try { await run(command, args, { cwd: tree, env, maxBuffer }); } catch (error) {
-      const output = `${error.stdout}${error.stderr}`;
-      const failed = [...new Set(output.match(/^✖ .*/gm))].slice(0, 5).join('\n');
-      return reopen(`The tests fail on ${sha.slice(0, 7)} rebased onto origin/main.\n${failed || output.slice(-800)}`);
-    }
-    // Refused if origin/main moved during the tests; the comment stays for another try.
-    try { await git(tree, 'push', '--quiet', 'origin', 'HEAD:main'); } catch (error) {
-      throw new ReviewError(409, `The push was refused; accept again. ${error.stderr}`);
-    }
-    append({ type: 'accepted', id, at: stamp() }, dir);
-    return { accepted: true };
-  } finally {
-    await git(root, 'worktree', 'remove', '--force', tree).catch(() => {});
-    await rm(scratch, { recursive: true, force: true });
-  }
-}
-
-// One Accept at a time: two would race for origin/main.
-export function acceptor(root, dir, testCommand) {
-  let busy = false;
-  return async (id, reviewed) => {
-    if (busy) throw new ReviewError(409, 'Another Accept is still running');
-    busy = true;
-    try { return await land(root, dir, id, reviewed, testCommand); } finally { busy = false; }
-  };
+  append({ type: 'accepted', id, at: new Date().toISOString(), commit: sha }, dir);
+  return { ok: true };
 }

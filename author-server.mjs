@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import { acceptor, review, ReviewError } from './author-review.mjs';
+import { accept, review, ReviewError } from './author-review.mjs';
 import { anchorChanges, anchoredText, anchorName, append, authoringDir, baseFor, expirePlaytest, find, newId, readComments, readShift } from './campaign/comments.mjs';
 import { namedInCode } from './campaign/behavior.mjs';
 import { formatChapter } from './campaign/format.mjs';
@@ -78,7 +78,7 @@ function commentChanges(before, after, anchor, { was = {}, discard = [] }, dir) 
   }
   const mine = readComments(dir).filter((c) => c.anchor.campaign === anchor.campaign && c.anchor.file === anchor.file);
   const { moved, orphaned } = anchorChanges(before, after, was, mine);
-  const waiting = orphaned.filter((c) => c.state !== 'accepted' && c.state !== 'discarded');
+  const waiting = orphaned.filter((c) => c.state !== 'landed' && c.state !== 'discarded');
   const kept = waiting.filter((c) => !discard.includes(c.id));
   if (kept.length) {
     throw new RequestError(409, `Comments are attached to what this removes: ${kept.map((c) => anchorName(c.anchor)).join('; ')}`,
@@ -215,7 +215,6 @@ function answerComment(dir, id, action, { text }) {
 export function createAuthorServer({ root = checkout, testCommand = [process.execPath, '--test'], commentsDir = authoringDir() } = {}) {
   root = resolve(root);
   const tests = testRunner(root, testCommand);
-  const accept = acceptor(root, commentsDir, testCommand);
   return createServer(async (req, res) => {
     for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value);
     try {
@@ -243,7 +242,7 @@ export function createAuthorServer({ root = checkout, testCommand = [process.exe
       const [, id, action] = /^\/author\/api\/comments\/([\w-]+)\/(review|accept|reply|discard)$/.exec(path) ?? [];
       if (action && req.method === 'POST' && action !== 'review') {
         const body = await readJson(req);
-        return json(res, 200, action === 'accept' ? await accept(id, body.sha) : answerComment(commentsDir, id, action, body));
+        return json(res, 200, action === 'accept' ? await accept(root, commentsDir, id, body.sha) : answerComment(commentsDir, id, action, body));
       }
       if (req.method !== 'GET') throw new RequestError(405, 'Method not allowed');
       if (action === 'review') {

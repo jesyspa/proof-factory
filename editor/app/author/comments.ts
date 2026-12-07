@@ -16,7 +16,7 @@ const ticked = new Map<string, boolean>();
 
 const about = (c: Comment, a: Anchor) => c.anchor.campaign === a.campaign && c.anchor.file === a.file
   && (a.job === undefined || c.anchor.job === a.job) && (a.scene === undefined || c.anchor.scene === a.scene);
-const closed = (c: Comment) => c.state === 'accepted' || c.state === 'discarded';
+const closed = (c: Comment) => c.state === 'landed' || c.state === 'discarded';
 
 // How many comments on the anchor still want something.
 export const waiting = (anchor: Anchor) => comments.filter((c) => !closed(c) && about(c, anchor)).length;
@@ -28,6 +28,7 @@ export const said = (c: Comment) => [
   el('p', {}, c.text),
   ...c.replies.map((r) => el('p', {}, `${r.author}: ${r.text}`)),
   ...(c.resolution ? [el('p', {}, `${c.resolution.by} resolved in ${c.resolution.commit.slice(0, 7)}: ${c.resolution.note}`)] : []),
+  ...(c.resolution?.landed ? [el('p', {}, `Landed in ${c.resolution.landed.slice(0, 7)}`)] : []),
 ];
 
 const box = () => $('comment-text') as HTMLTextAreaElement;

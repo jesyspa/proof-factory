@@ -1,5 +1,5 @@
 // The review screen: every comment in one queue grouped by state, and for a
-// resolved one the change it would land, with Accept, Reply and Discard.
+// resolved one the change to approve, with Accept, Reply and Discard.
 import type { Anchor, Comment, State } from '../../../campaign/comments.mjs';
 import { allComments, loadComments, said } from './comments.ts';
 import { $, el, postJson, scheme } from './dom.ts';
@@ -9,7 +9,7 @@ interface Change {
   files: { path: string; changes: { at: string; before: string | null; after: string | null }[] }[];
 }
 
-const groups: [State, string][] = [['resolved', 'To review'], ['claimed', 'Agent working'], ['queued', 'Queued'], ['open', 'Open'], ['accepted', 'Accepted'], ['discarded', 'Discarded']];
+const groups: [State, string][] = [['resolved', 'To review'], ['claimed', 'Agent working'], ['queued', 'Queued'], ['open', 'Open'], ['accepted', 'Accepted, to land'], ['landed', 'Landed'], ['discarded', 'Discarded']];
 let selected: string | null = null;
 // The change on screen, once loaded; Accept names its commit.
 let shown: { id: string; change: Change } | null = null;
@@ -56,7 +56,7 @@ async function select(id: string) {
   const reply = el('textarea', { rows: 3, id: 'reply-text' });
   reply.setAttribute('aria-label', 'Reply');
   const button = (text: string, onclick: () => void, id: string) => el('button', { type: 'button', id, onclick }, text);
-  const closed = comment.state === 'accepted' || comment.state === 'discarded';
+  const closed = comment.state === 'landed' || comment.state === 'discarded';
   $('item').replaceChildren(
     el('h2', {}, where(comment.anchor)), ...said(comment), reply,
     ...(comment.state === 'resolved' ? [button('Accept', () => void accept(), 'accept')] : []),
@@ -80,15 +80,14 @@ async function answer(comment: Comment, action: 'reply' | 'discard', body: objec
 }
 
 async function accept() {
-  // Only what has been shown can be landed.
+  // Only what has been shown can be accepted.
   if (!shown || shown.id !== selected) return;
   const { id, change } = shown;
   shown = null;
   ($('accept') as HTMLButtonElement).disabled = true;
-  say('Rebasing, testing and pushing…');
   try {
-    const result = await (await postJson(`api/comments/${id}/accept`, { sha: change.sha })).json();
-    say(result.accepted ? `Landed ${change.sha.slice(0, 7)} on origin/main` : `Sent back: ${result.reason}`);
+    await postJson(`api/comments/${id}/accept`, { sha: change.sha });
+    say(`Accepted ${change.sha.slice(0, 7)}; the agent lands it`);
   } catch (error) {
     say((error as Error).message);
   }

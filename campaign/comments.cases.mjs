@@ -22,6 +22,8 @@ const queued = { type: 'queued', id: 'c1', at: at(1) };
 const claimed = (by, ms = 2) => ({ type: 'claimed', id: 'c1', at: at(ms), by, token: by });
 const resolved = (by, ms = 3) => ({ type: 'resolved', id: 'c1', at: at(ms), by, commit: 'def', note: 'Cut.' });
 const reply = (ms = 4) => ({ type: 'reply', id: 'c1', at: at(ms), author: 'operator', text: 'More.' });
+const accepted = (ms = 5) => ({ type: 'accepted', id: 'c1', at: at(ms), commit: 'def' });
+const landed = (ms = 6) => ({ type: 'landed', id: 'c1', at: at(ms), commit: 'fed' });
 const of = (events, now = start + 10) => fold([comment(), ...events], now)[0];
 
 test('the log folds into the state each comment has reached', () => {
@@ -30,10 +32,14 @@ test('the log folds into the state each comment has reached', () => {
   assert.equal(of([queued, claimed('a')]).claim.by, 'a');
   const done = of([queued, claimed('a'), resolved('a')]);
   assert.deepEqual([done.state, done.resolution.commit, done.claim], ['resolved', 'def', undefined]);
-  assert.equal(of([queued, claimed('a'), resolved('a'), { type: 'accepted', id: 'c1', at: at(5) }]).state, 'accepted');
+  const approved = [queued, claimed('a'), resolved('a'), accepted()];
+  assert.equal(of(approved).state, 'accepted');
+  const shipped = of([...approved, landed(), { type: 'discarded', id: 'c1', at: at(7) }]);
+  assert.deepEqual([shipped.state, shipped.resolution.landed], ['landed', 'fed']);
+  assert.equal(of([queued, claimed('a'), resolved('a'), landed()]).state, 'resolved', 'nothing lands unapproved');
   assert.equal(of([{ type: 'discarded', id: 'c1', at: at(5) }, queued]).state, 'discarded');
   // Out of turn: nothing to claim, resolve or accept yet, and the first claim holds.
-  assert.equal(of([claimed('a'), resolved('a'), { type: 'accepted', id: 'c1', at: at(5) }]).state, 'open');
+  assert.equal(of([claimed('a'), resolved('a'), accepted()]).state, 'open');
   assert.equal(of([queued, claimed('a'), claimed('b', 3), resolved('b', 4)]).claim.by, 'a');
 });
 
@@ -50,7 +56,8 @@ test('a reply sends finished work back to the agent and reopens a closed comment
   const done = [queued, claimed('a'), resolved('a')];
   const again = of([...done, reply()]);
   assert.deepEqual([again.state, again.resolution.commit, again.replies.map((r) => r.text)], ['queued', 'def', ['More.']]);
-  assert.equal(of([...done, { type: 'accepted', id: 'c1', at: at(4) }, reply(5)]).state, 'open');
+  assert.equal(of([...done, accepted(4), reply(5)]).state, 'queued');
+  assert.equal(of([...done, accepted(4), landed(5), reply(6)]).state, 'open');
   assert.equal(of([queued, claimed('a'), reply()]).state, 'claimed');
   assert.equal(of([reply()]).state, 'open');
 });
@@ -103,6 +110,15 @@ test('the command line lists, claims and resolves under XDG_DATA_HOME', async ()
   await run('claim', 'c1');
   await run('resolve', 'c1', '--commit', 'def', '--note', 'Cut.');
   assert.match(await run('list'), /c1 {2}resolved {2}implication\.json · first_delivery · title {2}Shorter\./);
+  await assert.rejects(run('landed', 'c1', '--commit', 'fed'), /is resolved, not accepted/);
+  append({ type: 'accepted', id: 'c1', at: new Date().toISOString(), commit: 'def' }, dir);
+  assert.match(await run('list', '--accepted'), /^c1 {2}accepted/);
+  await run('reply', 'c1', '--text', 'Conflicts.');
+  assert.equal(find('c1', dir).state, 'queued');
+  await run('resolve', 'c1', '--commit', 'def', '--note', 'Rebased.');
+  append({ type: 'accepted', id: 'c1', at: new Date().toISOString(), commit: 'def' }, dir);
+  await run('landed', 'c1', '--commit', 'fed');
+  assert.equal(find('c1', dir).resolution.landed, 'fed');
   assert.throws(() => execFileSync(process.execPath, [script, 'claim', 'c2'], { env: { ...process.env, XDG_DATA_HOME }, stdio: 'pipe' }), /is open, not queued/);
 });
 
