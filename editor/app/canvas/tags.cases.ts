@@ -79,6 +79,16 @@ test('or_swap centers arm inputs on the top walls and labels the unknown Match t
   assert.equal(proposition.text, 'p : Prop');
 });
 
+test('wiring a Match with no value to the job output shows what it must make', () => {
+  open('or_swap');
+  const root = game.machine.nodes.find(n => n.kind === 'machine')!;
+  const match = game.machine.nodes.find(n => n.kind === 'match')!;
+  assert.equal(game.wire({ node: match.id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } }), undefined);
+  const part = game.scene.full!.nodes.find(v => v.id === match.id)!;
+  assert.equal(plugOf(part, 'outlet', 'out')?.text, 'q ∨ p');
+  assert.equal(plugOf(part, 'socket', 'motive')?.text, 'q ∨ p');
+});
+
 test('outside wires reach their Match arms down the gutters without crossing', () => {
   const i = open('cases');
   game.load(game.shift.machine(i, { solution: true }));

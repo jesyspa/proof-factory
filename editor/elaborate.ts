@@ -882,8 +882,8 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       }
     }
   }
-  for (const list of outletInfo.values()) for (const o of list) {
-    if (o.type) o.type = M.instantiate(o.type);
+  for (const [node, list] of outletInfo) for (const o of list) {
+    if (o.type) o.type = takenType(node, o.outlet, M.instantiate(o.type));
     if (o.value) o.value = M.instantiate(o.value);
   }
 
@@ -916,6 +916,18 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     }
   }
   return result;
+
+  // A block that cannot say what it makes yet, such as a Match with no
+  // value to split, still makes what the socket it is wired to takes.
+  function takenType(node: NodeId, outlet: Outlet, type: Term): Term {
+    if (!M.isUnsolved(type)) return type;
+    for (const c of constraints) {
+      if (c.done || c.kind !== 'unify' || c.at?.kind !== 'wire' || M.instantiate(c.a) !== type || M.hasMeta(c.b)) continue;
+      const from = machine.wires[ages.get(c.at.wire)! - 1].from;
+      if (endKey(from) === endKey({ node, port: outlet })) return M.instantiate(c.b);
+    }
+    return type;
+  }
 
   // ---------- mentions ----------
 
