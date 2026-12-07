@@ -136,20 +136,24 @@ test('only free room is highlighted, for a placement and for a move', () => {
   assert.ok(!moving.taken.some(r => inside(r, centre)), 'a moved part is not in its own way');
 });
 
-test('a dragged part lands where it is held unless something is in the way, and a refusal says why', () => {
+test('a preview shows where a part will land and whether the machine grows, and a refusal says why', () => {
   const game = open('implication.json', 'first_delivery');
   const zone = root(game);
   const sort = { kind: 'sort', level: 0 } as const;
   const floor = game.scene.nodes[0].floor!;
   const middle = { x: floor.x + floor.w / 2, y: floor.y + floor.h / 2 };
   const free = game.placementCheck(sort, zone, middle, { centred: true });
-  assert.deepEqual([free.hits, free.wall], [[], undefined]);
-  assert.deepEqual(free.box, free.ghost);
-  assert.ok(game.placementCheck(sort, zone, { x: floor.x, y: middle.y }, {}).wall, 'the margin');
+  assert.deepEqual([free.refusal, free.grown], [undefined, []]);
   assert.equal(game.place(sort, zone, middle, { centred: true }), undefined);
   const { x, y } = game.presentation.boxes[game.machine.nodes.at(-1)!.id];
   assert.deepEqual([x % GRID, y % GRID], [0, 0], 'hand-placed parts snap to the grid');
-  assert.ok(game.placementCheck(sort, zone, middle, {}).hits.length, 'another part');
+  const huge = { size: { w: floor.w * 2, h: floor.h * 2 } };
+  const { grown } = game.placementCheck({ kind: 'lambda' }, zone, middle, huge);
+  assert.equal(game.place({ kind: 'lambda' }, zone, middle, huge), undefined);
+  const machine = game.scene.full!.byId.get(zone)!;
+  assert.deepEqual(grown, [game.presentation.boxes[zone]], 'the dashed edge is where the wall lands');
+  assert.ok(machine.w > floor.w * 2);
+  assert.equal(game.undo(), true);
   const lambda = { kind: 'lambda' } as const;
   assert.equal(game.place(lambda, zone, undefined, { layer: 1 }), undefined);
   const high = game.machine.nodes.at(-1)!.id;

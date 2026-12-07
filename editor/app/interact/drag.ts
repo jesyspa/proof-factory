@@ -9,6 +9,7 @@ import { layerAt } from '../canvas/geometry.ts';
 import type { Pt } from '../board.ts';
 import { currentDraft, noZone, placementAim, sizesOnPlacement } from './placement.ts';
 import { cancelAction } from './keyboard.ts';
+import { followGrowth } from './toolbar.ts';
 import type { Ctx } from '../view.ts';
 
 export const RESIZE_STEP = 12;
@@ -197,7 +198,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       ctx.draw();
       return;
     }
-    if (view.placing) { place(e); return; }
+    if (view.placing) { followGrowth(ctx, () => place(e)); return; }
     const divider = t.closest('[data-divider]')?.getAttribute('data-divider');
     const range = divider && game.dividerRange(divider);
     if (divider && range) {
@@ -293,7 +294,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       if (d.moved || Math.hypot(p.x - d.x, p.y - d.y) > 3) draft.to = world(e);
       const aim = placementAim(game, view, draft.press);
       view.zoneDraft = undefined;
-      place(e, aim);
+      followGrowth(ctx, () => place(e, aim));
       return;
     }
     if (d.kind === 'resize') {
@@ -312,10 +313,12 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (d.kind === 'move') {
       view.moving = null;
       const target = d.moved && d.id ? dropTarget(ctx, d.id, deltaOf(d, point(e)), world(e)) : undefined;
-      if (target && d.id) game.drop(d.id, target.zone, target.at, target.relLayer);
-      else if (d.moved) game.message = noZone(game, world(e));
       view.carry.raise = 0;
-      ctx.refresh();
+      followGrowth(ctx, () => {
+        if (target && d.id) game.drop(d.id, target.zone, target.at, target.relLayer);
+        else if (d.moved) game.message = noZone(game, world(e));
+        ctx.refresh();
+      });
       return;
     }
     if (d.kind === 'wire') {
@@ -417,7 +420,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     },
     // Places it where it is let go; where it cannot go, it is dropped.
     drop(e: { clientX: number; clientY: number; shiftKey: boolean }) {
-      if (overBoard(e)) place({ ...e, shiftKey: false });
+      if (overBoard(e)) followGrowth(ctx, () => place({ ...e, shiftKey: false }));
       view.placing = null; view.feeding = null; view.carry = { raise: 0, at: null };
       ctx.draw();
     },

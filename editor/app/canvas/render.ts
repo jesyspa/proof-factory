@@ -582,19 +582,16 @@ export function renderPlacementAreas(bounds: Rect, areas: readonly Area[]) {
 
 // What follows the pointer: a placed block's outline.
 export function ghost(r: Rect, P: Palette, ok = true) {
-  return rect(r, `fill="${P.select}" fill-opacity=".15" stroke="${ok ? P.select : P.bad}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`);
+  const color = ok ? P.accent : P.bad;
+  return rect(r, `fill="${color}" fill-opacity=".15" stroke="${color}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`);
 }
-// The dragged part under the pointer, outlining what it collides with. Where it
-// would land instead is drawn faintly, and a refusal says why.
-export function dragged({ ghost: held, box, hits, wall, refusal }: Aim & { ghost: Rect }, P: Palette, scale: number) {
-  const outline = (r: Rect, more: string) => rect(r, `stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none" rx="3" ${more}`);
-  const moved = box && Math.hypot(box.x - held.x, box.y - held.y) > 0.5;
-  let s = hits.map(r => outline(r, `fill="${P.bad}" fill-opacity=".12" stroke="${P.bad}"`)).join('');
-  if (wall) s += outline(wall, `fill="none" stroke="${P.bad}"`);
-  if (moved) s += outline(box, `fill="none" stroke="${P.select}" stroke-opacity=".55" stroke-dasharray="2 4"`);
-  s += ghost(held, P, !refusal && !hits.length && !wall);
-  if (refusal) s += `<text x="${n(held.x)}" y="${n(held.y - 6 / scale)}" font-family="${SANS}" font-size="${n(13 / scale)}" font-weight="650" fill="${P.bad}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">${esc(refusal)}</text>`;
-  return s;
+// A part being placed or moved: where it will land, with a dashed new edge for
+// each zone that grows to take it. Red, under the pointer, only when refused.
+export function aimed(held: Rect, { box, grown, refusal }: Aim, P: Palette, scale: number) {
+  if (refusal) return ghost(held, P, false) +
+    `<text x="${n(held.x)}" y="${n(held.y - 6 / scale)}" font-family="${SANS}" font-size="${n(13 / scale)}" font-weight="650" fill="${P.bad}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">${esc(refusal)}</text>`;
+  const edges = (grown ?? []).map(r => rect(r, `fill="none" stroke="${P.accent}" stroke-width="2" stroke-dasharray="10 6" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`));
+  return edges.join('') + ghost(box ?? held, P);
 }
 export function previewPath(points: { x: number; y: number }[], P: Palette) {
   const d = 'M' + points.map(p => `${n(p.x)} ${n(p.y)}`).join('L');

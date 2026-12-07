@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fit, preset, PRESET, tierOf, tierWeights, toScreen, toWorld, zoomAt } from './camera.ts';
+import { fit, preset, PRESET, tierOf, tierWeights, toScreen, toWorld, zoomAt, keepShown } from './camera.ts';
 
 test('zooming keeps the world point under the pointer fixed', () => {
   const c = { x: 100, y: 50, scale: 1 };
@@ -45,4 +45,16 @@ test('presets and fit', () => {
   assert.deepEqual(fit(1000, 1000, 800, 500), { x: -300, y: -0, scale: 0.5 });
   // Where the type tags read at 14 px, fit shows the closed tier.
   assert.equal(tierOf(fit(1000, 1000, 650, 650).scale), 'closed');
+});
+
+test('growth reframes only when it pushes an edge out of view', () => {
+  const camera = { x: 0, y: 0, scale: 1 }, view = { x: 0, y: 0, w: 800, h: 600 };
+  const before = { x: 100, y: 100, w: 400, h: 400 };
+  assert.equal(keepShown(camera, before, { ...before, h: 450 }, view), undefined);
+  assert.equal(keepShown({ ...camera, x: 300 }, before, { ...before, h: 450 }, view), undefined, 'already out');
+  const panned = keepShown(camera, before, { ...before, h: 520 }, view)!;
+  assert.equal(panned.scale, 1);
+  const bottom = toScreen(panned, 0, 620).y;
+  assert.ok(bottom <= 600 && toScreen(panned, 0, 100).y >= 0);
+  assert.ok(keepShown(camera, before, { ...before, h: 900 }, view)!.scale < 1);
 });

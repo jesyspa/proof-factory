@@ -1,4 +1,4 @@
-import { CLOSED_START } from '../camera.ts';
+import { CLOSED_START, keepShown } from '../camera.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
 import { floorCamera, wholeCamera, workCamera } from '../canvas/framing.ts';
@@ -78,6 +78,19 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
       work.hidden = view.camera.scale >= CLOSED_START - .01 || !workSite();
     },
   };
+}
+
+// Run an edit, then reframe if the machine grew out of sight.
+export function followGrowth(ctx: Ctx, edit: () => void) {
+  const machine = () => { const { x, y, w, h } = ctx.game.scene.nodes[0]; return { x, y, w, h }; };
+  const before = machine();
+  edit();
+  const clear = clearArea(ctx.svg), after = machine();
+  const camera = keepShown(ctx.view.camera, before, after, {
+    x: clear.left, y: clear.top,
+    w: ctx.svg.clientWidth - clear.left - clear.right, h: ctx.svg.clientHeight - clear.top - clear.bottom,
+  });
+  if (camera) { ctx.view.camera = camera; ctx.draw(); }
 }
 
 // The part of the board no floating panel covers: each panel takes a strip

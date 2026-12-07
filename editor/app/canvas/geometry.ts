@@ -843,18 +843,6 @@ export function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area }: { area
 // layers above.
 export const takenRoom = (ctx: Ctx, zone: NodeId, r: number, skip: NodeId = zone) => region(ctx, zone, r, skip).blocked;
 
-// What keeps a part at `box` from staying there on layer r of the laid-out
-// `board`: what it crowds, and the room if it reaches outside. `part` knows the
-// dragged part, which the board may not hold yet.
-export function obstructions(board: Ctx, part: Ctx, zone: NodeId, r: number, id: NodeId, box: Rect): { hits: Rect[]; wall?: Rect } {
-  if (!layerRect(board, zone, r)) return { hits: [] };
-  const shapes = placementShapes(part, id, box), e = extent(part, id, held(part, id, box));
-  const hits = takenRoom(board, zone, r, id).filter(b => shapes.some(s => overlaps(grown(s, SPACE, SPACE), b)));
-  const room = standingRoom(board, zone, r);
-  const outside = e.x < room.x - 0.5 || e.y < room.y - 0.5 || e.x + e.w > room.x + room.w + 0.5 || e.y + e.h > room.y + room.h + 0.5;
-  return { hits, wall: outside ? room : undefined };
-}
-
 // In corner coordinates the obstacles are open rectangles. The nearest
 // feasible point has each coordinate on the pointer, a wall or an obstacle edge.
 function nearestFit(blocked: Rect[], lo: Pt, hi: Pt, near: Pt): Pt | undefined {

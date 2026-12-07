@@ -22,7 +22,7 @@ import { setupSelection } from './interact/selection.ts';
 import { setupHoverActions } from './interact/hover-actions.ts';
 import { setupToolbar } from './interact/toolbar.ts';
 import { currentDraft, noZone, placementAim, placementAreas } from './interact/placement.ts';
-import { detailKey, dragged, ghost, gripTransform, previewPath, renderPlacementAreas, renderScene } from './canvas/render.ts';
+import { detailKey, aimed, ghost, gripTransform, previewPath, renderPlacementAreas, renderScene } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
 import type { Scheme } from './canvas/theme.ts';
@@ -93,15 +93,15 @@ function main() {
         const { delta, pointer } = view.moving;
         const target = dropTarget(ctx, id, delta, pointer);
         const aim = target ? game.dropCheck(id, target.zone, target.at, target.relLayer)
-          : { hits: [], refusal: noZone(game, pointer) };
-        preview += dragged({ ghost: { x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, ...aim }, P, view.camera.scale);
+          : { refusal: noZone(game, pointer) };
+        preview += aimed({ x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, aim, P, view.camera.scale);
       }
       const pointer = currentDraft(game, view)?.press ?? view.carry.at;
       if (view.placing && pointer) {
         const { zone, at, options } = placementAim(game, view, pointer);
-        const aim = zone ? game.placementCheck(view.placing, zone, at, options) : { hits: [], refusal: noZone(game, at) };
+        const aim = zone ? game.placementCheck(view.placing, zone, at, options) : { refusal: noZone(game, at) };
         const unknown = { x: at.x - K.BW / 2, y: at.y - K.BH / 2, w: K.BW, h: K.BH };
-        preview += dragged({ ghost: unknown, ...aim }, P, view.camera.scale);
+        preview += aimed(unknown, aim, P, view.camera.scale);
       }
       const areasState = [view.placing, view.feeding, view.moving?.chain[0], game.presentation, game.range];
       if (areasState.some((v, i) => v !== areasShown[i])) {

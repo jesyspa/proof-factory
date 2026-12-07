@@ -22,7 +22,7 @@ import { Shift } from '../level.ts';
 import { placeWired } from '../wired-start.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
-import { context, dividerRange, factor, heldCorner, layerOfPart, leastFrom, obstructions, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
+import { context, dividerRange, factor, leastFrom, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
 import type { Ctx, Placed, Sides } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
@@ -42,7 +42,9 @@ type PlacementOptions = { layer?: number | null; feeds?: End<Socket>; centred?: 
 // A dragged part over a zone: where it would land, where the pointer holds it,
 // what it collides with there (parts, or the wall of the room), and why it is
 // refused.
-export type Aim = { box?: Rect; ghost?: Rect; hits: Rect[]; wall?: Rect; refusal?: string };
+// Where an accepted edit would put its part, and the new outlines of the zones
+// around it that would grow, innermost first; or why it is refused.
+export type Aim = { box?: Rect; grown?: Rect[]; refusal?: string };
 type PlacementEdit = { id: NodeId; zoneBody?: NodeId } | { error: string };
 type Edit = (m: Machine, p: Presentation) => string | undefined | void;
 type CheckedEdit = { copy: Board; result: WorkspaceResult; layers: Layers };
@@ -527,24 +529,25 @@ export class Game {
     return anchor === 'centre' ? { id, centre: p } : anchor === 'above' ? { id, above: p } : { id, corner: p };
   }
 
-  private previewBox(ctx: Ctx, root: NodeId, placed: Placed, zone: NodeId): Aim {
+  private previewBox(ctx: Ctx, root: NodeId, placed: Placed): Aim {
     const trial = { ...ctx, p: structuredClone(ctx.p) };
     settle(trial, root, placed);
-    const box = { ...trial.p.boxes[placed.id] };
-    // Where the pointer holds it, before it settles.
-    const f = factor(trial, placed.id);
-    const held = { ...box, ...heldCorner(placed, { w: box.w * f, h: box.h * f }) };
-    const z = this.fullScene.byId.get(zone)!;
-    const world = (r: Rect): Rect => ({ x: z.x + r.x * z.unit, y: z.y + r.y * z.unit, w: r.w * z.unit, h: r.h * z.unit });
-    const { hits, wall } = obstructions(this.full, trial, zone, layerOfPart(trial, placed.id), placed.id, held);
-    const ghost = world({ ...held, w: held.w * f, h: held.h * f });
-    box.w *= factor(trial, placed.id);
-    box.h *= factor(trial, placed.id);
+    const world = (id: NodeId): Rect => {
+      const box = { ...trial.p.boxes[id] };
+      box.w *= factor(trial, id);
+      box.h *= factor(trial, id);
+      for (let up = ctx.parts.byId.get(id)?.holder; up !== undefined; up = ctx.parts.byId.get(up)?.holder) {
+        const b = trial.p.boxes[up], unit = factor(trial, up);
+        Object.assign(box, { x: b.x + box.x * unit, y: b.y + box.y * unit, w: box.w * unit, h: box.h * unit });
+      }
+      return box;
+    };
+    const grown: Rect[] = [];
     for (let up = ctx.parts.byId.get(placed.id)?.holder; up !== undefined; up = ctx.parts.byId.get(up)?.holder) {
-      const b = trial.p.boxes[up], unit = factor(trial, up);
-      Object.assign(box, { x: b.x + box.x * unit, y: b.y + box.y * unit, w: box.w * unit, h: box.h * unit });
+      const now = this.fullScene.byId.get(up), next = world(up);
+      if (now && (next.w > now.w + 0.5 || next.h > now.h + 0.5)) grown.push(next);
     }
-    return { box, ghost, hits: hits.map(world), wall: wall && world(wall) };
+    return { box: world(placed.id), grown };
   }
 
   // Check the prospective edit once per target, and leave routing to the commit.
@@ -567,10 +570,10 @@ export class Game {
       }
     }
     const { layout, refusal } = this.placementProbe;
-    if (!layout) return { hits: [], refusal };
+    if (!layout) return { refusal };
     const { ctx, id, zoneBody, root } = layout;
     const placed = this.placementAt(size && zoneBody ? zoneBody : id, zone, at, anchor, size);
-    return placed ? this.previewBox(ctx, root, placed, zone) : { hits: [] };
+    return placed ? this.previewBox(ctx, root, placed) : {};
   }
 
   landing(t: Placement, zone: NodeId, pointer: Pt, options: PlacementOptions): Rect | undefined {

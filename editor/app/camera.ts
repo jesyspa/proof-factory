@@ -1,5 +1,7 @@
 // The camera: a continuous scale and an offset, and the detail bands the
 // scale falls into. screen = (world - origin) * scale.
+import type { Rect } from './board.ts';
+
 export interface Camera { x: number; y: number; scale: number }
 
 export const MIN_SCALE = 0.15;
@@ -53,6 +55,20 @@ export function tierOf(scale: number): Tier {
 export function fit(w: number, h: number, vw: number, vh: number, most = 1): Camera {
   const scale = clamp(Math.min(vw / w, vh / h), MIN_SCALE, most);
   return { scale, x: -(vw / scale - w) / 2, y: -(vh / scale - h) / 2 };
+}
+
+// A camera that brings `after` back into `view` (screen coordinates) when
+// growing from `before` pushed an edge out of it; zooms out only if it must.
+export function keepShown(c: Camera, before: Rect, after: Rect, view: Rect): Camera | undefined {
+  const edges = (r: Rect) => {
+    const a = toScreen(c, r.x, r.y), b = toScreen(c, r.x + r.w, r.y + r.h);
+    return [view.x - a.x, view.y - a.y, b.x - view.x - view.w, b.y - view.y - view.h];
+  };
+  const was = edges(before);
+  if (!edges(after).some((out, i) => out > 0.5 && was[i] <= 0.5)) return;
+  const m = 20;
+  const { scale, x, y } = fit(after.w + 2 * m, after.h + 2 * m, view.w, view.h, c.scale);
+  return { scale, x: x + after.x - m - view.x / scale, y: y + after.y - m - view.y / scale };
 }
 
 // Zooms to a preset scale around the viewport centre.
