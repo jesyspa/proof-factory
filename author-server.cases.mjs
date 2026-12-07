@@ -255,9 +255,10 @@ test('review is given a playtest record as a PNG and a freshly drawn board, unti
   await writeFile(join(scratch, 'bad.png'), '<svg onload="alert(1)"/>');
   await writeFile(join(scratch, 'events.jsonl'), [record('good.png', { machine, presentation: { decks: {} } }),
     record('bad.png', { svg: '<script>alert(1)</script>' }),
-    record('good.png', { padding: 'x'.repeat(maxBoardBytes) })].join('\n'));
+    record('good.png', { padding: 'x'.repeat(maxBoardBytes) }),
+    record('good.png', { name: 'first_delivery', nextId: 1, nodes: [], wires: [] })].join('\n'));
   assert.equal(importFeedback(join(scratch, 'events.jsonl'), { dir: commentsDir }).oversized, 1);
-  const [good, bad, large] = readComments(commentsDir).map((c) => c.id);
+  const [good, bad, large, retired] = readComments(commentsDir).map((c) => c.id);
   const get = (id, what, options) => fetch(`${origin}/author/api/comments/${id}/${what}`, options);
 
   const served = await get(good, 'screenshot');
@@ -271,6 +272,7 @@ test('review is given a playtest record as a PNG and a freshly drawn board, unti
   const refused = await (await get(bad, 'playtest')).json();
   assert.deepEqual([refused.screenshot, refused.board], [false, null]);
   assert.ok(refused.problem);
+  assert.match((await (await get(retired, 'playtest')).json()).problem, /retired editor/);
   // An oversized board is dropped at import, and refused if one is on disk anyway.
   assert.deepEqual(await (await get(large, 'playtest')).json(), { screenshot: true, board: null, problem: null });
   await writeFile(join(commentsDir, 'playtest', `${bad}.board.json`), ' '.repeat(maxBoardBytes + 1));

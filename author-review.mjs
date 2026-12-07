@@ -55,6 +55,11 @@ export function drawRecorded(workerData, milliseconds = 5000) {
   });
 }
 
+// The retired editor recorded the machine itself, with no presentation.
+function retired(record) {
+  try { return Array.isArray(JSON.parse(record)?.nodes); } catch { return false; }
+}
+
 // Whether a comment has a screenshot, and its recorded board drawn afresh on the
 // shift as it is in this tree.
 export async function playtest(root, dir, id, scheme) {
@@ -63,6 +68,7 @@ export async function playtest(root, dir, id, scheme) {
   const record = attachment(dir, comment, '.board.json');
   let board = null, problem = null;
   if (record?.length > maxBoardBytes) problem = 'The recorded board is too large to draw.';
+  else if (record && retired(record)) problem = 'This board came from the retired editor and can’t be shown.';
   else if (record) {
     try {
       const shift = readShift(comment.anchor, pathToFileURL(join(root, 'campaign/')));
