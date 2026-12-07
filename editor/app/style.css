@@ -1,9 +1,10 @@
-:root { --bg: #e9e8e2; --panel: #f4f2eb; --ink: #1d2022; --quiet: #5c6165; --line: #b4b3ab; --accent: #1f6feb; --good: #2f7d43; --bad: #c4291c; --open: #e8a317; --btn: #dcdad2; }
+:root { --bg: #e9e8e2; --panel: #f4f2eb; --ink: #1d2022; --quiet: #5c6165; --line: #b4b3ab; --accent: #1f6feb; --good: #2f7d43; --bad: #c4291c; --open: #e8a317; --btn: #dcdad2; --shelf-w: clamp(160px, 15vw, 220px); --side-w: clamp(240px, 22vw, 340px); }
 :root[data-theme="dark"] { --bg: #1b1e21; --panel: #25292c; --ink: #ebe8df; --quiet: #a2a6a9; --line: #3a3f43; --accent: #6aa6ff; --good: #62c27a; --bad: #ff6a58; --open: #f2cb91; --btn: #343a3e; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", sans-serif; }
-/* The board fills the window; every control floats over it. */
+/* The board fills the window; every control floats over it. Each panel keeps
+   its own strip, and --frame-edge names the edge a job's framing leaves to it. */
 body { overflow: hidden; }
 .board-surface { position: fixed; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .float {
@@ -16,7 +17,7 @@ button[disabled] { opacity: .45; cursor: default; }
 button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .group { display: inline-flex; align-items: center; gap: 4px; }
 .group[hidden] { display: none; }
-.corner { position: fixed; top: 8px; left: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px; max-width: calc(100vw - 16px); }
+.corner { --frame-edge: top; position: fixed; top: 8px; left: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px; max-width: calc(100vw - 16px); }
 .corner .save-warning { flex-basis: 100%; }
 #job-hint { font-weight: 600; }
 .board-status { position: fixed; z-index: 2; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; pointer-events: none; }
@@ -26,8 +27,17 @@ button.active { background: var(--accent); color: #fff; border-color: var(--acce
 #examples:not([hidden]), #carry, #work-area { background: var(--panel); border-radius: 6px; padding: 2px; box-shadow: 0 1px 3px rgb(0 0 0 / .22); }
 #carry-layer { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }
 .shelf {
-  position: fixed; top: 60px; left: 8px; width: clamp(160px, 15vw, 220px); max-height: calc(100dvh - 68px);
+  --frame-edge: left; position: fixed; top: 60px; left: 8px; width: var(--shelf-w); max-height: calc(100dvh - 68px);
   display: flex; flex-direction: column; overflow: auto;
+  /* A shade marks an edge with more list beyond it; the covers that scroll with
+     the list hide the shade at its two ends. */
+  --shade: color-mix(in srgb, var(--ink) 30%, transparent);
+  background:
+    linear-gradient(var(--panel) 40%, transparent) top / 100% 48px no-repeat local,
+    linear-gradient(transparent, var(--panel) 60%) bottom / 100% 48px no-repeat local,
+    linear-gradient(var(--shade), transparent) top / 100% 20px no-repeat scroll,
+    linear-gradient(transparent, var(--shade)) bottom / 100% 20px no-repeat scroll,
+    var(--panel);
 }
 .shelf:has(#palette:empty) { display: none; }
 nav#palette { padding: 8px 10px; }
@@ -44,11 +54,13 @@ nav#palette summary { color: var(--quiet); cursor: pointer; margin-bottom: 4px; 
 nav#palette .num { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 nav#palette input { width: 70px; font: inherit; }
 .side {
-  position: fixed; z-index: 2; top: 8px; right: 8px; bottom: 8px; width: clamp(240px, 22vw, 340px);
+  position: fixed; z-index: 2; top: 8px; right: 8px; bottom: 8px; width: var(--side-w);
   display: flex; flex-direction: column; gap: 8px; overflow: auto; pointer-events: none;
   font-size: 14px; line-height: 1.5; padding: 2px;
 }
 .side > * { pointer-events: auto; flex-shrink: 0; }
+.side > .float { --frame-edge: right; }
+body:has(#feedback-open) .side { bottom: 60px; }
 .side > [hidden], .side > :empty { display: none; }
 .side > section.float { padding: 8px 12px; }
 .box > summary { cursor: pointer; padding: 6px 12px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; list-style: none; }
@@ -80,7 +92,7 @@ nav#palette input { width: 70px; font: inherit; }
 #job p code { font-size: .9em; }
 /* The rail stands at the board's right edge, clear of the side column. */
 .layer-range {
-  position: fixed; top: 8px; right: calc(clamp(240px, 22vw, 340px) + 20px); width: 104px;
+  --frame-edge: right; position: fixed; top: 8px; right: calc(var(--side-w) + 20px); width: 104px;
   padding: 5px 2px 23px; user-select: none;
 }
 /* Outside the panels whose edges frame the board. */
@@ -90,7 +102,10 @@ nav#palette input { width: 70px; font: inherit; }
 .hover-actions button:hover { background: var(--btn); }
 .hover-actions kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
 /* Filled slots stand together; a drag toward the bar opens all ten. */
-.hotbar { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; width: max-content; max-width: calc(100vw - 16px); gap: 4px; padding: 4px; }
+.hotbar {
+  --frame-edge: bottom; position: fixed; bottom: 8px; left: calc(var(--shelf-w) + 16px); right: calc(var(--side-w) + 16px); margin-inline: auto;
+  display: flex; width: max-content; max-width: calc(100vw - var(--shelf-w) - var(--side-w) - 32px); gap: 4px; padding: 4px;
+}
 .hotbar[hidden], .hotbar:not(.open, :has(button)), .hotbar:not(.open) .empty { display: none; }
 .hotbar [data-slot] { position: relative; flex: 0 1 84px; width: 84px; height: 44px; min-width: 0; display: grid; place-items: center; padding: 10px 4px 2px; border-radius: 6px; font-size: 13px; line-height: 1.15; }
 .hotbar button[data-slot] { touch-action: none; }
@@ -101,12 +116,22 @@ nav#palette input { width: 70px; font: inherit; }
 .hotbar .drop { outline: 2px solid var(--accent); outline-offset: 1px; }
 nav#palette button[data-palette] { touch-action: none; }
 @media (max-width: 1100px) { .hotbar [data-slot] { flex-basis: 56px; width: 56px; } }
+/* Too narrow for a line between the corner buttons and the layer range: it
+   takes a second row. */
+@media (max-width: 1299px) {
+  .board-status { top: 56px; left: calc(var(--shelf-w) + 16px); right: calc(var(--side-w) + 128px); transform: none; flex-wrap: wrap; justify-content: center; }
+}
 @media (max-width: 700px) {
+  .board-status { left: 8px; right: 76px; }
+  .hotbar { left: 8px; right: 8px; max-width: calc(100vw - 16px); }
+  /* Above the hotkey bar, over a modal too; a cutscene has no bar. */
+  body #feedback-open { bottom: 60px; }
+  body dialog.scene > #feedback-open { bottom: 16px; }
   .hotbar [data-slot] { height: 36px; font-size: 11px; }
-  .shelf, .side { bottom: 64px; }
   .corner { gap: 4px; padding: 4px; }
-  .shelf { top: auto; bottom: 8px; width: 130px; max-height: 45dvh; }
-  .side { top: auto; left: 146px; width: auto; max-height: 45dvh; flex-direction: column-reverse; justify-content: flex-start; }
+  .shelf { --frame-edge: bottom; top: auto; bottom: 64px; width: 130px; max-height: 45dvh; }
+  .side, body:has(#feedback-open) .side { top: auto; bottom: 108px; left: 146px; width: auto; max-height: 45dvh; flex-direction: column-reverse; justify-content: flex-start; }
+  .side > .float { --frame-edge: bottom; }
   .layer-range { top: 64px; right: 8px; width: 60px; padding: 3px 1px 12px; }
   .layer-heading { font-size: 10px; }
   .layer-track { height: 64px; margin: 12px 10px 0 0; }

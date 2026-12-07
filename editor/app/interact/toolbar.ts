@@ -80,20 +80,20 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
   };
 }
 
-// The part of the board no floating panel covers. Each panel takes the board
-// edge whose strip it costs least, so the framed machine stays in the open.
+// The part of the board no floating panel covers: each panel takes a strip
+// along the edge its style names.
 export function clearArea(svg: SVGSVGElement): Clear {
   const board = svg.getBoundingClientRect();
   const clear: Clear = { left: 0, right: 0, top: 0, bottom: 0 };
   for (const panel of document.querySelectorAll<HTMLElement>('.float')) {
     const r = panel.getBoundingClientRect();
     if (!r.width || !r.height || r.right <= board.left || r.left >= board.right || r.bottom <= board.top || r.top >= board.bottom) continue;
+    const side = getComputedStyle(panel).getPropertyValue('--frame-edge').trim() as keyof Clear | '';
+    if (!side) continue;
     const take = {
       left: r.right - board.left, right: board.right - r.left,
       top: r.bottom - board.top, bottom: board.bottom - r.top,
     };
-    const cost = (side: keyof typeof take) => take[side] * (side === 'left' || side === 'right' ? board.height : board.width);
-    const side = (['left', 'right', 'top', 'bottom'] as const).reduce((a, b) => cost(b) < cost(a) ? b : a);
     clear[side] = Math.max(clear[side], take[side]);
   }
   const margin = 8;
