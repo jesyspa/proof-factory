@@ -5,7 +5,9 @@
 @font-face { font-family: "Inter"; src: url("inter.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
 @font-face { font-family: "JetBrains Mono"; src: url("jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
 @font-face { font-family: "PF Symbols"; src: url("symbols.woff2") format("woff2"); font-display: block; }
-:root { --sans: "Inter", "PF Symbols", system-ui, sans-serif; --mono: "JetBrains Mono", "PF Symbols", monospace; }
+/* JetBrains Mono's ∧ and ∨ read as letters, so these come first in monospace. */
+@font-face { font-family: "PF Logic"; src: url("symbols.woff2") format("woff2"); unicode-range: U+2227-2228; font-display: block; }
+:root { --sans: "Inter", "PF Symbols", system-ui, sans-serif; --mono: "PF Logic", "JetBrains Mono", "PF Symbols", monospace; }
 /* Ligatures would join `->` and `::` into other glyphs. */
 * { font-variant-ligatures: none; }
 button, input, select, textarea { font-family: inherit; }
