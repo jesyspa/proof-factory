@@ -495,7 +495,7 @@
         },
         {
           "id": "b2",
-          "text": "The “p or ¬p” block hands you `p ∨ ¬p` for any claim, so a Match on it gives you an arm for each case. The game works out the claim from what your wires need.",
+          "text": "The “p or ¬p” block works for any claim, and wired to `r`, as here, it reads “r or ¬r”. A Match on it gives you an arm for each case, and the game works out the claim from what your wires need.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         }
       ]

@@ -223,7 +223,7 @@
         },
         {
           "id": "b2",
-          "text": "The “p or ¬p” block has a socket on {canvasLevel:1} for its claim. In the last shift the game wired it for you, because the rest of the board showed which claim you needed.",
+          "text": "The “p or ¬p” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r or ¬r”. In the last shift the game wired it for you, because the rest of the board showed which claim you needed.",
           "board": {
             "upper": true,
             "statement": "(r : Prop) : r ∨ ¬r",
