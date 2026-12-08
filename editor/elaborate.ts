@@ -43,14 +43,25 @@ export type At =
 export interface ElabError { at: At; message: string; gap?: true; code?: 'wire-scope' | 'layer' }
 export const isGapError = (error: ElabError) => error.gap === true;
 
-// The empty sockets to ask for now: those inference cannot fill, then those
-// other sockets' types depend on, then types, motives and indices, which it
+// The empty sockets to ask for now: those inference cannot fill, then one whose
+// whole type a neighbor's wire will tell, then those other sockets' types
+// depend on, then types, motives and indices, which it
 // usually fills.
-export function askedNow<T extends { node: NodeId; info: SocketInfo }>({ mentions }: Pick<BoardAnalysis, 'mentions'>, missing: readonly T[]): T[] {
-  const step = ({ node, info }: T) => {
+export function askedNow<T extends { node: NodeId; info: SocketInfo }>({ mentions, metas }: Pick<BoardAnalysis, 'mentions' | 'metas'>, missing: readonly T[]): T[] {
+  const type = ({ info }: T) => info.expected && metas.bare(metas.instantiate(info.expected));
+  const told = (m: T) => {
+    const t = type(m);
+    return !!t && metas.isUnsolved(t) && missing.some((o) => {
+      const other = o.node === m.node ? type(o) : undefined;
+      return !!other && !metas.isUnsolved(other) && occurs(t, other);
+    });
+  };
+  const step = (m: T) => {
+    const { node, info } = m;
     if (!info.inferable) return 0;
     if (['type', 'resultType', 'motive', 'index'].includes(info.socket.kind)) return 2;
-    return mentions.some((m) => m.node === node && m.on.some((p) => samePort(p, info.socket))) ? 1 : 0;
+    if (mentions.some((o) => o.node === node && o.on.some((p) => samePort(p, info.socket)))) return 1;
+    return told(m) ? 0.5 : 0;
   };
   const first = Math.min(...missing.map(step));
   return missing.filter((m) => step(m) === first);

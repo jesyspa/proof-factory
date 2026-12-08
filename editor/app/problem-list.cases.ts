@@ -221,3 +221,14 @@ test('a proof wired where a claim is wanted fills nothing', () => {
   const { analysis } = game.result.machines.at(-1)!;
   assert.doesNotMatch(analysis.metas.show(analysis.metas.instantiate(analysis.outlets.get(left.id)![0].value!)), /hp/);
 });
+
+test('an input whose type a neighbor’s wire will tell waits for it', () => {
+  const [shift] = shiftFixtures('propositional.json');
+  const game = deferredGame([shift]);
+  game.open(0, shift.index.get('iff_use')!, true);
+  const m = solution(game);
+  const back = m.nodes.find((n) => n.kind === 'const' && n.name === 'Iff.mpr')!;
+  m.wires = m.wires.filter((w) => w.to.node !== back.id);
+  game.load(m);
+  assert.deepEqual(texts(game), ['↔ backwards needs `p ↔ ?`']);
+});

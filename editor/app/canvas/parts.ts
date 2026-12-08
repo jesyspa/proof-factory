@@ -319,8 +319,9 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       if (q.filled) q.label = q.filled;
       // The block's own letter means nothing among the job's types.
       else if ([...q.label].length === 1 || elab.sockets.get(n.id)?.find(s => portKey(s.socket) === q.key)?.inferable) q.showName = false;
-      // A solved implicit proposition is already named on its proof inlet.
-      if (q.filled && args.some(s => s !== q && s.type === q.filled)) q.showName = false;
+      // A solved implicit data type is already named on its value's inlet. A
+      // claim is named on both: `∧ both` would otherwise show two blank tags.
+      if (q.sort !== 0 && q.filled && args.some(s => s !== q && s.type === q.filled)) q.showName = false;
     }
     // The claim sockets of `∨ left` and `∨ right` name their claims, not the declaration's letters.
     if (n.kind === 'const' && (n.name === 'Or.inl' || n.name === 'Or.inr')) {

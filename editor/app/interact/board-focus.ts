@@ -76,7 +76,10 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, layer: SVGGEleme
           label = row ? labelOf(`parameter ${row.label}`, 'Outlet') : labelOf(title, 'Outlet');
           formula = row ? row.type : out?.type;
         } else {
-          const name = row?.label || (plug.key.startsWith('arg:') ? `argument ${Number(plug.key.slice(4)) + 1}` : plug.key);
+          // An unnamed argument counts among its own kind: type arguments apart.
+          const kin = node.plugs.filter((r) => r.socket?.kind === 'arg' && (r.sort === undefined) === (row?.sort === undefined));
+          const nth = kin.length > 1 ? ` ${kin.indexOf(row!) + 1}` : '';
+          const name = row?.label || (plug.key.startsWith('arg:') ? `${row?.sort === undefined ? '' : 'type '}argument${nth}` : plug.key);
           label = title ? labelOf(title, `${name} socket`) : `${name} socket`;
           formula = row?.type;
         }

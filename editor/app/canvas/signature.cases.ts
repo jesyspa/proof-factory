@@ -24,7 +24,7 @@ test('only exposed binders count as dependencies; variable names alone do not', 
   });
 });
 
-test('an inset never crosses a hidden layer or repeats inferred proposition labels', () => {
+test('an inset never crosses a hidden layer, and inferred claims keep their names', () => {
   const game = deferredGame(layered(campaignFixture()));
   const c = game.outline.findIndex(topic => topic.id === 'Propositional');
   const i = game.outline[c].levels.findIndex(job => job.id === 'both');
@@ -32,7 +32,7 @@ test('an inset never crosses a hidden layer or repeats inferred proposition labe
   game.load(game.shift.machine(i, { solution: true }));
   const intro = game.scene.full!.nodes.find(v => v.node.kind === 'const' && v.node.name === 'And.intro')!;
   const args = intro.plugs.filter(q => q.socket?.kind === 'arg');
-  assert.deepEqual(args.map(q => q.showName), [false, false, false, false]);
+  assert.deepEqual(args.map(q => q.showName), [true, false, true, false]);
   const draw = () => renderScene(game.scene, 12, { core: game.shift.core, P: PALETTES.dark, selected: null });
   game.setRange({ lower: 0, upper: 0 });
   assert.ok(!draw().includes('class="signature-inset"'));

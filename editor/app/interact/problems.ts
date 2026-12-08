@@ -132,6 +132,12 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       .flatMap((v) => [...v.shape === 'block' ? [v] : [], ...v.plugs.flatMap((q) => q.pill ?? [])]).map(screen)
       .concat(label ?? []);
     const notes: Box[] = [];
+    // A note that hides the faulty wire hides what it is about.
+    const bad = game.scene.wires.filter((w) => w.info.error).flatMap((w) => w.path.slice(1).map((b, i) => {
+      const a = w.path[i];
+      const r = screen({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
+      return { left: r.left - 4, top: r.top - 4, right: r.right + 4, bottom: r.bottom + 4 };
+    }));
     errors.forEach((e, i) => {
       const note = faults.children[i] as HTMLElement;
       const part = game.scene.byId.get(e.beside!.node);
@@ -170,8 +176,8 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const others = [...game.scene.byId.values()].filter((v) => v.kind === 'arm' && v.id !== part!.holder && v.id !== part!.id).map(screen);
       const cost = (p: typeof above) => {
         const r = { left: p.left, top: p.top, right: p.left + p.w, bottom: p.top + p.h };
-        const outside = p.w * p.h - covered(r, { left: least, top: frame.top + clear.top, right: most, bottom: frame.bottom });
-        return outside * 4 + notes.reduce((sum, n) => sum + covered(r, n) * 4, 0) + blocks.reduce((sum, b) => sum + covered(r, b), 0)
+        const outside = p.w * p.h - covered(r, { left: least, top: frame.top + clear.top, right: most, bottom: frame.bottom - clear.bottom });
+        return outside * 4 + [...notes, ...bad].reduce((sum, n) => sum + covered(r, n) * 4, 0) + blocks.reduce((sum, b) => sum + covered(r, b), 0)
           + others.reduce((sum, a) => sum + covered(r, a) / 4, 0);
       };
       const best = places.reduce((a, b) => (cost(b) < cost(a) ? b : a));
