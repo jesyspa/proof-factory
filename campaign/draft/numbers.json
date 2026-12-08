@@ -189,10 +189,10 @@
           "id": "b3",
           "text": "Wires may run into a zone from outside, but nothing leaves except through that bottom outlet.",
           "board": {
-            "statement": "(m n : Nat) : Nat",
-            "term": "(fun x => x + n) m",
+            "statement": "(m k : Nat) : Nat",
+            "term": "(fun x => x + Nat.succ k) m",
             "play": "run",
-            "values": { "m": "3", "n": "5" }
+            "values": { "m": "3", "k": "4" }
           }
         }
       ]
