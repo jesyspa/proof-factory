@@ -288,7 +288,7 @@
         {
           "id": "b1",
           "text": "A blueprinted zone hands a whole machine to the order, as in the last shift. This one adds 2 to whatever number it later gets.",
-          "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2", "focus": ["output"] }
+          "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2" }
         },
         {
           "id": "b2",
