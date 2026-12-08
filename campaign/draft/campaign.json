@@ -4,7 +4,8 @@
   "chapters": [
     "numbers.json",
     "shift2.json",
-    "shift3.json"
+    "shift3.json",
+    "shift4.json"
   ],
   "outline": [
     {
@@ -115,6 +116,22 @@
         { "id": "both_ways", "before": "iff_make", "title": "There and back" },
         { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" },
         { "id": "closing", "before": "end", "title": "Where stamps come from" }
+      ]
+    },
+    {
+      "id": "Stamps",
+      "title": "What the stamps are",
+      "levels": [
+        { "id": "same", "title": "Hand on a crate with any stamp" },
+        { "id": "swap", "title": "Swap a pair of any two stamps" },
+        { "id": "swap_numbers", "title": "Swap a number and a flag" },
+        { "id": "swap_twice", "title": "Swap a pair back" },
+        { "id": "twice", "title": "Run a function twice, on any stamp" },
+        { "id": "add_two", "title": "Add two with twice" }
+      ],
+      "scenes": [
+        { "id": "stamps", "before": "same" },
+        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Sockets for stamps" }
       ]
     }
   ]

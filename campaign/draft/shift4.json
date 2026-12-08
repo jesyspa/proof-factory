@@ -1,0 +1,139 @@
+{
+  "id": "Stamps",
+  "title": "What the stamps are",
+  "intro": "The stamps on your crates are made one layer up, and in this shift you wire some of them yourself.",
+  "levels": [
+    {
+      "id": "same",
+      "title": "Hand on a crate with any stamp",
+      "intro": "The output is stamped `α` as well, so it takes the crate on `x` as it is. Each example first picks a stamp for `α`, and then a crate that fits it.",
+      "kind": "def",
+      "statement": "(α : Type) (x : α) : α",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "x",
+      "values": [{ "α": "Nat", "x": "3" }, { "α": "Bool", "x": "Bool.true" }],
+      "outro": "One machine handles numbers, flags and every other stamp, because it never looks inside `x`. The wire from `α` only tells the board what `x` holds.",
+      "leanNote": "Lean calls a stamp a type, and `α : Type` says that the input `α` is one. A definition with a type input like this is called polymorphic."
+    },
+    {
+      "id": "swap",
+      "title": "Swap a pair of any two stamps",
+      "intro": "This is the swap from the pairs shift, now for any two stamps. On {canvasLevel:1}, one `Prod` block makes `α × β` for `x` and another makes `β × α` for the output, so the output wants the parts the other way round.",
+      "kind": "def",
+      "statement": "(α β : Type) (x : α × β) : β × α",
+      "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
+      "values": [
+        { "α": "Nat", "β": "Bool", "x": "Prod.mk 3 Bool.true" },
+        { "α": "Nat", "β": "Nat", "x": "Prod.mk 3 5" }
+      ],
+      "outro": "Your machine joins the palette as “swap”. Its block has two sockets on {canvasLevel:1}, one for each stamp, because it has to know what the pair holds."
+    },
+    {
+      "id": "swap_numbers",
+      "title": "Swap a number and a flag",
+      "intro": "This pair holds its number first, unlike the one in the scene, so the stamps change places too. `Nat` already feeds the first stamp socket of “swap”, so take a `Bool` block from the palette and wire it into the second.",
+      "kind": "def",
+      "statement": "(x : Nat × Bool) : Bool × Nat",
+      "allows": { "constants": ["swap", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["swap 0", "swap 1"],
+      "start": "swap Nat _ x",
+      "solution": "swap Nat Bool x",
+      "values": [{ "x": "Prod.mk 3 Bool.true" }],
+      "outro": "Try wiring `Bool` into the first socket instead. The block then expects a `Bool × Nat`, which is not the stamp on `x`, so the board reports a mismatch."
+    },
+    {
+      "id": "swap_twice",
+      "title": "Swap a pair back",
+      "intro": "The first “swap” is wired and hands on a `β × α`. The second one gets that pair, so its stamp sockets need the stamps in the order that pair holds them.",
+      "kind": "def",
+      "statement": "(α β : Type) (x : α × β) : α × β",
+      "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["swap 0", "swap 1"],
+      "start": "swap _ _ (swap α β x)",
+      "solution": "swap β α (swap α β x)",
+      "values": [{ "α": "Nat", "β": "Bool", "x": "Prod.mk 3 Bool.true" }],
+      "outro": "The stamp wires say what each block is handed, and the board checks them against the crates that arrive. Here the wires come from the inputs `α` and `β`, so the machine works whatever stamps they bring."
+    },
+    {
+      "id": "twice",
+      "title": "Run a function twice, on any stamp",
+      "intro": "In the first shift, a machine like this ran a function on numbers twice. Here `α` can be any stamp, and since `f` takes and gives an `α`, its output can go straight back into it.",
+      "kind": "def",
+      "statement": "(α : Type) (f : α → α) (x : α) : α",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "f (f x)",
+      "values": [
+        { "α": "Nat", "f": "fun n => Nat.succ n", "x": "3" },
+        {
+          "α": "Bool",
+          "f": "fun b => match b with\n  | Bool.false => Bool.true\n  | Bool.true => Bool.false",
+          "x": "Bool.true"
+        }
+      ],
+      "outro": "The flag example flips `true` twice and gets `true` back, while the number example adds two. Your machine joins the palette as “twice”, with a stamp socket on {canvasLevel:1}."
+    },
+    {
+      "id": "add_two",
+      "title": "Add two with twice",
+      "intro": "The “twice” block is on the board with its stamp socket waiting. Wire it a `Nat` stamp, because it is going to run a machine on numbers, and give it a blueprinted `+1` as that machine.",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["twice", "Nat", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "noInfer": ["twice 0"],
+      "start": "twice _ _ n",
+      "solution": "twice Nat (fun k => Nat.succ k) n",
+      "values": [{ "n": "3" }, { "n": "0" }]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "stamps",
+      "before": "same",
+      "card": true,
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Every crate so far has carried a stamp, such as `Nat` or `p ∧ q`. This shift shows where the stamps come from, because from now on you sometimes wire them yourself."
+        },
+        {
+          "id": "b2",
+          "text": "The stamps are made on {canvasLevel:1}, the layer above the one you have been wiring. Here a `Nat` block up there stamps the input `n`, and another stamps the output.",
+          "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
+        },
+        {
+          "id": "b3",
+          "text": "A bigger stamp is made from smaller ones. The `Prod` block takes `Nat` and `Bool` and makes `Nat × Bool`, the stamp on `x`.",
+          "board": { "statement": "(x : Nat × Bool) : Nat", "term": "match x with\n  | Prod.mk a b => a" }
+        },
+        {
+          "id": "b4",
+          "text": "A stamp can also come in on an input. Here `α` brings one on {canvasLevel:1}, so `x` holds whatever `α` names: a number one time, a flag the next.",
+          "board": { "statement": "(α : Type) (x : α) : α", "term": { "detached": "_" }, "focus": ["α", "x"] }
+        }
+      ]
+    },
+    {
+      "id": "stamp_sockets",
+      "before": "swap_numbers",
+      "title": "Sockets for stamps",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Your “swap” block takes two stamps on {canvasLevel:1} before it takes a pair. Here `Bool` and `Nat` tell it what the pair holds, in that order, so it knows it hands back a `Nat × Bool`.",
+          "board": { "statement": "(x : Bool × Nat) : Nat × Bool", "term": "swap Bool Nat x", "focus": ["swap"] }
+        },
+        {
+          "id": "b2",
+          "text": "On the {canvasLevel:0}, the pair is swapped as before. The game can often work out such stamps from the wires, but in this shift you wire them, so that you see what they do.",
+          "board": {
+            "statement": "(x : Bool × Nat) : Nat × Bool",
+            "term": "swap Bool Nat x",
+            "play": "run",
+            "values": { "x": "Prod.mk Bool.true 3" }
+          }
+        }
+      ]
+    }
+  ]
+}

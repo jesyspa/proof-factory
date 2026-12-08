@@ -43,6 +43,14 @@ const goals = {
     add: 'Add m and n by counting n down to 0.',
     double: numbers.double,
   },
+  Stamps: {
+    same: 'Return x unchanged.',
+    swap: 'Swap the two parts of the pair.',
+    swap_numbers: 'Swap the number and the flag in the pair.',
+    swap_twice: 'Swap the pair, then swap it back.',
+    twice: 'Apply f to x, then apply f to the result.',
+    add_two: 'Return n plus two.',
+  },
   Machines: {
     plus_one: 'Return n plus one.',
     plus_two: 'Return n plus two.',

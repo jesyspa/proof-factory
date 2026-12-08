@@ -184,6 +184,16 @@ const choices = {
   double: doubling,
 };
 
+const flip = fn(bool, (b) => match(b, [], fn(bool, () => bool), [arm('Bool.false', [], yes), arm('Bool.true', [], no)]), 'b');
+const stamps = {
+  same: examples([[nat, three], [bool, yes]]),
+  swap: examples([[nat, bool, pair(nat, bool, two, yes)], [nat, nat, pair(nat, nat, zero, three)]]),
+  swap_numbers: examples([[pair(nat, bool, two, yes)], [pair(nat, bool, zero, no)]]),
+  swap_twice: examples([[nat, bool, pair(nat, bool, two, yes)], [nat, nat, pair(nat, nat, zero, three)]]),
+  twice: examples([[nat, inc, three], [nat, twice, three], [bool, flip, yes], [bool, flip, no]]),
+  add_two: doubling,
+};
+
 /** @type {Record<string, Record<string, Case[]>>} */
 const suiteTable = {
   Machines: {
@@ -198,6 +208,7 @@ const suiteTable = {
     compose: examples([[inc, twice], [twice, inc]], (value) => app(value, three)),
   },
   Choices: choices,
+  Stamps: stamps,
   Naturals: naturals,
   Lists: lists,
   workshop_numbers: naturals,
