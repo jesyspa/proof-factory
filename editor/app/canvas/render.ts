@@ -496,8 +496,9 @@ function inTheWay(scene: Scene, P: Palette) {
 
 // Says what a `?` in a tag means, beside one of them: where it covers least of
 // the board and stays on the machine, by the lowest tag of those as clear,
-// which leaves the highest to the orange label.
-function unknownLabel(scene: Scene, P: Palette) {
+// which leaves the highest to the orange label. `others` are the values and
+// notes already drawn there.
+function unknownLabel(scene: Scene, P: Palette, others: readonly Rect[]) {
   const full = scene.full ?? scene;
   const unknown = full.nodes.flatMap(v => v.plugs)
     .filter(q => q.pill && q.text?.includes('?') && !shadeOf(scene.range, q.layer))
@@ -507,7 +508,8 @@ function unknownLabel(scene: Scene, P: Palette) {
   const lines = ['? : type set by', 'what you wire'], w = Math.max(...lines.map(t => textW(t, 13))) + 16, h = 38;
   // A zone, Match or arm is open floor inside its walls.
   const walls = ({ x, y, w, h }: Rect): Rect[] => [{ x, y, w, h: 4 }, { x, y: y + h - 4, w, h: 4 }, { x, y, w: 4, h }, { x: x + w - 4, y, w: 4, h }];
-  const taken: Rect[] = [...full.nodes.flatMap(v => [...v.shape === 'block' ? [v] : walls(v), ...v.sheet ? frameOf(v, v.sheet) : [], ...v.plugs.flatMap(q => q.pill ?? [])]),
+  const note = toolNoteSpot(scene);
+  const taken: Rect[] = [...others, ...note ? [note] : [], ...full.nodes.flatMap(v => [...v.shape === 'block' ? [v] : walls(v), ...v.sheet ? frameOf(v, v.sheet) : [], ...v.plugs.flatMap(q => q.pill ?? [])]),
     ...full.wires.flatMap(({ path }) => path.slice(1).map((b, i) => ({ x: Math.min(path[i].x, b.x) - 3, y: Math.min(path[i].y, b.y) - 3, w: Math.abs(b.x - path[i].x) + 6, h: Math.abs(b.y - path[i].y) + 6 })))];
   const shared = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x))
     * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -524,28 +526,43 @@ function unknownLabel(scene: Scene, P: Palette) {
 
 // A Build's inputs come from its tool, so the newest one without a tool says so
 // where they will stand.
-function toolNote(scene: Scene, P: Palette) {
+const TOOL_NOTE = 'inputs come with the tool';
+function toolNoteSpot(scene: Scene): Rect | undefined {
   const v = (scene.full ?? scene).nodes.findLast(v => v.kind === 'build' && !shadeOf(scene.range, v.layer) &&
     !v.plugs.some(q => q.socket?.kind === 'arg') && v.plugs.some(q => q.socket?.kind === 'fn' && !q.wired));
-  if (!v) return '';
-  const text = 'inputs come with the tool', w = textW(text, 11) + 12, box = { x: v.x + v.w / 2 - w / 2, y: v.y - 22, w, h: 18 };
+  if (!v) return;
+  const w = textW(TOOL_NOTE, 11) + 12;
+  return { x: v.x + v.w / 2 - w / 2, y: v.y - 22, w, h: 18 };
+}
+
+function toolNote(scene: Scene, P: Palette) {
+  const box = toolNoteSpot(scene);
+  if (!box) return '';
+  const { w } = box;
   return `<g class="tool-note" pointer-events="none">` + rect(box, `rx="3" fill="none" stroke="${P.muted}" stroke-dasharray="4 3"`) +
-    label(text, box.x + w / 2, box.y + box.h / 2, w - 6, { size: 11, fill: P.muted, font: SANS, anchor: 'middle' }) + '</g>';
+    label(TOOL_NOTE, box.x + w / 2, box.y + box.h / 2, w - 6, { size: 11, fill: P.muted, font: SANS, anchor: 'middle' }) + '</g>';
+}
+
+const OPEN_NOTE = 'Orange: needs a wire';
+function openLabelSpot(scene: Scene) {
+  const open = (scene.full ?? scene).nodes.flatMap(v => v.plugs)
+    .filter(q => needsWire(q) && !shadeOf(scene.range, q.layer));
+  if (!open.length) return;
+  const q = open.reduce((a, b) => b.at.y < a.at.y ? b : a);
+  const w = textW(OPEN_NOTE, 15) + 20;
+  // Raised clear of the neighbouring sockets.
+  return { q, box: { x: q.side === 'left' ? q.at.x - 16 - w : q.at.x + 16, y: q.at.y - 52, w, h: 26 } };
 }
 
 // Says what an orange dot means, beside the highest one on the board.
 function openLabel(scene: Scene, P: Palette) {
-  const open = (scene.full ?? scene).nodes.flatMap(v => v.plugs)
-    .filter(q => needsWire(q) && !shadeOf(scene.range, q.layer));
-  if (!open.length) return '';
-  const q = open.reduce((a, b) => b.at.y < a.at.y ? b : a);
-  const text = 'Orange: needs a wire', w = textW(text, 15) + 20;
-  // Raised clear of the neighbouring sockets.
-  const box = { x: q.side === 'left' ? q.at.x - 16 - w : q.at.x + 16, y: q.at.y - 52, w, h: 26 };
+  const spot = openLabelSpot(scene);
+  if (!spot) return '';
+  const { q, box } = spot, { w } = box;
   return `<g class="open-label" pointer-events="none">` +
     `<path d="M${n(q.at.x)} ${n(q.at.y)}L${n(q.side === 'left' ? box.x + box.w - 12 : box.x + 12)} ${n(box.y + box.h)}" stroke="${P.open}" stroke-width="3"/>` +
     rect(box, `rx="6" fill="${P.open}"`) +
-    label(text, box.x + box.w / 2, box.y + box.h / 2, w - 8, { size: 15, fill: '#18211b', anchor: 'middle', weight: 750 }) + '</g>';
+    label(OPEN_NOTE, box.x + box.w / 2, box.y + box.h / 2, w - 8, { size: 15, fill: '#18211b', anchor: 'middle', weight: 750 }) + '</g>';
 }
 
 // Grips keep a readable size on screen, so they follow the scale between redraws.
@@ -743,7 +760,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     const value = o.values?.get(w.wire.id);
     if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;
   }
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + unknownLabel(scene, o.P)}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []])}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,

@@ -211,3 +211,31 @@ test('an input above its block\'s layer stands right before the input it types',
   assert.deepEqual(tags.map(q => q.layer - pair.layer), [1, 0, 1, 0]);
   for (const i of [0, 2]) assert.ok(tags[i + 1].pill!.x - (tags[i].pill!.x + tags[i].pill!.w) < 16);
 });
+
+test("the player's blocks on layer 1 stand between the statement and the floor", () => {
+  const under = (shift: string, job: string, edit: (game: ReturnType<typeof deferredGame>, root: string) => string) => {
+    const shifts = layered(shiftFixtures(shift));
+    const game = deferredGame(shifts);
+    game.open(0, shifts[0].index.get(job)!, true);
+    const root = game.machine.nodes.find(n => n.kind === 'machine')!.id;
+    const id = edit(game, root);
+    const scene = game.scene.full!, mine = scene.byId.get(id)!;
+    const said = game.machine.nodes.filter(n => 'zone' in n && n.zone === root && n.locked)
+      .map(n => scene.byId.get(n.id)!).filter(v => v.layer === 1);
+    assert.equal(mine.layer, 1);
+    assert.ok(said.length && said.every(v => v.y + v.h < mine.y), `${job}: below the statement`);
+    assert.ok(mine.y + mine.h < scene.nodes[0].y + game.presentation.floors[root].y, `${job}: above the floor`);
+  };
+  // A block the job starts with.
+  under('draft/shift6.json', 'succ_congr', game => game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ' && !n.locked)!.id);
+  // One that a wire takes up from the floor.
+  under('draft/shift5.json', 'some_number', (game, root) => {
+    const items = () => paletteItems(game).flatMap(s => s.items);
+    assert.equal(game.place(items().find(i => i.key === 'const:Exists.intro')!.template!, root), undefined);
+    const example = game.machine.nodes.at(-1)!.id;
+    assert.equal(game.place({ kind: 'const', name: '0' }, root), undefined);
+    const zero = game.machine.nodes.at(-1)!.id;
+    assert.equal(game.wire({ node: zero, port: { kind: 'out' } }, into(example, 2)), undefined);
+    return zero;
+  });
+});

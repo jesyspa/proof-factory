@@ -619,6 +619,18 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   }
   const flows = new Map<number, ReturnType<typeof flow>>();
   for (let r = 0; r <= top; r++) flows.set(r, flow(ctx, zone, by.get(r) ?? [], sizes, u(r)));
+  // The player's parts above the machine's floor stand in a row of their own,
+  // between the statement and the floor.
+  const fixed = (id: NodeId) => !!ctx.parts.byId.get(id)!.locked;
+  const one = by.get(1) ?? [];
+  if (part.kind === 'machine' && one.some(fixed) && !one.every(fixed)) {
+    const said = flow(ctx, zone, one.filter(fixed), sizes, u(1)), own = flow(ctx, zone, one.filter(id => !fixed(id)), sizes);
+    const w = Math.max(said.w, own.w);
+    flows.set(1, { w, h: said.h + K.GAPY + own.h, at: new Map([
+      ...[...said.at].map(([id, at]): [NodeId, Pt] => [id, { x: at.x + (w - said.w) / 2, y: at.y }]),
+      ...[...own.at].map(([id, at]): [NodeId, Pt] => [id, { x: at.x + (w - own.w) / 2, y: at.y + said.h + K.GAPY }]),
+    ]) });
+  }
   const head = (r: number) => headOf(ctx, zone, r);
   const contentW = (r: number) => Math.max(flows.get(r)!.w, portsWidth(part, ports.get(r), u(r)));
   const result = part.sockets.find(s => s.key === 'result');
@@ -1088,6 +1100,32 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   return nearestFit(obstacles, lo, { x: Math.max(lo.x, hi.x), y: bottom }, aim)!;
 }
 
+// Moves a part wired up to layer 1 of the machine below the statement's blocks
+// there, so that it does not read as one of them. The floor moves down for it.
+function standUnderStatement(ctx: Ctx, root: NodeId, id: NodeId) {
+  const said = (ctx.children.get(root) ?? [])
+    .filter(k => ctx.p.boxes[k] && ctx.parts.byId.get(k)!.locked && layerOfPart(ctx, k) === 1)
+    .map(k => extent(ctx, k));
+  const b = ctx.p.boxes[id], floor = ctx.p.floors[root];
+  const top = Math.max(0, ...said.map(e => e.y + e.h)) + SPACE;
+  if (!said.length || extent(ctx, id).y >= top) return;
+  const y = top + b.y - extent(ctx, id).y;
+  // The floor, about to move down, does not bound this row.
+  const from = floor.y;
+  floor.y += b.h + top;
+  const { lo, hi, obstaclesFor } = spotsFor(ctx, root, 1, b, id), obstacles = obstaclesFor(2);
+  const right = Math.max(lo.x, hi.x, ...obstacles.map(o => o.x + o.w));
+  const spot = nearestFit(obstacles, { x: lo.x, y }, { x: right, y }, { x: b.x, y });
+  floor.y = from;
+  if (!spot) return;
+  Object.assign(b, spot);
+  const e = extent(ctx, id), down = e.y + e.h + 12 - floor.y;
+  if (down <= 0) return;
+  floor.y += down;
+  ctx.p.boxes[root].h += down;
+  for (const k of ctx.children.get(root) ?? []) if (ctx.p.boxes[k] && layerOfPart(ctx, k) === 0) ctx.p.boxes[k].y += down;
+}
+
 // Widens the machine `dx` to the left, leaving what stands on it where it is.
 function widenLeft(ctx: Ctx, root: NodeId, dx: number) {
   const box = ctx.p.boxes[root];
@@ -1480,6 +1518,7 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
     } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, centre(held(ctx, id))) !== r) {
       // It goes to the nearest room on its new layer, keeping its column.
       Object.assign(b, findSpot(ctx, up, r, b, id, { x: b.x, y: b.y }));
+      if (r === 1 && up === root) standUnderStatement(ctx, root, id);
     }
     ensure(id);
     clampIn(ctx, id);
