@@ -34,15 +34,10 @@
   <button id="work-area" type="button" hidden>Work area</button>
 </div>
 <button id="to-board" class="to-board" type="button" aria-keyshortcuts="F" hidden><span class="arrow" aria-hidden="true">→</span>Board <kbd>F</kbd></button>
-<div class="float shelf">
-  <nav id="palette" aria-label="Blocks"></nav>
-</div>
-<div id="hover-actions" class="float hover-actions" role="toolbar" aria-label="Actions" hidden></div>
-<div id="hotbar" class="float hotbar" role="toolbar" aria-label="Hotkeys" hidden></div>
-<div class="side" aria-label="Job">
-  <section id="job-target" class="float" aria-label="Target" hidden></section>
-  <div id="behavior-feedback" role="status" aria-atomic="true"></div>
-  <section id="job" class="float prose-box"></section>
+<div class="left">
+  <div class="float shelf">
+    <nav id="palette" aria-label="Blocks"></nav>
+  </div>
   <details id="selection-box" class="float box" open hidden>
     <summary><h2 id="selection-title"></h2></summary>
     <section id="selection-actions">
@@ -58,6 +53,21 @@
       <button id="delete" type="button" aria-keyshortcuts="Delete" hidden>Delete</button>
     </section>
   </details>
+  <div id="layer-range" class="float layer-range" role="group" aria-label="Visible layers">
+    <div class="layer-heading" aria-hidden="true">Layers <span class="layer-readout"></span></div>
+    <div class="layer-track">
+      <div class="layer-ticks" aria-hidden="true"></div>
+      <div class="layer-thumb" data-bound="lower" tabindex="0" role="slider" aria-label="Lowest visible layer" aria-orientation="vertical"></div>
+      <div class="layer-thumb" data-bound="upper" tabindex="0" role="slider" aria-label="Highest visible layer" aria-orientation="vertical"></div>
+    </div>
+  </div>
+</div>
+<div id="hover-actions" class="float hover-actions" role="toolbar" aria-label="Actions" hidden></div>
+<div id="hotbar" class="float hotbar" role="toolbar" aria-label="Hotkeys" hidden></div>
+<div class="side" aria-label="Job">
+  <section id="job-target" class="float" aria-label="Target" hidden></section>
+  <div id="behavior-feedback" role="status" aria-atomic="true"></div>
+  <section id="job" class="float prose-box"></section>
   <details id="problems-box" class="float box" open>
     <summary>Problems <span class="count"></span></summary>
     <div id="check"></div>
@@ -77,14 +87,6 @@
       <div class="prose"></div>
     </section>
   </details>
-</div>
-<div id="layer-range" class="float layer-range" role="group" aria-label="Visible layers">
-  <div class="layer-heading" aria-hidden="true">Layers <span class="layer-readout"></span></div>
-  <div class="layer-track">
-    <div class="layer-ticks" aria-hidden="true"></div>
-    <div class="layer-thumb" data-bound="lower" tabindex="0" role="slider" aria-label="Lowest visible layer" aria-orientation="vertical"></div>
-    <div class="layer-thumb" data-bound="upper" tabindex="0" role="slider" aria-label="Highest visible layer" aria-orientation="vertical"></div>
-  </div>
 </div>
 <dialog id="dialog" aria-labelledby="dialog-title">
   <h2 id="dialog-title"></h2>
