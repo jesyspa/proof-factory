@@ -3,7 +3,7 @@ import test from 'node:test';
 import { nightlyTest } from '../../../test-support/nightly.ts';
 import { toScreen } from '../camera.ts';
 import { campaignFixture, deferredGame } from '../game-fixture.ts';
-import { floorCamera, wholeCamera } from './framing.ts';
+import { SMALL_LEAST, floorCamera, wholeCamera } from './framing.ts';
 import { CONTEXT, tagW } from './geometry.ts';
 import { renderScene } from './render.ts';
 import { PALETTES } from './theme.ts';
@@ -23,6 +23,11 @@ test('the first frame fits the floor and job tags rather than the statement', ()
   const camera = floorCamera(scene, width, height, rail);
   assert.ok(camera.scale > wholeCamera(scene, width, height, rail).scale);
   assert.equal(floorCamera(scene, 500, 400).scale, 1);
+  // A small window shows the whole floor instead, down to a readable scale.
+  const small = floorCamera(scene, 560, 516, 0, SMALL_LEAST);
+  const { floor } = scene.nodes[0];
+  assert.ok(small.scale < 1 && floor!.w * small.scale <= 560 && floor!.h * small.scale <= 516);
+  assert.equal(floorCamera(scene, 300, 200, 0, SMALL_LEAST).scale, SMALL_LEAST);
   const root = scene.nodes[0];
   assert.ok(root.floor!.h * camera.scale > height / 2);
   for (const q of root.plugs.filter(q => q.tag && q.layer === 0)) {

@@ -11,12 +11,14 @@ export function wholeCamera(scene: Scene, w: number, h: number, rail = 0): Camer
 }
 
 const available = (width: number, rail: number) => Math.max(1, width - (rail ? rail + 8 : 0));
-// A job opens with tag text at its own size or larger.
+// A job opens with tag text at its own size or larger, except in a small window,
+// which shows the whole job down to this scale.
+export const SMALL_LEAST = 0.75;
 // Frame the work, including any job tags that extend beyond the floor.
-export function floorCamera(scene: Scene, w: number, h: number, rail = 0): Camera {
+export function floorCamera(scene: Scene, w: number, h: number, rail = 0, least = 1): Camera {
   const root = scene.nodes?.[0];
   if (!root?.floor) return wholeCamera(scene, w, h, rail);
-  const b = { ...root.floor }, m = 24;
+  const b = { ...root.floor }, m = least < 1 ? 8 : 24;
   const tags = root.plugs.flatMap(q => q.pill && q.tag && q.layer === 0 ? [q.pill] : []);
   for (const tag of tags) {
     const right = Math.max(b.x + b.w, tag.x + tag.w);
@@ -27,7 +29,7 @@ export function floorCamera(scene: Scene, w: number, h: number, rail = 0): Camer
     b.h = bottom - b.y;
   }
   const width = available(w, rail);
-  const scale = Math.max(1, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
+  const scale = Math.max(least, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
   // Work that fits is centered, giving up margin first; larger work starts at
   // its inputs.
   const y = b.h > h / scale ? b.y - m : b.y + (b.h - h / scale) / 2;

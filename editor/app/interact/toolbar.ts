@@ -3,7 +3,7 @@ import type { Camera } from '../camera.ts';
 import type { Scene } from '../canvas/scene.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { floorCamera, wholeCamera, workCamera } from '../canvas/framing.ts';
+import { SMALL_LEAST, floorCamera, wholeCamera, workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
 import { zoomPreset } from './drag.ts';
 
@@ -25,7 +25,8 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
     const width = svg.clientWidth, height = svg.clientHeight;
     const clear = clearOf();
     const w = width - clear.left - clear.right, h = height - clear.top - clear.bottom;
-    const camera = whole ? wholeCamera(game.scene, w, h) : floorCamera(game.scene, w, h);
+    const small = globalThis.innerWidth < 1280 || globalThis.innerHeight < 720;
+    const camera = whole ? wholeCamera(game.scene, w, h) : floorCamera(game.scene, w, h, 0, small ? SMALL_LEAST : 1);
     view.camera = { ...camera, x: camera.x - clear.left / camera.scale, y: camera.y - clear.top / camera.scale };
     pendingFit = width && height ? undefined : { camera: view.camera, whole };
   };
