@@ -216,6 +216,8 @@ svg#board.placing { cursor: copy; }
 svg#board.placing.sizing { cursor: crosshair; }
 #board .part.block, #board [data-move-face] { cursor: move; }
 #board.placing :is(.part.block, [data-move-face], .plug) { cursor: inherit; }
+#board .carried { opacity: .25; }
+#board .rewired { visibility: hidden; }
 #board .placement-dim { fill: var(--bg); opacity: .58; }
 #board .placement-fit { fill: var(--accent); opacity: .15; }
 #board #placement-hatch line { stroke: var(--ink); stroke-width: 3; }

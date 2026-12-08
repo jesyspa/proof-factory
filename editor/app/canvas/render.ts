@@ -8,7 +8,7 @@ import type { Selection } from '../view.ts';
 import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
 import type { Area } from '../interact/placement.ts';
 import type { Aim } from '../state.ts';
-import { dotCentre, headerWidth, plugOf, wireUnit } from './scene.ts';
+import { dotCentre, headerWidth, plugOf, route, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
@@ -622,6 +622,22 @@ export function renderPlacementAreas(bounds: Rect, areas: readonly Area[]) {
   const washes = masked('placement-dim', a => free(a, false)) + masked('placement-fit', a => free(a, true));
   return washes + `<pattern id="placement-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><line y2="8"/></pattern>` +
     masked('placement-margin', a => fill(a.box, a.shown) + fill(a.room, false), ' fill="url(#placement-hatch)"');
+}
+
+// A part being moved, drawn `by` from where it stands with its wires following.
+// Its attributes are dropped, so that the board's controls stay the only ones.
+export function renderCarried(scene: Scene, ids: ReadonlySet<string>, by: Pt, scale: number, P: Palette) {
+  const full = scene.full ?? scene;
+  const o: DrawOpts = { P, selected: null, canResize: () => false };
+  const nodes = full.nodes.filter(v => ids.has(v.id));
+  const part = renderScene({ ...scene, full: undefined, nodes, wires: [] }, scale, o);
+  const wires = full.wires.filter(w => ids.has(w.wire.from.node) || ids.has(w.wire.to.node)).map(w => {
+    const a = plugOf(full.byId.get(w.wire.from.node), 'outlet', portKey(w.wire.from.port))!;
+    const b = plugOf(full.byId.get(w.wire.to.node), 'socket', portKey(w.wire.to.port))!;
+    const at = (id: string, p: Pt) => ids.has(id) ? { x: p.x + by.x, y: p.y + by.y } : p;
+    return drawWire({ ...w, path: route(at(w.wire.from.node, a.at), a.side, at(w.wire.to.node, b.at), b.side) }, scene, o);
+  }).join('');
+  return `${wires}<g transform="translate(${n(by.x)} ${n(by.y)})" opacity=".85">${part}</g>`.replace(/ data-[\w-]+="[^"]*"/g, '');
 }
 
 // What follows the pointer: a placed block's outline.

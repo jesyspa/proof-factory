@@ -22,7 +22,7 @@ import { setupSelection } from './interact/selection.ts';
 import { setupHoverActions } from './interact/hover-actions.ts';
 import { setupToolbar } from './interact/toolbar.ts';
 import { currentDraft, noZone, placementAim, placementAreas } from './interact/placement.ts';
-import { detailKey, aimed, ghost, gripTransform, previewPath, renderPlacementAreas, renderScene, sizing } from './canvas/render.ts';
+import { detailKey, aimed, ghost, gripTransform, previewPath, renderCarried, renderPlacementAreas, renderScene, sizing } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
 import type { Scheme } from './canvas/theme.ts';
@@ -79,6 +79,31 @@ function main() {
     return selected?.kind === 'node' && !selected.outlet ? selected.id : null;
   });
 
+  // A moved part and everything standing in it.
+  const carriedIds = (root: string) => {
+    const full = game.scene.full ?? game.scene, ids = new Set([root]);
+    for (const v of full.nodes) if (v.holder !== undefined && ids.has(v.holder)) ids.add(v.id);
+    return ids;
+  };
+  // While a part is moved, its old place is faint and its old wires are gone.
+  let carried = '';
+  const markCarried = () => {
+    const id = view.moving?.chain[0];
+    if (!id && !carried) return;
+    carried = id ?? '';
+    for (const el of sceneLayer.querySelectorAll('.carried, .rewired')) el.classList.remove('carried', 'rewired');
+    if (!id) return;
+    const ids = carriedIds(id);
+    for (const el of sceneLayer.querySelectorAll('[data-node], [data-socket], [data-outlet]')) {
+      const owner = el.getAttribute('data-node') ?? (el.getAttribute('data-socket') ?? el.getAttribute('data-outlet'))!.split('|')[0];
+      if (ids.has(owner)) el.classList.add('carried');
+    }
+    for (const w of game.machine.wires) {
+      if (!ids.has(w.from.node) && !ids.has(w.to.node)) continue;
+      for (const el of sceneLayer.querySelectorAll(`[data-wire="${CSS.escape(w.id)}"], [data-value="${CSS.escape(w.id)}"]`)) el.classList.add('rewired');
+    }
+  };
+
   const ctx: Ctx = {
     game, view, svg,
     draw(countZoom) {
@@ -95,7 +120,11 @@ function main() {
         const target = dropTarget(ctx, id, delta, pointer);
         const aim = target ? game.dropCheck(id, target.zone, target.at, target.relLayer)
           : { refusal: noZone(game, pointer) };
-        preview += aimed({ x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h }, aim, P, view.camera.scale);
+        const held = { x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h };
+        preview += aimed(held, aim, P, view.camera.scale);
+        // Where it will land, which can be a little off the pointer to straighten a wire.
+        const to = !aim.refusal && aim.box || held;
+        preview += renderCarried(game.scene, carriedIds(id), { x: to.x - mv.x, y: to.y - mv.y }, view.camera.scale, P);
       }
       const pointer = currentDraft(game, view)?.press ?? view.carry.at;
       if (view.placing && pointer) {
@@ -141,6 +170,7 @@ function main() {
         const t = gripTransform(scale);
         for (const el of sceneLayer.querySelectorAll('[data-grip]')) el.setAttribute('transform', t);
       }
+      markCarried();
       cameraLayer.setAttribute('transform', `translate(${+(-x * scale).toFixed(1)} ${+(-y * scale).toFixed(1)}) scale(${scale})`);
       if (preview !== previewShown) previewLayer.innerHTML = previewShown = preview;
       board.moved();
