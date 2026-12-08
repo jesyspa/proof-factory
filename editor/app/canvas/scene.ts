@@ -228,8 +228,8 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
       const { x, y, w, h } = v.sheet ?? v;
       obstacles.push({ box: { x, y, w, h }, terminal: v === from ? a : v === to ? b : undefined });
     }
-    // A sheet's border is drawn, whether the wire is inside or outside it.
-    if (v.sheet) obstacles.push(...edges(v.sheet).map(box => ({ box, rim: true as const })));
+    // A sheet's frame is drawn, whether the wire is inside or outside it.
+    if (v.sheet) obstacles.push(...frameOf(v, v.sheet).map(box => ({ box, rim: true as const })));
     for (const q of v.plugs) {
       // Inside an unrelated container its own outline already protects these.
       const r = 6 * (q.unit ?? 1);
@@ -256,6 +256,12 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
 
 // The width of a zone's title band, up to the island beside it.
 export const headerWidth = (v: Part) => v.islands[0]?.y === v.y ? v.islands[0].x - v.x : v.w;
+
+// The four strips of a blueprint's sheet showing around its block or zone.
+export const frameOf = (v: Rect, s: Rect): Rect[] => [
+  { x: s.x, y: s.y, w: s.w, h: v.y - s.y }, { x: s.x, y: v.y + v.h, w: s.w, h: s.y + s.h - v.y - v.h },
+  { x: s.x, y: s.y, w: v.x - s.x, h: s.h }, { x: v.x + v.w, y: s.y, w: s.x + s.w - v.x - v.w, h: s.h },
+];
 
 // A rectangle's sides, as zero-width boxes: they can be crossed, but only kept clear of.
 const edges = ({ x, y, w, h }: Rect): Rect[] => [

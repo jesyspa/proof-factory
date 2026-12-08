@@ -1,6 +1,6 @@
 // An edit reserves every path it can keep before routing a new or blocked wire.
 import type { Pt, Rect } from '../board.ts';
-import { RIM, remember, routeSteps } from './routing.ts';
+import { onRim, remember, routeSteps } from './routing.ts';
 import type { Obstacle, Routed, Track } from './routing.ts';
 import type { Plug } from './scene.ts';
 
@@ -39,9 +39,11 @@ function blocked(path: Pt[], r: Rect, first = 0, last = path.length - 2) {
   return false;
 }
 
-const runsAlong = (path: Pt[], r: Rect) => path.some((q, i) => i > 0 && (r.h
-  ? path[i - 1].x === q.x && Math.abs(q.x - r.x) < RIM && overlap(path[i - 1].y, q.y, r.y, r.y + r.h)
-  : path[i - 1].y === q.y && Math.abs(q.y - r.y) < RIM && overlap(path[i - 1].x, q.x, r.x, r.x + r.w)));
+const runsAlong = (path: Pt[], r: Rect) => path.some((q, i) => {
+  const p = path[i - 1];
+  if (!p) return false;
+  return p.x === q.x ? onRim(1, q.x, r) && overlap(p.y, q.y, r.y, r.y + r.h) : onRim(0, q.y, r) && overlap(p.x, q.x, r.x, r.x + r.w);
+});
 
 function stillFits(old: Entry, req: RouteRequest, keys: string[]) {
   const { a, b, obstacles, room } = req;
@@ -53,7 +55,10 @@ function stillFits(old: Entry, req: RouteRequest, keys: string[]) {
   for (let i = 0; i < obstacles.length; i++) {
     if (old.obstacles.has(keys[i])) continue;
     const { box, terminal, rim } = obstacles[i];
-    if (rim && runsAlong(path, box)) return false;
+    if (rim) {
+      if (runsAlong(path, box)) return false;
+      continue;
+    }
     // The lead can run out through its own tag, but the rest must clear it.
     if (blocked(path, box, terminal === a ? 1 : 0, path.length - (terminal === b ? 3 : 2))) return false;
   }

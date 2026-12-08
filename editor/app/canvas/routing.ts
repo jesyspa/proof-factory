@@ -8,9 +8,14 @@ interface Lead { at: Pt; side: Side }
 interface Room extends Rect { floor?: Rect }
 interface Lane { rims: Rect[]; walls: Rect[]; margins: Rect[]; work?: Rect; sides: Rect[]; along: Track[]; across: Track[]; corridor?: Rect[] }
 // A zero-width obstacle, such as a wall, is only kept clear of, never blocked by.
-// A rim is a drawn border, given as a zero-width box: wires cross it but never run on it.
+// A rim is a drawn border or frame, given as a box of any width, zero included:
+// wires cross it but never run along its longer side.
 export interface Obstacle { box: Rect; terminal?: Lead; rim?: true }
 export const RIM = 3; // how close a wire may run beside a rim
+// Whether a run of `axis` (0 across, 1 down) at `lane` would run along a rim.
+export const onRim = (axis: number, lane: number, r: Rect) => axis
+  ? r.h > r.w && lane > r.x - RIM && lane < r.x + r.w + RIM
+  : r.w >= r.h && lane > r.y - RIM && lane < r.y + r.h + RIM;
 interface PaddedObstacle extends Obstacle { margin: Rect }
 interface Run { axis: 0 | 1; lane: number; lo: number; hi: number }
 export interface Track extends Run { width: number; source: Lead }
@@ -109,7 +114,7 @@ export function* routeSteps(a: Lead, b: Lead, width: number, obstacles: Obstacle
   const outletLeads = lateral ? [18 + width, 0] : [0];
   for (const [[padding, freeLead, bound], outletLead] of
     clearances.flatMap(attempt => outletLeads.map(lead => [attempt, lead] as const))) {
-    const boxes: PaddedObstacle[] = obstacles.map(o => ({ ...o, box: o.box.w && o.box.h ? grow(o.box, padding) : o.box, margin: grow(o.box, clearance) }))
+    const boxes: PaddedObstacle[] = obstacles.map(o => ({ ...o, box: o.box.w && o.box.h && !o.rim ? grow(o.box, padding) : o.box, margin: grow(o.box, clearance) }))
       .filter(o => !bound || touches(bound, o.margin));
     const terminal = (t: Lead) => {
       const minimum = boxes.some(o => o.terminal === t) ? 0 : freeLead;
@@ -124,7 +129,7 @@ export function* routeSteps(a: Lead, b: Lead, width: number, obstacles: Obstacle
       const p = offset(t, distance);
       if (bound && !inBox(p, bound)) return;
       const stub = run(t.at, p);
-      if (boxes.some(o => o.terminal !== t && intersects(stub, o.box))) return;
+      if (boxes.some(o => o.terminal !== t && !o.rim && intersects(stub, o.box))) return;
       return p;
     };
     const start = terminal(a), end = terminal(b);
@@ -236,7 +241,7 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
   const lengthRate = minimumRate(a, tracks);
   const edges = [new Float64Array(nx * ny).fill(-1), new Float64Array(nx * ny).fill(-1)];
   const rims = boxes.flatMap(o => o.rim ? [o.box] : []);
-  const walls = boxes.map(o => o.box), margins = boxes.map(o => o.margin);
+  const walls = boxes.flatMap(o => o.rim ? [] : [o.box]), margins = boxes.map(o => o.margin);
   // Built per line on first use: a search usually touches only a few of them.
   const lanes: (Lane | undefined)[][] = [new Array(ny), new Array(nx)];
   const laneAt = (axis: number, index: number): Lane => lanes[axis][index] ??= (() => {
@@ -245,9 +250,7 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       ? lane > box.x + epsilon && lane < box.x + box.w - epsilon
       : lane > box.y + epsilon && lane < box.y + box.h - epsilon;
     return {
-      rims: rims.filter(box => axis
-        ? !box.w && Math.abs(lane - box.x) < RIM
-        : !box.h && Math.abs(lane - box.y) < RIM),
+      rims: rims.filter(box => onRim(axis, lane, box)),
       walls: walls.filter(within),
       margins: margins.filter(within),
       work: keepClear && within(keepClear) ? keepClear : undefined,

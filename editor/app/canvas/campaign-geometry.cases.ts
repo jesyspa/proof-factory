@@ -5,8 +5,8 @@ import type { Pt, Rect } from '../board.ts';
 import { campaignFixture, deferredGame } from '../game-fixture.ts';
 import { Game } from '../state.ts';
 import { K, tagOutline, textW } from './geometry.ts';
-import { RIM } from './routing.ts';
-import { dotCentre, headerWidth, plugOf } from './scene.ts';
+import { onRim } from './routing.ts';
+import { dotCentre, headerWidth, plugOf, frameOf } from './scene.ts';
 import type { Part, Plug, Scene } from './scene.ts';
 
 const epsilon = 1e-6;
@@ -152,12 +152,12 @@ function crossings(scene: Scene): string[] {
   const failures: string[] = [];
   // A blueprint is as solid as its sheet.
   const bodies = scene.nodes.flatMap(footprints).filter(f => f.kind === 'body' || f.kind === 'sheet');
-  const sheets = scene.nodes.flatMap(v => v.sheet ? [{ id: v.id, ...v.sheet }] : []);
+  const frames = scene.nodes.flatMap(v => v.sheet ? [{ id: v.id, strips: frameOf(v, v.sheet) }] : []);
   for (const { wire, path } of scene.wires) {
-    for (const { id, x, y, w, h } of sheets) {
-      if (path.some((q, i) => i > 0 && (path[i - 1].x === q.x
-        ? [x, x + w].some(e => Math.abs(q.x - e) < RIM) && overlap(Math.min(path[i - 1].y, q.y), Math.max(path[i - 1].y, q.y), y, y + h)
-        : [y, y + h].some(e => Math.abs(q.y - e) < RIM) && overlap(Math.min(path[i - 1].x, q.x), Math.max(path[i - 1].x, q.x), x, x + w)))) {
+    for (const { id, strips } of frames) {
+      if (strips.some(r => path.some((q, i) => i > 0 && (path[i - 1].x === q.x
+        ? onRim(1, q.x, r) && overlap(Math.min(path[i - 1].y, q.y), Math.max(path[i - 1].y, q.y), r.y, r.y + r.h)
+        : onRim(0, q.y, r) && overlap(Math.min(path[i - 1].x, q.x), Math.max(path[i - 1].x, q.x), r.x, r.x + r.w))))) {
         failures.push(`wire ${wire.id} runs along ${id} sheet`);
       }
     }
