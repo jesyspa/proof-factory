@@ -870,16 +870,23 @@ export class Game {
   }
   restart = () => { this.open(this.c, this.i, true); };
 
+  // An earlier board is routed afresh, not around what has since gone.
+  private rewind(board: Board) {
+    const kept = this.openingRoutes;
+    this.routes = kept?.layout === JSON.stringify([this.jobId, board]) ? kept.routes.copy() : new Routes();
+    this.board = board; this.recompute(); this.save();
+  }
+
   undo(): boolean {
     const board = this.history.undo();
     if (!board) return false;
-    this.board = board; this.recompute(); this.save();
+    this.rewind(board);
     return true;
   }
   redo(): boolean {
     const board = this.history.redo();
     if (!board) return false;
-    this.board = board; this.recompute(); this.save();
+    this.rewind(board);
     return true;
   }
 

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { nightlyTest } from '../../../test-support/nightly.ts';
 import { readManifest } from '../../../campaign/read.mjs';
 import { campaignFixture, deferredGame, layered, shiftFixtures } from '../game-fixture.ts';
-import { K, tagBox, titleWidth } from './geometry.ts';
+import { K, tagBox } from './geometry.ts';
 import { hops, renderScene, valueRoom, valueTag } from './render.ts';
 import { dotCentre, plugOf } from './scene.ts';
 import { checkCampaignTags, checkJobTags } from './tags.check.ts';
@@ -149,7 +149,7 @@ test('a Build shows the type of its output', () => {
   assert.match(draw(), /data-outlet="[^"]*\|out"[^]*?>[^]*?<text[^>]*>q<\/text>/);
 });
 
-nightlyTest('captured Match-arm inputs only drop through the header beside its title, and type wires enter their box', () => {
+nightlyTest('captured Match-arm inputs keep off the header, and type wires enter their box', () => {
   const i = open('tree_map');
   game.load(game.shift.machine(i, { solution: true }));
   game.refineRoutes();
@@ -160,9 +160,7 @@ nightlyTest('captured Match-arm inputs only drop through the header beside its t
   for (const w of captured) {
     const inHeader = w.path.slice(1).some((b, i) => {
       const a = w.path[i];
-      // Level in the header, or down through its title.
-      const right = a.y === b.y ? match.x + match.w : match.x + titleWidth(match) * match.unit;
-      return Math.max(a.x, b.x) > match.x && Math.min(a.x, b.x) < right &&
+      return Math.max(a.x, b.x) > match.x && Math.min(a.x, b.x) < match.x + match.w &&
         Math.max(a.y, b.y) > match.y && Math.min(a.y, b.y) < match.y + K.TITLE * match.unit;
     });
     assert.ok(!inHeader, w.wire.id);

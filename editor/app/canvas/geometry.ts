@@ -1389,6 +1389,8 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
     if (standing.has(id) && parts.byId.get(id)!.shape === 'match') growMatch(ctx, id);
     else fitContents(ctx, id);
   }
+  // A wire into a zone or Match moves its job input beside it, as when opening.
+  flankHolders(ctx, root, { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] });
 }
 
 // The least size of a part: its contents and plugs.

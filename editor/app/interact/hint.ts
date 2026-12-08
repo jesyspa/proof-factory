@@ -51,9 +51,16 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
     const { step } = pending;
     const board = svg.getBoundingClientRect();
     const boxes = targets(step).map(el => el?.getBoundingClientRect());
-    const ring = (b: DOMRect | undefined, extra = {}) => b && shape('rect', { x: b.left - board.left - 3, y: b.top - board.top - 3, width: b.width + 6, height: b.height + 6, rx: 5, ...extra });
-    for (const b of boxes) ring(b);
-    for (const from of pending.sources) ring(target(plug(from))?.getBoundingClientRect(), { class: 'job-hint-source' });
+    const ring = (b: DOMRect | undefined, extra = {}) => b && shape('rect', { x: b.left - board.left - 3, y: b.top - board.top - 3, width: b.width + 6, height: b.height + 3, rx: 5, ...extra });
+    // A plug without its wider hit area, so the ring stops above a value under it.
+    const drawn = (el: Element | null | undefined) => {
+      const parts = [...el?.querySelectorAll(':scope > :not([data-plug-hit], title)') ?? []].map(c => c.getBoundingClientRect()).filter(r => r.width && r.height);
+      if (!el?.matches('.plug') || !parts.length) return el?.getBoundingClientRect();
+      const x = Math.min(...parts.map(r => r.left)), y = Math.min(...parts.map(r => r.top));
+      return new DOMRect(x, y, Math.max(...parts.map(r => r.right)) - x, Math.max(...parts.map(r => r.bottom)) - y);
+    };
+    for (const el of targets(step)) ring(drawn(el));
+    for (const from of pending.sources) ring(drawn(target(plug(from))), { class: 'job-hint-source' });
     const [a, b] = boxes;
     if (step.kind === 'wire' && a && b) {
       // Dot to dot, leaving sideways, clear of the tag and the value under it.

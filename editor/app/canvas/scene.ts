@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { JOG, wireWidth } from './routing.ts';
@@ -119,8 +119,9 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
     const text = portText(result), pill = resultPill(part, floor, result), box = tagBox(pill);
     const boxed = isBoxed(result, resultTyped(part));
     plugs.push({ ...result, at: tagAnchor(pill, 'top', boxed), side: 'top', pill, boxed, text, tag: { result: true, typeSocket: !!type && !type.folded } });
-    // Its wire comes from above layer 0, so it enters through the band below.
-    if (type && !type.folded) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: 'bottom' });
+    // Its wire comes from above layer 0. The machine's comes down the band beside
+    // the floor and in at the type box's end; a zone's, through the band below.
+    if (type && !type.folded) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: part.kind === 'machine' ? 'left' : 'bottom' });
   }
   // A λ's gap takes its input's value from outside, above the input's tag.
   plugs.push(...topPlugs(ctx, part, w, ports));
@@ -229,7 +230,7 @@ function faceTools(scene: Scene, wires: readonly Wire[]) {
 // along its tag to meet the other.
 function alignDots(scene: Scene, wires: readonly Wire[]) {
   const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
-  const slide = (plug: Plug, x: number) => {
+  const slide = (plug: Plug, x: number, always = false) => {
     const { pill, badge, unit = 1 } = plug;
     if (!pill || badge) return false;
     // Keep it on the tag's free edge.
@@ -240,11 +241,14 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
       const off = other ? Math.abs(other.at.x - to) : 0;
       return off > 0.5 && off < JOG;
     }).length;
-    if (jogs(x) >= jogs(plug.at.x)) return false;
+    if (always ? jogs(x) > jogs(plug.at.x) : jogs(x) >= jogs(plug.at.x)) return false;
     plug.at = { x, y: plug.at.y };
     return true;
   };
   for (const { a, b } of ends) {
+    // A dot overhead of a left tool socket moves out far enough to turn in once.
+    if (b.socket?.kind === 'fn' && b.side === 'left' && a.side === 'bottom' && b.at.y > a.at.y
+      && a.at.x > b.at.x - JOG && a.at.x < b.at.x + JOG) slide(a, b.at.x - JOG, true);
     const off = Math.abs(b.at.x - a.at.x);
     if (a.side !== 'bottom' || b.side !== 'top' || b.at.y <= a.at.y || off <= 0.5 || off >= JOG) continue;
     if (!slide(a, b.at.x)) slide(b, a.at.x);
@@ -270,26 +274,36 @@ export function routedWires(scene: Scene, wires: readonly Wire[], routes: Routes
     const ends = wireEnds(scene, wire);
     if (ends) views.push({ wire, info: ends.info, from: ends.a.at, to: ends.b.at, path });
   }
-  spreadCrossings(views);
+  // Above a block's inputs there is room to move a run; around a zone, not.
+  tidyBundles(views.filter(v => scene.byId.get(v.wire.to.node)?.shape === 'block'));
   return views;
 }
 
-// Two wires that swap places between one part and another cross in a tight
-// bundle. Put their level runs a third of the way from either end.
-function spreadCrossings(views: WireView[]) {
+// Two wires into one part whose level runs lie close read as one, or cross in a
+// tight bundle. Branches of one outlet share a run; other pairs stand a third of
+// the way from either end.
+function tidyBundles(views: WireView[]) {
   // Down, across, down.
   const dogleg = ({ path }: WireView) => path.length === 4 && path[0].x === path[1].x && path[1].y === path[2].y && path[2].x === path[3].x
     && path[1].y > path[0].y && path[3].y > path[2].y;
+  const level = (w: WireView, y: number) => { w.path = [w.path[0], { ...w.path[1], y }, { ...w.path[2], y }, w.path[3]]; };
+  const span = ({ path }: WireView) => [Math.min(path[1].x, path[2].x), Math.max(path[1].x, path[2].x)];
   const bent = views.filter(dogleg);
   for (const [i, v] of bent.entries()) for (const u of bent.slice(i + 1)) {
-    if (v.wire.from.node !== u.wire.from.node || v.wire.to.node !== u.wire.to.node) continue;
-    if ((v.from.x - u.from.x) * (v.to.x - u.to.x) >= 0) continue;
+    if (v.wire.to.node !== u.wire.to.node) continue;
+    const [a, b] = span(v), [c, d] = span(u);
+    const near = Math.abs(v.path[1].y - u.path[1].y) < JOG && Math.min(b, d) > Math.max(a, c);
+    const swapped = (v.from.x - u.from.x) * (v.to.x - u.to.x) < 0;
+    if (v.from === u.from) {
+      if (near) level(u, v.path[1].y);
+      continue;
+    }
+    if (!near && !(swapped && v.wire.from.node === u.wire.from.node)) continue;
     const top = Math.max(v.from.y, u.from.y), third = (Math.min(v.to.y, u.to.y) - top) / 3;
     if (third <= Math.abs(v.path[1].y - u.path[1].y)) continue;
     const [high, low] = v.path[1].y < u.path[1].y ? [v, u] : [u, v];
-    for (const [w, y] of [[high, top + third], [low, top + 2 * third]] as const) {
-      w.path = [w.path[0], { ...w.path[1], y }, { ...w.path[2], y }, w.path[3]];
-    }
+    level(high, top + third);
+    level(low, top + 2 * third);
   }
 }
 
@@ -328,14 +342,12 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
     }
   }
   for (const v of open) {
-    // Keep headers clear: a wire from the enclosing zone comes in by a side. A
-    // Match's is only its title, so a wire may drop in beside it, but no wire runs
-    // along the header or the rail that forks to its arms.
+    // Keep headers clear: a wire from the enclosing zone comes in by a side, and
+    // none runs along the rail that forks to a Match's arms.
     const header = v.kind === 'arm' ? v.chip
-      : v.shape === 'match' ? { x: v.x, y: v.y, w: titleWidth(v) * v.unit, h: K.TITLE * v.unit }
-      : v.shape === 'zone' && v.kind !== 'machine' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
+      : v.shape === 'zone' && v.kind !== 'machine' || v.shape === 'match' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
     if (header && !inside(header, a.at) && !inside(header, b.at)) obstacles.push({ box: header });
-    if (v.shape === 'match') obstacles.push({ box: { x: v.x, y: v.y, w: v.w, h: (K.HEAD - 6) * v.unit }, rim: true });
+    if (v.shape === 'match') obstacles.push({ box: { x: v.x, y: v.y, w: v.w, h: (K.HEAD + 2) * v.unit }, rim: true });
     for (const r of [v, ...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
   }
   return { obstacles, room };

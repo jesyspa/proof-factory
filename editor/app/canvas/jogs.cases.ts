@@ -22,19 +22,11 @@ const CROWDED: Record<string, number> = {
   'Predicate/witness_both reference': 2,
   'Predicate/transitive fresh': 1,
   'Predicate/congruence fresh': 1,
-  'Naturals/add_assoc reference': 1,
-  'Naturals/iterate fresh': 1,
-  'Naturals/iterate reference': 1,
-  'Data/distribute fresh': 1,
-  'Data/distribute reference': 1,
-  'Lists/length fresh': 1,
+  'Lists/map reference': 1,
   'Lists/map_append fresh': 1,
   'Lists/map_append reference': 2,
-  'Lists/map_map fresh': 1,
-  'Lists/length_map fresh': 2,
-  'Lists/length_map reference': 1,
+  'Lists/map_map fresh': 2,
   'FunctorsAndMonads/bind_assoc fresh': 1,
-  'Inductive/tree_map fresh': 1,
 };
 
 nightlyTest('wires on campaign openings and reference solutions do not jog', () => {
