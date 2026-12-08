@@ -1,7 +1,7 @@
 {
   "id": "Implication",
   "title": "Crates and machines",
-  "intro": "In this shift, the wires carry proofs and functions that turn one proof into another.",
+  "intro": "In this shift, every wire carries a proof or a function that turns one proof into another, so each job is about getting a proof of the right thing to the output.",
   "layers": false,
   "levels": [
     {
@@ -31,7 +31,7 @@
     {
       "id": "modus_ponens",
       "title": "Prove q from p",
-      "intro": "This time you have a proof of `p` as well, so `h` can produce a `q`. The Build on the board runs `h`, and it still needs something to run it on.",
+      "intro": "This time you have a proof of `p` as well, which means `h` can produce the `q` you need. The Build on the board runs `h`, but it can't make anything until you give it something to run `h` on.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -42,7 +42,7 @@
     {
       "id": "chain",
       "title": "Prove r in two steps",
-      "intro": "Getting from `p` to `r` takes both functions, one after the other, so you need a second Build from the palette.",
+      "intro": "No single function here goes from `p` to `r`, so you have to run two in a row, with a second Build from the palette. A new Build shows `?` because it doesn't know yet what it will run. The two ends of a wire have to line up, so as you connect things the game fills in what it can.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -57,12 +57,12 @@
       "statement": "(p q r s : Prop) (hp : p) (hps : p → s) (hqr : q → r) (hpq : p → q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "hqr (hpq hp)",
-      "outro": "With several inputs to choose from, it helps to start at the output. Only `hqr` makes an `r`, so it has to be the last step, and it needs a `q`."
+      "outro": "With several inputs to choose from, it helps to start at the output, because that narrows down what can come last. Only `hqr` makes an `r`, so it had to be the last step, which in turn told you to look for a `q`."
     },
     {
       "id": "two_sockets",
       "title": "Prove r from two proofs",
-      "intro": "`p → q → r` takes two proofs, `p` and then `q`, so its Build has a socket for each.",
+      "intro": "`h` is stamped `p → q → r`, which means it takes two proofs, `p` and then `q`, so its Build has a socket for each.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → q → r) (hp : p) (hq : q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -72,13 +72,13 @@
     {
       "id": "ready_made_function",
       "title": "Prove s from a function",
-      "intro": "The zone is already on the board. Finish the wiring inside it.",
+      "intro": "`h` will only make an `s` from a function from `p` to `r`, so the blueprinted zone on the board is there to be that function. Most of it is wired already, which leaves you to finish the inside.",
       "kind": "theorem",
       "statement": "(p q r s : Prop) (hpq : p → q) (hqr : q → r) (h : (p → r) → s) : s",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "h (fun (hp : p) => hqr (hpq _))",
       "solution": "h (fun (hp : p) => hqr (hpq hp))",
-      "leanNote": "Mathematicians prove an “if” the way your zone does, by assuming the condition and deriving the result."
+      "leanNote": "Mathematicians prove an “if” the way your blueprinted zone does, by assuming the condition and deriving the result."
     },
     {
       "id": "identity",
@@ -93,7 +93,7 @@
     {
       "id": "keep",
       "title": "Return a fixed proof",
-      "intro": "The zone gives you a proof of `q`, which you won't need. Wires can run into a zone, so the `p` from outside can reach its result.",
+      "intro": "The output wants a function from `q` to `p`, so this blueprinted zone takes a `q`, which you won't need. Your `p` is outside, but that's fine, because wires can run into a blueprinted zone.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -104,7 +104,7 @@
     {
       "id": "assume",
       "title": "Return the first of two proofs",
-      "intro": "`p → q → p` takes two proofs, so the zone needs a second input. Use the zone's Add input button.",
+      "intro": "The output wants `p → q → p`, which takes two proofs, so the blueprinted zone needs a second input. Use its Add input button, the `+` in its corner.",
       "kind": "theorem",
       "statement": "(p q : Prop) : p → q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -124,7 +124,7 @@
     {
       "id": "compose",
       "title": "Make a function from p to r",
-      "intro": "This board starts empty. Make a function from `p` to `r` out of the two functions you have.",
+      "intro": "None of your inputs goes from `p` to `r`, so you have to make that function out of the two you do have. The highlighted button gives you a blueprinted zone to make it in. Its `?` marks fill in as your wires settle what has to go there.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -135,7 +135,7 @@
     {
       "id": "machine_socket",
       "title": "Prove r with a supplied function",
-      "intro": "Here `h` takes a whole function as its input, and one of your inputs fits.",
+      "intro": "`h` takes a whole function as its input, so the socket on its Build wants a function, and one of your inputs fits.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : (p → q) → r) (hpq : p → q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -145,7 +145,7 @@
     {
       "id": "feed",
       "title": "Prove r with a fixed result",
-      "intro": "`h` wants a function from `p` to `q` again, but this time you have to make it. Whatever proof of `p` the function receives, it can return your proof of `q`.",
+      "intro": "The Build wants a function from `p` to `q` again, but none of your inputs is one, so you have to make it in the blueprinted zone. That function can ignore the `p` it receives, because you already have a proof of `q` for it to return.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : (p → q) → r) (hq : q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -155,13 +155,13 @@
     {
       "id": "flip",
       "title": "Reverse the arguments",
-      "intro": "Your function receives `h` first, then a proof of `q`, then a proof of `p`. `h` wants the two proofs in the other order.",
+      "intro": "The blueprinted zone's inputs come in the order the output's type lists them, so you get `h`, then a proof of `q`, then a proof of `p`. `h` wants the two proofs the other way round, which means your wires have to cross over.",
       "kind": "theorem",
       "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun h hq hp => _",
       "solution": "fun h hq hp => h hp hq",
-      "outro": "Swapping the names `p` and `q` in this job gives the other direction, so `p → q → r` and `q → p → r` are equivalent."
+      "outro": "Nothing in your wiring depended on which claim was called `p` and which `q`, so the same wiring also turns `q → p → r` back into `p → q → r`. That makes the two equivalent."
     }
   ],
   "scenes": [
