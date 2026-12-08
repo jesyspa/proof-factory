@@ -29,8 +29,9 @@ nightlyTest('a job in each shift accepts its reference solution but not its star
 });
 
 // What the game checks when the player finishes a job: the parser, the floor's
-// rules and the comparison with the reference all have to agree on it.
-test('every main campaign job counts its own reference solution as solved', () => {
+// rules and the comparison with the reference all have to agree on it. About
+// 0.7 s of CPU, too much for the fast suite.
+nightlyTest('every main campaign job counts its own reference solution as solved', () => {
   for (const chapter of readChapters()) {
     const shift = new Shift(chapter);
     chapter.levels.forEach((level, i) => {
