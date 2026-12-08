@@ -15,7 +15,7 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   const caption = dialog.querySelector<HTMLElement>('.scene-caption')!;
   const dots = dialog.querySelector<HTMLElement>('.scene-dots')!;
   const button = (step: string) => dialog.querySelector<HTMLButtonElement>(`[data-step="${step}"]`)!;
-  let playing: { shift: Shift; number: number; scene: Scene; beat: number; last: string; done(): void } | undefined;
+  let playing: { shift: Shift; number: number; scene: Scene; beat: number; last: string; tall: boolean; done(): void } | undefined;
 
   function show() {
     const { shift, number, scene, beat, last } = playing!;
@@ -23,14 +23,12 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
     const board = stageBoard(scene.beats, beat, scene.card), card = scene.card && beat === 0;
     // With nothing for the stage, the text takes it.
     dialog.classList.toggle('boardless', !board && !card);
-    dialog.classList.remove('tall');
+    // One beat with a tall board puts the text beside them all, so it stays put.
+    dialog.classList.toggle('tall', !!(board || card) && playing!.tall);
     stage.classList.toggle('titled', !!card);
     stage.innerHTML = card ? `<div class="scene-card"><p>Shift ${number}</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
     if (board) {
       const { viewBox, markup, animation } = drawBoard(shift, shift.anchor(scene.before), board, palette());
-      // A tall board takes the window's height, with the text beside it.
-      const [, , width, height] = viewBox.split(' ').map(Number);
-      dialog.classList.toggle('tall', height > width);
       stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${markup}${animation}</svg>`);
     }
     caption.innerHTML = prose(text);
@@ -74,7 +72,14 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   // that leaves its final beat. Resolves when the player finishes or skips.
   return (shift: Shift, number: number, scene: Scene, last: string) => new Promise<void>((done) => {
     finish();
-    playing = { shift, number, scene, beat: 0, last, done };
+    // A tall board takes the window's height, with the text beside it.
+    const tall = scene.beats.some((_, i) => {
+      const board = stageBoard(scene.beats, i, scene.card);
+      if (!board) return false;
+      const [, , width, height] = drawBoard(shift, shift.anchor(scene.before), board, palette()).viewBox.split(' ').map(Number);
+      return height > width;
+    });
+    playing = { shift, number, scene, beat: 0, last, tall, done };
     dialog.setAttribute('aria-label', scene.title ?? shift.chapter.title);
     show();
     dialog.showModal();

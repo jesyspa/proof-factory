@@ -123,9 +123,12 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const left = frame.left + (r.x - x) * scale, top = frame.top + (r.y - y) * scale;
       return { left, top, right: left + r.w * scale, bottom: top + r.h * scale };
     };
+    // The note on `?` stays in sight too.
+    const label = svg.querySelector('.unknown-label')?.getBoundingClientRect();
     // The blocks and every tag, a zone's among them.
     const blocks = [...game.scene.byId.values()]
-      .flatMap((v) => [...v.shape === 'block' ? [v] : [], ...v.plugs.flatMap((q) => q.pill ?? [])]).map(screen);
+      .flatMap((v) => [...v.shape === 'block' ? [v] : [], ...v.plugs.flatMap((q) => q.pill ?? [])]).map(screen)
+      .concat(label ?? []);
     const notes: Box[] = [];
     errors.forEach((e, i) => {
       const note = faults.children[i] as HTMLElement;

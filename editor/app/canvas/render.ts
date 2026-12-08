@@ -511,7 +511,7 @@ function unknownLabel(scene: Scene, P: Palette) {
   const lines = ['? : type set by', 'what you wire'], w = Math.max(...lines.map(t => textW(t, 13))) + 16, h = 38;
   // A zone, Match or arm is open floor inside its walls.
   const walls = ({ x, y, w, h }: Rect): Rect[] => [{ x, y, w, h: 4 }, { x, y: y + h - 4, w, h: 4 }, { x, y, w: 4, h }, { x: x + w - 4, y, w: 4, h }];
-  const taken: Rect[] = [...full.nodes.flatMap(v => [...v.shape === 'block' ? [v] : walls(v), ...v.plugs.flatMap(q => q.pill ?? [])]),
+  const taken: Rect[] = [...full.nodes.flatMap(v => [...v.shape === 'block' ? [v] : walls(v), ...v.sheet ? frameOf(v, v.sheet) : [], ...v.plugs.flatMap(q => q.pill ?? [])]),
     ...full.wires.flatMap(({ path }) => path.slice(1).map((b, i) => ({ x: Math.min(path[i].x, b.x) - 3, y: Math.min(path[i].y, b.y) - 3, w: Math.abs(b.x - path[i].x) + 6, h: Math.abs(b.y - path[i].y) + 6 })))];
   const shared = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x))
     * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -799,12 +799,12 @@ export function ghost(r: Rect, P: Palette, ok = true) {
   const color = ok ? P.accent : P.bad;
   return rect(r, `fill="${color}" fill-opacity=".15" stroke="${color}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`);
 }
-// A part being placed or moved: a dashed new edge for each zone that grows to
-// take it, and where a placed one will land. Red, under the pointer, when refused.
+// A part being placed or moved: a dashed new edge for the innermost zone that
+// grows to take it, and where a placed one will land. Red, under the pointer, when refused.
 export function aimed(held: Rect, { box, grown, refusal }: Aim, P: Palette, scale: number, outline = true) {
   if (refusal) return ghost(held, P, false) +
     `<text x="${n(held.x)}" y="${n(held.y - 6 / scale)}" font-family="${SANS}" font-size="${n(13 / scale)}" font-weight="650" fill="${P.bad}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">${esc(refusal)}</text>`;
-  const edges = (grown ?? []).map(r => rect(r, `fill="none" stroke="${P.accent}" stroke-width="2" stroke-dasharray="10 6" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`));
+  const edges = (grown ?? []).slice(0, 1).map(r => rect(r, `fill="none" stroke="${P.accent}" stroke-width="2" stroke-dasharray="10 6" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`));
   return edges.join('') + (outline ? ghost(box ?? held, P) : '');
 }
 // The rectangle dragged out for a part, over where it lands; says so when that

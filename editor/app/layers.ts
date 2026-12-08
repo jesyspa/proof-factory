@@ -18,6 +18,7 @@ export interface Layers {
   node: Map<NodeId, number>; // a block's base layer
   port: Map<string, number>; // a socket's or outlet's layer, by portLayerKey; the node's when absent
   max: number;
+  mistyped: Set<string>; // type sockets an input feeds a value, by portLayerKey
 }
 
 // A block whose layer the player chooses. The statement's blocks follow what they feed.
@@ -44,7 +45,12 @@ export function assignLayers(machine: Machine, elab: BoardAnalysis, chosen: Read
     m.set(key, next);
     return true;
   };
-  const layers: Layers = { node, port, max: 0 };
+  // A value wired into a type socket raises no input: the zone would gain a layer
+  // for a mistake.
+  const faulted = new Set(elab.errors.flatMap((e) => e.at.kind === 'wire' && /^This socket takes a (type|claim),/.test(e.message) ? [e.at.wire] : []));
+  const mistyped = new Set(machine.wires.filter((w) => w.from.port.kind === 'port' && faulted.has(w.id))
+    .map((w) => portLayerKey(w.to.node, w.to.port)));
+  const layers: Layers = { node, port, max: 0, mistyped };
   const nodes = new Map(machine.nodes.map((n) => [n.id, n]));
   const fixed = (n: Node) => choosesLayer(n) && Object.hasOwn(chosen, n.id);
   for (const n of machine.nodes) if (fixed(n)) node.set(n.id, chosen[n.id]);
@@ -63,7 +69,10 @@ export function assignLayers(machine: Machine, elab: BoardAnalysis, chosen: Read
     for (const w of machine.wires) {
       const { from, to } = w;
       const target = portLayer(layers, to.node, to.port);
-      if (from.port.kind === 'port') { changed = bump(port, portLayerKey(from.node, from.port), target) || changed; continue; }
+      if (from.port.kind === 'port') {
+        if (!mistyped.has(portLayerKey(to.node, to.port))) changed = bump(port, portLayerKey(from.node, from.port), target) || changed;
+        continue;
+      }
       const n = nodes.get(from.node);
       if (!n || fixed(n) || (!choosesLayer(n) && !w.locked)) continue;
       feeds.set(n.id, Math.min(feeds.get(n.id) ?? Infinity, target));
@@ -85,7 +94,7 @@ export function assignLayers(machine: Machine, elab: BoardAnalysis, chosen: Read
 // several layers; its wires go down from the highest.
 export function wireFault(layers: Layers, { from, to }: Pick<Wire, 'from' | 'to'>): string | undefined {
   const a = portLayer(layers, from.node, from.port), b = portLayer(layers, to.node, to.port);
-  if (a === b || (from.port.kind === 'port' && a > b)) return undefined;
+  if (a === b || (from.port.kind === 'port' && (a > b || layers.mistyped.has(portLayerKey(to.node, to.port))))) return undefined;
   return `This wire's outlet is on layer ${a}, but its socket is on layer ${b}`;
 }
 

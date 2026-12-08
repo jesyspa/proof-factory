@@ -286,6 +286,19 @@ test('a block dropped anywhere on the floor of a new tool zone is taken', () => 
   }
 });
 
+test('a Match let go just under a block lands below it, close by', () => {
+  const game = open('draft/shift4.json', 'not_not_elim');
+  const f = game.scene.nodes[0].floor!;
+  assert.equal(game.place({ kind: 'const', name: 'Classical.em' }, root(game), { x: f.x + f.w / 2, y: f.y + 100 }, { centred: true }), undefined);
+  const above = game.scene.nodes.find((v) => v.title === 'holds or not')!;
+  const view = { placing: { kind: 'match' }, feeding: null, zoneDraft: null } as unknown as View;
+  for (const under of [14, 54, 94]) {
+    const { aim } = placementOutcome(game, view, { x: above.x + above.w / 2, y: above.y + above.h + under });
+    assert.equal(aim.refusal, undefined, `${under}`);
+    assert.ok(aim.box!.y > above.y + above.h);
+  }
+});
+
 test('a block let go on a Match, between its arms, is refused', () => {
   const game = open('draft/shift4.json', 'by_contrapositive');
   const match = game.scene.nodes.find((v) => v.kind === 'match')!;

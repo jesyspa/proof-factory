@@ -1066,7 +1066,7 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   if (near && r === 0 && ctx.parts.byId.get(zone)?.shape === 'zone' && !(spot && close(spot))) {
     const x = Math.max(lo.x, Math.min(aim.x, hi.x));
     const under = nearestFit(obstaclesFor(2), { x, y: Math.max(lo.y, aim.y) }, { x, y: aim.y + h + K.PORTS }, aim);
-    if (under && under.y > hi.y && close(under)) return under;
+    if (under && close(under)) return under;
   }
   if (spot) return spot;
   // Widen upper layers first: growing them vertically displaces the floor below.

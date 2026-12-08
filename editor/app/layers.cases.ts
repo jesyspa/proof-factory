@@ -118,6 +118,19 @@ test('an input can feed a higher and a lower socket, including a repairable type
   assert.equal(game.remove({ kind: 'wire', id: wrong.id }), undefined);
 });
 
+test('a value wired into a type socket gives no new layer', () => {
+  const game = deferredGame(layered(shiftFixtures('draft/shift4.json')));
+  game.open(0, 7, true);
+  const root = game.machine.nodes.find(n => n.kind === 'machine')!;
+  const h = { node: root.id, port: { kind: 'port', port: root.ports.at(-1)!.id } } as const;
+  game.place({ kind: 'const', name: 'Classical.em' }, root.id);
+  const claim = into(game.machine.nodes.at(-1)!.id, 0);
+  const before = portLayer(game.layers, h.node, h.port);
+  assert.equal(game.wire(h, claim), undefined);
+  assert.equal(portLayer(game.layers, h.node, h.port), before);
+  assert.equal(game.analysis.errors.filter(e => e.at.kind === 'wire').length, 1);
+});
+
 test('a mismatched wire keeps a machine that checks from being solved', () => {
   const game = open('succ_congr');
   game.load(game.shift.machine(game.i, { solution: true, locked: true }));
