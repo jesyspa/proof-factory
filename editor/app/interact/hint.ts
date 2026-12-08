@@ -40,7 +40,7 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
       case 'blueprint': return [node(step.node)];
     }
   }
-  function shape(tag: 'rect' | 'path' | 'text', attrs: Record<string, string | number>) {
+  function shape<K extends 'rect' | 'path' | 'text'>(tag: K, attrs: Record<string, string | number>) {
     const el = document.createElementNS(NS, tag);
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
     overlay.append(el);

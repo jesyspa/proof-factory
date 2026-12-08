@@ -106,7 +106,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const layer = view.feeding ? portLayer(game.layers, view.feeding.node, view.feeding.port) : v.layer;
     const blocked = !game.scene.byId.has(v.id) || !shows(game.scene.range, layer);
     view.carry.at = null;
-    put(shiftKey, { zone: v.id, at: centre, options: { layer, feeds: view.feeding ?? undefined, centred: true }, aim: { refusal: 'That layer is hidden' }, blocked });
+    put(shiftKey, { zone: v.id, at: centre, options: { layer, feeds: view.feeding ?? undefined, centred: true, size: undefined }, aim: { refusal: 'That layer is hidden' }, blocked });
   };
 
   const cancelWire = () => { view.wiring = null; view.preview = null; };
