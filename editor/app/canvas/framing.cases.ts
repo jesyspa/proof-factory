@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nightlyTest } from '../../../test-support/nightly.ts';
-import { LEAST_FRAMED, toScreen } from '../camera.ts';
+import { toScreen } from '../camera.ts';
 import { campaignFixture, deferredGame, shiftFixtures } from '../game-fixture.ts';
 import { floorCamera } from './framing.ts';
 import { CONTEXT, tagW } from './geometry.ts';
@@ -16,20 +16,15 @@ function open(job: string) {
   return i;
 }
 
-test('the first frame shows the whole machine, or its output when that would be unreadable', () => {
+test('the first frame shows the whole machine in any window', () => {
   open('first_delivery');
   const scene = game.scene;
   const { x, y, w, h } = scene.nodes[0];
-  const shows = (width: number, height: number) => {
+  for (const [width, height] of [[878, 737], [500, 300]]) {
     const camera = floorCamera(scene, width, height);
     const start = toScreen(camera, x, y), end = toScreen(camera, x + w, y + h);
-    return { camera, start, end };
-  };
-  const roomy = shows(878, 737);
-  assert.ok(roomy.start.x >= 0 && roomy.start.y >= 0 && roomy.end.x <= 878 && roomy.end.y <= 737);
-  const cramped = shows(500, 300);
-  assert.equal(cramped.camera.scale, LEAST_FRAMED);
-  assert.ok(cramped.end.y <= 300 && cramped.start.y < 0);
+    assert.ok(start.x >= 0 && start.y >= 0 && end.x <= width && end.y <= height);
+  }
 });
 
 test('a zone with one input stands it in the result\'s column', () => {

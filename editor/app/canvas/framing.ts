@@ -1,12 +1,11 @@
 // Cameras that frame the machine or a place in it.
-import { CLOSED_END, LEAST_FRAMED, fit } from '../camera.ts';
+import { CLOSED_END, fit } from '../camera.ts';
 import type { Camera } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import type { Scene } from './scene.ts';
 
 // Frame the whole machine, with the layers over its floor and any job tags
-// beyond it, as opening a job and Fit do. A machine too large to read whole
-// keeps its output in view, and its inputs where there is room.
+// beyond it, however small that makes it, as opening a job and Fit do.
 export function floorCamera(scene: Scene, w: number, h: number): Camera {
   const root = scene.nodes[0];
   const floor = root.floor ?? root;
@@ -19,21 +18,9 @@ export function floorCamera(scene: Scene, w: number, h: number): Camera {
   const b = { x: x0, y: y0, w: Math.max(...parts.map(r => r.x + r.w)) - x0, h: Math.max(...parts.map(r => r.y + r.h)) - y0 };
   const m = 24, edge = 8;
   const fitted = (margin: number) => fit(b.w + 2 * margin, b.h + 2 * margin, w, h, CLOSED_END).scale;
-  // Margin gives way before tags shrink below their own size, and tags before
-  // the machine is cut off.
-  const scale = Math.max(LEAST_FRAMED, fitted(m), Math.min(1, fitted(edge)));
-  const widthAtScale = w / scale, heightAtScale = h / scale;
-  const y = b.h + 2 * edge > heightAtScale ? b.y + b.h + edge - heightAtScale : b.y + (b.h - heightAtScale) / 2;
-  const centered = b.x + (b.w - widthAtScale) / 2;
-  let x = centered;
-  if (b.w > widthAtScale) {
-    // Start from the left edge, where the inputs are, when the first unfinished
-    // socket still sits well inside that view; otherwise center it.
-    x = b.x - edge;
-    const gap = scene.nodes.flatMap(v => v.plugs).find(q => q.missing && q.wireable && q.at.y >= y);
-    if (gap && gap.at.x > x + widthAtScale * 0.7) x = Math.max(x, Math.min(b.x + b.w + edge - widthAtScale, gap.at.x - widthAtScale / 2));
-  }
-  return { scale, x, y };
+  // Margin gives way before tags shrink below their own size.
+  const scale = Math.max(fitted(m), Math.min(1, fitted(edge)));
+  return { scale, x: b.x + (b.w - w / scale) / 2, y: b.y + (b.h - h / scale) / 2 };
 }
 
 // Keep a point and its surroundings together when leaving an overview.

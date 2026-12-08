@@ -31,16 +31,16 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
   };
   const fit = () => { count('fitFloorPresses'); frame(); ctx.draw(); };
   // The machine as last shown, to follow it when an edit grows it out of view.
-  let shown: { job: string; machine: Rect; parts: Set<string> } | undefined;
+  let shown: { job: string; machine: Rect } | undefined;
   const follow = () => {
-    const job = game.jobKey(), nodes = game.scene.nodes, { x, y, w, h } = nodes[0];
+    const job = game.jobKey(), { x, y, w, h } = game.scene.nodes[0];
     const was = shown;
-    shown = { job, machine: { x, y, w, h }, parts: new Set(nodes.map(v => v.id)) };
+    shown = { job, machine: { x, y, w, h } };
     if (was?.job !== job || !svg.clientWidth) return;
     const clear = clearOf();
     const camera = keepShown(view.camera, was.machine, shown.machine, {
       x: clear.left, y: clear.top, w: svg.clientWidth - clear.left - clear.right, h: svg.clientHeight - clear.top - clear.bottom,
-    }, nodes.find(v => !was.parts.has(v.id)));
+    });
     if (camera) { view.camera = camera; ctx.draw(); }
   };
   const work = button('work-area');
