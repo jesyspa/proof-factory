@@ -26,7 +26,7 @@ export interface Section { title: string; family?: boolean; items: Item[] }
 
 // Free hotkey slots take these first, then the job's other blocks.
 const TOOLS_FIRST = ['build', 'lambda', 'match', 'self', 'number', 'pi', 'map', 'bind'];
-export const PLACING_LINE = 'A click in your build places it (Shift keeps placing)';
+export const PLACING_LINE = 'Click or Enter places it under the pointer (Shift keeps placing)';
 export const SIZING_LINE = 'A click places it, a drag sizes it (Shift keeps placing)';
 
 const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
@@ -79,7 +79,7 @@ export function paletteItems(game: Game): Section[] {
   return sections;
 }
 
-export const FEEDING_LINE = 'A click in your build places the block that feeds the socket';
+export const FEEDING_LINE = 'Click or Enter places the block that feeds the socket under the pointer';
 const SIZED_FEEDING_LINE = 'A click places the block that feeds the socket, a drag sizes it';
 
 export interface BoardDrop {

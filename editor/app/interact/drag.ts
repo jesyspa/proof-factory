@@ -5,7 +5,7 @@ import type { Plug } from './wire.ts';
 import { canCap } from '../../edit.ts';
 import type { End, Outlet } from '../../graph.ts';
 import { holderAt, local, plugOf, route } from '../canvas/scene.ts';
-import { layerAt } from '../canvas/geometry.ts';
+import { inside, layerAt } from '../canvas/geometry.ts';
 import { shows } from '../canvas/visible.ts';
 import { portLayer } from '../layers.ts';
 import type { Pt } from '../board.ts';
@@ -92,6 +92,18 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (!view.placing) return;
     view.carry.at = world(e);
     put(e.shiftKey, outcome);
+  };
+  // Where the mouse or pen rests, followed over the whole page: a list that
+  // closes may uncover the board under a pointer that does not move.
+  let resting: { clientX: number; clientY: number } | null = null;
+  const rest = (e: PointerEvent) => { resting = e.pointerType === 'touch' ? null : { clientX: e.clientX, clientY: e.clientY }; };
+  addEventListener('pointermove', rest, true);
+  addEventListener('pointerdown', rest, true);
+  document.documentElement.addEventListener('pointerleave', () => { resting = null; });
+  // Enter with the pointer over the build is a click there.
+  const placeByEnter = (el: Element, shiftKey: boolean) => {
+    if (resting && overBoard(resting) && inside((game.scene.full ?? game.scene).nodes[0], world(resting))) place({ ...resting, shiftKey });
+    else placeByKey(el, shiftKey);
   };
   // Placing without a pointer goes into the zone of the socket being fed, else of
   // the focused target, else of the selection, else the whole build. The layout
@@ -385,9 +397,9 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     game.resize(id, { w: v.w + dx * RESIZE_STEP, h: v.h + dy * RESIZE_STEP });
     ctx.refresh();
   }
-  function activate(el: Element, shiftKey = false) {
+  function activate(el: Element, shiftKey = false, byKey = false) {
     if (drag) return;
-    if (view.placing) { placeByKey(el, shiftKey); return; }
+    if (view.placing) { (byKey ? placeByEnter : placeByKey)(el, shiftKey); return; }
     if (!el.hasAttribute('data-board-focus')) return;
     const id = el.getAttribute('data-resize');
     if (id) { nudge(id, 1, 1); return; }
@@ -418,7 +430,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
-    if (!e.repeat) activate(e.target as Element, e.shiftKey);
+    if (!e.repeat) activate(e.target as Element, e.shiftKey, true);
   });
   // Assistive technology may activate a button by sending a click without a press.
   svg.addEventListener('click', (e) => { if (e.detail === 0) activate(e.target as Element); });
