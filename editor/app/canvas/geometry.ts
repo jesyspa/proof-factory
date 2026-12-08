@@ -146,6 +146,7 @@ export function tagOutline(pill: Rect, side: TagSide, unit = 1, boxed = true): P
     : [{ x: b, y }, { x: r, y }, { x: r - S, y: y + h }, { x: b, y: y + h }];
 }
 
+const grownW = (short: number, full: number, room: number) => Math.max(short, Math.min(full, room));
 export const socketTagW = (s: PlugInfo, compact: boolean) => plugTagW(s, tagText(s), compact, !!s.typeSlot);
 
 // A blueprint's sheet around its block or zone, relative to the part's box,
@@ -187,9 +188,10 @@ export function outletPill(part: PartInfo, w: number, h: number, named = false):
   const text = tagText(out);
   const boxed = isBoxed(out, !!out.typeSlot);
   let pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
-  // A name stays about as wide as its block, clear of the neighbours' tags.
-  if (out.makes) pw = Math.max(plugTagW({ ...out, makes: undefined }, text, true, !!out.typeSlot),
-    Math.min(pw, w - Math.max(endW(boxed), K.SLANT) + endW(boxed) + K.SLANT));
+  // A long type or a name stays about as wide as its block, clear of the
+  // neighbours' tags.
+  if (part.shape !== 'zone') pw = grownW(plugTagW({ ...out, makes: undefined }, text, true, !!out.typeSlot),
+    plugTagW(out, text, false, !!out.typeSlot), w - Math.max(endW(boxed), K.SLANT) + endW(boxed) + K.SLANT);
   const center = w / 2 - (pw - K.SLANT + endW(boxed)) / 2;
   return { text, boxed, side: 'bottom', rect: { x: center, y: part.blueprint ? h + K.SHEET : h, w: pw, h: K.PILL } };
 }
@@ -274,7 +276,8 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
   const extra = Math.max(0, edge.w - tagsWidth(sockets, compact)) / Math.max(1, sockets.length);
   let left = edge.x;
   return sockets.map(s => {
-    const w = socketTagW(s, compact), slot = w + 4 + extra;
+    const short = socketTagW(s, compact), slot = short + 4 + extra;
+    const w = grownW(short, socketTagW(s, false), slot - 4);
     const boxed = isBoxed(s, !!s.typeSlot), end = endW(boxed);
     // The wire point, not the tag's outline, is centred in the slot as far as
     // the tag stays inside it, so that a lone input stands over the output.
@@ -288,7 +291,8 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
 }
 
 export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect {
-  const w = resultW(part, result);
+  // A short form grows back into room the floor has anyway.
+  const w = grownW(resultW(part, result), plugTagW(result, portText(result), false, resultTyped(part)), floor.w - 2 * K.PAD - 40);
   return { x: floor.x + (floor.w - w) / 2 + lean(isBoxed(result, resultTyped(part))), y: floor.y + floor.h - K.PILL, w, h: K.PILL };
 }
 

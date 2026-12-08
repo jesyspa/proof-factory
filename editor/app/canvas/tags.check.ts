@@ -104,17 +104,14 @@ function checkCompactTags(scene: Scene) {
   const arm = scene.nodes.find(v => v.kind === 'arm' && v.title === 'add front')!;
   const root = scene.nodes[0];
   const markup = (v: Part, q: Plug) => svg.split(`data-${q.socket ? 'socket' : 'outlet'}="${esc(v.id)}|${q.key}"`)[1].split('</g>')[0];
-  for (const [v, key, heads] of [[block, 'arg:5', /change.*… = change.*…/],
-    [block, 'out', /g \(f k\).*… = g \(f k\).*…/], [arm, 'result', /change.*… = change.*…/]] as const) {
+  const long = block.plugs.find(p => p.key === 'arg:5')!;
+  assert.ok(long.pill!.w < tagW(long.text!) * 0.6, 'a crowded input tag still takes most of its original width');
+  assert.ok(markup(block, long).match(/<title>(.*?)<\/title>/)?.[1].includes(esc(long.type!)), 'the input lost its full type');
+  assert.match(markup(block, long).match(/<text[^>]*>(.*?)<\/text>/)?.[1] ?? '', /change.*… = change.*…/);
+  // Where the block or arm has the room, the whole type is written.
+  for (const [v, key] of [[block, 'arg:4'], [block, 'out'], [arm, 'result'], [root, 'result']] as const) {
     const q = v.plugs.find(p => p.key === key)!;
-    assert.ok(q.pill!.w < tagW(q.text!) * 0.6, `${v.title} ${key} still takes most of its original width`);
-    const tag = markup(v, q);
-    assert.ok(tag.match(/<title>(.*?)<\/title>/)?.[1].includes(esc(q.type!)), `${v.title} ${key} lost its full type`);
-    assert.match(tag.match(/<text[^>]*>(.*?)<\/text>/)?.[1] ?? '', heads);
-  }
-  for (const [v, key] of [[block, 'arg:4'], [root, 'result']] as const) {
-    const q = v.plugs.find(p => p.key === key)!;
-    assert.ok(close(q.pill!.w / (q.unit ?? 1), tagW(q.text!, false, q.boxed)));
+    assert.ok(close(q.pill!.w / (q.unit ?? 1), tagW(q.text!, false, q.boxed)), `${v.title} ${key} is cut short`);
     assert.ok(markup(v, q).includes(`>${esc(q.text!)}</text>`));
   }
 }
