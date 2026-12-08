@@ -108,7 +108,11 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
       // are counted without them.
       const binders = n.kind === 'const' ? inputsOf(boardDeclaration(core, n.name).type).slice(skip, n.applyCount) : [];
       const own = binders[s.index - skip];
-      if (own?.type && binders.length > 1) return `input \`${own.name}\``;
+      // A type input named by one letter shows no name on the board.
+      if (own?.type && binders.length > 1) {
+        const types = binders.filter((b) => b.type);
+        return [...own.name].length > 1 ? `input \`${own.name}\`` : types.length > 1 ? `${ORDINALS[types.indexOf(own)]} type input` : 'type input';
+      }
       const items = binders.filter((b) => !b.type);
       const i = own ? items.indexOf(own) : s.index - skip;
       if (own && (own.type || items.length === 1)) return 'input';
@@ -152,12 +156,12 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
   return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that ${word}. Only the ${word}’s own result leaves it.`;
 }
 
-type Naming = Pick<ProblemInput, 'core' | 'machine' | 'containers' | 'zoneNames'>;
+type Naming = Pick<ProblemInput, 'core' | 'machine' | 'containers' | 'zoneNames' | 'analysis'>;
 
 // Why a block cannot feed a socket on another layer: what the socket takes and
 // where, and where the block stands, with what it gives if that would not do
 // either. Nothing for a wire from an input, or between parts not on the board.
-export function layerRefusal(input: Naming & Pick<ProblemInput, 'analysis'>, { from, to }: Pick<Wire, 'from' | 'to'>,
+export function layerRefusal(input: Naming, { from, to }: Pick<Wire, 'from' | 'to'>,
   layers: Layers, movable: boolean): string | undefined {
   const { machine, analysis } = input, { metas } = analysis;
   const source = machine.nodes.find((n) => n.id === from.node), target = machine.nodes.find((n) => n.id === to.node);
@@ -175,7 +179,8 @@ export function layerRefusal(input: Naming & Pick<ProblemInput, 'analysis'>, { f
     : `${capital(destination(input, target, to.port))} is on layer ${b}`;
   const name = blockName(source, to.port, input.zoneNames);
   const stands = !fits && show(given) ? `${capital(name)} gives ${sortWords(show(given)!) ?? show(given)}, on layer ${a}` : `${capital(name)} is on layer ${a}`;
-  return `${needs}. ${stands}${fits && movable ? `; ${a < b ? 'raise' : 'lower'} it first` : ''}`;
+  // Shown as plain text, so without the marks around names.
+  return `${needs}. ${stands}${fits && movable ? `; ${a < b ? 'raise' : 'lower'} it first` : ''}`.replaceAll('`', '');
 }
 
 const wants = (type: string) => sortWords(type) ?? `\`${type}\``;
@@ -184,16 +189,27 @@ const wants = (type: string) => sortWords(type) ?? `\`${type}\``;
 // type follows and tells an unnamed input apart, as on the board, which numbers no inputs.
 function destination(input: Naming, n: Node, s: Socket, typed = false): string {
   if (n.kind === 'machine' && s.kind === 'result') return 'the output';
-  const name = socketName(input.core, input.machine, input.containers ?? new Map(), n, s);
-  const named = () => blockName(n, s, input.zoneNames);
+  // A Build's only input needs no number.
+  const only = n.kind === 'build' && s.kind === 'arg' && input.analysis.sockets.get(n.id)?.filter((o) => o.socket.kind === 'arg').length === 1;
+  const name = only ? 'input' : socketName(input.core, input.machine, input.containers ?? new Map(), n, s);
+  const named = () => `${blockName(n, s, input.zoneNames)}${n.kind === 'arm' ? whichMatch(input, n) : ''}`;
   if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^(\w+ input|input|input \d+)$/.test(name))) return named();
   return `${named()}’s ${name}`;
+}
+
+// Where several Matches have an arm of this name, what the arm's own Match splits.
+function whichMatch({ machine, analysis }: Naming, arm: Node & { kind: 'arm' }): string {
+  if (!machine.nodes.some((n) => n.kind === 'arm' && n.ctor === arm.ctor && n.match !== arm.match)) return '';
+  const wire = machine.wires.find((w) => w.to.node === arm.match && w.to.port.kind === 'scrutinee');
+  const type = wire && analysis.outlets.get(wire.from.node)?.find((o) => samePort(o.outlet, wire.from.port))?.type;
+  const label = type && analysis.metas.show(analysis.metas.instantiate(type));
+  return label && label !== '?' ? ` of the Match on ${label}` : '';
 }
 
 // One of several sockets of a type: by the name its plug shows, else by position.
 function twinName(input: Naming, n: Node, s: Socket & { kind: 'arg' }): string {
   const name = n.kind === 'const' ? named(boardDeclaration(input.core, n.name).type)[s.index] : '';
-  return name ? `${blockName(n, s, input.zoneNames)}’s input \`${name}\`` : destination(input, n, s);
+  return [...name].length > 1 ? `${blockName(n, s, input.zoneNames)}’s input \`${name}\`` : destination(input, n, s);
 }
 
 // The socket's type for the message, with `?` for what is not known yet;

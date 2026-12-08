@@ -6,7 +6,7 @@ import { floorConstant, numeral } from '../core/notation.ts';
 import { show, coreHooks } from '../core/show.ts';
 import { app, constant, replaceSelf, spine, substitute } from '../core/terms.ts';
 import type { Term, Var } from '../core/terms.ts';
-import { isAbstracted, parentZone, portKey, rootOf, socketScope } from './graph.ts';
+import { isAbstracted, isZone, parentZone, portKey, rootOf, socketScope } from './graph.ts';
 import type { Machine, Node, NodeId, Wire } from './graph.ts';
 import type { Shift } from './level.ts';
 import type { MachineResult } from './workspace.ts';
@@ -72,7 +72,7 @@ function isData(core: Core, term: Term): boolean {
   return entry.kind === 'constructor' && args.slice(entry.family.parameters).every((a) => isData(core, a));
 }
 
-export function wireValues(machine: Machine, { analysis, verdict }: MachineResult, core: Core, inputs: ReadonlyMap<string, Term>, fed: readonly Term[] = []) {
+export function wireValues(machine: Machine, { analysis, verdict, problems }: MachineResult, core: Core, inputs: ReadonlyMap<string, Term>, fed: readonly Term[] = []) {
   const nodes = new Map<NodeId, Node>(machine.nodes.map((n) => [n.id, n]));
   const outlet = ({ node, port }: Wire['from']) => analysis.outlets.get(node)?.find((o) => portKey(o.outlet) === portKey(port))?.value;
   const root = rootOf(machine)!;
@@ -141,6 +141,31 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
     });
     return bound;
   };
+  // Nothing runs through a fault: a mistyped wire, or a block with an error or
+  // an empty socket, passes nothing on.
+  const faults = problems.filter((p) => !p.gap);
+  const faulted = new Set(faults.map((p) => p.at.kind === 'wire' ? p.at.wire : p.at.kind === 'machine' ? '' : p.at.node));
+  const seen = new Map<NodeId, boolean>();
+  const stopped = (wire: Wire): boolean => {
+    if (faulted.has(wire.id)) return true;
+    const source = nodes.get(wire.from.node);
+    if (!source || source.kind === 'machine') return false;
+    if (source.kind === 'arm') return into(source.match, 'scrutinee').some(stopped);
+    // A zone's own inputs stand; what it hands out waits on what is inside.
+    return wire.from.port.kind === 'out' && blocked(source);
+  };
+  const into = (id: NodeId, kind?: string) => machine.wires.filter((w) => w.to.node === id && (!kind || w.to.port.kind === kind));
+  const blocked = (n: Node): boolean => {
+    const known = seen.get(n.id);
+    if (known !== undefined) return known;
+    seen.set(n.id, false);
+    const inside = n.kind === 'match' ? machine.nodes.flatMap((a) => a.kind === 'arm' && a.match === n.id ? into(a.id, 'result') : []) : [];
+    const empty = !isZone(n) && n.kind !== 'match'
+      && !!analysis.sockets.get(n.id)?.some((s) => s.missing && !into(n.id).some((w) => portKey(w.to.port) === portKey(s.socket)));
+    const is = faulted.has(n.id) || empty || [...into(n.id), ...inside].some(stopped);
+    seen.set(n.id, is);
+    return is;
+  };
   const values = new Map<string, string>(); // by wire id, or `node|port` for an unwired input of the job or an arm
   const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
   const carry = (key: string, term: Term | undefined, zone: () => NodeId | undefined) => {
@@ -153,7 +178,7 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
   };
   for (const wire of machine.wires) {
     const target = nodes.get(wire.to.node);
-    if (target) carry(wire.id, outlet(wire.from), () => socketScope(target, wire.to.port));
+    if (target && !stopped(wire)) carry(wire.id, outlet(wire.from), () => socketScope(target, wire.to.port));
   }
   for (const arm of machine.nodes) {
     // The job's own inputs too, so an example shows before any wire does.
@@ -166,7 +191,7 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
   }
   // The output wire says what the fed tool makes.
   const tool = delivered && fed.length ? outlet(delivered.from) : undefined;
-  if (delivered && tool) {
+  if (delivered && tool && !stopped(delivered)) {
     try {
       const bound = within(root.id)!;
       const made = run(app(tool, ...fed), bound);

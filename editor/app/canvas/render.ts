@@ -21,7 +21,7 @@ import type { Range } from './visible.ts';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export const MONO = "'PF Logic', 'JetBrains Mono', 'PF Symbols', monospace";
-export const SANS = "Inter, 'PF Symbols', system-ui, sans-serif";
+export const SANS = "'PF Sum', Inter, 'PF Symbols', system-ui, sans-serif";
 
 const n = (v: number) => +v.toFixed(1);
 const rect = (r: Rect, a: string) => `<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(Math.max(0, r.w))}" height="${n(Math.max(0, r.h))}" ${a}/>`;
@@ -490,14 +490,21 @@ function inTheWay(scene: Scene, P: Palette) {
 }
 
 // Says what a `?` in a tag means, beside the lowest one on the board, clear of
-// the orange label, which takes the highest.
+// the orange label, which takes the highest, and where it covers least.
 function unknownLabel(scene: Scene, P: Palette) {
   const unknown = (scene.full ?? scene).nodes.flatMap(v => v.plugs)
     .filter(q => q.pill && q.text?.includes('?') && !shadeOf(scene.range, q.layer));
   if (!unknown.length) return '';
   const { pill } = unknown.reduce((a, b) => b.at.y > a.at.y || (b.at.y === a.at.y && b.at.x > a.at.x) ? b : a);
   const text = '? : type set by what you wire', w = textW(text, 13) + 16;
-  const box = { x: pill!.x + pill!.w + 8, y: pill!.y + pill!.h / 2 - 11, w, h: 22 };
+  const middle = pill!.y + pill!.h / 2 - 11, centred = pill!.x + pill!.w / 2 - w / 2;
+  const full = scene.full ?? scene;
+  const taken: Rect[] = [...full.nodes.flatMap(v => [...v.shape === 'block' ? [v] : [], ...v.plugs.flatMap(q => q.pill ?? [])]),
+    ...full.wires.flatMap(({ path }) => path.slice(1).map((b, i) => ({ x: Math.min(path[i].x, b.x) - 3, y: Math.min(path[i].y, b.y) - 3, w: Math.abs(b.x - path[i].x) + 6, h: Math.abs(b.y - path[i].y) + 6 })))];
+  const covered = (a: Rect) => taken.reduce((sum, b) => sum + Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x))
+    * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)), 0);
+  const box = [{ x: pill!.x + pill!.w + 8, y: middle }, { x: pill!.x - w - 8, y: middle }, { x: centred, y: pill!.y + pill!.h + 8 }, { x: centred, y: pill!.y - 30 }]
+    .map(p => ({ ...p, w, h: 22 })).reduce((a, b) => (covered(b) < covered(a) ? b : a));
   return `<g class="unknown-label" pointer-events="none">` + rect(box, `rx="5" fill="${P.pillFill}" stroke="${P.muted}"`) +
     label(text, box.x + w / 2, box.y + box.h / 2, w - 8, { size: 13, fill: P.text, font: SANS, anchor: 'middle' }) + '</g>';
 }

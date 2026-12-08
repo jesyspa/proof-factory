@@ -111,8 +111,10 @@ function main() {
       const P = PALETTES[view.scheme];
       let preview = '';
       if (view.preview) {
-        const { from, to, path } = view.preview;
-        preview = previewPath(path ?? [from, to], P);
+        const { from, to, path, dragging } = view.preview;
+        // After a click, a pointer still on the picked tag draws no dashes over it.
+        const near = !path && !dragging && Math.hypot(to.x - from.x, to.y - from.y) * view.camera.scale < 90;
+        if (!near) preview = previewPath(path ?? [from, to], P);
       }
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;

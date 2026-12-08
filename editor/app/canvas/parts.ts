@@ -301,7 +301,8 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
         continue;
       }
       if (q.filled) q.label = q.filled;
-      else if (elab.sockets.get(n.id)?.find(s => portKey(s.socket) === q.key)?.inferable) q.showName = false;
+      // The block's own letter means nothing among the job's types.
+      else if ([...q.label].length === 1 || elab.sockets.get(n.id)?.find(s => portKey(s.socket) === q.key)?.inferable) q.showName = false;
       // A solved implicit proposition is already named on its proof inlet.
       if (q.filled && args.some(s => s !== q && s.type === q.filled)) q.showName = false;
     }

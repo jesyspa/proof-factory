@@ -31,6 +31,7 @@
       "kind": "def",
       "statement": "(x : Nat × Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["match"],
       "start": "match x with\n  | Prod.mk a b => _",
       "solution": "match x with\n  | Prod.mk a b => a",
       "values": [{ "x": "Prod.mk 3 5" }],
@@ -43,8 +44,7 @@
       "statement": "(x : Nat × Nat) : Nat",
       "allows": { "constants": ["Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Prod.mk a b => a + b",
-      "values": [{ "x": "Prod.mk 3 5" }],
-      "highlights": ["match"]
+      "values": [{ "x": "Prod.mk 3 5" }]
     },
     {
       "id": "swap",
@@ -93,7 +93,7 @@
       "intro": "“left” and “right” take their type from the socket their output is wired to.",
       "statement": "(n : Nat) : Nat ⊕ Bool",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["Sum.inl"],
+      "highlights": ["Sum.inl", "Sum.inr"],
       "solution": "Sum.inl n",
       "values": [{ "n": "4" }, { "n": "0" }]
     },
@@ -180,6 +180,7 @@
       "intro": "Self takes the same inputs as the whole job, in the same order: the number to add to, then the number to count down.",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["self"],
       "noInfer": ["Self 0", "Self 1"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Nat.succ (add _ k)",
       "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
@@ -198,7 +199,7 @@
       "start": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => negate (is_even k)",
       "values": [{ "n": "3" }, { "n": "2" }],
-      "highlights": ["self"]
+      "highlights": ["negate"]
     },
     {
       "id": "mul",

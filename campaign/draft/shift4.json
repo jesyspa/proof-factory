@@ -70,6 +70,7 @@
       "id": "by_contrapositive",
       "title": "Prove q when ¬q gives ¬p",
       "kind": "theorem",
+      "intro": "The tag in a Match’s corner shows the type its arms deliver, and reads `?` with a blank mark until the Match’s outlet is wired.",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
@@ -93,7 +94,7 @@
     {
       "id": "not_not_elim",
       "title": "Use a ¬¬p as a p",
-      "intro": "A `¬¬p` is a tool that turns a `¬p` into `False`, so it holds no `p` to take out. The tag in a Match’s corner shows the type its arms deliver, and reads `?` with a blank mark until the Match’s outlet is wired.",
+      "intro": "A `¬¬p` is a tool that turns a `¬p` into `False`, so it holds no `p` to take out.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },

@@ -13,17 +13,24 @@ const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', layers: 'bad', unprov
 
 // Text with `code` spans.
 const rich = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+// A number stays on the line of what it is given to, as in `Q 3`.
+const joined = (s: string) => s.replace(/ (\d+)\b/g, '\u00a0$1');
 
 function entryHTML(e: Entry, i: number, flat: boolean) {
   const button = (attrs: string, html: string) => `<button type="button" class="goto" ${attrs}>${html}</button>`;
-  if (e.kind === 'error') return `<li>${e.target ? button(`data-entry="${i}"`, esc(e.text)) : esc(e.text)}</li>`;
+  if (e.kind === 'error') return `<li>${e.target ? button(`data-entry="${i}"`, esc(joined(e.text))) : esc(joined(e.text))}</li>`;
+  // A layer shared by all the sources is said once.
+  const layers = new Set(e.sources.map((s) => s.layer));
+  const placed = e.required && !flat;
   const links = e.sources.map((s, j) => {
     const link = button(`data-source="${i}:${j}"`, `<code>${esc(s.name)}</code>`);
-    return e.required && !flat ? `${link} on layer ${s.layer}` : link;
+    return placed && layers.size > 1 ? `${link} on layer ${s.layer}` : link;
   });
-  const from = links.length ? `, from ${links.join(' or ')}${e.required || flat ? '' : ' on the layer above'}` : '';
+  const where = placed ? layers.size === 1 ? ` on layer ${e.sources[0].layer}` : '' : flat ? '' : ' on the layer above';
+  const from = links.length ? `, from ${links.join(' or ')}${where}` : '';
   const alternative = e.blueprint ? ' or use Make blueprint' : '';
-  return `<li class="gap">${button(`data-entry="${i}"`, rich(e.text))}${from}${alternative}</li>`;
+  // The comma stays on the link's last line.
+  return `<li class="gap">${button(`data-entry="${i}"`, `${rich(e.text)}${from && ','}`)}${from.slice(1)}${alternative}</li>`;
 }
 
 export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLElement, definitionFeedback = false) {
@@ -187,7 +194,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       if (rows.length) html += `<ul class="errors">${rows.join('')}</ul>`;
       if (game.message) html += `<p class="refused">${esc(game.message)}</p>`;
       el.innerHTML = html;
-      faults.innerHTML = entries.map((e) => e.kind === 'error' && e.beside ? `<p hidden>${esc(e.text)}</p>` : '').join('');
+      faults.innerHTML = entries.map((e) => e.kind === 'error' && e.beside ? `<p hidden>${esc(joined(e.text))}</p>` : '').join('');
     },
   };
 }
