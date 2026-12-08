@@ -35,7 +35,7 @@ button.active { background: var(--accent); color: #fff; border-color: var(--acce
 /* The left column: the palette under the corner buttons; the selection and the
    layer range stand in the bottom corner. */
 .left {
-  position: fixed; z-index: 2; top: 60px; bottom: 8px; left: 8px; width: var(--shelf-w);
+  position: fixed; z-index: 2; top: calc(var(--corner-h, 44px) + 16px); bottom: 8px; left: 8px; width: var(--shelf-w);
   display: flex; flex-direction: column; gap: 8px; pointer-events: none;
   font-size: 14px; line-height: 1.5;
 }
@@ -57,12 +57,15 @@ button.active { background: var(--accent); color: #fff; border-color: var(--acce
 }
 .left > .shelf:has(#palette:empty) { display: none; }
 nav#palette { padding: 8px 10px; font-size: 15px; line-height: 1.4; }
-nav#palette h2 { margin: 0 0 8px; font-size: 16px; }
-nav#palette h3 { font-size: 13px; color: var(--quiet); margin: 10px 0 6px; }
+nav#palette h2 { margin: 0 0 4px; font-size: 16px; }
+nav#palette h3 { font-size: 13px; color: var(--quiet); margin: 2px 0 4px; }
 /* Each entry is a small copy of the block it places, outlet and all. */
+/* Two to a row where the column has room, so a long list stays in sight. */
+nav#palette, nav#palette details[open]::details-content { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); column-gap: 6px; align-content: start; }
+nav#palette > :not(button) { grid-column: 1 / -1; }
 nav#palette button[data-palette] {
   position: relative; display: flex; justify-content: center; align-items: center; width: 100%; min-height: 32px;
-  margin: 0 0 10px; padding: 4px 18px; border: 1.5px solid var(--block-edge); border-radius: 4px;
+  margin: 0 0 8px; padding: 4px 6px; text-align: center; border: 1.5px solid var(--block-edge); border-radius: 4px;
   background: var(--block-plate); color: var(--block-ink); font: bold 13px/1.3 ui-monospace, "DejaVu Sans Mono", monospace; cursor: grab;
 }
 nav#palette button[data-palette]::before {
@@ -76,7 +79,7 @@ nav#palette button[data-block="build"] { background: var(--block-build); border-
 nav#palette button[data-block="self"] { background: var(--block-self); border-color: var(--block-self-edge); }
 /* A zone or a Match has a title band over its floor. */
 nav#palette button:is([data-block="lambda"], [data-block="pi"], [data-block="match"]) {
-  min-height: 46px; padding-top: 4px; align-items: flex-start;
+  min-height: 40px; padding-top: 3px; align-items: flex-start;
   background: linear-gradient(var(--band-fill) 22px, var(--block-floor) 22px);
 }
 nav#palette button[data-block="lambda"] { --band-fill: var(--block-lambda); border-color: var(--block-lambda-edge); }
@@ -84,8 +87,8 @@ nav#palette button[data-block="pi"] { --band-fill: var(--block-pi); border-color
 nav#palette button[data-block="match"] { --band-fill: var(--block-band); border-color: var(--block-match); }
 nav#palette button[data-palette]:hover { box-shadow: 0 2px 6px rgb(0 0 0 / .25); }
 nav#palette button[data-palette].active { outline: 3px solid var(--accent); outline-offset: 1px; }
-nav#palette details { margin: 6px 0 4px; }
-nav#palette summary { color: var(--quiet); cursor: pointer; margin-bottom: 6px; }
+nav#palette details { margin: 0; }
+nav#palette summary { color: var(--quiet); cursor: pointer; margin-bottom: 4px; }
 nav#palette .num { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 nav#palette input { width: 70px; font: inherit; }
 .side {
@@ -131,7 +134,7 @@ body:has(#feedback-open) .side { bottom: 60px; }
 #job .prose > * { margin: 0; }
 #job .prose > * + * { margin-top: 9px; }
 #job p code { font-size: .9em; }
-.layer-range { width: var(--rail-w); padding: 5px 2px 23px; user-select: none; }
+.layer-range { width: var(--rail-w); padding: 5px 2px 14px; user-select: none; }
 .left > #selection-box[hidden] + .layer-range { margin-top: auto; }
 /* Outside the panels whose edges frame the board. */
 .hover-actions { position: fixed; z-index: 4; display: flex; flex-direction: column; gap: 2px; padding: 4px; font-size: 13px; }
@@ -293,11 +296,6 @@ svg#board.placing.sizing { cursor: crosshair; }
 .refused { color: var(--bad); }
 dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); max-width: 640px; width: 90vw; max-height: 80vh; overflow: auto; }
 dialog::backdrop { background: rgba(0, 0, 0, .5); }
-dialog h2 { margin: 0 0 12px; font-size: 20px; }
-.shift { border-bottom: 1px solid var(--line); }
-.shift summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
-.shift summary span { float: right; color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
-.shift ol { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 3px; }
 /* A screen of its own, with nothing of the board behind it. */
 #dialog.screen::backdrop { background: var(--bg); }
 #dialog.screen { border: 0; background: var(--bg); }
@@ -311,6 +309,11 @@ dialog h2 { margin: 0 0 12px; font-size: 20px; }
 /* Beside the board, which stays in sight. */
 #dialog.aside { width: var(--side-w); margin: 8px 8px auto auto; box-shadow: 0 4px 18px rgb(0 0 0 / .35); }
 #dialog.aside::backdrop { background: transparent; }
+dialog h2 { margin: 0 0 12px; font-size: 20px; }
+.shift { border-bottom: 1px solid var(--line); }
+.shift summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+.shift summary span { float: right; color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
+.shift ol { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 3px; }
 .shift button { width: 100%; text-align: left; background: transparent; border-color: transparent; }
 .shift button:hover, .shift button[aria-current] { background: var(--btn); }
 #dialog-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
@@ -346,9 +349,10 @@ button.job-hint-control { outline: 2px solid var(--accent); outline-offset: -2px
 .job-hint-overlay .job-hint-source { stroke: var(--good); stroke-dasharray: none; }
 .job-hint-overlay text { fill: var(--accent); stroke: var(--panel); stroke-width: 5; paint-order: stroke; font-weight: 600; }
 button.first-use { outline: 3px solid var(--accent); outline-offset: 3px; animation: first-use 1.1s ease-in-out infinite; position: relative; z-index: 1; }
-button.first-use::after { content: '▼'; color: var(--accent); position: absolute; right: -4px; top: -18px; font-size: 14px; animation: first-use-point 1.1s ease-in-out infinite; pointer-events: none; }
+/* Inside the button, clear of headings and panel edges. */
+button.first-use::after { content: '◀'; color: var(--accent); position: absolute; right: 2px; top: calc(50% - 8px); line-height: 16px; font-size: 11px; animation: first-use-point 1.1s ease-in-out infinite; pointer-events: none; }
 @keyframes first-use { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 80%, transparent); transform: scale(1); } 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 0%, transparent), 0 0 18px 4px color-mix(in srgb, var(--accent) 70%, transparent); transform: scale(1.07); } }
-@keyframes first-use-point { 50% { transform: translateY(-4px); } }
+@keyframes first-use-point { 50% { transform: translateX(-3px); } }
 svg .first-use { filter: drop-shadow(0 0 4px var(--accent)); animation: first-use-svg 1.1s ease-in-out infinite; }
 @keyframes first-use-svg { 50% { filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 0 4px var(--accent)); } }
 #board .open-label { animation: open-label 1.1s ease-in-out infinite; }

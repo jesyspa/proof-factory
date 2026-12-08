@@ -246,6 +246,9 @@ function main() {
     // Framing measures the panels, so they show this job first.
     ctx.refresh(); toolbar.frame(); ctx.draw();
   }
+  // The corner row wraps where a job's examples are long; the left column starts under it.
+  const corner = $('corner');
+  new ResizeObserver(() => document.documentElement.style.setProperty('--corner-h', `${corner.offsetHeight}px`)).observe(corner);
   if (authoring) authoring.start({ ctx, reset: () => resetBoardPanel(true) });
   else campaign.start();
   (window as unknown as { __next: unknown }).__next = {
