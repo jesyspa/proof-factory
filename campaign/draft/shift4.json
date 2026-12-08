@@ -61,7 +61,7 @@
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
-      "start": "match Classical.em _ with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
+      "start": "match Classical.em _ with\n  | Or.inl h => _\n  | Or.inr h => _",
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
       "outro": "With `p` wired, one arm gets the `p` that `hp` takes and the other the `¬p` that `hnp` takes.",
       "leanNote": "The “holds or not” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
@@ -155,17 +155,17 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Your “swap” block takes two types on {canvasLevel:1} before it takes a pair. Here `Bool` and `Nat` tell it what the pair holds, in that order, so it knows it hands back a `Nat × Bool`.",
-          "board": { "upper": true, "statement": "(x : Bool × Nat) : Nat × Bool", "term": "swap Bool Nat x" }
+          "text": "Your “swap” block takes two types on {canvasLevel:1} before it takes a pair. Here `α` and `β` tell it what the pair holds, in that order, so it knows it hands back a `β × α`.",
+          "board": { "upper": true, "statement": "(α β : Type) (x : α × β) : β × α", "term": "swap α β x" }
         },
         {
           "id": "b2",
-          "text": "On the {canvasLevel:0}, the pair is swapped as before.",
+          "text": "On the {canvasLevel:0}, the pair is swapped as before, here with `α` as `Bool` and `β` as `Nat`.",
           "board": {
-            "statement": "(x : Bool × Nat) : Nat × Bool",
-            "term": "swap Bool Nat x",
+            "statement": "(α β : Type) (x : α × β) : β × α",
+            "term": "swap α β x",
             "play": "run",
-            "values": { "x": "Prod.mk Bool.true 3" }
+            "values": { "α": "Bool", "β": "Nat", "x": "Prod.mk Bool.true 3" }
           }
         }
       ]
@@ -208,8 +208,16 @@
         },
         {
           "id": "b2",
-          "text": "The input `h` takes any number and hands back a reason for `Q` of that number; its type on {canvasLevel:1} is a Π zone that makes `Q n` from any number `n`. Of the two `P` tags on its bottom wall, the upper takes the claim made inside, and the lower marks the whole zone as a claim too. The 2 that `h` is fed goes in on {canvasLevel:1}, because the type of what comes out, `Q 2`, depends on it.",
+          "text": "The input `h` takes any number `n` and hands back a reason for `Q n`. Its tag writes this `∀ n, Q n`: for every number `n`, `Q n`.",
           "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 2", "term": "h 2" }
+        },
+        {
+          "id": "b3",
+          "text": "The type of `h` is made on {canvasLevel:1} in a zone marked `Π`. A number arrives inside at `n`, and the claim made from it, `Q n`, leaves through the upper `P` tag on the zone’s bottom wall; the lower `P` tag marks the whole zone as a claim."
+        },
+        {
+          "id": "b4",
+          "text": "The 2 that `h` is fed goes in on {canvasLevel:1}, because the type of what comes out, `Q 2`, depends on it."
         }
       ]
     },
