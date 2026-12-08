@@ -556,7 +556,7 @@ export class Game {
     return anchor === 'centre' ? { id, centre: p } : anchor === 'above' ? { id, above: p } : { id, corner: p };
   }
 
-  private previewBox(ctx: Ctx, root: NodeId, placed: Placed): Aim {
+  private previewBox(ctx: Ctx, root: NodeId, id: NodeId, placed?: Placed): Aim {
     const trial = { ...ctx, p: structuredClone(ctx.p) };
     settle(trial, root, placed);
     const world = (id: NodeId): Rect => {
@@ -570,11 +570,11 @@ export class Game {
       return box;
     };
     const grown: Rect[] = [];
-    for (let up = ctx.parts.byId.get(placed.id)?.holder; up !== undefined; up = ctx.parts.byId.get(up)?.holder) {
+    for (let up = ctx.parts.byId.get(id)?.holder; up !== undefined; up = ctx.parts.byId.get(up)?.holder) {
       const now = this.fullScene.byId.get(up), next = world(up);
       if (now && (next.w > now.w + 0.5 || next.h > now.h + 0.5)) grown.push(next);
     }
-    return { box: world(placed.id), grown };
+    return { box: world(id), grown };
   }
 
   // Check the prospective edit once per target, and leave routing to the commit.
@@ -600,7 +600,7 @@ export class Game {
     if (!layout) return { refusal };
     const { ctx, id, zoneBody, root } = layout;
     const placed = this.placementAt(size && zoneBody ? zoneBody : id, zone, at, anchor, size);
-    return placed ? this.previewBox(ctx, root, placed) : {};
+    return placed ? this.previewBox(ctx, root, placed.id, placed) : {};
   }
 
   landing(t: Placement, zone: NodeId, pointer: Pt, options: PlacementOptions): Rect | undefined {
@@ -841,7 +841,27 @@ export class Game {
   // Applies a hint on the layers its wires need. Returns the block it placed.
   applyHint(step: HintEdit): NodeId | undefined {
     let placed: NodeId | undefined;
-    const refused = this.edit((m, p) => {
+    const refused = this.edit(this.hintEdit(step, id => placed = id));
+    return refused ? undefined : placed;
+  }
+
+  // Where applying a hint's block step would leave the block, and the zones
+  // that grow to take it.
+  hintLanding(step: HintEdit): Aim {
+    let id: NodeId | undefined;
+    this.placed = undefined;
+    const checked = this.checkEdit(this.hintEdit(step, made => id = made));
+    const placed = this.placed as Placed | undefined;
+    this.placed = undefined;
+    if (typeof checked === 'string' || !id) return {};
+    const { copy: { machine, presentation }, result, layers } = checked;
+    const { analysis } = result.machines.at(-1)!;
+    const ctx = context(readParts(machine, analysis, result.core, [], layers, this.flat, this.zoneNames), presentation, machine.wires);
+    return this.previewBox(ctx, rootOf(machine)!.id, id, placed);
+  }
+
+  private hintEdit(step: HintEdit, made: (id: NodeId) => void): Edit {
+    return (m, p) => {
       const { layers } = this;
       if (step.kind === 'wire' && step.from.port.kind === 'out') {
         const delta = portLayer(layers, step.to.node, step.to.port) - portLayer(layers, step.from.node, step.from.port);
@@ -849,7 +869,8 @@ export class Game {
         if (stuck) return stuck;
       }
       const done = applyJobHint(m, step);
-      placed = done.placed;
+      const { placed } = done;
+      if (placed) made(placed);
       if (placed && step.kind === 'block' && step.feeds) {
         const { node, port } = step.feeds;
         this.standOn(m, p, placed, portLayer(layers, node, port));
@@ -857,8 +878,7 @@ export class Game {
         if (socket) this.placed = this.placementAt(placed, step.zone, socket.at, 'above');
       }
       return done.error;
-    });
-    return refused ? undefined : placed;
+    };
   }
   arrange() {
     const p = structuredClone(this.presentation);

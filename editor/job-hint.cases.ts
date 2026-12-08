@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseChapter } from '../campaign/schema.mjs';
 import { nightlyTest } from '../test-support/nightly.ts';
-import { campaignFixture, deferredGame } from './app/game-fixture.ts';
+import { campaignFixture, deferredGame, shiftFixtures } from './app/game-fixture.ts';
 import { Game } from './app/state.ts';
 import { portLayer } from './app/layers.ts';
 import { rootOf } from './graph.ts';
 import type { End, Outlet } from './graph.ts';
 import { Shift } from './level.ts';
-import { applyJobHint, hintSources, nextJobHint } from './job-hint.ts';
+import { applyJobHint, hintSources, nextJobHint, strayText } from './job-hint.ts';
 
 const shifts = campaignFixture();
 const game = deferredGame(shifts);
@@ -71,12 +71,16 @@ test('a different path points to an open socket, then the output when no socket 
   assert.equal(game.place({ kind: 'build' }, root.id), undefined);
   const unwired = game.machine.nodes.find(n => !n.locked && n.kind === 'build' && n.id !== build.id)!;
   const gap = { ...to, node: unwired.id };
-  assert.deepEqual(next(), { kind: 'socket', to: gap });
+  const open = next();
+  assert.ok(open.kind === 'socket');
+  assert.deepEqual(open.to, gap);
   const beforeProbe = structuredClone(game.machine);
   assert.deepEqual(hintSources(game.machine, gap, [input('hpq'), input('hp')], from => game.wireFits(from, gap)), [input('hpq')]);
   assert.deepEqual(game.machine, beforeProbe);
   assert.equal(game.wire(input('hp'), gap), undefined);
-  assert.deepEqual(next(), { kind: 'output', to: { node: root.id, port: { kind: 'result' } } });
+  const stuck = next();
+  assert.ok(stuck.kind === 'output');
+  assert.deepEqual(stuck.to, { node: root.id, port: { kind: 'result' } });
   const before = structuredClone(game.machine);
   assert.deepEqual(applyJobHint(game.machine, { kind: 'wire', from: input('hpq'), to }), { error: 'This socket is already wired' });
   assert.deepEqual(game.machine, before);
@@ -98,4 +102,26 @@ nightlyTest('hints finish a let as one blueprint feeding two Builds', () => {
   const [zone, ...rest] = own.machine.nodes.filter(n => n.kind === 'lambda');
   assert.equal(rest.length, 0);
   assert.equal(own.machine.wires.filter(w => w.from.node === zone.id && w.to.port.kind === 'fn').length, 2);
+});
+
+test('off the reference path, the hint names what does not belong without editing the board', () => {
+  const drafts = shiftFixtures('draft/shift2.json');
+  const own = deferredGame(drafts);
+  own.open(0, drafts[0].index.get('wrap')!, true);
+  const root = rootOf(own.machine)!;
+  assert.equal(own.place({ kind: 'const', name: 'Sum.inr' }, root.id), undefined);
+  const right = own.machine.nodes.find(n => !n.locked && n.kind === 'const')!;
+  assert.equal(own.wire({ node: right.id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } }), undefined);
+  const guide = own.hintGuide(own.start());
+  const named = () => {
+    const before = structuredClone(own.machine);
+    const step = nextJobHint(own.machine, guide.ref, own.analysis, { starter: own.start() });
+    assert.deepEqual(own.machine, before);
+    assert.ok((step.kind === 'output' || step.kind === 'socket') && step.stray);
+    assert.equal(step.stray.node, right.id);
+    assert.equal(strayText(own.machine, step.stray), 'The hint’s solution has no “right” here.');
+  };
+  named();
+  assert.equal(own.wire({ node: root.id, port: { kind: 'port', port: root.ports[0].id } }, { node: right.id, port: { kind: 'arg', index: 2 } }), undefined);
+  named();
 });

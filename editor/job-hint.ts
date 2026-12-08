@@ -1,15 +1,16 @@
 // Find a step along the reference proof without replacing the player's work.
+import { blockLabel } from '../core/notation.ts';
 import type { Implementation } from '../campaign/container-implementations.mjs';
 import { addBlock, addPort, addWire, fresh, freshName, moveNode, renamePort, toggleCap } from './edit.ts';
 import type { Template } from './edit.ts';
 import type { BoardAnalysis } from './elaborate.ts';
-import { endKey, isAbstracted, isZone, portKey, rootOf, samePort } from './graph.ts';
+import { endKey, isAbstracted, isZone, lambdaTitle, portKey, rootOf, samePort } from './graph.ts';
 import type { End, Machine, Node, NodeId, Outlet, Port, Socket, Wire } from './graph.ts';
 
 type Block = Exclude<Node, { kind: 'machine' | 'arm' }>;
 export type HintStep =
-  | { kind: 'output'; to: End<Socket> }
-  | { kind: 'socket'; to: End<Socket> }
+  | { kind: 'output'; to: End<Socket>; stray?: Stray }
+  | { kind: 'socket'; to: End<Socket>; stray?: Stray }
   | { kind: 'wire'; from: End<Outlet>; to: End<Socket> }
   | { kind: 'block'; ref: Block; zone: NodeId; reuse?: NodeId; container?: Container; feeds?: End<Socket> }
   | { kind: 'dock'; node: NodeId; name: string; abstracted: boolean }
@@ -82,6 +83,29 @@ function correspondence(board: Machine, ref: Machine, loose: ReadonlySet<NodeId>
     spare: parts.filter(n => loose.has(n.id) && !mapping.has(n.id)) };
 }
 
+// What keeps the board off the reference path: one wire, else one block. With
+// neither, the reference wires the board differently as a whole.
+export type Stray = { wire?: Wire; node?: NodeId };
+
+function strayPart(board: Machine, ref: Machine, loose: ReadonlySet<NodeId>): Stray {
+  for (const wire of board.wires) {
+    if (!wire.locked && correspondence({ ...board, wires: board.wires.filter(w => w !== wire) }, ref, loose)) return { wire };
+  }
+  const blocks = board.nodes.filter(n => !n.locked && n.kind !== 'machine' && n.kind !== 'arm');
+  for (const { id } of blocks) {
+    const gone = new Set([id]);
+    // Parents come before what they hold, whatever the order of the nodes.
+    for (let size = 0; size < gone.size;) {
+      size = gone.size;
+      for (const n of board.nodes) if (gone.has(parent(n)!)) gone.add(n.id);
+    }
+    const without = { ...board, nodes: board.nodes.filter(n => !gone.has(n.id)),
+      wires: board.wires.filter(w => !gone.has(w.from.node) && !gone.has(w.to.node)) };
+    if (correspondence(without, ref, loose)) return { node: id };
+  }
+  return { node: blocks.find(n => !ref.nodes.some(r => samePart(n, r)))?.id };
+}
+
 type Container = Extract<Template, { kind: 'map' | 'bind' }>;
 export interface HintOptions {
   starter?: Machine;
@@ -103,11 +127,12 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
   const match = correspondence(board, ref, loose);
   if (!match) {
     // Off the reference path, use the checker to point out an opening but don't edit anything.
+    const stray = strayPart(board, ref, loose);
     for (const [node, infos] of analysis.sockets) for (const info of infos) {
       const to = { node, port: info.socket };
-      if (info.missing && endKey(to) !== endKey(output.to) && !into.has(endKey(to))) return { kind: 'socket', to };
+      if (info.missing && endKey(to) !== endKey(output.to) && !into.has(endKey(to))) return { kind: 'socket', to, stray };
     }
-    return output;
+    return { ...output, stray };
   }
   const { mapped, spare } = match;
   const nodes = nodesOf(ref);
@@ -188,6 +213,17 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
   const result = incoming.get(rootOf(ref)!.id)?.find(w => w.to.port.kind === 'result');
   return (result && follow(result)) || output;
 }
+
+// What to say about a stray part, naming a block as the board does.
+export function strayText(board: Machine, { wire, node }: Stray): string {
+  if (wire) return 'The hint’s solution does not use this wire.';
+  const n = board.nodes.find(n => n.id === node);
+  return n ? `The hint’s solution has no “${partLabel(n)}” here.` : 'The hint’s solution is wired differently from this board.';
+}
+
+export const partLabel = (n: Node): string => n.kind === 'const' ? blockLabel(n.name) : n.kind === 'sort' ? (n.level === 0 ? 'Prop' : 'Type')
+  : n.kind === 'lambda' ? lambdaTitle(n.blueprint)
+  : { pi: 'Π zone', match: 'Match', self: 'Self', build: 'Build', arrow: '→', machine: 'job', arm: 'arm' }[n.kind];
 
 // The outlets that could feed an open socket, by `fits`, which must not
 // change the board.

@@ -1,12 +1,14 @@
-import { blockLabel, numeral } from '../../../core/notation.ts';
+import { numeral } from '../../../core/notation.ts';
 import { spine } from '../../../core/terms.ts';
-import { lambdaTitle, portKey, samePort } from '../../graph.ts';
+import { portKey, samePort } from '../../graph.ts';
 import type { End, Outlet, Port } from '../../graph.ts';
-import { hintSources, nextJobHint } from '../../job-hint.ts';
+import { hintSources, nextJobHint, partLabel, strayText } from '../../job-hint.ts';
 import type { HintStep } from '../../job-hint.ts';
-import { MIN_SCALE } from '../camera.ts';
+import { MIN_SCALE, toScreen } from '../camera.ts';
+import type { Aim } from '../state.ts';
 import type { Ctx } from '../view.ts';
 import { paletteItems } from './palette.ts';
+import { clearArea } from './toolbar.ts';
 
 export type HintAction = 'highlight' | 'apply' | 'output';
 const NS = 'http://www.w3.org/2000/svg';
@@ -16,7 +18,7 @@ const inspectOnly = (step: HintStep) => step.kind === 'output' || step.kind === 
 
 export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => boolean, log: (action: HintAction) => void) {
   const { game, view, svg } = ctx;
-  let pending: { step: HintStep; board: typeof game.machine; job: string; sources: End<Outlet>[] } | undefined;
+  let pending: { step: HintStep; board: typeof game.machine; job: string; sources: End<Outlet>[]; landing?: Aim } | undefined;
   let reference: { job: string; ref: typeof game.machine; starter: typeof game.machine; unseen: Set<string> } | undefined;
   let paletteMark: Element | null = null;
   const overlay = document.createElementNS(NS, 'g');
@@ -29,7 +31,10 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
   function targets(step: HintStep): (Element | null)[] {
     switch (step.kind) {
       case 'wire': return [endpoint(step.from), endpoint(step.to)];
-      case 'output': case 'socket': return [endpoint(step.to)];
+      case 'output': case 'socket': {
+        const { wire, node: id } = step.stray ?? {};
+        return wire ? [endpoint(wire.from), endpoint(wire.to)] : [id ? node(id) : endpoint(step.to)];
+      }
       case 'block': return [node(step.reuse ?? step.zone), ...(step.reuse ? [node(step.zone)] : [])];
       case 'dock': return [node(step.node), svg.querySelector(selector('addport', step.node))];
       case 'blueprint': return [node(step.node)];
@@ -41,12 +46,22 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
     overlay.append(el);
     return el;
   }
+  const onScreen = (r: { x: number; y: number; w: number; h: number }) => ({ ...toScreen(view.camera, r.x, r.y),
+    width: r.w * view.camera.scale, height: r.h * view.camera.scale });
+  // A part's box with its plugs, which stand outside it.
+  const withPlugs = (el: Element) => {
+    const id = el.getAttribute('data-node');
+    const boxes = [el, ...(id ? svg.querySelectorAll(['socket', 'outlet'].map(a => `[data-${a}^="${CSS.escape(`${id}|`)}"]`).join()) : [])]
+      .map(e => e.getBoundingClientRect()).filter(r => r.width);
+    const x = Math.min(...boxes.map(r => r.left)), y = Math.min(...boxes.map(r => r.top));
+    return new DOMRect(x, y, Math.max(...boxes.map(r => r.right)) - x, Math.max(...boxes.map(r => r.bottom)) - y);
+  };
   function draw() {
     overlay.remove();
     overlay.replaceChildren();
     paletteMark?.classList.remove('job-hint-control');
     paletteMark = null;
-    button.textContent = pending && !inspectOnly(pending.step) ? 'Apply step' : 'Show hint';
+    button.textContent = !pending ? 'Show hint' : inspectOnly(pending.step) ? 'Hide hint' : 'Apply step';
     if (!pending) return;
     const { step } = pending;
     const board = svg.getBoundingClientRect();
@@ -59,9 +74,29 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
       const x = Math.min(...parts.map(r => r.left)), y = Math.min(...parts.map(r => r.top));
       return new DOMRect(x, y, Math.max(...parts.map(r => r.right)) - x, Math.max(...parts.map(r => r.bottom)) - y);
     };
-    for (const el of targets(step)) ring(drawn(el));
+    const grown = pending.landing?.grown ?? [];
+    // A zone that grows to take the block is outlined as it will be.
+    if (!grown.length) for (const el of targets(step)) ring(drawn(el));
+    for (const r of grown) shape('rect', { ...onScreen(r), rx: 5 });
     for (const from of pending.sources) ring(drawn(target(plug(from))), { class: 'job-hint-source' });
     const [a, b] = boxes;
+    if ((step.kind === 'output' || step.kind === 'socket') && step.stray) {
+      const wire = step.stray.wire && target(selector('wire', step.stray.wire.id));
+      const line = wire?.querySelector('path');
+      const m = line?.getScreenCTM();
+      if (line && m) shape('path', { d: line.getAttribute('d')!, transform: `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e - board.left} ${m.f - board.top})`, 'vector-effect': 'non-scaling-stroke' });
+      // Under the part it names, or over it at the foot of the board.
+      const named = targets(step).flatMap(el => el ? [withPlugs(el)] : []);
+      if (named.length) {
+        const low = Math.max(...named.map(b => b.bottom)) - board.top, high = Math.min(...named.map(b => b.top)) - board.top;
+        const text = shape('text', { 'text-anchor': 'middle', y: low + 40 < board.height ? low + 24 : high - 12 });
+        text.textContent = strayText(game.machine, step.stray);
+        const mid = (named[0]!.left + named[0]!.right) / 2 - board.left;
+        svg.append(overlay);
+        const half = text.getComputedTextLength() / 2 + 8;
+        text.setAttribute('x', String(Math.max(half, Math.min(board.width - half, mid))));
+      }
+    }
     if (step.kind === 'wire' && a && b) {
       // Dot to dot, leaving sideways, clear of the tag and the value under it.
       const [a, b] = targets(step).map(el => (el!.querySelector('circle') ?? el!).getBoundingClientRect());
@@ -75,11 +110,14 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
         (i.template.kind === 'map' || i.template.kind === 'bind') && i.template.impl.name === step.container!.impl.name);
       const key = item ? item.key : r.kind === 'const' ? (numeral(r.name) && !game.job.allows.constants.includes(r.name) ? 'number' : `const:${r.name}`) : r.kind;
       if (!step.reuse) paletteMark = document.querySelector(`#palette ${selector('palette', key)}`);
-      const dest = step.reuse ? b : a;
-      const label = item ? item.label : r.kind === 'const' ? blockLabel(r.name) : r.kind === 'sort' ? (r.level === 0 ? 'Prop' : 'Type')
-        : r.kind === 'lambda' ? lambdaTitle(r.blueprint) : { pi: 'Π zone', match: 'Match', self: 'Self', build: 'Build', arrow: '→' }[r.kind];
-      // Mid-zone, clear of its title.
-      if (dest) shape('text', { x: Math.max(12, dest.left - board.left + dest.width / 2), y: Math.max(26, dest.top - board.top + dest.height / 2), 'text-anchor': 'middle' }).textContent = label;
+      const label = item ? item.label : partLabel(r);
+      const spot = pending.landing?.box;
+      if (spot) {
+        // The block's outline where Apply step puts it, with its name inside.
+        const { x, y, width, height } = onScreen(spot);
+        shape('rect', { x, y, width, height, rx: 5, class: 'job-hint-spot' });
+        shape('text', { x: x + width / 2, y: y + height / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central' }).textContent = label;
+      }
     } else if (step.kind === 'blueprint') {
       paletteMark = document.querySelector('#blueprint:not([hidden])');
       if (a && !paletteMark) shape('text', { x: Math.max(12, a.left - board.left + 12), y: Math.max(26, a.top - board.top + 26) }).textContent = 'Make blueprint';
@@ -104,15 +142,24 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
     if (paletteMark?.closest('nav')) paletteMark.scrollIntoView({ block: 'nearest' });
     const board = svg.getBoundingClientRect();
     const boxes = targets(step).flatMap(el => el ? [el.getBoundingClientRect()] : []);
-    if (!boxes.length) return;
     // Use the zone's header, not its entire footprint, as the placement anchor.
     const points = boxes.map(b => ({ x: b.left + b.width / 2 - board.left, y: b.top + Math.min(b.height / 2, 80) - board.top }));
+    // A landing spot, and any zone growing for it, are shown whole and clear of the panels.
+    const { box, grown = [] } = pending?.landing ?? {};
+    for (const r of box ? [box, ...grown] : []) {
+      const { x, y, width, height } = onScreen(r);
+      points.push({ x, y }, { x: x + width, y: y + height });
+    }
+    if (!points.length) return;
+    const clear = box ? clearArea(svg) : { left: 0, right: 0, top: 0, bottom: 0 };
+    const width = board.width - clear.left - clear.right, height = board.height - clear.top - clear.bottom;
     const xs = points.map(p => p.x), ys = points.map(p => p.y);
     const l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
-    if (l >= 30 && t >= 30 && r <= board.width - 30 && b <= board.height - 30) return;
+    const margin = box ? 0 : 30;
+    if (l >= clear.left + margin && t >= clear.top + margin && r <= clear.left + width - margin && b <= clear.top + height - margin) return;
     const { x, y, scale } = view.camera;
-    const fit = Math.max(MIN_SCALE, scale * Math.min(1, board.width / (r - l + 100), board.height / (b - t + 100)));
-    view.camera = { x: x + (l + r) / 2 / scale - board.width / 2 / fit, y: y + (t + b) / 2 / scale - board.height / 2 / fit, scale: fit };
+    const fit = Math.max(MIN_SCALE, scale * Math.min(1, width / (r - l + 100), height / (b - t + 100)));
+    view.camera = { x: x + (l + r) / 2 / scale - (clear.left + width / 2) / fit, y: y + (t + b) / 2 / scale - (clear.top + height / 2) / fit, scale: fit };
     ctx.draw();
   }
 
@@ -122,9 +169,9 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
     const job = game.jobKey();
     if (pending?.board === game.machine && pending.job === job) {
       const { step } = pending;
-      includeTargets(step);
-      if (inspectOnly(step)) { log('output'); reveal(step); return; }
       pending = undefined;
+      if (inspectOnly(step)) { draw(); return; }
+      includeTargets(step);
       log('apply');
       const placed = game.applyHint(step);
       if (placed) view.selected = { kind: 'node', id: placed };
@@ -151,7 +198,11 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
         outlet && known(node, outlet) ? [{ node, port: outlet }] : []));
       sources = hintSources(game.machine, step.to, candidates, from => game.wireFits(from, step.to));
     }
-    pending = { step, board: game.machine, job, sources };
+    // A socket something fits may belong to another way of doing the job.
+    if (step.kind === 'socket' && sources.length) step.stray = undefined;
+    else if (inspectOnly(step) && step.stray) sources = [];
+    const landing = step.kind === 'block' ? game.hintLanding(step) : undefined;
+    pending = { step, board: game.machine, job, sources, landing };
     log(inspectOnly(step) ? 'output' : 'highlight');
     reveal(step);
   };
