@@ -122,7 +122,10 @@
       "solution": "f (f n)",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
       "outro": "Your build joins the Blocks panel as `twice`. Its first socket takes a tool, which a tool zone can supply.",
-      "startingBlocks": [{ "kind": "built", "x": 0, "y": 0 }, { "kind": "built", "x": 0, "y": 0 }],
+      "startingBlocks": [
+        { "id": "first", "kind": "built", "apply": 1, "x": 0, "y": 0 },
+        { "id": "second", "kind": "built", "apply": 1, "inputs": { "arg:0": "first" }, "x": 0, "y": 0 }
+      ],
       "intro": "A `?` is a type the game has not worked out yet. It fills in once the port is wired, because both ends of a wire have the same type."
     },
     {
