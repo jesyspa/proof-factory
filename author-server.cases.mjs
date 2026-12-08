@@ -221,7 +221,7 @@ test('a comment is recorded and sent, and follows what it is about through edits
   const renamed = await put('propositional.json', { chapter: shift, was: was() });
   assert.equal(renamed.status, 200, await renamed.text());
   assert.doesNotMatch(await read('propositional.json'), /match_and\b/);
-  assert.match(await read('campaign.json'), /\{ "id": "unpack", "before": "unpack_pair",/);
+  assert.match(await read('classic.json'), /\{ "id": "unpack", "before": "unpack_pair",/);
   const anchors = async () => (await list()).filter((c) => c.anchor.file === on.file).map((c) => [c.anchor.job ?? c.anchor.scene, c.state]);
   assert.deepEqual(await anchors(), [['unpack_pair', 'open'], ['unpack', 'open']]);
 

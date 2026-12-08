@@ -50,7 +50,7 @@ function leanSource(chapter) {
 }
 
 test('campaign shifts have 8–26 levels', () => {
-  assert.equal(chapters.length, 12);
+  assert.equal(chapters.length, 11);
   assert.equal(classicChapters.length, 9);
   for (const chapter of [...chapters, ...classicChapters]) {
     assert.ok(chapter.levels.length >= 8 && chapter.levels.length <= 26, `${chapter.id}: ${chapter.levels.length} levels`);
