@@ -20,7 +20,7 @@
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)",
-      "outro": "This machine works for any element type. To count the items, it only needs the shape of the list; it doesn't use the value of the head."
+      "outro": "Counting only needs to know how many items there are, so you never used an item itself. That is why one machine works for lists of any type."
     },
     {
       "id": "length_nums",
@@ -29,7 +29,7 @@
       "statement": ": length Nat nums = Nat.succ (Nat.succ Nat.zero)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "nums", "length"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.refl _",
-      "outro": "Just like functions on numbers, functions on concrete lists compute on their own."
+      "outro": "The whole list is known here, so the checker can count its items by itself, as it did with numbers."
     },
     {
       "id": "append",
@@ -39,7 +39,7 @@
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => ys\n  | List.cons h t => List.cons h (append α t ys)",
-      "outro": "“join” peels elements off `xs` one by one and leaves `ys` untouched at the end."
+      "outro": "“join” takes the items of `xs` off one at a time and puts them back in front of the result. So `ys` can stay as it is at the end."
     },
     {
       "id": "nil_append",
@@ -48,7 +48,7 @@
       "statement": "(α : Type) (ys : List α) : append α List.nil ys = ys",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "Eq.refl ys",
-      "outro": "Because “join” matches on its first list, appending `ys` to the “empty” list reduces straight to `ys`."
+      "outro": "“join” matches on its first list, which here is “empty”. So the checker can run it, and the result is just `ys`."
     },
     {
       "id": "map",
@@ -58,7 +58,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match xs with\n  | List.nil => _\n  | List.cons h t => List.cons _ _",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons (f h) (map α β f t)",
-      "outro": "Because `f` has type `α → β`, “change each” can change the element type from `α` to `β`."
+      "outro": "Every item of the result came out of `f`, so its type is `List β` even though you started with a `List α`."
     },
     {
       "id": "length_map",
@@ -69,29 +69,29 @@
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg Nat.succ (length_map α β f _)",
       "noInfer": ["Self 3"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_map α β f t)",
-      "outro": "Self proves the lengths equal for the tail. Adding one to both lengths keeps them equal."
+      "outro": "Self proves that the lengths agree for the rest of the list. Each side counts one more item than that, so adding one to both finishes the proof."
     },
     {
       "id": "append_nil",
       "title": "Joining an empty list on the right",
-      "intro": "“join” cannot compute until it knows the shape of `xs`.",
+      "intro": "“join” matches on its first list, so it cannot run until you know whether `xs` is empty.",
       "start": "match xs with\n  | List.nil => _\n  | List.cons k j => congrArg (fun r => List.cons k r) _",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "Blueprint keeps the wired head fixed and makes the unwired tail a parameter. The resulting function can put that same head on any tail."
+      "outro": "To blueprint kept the wired first item and turned the empty socket into the function’s input. So “both sides” could use it to put `k` in front of both lists."
     },
     {
       "id": "plus",
       "title": "Add by counting down the first number",
-      "intro": "Compute `m + n` by counting down `m` instead of `n`.",
+      "intro": "Compute `m + n` by counting down `m` instead of `n`, because a later proof is easier with addition that matches on its first number.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match m with\n  | Nat.zero => n\n  | Nat.succ k => Nat.succ (plus k n)",
-      "outro": "Choosing which input a function matches on chooses which equations simplify on their own."
+      "outro": "A machine can run once it knows how the input it matches on was made. So your choice of input decides which equations the checker can see by itself."
     },
     {
       "id": "length_append",
@@ -101,7 +101,7 @@
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = plus (length α xs) (length α ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "length", "append", "plus"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun n => Nat.succ n) (length_append α t ys)",
-      "outro": "Had the statement used “add” instead of “add by counting”, the right-hand side would have been stuck on `length α ys` and needed “move +1 out”."
+      "outro": "“add by counting” matches on its first number, just as “join” matches on its first list, so the two sides run in step. With “add” on the right it would have waited on `length α ys`, and you would have needed “move +1 out”."
     },
     {
       "id": "append_assoc",
@@ -111,7 +111,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "append_nil"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => _\n  | List.cons h t => _",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_assoc α t ys zs)",
-      "outro": "Matching on `xs` peels the same head off both sides, leaving the “both sides” block to put it back onto Self's equation."
+      "outro": "Matching on `xs` puts the same first item at the front of both sides. So “both sides” can add it back onto Self's equation about the rest."
     },
     {
       "id": "map_append",
@@ -121,19 +121,19 @@
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (f k) r) (map_append α β f j ys)",
-      "outro": "Both sides put the same mapped head in front. You can apply the function that adds that head to both sides of Self's equation about the tails."
+      "outro": "Both sides start with `f k`, so it is enough to know the rest are equal, which Self proves. “both sides” then puts `f k` in front of each."
     },
     {
       "id": "map_map",
       "title": "Two passes, one pass",
-      "intro": "The proof for the tail is wired. Compare what each side does to the head.",
+      "intro": "The proof for the rest of the list is wired. To see what has to go in front of it, compare what each side does to the first item.",
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (List.cons _) (map_map α β γ f g j)",
       "noInfer": ["List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (g (f k)) r) (map_map α β γ f g j)",
-      "outro": "The two passes and the single composed pass both run `f` on the head and then run `g` on the result."
+      "outro": "One side runs `f` and then `g` in two passes, the other in a single pass. Either way the first item becomes the same thing, which is why you could put it in front of both."
     },
     {
       "id": "reverse",
@@ -143,7 +143,7 @@
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
-      "outro": "The original head becomes the last item. Self reverses the tail, and joining a one-item list onto it puts the head at the end."
+      "outro": "The first item has to end up last. So Self reverses the rest, and “join” puts a one-item list holding `k` after it."
     },
     {
       "id": "reverse_append",
@@ -153,7 +153,7 @@
       "statement": "(α : Type) (xs ys : List α) : reverse α (append α xs ys) = append α (reverse α ys) (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "append_nil", "append_assoc"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Eq.symm (append_nil α (reverse α ys))\n  | List.cons h t =>\n    Eq.trans (congrArg (fun r => append α r (List.cons h List.nil)) (reverse_append α t ys))\n      (append_assoc _ _ _ _)",
-      "outro": "Appending that one-element list onto Self's equation leaves the three pieces grouped on the left, and “regroup joins” regroups them to match the right-hand side."
+      "outro": "After “both sides”, the three pieces are grouped on the left, but the output groups them on the right. “regroup joins” closes that gap."
     },
     {
       "id": "reverse_append_singleton",
@@ -162,18 +162,18 @@
       "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "reverse_append"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "reverse_append α xs (List.cons h List.nil)",
-      "outro": "“reverse a join” proves an equation whose right side joins the reversed singleton to `reverse α xs`, in that order. That singleton reverses to itself, so the right side reduces to “add front” of `h` onto `reverse α xs`."
+      "outro": "“reverse a join” joins the reversed one-item list to `reverse α xs`. A one-item list reverses to itself, so the checker sees the right side as `h` added in front of `reverse α xs`."
     },
     {
       "id": "reverse_reverse",
       "title": "Reversing twice restores the list",
-      "intro": "The tail proof is wired. Use the previous job to bring the original head back to the front.",
+      "intro": "The proof for the rest of the list is wired. Reversing has moved the first item to the end, so use the previous job to bring it back to the front.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (List.cons h) (reverse_reverse α t))",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (reverse_append_singleton α (reverse α t) h)\n      (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
-      "outro": "Once the head is back at the front, the “both sides” block and Self finish the tail."
+      "outro": "With the first item back in front, both sides differ only in the rest of the list, which Self had already proved."
     }
   ],
   "scenes": [
@@ -188,7 +188,7 @@
         },
         {
           "id": "b2",
-          "text": "Every list starts from an `empty` block. An `add front` block then takes one item and a list, and puts the item at the front.",
+          "text": "Every list starts from an `empty` block. To make it longer, an `add front` block takes one item and a list, and puts the item at the front.",
           "board": { "statement": "(n : Nat) (rest : List Nat) : List Nat", "term": "List.cons n rest", "play": "run" }
         }
       ]
@@ -200,7 +200,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A list is either empty or an item added to the front of another list. A Match has one arm for each.",
+          "text": "A list is either empty or an item added to the front of another list. So a Match has one arm for each.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
             "term": "match xs with\n  | List.nil => _\n  | List.cons h t => _",
@@ -225,7 +225,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A machine from `Nat` to `Bool` turns one number into a flag. It takes one number at a time, so it can’t be run on a list.",
+          "text": "A machine from `Nat` to `Bool` turns one number into a flag. It takes one number at a time, so you can’t run it on a list directly.",
           "board": { "statement": "(g : Nat → Bool) (n : Nat) : Bool", "term": "g n", "focus": ["g"], "play": "run" }
         },
         {
