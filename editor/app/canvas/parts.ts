@@ -114,7 +114,7 @@ const rank = (s: Socket) => ({ fn: 0, scrutinee: 0, domain: 0, codomain: 1, arg:
 
 // The names a declaration's inputs show: only an input that a later type
 // refers to needs one.
-function named(type: Term): string[] {
+export function named(type: Term): string[] {
   const names: string[] = [];
   for (; type.tag === 'pi'; type = type.body) names.push(occurs(type.v, type.body) && type.v.hint !== '_' && type.v.hint !== 'unused' ? type.v.hint : '');
   return names;

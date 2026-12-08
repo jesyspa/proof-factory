@@ -192,3 +192,12 @@ test('the board marks orange only the empty sockets Problems asks for', () => {
     assert.equal(marked, list.entries.filter((e) => e.kind === 'gap').length + list.unlisted, id);
   }
 });
+
+test('two sockets of one type on a block are told apart', () => {
+  const game = job('naturals.json', 'add');
+  const m = solution(game);
+  const call = m.nodes.find((n) => n.kind === 'self')!;
+  m.wires = m.wires.filter((w) => w.to.node !== call.id);
+  game.load(m);
+  assert.deepEqual(texts(game), ['Self’s input `m` needs `Nat`', 'Self’s input `n` needs `Nat`']);
+});

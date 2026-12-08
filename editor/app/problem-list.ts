@@ -7,6 +7,8 @@ import { implicitInfo } from '../../core/lean.ts';
 import { armLabel, blockLabel, blockSymbol, shownName } from '../../core/notation.ts';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.ts';
+import { boardDeclaration } from '../elaborate.ts';
+import { named } from './canvas/parts.ts';
 import { askedNow, isGapError } from '../elaborate.ts';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { lambdaWord, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
@@ -171,6 +173,12 @@ function destination(input: Naming, n: Node, s: Socket, typed = false): string {
   return `${named()}’s ${name}`;
 }
 
+// One of several sockets of a type: by the name its plug shows, else by position.
+function twinName(input: Naming, n: Node, s: Socket & { kind: 'arg' }): string {
+  const name = n.kind === 'const' ? named(boardDeclaration(input.core, n.name).type)[s.index] : '';
+  return name ? `${blockName(n, s, input.zoneNames)}’s input \`${name}\`` : destination(input, n, s);
+}
+
 // The socket's type for the message, with `?` for what is not known yet;
 // none when nothing is known or the socket takes a type.
 function typeLabel(analysis: BoardAnalysis, info: SocketInfo): string | undefined {
@@ -223,9 +231,12 @@ export function problemList(input: ProblemInput): ProblemList {
     const required = s.kind === 'arg' && !info.inferable;
     const type = typeLabel(analysis, info);
     // The type when it is known, which is what a player matches against;
-    // otherwise which socket.
+    // otherwise which socket. Both, where the block takes the type twice.
+    const hiddenArgs = n.kind === 'const' ? implicitInfo(core, n.name)?.skip ?? 0 : 0;
+    const twin = s.kind === 'arg' && analysis.sockets.get(n.id)!.some((o) => o.socket.kind === 'arg'
+      && o.socket.index !== s.index && o.socket.index >= hiddenArgs && typeLabel(analysis, o) === type);
     const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs an item to split'
-      : type !== undefined ? `${capital(destination(input, n, s, true))} needs \`${type}\``
+      : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs \`${type}\``
       : `Wire ${destination(input, n, s)}`;
     // Job inputs of the socket's type that enter on a higher layer, where
     // they are easy to miss, or on its own layer when the job requires a wire.
