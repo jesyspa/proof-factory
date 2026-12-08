@@ -24,9 +24,8 @@ const CROWDED: Record<string, number> = {
   'Predicate/congr_chain fresh': 1,
   'Predicate/congr_chain reference': 2,
   'Lists/map_append reference': 2,
-  'Lists/map_map fresh': 2,
+  'Lists/map_map fresh': 1,
   'Lists/length_append reference': 1,
-  'Lists/reverse_append_singleton reference': 1,
 };
 
 nightlyTest('wires on campaign openings and reference solutions do not jog', () => {

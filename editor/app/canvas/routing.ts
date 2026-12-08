@@ -205,7 +205,7 @@ const length = (a: Pt, b: Pt) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 // The search steps a wire out of a margin or a lane by a few pixels. Take such
 // a step out by sliding the run on one side of it into line with the other, or
 // else widen it into a plain turn, where the wire stays clear and meets no more
-// of the other wires.
+// of the other wires. Failing that, a slide may cost one more crossing.
 function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], tracks: Track[], room?: Rect): Pt[] {
   const clashes = (points: Pt[]) => {
     let n = 0;
@@ -232,10 +232,11 @@ function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], t
     if (length(p, q) >= JOG - epsilon) continue;
     const axis = p.x === q.x ? 'y' : 'x';
     const wide = Math.sign(q[axis] - p[axis]) * JOG;
-    const moved = [[k + 1, k + 2, p[axis]], [k - 1, k, q[axis]], [k + 1, k + 2, p[axis] + wide], [k - 1, k, q[axis] - wide]].flatMap(([i, j, to]) => {
+    const moved = [[k + 1, k + 2, p[axis]], [k - 1, k, q[axis]], [k + 1, k + 2, p[axis] + wide], [k - 1, k, q[axis] - wide],
+      [k + 1, k + 2, p[axis], 1], [k - 1, k, q[axis], 1]].flatMap(([i, j, to, extra = 0]) => {
       if (i === 0 || j === path.length - 1) return [];
       const next = simplify(path.map((v, n) => n === i || n === j ? { ...v, [axis]: to } : v));
-      return next.length > 1 && leads(next) && clear(next) && clashes(next) <= clashes(path) ? [next] : [];
+      return next.length > 1 && leads(next) && clear(next) && clashes(next) <= clashes(path) + extra ? [next] : [];
     })[0];
     if (moved) {
       path = moved;
