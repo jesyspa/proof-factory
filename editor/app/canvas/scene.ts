@@ -6,7 +6,7 @@ import type { Pt, Rect } from '../board.ts';
 import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
-import { wireWidth } from './routing.ts';
+import { JOG, wireWidth } from './routing.ts';
 import type { Obstacle } from './routing.ts';
 import type { Range } from './visible.ts';
 import { Routes } from './routes.ts';
@@ -173,6 +173,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     bounds.h = Math.max(bounds.h, r.y + r.h - bounds.y);
   }
   const scene: Scene = { nodes, byId, wires: [], bounds, errors: parts.errors, ctx, range: { lower: 0, upper: Infinity } };
+  alignDots(scene, wires);
   const requests: RouteRequest[] = [];
   for (const w of wires) {
     const ends = wireEnds(scene, w);
@@ -185,6 +186,32 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
   }
   routes.update(requests, routeBudget);
   return { ...scene, wires: routedWires(scene, wires, routes) };
+}
+
+// Where a wire drops between dots a few pixels out of line, one of them slides
+// along its tag to meet the other.
+function alignDots(scene: Scene, wires: readonly Wire[]) {
+  const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
+  const slide = (plug: Plug, x: number) => {
+    const { pill, badge, unit = 1 } = plug;
+    if (!pill || badge) return false;
+    // Keep it on the tag's free edge.
+    if (x < pill.x + K.PLUG_R * unit || x > pill.x + pill.w - K.SLANT / 2 * unit) return false;
+    // Leave no other wire at this dot with a jog it did not have.
+    const jogs = (to: number) => ends.filter(({ a, b }) => {
+      const other = a === plug ? b : b === plug ? a : undefined;
+      const off = other ? Math.abs(other.at.x - to) : 0;
+      return off > 0.5 && off < JOG;
+    }).length;
+    if (jogs(x) >= jogs(plug.at.x)) return false;
+    plug.at = { x, y: plug.at.y };
+    return true;
+  };
+  for (const { a, b } of ends) {
+    const off = Math.abs(b.at.x - a.at.x);
+    if (a.side !== 'bottom' || b.side !== 'top' || b.at.y <= a.at.y || off <= 0.5 || off >= JOG) continue;
+    if (!slide(a, b.at.x)) slide(b, a.at.x);
+  }
 }
 
 // A wire between two small plugs is drawn small.

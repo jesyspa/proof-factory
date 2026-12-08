@@ -10,6 +10,7 @@ import './core/core.cases.ts';
 import './editor/app/camera.cases.ts';
 import './editor/app/canvas/campaign-geometry.cases.ts';
 import './editor/app/canvas/framing.cases.ts';
+import './editor/app/canvas/jogs.cases.ts';
 import './editor/app/canvas/routes.cases.ts';
 import './editor/app/canvas/routing.cases.ts';
 import './editor/app/canvas/signature.cases.ts';

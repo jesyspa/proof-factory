@@ -151,13 +151,15 @@ export function* routeSteps(a: Lead, b: Lead, width: number, obstacles: Obstacle
     }
     found ??= yield* search(start, end, a, b, width, boxes, tracks, work, bound);
     if (found) {
-      const path = simplify([a.at, ...found, b.at]);
+      const finish = (points: Pt[], others: Track[]) => dejog(simplify([a.at, ...points, b.at]), a, b, width, obstacles, others, bound);
+      const path = finish(found, tracks);
       return { path, *retry(tracks) {
         // Look for a nearby detour without relaxing the original route's clearances.
         const runs = remember(path, width, a);
         const corridor = runs.map(t => grow(trackBox(t), REPAIR_MARGIN));
-        const detour = yield* search(start, end, a, b, width, boxes, mergeTracks(tracks), work, bound, Infinity, { runs, corridor });
-        return detour && simplify([a.at, ...detour, b.at]);
+        const others = mergeTracks(tracks);
+        const detour = yield* search(start, end, a, b, width, boxes, others, work, bound, Infinity, { runs, corridor });
+        return detour && finish(detour, others);
       } };
     }
   }
@@ -193,6 +195,54 @@ function simplify(points: Pt[]): Pt[] {
     out.push(p);
   }
   return out;
+}
+
+// A run between two turns shorter than this reads as a kink.
+export const JOG = 16;
+
+const length = (a: Pt, b: Pt) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+// The search steps a wire out of a margin or a lane by a few pixels. Take such
+// a step out by sliding the run on one side of it into line with the other, or
+// else widen it into a plain turn, where the wire stays clear and meets no more
+// of the other wires.
+function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], tracks: Track[], room?: Rect): Pt[] {
+  const clashes = (points: Pt[]) => {
+    let n = 0;
+    for (const p of remember(points, width, a)) for (const t of tracks) {
+      if (t.source === a) continue;
+      if (t.axis !== p.axis) n += covers(t.lane, t.lane, p.lo, p.hi - p.lo) && covers(p.lane, p.lane, t.lo, t.hi - t.lo) ? 1 : 0;
+      else if (Math.abs(t.lane - p.lane) < (width + t.width) / 2 + 1 && overlap(p.lo, p.hi, t.lo, t.hi) > epsilon) n += 2;
+    }
+    return n;
+  };
+  const clear = (points: Pt[]) => points.slice(1).every((q, i) => {
+    const r = run(points[i], q), last = i === points.length - 2;
+    if (room && !(inBox(points[i], room) || !i) && !(inBox(q, room) || last)) return false;
+    return !boxes.some(o => o.rim
+      ? onRim(r.axis, r.lane, o.box) && (r.axis ? overlap(r.lo, r.hi, o.box.y, o.box.y + o.box.h) : overlap(r.lo, r.hi, o.box.x, o.box.x + o.box.w)) > epsilon
+      : !(i === 0 && o.terminal === a) && !(last && o.terminal === b) && !!o.box.w && !!o.box.h && intersects(r, o.box));
+  });
+  // An end keeps its direction and enough of its run to be seen.
+  const leads = (points: Pt[]) => [[path[0], path[1], points[0], points[1]], [path.at(-1)!, path.at(-2)!, points.at(-1)!, points.at(-2)!]]
+    .every(([p, q, r, s]) => Math.sign(q.x - p.x) === Math.sign(s.x - r.x) && Math.sign(q.y - p.y) === Math.sign(s.y - r.y)
+      && length(r, s) >= Math.min(length(p, q), JOG / 2) - epsilon);
+  for (let k = 1; k < path.length - 2; k++) {
+    const p = path[k], q = path[k + 1];
+    if (length(p, q) >= JOG - epsilon) continue;
+    const axis = p.x === q.x ? 'y' : 'x';
+    const wide = Math.sign(q[axis] - p[axis]) * JOG;
+    const moved = [[k + 1, k + 2, p[axis]], [k - 1, k, q[axis]], [k + 1, k + 2, p[axis] + wide], [k - 1, k, q[axis] - wide]].flatMap(([i, j, to]) => {
+      if (i === 0 || j === path.length - 1) return [];
+      const next = simplify(path.map((v, n) => n === i || n === j ? { ...v, [axis]: to } : v));
+      return next.length > 1 && leads(next) && clear(next) && clashes(next) <= clashes(path) ? [next] : [];
+    })[0];
+    if (moved) {
+      path = moved;
+      k = 0;
+    }
+  }
+  return path;
 }
 
 const trackBox = ({ axis, lane, lo, hi }: Run): Rect => axis

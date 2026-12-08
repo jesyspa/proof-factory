@@ -504,35 +504,7 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
       left = x + tag.pill.w + 12 * tag.u;
     }
   }
-  const tags = [...bands.values()].flat();
-  nudgeOverInlets(ctx, part, tags);
-  return tags;
-}
-
-// An input tag a few pixels off a block inlet it feeds moves over it, where the
-// tags beside it leave room.
-function nudgeOverInlets(ctx: Ctx, part: PartInfo, tags: { o: PartInfo['outlets'][number]; pill: Rect; at: Pt; u: number }[]) {
-  const floor = ctx.p.floors[part.id];
-  if (!floor) return;
-  for (const tag of tags) {
-    const offsets = ctx.links.flatMap(({ from, to }) => {
-      if (from.node !== part.id || from.port.kind !== 'port' || portKey(from.port) !== tag.o.key) return [];
-      const child = ctx.parts.byId.get(to.node), box = ctx.p.boxes[to.node];
-      if (!box || child?.holder !== part.id || child.shape !== 'block') return [];
-      const inlet = topTagLayout(ctx, child, box.w).find(t => t.s.key === portKey(to.port));
-      return inlet ? [box.x + inlet.at.x * factor(ctx, child.id) - tag.at.x] : [];
-    });
-    const dx = offsets.sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-    if (!dx || Math.abs(dx) > ALIGN) continue;
-    const x = tag.pill.x + dx;
-    // It may take most of the padding after the title.
-    const least = part.kind !== 'machine' && tag.pill.y === 0 ? titleWidth(part) - K.TITLE_INSET + 2 : 0;
-    const most = ctx.p.boxes[part.id] ? ctx.p.boxes[part.id].w - addPortSpace(part) : Infinity;
-    if (x < least || x + tag.pill.w > most) continue;
-    if (tags.some(t => t !== tag && t.pill.y === tag.pill.y && x < t.pill.x + t.pill.w + 4 && t.pill.x < x + tag.pill.w + 4)) continue;
-    tag.pill.x = x;
-    tag.at.x += dx;
-  }
+  return [...bands.values()].flat();
 }
 
 export function topTagLayout(ctx: Ctx, part: PartInfo, w: number, portTags?: ReturnType<typeof zonePortTags>) {
