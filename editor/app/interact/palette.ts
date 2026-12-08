@@ -2,9 +2,11 @@
 // digit shortcuts and a line that says how placing works.
 import { zoneLabels } from '../../../campaign/container-implementations.mjs';
 import { blockLabel, blockSymbol } from '../../../core/notation.ts';
+import { boardDeclaration } from '../../elaborate.ts';
 import type { Template } from '../../edit.ts';
 import type { Game } from '../state.ts';
 import { esc } from '../canvas/render.ts';
+import { PALETTES } from '../canvas/theme.ts';
 import type { Ctx } from '../view.ts';
 import { placementAt, sizesOnPlacement } from './placement.ts';
 import { SLOT_KEYS, editBar, readBar, shownSlots } from '../hotbar.ts';
@@ -172,16 +174,22 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
   }
 
   const shown = (i: Item) => esc(i.symbol ? `${i.symbol} ${i.label}` : i.label);
+  // The shape and colour the board gives the block an entry places.
+  const drawnAs = ({ template: t }: Item) => {
+    if (t.kind !== 'const') return t.kind === 'map' || t.kind === 'bind' ? 'lambda' : t.kind;
+    try { return boardDeclaration(ctx.game.result.core, t.name).kind === 'constructor' ? 'ctor' : 'const'; } catch { return 'const'; }
+  };
   function renderList() {
     const button = (i: Item) => {
       const key = slotOf(i.key);
-      return `<button data-palette="${esc(i.key)}" title="${esc(key ? `${i.lean ?? i.label} (${key})` : i.lean ?? i.label)}"`
+      return `<button data-palette="${esc(i.key)}" data-block="${drawnAs(i)}" title="${esc(key ? `${i.lean ?? i.label} (${key})` : i.lean ?? i.label)}"`
         + `${key ? ` aria-keyshortcuts="${key}"` : ''}><span>${shown(i)}</span></button>`
         + (i.key === 'number' ? `<label class="num"><span>Value</span><input id="number" type="number" min="0" value="${esc(el.querySelector<HTMLInputElement>('#number')?.value ?? '0')}" aria-label="Number value"></label>` : '');
     };
-    el.innerHTML = sections.map((s) => s.family
+    // The panel's own heading names the blocks that belong to no family.
+    el.innerHTML = (sections.length ? '<h2>Blocks</h2>' : '') + sections.map((s) => s.family
       ? `<details open><summary>${esc(s.title)}</summary>${s.items.map(button).join('')}</details>`
-      : `<h3>${esc(s.title)}</h3>${s.items.map(button).join('')}`).join('');
+      : `${s.title === 'Blocks' ? '' : `<h3>${esc(s.title)}</h3>`}${s.items.map(button).join('')}`).join('');
   }
   function renderBar() {
     slots = shownSlots(saved, new Set(items.keys()), TOOL_KEYS);
@@ -218,6 +226,10 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
       renderList();
     },
     draw() {
+      const P = PALETTES[view.scheme];
+      for (const [name, colour] of Object.entries({ plate: P.plate, edge: P.edge, ink: P.text, ctor: P.ctor, 'ctor-edge': P.ctorEdge,
+        build: P.build, blue: P.blue, self: P.self, 'self-edge': P.selfEdge, floor: P.floor[1], band: P.band, lambda: P.lambda,
+        'lambda-edge': P.lambdaEdge, pi: P.pi, match: P.match })) el.style.setProperty(`--block-${name}`, colour);
       for (const b of [...el.querySelectorAll<HTMLButtonElement>('button[data-palette]'), ...bar.querySelectorAll<HTMLButtonElement>('button[data-item]')]) {
         const item = items.get(b.dataset.palette ?? b.dataset.item!);
         b.classList.toggle('active', !!view.placing && !!item && (item.key === 'number'
