@@ -9,7 +9,7 @@
     "draft/shift6.json",
     "draft/shift7.json",
     "draft/shift8.json",
-    "inductive.json",
+    "draft/shift9.json",
     "draft/shift10.json",
     "draft/shift11.json"
   ],
@@ -227,28 +227,21 @@
     },
     {
       "id": "Inductive",
-      "title": "Items of your own design",
+      "title": "Trees and even numbers",
       "levels": [
-        { "id": "next", "title": "Traffic light" },
-        { "id": "next_cycle", "title": "Full cycle" },
         { "id": "single", "title": "A one-value tree" },
         { "id": "mirror", "title": "Mirror" },
-        { "id": "mirror_single", "title": "Nothing to swap" },
-        { "id": "tree_map", "title": "Map over a tree" },
+        { "id": "total", "title": "Add up a tree" },
         { "id": "mirror_mirror", "title": "Mirror twice" },
         { "id": "even_four", "title": "Four is even" },
-        { "id": "even_cases", "title": "Case by case" },
-        { "id": "two_le_four", "title": "Counting steps" },
-        { "id": "double", "title": "Double" },
         { "id": "even_double", "title": "Doubles are even" },
+        { "id": "even_add", "title": "Add two even numbers" },
         { "id": "even_half", "title": "Evens are doubles" }
       ],
       "scenes": [
-        { "id": "opening", "before": "next" },
-        { "id": "trees", "before": "single", "title": "Items inside items" },
-        { "id": "even", "before": "even_four", "title": "Types with a number" },
-        { "id": "at_most", "before": "two_le_four", "title": "At most" },
-        { "id": "which_way", "before": "even_cases", "title": "How was it made?" }
+        { "id": "opening", "before": "single" },
+        { "id": "even", "before": "even_four", "title": "Proofs that a number is even" },
+        { "id": "which_way", "before": "even_add", "title": "How was it made?" }
       ]
     },
     {

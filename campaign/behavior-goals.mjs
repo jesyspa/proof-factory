@@ -96,8 +96,9 @@ const goals = {
   },
   Inductive: {
     next: 'Advance the light: red to green, green to amber, amber to red.',
-    single: 'Return a tree with one node holding x.',
-    mirror: 'Mirror the tree by swapping the two subtrees at every node.',
+    single: 'Return a tree with one branch holding x.',
+    mirror: 'Mirror the tree by swapping the two subtrees at every branch.',
+    total: 'Add up all the numbers in the tree.',
     tree_map: 'Use f on every value in the tree without changing its shape.',
     double: numbers.double,
   },

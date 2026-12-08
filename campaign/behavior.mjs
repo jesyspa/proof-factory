@@ -236,6 +236,7 @@ const suiteTable = {
     single: examples([[nat, three], [bool, yes]]),
     mirror: examples([[nat, leaf(nat)], [nat, single(nat, two)], [nat, tree]]),
     tree_map: examples([[nat, nat, inc, leaf(nat)], [nat, nat, twice, tree], [nat, bool, isZero, tree]]),
+    total: examples([[leaf(nat)], [single(nat, two)], [tree]]),
     double: doubling,
   },
   Records: {
