@@ -8,6 +8,7 @@ import type { Game } from '../state.ts';
 import { esc } from '../canvas/render.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import type { Ctx } from '../view.ts';
+import { cancelAction } from './keyboard.ts';
 import { placementAt, sizesOnPlacement } from './placement.ts';
 import { SLOT_KEYS, editBar, readBar, shownSlots } from '../hotbar.ts';
 import type { BarEdit } from '../hotbar.ts';
@@ -130,7 +131,19 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     return slot ? Number(slot.dataset.slot) : undefined;
   };
   const target = (i: number | undefined) => bar.querySelectorAll<HTMLElement>('[data-slot]').forEach((b, j) => b.classList.toggle('drop', j === i));
+  // Right click cancels the drag, or else what is armed. A right press during a
+  // drag arrives as a chord change on the same pointer.
+  function cancel(e: PointerEvent) {
+    if (e.button !== 2 || !(press?.dragging || view.placing)) return;
+    suppressClick = !!press?.dragging;
+    press = null;
+    target(undefined);
+    bar.classList.remove('open');
+    cancelAction(ctx);
+  }
   function pressed(e: PointerEvent) {
+    if (e.button === 2) { cancel(e); return; }
+    suppressClick = false;
     const item = itemAt(e);
     if (!item || e.button !== 0) return;
     const from = (e.target as Element).closest<HTMLElement>('[data-slot]')?.dataset.slot;
@@ -139,6 +152,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     (e.target as Element).setPointerCapture(e.pointerId);
   }
   function moved(e: PointerEvent) {
+    if (e.button === 2) { cancel(e); return; }
     if (press?.id !== e.pointerId) return;
     if (!press.dragging) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return;
@@ -168,11 +182,15 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     } else board?.drop(at);
   }
   for (const host of [el, bar]) {
+    host.addEventListener('contextmenu', (e) => { if (!(e.target as Element).closest('input')) e.preventDefault(); });
     host.addEventListener('pointerdown', pressed);
     host.addEventListener('pointermove', moved);
     host.addEventListener('pointerup', release);
     host.addEventListener('pointercancel', release);
   }
+
+  // No menu over the rest of the screen while a drag is held.
+  addEventListener('contextmenu', (e) => { if (e.buttons & 1) e.preventDefault(); });
 
   const shown = (i: Item) => esc(i.symbol ? `${i.symbol} ${i.label}` : i.label);
   // The shape and colour the board gives the block an entry places.
