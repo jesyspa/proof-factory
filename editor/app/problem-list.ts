@@ -65,7 +65,7 @@ export interface ProblemInput {
 const armName = (ctor: string) => `the ${armLabel(ctor)} case`;
 function blockName(n: Node, s: Socket, zones?: ReadonlyMap<string, string>): string {
   switch (n.kind) {
-    case 'machine': return s.kind === 'result' ? 'the goal' : 'the statement';
+    case 'machine': return s.kind === 'result' ? 'the output' : 'the statement';
     case 'arm': return armName(n.ctor);
     case 'const': {
       const zone = !n.locked && zones?.get(shownName(n.name));
@@ -132,10 +132,10 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
   return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that zone. Only the zone’s own result leaves it.`;
 }
 
-// The socket a problem names: `Build's input 1`, `the goal`. With `typed`, the
+// The socket a problem names: `Build's input 1`, `the output`. With `typed`, the
 // type follows and tells an unnamed input apart, as on the board, which numbers no inputs.
 function destination(input: ProblemInput, n: Node, s: Socket, typed = false): string {
-  if (n.kind === 'machine' && s.kind === 'result') return 'the goal';
+  if (n.kind === 'machine' && s.kind === 'result') return 'the output';
   const name = socketName(input.core, input.machine, input.containers ?? new Map(), n, s);
   const named = () => blockName(n, s, input.zoneNames);
   if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^(\w+ input|input \d+)$/.test(name))) return named();

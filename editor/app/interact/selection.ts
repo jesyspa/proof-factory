@@ -213,7 +213,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
         const { from, to } = carrier.wire, source = game.scene.byId.get(from.node)!, sink = game.scene.byId.get(to.node)!;
         const start = from.port.kind === 'port' ? source.plugs.find(r => r.outlet && r.key === portKey(from.port))?.label ?? source.title : source.title;
         const end = sink.plugs.find(r => r.socket && r.key === portKey(to.port))?.label || portKey(to.port);
-        title.textContent = `${start} → ${sink.kind === 'machine' ? 'Goal' : sink.title} · ${end}`;
+        title.textContent = `${start} → ${sink.kind === 'machine' ? 'Output' : sink.title} · ${end}`;
       } else title.textContent = row?.label ?? (v?.blueprint ? `${v.title} blueprint` : v?.title ?? 'Selection');
       host.hidden = false;
       if (focused?.hidden || focused?.disabled) svg.focus({ preventScroll: true });

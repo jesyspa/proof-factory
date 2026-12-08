@@ -26,13 +26,13 @@
       "start": "match x with\n  | Prod.mk a b => _",
       "solution": "match x with\n  | Prod.mk a b => a",
       "values": [{ "x": "Prod.mk 3 5" }],
-      "outro": "The other number stays in the arm unused, which is fine. A Match hands you everything in the crate, and you take what the order needs."
+      "outro": "The other number stays in the arm unused, which is fine. A Match hands you everything in the crate, and you take what the output needs."
     },
     {
       "id": "swap",
       "title": "Swap the numbers in a pair",
       "kind": "def",
-      "intro": "Open `x` with a Match, then pack its numbers again in the other order. Sending `x` straight to the order has the right stamp too, so watch the numbers on the wires to see that they changed places.",
+      "intro": "Open `x` with a Match, then pack its numbers again in the other order. Sending `x` straight to the output has the right stamp too, so watch the numbers on the wires to see that they changed places.",
       "statement": "(x : Nat × Nat) : Nat × Nat",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["match"],
@@ -85,7 +85,7 @@
       "id": "mirror",
       "title": "Swap the sides of a choice",
       "kind": "def",
-      "intro": "A number has to leave on the right side now, and a flag on the left. The “left” and “right” blocks take their stamp from the order, because what you feed them does not say what the other side holds.",
+      "intro": "A number has to leave on the right side now, and a flag on the left. The “left” and “right” blocks take their stamp from the output, because what you feed them does not say what the other side holds.",
       "statement": "(x : Nat ⊕ Bool) : Bool ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Sum.inl n => Sum.inr n\n  | Sum.inr b => Sum.inl b",
@@ -129,7 +129,7 @@
       "id": "curry",
       "title": "Turn a pair machine into a two-step machine",
       "kind": "def",
-      "intro": "The order is stamped `Nat → (Nat → Nat)`, so it wants a machine that takes one number and hands back a machine waiting for the second. The blueprinted zone already packs its input into a pair for `f`, which takes both numbers at once. Give the zone a second input with Add input, so that it takes the numbers one at a time, pack that one too, and wire the zone to the output.",
+      "intro": "The output is stamped `Nat → (Nat → Nat)`, so it wants a machine that takes one number and hands back a machine waiting for the second. The blueprinted zone already packs its input into a pair for `f`, which takes both numbers at once. Give the zone a second input with Add input, so that it takes the numbers one at a time, pack that one too, and wire the zone to the output.",
       "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["input"],
@@ -257,7 +257,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Match on a flag has two arms, one for `false` and one for `true`. Only the arm that fits the flag runs, so each arm has to fill the order by itself.",
+          "text": "A Match on a flag has two arms, one for `false` and one for `true`. Only the arm that fits the flag runs, so each arm has to fill the output by itself.",
           "board": {
             "statement": "(b : Bool) : Nat",
             "term": "match b with\n  | Bool.false => _\n  | Bool.true => _",
@@ -271,7 +271,7 @@
         },
         {
           "id": "b3",
-          "text": "Its Match has an arm for each side. You get the number in one arm and the flag in the other, and whichever arm runs has to fill the order.",
+          "text": "Its Match has an arm for each side. You get the number in one arm and the flag in the other, and whichever arm runs has to fill the output.",
           "board": {
             "statement": "(x : Nat ⊕ Bool) : Nat",
             "term": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _",
@@ -287,7 +287,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A blueprinted zone hands a whole machine to the order, as in the last shift. This one adds 2 to whatever number it later gets.",
+          "text": "A blueprinted zone hands a whole machine to the output, as in the last shift. This one adds 2 to whatever number it later gets.",
           "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2" }
         },
         {

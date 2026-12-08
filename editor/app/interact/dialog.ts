@@ -93,7 +93,7 @@ export const wiringExample = `<svg class="dialog-diagram" viewBox="0 0 310 94" r
   <rect class="casing" x="2" y="2" width="306" height="90" rx="4"/>
   <path class="pipe" d="M78 28V47H234V62"/>
   ${diagramPort(78, 12, 'p', 'bottom', true)}${diagramPort(234, 62, 'p', 'top', true)}
-  <text x="112" y="26">Outlet</text><text x="138" y="41">Wire</text><text x="154" y="77">Goal</text>
+  <text x="112" y="26">Outlet</text><text x="138" y="41">Wire</text><text x="154" y="77">Output</text>
 </svg>`;
 
 export const machineExample = `<figure class="machine-example"><svg class="dialog-diagram" viewBox="0 0 310 178" role="img" aria-label="The addOne machine takes a Nat into the Nat.succ block and returns its result.">

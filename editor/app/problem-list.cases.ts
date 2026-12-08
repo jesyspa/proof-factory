@@ -104,7 +104,7 @@ test('only the first step of sockets is listed, and the rest are not errors', ()
   game.load(m);
   const list = gameProblems(game);
   assert.deepEqual(list.entries.filter((e) => e.kind === 'gap').map((e) => e.text), [
-    'The goal needs `(p → q → r) → q → p → r`',
+    'The output needs `(p → q → r) → q → p → r`',
   ]);
   assert.ok(list.entries.every((e) => !/Cannot be inferred|Wire this input/.test(e.text)));
 });
@@ -151,7 +151,7 @@ test('a wire out of a λ zone says that only the zone’s result leaves it', () 
   assert.equal(fixture.place({ kind: 'lambda' }, root.id), undefined);
   const zone = fixture.machine.nodes.find(n => n.kind === 'lambda')!;
   fixture.wire({ node: zone.id, port: { kind: 'port', port: zone.ports[0].id } }, { node: root.id, port: { kind: 'result' } });
-  assert.ok(gameProblems(fixture).entries.some(e => /A wire from inside a λ zone cannot feed the goal: .*Only the zone’s own result leaves it/.test(e.text)));
+  assert.ok(gameProblems(fixture).entries.some(e => /A wire from inside a λ zone cannot feed the output: .*Only the zone’s own result leaves it/.test(e.text)));
 });
 
 test('problems call blocks and terms what the palette calls them', () => {
