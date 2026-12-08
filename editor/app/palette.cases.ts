@@ -201,3 +201,15 @@ test('wire labels and zone blocks use the palette’s names', () => {
   const titles = zoned.scene.nodes.map((v) => v.title);
   assert.ok(titles.includes('Bind zone'), titles.join());
 });
+
+test('a job block takes its statement\'s inputs and hands on a function its job returns', () => {
+  const shifts = shiftFixtures('draft/shift2.json');
+  const game = deferredGame(shifts);
+  game.open(0, shifts[0].index.get('sum_in_steps')!, true);
+  const { template } = paletteItems(game).flatMap((s) => s.items).find((item) => item.key === 'const:add_from')!;
+  game.place(template, root(game));
+  assert.ok(template.kind === 'const');
+  const block = game.machine.nodes.find((n) => n.kind === 'const' && n.name === template.name);
+  assert.ok(block?.kind === 'const');
+  assert.equal(block.applyCount, 1);
+});

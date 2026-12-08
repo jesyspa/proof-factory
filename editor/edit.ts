@@ -9,7 +9,8 @@ import type { End, Machine, Node, NodeId, Outlet, PortId, Socket, Wire, Zone, Zo
 import type { Implementation } from '../campaign/container-implementations.mjs';
 
 export type Template =
-  | { kind: 'const'; name: string }
+  // `apply`: a job block's inputs are its statement's, though its result may be a function.
+  | { kind: 'const'; name: string; apply?: number }
   | { kind: 'sort'; level: number }
   | { kind: 'match' | 'self' | 'build' | 'arrow' | 'pi' }
   | { kind: 'lambda'; blueprint?: boolean }
@@ -49,7 +50,7 @@ export function newPort(m: Machine, hint?: string): ZonePort {
 export function addBlock(m: Machine, t: Template, zone: NodeId): NodeId[] {
   const id = fresh(m, 'n');
   switch (t.kind) {
-    case 'const': m.nodes.push({ kind: 'const', id, zone, name: t.name }); break;
+    case 'const': m.nodes.push({ kind: 'const', id, zone, name: t.name, ...(t.apply === undefined ? {} : { applyCount: t.apply }) }); break;
     case 'sort': m.nodes.push({ kind: 'sort', id, zone, level: t.level }); break;
     case 'match': case 'self': case 'build': case 'arrow': m.nodes.push({ kind: t.kind, id, zone }); break;
     case 'pi': m.nodes.push({ kind: t.kind, id, zone, ports: [newPort(m)] }); break;

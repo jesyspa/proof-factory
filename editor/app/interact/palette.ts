@@ -32,7 +32,7 @@ export function paletteItems(game: Game): Section[] {
   const { allows } = game.job;
   const zones = game.shift.zones[game.i];
   const constant = (name: string): Item => ({
-    key: `const:${name}`, label: blockLabel(name), symbol: blockSymbol(name), ...(blockLabel(name) !== name ? { lean: name } : {}), template: { kind: 'const', name: game.shift.blockName(game.i, name) },
+    key: `const:${name}`, label: blockLabel(name), symbol: blockSymbol(name), ...(blockLabel(name) !== name ? { lean: name } : {}), template: { kind: 'const', name: game.shift.blockName(game.i, name), ...(game.shift.index.has(name) ? { apply: game.shift.arity(name) } : {}) },
   });
   const groups = Map.groupBy(allows.constants, family);
   const blocks = (groups.get(null) ?? []).map(constant);

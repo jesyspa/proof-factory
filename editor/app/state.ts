@@ -55,7 +55,7 @@ type CheckedEdit = { copy: Board; result: WorkspaceResult; layers: Layers };
 // implementation of that kind in the reference.
 function startTemplate(shift: Shift, i: number, b: Starter, used: Map<ContainerKind, string[]>): Template {
   switch (b.kind) {
-    case 'const': return { kind: 'const', name: b.name };
+    case 'const': return { kind: 'const', name: b.name, ...(shift.index.has(b.name) ? { apply: shift.arity(b.name) } : {}) };
     case 'built': return { kind: 'build' };
     case 'match': case 'self': return { kind: b.kind };
     case 'lambda': return { kind: 'lambda', blueprint: b.blueprint };
