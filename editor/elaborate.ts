@@ -117,6 +117,8 @@ interface UnifyConstraint {
 interface Task {
   kind: 'task';
   step: () => 'done' | 'stuck';
+  // Lets a stuck step finish with what it has; false if it cannot.
+  close?: () => boolean;
   at: At;
   pendingMessage: string;
   // The socket whose being unwired explains the wait, and what to say then;
@@ -283,6 +285,9 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       if (newer.length) { joined = Math.min(...newer); continue; }
       const stuck = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && open(c) && !c.check);
       if (stuck.some((c) => M.constantApproximation(c.a, c.b))) continue;
+      // Last of all, a task that can settle for what it has does so.
+      const closing = !demandedOnly && constraints.find((c): c is Task => c.kind === 'task' && open(c) && !!c.close?.());
+      if (closing && attempt(closing)) continue;
       return;
     }
   }
@@ -584,8 +589,10 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const p = postponed(n);
     const args: Term[] = [];
     let type = fn.type;
+    // Set once nothing else can say whether the result takes more inputs.
+    let closed = false;
     const at: At = { kind: 'node', node: n.id };
-    task(at, 'Waiting for the function’s type', () => {
+    const apply = task(at, 'Waiting for the function’s type', () => {
       for (;;) {
         if (n.applyCount !== undefined && args.length >= n.applyCount) break;
         const b = M.whnf(type);
@@ -595,7 +602,10 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
           type = M.instantiateBinder(b, v.term);
           continue;
         }
-        if (M.isUnsolved(spine(b)[0])) return 'stuck';
+        if (M.isUnsolved(spine(b)[0])) {
+          if (closed) break;
+          return 'stuck';
+        }
         if (!args.length) throw new Fault(at, `Build takes a function, but the wire carries ${fmt(fn.type)}`);
         break;
       }
@@ -612,6 +622,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       define(p.out, v.term, at);
       return 'done';
     }, { socket: { kind: 'fn' } });
+    apply.close = () => !closed && args.length > 0 && (closed = true);
     return { term: p.out, type: p.type };
   }
 

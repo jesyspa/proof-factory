@@ -410,3 +410,18 @@ test('raising a block finds room beside the blocks already on that layer', () =>
   const a = game.presentation.boxes[existing], b = game.presentation.boxes[moving];
   assert.ok(a.x + a.w <= b.x, 'the raised block must clear its neighbor');
 });
+
+test('a hand-placed Build of a zone with nothing inside still takes the types its wires give', () => {
+  const game = deferredGame(naturals);
+  game.open(0, naturals[0].index.get('add')!, true);
+  const root = () => game.machine.nodes.find(n => n.kind === 'machine')!;
+  game.place({ kind: 'lambda', blueprint: true }, root().id);
+  game.place({ kind: 'build' }, root().id);
+  const zone = game.machine.nodes.find(n => n.kind === 'lambda')!;
+  const build = game.machine.nodes.find(n => n.kind === 'build')!;
+  game.wire({ node: zone.id, port: { kind: 'out' } }, { node: build.id, port: { kind: 'fn' } });
+  game.wire({ node: root().id, port: { kind: 'port', port: root().ports[0].id } }, { node: build.id, port: { kind: 'arg', index: 0 } });
+  game.wire({ node: build.id, port: { kind: 'out' } }, { node: root().id, port: { kind: 'result' } });
+  const types = game.scene.nodes.find(n => n.id === zone.id)!.plugs.map(p => p.type).filter(Boolean);
+  assert.deepEqual(types, ['Nat', 'Nat', 'Nat → Nat']);
+});
