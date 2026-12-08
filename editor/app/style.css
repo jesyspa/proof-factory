@@ -1,12 +1,20 @@
-:root { --bg: #e9e8e2; --panel: #f4f2eb; --ink: #1d2022; --quiet: #5c6165; --line: #b4b3ab; --accent: #1f6feb; --good: #2f7d43; --bad: #c4291c; --open: #e8a317; --btn: #dcdad2; --shelf-w: clamp(160px, 15vw, 220px); --side-w: clamp(240px, 22vw, 340px); }
+:root { --rail-w: 104px; --bg: #e9e8e2; --panel: #f4f2eb; --ink: #1d2022; --quiet: #5c6165; --line: #b4b3ab; --accent: #1f6feb; --good: #2f7d43; --bad: #c4291c; --open: #e8a317; --btn: #dcdad2; --shelf-w: clamp(160px, 15vw, 220px); --side-w: clamp(240px, 22vw, 340px); }
 :root[data-theme="dark"] { --bg: #1b1e21; --panel: #25292c; --ink: #ebe8df; --quiet: #a2a6a9; --line: #3a3f43; --accent: #6aa6ff; --good: #62c27a; --bad: #ff6a58; --open: #f2cb91; --btn: #343a3e; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", sans-serif; }
-/* The board fills the window; every control floats over it. Each panel keeps
-   its own strip, and --frame-edge names the edge a job's framing leaves to it. */
+/* Each panel keeps its own strip of the window and the board stands between
+   them, so no part of a machine runs under one. A narrow window has no room for
+   strips: there the board fills it, and --frame-edge names the edge a job's
+   framing leaves to each panel. */
 body { overflow: hidden; }
-.board-surface { position: fixed; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.board-surface {
+  position: fixed; top: 56px; bottom: 68px; left: calc(var(--shelf-w) + 16px); right: calc(var(--side-w) + 16px);
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); border-radius: 8px; overflow: hidden;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent);
+}
+body:has(#palette:empty) .board-surface { left: 8px; }
+body:has(#layer-range:not([hidden])) .board-surface { right: calc(var(--side-w) + var(--rail-w) + 28px); }
 .float {
   position: relative; z-index: 2; background: var(--panel); border-radius: 8px;
   box-shadow: 0 1px 3px rgb(0 0 0 / .22), 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent);
@@ -96,7 +104,7 @@ body:has(#feedback-open) .side { bottom: 60px; }
 #job p code { font-size: .9em; }
 /* The rail stands at the board's right edge, clear of the side column. */
 .layer-range {
-  --frame-edge: right; position: fixed; top: 8px; right: calc(var(--side-w) + 20px); width: 104px;
+  --frame-edge: right; position: fixed; top: 8px; right: calc(var(--side-w) + 20px); width: var(--rail-w);
   padding: 5px 2px 23px; user-select: none;
 }
 /* Outside the panels whose edges frame the board. */
@@ -126,6 +134,7 @@ nav#palette button[data-palette] { touch-action: none; }
   .board-status { top: 56px; left: calc(var(--shelf-w) + 16px); right: calc(var(--side-w) + 128px); transform: none; flex-wrap: wrap; justify-content: center; }
 }
 @media (max-width: 700px) {
+  .board-surface, body:has(#palette:empty) .board-surface, body:has(#layer-range:not([hidden])) .board-surface { inset: 0; border-radius: 0; box-shadow: none; }
   .board-status { left: 8px; right: 76px; }
   .hotbar { left: 8px; right: 8px; max-width: calc(100vw - 16px); }
   /* Above the hotkey bar, over a modal too; a cutscene has no bar. */
