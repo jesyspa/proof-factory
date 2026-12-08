@@ -856,7 +856,7 @@ function region(ctx: Ctx, zone: NodeId, r: number, skip: NodeId): { area: Rect; 
 
 // Where the parts of layer r stand: the region inside the margins kept for
 // tags and wires.
-export function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area }: { area: Rect } = region(ctx, zone, r, zone)): Rect {
+function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area }: { area: Rect } = region(ctx, zone, r, zone)): Rect {
   const bottom = r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h;
   return { x: area.x + SIDE, y: area.y, w: Math.max(0, area.w - 2 * SIDE), h: Math.max(0, bottom - area.y) };
 }

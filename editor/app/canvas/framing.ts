@@ -4,16 +4,12 @@ import type { Camera } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import type { Scene } from './scene.ts';
 
-// Frame the whole machine, with the layers over its floor and any job tags
-// beyond it, however small that makes it, as opening a job and Fit do.
+// Frame the whole machine, with any job tags beyond it, however small that makes
+// it, as opening a job and Fit do. Layers out of range count too: they show
+// faded, and the layer control brings them up without reframing.
 export function floorCamera(scene: Scene, w: number, h: number): Camera {
   const root = scene.nodes[0];
-  const floor = root.floor ?? root;
-  // With the layers over the floor out of view, only the floor needs room.
-  const parts: Rect[] = [scene.range.upper > 0 ? root : floor,
-    ...root.plugs.flatMap(q => q.pill && q.tag && q.layer <= scene.range.upper ? [q.pill] : [])];
-  // The machine's bottom edge can lie below its floor.
-  parts.push({ x: floor.x, y: floor.y, w: floor.w, h: root.y + root.h - floor.y });
+  const parts: Rect[] = [root, ...root.plugs.flatMap(q => q.pill && q.tag ? [q.pill] : [])];
   const x0 = Math.min(...parts.map(r => r.x)), y0 = Math.min(...parts.map(r => r.y));
   const b = { x: x0, y: y0, w: Math.max(...parts.map(r => r.x + r.w)) - x0, h: Math.max(...parts.map(r => r.y + r.h)) - y0 };
   const m = 24, edge = 8;

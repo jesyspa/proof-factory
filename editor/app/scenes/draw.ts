@@ -47,20 +47,22 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const ctx = context(readParts(machine, analysis, result.core, [], layers, shift.chapter.layers === false, zoneLabels(shift.zones[i] ?? {})), blankPresentation(), machine.wires, board.upper ? 1 : undefined);
   settle(ctx, rootOf(machine)!.id, undefined, true);
   const scene = buildScene(ctx, machine.wires);
-  let markup = renderScene(scene, 1, { P, selected: null, core: result.core, canResize: () => false });
+  const root = scene.nodes[0];
+  // Show the floor and its tags, as a job's first view does; the statement
+  // blocks above them are cut off unless the board is about them. A machine
+  // with nothing above its floor has one outline, around all of it.
+  const shown = board.upper ? [scene.bounds]
+    : [(root.banded && root.floor) || root, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
+  const x = Math.min(...shown.map((r) => r.x)) - MARGIN, y = Math.min(...shown.map((r) => r.y)) - MARGIN;
+  const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
+  // A wire that would run out of the frame is left out whole.
+  const framed = scene.wires.filter((wire) => wire.path.every((p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h));
+  let markup = renderScene({ ...scene, wires: board.upper ? scene.wires : framed }, 1, { P, selected: null, core: result.core, canResize: () => false });
   if (board.focus) markup = classed(markup, 'scene-dim', spotlight(machine, board.focus, (name) => shift.blockName(i, name)));
   const played = board.play ? overlay(board.play, scene, P) : undefined;
   const values = board.values && wireValues(machine, report, result.core, exampleInputs(shift, i, board.statement, board.values));
   const tags = values ? valueRuns(scene, values, P) : '';
   if (played?.folded.size) markup = classed(markup, 'scene-fold', (kind, id) => !(kind === 'wire' && played.folded.has(id)));
-  // Show the floor and its tags, as a job's first view does; the statement
-  // blocks above them are cut off unless the board is about them. A machine
-  // with nothing above its floor has one outline, around all of it.
-  const root = scene.nodes[0];
-  const shown = board.upper ? [scene.bounds]
-    : [(root.banded && root.floor) || root, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
-  const x = Math.min(...shown.map((r) => r.x)) - MARGIN, y = Math.min(...shown.map((r) => r.y)) - MARGIN;
-  const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
   // A run brings the values with it; a still board has them all along.
   if (!played) markup += tags;
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;

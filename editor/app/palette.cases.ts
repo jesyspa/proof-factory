@@ -107,7 +107,7 @@ test('placement areas distinguish hidden layers from a visible zone that cannot 
   const view = { placing, feeding: null } as View;
   const fits = (p: { x: number; y: number }) => {
     const a = placementAreas(game, view).findLast(a => inside(a.box, p));
-    return !!a?.fits && inside(a.room, p);
+    return !!a?.fits && inside(a.tint, p);
   };
   game.setRange({ lower: 0, upper: 0 });
   assert.equal(fits(nested), false);

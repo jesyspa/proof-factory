@@ -1,6 +1,6 @@
 import type { Presentation, Pt, Rect } from '../board.ts';
 import type { Camera } from '../camera.ts';
-import { K, hasRoom, inside, layerAt, standingRoom } from '../canvas/geometry.ts';
+import { K, hasRoom, inside, layerAt } from '../canvas/geometry.ts';
 import type { NodeId } from '../../graph.ts';
 import { holderAt, local } from '../canvas/scene.ts';
 import { layerOf, portLayer } from '../layers.ts';
@@ -83,9 +83,9 @@ export function placementOutcome(game: Game, view: View, pointer: Pt) {
   return { ...aimedAt, aim, held };
 }
 
-// A layer of a zone: its area, the room inside its margins, and whether the
-// layer accepts what is dragged.
-export type Area = { box: Rect; room: Rect; shown: boolean; fits: boolean };
+// A layer of a zone: its area, the part of it a drop is taken in, and whether
+// the layer accepts what is dragged.
+export type Area = { box: Rect; tint: Rect; shown: boolean; fits: boolean };
 
 // Paint in hit-test order: deeper holders win, and within each holder the
 // floor wins over islands, then higher islands win over lower ones.
@@ -99,12 +99,12 @@ export function placementAreas(game: Game, view: View): Area[] {
   return zones.flatMap(v => {
     const area = (box: Rect, relative: number): Area => {
       const layer = v.layer + relative;
-      const world = (r: Rect) => ({ x: v.x + r.x * v.unit, y: v.y + r.y * v.unit, w: r.w * v.unit, h: r.h * v.unit });
-      const room = world(standingRoom(scene.ctx, v.id, relative));
+      // Layer 1 takes nothing let go beside or under the floor.
+      const tint = v.banded && v.floor && relative === 1 ? { ...box, h: v.floor.y - box.y } : box;
       const shown = scene.byId.has(v.id) && shows(scene.range, layer);
       const fits = shown && (moving !== undefined ? game.dropFits(moving, v.id, relative)
         : game.placementFits(placing!, v.id, { layer: targetLayer(game, view, layer), feeds: feeding ?? undefined }));
-      return { box, room, shown, fits };
+      return { box, tint, shown, fits };
     };
     const areas = [area(v, v.banded ? 1 : 0)];
     if (v.banded) {

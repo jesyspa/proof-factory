@@ -58,7 +58,8 @@ export function fit(w: number, h: number, vw: number, vh: number, most = 1): Cam
 }
 
 // A camera that brings `after` back into `view` (screen coordinates) when
-// growing from `before` pushed an edge out of it; zooms out only if it must.
+// growing from `before` pushed an edge out of it. What still fits at this scale
+// moves no further than it must; otherwise it zooms out.
 export function keepShown(c: Camera, before: Rect, after: Rect, view: Rect): Camera | undefined {
   const edges = (r: Rect) => {
     const a = toScreen(c, r.x, r.y), b = toScreen(c, r.x + r.w, r.y + r.h);
@@ -66,6 +67,11 @@ export function keepShown(c: Camera, before: Rect, after: Rect, view: Rect): Cam
   };
   const was = edges(before);
   if (!edges(after).some((out, i) => out > 0.5 && was[i] <= 0.5)) return;
+  const a = toScreen(c, after.x, after.y), w = after.w * c.scale, h = after.h * c.scale;
+  if (w <= view.w && h <= view.h) {
+    const by = (start: number, size: number, from: number, room: number) => clamp(start, from, from + room - size) - start;
+    return pan(c, by(a.x, w, view.x, view.w), by(a.y, h, view.y, view.h));
+  }
   const m = 8;
   const { scale, x, y } = fit(after.w + 2 * m, after.h + 2 * m, view.w, view.h, c.scale);
   return { scale, x: x + after.x - m - view.x / scale, y: y + after.y - m - view.y / scale };

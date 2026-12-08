@@ -221,7 +221,11 @@
         {
           "id": "b1",
           "text": "Whatever number `h` is fed, it hands back a reason for `Q` of that number, so one build covers every number.",
-          "board": { "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3 ∧ Q 5", "term": "And.intro (h 3) (h 5)" }
+          "board": {
+            "upper": true,
+            "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3 ∧ Q 5",
+            "term": "And.intro (h 3) (h 5)"
+          }
         }
       ]
     }

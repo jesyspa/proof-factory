@@ -23,10 +23,14 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
     const board = stageBoard(scene.beats, beat, scene.card), card = scene.card && beat === 0;
     // With nothing for the stage, the text takes it.
     dialog.classList.toggle('boardless', !board && !card);
+    dialog.classList.remove('tall');
     stage.classList.toggle('titled', !!card);
     stage.innerHTML = card ? `<div class="scene-card"><p>Shift ${number}</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
     if (board) {
       const { viewBox, markup, animation } = drawBoard(shift, shift.anchor(scene.before), board, palette());
+      // A tall board takes the window's height, with the text beside it.
+      const [, , width, height] = viewBox.split(' ').map(Number);
+      dialog.classList.toggle('tall', height > width);
       stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${markup}${animation}</svg>`);
     }
     caption.innerHTML = prose(text);
