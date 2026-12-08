@@ -229,7 +229,7 @@ function drawBlock(v: Part, o: DrawOpts, opened: boolean, scale: number): string
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   const c = blockColors(P, v);
   let s = '';
-  const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${v.unused ? ' opacity=".6"' : ''}`;
+  const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"`;
   s += rect(v, `fill="${c.fill}" ${frame}`);
   if (!opened) s += blockTitle(v, o, scale);
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.lean ?? v.title)}</title>` : ''}${s}</g>`;
@@ -457,6 +457,30 @@ function inTheWay(scene: Scene, P: Palette) {
   }).join('');
 }
 
+// Says what a `?` in a tag means, beside the lowest one on the board, clear of
+// the orange label, which takes the highest.
+function unknownLabel(scene: Scene, P: Palette) {
+  const unknown = (scene.full ?? scene).nodes.flatMap(v => v.plugs)
+    .filter(q => q.pill && q.text?.includes('?') && !shadeOf(scene.range, q.layer));
+  if (!unknown.length) return '';
+  const { pill } = unknown.reduce((a, b) => b.at.y > a.at.y || (b.at.y === a.at.y && b.at.x > a.at.x) ? b : a);
+  const text = '? : type set by what you wire', w = textW(text, 13) + 16;
+  const box = { x: pill!.x + pill!.w + 8, y: pill!.y + pill!.h / 2 - 11, w, h: 22 };
+  return `<g class="unknown-label" pointer-events="none">` + rect(box, `rx="5" fill="${P.pillFill}" stroke="${P.muted}"`) +
+    label(text, box.x + w / 2, box.y + box.h / 2, w - 8, { size: 13, fill: P.text, font: SANS, anchor: 'middle' }) + '</g>';
+}
+
+// A Build's inputs come from its tool, so the newest one without a tool says so
+// where they will stand.
+function toolNote(scene: Scene, P: Palette) {
+  const v = (scene.full ?? scene).nodes.findLast(v => v.kind === 'build' && !shadeOf(scene.range, v.layer) &&
+    !v.plugs.some(q => q.socket?.kind === 'arg') && v.plugs.some(q => q.socket?.kind === 'fn' && !q.wired));
+  if (!v) return '';
+  const text = 'inputs come with the tool', w = textW(text, 11) + 12, box = { x: v.x + v.w / 2 - w / 2, y: v.y - 22, w, h: 18 };
+  return `<g class="tool-note" pointer-events="none">` + rect(box, `rx="3" fill="none" stroke="${P.muted}" stroke-dasharray="4 3"`) +
+    label(text, box.x + w / 2, box.y + box.h / 2, w - 6, { size: 11, fill: P.muted, font: SANS, anchor: 'middle' }) + '</g>';
+}
+
 // Says what an orange dot means, beside the highest one on the board.
 function openLabel(scene: Scene, P: Palette) {
   const open = (scene.full ?? scene).nodes.flatMap(v => v.plugs)
@@ -637,7 +661,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
   let far = '';
   const inArm = (v: Part): boolean => { const up = full.byId.get(v.holder!); return !!up && (up.kind === 'arm' || inArm(up)); };
   if (scale < FAR_END) for (const v of full.nodes) if (v.kind === 'arm' && !inArm(v) && !partShade(scene, v)) far += farArm(v, o.P);
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${far}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${far}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + unknownLabel(scene, o.P)}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,
