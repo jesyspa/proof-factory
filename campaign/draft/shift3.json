@@ -124,10 +124,10 @@
       "id": "two_steps",
       "title": "Feed a two-step machine",
       "kind": "theorem",
-      "intro": "This is the scene's board with two Builds in a row and one wire missing. The first Build hands on a machine that waits for a `q`, so the second Build has to feed it one.",
+      "intro": "The Build on the board runs `h` on your `p`. What it hands on is still a machine, waiting for a `q`, so it cannot fill the output yet. Run it with a second Build, as in the scene.",
       "statement": "(p q r : Prop) (h : p → q → r) (hp : p) (hq : q) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "start": "let k := h hp; k _",
+      "start": { "detached": "h hp" },
       "solution": "let k := h hp; k hq",
       "spelledOut": true,
       "outro": "One Build with two sockets does the same as these two, which is why the next boards use the shortcut."
