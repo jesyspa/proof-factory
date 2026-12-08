@@ -258,7 +258,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "In this shift an item of type `p` is a reason that the claim `p` holds. Only the type matters, so you never look inside."
+          "text": "In this shift an item of type `p` is a reason that the claim `p` holds. Only the type matters, so you never look inside. A wire that carries a reason is purple."
         },
         {
           "id": "b2",
