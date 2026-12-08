@@ -90,15 +90,15 @@
       "solution": "match h with\n  | And.intro hp hqr =>\n    match hqr with\n    | And.intro hq hr => And.intro (And.intro hp hq) hr"
     },
     {
-      "id": "explosion",
-      "title": "Anything follows from False",
-      "intro": "How many arms does a Match on `h` have?",
-      "highlights": ["match"],
+      "id": "refute",
+      "title": "Reach False",
       "kind": "theorem",
-      "statement": "(p : Prop) (h : False) : p",
+      "statement": "(p : Prop) (hp : p) (h : p → False) : False",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "nomatch h",
-      "outro": "With no arms there is nothing left to prove, so `False` proves anything."
+      "solution": "h hp",
+      "spelledOut": true,
+      "intro": "You hold a `p` and a function from `p` to `False`. That could never happen on an honest floor, but the order only asks what follows if it did, so wire it up as you would any other function.",
+      "start": "h _"
     },
     {
       "id": "not_elim",
@@ -107,7 +107,30 @@
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "hnp hp"
+      "solution": "hnp hp",
+      "outro": "This is the wiring of Reach False, because `¬p` is `p → False`."
+    },
+    {
+      "id": "not_from_arrow",
+      "title": "Deliver not p",
+      "kind": "theorem",
+      "statement": "(p : Prop) (h : p → False) : ¬p",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "h",
+      "spelledOut": true,
+      "intro": "The input is written `p → False` and the order `¬p`. They are two ways of writing one stamp, so see what the order accepts.",
+      "outro": "The input fits because `¬p` is `p → False`. So a `¬p` you hold is a function that takes a `p`, and an order for `¬p` asks you for such a function."
+    },
+    {
+      "id": "modus_tollens",
+      "title": "Rule out the premise",
+      "intro": "The output `¬p` is `p → False`, so it's a function.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun hp => hnq (h hp)",
+      "leanNote": "This is modus tollens. If `p` leads to `q` and `q` is false, then `p` is false too.",
+      "start": "fun hp => _"
     },
     {
       "id": "double_negation",
@@ -120,6 +143,16 @@
       "solution": "fun hnp => hnp hp"
     },
     {
+      "id": "explosion",
+      "title": "Anything follows from False",
+      "highlights": ["match"],
+      "kind": "theorem",
+      "statement": "(p : Prop) (h : False) : p",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "nomatch h",
+      "outro": "With no arms there is nothing left to prove, so `False` proves anything."
+    },
+    {
       "id": "contradiction",
       "title": "Any claim follows from a contradiction",
       "intro": "Once you can reach `False`, you can prove anything.",
@@ -127,16 +160,6 @@
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "nomatch hnp hp"
-    },
-    {
-      "id": "modus_tollens",
-      "title": "Rule out the premise",
-      "intro": "The output `¬p` is `p → False`, so it's a function.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "fun hp => hnq (h hp)",
-      "leanNote": "This is modus tollens. If `p` leads to `q` and `q` is false, then `p` is false too."
     },
     {
       "id": "not_or_to_and_not",
@@ -164,8 +187,37 @@
       "statement": "(p q : Prop) (h : ¬p ∨ ¬q) : ¬(p ∧ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hpq =>\n  match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
-      "outro": "The one direction left, from `¬(p ∧ q)` to `¬p ∨ ¬q`, needs a new block.",
-      "leanNote": "These last three jobs are three of the four directions of De Morgan's laws, each built from the proofs you were given."
+      "leanNote": "These last three jobs are three of the four directions of De Morgan's laws, each built from the proofs you were given.",
+      "outro": "The one direction left, from `¬(p ∧ q)` to `¬p ∨ ¬q`, needs a new block, so it waits until the end of the shift."
+    },
+    {
+      "id": "iff_make",
+      "title": "Prove two claims equivalent",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hpq : p → q) (hqp : q → p) : p ↔ q",
+      "allows": { "constants": ["Iff.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "start": "Iff.intro hpq _",
+      "solution": "Iff.intro hpq hqp"
+    },
+    {
+      "id": "iff_use",
+      "title": "Recover p from an equivalence",
+      "start": "Iff.mpr h _",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
+      "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "Iff.mpr h hq"
+    },
+    {
+      "id": "and_comm_iff",
+      "title": "Swapping a pair preserves the claim",
+      "intro": "Your proof from the job Swap two proofs is in the palette as “swap”.",
+      "start": "Iff.intro (fun h => match_and p q h) _",
+      "kind": "theorem",
+      "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Iff.intro", "Iff.mp", "Iff.mpr", "match_and"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "Iff.intro (fun h => match_and p q h) (fun h => match_and q p h)",
+      "outro": "Finished jobs become blocks you can reuse."
     },
     {
       "id": "excluded_middle",
@@ -215,35 +267,6 @@
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
       "outro": "Of the four, this is the only one that needed “p or ¬p”."
-    },
-    {
-      "id": "iff_use",
-      "title": "Recover p from an equivalence",
-      "start": "Iff.mpr h _",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
-      "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "Iff.mpr h hq"
-    },
-    {
-      "id": "iff_make",
-      "title": "Prove two claims equivalent",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (hpq : p → q) (hqp : q → p) : p ↔ q",
-      "allows": { "constants": ["Iff.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "Iff.intro hpq _",
-      "solution": "Iff.intro hpq hqp"
-    },
-    {
-      "id": "and_comm_iff",
-      "title": "Swapping a pair preserves the claim",
-      "intro": "Your proof from the job Swap two proofs is in the palette as “swap”.",
-      "start": "Iff.intro (fun h => match_and p q h) _",
-      "kind": "theorem",
-      "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Iff.intro", "Iff.mp", "Iff.mpr", "match_and"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "Iff.intro (fun h => match_and p q h) (fun h => match_and q p h)",
-      "outro": "Finished jobs become blocks you can reuse."
     }
   ],
   "scenes": [
@@ -326,18 +349,33 @@
     },
     {
       "id": "nothing",
-      "before": "explosion",
+      "before": "refute",
       "title": "The crate nobody can pack",
       "beats": [
         {
           "id": "b1",
-          "text": "No block packs a crate stamped `False`. Yet this floor lists one among its inputs.",
-          "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" }, "focus": ["h"] }
+          "text": "A crate stamped `False` reads “false”. It stands for a claim that never holds, so no block packs one.",
+          "board": { "statement": "(h : False) : False", "term": "h", "focus": ["h"] }
         },
         {
-          "id": "b2",
-          "text": "A Match has one arm for each way its crate could have been packed.",
-          "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" } }
+          "id": "b3",
+          "text": "A function can still promise one. `p → False` reads “if p, then false”, so this one would turn a `p` into a `False`.",
+          "board": {
+            "statement": "(p : Prop) (h : p → False) : p → False",
+            "term": "h",
+            "spelledOut": true,
+            "focus": ["h"]
+          }
+        },
+        {
+          "id": "b4",
+          "text": "Since there is no `False` to be had, holding such a function tells you that there is no `p` to give it.",
+          "board": {
+            "statement": "(p : Prop) (h : p → False) : p → False",
+            "term": "h",
+            "spelledOut": true,
+            "play": "deliver"
+          }
         }
       ]
     },
@@ -348,13 +386,52 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`¬p` reads “not p”. It is a machine from `p` to `False`.",
-          "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "focus": ["hnp"] }
+          "text": "`p → False` comes up so often that it has a short form, `¬p`, which reads “not p”.",
+          "board": {
+            "statement": "(p : Prop) (h : p → False) : ¬p",
+            "term": { "detached": "_" },
+            "spelledOut": true,
+            "focus": ["h", "output"]
+          }
         },
         {
           "id": "b2",
-          "text": "Nothing can make a `False` honestly. So a working `¬p` machine tells you that no `p` crate can be had.",
-          "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "play": "deliver" }
+          "text": "The short form changes nothing about the crate. A `¬p` is still a function from `p` to `False`, so a Build can run it.",
+          "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "focus": ["hnp"] }
+        }
+      ]
+    },
+    {
+      "id": "anything",
+      "before": "explosion",
+      "title": "What False is good for",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "You can now reach `False` from inputs that clash. Suppose one lands on a floor whose order has nothing to do with it.",
+          "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" }, "focus": ["h"] }
+        },
+        {
+          "id": "b2",
+          "text": "A Match has one arm for each way its crate could have been packed, so think about how many a `False` needs.",
+          "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" } }
+        }
+      ]
+    },
+    {
+      "id": "both_ways",
+      "before": "iff_make",
+      "title": "There and back",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two machines, one in each direction.",
+          "board": { "statement": "(p : Prop) (f : p → p) : p ↔ p", "term": "Iff.intro f f" }
+        },
+        {
+          "id": "b2",
+          "text": "“forwards” runs the machine from `p` to `q`, as here. “backwards” runs the one from `q` to `p`.",
+          "board": { "statement": "(p q : Prop) (h : p ↔ q) (hp : p) : q", "term": "Iff.mp h hp" }
         }
       ]
     },
@@ -376,23 +453,6 @@
           "id": "b2",
           "text": "The “p or ¬p” block takes any claim and hands you `p ∨ ¬p` for it. Open that with a Match to work through both cases.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
-        }
-      ]
-    },
-    {
-      "id": "both_ways",
-      "before": "iff_use",
-      "title": "There and back",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two machines, one in each direction.",
-          "board": { "statement": "(p : Prop) (f : p → p) : p ↔ p", "term": "Iff.intro f f" }
-        },
-        {
-          "id": "b2",
-          "text": "“forwards” runs the machine from `p` to `q`, as here. “backwards” runs the one from `q` to `p`.",
-          "board": { "statement": "(p q : Prop) (h : p ↔ q) (hp : p) : q", "term": "Iff.mp h hp" }
         }
       ]
     },
