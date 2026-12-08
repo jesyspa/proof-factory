@@ -1150,8 +1150,13 @@ function fitContents(ctx: Ctx, id: NodeId) {
     need.w = Math.max(need.w, r.x + r.w + right);
     need.h = Math.max(need.h, r.y + r.h + bottom);
   };
-  // Shrink what was placed with room for arms.
-  if (part.armless) { Object.assign(box, naturalSize(part)); return; }
+  // Shrink what was placed with room for arms, about its middle.
+  if (part.armless) {
+    const size = naturalSize(part);
+    box.x += (box.w - size.w) / 2;
+    Object.assign(box, size);
+    return;
+  }
   if (part.shape === 'match') { fillMatch(ctx, id, box); return; }
   if (part.shape !== 'zone') {
     const size = naturalSize(part);
@@ -1430,7 +1435,8 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
       const out = r === 0 && up === root ? ctx.p.floors[root].x + SIDE - extent(ctx, id).x : 0;
       if (out > 0.5) widenLeft(ctx, root, out);
     } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, centre(held(ctx, id))) !== r) {
-      Object.assign(b, findSpot(ctx, up, r, b, id));
+      // It goes to the nearest room on its new layer, keeping its column.
+      Object.assign(b, findSpot(ctx, up, r, b, id, { x: b.x, y: b.y }));
     }
     ensure(id);
     clampIn(ctx, id);

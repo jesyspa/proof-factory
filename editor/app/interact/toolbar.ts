@@ -1,10 +1,9 @@
-import { CLOSED_START, keepShown, toScreen } from '../camera.ts';
+import { keepShown, toScreen } from '../camera.ts';
 import type { Camera, Framed } from '../camera.ts';
 import type { Scene } from '../canvas/scene.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { floorCamera, workCamera } from '../canvas/framing.ts';
-import { socketSelector } from './wire.ts';
+import { floorCamera } from '../canvas/framing.ts';
 import { zoomPreset } from './drag.ts';
 
 type Clear = { left: number; right: number; top: number; bottom: number };
@@ -42,20 +41,6 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
     const camera = keepShown(view.camera, was, shown);
     if (camera) { view.camera = camera; ctx.draw(); }
   };
-  const work = button('work-area');
-  let siteOf: typeof game.scene | undefined, site: ReturnType<typeof findSite>;
-  const workSite = () => {
-    if (siteOf !== game.scene) { siteOf = game.scene; site = findSite(); }
-    return site;
-  };
-  function findSite() {
-    for (const v of game.scene.nodes) {
-      const gap = v.plugs.find(r => r.missing && r.wireable);
-      if (!gap?.socket) continue;
-      const parent = v.holder === undefined ? undefined : game.scene.byId.get(v.holder);
-      return { room: v.shape === 'zone' ? v : parent ?? v, at: gap.at, id: v.id, socket: gap.socket };
-    }
-  }
   // The way back once panning or zooming has left the board out of the open.
   const toBoard = button('to-board');
   toBoard.onclick = () => { fit(); svg.focus({ preventScroll: true }); };
@@ -68,15 +53,6 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
     toBoard.style.top = `${cue.y}px`;
     toBoard.querySelector<HTMLElement>('.arrow')!.style.rotate = `${cue.angle}rad`;
   };
-  work.onclick = () => {
-    const site = workSite();
-    if (!site) return;
-    view.camera = workCamera(site.room, site.at, svg.clientWidth, svg.clientHeight);
-    view.selected = { kind: 'socket', id: site.id, socket: site.socket };
-    ctx.draw();
-    svg.querySelector<SVGElement>(socketSelector(site.id, site.socket))?.focus({ preventScroll: true });
-  };
-
   return {
     zoom, fit, undo: undoEdit,
     reset() {
@@ -96,13 +72,11 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
       redo.disabled = !game.history.canRedo;
     },
     draw() {
-      work.disabled = !!(view.wiring || view.placing || view.moving);
       this.zoomed();
     },
     // The controls that follow the camera.
     zoomed() {
       point();
-      work.hidden = view.camera.scale >= CLOSED_START - .01 || !workSite();
     },
   };
 }

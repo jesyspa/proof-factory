@@ -209,7 +209,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       ctx.draw();
       return;
     }
-    if (view.placing) { place(e); return; }
+    // A press that places chooses nothing, so it takes no focus either.
+    if (view.placing) { e.preventDefault(); place(e); return; }
     const divider = t.closest('[data-divider]')?.getAttribute('data-divider');
     const range = divider && game.dividerRange(divider);
     if (divider && range) {

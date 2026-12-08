@@ -42,6 +42,8 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
     const wide = r.width > innerWidth / 2;
     let x = wide ? pointer.x + 16 : r.right + 2, y = wide ? pointer.y + 16 : r.top;
     if (x + b.width > innerWidth - 8) x = Math.max(8, r.left - b.width - 2);
+    // A zone's input has the zone's + beside it, so its actions stand above.
+    if (subject?.sel.kind === 'node' && subject.sel.outlet?.kind === 'port') y = r.top - b.height;
     y = Math.max(8, Math.min(innerHeight - b.height - 8, y));
     bar.style.left = `${x}px`; bar.style.top = `${y}px`;
   }
