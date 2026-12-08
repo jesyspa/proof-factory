@@ -190,7 +190,10 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
   return sockets.map(s => {
     const w = socketTagW(s, compact), slot = w + 4 + extra;
     const boxed = isBoxed(s, !!s.typeSlot), end = endW(boxed);
-    const x = at(s), pill = { x: x === undefined ? left + (slot - w) / 2 : x - end - (w - end - K.SLANT) / 2, y, w, h: K.PILL };
+    // The wire point, not the tag's outline, is centred in the slot, so that a
+    // lone input stands over the output.
+    const x = at(s) ?? (s.sort === undefined ? left + slot / 2 : undefined);
+    const pill = { x: x === undefined ? left + (slot - w) / 2 : x - end - (w - end - K.SLANT) / 2, y, w, h: K.PILL };
     left += slot;
     return { s, pill, boxed, at: s.sort === undefined ? tagAnchor(pill, 'top', boxed) : { x: pill.x + K.TYPEBOX / 2, y } };
   });
