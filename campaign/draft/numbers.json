@@ -141,7 +141,6 @@
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "highlights": ["blueprint"],
       "solution": "let d := fun x => Nat.succ (x + x); d (d n)",
       "values": [{ "n": "3" }, { "n": "0" }]
     },
