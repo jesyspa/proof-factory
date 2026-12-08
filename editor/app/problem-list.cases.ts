@@ -134,7 +134,7 @@ test('an unfinished recursive definition is not accused of not terminating', () 
   removeWire(open, call.id);
   game.load(open);
   const [gap] = gameProblems(game).entries;
-  assert.deepEqual(gap.kind === 'gap' && gap.sources.map((x) => x.name), ['k'], 'the counted input is offered the smaller part');
+  assert.deepEqual(gap.kind === 'gap' && gap.sources, [], 'what Self counts down is the player’s to pick');
 
   game.load(m);
   const list = gameProblems(game);
@@ -253,4 +253,19 @@ test('an input with no known type goes by its name or block, and a hidden one by
     [a.to, b.to] = [b.to, a.to];
   }, true);
   assert.equal(swapped[0], '= chain’s input `a` needs a value of type `α`');
+});
+
+test('a block on a tool socket is the only mistake reported, and an input a Match split is not offered', () => {
+  const shift = new Shift(readChapter('draft/shift8.json'));
+  const i = shift.index.get('append_nil')!, machine = shift.machine(i);
+  const both = machine.nodes.find((n) => n.kind === 'const' && n.name === 'congrArg')!;
+  assert.ok(both.kind === 'const');
+  const [front] = addBlock(machine, { kind: 'const', name: 'List.cons' }, both.zone);
+  addWire(machine, { node: front, port: { kind: 'out' } }, { node: both.id, port: { kind: 'arg', index: 4 } });
+  const result = shift.check(i, machine), { analysis } = result.machines.at(-1)!;
+  const { entries } = problemList({ core: result.core, machine, analysis, problems: analysis.errors,
+    layers: assignLayers(machine, analysis), wireLayers: new Map(), solved: false, blueprintAllowed: true });
+  assert.deepEqual(entries.flatMap((e) => e.kind === 'error' ? [e.text.replaceAll(' ', ' ')] : []),
+    ['= both sides’s input `f` takes List α → List α, but the wire carries List ?']);
+  assert.ok(entries.every((e) => e.kind !== 'gap' || !e.sources.length));
 });

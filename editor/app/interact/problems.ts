@@ -26,9 +26,7 @@ function entryHTML(e: Entry, i: number, flat: boolean) {
     const link = button(`data-source="${i}:${j}"`, `<code>${esc(s.name)}</code>`);
     return placed && layers.size > 1 ? `${link} on layer ${s.layer}` : link;
   });
-  // Self's smaller parts may stand on the socket's own layer.
-  const above = !flat && e.sources.every((s) => s.layer > e.target.layer);
-  const where = placed ? layers.size === 1 ? ` on layer ${e.sources[0].layer}` : '' : above ? ' on the layer above' : '';
+  const where = placed ? layers.size === 1 ? ` on layer ${e.sources[0].layer}` : '' : flat ? '' : ' on the layer above';
   const from = links.length ? `, from ${links.join(' or ')}${where}` : '';
   const alternative = e.blueprint ? ' or use Make blueprint' : '';
   // The comma stays on the link's last line.
@@ -81,9 +79,8 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const root = rootOf(game.machine);
       if (!s || !root || e.kind !== 'gap') return;
       target = e.target;
-      const node = s.node ?? root.id;
-      wiring = `${node}|${portKey(s.outlet)}`;
-      input = { node, port: s.outlet };
+      wiring = `${root.id}|${portKey(s.outlet)}`;
+      input = { node: root.id, port: s.outlet };
     }
     if (!target) return;
     if (target.kind === 'wire') {

@@ -380,6 +380,9 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     info.fed = value.term;
     if (expected === 'sort') sortCheck(value, { kind: 'wire', wire: w.id });
     if (exp) unify(value.type, exp, { kind: 'wire', wire: w.id });
+    // Applying a wired value that is no tool would spread its mistake into
+    // every type downstream; the wire alone says it.
+    if (exp && M.whnf(exp).tag === 'pi' && isItem(value.type)) return { term: M.fresh(ctx, 'value'), type: exp };
     if (!inferable) return value;
     const m = M.fresh(ctx, 'value');
     socketMetas.push({ node: n, info, meta: m });
@@ -416,6 +419,12 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     }
     return v;
   }
+
+  // Whether values of the type are of a known kind that is not a function.
+  const isItem = (type: Term) => {
+    const [head] = spine(M.whnf(type));
+    return head.tag === 'const' && M.whnf(type).tag !== 'pi';
+  };
 
   // A wired type must be a type: its own type must be a sort.
   function sortCheck(v: Val, at: At) {

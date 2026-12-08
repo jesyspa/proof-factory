@@ -28,7 +28,7 @@ export type Target =
   | { kind: 'wire'; wire: WireId; layer: number };
 
 // A job input that can feed a missing socket. `layer` is where it enters.
-export interface Source { name: string; outlet: Outlet; layer: number; node?: NodeId } // a Match arm's input; else the job's
+export interface Source { name: string; outlet: Outlet; layer: number }
 
 export type Entry =
   | {
@@ -118,6 +118,9 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
         const types = binders.filter((b) => b.type);
         return [...own.name].length > 1 ? `input \`${own.name}\`` : types.length > 1 ? `${ORDINALS[types.indexOf(own)]} type input` : 'type input';
       }
+      // An input the block's other types mention has its name on the board.
+      const shown = own && !own.type && n.kind === 'const' ? named(boardDeclaration(core, n.name).type)[s.index] : '';
+      if (shown) return `input \`${shown}\``;
       const items = binders.filter((b) => !b.type);
       const i = own ? items.indexOf(own) : s.index - skip;
       if (own && (own.type || items.length === 1)) return 'input';
@@ -269,13 +272,13 @@ export function problemList(input: ProblemInput): ProblemList {
 
   const inputs = root ? root.ports.map((d) => {
     const outlet: Outlet = { kind: 'port', port: d.id };
-    const type = analysis.outlets.get(root.id)?.find((o) => samePort(o.outlet, outlet))?.type;
-    return { name: d.name, outlet, type, layer: portLayer(layers, root.id, outlet) };
+    const info = analysis.outlets.get(root.id)?.find((o) => samePort(o.outlet, outlet));
+    return { name: d.name, outlet, type: info?.type, value: info?.value, layer: portLayer(layers, root.id, outlet) };
   }) : [];
 
-  // For Self's input `index` inside the arms of a split of that same job input,
-  // the innermost such arm: only what it hands out is smaller.
-  const smaller = (n: Node, index: number): Node | undefined => {
+  // Whether a Match around the block splits job input `index`, so that only
+  // what the arm hands out is smaller.
+  const recursesOn = (n: Node, index: number): boolean => {
     const from = (end: Wire['from']): number => {
       const source = nodes.get(end.node);
       if (source?.kind === 'machine' && end.port.kind === 'port') {
@@ -284,14 +287,19 @@ export function problemList(input: ProblemInput): ProblemList {
       }
       return source?.kind === 'arm' ? split(source) : -1;
     };
-    const split = (arm: Node & { kind: 'arm' }): number => {
-      const wire = machine.wires.find((w) => w.to.node === arm.match && w.to.port.kind === 'scrutinee');
+    const split = (arm: Node): number => {
+      const wire = arm.kind === 'arm' && machine.wires.find((w) => w.to.node === arm.match && w.to.port.kind === 'scrutinee');
       return wire ? from(wire.from) : -1;
     };
-    for (let z = n.kind === 'machine' || n.kind === 'arm' ? undefined : nodes.get(n.zone); z && z.kind !== 'machine';
+    return armsAround(n).some((arm) => split(arm) === index);
+  };
+  const armsAround = (n: Node): Node[] => {
+    const arms: Node[] = [];
+    for (let z = n.kind === 'machine' ? undefined : nodes.get(n.kind === 'arm' ? n.match : n.zone); z && z.kind !== 'machine';
       z = nodes.get(z.kind === 'arm' ? z.match : z.zone)) {
-      if (z.kind === 'arm' && split(z) === index) return z;
+      if (z.kind === 'arm') arms.push(z);
     }
+    return arms;
   };
 
   const entries: Entry[] = listed.slice(0, MISSING_SHOWN).map(({ n, info }) => {
@@ -318,22 +326,29 @@ export function problemList(input: ProblemInput): ProblemList {
       : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs ${partly(wants(analysis, info.expected!, type), type)}`
       : `${capital(unnamed())} needs a wire`;
     // Job inputs of the socket's type that enter on a higher layer, where
-    // they are easy to miss, or on its own layer when the job requires a wire.
+    // they are easy to miss. Not one an arm around the socket has split
+    // apart, and none for the input Self recurses on.
     const known = type !== undefined && !analysis.metas.hasMeta(info.expected!);
     const fits = (type: Term | undefined) => !!type && !analysis.metas.hasMeta(type)
       && alphaEqual(analysis.metas.instantiate(type), analysis.metas.instantiate(info.expected!));
-    const arm = n.kind === 'self' && s.kind === 'arg' ? smaller(n, s.index) : undefined;
-    const sources: Source[] = !root?.locked || !known || plumbing(s) ? []
-      : arm?.kind === 'arm' ? arm.ports.flatMap((d) => {
-        const outlet: Outlet = { kind: 'port', port: d.id };
-        return fits(analysis.outlets.get(arm.id)?.find((o) => samePort(o.outlet, outlet))?.type)
-          ? [{ name: d.name, outlet, layer: portLayer(layers, arm.id, outlet), node: arm.id }] : [];
-      })
-      : inputs.flatMap((x) => fits(x.type) && (x.layer > layer || (required && x.layer === layer))
+    const replaced = (value: Term | undefined) => value?.tag === 'var'
+      && armsAround(n).some((arm) => analysis.refinements.get(arm.id)?.has(value));
+    const sources: Source[] = !root?.locked || !known || plumbing(s) || (n.kind === 'self' && s.kind === 'arg' && recursesOn(n, s.index)) ? []
+      : inputs.flatMap((x) => fits(x.type) && x.layer > layer && !replaced(x.value)
         ? [{ name: x.name, outlet: x.outlet, layer: x.layer }] : []);
     const blueprint = input.blueprintAllowed && n.kind === 'lambda' && s.kind === 'gap' && !n.blueprint;
     return { kind: 'gap', text, target: { kind: 'socket', node: n.id, socket: s, layer }, sources, required, blueprint };
   });
+
+  // Sockets that read alike share a line, which goes to the first of them.
+  const alike = new Map<string, number>();
+  for (const e of entries) alike.set(e.text, (alike.get(e.text) ?? 0) + 1);
+  for (const [text, count] of alike) {
+    if (count === 1) continue;
+    const [first, ...rest] = entries.filter((e) => e.text === text);
+    for (const e of rest) entries.splice(entries.indexOf(e), 1);
+    first.text = `${text} (${count} sockets)`;
+  }
 
   for (const id of input.cramped ?? []) entries.push({ kind: 'error', text: 'Match is too small to show its arms', target: { kind: 'node', node: id, layer: layerOf(layers, id) } });
 

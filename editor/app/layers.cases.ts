@@ -47,7 +47,7 @@ test("congrArg's function is on layer 1, and raising a block makes its wires Pro
   assert.equal(portLayer(game.layers, congr, fn), 1);
 
   const before = game.machine;
-  assert.equal(game.wire(out(low), { node: congr, port: fn }), '= both sides needs ? → ? on layer 1. +1 gives Nat, on layer 0');
+  assert.equal(game.wire(out(low), { node: congr, port: fn }), '= both sides’s input f needs ? → ? on layer 1. +1 gives Nat, on layer 0');
   assert.equal(game.machine, before, 'a refused wire leaves the board as it was');
   game.place({ kind: 'const', name: 'Nat' }, zone);
   const type = game.machine.nodes.at(-1)!.id;
