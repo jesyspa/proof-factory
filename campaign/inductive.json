@@ -34,7 +34,7 @@
       "id": "next_cycle",
       "title": "Full cycle",
       "kind": "theorem",
-      "intro": "Three steps bring every light back to where it started. Match on `l`, so that in each arm the light is known and “next light” can compute.",
+      "intro": "Three steps bring every light back to where it started. “next light” cannot compute while `l` could be any light, so Match on `l` to settle which one it is in each arm.",
       "statement": "(l : Light) : next (next (next l)) = l",
       "allows": { "constants": ["Light.red", "Light.amber", "Light.green", "next", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match l with\n  | Light.red => Eq.refl _\n  | Light.amber => Eq.refl _\n  | Light.green => Eq.refl _",
@@ -47,7 +47,7 @@
       "statement": "(α : Type) (x : α) : Tree α",
       "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Tree.node Tree.leaf x Tree.leaf",
-      "outro": "Like `List`, `Tree` takes the element type as a parameter, and its constructors take it as a hidden input that the checker fills in. Next, take a tree apart."
+      "outro": "Everything you wire has to line up, and the game fills in what it can. Here `x` is an `α`, so the tree must be a `Tree α`, which tells each `leaf` its type without a wire from you. Next, take a tree apart."
     },
     {
       "id": "mirror",
@@ -74,7 +74,7 @@
       "id": "tree_map",
       "title": "Map over a tree",
       "kind": "def",
-      "intro": "Apply `f` to every value without changing the shape. A branch has two subtrees for Self to visit.",
+      "intro": "Apply `f` to every value without changing the shape. A branch has two subtrees with values of their own, so it needs a Self for each.",
       "statement": "(α β : Type) (f : α → β) (t : Tree α) : Tree β",
       "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (tree_map α β f l) (f x) _",
@@ -85,7 +85,7 @@
       "id": "mirror_mirror",
       "title": "Mirror twice",
       "kind": "theorem",
-      "intro": "Mirroring twice restores the tree. The “branch” case has two smaller proofs to use: Self on the left subtree proves that mirroring it twice restores it, and Self on the right proves the same for that subtree.",
+      "intro": "Mirroring twice restores the tree. A branch has two smaller trees, so you have two smaller proofs to use, because Self on either subtree proves that mirroring it twice restores it.",
       "statement": "(α : Type) (t : Tree α) : mirror α (mirror α t) = t",
       "allows": { "constants": ["Tree.leaf", "Tree.node", "mirror", "Eq.refl", "congrArg", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r => Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) _) (congrArg (fun b => Tree.node l x b) _)",
@@ -100,14 +100,14 @@
       "statement": ": Even 4",
       "allows": { "constants": ["Even.zero", "Even.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Even.step _ (Even.step _ Even.zero)",
-      "outro": "The index in the result of each “two more” determines which number its input must prove even. The checker uses that information to fill in the number sockets.",
+      "outro": "You never wired a number into “two more”, because its result has to line up with the socket it feeds. That settles which number it starts from, so the game fills it in.",
       "leanNote": "`Even` is an inductive predicate, indexed by the number it is about."
     },
     {
       "id": "even_cases",
       "title": "Case by case",
       "kind": "theorem",
-      "intro": "Inputs that mention `n` change along with it, so read what each one says inside the arms.",
+      "intro": "A Match on `h` tells you what `n` is in each arm, so inputs that mention `n` change with it. Read what each one says inside the arms.",
       "statement": "(n : Nat) (h : Even n) (P : Nat → Prop) (Q : Prop) (p : P n) (z : P 0 → Q) (s : ∀ m, P (m + 2) → Q) : Q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match h with\n  | Even.zero => z p\n  | Even.step m _ => s m _",
@@ -122,7 +122,7 @@
       "statement": ": 2 ≤ 4",
       "allows": { "constants": ["Nat.le.refl", "Nat.le.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Nat.le.step (Nat.le.step Nat.le.refl)",
-      "outro": "A proof of `2 ≤ 4` counts the steps from `2` up to `4`. To prove a strict bound `m < n`, the same blocks show that `m + 1` is at most `n`."
+      "outro": "A proof of `2 ≤ 4` counts the steps from `2` up to `4`. The same blocks can prove that `2` is less than `4`, because that means `3 ≤ 4`."
     },
     {
       "id": "double",
@@ -134,7 +134,7 @@
       "highlights": ["number"],
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + 2",
-      "outro": "Doubling by taking two steps at a time gives you a useful shape for the next proof: every step preserves evenness."
+      "outro": "Each step of “double” adds two, which keeps an even number even, so the next proof can follow the same steps."
     },
     {
       "id": "even_double",
@@ -150,7 +150,7 @@
       "id": "even_half",
       "title": "Evens are doubles",
       "kind": "theorem",
-      "intro": "Every even number is a double. This time Self runs on the proof `h`, not on the number `n`. In the “two more” case, Self supplies a value for the smaller index `m`; your new value must account for the two added by the step.",
+      "intro": "Every even number is a double. A Match on `h` finds a smaller proof inside it, so this time Self runs on a proof. In the “two more” arm Self gives you a `k` that doubles to `m`, and because `n` is two bigger than `m`, your own example has to make up the difference.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, double k = n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Nat.add", "Even.zero", "Even.step", "double", "Exists.intro", "Eq.refl", "congrArg", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true, "numerals": true },
       "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) hk)",
@@ -197,7 +197,7 @@
         },
         {
           "id": "b2",
-          "text": "It is either an empty leaf or a branch with a left tree, a number and a right tree. Those inner trees can be branches too.",
+          "text": "It is either an empty `leaf` or a `branch` with a left tree, a number and a right tree. Those inner trees can be branches too, which is how a tree grows.",
           "board": {
             "statement": "(t : Tree Nat) : Tree Nat",
             "term": "match t with | Tree.leaf => _ | Tree.node l x r => _"
@@ -212,12 +212,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A crate stamped `Even 0` is a proof that `0` is even. The zero block makes one from nothing.",
+          "text": "A crate stamped `Even 0` is a proof that `0` is even. The “0 is even” block makes one from nothing.",
           "board": { "statement": ": Even 0", "term": "Even.zero" }
         },
         {
           "id": "b2",
-          "text": "The step block takes a proof that a number is even and makes one for the number two higher.",
+          "text": "The “two more” block takes a proof that a number is even and makes one for the number two higher.",
           "board": { "statement": "(n : Nat) (h : Even n) : Even (n + 2)", "term": "Even.step _ h" }
         }
       ]
@@ -229,12 +229,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A crate stamped `m ≤ n` proves that `m` is at most `n`. Every number is at most itself, and one block proves that.",
+          "text": "A crate stamped `m ≤ n` proves that `m` is at most `n`. Every number is at most itself, so the “same” block can prove that without any steps.",
           "board": { "statement": "(m n : Nat) (h : m ≤ n) : m ≤ n", "term": { "detached": "_" }, "focus": ["h"] }
         },
         {
           "id": "b2",
-          "text": "A step block raises the right-hand number by one.",
+          "text": "To reach a bigger number, use a “one more” block, which raises the right-hand number by one.",
           "board": { "statement": "(m n : Nat) (h : m ≤ n) : m ≤ n + 1", "term": "Nat.le.step h" }
         }
       ]
@@ -255,7 +255,7 @@
         },
         {
           "id": "b2",
-          "text": "Each arm also tells you what `n` is. It is `0` in the first arm and two more than some `m` in the second.",
+          "text": "Each arm also tells you what `n` is, because each way of making the proof is about a particular number. It is `0` in the first arm and two more than some `m` in the second.",
           "board": {
             "statement": "(n : Nat) (h : Even n) (P : Nat → Prop) (p : P n) : P n",
             "term": "match h with | Even.zero => p | Even.step m h' => p"
