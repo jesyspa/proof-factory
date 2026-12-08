@@ -129,7 +129,7 @@
         { "id": "add_two", "title": "Add two with twice" },
         { "id": "split", "title": "Choose the claim to split on" },
         { "id": "by_contrapositive", "title": "Prove q from the contrapositive" },
-        { "id": "not_not_elim", "title": "Recover a claim from its double negation" },
+        { "id": "not_not_elim", "title": "Get past a double negation" },
         { "id": "de_morgan", "title": "At least one claim is false" },
         { "id": "pick_claim", "title": "Prove P for 3" }
       ],
