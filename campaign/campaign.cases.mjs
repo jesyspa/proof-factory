@@ -20,7 +20,8 @@ import { floorOf, requirements } from './solution.mjs';
 
 const chapters = readChapters();
 const workshopChapters = readChapters('cub-fp-2026/');
-const allChapters = [...chapters, ...workshopChapters];
+const draftChapters = readChapters('draft/');
+const allChapters = [...chapters, ...workshopChapters, ...draftChapters];
 test('each manifest outlines its chapters; run node campaign/outline.mjs to update', () => {
   for (const dir of manifests) {
     const { file, manifest } = outlined(dir);
@@ -74,7 +75,7 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
 });
 
 test('each campaign opens with a scene or a first-job intro, which the welcome dialog shows', () => {
-  for (const [shift] of [chapters, workshopChapters]) {
+  for (const [shift] of [chapters, workshopChapters, draftChapters]) {
     const [first] = shift.levels;
     assert.ok(first.intro || shift.scenes?.some(({ before }) => before === first.id), `${shift.id}: nothing introduces the first job`);
   }
@@ -206,7 +207,7 @@ test('a broken scene fails at the field that broke it', () => {
 });
 
 test('player text follows the writing rules', () => {
-  const found = [[chapters, true], [workshopChapters, false], [[load('fixtures/scenes.json')], true]].flatMap(([list, vocabulary]) =>
+  const found = [[chapters, true], [workshopChapters, false], [draftChapters, true], [[load('fixtures/scenes.json')], true]].flatMap(([list, vocabulary]) =>
     list.flatMap((chapter) => writingProblems(chapter, { vocabulary }).map((problem) => ({ chapter: chapter.id, ...problem }))));
   assert.deepEqual(found, []);
 });

@@ -58,8 +58,8 @@ test('a well-typed definition without cases cannot win', () => {
   assert.equal(checkProgram(chapter, 'uncovered', two.solution), null);
 });
 
-nightlyTest('every definition in both campaigns has a separate target and reference examples', () => {
-  for (const chapter of [...readChapters(), ...readChapters('cub-fp-2026/')]) {
+nightlyTest('every definition in every campaign has a separate target and reference examples', () => {
+  for (const chapter of [...readChapters(), ...readChapters('cub-fp-2026/'), ...readChapters('draft/')]) {
     const shift = new Shift(chapter);
     for (const [i, job] of chapter.levels.entries()) {
       if (job.kind !== 'def') continue;

@@ -1,0 +1,73 @@
+{
+  "title": "Draft campaign",
+  "intro": "To make a wire, drag from an outlet to a socket, or click one and then the other. An orange dot is a socket that still needs a wire. If you get stuck, one press of Hint shows a next step without changing your board.",
+  "chapters": [
+    "numbers.json",
+    "shift2.json"
+  ],
+  "outline": [
+    {
+      "id": "Machines",
+      "title": "Machines on numbers",
+      "levels": [
+        { "id": "plus_one", "title": "Add one" },
+        { "id": "plus_two", "title": "Add two" },
+        { "id": "plus_three", "title": "Add three" },
+        { "id": "sum", "title": "Add two numbers" },
+        { "id": "double", "title": "Double a number" },
+        { "id": "double_plus_one", "title": "Double, then add one" },
+        { "id": "double_next", "title": "Double the next number" },
+        { "id": "add_on", "title": "Bring a wire into a zone" },
+        { "id": "escape", "title": "Keep the work in the zone" },
+        { "id": "double_twice", "title": "Double twice" },
+        { "id": "double_plus_one_twice", "title": "Double and add one, twice" },
+        { "id": "apply", "title": "Run a function from an input" },
+        { "id": "twice", "title": "Run a function twice" },
+        { "id": "add_four", "title": "Add four with twice" },
+        { "id": "compose", "title": "Join two functions" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "plus_one" },
+        { "id": "twice", "before": "plus_two", "title": "Two in a row" },
+        { "id": "zone", "before": "double_next", "title": "Zones" },
+        { "id": "blueprint", "before": "double_twice", "title": "Blueprints" },
+        { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
+        { "id": "closing", "before": "end", "title": "One at a time" }
+      ]
+    },
+    {
+      "id": "Choices",
+      "title": "Pairs, choices and counting",
+      "levels": [
+        { "id": "pack", "title": "Pack a number and a flag" },
+        { "id": "first_number", "title": "Take the first number from a pair" },
+        { "id": "swap", "title": "Swap the numbers in a pair" },
+        { "id": "sum_pair", "title": "Add the numbers in a pair" },
+        { "id": "copy", "title": "Pack the same number twice" },
+        { "id": "negate", "title": "Flip a flag" },
+        { "id": "to_number", "title": "Turn a number or a flag into a number" },
+        { "id": "mirror", "title": "Swap the sides of a choice" },
+        { "id": "add_from", "title": "Make a machine that adds m" },
+        { "id": "add_three_and_five", "title": "Add 3 and 5 in two steps" },
+        { "id": "sum_in_steps", "title": "Add two numbers in two steps" },
+        { "id": "curry", "title": "Turn a pair machine into a two-step machine" },
+        { "id": "uncurry", "title": "Turn a two-step machine into a pair machine" },
+        { "id": "feed_both", "title": "Feed one number to both steps" },
+        { "id": "pred", "title": "Count one back, stopping at 0" },
+        { "id": "is_zero", "title": "Test whether a number is 0" },
+        { "id": "rebuild", "title": "Rebuild the number" },
+        { "id": "add", "title": "Add by counting" },
+        { "id": "double", "title": "Double a number" }
+      ],
+      "scenes": [
+        { "id": "pairs", "before": "pack" },
+        { "id": "choices", "before": "negate", "title": "One thing or another" },
+        { "id": "machine_out", "before": "add_from", "title": "A machine that makes machines" },
+        { "id": "two_inputs", "before": "curry", "title": "Two inputs, one at a time" },
+        { "id": "counting", "before": "pred", "title": "What a number is made of" },
+        { "id": "self", "before": "rebuild", "title": "A machine that runs itself" },
+        { "id": "closing", "before": "end", "title": "Crates that hold reasons" }
+      ]
+    }
+  ]
+}

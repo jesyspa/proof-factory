@@ -186,6 +186,17 @@ const choices = {
 
 /** @type {Record<string, Record<string, Case[]>>} */
 const suiteTable = {
+  Machines: {
+    plus_one: doubling, plus_two: doubling, plus_three: doubling,
+    sum: examples([[two, three], [zero, four], [four, zero]]),
+    double: doubling, double_plus_one: doubling, double_next: doubling,
+    add_on: examples([[four, three], [zero, four], [one, zero]]),
+    escape: doubling, double_twice: doubling, double_plus_one_twice: doubling,
+    apply: examples([[inc, three], [twice, three], [twice, zero]]),
+    twice: examples([[inc, three], [twice, three], [inc, zero]]),
+    add_four: doubling,
+    compose: examples([[inc, twice], [twice, inc]], (value) => app(value, three)),
+  },
   Choices: choices,
   Naturals: naturals,
   Lists: lists,

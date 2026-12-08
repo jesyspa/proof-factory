@@ -22,6 +22,23 @@ const optionBind = 'Return f applied to the item inside the option, or none if i
 
 /** @type {Record<string, Record<string, string>>} */
 const goals = {
+  Machines: {
+    plus_one: 'Return n plus one.',
+    plus_two: 'Return n plus two.',
+    plus_three: 'Return n plus three.',
+    sum: 'Add m and n.',
+    double: 'Return twice n.',
+    double_plus_one: 'Return twice n, plus one.',
+    double_next: 'Return twice the number after n.',
+    add_on: 'Add m and n.',
+    escape: 'Return twice n, plus one.',
+    double_twice: 'Double n, then double the result.',
+    double_plus_one_twice: 'Double n and add one, then do the same to the result.',
+    apply: 'Return f applied to n.',
+    twice: 'Apply f to n, then apply f to the result.',
+    add_four: 'Return n plus four.',
+    compose: 'Return the function that applies g, then f.',
+  },
   Naturals: {
     ...numbers,
     pred_or: 'Return the predecessor of n, or m if n is zero.',
