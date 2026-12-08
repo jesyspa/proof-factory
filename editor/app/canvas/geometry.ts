@@ -22,7 +22,7 @@ export const K = {
   SYMBOL: 16, // the connective's badge beside a block's name
   BW: 84, // a block's least width
   SOCK: 30, // the spacing of sockets on an edge
-  PILL: 16, // a type pill's height
+  PILL: 18, // a type pill's height
   PLUG_R: 4, // a plug's dot
   DOT_OUT: 3, // how far a tag's dot stands out from the edge
   FN_STUB: 8, // how far a Build's function plug stands off its left wall
@@ -49,7 +49,7 @@ export const K = {
   CHIP_GAP: 6, // between an arm's label and its input
   BADGE: 18, // the result type badge's height
   TAG_PAD: 10, // horizontal padding around a tag's label
-  TAG_FONT: 11,
+  TAG_FONT: 12,
   TAG_LABEL_CHARS: 22, // the most monospace characters a compact label holds
   TYPEBOX: 16, // a port tag's type socket compartment
   STEM: 4, // the end of a tag no type wire reaches
@@ -99,7 +99,7 @@ export const isBoxed = (q: PlugInfo, typeSocket = false) => typeSocket || !!q.ty
 export const endW = (boxed: boolean) => boxed ? K.TYPEBOX : K.STEM;
 export const tagW = (text: string, compact = false, boxed = false) => endW(boxed) + K.SLANT + Math.min(pillW(text), compact ? K.TAG_PAD + K.TAG_LABEL_CHARS * tagTextW('m') : Infinity);
 
-export const sortBadgeWidth = (level: number) => level < 2 ? 14 : 14 + 5 * String(level - 1).length;
+export const sortBadgeWidth = (level: number) => level < 2 ? 15 : 15 + 6 * String(level - 1).length;
 export function tagCaption(q: PlugInfo, text: string) {
   const suffix = ` : ${q.type}`;
   return q.sort === undefined ? text : text === q.type ? '' : text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;

@@ -307,8 +307,8 @@ function sortBadge(level: number, x: number, y: number, P: Palette) {
   const glyph = level === 0 ? 'P' : level === 1 ? 'T' : `T${String(level - 1).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[+d])}`;
   const name = sortName(level);
   return `<g data-sort-badge="${name}" pointer-events="none"><title>Type: ${name}</title>` +
-    rect({ x: x - w / 2, y: y - 6, w, h: 12 }, `fill="${P.type}" rx="4"`) +
-    label(glyph, x, y, w, { size: 10, fill: P.pillFill, anchor: 'middle', font: SANS, weight: 750 }) + '</g>';
+    rect({ x: x - w / 2, y: y - 7, w, h: 14 }, `fill="${P.type}" rx="4"`) +
+    label(glyph, x, y, w, { size: K.TAG_FONT, fill: P.pillFill, anchor: 'middle', font: SANS, weight: 750 }) + '</g>';
 }
 
 function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: boolean) {
