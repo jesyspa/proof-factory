@@ -16,6 +16,7 @@ export type Side = 'top' | 'bottom' | 'left' | 'right';
 export interface Plug extends PlugInfo {
   at: Pt;
   side: Side; // the edge it is on; a wire leaves or enters across it
+  spread?: number; // see `merging`
   pill?: Rect; // the bounds of its tag; see `tagOutline`
   boxed?: boolean; // its tag ends in a type box
   slim?: Rect; // the tag as wires route round it, without the name of what it makes
@@ -204,6 +205,8 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     const ends = wireEnds(scene, w);
     if (!ends) continue;
     const { from, to, a, b, info } = ends;
+    // A tool is drawn as a double line, wider than a value's.
+    if (info.tool) a.spread = 3 * wireUnit(a, b);
     requests.push({ id: w.id, connection: JSON.stringify([from.id, a.key, to.id, b.key]), a, b,
       width: wireWidth(info.carries) * wireUnit(a, b), typeWire: info.carries === 'type',
       ...wireObstacles(nodes, byId, from, a, to, b),
@@ -216,7 +219,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
 // A Build's tool socket moves to its right wall for a wire from past that wall,
 // or for one from overhead while another input arrives from past the left wall.
 // Neither wire then has to cross the other. A wire from above a Match to a Build
-// near one of its walls goes round that side, so there the wall decides.
+// off to one side of it goes round that side, so there the side decides.
 function faceTools(scene: Scene, wires: readonly Wire[]) {
   const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
   for (const { a, b, to } of ends) {
@@ -226,8 +229,8 @@ function faceTools(scene: Scene, wires: readonly Wire[]) {
     let round: boolean | undefined;
     for (let v = scene.byId.get(to.holder!); v; v = scene.byId.get(v.holder!)) {
       if (v.shape !== 'match' || a.at.y >= v.y) continue;
-      if (v.x + v.w - (to.x + to.w) < v.w / 4) round = true;
-      else if (to.x - v.x < v.w / 4) round = false;
+      const off = to.x + to.w / 2 - (v.x + v.w / 2);
+      if (Math.abs(off) > v.w / 8) round = off > 0;
     }
     if (!(round ?? (a.at.x >= to.x
       && (a.at.x > right || ends.some(e => e.to === to && e.b !== b && e.a.at.x < to.x))))) continue;
@@ -240,7 +243,7 @@ function faceTools(scene: Scene, wires: readonly Wire[]) {
 // along its tag to meet the other.
 function alignDots(scene: Scene, wires: readonly Wire[]) {
   const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
-  const slide = (plug: Plug, x: number, always = false) => {
+  const slide = (plug: Plug, x: number, always = false, anyway = false) => {
     const { pill, badge, unit = 1 } = plug;
     if (!pill || badge) return false;
     // An input standing in its zone's result column stays there unless that removes a jog.
@@ -254,7 +257,7 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
       const off = other ? Math.abs(other.at.x - to) : 0;
       return off > 0.5 && off < JOG;
     }).length;
-    if (always ? jogs(x) > jogs(plug.at.x) : jogs(x) >= jogs(plug.at.x)) return false;
+    if (!anyway && (always ? jogs(x) > jogs(plug.at.x) : jogs(x) >= jogs(plug.at.x))) return false;
     plug.at = { x, y: plug.at.y };
     return true;
   };
@@ -266,6 +269,16 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
     if (a.side !== 'bottom' || b.side !== 'top' || b.at.y <= a.at.y || off <= 0.5 || off >= 2 * JOG) continue;
     // A step just too long to count as a jog still reads as one.
     if (!slide(a, b.at.x, off >= JOG)) slide(b, a.at.x, off >= JOG);
+  }
+  // A dot left over a zone's wall slides off it, so its wire need not step aside.
+  const walls = scene.nodes.flatMap(v => v.shape === 'block' ? [] : [{ x: v.x, y: v.y }, { x: v.x + v.w, y: v.y }]);
+  for (const { a, b } of ends) {
+    const wall = a.side === 'bottom' && walls.find(w => w.y > a.at.y && w.y < b.at.y && Math.abs(w.x - a.at.x) < 2 * RIM);
+    if (!wall) continue;
+    // Toward a tool socket facing back at it, which it then reaches in one turn.
+    const toward = ends.some(e => e.a === a && e.b.side === 'left' && e.b.at.x > wall.x) || b.at.x > wall.x;
+    const aside = (toward ? 1 : -1) * (2 * RIM + 1);
+    if (!slide(a, wall.x + aside, false, true)) slide(a, wall.x - aside, false, true);
   }
 }
 
@@ -340,6 +353,10 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
       const { x, y, w, h } = v.sheet ?? v;
       obstacles.push({ box: { x, y, w, h }, terminal: v === from ? a : v === to ? b : undefined });
     }
+    // A zone's walls are drawn: no wire runs along one, or so close as to cover it.
+    if (v.shape !== 'block') obstacles.push(...edges(v).map(({ x, y, w, h }) => ({
+      box: w ? { x, y: y - RIM, w, h: 2 * RIM } : { x: x - RIM, y, w: 2 * RIM, h }, rim: true as const,
+    })));
     // A sheet's frame is drawn, whether the wire is inside or outside it.
     if (v.sheet) obstacles.push(...frameOf(v, v.sheet).map(box => ({ box, rim: true as const })));
     if (!open.has(v)) obstacles.push(...stepsOf(v).map(({ box }) => ({ box })));
@@ -367,7 +384,7 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
       // The bars that join the arms: crossed, but never run along.
       for (let up = 0; up <= K.ARM_FOOT; up += 2 * RIM - 1) obstacles.push({ box: { x: v.x, y: v.y + v.h - up * v.unit, w: v.w, h: 0 }, rim: true });
     }
-    for (const r of [v, ...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
+    for (const r of [...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
   }
   return { obstacles, room };
 }

@@ -211,9 +211,10 @@ test('a dropped block lines up with a wire it nearly runs straight with', () => 
   const game = open('inductive.json', 'even_half');
   assert.equal(game.place({ kind: 'const', name: 'double' }, root(game)), undefined);
   const id = game.machine.nodes.at(-1)!.id;
-  const input = game.scene.byId.get(root(game))!.plugs.find(q => q.outlet?.kind === 'port')!;
-  assert.equal(game.wire({ node: root(game), port: input.outlet! }, { node: id, port: { kind: 'arg', index: 0 } }), undefined);
-  const lean = () => game.scene.byId.get(id)!.plugs.find(q => q.key === 'arg:0')!.at.x - input.at.x;
+  // The input's dot can slide along its tag, so read it from the current scene.
+  const input = () => game.scene.byId.get(root(game))!.plugs.find(q => q.outlet?.kind === 'port')!;
+  assert.equal(game.wire({ node: root(game), port: input().outlet! }, { node: id, port: { kind: 'arg', index: 0 } }), undefined);
+  const lean = () => game.scene.byId.get(id)!.plugs.find(q => q.key === 'arg:0')!.at.x - input().at.x;
   const drop = (off: number) => {
     const block = game.scene.byId.get(id)!;
     assert.equal(game.drop(id, root(game), { x: block.x - lean() + off, y: block.y }, 0), undefined);

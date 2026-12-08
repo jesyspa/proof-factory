@@ -161,6 +161,12 @@ function crossings(scene: Scene): string[] {
         failures.push(`wire ${wire.id} runs along ${id} sheet`);
       }
     }
+    for (const v of scene.nodes) {
+      if (v.shape !== 'block' && path.some((q, i) => i > 1 && i < path.length - 1 && path[i - 1].x === q.x
+        && [v.x, v.x + v.w].some(x => Math.abs(q.x - x) < 3) && overlap(Math.min(path[i - 1].y, q.y), Math.max(path[i - 1].y, q.y), v.y, v.y + v.h))) {
+        failures.push(`wire ${wire.id} runs along ${v.id} wall`);
+      }
+    }
     const from = scene.byId.get(wire.from.node)!, to = scene.byId.get(wire.to.node)!;
     const a = plugOf(from, 'outlet', portKey(wire.from.port))!, b = plugOf(to, 'socket', portKey(wire.to.port))!;
     for (const f of bodies) {

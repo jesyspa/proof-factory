@@ -297,7 +297,7 @@ export function hops(wires: readonly WireView[]): Map<string, Hop[][]> {
     if (a.y !== b.y) return [];
     const lo = Math.min(a.x, b.x) + HOP, hi = Math.max(a.x, b.x) - HOP;
     const xs = uprights.filter(u => u.source !== source(w) && u.x > lo && u.x < hi && a.y > u.lo + 1 && a.y < u.hi - 1)
-      .map(u => u.dot && a.y - u.lo < HOP + 2 * K.PLUG_R ? { x: u.x, under: true } : { x: u.x });
+      .map(u => u.dot && a.y - u.lo < HOP + 3 * K.PLUG_R ? { x: u.x, under: true } : { x: u.x });
     // Crossings too close for two hops share the first.
     const spaced = xs.sort((p, q) => p.x - q.x).filter((h, k, all) => !k || h.x - all[k - 1].x >= 2 * HOP);
     return b.x < a.x ? spaced.reverse() : spaced;

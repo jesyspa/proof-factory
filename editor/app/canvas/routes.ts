@@ -1,6 +1,6 @@
 // An edit reserves every path it can keep before routing a new or blocked wire.
 import type { Pt, Rect } from '../board.ts';
-import { onRim, remember, routeSteps } from './routing.ts';
+import { merging, onRim, remember, routeSteps } from './routing.ts';
 import type { Obstacle, Routed, Track } from './routing.ts';
 import type { Plug } from './scene.ts';
 
@@ -74,7 +74,7 @@ function intersections(path: Track[], tracks: Track[]) {
   for (const p of path) for (const q of tracks) {
     if (p.source === q.source) continue;
     if (p.axis === q.axis) {
-      if (Math.abs(p.lane - q.lane) < (p.width + q.width) / 2 - epsilon) {
+      if (Math.abs(p.lane - q.lane) < merging(p.width, p.source, q.width, q.source) - epsilon) {
         strokeOverlap += Math.max(0, Math.min(p.hi, q.hi) - Math.max(p.lo, q.lo));
       }
       continue;

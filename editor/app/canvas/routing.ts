@@ -4,7 +4,14 @@ import type { Side } from './scene.ts';
 
 export const wireWidth = (kind: WireInfo['carries']) => kind === 'proof' ? 4 : kind === 'type' ? 1.8 : 2.6;
 
-interface Lead { at: Pt; side: Side }
+// `spread` is how much wider than its width a wire from here is drawn.
+interface Lead { at: Pt; side: Side; spread?: number }
+// How near two runs lie when their strokes read as one: where they meet, and
+// with a double line among them, wherever they leave no gap.
+export function merging(a: number, from: Lead, b: number, to: Lead) {
+  const spread = (from.spread ?? 0) + (to.spread ?? 0);
+  return (a + b) / 2 + (spread && spread / 2 + 1);
+}
 interface Room extends Rect { floor?: Rect }
 interface Lane { rims: Rect[]; walls: Rect[]; margins: Rect[]; work?: Rect; sides: Rect[]; along: Track[]; across: Track[]; corridor?: Rect[] }
 // A zero-width obstacle, such as a wall, is only kept clear of, never blocked by.
@@ -212,7 +219,7 @@ function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], t
     for (const p of remember(points, width, a)) for (const t of tracks) {
       if (t.source === a) continue;
       if (t.axis !== p.axis) n += covers(t.lane, t.lane, p.lo, p.hi - p.lo) && covers(p.lane, p.lane, t.lo, t.hi - t.lo) ? 1 : 0;
-      else if (Math.abs(t.lane - p.lane) < (width + t.width) / 2 + 1 && overlap(p.lo, p.hi, t.lo, t.hi) > epsilon) n += 2;
+      else if (Math.abs(t.lane - p.lane) < Math.max(merging(width, a, t.width, t.source), (width + t.width) / 2 + 1) && overlap(p.lo, p.hi, t.lo, t.hi) > epsilon) n += 2;
     }
     return n;
   };
@@ -341,7 +348,7 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       if (t.source === a && d < epsilon) shared = Math.max(shared, together);
       else {
         const crowded = 1 - d / separation(width, t.width);
-        const touching = d < (width + t.width) / 2 + epsilon;
+        const touching = d < merging(width, a, t.width, t.source) + epsilon;
         c += (3 * crowded ** 2 + (touching ? 6 * clashScale : 0)) * together;
       }
     }
