@@ -135,13 +135,14 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     if (!item || e.button !== 0) return;
     const from = (e.target as Element).closest<HTMLElement>('[data-slot]')?.dataset.slot;
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, item, from: from === undefined ? undefined : Number(from), dragging: false };
+    // Captured at once: the first move can already be outside the list.
+    (e.target as Element).setPointerCapture(e.pointerId);
   }
   function moved(e: PointerEvent) {
     if (press?.id !== e.pointerId) return;
     if (!press.dragging) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return;
       press.dragging = true;
-      (e.target as Element).setPointerCapture?.(e.pointerId);
       if (!same(view.placing, template(press.item))) choose(press.item);
     }
     if (e.clientY > innerHeight - NEAR_BAR) bar.classList.add('open');

@@ -87,6 +87,14 @@ async function play(page, origin) {
   await upper.press('ArrowUp');
   assert.equal(await upper.getAttribute('aria-valuenow'), '1');
   assert.equal(await page.locator('.layer-readout').textContent(), '0–1');
+
+  // A quick drag leaves the block list in its first move.
+  const parts = board.locator('[data-node]'), before = await parts.count();
+  await page.mouse.move(...await center(page.locator('button[data-palette]').first()));
+  await page.mouse.down();
+  await page.mouse.move(...await center(board));
+  await page.mouse.up();
+  assert.ok(await parts.count() > before, 'The dragged block was not placed');
 }
 
 // Review shows a made-up playtest record's screenshot and board under the page's policy.
