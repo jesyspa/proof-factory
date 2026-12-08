@@ -145,13 +145,13 @@ test('a Match of unknown result type is described as the board shows it', () => 
   assert.ok(texts(game).includes('Match’s result type is not known yet: wire its output'));
 });
 
-test('a wire out of a λ zone says that only the zone’s result leaves it', () => {
+test('a wire out of a zone says that only the zone’s result leaves it', () => {
   fixture.open(0, 0, true);
   const root = rootOf(fixture.machine)!;
   assert.equal(fixture.place({ kind: 'lambda' }, root.id), undefined);
   const zone = fixture.machine.nodes.find(n => n.kind === 'lambda')!;
   fixture.wire({ node: zone.id, port: { kind: 'port', port: zone.ports[0].id } }, { node: root.id, port: { kind: 'result' } });
-  assert.ok(gameProblems(fixture).entries.some(e => /A wire from inside a λ zone cannot feed the output: .*Only the zone’s own result leaves it/.test(e.text)));
+  assert.ok(gameProblems(fixture).entries.some(e => /A wire from inside a zone cannot feed the output: .*Only the zone’s own result leaves it/.test(e.text)));
 });
 
 test('problems call blocks and terms what the palette calls them', () => {

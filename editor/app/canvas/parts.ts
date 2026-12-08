@@ -7,7 +7,7 @@ import { app, constant, occurs, spine } from '../../../core/terms.ts';
 import type { Term, Var } from '../../../core/terms.ts';
 import { boardDeclaration } from '../../elaborate.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
-import { abstractedName, fixedSockets, isAbstracted, isZone, portKey, rootOf, samePort, typedPort } from '../../graph.ts';
+import { abstractedName, fixedSockets, isAbstracted, isZone, lambdaTitle, portKey, rootOf, samePort, typedPort } from '../../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket } from '../../graph.ts';
 import { layerOf, portLayer } from '../layers.ts';
 import type { Layers } from '../layers.ts';
@@ -85,7 +85,7 @@ function title(n: Node): string {
     case 'self': return 'Self';
     case 'build': return 'Build';
     case 'match': return 'Match';
-    case 'lambda': return 'λ';
+    case 'lambda': return lambdaTitle(n.blueprint);
     case 'pi': return 'Π';
     case 'arm': return armLabel(n.ctor);
     case 'machine': return '';

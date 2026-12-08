@@ -280,7 +280,7 @@ export function toggleCap(m: Machine, id: NodeId, socket: Socket): string | unde
 
 export function addPort(m: Machine, zone: NodeId): ZonePort | string {
   const z = m.nodes.find((x) => x.id === zone);
-  if (!z || !isZone(z) || z.kind === 'arm') return 'Only a λ or Π zone takes new inputs';
+  if (!z || !isZone(z) || z.kind === 'arm') return 'Only a zone takes new inputs';
   if (isLocked(z)) return 'The statement is fixed';
   const p = newPort(m);
   z.ports.push(p);

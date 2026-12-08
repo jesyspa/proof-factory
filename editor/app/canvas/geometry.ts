@@ -388,7 +388,11 @@ const portInset = (part: PartInfo) => part.kind === 'arm' ? K.TITLE_INSET : K.PA
 // The exposed top wall shares its ends with the zone title and input button.
 const addPortSpace = (part: PartInfo) => !part.locked && (part.kind === 'lambda' || part.kind === 'pi') ? K.ADD_PORT_SIZE + 2 * K.ADD_PORT_INSET : 0;
 // An arm keeps its inputs centred, with room for its label beside them.
-const titleRailExtra = (part: PartInfo) => part.kind === 'machine' ? 0 : titleWidth(part) * (part.kind === 'arm' ? 2 : 1) + addPortSpace(part);
+// A zone's one input is centred, so it keeps as much room on both sides.
+const titleRailExtra = (part: PartInfo) => part.kind === 'machine' ? 0
+  : part.kind === 'arm' ? 2 * titleWidth(part) + addPortSpace(part)
+  : part.outlets.filter(o => o.outlet?.kind === 'port').length === 1 ? 2 * Math.max(titleWidth(part), addPortSpace(part))
+  : titleWidth(part) + addPortSpace(part);
 // The layer whose first input an arm's label stands beside.
 const chipLayer = (ctx: Ctx, part: PartInfo) => part.kind !== 'arm' ? undefined : portLayers(ctx, part.id).has(0) ? 0 : [...portLayers(ctx, part.id).keys()][0];
 export function armChip(ctx: Ctx, part: PartInfo, w: number, ports: ReturnType<typeof zonePortTags>): Rect {

@@ -9,7 +9,7 @@ import type { Implementation } from '../../campaign/container-implementations.mj
 import type { Core } from '../../core/checker.ts';
 import { isGapError } from '../elaborate.ts';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
-import { outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
+import { lambdaWord, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket, Wire, WireId } from '../graph.ts';
 import { layerOf, portLayer } from './layers.ts';
 import type { Layers } from './layers.ts';
@@ -73,10 +73,11 @@ function blockName(n: Node, s: Socket, zones?: ReadonlyMap<string, string>): str
       const symbol = blockSymbol(n.name);
       return symbol ? `${symbol} ${blockLabel(n.name)}` : blockLabel(n.name);
     }
-    default: return { self: 'Self', build: 'Build', match: 'Match', lambda: 'λ', pi: 'Π', sort: 'Sort', arrow: '→' }[n.kind];
+    case 'lambda': return `the ${lambdaWord(n.blueprint)}`;
+    default: return { self: 'Self', build: 'Build', match: 'Match', pi: 'Π', sort: 'Sort', arrow: '→' }[n.kind];
   }
 }
-// Capitalizes `the`, leaving block names such as λ as the board writes them.
+// Capitalizes `the`, leaving block names such as Π as the board writes them.
 const capital = (s: string) => s.startsWith('the ') ? `The${s.slice(3)}` : s;
 
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
@@ -128,8 +129,9 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
   const location = destArm?.kind === 'arm' && destArm !== to ? ` in ${armName(destArm.ctor)}` : '';
   const feeds = `cannot feed ${destination(input, to, socket)}${location}`;
   if (arm?.kind === 'arm') return `A wire from ${armName(arm.ctor)} ${feeds}: what it carries exists only inside its own case.`;
-  const name = `${blockName(zone, socket)} zone`;
-  return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that zone. Only the zone’s own result leaves it.`;
+  const word = zone.kind === 'lambda' ? lambdaWord(zone.blueprint) : 'zone';
+  const name = zone.kind === 'lambda' ? word : `${blockName(zone, socket)} zone`;
+  return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that ${word}. Only the ${word}’s own result leaves it.`;
 }
 
 type Naming = Pick<ProblemInput, 'core' | 'machine' | 'containers' | 'zoneNames'>;

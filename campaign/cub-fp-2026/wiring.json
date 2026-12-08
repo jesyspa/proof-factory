@@ -39,7 +39,7 @@
     {
       "id": "identity",
       "title": "Blueprint",
-      "intro": "The output needs a function `p → p`, not a proof of `p`. The blueprinted λ zone is that function, and its output is already connected. Inside the zone, wire its input to its result: whatever proof of `p` goes in comes back out.",
+      "intro": "The output needs a function `p → p`, not a proof of `p`. The blueprint is that function, and its output is already connected. Inside the zone, wire its input to its result: whatever proof of `p` goes in comes back out.",
       "kind": "theorem",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -50,7 +50,7 @@
     {
       "id": "keep",
       "title": "Keep",
-      "intro": "The output needs a function `q → p`. The blueprinted λ zone takes a proof of `q`, but its result needs the proof of `p` from outside: wires can carry outside inputs into the zone. Then connect the zone's output.",
+      "intro": "The output needs a function `q → p`. The blueprint takes a proof of `q`, but its result needs the proof of `p` from outside: wires can carry outside inputs into the zone. Then connect the zone's output.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -62,7 +62,7 @@
       "id": "compose",
       "title": "Compose",
       "star": true,
-      "intro": "The output needs one function `p → r`. Its own input supplies `p`, and the two functions outside the λ zone can take it from `p` through `q` to `r`. Place a λ zone from the palette and press Make blueprint to make it a function.",
+      "intro": "The output needs one function `p → r`. Its own input supplies `p`, and the two functions outside the zone can take it from `p` through `q` to `r`. A Blueprint from the palette makes one.",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },

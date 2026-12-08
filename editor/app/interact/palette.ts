@@ -1,5 +1,6 @@
 // The palette: the blocks a job allows, grouped as in the old editor, with
 // digit shortcuts and a line that says how placing works.
+import { lambdaTitle } from '../../graph.ts';
 import { zoneLabels } from '../../../campaign/container-implementations.mjs';
 import { blockLabel, blockSymbol } from '../../../core/notation.ts';
 import { boardDeclaration } from '../../elaborate.ts';
@@ -49,7 +50,7 @@ export function paletteItems(game: Game): Section[] {
   if (allows.self) structure.push({ key: 'self', label: 'Self', template: { kind: 'self' } });
   const functions: Item[] = [];
   if (allows.build) functions.push({ key: 'build', label: 'Build', template: { kind: 'build' } });
-  if (allows.lambda) functions.push({ key: 'lambda', label: 'λ zone', template: { kind: 'lambda', blueprint: allows.blueprint } });
+  if (allows.lambda) functions.push({ key: 'lambda', label: lambdaTitle(allows.blueprint), template: { kind: 'lambda', blueprint: allows.blueprint } });
   if (allows.pi) functions.push({ key: 'pi', label: 'Π zone', template: { kind: 'pi' } });
   // One zone per container family the job offers, named by its family when there are several.
   const labels = zoneLabels(zones);
