@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addWire, removeWire } from '../edit.ts';
+import { addBlock, addWire, removeWire } from '../edit.ts';
+import { readChapter } from '../../campaign/read.mjs';
+import { Shift } from '../level.ts';
+import { assignLayers } from './layers.ts';
 import type { Machine, Socket } from '../graph.ts';
 import { rootOf, samePort } from '../graph.ts';
 import { portLayerKey } from './layers.ts';
@@ -230,5 +233,24 @@ test('an input whose type a neighbor’s wire will tell waits for it', () => {
   const back = m.nodes.find((n) => n.kind === 'const' && n.name === 'Iff.mpr')!;
   m.wires = m.wires.filter((w) => w.to.node !== back.id);
   game.load(m);
-  assert.deepEqual(texts(game), ['↔ backwards needs `p ↔ ?`']);
+  assert.deepEqual(texts(game), ['↔ backwards needs `p ↔ ?`, for any `?`']);
+});
+
+test('an input with no known type goes by its name or block, and a hidden one by name', () => {
+  const shift = new Shift(readChapter('draft/shift5.json'));
+  const listed = (id: string, change: (machine: Machine) => void, solution = false) => {
+    const i = shift.index.get(id)!, machine = shift.machine(i, { solution });
+    change(machine);
+    const result = shift.check(i, machine), { analysis } = result.machines.at(-1)!;
+    return problemList({ core: result.core, machine, analysis, problems: analysis.errors, layers: assignLayers(machine, analysis),
+      wireLayers: new Map(), solved: false, blueprintAllowed: false }).entries.map((e) => e.text);
+  };
+  const loose = listed('witness', (m) => { addBlock(m, { kind: 'const', name: 'Exists.intro' }, rootOf(m)!.id); });
+  assert.deepEqual(loose.slice(1), ['∃ example’s input `w` needs a wire', '∃ example needs a wire']);
+  const swapped = listed('chain_two', (m) => {
+    const chain = m.nodes.find((n) => n.kind === 'const' && n.name === 'Eq.trans')!;
+    const [a, b] = m.wires.filter((w) => w.to.node === chain.id && w.to.port.kind === 'arg');
+    [a.to, b.to] = [b.to, a.to];
+  }, true);
+  assert.equal(swapped[0], '= chain’s input `a` needs a value of type `α`');
 });

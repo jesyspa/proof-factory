@@ -106,7 +106,7 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
       const all = n.kind === 'const' ? inputsOf(boardDeclaration(core, n.name).type).slice(0, n.applyCount) : [];
       if (s.index < skip) {
         const types = all.filter((b) => b.type), hidden = all[s.index];
-        if (!hidden?.type) return `hidden input ${s.index + 1}`;
+        if (!hidden?.type) return hidden ? `input \`${hidden.name}\`` : `hidden input ${s.index + 1}`;
         return types.length > 1 ? `${ORDINALS[types.indexOf(hidden)]} type input` : 'type input';
       }
       // Type inputs stand apart on the board: they go by name, and the others
@@ -187,6 +187,10 @@ export function layerRefusal(input: Naming, { from, to }: Pick<Wire, 'from' | 't
   // Shown as plain text, so without the marks around names.
   return `${needs}. ${stands}${fits && movable ? `; ${a < b ? 'raise' : 'lower'} it first` : ''}`.replaceAll('`', '');
 }
+
+// A `?` left in a type is the player's to choose.
+const partly = (wanted: string, label: string) => label === '? = ?' ? 'an equality'
+  : label.includes('?') ? `${wanted}, for any \`?\`` : wanted;
 
 // A bare type letter does not read as something to wire: `needs a value of type α`.
 function wants({ metas }: BoardAnalysis, expected: Term, label: string): string {
@@ -300,9 +304,19 @@ export function problemList(input: ProblemInput): ProblemList {
     const hiddenArgs = n.kind === 'const' ? implicitInfo(core, n.name)?.skip ?? 0 : 0;
     const twin = s.kind === 'arg' && analysis.sockets.get(n.id)!.some((o) => o.socket.kind === 'arg'
       && o.socket.index !== s.index && o.socket.index >= hiddenArgs && typeLabel(analysis, o) === type);
+    // Without a type to go by: a raised input has its name on the board, and
+    // one alone on the block's own layer needs no number to be found.
+    const unnamed = () => {
+      if (n.kind !== 'const' || s.kind !== 'arg' || s.index < hiddenArgs) return destination(input, n, s);
+      const base = layerOf(layers, n.id), name = named(boardDeclaration(core, n.name).type)[s.index];
+      if (layer > base && name) return `${blockName(n, s, input.zoneNames)}’s input \`${name}\``;
+      const alone = !analysis.sockets.get(n.id)!.some((o) => o.socket.kind === 'arg'
+        && o.socket.index !== s.index && portLayer(layers, n.id, o.socket) === layer);
+      return layer === base && alone ? blockName(n, s, input.zoneNames) : destination(input, n, s);
+    };
     const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs an item to split'
-      : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs ${wants(analysis, info.expected!, type)}`
-      : `${capital(destination(input, n, s))} needs a wire`;
+      : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs ${partly(wants(analysis, info.expected!, type), type)}`
+      : `${capital(unnamed())} needs a wire`;
     // Job inputs of the socket's type that enter on a higher layer, where
     // they are easy to miss, or on its own layer when the job requires a wire.
     const known = type !== undefined && !analysis.metas.hasMeta(info.expected!);
