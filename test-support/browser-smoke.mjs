@@ -52,9 +52,9 @@ async function play(page, origin) {
   await button('Close').press('Enter');
 
   // A job that one wire solves.
-  await openJob(page, 'not_from_arrow');
+  await openJob(page, 'same');
   const board = page.locator('#board');
-  const proof = await center(board.getByRole('button', { name: 'Outlet, parameter h' }).locator('circle'));
+  const proof = await center(board.getByRole('button', { name: 'Outlet, parameter x' }).locator('circle'));
   const goal = await center(board.locator('[data-socket$="|result"] circle'));
   await page.mouse.move(...proof);
   await page.mouse.down();
@@ -65,7 +65,7 @@ async function play(page, origin) {
 
   assert.equal(await page.locator('.side pre:visible').count(), 0);
   await button('Lean').press('Enter');
-  assert.match(await page.locator('#lean-text:visible').textContent(), /theorem not_from_arrow/);
+  assert.match(await page.locator('#lean-text:visible').textContent(), /def same/);
   assert.equal(await button('Copy').isEnabled(), true);
 
   await button('Send feedback').press('Enter');
@@ -79,7 +79,8 @@ async function play(page, origin) {
 
   await page.evaluate(() => window.__next.open(0, 3));
   await button('Lean').press('Enter');
-  assert.match(await page.locator('#lean-note:visible').textContent(), /Lean writes/);
+  // The panel redraws after it opens, so wait for this job's note.
+  await page.locator('#lean-note:visible', { hasText: 'Lean writes' }).waitFor();
 
   // The first shifts hide layers; a later job has the range.
   await openJob(page, 'symmetric');
@@ -157,7 +158,7 @@ try {
   const records = (await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
   const feedback = records.find(record => record.type === 'feedback');
   assert.equal(feedback?.editor, 'next');
-  assert.equal(feedback.level.levelId, 'not_from_arrow');
+  assert.equal(feedback.level.levelId, 'same');
   assert.equal(feedback.text, 'Browser smoke feedback');
   assert.ok((await readFile(join(dataDir, feedback.screenshotFile))).length > 0);
 } finally {
