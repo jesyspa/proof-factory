@@ -39,7 +39,7 @@
     {
       "id": "sum",
       "title": "Add two numbers",
-      "intro": "The `+` block adds the two numbers it gets, which is why it has two sockets. Each input feeds one of them.",
+      "intro": "The `+` block sends out the sum of the two numbers on its sockets.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -83,7 +83,7 @@
     {
       "id": "triple_plus_one",
       "title": "Triple, then add one",
-      "intro": "This zone triples the number that arrives at `x` and sends the result out of its outlet.",
+      "intro": "This zone triples the number that arrives at `x` and sends the result out of its outlet. The `+` in a zone’s corner gives the zone another input.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
@@ -94,7 +94,6 @@
     {
       "id": "double_plus_one_twice",
       "title": "Double and add one, twice",
-      "intro": "Both Builds use the same tool zone, the second on what the first hands on.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -110,7 +109,8 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "f _",
       "solution": "f n",
-      "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }]
+      "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
+      "intro": "A tag shows the type of what a port carries: `Nat` for a number, `Nat → Nat` for a tool that turns a number into a number. `x ↦ x + 1` is written for the tool that turns any number `x` into `x + 1`."
     },
     {
       "id": "twice",
@@ -121,7 +121,8 @@
       "solution": "f (f n)",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
       "outro": "Your build joins the Blocks panel as `twice`. Its first socket takes a tool, which a tool zone can supply.",
-      "startingBlocks": [{ "kind": "built", "x": 0, "y": 0 }, { "kind": "built", "x": 0, "y": 0 }]
+      "startingBlocks": [{ "kind": "built", "x": 0, "y": 0 }, { "kind": "built", "x": 0, "y": 0 }],
+      "intro": "A `?` is a type the game has not worked out yet. It fills in once the port is wired, because both ends of a wire have the same type."
     },
     {
       "id": "add_four",
@@ -138,7 +139,7 @@
     {
       "id": "compose",
       "title": "Join two tools",
-      "intro": "The output takes a tool, which is what a tool zone sends out.",
+      "intro": "The output takes a tool, which is what a tool zone sends out. The `?` types on a new tool zone fill in once its outlet is wired.",
       "kind": "def",
       "statement": "(f g : Nat → Nat) : Nat → Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -172,7 +173,7 @@
         {
           "id": "b1",
           "text": "A zone is a walled area. Its inputs come in on wires, so the number on `m` arrives inside at `x`.",
-          "board": { "statement": "(m : Nat) : Nat", "term": "(fun x => x + 5) m", "focus": ["x"] }
+          "board": { "statement": "(m : Nat) : Nat", "term": "(fun x => x + 5) m" }
         },
         {
           "id": "b2",
@@ -186,7 +187,13 @@
         },
         {
           "id": "b3",
-          "text": "Wires may run into a zone from outside, but nothing leaves except through that bottom outlet."
+          "text": "Wires may run into a zone from outside, but nothing leaves except through that bottom outlet.",
+          "board": {
+            "statement": "(m n : Nat) : Nat",
+            "term": "(fun x => x + n) m",
+            "play": "run",
+            "values": { "m": "3", "n": "5" }
+          }
         }
       ]
     },
@@ -224,22 +231,24 @@
         },
         {
           "id": "b2",
-          "text": "So the same build adds five when `g` adds five, and doubles when `g` doubles.",
+          "text": "So the same build adds five when `g` adds five.",
           "board": {
             "statement": "(g : Nat → Nat) (m : Nat) : Nat",
             "term": "g m",
             "play": "run",
             "values": { "g": "fun x => x + 5", "m": "3" }
           }
+        },
+        {
+          "id": "b3",
+          "text": "And it doubles when `g` doubles.",
+          "board": {
+            "statement": "(g : Nat → Nat) (m : Nat) : Nat",
+            "term": "g m",
+            "play": "run",
+            "values": { "g": "fun x => x + x", "m": "3" }
+          }
         }
-      ]
-    },
-    {
-      "id": "closing",
-      "before": "end",
-      "title": "Two at once",
-      "beats": [
-        { "id": "b1", "text": "An item can also hold two things at once, packed side by side." }
       ]
     }
   ]

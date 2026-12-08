@@ -29,8 +29,7 @@
         { "id": "opening", "before": "plus_one" },
         { "id": "zone", "before": "triple_plus_one", "title": "Zones" },
         { "id": "blueprint", "before": "double_plus_one_twice", "title": "Tool zones" },
-        { "id": "function_inputs", "before": "apply", "title": "Tools on inputs" },
-        { "id": "closing", "before": "end", "title": "Two at once" }
+        { "id": "function_inputs", "before": "apply", "title": "Tools on inputs" }
       ]
     },
     {

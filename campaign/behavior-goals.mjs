@@ -58,10 +58,10 @@ const goals = {
     plus_five: 'Return n plus five.',
     triple_plus_one: 'Return three times n, plus one.',
     double_plus_one_twice: 'Double n and add one, then do the same to the result.',
-    apply: 'Return f applied to n.',
-    twice: 'Apply f to n, then apply f to the result.',
+    apply: 'Return the result of using f on n.',
+    twice: 'Use f on n, then use f on the result.',
     add_four: 'Return n plus four.',
-    compose: 'Return the function that applies g, then f.',
+    compose: 'Return the tool that uses g, then f.',
   },
   Naturals: {
     ...numbers,
