@@ -5,7 +5,7 @@ import { armLabel, blockLabel, blockSymbol, shownName } from '../../../core/nota
 import type { Core } from '../../../core/checker.ts';
 import { app, constant, occurs, spine } from '../../../core/terms.ts';
 import type { Term, Var } from '../../../core/terms.ts';
-import { boardDeclaration } from '../../elaborate.ts';
+import { askedNow, boardDeclaration } from '../../elaborate.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
 import { abstractedName, fixedSockets, isAbstracted, isZone, lambdaTitle, portKey, rootOf, samePort, typedPort } from '../../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket } from '../../graph.ts';
@@ -25,6 +25,7 @@ export interface PlugInfo {
   capped: boolean; // abstracted by a blueprint
   wireable: boolean;
   missing: boolean;
+  later?: boolean; // empty, but not asked for until other sockets are wired
   showName?: boolean; // a zone's input, or a binding another type refers to
   filled?: string; // an inferred value
   typeSlot?: boolean; // reserve room for the inset's terminal without moving the value plug
@@ -210,6 +211,9 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     if (!t || elab.metas.hasMeta(t)) return;
     return elab.metas.instantiate(t);
   };
+  const asked = new Set(askedNow(elab, [...elab.sockets].flatMap(([node, list]) => list
+    .filter((info) => info.missing && !machine.wires.some((w) => w.to.node === node && samePort(w.to.port, info.socket)))
+    .map((info) => ({ node, info })))).map((m) => m.info));
   const socketPlug = (n: Node, socket: Socket, label: string): PlugInfo => {
     const info = elab.sockets.get(n.id)?.find((s) => samePort(s.socket, socket));
     const wire = machine.wires.find((w) => w.to.node === n.id && samePort(w.to.port, socket));
@@ -224,6 +228,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       wireable: !capped && !wire?.locked && (!n.locked || (n.kind === 'machine' && socket.kind === 'result'))
         && !(socket.kind === 'type' && info?.filled && !wire),
       missing: !!info?.missing && !wire,
+      ...(info?.missing && !wire && !asked.has(info) ? { later: true } : {}),
       ...(info?.filled ? { filled: elab.metas.show(info.filled) } : {}),
       ...(error ? { error } : {}),
     };

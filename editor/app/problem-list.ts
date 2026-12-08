@@ -7,7 +7,7 @@ import { implicitInfo } from '../../core/lean.ts';
 import { armLabel, blockLabel, blockSymbol, shownName } from '../../core/notation.ts';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.ts';
-import { isGapError } from '../elaborate.ts';
+import { askedNow, isGapError } from '../elaborate.ts';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
 import { lambdaWord, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket, Wire, WireId } from '../graph.ts';
@@ -190,9 +190,7 @@ export function problemList(input: ProblemInput): ProblemList {
   const root = rootOf(machine);
 
   // Sockets to wire come first: an unwired socket often causes the errors
-  // below it, which clear once it is wired. Only the first step is listed:
-  // sockets inference cannot fill, then those other sockets' types depend
-  // on, then plumbing.
+  // below it, which clear once it is wired. Only the first step is listed.
   // Nothing is asked of what the board does not show.
   const hidden = (id: NodeId): boolean => {
     const n = nodes.get(id);
@@ -211,11 +209,7 @@ export function problemList(input: ProblemInput): ProblemList {
     reported.add(key);
     missing.push({ n, info });
   }
-  const dependent = (n: Node, s: Socket) => analysis.mentions.some((m) => m.node === n.id && m.on.some((p) => samePort(p, s)));
-  const step = ({ n, info }: { n: Node; info: SocketInfo }) =>
-    !info.inferable ? 0 : plumbing(info.socket) ? 2 : dependent(n, info.socket) ? 1 : 0;
-  const first = Math.min(...missing.map(step));
-  const listed = missing.filter((m) => step(m) === first);
+  const listed = askedNow(analysis, missing.map((m) => ({ ...m, node: m.n.id })));
 
   const inputs = root ? root.ports.map((d) => {
     const outlet: Outlet = { kind: 'port', port: d.id };

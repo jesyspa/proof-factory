@@ -326,7 +326,8 @@ function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: bool
 
 // A socket waiting for a wire is outlined orange like its dot; red is only for
 // what is wrong.
-const outlineOf = (q: Plug, P: Palette) => q.missing && q.wireable ? P.open : q.error ? P.bad : undefined;
+const needsWire = (q: Plug) => q.missing && q.wireable && !q.later;
+const outlineOf = (q: Plug, P: Palette) => needsWire(q) ? P.open : q.error && !q.missing ? P.bad : undefined;
 
 // A port tag; see `tagOutline` for its shape.
 function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
@@ -423,7 +424,7 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
     || (o.selected?.kind === 'node' && o.selected.id === v.id && o.selected.outlet && portKey(o.selected.outlet) === q.key);
   const kind = plugKind(q);
   const color = outlineOf(q, P) ?? (kind === 'type' ? P.type : P.edge);
-  const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
+  const fill = needsWire(q) ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
   if (q.badge) s += drawBadge(q, o, v.result?.level);
@@ -433,7 +434,7 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
   // The badge shows a dot only while a wire ends there or one is missing.
   const dot = dotCentre(q);
-  if (!q.badge || q.wired || q.missing || selected) s += `<circle cx="${n(dot.x)}" cy="${n(dot.y)}" r="${K.PLUG_R}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
+  if (!q.badge || q.wired || (q.missing && !q.later) || selected) s += `<circle cx="${n(dot.x)}" cy="${n(dot.y)}" r="${K.PLUG_R}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) {
     const cap = q.side === 'left' ? { x: q.at.x - 9, y: q.at.y - 8, w: 5, h: 16 } : { x: q.at.x - 8, y: q.at.y - 9, w: 16, h: 5 };
     s += rect(cap, `rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"`);
@@ -459,7 +460,7 @@ function inTheWay(scene: Scene, P: Palette) {
 // Says what an orange dot means, beside the highest one on the board.
 function openLabel(scene: Scene, P: Palette) {
   const open = (scene.full ?? scene).nodes.flatMap(v => v.plugs)
-    .filter(q => q.missing && q.wireable && !shadeOf(scene.range, q.layer));
+    .filter(q => needsWire(q) && !shadeOf(scene.range, q.layer));
   if (!open.length) return '';
   const q = open.reduce((a, b) => b.at.y < a.at.y ? b : a);
   const text = 'Orange: needs a wire', w = textW(text, 15) + 20;

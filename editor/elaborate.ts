@@ -15,7 +15,7 @@ import type { Core, Definition } from '../core/checker.ts';
 import { floorConstant, isFloorConstant, shownName } from '../core/notation.ts';
 import { anyTerm, app, arm as mkArm, constant, match as mkMatch, occurs, pi as rawPi, self as mkSelf, spine, variable } from '../core/terms.ts';
 import type { Arm, Term, Var } from '../core/terms.ts';
-import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, rootOf, socketScope, typedPort, zonesBetween } from './graph.ts';
+import { abstractedName, endKey, isAbstracted, isZone, outletScope, parentZone, rootOf, samePort, socketScope, typedPort, zonesBetween } from './graph.ts';
 import type { ArmZone, BuildNode, End, Machine, MatchNode, Node, NodeId, Outlet, Port, Socket, Wire, WireId, Zone } from './graph.ts';
 import { FAIL, Metas, OK, STUCK } from './metas.ts';
 import type { Outcome } from './metas.ts';
@@ -42,6 +42,19 @@ export type At =
 
 export interface ElabError { at: At; message: string; gap?: true; code?: 'wire-scope' | 'layer' }
 export const isGapError = (error: ElabError) => error.gap === true;
+
+// The empty sockets to ask for now: those inference cannot fill, then those
+// other sockets' types depend on, then types, motives and indices, which it
+// usually fills.
+export function askedNow<T extends { node: NodeId; info: SocketInfo }>({ mentions }: Pick<BoardAnalysis, 'mentions'>, missing: readonly T[]): T[] {
+  const step = ({ node, info }: T) => {
+    if (!info.inferable) return 0;
+    if (['type', 'resultType', 'motive', 'index'].includes(info.socket.kind)) return 2;
+    return mentions.some((m) => m.node === node && m.on.some((p) => samePort(p, info.socket))) ? 1 : 0;
+  };
+  const first = Math.min(...missing.map(step));
+  return missing.filter((m) => step(m) === first);
+}
 
 export interface SocketInfo {
   socket: Socket;

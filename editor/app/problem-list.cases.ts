@@ -181,3 +181,14 @@ test('a wrong wire’s error names its socket and stands beside it', () => {
   assert.equal(error.text, '∧ both’s second input takes q, but the wire carries p');
   assert.deepEqual(error.beside, { node: both.id, socket });
 });
+
+test('the board marks orange only the empty sockets Problems asks for', () => {
+  const [shift] = shiftFixtures('propositional.json');
+  const game = deferredGame([shift]);
+  for (const id of ['or_swap', 'de_morgan']) {
+    game.open(0, shift.index.get(id)!, true);
+    const marked = game.scene.nodes.flatMap((v) => v.plugs.filter((q) => q.missing && q.wireable && !q.later)).length;
+    const list = gameProblems(game);
+    assert.equal(marked, list.entries.filter((e) => e.kind === 'gap').length + list.unlisted, id);
+  }
+});
