@@ -44,12 +44,12 @@
       "leanNote": "Lean calls the “both” block `And.intro`, and “first” and “second” are `And.left` and `And.right`."
     },
     {
-      "id": "second_reason",
-      "title": "Take out the reason for q",
+      "id": "inner_reason",
+      "title": "Take out a reason packed twice",
       "kind": "theorem",
-      "statement": "(p q : Prop) (h : p ∧ q) : q",
+      "statement": "(p q r : Prop) (h : (p ∧ q) ∧ r) : q",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "And.right h"
+      "solution": "And.right (And.left h)"
     },
     {
       "id": "swap_and",
@@ -95,7 +95,7 @@
       "id": "or_regroup",
       "title": "Regroup three reasons",
       "kind": "theorem",
-      "intro": "A Match can also open an item that an arm of another Match hands on.",
+      "intro": "A Match can also open an item that an arm of another Match hands on. `p ∨ (q ∨ r)` is usually written without the brackets, as `p ∨ q ∨ r`.",
       "statement": "(p q r : Prop) (h : (p ∨ q) ∨ r) : p ∨ (q ∨ r)",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | Or.inl x =>\n    match x with\n    | Or.inl a => Or.inl a\n    | Or.inr b => Or.inr (Or.inl b)\n  | Or.inr c => Or.inr (Or.inr c)"
@@ -117,7 +117,7 @@
       "intro": "Wires can run into a zone from outside it.",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "start": { "detached": "fun (_ : q) => _" },
+      "start": "fun (_ : q) => _",
       "solution": "fun (_ : q) => hp",
       "leanNote": "Read as logic, this says that once `p` holds, every claim implies it."
     },
@@ -136,7 +136,7 @@
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ q → r) : p → q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": { "detached": "fun a (b : q) => h (And.intro a _)" },
+      "start": "fun a (b : q) => h (And.intro a _)",
       "solution": "fun a (b : q) => h (And.intro a b)"
     },
     {
@@ -242,10 +242,10 @@
       "id": "excluded_middle",
       "title": "Reach q whether p holds or not",
       "kind": "theorem",
-      "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
+      "statement": "(p q : Prop) (hpq : p → q) (hnpq : ¬p → q) : q",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "start": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => _",
-      "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
+      "start": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => _",
+      "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => hnpq hnp",
       "outro": "“holds or not” covers any claim without saying which side holds, so a tool for each side is enough to reach `q`.",
       "leanNote": "“holds or not” is `Classical.em`, the law of excluded middle. It is an axiom: a statement taken as true without proof."
     }
@@ -333,7 +333,8 @@
         },
         {
           "id": "b2",
-          "text": "The zone turns every reason for `p` it is given into a reason for `q`, so the tool it makes is a reason for “if p, then q”."
+          "text": "The zone turns every reason for `p` it is given into a reason for `q`, so the tool it makes is a reason for “if p, then q”.",
+          "board": { "statement": "(p q : Prop) (h : p → q) : p → q", "term": "fun a => h a" }
         }
       ]
     },

@@ -80,7 +80,7 @@
         { "id": "chain", "title": "Two ifs in a row" },
         { "id": "use_true", "title": "Use a rule that asks for True" },
         { "id": "both", "title": "Pack two reasons" },
-        { "id": "second_reason", "title": "Take out the reason for q" },
+        { "id": "inner_reason", "title": "Take out a reason packed twice" },
         { "id": "swap_and", "title": "Swap the reasons in a pair" },
         { "id": "either_left", "title": "Pack the left side of an or" },
         { "id": "cases", "title": "Reach r either way" },
