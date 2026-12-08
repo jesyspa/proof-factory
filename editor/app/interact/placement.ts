@@ -53,20 +53,28 @@ export function placementAim(game: Game, view: View, pointer: Pt) {
 }
 
 // A part lands under the pointer, give or take a snap or a small gap. Where it
-// would have to move further aside, it is refused.
+// would have to move further aside although its layer has room for it, it is
+// refused. A layer that must grow for it takes it wherever it is let go.
 const GIVE = 20;
-export const movedAside = (box: Pt, held: Pt, unit: number) => Math.hypot(box.x - held.x, box.y - held.y) > GIVE * unit;
 export const NO_ROOM = 'No room here';
+export function movedAside(game: Game, box: Rect, held: Rect, zone: NodeId, pointer: Pt, part: NodeId, shape = game.scene.ctx) {
+  const holder = game.scene.byId.get(zone)!;
+  if (Math.hypot(box.x - held.x, box.y - held.y) <= GIVE * holder.unit) return false;
+  return !!landingRoom(game.scene.ctx, zone, layerAt(game.scene.ctx, zone, local(holder, pointer)), part, shape);
+}
 
 // What placing at `pointer` would do, and the room it asks for there. A part
 // dragged out to a size, or made to feed a socket, is not held to the pointer.
 export function placementOutcome(game: Game, view: View, pointer: Pt) {
   const aimedAt = placementAim(game, view, pointer), { zone, at, options } = aimedAt;
-  let aim = zone ? game.placementCheck(view.placing!, zone, at, options) : { refusal: noZone(game, at) };
+  let aim: Aim = zone ? game.placementCheck(view.placing!, zone, at, options) : { refusal: noZone(game, at) };
   const { box } = aim;
   const size = box ?? { w: K.BW, h: K.BH };
-  let held = { x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h };
-  if (box && options.centred && !options.feeds && movedAside(box, held, game.scene.byId.get(zone!)!.unit)) aim = { refusal: NO_ROOM };
+  const held = { x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h };
+  if (box && options.centred && !options.feeds) {
+    const made = game.placementShape(view.placing!, zone!, options);
+    if (made && movedAside(game, box, held, zone!, at, made.id, made.ctx)) aim = { refusal: NO_ROOM };
+  }
   return { ...aimedAt, aim, held };
 }
 
