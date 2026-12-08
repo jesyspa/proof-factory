@@ -148,8 +148,8 @@
       "intro": "The output wants `p → q → r`, a machine that takes a `p` and then a `q`. The blueprinted zone has an input for each, in that order, and feeds `h` through “both” because `h` wants them packed together. “both” still lacks its `q`, so wire that, then the zone to the output.",
       "statement": "(p q r : Prop) (h : p ∧ q → r) : p → q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": { "detached": "fun a b => h (And.intro a _)" },
-      "solution": "fun a b => h (And.intro a b)",
+      "start": { "detached": "fun a (b : q) => h (And.intro a _)" },
+      "solution": "fun a (b : q) => h (And.intro a b)",
       "spelledOut": true
     },
     {
