@@ -120,8 +120,8 @@ test('a Match on a value that is not of an inductive type blames the scrutinee w
 
 // A campaign machine after edits, elaborated after the machines before it.
 function campaignMachine(name: string, change: (m: Machine) => void) {
-  // data.json is the classic campaign's, ahead of the main shifts that reuse its job names.
-  const { workspace } = [campaignWorkspace(readChapter('data.json')), ...campaignWorkspaces()]
+  // These are the classic campaign's, ahead of the main shifts that reuse their job names.
+  const { workspace } = [...['data.json', 'naturals.json'].map((file) => campaignWorkspace(readChapter(file))), ...campaignWorkspaces()]
     .find(({ workspace }) => workspace.machines.some((m) => m.name === name))!;
   const i = workspace.machines.findIndex((m) => m.name === name);
   const machine = structuredClone(workspace.machines[i]);
