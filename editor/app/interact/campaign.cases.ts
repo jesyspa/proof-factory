@@ -26,7 +26,7 @@ async function lastJob() {
     dialog as unknown as Parameters<typeof setupCampaign>[2], async (_shift, _number, scene) => { played.push(scene.id); },
     { resetBoard() {}, theme: { choice: () => 'system', set() {} }, leave() {}, visit() {},
       // The shift feedback prompt opens here, so the outro must be gone.
-      afterOutro: (_shift, action) => { assert.equal(open, false); action(); } },
+      afterOutro: (title, action) => { assert.equal(open, false); if (title) played.push(`end of ${title}`); action(); } },
     {} as HTMLButtonElement, {} as HTMLButtonElement, next);
   await campaign.open(0, 0);
   game.solved = true;
@@ -44,8 +44,11 @@ test('staying on a shift\'s last job leaves the closing scene for Next job', asy
   assert.deepEqual(stayed.played, []);
   stayed.next.onclick!({} as PointerEvent);
   await stayed.settle();
-  assert.deepEqual([stayed.played, stayed.game.c], [['closing'], 1]);
+  // The shift ends, and asks for feedback, only after its closing scene.
+  await stayed.choose('Continue');
+  assert.deepEqual([stayed.played, stayed.game.c], [['closing', 'end of A'], 1]);
   const moved = await lastJob();
   await moved.choose('Next job');
-  assert.deepEqual([moved.played, moved.game.c], [['closing'], 1]);
+  await moved.choose('Continue');
+  assert.deepEqual([moved.played, moved.game.c], [['closing', 'end of A'], 1]);
 });

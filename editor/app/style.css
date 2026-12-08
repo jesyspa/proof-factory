@@ -296,6 +296,19 @@ dialog h2 { margin: 0 0 12px; font-size: 20px; }
 .shift summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
 .shift summary span { float: right; color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
 .shift ol { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 3px; }
+/* A screen of its own, with nothing of the board behind it. */
+#dialog.screen::backdrop { background: var(--bg); }
+#dialog.screen { border: 0; background: var(--bg); }
+#dialog.screen > h2 { text-align: center; }
+#dialog.screen:not(:has(.shift)) { max-width: 30em; text-align: center; }
+#dialog.screen:not(:has(.shift)) > h2 { font-size: 40px; }
+#dialog.screen:not(:has(.shift)) #dialog-buttons { justify-content: center; }
+#dialog.screen:not(:has(.shift)) button.primary { min-width: 10em; padding-block: 8px; }
+#dialog.screen > #privacy-notice { position: fixed; inset: auto 170px 8px; margin: 0; border: 0; background: none; color: var(--quiet); font-size: 12px; gap: 4px 12px; text-align: center; }
+#dialog.screen > #privacy-notice button { font-size: 12px; min-height: 22px; padding-block: 0; }
+/* Beside the board, which stays in sight. */
+#dialog.aside { width: var(--side-w); margin: 8px 8px auto auto; box-shadow: 0 4px 18px rgb(0 0 0 / .35); }
+#dialog.aside::backdrop { background: transparent; }
 .shift button { width: 100%; text-align: left; background: transparent; border-color: transparent; }
 .shift button:hover, .shift button[aria-current] { background: var(--btn); }
 #dialog-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

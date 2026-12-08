@@ -33,11 +33,11 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   const shiftLabel = (c: number) => `Shift ${c + 1}: ${game.outline[c].title}`;
 
   function loading(what: string) {
-    dialog.show('Loading', prose(`Loading ${what}…`), [], { escape: false });
+    dialog.show('Loading', prose(`Loading ${what}…`), [], { escape: false, screen: !started });
   }
   function failed(cause: unknown) {
     const back = started ? menu : welcome;
-    dialog.show('Could not load the campaign', `<p>${esc(cause instanceof Error ? cause.message : String(cause))}</p>`, [['Back', back]], { escape: back });
+    dialog.show('Could not load the campaign', `<p>${esc(cause instanceof Error ? cause.message : String(cause))}</p>`, [['Back', back]], { escape: back, screen: !started });
   }
 
   async function play(shift: Shift, c: number, scene: Scene, last: string) {
@@ -87,8 +87,8 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   }
 
   function welcome() {
-    dialog.show('Welcome to Proving with Pipes', prose('Wire blocks together to prove statements and compute results. Learn one topic at a time in the Campaign.'),
-      [['Play', enter]], { primary: true, escape: false });
+    dialog.show('Proving with Pipes', prose('Wire blocks together to prove statements and compute results. Learn one topic at a time in the Campaign.'),
+      [['Play', enter]], { primary: true, escape: false, screen: true });
   }
 
   function levels() {
@@ -101,7 +101,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
       const isNext = firstUnsolved?.[0] === c && firstUnsolved[1] === i;
       return `${rows(c, job.id)}<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${i + 1}. ${esc(job.title)}${star(c, i)}${solved ? ' ✓' : ''}</button></li>`;
     }).join('')}${rows(c, 'end')}</ol></details>`).join('');
-    dialog.show(`Jobs · ${files.manifest!.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]' });
+    dialog.show(`Jobs · ${files.manifest!.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]', screen: true });
     document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-job]').forEach((b) => {
       const [c, i] = b.dataset.job!.split(':').map(Number);
       b.onclick = () => open(c, i);
@@ -127,15 +127,20 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   // The closing scene follows the last job, once the player moves on from it.
   const closing = () => game.i === game.shift.length - 1 ? unseen(game.shift, 'end') : undefined;
-  async function close(scene: Scene) {
+  // A completed shift whose end waits for its closing scene.
+  let owed: string | null = null;
+  // Plays a closing scene still to come, ends a completed shift, then goes on.
+  async function finish(then: () => void) {
+    const scene = closing(), title = owed;
+    owed = null;
     dialog.close();
+    if (!scene) { hooks.afterOutro(title, then); return; }
     await play(game.shift, game.c, scene, 'Done');
+    if (!title) { then(); return; }
+    const done = () => { dialog.close(); hooks.afterOutro(title, then); };
+    dialog.show('Shift complete', prose(title), [['Continue', done]], { primary: true, escape: done });
   }
-  async function advance(job: Job) {
-    const scene = closing();
-    if (scene) await close(scene);
-    await open(...job);
-  }
+  const advance = (job: Job) => finish(() => { open(...job); });
 
   const themes: [ThemeChoice, string][] = [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']];
   function menu() {
@@ -169,17 +174,20 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const { chapter } = game.shift;
     const unsolved = chapter.levels.filter((_, i) => !game.isSolved(game.c, i)).length;
     const complete = !alreadyWon && !unsolved;
+    // With a closing scene to come, the shift is not over yet.
+    const scene = closing();
     const ending = unsolved ? `Last job of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'job is' : 'jobs are'} still unsolved.` : `Shift complete: ${chapter.title}.`;
-    const outro = ((game.job.outro ?? '') + (complete || game.i === game.shift.length - 1 ? `\n\n${ending}` : '')).trim();
-    const after = (action: () => void) => () => { dialog.close(); hooks.afterOutro(complete ? chapter.title : null, action); };
+    const said = unsolved ? game.i === game.shift.length - 1 : !scene && (complete || game.i === game.shift.length - 1);
+    const outro = ((game.job.outro ?? '') + (said ? `\n\n${ending}` : '')).trim();
+    owed = complete ? chapter.title : null;
     const job = following();
+    const onward = () => finish(() => { if (job) open(...job); });
     // With no job to move on to, leaving the outro is the end of the shift.
-    const last = job ? undefined : closing();
-    const stay = after(last ? () => close(last) : () => {});
+    const stay = scene ? job ? dialog.close : onward : () => finish(() => {});
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [
-      ...(job ? [['Next job', after(() => advance(job))] as [string, () => void]] : []),
-      [last ? 'Finish' : 'Stay here', stay],
-    ], { primary: !!(job || last), escape: stay });
+      ...(job ? [['Next job', onward] as [string, () => void]] : []),
+      [scene && !job ? 'Finish' : 'Stay here', stay],
+    ], { primary: !!(job || scene), escape: stay, aside: true });
   }
 
   menuButton.onclick = menu;
