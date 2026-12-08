@@ -179,7 +179,7 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
   } catch { return 'data'; }
 }
 
-export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false): Parts {
+export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false, zones: ReadonlyMap<string, string> = new Map()): Parts {
   const errorAt = new Map<string, string>();
   const errors: string[] = [];
   for (const e of problems) {
@@ -228,7 +228,9 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
 
   const byId = new Map<NodeId, PartInfo>();
   for (const n of machine.nodes) {
-    const label = appliedLabel(elab, n) ?? title(n);
+    // A block a zone placed is named as the zone; the statement's own are not.
+    const zoned = n.kind === 'const' && !n.locked ? zones.get(shownName(n.name)) : undefined;
+    const label = zoned ?? appliedLabel(elab, n) ?? title(n);
     const zone = isZone(n);
     const sockets: PlugInfo[] = [], outs: PlugInfo[] = [];
     if (zone) {
@@ -278,7 +280,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     byId.set(n.id, {
       id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : label,
       layer: layerOf(layers, n.id), holder: holderOf(n), sockets, outlets: outs,
-      ...(n.kind === 'const' && blockSymbol(n.name) ? { symbol: blockSymbol(n.name) } : {}),
+      ...(n.kind === 'const' && !zoned && blockSymbol(n.name) ? { symbol: blockSymbol(n.name) } : {}),
       ...(n.kind === 'const' && blockLabel(n.name) !== shownName(n.name) ? { lean: shownName(n.name) } : {}),
       blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked,
       unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(signature ? { signature } : {}),

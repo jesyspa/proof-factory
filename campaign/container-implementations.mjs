@@ -65,3 +65,12 @@ export function resolveContainerImplementations(chapter, core, definitions, inde
   }
   return zones;
 }
+
+// The palette's name for each zone, by implementation: it names the family only
+// when there are several.
+/** @param {ContainerImplementations} zones @returns {Map<string, string>} */
+export function zoneLabels(zones) {
+  return new Map(CONTAINER_KINDS.flatMap((kind) => (zones[kind] ?? []).map((impl, _, impls) => /** @type {const} */ ([
+    impl.name, `${kind === 'map' ? 'Map' : 'Bind'} zone${impls.length > 1 ? ` (${impl.family})` : ''}`,
+  ]))));
+}

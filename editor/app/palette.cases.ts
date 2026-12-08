@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { samePort } from '../graph.ts';
 import { inside } from './canvas/geometry.ts';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
 import { placementAim, placementAreas } from './interact/placement.ts';
@@ -183,4 +184,20 @@ test('every job highlight names a control the editor has', () => {
       }
     });
   }
+});
+
+test('wire labels and zone blocks use the palette’s names', () => {
+  const g = open('inductive.json', 'next_cycle');
+  g.load(g.shift.machine(g.i, { solution: true }));
+  const { outlets, metas } = g.analysis;
+  const wires = g.machine.wires.map(({ from }) => {
+    const type = outlets.get(from.node)?.find((o) => samePort(o.outlet, from.port))?.type;
+    return type && metas.show(type);
+  }).join();
+  assert.match(wires, /red/);
+  assert.doesNotMatch(wires, /Light\./);
+  const zoned = open('functors-monads.json', 'chain_option');
+  zoned.load(zoned.shift.machine(zoned.i, { solution: true, locked: false }));
+  const titles = zoned.scene.nodes.map((v) => v.title);
+  assert.ok(titles.includes('Bind zone'), titles.join());
 });

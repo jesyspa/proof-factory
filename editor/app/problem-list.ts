@@ -1,9 +1,10 @@
 // The Problems panel's content: a status line, the sockets still to wire with
 // the job inputs that can feed them, and the checker's other errors, each
 // with where it sits on the board. No DOM here; interact/problems.ts draws it.
+import { zoneLabels } from '../../campaign/container-implementations.mjs';
 import { alphaEqual } from '../../core/alpha-equal.ts';
 import { implicitInfo } from '../../core/lean.ts';
-import { armLabel, blockLabel, blockSymbol } from '../../core/notation.ts';
+import { armLabel, blockLabel, blockSymbol, shownName } from '../../core/notation.ts';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.ts';
 import { isGapError } from '../elaborate.ts';
@@ -57,15 +58,18 @@ export interface ProblemInput {
   // The job's map and bind implementations, by name: their container
   // argument is the zone's container socket.
   containers?: ReadonlyMap<string, Implementation>;
+  zoneNames?: ReadonlyMap<string, string>; // the palette's, by implementation
 }
 
 // What a problem calls a block, as the palette lists it.
 const armName = (ctor: string) => `the ${armLabel(ctor)} case`;
-function blockName(n: Node, s: Socket): string {
+function blockName(n: Node, s: Socket, zones?: ReadonlyMap<string, string>): string {
   switch (n.kind) {
     case 'machine': return s.kind === 'result' ? 'the goal' : 'the statement';
     case 'arm': return armName(n.ctor);
     case 'const': {
+      const zone = !n.locked && zones?.get(shownName(n.name));
+      if (zone) return zone;
       const symbol = blockSymbol(n.name);
       return symbol ? `${symbol} ${blockLabel(n.name)}` : blockLabel(n.name);
     }
@@ -133,8 +137,9 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
 function destination(input: ProblemInput, n: Node, s: Socket, typed = false): string {
   if (n.kind === 'machine' && s.kind === 'result') return 'the goal';
   const name = socketName(input.core, input.machine, input.containers ?? new Map(), n, s);
-  if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^(\w+ input|input \d+)$/.test(name))) return blockName(n, s);
-  return `${blockName(n, s)}’s ${name}`;
+  const named = () => blockName(n, s, input.zoneNames);
+  if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^(\w+ input|input \d+)$/.test(name))) return named();
+  return `${named()}’s ${name}`;
 }
 
 // The socket's type for the message, with `?` for what is not known yet;
@@ -234,5 +239,6 @@ export function gameProblems(game: Game): ProblemList {
     layers: game.layers, wireLayers: new Map(game.machine.wires.map((w) => [w.id, portLayer(game.layers, w.from.node, w.from.port)])),
     solved: game.solved, blueprintAllowed: !!game.job.allows.blueprint,
     containers: new Map(Object.values(game.shift.zones[game.i]).flat().map((z) => [z.name, z])),
+    zoneNames: zoneLabels(game.shift.zones[game.i]),
   });
 }

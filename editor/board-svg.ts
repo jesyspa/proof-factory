@@ -1,5 +1,6 @@
 // A job's or a scene beat's board as a standalone SVG, drawn by the editor's
 // renderer without a browser.
+import { zoneLabels } from '../campaign/container-implementations.mjs';
 import type { Anchor } from '../campaign/comments.mjs';
 import { parseChapter } from '../campaign/schema.mjs';
 import type { Core } from '../core/checker.ts';
@@ -44,7 +45,7 @@ function beatSvg(shift: Shift, before: string, board: Parameters<Shift['sceneBoa
   const { analysis, problems } = result.machines.at(-1)!;
   const { presentation } = makeBoard(machine);
   const layers = assignLayers(machine, analysis, presentation.layers);
-  const ctx = context(readParts(machine, analysis, result.core, problems, layers, shift.chapter.layers === false), presentation, machine.wires);
+  const ctx = context(readParts(machine, analysis, result.core, problems, layers, shift.chapter.layers === false, zoneLabels(shift.zones[shift.anchor(before)] ?? {})), presentation, machine.wires);
   settle(ctx, rootOf(machine)!.id, undefined, true);
   return svgOf(buildScene(ctx, machine.wires), result.core, colours);
 }

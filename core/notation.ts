@@ -31,8 +31,8 @@ export const numeral = (name: string) => /^(0|[1-9][0-9]*)$/.test(name);
 // The board names these constants by what they do, with the symbol of the
 // connective they belong to. Match arms use their constructor's word. A
 // `Classical.em` block names its own proposition in place of `p` once known.
-// Names without a dot, other than `congrArg`, are main-campaign jobs, whose
-// finished machines are blocks of later jobs.
+// Names without a dot, other than `congrArg`, are jobs, whose finished machines
+// are blocks of later jobs.
 const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<string, [string, string?]>([
   ['True.intro', ['trivial', '⊤']],
   ['And.intro', ['both', '∧']], ['And.left', ['first', '∧']], ['And.right', ['second', '∧']],
@@ -63,6 +63,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['reverse_append', ['reverse a join']], ['reverse_append_singleton', ['last to first']],
   ['next', ['next light']], ['single', ['one-value tree']], ['mirror', ['mirror']],
   ['count_up', ['count up']], ['run_twice', ['step twice']], ['tick', ['tick']],
+  ['option_map', ['option map']], ['option_bind', ['option bind']], ['list_bind', ['list bind']], ['state_bind', ['state bind']],
 ]);
 export const boardWords: ReadonlyMap<string, string> = new Map([...words].map(([name, [word]]) => [name, word]));
 
@@ -78,13 +79,11 @@ export const armLabel = (ctor: string): string => words.get(ctor)?.[0] ?? ctor.s
 // `0`, as Lean writes the numeral.
 export const termName = (name: string): string => name === 'Nat.zero' ? '0' : shownName(name);
 
-// The board's printed terms say what the palette says for the blocks a player
-// places as words: the campaign's job machines and the list constructors. A name
-// of several words holds together where a long tag is shortened or wrapped.
-export const boardName = (name: string): string => {
-  const bare = shownName(name);
-  return name.startsWith('List.') || (!bare.includes('.') && bare !== 'congrArg') ? blockLabel(bare).replaceAll(' ', '\u00a0') : termName(name);
-};
+// The board's printed terms say what the palette says. `Classical.em` keeps its
+// name: its words stand for the claim it is applied to. A name of several words
+// holds together where a long tag is shortened or wrapped.
+export const boardName = (name: string): string =>
+  name === 'Classical.em' ? name : blockLabel(name).replaceAll(' ', '\u00a0');
 
 // Not is a leading parser: its operand extends through applications and equality.
 export function logicNotation(head: Term, args: readonly Term[], render: (t: Term, min?: number) => string): [string, number] | undefined {

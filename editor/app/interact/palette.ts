@@ -1,5 +1,6 @@
 // The palette: the blocks a job allows, grouped as in the old editor, with
 // digit shortcuts and a line that says how placing works.
+import { zoneLabels } from '../../../campaign/container-implementations.mjs';
 import { blockLabel, blockSymbol } from '../../../core/notation.ts';
 import type { Template } from '../../edit.ts';
 import type { Game } from '../state.ts';
@@ -44,11 +45,11 @@ export function paletteItems(game: Game): Section[] {
   if (allows.lambda) functions.push({ key: 'lambda', label: 'λ zone', template: { kind: 'lambda', blueprint: allows.blueprint } });
   if (allows.pi) functions.push({ key: 'pi', label: 'Π zone', template: { kind: 'pi' } });
   // One zone per container family the job offers, named by its family when there are several.
+  const labels = zoneLabels(zones);
   for (const kind of ['map', 'bind'] as const) {
     const impls = zones[kind] ?? [];
     for (const impl of impls) {
-      const label = `${kind === 'map' ? 'Map' : 'Bind'} zone${impls.length > 1 ? ` (${impl.family})` : ''}`;
-      functions.push({ key: impls.length > 1 ? `${kind}:${impl.family}` : kind, label, template: { kind, impl } });
+      functions.push({ key: impls.length > 1 ? `${kind}:${impl.family}` : kind, label: labels.get(impl.name)!, template: { kind, impl } });
     }
   }
   const sections: Section[] = [

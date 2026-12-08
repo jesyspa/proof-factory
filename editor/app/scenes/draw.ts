@@ -1,4 +1,5 @@
 // A scene board as static SVG, drawn by the game's renderer. No DOM here.
+import { zoneLabels } from '../../../campaign/container-implementations.mjs';
 import type { SceneBoard } from '../../../campaign/schema.mjs';
 import { portKey, rootOf } from '../../graph.ts';
 import type { Machine } from '../../graph.ts';
@@ -27,7 +28,7 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const { machine, result } = shift.sceneBoard(i, board);
   const report = result.machines.at(-1)!, { analysis } = report;
   const layers = assignLayers(machine, analysis);
-  const ctx = context(readParts(machine, analysis, result.core, [], layers, shift.chapter.layers === false), blankPresentation(), machine.wires);
+  const ctx = context(readParts(machine, analysis, result.core, [], layers, shift.chapter.layers === false, zoneLabels(shift.zones[i] ?? {})), blankPresentation(), machine.wires);
   settle(ctx, rootOf(machine)!.id, undefined, true);
   const scene = buildScene(ctx, machine.wires);
   let markup = renderScene(scene, 1, { P, selected: null, core: result.core, canResize: () => false });

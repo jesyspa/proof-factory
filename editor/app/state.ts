@@ -1,6 +1,6 @@
 // The game: the job being played, its machine, and everything computed from
 // it. No DOM here; the interaction code calls these and redraws.
-import { CONTAINER_KINDS } from '../../campaign/container-implementations.mjs';
+import { CONTAINER_KINDS, zoneLabels } from '../../campaign/container-implementations.mjs';
 import type { ContainerKind } from '../../campaign/container-implementations.mjs';
 import { outlineOf } from '../../campaign/schema.mjs';
 import type { Chapter, ChapterOutline, Starter } from '../../campaign/schema.mjs';
@@ -190,6 +190,7 @@ export class Game {
   get machine() { return this.board.machine; }
   get presentation() { return this.board.presentation; }
   get job() { return this.shift.level(this.i); }
+  private get zoneNames() { return zoneLabels(this.shift.zones[this.i]); }
   // The shift shows layer 0 alone, and nothing in it stands higher by choice.
   get flat() { return this.shift.chapter.layers === false; }
   private assign(machine: Machine, analysis: Game['analysis'], chosen: ChosenLayers) {
@@ -273,7 +274,7 @@ export class Game {
     const faults = layerFaults(machine, layers, !!verdict.definition);
     // An unfilled input that is not shown is not the player's to wire.
     const diagnostics = [...problems, ...faults].filter(e => !(this.flat && isGapError(e) && e.at.kind === 'socket' && portLayer(layers, e.at.node, e.at.socket) > 0));
-    const parts = readParts(machine, analysis, result.core, diagnostics, layers, this.flat);
+    const parts = readParts(machine, analysis, result.core, diagnostics, layers, this.flat, this.zoneNames);
     const ctx = context(parts, presentation, machine.wires);
     const root = rootOf(machine)!.id;
     if (!layoutReady) settle(ctx, root, this.placed, freshFloor);
@@ -576,7 +577,7 @@ export class Game {
       else {
         const { copy: { machine, presentation }, result, layers } = checked;
         const { analysis } = result.machines.at(-1)!;
-        const ctx = context(readParts(machine, analysis, result.core, [], layers, this.flat), presentation, machine.wires);
+        const ctx = context(readParts(machine, analysis, result.core, [], layers, this.flat, this.zoneNames), presentation, machine.wires);
         this.placementProbe.layout = { ctx, ...part, root: rootOf(machine)!.id };
       }
     }
