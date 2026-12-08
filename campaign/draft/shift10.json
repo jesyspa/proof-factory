@@ -61,9 +61,9 @@
       "id": "advance",
       "title": "Move a counter on",
       "kind": "def",
-      "intro": "Make blueprint on a “step” block whose counter is wired turns it into that counter’s tool.",
       "statement": "(c : Counter) : Counter",
       "allows": { "constants": ["Counter.mk", "Counter.start", "Counter.step"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "start": "Counter.mk (Counter.step c (Counter.start c)) _",
       "solution": "Counter.mk (Counter.step c (Counter.start c)) (fun k => Counter.step c k)",
       "outro": "A compartment gives back what was packed into it, whether that is a number or a tool."
     }
