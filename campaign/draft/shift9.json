@@ -114,7 +114,7 @@
         {
           "id": "b2",
           "text": "A `Tree Nat` item holds numbers. The `leaf` block makes an empty one.",
-          "board": { "statement": "(t : Tree Nat) : Tree Nat", "term": { "detached": "_" }, "focus": ["t"] }
+          "board": { "statement": ": Tree Nat", "term": "Tree.leaf" }
         },
         {
           "id": "b3",
@@ -150,12 +150,12 @@
           "text": "A Match on an `Even n` proof has an arm for each block that can make one.",
           "board": {
             "statement": "(n : Nat) (h : Even n) : Even (n + 2)",
-            "term": "match h with | Even.zero => _ | Even.step m h' => _"
+            "term": "match h with | Even.zero => _ | Even.step k h' => _"
           }
         },
         {
           "id": "b2",
-          "text": "In the first arm `n` is `0`. In the second it is two more than some `m`, and the arm hands you `h'`, the smaller proof that `m` is even."
+          "text": "In the first arm `n` is `0`. In the second it is two more than some `k`, and the arm hands you `h'`, the smaller proof that `k` is even."
         }
       ]
     }
