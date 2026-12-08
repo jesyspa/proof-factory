@@ -129,6 +129,9 @@ export function* routeSteps(a: Lead, b: Lead, width: number, obstacles: Obstacle
     };
     const start = terminal(a), end = terminal(b);
     if (!start || !end) continue;
+    // Padding can push facing stubs past each other, leaving no way between the
+    // two ends but around a block. Try without it.
+    if (padding && a.side === 'bottom' && b.side === 'top' && b.at.y > a.at.y && end.y < start.y) continue;
     // A wire with both ends off layer 0 keeps off it, running mid-gutter.
     const work = room?.floor && !within(start, room.floor) && !within(end, room.floor) ? apron(room.floor, room, clearance, [[a, start], [b, end]]) : undefined;
     let found: Pt[] | undefined;

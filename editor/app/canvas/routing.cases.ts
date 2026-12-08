@@ -73,3 +73,13 @@ test('a wire crosses a rim but never runs along it', () => {
     if (p.x === q.x && Math.max(p.y, q.y) > rim.y && Math.min(p.y, q.y) < rim.y + rim.h) assert.ok(Math.abs(p.x - rim.x) >= 3);
   }
 });
+
+test('a wire between facing ends a short gap apart jogs inside the gap', () => {
+  const a = from(76, 73), b = to(60, 89);
+  const tags = [
+    { box: { x: 48, y: 55, w: 61, h: 18 }, terminal: a }, { box: { x: 70, y: 67, w: 12, h: 12 }, terminal: a },
+    { box: { x: 32, y: 89, w: 61, h: 18 }, terminal: b }, { box: { x: 54, y: 83, w: 12, h: 12 }, terminal: b },
+  ];
+  const path = routeAround(a, b, wireWidth('proof'), tags, [])!;
+  assert.ok(path.every(p => p.y >= a.at.y && p.y <= b.at.y), JSON.stringify(path));
+});
