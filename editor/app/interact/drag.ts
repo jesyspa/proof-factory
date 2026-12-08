@@ -9,7 +9,6 @@ import { layerAt } from '../canvas/geometry.ts';
 import type { Pt } from '../board.ts';
 import { NO_ROOM, currentDraft, movedAside, noZone, placementOutcome, sizesOnPlacement } from './placement.ts';
 import { cancelAction } from './keyboard.ts';
-import { followGrowth } from './toolbar.ts';
 import type { Ctx } from '../view.ts';
 
 export const RESIZE_STEP = 12;
@@ -96,7 +95,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (!ends) return false;
     cancelWire();
     // A wire into a Match can open its arms.
-    followGrowth(ctx, () => { game.wire(...ends); ctx.refresh(); });
+    game.wire(...ends); ctx.refresh();
     return true;
   };
 
@@ -209,7 +208,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       ctx.draw();
       return;
     }
-    if (view.placing) { followGrowth(ctx, () => place(e)); return; }
+    if (view.placing) { place(e); return; }
     const divider = t.closest('[data-divider]')?.getAttribute('data-divider');
     const range = divider && game.dividerRange(divider);
     if (divider && range) {
@@ -305,7 +304,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       if (d.moved || Math.hypot(p.x - d.x, p.y - d.y) > 3) draft.to = world(e);
       const outcome = placementOutcome(game, view, draft.press);
       view.zoneDraft = undefined;
-      followGrowth(ctx, () => place(e, outcome));
+      place(e, outcome);
       return;
     }
     if (d.kind === 'resize') {
@@ -327,11 +326,9 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.moving = null;
       const moved = d.moved && d.id ? moveAim(ctx, d.id, deltaOf(d, point(e)), world(e)) : undefined;
       view.carry.raise = 0;
-      followGrowth(ctx, () => {
-        if (moved?.aim.refusal) game.message = moved.aim.refusal;
-        else if (moved?.target) game.drop(d.id!, moved.target.zone, moved.target.at, moved.target.relLayer);
-        ctx.refresh();
-      });
+      if (moved?.aim.refusal) game.message = moved.aim.refusal;
+      else if (moved?.target) game.drop(d.id!, moved.target.zone, moved.target.at, moved.target.relLayer);
+      ctx.refresh();
       return;
     }
     if (d.kind === 'wire') {
@@ -433,7 +430,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     },
     // Places it where it is let go; where it cannot go, it is dropped.
     drop(e: { clientX: number; clientY: number; shiftKey: boolean }) {
-      if (overBoard(e)) followGrowth(ctx, () => place({ clientX: e.clientX, clientY: e.clientY, shiftKey: false }));
+      if (overBoard(e)) place({ clientX: e.clientX, clientY: e.clientY, shiftKey: false });
       view.placing = null; view.feeding = null; view.carry = { raise: 0, at: null };
       ctx.draw();
     },

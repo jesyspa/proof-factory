@@ -191,6 +191,7 @@ function main() {
       leanPanel.invalidate();
       panelsStale = true;
       ctx.draw();
+      toolbar.follow();
       playtest.refresh(); campaign.refresh();
     },
   };

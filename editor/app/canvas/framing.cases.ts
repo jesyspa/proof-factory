@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nightlyTest } from '../../../test-support/nightly.ts';
-import { toScreen } from '../camera.ts';
+import { LEAST_FRAMED, toScreen } from '../camera.ts';
 import { campaignFixture, deferredGame, shiftFixtures } from '../game-fixture.ts';
-import { SMALL_LEAST, floorCamera, wholeCamera } from './framing.ts';
+import { floorCamera } from './framing.ts';
 import { CONTEXT, tagW } from './geometry.ts';
 import { renderScene } from './render.ts';
 import { PALETTES } from './theme.ts';
@@ -16,30 +16,20 @@ function open(job: string) {
   return i;
 }
 
-test('the first frame fits the floor and job tags rather than the statement', () => {
+test('the first frame shows the whole machine, or its output when that would be unreadable', () => {
   open('first_delivery');
   const scene = game.scene;
-  const rail = 104, width = 878, height = 737;
-  const camera = floorCamera(scene, width, height, rail);
-  assert.ok(camera.scale > wholeCamera(scene, width, height, rail).scale);
-  assert.equal(floorCamera(scene, 500, 400).scale, 1);
-  // A small window shows the whole floor instead, down to a readable scale.
-  const small = floorCamera(scene, 560, 516, 0, SMALL_LEAST);
-  const { floor } = scene.nodes[0];
-  assert.ok(small.scale < 1 && floor!.w * small.scale <= 560 && floor!.h * small.scale <= 516);
-  assert.equal(floorCamera(scene, 300, 200, 0, SMALL_LEAST).scale, SMALL_LEAST);
-  const root = scene.nodes[0];
-  assert.ok(root.floor!.h * camera.scale > height / 2);
-  for (const q of root.plugs.filter(q => q.tag && q.layer === 0)) {
-    const { x, y, w, h } = q.pill!;
+  const { x, y, w, h } = scene.nodes[0];
+  const shows = (width: number, height: number) => {
+    const camera = floorCamera(scene, width, height);
     const start = toScreen(camera, x, y), end = toScreen(camera, x + w, y + h);
-    assert.ok(start.x >= 0 && start.y >= 0 && end.x <= width - rail && end.y <= height);
-  }
-});
-
-nightlyTest('a board too large for the view still opens with its tags at their own size', () => {
-  open('mirror_mirror');
-  assert.equal(floorCamera(game.scene, 830, 600, 104).scale, 1);
+    return { camera, start, end };
+  };
+  const roomy = shows(878, 737);
+  assert.ok(roomy.start.x >= 0 && roomy.start.y >= 0 && roomy.end.x <= 878 && roomy.end.y <= 737);
+  const cramped = shows(500, 300);
+  assert.equal(cramped.camera.scale, LEAST_FRAMED);
+  assert.ok(cramped.end.y <= 300 && cramped.start.y < 0);
 });
 
 test('a zone with one input stands it in the result\'s column', () => {

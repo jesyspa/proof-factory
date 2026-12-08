@@ -92,8 +92,7 @@ async function play(page, origin) {
   const parts = board.locator('[data-node]'), before = await parts.count();
   await page.mouse.move(...await center(page.locator('button[data-palette]').first()));
   await page.mouse.down();
-  const [mx, my] = await center(board);
-  await page.mouse.move(mx - 32, my - 20); // inside the empty case
+  await page.mouse.move(...await center(board.locator('.part.zone.arm').first()));
   await page.mouse.up();
   assert.ok(await parts.count() > before, 'The dragged block was not placed');
 }

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { wholeCamera } from '../canvas/framing.ts';
+import { floorCamera } from '../canvas/framing.ts';
 import type { Ctx } from '../view.ts';
 import { offscreenCue, setupToolbar } from './toolbar.ts';
 
 function board(clientWidth: number, clientHeight: number) {
   const svg = { clientWidth, clientHeight };
-  const scene = { bounds: { x: 10, y: 20, w: 600, h: 400 } };
+  const scene = { range: { lower: 0, upper: 0 }, nodes: [{ x: 10, y: 20, w: 600, h: 400, plugs: [] }] };
   const view = { camera: { x: 0, y: 0, scale: 1 } };
   const ctx = { game: { scene }, svg, view, draw() {} } as unknown as Ctx;
   const el = { querySelector: () => ({}) } as unknown as HTMLElement;
@@ -32,10 +32,10 @@ test('a fit made without a measurable SVG completes once when it is visible', ()
   assert.deepEqual(view.camera, hidden);
   svg.clientHeight = 350;
   toolbar.resize();
-  assert.deepEqual(view.camera, wholeCamera(scene, 700, 350));
+  assert.deepEqual(view.camera, floorCamera(scene, 700, 350));
   svg.clientHeight = 550;
   toolbar.resize();
-  assert.deepEqual(view.camera, wholeCamera(scene, 700, 350));
+  assert.deepEqual(view.camera, floorCamera(scene, 700, 350));
 });
 
 test('a cue points toward a board left out of the open part of the view', () => {

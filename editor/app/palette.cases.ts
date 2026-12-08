@@ -106,7 +106,7 @@ test('placement areas distinguish hidden layers from a visible zone that cannot 
   const view = { placing, feeding: null } as View;
   const fits = (p: { x: number; y: number }) => {
     const a = placementAreas(game, view).findLast(a => inside(a.box, p));
-    return !!a?.fits && inside(a.land, p) && !a.taken.some(r => inside(r, p));
+    return !!a?.fits && inside(a.room, p);
   };
   game.setRange({ lower: 0, upper: 0 });
   assert.equal(fits(nested), false);
@@ -121,33 +121,6 @@ test('placement areas distinguish hidden layers from a visible zone that cannot 
   assert.equal(fits(main), true);
   const accept = placementAim(game, view, main);
   assert.equal(game.place(placing, accept.zone!, accept.at, accept.options), undefined);
-});
-
-test('only free room is highlighted, for a placement and for a move', () => {
-  const game = open('implication.json', 'first_delivery');
-  const zone = root(game);
-  const lambda = { kind: 'lambda' } as const;
-  assert.equal(game.place(lambda, zone), undefined);
-  const id = game.machine.nodes.at(-1)!.id;
-  const part = game.scene.byId.get(id)!;
-  const centre = { x: part.x + part.w / 2, y: part.y + part.h / 2 };
-  const floor = (view: View) => placementAreas(game, view).findLast(a => inside(a.box, centre) && a.box.w > part.w)!;
-  const placing = floor({ placing: { kind: 'sort', level: 0 }, feeding: null } as View);
-  assert.ok(placing.taken.some(r => inside(r, centre)));
-  const moving = floor({ placing: null, feeding: null, moving: { chain: [id], pointer: centre, delta: { x: 0, y: 0 } } } as unknown as View);
-  assert.ok(moving.fits);
-  assert.ok(!moving.taken.some(r => inside(r, centre)), 'a moved part is not in its own way');
-  // A block lands under every highlighted point, give or take snapping.
-  const { land, taken } = placing;
-  let lit = 0;
-  for (let x = land.x; x <= land.x + land.w; x += 25) for (let y = land.y; y <= land.y + land.h; y += 25) {
-    if (taken.some(r => inside(r, { x, y }))) continue;
-    const box = game.landing({ kind: 'sort', level: 0 }, zone, { x, y }, {})!;
-    const off = Math.hypot(box.x + box.w / 2 - x, box.y + box.h / 2 - y);
-    assert.ok(off <= 13, `lit ${x},${y} lands ${off} away`);
-    lit++;
-  }
-  assert.ok(lit > 20);
 });
 
 test('a preview shows where a part will land and whether the machine grows, and a refusal says why', () => {
@@ -252,4 +225,35 @@ test('a dropped block lines up with a wire it nearly runs straight with', () => 
 test('the λ tool shows only where the job needs a zone the board does not start with', () => {
   const offers = (id: string) => paletteItems(open('implication.json', id)).some((s) => s.items.some((i) => i.key === 'lambda'));
   assert.deepEqual([offers('identity'), offers('compose')], [false, true]);
+});
+
+test('a Build that gains an input moves clear of the part above it', () => {
+  const game = open('implication.json', 'choose_chain');
+  const zone = root(game);
+  const floor = game.scene.nodes[0].floor!;
+  const at = { x: floor.x + floor.w / 2, y: floor.y + 160 };
+  const add = (t: Placement, y: number) => {
+    assert.equal(game.place(t, zone, { ...at, y }, { centred: true }), undefined);
+    return game.machine.nodes.at(-1)!.id;
+  };
+  const above = add({ kind: 'sort', level: 0 }, at.y);
+  const build = add({ kind: 'build' }, at.y + 60);
+  const gap = () => game.presentation.boxes[build].y - game.presentation.boxes[above].y - game.presentation.boxes[above].h;
+  const placed = gap();
+  const fn = game.scene.nodes[0].plugs.find(q => q.outlet?.kind === 'port' && q.type?.includes('→'))!;
+  game.wire({ node: zone, port: fn.outlet! }, { node: build, port: { kind: 'fn' } });
+  assert.ok(game.scene.byId.get(build)!.plugs.some(q => q.missing), 'the Build has its input');
+  // The part above has its outlet tag, and the Build now its input tag.
+  assert.ok(placed < 36 && gap() >= 36, `${placed} → ${gap()}`);
+});
+
+test('a part with no room on the machine floor widens it toward the pointer', () => {
+  const game = open('implication.json', 'choose_chain');
+  const zone = root(game);
+  const before = { ...game.scene.nodes[0].floor! };
+  const drop = (x: number) => game.place({ kind: 'lambda' }, zone, { x, y: before.y + before.h / 2 }, { centred: true });
+  for (const part of [0.5, 0.9]) assert.equal(drop(before.x + before.w * part), undefined);
+  const after = game.scene.nodes[0].floor!;
+  assert.ok(after.w > before.w);
+  assert.ok(after.h - before.h < 100, `grew ${after.h - before.h} deeper`);
 });

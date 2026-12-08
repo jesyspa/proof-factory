@@ -1,9 +1,10 @@
 import { CLOSED_START, keepShown, toScreen } from '../camera.ts';
 import type { Camera } from '../camera.ts';
+import type { Rect } from '../board.ts';
 import type { Scene } from '../canvas/scene.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { SMALL_LEAST, floorCamera, wholeCamera, workCamera } from '../canvas/framing.ts';
+import { floorCamera, workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
 import { zoomPreset } from './drag.ts';
 
@@ -20,19 +21,28 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
   const zoom = (factor: number) => zoomPreset(ctx, view.camera.scale * factor);
   // A fit requested while the SVG is hidden completes when it has a size,
   // provided the player has not changed the camera in the meantime.
-  let pendingFit: { camera: typeof view.camera; whole: boolean } | undefined;
-  const reframe = (whole: boolean) => {
+  let pendingFit: typeof view.camera | undefined;
+  const frame = () => {
     const width = svg.clientWidth, height = svg.clientHeight;
     const clear = clearOf();
-    const w = width - clear.left - clear.right, h = height - clear.top - clear.bottom;
-    const small = globalThis.innerWidth < 1280 || globalThis.innerHeight < 720;
-    const camera = whole ? wholeCamera(game.scene, w, h) : floorCamera(game.scene, w, h, 0, small ? SMALL_LEAST : 1,
-      !!game.shift?.noInferRules[game.i]?.length);
+    const camera = floorCamera(game.scene, width - clear.left - clear.right, height - clear.top - clear.bottom);
     view.camera = { ...camera, x: camera.x - clear.left / camera.scale, y: camera.y - clear.top / camera.scale };
-    pendingFit = width && height ? undefined : { camera: view.camera, whole };
+    pendingFit = width && height ? undefined : view.camera;
   };
-  const frame = () => reframe(false);
-  const fit = () => { count('fitFloorPresses'); reframe(true); ctx.draw(); };
+  const fit = () => { count('fitFloorPresses'); frame(); ctx.draw(); };
+  // The machine as last shown, to follow it when an edit grows it out of view.
+  let shown: { job: string; machine: Rect; parts: Set<string> } | undefined;
+  const follow = () => {
+    const job = game.jobKey(), nodes = game.scene.nodes, { x, y, w, h } = nodes[0];
+    const was = shown;
+    shown = { job, machine: { x, y, w, h }, parts: new Set(nodes.map(v => v.id)) };
+    if (was?.job !== job || !svg.clientWidth) return;
+    const clear = clearOf();
+    const camera = keepShown(view.camera, was.machine, shown.machine, {
+      x: clear.left, y: clear.top, w: svg.clientWidth - clear.left - clear.right, h: svg.clientHeight - clear.top - clear.bottom,
+    }, nodes.find(v => !was.parts.has(v.id)));
+    if (camera) { view.camera = camera; ctx.draw(); }
+  };
   const work = button('work-area');
   let siteOf: typeof game.scene | undefined, site: ReturnType<typeof findSite>;
   const workSite = () => {
@@ -75,10 +85,10 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
       view.carry = { raise: 0, at: null };
       svg.classList.remove('placing');
     },
-    frame,
+    frame, follow,
     resize() {
-      if (pendingFit?.camera === view.camera && svg.clientWidth && svg.clientHeight) {
-        reframe(pendingFit.whole); ctx.draw();
+      if (pendingFit === view.camera && svg.clientWidth && svg.clientHeight) {
+        frame(); ctx.draw();
       }
     },
     point,
@@ -96,19 +106,6 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
       work.hidden = view.camera.scale >= CLOSED_START - .01 || !workSite();
     },
   };
-}
-
-// Run an edit, then reframe if the machine grew out of sight.
-export function followGrowth(ctx: Ctx, edit: () => void) {
-  const machine = () => { const { x, y, w, h } = ctx.game.scene.nodes[0]; return { x, y, w, h }; };
-  const before = machine();
-  edit();
-  const clear = clearArea(ctx.svg), after = machine();
-  const camera = keepShown(ctx.view.camera, before, after, {
-    x: clear.left, y: clear.top,
-    w: ctx.svg.clientWidth - clear.left - clear.right, h: ctx.svg.clientHeight - clear.top - clear.bottom,
-  });
-  if (camera) { ctx.view.camera = camera; ctx.draw(); }
 }
 
 // Where to point when no block, the machine's floor included, shows in the open

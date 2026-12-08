@@ -57,10 +57,11 @@ export const K = {
   SHEET: 14, // a blueprint sheet's margin around what it is a blueprint of
   FLOOR_W: 660, // the least size of the machine's floor: room to build
   FLOOR_H: 500,
+  FLOOR_H_UNDER: 340, // under layers, which take part of the window
 } as const;
 
 // The scale of the statement above the machine's floor, where it is context.
-export const CONTEXT = 0.6;
+export const CONTEXT = 0.75;
 
 export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
 export const tagTextW = (s: string) => textW(s, K.TAG_FONT);
@@ -541,7 +542,7 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const workSpace = flowH === 0 ? part.kind === 'arm' ? 10 : 30 : result?.wired ? 0 : 16;
   // An arm still to be built opens with room for a couple of blocks in a row.
   const emptyArm = part.kind === 'arm' && flowH === 0 && !result?.wired;
-  const floorH = Math.max(emptyLambda ? 264 : emptyArm ? 240 : machine ? K.FLOOR_H : 0, head(0) + flowH + K.RESULT + workSpace);
+  const floorH = Math.max(emptyLambda ? 264 : emptyArm ? 240 : machine ? top ? K.FLOOR_H_UNDER : K.FLOOR_H : 0, head(0) + flowH + K.RESULT + workSpace);
   const foot = floorFoot(top > 0);
   const titleW = titleWidth(part);
   const place = (r: number, x: number, y: number, w: number) => {
@@ -860,10 +861,6 @@ export function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area }: { area
 }
 const SIDE = 22; // the same margin at either side
 
-// What already stands in the way on layer r: parts with their tags, and the
-// layers above.
-export const takenRoom = (ctx: Ctx, zone: NodeId, r: number, skip: NodeId = zone) => region(ctx, zone, r, skip).blocked;
-
 // In corner coordinates the obstacles are open rectangles. The nearest
 // feasible point has each coordinate on the pointer, a wall or an obstacle edge.
 function nearestFit(blocked: Rect[], lo: Pt, hi: Pt, near: Pt): Pt | undefined {
@@ -906,18 +903,11 @@ function spotsFor(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, id: NodeId,
   return { lo, hi, obstaclesFor };
 }
 
-// Where the pointer may be for a part to land under it, held `grab` from its
-// corner, or at its middle. Undefined when the layer has to grow to take it.
-export function landingRoom(ctx: Ctx, zone: NodeId, r: number, id: NodeId, shape: Ctx = ctx, grab?: Pt): { room: Rect; taken: Rect[] } | undefined {
+// Whether a layer takes a part without growing. `shape` is as for `spotsFor`.
+export function hasRoom(ctx: Ctx, zone: NodeId, r: number, id: NodeId, shape: Ctx = ctx): boolean {
   const size = shape.p.boxes[id] ?? arrangePart({ ...shape, p: structuredClone(shape.p) }, id);
-  const f = factor(shape, id), at = grab ?? { x: size.w * f / 2, y: size.h * f / 2 };
   const { lo, hi, obstaclesFor } = spotsFor(ctx, zone, r, size, id, shape);
-  for (const gap of [SPACE, 2]) {
-    const obstacles = obstaclesFor(gap);
-    if (!nearestFit(obstacles, lo, hi, lo)) continue;
-    const shifted = (b: Rect) => ({ ...b, x: b.x + at.x, y: b.y + at.y });
-    return { room: shifted({ ...lo, w: hi.x - lo.x, h: hi.y - lo.y }), taken: obstacles.map(shifted) };
-  }
+  return [SPACE, 2].some(gap => !!nearestFit(obstaclesFor(gap), lo, hi, lo));
 }
 
 // Keep a placement in the space already available before growing the zone.
@@ -938,9 +928,10 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   if (spot) return spot;
   // Widen upper layers first: growing them vertically displaces the floor below.
   if (r >= 1) return nearestFit(obstacles, lo, { x: right(), y: Math.max(lo.y, hi.y) }, aim)!;
-  // The last arm can widen without moving another column or lowering its result rail.
-  const match = ctx.parts.byId.get(zone);
-  if (near && match?.kind === 'arm' && match.holder !== undefined && ctx.children.get(match.holder)?.at(-1) === zone) {
+  // The machine's floor and the last arm widen toward the pointer without
+  // moving anything: a window has more room beside the work than under it.
+  const holder = ctx.parts.byId.get(zone);
+  if (near && (holder?.kind === 'machine' || holder?.kind === 'arm' && holder.holder !== undefined && ctx.children.get(holder.holder)?.at(-1) === zone)) {
     const beside = nearestFit(obstacles, lo, { x: right(), y: hi.y }, aim);
     if (beside) return beside;
   }
@@ -1151,6 +1142,28 @@ function clampIn(ctx: Ctx, id: NodeId) {
   b.y = Math.max(b.y, area.y + b.y - extent(ctx, id).y);
 }
 
+// A part can grow into a neighbour: a wire gives a Build its input tags, or a
+// Match its arms. Moves the lower of two such parts down to clear the upper,
+// leaving room for a wire where one feeds the other; fitting the zone then
+// makes room.
+function separate(ctx: Ctx, zone: NodeId) {
+  if (ctx.parts.byId.get(zone)?.shape !== 'zone') return;
+  const kids = (ctx.children.get(zone) ?? []).filter(id => ctx.p.boxes[id])
+    .sort((a, b) => ctx.p.boxes[a].y - ctx.p.boxes[b].y);
+  const shapes = (id: NodeId) => placementShapes(ctx, id, ctx.p.boxes[id]);
+  kids.forEach((id, i) => {
+    const above = kids.slice(0, i).filter(k => layerOfPart(ctx, k) === layerOfPart(ctx, id)).flatMap(k => {
+      const room = ctx.links.some(w => w.from.node === k && w.to.node === id) ? SPACE : 0;
+      return shapes(k).map(a => ({ ...a, h: a.h + room, room }));
+    });
+    for (;;) {
+      const dy = Math.max(0, ...shapes(id).flatMap(s => above.filter(a => overlaps(a, s)).map(a => a.y + a.h - a.room + SPACE - s.y)));
+      if (!dy) break;
+      ctx.p.boxes[id].y += dy;
+    }
+  });
+}
+
 export const centre = (b: Rect): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 // Brings the presentation up to date with the machine: new parts get a free
@@ -1265,6 +1278,7 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
   }
   ensure(root);
   for (const id of [...parts.order].reverse()) {
+    separate(ctx, id);
     if (standing.has(id) && parts.byId.get(id)!.shape === 'match') growMatch(ctx, id);
     else fitContents(ctx, id);
   }

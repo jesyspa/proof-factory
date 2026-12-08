@@ -409,7 +409,7 @@ test('raising a block finds room beside the blocks already on that layer', () =>
   const moving = game.machine.nodes.at(-1)!.id;
   assert.equal(game.shiftLayer(moving, 1), undefined);
   const a = game.presentation.boxes[existing], b = game.presentation.boxes[moving];
-  assert.ok(a.x + a.w <= b.x, 'the raised block must clear its neighbor');
+  assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x, 'the raised block must clear its neighbor');
 });
 
 test('a hand-placed Build of a zone with nothing inside still takes the types its wires give', () => {

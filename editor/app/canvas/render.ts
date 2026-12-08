@@ -736,13 +736,13 @@ export function detailKey(scene: Scene, scale: number, core?: Core) {
 export function renderPlacementAreas(bounds: Rect, areas: readonly Area[]) {
   const { x, y, w, h } = bounds;
   const fill = (r: Rect, on: boolean) => rect(r, `fill="${on ? 'white' : 'black'}"`);
-  const masked = (id: string, paint: (a: Area) => string, extra = '') =>
+  const masked = (id: string, paint: (a: Area) => string) =>
     `<mask id="${id}" maskUnits="userSpaceOnUse" x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}">` +
-    areas.map(paint).join('') + `</mask>${rect(bounds, `class="${id}" mask="url(#${id})"${extra}`)}`;
-  const free = (a: Area, on: boolean) => fill(a.box, !on) + (a.fits ? fill(a.land, on) + a.taken.map(r => fill(r, !on)).join('') : '');
-  const washes = masked('placement-dim', a => free(a, false)) + masked('placement-fit', a => free(a, true));
-  return washes + `<pattern id="placement-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><line y2="8"/></pattern>` +
-    masked('placement-margin', a => fill(a.box, a.shown) + fill(a.room, false), ' fill="url(#placement-hatch)"');
+    areas.map(paint).join('') + `</mask>${rect(bounds, `class="${id}" mask="url(#${id})"`)}`;
+  // Each layer paints over those under it: dimmed where it refuses, and tinted
+  // inside its margins where it accepts.
+  return masked('placement-dim', a => fill(a.box, !a.fits)) +
+    masked('placement-fit', a => fill(a.box, false) + (a.fits ? fill(a.room, true) : ''));
 }
 
 // A part being moved, drawn `by` from where it stands with its wires following.

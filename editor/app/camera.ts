@@ -57,18 +57,32 @@ export function fit(w: number, h: number, vw: number, vh: number, most = 1): Cam
   return { scale, x: -(vw / scale - w) / 2, y: -(vh / scale - h) / 2 };
 }
 
+// Framing never zooms out further than this, so that board labels stay readable.
+export const LEAST_FRAMED = 0.8;
+
 // A camera that brings `after` back into `view` (screen coordinates) when
-// growing from `before` pushed an edge out of it; zooms out only if it must.
-export function keepShown(c: Camera, before: Rect, after: Rect, view: Rect): Camera | undefined {
+// growing from `before` pushed an edge out of it; zooms out only if it must,
+// and not below LEAST_FRAMED. What is then too large keeps its bottom, where
+// the output is, and `focus`, the work just done, in view.
+export function keepShown(c: Camera, before: Rect, after: Rect, view: Rect, focus?: Rect): Camera | undefined {
   const edges = (r: Rect) => {
     const a = toScreen(c, r.x, r.y), b = toScreen(c, r.x + r.w, r.y + r.h);
     return [view.x - a.x, view.y - a.y, b.x - view.x - view.w, b.y - view.y - view.h];
   };
   const was = edges(before);
   if (!edges(after).some((out, i) => out > 0.5 && was[i] <= 0.5)) return;
-  const m = 20;
-  const { scale, x, y } = fit(after.w + 2 * m, after.h + 2 * m, view.w, view.h, c.scale);
-  return { scale, x: x + after.x - m - view.x / scale, y: y + after.y - m - view.y / scale };
+  const m = 8;
+  const scale = Math.min(c.scale, Math.max(LEAST_FRAMED, fit(after.w + 2 * m, after.h + 2 * m, view.w, view.h, c.scale).scale));
+  const origin = (start: number, length: number, visible: number, rest: number, from?: number, size = 0) => {
+    if (length + 2 * m <= visible) return start - (visible - length) / 2;
+    return from === undefined ? rest : Math.max(from + size + m - visible, Math.min(from - m, rest));
+  };
+  const w = view.w / scale, h = view.h / scale;
+  return {
+    scale,
+    x: origin(after.x, after.w, w, after.x + (after.w - w) / 2, focus?.x, focus?.w) - view.x / scale,
+    y: origin(after.y, after.h, h, after.y + after.h + m - h, focus?.y, focus?.h) - view.y / scale,
+  };
 }
 
 // Zooms to a preset scale around the viewport centre.

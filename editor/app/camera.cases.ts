@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fit, preset, PRESET, tierOf, tierWeights, toScreen, toWorld, zoomAt, keepShown } from './camera.ts';
+import { LEAST_FRAMED, fit, preset, PRESET, tierOf, tierWeights, toScreen, toWorld, zoomAt, keepShown } from './camera.ts';
 
 test('zooming keeps the world point under the pointer fixed', () => {
   const c = { x: 100, y: 50, scale: 1 };
@@ -56,5 +56,11 @@ test('growth reframes only when it pushes an edge out of view', () => {
   assert.equal(panned.scale, 1);
   const bottom = toScreen(panned, 0, 620).y;
   assert.ok(bottom <= 600 && toScreen(panned, 0, 100).y >= 0);
-  assert.ok(keepShown(camera, before, { ...before, h: 900 }, view)!.scale < 1);
+  // Too large to read whole, it keeps its bottom and the new work in view.
+  const tall = { ...before, h: 900 };
+  const low = keepShown(camera, before, tall, view)!;
+  assert.equal(low.scale, LEAST_FRAMED);
+  assert.ok(Math.abs(toScreen(low, 0, 1000).y - 600) < 10);
+  const high = keepShown(camera, before, tall, view, { x: 200, y: 150, w: 80, h: 30 })!;
+  assert.ok(toScreen(high, 0, 150).y >= 0 && toScreen(high, 0, 150).y < 10);
 });
