@@ -7,7 +7,7 @@ import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
 import { boardPrerequisites } from '../campaign/prerequisites.mjs';
 import type { Level, SceneBoard } from '../campaign/schema.mjs';
-import type { Definition } from '../core/checker.ts';
+import type { Core, Definition } from '../core/checker.ts';
 import { anyTerm, children } from '../core/terms.ts';
 import type { Term, Var } from '../core/terms.ts';
 import { rootOf } from './graph.ts';
@@ -85,7 +85,7 @@ export class Shift extends ChapterJobs {
         catch (cause) { throw new Error(`${at}.values: ${cause instanceof Error ? cause.message : cause}`, { cause }); }
         // A sealed zone hides its inside.
         const job = i < this.length ? this.defs[i] : undefined;
-        if (job && board.play !== 'seal' && sharesWiring(shown.terms, job))
+        if (job && board.play !== 'seal' && sharesWiring(shown.terms, job, shown.result.core))
           throw new Error(`${at}.${field}: shows part of the solution of ${job.name}`);
       }
     }
@@ -207,8 +207,18 @@ function boardNames({ docks, body }: LevelTerms) {
 // Whether the two bodies have wiring in common: a part larger than a single
 // input or constant, leaving out binder types and match motives. Inputs go by
 // name; what a binder inside a body names matches any variable, so renaming
-// it hides nothing.
-function sharesWiring(shown: LevelTerms, job: LevelTerms) {
+// it hides nothing. A constructor that takes only types, like the empty list,
+// is a single constant.
+function sharesWiring(shown: LevelTerms, job: LevelTerms, core: Core) {
+  const bare = (t: Term) => {
+    if (t.tag !== 'app' || t.fn.tag !== 'const') return false;
+    let entry;
+    // The job may name definitions the scene's board never loaded.
+    try { entry = core.declaration(t.fn.name); } catch { return false; }
+    if (entry.kind !== 'constructor' || entry.fields) return false;
+    for (let type = entry.type; type.tag === 'pi'; type = type.body) if (type.domain.tag !== 'sort') return false;
+    return true;
+  };
   const inputs = new Set([...shown.docks, ...job.docks].map((d) => d.v));
   const same = (a: Term, b: Term, bound: ReadonlyMap<Var, Var>): boolean => {
     if (a.tag === 'var') {
@@ -239,6 +249,7 @@ function sharesWiring(shown: LevelTerms, job: LevelTerms) {
     }
   };
   const parts = (t: Term): Term[] => {
+    if (bare(t)) return [];
     const inner = t.tag === 'lam' ? [t.body] : t.tag === 'match' ? [t.scrutinee, ...t.arms.map((a) => a.body)] : children(t);
     return [...(['var', 'const', 'sort', 'hole'].includes(t.tag) ? [] : [t]), ...inner.flatMap(parts)];
   };

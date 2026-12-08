@@ -219,6 +219,12 @@ test('a broken scene fails at the field that broke it', () => {
   fails((s) => { s[1].beats[0].board.focus = ['h', 'hz']; }, /beats\[0\]\.board\.focus\[1\]: the board has no hz/);
 });
 
+test('an empty list in a scene does not give a job away', () => {
+  const chapter = load('lists.json');
+  chapter.scenes = [{ id: 'empty', before: 'map', title: 'Empty', beats: [{ caption: 'Empty.', board: { statement: ': List Nat', term: 'List.nil' } }] }];
+  checkScenes([chapter]);
+});
+
 test('player text follows the writing rules', () => {
   const found = [[allChapters.filter((c) => !workshopChapters.includes(c)), true], [workshopChapters, false], [[load('fixtures/scenes.json')], true]].flatMap(([list, vocabulary]) =>
     list.flatMap((chapter) => writingProblems(chapter, { vocabulary }).map((problem) => ({ chapter: chapter.id, ...problem }))));
