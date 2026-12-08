@@ -43,16 +43,16 @@
       "outro": "Try wiring `Bool` into the first socket instead. The block then expects a `Bool × Nat`, which is not the stamp on `x`, so the board reports a mismatch."
     },
     {
-      "id": "swap_twice",
-      "title": "Swap a pair back",
-      "intro": "The first “swap” is wired and hands on a `β × α`. The second one gets that pair, so its stamp sockets need the stamps in the order that pair holds them.",
+      "id": "swap_back",
+      "title": "Swap a pair that arrives the other way round",
+      "intro": "Here the pair arrives as a `β × α`, with a `β` first. The stamp sockets of “swap” follow the order in which the pair holds its parts, so wire them to match.",
       "kind": "def",
-      "statement": "(α β : Type) (x : α × β) : α × β",
+      "statement": "(α β : Type) (x : β × α) : α × β",
       "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["swap 0", "swap 1"],
-      "start": "swap _ _ (swap α β x)",
-      "solution": "swap β α (swap α β x)",
-      "values": [{ "α": "Nat", "β": "Bool", "x": "Prod.mk 3 Bool.true" }],
+      "start": "swap _ _ x",
+      "solution": "swap β α x",
+      "values": [{ "α": "Nat", "β": "Bool", "x": "Prod.mk Bool.true 3" }],
       "outro": "The stamp wires say what each block is handed, and the board checks them against the crates that arrive. Here the wires come from the inputs `α` and `β`, so the machine works whatever stamps they bring."
     },
     {

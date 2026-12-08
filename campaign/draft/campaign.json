@@ -125,7 +125,7 @@
         { "id": "same", "title": "Hand on a crate with any stamp" },
         { "id": "swap", "title": "Swap a pair of any two stamps" },
         { "id": "swap_numbers", "title": "Swap a number and a flag" },
-        { "id": "swap_twice", "title": "Swap a pair back" },
+        { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
         { "id": "twice", "title": "Run a function twice, on any stamp" },
         { "id": "add_two", "title": "Add two with twice" },
         { "id": "split", "title": "Choose the claim to split on" },
