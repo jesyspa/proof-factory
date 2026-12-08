@@ -7,6 +7,7 @@ import { controlSelector, controlUses, pendingHighlights } from './interact/firs
 import { placementAim, placementAreas } from './interact/placement.ts';
 import { GRID } from './canvas/geometry.ts';
 import type { Placement } from './state.ts';
+import type { Template } from '../edit.ts';
 import type { View } from './view.ts';
 import { paletteItems } from './interact/palette.ts';
 import { campaignFixture, deferredGame, layered, shiftFixtures } from './game-fixture.ts';
@@ -232,7 +233,7 @@ test('a Build that gains an input moves clear of the part above it', () => {
   const zone = root(game);
   const floor = game.scene.nodes[0].floor!;
   const at = { x: floor.x + floor.w / 2, y: floor.y + 160 };
-  const add = (t: Placement, y: number) => {
+  const add = (t: Template, y: number) => {
     assert.equal(game.place(t, zone, { ...at, y }, { centred: true }), undefined);
     return game.machine.nodes.at(-1)!.id;
   };

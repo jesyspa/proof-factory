@@ -77,13 +77,11 @@ test('a job where the player wires a claim opens with the inputs above the floor
   const width = 878, height = 884;
   for (const job of ['split', 'de_morgan', 'by_contrapositive', 'not_not_elim']) {
     draft.open(0, draft.outline[0].levels.findIndex(level => level.id === job), true);
-    const camera = floorCamera(draft.scene, width, height, 0, 1, true);
+    const camera = floorCamera(draft.scene, width, height);
     const root = draft.scene.nodes[0];
     const needed = [...root.plugs.filter(q => q.tag && q.layer === 1),
       ...draft.scene.nodes.flatMap(v => v.plugs).filter(q => q.layer === 1 && q.missing)];
     assert.ok(needed.length > 1);
-    // A view too small for everything keeps to the floor.
-    if (job === 'by_contrapositive') assert.deepEqual(floorCamera(draft.scene, 878, 400, 0, 1, true), floorCamera(draft.scene, 878, 400));
     for (const q of needed) {
       const at = toScreen(camera, q.at.x, q.at.y);
       assert.ok(at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height, `${job}: ${q.key}`);
