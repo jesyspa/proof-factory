@@ -1,7 +1,8 @@
 import type { Presentation, Pt, Rect } from '../board.ts';
 import type { Camera } from '../camera.ts';
 import { K, hasRoom, inside, layerAt } from '../canvas/geometry.ts';
-import type { NodeId } from '../../graph.ts';
+import { samePort } from '../../graph.ts';
+import type { End, NodeId, Socket } from '../../graph.ts';
 import { holderAt, local } from '../canvas/scene.ts';
 import { layerOf, portLayer } from '../layers.ts';
 import { shows } from '../canvas/visible.ts';
@@ -9,14 +10,33 @@ import type { Range } from '../canvas/visible.ts';
 import type { Aim, Game, Placement } from '../state.ts';
 import type { View } from '../view.ts';
 
-const targetLayer = (game: Game, view: View, layer: number) => view.feeding
-  ? portLayer(game.layers, view.feeding.node, view.feeding.port) : layer;
+const targetLayer = (game: Game, feeds: End<Socket> | undefined, layer: number) => feeds
+  ? portLayer(game.layers, feeds.node, feeds.port) : layer;
+
+// The socket a chosen block is to feed: the one picked before it, else an empty
+// one the pointer is on that can take it.
+const SOCKET_REACH = 12; // on screen
+function fedAt(game: Game, view: View, pointer: Pt): End<Socket> | undefined {
+  const { placing } = view;
+  if (view.feeding || !placing || placing.kind === 'build-from') return view.feeding ?? undefined;
+  let nearest: End<Socket> | undefined, distance = SOCKET_REACH / view.camera.scale;
+  for (const v of game.scene.nodes) for (const { socket, at, wireable } of v.plugs) {
+    const d = Math.hypot(at.x - pointer.x, at.y - pointer.y);
+    if (socket && wireable !== false && d <= distance && shows(game.scene.range, portLayer(game.layers, v.id, socket))) {
+      nearest = { node: v.id, port: socket }; distance = d;
+    }
+  }
+  const zone = nearest && holderAt(game.scene, pointer);
+  if (!zone || game.machine.wires.some(w => w.to.node === nearest!.node && samePort(w.to.port, nearest!.port))) return;
+  return game.placementFits(placing, zone.id, { feeds: nearest }) ? nearest : undefined;
+}
 
 export function placementAt(game: Game, view: View, pointer: Pt) {
   const zone = holderAt(game.scene, pointer);
-  if (!zone) return { zone: undefined, layer: 0 };
+  if (!zone) return { zone: undefined, layer: 0, feeds: undefined };
   const relLayer = layerAt(game.scene.ctx, zone.id, local(zone, pointer));
-  return { zone: zone.id, layer: targetLayer(game, view, layerOf(game.layers, zone.id) + relLayer) };
+  const feeds = fedAt(game, view, pointer);
+  return { zone: zone.id, layer: targetLayer(game, feeds, layerOf(game.layers, zone.id) + relLayer), feeds };
 }
 
 // Why there is no zone to drop into at `pointer`.
@@ -49,7 +69,7 @@ export function placementAim(game: Game, view: View, pointer: Pt) {
   const target = placementAt(game, view, press);
   const at = d?.to ? { x: Math.min(press.x, d.to.x), y: Math.min(press.y, d.to.y) } : press;
   const size = d?.to && { w: Math.abs(press.x - d.to.x), h: Math.abs(press.y - d.to.y) };
-  return { zone: target.zone, at, options: { layer: target.layer, feeds: view.feeding ?? undefined, centred: !size, size } };
+  return { zone: target.zone, at, options: { layer: target.layer, feeds: target.feeds, centred: !size, size } };
 }
 
 // A part lands near the pointer. It settles clear of margins, tags and
@@ -112,7 +132,7 @@ export function placementAreas(game: Game, view: View): Area[] {
       const tint = v.banded && v.floor && relative === 1 ? { ...box, h: v.floor.y - box.y } : box;
       const shown = scene.byId.has(v.id) && shows(scene.range, layer);
       const fits = shown && (moving !== undefined ? game.dropFits(moving, v.id, relative)
-        : game.placementFits(placing!, v.id, { layer: targetLayer(game, view, layer), feeds: feeding ?? undefined }));
+        : game.placementFits(placing!, v.id, { layer: targetLayer(game, feeding ?? undefined, layer), feeds: feeding ?? undefined }));
       return { box, tint, shown, fits };
     };
     const areas = [area(v, v.banded ? 1 : 0)];

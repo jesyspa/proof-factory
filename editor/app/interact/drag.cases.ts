@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TestContext } from 'node:test';
 import { deferredGame, shiftFixtures } from '../game-fixture.ts';
+import { endKey } from '../../graph.ts';
 import type { Ctx, View } from '../view.ts';
 import { setupBoard } from './drag.ts';
 
@@ -77,4 +78,21 @@ test('Enter places the chosen block under the pointer, else in the selected zone
   point(outer.x - 100, outer.y - 100);
   enter();
   assert.equal(count(zone), 2);
+});
+
+test('a chosen block clicked onto an empty socket comes wired to it, on its layer', t => {
+  const shifts = shiftFixtures('draft/shift9.json');
+  const game = deferredGame(shifts);
+  game.open(0, shifts[0].chapter.levels.findIndex(l => l.id === 'mirror_mirror'), true);
+  const svg = { clientWidth: 1280, clientHeight: 800, addEventListener() {}, contains: () => true, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const view = { camera: { x: 0, y: 0, scale: 1 }, placing: { kind: 'self' }, feeding: null, carry: { raise: 0, at: null } } as unknown as View;
+  page(t, () => null);
+  const board = setupBoard({ game, view, svg, draw() {}, refresh() {} } as unknown as Ctx, () => false);
+  const [part, empty] = game.scene.nodes.flatMap(v => v.plugs.map(p => [v, p] as const)).find(([v, p]) => p.socket && p.wireable
+    && v.holder !== undefined && !game.machine.wires.some(w => w.to.node === v.id && endKey(w.to) === `${v.id}/${p.key}`))!;
+  const before = new Set(game.machine.nodes.map(n => n.id));
+  board.drop(new Release(empty.at.x, empty.at.y));
+  const made = game.machine.nodes.find(n => !before.has(n.id))!;
+  assert.ok(game.machine.wires.some(w => w.from.node === made.id && w.to.node === part.id));
+  assert.equal(game.layers.node.get(made.id), empty.layer);
 });

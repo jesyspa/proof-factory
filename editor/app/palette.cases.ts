@@ -279,7 +279,7 @@ test('a block dropped anywhere on the floor of a new tool zone is taken', () => 
   const game = open('draft/shift4.json', 'de_morgan');
   assert.equal(game.place({ kind: 'lambda', blueprint: true }, root(game)), undefined);
   const zone = game.scene.nodes.find((v) => v.kind === 'lambda' && !v.locked)!;
-  const view = { placing: { kind: 'const', name: 'And.intro' }, feeding: null, zoneDraft: null } as unknown as View;
+  const view = { placing: { kind: 'const', name: 'And.intro' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   const { x, y, w, h } = zone.floor!;
   for (const u of [0.1, 0.5, 0.9]) for (const v of [0.1, 0.3, 0.6, 0.9]) {
     const { aim } = placementOutcome(game, view, { x: x + w * u, y: y + h * v });
@@ -292,7 +292,7 @@ test('a Match let go just under a block lands below it, close by', () => {
   const f = game.scene.nodes[0].floor!;
   assert.equal(game.place({ kind: 'const', name: 'Classical.em' }, root(game), { x: f.x + f.w / 2, y: f.y + 100 }, { centred: true }), undefined);
   const above = game.scene.nodes.find((v) => v.title === 'holds or not')!;
-  const view = { placing: { kind: 'match' }, feeding: null, zoneDraft: null } as unknown as View;
+  const view = { placing: { kind: 'match' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   for (const under of [14, 54, 94]) {
     const { aim } = placementOutcome(game, view, { x: above.x + above.w / 2, y: above.y + above.h + under });
     assert.equal(aim.refusal, undefined, `${under}`);
@@ -304,7 +304,7 @@ test('a block let go on a Match, between its arms, is refused', () => {
   const game = open('draft/shift4.json', 'by_contrapositive');
   const match = game.scene.nodes.find((v) => v.kind === 'match')!;
   const [left, right] = game.scene.nodes.filter((v) => v.holder === match.id);
-  const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null } as unknown as View;
+  const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   const gap = { x: (left.x + left.w + right.x) / 2, y: left.y + left.h / 2 };
   const { aim, blocked } = placementOutcome(game, view, gap);
   assert.deepEqual([aim.refusal, blocked], ['Blocks go inside an arm', true]);
@@ -315,7 +315,7 @@ test('a block let go just over a full output stands there and the build grows do
   const output = () => game.scene.nodes[0].plugs.find((q) => q.socket?.kind === 'result')!.at;
   const zone = game.scene.nodes.find((v) => v.holder === root(game) && v.shape === 'zone')!;
   const before = output().y;
-  const view = { placing: { kind: 'const', name: 'Nat.succ' }, feeding: null, zoneDraft: null } as unknown as View;
+  const view = { placing: { kind: 'const', name: 'Nat.succ' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   const pointer = { x: zone.x + zone.w / 2, y: (zone.y + zone.h + before) / 2 };
   const { aim, at, options, blocked } = placementOutcome(game, view, pointer);
   assert.deepEqual([aim.refusal, blocked], [undefined, false]);
@@ -330,7 +330,7 @@ test('a tool zone too big for the space over a block pushes the block down', () 
   const top = game.scene.byId.get(arm)!.y;
   assert.equal(game.place({ kind: 'const', name: 'Or.inr' }, arm, { x: middle(), y: top + 120 }, { centred: true }), undefined);
   const fed = game.machine.nodes.at(-1)!.id;
-  const view = { placing: { kind: 'lambda', blueprint: true }, feeding: null, zoneDraft: null } as unknown as View;
+  const view = { placing: { kind: 'lambda', blueprint: true }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   const { aim, at, options, blocked } = placementOutcome(game, view, { x: middle(), y: top + 60 });
   assert.deepEqual([aim.refusal, blocked], [undefined, false]);
   assert.equal(game.place(view.placing as Template, arm, at, options), undefined);
