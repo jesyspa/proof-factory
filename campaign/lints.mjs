@@ -136,9 +136,8 @@ export function highlightProblems(chapters) {
         const tool = control in tools ? tools[/** @type {keyof typeof tools} */ (control)] : undefined;
         const at = { chapter: chapter.id, job: level.id, field: 'highlights' };
         if (!(tool ? level.allows[tool] : level.allows.constants.includes(control))) found.push({ ...at, message: `${control} is unavailable` });
-        const key = tool ? control : 'a named block';
-        if (seen.has(key)) found.push({ ...at, message: `${control} was already introduced` });
-        seen.add(key);
+        if (seen.has(control)) found.push({ ...at, message: `${control} was already introduced` });
+        seen.add(control);
       }
     }
   }

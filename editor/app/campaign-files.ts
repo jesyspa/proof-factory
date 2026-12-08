@@ -9,17 +9,18 @@ export class CampaignFiles implements ShiftSource {
   readonly id: string;
   manifest?: CampaignManifest;
   private dir: string;
+  private file: string;
   private loadingManifest?: Promise<CampaignManifest>;
   // The one shift held: the last one asked for.
   private held?: { c: number; loading: Promise<Shift>; shift?: Shift };
 
-  constructor(id: string, dir: string) { this.id = id; this.dir = dir; }
+  constructor(id: string, dir: string, file = 'campaign.json') { this.id = id; this.dir = dir; this.file = file; }
 
   get outline() { return this.manifest?.outline ?? []; }
   shift(c: number) { return this.held?.c === c ? this.held.shift : undefined; }
 
   open(): Promise<CampaignManifest> {
-    this.loadingManifest ??= this.get('campaign.json').then((v) => this.manifest = parseManifest(v, `${this.id}/campaign.json`));
+    this.loadingManifest ??= this.get(this.file).then((v) => this.manifest = parseManifest(v, `${this.id}/${this.file}`));
     this.loadingManifest.catch(() => { this.loadingManifest = undefined; });
     return this.loadingManifest;
   }

@@ -1,7 +1,7 @@
 {
   "id": "Naturals",
-  "title": "Counting crates",
-  "intro": "The crates in this shift hold numbers, and your machines count with them.",
+  "title": "Counting",
+  "intro": "The items in this shift hold numbers, and your builds count with them.",
   "levels": [
     {
       "id": "two",
@@ -20,7 +20,7 @@
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Nat.succ _",
       "solution": "Nat.succ (Nat.succ n)",
-      "outro": "This machine joins the palette as “+2”, so later jobs can wire it in like the blocks that came with the shift."
+      "outro": "Your build joins the palette as “+2”, so later jobs can wire it in like the blocks that came with the shift."
     },
     {
       "id": "plusTwo_two",
@@ -75,13 +75,13 @@
     {
       "id": "rebuild",
       "title": "Rebuild the number",
-      "intro": "Self is already on the board and runs this same machine. Give it a number to run on so that you get `n` back.",
+      "intro": "Self is already on the board and runs this same job. Give it a number to run on so that you get `n` back.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (rebuild _)",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (rebuild k)",
-      "leanNote": "A machine that runs itself like this is recursive."
+      "leanNote": "A function that calls itself like this is recursive."
     },
     {
       "id": "add",
@@ -101,7 +101,6 @@
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "plusTwo"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
-      "highlights": ["self"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => plusTwo (double k)",
       "outro": "Self doubles the smaller number, so “+2” is all that is missing. Each step in the input becomes two steps in the output."
@@ -118,18 +117,18 @@
     {
       "id": "plusTwo_congr",
       "title": "Adding two preserves equality",
-      "intro": "The function is already wired into “both sides”, so what it still needs is your proof that `a = b`.",
+      "intro": "The tool is already wired into “both sides”, so what it still needs is your proof that `a = b`.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : plusTwo a = plusTwo b",
       "allows": { "constants": ["plusTwo", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
       "start": "congrArg (fun x => plusTwo x) _",
       "solution": "congrArg (fun x => plusTwo x) h",
-      "outro": "`h` says the inputs are equal, so running the same function on them gives equal results."
+      "outro": "`h` says the inputs are equal, so using the same tool on them gives equal results."
     },
     {
       "id": "succ_congr",
       "title": "Successor preserves equality",
-      "intro": "“both sides” wants a function, but the loose “+1” block as it stands only makes a number. Press Make blueprint on it, and its open input becomes the function’s input.",
+      "intro": "“both sides” wants a tool, but the loose “+1” block as it stands only makes a number. Press Make blueprint on it, and its open input becomes the tool’s input.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -138,7 +137,7 @@
       "noInfer": ["congrArg 4"],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "A blueprinted block is the function itself and doesn't run yet. That lets “both sides” run it on `a` and on `b`."
+      "outro": "Make blueprint turned the block into the tool itself, which doesn't run yet. That lets “both sides” use it on `a` and on `b`."
     },
     {
       "id": "rebuild_eq",
@@ -220,7 +219,7 @@
       "allows": { "constants": ["Nat.zero", "Nat.succ", "add"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "startingBlocks": [{ "kind": "match", "x": 170, "y": 160 }],
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => add (mul m k) m",
-      "outro": "Finished machines join the palette, so “multiply” can build on “add” just as “add” built on “+1”."
+      "outro": "Finished jobs join the palette, so “multiply” can build on “add” just as “add” built on “+1”."
     },
     {
       "id": "mul_one",
@@ -234,14 +233,14 @@
     },
     {
       "id": "iterate",
-      "title": "Repeat a function",
-      "intro": "Define `repeat f n x` to apply the function `f` a total of `n` times, starting from `x`.",
+      "title": "Repeat a tool",
+      "intro": "Define `repeat f n x` to use the tool `f` a total of `n` times, starting from `x`.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
-      "outro": "`f` arrived on a wire and you could run it, so a machine on numbers can take another machine as input, as your proof machines did."
+      "outro": "`f` arrived on a wire and you could use it, so a job on numbers can take a tool as input, as your proof jobs did."
     },
     {
       "id": "iterate_succ",
@@ -257,7 +256,7 @@
     {
       "id": "add_one",
       "title": "Adding one gives the successor",
-      "intro": "The `+` here is the built-in addition. It is a different machine from your “add”, so what you proved about “add” doesn't apply to it.",
+      "intro": "The `+` here is the built-in addition. It is a different block from your “add”, so what you proved about “add” doesn't apply to it.",
       "kind": "theorem",
       "statement": "(n : Nat) : n + 1 = Nat.succ n",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -281,10 +280,10 @@
       "before": "two",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "The crates on this floor hold numbers. Each one is stamped `Nat`." },
+        { "id": "b1", "text": "The items in this shift hold numbers. Each one has type `Nat`." },
         {
           "id": "b2",
-          "text": "A zero block makes a crate holding zero, and it needs no input.",
+          "text": "A zero block makes an item holding zero, and it needs no input.",
           "board": { "statement": ": Nat", "term": "Nat.zero", "play": "run" }
         },
         {
@@ -297,11 +296,11 @@
     {
       "id": "running",
       "before": "plusTwo_two",
-      "title": "The checker runs machines",
+      "title": "The checker runs blocks",
       "beats": [
         {
           "id": "b1",
-          "text": "This order wants proof that your “two” and the number `2` are equal.",
+          "text": "This output wants proof that your “two” and the number `2` are equal.",
           "board": { "statement": ": two = 2", "term": { "detached": "_" }, "focus": ["output"] }
         },
         {
@@ -339,11 +338,11 @@
     {
       "id": "self",
       "before": "rebuild",
-      "title": "A machine inside itself",
+      "title": "A job inside itself",
       "beats": [
         {
           "id": "b1",
-          "text": "Your finished machines are blocks, so an arm can run “−1” on the smaller number it gets.",
+          "text": "Your finished jobs are blocks, so an arm can run “−1” on the smaller number it gets.",
           "board": {
             "statement": "(n : Nat) : Nat",
             "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => pred k",
@@ -352,7 +351,7 @@
         },
         {
           "id": "b2",
-          "text": "A Self block runs the machine you are still building. Give it the smaller number, so that each run gets closer to zero and the runs stop.",
+          "text": "A Self block runs the job you are still building. Give it the smaller number, so that each run gets closer to zero and the runs stop.",
           "board": {
             "statement": "(n : Nat) : Nat",
             "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
@@ -368,7 +367,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "This order is a claim about every number. Since a number is zero or made by `+1`, a Match splits it into those two cases.",
+          "text": "This output is a claim about every number. Since a number is zero or made by `+1`, a Match splits it into those two cases.",
           "board": {
             "statement": "(n : Nat) : rebuild n = n",
             "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
@@ -389,16 +388,16 @@
     {
       "id": "closing",
       "before": "end",
-      "title": "Other kinds of crates",
+      "title": "Other kinds of items",
       "beats": [
         {
           "id": "b1",
-          "text": "You can build machines that count, and prove what they do for every number.",
+          "text": "You can make builds that count, and prove what they do for every number.",
           "board": { "statement": "(m n : Nat) : Nat", "term": "add m n", "focus": ["add"] }
         },
         {
           "id": "b2",
-          "text": "Next come other crates, such as true-or-false flags and pairs.",
+          "text": "Next come other items, such as true-or-false flags and pairs.",
           "board": { "statement": "(flag : Bool) (both : Nat × Bool) : Bool", "term": "flag" }
         }
       ]

@@ -20,8 +20,8 @@ import { floorOf, requirements } from './solution.mjs';
 
 const chapters = readChapters();
 const workshopChapters = readChapters('cub-fp-2026/');
-const draftChapters = readChapters('draft/');
-const allChapters = [...chapters, ...workshopChapters, ...draftChapters];
+const classicChapters = readChapters('classic.json');
+const allChapters = [...chapters, ...classicChapters.filter(({ id }) => !chapters.some((c) => c.id === id)), ...workshopChapters];
 test('each manifest outlines its chapters; run node campaign/outline.mjs to update', () => {
   for (const dir of manifests) {
     const { file, manifest } = outlined(dir);
@@ -49,9 +49,10 @@ function leanSource(chapter) {
   return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${[...types, ...levels].join('\n')}\nend ${chapter.id}\n`;
 }
 
-test('main campaign has nine chapters of 8–26 levels', () => {
-  assert.equal(chapters.length, 9);
-  for (const chapter of chapters) {
+test('campaign shifts have 8–26 levels', () => {
+  assert.equal(chapters.length, 12);
+  assert.equal(classicChapters.length, 9);
+  for (const chapter of [...chapters, ...classicChapters]) {
     assert.ok(chapter.levels.length >= 8 && chapter.levels.length <= 26, `${chapter.id}: ${chapter.levels.length} levels`);
   }
 });
@@ -75,7 +76,7 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
 });
 
 test('each campaign opens with a scene or a first-job intro', () => {
-  for (const [shift] of [chapters, workshopChapters, draftChapters]) {
+  for (const [shift] of [chapters, classicChapters, workshopChapters]) {
     const [first] = shift.levels;
     assert.ok(first.intro || shift.scenes?.some(({ before }) => before === first.id), `${shift.id}: nothing introduces the first job`);
   }
@@ -105,8 +106,8 @@ nightlyTest('starting blocks start on the floor the reference solution uses them
   }
 });
 
-test('the main campaign highlights newly introduced controls that the job makes available', () => {
-  assert.deepEqual(highlightProblems(chapters), []);
+test('campaigns highlight newly introduced controls that the job makes available', () => {
+  assert.deepEqual([chapters, classicChapters].flatMap(highlightProblems), []);
 });
 
 test('palettes are complete and offer the relevant proof machines', () => {
@@ -207,7 +208,7 @@ test('a broken scene fails at the field that broke it', () => {
 });
 
 test('player text follows the writing rules', () => {
-  const found = [[chapters, true], [workshopChapters, false], [draftChapters, true], [[load('fixtures/scenes.json')], true]].flatMap(([list, vocabulary]) =>
+  const found = [[allChapters.filter((c) => !workshopChapters.includes(c)), true], [workshopChapters, false], [[load('fixtures/scenes.json')], true]].flatMap(([list, vocabulary]) =>
     list.flatMap((chapter) => writingProblems(chapter, { vocabulary }).map((problem) => ({ chapter: chapter.id, ...problem }))));
   assert.deepEqual(found, []);
 });

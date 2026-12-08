@@ -8,7 +8,8 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { maxBoardBytes, recordedCampaigns } from '../playtest/playtest-schema.mjs';
 import { append, authoringDir, baseFor, expirePlaytest, readEvents, retention } from './comments.mjs';
-import { readManifest } from './read.mjs';
+import { manifestFolder, readManifest } from './read.mjs';
+import { anchorPlace } from './schema.mjs';
 
 /** @typedef {import('./comments.mjs').Anchor} Anchor */
 
@@ -26,16 +27,24 @@ function textOf({ text, rating, annotations }) {
   return typed && `Shift rated ${clean(rating)}: ${typed}`;
 }
 
+// Where a record's campaign is looked up now. `main` records may be about a shift
+// that only the classic campaign still has, and the draft became the main one.
+/** @type {Record<string, string[]>} */
+const manifestsOf = { main: ['', 'classic.json'], draft: [''], classic: ['classic.json'], 'cub-fp-2026': ['cub-fp-2026/'] };
+
 // A rating is about its shift; other feedback is about the job it was sent from.
 /** @param {any} record @param {Map<string, ReturnType<typeof readManifest>>} manifests @returns {Anchor | null} */
 function anchorOf({ campaign = 'main', level, rating }, manifests) {
   if (!recordedCampaigns.includes(campaign)) return null;
-  let manifest = manifests.get(campaign);
-  if (!manifest) manifests.set(campaign, manifest = readManifest(campaign === 'main' ? '' : `${campaign}/`));
-  const i = manifest.outline.findIndex((shift) => shift.id === level.chapterId);
-  if (i < 0 || !manifest.outline[i].levels.some((job) => job.id === level.levelId)) return null;
-  const shift = { campaign, file: manifest.chapters[i] };
-  return rating === undefined ? { ...shift, job: level.levelId } : shift;
+  for (const name of manifestsOf[campaign]) {
+    let manifest = manifests.get(name);
+    if (!manifest) manifests.set(name, manifest = readManifest(name));
+    const i = manifest.outline.findIndex((shift) => shift.id === level.chapterId);
+    if (i < 0 || !manifest.outline[i].levels.some((job) => job.id === level.levelId)) continue;
+    const shift = anchorPlace(`${manifestFolder(name)}${manifest.chapters[i]}`);
+    return rating === undefined ? { ...shift, job: level.levelId } : shift;
+  }
+  return null;
 }
 
 /** @param {string} file */

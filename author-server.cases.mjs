@@ -38,7 +38,7 @@ async function fixture(t, options) {
 }
 
 test('every shift file is in house style', async () => {
-  const names = (await readdir(source, { recursive: true })).filter((name) => name.endsWith('.json') && !name.endsWith('campaign.json'));
+  const names = (await readdir(source, { recursive: true })).filter((name) => name.endsWith('.json') && !name.endsWith('campaign.json') && name !== 'classic.json');
   assert.ok(names.length > 10);
   for (const name of names) {
     const text = await readFile(new URL(name, source), 'utf8');
@@ -68,7 +68,7 @@ test('a save writes the shift and refreshes the outline', async (t) => {
   const response = await put('implication.json', shift, { origin });
   assert.equal(response.status, 200, await response.text());
   assert.equal(await read('implication.json'), before.replace('"Pick the proof"', '"Choose the proof"'));
-  assert.match(await read('campaign.json'), /\{ "id": "deliver", "title": "Choose the proof" \}/);
+  assert.match(await read('classic.json'), /\{ "id": "deliver", "title": "Choose the proof" \}/);
   assert.equal((await fetch(`${origin}/author/`)).status, 200);
 });
 
@@ -77,7 +77,7 @@ test('an invalid save names the field and changes nothing', async (t) => {
   const { read, put } = files;
   await cutImplication(files);
   const before = await read('implication.json');
-  const manifest = await read('campaign.json');
+  const manifest = await read('classic.json');
   const rejects = async (change, pattern) => {
     const shift = JSON.parse(before);
     shift.title = 'Changed';
@@ -96,7 +96,7 @@ test('an invalid save names the field and changes nothing', async (t) => {
   await rejects((s) => { s.scenes = [{ id: 'a', before: 'deliver', title: 'A', beats: [{ id: 'b', text: 'B.', board: { statement: '(p q : Prop) (hq : q) : p', term: 'hq' } }] }]; },
     /scenes\[0\] \(a\)\.beats\[0\]\.board\.term: /);
   assert.equal(await read('implication.json'), before);
-  assert.equal(await read('campaign.json'), manifest);
+  assert.equal(await read('classic.json'), manifest);
 });
 
 test('only loopback requests to listed shifts can save', async (t) => {

@@ -1,6 +1,7 @@
 // @ts-check
 // Reads and validates a campaign's files from disk, for Node scripts and tests.
-// Paths are relative to `campaign/`; `dir` names a link-only campaign's folder.
+// Paths are relative to `campaign/`. A campaign is named by its manifest file, or
+// by the folder holding its `campaign.json`.
 import { readFileSync } from 'node:fs';
 import { parseChapter, parseManifest } from './schema.mjs';
 
@@ -12,12 +13,18 @@ const load = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), '
 /** @param {string} file @returns {Chapter} */
 export const readChapter = (file) => parseChapter(load(file), file);
 
-export function readManifest(dir = '') {
-  const file = `${dir}campaign.json`;
+/** @param {string} campaign */
+export const manifestFile = (campaign) => campaign.endsWith('.json') ? campaign : `${campaign}campaign.json`;
+
+/** The folder a campaign's chapter paths are relative to. @param {string} campaign */
+export const manifestFolder = (campaign) => campaign.endsWith('.json') ? '' : campaign;
+
+export function readManifest(campaign = '') {
+  const file = manifestFile(campaign);
   return parseManifest(load(file), file);
 }
 
-/** The chapters `${dir}campaign.json` lists, in order. */
-export function readChapters(dir = '') {
-  return readManifest(dir).chapters.map((name) => readChapter(`${dir}${name}`));
+/** The chapters the campaign's manifest lists, in order. */
+export function readChapters(campaign = '') {
+  return readManifest(campaign).chapters.map((name) => readChapter(`${manifestFolder(campaign)}${name}`));
 }

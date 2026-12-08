@@ -14,7 +14,7 @@ import type { WorkspaceResult } from './workspace.ts';
 const [functors] = shiftFixtures('functors-monads.json');
 
 nightlyTest('a job in each shift accepts its reference solution but not its starting board', () => {
-  const all = [...readChapters(), ...readChapters('cub-fp-2026/'), ...readChapters('draft/'), load('fixtures/zones.json')].map((c) => new Shift(c));
+  const all = [...readChapters(), ...readChapters('cub-fp-2026/'), load('implication.json'), load('fixtures/zones.json')].map((c) => new Shift(c));
   // The campaign suite elaborates all reference machines together. Here the
   // per-job path also applies prerequisites and the job's victory rule.
   for (const shift of all) {

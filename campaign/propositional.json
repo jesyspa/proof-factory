@@ -1,7 +1,7 @@
 {
   "id": "Propositional",
   "title": "Pairs and choices",
-  "intro": "In this shift, crates are packed from other crates, and you pack and unpack them.",
+  "intro": "In this shift, items are packed from other items, and you pack and unpack them.",
   "layers": false,
   "levels": [
     {
@@ -25,7 +25,7 @@
     {
       "id": "twice",
       "title": "Prove the same claim twice",
-      "intro": "The order wants two `p` crates and you have only one. That is enough, because one outlet can feed as many sockets as you like.",
+      "intro": "The output wants two `p` items and you have only one. That is enough, because one outlet can feed as many sockets as you like.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -48,12 +48,12 @@
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Or.inl hp",
-      "outro": "A wire has to line up with its socket, so the stamp it carries must be the one the socket asks for. The game fills in what it can: your output wants `p ∨ q`, so it worked out that the other side of the block is `q`, although you never wired a `q`."
+      "outro": "A wire has to line up with its socket, so the type it carries must be the one the socket asks for. The game fills in what it can: your output wants `p ∨ q`, so it worked out that the other side of the block is `q`, although you never wired a `q`."
     },
     {
       "id": "match_and",
       "title": "Swap two proofs",
-      "intro": "The halves are in the wrong order for the output, so open the crate with a Match and pack them the other way round.",
+      "intro": "The halves are in the wrong order for the output, so open the item with a Match and pack them the other way round.",
       "start": "match h with | And.intro k j => And.intro j _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
@@ -63,7 +63,7 @@
     {
       "id": "cases",
       "title": "Prove a claim in either case",
-      "intro": "You don’t know which of `p` and `q` the crate holds, so each arm has to reach `r` on its own. The arm for `p` is already done.",
+      "intro": "You don’t know which of `p` and `q` the item holds, so each arm has to reach `r` on its own. The arm for `p` is already done.",
       "start": "match h with | Or.inl k => hpr k | Or.inr j => _",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
@@ -97,7 +97,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "h hp",
       "spelledOut": true,
-      "intro": "You hold a `p` and a function from `p` to `False`. That could never happen on an honest floor, but the order only asks what follows if it did, so wire it up as you would any other function.",
+      "intro": "You hold a `p` and a tool from `p` to `False`. No honest build could have both, but the output only asks what follows if you did, so wire it up as you would any other tool.",
       "start": "h _"
     },
     {
@@ -118,13 +118,13 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "h",
       "spelledOut": true,
-      "intro": "The input is written `p → False` and the order `¬p`. They are two ways of writing one stamp, so see what the order accepts.",
-      "outro": "The input fits because `¬p` is `p → False`. So a `¬p` you hold is a function that takes a `p`, and an order for `¬p` asks you for such a function."
+      "intro": "The input is written `p → False` and the output `¬p`. They are two ways of writing one type, so see what the output accepts.",
+      "outro": "The input fits because `¬p` is `p → False`. So a `¬p` you hold is a tool that takes a `p`, and an output of type `¬p` asks you for such a tool."
     },
     {
       "id": "modus_tollens",
       "title": "Rule out the premise",
-      "intro": "The output `¬p` is `p → False`, so the order wants a function. The blueprinted zone on the board receives a `p`, which means that inside it you only have to reach `False`.",
+      "intro": "The output `¬p` is `p → False`, so it wants a tool. The tool zone on the board receives a `p`, which means that inside it you only have to reach `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -135,7 +135,7 @@
     {
       "id": "double_negation",
       "title": "Prove a double negation",
-      "intro": "`¬¬p` is “not” applied to `¬p`, so it means `¬p → False`. That is why the blueprinted zone receives a `¬p` and has to reach `False`.",
+      "intro": "`¬¬p` is “not” applied to `¬p`, so it means `¬p → False`. That is why the tool zone receives a `¬p` and has to reach `False`.",
       "start": "fun hnp => _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
@@ -145,12 +145,11 @@
     {
       "id": "explosion",
       "title": "Anything follows from False",
-      "highlights": ["match"],
       "kind": "theorem",
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "nomatch h",
-      "outro": "With no arms there is nothing left to fill, so the Match delivers whatever the order wants. That is why `False` proves anything."
+      "outro": "With no arms there is nothing left to fill, so the Match delivers whatever the output wants. That is why `False` proves anything."
     },
     {
       "id": "contradiction",
@@ -178,7 +177,7 @@
       "statement": "(p q : Prop) (h : ¬p ∧ ¬q) : ¬(p ∨ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hpq => match h with\n  | And.intro hnp hnq => match hpq with\n    | Or.inl hp => hnp hp\n    | Or.inr hq => hnq hq",
-      "intro": "The Matches have given you a `¬p` and a `¬q`, and each arm has to reach `False`. Because `¬p` is `p → False`, it is a function you can run with a Build, and so is `¬q`."
+      "intro": "The Matches have given you a `¬p` and a `¬q`, and each arm has to reach `False`. Because `¬p` is `p → False`, it is a tool you can use with a Build, and so is `¬q`."
     },
     {
       "id": "or_not_to_not_and",
@@ -228,7 +227,7 @@
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "You never found out whether `p` holds. “holds or not” works for any claim, so a machine for each case is enough.",
+      "outro": "You never found out whether `p` holds. “holds or not” works for any claim, so a tool for each case is enough.",
       "leanNote": "`p ∨ ¬p` is called the law of excluded middle. It is an axiom: a statement taken as true without proof."
     },
     {
@@ -239,7 +238,7 @@
       "statement": "(p : Prop) (h : ¬¬p) : p",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "This direction needed “holds or not”, because a `¬¬p` is a function to `False` and holds no `p` to take out. In Prove a double negation, the other direction needed only a function.",
+      "outro": "This direction needed “holds or not”, because a `¬¬p` is a tool that makes `False` and holds no `p` to take out. In Prove a double negation, the other direction needed only a tool.",
       "leanNote": "`¬¬p → p` is double negation elimination, which relies on the law of excluded middle."
     },
     {
@@ -272,15 +271,15 @@
       "before": "trivial_truth",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "New crates arrive on this floor, and many of them are packed from other crates." },
+        { "id": "b1", "text": "New items arrive in this shift, and many of them are packed from other items." },
         {
           "id": "b2",
-          "text": "Start with an easy one. This order wants `True`, the claim that always holds.",
+          "text": "Start with an easy one. This output wants `True`, the claim that always holds.",
           "board": { "statement": ": True", "term": { "detached": "_" }, "focus": ["output"] }
         },
         {
           "id": "b3",
-          "text": "The “trivial” block makes a `True` crate out of nothing. Here one goes straight into a machine that asks for it.",
+          "text": "The “trivial” block makes a `True` item out of nothing. Here one goes straight into a tool that asks for it.",
           "board": { "statement": "(p : Prop) (h : True → p) : p", "term": "h True.intro" }
         }
       ]
@@ -288,16 +287,16 @@
     {
       "id": "pairs",
       "before": "both",
-      "title": "Two in one crate",
+      "title": "Two in one item",
       "beats": [
         {
           "id": "b1",
-          "text": "A crate stamped `p ∧ q` reads “p and q”. It holds a `p` and a `q`.",
+          "text": "An item of type `p ∧ q` reads “p and q”. It holds a `p` and a `q`.",
           "board": { "statement": "(p q : Prop) (h : p ∧ q) : p ∧ q", "term": "h", "focus": ["h"] }
         },
         {
           "id": "b2",
-          "text": "The “both” block packs two crates into one.",
+          "text": "The “both” block packs two items into one.",
           "board": { "statement": "(r s : Prop) (hr : r) (hs : s) : s ∧ r", "term": "And.intro hs hr" }
         },
         {
@@ -314,7 +313,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A crate stamped `p ∨ q` reads “p or q”. It holds a `p` or a `q`, and the stamp doesn’t say which.",
+          "text": "An item of type `p ∨ q` reads “p or q”. It holds a `p` or a `q`, and the type doesn’t say which.",
           "board": { "statement": "(p q : Prop) (h : p ∨ q) : p ∨ q", "term": "h", "focus": ["h"] }
         },
         {
@@ -327,16 +326,16 @@
     {
       "id": "unpacking",
       "before": "match_and",
-      "title": "Open the crate",
+      "title": "Open the item",
       "beats": [
         {
           "id": "b1",
-          "text": "A Match opens a crate. A `p ∧ q` has one arm, and both contents are yours inside it.",
+          "text": "A Match opens an item. A `p ∧ q` has one arm, and both contents are yours inside it.",
           "board": { "statement": "(p q : Prop) (h : p ∧ q) : p", "term": "match h with | And.intro k j => k" }
         },
         {
           "id": "b2",
-          "text": "A `p ∨ q` was packed in one of two ways, so its Match has two arms. You can’t choose which arm runs, so each has to fill the order by itself.",
+          "text": "A `p ∨ q` was packed in one of two ways, so its Match has two arms. You can’t choose which arm runs, so each has to fill the output by itself.",
           "board": {
             "statement": "(p r : Prop) (h : p ∨ p) (f : p → r) : r",
             "term": "match h with | Or.inl k => f k | Or.inr j => f j"
@@ -347,16 +346,16 @@
     {
       "id": "nothing",
       "before": "refute",
-      "title": "The crate nobody can pack",
+      "title": "The item nobody can pack",
       "beats": [
         {
           "id": "b1",
-          "text": "A crate stamped `False` reads “false”. It stands for a claim that never holds, so no block packs one.",
+          "text": "An item of type `False` reads “false”. It stands for a claim that never holds, so no block packs one.",
           "board": { "statement": "(h : False) : False", "term": "h", "focus": ["h"] }
         },
         {
           "id": "b3",
-          "text": "A function can still promise one. `p → False` reads “if p, then false”, so this one would turn a `p` into a `False`.",
+          "text": "A tool can still promise one. `p → False` reads “if p, then false”, so this one would turn a `p` into a `False`.",
           "board": {
             "statement": "(p : Prop) (h : p → False) : p → False",
             "term": "h",
@@ -366,7 +365,7 @@
         },
         {
           "id": "b4",
-          "text": "Since there is no `False` to be had, holding such a function tells you that there is no `p` to give it.",
+          "text": "Since there is no `False` to be had, holding such a tool tells you that there is no `p` to give it.",
           "board": {
             "statement": "(p : Prop) (h : p → False) : p → False",
             "term": "h",
@@ -393,7 +392,7 @@
         },
         {
           "id": "b2",
-          "text": "The short form changes nothing about the crate. A `¬p` is still a function from `p` to `False`, so a Build can run it.",
+          "text": "The short form changes nothing about the item. A `¬p` is still a tool from `p` to `False`, so a Build can use it.",
           "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "focus": ["hnp"] }
         }
       ]
@@ -405,12 +404,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "You can now reach `False` from inputs that clash. Suppose one lands on a floor whose order has nothing to do with it.",
+          "text": "You can now reach `False` from inputs that clash. Suppose they turn up in a job whose output has nothing to do with them.",
           "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" }, "focus": ["h"] }
         },
         {
           "id": "b2",
-          "text": "A Match has one arm for each way its crate could have been packed, so think about how many a `False` needs.",
+          "text": "A Match has one arm for each way its item could have been packed, so think about how many a `False` needs.",
           "board": { "statement": "(p : Prop) (h : False) : p", "term": { "detached": "_" } }
         }
       ]
@@ -422,12 +421,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two machines, one in each direction.",
+          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two tools, one in each direction.",
           "board": { "statement": "(p : Prop) (f : p → p) : p ↔ p", "term": "Iff.intro f f" }
         },
         {
           "id": "b2",
-          "text": "“forwards” runs the machine from `p` to `q`, as here. “backwards” runs the one from `q` to `p`.",
+          "text": "“forwards” uses the tool from `p` to `q`, as here. “backwards” uses the one from `q` to `p`.",
           "board": { "statement": "(p q : Prop) (h : p ↔ q) (hp : p) : q", "term": "Iff.mp h hp" }
         }
       ]
@@ -439,7 +438,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Here one machine works if `p` holds and another if it fails. Nothing on the floor says which it is.",
+          "text": "Here one tool works if `p` holds and another if it fails. Nothing on the board says which it is.",
           "board": {
             "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
             "term": { "detached": "_" },
@@ -456,11 +455,11 @@
     {
       "id": "closing",
       "before": "end",
-      "title": "Crates about things",
+      "title": "Items about things",
       "beats": [
         {
           "id": "b1",
-          "text": "You can now pack, open and refuse crates. Next, stamps talk about particular things, like this claim about `a`.",
+          "text": "You can now pack, open and refuse items. Next, types talk about particular things, like this claim about `a`.",
           "board": { "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : P a", "term": "h" }
         }
       ]

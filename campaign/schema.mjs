@@ -129,6 +129,12 @@ export const outlineOf = ({ id, title, levels, scenes }) => ({
   ...(scenes === undefined ? {} : { scenes: scenes.map(({ id, before, title }) => ({ id, before, ...(title === undefined ? {} : { title }) })) }),
 });
 
+/** How comments name a shift file, given its path under `campaign/`: its folder, `main` at the top, and its name. @param {string} path */
+export function anchorPlace(path) {
+  const cut = path.lastIndexOf('/');
+  return { campaign: cut < 0 ? 'main' : path.slice(0, cut), file: path.slice(cut + 1) };
+}
+
 /** @param {unknown} value @returns {CampaignManifest} */
 export function parseManifest(value, at = 'campaign.json') {
   const { title, chapters, outline, stars, hint } = object(value, at);

@@ -1,6 +1,7 @@
 // The campaign editor's job screen: the tree of both campaigns in play order, a
 // form for the selected job with live checks, and a bar with the working
 // tree's state. Edits stay in the page until Save writes the shift file.
+import { anchorPlace } from '../../../campaign/schema.mjs';
 import type { CampaignManifest, Chapter, Level } from '../../../campaign/schema.mjs';
 import { checkShift } from '../../check.ts';
 import type { BoardHost } from './board.ts';
@@ -16,7 +17,12 @@ import type { Row } from './model.ts';
 interface Draft { file: string; dir: string; chapter: Chapter; version: string; saved: string; was: ReturnType<typeof identities> }
 interface Selection { draft: Draft; row: Row | null }
 
-const campaigns = [{ dir: '', title: 'Main campaign' }, { dir: 'cub-fp-2026/', title: 'cub-fp-2026' }, { dir: 'draft/', title: 'Draft campaign' }];
+// A shift is listed under the first campaign that has it.
+const campaigns = [
+  { dir: '', manifest: 'campaign.json', title: 'Main campaign' },
+  { dir: '', manifest: 'classic.json', title: 'Classic campaign only' },
+  { dir: 'cub-fp-2026/', manifest: 'cub-fp-2026/campaign.json', title: 'cub-fp-2026' },
+];
 // A shift's file is fetched when it is first opened.
 interface Entry { file: string; dir: string; title: string; draft?: Draft }
 const lists: { title: string; entries: Entry[] }[] = [];
@@ -31,8 +37,8 @@ const say = (text: string) => { $('message').textContent = text; };
 const dirty = (draft: Draft) => JSON.stringify(draft.chapter) !== draft.saved;
 
 // A shift file, or one of its jobs or scenes, as comments name it.
-const anchorFor = ({ file, dir }: { file: string; dir: string }, row: Row | null = null) => ({
-  campaign: dir ? dir.slice(0, -1) : 'main', file: file.slice(dir.length),
+const anchorFor = ({ file }: { file: string }, row: Row | null = null) => ({
+  ...anchorPlace(file),
   ...(row?.kind === 'job' ? { job: row.id } : row?.kind === 'scene' ? { scene: row.id } : {}),
 });
 const count = (n: number) => n ? [el('em', {}, ` ${n}`)] : [];
@@ -315,9 +321,11 @@ initReview(async ({ campaign, file, job, scene }) => {
   select(draft, rows(draft.chapter).find((r) => r.kind !== 'end' && r.id === (job ?? scene)) ?? null);
 });
 
-for (const { dir, title } of campaigns) {
-  const manifest: CampaignManifest = await (await fetch(`/campaign/${dir}campaign.json`)).json();
-  lists.push({ title, entries: manifest.chapters.map((file, i) => ({ file: `${dir}${file}`, dir, title: manifest.outline[i].title })) });
+for (const { dir, manifest: name, title } of campaigns) {
+  const manifest: CampaignManifest = await (await fetch(`/campaign/${name}`)).json();
+  const listed = new Set(lists.flatMap((l) => l.entries.map((e) => e.file)));
+  lists.push({ title, entries: manifest.chapters.map((file, i) => ({ file: `${dir}${file}`, dir, title: manifest.outline[i].title }))
+    .filter((e) => !listed.has(e.file)) });
 }
 const first = lists[0].entries[0];
 const draft = first.draft = await load(first.file, first.dir);

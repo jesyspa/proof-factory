@@ -5,13 +5,15 @@
 // without loading the chapters. Run `node campaign/outline.mjs` after changing
 // any of those; the tests check the outlines are current.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { manifestFile, manifestFolder } from './read.mjs';
 import { outlineOf, parseChapter } from './schema.mjs';
 
-export const manifests = ['', 'cub-fp-2026/', 'draft/'];
+export const manifests = ['', 'classic.json', 'cub-fp-2026/'];
 
-/** The manifest in `dir` with its outline rebuilt from its chapters. @param {string} dir @param {string | URL} base */
-export function outlined(dir, base = import.meta.url) {
-  const file = new URL(`${dir}campaign.json`, base);
+/** A manifest with its outline rebuilt from its chapters. @param {string} campaign @param {string | URL} base */
+export function outlined(campaign, base = import.meta.url) {
+  const file = new URL(manifestFile(campaign), base);
+  const dir = manifestFolder(campaign);
   const { outline: _old, ...manifest } = JSON.parse(readFileSync(file, 'utf8'));
   const chapters = /** @type {string[]} */ (manifest.chapters);
   return { file, manifest: { ...manifest, outline: chapters.map((name) => outlineOf(parseChapter(JSON.parse(readFileSync(new URL(`${dir}${name}`, base), 'utf8')), `${dir}${name}`))) } };

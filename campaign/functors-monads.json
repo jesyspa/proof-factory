@@ -1,7 +1,7 @@
 {
   "id": "FunctorsAndMonads",
-  "title": "Work inside the crate",
-  "intro": "In this shift you handle crates that may be empty, lists of choices and a counter passed from step to step.",
+  "title": "Work inside the item",
+  "intro": "In this shift you handle items that may be empty, lists of choices and a counter passed from step to step.",
   "types": [
     { "name": "State", "signature": "(α : Type) : Type", "fields": { "run": "Nat → α × Nat" } }
   ],
@@ -30,7 +30,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
       "start": "option_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g _)",
       "solution": "option_bind _ _ (option_bind _ _ box (fun x => f x)) (fun y => g y)",
-      "outro": "Each Bind unwraps the value for its step if there is one. If the first step delivers an empty crate, the second is skipped."
+      "outro": "Each Bind unwraps the value for its step if there is one. If the first step delivers an empty item, the second is skipped."
     },
     {
       "id": "chain_again",
@@ -46,13 +46,13 @@
     {
       "id": "option_map",
       "title": "Change a value without failing",
-      "intro": "Map is for an `f` that hands back a plain `β`, so you have to wrap its result yourself. Define it for `Option`, leaving an empty crate empty.",
+      "intro": "Map is for an `f` that hands back a plain `β`, so you have to wrap its result yourself. Define it for `Option`, leaving an empty item empty.",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → β) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => Option.some (f x)",
-      "outro": "Because map does the wrapping, whoever uses it can supply a function that knows nothing about empty crates.",
+      "outro": "Because map does the wrapping, whoever uses it can supply a tool that knows nothing about empty items.",
       "leanNote": "A type constructor with a map that respects identity and composition is called a functor."
     },
     {
@@ -80,7 +80,7 @@
     {
       "id": "list_bind",
       "title": "Gather a list from each item",
-      "intro": "Bind for lists runs `f` on each item and joins the lists it returns, in order. An empty `xs` gives an empty result.",
+      "intro": "Bind for lists uses `f` on each entry and joins the lists it returns, in order. An empty `xs` gives an empty result.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
@@ -100,25 +100,25 @@
     {
       "id": "map_id",
       "title": "Map without changing anything",
-      "intro": "A function that hands back whatever it receives should change nothing when mapped. Prove that mapping it over `box` gives back `box`.",
+      "intro": "A tool that hands back whatever it receives should change nothing when mapped. Prove that mapping it over `box` gives back `box`.",
       "kind": "theorem",
       "statement": "(α : Type) (box : Option α) : option_map α α box (fun x => x) = box",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "In the empty arm there's nothing to change. In the other arm the function keeps the item, so there too the box stays the same.",
+      "outro": "In the empty arm there's nothing to change. In the other arm the tool keeps what it gets, so there too the box stays the same.",
       "leanNote": "This is the functor identity law: mapping the identity function changes nothing."
     },
     {
       "id": "pure_bind",
       "title": "Wrap first, then Bind",
-      "intro": "`some x` is a crate that is sure to hold a value. Prove that wrapping `x` like this and then binding `f` gives the same result as `f x`.",
+      "intro": "`some x` is an item that is sure to hold a value. Prove that wrapping `x` like this and then binding `f` gives the same result as `f x`.",
       "kind": "theorem",
       "statement": "(α β : Type) (x : α) (f : α → Option β) : option_bind α β (Option.some x) f = f x",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "const", "name": "Eq.refl", "x": 400, "y": 300 }],
       "solution": "Eq.refl _",
-      "outro": "No Match was needed, because the crate is known to hold a value, so bind can go ahead and run `f`.",
+      "outro": "No Match was needed, because the item is known to hold a value, so bind can go ahead and use `f`.",
       "leanNote": "Lean calls this wrapping step `pure`. This job is the left identity law of a monad."
     },
     {
@@ -130,7 +130,7 @@
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "An empty crate stays empty, and a crate with a value is rebuilt with the same value inside.",
+      "outro": "An empty item stays empty, and an item with a value is rebuilt with the same value inside.",
       "leanNote": "This is the right identity law of a monad."
     },
     {
@@ -142,13 +142,13 @@
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "In the nonempty case, both groupings run `f` on the item and then bind `g` to that result.",
+      "outro": "In the nonempty case, both groupings use `f` on the value and then bind `g` to that result.",
       "leanNote": "This is associativity. With the two identity laws, it makes up the monad laws."
     },
     {
       "id": "tick",
       "title": "Read and advance the counter",
-      "intro": "The output needs a `State Nat` that takes a counter, returns its old reading as the value and advances the counter by one. The `state` block wants a machine, so press Make blueprint on the zone.",
+      "intro": "The output needs a `State Nat` that takes a counter, returns its old reading as the value and advances the counter by one. The `state` block wants a tool, so press Make blueprint on the zone.",
       "kind": "def",
       "statement": ": State Nat",
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -168,7 +168,7 @@
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "State.mk (fun s => match State.run first s with | Prod.mk x next => State.run (f x) _)",
       "solution": "State.mk (fun s =>\n  match State.run first s with\n  | Prod.mk x next => State.run (f x) next)",
-      "outro": "The combined machine delivers a function ready to run when it receives a starting counter. Each step uses the counter left behind by the previous one.",
+      "outro": "The combined build delivers a tool ready to use when it receives a starting counter. Each step uses the counter left behind by the previous one.",
       "leanNote": "`State` with this bind is known as the state monad."
     },
     {
@@ -180,7 +180,7 @@
       "allows": { "constants": ["tick", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true, "bind": true },
       "start": "state_bind _ _ tick (fun before => state_bind _ _ tick (fun after => State.mk (fun n => Prod.mk _ n)))",
       "solution": "state_bind _ _ tick (fun before =>\n  state_bind _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
-      "outro": "Starting from zero, the machine collects the readings `0` and `1` and leaves the counter at `2`.",
+      "outro": "Starting from zero, the build collects the readings `0` and `1` and leaves the counter at `2`.",
       "leanNote": "Returning a value and leaving the state alone is `pure` for the state monad."
     }
   ],
@@ -192,11 +192,11 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Some crates have to be opened before you can use what is inside, and some turn out to be empty."
+          "text": "Some items have to be opened before you can use what is inside, and some turn out to be empty."
         },
         {
           "id": "b2",
-          "text": "This `Option` crate holds an item or nothing. The machine `f` takes an item, and what it makes can be empty too.",
+          "text": "This `Option` item holds a value or nothing. The tool `f` takes a value, and what it makes can be empty too.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
             "term": { "detached": "_" },
@@ -205,7 +205,7 @@
         },
         {
           "id": "b3",
-          "text": "You'll build the step that joins them, called bind. It runs `f` on the item if there is one, and otherwise stays empty.",
+          "text": "You'll build the step that joins them, called bind. It uses `f` on the value if there is one, and otherwise stays empty.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
             "term": "match box with | Option.none => _ | Option.some x => _"
@@ -220,7 +220,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Bind zone is the bind you just built with a blueprinted zone wired in as its machine. So inside you get the item from the crate, and the result wants the next `Option`.",
+          "text": "A Bind zone is the bind you just built with a tool zone wired in as its tool. So inside you get the value from the item, and the result wants the next `Option`.",
           "board": {
             "statement": "(α β : Type) (item : Option α) (step : α → Option β) : Option β",
             "term": "option_bind _ _ item (fun a => step a)"
@@ -265,7 +265,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A `State` crate holds a machine in `run`. Feed it a counter and it hands back a value together with the new counter.",
+          "text": "A `State` item holds a tool in `run`. Feed it a counter and it hands back a value together with the new counter.",
           "board": { "statement": "(s : State Nat) (n : Nat) : Nat × Nat", "term": "State.run s n" }
         }
       ]

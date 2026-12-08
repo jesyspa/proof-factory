@@ -1,7 +1,7 @@
 {
   "id": "Lists",
-  "title": "Crates in a row",
-  "intro": "The crates in this shift hold lists: any number of things of one type, in order.",
+  "title": "Items in a row",
+  "intro": "The items in this shift hold lists: any number of things of one type, in order.",
   "levels": [
     {
       "id": "nums",
@@ -20,7 +20,7 @@
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)",
-      "outro": "Counting only needs to know how many items there are, so you never used an item itself. That is why one machine works for lists of any type."
+      "outro": "Counting only needs to know how many entries there are, so you never used an entry itself. That is why one build works for lists of any type."
     },
     {
       "id": "length_nums",
@@ -81,7 +81,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "Making a blueprint kept the wired first item and turned the empty socket into the function’s input. So “both sides” could use it to put `k` in front of both lists."
+      "outro": "Making a blueprint kept the wired first item and turned the empty socket into the tool’s input. So “both sides” could use it to put `k` in front of both lists."
     },
     {
       "id": "plus",
@@ -91,7 +91,7 @@
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "solution": "match m with\n  | Nat.zero => n\n  | Nat.succ k => Nat.succ (plus k n)",
-      "outro": "A machine can run once it knows how the input it matches on was made. So your choice of input decides which equations the checker can see by itself."
+      "outro": "A job can run once it knows how the input it matches on was made. So your choice of input decides which equations the checker can see by itself."
     },
     {
       "id": "length_append",
@@ -184,7 +184,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Some crates hold a whole row of things. A crate stamped `List Nat` holds numbers in order."
+          "text": "Some items hold a whole row of things. An item of type `List Nat` holds numbers in order."
         },
         {
           "id": "b2",
@@ -221,16 +221,16 @@
     {
       "id": "every_item",
       "before": "map",
-      "title": "One machine for every item",
+      "title": "One tool for every item",
       "beats": [
         {
           "id": "b1",
-          "text": "A machine from `Nat` to `Bool` turns one number into a flag. It takes one number at a time, so you can’t run it on a list directly.",
+          "text": "A tool of type `Nat → Bool` turns one number into a flag. It takes one number at a time, so you can’t use it on a list directly.",
           "board": { "statement": "(g : Nat → Bool) (n : Nat) : Bool", "term": "g n", "focus": ["g"], "play": "run" }
         },
         {
           "id": "b2",
-          "text": "The order wants a whole list of results, in the same order as the items you start with.",
+          "text": "The output wants a whole list of results, in the same order as the items you start with.",
           "board": {
             "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
             "term": { "detached": "_" },
@@ -242,14 +242,14 @@
     {
       "id": "closing",
       "before": "end",
-      "title": "Your own kinds of crates",
+      "title": "Your own kinds of items",
       "beats": [
         {
           "id": "b1",
-          "text": "Your machines can work through a list of any length, and your proofs can too.",
+          "text": "Your builds can work through a list of any length, and your proofs can too.",
           "board": { "statement": "(α : Type) (xs : List α) : List α", "term": "reverse α xs", "focus": ["reverse"] }
         },
-        { "id": "b2", "text": "Next come kinds of crates declared for the shift, such as traffic lights and trees." }
+        { "id": "b2", "text": "Next come kinds of items declared for the shift, such as traffic lights and trees." }
       ]
     }
   ]

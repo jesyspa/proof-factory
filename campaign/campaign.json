@@ -1,7 +1,10 @@
 {
   "title": "First Shifts",
   "chapters": [
-    "implication.json",
+    "draft/numbers.json",
+    "draft/shift2.json",
+    "draft/shift3.json",
+    "draft/shift4.json",
     "propositional.json",
     "predicate.json",
     "naturals.json",
@@ -13,32 +16,125 @@
   ],
   "outline": [
     {
-      "id": "Implication",
-      "title": "Crates and machines",
+      "id": "Machines",
+      "title": "Jobs on numbers",
       "levels": [
-        { "id": "first_delivery", "title": "Deliver a proof" },
-        { "id": "deliver", "title": "Pick the proof" },
-        { "id": "deliver_machine", "title": "Deliver a function" },
-        { "id": "modus_ponens", "title": "Prove q from p" },
-        { "id": "chain", "title": "Prove r in two steps" },
-        { "id": "choose_chain", "title": "Find a path from p to r" },
-        { "id": "two_sockets", "title": "Prove r from two proofs" },
-        { "id": "ready_made_function", "title": "Prove s from a function" },
-        { "id": "identity", "title": "Return the same proof" },
-        { "id": "keep", "title": "Return a fixed proof" },
-        { "id": "assume", "title": "Return the first of two proofs" },
-        { "id": "build_inside", "title": "Prove r from the first input" },
-        { "id": "compose", "title": "Make a function from p to r" },
-        { "id": "machine_socket", "title": "Prove r with a supplied function" },
-        { "id": "feed", "title": "Prove r with a fixed result" },
-        { "id": "flip", "title": "Reverse the arguments" }
+        { "id": "plus_one", "title": "Add one" },
+        { "id": "plus_two", "title": "Add two" },
+        { "id": "plus_three", "title": "Add three" },
+        { "id": "sum", "title": "Add two numbers" },
+        { "id": "double", "title": "Double a number" },
+        { "id": "double_plus_one", "title": "Double, then add one" },
+        { "id": "plus_five", "title": "Add five" },
+        { "id": "triple_plus_one", "title": "Triple, then add one" },
+        { "id": "double_plus_one_twice", "title": "Double and add one, twice" },
+        { "id": "apply", "title": "Use a tool from an input" },
+        { "id": "twice", "title": "Use a tool twice" },
+        { "id": "add_four", "title": "Add four with twice" },
+        { "id": "compose", "title": "Join two tools" }
       ],
       "scenes": [
-        { "id": "opening", "before": "first_delivery" },
-        { "id": "machines", "before": "deliver_machine", "title": "Some crates are machines" },
-        { "id": "workshop", "before": "ready_made_function", "title": "Make your own machine" },
-        { "id": "machine_order", "before": "identity", "title": "The order is a machine" },
-        { "id": "closing", "before": "end", "title": "Machines that take machines" }
+        { "id": "opening", "before": "plus_one" },
+        { "id": "zone", "before": "triple_plus_one", "title": "Zones" },
+        { "id": "blueprint", "before": "double_plus_one_twice", "title": "Tool zones" },
+        { "id": "function_inputs", "before": "apply", "title": "Tools on inputs" }
+      ]
+    },
+    {
+      "id": "Choices",
+      "title": "Pairs, choices and counting",
+      "levels": [
+        { "id": "pack", "title": "Pack a number and a flag" },
+        { "id": "copy", "title": "Pack the same number twice" },
+        { "id": "first_number", "title": "Take the first number from a pair" },
+        { "id": "sum_pair", "title": "Add the numbers in a pair" },
+        { "id": "swap", "title": "Swap the parts of a pair" },
+        { "id": "negate", "title": "Flip a flag" },
+        { "id": "flag_to_number", "title": "Turn a flag into a number" },
+        { "id": "to_number", "title": "Turn a number or a flag into a number" },
+        { "id": "mirror", "title": "Swap the sides of a choice" },
+        { "id": "add_from", "title": "Make a tool that adds m" },
+        { "id": "feed_both", "title": "Feed one number to both steps" },
+        { "id": "uncurry", "title": "Use a two-step tool on a pair" },
+        { "id": "curry", "title": "Turn a tool on pairs into a two-step tool" },
+        { "id": "pred", "title": "Count one back, stopping at 0" },
+        { "id": "is_zero", "title": "Test whether a number is 0" },
+        { "id": "add", "title": "Add by counting" },
+        { "id": "is_even", "title": "Test whether a number is even" },
+        { "id": "mul", "title": "Multiply by counting" }
+      ],
+      "scenes": [
+        { "id": "pairs", "before": "pack" },
+        { "id": "choices", "before": "negate", "title": "One thing or another" },
+        { "id": "machine_out", "before": "add_from", "title": "A job that makes tools" },
+        { "id": "two_inputs", "before": "feed_both", "title": "Two inputs, one at a time" },
+        { "id": "counting", "before": "pred", "title": "What a number is made of" },
+        { "id": "self", "before": "add", "title": "A job that runs itself" }
+      ]
+    },
+    {
+      "id": "Reasons",
+      "title": "Reasons",
+      "levels": [
+        { "id": "use_rule", "title": "Use an if" },
+        { "id": "chain", "title": "Two ifs in a row" },
+        { "id": "both", "title": "Pack two reasons" },
+        { "id": "second_reason", "title": "Take out the reason for q" },
+        { "id": "twice", "title": "One reason, used twice" },
+        { "id": "swap_and", "title": "Swap the reasons in a pair" },
+        { "id": "either_left", "title": "Pack the left side of an or" },
+        { "id": "cases", "title": "Reach r either way" },
+        { "id": "or_swap", "title": "Swap the sides of an or" },
+        { "id": "identity", "title": "Make an if" },
+        { "id": "keep", "title": "An if that ignores its input" },
+        { "id": "compose", "title": "Join two ifs" },
+        { "id": "to_curried", "title": "Turn a both-tool into a two-step tool" },
+        { "id": "from_curried", "title": "Turn a two-step tool into a both-tool" },
+        { "id": "flip", "title": "Swap the order of two steps" },
+        { "id": "not_elim", "title": "Reach False from not p" },
+        { "id": "modus_tollens", "title": "Rule out the premise" },
+        { "id": "double_negation", "title": "Prove not not p" },
+        { "id": "explosion", "title": "Anything from False" },
+        { "id": "contradiction", "title": "Anything from a clash" },
+        { "id": "not_or_to_and_not", "title": "Rule out each side of an or" },
+        { "id": "and_not_to_not_or", "title": "Neither claim can hold" },
+        { "id": "iff_make", "title": "Pack both ways" },
+        { "id": "iff_use", "title": "Go back from q to p" },
+        { "id": "excluded_middle", "title": "Reach q whether p holds or not" }
+      ],
+      "scenes": [
+        { "id": "claims", "before": "use_rule" },
+        { "id": "and", "before": "both", "title": "Two reasons in one item" },
+        { "id": "or", "before": "either_left", "title": "One reason or another" },
+        { "id": "make_if", "before": "identity", "title": "Make an if" },
+        { "id": "two_reasons", "before": "to_curried", "title": "Two reasons, one at a time" },
+        { "id": "not", "before": "not_elim", "title": "Saying no" },
+        { "id": "false", "before": "explosion", "title": "Nothing to open" },
+        { "id": "both_ways", "before": "iff_make", "title": "There and back" },
+        { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" },
+        { "id": "closing", "before": "end", "title": "Reasons are items" }
+      ]
+    },
+    {
+      "id": "Stamps",
+      "title": "What the types are",
+      "levels": [
+        { "id": "same", "title": "Hand on an item of any type" },
+        { "id": "swap", "title": "Swap a pair of any two types" },
+        { "id": "swap_numbers", "title": "Swap a number and a flag" },
+        { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
+        { "id": "split", "title": "Choose the claim to split on" },
+        { "id": "by_contrapositive", "title": "Prove q from the contrapositive" },
+        { "id": "de_morgan", "title": "At least one claim is false" },
+        { "id": "not_not_elim", "title": "Get past a double negation" },
+        { "id": "pick_claim", "title": "Prove Q for 3" }
+      ],
+      "scenes": [
+        { "id": "stamps", "before": "same" },
+        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Sockets for types" },
+        { "id": "claim_stamps", "before": "split", "title": "Claims are types" },
+        { "id": "claim_from_number", "before": "pick_claim", "title": "A claim about a number" },
+        { "id": "closing", "before": "end", "title": "Claims about every number" }
       ]
     },
     {
@@ -74,15 +170,15 @@
       ],
       "scenes": [
         { "id": "opening", "before": "trivial_truth" },
-        { "id": "pairs", "before": "both", "title": "Two in one crate" },
+        { "id": "pairs", "before": "both", "title": "Two in one item" },
         { "id": "choices", "before": "either_left", "title": "One of two" },
-        { "id": "unpacking", "before": "match_and", "title": "Open the crate" },
-        { "id": "nothing", "before": "refute", "title": "The crate nobody can pack" },
+        { "id": "unpacking", "before": "match_and", "title": "Open the item" },
+        { "id": "nothing", "before": "refute", "title": "The item nobody can pack" },
         { "id": "not", "before": "not_elim", "title": "Saying no" },
         { "id": "anything", "before": "explosion", "title": "What False is good for" },
         { "id": "both_ways", "before": "iff_make", "title": "There and back" },
         { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" },
-        { "id": "closing", "before": "end", "title": "Crates about things" }
+        { "id": "closing", "before": "end", "title": "Items about things" }
       ]
     },
     {
@@ -122,7 +218,7 @@
     },
     {
       "id": "Naturals",
-      "title": "Counting crates",
+      "title": "Counting",
       "levels": [
         { "id": "two", "title": "Make the number two" },
         { "id": "plusTwo", "title": "Add two to a number" },
@@ -146,18 +242,18 @@
         { "id": "double_eq_add", "title": "Doubling equals adding a number to itself" },
         { "id": "mul", "title": "Multiply two numbers" },
         { "id": "mul_one", "title": "Multiplying by one changes nothing" },
-        { "id": "iterate", "title": "Repeat a function" },
+        { "id": "iterate", "title": "Repeat a tool" },
         { "id": "iterate_succ", "title": "Repeated successor is addition" },
         { "id": "add_one", "title": "Adding one gives the successor" },
         { "id": "add_eq_plus", "title": "Your addition agrees with the built-in one" }
       ],
       "scenes": [
         { "id": "opening", "before": "two" },
-        { "id": "running", "before": "plusTwo_two", "title": "The checker runs machines" },
+        { "id": "running", "before": "plusTwo_two", "title": "The checker runs blocks" },
         { "id": "opening_numbers", "before": "pred", "title": "Open a number" },
-        { "id": "self", "before": "rebuild", "title": "A machine inside itself" },
+        { "id": "self", "before": "rebuild", "title": "A job inside itself" },
         { "id": "self_proof", "before": "rebuild_eq", "title": "A proof that uses itself" },
-        { "id": "closing", "before": "end", "title": "Other kinds of crates" }
+        { "id": "closing", "before": "end", "title": "Other kinds of items" }
       ]
     },
     {
@@ -170,10 +266,10 @@
         { "id": "unit_unique", "title": "Prove Unit has only one value" },
         { "id": "swap", "title": "Swap the halves of a pair" },
         { "id": "swap_swap", "title": "Swapping twice gives the original" },
-        { "id": "curry", "title": "Call a function that takes a pair" },
-        { "id": "uncurry", "title": "Call a function that takes two inputs" },
+        { "id": "curry", "title": "Use a tool that takes a pair" },
+        { "id": "uncurry", "title": "Use a tool that takes two inputs" },
         { "id": "mirror", "title": "Swap the tags of a sum" },
-        { "id": "sum_cases", "title": "Choose a function for each tag" },
+        { "id": "sum_cases", "title": "Choose a tool for each tag" },
         { "id": "with_default", "title": "Supply a fallback for a missing value" },
         { "id": "safe_pred", "title": "Step back only when possible" },
         { "id": "safe_pred_three", "title": "Check the predecessor of three" },
@@ -182,15 +278,15 @@
       ],
       "scenes": [
         { "id": "opening", "before": "negate" },
-        { "id": "pairs", "before": "swap", "title": "Two things in one crate" },
-        { "id": "tags", "before": "mirror", "title": "A crate with a label" },
-        { "id": "maybe", "before": "with_default", "title": "A crate that may be empty" },
-        { "id": "closing", "before": "end", "title": "Crates in a row" }
+        { "id": "pairs", "before": "swap", "title": "Two things in one item" },
+        { "id": "tags", "before": "mirror", "title": "An item with a label" },
+        { "id": "maybe", "before": "with_default", "title": "An item that may be empty" },
+        { "id": "closing", "before": "end", "title": "Items in a row" }
       ]
     },
     {
       "id": "Lists",
-      "title": "Crates in a row",
+      "title": "Items in a row",
       "levels": [
         { "id": "nums", "title": "Zero followed by one" },
         { "id": "length", "title": "Count the items" },
@@ -213,13 +309,13 @@
       "scenes": [
         { "id": "opening", "before": "nums" },
         { "id": "head_tail", "before": "length", "title": "Open a list" },
-        { "id": "every_item", "before": "map", "title": "One machine for every item" },
-        { "id": "closing", "before": "end", "title": "Your own kinds of crates" }
+        { "id": "every_item", "before": "map", "title": "One tool for every item" },
+        { "id": "closing", "before": "end", "title": "Your own kinds of items" }
       ]
     },
     {
       "id": "Inductive",
-      "title": "Crates of your own design",
+      "title": "Items of your own design",
       "levels": [
         { "id": "next", "title": "Traffic light" },
         { "id": "next_cycle", "title": "Full cycle" },
@@ -237,15 +333,15 @@
       ],
       "scenes": [
         { "id": "opening", "before": "next" },
-        { "id": "trees", "before": "single", "title": "Crates inside crates" },
-        { "id": "even", "before": "even_four", "title": "Stamps with a number" },
+        { "id": "trees", "before": "single", "title": "Items inside items" },
+        { "id": "even", "before": "even_four", "title": "Types with a number" },
         { "id": "at_most", "before": "two_le_four", "title": "At most" },
         { "id": "which_way", "before": "even_cases", "title": "How was it made?" }
       ]
     },
     {
       "id": "Records",
-      "title": "Crates with compartments",
+      "title": "Items with compartments",
       "levels": [
         { "id": "origin", "title": "The origin" },
         { "id": "swap", "title": "Swap the coordinates" },
@@ -259,13 +355,13 @@
       "scenes": [
         { "id": "opening", "before": "origin" },
         { "id": "reading", "before": "swap", "title": "Reading a compartment" },
-        { "id": "unpack", "before": "swap_swap", "title": "Unpack the whole crate" },
-        { "id": "counters", "before": "run_twice", "title": "A machine in a compartment" }
+        { "id": "unpack", "before": "swap_swap", "title": "Unpack the whole item" },
+        { "id": "counters", "before": "run_twice", "title": "A tool in a compartment" }
       ]
     },
     {
       "id": "FunctorsAndMonads",
-      "title": "Work inside the crate",
+      "title": "Work inside the item",
       "levels": [
         { "id": "option_bind", "title": "Continue only with a value" },
         { "id": "chain_option", "title": "Two steps that can fail" },

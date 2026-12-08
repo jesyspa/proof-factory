@@ -22,7 +22,7 @@ node build-browser.mjs
 node playtest-server.mjs
 ```
 
-Open <http://localhost:8000/editor/>. `/` and `/next/app/` redirect there with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`. Add `?campaign=draft` to play the [draft campaign](campaign/README.md).
+Open <http://localhost:8000/editor/>. `/` and `/next/app/` redirect there with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`. Add `?campaign=classic` to play the earlier [campaign](campaign/README.md).
 
 On first load, the editor imports solved marks from the earlier editor's progress on the same origin. Imported jobs open on fresh boards.
 
@@ -37,7 +37,7 @@ node author-server.mjs   # --port 8010
 
 Open <http://127.0.0.1:8010/author/>. Its pages and boards take their light or dark colours as the game does, when they load. The server listens on 127.0.0.1 only, serves the game at `/editor/` from the same working tree, and saves shift files through `PUT /author/api/file/campaign/<name>.json`. A save is written only if the shift passes what the tests check of a shift: it parses and builds, its scenes elaborate, every reference solution type-checks and completes its job, and the writing and palette rules in `campaign/lints.mjs` hold. A save from a page loaded before the file last changed is refused. Saving also refreshes the manifest outlines, and changes the working tree and nothing else.
 
-The job screen lists both campaigns in play order. Drag a job or scene to move it within its shift. The bar compares the working tree with `origin/main` as of the last fetch.
+The job screen lists the shifts of the main campaign in play order, then those only the classic or student campaign has. Drag a job or scene to move it within its shift. The bar compares the working tree with `origin/main` as of the last fetch.
 
 Jobs and scenes are added, deleted and renamed from their forms. Renaming a job also rewrites the scene anchors, palettes and terms that name it, and comments move with it at the next save. Players' progress is stored by job id, so a renamed job reads as unsolved. A job named in `campaign/behavior.mjs` or `behavior-goals.mjs` can only be renamed or deleted in code. A save that removes something with comments on it asks before discarding them.
 

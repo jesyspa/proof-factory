@@ -1,7 +1,7 @@
 {
   "id": "Inductive",
-  "title": "Crates of your own design",
-  "intro": "In this shift you work with new kinds of crate: traffic lights, trees and proofs that a number is even.",
+  "title": "Items of your own design",
+  "intro": "In this shift you work with new kinds of item: traffic lights, trees and proofs that a number is even.",
   "types": [
     {
       "name": "Light",
@@ -128,10 +128,9 @@
       "id": "double",
       "title": "Double",
       "kind": "def",
-      "intro": "Make the function that doubles a number: zero stays zero, and doubling `k` plus one gives two more than doubling `k`.",
+      "intro": "Make a build that doubles a number: zero stays zero, and doubling `k` plus one gives two more than doubling `k`.",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false, "numerals": true },
-      "highlights": ["number"],
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => double k + 2",
       "outro": "Each step of “double” adds two, which keeps an even number even, so the next proof can follow the same steps."
@@ -168,11 +167,11 @@
       "beats": [
         {
           "id": "b1",
-          "text": "This floor has kinds of crate designed just for it. Each kind comes with a list of the ways to make one."
+          "text": "This shift has kinds of item designed just for it. Each kind comes with a list of the ways to make one."
         },
         {
           "id": "b2",
-          "text": "A `Light` crate is red, amber or green. There is no fourth way to make one.",
+          "text": "A `Light` item is red, amber or green. There is no fourth way to make one.",
           "board": { "statement": "(l : Light) : Light", "term": { "detached": "_" }, "focus": ["l"] }
         },
         {
@@ -188,11 +187,11 @@
     {
       "id": "trees",
       "before": "single",
-      "title": "Crates inside crates",
+      "title": "Items inside items",
       "beats": [
         {
           "id": "b1",
-          "text": "A `Tree Nat` crate holds numbers. Like a list, it can be small or very large.",
+          "text": "A `Tree Nat` item holds numbers. Like a list, it can be small or very large.",
           "board": { "statement": "(t : Tree Nat) : Tree Nat", "term": { "detached": "_" }, "focus": ["t"] }
         },
         {
@@ -208,11 +207,11 @@
     {
       "id": "even",
       "before": "even_four",
-      "title": "Stamps with a number",
+      "title": "Types with a number",
       "beats": [
         {
           "id": "b1",
-          "text": "A crate stamped `Even 0` is a proof that `0` is even. The “0 is even” block makes one from nothing.",
+          "text": "An item of type `Even 0` is a proof that `0` is even. The “0 is even” block makes one from nothing.",
           "board": { "statement": ": Even 0", "term": "Even.zero" }
         },
         {
@@ -229,7 +228,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A crate stamped `m ≤ n` proves that `m` is at most `n`. Every number is at most itself, so the “same” block can prove that without any steps.",
+          "text": "An item of type `m ≤ n` proves that `m` is at most `n`. Every number is at most itself, so the “same” block can prove that without any steps.",
           "board": { "statement": "(m n : Nat) (h : m ≤ n) : m ≤ n", "term": { "detached": "_" }, "focus": ["h"] }
         },
         {

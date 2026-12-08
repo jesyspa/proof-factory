@@ -14,7 +14,7 @@ import type { Game } from './state.ts';
 import { readChapter } from '../../campaign/read.mjs';
 import { Shift } from '../level.ts';
 
-const files = ['inductive.json', 'implication.json', 'functors-monads.json'];
+const files = ['inductive.json', 'implication.json', 'functors-monads.json', 'draft/numbers.json'];
 const shifts = layered(shiftFixtures(...files));
 const game = deferredGame(shifts);
 function open(file: string, id: string) {
@@ -43,10 +43,10 @@ test('a highlighted block stays lit until the player places one more than the jo
 });
 
 test('Number counts numerals, and Add input counts the λ zone\'s extra inputs', () => {
-  const double = open('inductive.json', 'double');
-  assert.deepEqual(pending(double), ['number']);
-  double.place({ kind: 'const', name: '3' }, root(double));
-  assert.deepEqual(pending(double), []);
+  const plusFive = open('draft/numbers.json', 'plus_five');
+  assert.deepEqual(pending(plusFive), ['number']);
+  plusFive.place({ kind: 'const', name: '3' }, root(plusFive));
+  assert.deepEqual(pending(plusFive), []);
 
   const assume = open('implication.json', 'assume');
   assert.deepEqual(pending(assume), ['input']);

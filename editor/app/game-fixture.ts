@@ -27,8 +27,9 @@ export function layered(shifts: Shift[]): Shift[] {
   });
 }
 
+// The classic campaign, whose shift positions tests can rely on.
 export function campaignFixture(): Shift[] {
-  return campaign ??= shiftFixtures(...readManifest().chapters);
+  return campaign ??= shiftFixtures(...readManifest('classic.json').chapters);
 }
 
 // Model and layout checks don't need to search for wire paths. Tests that

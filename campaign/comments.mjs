@@ -12,7 +12,8 @@ import { parseArgs } from 'node:util';
 
 /** @typedef {{ port: string } | { block: string } | { zone: string }} Element */
 /**
- * What a comment is about. `file` is a shift file of `campaign`; without `job`
+ * What a comment is about. `file` is a shift file in the `campaign` folder (`main`
+ * for the top one, see `anchorPlace`); without `job`
  * or `scene` the comment is about the shift.
  * @typedef {{ campaign: string, file: string, job?: string, scene?: string, beat?: string, field?: string, element?: Element }} Anchor
  */

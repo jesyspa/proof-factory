@@ -14,10 +14,10 @@ const lists = {
   length: 'Count the items in xs.',
   append: 'Return the items of xs followed by the items of ys.',
   plus: 'Add m and n, recursing on m.',
-  map: 'Apply f to each item of xs, in the same order.',
+  map: 'Use f on each entry of xs, in the same order.',
   reverse: 'Return the items of xs in reverse order.',
 };
-const optionMap = 'Apply the function to the item inside the option, leaving an empty option empty.';
+const optionMap = 'Use f on the value inside the option, leaving an empty option empty.';
 const optionBind = 'Return f applied to the item inside the option, or none if it is empty.';
 
 /** @type {Record<string, Record<string, string>>} */
@@ -76,10 +76,10 @@ const goals = {
     negate: 'Return the opposite Boolean value.',
     both: 'Return true exactly when both inputs are true.',
     swap: 'Swap the two items in the pair.',
-    curry: 'Apply f to the pair (a, b).',
-    uncurry: 'Apply f to the two items in the pair, as separate arguments.',
+    curry: 'Use f on the pair (a, b).',
+    uncurry: 'Use f on the two values in the pair, as separate inputs.',
     mirror: 'Keep the value and switch its tag from left to right or right to left.',
-    sum_cases: 'Apply the matching function to the value on the left or right.',
+    sum_cases: 'Use the matching tool on the value on the left or right.',
     with_default: 'Return the item inside the option, or d if it is empty.',
     safe_pred: 'Return the predecessor of n in an option, or none at zero.',
     option_map: optionMap,
@@ -89,7 +89,7 @@ const goals = {
     next: 'Advance the light: red to green, green to amber, amber to red.',
     single: 'Return a tree with one node holding x.',
     mirror: 'Mirror the tree by swapping the two subtrees at every node.',
-    tree_map: 'Apply f to every value in the tree without changing its shape.',
+    tree_map: 'Use f on every value in the tree without changing its shape.',
     double: numbers.double,
   },
   Records: {
@@ -101,12 +101,12 @@ const goals = {
   },
   FunctorsAndMonads: {
     option_bind: optionBind,
-    chain_option: 'Apply f and then g to the item in box. Stop at the first missing value.',
-    chain_again: 'Apply step twice to the item in box. Stop at the first missing value.',
+    chain_option: 'Use f and then g on the value in box. Stop at the first missing value.',
+    chain_again: 'Use step twice on the value in box. Stop at the first missing value.',
     option_map: optionMap,
-    map_then_bind: 'Apply change and then step to the item in box, or return none if box is empty.',
+    map_then_bind: 'Use change and then step on the value in box, or return none if box is empty.',
     append: lists.append,
-    list_bind: 'Apply f to each item of xs and join the resulting lists in order.',
+    list_bind: 'Use f on each entry of xs and join the resulting lists in order.',
     all_pairs: 'For each x in xs, pair it with every y in ys, in order.',
     tick: 'Return the current counter reading and advance the counter by one.',
     state_bind: 'Run the first computation, then use its value and updated counter to run the next.',

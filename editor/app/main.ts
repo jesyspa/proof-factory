@@ -45,9 +45,9 @@ function main() {
     ], { primary: true, escape: false });
     return;
   }
-  // `?campaign=draft` opens the draft campaign under review beside the main one.
-  const campaignId = new URLSearchParams(location.search).get('campaign') === 'draft' ? 'draft' : 'main';
-  const files = (authoring?.files ?? new CampaignFiles(campaignId, campaignId === 'draft' ? '/campaign/draft/' : '/campaign/')) as CampaignFiles;
+  // `?campaign=classic` opens the earlier campaign, kept for reference.
+  const campaignId = new URLSearchParams(location.search).get('campaign') === 'classic' ? 'classic' : 'main';
+  const files = (authoring?.files ?? new CampaignFiles(campaignId, '/campaign/', campaignId === 'classic' ? 'classic.json' : 'campaign.json')) as CampaignFiles;
   // Keep openings and edits responsive: route what fits in a frame, then finish the wires between frames.
   const game = new Game(files, authoring ? null : localStorage, campaignId, 12);
   let refining = 0;
@@ -187,7 +187,7 @@ function main() {
       if (!game.opened) return;
       document.documentElement.dataset.theme = view.scheme;
       document.documentElement.dataset.solved = String(game.solved);
-      toolbar.refresh(); problems.refresh(); behavior?.refresh(); hint.refresh(); firstUse.refresh();
+      toolbar.refresh(); problems.refresh(); behavior.refresh(); hint.refresh(); firstUse.refresh();
       leanPanel.invalidate();
       panelsStale = true;
       ctx.draw();
@@ -212,8 +212,8 @@ function main() {
   };
   systemDark.addEventListener('change', () => { if (themeChoice() === 'system') applyTheme(); });
   const theme = () => setTheme(view.scheme === 'dark' ? 'light' : 'dark');
-  const behavior = campaignId === 'main' || campaignId === 'draft' ? setupBehavior(game, $('job-target'), $('behavior-feedback')) : null;
-  const problems = setupProblems(ctx, $('problems-box'), $('faults'), !!behavior);
+  const behavior = setupBehavior(game, $('job-target'), $('behavior-feedback'));
+  const problems = setupProblems(ctx, $('problems-box'), $('faults'), true);
   const playtest = setupPlaytest(ctx, campaignId, problems.current, $('corner'));
   const toolbar = setupToolbar(ctx, document, playtest.count);
   const firstUse = setupFirstUse(ctx);
@@ -242,7 +242,7 @@ function main() {
 
   function resetBoardPanel(opening = false) {
     if (opening) leanPanel.close();
-    toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior?.open();
+    toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior.open();
     layerRange.draw();
     // Framing measures the panels, so they show this job first.
     ctx.refresh(); toolbar.frame(); ctx.draw();

@@ -51,8 +51,10 @@ async function play(page, origin) {
   await button('Back').press('Enter');
   await button('Close').press('Enter');
 
+  // A job that one wire solves.
+  await openJob(page, 'not_from_arrow');
   const board = page.locator('#board');
-  const proof = await center(board.getByRole('button', { name: 'Outlet, parameter hp' }).locator('circle'));
+  const proof = await center(board.getByRole('button', { name: 'Outlet, parameter h' }).locator('circle'));
   const goal = await center(board.locator('[data-socket$="|result"] circle'));
   await page.mouse.move(...proof);
   await page.mouse.down();
@@ -63,7 +65,7 @@ async function play(page, origin) {
 
   assert.equal(await page.locator('.side pre:visible').count(), 0);
   await button('Lean').press('Enter');
-  assert.match(await page.locator('#lean-text:visible').textContent(), /theorem first_delivery/);
+  assert.match(await page.locator('#lean-text:visible').textContent(), /theorem not_from_arrow/);
   assert.equal(await button('Copy').isEnabled(), true);
 
   await button('Send feedback').press('Enter');
@@ -77,7 +79,7 @@ async function play(page, origin) {
 
   await page.evaluate(() => window.__next.open(0, 3));
   await button('Lean').press('Enter');
-  assert.match(await page.locator('#lean-note:visible').textContent(), /modus ponens/);
+  assert.match(await page.locator('#lean-note:visible').textContent(), /Lean writes/);
 
   // The first shifts hide layers; a later job has the range.
   await openJob(page, 'symmetric');
@@ -110,10 +112,10 @@ async function review(page) {
 async function author(page, origin) {
   await page.goto(`${origin}/author/`, { waitUntil: 'domcontentloaded' });
   await page.getByText('solution completes the job').waitFor();
-  assert.equal(await page.getByRole('textbox', { name: 'title' }).inputValue(), 'Deliver a proof');
+  assert.equal(await page.getByRole('textbox', { name: 'title' }).inputValue(), 'Add one');
   // The starting board is the game's page in a frame.
   await page.getByRole('button', { name: 'Edit starting board' }).click();
-  await page.frameLocator('iframe').getByText('Start as an empty board').waitFor();
+  await page.frameLocator('iframe').getByText(/^Start as /).waitFor();
   // The page and the framed board follow the system's colours.
   for (const root of [page.locator('html'), page.frameLocator('iframe').locator('html')]) {
     assert.equal(await root.getAttribute('data-theme'), 'light');
@@ -155,7 +157,7 @@ try {
   const records = (await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
   const feedback = records.find(record => record.type === 'feedback');
   assert.equal(feedback?.editor, 'next');
-  assert.equal(feedback.level.levelId, 'first_delivery');
+  assert.equal(feedback.level.levelId, 'not_from_arrow');
   assert.equal(feedback.text, 'Browser smoke feedback');
   assert.ok((await readFile(join(dataDir, feedback.screenshotFile))).length > 0);
 } finally {

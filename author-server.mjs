@@ -16,7 +16,8 @@ import { namedInCode } from './campaign/behavior.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { format as formatManifest, manifests, outlined } from './campaign/outline.mjs';
 import { highlightProblems } from './campaign/lints.mjs';
-import { parseManifest } from './campaign/schema.mjs';
+import { manifestFile, manifestFolder } from './campaign/read.mjs';
+import { anchorPlace, parseManifest } from './campaign/schema.mjs';
 import { checkShift } from './editor/check.ts';
 import { assetFor, editorAliases, media, pagePolicy, securityHeaders } from './playtest-server.mjs';
 
@@ -96,7 +97,8 @@ function saveShift(root, name, body, version, commentsDir) {
   const value = wrapped ? body.chapter : body;
   const campaign = pathToFileURL(join(root, 'campaign/'));
   const load = (file) => JSON.parse(readFileSync(new URL(file, campaign), 'utf8'));
-  const listed = manifests.flatMap((dir) => parseManifest(load(`${dir}campaign.json`)).chapters.map((file) => ({ dir, file: `${dir}${file}` })));
+  const listed = manifests.flatMap((manifest) => parseManifest(load(manifestFile(manifest))).chapters
+    .map((file) => ({ manifest, dir: manifestFolder(manifest), file: `${manifestFolder(manifest)}${file}` })));
   const entry = listed.find(({ file }) => file === name);
   if (!entry) throw new RequestError(404, `No campaign lists ${name}`);
   const target = fileURLToPath(new URL(name, campaign));
@@ -108,7 +110,7 @@ function saveShift(root, name, body, version, commentsDir) {
     const problems = checkShift(value, name, { vocabulary: entry.dir === '' });
     const twin = listed.find(({ file }) => file !== name && load(file).id === value.id);
     if (twin) throw new Error(`${name}.id: ${twin.file} already has the id ${value.id}`);
-    const siblings = listed.filter(({ dir }) => dir === entry.dir).map(({ file }) => file === name ? value : load(file));
+    const siblings = listed.filter(({ manifest }) => manifest === entry.manifest).map(({ file }) => file === name ? value : load(file));
     if (entry.dir === '') problems.push(...highlightProblems(siblings).filter((p) => p.chapter === value.id));
     const first = value.levels[0];
     if (siblings[0] === value && !first.intro && !value.scenes?.some((scene) => scene.before === first.id)) {
@@ -121,7 +123,7 @@ function saveShift(root, name, body, version, commentsDir) {
   } catch (error) {
     throw new RequestError(422, error.message);
   }
-  const anchor = { campaign: entry.dir ? entry.dir.slice(0, -1) : 'main', file: name.slice(entry.dir.length) };
+  const anchor = anchorPlace(name);
   const events = commentChanges(load(name), value, anchor, wrapped ? body : {}, commentsDir);
   const text = formatChapter(value);
   replace(target, text);

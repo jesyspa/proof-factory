@@ -45,11 +45,11 @@ test('a feedback export becomes comments on its jobs, once, with screenshots bes
   assert.equal(readFileSync(join(dir, 'comments.jsonl'), 'utf8'), log);
 });
 
-test('draft feedback is anchored in the draft campaign and its board is drawn for review', async (t) => {
+test('retired draft feedback is anchored in its shift and its board is drawn for review', async (t) => {
   const scratch = mkdtempSync(join(tmpdir(), 'feedback-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
   const events = join(scratch, 'events.jsonl'), dir = join(scratch, 'authoring');
-  const [chapter] = readChapters('draft/');
+  const chapter = readChapter('draft/numbers.json');
   const { machine, presentation: { layers, ...presentation } } = makeBoard(new Shift(chapter).machine(0, { solution: true }));
   writeFileSync(events, `${JSON.stringify({
     timestamp: new Date().toISOString(), campaign: 'draft', type: 'feedback', text: 'About the draft',

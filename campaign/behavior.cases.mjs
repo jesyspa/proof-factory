@@ -59,7 +59,7 @@ test('a well-typed definition without cases cannot win', () => {
 });
 
 nightlyTest('every definition in every campaign has a separate target and reference examples', () => {
-  for (const chapter of [...readChapters(), ...readChapters('cub-fp-2026/'), ...readChapters('draft/')]) {
+  for (const chapter of [...readChapters(), load('implication.json'), ...readChapters('cub-fp-2026/')]) {
     const shift = new Shift(chapter);
     for (const [i, job] of chapter.levels.entries()) {
       if (job.kind !== 'def') continue;
