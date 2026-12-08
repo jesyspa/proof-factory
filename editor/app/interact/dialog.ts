@@ -51,7 +51,7 @@ export function setupDialog(dialog: HTMLDialogElement) {
   return { show, close };
 }
 
-export const aboutText = `<p>Hi, I'm Komi Golova. I teach a functional programming course, and I'm making Proving with Pipes so students can build programs and proofs with their hands before they write them in Lean. By day I'm a lecturer at JetBrains, where I teach and do research on Kotlin, including its formal semantics in Lean.</p>
+export const aboutText = `<p>Hi, I'm Kameliya Golova. I teach a functional programming course, and I'm making Proving with Pipes so students can build programs and proofs with their hands before they write them in Lean. By day I'm a lecturer at JetBrains, where I teach and do research on Kotlin, including some work in Lean.</p>
 <p>Find me on <a href="https://bsky.app/profile/jesyspa.bsky.social" target="_blank" rel="noopener">Bluesky (@jesyspa.bsky.social)</a> or at <a href="https://jesyspa.dev" target="_blank" rel="noopener">jesyspa.dev</a>.</p>`;
 
 // Every control, with how the mouse and the keyboard reach it.
