@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nightlyTest } from '../../../test-support/nightly.ts';
 import { toScreen } from '../camera.ts';
-import { campaignFixture, deferredGame } from '../game-fixture.ts';
+import { campaignFixture, deferredGame, shiftFixtures } from '../game-fixture.ts';
 import { SMALL_LEAST, floorCamera, wholeCamera } from './framing.ts';
 import { CONTEXT, tagW } from './geometry.ts';
 import { renderScene } from './render.ts';
@@ -84,5 +84,22 @@ test('a Build with an elevated input has body geometry on its input layer at eve
     assert.ok(!markup.includes(`layer-above" aria-hidden="true">${body}`));
     assert.match(markup, new RegExp(`layer-below" aria-hidden="true"><g clip-path="url\\(#body-${block.id}\\)`));
     assert.doesNotMatch(markup, /LAYER \d/);
+  }
+});
+
+test('a job with a socket waiting above the floor opens with it and the inputs there in view', () => {
+  const draft = deferredGame(shiftFixtures('draft/shift4.json'), null, 'draft');
+  const width = 878, height = 884;
+  for (const job of ['split', 'de_morgan']) {
+    draft.open(0, draft.outline[0].levels.findIndex(level => level.id === job), true);
+    const camera = floorCamera(draft.scene, width, height);
+    const root = draft.scene.nodes[0];
+    const needed = [...root.plugs.filter(q => q.tag && q.layer === 1),
+      ...draft.scene.nodes.flatMap(v => v.plugs).filter(q => q.layer === 1 && q.missing)];
+    assert.ok(needed.length > 1);
+    for (const q of needed) {
+      const at = toScreen(camera, q.at.x, q.at.y);
+      assert.ok(at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height, `${job}: ${q.key}`);
+    }
   }
 });
