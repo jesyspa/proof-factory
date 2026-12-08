@@ -8,7 +8,7 @@ import type { Selection } from '../view.ts';
 import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
 import type { Area } from '../interact/placement.ts';
 import type { Aim } from '../state.ts';
-import { dotCentre, frameOf, headerWidth, plugOf, route, wireUnit } from './scene.ts';
+import { dotCentre, frameOf, headerWidth, plugOf, route, stepsOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
@@ -237,8 +237,8 @@ function drawBlock(v: Part, o: DrawOpts, opened: boolean, scale: number): string
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.lean ?? v.title)}</title>` : ''}${s}</g>`;
 }
 
-// Give each elevated plug a section of the body at the edge it attaches to.
-// These sections are geometry, not a zoom-dependent detail of the signature.
+// Give each elevated plug a section of the body at the edge it attaches to,
+// and elevated inputs on top a step above it. These are geometry, not a zoom-dependent detail of the signature.
 function layeredBody(v: Part, o: DrawOpts, range: Range, base: string): string {
   const sections: { box: Rect; layer: number }[] = [];
   const depth = Math.min(4, v.h / 6, v.w / 4); // clear of the block's name
@@ -249,28 +249,38 @@ function layeredBody(v: Part, o: DrawOpts, range: Range, base: string): string {
     const along = (q: Plug) => horizontal ? q.at.x : q.at.y;
     const plugs = v.plugs.filter(q => q.side === side).toSorted((a, b) => along(a) - along(b));
     plugs.forEach((q, i) => {
-      if (q.layer <= v.layer || q.badge) return; // The badge stands on the band.
+      // Top inputs stand on their own steps; a Match's badge, on its band.
+      if (q.layer <= v.layer || side === 'top' || q.badge) return;
       const p = along(q), lo = Math.max(start, p - 26, i ? (p + along(plugs[i - 1])) / 2 : start);
       const hi = Math.min(end, p + 26, i + 1 < plugs.length ? (p + along(plugs[i + 1])) / 2 : end);
       if (hi <= lo) return;
-      const box = horizontal ? { x: lo, y: side === 'top' ? v.y : v.y + v.h - depth, w: hi - lo, h: depth }
+      const box = horizontal ? { x: lo, y: v.y + v.h - depth, w: hi - lo, h: depth }
         : { x: side === 'left' ? v.x : v.x + v.w - depth, y: lo, w: depth, h: hi - lo };
       sections.push({ box, layer: q.layer });
     });
   }
   const shade = shadeOf(range, v.layer);
-  if (!sections.length) return obscured(base, shade);
+  const { fill, stroke } = v.shape === 'match' ? { fill: o.P.band, stroke: o.P.match } : blockColors(o.P, v);
+  const detail = (layer: number, markup: string) => obscured(
+    `<g data-node="${esc(v.id)}" class="part ${v.shape}" data-body-layer="${layer}">${markup}</g>`, shadeOf(range, layer));
+  // A step is in its layer's colour and says which layer that is, legibly even
+  // while that layer is out of view and its inputs are faint.
+  const steps = stepsOf(v).map(({ box, layer }) => {
+    const hidden = !shade && !!shadeOf(range, layer);
+    const caption = `<g class="step-caption" pointer-events="none">${label(`layer ${layer}`, box.x + box.w / 2, box.y + box.h / 2 + .5, box.w,
+      { size: 10, fill: hidden ? o.P.muted : o.P.text, anchor: 'middle', font: SANS, weight: 700 })}</g>`;
+    const step = detail(layer, rect(box, `fill="${o.P.floor[1]}" stroke="${o.P.edge}" stroke-width="1.5"`));
+    return step + (hidden ? caption : obscured(caption, shadeOf(range, layer)));
+  }).join('');
+  if (!sections.length) return obscured(base, shade) + steps;
   // An obscured section should tint a visible base, not cut a hole in it.
   const cutouts = shade ? sections : sections.filter(s => !shadeOf(range, s.layer));
   const id = `body-${esc(encodeURIComponent(v.id))}`;
   const margin = 10;
   const clip = { x: v.x - margin, y: v.y - margin, w: v.w + 2 * margin, h: v.h + 2 * margin };
-  const { fill, stroke } = v.shape === 'match' ? { fill: o.P.band, stroke: o.P.match } : blockColors(o.P, v);
-  const details = sections.map(({ box, layer }) => obscured(
-    `<g data-node="${esc(v.id)}" class="part ${v.shape}" data-body-layer="${layer}">${rect(box, `fill="${fill}" stroke="${stroke}" stroke-width="1.5"`)}</g>`,
-    shadeOf(range, layer))).join('');
+  const details = sections.map(({ box, layer }) => detail(layer, rect(box, `fill="${fill}" stroke="${stroke}" stroke-width="1.5"`))).join('');
   return `<clipPath id="${id}">${layerFill(clip, 'white', cutouts.map(s => s.box))}</clipPath>` +
-    obscured(`<g clip-path="url(#${id})">${base}</g>`, shade) + details;
+    obscured(`<g clip-path="url(#${id})">${base}</g>`, shade) + details + steps;
 }
 
 function wireColor(P: Palette, w: WireView) {

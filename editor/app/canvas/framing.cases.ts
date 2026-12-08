@@ -67,7 +67,7 @@ test('a Build with an elevated input has body geometry on its input layer at eve
     const markup = draw(scale);
     assert.ok(markup.includes(body));
     assert.ok(!markup.includes(`layer-above" aria-hidden="true">${body}`));
-    assert.match(markup, new RegExp(`layer-below" aria-hidden="true"><g clip-path="url\\(#body-${block.id}\\)`));
+    assert.match(markup, new RegExp(`layer-below" aria-hidden="true"><g data-node="${block.id}"`));
     assert.doesNotMatch(markup, /LAYER \d/);
   }
 });

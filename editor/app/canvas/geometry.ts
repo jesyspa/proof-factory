@@ -23,6 +23,7 @@ export const K = {
   BW: 84, // a block's least width
   SOCK: 30, // the spacing of sockets on an edge
   PILL: 18, // a type pill's height
+  STEP: 14, // the step a block's inputs above its own layer stand on
   PLUG_R: 4, // a plug's dot
   DOT_OUT: 3, // how far a tag's dot stands out from the edge
   FN_STUB: 8, // how far a Build's function plug stands off its left wall
@@ -149,13 +150,20 @@ export const socketTagW = (s: PlugInfo, compact: boolean) => plugTagW(s, tagText
 // the sheet's right side.
 export function sheetOf(part: PartInfo, w: number, h: number): Rect | undefined {
   if (!part.blueprint) return undefined;
-  const top = K.SHEET + (topSockets(part).length ? K.PILL : 0);
+  const top = K.SHEET + headroom(part);
   return { x: -K.SHEET, y: -top, w: w + 2 * K.SHEET, h: h + top + K.SHEET };
 }
 // The inputs whose tags stand on a part's top edge: a block's or Match's
 // sockets apart from a Build's function, a λ's gaps.
 export const topSockets = (part: PartInfo) => part.shape === 'zone' ? part.sockets.filter(s => s.socket?.kind === 'gap')
   : part.sockets.filter(s => s.socket?.kind !== 'fn' && s.socket?.kind !== 'motive');
+
+const raised = (part: PartInfo, s: PlugInfo) => part.shape !== 'zone' && s.layer > part.layer;
+// How far the input tags on a part's top edge reach above it.
+const headroom = (part: PartInfo) => {
+  const sockets = topSockets(part);
+  return sockets.length ? K.PILL + (sockets.some(s => raised(part, s)) ? K.STEP : 0) : 0;
+};
 
 // A Build's function plug, relative to its box: off its left wall, until the
 // scene turns it toward a wire from the right.
@@ -203,7 +211,8 @@ function blockTagLayout(part: PartInfo, w: number) {
   return [
     ...inputTagLayout(sockets.slice(0, head), { x: 0, y: 0, w: side }, true),
     ...inputTagLayout(sockets.slice(head), { x: side, y: 0, w: w - 2 * side }, true),
-  ];
+  ].map(t => raised(part, t.s)
+    ? { ...t, pill: { ...t.pill, y: t.pill.y - K.STEP }, at: { x: t.at.x, y: t.at.y - K.STEP } } : t);
 }
 
 // Spare space on the edge is shared between the slots. Sort inlets use the
@@ -870,7 +879,7 @@ export function extent(ctx: Ctx, id: NodeId, b: Rect = held(ctx, id)): Rect {
   const sheet = sheetOf(part, w, h);
   const fn = fnPlug(part, h);
   const pills = [outletPill(part, w, h)?.rect, fn && { x: fn.x - K.PLUG_R, y: fn.y - K.PLUG_R, w: 2 * K.PLUG_R, h: 2 * K.PLUG_R }].filter((r): r is Rect => !!r);
-  const y0 = sheet ? sheet.y : topSockets(part).length ? -K.PILL : 0;
+  const y0 = sheet ? sheet.y : -headroom(part);
   const y1 = Math.max(sheet ? sheet.y + sheet.h : h, ...pills.map(r => r.y + r.h));
   const x0 = Math.min(sheet?.x ?? 0, ...pills.map(r => r.x)), x1 = Math.max(sheet ? sheet.x + sheet.w : w, ...pills.map(r => r.x + r.w));
   return { x: b.x + x0 * u, y: b.y + y0 * u, w: (x1 - x0) * u, h: (y1 - y0) * u };
@@ -879,10 +888,10 @@ export function extent(ctx: Ctx, id: NodeId, b: Rect = held(ctx, id)): Rect {
 // them.
 function placementShapes(ctx: Ctx, id: NodeId, b: Rect): Rect[] {
   const part = ctx.parts.byId.get(id)!;
-  const f = factor(ctx, id), box = held(ctx, id, b), pill = K.PILL * f;
+  const f = factor(ctx, id), box = held(ctx, id, b), tags = headroom(part) * f;
   const sheet = sheetOf(part, b.w, b.h);
   const shapes = [sheet ? { x: box.x + sheet.x * f, y: box.y + sheet.y * f, ...scaled(sheet, f) } : box];
-  if (!sheet && topSockets(part).length) shapes.push({ x: box.x, y: box.y - pill, w: box.w, h: pill });
+  if (!sheet && tags) shapes.push({ x: box.x, y: box.y - tags, w: box.w, h: tags });
   const out = outletPill(part, b.w, b.h)?.rect;
   if (out) shapes.push({ x: box.x + out.x * f, y: box.y + out.y * f, ...scaled(out, f) });
   return shapes;

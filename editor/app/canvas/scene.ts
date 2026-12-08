@@ -56,6 +56,28 @@ export interface Scene {
 // A world point in a part's own coordinates.
 export const local = (part: Part, at: Pt): Pt => ({ x: (at.x - part.x) / part.unit, y: (at.y - part.y) / part.unit });
 
+// The steps under a block's or Match's inputs above its own layer: one for each
+// run of neighbours on a layer, wide enough to name it.
+export function stepsOf(v: Part): { box: Rect; layer: number }[] {
+  if (v.shape === 'zone') return [];
+  const runs: Plug[][] = [];
+  let last: Plug | undefined;
+  for (const q of v.plugs.filter(q => q.side === 'top' && q.pill && !q.badge).toSorted((a, b) => a.pill!.x - b.pill!.x)) {
+    if (q.layer > v.layer) {
+      if (last?.layer === q.layer) runs.at(-1)!.push(q); else runs.push([q]);
+    }
+    last = q;
+  }
+  return runs.map(run => {
+    const first = run[0].pill!, end = run.at(-1)!.pill!, unit = first.h / K.PILL;
+    const w = Math.min(v.w, Math.max(end.x + end.w - first.x + 4 * unit, STEP_W * unit));
+    const x = Math.max(v.x, Math.min((first.x + end.x + end.w - w) / 2, v.x + v.w - w));
+    const y = first.y + first.h;
+    return { box: { x, y, w, h: v.y - y }, layer: run[0].layer };
+  });
+}
+const STEP_W = 52;
+
 function topPlugs(ctx: Ctx, part: PartInfo, w: number, ports?: ReturnType<typeof zonePortTags>): Plug[] {
   return topTagLayout(ctx, part, w, ports).map(({ s, at, pill, boxed }) => ({ ...s, at, side: 'top', pill, boxed, text: tagText(s) }));
 }
@@ -292,6 +314,7 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
     }
     // A sheet's frame is drawn, whether the wire is inside or outside it.
     if (v.sheet) obstacles.push(...frameOf(v, v.sheet).map(box => ({ box, rim: true as const })));
+    if (!open.has(v)) obstacles.push(...stepsOf(v).map(({ box }) => ({ box })));
     for (const q of v.plugs) {
       // Inside an unrelated container its own outline already protects these.
       const r = 6 * (q.unit ?? 1);

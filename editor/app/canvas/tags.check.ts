@@ -12,7 +12,8 @@ const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 // coordinates: a horizontal edge's y or a vertical edge's x.
 function placement(v: Part, q: Plug): { side: TagSide; at: number } {
   if (q.outlet?.kind === 'out') return { side: 'bottom', at: v.sheet ? v.sheet.y + v.sheet.h : v.y + v.h };
-  if (v.shape !== 'zone' || q.socket?.kind === 'gap') return { side: 'top', at: v.y };
+  // A block's inputs above its own layer stand on a step.
+  if (v.shape !== 'zone' || q.socket?.kind === 'gap') return { side: 'top', at: v.y - (v.shape !== 'zone' && q.layer > v.layer ? K.STEP * v.unit : 0) };
   if (q.socket?.kind === 'result') return { side: 'top', at: v.banded ? v.floor!.y + v.floor!.h : v.y + v.h };
   const r = Math.max(0, q.layer - v.layer);
   const above = r > 0 ? v.islands[r - 1] : undefined;
