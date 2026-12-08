@@ -17,17 +17,6 @@ import { exampleInputs, toolInputs, valueExamples } from './values.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
-// A statement's type: what follows the colon outside its binders.
-export function conclusion(statement: string) {
-  let depth = 0;
-  for (let i = 0; i < statement.length; i++) {
-    if ('([{'.includes(statement[i])) depth++;
-    else if (')]}'.includes(statement[i])) depth--;
-    else if (statement[i] === ':' && !depth) return statement.slice(i + 1).trim();
-  }
-  return statement;
-}
-
 export class Shift extends ChapterJobs {
   private compiled = new Map<number, (own: Machine) => WorkspaceResult>();
   private references = new Map<number, Definition | null>();
@@ -164,9 +153,14 @@ export class Shift extends ChapterJobs {
   }
 
   private findTarget(i: number) {
-    const { id, kind, statement, values } = this.level(i);
-    // A theorem asks for its conclusion.
-    if (kind !== 'def') return { goal: 'Prove', claim: conclusion(statement), examples: [] };
+    const { id, kind, values } = this.level(i);
+    // A theorem asks for its conclusion, written as the output's tag writes it.
+    if (kind !== 'def') {
+      const machine = this.machine(i, { solution: true });
+      const { analysis } = this.check(i, machine).machines.at(-1)!;
+      const output = analysis.sockets.get(rootOf(machine)!.id)!.find((s) => s.socket.kind === 'result')!;
+      return { goal: 'Prove', claim: analysis.metas.show(output.expected!), examples: [] };
+    }
     const goal = behaviorGoal(this.chapter.id, id);
     const { core, machines } = this.check(i, this.machine(i, { solution: true }));
     const { definition, lean, errors } = machines.at(-1)!.verdict;

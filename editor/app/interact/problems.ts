@@ -26,7 +26,9 @@ function entryHTML(e: Entry, i: number, flat: boolean) {
     const link = button(`data-source="${i}:${j}"`, `<code>${esc(s.name)}</code>`);
     return placed && layers.size > 1 ? `${link} on layer ${s.layer}` : link;
   });
-  const where = placed ? layers.size === 1 ? ` on layer ${e.sources[0].layer}` : '' : flat ? '' : ' on the layer above';
+  // Self's smaller parts may stand on the socket's own layer.
+  const above = !flat && e.sources.every((s) => s.layer > e.target.layer);
+  const where = placed ? layers.size === 1 ? ` on layer ${e.sources[0].layer}` : '' : above ? ' on the layer above' : '';
   const from = links.length ? `, from ${links.join(' or ')}${where}` : '';
   const alternative = e.blueprint ? ' or use Make blueprint' : '';
   // The comma stays on the link's last line.

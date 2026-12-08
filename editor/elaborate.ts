@@ -248,6 +248,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const [expected, actual] = c.check ? [fmt(c.check.meta), fmt(c.b)] : M.showDifference(c.b, c.a);
     // Where a type itself is wanted, a wire of anything else says what it holds.
     const carried = sortWords(actual) ?? (sortWords(expected) ? `something of type ${actual}` : actual);
+    if (c.check) refuted.add(c.check.meta);
     fail(c.at, `This socket takes ${sortWords(expected) ?? expected}, but the wire carries ${carried}`);
   }
 
@@ -332,6 +333,8 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   // for the wired value.
   const wiredValues = new Map<Var, Term>();
   const brokenWires = new Set<WireId>();
+  // Of those, the ones whose wire does not fit.
+  const refuted = new Set<Var>();
   const socketMetas: { node: Node; info: SocketInfo; meta: Var }[] = [];
   const gaps: { info: SocketInfo; term: Var; type: Term }[] = [];
 
@@ -895,8 +898,12 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     }
     fail(c.at, c.pendingMessage);
   }
+  // A tag writes what the wire brings, not the equal value inference found
+  // first: `2 + 2 = 4` stays so once `same` proves it.
+  const labels = new Map<Var, Term>();
+  for (const [m, w] of wiredValues) if (!refuted.has(m)) M.overridesFor(m, w, labels);
   for (const { info, meta } of socketMetas) {
-    const v = M.instantiate(meta);
+    const v = M.instantiate(meta, labels);
     if (info.wire) continue;
     if (v !== meta && info.socket.kind !== 'motive') info.value = v;
     if (M.hasMeta(v)) info.missing = true;
@@ -908,7 +915,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   for (const [id, list] of sockets) {
     const n = nodes.get(id)!;
     for (const info of list) {
-      if (info.expected) info.expected = M.instantiate(info.expected);
+      if (info.expected) info.expected = M.instantiate(info.expected, labels);
       if (info.missing && !(info.wire && brokenWires.has(info.wire))) {
         errors.push({ at: { kind: 'socket', node: n.id, socket: info.socket }, gap: true,
           message: info.inferable ? 'Cannot be inferred: wire it' : 'Wire this input' });
@@ -916,8 +923,8 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     }
   }
   for (const [node, list] of outletInfo) for (const o of list) {
-    if (o.type) o.type = takenType(node, o.outlet, M.instantiate(o.type));
-    if (o.value) o.value = M.instantiate(o.value);
+    if (o.type) o.type = takenType(node, o.outlet, M.instantiate(o.type, labels));
+    if (o.value) o.value = M.instantiate(o.value, labels);
   }
 
   const result: Elaboration = {

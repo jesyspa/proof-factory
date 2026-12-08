@@ -135,9 +135,16 @@ function blockSockets(machine: Machine, elab: BoardAnalysis, core: Core, n: Node
     try { t = boardDeclaration(core, n.name).type; } catch { /* unknown constant */ }
     if (t) named(t).slice(0, n.applyCount).forEach((label, i) => add({ kind: 'arg', index: i }, label));
   } else if (n.kind === 'self') {
-    rootOf(machine)?.ports.forEach((p, i) => {
+    const root = rootOf(machine);
+    const types = root?.ports.map((p) => {
+      const t = elab.outlets.get(root.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p.id)?.type;
+      return t && elab.metas.whnf(t).tag !== 'sort' ? elab.metas.show(t) : undefined;
+    }) ?? [];
+    root?.ports.forEach((p, i) => {
       const s = { kind: 'arg', index: i } as const;
-      add(s, mentioned(elab, n.id, s) ? p.name : '');
+      // Inputs of one type are told apart by name.
+      const twin = !!types[i] && types.some((t, j) => j !== i && t === types[i]);
+      add(s, twin || mentioned(elab, n.id, s) ? p.name : '');
     });
   } else if (n.kind === 'build' || n.kind === 'match') {
     add(n.kind === 'build' ? { kind: 'fn' } : { kind: 'scrutinee' }, NAMES[n.kind === 'build' ? 'fn' : 'scrutinee']);

@@ -180,7 +180,7 @@ export function layerRefusal(input: Naming, { from, to }: Pick<Wire, 'from' | 't
   };
   const wanted = show(socket?.expected);
   const fits = !given || !socket?.expected || metas.mayUnify([given, socket.expected]);
-  const needs = wanted ? `${capital(destination(input, target, to.port, true))} needs ${sortWords(wanted) ?? wanted} on layer ${b}`
+  const needs = wanted ? `${capital(destination(input, target, to.port, true))} needs ${wants(analysis, socket!.expected!, wanted)} on layer ${b}`
     : `${capital(destination(input, target, to.port))} is on layer ${b}`;
   const name = blockName(source, to.port, input.zoneNames);
   const stands = !fits && show(given) ? `${capital(name)} gives ${sortWords(show(given)!) ?? show(given)}, on layer ${a}` : `${capital(name)} is on layer ${a}`;
@@ -188,7 +188,13 @@ export function layerRefusal(input: Naming, { from, to }: Pick<Wire, 'from' | 't
   return `${needs}. ${stands}${fits && movable ? `; ${a < b ? 'raise' : 'lower'} it first` : ''}`.replaceAll('`', '');
 }
 
-const wants = (type: string) => sortWords(type) ?? `\`${type}\``;
+// A bare type letter does not read as something to wire: `needs a value of type α`.
+function wants({ metas }: BoardAnalysis, expected: Term, label: string): string {
+  const t = metas.instantiate(expected);
+  const of = t.tag === 'var' ? metas.types.get(t) : undefined;
+  const data = of && metas.whnf(of);
+  return sortWords(label) ?? (data?.tag === 'sort' && data.level === 1 ? `a value of type \`${label}\`` : `\`${label}\``);
+}
 
 // The socket a problem names: `Build's input 1`, `the output`. With `typed`, the
 // type follows and tells an unnamed input apart, as on the board, which numbers no inputs.
@@ -295,7 +301,7 @@ export function problemList(input: ProblemInput): ProblemList {
     const twin = s.kind === 'arg' && analysis.sockets.get(n.id)!.some((o) => o.socket.kind === 'arg'
       && o.socket.index !== s.index && o.socket.index >= hiddenArgs && typeLabel(analysis, o) === type);
     const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs an item to split'
-      : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs ${wants(type)}`
+      : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs ${wants(analysis, info.expected!, type)}`
       : `${capital(destination(input, n, s))} needs a wire`;
     // Job inputs of the socket's type that enter on a higher layer, where
     // they are easy to miss, or on its own layer when the job requires a wire.

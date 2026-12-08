@@ -51,3 +51,18 @@ for (const { chapter, workspace } of runSlow ? campaignWorkspaces() : []) {
     leanAccepts(result.lean, { warnings: true });
   });
 }
+
+test('a proof leaves the goal written as the job states it', () => {
+  for (const [file, id] of [['records.json', 'swap_x'], ['inductive.json', 'even_four']]) {
+    const shift = new Shift(readChapter(file));
+    const i = shift.chapter.levels.findIndex((l) => l.id === id);
+    const solved = shift.machine(i, { solution: true });
+    const { analysis } = shift.check(i, solved).machines.at(-1)!;
+    const output = analysis.sockets.get(solved.nodes.find((n) => n.kind === 'machine')!.id)!.find((s) => s.socket.kind === 'result')!;
+    const start = shift.machine(i);
+    const before = shift.check(i, start).machines.at(-1)!.analysis;
+    const stated = before.sockets.get(start.nodes.find((n) => n.kind === 'machine')!.id)!.find((s) => s.socket.kind === 'result')!;
+    assert.equal(analysis.metas.show(output.expected!), before.metas.show(stated.expected!));
+    assert.equal(analysis.metas.show(output.expected!), shift.target(i).claim);
+  }
+});
