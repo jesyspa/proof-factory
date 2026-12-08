@@ -118,7 +118,11 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
         const notation = logicNotation(head, args, (x, min) => sub(x, x === nested ? atom : min));
         if (notation) return notation;
         const visible = head.tag === 'const' ? args.slice(hiddenPrefix(head.name)) : args;
-        return visible.length ? [[sub(head, call), ...visible.map((a) => sub(a, atom))].join(' '), call] : pp(head, scope);
+        if (!visible.length) return pp(head, scope);
+        // Quotes show where a block's name of several words ends and its inputs start.
+        const written = sub(head, call);
+        const named = head.tag === 'const' && written.includes('\u00a0') ? `“${written}”` : written;
+        return [[named, ...visible.map((a) => sub(a, atom))].join(' '), call];
       }
     }
   }
