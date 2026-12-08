@@ -134,7 +134,7 @@ test('an unfinished recursive definition is not accused of not terminating', () 
   assert.match(list.entries.map((e) => e.text).join('\n'), /Self needs a smaller constructor field/);
 });
 
-test('a Match of unknown result type is described as the board shows it', () => {
+test('a Match whose output is not wired yet is no error', () => {
   const [shift] = shiftFixtures('propositional.json');
   const game = deferredGame([shift]);
   game.open(0, shift.index.get('or_swap')!, true);
@@ -142,7 +142,9 @@ test('a Match of unknown result type is described as the board shows it', () => 
   const match = game.machine.nodes.find((n) => n.kind === 'match')!;
   const h = root.ports.find((d) => d.name === 'h')!;
   assert.equal(game.wire({ node: root.id, port: { kind: 'port', port: h.id } }, { node: match.id, port: { kind: 'scrutinee' } }), undefined);
-  assert.ok(texts(game).includes('Match’s result type is not known yet: wire its output'));
+  const list = gameProblems(game);
+  assert.equal(list.status, 'unfinished');
+  assert.deepEqual(list.entries.filter((e) => e.kind === 'error'), []);
 });
 
 test('a wire out of a zone says that only the zone’s result leaves it', () => {

@@ -124,6 +124,7 @@ interface Task {
   // The socket whose being unwired explains the wait, and what to say then;
   // with no message the socket's own error is enough.
   unwired?: { socket: Socket; message?: string };
+  early?: boolean; // waiting on something the player has not got to: no error
   demanded: boolean;
   done?: boolean;
 }
@@ -798,7 +799,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   function motiveCheck(m: MatchNode, motive: Term, ivars: Var[], x: Var, propOnly?: string): Task {
     const at: At = { kind: 'socket', node: m.id, socket: { kind: 'motive' } };
     const fed = machine.wires.some((w) => w.from.node === m.id || (w.to.node === m.id && w.to.port.kind === 'motive'));
-    return task(at, `Match’s result type is not known yet${fed ? '' : ': wire its output'}`, () => {
+    const check = task(at, 'Match’s result type is not known yet', () => {
       const applied = M.whnf(app(motive, ...ivars, x));
       if (M.hasMeta(applied)) return 'stuck';
       let t: Term;
@@ -807,6 +808,9 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       if (propOnly && t.level !== 0) throw new Fault(at, `${propOnly} can only eliminate into Prop`);
       return 'done';
     });
+    // Arms are filled before the output is wired as often as after.
+    check.early = !fed;
+    return check;
   }
 
   // ---------- the machine ----------
@@ -861,7 +865,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   }
   const blamed = new Set(errors.map((e) => (e.at.kind === 'node' || e.at.kind === 'socket' ? e.at.node : '')));
   for (const c of constraints) {
-    if (c.done || c.kind !== 'task') continue;
+    if (c.done || c.kind !== 'task' || c.early) continue;
     const node = c.at.kind === 'node' || c.at.kind === 'socket' ? c.at.node : undefined;
     if (node && blamed.has(node)) continue;
     if (node && c.unwired && !wiresTo.has(endKey({ node, port: c.unwired.socket }))) {
