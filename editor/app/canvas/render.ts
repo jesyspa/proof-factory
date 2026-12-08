@@ -477,7 +477,7 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
     s += rect(cap, `rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"`);
   }
   const layer = q.socket && q.layer !== v.layer ? `layer ${q.layer}` : '';
-  const tip = [portText(q), layer, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
+  const tip = [q.badge ? `result type : ${q.text}` : portText(q), layer, q.filled ? `inferred ${q.filled}` : '', q.error].filter(Boolean).join(' · ');
   return `<g ${attr} class="plug">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
 }
 

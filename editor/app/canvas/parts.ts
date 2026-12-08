@@ -76,7 +76,7 @@ export interface Parts {
   errors: string[]; // errors on no part or wire
 }
 
-const NAMES: Record<string, string> = { fn: 'tool', domain: 'from', codomain: 'to', scrutinee: 'item', motive: 'motive', result: 'result', resultType: 'result type' };
+const NAMES: Record<string, string> = { fn: 'tool', domain: 'from', codomain: 'to', scrutinee: 'item', motive: 'result type', result: 'result', resultType: 'result type' };
 
 export const holderOf = (n: Node): NodeId | undefined => n.kind === 'machine' ? undefined : n.kind === 'arm' ? n.match : n.zone;
 

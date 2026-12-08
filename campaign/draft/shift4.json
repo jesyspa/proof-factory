@@ -18,7 +18,7 @@
     {
       "id": "swap",
       "title": "Swap a pair of any two types",
-      "intro": "Here `α` and `β` bring the types, so on {canvasLevel:1} one `Prod` block makes `α × β` for `x` and another makes `β × α` for the output.",
+      "intro": "Here `α` and `β` bring the types, so on {canvasLevel:1} one `Prod` block makes `α × β` for `x` and another makes `β × α` for the output.\n\nThe tag in a Match’s corner shows its result type, the type its arms deliver, and reads `?` with a blank mark until the Match’s outlet is wired.",
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -70,7 +70,6 @@
       "id": "by_contrapositive",
       "title": "Prove q when ¬q gives ¬p",
       "kind": "theorem",
-      "intro": "The tag in a Match’s corner shows the type its arms deliver, and reads `?` with a blank mark until the Match’s outlet is wired.",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
@@ -204,8 +203,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A claim can mention a number. The input `Q` takes a number and hands back a claim about it, so on {canvasLevel:1} a Build feeding it 2 makes `Q 2`, the type of `h` and of the output. The type of `Q`, `Nat → Prop`, is made on {canvasLevel:2}.",
+          "text": "A claim can mention a number. The input `Q` takes a number and hands back a claim about it, so on {canvasLevel:1} a Build feeding it 2 makes `Q 2`, the type of `h` and of the output.",
           "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : Q 2) : Q 2", "term": "h" }
+        },
+        {
+          "id": "b5",
+          "text": "The type of `Q` is made on {canvasLevel:2}, where `Prop` is the type of claims. So `Nat → Prop` is the type of a tool that turns a number into a claim."
         },
         {
           "id": "b2",

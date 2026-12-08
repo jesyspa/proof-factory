@@ -126,7 +126,7 @@
         { "id": "first", "kind": "built", "apply": 1, "x": 0, "y": 0 },
         { "id": "second", "kind": "built", "apply": 1, "inputs": { "arg:0": "first" }, "x": 0, "y": 0 }
       ],
-      "intro": "A `?` is a type the game has not worked out yet. It fills in once the port is wired, because both ends of a wire have the same type."
+      "intro": "A `?` is a type the game has not worked out yet. The wire between the Builds says only that its two ends have the same type, and the tool a Build gets says which type that is."
     },
     {
       "id": "add_four",

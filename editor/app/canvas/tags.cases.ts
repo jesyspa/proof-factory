@@ -123,6 +123,8 @@ test('wiring a Match with no value to the job output shows what it must make', (
   const part = game.scene.full!.nodes.find(v => v.id === match.id)!;
   assert.equal(plugOf(part, 'outlet', 'out')?.text, 'q ∨ p');
   assert.equal(plugOf(part, 'socket', 'motive')?.text, 'q ∨ p');
+  assert.equal(plugOf(part, 'socket', 'motive')?.label, 'result type');
+  assert.match(draw(), /<title>result type : q ∨ p/);
 });
 
 nightlyTest('outside wires reach their Match arms down the gutters without crossing', () => {
