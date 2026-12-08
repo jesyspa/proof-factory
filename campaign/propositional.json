@@ -25,7 +25,7 @@
     {
       "id": "twice",
       "title": "Prove the same claim twice",
-      "intro": "One outlet can feed as many sockets as you like.",
+      "intro": "The order wants two `p` crates and you have only one. That is enough, because one outlet can feed as many sockets as you like.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -48,12 +48,12 @@
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "Or.inl hp",
-      "outro": "You only wired a proof of `p`. The factory worked out the other claim from the output type, `p ∨ q`."
+      "outro": "A wire has to line up with its socket, so the stamp it carries must be the one the socket asks for. The game fills in what it can: your output wants `p ∨ q`, so it worked out that the other side of the block is `q`, although you never wired a `q`."
     },
     {
       "id": "match_and",
       "title": "Swap two proofs",
-      "intro": "Open the crate with a Match, then pack the two halves the other way round.",
+      "intro": "The halves are in the wrong order for the output, so open the crate with a Match and pack them the other way round.",
       "start": "match h with | And.intro k j => And.intro j _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
@@ -63,7 +63,7 @@
     {
       "id": "cases",
       "title": "Prove a claim in either case",
-      "intro": "The `p` arm is already done.",
+      "intro": "You don’t know which of `p` and `q` the crate holds, so each arm has to reach `r` on its own. The arm for `p` is already done.",
       "start": "match h with | Or.inl k => hpr k | Or.inr j => _",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
@@ -82,7 +82,7 @@
     {
       "id": "match_nested",
       "title": "Regroup three proofs",
-      "intro": "Both pairs are already open, with the second Match inside the first one's arm. Regroup the three proofs.",
+      "intro": "The three proofs are grouped the wrong way for the output. Both pairs are already open, with the second Match inside the first one’s arm because it opens something found there, so you only need to pack them again.",
       "start": "match h with | And.intro hp hqr => match hqr with | And.intro hq hr => _",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ (q ∧ r)) : (p ∧ q) ∧ r",
@@ -124,7 +124,7 @@
     {
       "id": "modus_tollens",
       "title": "Rule out the premise",
-      "intro": "The output `¬p` is `p → False`, so it's a function.",
+      "intro": "The output `¬p` is `p → False`, so the order wants a function. The blueprinted zone on the board receives a `p`, which means that inside it you only have to reach `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -135,7 +135,7 @@
     {
       "id": "double_negation",
       "title": "Prove a double negation",
-      "intro": "`¬¬p` is `¬p → False`. Your machine receives a `¬p` and has to reach `False`.",
+      "intro": "`¬¬p` is “not” applied to `¬p`, so it means `¬p → False`. That is why the blueprinted zone receives a `¬p` and has to reach `False`.",
       "start": "fun hnp => _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
@@ -150,12 +150,12 @@
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "nomatch h",
-      "outro": "With no arms there is nothing left to prove, so `False` proves anything."
+      "outro": "With no arms there is nothing left to fill, so the Match delivers whatever the order wants. That is why `False` proves anything."
     },
     {
       "id": "contradiction",
       "title": "Any claim follows from a contradiction",
-      "intro": "Once you can reach `False`, you can prove anything.",
+      "intro": "Nothing here makes a `q`, but your two inputs can make a `False`, which proves anything. A Match can open what a Build makes just as it opens an input, so you don’t need to be handed the `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -177,7 +177,8 @@
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬p ∧ ¬q) : ¬(p ∨ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "fun hpq => match h with\n  | And.intro hnp hnq => match hpq with\n    | Or.inl hp => hnp hp\n    | Or.inr hq => hnq hq"
+      "solution": "fun hpq => match h with\n  | And.intro hnp hnq => match hpq with\n    | Or.inl hp => hnp hp\n    | Or.inr hq => hnq hq",
+      "intro": "The Matches have given you a `¬p` and a `¬q`, and each arm has to reach `False`. Because `¬p` is `p → False`, it is a function you can run with a Build, and so is `¬q`."
     },
     {
       "id": "or_not_to_not_and",
@@ -211,7 +212,7 @@
     {
       "id": "and_comm_iff",
       "title": "Swapping a pair preserves the claim",
-      "intro": "Your proof from the job Swap two proofs is in the palette as “swap”.",
+      "intro": "Each direction swaps a pair, which you have done before. Your proof from the job Swap two proofs is in the palette as “swap”, so you can use it instead of opening the pairs again.",
       "start": "Iff.intro (fun h => match_and p q h) _",
       "kind": "theorem",
       "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
@@ -226,9 +227,8 @@
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "You can use “p or ¬p” on any claim, without first proving or disproving it.",
+      "outro": "You never found out whether `p` holds. “p or ¬p” works for any claim, so a machine for each case is enough.",
       "leanNote": "`p ∨ ¬p` is called the law of excluded middle. It is an axiom: a statement taken as true without proof."
     },
     {
@@ -238,33 +238,30 @@
       "kind": "theorem",
       "statement": "(p : Prop) (h : ¬¬p) : p",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "This direction needed “p or ¬p”. Earlier you proved the other direction by making a machine.",
+      "outro": "This direction needed “p or ¬p”, because a `¬¬p` is a function to `False` and holds no `p` to take out. In Prove a double negation, the other direction needed only a function.",
       "leanNote": "`¬¬p → p` is double negation elimination, which relies on the law of excluded middle."
     },
     {
       "id": "by_contrapositive",
       "title": "Prove q from the contrapositive",
-      "intro": "The “p or ¬p” block needs to be told which claim to split on, and the one you want is a good choice. Claims like `q` are on {canvasLevel:1}.",
+      "intro": "You want a `q` and nothing makes one directly. Splitting on `q` helps, because one of the two cases hands you a `q`, so the other is the only one left to work on.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "noInfer": ["Classical.em 0"],
       "start": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => _",
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "You made the two cases for `q`. In the case where `q` fails, the rule `¬q → ¬p` contradicts your proof of `p`.",
-      "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
+      "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`.",
+      "outro": "In the case where `q` fails, the rule `¬q → ¬p` gives a `¬p`, which clashes with your `p`. So that case reaches `False` and can deliver anything, including the `q`."
     },
     {
       "id": "de_morgan",
       "title": "At least one claim is false",
-      "intro": "If `p` holds, then `h` rules out `q`.",
+      "intro": "You can’t tell which of `p` and `q` fails without knowing something about one of them, so the board splits on `p`. If `p` holds, then `h` rules out `q`.",
       "start": "match Classical.em p with | Or.inl hp => Or.inr (fun hq => _) | Or.inr hnp => Or.inl hnp",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
       "outro": "Of the four, this is the only one that needed “p or ¬p”."
     }
@@ -322,7 +319,7 @@
         },
         {
           "id": "b2",
-          "text": "You need only one of them to pack it. The “left” block takes a `p`, and “right” takes a `q`, as here.",
+          "text": "Because it holds only one, you need only one to pack it. The “left” block takes a `p`, and “right” takes a `q`, as here.",
           "board": { "statement": "(p q : Prop) (hq : q) : p ∨ q", "term": "Or.inr hq" }
         }
       ]
@@ -339,7 +336,7 @@
         },
         {
           "id": "b2",
-          "text": "A `p ∨ q` was packed in one of two ways, so its Match has two arms. Each arm has to fill the order by itself.",
+          "text": "A `p ∨ q` was packed in one of two ways, so its Match has two arms. You can’t choose which arm runs, so each has to fill the order by itself.",
           "board": {
             "statement": "(p r : Prop) (h : p ∨ p) (f : p → r) : r",
             "term": "match h with | Or.inl k => f k | Or.inr j => f j"
@@ -451,7 +448,7 @@
         },
         {
           "id": "b2",
-          "text": "The “p or ¬p” block takes any claim and hands you `p ∨ ¬p` for it. Open that with a Match to work through both cases.",
+          "text": "The “p or ¬p” block gives you `p ∨ ¬p` for any claim, so you can open it with a Match and work through both cases. You don’t have to tell it the claim, because the game works that out from what your wires need.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         }
       ]
