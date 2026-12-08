@@ -330,6 +330,12 @@ function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
   if (!q.pill || q.text === undefined) return '';
   const stroke = q.error ? P.bad : kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt;
   const side = q.side === 'left' ? 'right' : q.side, boxed = !!q.boxed, box = tagBox(q.pill, 1, boxed);
+  // A tag with nothing to say is only a stub from its wall to its plug.
+  if (!q.text && !boxed && q.sort === undefined) {
+    const wall = side === 'right' ? { x: q.pill.x, y: q.at.y } : { x: q.at.x, y: side === 'top' ? q.pill.y + q.pill.h : q.pill.y };
+    return rect(q.pill, 'data-plug-hit="" fill="transparent"') +
+      `<path d="M${n(wall.x)} ${n(wall.y)}L${n(q.at.x)} ${n(q.at.y)}" stroke="${stroke}" stroke-width="3"/>`;
+  }
   const outline = `<path data-plug-hit="" d="M${tagOutline(q.pill, side, 1, boxed).map(p => `${n(p.x)} ${n(p.y)}`).join('L')}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
   // A stem, or a type socket reserved for the open zoom's inset, draws no box.
   const compartment = q.sort === undefined && !q.tag?.typeSocket && !typed ? ''
