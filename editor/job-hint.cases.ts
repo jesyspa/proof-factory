@@ -4,6 +4,7 @@ import { parseChapter } from '../campaign/schema.mjs';
 import { nightlyTest } from '../test-support/nightly.ts';
 import { campaignFixture, deferredGame, shiftFixtures } from './app/game-fixture.ts';
 import { Game } from './app/state.ts';
+import { plugOf } from './app/canvas/scene.ts';
 import { portLayer } from './app/layers.ts';
 import { rootOf } from './graph.ts';
 import type { End, Outlet } from './graph.ts';
@@ -124,4 +125,18 @@ test('off the reference path, the hint names what does not belong without editin
   named();
   assert.equal(own.wire({ node: root.id, port: { kind: 'port', port: root.ports[0].id } }, { node: right.id, port: { kind: 'arg', index: 2 } }), undefined);
   named();
+});
+
+test('a tool zone’s hinted outline ends above the job’s output', () => {
+  const drafts = shiftFixtures('draft/shift5.json');
+  const own = deferredGame(drafts);
+  for (const id of ['forall_trans', 'not_exists']) {
+    own.open(0, drafts[0].index.get(id)!, true);
+    const { ref, unseen } = own.hintGuide(own.start());
+    const step = nextJobHint(own.machine, ref, own.analysis, { starter: own.start(), unseen });
+    assert.ok(step.kind === 'block' && step.ref.kind === 'lambda', id);
+    const box = own.hintLanding(step).box!;
+    const out = plugOf(own.scene.byId.get(rootOf(own.machine)!.id), 'socket', 'result')!;
+    assert.ok(box.h > 0 && box.y + box.h < Math.min(out.pill!.y, out.at.y), id);
+  }
 });

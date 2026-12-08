@@ -846,7 +846,8 @@ export class Game {
   }
 
   // Where applying a hint's block step would leave the block, and the zones
-  // that grow to take it.
+  // that grow to take it. The box ends above the job's output, which moves out
+  // of the block's way only once the step is applied.
   hintLanding(step: HintEdit): Aim {
     let id: NodeId | undefined;
     this.placed = undefined;
@@ -857,7 +858,13 @@ export class Game {
     const { copy: { machine, presentation }, result, layers } = checked;
     const { analysis } = result.machines.at(-1)!;
     const ctx = context(readParts(machine, analysis, result.core, [], layers, this.flat, this.zoneNames), presentation, machine.wires);
-    return this.previewBox(ctx, rootOf(machine)!.id, id, placed);
+    const aim = this.previewBox(ctx, rootOf(machine)!.id, id, placed);
+    const box = aim.box!, out = plugOf(this.fullScene.byId.get(rootOf(machine)!.id), 'socket', portKey({ kind: 'result' }));
+    if (out?.pill) {
+      const gap = 8 * (out.unit ?? 1), { x, w } = out.pill, top = Math.min(out.pill.y, out.at.y) - gap;
+      if (box.x < x + w + gap && box.x + box.w > x - gap && box.y < top) box.h = Math.min(box.h, top - box.y);
+    }
+    return aim;
   }
 
   private hintEdit(step: HintEdit, made: (id: NodeId) => void): Edit {
