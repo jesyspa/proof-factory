@@ -11,6 +11,8 @@
 // for the work on the floor: its parts and inputs use a smaller scale.
 // A box keeps its part's own size; `held` gives it in its
 // holder's coordinates.
+import { occurs } from '../../../core/terms.ts';
+import type { Term, Var } from '../../../core/terms.ts';
 import { portKey } from '../../graph.ts';
 import type { Machine, NodeId, Wire } from '../../graph.ts';
 import type { Presentation, Pt, Rect, Size } from '../board.ts';
@@ -24,6 +26,7 @@ export const K = {
   SOCK: 30, // the spacing of sockets on an edge
   PILL: 18, // a type pill's height
   STEP: 14, // the step a block's inputs above its own layer stand on
+  STEP_W: 52, // its least width, which names the layer
   PLUG_R: 4, // a plug's dot
   DOT_OUT: 3, // how far a tag's dot stands out from the edge
   FN_STUB: 8, // how far a Build's function plug stands off its left wall
@@ -199,6 +202,49 @@ const grown = (r: Rect, dx: number, dy: number): Rect => ({ x: r.x - dx, y: r.y 
 // The room a row of input tags needs along an edge.
 const tagsWidth = (sockets: readonly PlugInfo[], compact: boolean) => sockets.reduce((a, s) => a + socketTagW(s, compact) + 4, 0);
 
+// A block whose inputs on its own layer each have a type of their own among the
+// inputs above it, as `pair` does: each type with the input declared with it.
+type TypedPair = [type: PlugInfo, input: PlugInfo];
+
+function typedPairs(part: PartInfo): TypedPair[] | undefined {
+  const sockets = topSockets(part);
+  const types = sockets.filter(s => raised(part, s)), inputs = sockets.filter(s => !raised(part, s));
+  if (inputs.length < 2 || types.length !== inputs.length) return;
+  const declared = new Map<PlugInfo, { v: Var; domain: Term }>();
+  let t = part.signature;
+  for (const s of sockets) {
+    if (s.socket?.kind !== 'arg' || t?.tag !== 'pi') continue;
+    declared.set(s, t);
+    t = t.body;
+  }
+  const pairs = inputs.flatMap((input): TypedPair[] => {
+    const domain = declared.get(input)?.domain;
+    const own = types.filter(s => s.sort !== undefined && declared.has(s) && domain && occurs(declared.get(s)!.v, domain));
+    return own.length === 1 ? [[own[0], input]] : [];
+  });
+  return new Set(pairs.map(([type]) => type)).size === inputs.length ? pairs : undefined;
+}
+
+// A raised input takes the room of the step under it.
+const raisedSlot = (s: PlugInfo) => Math.max(socketTagW(s, true), K.STEP_W) + 4;
+const pairWidth = ([type, input]: TypedPair) => raisedSlot(type) + tagsWidth([input], true);
+const pairsWidth = (pairs: TypedPair[]) => pairs.reduce((a, p) => a + pairWidth(p), 0);
+
+// Each type stands right before its input, and the pairs share the spare room.
+function pairLayout(pairs: TypedPair[], w: number) {
+  const extra = Math.max(0, w - pairsWidth(pairs)) / pairs.length;
+  let left = extra / 2;
+  return pairs.flatMap(pair => {
+    const [type, input] = pair, slot = raisedSlot(type);
+    const tags = [
+      ...inputTagLayout([type], { x: left, y: 0, w: slot }, true),
+      ...inputTagLayout([input], { x: left + slot, y: 0, w: tagsWidth([input], true) }, true),
+    ];
+    left += pairWidth(pair) + extra;
+    return tags;
+  });
+}
+
 // A block's leading sockets above its own layer, where it has others below
 // them: they stand at the left end of its top edge, and the rest stay centred.
 function raisedHead(part: PartInfo, sockets: readonly PlugInfo[]): number {
@@ -207,17 +253,17 @@ function raisedHead(part: PartInfo, sockets: readonly PlugInfo[]): number {
 }
 
 function blockTagsWidth(part: PartInfo): number {
-  const sockets = topSockets(part), head = raisedHead(part, sockets);
-  return 2 * tagsWidth(sockets.slice(0, head), true) + tagsWidth(sockets.slice(head), true);
+  const sockets = topSockets(part), head = raisedHead(part, sockets), pairs = typedPairs(part);
+  return Math.max(2 * tagsWidth(sockets.slice(0, head), true) + tagsWidth(sockets.slice(head), true), pairs ? pairsWidth(pairs) : 0);
 }
 
 function blockTagLayout(part: PartInfo, w: number) {
-  const sockets = topSockets(part), head = raisedHead(part, sockets);
+  const sockets = topSockets(part), head = raisedHead(part, sockets), pairs = typedPairs(part);
   const side = tagsWidth(sockets.slice(0, head), true);
-  return [
+  return (pairs ? pairLayout(pairs, w) : [
     ...inputTagLayout(sockets.slice(0, head), { x: 0, y: 0, w: side }, true),
     ...inputTagLayout(sockets.slice(head), { x: side, y: 0, w: w - 2 * side }, true),
-  ].map(t => raised(part, t.s)
+  ]).map(t => raised(part, t.s)
     ? { ...t, pill: { ...t.pill, y: t.pill.y - K.STEP }, at: { x: t.at.x, y: t.at.y - K.STEP } } : t);
 }
 

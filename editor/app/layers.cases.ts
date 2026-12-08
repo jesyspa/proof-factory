@@ -4,6 +4,7 @@ import { addWire } from '../edit.ts';
 import { samePort } from '../graph.ts';
 import type { End, Outlet, Socket } from '../graph.ts';
 import { assignLayers, MAX_LAYER, portLayer, wireFault } from './layers.ts';
+import { paletteItems } from './interact/palette.ts';
 import { deferredGame, layered, shiftFixtures } from './game-fixture.ts';
 import { gameProblems } from './problem-list.ts';
 import type { Storage } from './state.ts';
@@ -184,4 +185,16 @@ test('a shift without layers shows its floor alone', () => {
   assert.deepEqual(scene.byId.get(block)!.plugs.map(q => q.key), ['arg:2', 'arg:3', 'out']);
   assert.deepEqual(scene.nodes.filter(v => v.layer || v.banded || v.plugs.some(q => q.layer)), []);
   assert.deepEqual([game.layers.max, game.canShiftLayer(block), game.hasLayerWork], [0, false, false]);
+});
+
+test('an input above its block\'s layer stands right before the input it types', () => {
+  const shifts = shiftFixtures('draft/shift4.json');
+  const game = deferredGame(shifts);
+  game.open(0, shifts[0].index.get('swap')!, true);
+  const template = paletteItems(game).flatMap(s => s.items).find(i => i.key === 'const:Prod.mk')!.template!;
+  assert.equal(game.place(template, game.machine.nodes[0].id), undefined);
+  const pair = game.scene.full!.byId.get(game.machine.nodes.at(-1)!.id)!;
+  const tags = pair.plugs.filter(q => q.side === 'top').toSorted((a, b) => a.pill!.x - b.pill!.x);
+  assert.deepEqual(tags.map(q => q.layer - pair.layer), [1, 0, 1, 0]);
+  for (const i of [0, 2]) assert.ok(tags[i + 1].pill!.x - (tags[i].pill!.x + tags[i].pill!.w) < 16);
 });

@@ -71,13 +71,12 @@ export function stepsOf(v: Part): { box: Rect; layer: number }[] {
   }
   return runs.map(run => {
     const first = run[0].pill!, end = run.at(-1)!.pill!, unit = first.h / K.PILL;
-    const w = Math.min(v.w, Math.max(end.x + end.w - first.x + 4 * unit, STEP_W * unit));
+    const w = Math.min(v.w, Math.max(end.x + end.w - first.x + 4 * unit, K.STEP_W * unit));
     const x = Math.max(v.x, Math.min((first.x + end.x + end.w - w) / 2, v.x + v.w - w));
     const y = first.y + first.h;
     return { box: { x, y, w, h: v.y - y }, layer: run[0].layer };
   });
 }
-const STEP_W = 52;
 
 function topPlugs(ctx: Ctx, part: PartInfo, w: number, ports?: ReturnType<typeof zonePortTags>): Plug[] {
   return topTagLayout(ctx, part, w, ports).map(({ s, at, pill, boxed }) => ({ ...s, at, side: 'top', pill, boxed, text: tagText(s) }));
