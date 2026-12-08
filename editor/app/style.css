@@ -147,7 +147,9 @@ body:has(#feedback-open) .side { bottom: 60px; }
 .hotbar [data-slot] { position: relative; flex: 0 1 84px; width: 84px; height: 44px; min-width: 0; display: grid; place-items: center; padding: 10px 4px 2px; border-radius: 6px; font-size: 13px; line-height: 1.15; }
 .hotbar button[data-slot] { touch-action: none; }
 .hotbar [data-slot] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.hotbar .empty { border: 1px dashed var(--line); }
+.hotbar .empty { background: color-mix(in srgb, var(--btn) 45%, transparent); }
+.hotbar .empty kbd { opacity: .45; }
+.hotbar-label { align-self: center; padding: 0 6px; color: var(--quiet); font-size: 12px; }
 .hotbar kbd { position: absolute; top: 1px; left: 5px; font: 11px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
 .hotbar button.active kbd { color: inherit; }
 .hotbar .drop { outline: 2px solid var(--accent); outline-offset: 1px; }

@@ -218,7 +218,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
   }
   function renderBar() {
     slots = shownSlots(saved, new Set(items.keys()), TOOL_KEYS);
-    bar.innerHTML = slots.map((key, i) => {
+    bar.innerHTML = '<span class="hotbar-label">Hotkeys</span>' + slots.map((key, i) => {
       const item = key ? items.get(key) : undefined;
       return item
         ? `<button type="button" data-slot="${i}" data-item="${esc(item.key)}" aria-keyshortcuts="${SLOT_KEYS[i]}" title="${esc(item.lean ?? item.label)} (${SLOT_KEYS[i]})"><kbd>${SLOT_KEYS[i]}</kbd><span>${shown(item)}</span></button>`
