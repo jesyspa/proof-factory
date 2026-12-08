@@ -31,7 +31,7 @@ test('a zone used in place passes values inside', () => {
 
 test('an example is named as the board writes it', () => {
   const { result } = shift.sceneBoard(0, { statement: '(f : Nat → Nat) : Nat', term: '_' });
-  assert.equal(exampleLabel(shift, 0, '(f : Nat → Nat) : Nat', { f: 'fun x => Nat.succ x' }, result.core), 'f = fun x => x + 1');
+  assert.equal(exampleLabel(shift, 0, '(f : Nat → Nat) : Nat', { f: 'fun x => Nat.succ x' }, result.core), 'f = x ↦ x + 1');
 });
 
 test('scene values name inputs of the statement', () => {

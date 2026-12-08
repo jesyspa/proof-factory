@@ -89,7 +89,7 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
         const domain = dependent ? `(${t.v.hint} : ${sub(t.domain)})` : sub(t.domain, arrow + 1);
         return [`${domain} → ${body}`, arrow];
       }
-      case 'lam': return [`fun ${t.v.hint} => ${pp(t.body, bind(scope, t.v, t.domain))[0]}`, 0];
+      case 'lam': return [`${hooks.boardNames ? `${t.v.hint} ↦` : `fun ${t.v.hint} =>`} ${pp(t.body, bind(scope, t.v, t.domain))[0]}`, 0];
       case 'match': return dataNotation
         ? [`match ${sub(t.scrutinee)} with${t.arms.map((a) =>
           `\n  | ${[a.ctor, ...a.fields.map((v) => v.hint)].join(' ')} => ${sub(a.body)}`).join('')}`, 0]
