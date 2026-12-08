@@ -80,8 +80,8 @@ export function paletteItems(game: Game): Section[] {
   return sections;
 }
 
-export const FEEDING_LINE = 'Click or Enter places the block that feeds the socket under the pointer';
-const SIZED_FEEDING_LINE = 'A click places the block that feeds the socket, a drag sizes it';
+export const FEEDING_LINE = 'Click or Enter places it under the pointer, wired to the selected socket';
+const SIZED_FEEDING_LINE = 'A click places it, a drag sizes it, wired to the selected socket';
 
 export interface BoardDrop {
   over(e: { clientX: number; clientY: number }): boolean;

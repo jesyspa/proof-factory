@@ -233,7 +233,7 @@ test('an input whose type a neighbor’s wire will tell waits for it', () => {
   const back = m.nodes.find((n) => n.kind === 'const' && n.name === 'Iff.mpr')!;
   m.wires = m.wires.filter((w) => w.to.node !== back.id);
   game.load(m);
-  assert.deepEqual(texts(game), ['↔ backwards needs `p ↔ ?`, for any `?`']);
+  assert.deepEqual(texts(game), ['↔ backwards needs `p ↔ ?`, where you choose the `?`']);
 });
 
 test('an input with no known type goes by its name or block, and a hidden one by name', () => {

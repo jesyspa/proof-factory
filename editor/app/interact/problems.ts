@@ -6,7 +6,7 @@ import { esc } from '../canvas/render.ts';
 import type { Ctx } from '../view.ts';
 import { CLOSED_START } from '../camera.ts';
 import { workCamera } from '../canvas/framing.ts';
-import { socketSelector } from './wire.ts';
+import { plugKey, socketSelector } from './wire.ts';
 import { clearArea } from './toolbar.ts';
 
 const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', layers: 'bad', unproved: 'open', solved: 'solved' } as const;
@@ -91,7 +91,9 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
     }
     view.selected = wiring ? null : target.kind === 'wire' ? { kind: 'wire', id: target.wire }
       : target.kind === 'socket' ? { kind: 'socket', id: target.node, socket: target.socket } : { kind: 'node', id: target.node };
-    view.wiring = wiring; view.preview = null;
+    // A socket is also picked up as a click picks it, so a block chosen next feeds it.
+    view.wiring = wiring ?? (target.kind === 'socket' ? plugKey({ kind: 'socket', node: target.node, key: portKey(target.socket) }) : null);
+    view.preview = null;
     view.placing = null; view.feeding = null;
     view.carry = { raise: 0, at: null };
     const point = where(target);
@@ -208,7 +210,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       let html = '';
       if (status !== 'invalid' && !hasBehavior) html += `<div class="${STATUS_CLASS[status]}" role="status">${esc(STATUS_TEXT[status])}</div>`;
       const rows = entries.map((e, i) => entryHTML(e, i, game.flat));
-      if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more sockets to wire</li>`);
+      if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more ${unlisted === 1 ? 'socket' : 'sockets'} to wire</li>`);
       if (rows.length) html += `<ul class="errors">${rows.join('')}</ul>`;
       if (game.message) html += `<p class="refused">${rich(game.message)}</p>`;
       el.innerHTML = html;

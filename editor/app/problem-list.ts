@@ -193,7 +193,7 @@ export function layerRefusal(input: Naming, { from, to }: Pick<Wire, 'from' | 't
 
 // A `?` left in a type is the player's to choose.
 const partly = (wanted: string, label: string) => label === '? = ?' ? 'an equality'
-  : label.includes('?') ? `${wanted}, for any \`?\`` : wanted;
+  : label.includes('?') ? `${wanted}, where you choose ${label.indexOf('?') < label.lastIndexOf('?') ? 'each' : 'the'} \`?\`` : wanted;
 
 // A bare type letter does not read as something to wire: `needs a value of type α`.
 function wants({ metas }: BoardAnalysis, expected: Term, label: string): string {
