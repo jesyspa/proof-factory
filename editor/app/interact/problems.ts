@@ -111,7 +111,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
     * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   // Each wrong socket's or block's error, while it is in view: beside the tag or
   // block, clear of the block a socket is on and the floating panels, and
-  // covering as little as it can of the other notes and blocks.
+  // covering as little as it can of the other notes, blocks and wires.
   function moved() {
     const { scale, x, y } = view.camera;
     const frame = svg.getBoundingClientRect();
@@ -124,17 +124,19 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
     };
     // The note on `?` stays in sight too.
     const label = svg.querySelector('.unknown-label')?.getBoundingClientRect();
-    // The blocks and every tag, a zone's among them.
+    // The blocks, and every tag and its socket, a zone's among them.
     const blocks = [...game.scene.byId.values()]
-      .flatMap((v) => [...v.shape === 'block' ? [v] : [], ...v.plugs.flatMap((q) => q.pill ?? [])]).map(screen)
-      .concat(label ?? []);
-    const notes: Box[] = [];
+      .flatMap((v) => [...v.shape === 'block' ? [v] : [], ...v.plugs.flatMap((q) =>
+        [...q.pill ? [q.pill] : [], { x: q.at.x - 6, y: q.at.y - 6, w: 12, h: 12 }])]).map(screen);
+    const notes: Box[] = label ? [label] : [];
     // A note that hides the faulty wire hides what it is about.
-    const bad = game.scene.wires.filter((w) => w.info.error).flatMap((w) => w.path.slice(1).map((b, i) => {
+    const segments = (wires: typeof game.scene.wires) => wires.flatMap((w) => w.path.slice(1).map((b, i) => {
       const a = w.path[i];
       const r = screen({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
       return { left: r.left - 4, top: r.top - 4, right: r.right + 4, bottom: r.bottom + 4 };
     }));
+    const bad = segments(game.scene.wires.filter((w) => w.info.error));
+    const wires = segments(game.scene.wires.filter((w) => !w.info.error));
     errors.forEach((e, i) => {
       const note = faults.children[i] as HTMLElement;
       const part = game.scene.byId.get(e.beside!.node);
@@ -166,16 +168,24 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
         const left = before ? from - 10 - s.w : to + 10;
         return [middle - s.h / 2, over - s.h, under].map((top) => ({ ...s, left, top }));
       });
-      const left = Math.max(least, Math.min(at!.left, most - full.w));
+      const inside = (left: number) => Math.max(least, Math.min(left, most - full.w));
+      const left = inside(at!.left);
       const above = { ...full, left, top: over - full.h - 8 }, below = { ...full, left, top: under + 8 };
       places.push(...(above.top >= frame.top + clear.top ? [above, below] : [below, above]));
+      // Further off, or to either side, where the floor is free.
+      for (const x of [left, inside(at!.right - full.w), inside(from - full.w / 2), inside(to - full.w / 2)]) {
+        for (const away of [0, full.h + 8]) {
+          places.push({ ...full, left: x, top: above.top - away }, { ...full, left: x, top: below.top + away });
+        }
+      }
       // Another arm of a Match is another case: a note there reads as its own.
       const others = [...game.scene.byId.values()].filter((v) => v.kind === 'arm' && v.id !== part!.holder && v.id !== part!.id).map(screen);
       const cost = (p: typeof above) => {
         const r = { left: p.left, top: p.top, right: p.left + p.w, bottom: p.top + p.h };
         const outside = p.w * p.h - covered(r, { left: least, top: frame.top + clear.top, right: most, bottom: frame.bottom - clear.bottom });
+        const far = Math.hypot(Math.max(0, r.left - at!.right, at!.left - r.right), Math.max(0, r.top - at!.bottom, at!.top - r.bottom));
         return outside * 4 + [...notes, ...bad].reduce((sum, n) => sum + covered(r, n) * 4, 0) + blocks.reduce((sum, b) => sum + covered(r, b), 0)
-          + others.reduce((sum, a) => sum + covered(r, a) / 4, 0);
+          + wires.reduce((sum, w) => sum + covered(r, w) / 2, 0) + others.reduce((sum, a) => sum + covered(r, a) / 4, 0) + far * 2;
       };
       const best = places.reduce((a, b) => (cost(b) < cost(a) ? b : a));
       note.style.maxWidth = best.width ? `${best.width}px` : '';
