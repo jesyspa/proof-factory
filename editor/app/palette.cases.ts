@@ -248,3 +248,8 @@ test('a dropped block lines up with a wire it nearly runs straight with', () => 
   drop(40);
   assert.ok(Math.abs(lean()) > 30, 'a farther drop stays where it is');
 });
+
+test('the λ tool shows only where the job needs a zone the board does not start with', () => {
+  const offers = (id: string) => paletteItems(open('implication.json', id)).some((s) => s.items.some((i) => i.key === 'lambda'));
+  assert.deepEqual([offers('identity'), offers('compose')], [false, true]);
+});

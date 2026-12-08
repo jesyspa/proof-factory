@@ -5,6 +5,8 @@ import { zoneLabels } from '../../../campaign/container-implementations.mjs';
 import { blockLabel, blockSymbol } from '../../../core/notation.ts';
 import { boardDeclaration } from '../../elaborate.ts';
 import type { Template } from '../../edit.ts';
+import type { Machine } from '../../graph.ts';
+import { startMachine } from '../state.ts';
 import type { Game } from '../state.ts';
 import { esc } from '../canvas/render.ts';
 import { PALETTES } from '../canvas/theme.ts';
@@ -34,6 +36,13 @@ const HEADINGS: Record<string, string> = {
   Even: 'Even numbers', Light: 'Lights', Tree: 'Trees', Point: 'Points', Counter: 'Counters', State: 'State',
 };
 
+// A zone tool is offered only where the reference solution needs a zone that
+// the starting board does not already have.
+function needsZone({ shift, i }: Game) {
+  const zones = (m: Machine) => m.nodes.filter((n) => n.kind === 'lambda').length;
+  return zones(shift.machine(i, { solution: true })) > zones(startMachine(shift, i));
+}
+
 // Blocks without a family and Number, each family of blocks, Structure, then
 // Tools. A palette entry's digit (TOOL_KEYS) is its slot on an unset hotkey bar.
 export function paletteItems(game: Game): Section[] {
@@ -50,7 +59,7 @@ export function paletteItems(game: Game): Section[] {
   if (allows.self) structure.push({ key: 'self', label: 'Self', template: { kind: 'self' } });
   const functions: Item[] = [];
   if (allows.build) functions.push({ key: 'build', label: 'Build', template: { kind: 'build' } });
-  if (allows.lambda) functions.push({ key: 'lambda', label: lambdaTitle(allows.blueprint), template: { kind: 'lambda', blueprint: allows.blueprint } });
+  if (allows.lambda && needsZone(game)) functions.push({ key: 'lambda', label: lambdaTitle(allows.blueprint), template: { kind: 'lambda', blueprint: allows.blueprint } });
   if (allows.pi) functions.push({ key: 'pi', label: 'Π zone', template: { kind: 'pi' } });
   // One zone per container family the job offers, named by its family when there are several.
   const labels = zoneLabels(zones);
