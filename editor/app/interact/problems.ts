@@ -97,21 +97,26 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
     }
   };
 
-  // Each wrong socket's error, beside its tag while that is in view.
+  // Each wrong socket's error, while its tag is in view: beside the tag, clear of
+  // the block the socket is on.
   function moved() {
     const { scale, x, y } = view.camera;
     const frame = svg.getBoundingClientRect();
     const errors = list?.entries.flatMap((e) => e.kind === 'error' && e.beside ? [e] : []) ?? [];
     errors.forEach((e, i) => {
       const note = faults.children[i] as HTMLElement;
-      const plug = game.scene.byId.get(e.beside!.node)?.plugs.find((q) => q.socket && samePort(q.socket, e.beside!.socket));
+      const part = game.scene.byId.get(e.beside!.node);
+      const plug = part?.plugs.find((q) => q.socket && samePort(q.socket, e.beside!.socket));
       const tag = plug?.pill ?? (plug && { ...plug.at, w: 0, h: 0 });
       const left = tag ? frame.left + (tag.x - x) * scale : 0, right = tag ? left + tag.w * scale : 0;
       const middle = tag ? frame.top + (tag.y + tag.h / 2 - y) * scale : 0;
       note.hidden = !tag || right < frame.left || left > frame.right || middle < frame.top || middle > frame.bottom;
       if (note.hidden) return;
       const { offsetWidth: w, offsetHeight: h } = note;
-      note.style.left = `${right + 10 + w <= frame.right ? right + 10 : left - 10 - w}px`;
+      const block = part!.shape === 'block' ? part! : undefined;
+      const from = block ? Math.min(left, frame.left + (block.x - x) * scale) : left;
+      const to = block ? Math.max(right, frame.left + (block.x + block.w - x) * scale) : right;
+      note.style.left = `${to + 10 + w <= frame.right ? to + 10 : from - 10 - w}px`;
       note.style.top = `${middle - h / 2}px`;
     });
   }
