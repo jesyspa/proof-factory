@@ -6,6 +6,8 @@ import { canCap } from '../../edit.ts';
 import type { End, Outlet } from '../../graph.ts';
 import { holderAt, local, plugOf, route } from '../canvas/scene.ts';
 import { layerAt } from '../canvas/geometry.ts';
+import { shows } from '../canvas/visible.ts';
+import { portLayer } from '../layers.ts';
 import type { Pt } from '../board.ts';
 import { BETWEEN_ARMS, NO_ROOM, currentDraft, movedAside, noZone, overMatch, placementOutcome, sizesOnPlacement } from './placement.ts';
 import { cancelAction } from './keyboard.ts';
@@ -65,28 +67,46 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   const world = (e: { clientX: number; clientY: number }) => { const p = point(e); return toWorld(view.camera, p.x, p.y); };
 
   // Shift keeps the block chosen for another one.
-  const place = (e: { clientX: number; clientY: number; shiftKey: boolean }, outcome = placementOutcome(game, view, world(e))) => {
-    if (!view.placing) return false;
-    view.carry.at = world(e);
-    const { zone, at, options, aim, blocked } = outcome;
+  type Outcome = Pick<ReturnType<typeof placementOutcome>, 'zone' | 'at' | 'options' | 'aim' | 'blocked'>;
+  const put = (shiftKey: boolean, { zone, at, options, aim, blocked }: Outcome) => {
+    if (!view.placing) return;
     if (blocked || !zone) {
       game.message = aim.refusal!;
-      ctx.refresh(); return true;
+      ctx.refresh(); return;
     }
     if (view.placing.kind === 'build-from') {
       const id = game.applyFunction(view.placing.from, zone, at, options.layer);
-      if (!id) { ctx.refresh(); return true; }
+      if (!id) { ctx.refresh(); return; }
       view.selected = { kind: 'node', id };
       view.placing = null; view.carry.raise = 0;
     } else {
       const refused = game.place(view.placing, zone, at, options);
       if (!refused) {
-        if (!e.shiftKey || view.feeding) { view.placing = null; view.carry.raise = 0; }
+        if (!shiftKey || view.feeding) { view.placing = null; view.carry.raise = 0; }
         view.feeding = null;
       }
     }
     ctx.refresh();
-    return true;
+  };
+  const place = (e: { clientX: number; clientY: number; shiftKey: boolean }, outcome = placementOutcome(game, view, world(e))) => {
+    if (!view.placing) return;
+    view.carry.at = world(e);
+    put(e.shiftKey, outcome);
+  };
+  // Placing without a pointer goes into the zone of the socket being fed, else of
+  // the focused target, else of the selection, else the whole build. The layout
+  // finds free room there.
+  const placeByKey = (el: Element, shiftKey: boolean) => {
+    const full = game.scene.full ?? game.scene;
+    const focused = plugAt(el)?.node ?? el.getAttribute('data-node') ?? el.getAttribute('data-resize') ?? el.getAttribute('data-cap')?.split('|')[0];
+    const selected = view.selected && view.selected.kind !== 'wire' ? view.selected.id : undefined;
+    let v = full.byId.get(view.feeding?.node ?? focused ?? selected ?? '') ?? full.nodes[0];
+    while (v.shape !== 'zone' && v.holder !== undefined) v = full.byId.get(v.holder)!;
+    const centre = { x: v.x + v.w / 2, y: v.y + v.h / 2 };
+    const layer = view.feeding ? portLayer(game.layers, view.feeding.node, view.feeding.port) : v.layer;
+    const blocked = !game.scene.byId.has(v.id) || !shows(game.scene.range, layer);
+    view.carry.at = null;
+    put(shiftKey, { zone: v.id, at: centre, options: { layer, feeds: view.feeding ?? undefined, centred: true }, aim: { refusal: 'That layer is hidden' }, blocked });
   };
 
   const cancelWire = () => { view.wiring = null; view.preview = null; };
@@ -365,8 +385,10 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     game.resize(id, { w: v.w + dx * RESIZE_STEP, h: v.h + dy * RESIZE_STEP });
     ctx.refresh();
   }
-  function activate(el: Element) {
-    if (view.placing || drag || !el.hasAttribute('data-board-focus')) return;
+  function activate(el: Element, shiftKey = false) {
+    if (drag) return;
+    if (view.placing) { placeByKey(el, shiftKey); return; }
+    if (!el.hasAttribute('data-board-focus')) return;
     const id = el.getAttribute('data-resize');
     if (id) { nudge(id, 1, 1); return; }
     if (uncap(el)) return;
@@ -396,7 +418,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
-    if (!e.repeat) activate(e.target as Element);
+    if (!e.repeat) activate(e.target as Element, e.shiftKey);
   });
   // Assistive technology may activate a button by sending a click without a press.
   svg.addEventListener('click', (e) => { if (e.detail === 0) activate(e.target as Element); });

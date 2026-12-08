@@ -57,8 +57,8 @@ export const aboutText = `<p>Hi, I'm Kameliya Golova. I teach a functional progr
 // Every control, with how the mouse and the keyboard reach it.
 const CONTROLS: [action: string, mouse: string, key: string][] = [
   ['Wire', 'Drag port to port, or click both', 'Enter on each port'],
-  ['Place block', 'Click it, then your build; or drag it in', '1–9, 0 · P for list'],
-  ['Keep placing', 'Shift-click', ''],
+  ['Place block', 'Click it, then your build; or drag it in', '1–9, 0 or P for list, then Enter'],
+  ['Keep placing', 'Shift-click', 'Shift+Enter'],
   ['Size zone or Match', 'Drag while placing; drag an edge later', 'Arrows on corner'],
   ['Cancel', 'Right-click', 'Esc'],
   ['Set hotkey slot', 'Drag a block onto the bar', ''],

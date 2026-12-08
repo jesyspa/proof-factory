@@ -115,13 +115,19 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     view.wiring = null; view.preview = null;
     ctx.draw();
   };
+  // Chosen by key, the block waits for Enter on the board.
+  const chooseByKey = (item: Item) => {
+    choose(item);
+    if (view.placing && !ctx.svg.contains(document.activeElement)) ctx.svg.focus({ preventScroll: true });
+  };
 
   const itemAt = (e: Event) => items.get((e.target as Element).closest<HTMLElement>('[data-palette], [data-item]')?.getAttribute((e.currentTarget === bar ? 'data-item' : 'data-palette')) ?? '');
   let suppressClick = false;
   const click = (e: MouseEvent) => {
     const item = itemAt(e);
     if (suppressClick) { suppressClick = false; return; }
-    if (item) choose(item);
+    // A click without a press comes from the keyboard.
+    if (item) (e.detail === 0 ? chooseByKey : choose)(item);
   };
   el.onclick = bar.onclick = click;
 
@@ -239,7 +245,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     if (!item && e.key.toLowerCase() !== 'p') return;
     e.preventDefault();
     if (e.repeat) return;
-    if (item) choose(item);
+    if (item) chooseByKey(item);
     else el.querySelector<HTMLElement>('button')?.focus();
   });
 
