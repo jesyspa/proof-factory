@@ -9,7 +9,7 @@
       "title": "Prove True",
       "kind": "theorem",
       "statement": ": True",
-      "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["True.intro"],
       "solution": "True.intro"
     },
@@ -19,7 +19,7 @@
       "start": "And.intro hp _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "And.intro hp hq"
     },
     {
@@ -28,7 +28,7 @@
       "intro": "The order wants two `p` crates and you have only one. That is enough, because one outlet can feed as many sockets as you like.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p ∧ p",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "And.intro hp hp"
     },
     {
@@ -37,7 +37,7 @@
       "start": "And.left _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : p",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "And.left h"
     },
     {
@@ -46,7 +46,7 @@
       "start": "Or.inl _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
-      "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Or.inl hp",
       "outro": "A wire has to line up with its socket, so the stamp it carries must be the one the socket asks for. The game fills in what it can: your output wants `p ∨ q`, so it worked out that the other side of the block is `q`, although you never wired a `q`."
     },
@@ -57,7 +57,7 @@
       "start": "match h with | And.intro k j => And.intro j _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro k j => And.intro j k"
     },
     {
@@ -67,7 +67,7 @@
       "start": "match h with | Or.inl k => hpr k | Or.inr j => _",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
-      "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match h with\n  | Or.inl k => hpr k\n  | Or.inr j => hqr j"
     },
     {
@@ -75,7 +75,7 @@
       "title": "Swap the sides of an or",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
-      "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 200, "y": 220 }],
       "solution": "match h with | Or.inl k => Or.inr k | Or.inr j => Or.inl j"
     },
@@ -86,7 +86,7 @@
       "start": "match h with | And.intro hp hqr => match hqr with | And.intro hq hr => _",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ (q ∧ r)) : (p ∧ q) ∧ r",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro hp hqr =>\n    match hqr with\n    | And.intro hq hr => And.intro (And.intro hp hq) hr"
     },
     {
@@ -94,7 +94,7 @@
       "title": "Reach False",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) (h : p → False) : False",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "h hp",
       "spelledOut": true,
       "intro": "You hold a `p` and a function from `p` to `False`. That could never happen on an honest floor, but the order only asks what follows if it did, so wire it up as you would any other function.",
@@ -106,7 +106,7 @@
       "start": "hnp _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "hnp hp",
       "outro": "This is the wiring of Reach False, because `¬p` is `p → False`."
     },
@@ -115,7 +115,7 @@
       "title": "Deliver not p",
       "kind": "theorem",
       "statement": "(p : Prop) (h : p → False) : ¬p",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "h",
       "spelledOut": true,
       "intro": "The input is written `p → False` and the order `¬p`. They are two ways of writing one stamp, so see what the order accepts.",
@@ -127,7 +127,7 @@
       "intro": "The output `¬p` is `p → False`, so the order wants a function. The blueprinted zone on the board receives a `p`, which means that inside it you only have to reach `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hp => hnq (h hp)",
       "leanNote": "This is modus tollens. If `p` leads to `q` and `q` is false, then `p` is false too.",
       "start": "fun hp => _"
@@ -139,7 +139,7 @@
       "start": "fun hnp => _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hnp => hnp hp"
     },
     {
@@ -148,7 +148,7 @@
       "highlights": ["match"],
       "kind": "theorem",
       "statement": "(p : Prop) (h : False) : p",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "nomatch h",
       "outro": "With no arms there is nothing left to fill, so the Match delivers whatever the order wants. That is why `False` proves anything."
     },
@@ -158,7 +158,7 @@
       "intro": "Nothing here makes a `q`, but your two inputs can make a `False`, which proves anything. A Match can open what a Build makes just as it opens an input, so you don’t need to be handed the `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "nomatch hnp hp"
     },
     {
@@ -167,7 +167,7 @@
       "start": "And.intro (fun hp => h (Or.inl hp)) _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∨ q)) : ¬p ∧ ¬q",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "And.intro\n  (fun hp => h (Or.inl hp))\n  (fun hq => h (Or.inr hq))"
     },
     {
@@ -196,7 +196,7 @@
       "title": "Prove two claims equivalent",
       "kind": "theorem",
       "statement": "(p q : Prop) (hpq : p → q) (hqp : q → p) : p ↔ q",
-      "allows": { "constants": ["Iff.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Iff.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Iff.intro hpq _",
       "solution": "Iff.intro hpq hqp"
     },
@@ -206,17 +206,17 @@
       "start": "Iff.mpr h _",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
-      "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Iff.mpr h hq"
     },
     {
       "id": "and_comm_iff",
       "title": "Swapping a pair preserves the claim",
-      "intro": "Each direction swaps a pair, which you have done before. Your proof from the job Swap two proofs is in the palette as “swap”, so you can use it instead of opening the pairs again.",
+      "intro": "Each direction swaps a pair, which you have done before. Your proof from the job Swap two proofs is in the palette as “swap”, so use it rather than opening the pairs again.",
       "start": "Iff.intro (fun h => match_and p q h) _",
       "kind": "theorem",
       "statement": "(p q : Prop) : p ∧ q ↔ q ∧ p",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Iff.intro", "Iff.mp", "Iff.mpr", "match_and"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Iff.intro", "Iff.mp", "Iff.mpr", "match_and"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
       "solution": "Iff.intro (fun h => match_and p q h) (fun h => match_and q p h)",
       "outro": "Finished jobs become blocks you can reuse."
     },
@@ -226,7 +226,7 @@
       "start": "match Classical.em p with | Or.inl h => hp h | Or.inr h => _",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
-      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
       "outro": "You never found out whether `p` holds. “p or ¬p” works for any claim, so a machine for each case is enough.",
       "leanNote": "`p ∨ ¬p` is called the law of excluded middle. It is an axiom: a statement taken as true without proof."
@@ -237,7 +237,7 @@
       "start": "match Classical.em p with | Or.inl hp => hp | Or.inr hnp => _",
       "kind": "theorem",
       "statement": "(p : Prop) (h : ¬¬p) : p",
-      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
       "outro": "This direction needed “p or ¬p”, because a `¬¬p` is a function to `False` and holds no `p` to take out. In Prove a double negation, the other direction needed only a function.",
       "leanNote": "`¬¬p → p` is double negation elimination, which relies on the law of excluded middle."
@@ -248,7 +248,7 @@
       "intro": "You want a `q` and nothing makes one directly. Splitting on `q` helps, because one of the two cases hands you a `q`, so the other is the only one left to work on.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
-      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => _",
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
       "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`.",
