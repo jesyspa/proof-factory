@@ -96,17 +96,6 @@ function armLabel(v: Part, o: DrawOpts, scale: number, index: number): string {
   return `<g class="arm-label"><title>${esc(v.title)}</title>${s}</g>`;
 }
 
-// From far away an arm is a labelled box: its constructor and what it turns into what.
-function farArm(v: Part, P: Palette): string {
-  const mid = v.x + v.w / 2, result = v.plugs.find(q => q.socket?.kind === 'result')?.type ?? '?';
-  const types = `${armInputs(v).join(', ')} ⇒ ${result}`.trim();
-  const fits = (s: string, most: number) => Math.min(most, (v.w - 16) / (textW(s, 1) || 1));
-  const big = fits(v.title, 40), small = Math.max(14, fits(types, 28));
-  return `<g class="arm-far" pointer-events="none">${rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: v.h - 3 }, `fill="${P.floor[0]}"`)}` +
-    label(v.title, mid, v.y + v.h / 2 - big / 2 - 2, v.w, { fill: P.text, font: SANS, size: big, anchor: 'middle', weight: 750 }) +
-    label(types, mid, v.y + v.h / 2 + small / 2 + 4, v.w - 8, { fill: P.muted, size: small, anchor: 'middle' }) + '</g>';
-}
-
 // How a Match passes values on, drawn as broad bands unlike any wire: the
 // matched value goes to the inputs of every arm (to the label of an arm without
 // any), and each arm's result becomes what the Match gives.
@@ -754,10 +743,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     const value = o.values?.get(w.wire.id);
     if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;
   }
-  let far = '';
-  const inArm = (v: Part): boolean => { const up = full.byId.get(v.holder!); return !!up && (up.kind === 'arm' || inArm(up)); };
-  if (scale < FAR_END) for (const v of full.nodes) if (v.kind === 'arm' && !inArm(v) && !partShade(scene, v)) far += farArm(v, o.P);
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${far}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + unknownLabel(scene, o.P)}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + unknownLabel(scene, o.P)}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,
