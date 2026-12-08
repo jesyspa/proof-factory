@@ -22,7 +22,7 @@ function entryHTML(e: Entry, i: number, flat: boolean) {
     return e.required && !flat ? `${link} on layer ${s.layer}` : link;
   });
   const from = links.length ? `, from ${links.join(' or ')}${e.required || flat ? '' : ' on the layer above'}` : '';
-  const alternative = e.blueprint ? ' or use To blueprint' : '';
+  const alternative = e.blueprint ? ' or use Make blueprint' : '';
   return `<li class="gap">${button(`data-entry="${i}"`, rich(e.text))}${from}${alternative}</li>`;
 }
 

@@ -55,7 +55,7 @@ Drag between an outlet and a socket, or click the two ends in turn. Hover a bloc
 | Left or Right on a Match divider | Resize the two neighboring arms |
 | `−`, `=`, `F`, wheel | Zoom out, zoom in, or fit the machine |
 | PageUp, PageDown | Raise or lower the selected block a layer. The buttons appear when the job has editable work above the floor. |
-| `B`, `I`, `F2`, Delete | To blueprint, Add input, rename an input, or delete the selection, where allowed |
+| `B`, `I`, `F2`, Delete | Make blueprint, Add input, rename an input, or delete the selection, where allowed |
 | Escape, right click | Cancel a placement, wire, resize or selection |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo or redo |
 | `T` | Switch light and dark |

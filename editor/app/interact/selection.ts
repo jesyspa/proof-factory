@@ -141,7 +141,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       if (from && owner && isZone(owner) && owner.kind !== 'arm' && !isLocked(owner) && from.port.kind === 'port') list.push({ id: 'edit', label: 'Edit input', key: 'F2', press: 'f2' });
       // The zone's own + is the button for this; the list only gives it its key.
       if (n && game.canAddPort(n.id)) list.push({ id: 'add', label: 'Add input', key: 'I', press: 'i', keyOnly: true });
-      if (bp && game.canBlueprint(bp.id)) list.push({ id: 'blueprint', label: 'blueprint' in bp && bp.blueprint ? 'Use in place' : 'To blueprint', key: 'B', press: 'b' });
+      if (bp && game.canBlueprint(bp.id)) list.push({ id: 'blueprint', label: 'blueprint' in bp && bp.blueprint ? 'Use in place' : 'Make blueprint', key: 'B', press: 'b' });
       if (canShift() && game.hasLayerWork) list.push({ id: 'raise', label: 'Raise', key: 'PgUp', press: 'pageup' }, { id: 'lower', label: 'Lower', key: 'PgDn', press: 'pagedown' });
       if (canDelete()) list.push({ id: 'delete', label: 'Delete', key: 'Del', press: 'delete' });
       return list;
@@ -181,7 +181,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       build.hidden = !from || !game.canApplyFunction(from);
       blueprint.hidden = !bp || !game.canBlueprint(bp.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
-      blueprint.textContent = blue ? 'Use in place' : 'To blueprint';
+      blueprint.textContent = blue ? 'Use in place' : 'Make blueprint';
       raise.hidden = lower.hidden = !(canShift() && game.hasLayerWork);
       del.hidden = !canDelete();
       const number = n?.kind === 'const' && !isLocked(n) && !!game.job.allows.numerals && numeral(n.name);

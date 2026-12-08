@@ -148,7 +148,7 @@
     {
       "id": "tick",
       "title": "Read and advance the counter",
-      "intro": "The output needs a `State Nat` that takes a counter, returns its old reading as the value and advances the counter by one. The `state` block wants a machine, so turn the zone into a blueprinted zone with To blueprint.",
+      "intro": "The output needs a `State Nat` that takes a counter, returns its old reading as the value and advances the counter by one. The `state` block wants a machine, so press Make blueprint on the zone.",
       "kind": "def",
       "statement": ": State Nat",
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },

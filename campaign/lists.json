@@ -81,7 +81,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "To blueprint kept the wired first item and turned the empty socket into the function’s input. So “both sides” could use it to put `k` in front of both lists."
+      "outro": "Making a blueprint kept the wired first item and turned the empty socket into the function’s input. So “both sides” could use it to put `k` in front of both lists."
     },
     {
       "id": "plus",

@@ -73,7 +73,7 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
       if (dest) shape('text', { x: Math.max(12, dest.left - board.left + 12), y: Math.max(26, dest.top - board.top + 26) }).textContent = label;
     } else if (step.kind === 'blueprint') {
       paletteMark = document.querySelector('#blueprint:not([hidden])');
-      if (a && !paletteMark) shape('text', { x: Math.max(12, a.left - board.left + 12), y: Math.max(26, a.top - board.top + 26) }).textContent = 'To blueprint';
+      if (a && !paletteMark) shape('text', { x: Math.max(12, a.left - board.left + 12), y: Math.max(26, a.top - board.top + 26) }).textContent = 'Make blueprint';
     }
     paletteMark?.classList.add('job-hint-control');
     svg.append(overlay);

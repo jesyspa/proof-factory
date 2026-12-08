@@ -129,7 +129,7 @@
     {
       "id": "succ_congr",
       "title": "Successor preserves equality",
-      "intro": "“both sides” wants a function, but the loose “+1” block as it stands only makes a number. Press To blueprint on it, and its open input becomes the function’s input.",
+      "intro": "“both sides” wants a function, but the loose “+1” block as it stands only makes a number. Press Make blueprint on it, and its open input becomes the function’s input.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },

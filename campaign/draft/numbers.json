@@ -257,7 +257,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "To blueprint turns a zone into a set of instructions. What leaves it is a function on a pipe instead of a number, so the zone can run somewhere else.",
+          "text": "A blueprint is a zone turned into a set of instructions. What leaves it is a function on a pipe instead of a number, so the zone can run somewhere else.",
           "board": { "statement": "(m : Nat) : Nat", "term": "let f := fun x => x + 10; f m" }
         },
         {
