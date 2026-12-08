@@ -1,4 +1,4 @@
-// What each wire of a board carries for one choice of the machine's inputs.
+// What each wire and Match arm input of a board carries for one choice of the machine's inputs.
 // No DOM here.
 import { evaluate } from '../campaign/behavior.mjs';
 import type { Core } from '../core/checker.ts';
@@ -7,7 +7,7 @@ import { show, coreHooks } from '../core/show.ts';
 import { app, constant, replaceSelf, spine, substitute } from '../core/terms.ts';
 import type { Term, Var } from '../core/terms.ts';
 import { parentZone, portKey, rootOf, socketScope } from './graph.ts';
-import type { Machine, Node, NodeId, Wire, WireId } from './graph.ts';
+import type { Machine, Node, NodeId, Wire } from './graph.ts';
 import type { Shift } from './level.ts';
 import type { MachineResult } from './workspace.ts';
 
@@ -90,16 +90,27 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
     });
     return bound;
   };
-  const values = new Map<WireId, string>();
+  const values = new Map<string, string>(); // by wire id, or `node|port` for an arm's unwired input
   const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
-  for (const wire of machine.wires) {
-    const term = outlet(wire.from), target = nodes.get(wire.to.node);
-    if (!term || !target) continue;
+  const carry = (key: string, term: Term | undefined, zone: () => NodeId | undefined) => {
+    if (!term) return;
     try {
-      const bound = within(socketScope(target, wire.to.port));
+      const bound = within(zone());
       const value = bound && run(term, bound);
-      if (value && isData(core, value)) values.set(wire.id, show(value, hooks));
+      if (value && isData(core, value)) values.set(key, show(value, hooks));
     } catch { /* An ill-typed wire has no value. */ }
+  };
+  for (const wire of machine.wires) {
+    const target = nodes.get(wire.to.node);
+    if (target) carry(wire.id, outlet(wire.from), () => socketScope(target, wire.to.port));
+  }
+  for (const arm of machine.nodes) {
+    if (arm.kind !== 'arm') continue;
+    for (const d of arm.ports) {
+      const port = { kind: 'port', port: d.id } as const;
+      if (machine.wires.some((w) => w.from.node === arm.id && portKey(w.from.port) === portKey(port))) continue;
+      carry(`${arm.id}|${portKey(port)}`, outlet({ node: arm.id, port }), () => arm.id);
+    }
   }
   return values;
 }

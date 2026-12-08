@@ -47,7 +47,7 @@ export interface DrawOpts {
   addPortRefusal?: (id: string) => string | undefined; // why the control is disabled
   canResize?: (id: string) => boolean;
   canDivide?: boolean;
-  values?: ReadonlyMap<string, string>; // by wire
+  values?: ReadonlyMap<string, string>; // see `wireValues`
 }
 
 function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
@@ -495,10 +495,24 @@ export function valueTag(w: WireView, scene: Scene, value: string, P: Palette, r
   const cost = (box: Rect) => room.tags.reduce((sum, r) => sum + 10 * covered(box, r), 0) + room.pills.reduce((sum, r) => sum + covered(box, r), 0);
   const box = boxes.reduce((best, next) => cost(next) < cost(best) ? next : best);
   room.tags.push(box);
-  return `<g data-value="${esc(w.wire.id)}">` +
-    rect(box, `rx="10" fill="${P.page}" stroke="${wireColor(P, w)}" stroke-width="2"`) +
-    label(value, box.x + width / 2, box.y + 10, width - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
+  return valueBox(w.wire.id, box, value, wireColor(P, w), P);
 }
+
+// What an arm's input holds while no wire leaves it, on a tag under its plug.
+export function portValueTags(scene: Scene, values: ReadonlyMap<string, string>, P: Palette, room: ReturnType<typeof valueRoom>) {
+  return scene.nodes.flatMap(v => v.plugs.map(q => {
+    const key = `${v.id}|${q.key}`, value = q.outlet && values.get(key);
+    if (value === undefined || shadeOf(scene.range, q.layer)) return '';
+    const width = Math.min(180, textW(value, 13) + 12);
+    const box = { x: q.at.x - width / 2, y: q.at.y + 8, w: width, h: 20 };
+    room.tags.push(box);
+    return valueBox(key, box, value, P.edge, P);
+  })).join('');
+}
+
+const valueBox = (key: string, box: Rect, value: string, stroke: string, P: Palette) => `<g data-value="${esc(key)}">` +
+  rect(box, `rx="10" fill="${P.page}" stroke="${stroke}" stroke-width="2"`) +
+  label(value, box.x + box.w / 2, box.y + 10, box.w - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
 
 // The scene in world coordinates. The scale picks the detail drawn; see `detailKey`.
 export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
@@ -557,8 +571,8 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     for (const q of v.plugs) if (!q.pill) plugs += draw(q);
   }
   for (const w of full.wires) wires += drawWire(w, scene, o);
-  let values = '';
   const room = valueRoom(full);
+  let values = o.values ? `<g pointer-events="none">${portValueTags(scene, o.values, o.P, room)}</g>` : '';
   for (const w of full.wires) {
     const value = o.values?.get(w.wire.id);
     if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;

@@ -23,6 +23,10 @@ test('only the arm an example takes has values', () => {
   assert.deepEqual(carried('(m : Nat) : Nat', term, { m: '3' }), ['2', '3', '3', '4', '4']);
 });
 
+test('an arm input shows its value before it is wired', () => {
+  assert.deepEqual(carried('(m : Nat) : Nat', 'match m with\n  | Nat.zero => _\n  | Nat.succ k => _', { m: '3' }), ['2', '3']);
+});
+
 test('a zone used in place passes values inside', () => {
   assert.deepEqual(carried('(m : Nat) : Nat', '(fun x => Nat.succ x) (Nat.succ m)', { m: '3' }), ['3', '4', '4', '5', '5']);
   // A blueprint's input has no one value.

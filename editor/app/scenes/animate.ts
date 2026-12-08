@@ -3,7 +3,7 @@
 import type { SceneBoard } from '../../../campaign/schema.mjs';
 import type { NodeId } from '../../graph.ts';
 import { K } from '../canvas/geometry.ts';
-import { drawSheet, label, SANS, valueRoom, valueTag } from '../canvas/render.ts';
+import { drawSheet, label, portValueTags, SANS, valueRoom, valueTag } from '../canvas/render.ts';
 import type { Scene, WireView } from '../canvas/scene.ts';
 import type { Palette } from '../canvas/theme.ts';
 
@@ -62,8 +62,8 @@ function seal(scene: Scene, P: Palette) {
 // no crate runs along is there from the start.
 export function valueRuns(scene: Scene, values: ReadonlyMap<string, string>, P: Palette) {
   const steps = new Map(crateRuns(scene).map(({ wire, step }) => [wire.wire.id, step]));
-  const room = valueRoom(scene);
-  return scene.wires.map((w) => {
+  const room = valueRoom(scene), ports = portValueTags(scene, values, P, room);
+  return ports + scene.wires.map((w) => {
     const value = values.get(w.wire.id), step = steps.get(w.wire.id);
     if (value === undefined) return '';
     const tag = valueTag(w, scene, value, P, room);
