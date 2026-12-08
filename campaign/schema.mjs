@@ -45,7 +45,7 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
 /**
  * @typedef {{
  *   statement: string, term: string | { detached: string },
- *   focus?: string[], play?: (typeof animations)[number], spelledOut?: boolean, values?: Record<string, string>,
+ *   focus?: string[], play?: (typeof animations)[number], spelledOut?: boolean, values?: Record<string, string>, upper?: boolean,
  * }} SceneBoard
  * A beat's id is unique in its scene and stays when beats move: comments name it.
  * @typedef {{ id: string, text: string, board?: SceneBoard }} Beat
@@ -287,7 +287,7 @@ function parseLevel(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {SceneBoard} */
 function parseSceneBoard(value, at) {
-  const { statement, term, focus, play, spelledOut, values, ...rest } = object(value, at);
+  const { statement, term, focus, play, spelledOut, values, upper, ...rest } = object(value, at);
   for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown board field');
   const animation = animations.find((name) => name === play);
   if (play !== undefined && !animation) invalid(`${at}.play`, `expected ${animations.join(', ')}`);
@@ -297,6 +297,7 @@ function parseSceneBoard(value, at) {
     ...(animation === undefined ? {} : { play: animation }),
     ...(spelledOut === undefined ? {} : { spelledOut: bool(spelledOut, `${at}.spelledOut`) }),
     ...(values === undefined ? {} : { values: parseExample(values, `${at}.values`) }),
+    ...(upper === undefined ? {} : { upper: bool(upper, `${at}.upper`) }),
   };
 }
 

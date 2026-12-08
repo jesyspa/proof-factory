@@ -70,6 +70,7 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 | `term` | What the board shows, written as a [partial start](#partial-starts). It may solve the statement. It may use the prelude, the shift's types, the jobs before `before` and `Self`, the board's recursive call. |
 | `focus` | Optional. Names to spotlight while the rest dims: `output`, inputs, and the binders and constants of the term. |
 | `spelledOut` | Optional. `true` keeps parentheses around an arrow's arrow result, `p → (q → r)`, and shows `p → False` as written instead of `¬p`. A `¬p` written in the statement stays `¬p`. |
+| `upper` | Optional. `true` shows the layers above the floor, which a board otherwise cuts off; set it when the caption is about them. |
 | `play` | Optional animation. `deliver` and `run` send crates along the wires to the output, one step after another. `seal` folds each λ zone on the floor into a closed block where its output leaves. |
 | `values` | Optional. An expression for each input of `statement`, by name, such as `{ "n": "3" }`, or `{}` for a statement without inputs. The board writes on each wire, and on each unwired input of a `match` arm, the value it then carries, and `deliver` and `run` bring the values with the crates. Types, proofs, functions and wires still waiting on something show none. |
 

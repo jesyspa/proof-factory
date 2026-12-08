@@ -161,17 +161,26 @@
         {
           "id": "b2",
           "text": "The stamps are made on {canvasLevel:1}, the layer above the one you have been wiring. Here a `Nat` block up there stamps the input `n`, and another stamps the output.",
-          "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
+          "board": { "upper": true, "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
         },
         {
           "id": "b3",
           "text": "A bigger stamp is made from smaller ones. The `Prod` block takes `Nat` and `Bool` and makes `Nat × Bool`, the stamp on `x`.",
-          "board": { "statement": "(x : Nat × Bool) : Nat", "term": "match x with\n  | Prod.mk a b => a" }
+          "board": {
+            "upper": true,
+            "statement": "(x : Nat × Bool) : Nat",
+            "term": "match x with\n  | Prod.mk a b => a"
+          }
         },
         {
           "id": "b4",
           "text": "A stamp can also come in on an input. Here `α` brings one on {canvasLevel:1}, so `x` holds whatever `α` names: a number one time, a flag the next.",
-          "board": { "statement": "(α : Type) (x : α) : α", "term": { "detached": "_" }, "focus": ["α", "x"] }
+          "board": {
+            "upper": true,
+            "statement": "(α : Type) (x : α) : α",
+            "term": { "detached": "_" },
+            "focus": ["α", "x"]
+          }
         }
       ]
     },
@@ -183,7 +192,12 @@
         {
           "id": "b1",
           "text": "Your “swap” block takes two stamps on {canvasLevel:1} before it takes a pair. Here `Bool` and `Nat` tell it what the pair holds, in that order, so it knows it hands back a `Nat × Bool`.",
-          "board": { "statement": "(x : Bool × Nat) : Nat × Bool", "term": "swap Bool Nat x", "focus": ["swap"] }
+          "board": {
+            "upper": true,
+            "statement": "(x : Bool × Nat) : Nat × Bool",
+            "term": "swap Bool Nat x",
+            "focus": ["swap"]
+          }
         },
         {
           "id": "b2",
@@ -205,12 +219,17 @@
         {
           "id": "b1",
           "text": "Claims are stamps too. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them.",
-          "board": { "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq" }
+          "board": { "upper": true, "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq" }
         },
         {
           "id": "b2",
           "text": "The “p or ¬p” block has a socket on {canvasLevel:1} for its claim. In the last shift the game wired it for you, because the rest of the board showed which claim you needed.",
-          "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r", "focus": ["Classical.em"] }
+          "board": {
+            "upper": true,
+            "statement": "(r : Prop) : r ∨ ¬r",
+            "term": "Classical.em r",
+            "focus": ["Classical.em"]
+          }
         },
         {
           "id": "b3",
@@ -231,7 +250,12 @@
         {
           "id": "b2",
           "text": "The input `h` takes any number and hands back a reason for `P` of that number. Fed 2, it gives a reason for `P 2`, and the 2 goes in on {canvasLevel:1} because the stamp of what comes out depends on it.",
-          "board": { "statement": "(P : Nat → Prop) (h : ∀ n, P n) : P 2", "term": "h 2", "focus": ["h"] }
+          "board": {
+            "upper": true,
+            "statement": "(P : Nat → Prop) (h : ∀ n, P n) : P 2",
+            "term": "h 2",
+            "focus": ["h"]
+          }
         }
       ]
     },

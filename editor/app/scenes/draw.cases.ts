@@ -23,6 +23,13 @@ test('fixture boards draw without a browser, and focus only adds classes', () =>
   }
 });
 
+test('an upper board shows the layers above the floor', () => {
+  const shift = new Shift(readChapter('fixtures/scenes.json'));
+  const board = { statement: '(x : Nat × Bool) : Nat × Bool', term: 'x' };
+  const height = (upper: boolean) => Number(drawBoard(shift, 0, { ...board, upper }, PALETTES.light).viewBox.split(' ')[3]);
+  assert.ok(height(true) > height(false));
+});
+
 test('focus spotlights an input with what it feeds, or the output', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
   const statement = '(p q : Prop) (hp : p) (h : p → q) : q';

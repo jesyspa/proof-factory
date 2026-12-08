@@ -13,7 +13,7 @@ import { el, scheme } from './dom.ts';
 import { setKey, toggled } from './model.ts';
 
 const sceneOrder = ['id', 'before', 'title', 'card', 'beats'];
-const boardOrder = ['statement', 'term', 'focus', 'play', 'spelledOut', 'values'];
+const boardOrder = ['statement', 'term', 'focus', 'play', 'spelledOut', 'values', 'upper'];
 
 // Random, so that a deleted beat's id does not come back under its comments.
 const newBeatId = () => `b${Math.random().toString(36).slice(2, 7)}`;
@@ -115,6 +115,8 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
       focus,
       field('spelledOut', el('span', { className: 'checks' },
         toggle('spelled out', 'checkbox', !!board.spelledOut, () => setKey(board, 'spelledOut', board.spelledOut ? undefined : true, boardOrder), 'spelledOut')), 'board.spelledOut'),
+      field('upper', el('span', { className: 'checks' },
+        toggle('show upper layers', 'checkbox', !!board.upper, () => setKey(board, 'upper', board.upper ? undefined : true, boardOrder), 'upper')), 'board.upper'),
       field('play', el('span', { className: 'checks' }, ...([undefined, 'deliver', 'run', 'seal'] as const).map((play) =>
         toggle(play ?? 'none', 'radio', board.play === play, () => setKey(board, 'play', play, boardOrder), 'play'))), 'board.play'),
     ];
