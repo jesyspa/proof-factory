@@ -125,9 +125,9 @@
         { "id": "swap_numbers", "title": "Swap a number and a flag" },
         { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
         { "id": "split", "title": "Choose the claim to split on" },
-        { "id": "by_contrapositive", "title": "Prove q from the contrapositive" },
+        { "id": "by_contrapositive", "title": "Prove q when ¬q gives ¬p" },
         { "id": "de_morgan", "title": "At least one claim is false" },
-        { "id": "not_not_elim", "title": "Get past a double negation" },
+        { "id": "not_not_elim", "title": "Use a ¬¬p as a p" },
         { "id": "pick_claim", "title": "Prove Q for 3" }
       ],
       "scenes": [

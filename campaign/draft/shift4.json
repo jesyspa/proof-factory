@@ -6,7 +6,7 @@
     {
       "id": "same",
       "title": "Hand on an item of any type",
-      "intro": "The black arrow of Layers sets the highest layer on show, and raised to 1 it shows {canvasLevel:1} around the board.",
+      "intro": "The arrows of Layers set the lowest layer on show, blue, and the highest, black. With the black one raised to 1, {canvasLevel:1} shows around the board.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -33,7 +33,7 @@
     {
       "id": "swap_numbers",
       "title": "Swap a number and a flag",
-      "intro": "A click on an empty socket on {canvasLevel:1} and then on a block in the palette picks that block, and a click on the board then places it already wired to the socket.",
+      "intro": "A block placed from the palette while an empty socket on {canvasLevel:1} is selected comes already wired to that socket.",
       "kind": "def",
       "statement": "(x : Nat × Bool) : Bool × Nat",
       "allows": { "constants": ["swap", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -68,7 +68,7 @@
     },
     {
       "id": "by_contrapositive",
-      "title": "Prove q from the contrapositive",
+      "title": "Prove q when ¬q gives ¬p",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -92,14 +92,14 @@
     },
     {
       "id": "not_not_elim",
-      "title": "Get past a double negation",
+      "title": "Use a ¬¬p as a p",
       "intro": "A `¬¬p` is a tool that turns a `¬p` into `False`, so it holds no `p` to take out.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "Where `p` fails, `h` turns the `¬p` into `False`, so only the arm with a `p` has work to do. A `¬¬p` from a `p` took only a tool zone, while a `p` from a `¬¬p` takes “holds or not”.",
+      "outro": "Where `p` fails, `h` turns the `¬p` into `False`, so only the arm with a `p` has work to do.",
       "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
     },
     {
@@ -183,12 +183,7 @@
         {
           "id": "b2",
           "text": "The “holds or not” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r holds or not”.",
-          "board": {
-            "upper": true,
-            "statement": "(r : Prop) : r ∨ ¬r",
-            "term": "Classical.em r",
-            "focus": ["Classical.em"]
-          }
+          "board": { "upper": true, "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         },
         {
           "id": "b3",
