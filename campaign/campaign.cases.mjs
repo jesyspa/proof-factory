@@ -16,7 +16,7 @@ import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
 import { parseChapter } from './schema.mjs';
-import { floorOf, requirements } from './solution.mjs';
+import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
 
 const chapters = readChapters();
 const workshopChapters = readChapters('cub-fp-2026/');
@@ -176,6 +176,18 @@ function checkScenes(chapters) {
 }
 
 test('the scene fixture\'s boards elaborate', () => checkScenes([load('fixtures/scenes.json')]));
+
+// Elaborating every scene board is nightly; reading them is cheap, so a term the
+// board cannot read fails in the fast suite too.
+test('every scene board reads', () => {
+  for (const chapter of allChapters) for (const scene of chapter.scenes ?? []) for (const [b, { board }] of scene.beats.entries()) {
+    if (!board) continue;
+    const at = `${chapter.id}.scenes (${scene.id}).beats[${b}].board`;
+    assert.doesNotThrow(() => parseStatement(board.statement), `${at}.statement`);
+    const term = typeof board.term === 'string' ? board.term : board.term.detached;
+    assert.doesNotThrow(() => parseSolution(term), `${at}.term`);
+  }
+});
 
 // The author server checks a shift's scenes before it writes.
 nightlyTest('scene boards elaborate in every shift', () => checkScenes(allChapters));
