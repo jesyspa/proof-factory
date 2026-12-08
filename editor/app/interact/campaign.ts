@@ -199,8 +199,8 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const stay = after(last ? () => close(last) : () => {});
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [
       ...(job ? [['Next job', after(() => advance(job))] as [string, () => void]] : []),
-      ['Stay here', stay],
-    ], { primary: !!job, escape: stay });
+      [last ? 'Finish' : 'Stay here', stay],
+    ], { primary: !!(job || last), escape: stay });
   }
 
   menuButton.onclick = menu;
