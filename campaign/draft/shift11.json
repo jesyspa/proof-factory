@@ -1,0 +1,177 @@
+{
+  "id": "Chains",
+  "title": "And then",
+  "intro": "Steps that can fail, give many results or keep a count, run one after another.",
+  "layers": false,
+  "types": [
+    { "name": "State", "signature": "(α : Type) : Type", "fields": { "run": "Nat → α × Nat" } }
+  ],
+  "levels": [
+    {
+      "id": "and_then",
+      "title": "Run a step on what may be there",
+      "kind": "def",
+      "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
+      "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "start": "match box with\n  | Option.none => Option.none\n  | Option.some x => _",
+      "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => f x",
+      "outro": "Your build joins the Blocks panel as “and then”. It takes an item that may be empty and a step to run on what the item holds."
+    },
+    {
+      "id": "three_steps",
+      "title": "Three steps that can fail",
+      "intro": "“and then” takes its step as a tool on its second socket. It runs the step only if the item on the first socket holds something, and otherwise hands on an empty item.",
+      "kind": "def",
+      "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
+      "allows": { "constants": ["and_then"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "highlights": ["and_then"],
+      "start": { "detached": "and_then _ _ (step n) step" },
+      "solution": "and_then _ _ (and_then _ _ (step n) step) step",
+      "outro": "After the first empty item, every later “and then” hands it on without running `step`."
+    },
+    {
+      "id": "add_maybe",
+      "title": "Add two numbers that may be missing",
+      "intro": "A step can be a tool zone. The number that the item holds arrives at the zone’s input.",
+      "kind": "def",
+      "statement": "(a b : Option Nat) : Option Nat",
+      "allows": { "constants": ["and_then", "Option.some", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "start": "and_then _ _ a (fun x => and_then _ _ b (fun y => Option.some _))",
+      "solution": "and_then _ _ a (fun x => and_then _ _ b (fun y => Option.some (x + y)))",
+      "outro": "If either item is empty, so is the result. The inner zone stands inside the outer one, so it can use `x` as well as `y`."
+    },
+    {
+      "id": "then_assoc",
+      "title": "Group the steps either way",
+      "intro": "The left side of the target runs `f` and then runs `g` on what comes out. The right side runs a single step on `box`, made of both.",
+      "kind": "theorem",
+      "statement": "(α β γ : Type) (box : Option α) (f : α → Option β) (g : β → Option γ) : and_then β γ (and_then α β box f) g = and_then α γ box (fun x => and_then β γ (f x) g)",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match box with\n  | Option.none => _\n  | Option.some x => _",
+      "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
+      "outro": "A chain of steps gives the same result however its steps are grouped.",
+      "leanNote": "This is the associativity law of a monad. Lean writes “and then” as `>>=`, usually read “bind”."
+    },
+    {
+      "id": "for_each",
+      "title": "Gather a list from each item",
+      "intro": "`f` makes a whole list from one item. “join” makes one list from two, with the items of the first in front.",
+      "kind": "def",
+      "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
+      "allows": { "constants": ["List.nil", "List.append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
+      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.append _ (for_each α β rest f)",
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.append (f x) (for_each α β rest f)",
+      "outro": "Your build joins the Blocks panel as “for each”. Its step can give several items for one, or none.",
+      "leanNote": "This is `bind` for lists, which Lean calls `List.flatMap`."
+    },
+    {
+      "id": "all_pairs",
+      "title": "Pair every x with every y",
+      "kind": "def",
+      "statement": "(α β : Type) (xs : List α) (ys : List β) : List (α × β)",
+      "allows": { "constants": ["for_each", "Prod.mk", "List.cons", "List.nil"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "solution": "for_each _ _ xs (fun x => for_each _ _ ys (fun y => List.cons (Prod.mk x y) List.nil))",
+      "outro": "The inner zone runs once for every `y`, and the whole of that happens again for every `x`."
+    },
+    {
+      "id": "tick",
+      "title": "Read the counter and count up",
+      "kind": "def",
+      "statement": ": State Nat",
+      "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "start": "State.mk (fun n => Prod.mk _ _)",
+      "solution": "State.mk (fun n => Prod.mk n (Nat.succ n))",
+      "outro": "The pair holds the reading and also the new counter, which is where whatever runs next counts from."
+    },
+    {
+      "id": "pass_count",
+      "title": "Run one State after another",
+      "intro": "`first` hands back a value and a new counter. `f` makes the next `State` from that value.",
+      "kind": "def",
+      "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
+      "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "start": "State.mk (fun s => match State.run first s with | Prod.mk x next => State.run (f x) _)",
+      "solution": "State.mk (fun s =>\n  match State.run first s with\n  | Prod.mk x next => State.run (f x) next)",
+      "outro": "Your build joins the Blocks panel as “pass the count”. Each `State` counts on from where the one before it stopped.",
+      "leanNote": "`State` with this operation is known as the state monad."
+    },
+    {
+      "id": "count_twice",
+      "title": "Two ticks",
+      "intro": "“pass the count” feeds its step only the value, and looks after the counter itself. “state” can make a `State` that hands back any value and leaves the counter as it was.",
+      "kind": "def",
+      "statement": ": State (Nat × Nat)",
+      "allows": { "constants": ["tick", "pass_count", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "start": "pass_count _ _ tick (fun before => pass_count _ _ tick (fun after => _))",
+      "solution": "pass_count _ _ tick (fun before =>\n  pass_count _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
+      "outro": "Run from 0, your build hands back the readings 0 and 1 and leaves the counter at 2.",
+      "leanNote": "Handing back a value and leaving the state alone is `pure` for the state monad."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening",
+      "before": "and_then",
+      "card": true,
+      "beats": [
+        { "id": "b1", "text": "A step that can fail hands back an `Option`, which is empty when it fails." },
+        {
+          "id": "b2",
+          "text": "What the step starts from may be empty too. Here `box` may hold an item, and `f` is a step for that item.",
+          "board": {
+            "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
+            "term": { "detached": "_" },
+            "focus": ["box", "f"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "many",
+      "before": "all_pairs",
+      "title": "Once for each item",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "“for each” runs its step once for each item of a list and joins the lists that come out, in order. Here `f` makes two numbers from each one, the number itself and the next.",
+          "board": {
+            "statement": "(xs : List Nat) (f : Nat → List Nat) : List Nat",
+            "term": "for_each _ _ xs f",
+            "values": {
+              "xs": "List.cons 1 (List.cons 5 List.nil)",
+              "f": "fun x => List.cons x (List.cons (Nat.succ x) List.nil)"
+            },
+            "play": "run"
+          }
+        }
+      ]
+    },
+    {
+      "id": "state",
+      "before": "tick",
+      "title": "A counter passed along",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A `State Nat` item keeps a count. Its `run` compartment holds a tool that takes the counter and hands back a number together with the new counter.",
+          "board": { "statement": "(s : State Nat) (n : Nat) : Nat × Nat", "term": "State.run s n" }
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "before": "end",
+      "title": "One step after another",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "“and then”, “for each” and “pass the count” each take an item and a step for what is inside it. “and then” runs it only on something that is there, “for each” on every item, and “pass the count” with the counter handed along.",
+          "board": {
+            "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
+            "term": "and_then _ _ box f"
+          }
+        }
+      ]
+    }
+  ]
+}

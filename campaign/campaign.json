@@ -11,7 +11,7 @@
     "draft/shift8.json",
     "inductive.json",
     "draft/shift10.json",
-    "functors-monads.json"
+    "draft/shift11.json"
   ],
   "outline": [
     {
@@ -268,32 +268,24 @@
       ]
     },
     {
-      "id": "FunctorsAndMonads",
-      "title": "Work inside the item",
+      "id": "Chains",
+      "title": "And then",
       "levels": [
-        { "id": "option_bind", "title": "Continue only with a value" },
-        { "id": "chain_option", "title": "Two steps that can fail" },
-        { "id": "chain_again", "title": "Try the step twice" },
-        { "id": "option_map", "title": "Change a value without failing" },
-        { "id": "map_then_bind", "title": "Map, then Bind" },
-        { "id": "append", "title": "Join two lists" },
-        { "id": "list_bind", "title": "Gather a list from each item" },
-        { "id": "all_pairs", "title": "Pair every choice" },
-        { "id": "map_id", "title": "Map without changing anything" },
-        { "id": "pure_bind", "title": "Wrap first, then Bind" },
-        { "id": "bind_pure", "title": "Bind, then wrap" },
-        { "id": "bind_assoc", "title": "Regroup two Binds" },
-        { "id": "tick", "title": "Read and advance the counter" },
-        { "id": "state_bind", "title": "Pass the state along" },
+        { "id": "and_then", "title": "Run a step on what may be there" },
+        { "id": "three_steps", "title": "Three steps that can fail" },
+        { "id": "add_maybe", "title": "Add two numbers that may be missing" },
+        { "id": "then_assoc", "title": "Group the steps either way" },
+        { "id": "for_each", "title": "Gather a list from each item" },
+        { "id": "all_pairs", "title": "Pair every x with every y" },
+        { "id": "tick", "title": "Read the counter and count up" },
+        { "id": "pass_count", "title": "Run one State after another" },
         { "id": "count_twice", "title": "Two ticks" }
       ],
       "scenes": [
-        { "id": "opening", "before": "option_bind" },
-        { "id": "bind_zone", "before": "chain_option", "title": "The Bind zone" },
-        { "id": "map_zone", "before": "map_then_bind", "title": "The Map zone" },
-        { "id": "choices", "before": "all_pairs", "title": "Once for each item" },
+        { "id": "opening", "before": "and_then" },
+        { "id": "many", "before": "all_pairs", "title": "Once for each item" },
         { "id": "state", "before": "tick", "title": "A counter passed along" },
-        { "id": "state_zone", "before": "count_twice", "title": "Bind keeps count" }
+        { "id": "closing", "before": "end", "title": "One step after another" }
       ]
     }
   ]

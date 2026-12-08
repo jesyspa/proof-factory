@@ -27,7 +27,6 @@ const CROWDED: Record<string, number> = {
   'Lists/map_map fresh': 2,
   'Lists/length_append reference': 1,
   'Lists/reverse_append_singleton reference': 1,
-  'FunctorsAndMonads/map_then_bind fresh': 1,
 };
 
 nightlyTest('wires on campaign openings and reference solutions do not jog', () => {

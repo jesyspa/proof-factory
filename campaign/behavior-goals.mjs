@@ -111,6 +111,16 @@ const goals = {
     run_twice: 'Send out the number c reaches in two steps from c.start.',
     count_up: 'Make a counter that starts at n and goes up by one at each step.',
   },
+  Chains: {
+    and_then: 'Use f on the value in box, or return none if box is empty.',
+    three_steps: 'Use step three times, starting from n. Stop at the first missing value.',
+    add_maybe: 'Add the numbers in a and b, or return none if either is empty.',
+    for_each: 'Use f on each item of xs and join the resulting lists in order.',
+    all_pairs: 'For each x in xs, pair it with every y in ys, in order.',
+    tick: 'Return the current counter reading and count up by one.',
+    pass_count: 'Run first, then run what f makes from its value, counting on from where first stopped.',
+    count_twice: 'Read the counter twice, counting up each time, and return the two readings in order.',
+  },
   FunctorsAndMonads: {
     option_bind: optionBind,
     chain_option: 'Use f and then g on the value in box. Stop at the first missing value.',

@@ -283,7 +283,7 @@ test('container discovery preserves argument order and requires four explicit in
 });
 
 test('a permitted container implementation brings its own reference dependencies', () => {
-  const shift = shiftFor(chapters.find(({ id }) => id === 'FunctorsAndMonads'));
+  const shift = shiftFor(classicChapters.find(({ id }) => id === 'FunctorsAndMonads'));
   const i = shift.index.get('all_pairs');
   assert.deepEqual(shift.dependencies(i).map(j => shift.level(j).id), ['option_bind', 'append', 'list_bind']);
 });

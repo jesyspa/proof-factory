@@ -247,6 +247,16 @@ const suiteTable = {
     advance: [...examples([[counter(three, inc)]], counterAt(zero)),
       ...examples([[counter(two, twice)]], counterAt(three))],
   },
+  Chains: {
+    and_then: examples(bindOptions),
+    three_steps: examples([[wrap, two], [tryPred, one], [tryPred, two], [tryPred, three], [tryPred, four]]),
+    add_maybe: examples([[none(nat), some(nat, two)], [some(nat, two), none(nat)], [some(nat, one), some(nat, three)]]),
+    for_each: examples([[nat, nat, nil(nat), expand], [nat, nat, xs, expand], [nat, nat, ys, expand]]),
+    all_pairs: examples([[nat, nat, nil(nat), ys], [nat, nat, xs, nil(nat)], [nat, nat, xs, ys], [nat, bool, xs, flags]]),
+    tick: [zero, four].flatMap((s) => examples([[]], runAt(nat, s))),
+    pass_count: [zero, three].flatMap((s) => examples([[nat, nat, stateFirst, stateStep]], runAt(nat, s))),
+    count_twice: [zero, four].flatMap((s) => examples([[]], runAt(pairType(nat, nat), s))),
+  },
   FunctorsAndMonads: {
     option_bind: examples(bindOptions),
     chain_option: examples(chainOptions.map((args) => [nat, nat, nat, ...args])),
