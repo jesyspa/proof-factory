@@ -88,7 +88,7 @@
       "title": "Joining an empty list on the right",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "intro": "Make blueprint turns a block into a tool whose inputs are its empty sockets. A socket that is already wired stays wired, and the tool uses what it carries every time.\n\n“both sides” takes its tool on {canvasLevel:1}, and only blocks on that layer can feed it.",
+      "intro": "Make blueprint turns a block into a tool whose inputs are its empty sockets; a wired socket stays wired, and the tool uses what it carries every time.\n\n“both sides” takes its tool on {canvasLevel:1}, and only blocks on that layer can feed it. A block you pick and click onto an empty socket is wired to it, on the socket’s layer.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (append_nil α j)",
       "noInfer": ["congrArg 4", "List.cons 1"],
@@ -99,7 +99,6 @@
       "id": "map_map",
       "title": "Two passes, one pass",
       "kind": "theorem",
-      "intro": "A block placed while an empty socket is selected comes wired to it, on the same layer as the socket.",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (map_map α β γ f g j)",
@@ -125,6 +124,7 @@
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
       "intro": "“last to first” is your proof that reversing a list with `h` joined on at its end puts `h` in front.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
+      "noInfer": ["reverse_append_singleton 1", "reverse_append_singleton 2"],
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans (reverse_append_singleton α (reverse α t) h) (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
       "outro": "Reversing sends the first item to the end, and reversing again brings it back to the front."
@@ -152,7 +152,8 @@
         },
         {
           "id": "b3",
-          "text": "An “empty” block makes the list with nothing in it, written `[]`. Any list can be made by adding items to the front of that one."
+          "text": "An “empty” block makes the list with nothing in it, written `[]`. Any list can be made by adding items to the front of that one.",
+          "board": { "statement": ": List Nat", "term": "List.nil" }
         }
       ]
     },
