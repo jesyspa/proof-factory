@@ -463,10 +463,10 @@ function armDivider(left: Part, right: Part, P: Palette) {
     rect({ x: x - 2, y: y - 8, w: 4, h: 16 }, `fill="${P.edge}" rx="2" pointer-events="none"`) + '</g>';
 }
 
-// The point halfway along a path.
-function halfway(path: readonly Pt[]): Pt {
+// The point a fraction of the way along a path.
+function along(path: readonly Pt[], fraction: number): Pt {
   const lengths = path.slice(1).map((p, i) => Math.hypot(p.x - path[i].x, p.y - path[i].y));
-  let left = lengths.reduce((a, b) => a + b, 0) / 2;
+  let left = lengths.reduce((a, b) => a + b, 0) * fraction;
   for (const [i, length] of lengths.entries()) {
     if (length && left <= length) {
       const a = path[i], b = path[i + 1], t = left / length;
@@ -477,14 +477,28 @@ function halfway(path: readonly Pt[]): Pt {
   return path[0];
 }
 
-// What a wire carries, written on a tag over its middle.
-export function valueTag(w: WireView, scene: Scene, value: string, P: Palette) {
+const covered = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x))
+  * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+// From the middle outwards.
+const SPOTS = [.5, .35, .65, .25, .75, .15, .85];
+
+// What the value tags of a board have to keep clear of: first its plugs' tags,
+// then each value tag as `valueTag` places it.
+export const valueRoom = (scene: Scene) => ({ pills: scene.nodes.flatMap(v => v.plugs.flatMap(q => q.pill ? [q.pill] : [])), tags: [] as Rect[] });
+
+// What a wire carries, written on a tag over its middle, or beside it along the
+// wire where another tag stands there.
+export function valueTag(w: WireView, scene: Scene, value: string, P: Palette, room: ReturnType<typeof valueRoom>) {
   if (w.info.error || w.info.carries !== 'data' || wireShade(scene, w)) return '';
-  const { x, y } = halfway(w.path);
   const width = Math.min(180, textW(value, 13) + 12);
+  const boxes = SPOTS.map(t => { const p = along(w.path, t); return { x: p.x - width / 2, y: p.y - 10, w: width, h: 20 }; });
+  // Hiding another value costs more than covering a plug's tag.
+  const cost = (box: Rect) => room.tags.reduce((sum, r) => sum + 10 * covered(box, r), 0) + room.pills.reduce((sum, r) => sum + covered(box, r), 0);
+  const box = boxes.reduce((best, next) => cost(next) < cost(best) ? next : best);
+  room.tags.push(box);
   return `<g data-value="${esc(w.wire.id)}">` +
-    rect({ x: x - width / 2, y: y - 10, w: width, h: 20 }, `rx="10" fill="${P.page}" stroke="${wireColor(P, w)}" stroke-width="2"`) +
-    label(value, x, y, width - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
+    rect(box, `rx="10" fill="${P.page}" stroke="${wireColor(P, w)}" stroke-width="2"`) +
+    label(value, box.x + width / 2, box.y + 10, width - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
 }
 
 // The scene in world coordinates. The scale picks the detail drawn; see `detailKey`.
@@ -545,9 +559,10 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
   }
   for (const w of full.wires) wires += drawWire(w, scene, o);
   let values = '';
+  const room = valueRoom(full);
   for (const w of full.wires) {
     const value = o.values?.get(w.wire.id);
-    if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P)}</g>`;
+    if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;
   }
   let far = '';
   const inArm = (v: Part): boolean => { const up = full.byId.get(v.holder!); return !!up && (up.kind === 'arm' || inArm(up)); };
