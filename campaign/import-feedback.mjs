@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { archivedCampaigns, maxBoardBytes } from '../playtest/playtest-schema.mjs';
+import { maxBoardBytes, recordedCampaigns } from '../playtest/playtest-schema.mjs';
 import { append, authoringDir, baseFor, expirePlaytest, readEvents, retention } from './comments.mjs';
 import { readManifest } from './read.mjs';
 
@@ -29,7 +29,7 @@ function textOf({ text, rating, annotations }) {
 // A rating is about its shift; other feedback is about the job it was sent from.
 /** @param {any} record @param {Map<string, ReturnType<typeof readManifest>>} manifests @returns {Anchor | null} */
 function anchorOf({ campaign = 'main', level, rating }, manifests) {
-  if (campaign !== 'main' && !archivedCampaigns.includes(campaign)) return null;
+  if (!recordedCampaigns.includes(campaign)) return null;
   let manifest = manifests.get(campaign);
   if (!manifest) manifests.set(campaign, manifest = readManifest(campaign === 'main' ? '' : `${campaign}/`));
   const i = manifest.outline.findIndex((shift) => shift.id === level.chapterId);
