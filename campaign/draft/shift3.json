@@ -27,7 +27,7 @@
       "id": "use_true",
       "title": "Use a rule that asks for True",
       "kind": "theorem",
-      "intro": "`True` is the claim that always holds, and the “trivial” block makes a reason for it from nothing.",
+      "intro": "`True`, written `⊤`, is the claim that always holds, and the “trivial” block makes a reason for it from nothing.",
       "statement": "(p : Prop) (h : True → p) : p",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "highlights": ["True.intro"],
@@ -215,8 +215,8 @@
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬p ∧ ¬q) : ¬(p ∨ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "fun hpq => match hpq with\n  | Or.inl hp => _\n  | Or.inr hq => _",
-      "solution": "fun hpq => match hpq with\n  | Or.inl hp => And.left h hp\n  | Or.inr hq => And.right h hq",
+      "start": "let hnp := And.left h; let hnq := And.right h; fun hpq => match hpq with\n  | Or.inl hp => _\n  | Or.inr hq => _",
+      "solution": "let hnp := And.left h; let hnq := And.right h; fun hpq => match hpq with\n  | Or.inl hp => hnp hp\n  | Or.inr hq => hnq hq",
       "leanNote": "These two jobs are two of the four directions of De Morgan's laws."
     },
     {
@@ -286,10 +286,17 @@
           "id": "b2",
           "text": "“first” and “second” take a reason back out. This is “first”.",
           "board": { "statement": "(p q : Prop) (x : p ∧ q) : p", "term": "And.left x", "play": "run" }
-        },
+        }
+      ]
+    },
+    {
+      "id": "open_and",
+      "before": "swap_and",
+      "title": "Opening an and",
+      "beats": [
         {
-          "id": "b3",
-          "text": "A Match opens the item as it opened a pair, and its arm hands on both reasons.",
+          "id": "b1",
+          "text": "A Match opens a `p ∧ q` item as it opened a pair, and its arm hands on both reasons.",
           "board": { "statement": "(p q : Prop) (x : p ∧ q) : p", "term": "match x with\n  | And.intro a b => _" }
         }
       ]
@@ -465,8 +472,7 @@
           "text": "Reasons are packed and opened as pairs and choices are: with blocks of their own, and the same Match. This build swaps two reasons as an earlier one swapped the parts of a pair.",
           "board": {
             "statement": "(p q : Prop) (x : p ∧ q) : q ∧ p",
-            "term": "match x with\n  | And.intro a b => And.intro b a",
-            "play": "run"
+            "term": "match x with\n  | And.intro a b => And.intro b a"
           }
         }
       ]

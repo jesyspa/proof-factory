@@ -105,6 +105,7 @@
       "scenes": [
         { "id": "claims", "before": "use_rule" },
         { "id": "and", "before": "both", "title": "Two reasons in one item" },
+        { "id": "open_and", "before": "swap_and", "title": "Opening an and" },
         { "id": "or", "before": "either_left", "title": "One reason or another" },
         { "id": "open_or", "before": "cases", "title": "Opening an or" },
         { "id": "make_if", "before": "identity", "title": "Make an if" },
