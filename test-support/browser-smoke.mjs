@@ -62,7 +62,7 @@ async function play(page, origin) {
   await button('Stay here').press('Enter');
 
   assert.equal(await page.locator('.side pre:visible').count(), 0);
-  await page.locator('#lean-box > summary').press('Enter');
+  await button('Lean').press('Enter');
   assert.match(await page.locator('#lean-text:visible').textContent(), /theorem first_delivery/);
   assert.equal(await button('Copy').isEnabled(), true);
 
@@ -76,7 +76,7 @@ async function play(page, origin) {
   assert.ok(response.ok(), `Feedback response: ${response.status()}`);
 
   await page.evaluate(() => window.__next.open(0, 3));
-  await page.locator('#lean-box > summary').press('Enter');
+  await button('Lean').press('Enter');
   assert.match(await page.locator('#lean-note:visible').textContent(), /modus ponens/);
 
   // The first shifts hide layers; a later job has the range.

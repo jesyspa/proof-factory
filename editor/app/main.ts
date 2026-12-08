@@ -77,7 +77,7 @@ function main() {
   const leanPanel = setupLeanPanel(game, $('lean-box'), $('lean'), $('selection-lean'), $('lean-note'), () => {
     const selected = view.selected;
     return selected?.kind === 'node' && !selected.outlet ? selected.id : null;
-  });
+  }, $('lean-btn'));
 
   // A moved part and everything standing in it.
   const carriedIds = (root: string) => {

@@ -46,7 +46,7 @@ function renderLean(game: Game, el: HTMLElement) {
 }
 
 export function setupLeanPanel(game: Game, panel: HTMLDetailsElement, program: HTMLElement,
-  block: HTMLElement, note: HTMLElement, selectedId: () => NodeId | null) {
+  block: HTMLElement, note: HTMLElement, selectedId: () => NodeId | null, button: HTMLButtonElement) {
   let stale = true;
   let shownId: NodeId | null = null;
   function draw() {
@@ -57,7 +57,8 @@ export function setupLeanPanel(game: Game, panel: HTMLDetailsElement, program: H
     stale = false;
     shownId = id;
   }
-  panel.addEventListener('toggle', draw);
+  panel.addEventListener('toggle', () => { button.setAttribute('aria-expanded', String(panel.open)); draw(); });
+  button.onclick = () => { panel.open = !panel.open; };
   program.onclick = async (e) => {
     if ((e.target as Element).id !== 'copy-lean') return;
     const { text, ok } = game.lean();

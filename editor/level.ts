@@ -13,9 +13,20 @@ import type { Term, Var } from '../core/terms.ts';
 import { rootOf } from './graph.ts';
 import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
-import { exampleInputs } from './values.ts';
+import { exampleInputs, valueExamples } from './values.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
+
+// A statement's type: what follows the colon outside its binders.
+export function conclusion(statement: string) {
+  let depth = 0;
+  for (let i = 0; i < statement.length; i++) {
+    if ('([{'.includes(statement[i])) depth++;
+    else if (')]}'.includes(statement[i])) depth--;
+    else if (statement[i] === ':' && !depth) return statement.slice(i + 1).trim();
+  }
+  return statement;
+}
 
 export class Shift extends ChapterJobs {
   private compiled = new Map<number, (own: Machine) => WorkspaceResult>();
@@ -151,12 +162,16 @@ export class Shift extends ChapterJobs {
   }
 
   private findTarget(i: number) {
-    const { id, kind } = this.level(i);
-    if (kind !== 'def') return null;
+    const { id, kind, statement, values } = this.level(i);
+    // A theorem asks for its conclusion.
+    if (kind !== 'def') return { goal: 'Prove', claim: conclusion(statement), examples: [] };
     const goal = behaviorGoal(this.chapter.id, id);
     const { core, machines } = this.check(i, this.machine(i, { solution: true }));
     const { definition, lean, errors } = machines.at(-1)!.verdict;
-    return { goal, examples: definition && lean && !errors.length ? behaviorExamples(this.chapter.id, id, core, definition) : [] };
+    if (!definition || !lean || errors.length) return { goal, examples: [] };
+    const examples = values ? valueExamples(this, i, core, definition.name)
+      : behaviorExamples(this.chapter.id, id, core, definition);
+    return { goal, examples };
   }
 
   counterexample(i: number, result: WorkspaceResult) {

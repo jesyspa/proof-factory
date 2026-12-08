@@ -29,6 +29,19 @@ export function exampleLabel(shift: Shift, i: number, statement: string, example
     .map(([name, term]) => `${name} = ${show(term, hooks)}`).join(', ');
 }
 
+// The job's examples with what each should give, where that is data.
+export function valueExamples(shift: Shift, i: number, core: Core, name: string) {
+  const { statement, values = [] } = shift.level(i);
+  const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
+  return values.flatMap((row) => {
+    const inputs = exampleInputs(shift, i, statement, row);
+    const args = shift.boardTerms(i, statement, '_').docks.map((d) => inputs.get(d.name));
+    if (args.some((a) => !a)) return [];
+    const result = evaluate(core, app(constant(name), ...args as Term[]));
+    return isData(core, result) ? [{ input: exampleLabel(shift, i, statement, row, core), expected: show(result, hooks), arrow: true }] : [];
+  });
+}
+
 // A value to print: a numeral, or a constructor of values. Types, functions
 // and what still waits on an input or a wire are not.
 function isData(core: Core, term: Term): boolean {

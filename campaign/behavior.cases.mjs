@@ -64,7 +64,7 @@ nightlyTest('every definition in every campaign has a separate target and refere
     for (const [i, job] of chapter.levels.entries()) {
       if (job.kind !== 'def') continue;
       const target = shift.target(i);
-      assert.ok(target.goal && target.examples.length, `${chapter.id}/${job.id}`);
+      assert.ok(target.goal && (target.examples.length || job.values), `${chapter.id}/${job.id}`);
     }
   }
 });

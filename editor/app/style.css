@@ -110,7 +110,13 @@ body:has(#feedback-open) .side { bottom: 60px; }
 .side code { background: var(--btn); padding: 0 3px; border-radius: 2px; }
 #lean-box > section:not([hidden]) + section { margin-top: 12px; }
 #selection-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 13px; }
-#selection-type { flex-basis: 100%; margin: 0 0 4px; overflow-wrap: anywhere; }
+/* Compact, so the card leaves the palette above it in sight. */
+#selection-box > summary { padding-block: 3px; }
+#selection-box > section { margin: 0 8px 8px; }
+#selection-actions button { min-height: 24px; padding: 1px 6px; font-size: 12px; }
+#selection-actions > #selection-type { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+#brief:not(:has(> :not([hidden]))), .side > #lean-box:not([open]) { display: none; }
+#job-target:not([hidden]) + #job:not([hidden]) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 #job-target { overflow-wrap: anywhere; }
 #job-target h2, .behavior-failure h2 { font-size: .9em; margin: 0; }
 #job-target p { margin: 2px 0 0; }

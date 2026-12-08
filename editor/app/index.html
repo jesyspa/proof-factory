@@ -21,6 +21,7 @@
   <div class="group" role="group" aria-label="History">
     <button id="undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z">Undo</button><button id="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y">Redo</button>
   </div>
+  <button id="lean-btn" type="button" aria-controls="lean-box" aria-expanded="false">Lean</button>
   <button id="job-hint" hidden>Show hint</button>
   <button id="next-level" hidden>Next job</button>
   <div id="examples" class="group" role="group" aria-label="Example" hidden></div>
@@ -64,9 +65,11 @@
 <div id="hover-actions" class="float hover-actions" role="toolbar" aria-label="Actions" hidden></div>
 <div id="hotbar" class="float hotbar" role="toolbar" aria-label="Hotkeys" hidden></div>
 <div class="side" aria-label="Job">
-  <section id="job-target" class="float" aria-label="Target" hidden></section>
+  <section id="brief" class="float">
+    <div id="job-target" aria-label="Target" hidden></div>
+    <div id="job" class="prose-box"></div>
+  </section>
   <div id="behavior-feedback" role="status" aria-atomic="true"></div>
-  <section id="job" class="float prose-box"></section>
   <details id="problems-box" class="float box" open>
     <summary>Problems <span class="count"></span></summary>
     <div id="check"></div>
