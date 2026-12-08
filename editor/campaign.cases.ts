@@ -5,6 +5,7 @@ import { parseChapter, parseManifest } from '../campaign/schema.mjs';
 import { readChapter } from '../campaign/read.mjs';
 import { runSlow } from '../test-support/nightly.ts';
 import { campaignWorkspaces } from './campaign.ts';
+import { addBlock, addWire } from './edit.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
 
@@ -79,6 +80,18 @@ test('a proof wired where a claim goes leaves the claim unknown', () => {
   const { analysis } = shift.check(i, m).machines.at(-1)!;
   const types = analysis.sockets.get(left.id)!.flatMap((s) => (s.expected ? [analysis.metas.show(s.expected)] : []));
   assert.ok(types.every((t) => !t.includes('hnp')), types.join(', '));
+});
+
+test('a type inferred by peeling a sum carries no leftover + 0', () => {
+  const shift = new Shift(readChapter('draft/shift9.json'));
+  const i = shift.index.get('even_add')!;
+  const machine = shift.machine(i);
+  const arm = machine.nodes.find((n) => n.kind === 'arm' && n.ctor === 'Even.step')!.id;
+  const [self] = addBlock(machine, { kind: 'self' }, arm), [step] = addBlock(machine, { kind: 'const', name: 'Even.step' }, arm);
+  addWire(machine, { node: self, port: { kind: 'out' } }, { node: step, port: { kind: 'arg', index: 1 } });
+  addWire(machine, { node: step, port: { kind: 'out' } }, { node: arm, port: { kind: 'result' } });
+  const { analysis } = shift.check(i, machine).machines.at(-1)!;
+  assert.equal(analysis.metas.show(analysis.sockets.get(self)![3].expected!).replaceAll('\u00a0', ' '), 'Even k');
 });
 
 test('a “same” with no value wired reads as the claim it proves', () => {

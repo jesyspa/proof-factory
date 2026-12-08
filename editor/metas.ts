@@ -453,13 +453,26 @@ export class Metas {
     // whnf leaves alone is the same object.
     const wa = this.whnf(a);
     const wb = this.whnf(b);
-    if (spine(wa)[0] !== ha || spine(wb)[0] !== hb) return this.#unify(wa, wb);
+    if (spine(wa)[0] !== ha || spine(wb)[0] !== hb) return this.#unify(this.#dropAddZero(wa), this.#dropAddZero(wb));
     const rigid = (h: Term) => h.tag !== 'match' && (h.tag !== 'const' || this.#injective(h)) && !this.isUnsolved(h);
     if (rigid(ha) && rigid(hb)) {
       if (a.tag !== b.tag || ha.tag !== hb.tag || (ha.tag === 'const' && ha.name !== (hb as typeof ha).name) ||
         ((ha as Term).tag === 'var' && ha !== hb) || xa.length !== xb.length) return FAIL;
     }
     return STUCK;
+  }
+
+  // Peeling `+1`s off a sum leaves `x + 0` inside it, which a solution would
+  // otherwise carry onto the board.
+  #dropAddZero(t: Term): Term {
+    const [head, args] = spine(t);
+    if (head.tag !== 'const' || !args.length) return t;
+    if (head.name === 'Nat.add' && args.length === 2) {
+      const zero = this.whnf(args[1]);
+      if (zero.tag === 'const' && zero.name === 'Nat.zero') return this.#dropAddZero(args[0]);
+    }
+    const settled = args.map((a) => this.#dropAddZero(a));
+    return settled.every((a, i) => a === args[i]) ? t : app(head, ...settled);
   }
 
   #flex(h: Var, args: Term[], t: Term): Outcome {
