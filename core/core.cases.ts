@@ -734,6 +734,10 @@ test('shows terms as the board writes them: quantifiers, dot projections, hidden
   assert.equal(show(refl(nat, zero), { ...hooks, boardNames: true }), 'same 0');
   assert.equal(show(app(C('succ_add'), n, zero), { boardNames: true }), '“move\u00a0+1\u00a0out” n 0');
   assert.equal(show(refl(nat, zero)), 'Eq.refl Nat 0');
+  // A definition's type inputs are left out where a later input tells them.
+  const T = variable('T'), item = variable('item');
+  core.addDefinition({ name: 'keep_it', type: pi(T, Type, pi(item, T, T)), body: lam(T, Type, lam(item, T, item)) });
+  assert.equal(show(C('keep_it', nat, zero), hooks), 'keep_it 0');
   // Holes show as `?`, sort holes as `type`, and Self by the floor's name.
   const h = variable('?'), s = variable('?');
   const holes: ShowHooks = { isHole: (v) => v === h || v === s, isSortHole: (v) => v === s, selfName: 'double' };

@@ -191,6 +191,25 @@ export function coreHooks(core: Core): ShowHooks {
         return 'projection' in entry ? entry.projection : undefined;
       } catch { return undefined; }
     },
-    hiddenPrefix: (name) => implicitInfo(core, name)?.skip ?? 0,
+    hiddenPrefix: (name) => implicitInfo(core, name)?.skip ?? typePrefix(core, name),
   };
 }
+
+// A definition's leading type inputs that a later input's type tells, as in a
+// job used as a block: the board keeps them off the floor.
+function typePrefix(core: Core, name: string): number {
+  let t: Term;
+  try {
+    const entry = core.declaration(name);
+    if (entry.kind !== 'definition') return 0;
+    t = entry.type;
+  } catch { return 0; }
+  let count = 0;
+  for (; t.tag === 'pi' && t.domain.tag === 'sort'; t = t.body, count++) {
+    let rest: Term = t.body;
+    while (rest.tag === 'pi' && !occurs(t.v, rest.domain)) rest = rest.body;
+    if (rest.tag !== 'pi') break;
+  }
+  return count;
+}
+
