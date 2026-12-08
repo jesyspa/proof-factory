@@ -1,6 +1,9 @@
 // Accept queued events from the retired student campaign.
 export const archivedCampaigns = ['cub-fp-2026'];
 
+// The `campaign` field of a record keeps each campaign's records apart.
+export const recordedCampaigns = ['main', 'draft', ...archivedCampaigns];
+
 export const attemptCounters = [
   'zoneResizes', 'tidyPresses', 'fitFloorPresses', 'zoomChanges', 'canvasLevelSwitches',
   'openBlockToggles', 'allLevelsToggles', 'undos', 'deletes', 'hintPresses',

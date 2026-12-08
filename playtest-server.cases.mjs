@@ -45,13 +45,14 @@ test('stores only event data and writes the screenshot separately with private p
     { ...common, campaign: 'cub-fp-2026', type: 'runtime-error', level: null, floor: null, message: 'render failed' },
     { ...common, type: 'feedback', level: null, floor: null, text: 'Hard to see the wire', contact: 'tester@example.net' },
     { ...common, type: 'feedback', text: 'Text only' },
+    { ...common, campaign: 'draft', type: 'feedback', text: 'About the draft' },
   ];
   for (const event of events) {
     const response = await post({
       ...event,
       ...(event === solved ? { campaign: undefined } : {}),
       level: event.level && { ...event.level, extra: 'discard' },
-      ...(event.text !== 'Text only' ? { screenshot: `data:image/png;base64,${png}` } : {}),
+      ...(event.text !== 'Text only' && event.campaign !== 'draft' ? { screenshot: `data:image/png;base64,${png}` } : {}),
       ...(event.type === 'feedback' || event.type === 'runtime-error' ? { lean: 'discard' } : {}),
       ua: 'untrusted', timestamp: 'untrusted', screenshotFile: '../untrusted.png',
     }, { origin: url, 'user-agent': 'secret', cookie: 'secret', referer: `${url}/secret` });

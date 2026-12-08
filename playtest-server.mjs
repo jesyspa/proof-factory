@@ -6,8 +6,8 @@ import { homedir } from 'node:os';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { archivedCampaigns, attemptCounters, chapterRatings, hasBoxComment, hintActions, maxBoxCommentLength,
-  maxFeedbackBoxes, problemCodes } from './playtest/playtest-schema.mjs';
+import { attemptCounters, chapterRatings, hasBoxComment, hintActions, maxBoxCommentLength,
+  maxFeedbackBoxes, problemCodes, recordedCampaigns } from './playtest/playtest-schema.mjs';
 import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -137,7 +137,7 @@ function eventFrom(body) {
   const { browserId, campaign = 'main', editor, type, level, floor } = body;
   requireField(editor === undefined || editor === 'next' || editor === 'legacy', 'editor');
   requireField(typeof browserId === 'string' && uuid.test(browserId) && browserId.length === 36, 'browserId');
-  requireField(campaign === 'main' || archivedCampaigns.includes(campaign), 'campaign');
+  requireField(recordedCampaigns.includes(campaign), 'campaign');
   const nullable = type === 'runtime-error' || type === 'feedback';
   requireField((nullable && level === null) || (object(level)
     && string(level.chapterId, 128) && string(level.levelId, 128)), 'level');
