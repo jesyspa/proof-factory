@@ -119,8 +119,10 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       if (note.hidden) return;
       const { offsetWidth: w, offsetHeight: h } = note;
       const block = plug && part!.shape === 'block' ? part! : undefined;
-      const from = block ? Math.min(left, frame.left + (block.x - x) * scale) : left;
-      const to = block ? Math.max(right, frame.left + (block.x + block.w - x) * scale) : right;
+      // Its other sockets' tags can stand past the block's own edges.
+      const taken = block ? [block, ...block.plugs.flatMap((q) => q.pill ?? [])] : [];
+      const from = Math.min(left, ...taken.map((r) => frame.left + (r.x - x) * scale));
+      const to = Math.max(right, ...taken.map((r) => frame.left + (r.x + r.w - x) * scale));
       note.style.left = `${to + 10 + w <= frame.right - clear.right ? to + 10 : Math.max(frame.left + clear.left, from - 10 - w)}px`;
       note.style.top = `${middle - h / 2}px`;
     });

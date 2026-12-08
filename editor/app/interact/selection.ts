@@ -225,7 +225,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       const type = known(carrier ? carrier.info.type : plug ? plug.type
         : sel.kind === 'node' ? v?.outlets.find(o => o.outlet?.kind === 'out')?.type ?? v?.result?.type : undefined);
       typeLine.hidden = !type;
-      typeLine.textContent = type ? `: ${type}` : '';
+      typeLine.textContent = type ? `Type: ${type}` : '';
       if (!carrier && !type && [editInput, build, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
 
       const row = from && v?.plugs.find(r => r.outlet && r.key === portKey(from.port));
