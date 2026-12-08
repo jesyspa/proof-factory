@@ -49,11 +49,11 @@ function leanSource(chapter) {
   return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${[...types, ...levels].join('\n')}\nend ${chapter.id}\n`;
 }
 
-test('campaign shifts have 8–26 levels', () => {
+test('campaign shifts have 6–26 levels', () => {
   assert.equal(chapters.length, 11);
   assert.equal(classicChapters.length, 9);
   for (const chapter of [...chapters, ...classicChapters]) {
-    assert.ok(chapter.levels.length >= 8 && chapter.levels.length <= 26, `${chapter.id}: ${chapter.levels.length} levels`);
+    assert.ok(chapter.levels.length >= 6 && chapter.levels.length <= 26, `${chapter.id}: ${chapter.levels.length} levels`);
   }
 });
 

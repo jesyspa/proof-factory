@@ -73,6 +73,13 @@ const goals = {
   Lists: lists,
   workshop_numbers: numbers,
   workshop_lists: { ...lists, revAcc: 'Return xs reversed in front of acc.' },
+  Maybe: {
+    both_true: 'Return true exactly when both inputs are true.',
+    with_default: 'Return the item inside the option, or d if it is empty.',
+    safe_pred: 'Return the number one less than n in an option, or none at zero.',
+    option_map: optionMap,
+    step_twice: 'Use step on n and then on its result. Stop at the first missing value.',
+  },
   Data: {
     negate: 'Return the opposite Boolean value.',
     both: 'Return true exactly when both inputs are true.',

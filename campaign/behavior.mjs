@@ -210,6 +210,13 @@ const suiteTable = {
   Lists: lists,
   workshop_numbers: naturals,
   workshop_lists: { ...lists, revAcc: examples(listPairs) },
+  Maybe: {
+    both_true: examples([[no, no], [no, yes], [yes, no], [yes, yes]]),
+    with_default: examples([[none(nat), three], [some(nat, two), three]]),
+    safe_pred: examples([[zero], [one], [four]]),
+    option_map: examples(optionMaps.filter(([a, b]) => a === nat && b === nat).map(([, , f, o]) => [f, o])),
+    step_twice: examples([[wrap, two], [tryPred, zero], [tryPred, one], [tryPred, three]]),
+  },
   Data: {
     negate: examples([[no], [yes]]),
     both: examples([[no, no], [no, yes], [yes, no], [yes, yes]]),

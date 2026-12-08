@@ -9,7 +9,8 @@ import { endKey, portKey } from './graph.ts';
 import type { Machine, Node, Socket } from './graph.ts';
 import { importMachine } from './import.ts';
 import { show } from '../core/show.ts';
-import { campaignWorkspaces } from './campaign.ts';
+import { campaignWorkspace, campaignWorkspaces } from './campaign.ts';
+import { readChapter } from '../campaign/read.mjs';
 import { elaborateWorkspace } from './workspace.ts';
 
 const core = leanCore();
@@ -119,7 +120,9 @@ test('a Match on a value that is not of an inductive type blames the scrutinee w
 
 // A campaign machine after edits, elaborated after the machines before it.
 function campaignMachine(name: string, change: (m: Machine) => void) {
-  const { workspace } = campaignWorkspaces().find(({ workspace }) => workspace.machines.some((m) => m.name === name))!;
+  // data.json is the classic campaign's, ahead of the main shifts that reuse its job names.
+  const { workspace } = [campaignWorkspace(readChapter('data.json')), ...campaignWorkspaces()]
+    .find(({ workspace }) => workspace.machines.some((m) => m.name === name))!;
   const i = workspace.machines.findIndex((m) => m.name === name);
   const machine = structuredClone(workspace.machines[i]);
   change(machine);

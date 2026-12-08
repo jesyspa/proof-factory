@@ -7,7 +7,7 @@
     "draft/shift4.json",
     "predicate.json",
     "naturals.json",
-    "data.json",
+    "draft/shift7.json",
     "lists.json",
     "inductive.json",
     "records.json",
@@ -215,31 +215,19 @@
       ]
     },
     {
-      "id": "Data",
-      "title": "Packing and sorting",
+      "id": "Maybe",
+      "title": "Flags and empty items",
       "levels": [
-        { "id": "negate", "title": "Flip a Boolean" },
-        { "id": "negate_negate", "title": "Flipping twice gives the original" },
-        { "id": "both", "title": "Test whether both are true" },
-        { "id": "unit_unique", "title": "Prove Unit has only one value" },
-        { "id": "swap", "title": "Swap the halves of a pair" },
-        { "id": "swap_swap", "title": "Swapping twice gives the original" },
-        { "id": "curry", "title": "Use a tool that takes a pair" },
-        { "id": "uncurry", "title": "Use a tool that takes two inputs" },
-        { "id": "mirror", "title": "Swap the tags of a sum" },
-        { "id": "sum_cases", "title": "Choose a tool for each tag" },
-        { "id": "with_default", "title": "Supply a fallback for a missing value" },
+        { "id": "both_true", "title": "Test whether both flags are true" },
+        { "id": "both_same", "title": "Test one flag against itself" },
+        { "id": "with_default", "title": "Supply a fallback for a missing number" },
         { "id": "safe_pred", "title": "Step back only when possible" },
-        { "id": "safe_pred_three", "title": "Check the predecessor of three" },
-        { "id": "option_map", "title": "Transform an optional value" },
-        { "id": "distribute", "title": "Move the tag to the whole pair" }
+        { "id": "option_map", "title": "Use a tool on what may be there" },
+        { "id": "step_twice", "title": "Use a step that can fail, twice" }
       ],
       "scenes": [
-        { "id": "opening", "before": "negate" },
-        { "id": "pairs", "before": "swap", "title": "Two things in one item" },
-        { "id": "tags", "before": "mirror", "title": "An item with a label" },
         { "id": "maybe", "before": "with_default", "title": "An item that may be empty" },
-        { "id": "closing", "before": "end", "title": "Items in a row" }
+        { "id": "closing", "before": "end", "title": "A step that can fail" }
       ]
     },
     {
