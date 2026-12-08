@@ -431,9 +431,8 @@ export function installFeedback({ snapshot, send, host = document.body }) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(frame, 0, 0);
     const scale = Math.max(canvas.width, canvas.height);
-    // The numbers keep one small size on screen, however large the image is.
-    const shown = canvas.getBoundingClientRect().width;
-    const r = Math.min(Math.max(8, Math.round(9 * (shown ? canvas.width / shown : 1))), canvas.width / 2, canvas.height / 2);
+    // The numbers stay small against the image, which is read at any size.
+    const r = Math.min(Math.max(8, Math.round(scale * 0.008)), canvas.width / 2, canvas.height / 2);
     const draft = active && rectangle(active.from, active.to);
     const marks = draft?.width && draft.height ? [...boxes, draft] : boxes;
     ctx.lineWidth = Math.max(2, scale * 0.003);

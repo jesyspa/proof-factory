@@ -60,7 +60,8 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
       <div><button type="button" id="privacy-details">Privacy details</button> <button type="button" id="privacy-dismiss">Got it</button></div>`;
     // The notice stays in reach over a modal; its own details dialog covers it.
     const follow = followModals(dialog, (modal) => {
-      const parent = modal ?? document.body;
+      // The feedback form says what it sends, and keeps its whole height.
+      const parent = modal && modal.id !== 'feedback-dialog' ? modal : document.body;
       if (notice.parentElement !== parent) parent.prepend(notice);
     });
     // A click inside a cutscene would otherwise advance it.
