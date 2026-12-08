@@ -70,11 +70,8 @@
       "id": "flag_to_number",
       "title": "Turn a flag into a number",
       "kind": "def",
-      "intro": "A Number block hands on the number written on it. The Value box under it in the palette sets the number, and − and + change a placed one.",
       "statement": "(b : Bool) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
-      "highlights": ["number"],
-      "start": "match b with\n  | Bool.false => _\n  | Bool.true => _",
       "solution": "match b with\n  | Bool.false => 0\n  | Bool.true => 1",
       "values": [{ "b": "Bool.true" }, { "b": "Bool.false" }]
     },
