@@ -84,7 +84,8 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, layer: SVGGEleme
       el.setAttribute('tabindex', '0');
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', label);
-      if (formula) el.setAttribute('aria-description', formula);
+      // A type not known yet tells nothing, so it gets no tooltip.
+      if (formula && formula !== '?') el.setAttribute('aria-description', formula);
       el.dataset.boardFocus = cap ? `cap:${cap}` : plug ? plugKey(plug) : `node:${node.id}`;
     }
     if (key) {

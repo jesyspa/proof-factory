@@ -33,7 +33,7 @@ const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
 // A family is headed in plain words, not by its type's name.
 const HEADINGS: Record<string, string> = {
   Nat: 'Numbers', Bool: 'Flags', Unit: 'Single value', Prod: 'Pairs', Sum: 'Choices', Option: 'Optional values', List: 'Lists',
-  True: 'True', And: 'And', Or: 'Or', Iff: 'If and only if', Exists: 'There exists', Eq: 'Equality', Classical: 'Classical logic',
+  True: 'True', And: 'And', Or: 'Or', Iff: 'If and only if', Exists: 'There exists', Eq: 'Equality', Classical: 'Holds or not',
   Even: 'Even numbers', Light: 'Lights', Tree: 'Trees', Point: 'Points', Counter: 'Counters', State: 'State',
 };
 
@@ -223,10 +223,11 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     bar.innerHTML = '<span class="hotbar-label">Hotkeys</span>' + slots.map((key, i) => {
       const item = key ? items.get(key) : undefined;
       return item
-        ? `<button type="button" data-slot="${i}" data-item="${esc(item.key)}" aria-keyshortcuts="${SLOT_KEYS[i]}" title="${esc(item.lean ?? item.label)} (${SLOT_KEYS[i]})"><kbd>${SLOT_KEYS[i]}</kbd><span>${shown(item)}</span></button>`
+        ? `<button type="button" data-slot="${i}"${/\S{9}/.test(shown(item)) ? ' class="long"' : ''} data-item="${esc(item.key)}" aria-keyshortcuts="${SLOT_KEYS[i]}" title="${esc(item.lean ?? item.label)} (${SLOT_KEYS[i]})"><kbd>${SLOT_KEYS[i]}</kbd><span>${shown(item)}</span></button>`
         : `<span data-slot="${i}" class="empty"><kbd>${SLOT_KEYS[i]}</kbd></span>`;
     }).join('');
-    bar.hidden = false;
+    // A job with no blocks to place has no bar.
+    bar.hidden = items.size === 0;
   }
   // A new value re-arms Number when it is chosen.
   el.oninput = () => { const n = items.get('number'); if (n && view.placing?.kind === 'const' && /^\d+$/.test(view.placing.name)) { view.placing = template(n); ctx.draw(); } };

@@ -150,6 +150,9 @@ body:has(#feedback-open) .side { bottom: 60px; }
 .hotbar[hidden] { display: none; }
 .hotbar [data-slot] { position: relative; flex: 0 1 84px; width: 84px; height: 44px; min-width: 0; display: grid; place-items: center; padding: 10px 4px 2px; border-radius: 6px; font-size: 13px; line-height: 1.15; }
 .hotbar button[data-slot] { touch-action: none; }
+/* A word too long for a narrow slot shrinks with it rather than being cut. */
+.hotbar .long { container-type: inline-size; }
+.hotbar .long span { font-size: min(13px, 19cqi); }
 .hotbar [data-slot] span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; }
 .hotbar .empty { background: color-mix(in srgb, var(--btn) 45%, transparent); }
 .hotbar .empty kbd { opacity: .45; }
