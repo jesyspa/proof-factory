@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags, cramped } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags, cramped } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -56,7 +56,7 @@ export interface Scene {
 export const local = (part: Part, at: Pt): Pt => ({ x: (at.x - part.x) / part.unit, y: (at.y - part.y) / part.unit });
 
 function topPlugs(ctx: Ctx, part: PartInfo, w: number, ports?: ReturnType<typeof zonePortTags>): Plug[] {
-  return topTagLayout(ctx, part, w, ports).map(({ s, at, pill, boxed }) => ({ ...s, at, side: 'top', pill, boxed, text: portText(s) }));
+  return topTagLayout(ctx, part, w, ports).map(({ s, at, pill, boxed }) => ({ ...s, at, side: 'top', pill, boxed, text: tagText(s) }));
 }
 
 function blockPlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {

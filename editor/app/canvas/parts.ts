@@ -29,6 +29,7 @@ export interface PlugInfo {
   filled?: string; // an inferred value
   typeSlot?: boolean; // reserve room for the inset's terminal without moving the value plug
   error?: string;
+  bare?: boolean; // drawn without text: the tag across the zone's wall says it
 }
 
 // How a node is drawn: a block, a container of arms, or a zone with a floor.
@@ -240,13 +241,14 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
         if (typedPort(n, p.id)) sockets.push(socketPlug(n, { kind: 'type', port: p.id }, `${p.name} type`));
         else if (n.kind === 'lambda') {
           const gap = socketPlug(n, { kind: 'gap', port: p.id }, p.name);
-          sockets.push({ ...gap, showName: !!p.name, type: gap.type ?? outlet.type, sort: gap.type ? gap.sort : outlet.sort });
+          sockets.push({ ...gap, bare: true, showName: !!p.name, type: gap.type ?? outlet.type, sort: gap.type ? gap.sort : outlet.sort });
         }
         outs.push(outlet);
       }
       if (n.kind === 'machine') sockets.push(socketPlug(n, { kind: 'resultType' }, NAMES.resultType));
       sockets.push(socketPlug(n, { kind: 'result' }, NAMES.result));
-      if (n.kind === 'lambda' || n.kind === 'pi') outs.push(outletPlug(n, { kind: 'out' }, title(n)));
+      if (n.kind === 'lambda') outs.push({ ...outletPlug(n, { kind: 'out' }, title(n)), bare: true });
+      if (n.kind === 'pi') outs.push(outletPlug(n, { kind: 'out' }, title(n)));
     } else {
       for (const { socket, label } of blockSockets(machine, elab, core, n)) sockets.push(socketPlug(n, socket, label));
       outs.push(outletPlug(n, { kind: 'out' }, label));

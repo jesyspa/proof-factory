@@ -66,6 +66,7 @@ export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
 export const tagTextW = (s: string) => textW(s, K.TAG_FONT);
 export const pillW = (s: string) => tagTextW(s) + K.TAG_PAD;
 export const portText = (p: PlugInfo) => p.showName && p.label ? `${p.label} : ${p.type ?? '?'}` : p.type ?? '?';
+export const tagText = (p: PlugInfo) => p.bare ? '' : portText(p);
 // An arm's label has room for its constructor and, zoomed in, the split type.
 const SPLIT_CHARS = 22;
 export const chipW = (part: PartInfo) => Math.max(textW(part.title), textW([...part.scrutinee ?? ''].slice(0, SPLIT_CHARS).join(''), 10)) + 12;
@@ -137,7 +138,7 @@ export function tagOutline(pill: Rect, side: TagSide, unit = 1, boxed = true): P
     : [{ x: b, y }, { x: r, y }, { x: r - S, y: y + h }, { x: b, y: y + h }];
 }
 
-export const socketTagW = (s: PlugInfo, compact: boolean) => plugTagW(s, portText(s), compact, !!s.typeSlot);
+export const socketTagW = (s: PlugInfo, compact: boolean) => plugTagW(s, tagText(s), compact, !!s.typeSlot);
 
 // A blueprint's sheet around its block or zone, relative to the part's box,
 // with room for the inputs standing on the part. The function it gives leaves
@@ -159,11 +160,12 @@ export function fnPlug(part: PartInfo, h: number): Pt | undefined {
 
 // The tag of what a part gives, relative to its box: under a block, Match,
 // λ or Π, or outside a blueprint's right side. It shows its type, except a
-// blueprint's: a bare plug, whose function type the selection panel shows.
+// λ's, which its result inside shows, and a blueprint's, whose function type
+// the selection panel shows.
 export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!out) return undefined;
-  const text = part.blueprint ? '' : portText(out);
+  const text = part.blueprint ? '' : tagText(out);
   const pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   const boxed = isBoxed(out, !!out.typeSlot);
   if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + K.SHEET, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
