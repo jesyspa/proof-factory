@@ -334,6 +334,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (d.kind === 'wire') {
       const start = pendingPlug(view.wiring);
       if (d.moved) {
+        // A drag is about the wire, not about reading the outlet it began on.
+        view.selected = null;
         if (start && !finishWire(plugNear(svg, e, otherKind(start)))) { cancelWire(); ctx.draw(); }
       } else {
         if (d.capOnClick && start && capSocket(start)) return;

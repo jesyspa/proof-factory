@@ -278,10 +278,6 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       try { type = boardDeclaration(core, n.name).type; } catch { /* unknown constant */ }
     }
     const args = sockets.filter(s => s.socket?.kind === 'arg');
-    for (const q of args) {
-      // A solved implicit proposition is already named on its proof inlet.
-      if (q.sort !== undefined && q.filled === q.label && args.some(s => s !== q && s.type === q.filled)) q.showName = false;
-    }
     const signature = type && args.length && hasSignature(type, args.length, n.kind === 'build') ? type : undefined;
     if (signature) {
       let t = signature;
@@ -292,6 +288,15 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
         t = t.body;
       }
       outs[0].typeSlot = true;
+    }
+    // An empty type socket the board fills shows the type it read there, never
+    // the declaration's letter, which may name another of the job's types.
+    for (const q of args) {
+      if (q.sort === undefined || q.wired || q.capped) continue;
+      if (q.filled) q.label = q.filled;
+      else if (elab.sockets.get(n.id)?.find(s => portKey(s.socket) === q.key)?.inferable) q.showName = false;
+      // A solved implicit proposition is already named on its proof inlet.
+      if (q.filled && args.some(s => s !== q && s.type === q.filled)) q.showName = false;
     }
     // The claim sockets of `∨ left` and `∨ right` name their claims, not the declaration's letters.
     if (n.kind === 'const' && (n.name === 'Or.inl' || n.name === 'Or.inr')) {

@@ -7,6 +7,7 @@ import { implicitInfo } from '../../core/lean.ts';
 import { armLabel, blockLabel, blockSymbol, shownName } from '../../core/notation.ts';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.ts';
+import type { Term } from '../../core/terms.ts';
 import { boardDeclaration } from '../elaborate.ts';
 import { named } from './canvas/parts.ts';
 import { askedNow, isGapError } from '../elaborate.ts';
@@ -27,7 +28,7 @@ export type Target =
   | { kind: 'wire'; wire: WireId; layer: number };
 
 // A job input that can feed a missing socket. `layer` is where it enters.
-export interface Source { name: string; outlet: Outlet; layer: number }
+export interface Source { name: string; outlet: Outlet; layer: number; node?: NodeId } // a Match arm's input; else the job's
 
 export type Entry =
   | {
@@ -85,6 +86,13 @@ const capital = (s: string) => s.startsWith('the ') ? `The${s.slice(3)}` : s;
 
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 
+// A declaration's inputs, with which of them take a type or a claim.
+function inputsOf(t: Term): { name: string; type: boolean }[] {
+  const out: { name: string; type: boolean }[] = [];
+  for (; t.tag === 'pi'; t = t.body) out.push({ name: t.v.hint, type: t.domain.tag === 'sort' });
+  return out;
+}
+
 function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string, Implementation>, n: Node, s: Socket): string {
   switch (s.kind) {
     case 'arg': {
@@ -96,7 +104,14 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
       }
       const skip = n.kind === 'const' ? implicitInfo(core, n.name)?.skip ?? 0 : 0;
       if (s.index < skip) return `hidden input ${s.index + 1}`;
-      const i = s.index - skip;
+      // Type inputs stand apart on the board: they go by name, and the others
+      // are counted without them.
+      const binders = n.kind === 'const' ? inputsOf(boardDeclaration(core, n.name).type).slice(skip, n.applyCount) : [];
+      const own = binders[s.index - skip];
+      if (own?.type && binders.length > 1) return `input \`${own.name}\``;
+      const items = binders.filter((b) => !b.type);
+      const i = own ? items.indexOf(own) : s.index - skip;
+      if (own && (own.type || items.length === 1)) return 'input';
       return ORDINALS[i] ? `${ORDINALS[i]} input` : `input ${i + 1}`;
     }
     case 'type': case 'gap': {
@@ -156,12 +171,16 @@ export function layerRefusal(input: Naming & Pick<ProblemInput, 'analysis'>, { f
   };
   const wanted = show(socket?.expected);
   const fits = !given || !socket?.expected || metas.mayUnify([given, socket.expected]);
-  const needs = wanted ? `${capital(destination(input, target, to.port, true))} needs ${wanted} on layer ${b}`
+  const needs = wanted ? `${capital(destination(input, target, to.port, true))} needs ${sortWords(wanted) ?? wanted} on layer ${b}`
     : `${capital(destination(input, target, to.port))} is on layer ${b}`;
   const name = blockName(source, to.port, input.zoneNames);
-  const stands = !fits && show(given) ? `${capital(name)} gives ${show(given)}, on layer ${a}` : `${capital(name)} is on layer ${a}`;
+  const stands = !fits && show(given) ? `${capital(name)} gives ${sortWords(show(given)!) ?? show(given)}, on layer ${a}` : `${capital(name)} is on layer ${a}`;
   return `${needs}. ${stands}${fits && movable ? `; ${a < b ? 'raise' : 'lower'} it first` : ''}`;
 }
+
+// A bare sort in the game's words.
+export const sortWords = (label: string) => label === 'Type' ? 'a type' : label === 'Prop' ? 'a claim' : undefined;
+const wants = (type: string) => sortWords(type) ?? `\`${type}\``;
 
 // The socket a problem names: `Build's input 1`, `the output`. With `typed`, the
 // type follows and tells an unnamed input apart, as on the board, which numbers no inputs.
@@ -169,7 +188,7 @@ function destination(input: Naming, n: Node, s: Socket, typed = false): string {
   if (n.kind === 'machine' && s.kind === 'result') return 'the output';
   const name = socketName(input.core, input.machine, input.containers ?? new Map(), n, s);
   const named = () => blockName(n, s, input.zoneNames);
-  if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^(\w+ input|input \d+)$/.test(name))) return named();
+  if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^(\w+ input|input|input \d+)$/.test(name))) return named();
   return `${named()}’s ${name}`;
 }
 
@@ -225,6 +244,27 @@ export function problemList(input: ProblemInput): ProblemList {
     return { name: d.name, outlet, type, layer: portLayer(layers, root.id, outlet) };
   }) : [];
 
+  // For Self's input `index` inside the arms of a split of that same job input,
+  // the innermost such arm: only what it hands out is smaller.
+  const smaller = (n: Node, index: number): Node | undefined => {
+    const from = (end: Wire['from']): number => {
+      const source = nodes.get(end.node);
+      if (source?.kind === 'machine' && end.port.kind === 'port') {
+        const { port } = end.port;
+        return source.ports.findIndex((d) => d.id === port);
+      }
+      return source?.kind === 'arm' ? split(source) : -1;
+    };
+    const split = (arm: Node & { kind: 'arm' }): number => {
+      const wire = machine.wires.find((w) => w.to.node === arm.match && w.to.port.kind === 'scrutinee');
+      return wire ? from(wire.from) : -1;
+    };
+    for (let z = n.kind === 'machine' || n.kind === 'arm' ? undefined : nodes.get(n.zone); z && z.kind !== 'machine';
+      z = nodes.get(z.kind === 'arm' ? z.match : z.zone)) {
+      if (z.kind === 'arm' && split(z) === index) return z;
+    }
+  };
+
   const entries: Entry[] = listed.slice(0, MISSING_SHOWN).map(({ n, info }) => {
     const s = info.socket;
     const layer = portLayer(layers, n.id, s);
@@ -236,14 +276,21 @@ export function problemList(input: ProblemInput): ProblemList {
     const twin = s.kind === 'arg' && analysis.sockets.get(n.id)!.some((o) => o.socket.kind === 'arg'
       && o.socket.index !== s.index && o.socket.index >= hiddenArgs && typeLabel(analysis, o) === type);
     const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs an item to split'
-      : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs \`${type}\``
+      : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs ${wants(type)}`
       : `${capital(destination(input, n, s))} needs a wire`;
     // Job inputs of the socket's type that enter on a higher layer, where
     // they are easy to miss, or on its own layer when the job requires a wire.
     const known = type !== undefined && !analysis.metas.hasMeta(info.expected!);
-    const sources: Source[] = !root?.locked || !known || plumbing(s) ? [] : inputs.flatMap((x) =>
-      x.type && !analysis.metas.hasMeta(x.type) && alphaEqual(analysis.metas.instantiate(x.type), analysis.metas.instantiate(info.expected!))
-        && (x.layer > layer || (required && x.layer === layer))
+    const fits = (type: Term | undefined) => !!type && !analysis.metas.hasMeta(type)
+      && alphaEqual(analysis.metas.instantiate(type), analysis.metas.instantiate(info.expected!));
+    const arm = n.kind === 'self' && s.kind === 'arg' ? smaller(n, s.index) : undefined;
+    const sources: Source[] = !root?.locked || !known || plumbing(s) ? []
+      : arm?.kind === 'arm' ? arm.ports.flatMap((d) => {
+        const outlet: Outlet = { kind: 'port', port: d.id };
+        return fits(analysis.outlets.get(arm.id)?.find((o) => samePort(o.outlet, outlet))?.type)
+          ? [{ name: d.name, outlet, layer: portLayer(layers, arm.id, outlet), node: arm.id }] : [];
+      })
+      : inputs.flatMap((x) => fits(x.type) && (x.layer > layer || (required && x.layer === layer))
         ? [{ name: x.name, outlet: x.outlet, layer: x.layer }] : []);
     const blueprint = input.blueprintAllowed && n.kind === 'lambda' && s.kind === 'gap' && !n.blueprint;
     return { kind: 'gap', text, target: { kind: 'socket', node: n.id, socket: s, layer }, sources, required, blueprint };
@@ -264,6 +311,8 @@ export function problemList(input: ProblemInput): ProblemList {
       : at.kind === 'socket' ? { node: at.node, port: at.socket } : undefined;
     const block = at.kind === 'node' ? { node: at.node } : undefined;
     let text = wire && root ? scopeMessage(input, nodes, root.id, wire) ?? p.message : p.message;
+    // The checker's words for a recursion that does not shrink.
+    if (text.includes('smaller constructor field')) text = 'Self would run forever: none of its inputs is a smaller part that a Match arm hands out';
     const to = beside && nodes.get(beside.node);
     // The checker says `This socket`; a player needs to know which.
     if (to) text = text.replace(/^This socket/, () => capital(destination(input, to, beside.port)));

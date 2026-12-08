@@ -66,7 +66,7 @@ test('a Match on a predicate explains why it has no arms', () => {
 test('a required wire names its type, and an input on a higher layer is offered', () => {
   const game = job('predicate.json', 'forall_em');
   assert.deepEqual(texts(game), [
-    '∨ holds or not needs `Prop`',
+    '∨ holds or not needs a claim',
   ]);
 
   // The output takes hp's type: hp is offered once it enters above the output.
@@ -127,11 +127,17 @@ test('an unfinished recursive definition is not accused of not terminating', () 
   assert.deepEqual(texts(game), ['The 0 arm needs `Nat`']);
   assert.deepEqual(game.lean(), { text: '-- Build unfinished', ok: false }, 'recursive gaps do not produce a draft');
 
+  const open = structuredClone(m);
+  removeWire(open, call.id);
+  game.load(open);
+  const [gap] = gameProblems(game).entries;
+  assert.deepEqual(gap.kind === 'gap' && gap.sources.map((x) => x.name), ['k'], 'the counted input is offered the smaller part');
+
   game.load(m);
   const list = gameProblems(game);
   assert.equal(list.status, 'invalid');
   assert.equal(STATUS_TEXT.invalid, 'Check the wiring');
-  assert.match(list.entries.map((e) => e.text).join('\n'), /Self needs a smaller constructor field/);
+  assert.match(list.entries.map((e) => e.text).join('\n'), /Self would run forever/);
 });
 
 test('a Match whose output is not wired yet is no error', () => {

@@ -72,8 +72,9 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const root = rootOf(game.machine);
       if (!s || !root || e.kind !== 'gap') return;
       target = e.target;
-      wiring = `${root.id}|${portKey(s.outlet)}`;
-      input = { node: root.id, port: s.outlet };
+      const node = s.node ?? root.id;
+      wiring = `${node}|${portKey(s.outlet)}`;
+      input = { node, port: s.outlet };
     }
     if (!target) return;
     if (target.kind === 'wire') {
@@ -98,6 +99,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
     }
   };
 
+  const NARROWEST = 150;
   // Each wrong socket's or block's error, while it is in view: beside the tag or
   // block, clear of the block a socket is on and the floating panels.
   function moved() {
@@ -117,14 +119,23 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const middle = tag ? frame.top + (tag.y + tag.h / 2 - y) * scale : 0;
       note.hidden = !tag || right < frame.left || left > frame.right || middle < frame.top || middle > frame.bottom;
       if (note.hidden) return;
-      const { offsetWidth: w, offsetHeight: h } = note;
+      note.style.maxWidth = '';
       const block = plug && part!.shape === 'block' ? part! : undefined;
       // Its other sockets' tags can stand past the block's own edges.
       const taken = block ? [block, ...block.plugs.flatMap((q) => q.pill ?? [])] : [];
       const from = Math.min(left, ...taken.map((r) => frame.left + (r.x - x) * scale));
       const to = Math.max(right, ...taken.map((r) => frame.left + (r.x + r.w - x) * scale));
-      note.style.left = `${to + 10 + w <= frame.right - clear.right ? to + 10 : Math.max(frame.left + clear.left, from - 10 - w)}px`;
-      note.style.top = `${middle - h / 2}px`;
+      // The side with room for it, narrowed where it must be; over or under
+      // the block where neither has.
+      const least = frame.left + clear.left, most = frame.right - clear.right;
+      const after = most - to - 10, before = from - 10 - least;
+      const w = note.offsetWidth;
+      const side = after >= w ? 'after' : before >= w ? 'before' : Math.max(after, before) < NARROWEST ? undefined : after > before ? 'after' : 'before';
+      if (side && w > (side === 'after' ? after : before)) note.style.maxWidth = `${side === 'after' ? after : before}px`;
+      const top = Math.min(middle, ...taken.map((r) => frame.top + (r.y - y) * scale));
+      const bottom = Math.max(middle, ...taken.map((r) => frame.top + (r.y + r.h - y) * scale));
+      note.style.left = `${side === 'after' ? to + 10 : side === 'before' ? from - 10 - note.offsetWidth : Math.max(least, Math.min(left, most - w))}px`;
+      note.style.top = `${side ? middle - note.offsetHeight / 2 : top - note.offsetHeight - 8 >= frame.top + clear.top ? top - note.offsetHeight - 8 : bottom + 8}px`;
     });
   }
 
