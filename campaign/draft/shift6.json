@@ -1,0 +1,173 @@
+{
+  "id": "Naturals",
+  "title": "Equal numbers",
+  "intro": "The claims in this shift are equations between numbers.",
+  "levels": [
+    {
+      "id": "two_plus_two",
+      "title": "Two plus two is four",
+      "kind": "theorem",
+      "statement": ": 2 + 2 = 4",
+      "intro": "“same” proves that the number on its `a` socket equals itself.",
+      "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
+      "noInfer": ["Eq.refl 1"],
+      "start": "Eq.refl _",
+      "solution": "Eq.refl 4",
+      "outro": "The checker runs `2 + 2` to 4, so a proof of `4 = 4` is a proof of `2 + 2 = 4`."
+    },
+    {
+      "id": "add_succ",
+      "title": "Add one more than n",
+      "intro": "`m` and `n` can be any numbers. The checker runs a block as far as it can see how the numbers going into it were made, and `+` takes a step whenever its second number comes out of a “+1”.",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : m + Nat.succ n = Nat.succ (m + n)",
+      "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.refl _",
+      "outro": "One step of `+` turned the left side into the right side, so the two were the same without knowing either number."
+    },
+    {
+      "id": "succ_congr",
+      "title": "Add one to both sides",
+      "intro": "“both sides” takes a tool. The loose “+1” block makes a number, and Make blueprint turns a block into a tool whose input is the socket left empty.",
+      "kind": "theorem",
+      "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
+      "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "noInfer": ["congrArg 4"],
+      "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }],
+      "highlights": ["blueprint"],
+      "start": "congrArg _ h",
+      "solution": "congrArg (fun x => Nat.succ x) h",
+      "outro": "Your build joins the Blocks panel as “+1 both sides”. Given a proof that two numbers are equal, it proves that the numbers one higher are equal too."
+    },
+    {
+      "id": "zero_add",
+      "title": "Zero plus n is n",
+      "kind": "theorem",
+      "statement": "(n : Nat) : 0 + n = n",
+      "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 0"],
+      "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add _)",
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)",
+      "outro": "Self proves the claim for `k`, and “+1 both sides” turns that into the claim for the number after `k`. So it holds at 0, then at 1, and at every number after.",
+      "leanNote": "This is proof by induction. The claim Self proves for the smaller number is called the induction hypothesis."
+    },
+    {
+      "id": "succ_add",
+      "title": "Move a “+1” out of a sum",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : Nat.succ m + n = Nat.succ (m + n)",
+      "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 1"],
+      "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => _",
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (succ_add m k)",
+      "outro": "A “+1” on the first number can now be moved outside the sum, as `+` itself does with a “+1” on the second."
+    },
+    {
+      "id": "add_assoc",
+      "title": "Regroup a sum",
+      "intro": "`+` can only take a step once it sees how its second number was made.",
+      "kind": "theorem",
+      "statement": "(a b c : Nat) : (a + b) + c = a + (b + c)",
+      "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 2"],
+      "solution": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (add_assoc a b k)",
+      "outro": "It makes no difference which of the two additions is done first."
+    },
+    {
+      "id": "mul_one",
+      "title": "Multiply by one",
+      "intro": "`*` multiplies. `n * 0` is 0, and each “+1” on the second number adds one more `n`.",
+      "kind": "theorem",
+      "statement": "(n : Nat) : n * 1 = n",
+      "allows": { "constants": ["Eq.refl", "zero_add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "zero_add n",
+      "outro": "The checker runs `n * 1` to `0 + n`, so a proof of `0 + n = n` is a proof of `n * 1 = n` as well.",
+      "leanNote": "Lean calls two types that compute to the same thing definitionally equal, and accepts a proof of one as a proof of the other."
+    },
+    {
+      "id": "add_comm",
+      "title": "Swap the two numbers in a sum",
+      "intro": "“move +1 out” is your proof that `+1 m + n` and `+1 (m + n)` are equal, for any two numbers.",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : m + n = n + m",
+      "allows": { "constants": ["Eq.refl", "succ_congr", "zero_add", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (succ_congr _ _ (add_comm m k)) _",
+      "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (succ_congr _ _ (add_comm m k)) (Eq.symm (succ_add k m))",
+      "outro": "The first step swaps the sum under the “+1”, and the second moves that “+1” back into the sum, onto `k`."
+    },
+    {
+      "id": "iterate",
+      "title": "Use a tool n times",
+      "kind": "def",
+      "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
+      "allows": { "constants": [], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
+      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
+      "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
+      "outro": "Your build joins the Blocks panel as “repeat”. With 2 on `n` it does what `twice` does, and `n` can ask for any number of uses."
+    },
+    {
+      "id": "iterate_succ",
+      "title": "Using “+1” n times adds n",
+      "kind": "theorem",
+      "statement": "(n x : Nat) : iterate (fun y => Nat.succ y) n x = x + n",
+      "allows": { "constants": ["Eq.refl", "succ_congr", "iterate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 0"],
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (iterate_succ k x)",
+      "outro": "“repeat” and `+` both count down `n` and put one “+1” on `x` for each step."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "running",
+      "before": "two_plus_two",
+      "card": true,
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A claim can say that two numbers are equal, even when blocks still have to work one of them out."
+        },
+        {
+          "id": "b2",
+          "text": "This output wants a proof that `1 + 2` and `3` are equal.",
+          "board": { "statement": ": 1 + 2 = 3", "term": { "detached": "_" }, "focus": ["output"] }
+        },
+        {
+          "id": "b3",
+          "text": "A “same” block proves that a value equals itself. The checker runs the blocks on both sides before comparing them, so “same” proves this too.",
+          "board": { "statement": ": 1 + 2 = 3", "term": "Eq.refl 3" }
+        }
+      ]
+    },
+    {
+      "id": "self_proof",
+      "before": "zero_add",
+      "title": "A proof that uses itself",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "`+` counts down its second number, so `0 + n` cannot run while `n` is unknown. In each arm of a Match on `n`, the claim is about that kind of number.",
+          "board": {
+            "statement": "(n : Nat) : 0 + n = n",
+            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _"
+          }
+        },
+        {
+          "id": "b2",
+          "text": "Self works in proofs too. Fed `k`, it hands you the same claim about the smaller number, `0 + k = k`."
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "before": "end",
+      "title": "Every number",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "“swap the sum” is a proof for any two numbers, because Self carries it from each number to the next.",
+          "board": { "statement": "(m n : Nat) : m + n = n + m", "term": "add_comm m n", "focus": ["add_comm"] }
+        }
+      ]
+    }
+  ]
+}
