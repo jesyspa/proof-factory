@@ -291,7 +291,8 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
   // A shift without layers shows the floor alone.
   if (flat) for (const part of byId.values()) {
     if (part.layer > 0) { byId.delete(part.id); continue; }
-    part.sockets = part.sockets.filter(q => q.layer === 0);
+    // An unfed Match's motive has no layer yet; it is a type input all the same.
+    part.sockets = part.sockets.filter(q => q.layer === 0 && q.socket?.kind !== 'motive');
     part.outlets = part.outlets.filter(q => q.layer === 0);
     for (const q of [...part.sockets, ...part.outlets]) delete q.typeSlot;
     delete part.signature;
