@@ -528,11 +528,13 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const flowH = flows.get(0)!.h;
   const emptyLambda = part.kind === 'lambda' && flowH === 0 && !result?.wired;
   const machine = part.kind === 'machine';
-  const least = machine ? K.FLOOR_W : emptyLambda ? 300 : 170;
+  const least = machine ? K.FLOOR_W : emptyLambda ? 300 : part.kind === 'arm' && flowH === 0 ? 210 : 170;
   const floorW = Math.max(least, contentW(0) + 2 * K.PAD, (top === 0 || part.kind === 'arm') && ports.has(0) ? portsWidth(part, ports.get(0)) + titleRailExtra(part) : 0,
     result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
   const workSpace = flowH === 0 ? part.kind === 'arm' ? 10 : 30 : result?.wired ? 0 : 16;
-  const floorH = Math.max(emptyLambda ? 264 : machine ? K.FLOOR_H : 0, head(0) + flowH + K.RESULT + workSpace);
+  // An arm still to be built opens with room for a couple of blocks in a row.
+  const emptyArm = part.kind === 'arm' && flowH === 0 && !result?.wired;
+  const floorH = Math.max(emptyLambda ? 264 : emptyArm ? 240 : machine ? K.FLOOR_H : 0, head(0) + flowH + K.RESULT + workSpace);
   const foot = floorFoot(top > 0);
   const titleW = titleWidth(part);
   const place = (r: number, x: number, y: number, w: number) => {
