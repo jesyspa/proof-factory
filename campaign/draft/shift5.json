@@ -104,7 +104,7 @@
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | Eq.refl _ => ha",
-      "outro": "Inside the arm the output asked for `P a` instead of `P b`. Whatever is proved about a value holds for anything equal to it.",
+      "outro": "Whatever is proved about a value holds for anything equal to it.",
       "leanNote": "This is dependent pattern matching: the types in an arm change to fit the case it handles."
     },
     {
@@ -152,7 +152,6 @@
       "kind": "theorem",
       "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
       "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["congrArg"],
       "solution": "Eq.trans (congrArg g h) k"
     }
   ],
@@ -206,8 +205,9 @@
           "id": "b2",
           "text": "The “example” block packs a value, which goes in on {canvasLevel:1}, together with a proof about it.",
           "board": {
-            "statement": "(α : Type) (P : α → Prop) (b : α) (hb : P b ∧ P b) : ∃ x, P x",
-            "term": "Exists.intro b (And.left hb)",
+            "statement": "(α : Type) (P : α → Prop) (b : α) (hb : P b) : ∃ x, P x",
+            "term": "Exists.intro b hb",
+            "focus": ["Exists.intro"],
             "upper": true
           }
         },
@@ -237,7 +237,7 @@
           "board": {
             "statement": "(α : Type) (f : α → α) (b : α) : f b = f b",
             "term": "Eq.refl (f b)",
-            "upper": true
+            "focus": ["Eq.refl"]
           }
         }
       ]
