@@ -38,9 +38,10 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const tags = values ? valueRuns(scene, values, P) : '';
   if (played?.folded.size) markup = classed(markup, 'scene-fold', (kind, id) => !(kind === 'wire' && played.folded.has(id)));
   // Show the floor and its tags, as a job's first view does; the statement
-  // blocks above them are cut off.
+  // blocks above them are cut off. A machine with nothing above its floor has
+  // one outline, around all of it.
   const root = scene.nodes[0];
-  const shown = [root.floor ?? root, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
+  const shown = [(root.banded && root.floor) || root, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
   const x = Math.min(...shown.map((r) => r.x)) - MARGIN, y = Math.min(...shown.map((r) => r.y)) - MARGIN;
   const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
   // A run brings the values with it; a still board has them all along.
