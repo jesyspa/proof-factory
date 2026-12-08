@@ -22,6 +22,7 @@
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match x with\n  | Prod.mk a b => _",
       "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
       "values": [
         { "α": "Nat", "β": "Bool", "x": "Prod.mk 3 Bool.true" },
@@ -50,50 +51,18 @@
       "statement": "(α β : Type) (x : β × α) : α × β",
       "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["swap 0", "swap 1"],
-      "start": "swap _ _ x",
       "solution": "swap β α x",
       "values": [{ "α": "Nat", "β": "Bool", "x": "Prod.mk Bool.true 3" }],
       "outro": "The stamp wires say what each block is handed, and the board checks them against the crates that arrive. Here the wires come from the inputs `α` and `β`, so the machine works whatever stamps they bring."
     },
     {
-      "id": "twice",
-      "title": "Run a function twice, on any stamp",
-      "intro": "In the first shift, a machine like this ran a function on numbers twice. Here `α` can be any stamp, and since `f` takes and gives an `α`, its output can go straight back into it.",
-      "kind": "def",
-      "statement": "(α : Type) (f : α → α) (x : α) : α",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "f (f x)",
-      "values": [
-        { "α": "Nat", "f": "fun n => Nat.succ n", "x": "3" },
-        {
-          "α": "Bool",
-          "f": "fun b => match b with\n  | Bool.false => Bool.true\n  | Bool.true => Bool.false",
-          "x": "Bool.true"
-        }
-      ],
-      "outro": "The flag example flips `true` twice and gets `true` back, while the number example adds two. Your machine joins the palette as “twice”, with a stamp socket on {canvasLevel:1}."
-    },
-    {
-      "id": "add_two",
-      "title": "Add two with twice",
-      "intro": "The “twice” block is on the board with its stamp socket waiting. Wire it a `Nat` stamp, because it is going to run a machine on numbers, and give it a blueprinted `+1` as that machine.",
-      "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["twice", "Nat", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
-      "noInfer": ["twice 0"],
-      "start": "twice _ _ n",
-      "solution": "twice Nat (fun k => Nat.succ k) n",
-      "values": [{ "n": "3" }, { "n": "0" }]
-    },
-    {
       "id": "split",
       "title": "Choose the claim to split on",
-      "intro": "This is the split from the last shift with nothing wired: the claim socket of “holds or not” on {canvasLevel:1} and both arms are empty. Choose the claim that lets each arm reach a `q` with one of your inputs.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
-      "start": "match Classical.em _ with\n  | Or.inl h => _\n  | Or.inr h => _",
+      "start": "match Classical.em _ with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
       "outro": "The claim you wire decides what the two arms hand you. With `p`, one arm gets the `p` that `hp` takes and the other gets the `¬p` that `hnp` takes.",
       "leanNote": "The “holds or not” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
@@ -101,26 +70,14 @@
     {
       "id": "by_contrapositive",
       "title": "Prove q from the contrapositive",
-      "intro": "You want a `q`, and nothing makes one directly, so split on a claim. Place “holds or not”, open it with a Match and wire its claim yourself. Before you wire, check what each arm would hand you.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl hq => _\n  | Or.inr hnq => _",
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
       "outro": "In the case where `q` fails, the rule `¬q → ¬p` gives a `¬p`, which clashes with your `p`. So that case reaches `False` and can deliver anything, including the `q`. Splitting on `p` instead would have handed you nothing new, since you already have a `p`.",
       "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
-    },
-    {
-      "id": "not_not_elim",
-      "title": "Get past a double negation",
-      "intro": "A `¬¬p` is a machine that turns a `¬p` into `False`, so it holds no `p` you could take out. Split on a claim, and choose one that gives `h` something to work on.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
-      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "noInfer": ["Classical.em 0"],
-      "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "In the case where `p` fails, `h` turns the `¬p` into `False`, so only the case with a `p` is left. Getting a `p` out of `¬¬p` needed “holds or not”, while in the last shift going from `p` to `¬¬p` needed only a blueprinted zone.",
-      "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
     },
     {
       "id": "de_morgan",
@@ -134,6 +91,18 @@
       "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
       "outro": "Splitting on `q` works too, with the arms the other way round.",
       "leanNote": "This is one of De Morgan's laws. The other three hold without `Classical.em`."
+    },
+    {
+      "id": "not_not_elim",
+      "title": "Get past a double negation",
+      "intro": "A `¬¬p` is a machine that turns a `¬p` into `False`, so it holds no `p` you could take out. Split on a claim, and choose one that gives `h` something to work on.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Classical.em 0"],
+      "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
+      "outro": "In the case where `p` fails, `h` turns the `¬p` into `False`, so only the case with a `p` is left. Getting a `p` out of `¬¬p` needed “holds or not”, while in the last shift going from `p` to `¬¬p` needed only a blueprinted zone.",
+      "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
     },
     {
       "id": "pick_claim",

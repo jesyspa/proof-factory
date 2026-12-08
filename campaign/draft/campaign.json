@@ -120,12 +120,10 @@
         { "id": "swap", "title": "Swap a pair of any two stamps" },
         { "id": "swap_numbers", "title": "Swap a number and a flag" },
         { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
-        { "id": "twice", "title": "Run a function twice, on any stamp" },
-        { "id": "add_two", "title": "Add two with twice" },
         { "id": "split", "title": "Choose the claim to split on" },
         { "id": "by_contrapositive", "title": "Prove q from the contrapositive" },
-        { "id": "not_not_elim", "title": "Get past a double negation" },
         { "id": "de_morgan", "title": "At least one claim is false" },
+        { "id": "not_not_elim", "title": "Get past a double negation" },
         { "id": "pick_claim", "title": "Prove P for 3" }
       ],
       "scenes": [

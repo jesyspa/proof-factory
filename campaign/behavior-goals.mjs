@@ -47,8 +47,6 @@ const goals = {
     swap: 'Swap the two parts of the pair.',
     swap_numbers: 'Swap the number and the flag in the pair.',
     swap_back: 'Swap the two parts of the pair.',
-    twice: 'Apply f to x, then apply f to the result.',
-    add_two: 'Return n plus two.',
   },
   Machines: {
     plus_one: 'Return n plus one.',

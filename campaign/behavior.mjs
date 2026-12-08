@@ -189,8 +189,6 @@ const stamps = {
   swap: examples([[nat, bool, pair(nat, bool, two, yes)], [nat, nat, pair(nat, nat, zero, three)]]),
   swap_numbers: examples([[pair(nat, bool, two, yes)], [pair(nat, bool, zero, no)]]),
   swap_back: examples([[nat, bool, pair(bool, nat, yes, two)], [nat, nat, pair(nat, nat, zero, three)]]),
-  twice: examples([[nat, inc, three], [nat, twice, three], [bool, flip, yes], [bool, flip, no]]),
-  add_two: doubling,
 };
 
 /** @type {Record<string, Record<string, Case[]>>} */
