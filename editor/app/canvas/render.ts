@@ -544,7 +544,7 @@ function grip(v: Part, o: DrawOpts, scale: number) {
   const s = v.sheet, half = K.SHEET / 2;
   const sheet = s ? frame({ x: s.x + half, y: s.y + half, w: s.w - K.SHEET, h: s.h - K.SHEET }, ' resize-band', ` stroke-width="${K.SHEET + 6}"`) : '';
   return sheet + frame(v) +
-    `<g data-resize="${esc(v.id)}" class="resize-grip" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${v.cramped ? o.P.bad : o.P.edge}"/></g>`;
+    `<g data-resize="${esc(v.id)}" class="resize-grip" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><title>Drag to resize</title><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${v.cramped ? o.P.bad : o.P.edge}"/></g>`;
 }
 
 function addPort(v: Part, o: DrawOpts) {

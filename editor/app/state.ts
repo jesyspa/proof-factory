@@ -803,7 +803,7 @@ export class Game {
   }
   stepBuild = (id: NodeId, delta: -1 | 1) => this.edit((m) => {
     const n = m.nodes.find((x) => x.id === id);
-    if (n?.kind !== 'build' || !this.buildStep(id, delta)) return 'The applied inputs cannot change';
+    if (n?.kind !== 'build' || !this.buildStep(id, delta)) return 'The number of inputs cannot change';
     n.applyCount = this.analysis.applications.get(id)!.count + delta;
   });
 

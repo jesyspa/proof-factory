@@ -120,7 +120,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     const less = !!game.buildStep(n.id, -1), more = !!game.buildStep(n.id, 1);
     return more || (game.analysis.applications.get(n.id)?.count ?? 0) > 1 ? { number: false, less, more } : undefined;
   }
-  const stepLabels = (number: boolean) => number ? ['Decrease number', 'Increase number'] : ['Apply one fewer input', 'Apply one more input'];
+  const stepLabels = (number: boolean) => number ? ['Decrease number', 'Increase number'] : ['Use one fewer input', 'Use one more input'];
   function step(delta: -1 | 1) {
     const n = selectedNode(), s = steps();
     if (!n || !s || !(delta < 0 ? s.less : s.more)) return false;
