@@ -31,7 +31,7 @@ async function play(page, origin) {
   // The opening scene plays over the first job; Esc skips to it, and the Jobs list replays it.
   const scene = page.locator('#scene[open]');
   await scene.waitFor();
-  assert.equal(await page.locator('#feedback-open').count(), 0);
+  assert.equal(await page.locator('#feedback-open').count(), 1);
   // The notice and then feedback are reachable over the scene, and pressing them leaves the beat alone.
   const caption = await scene.locator('.scene-caption').textContent();
   await button('Got it').click();

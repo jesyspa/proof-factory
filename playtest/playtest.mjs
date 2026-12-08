@@ -79,13 +79,13 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
       const modal = notice.closest('dialog');
       notice.remove();
       modal?.focus();
-      if (editor) enableFeedback();
       onAcknowledge?.();
     });
   }
 
   async function send(record) {
-    if (!acknowledged) throw new Error('Privacy notice not acknowledged');
+    // Feedback is sent by the player's own hand, under the form's privacy line.
+    if (!acknowledged && record.type !== 'feedback') throw new Error('Privacy notice not acknowledged');
     const body = JSON.stringify({ ...record, browserId, campaign, ...(editor ? { editor } : {}) });
     const response = await fetch(ENDPOINT, {
       method: 'POST', credentials: 'omit', redirect: 'error',
@@ -107,12 +107,8 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
     runtimeError(event.reason instanceof Error ? event.reason.message : 'Unhandled promise rejection');
   });
 
-  let prompt;
-  function enableFeedback() {
-    installFeedback({ snapshot, send, ...feedback });
-    prompt = installChapterFeedback(send);
-  }
-  if (!editor || acknowledged) enableFeedback();
+  installFeedback({ snapshot, send, ...feedback });
+  const prompt = installChapterFeedback(send);
 
   function flush() {
     clearTimeout(timer);
@@ -177,7 +173,7 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
     start,
     leave: () => finish('left'),
     chapterFeedback(title, after) {
-      if (acknowledged && prompt) prompt(title, snapshot().level, after);
+      if (acknowledged) prompt(title, snapshot().level, after);
       else after?.();
     },
     count(key) {
