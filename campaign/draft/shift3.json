@@ -8,7 +8,7 @@
       "id": "use_rule",
       "title": "Run an if",
       "kind": "theorem",
-      "intro": "This is the scene's last board with one wire missing. The Build runs `h`, but it can only hand on a `q` once it has a `p` to work on.",
+      "intro": "`h` turns a reason for `p` into a reason for `q`.",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h _",
@@ -19,17 +19,14 @@
       "id": "chain",
       "title": "Two ifs in a row",
       "kind": "theorem",
-      "intro": "None of your machines goes straight from `p` to `r`, so run two in a row, one Build for each.",
       "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "hqr (hpq hp)",
-      "outro": "It helps to start at the output. Only `hqr` hands on an `r`, so it had to run last, and then it needed a `q`, which only `hpq` makes."
+      "solution": "hqr (hpq hp)"
     },
     {
       "id": "both",
       "title": "Pack two reasons",
       "kind": "theorem",
-      "intro": "This is the scene's “both” block with one wire missing, so give it the reason for `q`.",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "And.intro hp _",
@@ -40,21 +37,19 @@
       "id": "twice",
       "title": "One reason, used twice",
       "kind": "theorem",
-      "intro": "The output wants two reasons for `p` and you have one crate. That is enough, because one outlet can feed several sockets, as it did when you doubled a number.",
       "statement": "(p : Prop) (hp : p) : p ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "And.intro hp hp",
-      "outro": "A reason does not get used up, so you can wire it to as many sockets as the job needs."
+      "outro": "A reason is not used up, so one outlet can feed as many sockets as the output needs."
     },
     {
       "id": "swap_and",
       "title": "Swap the reasons in a pair",
       "kind": "theorem",
-      "intro": "Take both reasons out of `h` and pack them again in the other order. A Match will do it, and so will “first” and “second”.",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro a b => And.intro b a",
-      "outro": "This is the wiring of Swap the numbers in a pair from the last shift. Only the stamps changed, from numbers to reasons."
+      "outro": "Swapping the numbers in a pair takes the same wiring, with numbers in the crates instead of reasons."
     },
     {
       "id": "either_left",
@@ -64,14 +59,13 @@
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Or.inl _",
       "solution": "Or.inl hp",
-      "outro": "You never wired a `q`, yet the block knows its other side is `q`. It took that from the output, as “left” did with numbers and flags.",
+      "outro": "“left” takes its other side, `q`, from the output, as it did with numbers and flags.",
       "leanNote": "Lean calls “left” and “right” `Or.inl` and `Or.inr`, and writes `p ∨ q` for “p or q”."
     },
     {
       "id": "cases",
       "title": "Reach r either way",
       "kind": "theorem",
-      "intro": "You don't know which side `h` holds, so each arm has to reach `r` by itself. The arm for `p` is already done.",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match h with\n  | Or.inl a => hpr a\n  | Or.inr b => _",
@@ -85,13 +79,12 @@
       "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | Or.inl a => Or.inr a\n  | Or.inr b => Or.inl b",
-      "outro": "Swap the sides of a choice took the same wiring. A `p ∨ q` is a choice like `Nat ⊕ Bool`, with reasons on each side."
+      "outro": "Swapping the sides of a choice between a number and a flag takes the same wiring. A `p ∨ q` is a choice with a reason on each side."
     },
     {
       "id": "identity",
       "title": "Make an if",
       "kind": "theorem",
-      "intro": "The output wants `p → p`, a machine from `p` to `p`. The blueprinted zone already takes a `p` in through its wall, so it only lacks the wire that hands that reason back.",
       "statement": "(p : Prop) : p → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "fun a => _",
@@ -99,21 +92,10 @@
       "leanNote": "Read as logic, this says that every claim implies itself."
     },
     {
-      "id": "compose",
-      "title": "Join two ifs",
-      "kind": "theorem",
-      "intro": "None of your inputs goes from `p` to `r`, so make that machine in a blueprinted zone out of the two you have.",
-      "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "fun a => hqr (hpq a)",
-      "outro": "This is Two ifs in a row in a blueprinted zone. There the `p` was an input, and here the zone gets it through its wall.",
-      "leanNote": "This says that implication is transitive: if `p` implies `q` and `q` implies `r`, then `p` implies `r`."
-    },
-    {
       "id": "keep",
       "title": "An if that ignores its input",
       "kind": "theorem",
-      "intro": "The blueprinted zone takes a `q`, which you won't need. Your `p` is outside the zone, but wires can run into a zone, so it can still reach the zone's bottom.",
+      "intro": "Wires can run into a zone from outside it.",
       "statement": "(p q : Prop) (hp : p) : q → p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": { "detached": "fun (_ : q) => _" },
@@ -121,16 +103,13 @@
       "leanNote": "Read as logic, this says that once `p` holds, every claim implies it."
     },
     {
-      "id": "two_steps",
-      "title": "Feed a two-step machine",
+      "id": "compose",
+      "title": "Join two ifs",
       "kind": "theorem",
-      "intro": "The Build on the board runs `h` on your `p`. What it hands on is still a machine, waiting for a `q`, so it cannot fill the output yet. Run it with a second Build, as in the scene.",
-      "statement": "(p q r : Prop) (h : p → q → r) (hp : p) (hq : q) : r",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "start": { "detached": "h hp" },
-      "solution": "let k := h hp; k hq",
-      "spelledOut": true,
-      "outro": "One Build with two sockets does the same as these two, which is why the next boards use the shortcut."
+      "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun a => hqr (hpq a)",
+      "leanNote": "This says that implication is transitive: if `p` implies `q` and `q` implies `r`, then `p` implies `r`."
     },
     {
       "id": "feed_twice",
@@ -145,7 +124,6 @@
       "id": "to_curried",
       "title": "Turn a both-machine into a two-step machine",
       "kind": "theorem",
-      "intro": "The output wants `p → q → r`, a machine that takes a `p` and then a `q`. The blueprinted zone has an input for each, in that order, and feeds `h` through “both” because `h` wants them packed together. “both” still lacks its `q`, so wire that, then the zone to the output.",
       "statement": "(p q r : Prop) (h : p ∧ q → r) : p → q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": { "detached": "fun a (b : q) => h (And.intro a _)" },
@@ -156,18 +134,17 @@
       "id": "from_curried",
       "title": "Turn a two-step machine into a both-machine",
       "kind": "theorem",
-      "intro": "This is the last job the other way round. Now the zone gets both reasons in one crate, and `h` wants them one at a time.",
       "statement": "(p q r : Prop) (h : p → q → r) : p ∧ q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => match x with\n  | And.intro a b => h a b",
-      "outro": "With this job and the last one you can turn either kind of machine into the other. So `p ∧ q → r` and `p → q → r` say the same thing, as `Nat × Nat → Nat` and `Nat → Nat → Nat` did.",
+      "outro": "So either kind of machine can be turned into the other, and `p ∧ q → r` and `p → q → r` say the same thing, as `Nat × Nat → Nat` and `Nat → Nat → Nat` did.",
       "leanNote": "Turning a machine on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry."
     },
     {
       "id": "flip",
       "title": "Swap the order of two steps",
       "kind": "theorem",
-      "intro": "The zone's inputs come in the order the output lists them: `h`, then a `q`, then a `p`. `h` wants the two reasons the other way round, so your wires have to cross.",
+      "intro": "A blueprinted zone takes its inputs in the order its stamp lists them, here `h`, then a `q`, then a `p`.",
       "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun h b a => _",
@@ -178,31 +155,17 @@
       "id": "explosion",
       "title": "Anything from False",
       "kind": "theorem",
-      "intro": "This is the scene's Match with no arms, opened on `h`. With no arms there is nothing inside to fill, so wire it to the output.",
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": { "detached": "nomatch h" },
       "solution": "nomatch h",
-      "outro": "So a `False` crate fills any output. You will never be handed one honestly, but the next jobs make one out of inputs that clash.",
+      "outro": "So a `False` crate fills any output. No block packs one, but inputs that clash can still make one.",
       "leanNote": "Lean writes a Match with no arms with the word `nomatch`. Logic books call this ex falso: from a falsehood, anything follows."
-    },
-    {
-      "id": "refute",
-      "title": "Reach False",
-      "kind": "theorem",
-      "intro": "`h` would turn a `p` into a `False`, and you hold a `p`. Both can't be honest, but the output only asks what would follow, so run `h` as you would any other if.",
-      "statement": "(p : Prop) (hp : p) (h : p → False) : False",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "start": "h _",
-      "solution": "h hp",
-      "spelledOut": true,
-      "outro": "Holding a machine like `h` tells you there is no `p` to give it, because if there were, you would have a `False`."
     },
     {
       "id": "not_elim",
       "title": "Reach False from not p",
       "kind": "theorem",
-      "intro": "This is Reach False with the machine stamped `¬p`. Since `¬p` is `p → False`, the same wiring works.",
       "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "hnp _",
@@ -210,21 +173,10 @@
       "leanNote": "Lean defines `¬p`, written `Not p`, as `p → False`."
     },
     {
-      "id": "not_from_arrow",
-      "title": "Ship an if as a not",
-      "kind": "theorem",
-      "intro": "The input is written `p → False` and the output `¬p`. They are two ways to write one stamp, so see whether the input fits.",
-      "statement": "(p : Prop) (h : p → False) : ¬p",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "h",
-      "spelledOut": true,
-      "outro": "It fits, because `p → False` and `¬p` are one stamp. So when an output asks for `¬p`, it wants a machine that turns a `p` into `False`."
-    },
-    {
       "id": "modus_tollens",
       "title": "Rule out the premise",
       "kind": "theorem",
-      "intro": "The output `¬p` is `p → False`, so it wants a machine. The blueprinted zone on the board takes in a `p`, which means that inside it you only have to reach `False`.",
+      "intro": "An output stamped `¬p` wants a machine that turns a `p` into `False`.",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun a => _",
@@ -235,7 +187,7 @@
       "id": "double_negation",
       "title": "Prove not not p",
       "kind": "theorem",
-      "intro": "`¬¬p` is “not” applied to `¬p`, so it means `¬p → False`. That is a machine that takes a `¬p` and reaches `False`, so make one in a blueprinted zone.",
+      "intro": "`¬¬p` is “not” applied to `¬p`, so it is the stamp `¬p → False`.",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hnp => hnp hp"
@@ -244,7 +196,7 @@
       "id": "contradiction",
       "title": "Anything from a clash",
       "kind": "theorem",
-      "intro": "Nothing here makes a `q`, but your inputs can make a `False`, which fills any output. A Match can open what a Build hands on, just as it opens an input, so you don't need to be handed the `False`.",
+      "intro": "A Match can open what a Build hands on, as well as an input.",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "nomatch hnp hp"
@@ -253,7 +205,6 @@
       "id": "not_or_to_and_not",
       "title": "Rule out each side of an or",
       "kind": "theorem",
-      "intro": "“both” has its left half: a blueprinted zone that takes a `p`, packs it with “left” and runs `h` on it. The right half works the same way with `q`.",
       "statement": "(p q : Prop) (h : ¬(p ∨ q)) : ¬p ∧ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "And.intro (fun hp => h (Or.inl hp)) _",
@@ -263,18 +214,16 @@
       "id": "and_not_to_not_or",
       "title": "Neither claim can hold",
       "kind": "theorem",
-      "intro": "The Matches hand you a `¬p` and a `¬q`, and each arm has to reach `False`. Because `¬p` is `p → False`, it is a machine you can run with a Build, and so is `¬q`.",
       "statement": "(p q : Prop) (h : ¬p ∧ ¬q) : ¬(p ∨ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "fun hpq => match h with\n  | And.intro hnp hnq => match hpq with\n    | Or.inl hp => _\n    | Or.inr hq => _",
-      "solution": "fun hpq => match h with\n  | And.intro hnp hnq => match hpq with\n    | Or.inl hp => hnp hp\n    | Or.inr hq => hnq hq",
+      "start": "fun hpq => match hpq with\n  | Or.inl hp => _\n  | Or.inr hq => _",
+      "solution": "fun hpq => match hpq with\n  | Or.inl hp => And.left h hp\n  | Or.inr hq => And.right h hq",
       "leanNote": "These two jobs are two of the four directions of De Morgan's laws."
     },
     {
       "id": "iff_make",
       "title": "Pack both ways",
       "kind": "theorem",
-      "intro": "This is the scene's “both ways” block with one wire missing, so give it the machine from `q` to `p`.",
       "statement": "(p q : Prop) (hpq : p → q) (hqp : q → p) : p ↔ q",
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Iff.intro hpq _",
@@ -293,12 +242,11 @@
       "id": "excluded_middle",
       "title": "Reach q whether p holds or not",
       "kind": "theorem",
-      "intro": "The Match on “p or ¬p” is on the board, and the arm where `p` holds is done. Fill the arm where it fails.",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => _",
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "You never found out whether `p` holds. “holds or not” works for any claim, so a machine for each case was enough.",
+      "outro": "“holds or not” covers any claim without saying which side holds, so a machine for each side is enough to reach `q`.",
       "leanNote": "“holds or not” is `Classical.em`, the law of excluded middle. It is an axiom: a statement taken as true without proof."
     }
   ],
@@ -368,43 +316,33 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An output can ask for a machine. This one wants `p → q`, so a blueprinted zone fills it if it turns any `p` it gets into a `q`.",
-          "board": { "statement": "(p q : Prop) (f : p → q) : p → q", "term": "fun a => f a" }
+          "text": "An output can ask for a machine. This one wants `p → q`, and a blueprinted zone fills it. Inside the zone, its input is a reason for `p`, and its bottom wants a reason for `q`.",
+          "board": { "statement": "(p q : Prop) : p → q", "term": "fun a => _" }
         },
         { "id": "b2", "text": "The zone works for every `p`, so the machine it makes is a reason for “if p, then q”." }
       ]
     },
     {
       "id": "two_reasons",
-      "before": "two_steps",
+      "before": "feed_twice",
       "title": "Two reasons, one at a time",
       "beats": [
         {
+          "id": "b2",
+          "text": "A crate stamped `p → q → r` reads “if p, then if q, then r”. Like a `Nat → Nat → Nat`, its machine takes a reason for `p` and then one for `q`, and one Build with two sockets feeds it both.",
+          "board": {
+            "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
+            "term": "g a b",
+            "play": "run"
+          }
+        },
+        {
           "id": "b1",
-          "text": "Some machines need two reasons. One stamped `p ∧ q → r` takes them packed together in one crate.",
+          "text": "A machine stamped `p ∧ q → r` takes the same two reasons packed in one crate.",
           "board": {
             "statement": "(p q r : Prop) (f : p ∧ q → r) (a : p) (b : q) : r",
             "term": "f (And.intro a b)",
             "play": "run"
-          }
-        },
-        {
-          "id": "b2",
-          "text": "One stamped `p → (q → r)` takes them one at a time. Fed a `p`, it hands on a machine that still waits for a `q`, and a second Build runs that.",
-          "board": {
-            "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
-            "term": "let k := g a; k b",
-            "spelledOut": true,
-            "play": "run"
-          }
-        },
-        {
-          "id": "b3",
-          "text": "The stamp is usually written without the parentheses, as `p → q → r`. One Build with two sockets feeds it both reasons, which does the same as two Builds in a row.",
-          "board": {
-            "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
-            "term": "g a b",
-            "focus": ["g"]
           }
         }
       ]
@@ -496,14 +434,7 @@
       "before": "end",
       "title": "Where stamps come from",
       "beats": [
-        {
-          "id": "b1",
-          "text": "You have packed, opened and refused reasons with the same blocks you used on numbers, pairs and choices."
-        },
-        {
-          "id": "b2",
-          "text": "So far the game has worked out every stamp for you. Next you see where the stamps come from, and you choose the claim for “holds or not” yourself."
-        }
+        { "id": "b1", "text": "Reasons are packed and opened with the same blocks as numbers, pairs and choices." }
       ]
     }
   ]
