@@ -20,7 +20,7 @@
       "allows": { "constants": ["Bool.true", "Bool.false", "negate", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match b with\n  | Bool.false => Eq.refl Bool.false\n  | Bool.true => _",
       "solution": "match b with\n  | Bool.false => Eq.refl Bool.false\n  | Bool.true => Eq.refl Bool.true",
-      "outro": "In the “false” arm the goal reads `opposite (opposite Bool.false) = Bool.false`, which computes to `Bool.false = Bool.false`.\n\nNo Self is needed, because a `Bool` holds nothing smaller."
+      "outro": "In the “false” arm the goal reads `opposite (opposite false) = false`, and both blocks can run because they know their input. So the goal computes to `false = false`.\n\nA `Bool` holds nothing smaller, so you didn't need Self."
     },
     {
       "id": "both",
@@ -30,7 +30,7 @@
       "statement": "(a b : Bool) : Bool",
       "allows": { "constants": ["Bool.true", "Bool.false", "negate"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match a with\n  | Bool.false => Bool.false\n  | Bool.true => b",
-      "outro": "If `a` is true, the answer is whatever `b` is, so that arm passes `b` through."
+      "outro": "When `a` is true the answer is whatever `b` is, so that arm can pass `b` straight through."
     },
     {
       "id": "unit_unique",
@@ -39,7 +39,7 @@
       "statement": "(u : Unit) : u = Unit.unit",
       "allows": { "constants": ["Unit.unit", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match u with\n  | Unit.unit => Eq.refl Unit.unit",
-      "outro": "A Match on `u` has one arm, where `u` is the “only value”. A printing action, for example, returns `Unit` when only the effect of running it matters."
+      "outro": "A Match on `u` has one arm because `Unit` has only one value, and in that arm `u` is that value. A `Unit` tells you nothing, so programs return it when only the effect of running them matters, such as printing."
     },
     {
       "id": "swap",
@@ -49,7 +49,7 @@
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match x with\n  | Prod.mk a b => Prod.mk b _",
       "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
-      "outro": "This is the machine you built for `q ∧ p` from `p ∧ q`, with the “pair” block in place of “both”.\n\nA pair of values has the same shape as a proof of an “and”."
+      "outro": "A pair of values has the same shape as a proof of an “and”. So this is the machine you built to get `q ∧ p` from `p ∧ q`, with “pair” in place of “both”."
     },
     {
       "id": "swap_swap",
@@ -59,7 +59,7 @@
       "allows": { "constants": ["Prod.mk", "swap", "Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match x with\n  | Prod.mk a b => _",
       "solution": "match x with\n  | Prod.mk a b => Eq.refl (Prod.mk a b)",
-      "outro": "Inside the arm, both sides compute to the pair of `a` and `b`. Proving a fact about a program usually starts with a Match on its input, just as the program does."
+      "outro": "Inside the arm the machine knows what `x` is made of, so both “swap” blocks can run and give back the pair of `a` and `b`. A proof about a program often starts with a Match on its input for that reason."
     },
     {
       "id": "curry",
@@ -68,19 +68,19 @@
       "statement": "(α β γ : Type) (f : α × β → γ) (a : α) (b : β) : γ",
       "allows": { "constants": ["Prod.mk", "swap"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "f (Prod.mk a b)",
-      "outro": "Any function that takes a pair can be rewritten to take two inputs one after the other; the next job goes back the other way.",
+      "outro": "You packed `a` and `b` into a pair because that is what `f` takes. The next job goes the other way, from a pair to a function with two inputs.",
       "leanNote": "Turning a function that takes a pair into one that takes two separate inputs is called currying."
     },
     {
       "id": "uncurry",
       "title": "Call a function that takes two inputs",
-      "intro": "The “first” and “second” blocks each take one half out of `x`, without a Match.",
+      "intro": "`f` wants the two halves of `x` separately. The “first” and “second” blocks each take one half out, so you don't need a Match.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → β → γ) (x : α × β) : γ",
       "allows": { "constants": ["Prod.mk", "Prod.fst", "Prod.snd"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "f (Prod.fst x) _",
       "solution": "f (Prod.fst x) (Prod.snd x)",
-      "outro": "A projection like “first” does the work of opening the pair and keeping one half. Together these two jobs show that you can go between a pair and separate inputs in either direction."
+      "outro": "Between this job and the last one, you can go from a pair to separate inputs and back, so either kind of function can stand in for the other."
     },
     {
       "id": "mirror",
@@ -90,7 +90,7 @@
       "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match x with\n  | Sum.inl a => Sum.inr a\n  | Sum.inr b => Sum.inl _",
       "solution": "match x with\n  | Sum.inl a => Sum.inr a\n  | Sum.inr b => Sum.inl b",
-      "outro": "A Match on `α ⊕ β` has two arms, just like a Match on `p ∨ q`. A sum of values is to “or” what a pair is to “and”."
+      "outro": "A `p ∨ q` is proved in one of two ways, and an `α ⊕ β` is packed in one of two ways. So both get a Match with two arms."
     },
     {
       "id": "sum_cases",
@@ -114,13 +114,13 @@
     {
       "id": "safe_pred",
       "title": "Step back only when possible",
-      "intro": "Return “none” for zero. For any other number, return its predecessor wrapped in “some”.",
+      "intro": "Zero has nothing before it, so return “none” for zero. For any other number, return the number one less, wrapped in “some”.",
       "kind": "def",
       "statement": "(n : Nat) : Option Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ", "Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match n with\n  | Nat.zero => Option.none\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Option.none\n  | Nat.succ k => Option.some k",
-      "outro": "The type `Option Nat` distinguishes a missing predecessor from the predecessor `0`. A caller can keep the `Option`, or handle the missing case to get a number out."
+      "outro": "Because the result is an `Option Nat`, “none” for zero can't be mistaken for the answer `0`. Whoever gets it can Match to find out which one they have."
     },
     {
       "id": "safe_pred_three",
@@ -129,23 +129,23 @@
       "statement": ": safe_pred 3 = Option.some 2",
       "allows": { "constants": ["Option.none", "Option.some", "safe_pred", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
-      "outro": "`3` is `2` plus one, so `−1 if possible 3` takes the “+1” arm and both sides compute to “some” `2`. Next, apply a function inside an `Option`."
+      "outro": "`3` is `2` plus one, so `−1 if possible 3` takes the “+1” arm. That makes both sides compute to “some” `2`."
     },
     {
       "id": "option_map",
       "title": "Transform an optional value",
-      "intro": "Leave an empty `Option` empty. If it holds a value, return an `Option` holding the result of `f` on that value.",
+      "intro": "`f` takes an `α`, so it can only run if `o` holds one. Return an `Option` holding the result of `f` in that case, and an empty one otherwise.",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (o : Option α) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match o with\n  | Option.none => Option.none\n  | Option.some a => _",
       "solution": "match o with\n  | Option.none => Option.none\n  | Option.some a => Option.some (f a)",
-      "outro": "This is mapping: apply a function to the contents without changing the shape."
+      "outro": "Your machine changed what was inside and left an empty crate empty, so the result has the same shape as the input."
     },
     {
       "id": "distribute",
       "title": "Move the tag to the whole pair",
-      "intro": "Keep the tag from the second half of `x`, but put it around the whole pair.",
+      "intro": "The second half of `x` is labelled left or right. Keep that label, but put it around the whole pair.",
       "kind": "def",
       "statement": "(α β γ : Type) (x : α × (β ⊕ γ)) : α × β ⊕ α × γ",
       "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -163,7 +163,7 @@
         { "id": "b1", "text": "Some crates hold a flag, which is either true or false. They are stamped `Bool`." },
         {
           "id": "b2",
-          "text": "A Match opens a flag and has one arm for each value. The arms get nothing else, because a flag holds nothing inside.",
+          "text": "A Match on a flag has one arm for each value. A flag holds nothing inside, so the arms get nothing else.",
           "board": {
             "statement": "(flag : Bool) : Bool",
             "term": "match flag with\n  | Bool.false => _\n  | Bool.true => _",
@@ -226,7 +226,7 @@
         },
         {
           "id": "b2",
-          "text": "A Match has an arm for the empty crate too, so your machine has to say what happens then.",
+          "text": "A Match has an arm for the empty crate too, because your machine has to say what happens then.",
           "board": {
             "statement": "(α : Type) (o : Option α) : Option α",
             "term": "match o with\n  | Option.none => _\n  | Option.some a => _",
