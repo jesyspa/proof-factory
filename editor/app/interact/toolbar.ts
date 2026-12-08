@@ -136,7 +136,7 @@ export function offscreenCue(scene: Scene, camera: Camera, width: number, height
 export function clearArea(svg: SVGSVGElement): Clear {
   const board = svg.getBoundingClientRect();
   const clear: Clear = { left: 0, right: 0, top: 0, bottom: 0 };
-  for (const panel of document.querySelectorAll<HTMLElement>('.float, #examples')) {
+  for (const panel of document.querySelectorAll<HTMLElement>('.float')) {
     const r = panel.getBoundingClientRect();
     if (!r.width || !r.height || r.right <= board.left || r.left >= board.right || r.bottom <= board.top || r.top >= board.bottom) continue;
     const side = getComputedStyle(panel).getPropertyValue('--frame-edge').trim() as keyof Clear | '';
