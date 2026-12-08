@@ -270,3 +270,17 @@ test('a block widened by its types keeps its column', () => {
   assert.ok(after.w > before.w);
   assert.ok(close(before.off, after.off));
 });
+
+test('a zone input a few pixels off the inlet it feeds stands over it', () => {
+  const draft = deferredGame(shiftFixtures('draft/numbers.json', 'draft/shift2.json', 'draft/shift3.json'));
+  draft.open(2, draft.outline[2].levels.findIndex(level => level.id === 'to_curried'), true);
+  draft.load(draft.shift.machine(draft.i, { solution: true }));
+  draft.refineRoutes();
+  const { wires } = draft.scene.full!;
+  const fed = wires.filter(w => w.wire.from.port.kind === 'port' && w.wire.to.port.kind === 'arg');
+  assert.ok(fed.length);
+  for (const { path } of fed) {
+    const off = Math.abs(path.at(-1)!.x - path[0].x);
+    assert.ok(off < 0.5 || off > 12, `${off}`);
+  }
+});
