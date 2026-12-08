@@ -130,7 +130,9 @@ export class Shift extends ChapterJobs {
       check = prepareWorkspace(this.prerequisites(i));
       this.compiled.set(i, check);
     }
-    return check(own);
+    const result = check(own);
+    result.machines.at(-1)!.analysis.metas.spelledOut = !!this.level(i).spelledOut;
+    return result;
   }
 
   // The reference solution's definition, as the checker sees it.

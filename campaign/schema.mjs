@@ -38,7 +38,7 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  * @typedef {{
  *   id: string, title: string, intro?: string, outro?: string, leanNote?: string, star?: boolean,
  *   kind: 'theorem' | 'def', statement: string, solution: string,
- *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, values?: Record<string, string>[], highlights?: string[],
+ *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, values?: Record<string, string>[], highlights?: string[], spelledOut?: boolean,
  * }} Level
  */
 const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
@@ -258,7 +258,7 @@ function parseExample(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {Level} */
 function parseLevel(value, at) {
-  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights, values } = object(value, at);
+  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights, values, spelledOut } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
   if (values !== undefined && kind !== 'def') invalid(`${at}.values`, 'only a def job has examples');
@@ -281,6 +281,7 @@ function parseLevel(value, at) {
     ...(startingBlocks === undefined ? {} : { startingBlocks: list(startingBlocks, `${at}.startingBlocks`, (value, path) => parseStartingBlock(value, path, palette)) }),
     ...(highlights === undefined ? {} : { highlights: list(highlights, `${at}.highlights`, (value, path) => parseHighlight(value, path, palette)) }),
     ...(examples === undefined ? {} : { values: examples }),
+    ...(spelledOut === undefined ? {} : { spelledOut: bool(spelledOut, `${at}.spelledOut`) }),
   };
 }
 
