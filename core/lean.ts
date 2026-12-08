@@ -60,6 +60,7 @@ export const implicitArguments: Map<string, ImplicitInfo> = new Map([
   ['Exists.elim', { arity: 5, skip: 3 }],
   ['List.nil', { arity: 1, skip: 1 }],
   ['List.cons', { arity: 3, skip: 1 }],
+  ['List.append', { arity: 3, skip: 1 }],
   ['Or.elim', { arity: 6, skip: 3 }],
   ['Iff.intro', { arity: 4, skip: 2 }],
   ['Iff.mp', { arity: 3, skip: 2 }],

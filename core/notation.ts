@@ -44,7 +44,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Prod.mk', ['pair', '×']], ['Prod.fst', ['first', '×']], ['Prod.snd', ['second', '×']],
   ['Sum.inl', ['left', '⊕']], ['Sum.inr', ['right', '⊕']],
   ['Option.some', ['some']], ['Option.none', ['none']],
-  ['List.cons', ['add front']], ['List.nil', ['empty']],
+  ['List.cons', ['add front']], ['List.nil', ['empty']], ['List.append', ['join']],
   ['Nat.zero', ['0']], ['Nat.le.refl', ['same', '≤']], ['Nat.le.step', ['one more', '≤']],
   ['Bool.false', ['false']], ['Bool.true', ['true']], ['Unit.unit', ['only value']],
   ['Even.zero', ['0 is even']], ['Even.step', ['two more']],
@@ -64,6 +64,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['reverse_append', ['reverse a join']], ['reverse_append_singleton', ['last to first']],
   ['next', ['next light']], ['single', ['one-value tree']], ['mirror', ['mirror']],
   ['count_up', ['count up']], ['run_twice', ['step twice']], ['tick', ['tick']],
+  ['and_then', ['and then']], ['for_each', ['for each']], ['pass_count', ['pass the count']],
   ['option_map', ['option map']], ['option_bind', ['option bind']], ['list_bind', ['list bind']], ['state_bind', ['state bind']],
 ]);
 export const boardWords: ReadonlyMap<string, string> = new Map([...words].map(([name, [word]]) => [name, word]));

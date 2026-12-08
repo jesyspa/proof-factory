@@ -92,6 +92,13 @@ function checkedPrelude(): Core {
   }, 'prop');
   def('Nat.lt', arrow(Nat, arrow(Nat, Prop)), fun('n', Nat, (n) => fun('m', Nat, (m) => le(succ(n), m))));
 
+  const [A, xs, ys, h, rest] = [variable('α'), variable('xs'), variable('ys'), variable('head'), variable('tail')];
+  def('List.append', all('α', Type, (A) => arrow(list(A), arrow(list(A), list(A)))),
+    lam(A, Type, lam(xs, list(A), lam(ys, list(A), match(xs, [], fun('xs', list(A), () => list(A)), [
+      arm('List.nil', [], ys),
+      arm('List.cons', [h, rest], call('List.cons', A, h, self(A, rest, ys))),
+    ])))));
+
   def('Not', arrow(Prop, Prop), fun('a', Prop, (a) => arrow(a, constant('False'))));
 
   for (const [name, side] of ([['And.left', 0], ['And.right', 1]] as const)) {
