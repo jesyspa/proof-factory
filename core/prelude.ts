@@ -121,7 +121,7 @@ function checkedPrelude(): Core {
       })));
   }
 
-  core.addAxiom({ name: 'Classical.em', type: all('p', Prop, (p) => call('Or', p, call('Not', p))) });
+  core.addAxiom({ name: 'Classical.em', type: all('claim', Prop, (p) => call('Or', p, call('Not', p))) });
 
   for (const [name, side] of ([['Iff.mp', 0], ['Iff.mpr', 1]] as const)) {
     const direction = (p: Term, q: Term) => side ? arrow(q, p) : arrow(p, q);

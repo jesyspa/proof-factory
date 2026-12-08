@@ -30,13 +30,13 @@ export const numeral = (name: string) => /^(0|[1-9][0-9]*)$/.test(name);
 
 // The board names these constants by what they do, with the symbol of the
 // connective they belong to. Match arms use their constructor's word. A
-// `Classical.em` block names its own proposition in place of `p` once known.
+// `Classical.em` block shows its proposition, as `q or ¬q`, once one is known.
 // Names without a dot, other than `congrArg`, are jobs, whose finished machines
 // are blocks of later jobs.
 const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<string, [string, string?]>([
   ['True.intro', ['trivial', '⊤']],
   ['And.intro', ['both', '∧']], ['And.left', ['first', '∧']], ['And.right', ['second', '∧']],
-  ['Or.inl', ['left', '∨']], ['Or.inr', ['right', '∨']], ['Classical.em', ['p or ¬p', '∨']],
+  ['Or.inl', ['left', '∨']], ['Or.inr', ['right', '∨']], ['Classical.em', ['holds or not', '∨']],
   ['Iff.intro', ['both ways', '↔']], ['Iff.mp', ['forwards', '↔']], ['Iff.mpr', ['backwards', '↔']],
   ['Exists.intro', ['example', '∃']],
   ['Eq.refl', ['same', '=']], ['Eq.symm', ['flip', '=']], ['Eq.trans', ['chain', '=']], ['congrArg', ['both sides', '=']],

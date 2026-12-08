@@ -66,7 +66,7 @@ test('a Match on a predicate explains why it has no arms', () => {
 test('a required wire names its type, and an input on a higher layer is offered', () => {
   const game = job('predicate.json', 'forall_em');
   assert.deepEqual(texts(game), [
-    '∨ p or ¬p needs `Prop`',
+    '∨ holds or not needs `Prop`',
   ]);
 
   // The output takes hp's type: hp is offered once it enters above the output.

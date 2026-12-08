@@ -88,19 +88,19 @@
     {
       "id": "split",
       "title": "Choose the claim to split on",
-      "intro": "This is the split from the last shift with nothing wired: the claim socket of “p or ¬p” on {canvasLevel:1} and both arms are empty. Choose the claim that lets each arm reach a `q` with one of your inputs.",
+      "intro": "This is the split from the last shift with nothing wired: the claim socket of “holds or not” on {canvasLevel:1} and both arms are empty. Choose the claim that lets each arm reach a `q` with one of your inputs.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl h => _\n  | Or.inr h => _",
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "leanNote": "The “p or ¬p” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
+      "leanNote": "The “holds or not” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
     },
     {
       "id": "by_contrapositive",
       "title": "Prove q from the contrapositive",
-      "intro": "You want a `q`, and nothing makes one directly, so split on a claim. Place “p or ¬p”, open it with a Match and wire its claim yourself. Before you wire, check what each arm would hand you.",
+      "intro": "You want a `q`, and nothing makes one directly, so split on a claim. Place “holds or not”, open it with a Match and wire its claim yourself. Before you wire, check what each arm would hand you.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -118,7 +118,7 @@
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "In the case where `p` fails, `h` turns the `¬p` into `False`, so only the case with a `p` is left. Getting a `p` out of `¬¬p` needed “p or ¬p”, while in the last shift going from `p` to `¬¬p` needed only a blueprinted zone.",
+      "outro": "In the case where `p` fails, `h` turns the `¬p` into `False`, so only the case with a `p` is left. Getting a `p` out of `¬¬p` needed “holds or not”, while in the last shift going from `p` to `¬¬p` needed only a blueprinted zone.",
       "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
     },
     {
@@ -222,7 +222,7 @@
         },
         {
           "id": "b2",
-          "text": "The “p or ¬p” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r or ¬r”. In the last shift the game wired it for you, because the rest of the board showed which claim you needed.",
+          "text": "The “holds or not” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r or ¬r”. In the last shift the game wired it for you, because the rest of the board showed which claim you needed.",
           "board": {
             "upper": true,
             "statement": "(r : Prop) : r ∨ ¬r",

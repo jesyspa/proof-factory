@@ -228,7 +228,7 @@
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "You never found out whether `p` holds. “p or ¬p” works for any claim, so a machine for each case is enough.",
+      "outro": "You never found out whether `p` holds. “holds or not” works for any claim, so a machine for each case is enough.",
       "leanNote": "`p ∨ ¬p` is called the law of excluded middle. It is an axiom: a statement taken as true without proof."
     },
     {
@@ -239,7 +239,7 @@
       "statement": "(p : Prop) (h : ¬¬p) : p",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "This direction needed “p or ¬p”, because a `¬¬p` is a function to `False` and holds no `p` to take out. In Prove a double negation, the other direction needed only a function.",
+      "outro": "This direction needed “holds or not”, because a `¬¬p` is a function to `False` and holds no `p` to take out. In Prove a double negation, the other direction needed only a function.",
       "leanNote": "`¬¬p → p` is double negation elimination, which relies on the law of excluded middle."
     },
     {
@@ -263,7 +263,7 @@
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
-      "outro": "Of the four, this is the only one that needed “p or ¬p”."
+      "outro": "Of the four, this is the only one that needed “holds or not”."
     }
   ],
   "scenes": [
@@ -448,7 +448,7 @@
         },
         {
           "id": "b2",
-          "text": "The “p or ¬p” block gives you `p ∨ ¬p` for any claim, so you can open it with a Match and work through both cases. You don’t have to tell it the claim, because the game works that out from what your wires need.",
+          "text": "The “holds or not” block gives you `p ∨ ¬p` for any claim, so you can open it with a Match and work through both cases. You don’t have to tell it the claim, because the game works that out from what your wires need.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         }
       ]

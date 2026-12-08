@@ -189,7 +189,7 @@ test('an excluded middle block names the proposition it is applied to', () => {
     assert.ok(draw().includes(`>${solved}<`), `${id} shows ${solved}`);
   };
   shows('by_contrapositive', 'q or ¬q', 'q or ¬q');
-  shows('forall_em', '(∀ n, P n) or ¬(∀ n, P n)', 'p or ¬p');
+  shows('forall_em', '(∀ n, P n) or ¬(∀ n, P n)', 'holds or not');
 });
 
 test('a plug’s dot stands clear of its tag’s label', () => {

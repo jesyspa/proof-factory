@@ -189,7 +189,7 @@
     {
       "id": "forall_em",
       "title": "Either every number satisfies P or not",
-      "intro": "“p or ¬p” works for any claim, so you don't have to decide which of the two sides holds.",
+      "intro": "“holds or not” works for any claim, so you don't have to decide which of the two sides holds.",
       "kind": "theorem",
       "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
       "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },

@@ -298,8 +298,8 @@
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => _",
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "You never found out whether `p` holds. “p or ¬p” works for any claim, so a machine for each case was enough.",
-      "leanNote": "“p or ¬p” is `Classical.em p`, the law of excluded middle. It is an axiom: a statement taken as true without proof."
+      "outro": "You never found out whether `p` holds. “holds or not” works for any claim, so a machine for each case was enough.",
+      "leanNote": "“holds or not” is `Classical.em`, the law of excluded middle. It is an axiom: a statement taken as true without proof."
     }
   ],
   "scenes": [
@@ -486,7 +486,7 @@
         },
         {
           "id": "b2",
-          "text": "The “p or ¬p” block works for any claim, and wired to `r`, as here, it reads “r or ¬r”. A Match on it gives you an arm for each case, and the game works out the claim from what your wires need.",
+          "text": "The “holds or not” block works for any claim, and wired to `r`, as here, it reads “r or ¬r”. A Match on it gives you an arm for each case, and the game works out the claim from what your wires need.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         }
       ]
@@ -502,7 +502,7 @@
         },
         {
           "id": "b2",
-          "text": "So far the game has worked out every stamp for you. Next you see where the stamps come from, and you choose the claim for “p or ¬p” yourself."
+          "text": "So far the game has worked out every stamp for you. Next you see where the stamps come from, and you choose the claim for “holds or not” yourself."
         }
       ]
     }
