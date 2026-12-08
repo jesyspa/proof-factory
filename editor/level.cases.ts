@@ -142,3 +142,10 @@ test('an unnamed parameter does not repeat an input name', () => {
   const names = m.nodes.flatMap((n) => ('ports' in n ? n.ports.map((p) => p.name) : []));
   assert.equal(new Set(names).size, names.length);
 });
+
+test('a mismatch names an unknown type without what it may depend on', () => {
+  const shift = new Shift(load('draft/shift2.json'));
+  const { statement, start } = shift.chapter.levels[shift.index.get('curry')!];
+  const { result } = shift.sceneBoard(shift.index.get('curry')!, { statement, term: start! });
+  assert.ok(result.machines.at(-1)!.problems.some((p) => p.message.endsWith('the wire carries ? → Nat')));
+});

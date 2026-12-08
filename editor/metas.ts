@@ -106,7 +106,7 @@ export class Metas {
   show = (t: Term): string => show(this.bare(this.instantiate(t)), this.#showHooks());
   // Two types for a message about how they differ; see showDifference.
   showDifference = (a: Term, b: Term): [string, string] =>
-    showDifference(this.instantiate(a), this.instantiate(b), this.#showHooks());
+    showDifference(this.bare(this.instantiate(a)), this.bare(this.instantiate(b)), this.#showHooks());
   #showHooks(): ShowHooks {
     const env = {
       whnf: (t: Term) => this.whnf(t),
