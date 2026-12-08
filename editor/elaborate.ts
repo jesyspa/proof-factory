@@ -382,7 +382,11 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     if (exp) unify(value.type, exp, { kind: 'wire', wire: w.id });
     // Applying a wired value that is no tool would spread its mistake into
     // every type downstream; the wire alone says it.
-    if (exp && M.whnf(exp).tag === 'pi' && isItem(value.type)) return { term: M.fresh(ctx, 'value'), type: exp };
+    if (exp && M.whnf(exp).tag === 'pi' && isItem(value.type)) {
+      const stand = M.fresh(ctx, 'value');
+      wiredValues.set(stand, value.term);
+      return { term: stand, type: exp };
+    }
     if (!inferable) return value;
     const m = M.fresh(ctx, 'value');
     socketMetas.push({ node: n, info, meta: m });
