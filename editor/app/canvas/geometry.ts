@@ -184,6 +184,27 @@ const grown = (r: Rect, dx: number, dy: number): Rect => ({ x: r.x - dx, y: r.y 
 // The room a row of input tags needs along an edge.
 const tagsWidth = (sockets: readonly PlugInfo[], compact: boolean) => sockets.reduce((a, s) => a + socketTagW(s, compact) + 4, 0);
 
+// A block's leading sockets above its own layer, where it has others below
+// them: they stand at the left end of its top edge, and the rest stay centred.
+function raisedHead(part: PartInfo, sockets: readonly PlugInfo[]): number {
+  if (part.shape === 'zone') return 0;
+  return Math.max(0, sockets.findIndex(s => s.layer <= part.layer));
+}
+
+function blockTagsWidth(part: PartInfo): number {
+  const sockets = topSockets(part), head = raisedHead(part, sockets);
+  return 2 * tagsWidth(sockets.slice(0, head), true) + tagsWidth(sockets.slice(head), true);
+}
+
+function blockTagLayout(part: PartInfo, w: number) {
+  const sockets = topSockets(part), head = raisedHead(part, sockets);
+  const side = tagsWidth(sockets.slice(0, head), true);
+  return [
+    ...inputTagLayout(sockets.slice(0, head), { x: 0, y: 0, w: side }, true),
+    ...inputTagLayout(sockets.slice(head), { x: side, y: 0, w: w - 2 * side }, true),
+  ];
+}
+
 // Spare space on the edge is shared between the slots. Sort inlets use the
 // type box, not the middle of the label.
 function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: number }, compact: boolean, at: (s: PlugInfo) => number | undefined = () => undefined) {
@@ -211,7 +232,7 @@ export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect 
 
 // A block's or Match's own size, from its name and input tags.
 export function naturalSize(part: PartInfo): Size {
-  const tags = tagsWidth(topSockets(part), true);
+  const tags = blockTagsWidth(part);
   const title = Math.max(textW(part.title, 13) + (part.symbol ? K.SYMBOL + 4 : 0) + 24, textW(part.lean ?? '', 9) + 12);
   if (part.armless) return { w: Math.max(K.ARMLESS_W, tags, titleWidth(part) + badgeW(part) + 24), h: K.TITLE + K.ARMLESS_BODY };
   if (part.shape === 'match') return { w: Math.max(220, tags, titleWidth(part) + badgeW(part) + 24), h: K.HEAD + 70 };
@@ -508,8 +529,8 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
 }
 
 export function topTagLayout(ctx: Ctx, part: PartInfo, w: number, portTags?: ReturnType<typeof zonePortTags>) {
+  if (part.shape !== 'zone') return blockTagLayout(part, w);
   const sockets = topSockets(part);
-  if (part.shape !== 'zone') return inputTagLayout(sockets, { x: 0, y: 0, w }, true);
   if (!sockets.length) return [];
   const xs = new Map((portTags ?? zonePortTags(ctx, part)).map(({ o, at }) => [o.key, at.x]));
   return inputTagLayout(sockets, { x: 0, y: 0, w }, false, s => s.socket?.kind === 'gap' ? xs.get(portKey({ kind: 'port', port: s.socket.port })) : undefined);
