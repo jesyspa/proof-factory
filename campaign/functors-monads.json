@@ -18,7 +18,7 @@
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => f x",
-      "outro": "The step already delivers an `Option β`. The nonempty arm can pass that result straight through, whether the step found a value or not.",
+      "outro": "`f` already delivers an `Option β`, so the “some” arm can pass its result straight through, whether or not `f` found a value.",
       "leanNote": "Lean writes bind as `>>=`."
     },
     {
@@ -35,7 +35,7 @@
     {
       "id": "chain_again",
       "title": "Try the step twice",
-      "intro": "Run `step` twice, starting from `box`. Stop at the first missing value.",
+      "intro": "Run `step` twice, starting from `box`, and stop at the first missing value. A Bind zone skips its inside when there is nothing to open, so it can do the stopping for you.",
       "kind": "def",
       "statement": "(box : Option Nat) (step : Nat → Option Nat) : Option Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
@@ -46,13 +46,13 @@
     {
       "id": "option_map",
       "title": "Change a value without failing",
-      "intro": "Unlike bind, map takes a function `f : α → β` whose result needs wrapping. Define it for `Option`, leaving an empty crate empty.",
+      "intro": "Map is for an `f` that hands back a plain `β`, so you have to wrap its result yourself. Define it for `Option`, leaving an empty crate empty.",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → β) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "startingBlocks": [{ "kind": "match", "x": 310, "y": 170 }],
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => Option.some (f x)",
-      "outro": "Map puts the changed value back into an `Option`.",
+      "outro": "Because map does the wrapping, whoever uses it can supply a function that knows nothing about empty crates.",
       "leanNote": "A type constructor with a map that respects identity and composition is called a functor."
     },
     {
@@ -64,12 +64,12 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "map": true, "bind": true },
       "start": "option_bind _ _ (option_map _ _ box (fun x => _)) (fun y => step y)",
       "solution": "option_bind _ _ (option_map _ _ box (fun x => change x)) (fun y => step y)",
-      "outro": "Both zones deliver an `Option`, even though they ask for different types inside. You could also do the change and then the step inside a single Bind zone."
+      "outro": "Both zones deliver an `Option`, which is why one can feed the other, even though they ask for different types inside. You could also do the change and then the step inside a single Bind zone."
     },
     {
       "id": "append",
       "title": "Join two lists",
-      "intro": "Join `xs` and `ys` in that order. Rebuild the fronts of `xs` and deliver `ys` when `xs` runs out.",
+      "intro": "Join `xs` and `ys` in that order. A list only grows at the front, so rebuild the items of `xs` there and deliver `ys` when `xs` runs out.",
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -90,7 +90,7 @@
     {
       "id": "all_pairs",
       "title": "Pair every choice",
-      "intro": "A wire can carry the outer zone's value into an inner Bind zone. For each `x` in `xs`, pair it with every `y` in `ys`, in order.",
+      "intro": "For each `x` in `xs`, pair it with every `y` in `ys`, in order. That takes one Bind zone inside another, which works because a wire can carry `x` into the inner one.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (ys : List β) : List (α × β)",
       "allows": { "constants": ["List.nil", "List.cons", "Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "bind": true },
@@ -112,13 +112,13 @@
     {
       "id": "pure_bind",
       "title": "Wrap first, then Bind",
-      "intro": "The “some” block puts a value in a crate that always succeeds. Prove that wrapping `x` and then binding `f` gives the same result as `f x`.",
+      "intro": "`some x` is a crate that is sure to hold a value. Prove that wrapping `x` like this and then binding `f` gives the same result as `f x`.",
       "kind": "theorem",
       "statement": "(α β : Type) (x : α) (f : α → Option β) : option_bind α β (Option.some x) f = f x",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "const", "name": "Eq.refl", "x": 400, "y": 300 }],
       "solution": "Eq.refl _",
-      "outro": "The crate you made is already known to contain a value. Bind can run the step without waiting for a Match on an unknown input.",
+      "outro": "No Match was needed, because the crate is known to hold a value, so bind can go ahead and run `f`.",
       "leanNote": "Lean calls this wrapping step `pure`. This job is the left identity law of a monad."
     },
     {
@@ -148,7 +148,7 @@
     {
       "id": "tick",
       "title": "Read and advance the counter",
-      "intro": "The output needs a `State Nat` that takes a counter, returns its old reading as the value and advances the counter by one.",
+      "intro": "The output needs a `State Nat` that takes a counter, returns its old reading as the value and advances the counter by one. The `state` block wants a machine, so turn the zone into a blueprinted zone with To blueprint.",
       "kind": "def",
       "statement": ": State Nat",
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -157,7 +157,7 @@
         { "kind": "const", "name": "State.mk", "x": 350, "y": 430 }
       ],
       "solution": "State.mk (fun n => Prod.mk n (Nat.succ n))",
-      "outro": "The two halves of the output pair serve different purposes: one is the reading, and the other is the counter the next computation will receive."
+      "outro": "The pair holds the reading and also the new counter, because whatever runs next needs to know where to count from."
     },
     {
       "id": "state_bind",
@@ -220,7 +220,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Bind zone is a λ zone set on top of the bind you just built. Inside you get the item from the crate, and the result wants the next `Option`.",
+          "text": "A Bind zone is the bind you just built with a blueprinted zone wired in as its machine. So inside you get the item from the crate, and the result wants the next `Option`.",
           "board": {
             "statement": "(α β : Type) (item : Option α) (step : α → Option β) : Option β",
             "term": "option_bind _ _ item (fun a => step a)"
@@ -235,7 +235,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Map zone is for a step that makes a plain value. The zone packs that value back into an `Option` for you.",
+          "text": "A Map zone is for a step that makes a plain value. Map does the packing, so you don't have to wrap that value in an `Option` yourself.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → β) : Option β",
             "term": "option_map _ _ box (fun x => f x)"
@@ -277,7 +277,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Bind zone on a `State` gives its inside the value and passes the counter along by itself.",
+          "text": "A Bind zone on a `State` hands you only the value inside, because the bind you built already passes the counter along.",
           "board": {
             "statement": "(first : State Nat) (f : Nat → State Nat) : State Nat",
             "term": "state_bind _ _ first (fun x => f x)"
