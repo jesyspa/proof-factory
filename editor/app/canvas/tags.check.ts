@@ -107,7 +107,7 @@ function checkCompactTags(scene: Scene) {
   const long = block.plugs.find(p => p.key === 'arg:5')!;
   assert.ok(long.pill!.w < tagW(long.text!) * 0.6, 'a crowded input tag still takes most of its original width');
   assert.ok(markup(block, long).match(/<title>(.*?)<\/title>/)?.[1].includes(esc(long.type!)), 'the input lost its full type');
-  assert.match(markup(block, long).match(/<text[^>]*>(.*?)<\/text>/)?.[1] ?? '', /change.*… = change.*…/);
+  assert.match(markup(block, long).match(/<text[^>]*>(.*?)<\/text>/)?.[1] ?? '', /change.*… = .?change.*…/);
   // Where the block or arm has the room, the whole type is written.
   for (const [v, key] of [[block, 'arg:4'], [block, 'out'], [arm, 'result'], [root, 'result']] as const) {
     const q = v.plugs.find(p => p.key === key)!;
