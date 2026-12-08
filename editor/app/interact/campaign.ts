@@ -196,7 +196,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   menuButton.onclick = menu;
   nextButton.onclick = () => { const job = following(); if (job) advance(job); };
-  helpButton.onclick = () => dialog.show('Controls', controlsTable(game.opened && game.hasLayerWork), [['Close']]);
+  helpButton.onclick = () => dialog.show('Controls', controlsTable(game.opened && (game.layers?.max ?? 0) > 0), [['Close']]);
   return {
     open, refresh,
     start: () => game.returning ? enter() : welcome(),

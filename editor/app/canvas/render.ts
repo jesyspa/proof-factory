@@ -84,7 +84,6 @@ const armInputs = (v: Part) => v.plugs.filter(q => q.outlet?.kind === 'port' && 
 
 function armLabel(v: Part, o: DrawOpts, scale: number, index: number): string {
   const { P } = o, c = v.chip!, mid = c.x + c.w / 2;
-  const ctor = v.node.kind === 'arm' ? v.node.ctor : v.title;
   let s = '';
   const name = (y: number, size: number) => label(v.title, mid, y, c.w, { fill: P.text, font: SANS, size, anchor: 'middle', weight: 700 });
   if (scale >= OPEN_START && v.scrutinee) {
@@ -94,7 +93,7 @@ function armLabel(v: Part, o: DrawOpts, scale: number, index: number): string {
     s += name(c.y + 8, 11) + (long ? label(v.scrutinee, mid, c.y + 18, c.w - 8, { fill: P.muted, size: 10, anchor: 'middle' })
       : `<text x="${n(mid)}" y="${n(c.y + 18)}" font-size="10" font-family="${MONO}" font-weight="700" fill="${P.text}" text-anchor="middle" dominant-baseline="central" xml:space="preserve">${dim(before)}${esc(lit)}${dim(after)}</text>`);
   } else s += name(c.y + c.h / 2, 13);
-  return `<g class="arm-label"><title>${esc(ctor)}</title>${s}</g>`;
+  return `<g class="arm-label"><title>${esc(v.title)}</title>${s}</g>`;
 }
 
 // From far away an arm is a labelled box: its constructor and what it turns into what.
@@ -234,7 +233,7 @@ function drawBlock(v: Part, o: DrawOpts, opened: boolean, scale: number): string
   const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"`;
   s += rect(v, `fill="${c.fill}" ${frame}`);
   if (!opened) s += blockTitle(v, o, scale);
-  return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.lean ?? v.title)}</title>` : ''}${s}</g>`;
+  return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
 }
 
 // Give each elevated plug a section of the body at the edge it attaches to,

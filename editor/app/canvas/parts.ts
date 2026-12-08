@@ -321,6 +321,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       for (const [i, q] of args.slice(0, 2).entries()) {
         const p = q.missing ? undefined : claims[i];
         q.label = p ? elab.metas.show(p) : 'claim';
+        q.showName = true;
       }
     }
     byId.set(n.id, {

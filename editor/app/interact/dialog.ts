@@ -69,8 +69,10 @@ const CONTROLS: [action: string, mouse: string, key: string][] = [
   ['Add input', '+ on the zone', 'I'],
   ['Use tool', 'Hover or select an output, then Use tool', 'A'],
   ['Change number or Build', 'Hover or select, then − or +', '[, ]'],
-  ['Make a tool', 'Hover or select, then Make blueprint', 'B'],
+  ['Make a tool', 'Hover or select, then Make blueprint; Use in place turns it back', 'B'],
   ['Raise or lower', 'Hover or select, then Raise or Lower', 'PgUp, PgDn'],
+  ['Show layers', 'Drag the arrows of Layers', 'Arrows on an arrow'],
+  ['Hint', 'Show hint', ''],
   ['Pan', 'Drag empty space', ''],
   ['Zoom', 'Wheel', '+, −'],
   ['Fit your build', '', 'F'],
@@ -78,5 +80,5 @@ const CONTROLS: [action: string, mouse: string, key: string][] = [
   ['Light or dark', 'Menu', 'T'],
 ];
 export const controlsTable = (layers: boolean) => `<table class="controls"><thead><tr><th>Action</th><th>Mouse</th><th>Key</th></tr></thead><tbody>${
-  CONTROLS.filter(([action]) => layers || action !== 'Raise or lower')
+  CONTROLS.filter(([action]) => layers || (action !== 'Raise or lower' && action !== 'Show layers'))
     .map(([action, mouse, key]) => `<tr><th scope="row">${action}</th><td>${mouse}</td><td>${key}</td></tr>`).join('')}</tbody></table>`;

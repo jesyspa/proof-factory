@@ -187,9 +187,9 @@ export function outletPill(part: PartInfo, w: number, h: number, named = false):
   const text = tagText(out);
   const boxed = isBoxed(out, !!out.typeSlot);
   let pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
-  // A name stays within its block, clear of the neighbours' tags.
+  // A name stays about as wide as its block, clear of the neighbours' tags.
   if (out.makes) pw = Math.max(plugTagW({ ...out, makes: undefined }, text, true, !!out.typeSlot),
-    Math.min(pw, w - 2 * Math.max(endW(boxed), K.SLANT) + endW(boxed) + K.SLANT));
+    Math.min(pw, w - Math.max(endW(boxed), K.SLANT) + endW(boxed) + K.SLANT));
   const center = w / 2 - (pw - K.SLANT + endW(boxed)) / 2;
   return { text, boxed, side: 'bottom', rect: { x: center, y: part.blueprint ? h + K.SHEET : h, w: pw, h: K.PILL } };
 }

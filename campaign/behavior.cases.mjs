@@ -71,19 +71,23 @@ nightlyTest('every definition in every campaign has a separate target and refere
 
 nightlyTest('feedback shows a small failing example with numerals, lists and functions', () => {
   const example = checkProgram(load('lists.json'), 'append', 'xs');
-  assert.deepEqual(example, { input: 'join Nat [] [1, 3]', actual: '[]', expected: '[1, 3]', scope: undefined });
+  assert.deepEqual(example, { input: 'α = Nat, xs = [], ys = [1, 3]', actual: '[]', expected: '[1, 3]', scope: undefined });
   const map = checkProgram(load('lists.json'), 'map', 'List.nil');
-  assert.equal(map.input, 'change\u00a0each Nat Nat (x ↦ x + x) [2, 0, 1]');
+  assert.match(map.input, /^α = Nat, β = Nat, f = x ↦ x \+ x, xs = \[2, 0, 1\]$/);
   assert.equal(map.expected, '[4, 0, 2]');
   const add = checkProgram(load('naturals.json'), 'add', 'm');
-  assert.deepEqual(add, { input: 'add 0 3', actual: '0', expected: '3', scope: undefined });
+  assert.deepEqual(add, { input: 'm = 0, n = 3', actual: '0', expected: '3', scope: undefined });
+});
+
+test('a closed counterexample names the inputs, not the job', () => {
+  assert.match(checkProgram(load('data.json'), 'both', 'a').input, /^a = \S+, b = \S+$/);
 });
 
 test('feedback can show a failed open equation even when all concrete examples pass', () => {
   const example = checkProgram(load('naturals.json'), 'add', leftRecursiveAdd);
-  assert.equal(example.input, 'add m 0');
+  assert.equal(example.input, 'your build m 0');
   assert.equal(example.scope, 'm : Nat');
-  assert.equal(example.actual, 'add m 0 (does not reduce)');
+  assert.equal(example.actual, 'your build m 0 (does not reduce)');
   assert.equal(example.expected, 'm');
 });
 

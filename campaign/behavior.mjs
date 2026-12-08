@@ -1,6 +1,6 @@
 // @ts-check
 import { coreHooks, show, showDifference } from '../core/show.ts';
-import { numeral } from '../core/notation.ts';
+import { numeral, shownName } from '../core/notation.ts';
 import { app, arm, constant, lam, match, variable } from '../core/terms.ts';
 import { behaviorGoal } from './behavior-goals.mjs';
 
@@ -341,7 +341,7 @@ export function behaviorExamples(chapter, job, core, reference) {
   const ref = constant(reference.name);
   const hooks = displayHooks(core);
   return shown.map((c) => ({
-    input: show(c.observe(app(ref, ...c.args)), hooks),
+    input: caseInput(c, reference, hooks), arrow: true,
     expected: show(evaluate(core, c.observe(app(ref, ...c.args))), hooks),
   }));
 }
@@ -359,12 +359,32 @@ function size(t) {
   }
 }
 
+// A closed case by what each input is, and what its result is then used on.
+/** @param {Extract<Case, { args: Term[] }>} c @param {Definition} reference
+ *  @param {import('../core/show.ts').ShowHooks} hooks */
+function caseInput(c, reference, hooks) {
+  const parts = [];
+  let type = reference.type;
+  for (const arg of c.args) {
+    if (type.tag !== 'pi') break;
+    parts.push(`${type.v.hint} = ${show(arg, hooks)}`);
+    type = type.body;
+  }
+  const result = variable('result');
+  const used = c.observe(result);
+  if (used !== result) {
+    parts.push(used.tag === 'app' && used.fn === result
+      ? `then ${used.args.map((a) => show(a, hooks)).join(', ')}` : show(used, hooks));
+  }
+  return parts.join(', ') || behaviorCopy.none;
+}
+
 export const behaviorCopy = {
   goal: 'Target', examples: 'Examples',
   wrong: 'Counterexample',
   untested: 'Machine checks, but no counterexample is available.',
   input: 'Input', actual: 'Your result', expected: 'Expected',
-  stuck: ' (does not reduce)',
+  stuck: ' (does not reduce)', build: 'your build', none: '(no inputs)',
 };
 
 /** @param {string} chapter @param {string} job @param {Core} core @param {string} name
@@ -375,13 +395,17 @@ export function behaviorCounterexample(chapter, job, core, name, reference) {
   cases.sort((a, b) => a.rank - b.rank);
   const player = constant(name), ref = installReference(core, reference);
   const hooks = displayHooks(core);
+  // The player knows the definition as their build, not by the job's id.
+  const own = new RegExp(`(?<![\\w.])${shownName(name)}(?![\\w.'])`, 'g');
+  const mine = (/** @type {string} */ text) => text.replace(own, behaviorCopy.build);
   for (const { c } of cases) {
     const { a, b, scope } = comparison(c, player, ref);
     if (!differs(core, a, b, scope)) continue;
-    const input = show(a, hooks);
+    const stated = show(a, hooks);
     const [actual, expected] = showDifference(evaluate(core, a), scope ? b : evaluate(core, b), hooks);
     return {
-      input, actual: scope && actual === input ? actual + behaviorCopy.stuck : actual, expected,
+      input: 'args' in c ? caseInput(c, reference, hooks) : mine(stated),
+      actual: mine(scope && actual === stated ? actual + behaviorCopy.stuck : actual), expected: mine(expected),
       scope: scope && [...scope].map(([v, type]) => `${v.hint} : ${show(type, hooks)}`).join(', '),
     };
   }

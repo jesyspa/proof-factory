@@ -4,7 +4,10 @@ import { isAbstracted, isZone, portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';
 import type { Ctx, Selection } from '../view.ts';
 
-export interface Action { id: 'edit' | 'apply' | 'less' | 'more' | 'add' | 'blueprint' | 'raise' | 'lower' | 'delete'; label: string; key: string; press: string; keyOnly?: true }
+// What the blueprint button does, said on the button.
+const blueprintTitle = (blue: boolean) => blue ? 'Runs it where it stands, so it is no longer a tool' : 'Turns it into a tool for Build';
+
+export interface Action { id: 'edit' | 'apply' | 'less' | 'more' | 'add' | 'blueprint' | 'raise' | 'lower' | 'delete'; label: string; key: string; press: string; title?: string; keyOnly?: true }
 import { sortWords } from '../../elaborate.ts';
 import type { PlaytestCount } from './playtest.ts';
 import { socketSelector } from './wire.ts';
@@ -157,7 +160,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       if (from && owner && isZone(owner) && owner.kind !== 'arm' && !isLocked(owner) && from.port.kind === 'port') list.push({ id: 'edit', label: 'Edit input', key: 'F2', press: 'f2' });
       // The zone's own + is the button for this; the list only gives it its key.
       if (n && game.canAddPort(n.id)) list.push({ id: 'add', label: 'Add input', key: 'I', press: 'i', keyOnly: true });
-      if (bp && game.canBlueprint(bp.id)) list.push({ id: 'blueprint', label: 'blueprint' in bp && bp.blueprint ? 'Use in place' : 'Make blueprint', key: 'B', press: 'b' });
+      if (bp && game.canBlueprint(bp.id)) list.push({ id: 'blueprint', label: 'blueprint' in bp && bp.blueprint ? 'Use in place' : 'Make blueprint', title: blueprintTitle('blueprint' in bp && !!bp.blueprint), key: 'B', press: 'b' });
       const s = steps();
       if (s) {
         const [fewer, more] = stepLabels(s.number);
@@ -209,6 +212,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       blueprint.hidden = !bp || !game.canBlueprint(bp.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
       blueprint.textContent = blue ? 'Use in place' : 'Make blueprint';
+      blueprint.title = blueprintTitle(blue);
       raise.hidden = lower.hidden = !(canShift() && game.hasLayerWork);
       del.hidden = !canDelete();
       const s = steps();
@@ -237,7 +241,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
         const start = from.port.kind === 'port' ? source.plugs.find(r => r.outlet && r.key === portKey(from.port))?.label ?? source.title : source.title;
         const end = sink.plugs.find(r => r.socket && r.key === portKey(to.port))?.label || portKey(to.port);
         title.textContent = `${start} → ${sink.kind === 'machine' ? 'Output' : sink.title} · ${end}`;
-      } else title.textContent = row?.label ?? (v?.blueprint && v.kind !== 'lambda' ? `${v.title} tool` : v?.title ?? 'Selection');
+      } else title.textContent = row?.label ?? (v?.kind === 'machine' ? 'Your build' : v?.blueprint && v.kind !== 'lambda' ? `${v.title} tool` : v?.title ?? 'Selection');
       host.hidden = false;
       if (focused?.hidden || focused?.disabled) svg.focus({ preventScroll: true });
     },

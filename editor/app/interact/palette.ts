@@ -21,7 +21,7 @@ const BAR_KEY = 'proving-with-pipes-next:hotbar';
 function storage<T>(use: () => T): T | undefined { try { return use(); } catch { return undefined; } }
 import { parseSocket, pendingPlug } from './wire.ts';
 
-export interface Item { key: string; label: string; symbol?: string; lean?: string; job?: string; template: Template }
+export interface Item { key: string; label: string; symbol?: string; job?: string; template: Template }
 export interface Section { title: string; family?: boolean; items: Item[] }
 
 // Free hotkey slots take these first, then the job's other blocks.
@@ -50,7 +50,7 @@ export function paletteItems(game: Game): Section[] {
   const { allows } = game.job;
   const zones = game.shift.zones[game.i];
   const constant = (name: string): Item => ({
-    key: `const:${name}`, label: blockLabel(name), symbol: blockSymbol(name), ...(game.shift.index.has(name) ? { job: game.shift.level(game.shift.index.get(name)!).title } : {}), ...(blockLabel(name) !== name ? { lean: name } : {}), template: { kind: 'const', name: game.shift.blockName(game.i, name), ...(game.shift.index.has(name) ? { apply: game.shift.arity(name) } : {}) },
+    key: `const:${name}`, label: blockLabel(name), symbol: blockSymbol(name), ...(game.shift.index.has(name) ? { job: game.shift.level(game.shift.index.get(name)!).title } : {}), template: { kind: 'const', name: game.shift.blockName(game.i, name), ...(game.shift.index.has(name) ? { apply: game.shift.arity(name) } : {}) },
   });
   const groups = Map.groupBy(allows.constants, family);
   const blocks = (groups.get(null) ?? []).map(constant);
@@ -213,7 +213,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
   function renderList() {
     const button = (i: Item) => {
       const key = slotOf(i.key);
-      return `<button data-palette="${esc(i.key)}" data-block="${drawnAs(i)}" title="${esc(key ? `${i.lean ?? i.label} (${key})` : i.lean ?? i.label)}"`
+      return `<button data-palette="${esc(i.key)}" data-block="${drawnAs(i)}" title="${esc(key ? `${i.label} (${key})` : i.label)}"`
         + `${key ? ` aria-keyshortcuts="${key}"` : ''}><span>${shown(i)}</span></button>`
         + (i.job ? `<small class="from-job">from “${esc(i.job)}”</small>` : '')
         + (i.key === 'number' ? `<label class="num"><span>Value</span><input id="number" type="number" min="0" value="${esc(el.querySelector<HTMLInputElement>('#number')?.value ?? '0')}" aria-label="Number value"></label>` : '');
@@ -229,7 +229,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     bar.innerHTML = '<span class="hotbar-label">Hotkeys</span>' + slots.map((key, i) => {
       const item = key ? items.get(key) : undefined;
       return item
-        ? `<button type="button" data-slot="${i}"${/\S{9}/.test(shown(item)) ? ' class="long"' : ''} data-item="${esc(item.key)}" aria-keyshortcuts="${SLOT_KEYS[i]}" title="${esc(item.lean ?? item.label)} (${SLOT_KEYS[i]})"><kbd>${SLOT_KEYS[i]}</kbd><span>${shown(item)}</span></button>`
+        ? `<button type="button" data-slot="${i}"${/\S{9}/.test(shown(item)) ? ' class="long"' : ''} data-item="${esc(item.key)}" aria-keyshortcuts="${SLOT_KEYS[i]}" title="${esc(item.label)} (${SLOT_KEYS[i]})"><kbd>${SLOT_KEYS[i]}</kbd><span>${shown(item)}</span></button>`
         : `<span data-slot="${i}" class="empty"><kbd>${SLOT_KEYS[i]}</kbd></span>`;
     }).join('');
     // A job with no blocks to place has no bar.

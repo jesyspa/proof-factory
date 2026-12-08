@@ -104,7 +104,12 @@ function append({ core, mentioned, machines, typeNames }: Compilation, machine: 
       verdict.lean = printDefinition(core, name, options(machine));
       mention(core, mentioned, definition.type, definition.body);
     } catch (error) {
-      publicationError = { at: { kind: 'machine' }, message: error instanceof Error ? error.message : String(error) };
+      const message = error instanceof Error ? error.message : String(error);
+      // A Self that does not shrink is marked on its block: one that no arm feeds, if any.
+      const selves = /^Self (needs a smaller|calls must decrease)/.test(message) ? machine.nodes.filter((n) => n.kind === 'self') : [];
+      const loops = selves.find((n) => !machine.wires.some((w) => w.to.node === n.id
+        && machine.nodes.some((from) => from.id === w.from.node && from.kind === 'arm'))) ?? selves[0];
+      publicationError = { at: loops ? { kind: 'node', node: loops.id } : { kind: 'machine' }, message };
       verdict.candidate = definition;
       delete verdict.definition;
     }
