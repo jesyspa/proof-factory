@@ -6,7 +6,7 @@
     {
       "id": "same",
       "title": "Hand on an item of any type",
-      "intro": "Raising the upper arrow of Layers shows {canvasLevel:1} around the board. Each example above the board picks a type for `α` first, and then an item that fits it.",
+      "intro": "The black arrow of Layers sets the highest layer on show, and raised to 1 it shows {canvasLevel:1} around the board.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -33,7 +33,7 @@
     {
       "id": "swap_numbers",
       "title": "Swap a number and a flag",
-      "intro": "Clicking an empty socket on {canvasLevel:1}, then a block in the palette, then the board places that block already wired to the socket.",
+      "intro": "A click on an empty socket on {canvasLevel:1} and then on a block in the palette picks that block, and a click on the board then places it already wired to the socket.",
       "kind": "def",
       "statement": "(x : Nat × Bool) : Bool × Nat",
       "allows": { "constants": ["swap", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -41,12 +41,11 @@
       "start": "swap Nat _ x",
       "solution": "swap Nat Bool x",
       "values": [{ "x": "Prod.mk 3 Bool.true" }],
-      "outro": "With `Bool` in the first socket, “swap” would expect a `Bool × Nat`, which is not the type of `x`, and the board would report a mismatch."
+      "outro": "The type sockets of “swap” take the types in the order in which the pair holds its parts, so `Nat` and then `Bool` fit the `Nat × Bool` on `x`."
     },
     {
       "id": "swap_back",
       "title": "Swap a pair that arrives the other way round",
-      "intro": "The type sockets of “swap” take the types in the order in which the pair holds its parts.",
       "kind": "def",
       "statement": "(γ δ : Type) (x : δ × γ) : γ × δ",
       "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -76,20 +75,19 @@
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl hq => _\n  | Or.inr hnq => _",
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "Where `q` fails, `h` turns the `¬q` into a `¬p`, which clashes with your `p`, so that arm reaches `False` and can deliver anything. With `p` as the claim, the arm where `p` holds would still need a `q`.",
+      "outro": "Where `q` fails, `h` turns the `¬q` into a `¬p`, which clashes with your `p`, so that arm reaches `False` and can deliver anything.",
       "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
     },
     {
       "id": "de_morgan",
       "title": "At least one claim is false",
-      "intro": "With a `p` in hand, `h` turns any `q` into `False`.",
+      "intro": "`¬p ∨ ¬q` holds where `p` fails or `q` fails, and with a `p` in hand, `h` turns any `q` into `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl hp => _\n  | Or.inr hnp => _",
       "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
-      "outro": "Splitting on `q` works too, with the arms the other way round.",
       "leanNote": "This is one of De Morgan's laws. The other three hold without `Classical.em`."
     },
     {
@@ -106,15 +104,15 @@
     },
     {
       "id": "pick_claim",
-      "title": "Prove P for 3",
-      "intro": "The Number block makes the number set in its Value, and placed from an empty socket on {canvasLevel:1}, it lands wired to that socket.",
+      "title": "Prove Q for 3",
+      "intro": "The `n` socket of the Build takes its number on {canvasLevel:1}, and the Number block makes the number set in its Value.",
       "kind": "theorem",
-      "statement": "(P : Nat → Prop) (h : ∀ n, P n) : P 3",
+      "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "noInfer": ["Build 0"],
       "start": "h _",
       "solution": "h 3",
-      "outro": "Fed 4, the Build would hand back a reason for `P 4`, which the output does not take. The number goes on {canvasLevel:1} because it changes the claim, and so the type, of what the Build hands back."
+      "outro": "The number goes on {canvasLevel:1} because it changes the claim, and so the type, of what the Build hands back: fed 3, `h` gives a reason for `Q 3`."
     }
   ],
   "scenes": [
@@ -145,7 +143,7 @@
             "upper": true,
             "statement": "(α : Type) (x : α) : α",
             "term": { "detached": "_" },
-            "focus": ["α", "x"]
+            "focus": ["α", "x", "output"]
           }
         }
       ]
@@ -158,12 +156,7 @@
         {
           "id": "b1",
           "text": "Your “swap” block takes two types on {canvasLevel:1} before it takes a pair. Here `Bool` and `Nat` tell it what the pair holds, in that order, so it knows it hands back a `Nat × Bool`.",
-          "board": {
-            "upper": true,
-            "statement": "(x : Bool × Nat) : Nat × Bool",
-            "term": "swap Bool Nat x",
-            "focus": ["swap"]
-          }
+          "board": { "upper": true, "statement": "(x : Bool × Nat) : Nat × Bool", "term": "swap Bool Nat x" }
         },
         {
           "id": "b2",
@@ -184,7 +177,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Claims are types too, marked `P`. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them.",
+          "text": "Claims are types too, marked `P`. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them. The `P` sockets of “both” can stay empty, because the board reads their claims off `hp` and `hq`.",
           "board": { "upper": true, "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq" }
         },
         {
@@ -199,7 +192,12 @@
         },
         {
           "id": "b3",
-          "text": "The claim wired there decides what the arms of a Match on the block hand on, a reason for `r` in one and a `¬r` in the other."
+          "text": "The claim wired there decides what the arms of a Match on the block hand on, a reason for `r` in one and a `¬r` in the other.",
+          "board": {
+            "upper": true,
+            "statement": "(r q : Prop) : q",
+            "term": "match Classical.em r with\n  | Or.inl h => _\n  | Or.inr h => _"
+          }
         }
       ]
     },
@@ -210,18 +208,13 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A claim can mention a number. The input `P` takes a number and hands back a claim about it, so a Build feeding it 2 makes the claim `P 2`.",
-          "board": { "statement": "(P : Nat → Prop) : Prop", "term": "P 2" }
+          "text": "A claim can mention a number. The input `Q` takes a number and hands back a claim about it, so on {canvasLevel:1} a Build feeding it 2 makes `Q 2`, the type of `h` and of the output. The type of `Q`, `Nat → Prop`, is made on {canvasLevel:2}.",
+          "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : Q 2) : Q 2", "term": "h" }
         },
         {
           "id": "b2",
-          "text": "The input `h` takes any number and hands back a reason for `P` of that number. Fed 2, it gives a reason for `P 2`, and the 2 goes in on {canvasLevel:1} because the type of what comes out depends on it.",
-          "board": {
-            "upper": true,
-            "statement": "(P : Nat → Prop) (h : ∀ n, P n) : P 2",
-            "term": "h 2",
-            "focus": ["h"]
-          }
+          "text": "The input `h` takes any number and hands back a reason for `Q` of that number; its type on {canvasLevel:1} is a Π zone that makes `Q n` from any number `n`. The 2 that `h` is fed goes in on {canvasLevel:1}, because the type of what comes out, `Q 2`, depends on it.",
+          "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 2", "term": "h 2" }
         }
       ]
     },
@@ -232,7 +225,8 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Whatever number `h` is fed, it hands back a reason for `P` of that number, so one build covers every number."
+          "text": "Whatever number `h` is fed, it hands back a reason for `Q` of that number, so one build covers every number.",
+          "board": { "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3 ∧ Q 5", "term": "And.intro (h 3) (h 5)" }
         }
       ]
     }

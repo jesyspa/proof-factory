@@ -119,7 +119,7 @@
         { "id": "by_contrapositive", "title": "Prove q from the contrapositive" },
         { "id": "de_morgan", "title": "At least one claim is false" },
         { "id": "not_not_elim", "title": "Get past a double negation" },
-        { "id": "pick_claim", "title": "Prove P for 3" }
+        { "id": "pick_claim", "title": "Prove Q for 3" }
       ],
       "scenes": [
         { "id": "stamps", "before": "same" },
