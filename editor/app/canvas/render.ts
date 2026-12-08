@@ -685,13 +685,13 @@ export function ghost(r: Rect, P: Palette, ok = true) {
   const color = ok ? P.accent : P.bad;
   return rect(r, `fill="${color}" fill-opacity=".15" stroke="${color}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`);
 }
-// A part being placed or moved: where it will land, with a dashed new edge for
-// each zone that grows to take it. Red, under the pointer, only when refused.
-export function aimed(held: Rect, { box, grown, refusal }: Aim, P: Palette, scale: number) {
+// A part being placed or moved: a dashed new edge for each zone that grows to
+// take it, and where a placed one will land. Red, under the pointer, when refused.
+export function aimed(held: Rect, { box, grown, refusal }: Aim, P: Palette, scale: number, outline = true) {
   if (refusal) return ghost(held, P, false) +
     `<text x="${n(held.x)}" y="${n(held.y - 6 / scale)}" font-family="${SANS}" font-size="${n(13 / scale)}" font-weight="650" fill="${P.bad}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">${esc(refusal)}</text>`;
   const edges = (grown ?? []).map(r => rect(r, `fill="none" stroke="${P.accent}" stroke-width="2" stroke-dasharray="10 6" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`));
-  return edges.join('') + ghost(box ?? held, P);
+  return edges.join('') + (outline ? ghost(box ?? held, P) : '');
 }
 // The rectangle dragged out for a part, over where it lands; says so when that
 // is larger because the part cannot be so small.

@@ -2,7 +2,7 @@
 // until the player chooses it.
 import { CampaignFiles } from './campaign-files.ts';
 import { setupLeanPanel } from './lean-panel.ts';
-import { dropTarget, setupBoard } from './interact/drag.ts';
+import { moveAim, setupBoard } from './interact/drag.ts';
 import { setupBoardFocus } from './interact/board-focus.ts';
 import { setupBehavior } from './interact/behavior.ts';
 import { setupExamples } from './interact/examples.ts';
@@ -117,14 +117,12 @@ function main() {
       if (view.moving) for (const id of view.moving.chain) {
         const mv = game.scene.byId.get(id)!;
         const { delta, pointer } = view.moving;
-        const target = dropTarget(ctx, id, delta, pointer);
-        const aim = target ? game.dropCheck(id, target.zone, target.at, target.relLayer)
-          : { refusal: noZone(game, pointer) };
-        const held = { x: mv.x + delta.x, y: mv.y + delta.y, w: mv.w, h: mv.h };
-        preview += aimed(held, aim, P, view.camera.scale);
-        // Where it will land, which can be a little off the pointer to straighten a wire.
-        const to = !aim.refusal && aim.box || held;
+        const { held, aim } = moveAim(ctx, id, delta, pointer);
+        // The part itself follows the pointer, settling the last little way
+        // where that straightens a wire; it is outlined only when refused.
+        const to = aim.box ?? held;
         preview += renderCarried(game.scene, carriedIds(id), { x: to.x - mv.x, y: to.y - mv.y }, view.camera.scale, P);
+        preview += aimed(held, aim, P, view.camera.scale, false);
       }
       const pointer = currentDraft(game, view)?.press ?? view.carry.at;
       if (view.placing && pointer) {

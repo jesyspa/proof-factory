@@ -48,6 +48,21 @@ export function dropTarget(ctx: Ctx, id: string, delta: Pt, pointer: Pt) {
   return { zone: zone.id, relLayer, at: { x: v.x + delta.x, y: v.y + delta.y } };
 }
 
+// A part lands under the pointer, give or take a snap or a small gap. Where it
+// would have to move further aside, it is refused.
+const GIVE = 20;
+
+export function moveAim(ctx: Ctx, id: string, delta: Pt, pointer: Pt) {
+  const v = ctx.game.scene.byId.get(id)!;
+  const held = { x: v.x + delta.x, y: v.y + delta.y, w: v.w, h: v.h };
+  const target = dropTarget(ctx, id, delta, pointer);
+  let aim = target ? ctx.game.dropCheck(id, target.zone, target.at, target.relLayer)
+    : { refusal: noZone(ctx.game, pointer) };
+  const { box } = aim;
+  if (!aim.refusal && box && Math.hypot(box.x - held.x, box.y - held.y) > GIVE * v.unit) aim = { refusal: 'No room here' };
+  return { target, held, aim };
+}
+
 export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean) {
   const { svg, view, game } = ctx;
   const point = (e: { clientX: number; clientY: number }) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -314,11 +329,11 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
     if (d.kind === 'move') {
       view.moving = null;
-      const target = d.moved && d.id ? dropTarget(ctx, d.id, deltaOf(d, point(e)), world(e)) : undefined;
+      const moved = d.moved && d.id ? moveAim(ctx, d.id, deltaOf(d, point(e)), world(e)) : undefined;
       view.carry.raise = 0;
       followGrowth(ctx, () => {
-        if (target && d.id) game.drop(d.id, target.zone, target.at, target.relLayer);
-        else if (d.moved) game.message = noZone(game, world(e));
+        if (moved?.aim.refusal) game.message = moved.aim.refusal;
+        else if (moved?.target) game.drop(d.id!, moved.target.zone, moved.target.at, moved.target.relLayer);
         ctx.refresh();
       });
       return;
