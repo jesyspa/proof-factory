@@ -95,7 +95,6 @@
         { "id": "refute", "title": "Reach False" },
         { "id": "not_elim", "title": "Reach False from not p" },
         { "id": "not_from_arrow", "title": "Ship an if as a not" },
-        { "id": "arrow_from_not", "title": "Ship a not as an if" },
         { "id": "modus_tollens", "title": "Rule out the premise" },
         { "id": "double_negation", "title": "Prove not not p" },
         { "id": "contradiction", "title": "Anything from a clash" },
