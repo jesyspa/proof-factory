@@ -64,13 +64,13 @@ function checkedPrelude(): Core {
     'Prod.mk': typePair(all, (A, B) => all('fst', A, () => all('snd', B, () => call('Prod', A, B)))),
   });
   inductive('Sum', typePair(all, () => Type), 2, {
-    'Sum.inl': typePair(all, (A, B) => all('val', A, () => call('Sum', A, B))),
-    'Sum.inr': typePair(all, (A, B) => all('val', B, () => call('Sum', A, B))),
+    'Sum.inl': typePair(all, (A, B) => all('left', A, () => call('Sum', A, B))),
+    'Sum.inr': typePair(all, (A, B) => all('right', B, () => call('Sum', A, B))),
   });
   const option = (A: Term) => call('Option', A);
   inductive('Option', arrow(Type, Type), 1, {
     'Option.none': all('α', Type, (A) => option(A)),
-    'Option.some': all('α', Type, (A) => all('val', A, () => option(A))),
+    'Option.some': all('α', Type, (A) => all('value', A, () => option(A))),
   });
 
   // Lean's arithmetic on Nat, which `+`, `*`, `≤` and `<` stand for. Addition

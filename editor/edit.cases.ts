@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load } from '../campaign/read.mjs';
-import { addBlock, addPort, addWire, moveNode, removeNode, syncArms, toggleBlueprint } from './edit.ts';
+import { addBlock, addPort, addWire, freshName, moveNode, removeNode, syncArms, toggleBlueprint } from './edit.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
 
@@ -114,4 +114,9 @@ test('blueprinting an unwired block makes a function of its empty input', () => 
   assert.equal(toggleBlueprint(m, id, shift.check(0, m).machines.at(-1)!.analysis), undefined);
   const { analysis } = shift.check(0, m).machines.at(-1)!;
   assert.equal(analysis.metas.show(analysis.outlets.get(id)![0].type!), 'Nat → Nat');
+});
+
+test('a taken word is numbered, and a taken letter gives way to another', () => {
+  const m = new Shift(load('naturals.json')).machine(0);
+  assert.deepEqual([freshName(m, 'left'), freshName(m, 'left', ['left']), freshName(m, 'x', ['x'])], ['left', 'left2', 'y']);
 });

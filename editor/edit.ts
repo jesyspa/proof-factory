@@ -35,6 +35,12 @@ export function freshName(m: Machine, hint?: string, extra: Iterable<string> = [
   const used = new Set([...usedNames(m), ...extra]);
   const ok = hint && hint !== 'unused' && hint !== '_' && hint !== 'h';
   if (ok && !used.has(hint)) return hint;
+  // A word that is taken is numbered; a letter gives way to another letter.
+  if (ok && hint.length > 1) {
+    let n = 2;
+    while (used.has(`${hint}${n}`)) n++;
+    return `${hint}${n}`;
+  }
   for (const c of 'xyzabcdefghijklmnpqrstuvw') if (!used.has(c)) return c;
   let i = 1;
   while (used.has(`x${i}`)) i++;
@@ -359,8 +365,7 @@ export function syncArms(core: Core, m: Machine, elab: BoardAnalysis): boolean {
       const taken = usedNames(m);
       const base = Number(fresh(m, 'd').slice(1));
       for (let i = 0; i < ctor.fields && type.tag === 'pi'; i++, type = type.body) {
-        const hint = type.v.hint;
-        const name = hint && hint !== 'unused' && hint !== '_' && !taken.has(hint) ? hint : freshName(m, undefined, taken);
+        const name = freshName(m, type.v.hint, taken);
         taken.add(name);
         ports.push({ id: `d${base + i}`, name });
       }
