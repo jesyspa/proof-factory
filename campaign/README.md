@@ -109,11 +109,7 @@ Each record's text, screenshot (with its numbered boxes) and board go to their o
 
 ## Writing job text
 
-Write for a player who knows the game so far and has never used Lean. Explain ideas through machines, blocks, wires, zones and layers. Use types, formulas and block labels as they appear on the board when they help the player read it. Keep Lean syntax and the names Lean and logic books use (modus ponens, induction, functor) out of intros, outros and captions; they go in `leanNote`, behind the optional Lean button. `campaign.cases.mjs` lists the words it rejects.
-
-Use an intro to explain a new connective, block or control, or to offer a nudge where players get stuck. Give the player room to work out the wiring. Use an outro to point out what their machine does, or connect it to the next job. Leave the field out when the board and earlier jobs already say enough.
-
-Write plainly, in the second person, and let the length follow the idea. Avoid the habits that make text read as generated: a negative followed by a reveal ("not X, but Y"), a colon before a punchline, a line that announces its own importance, and the same sentence shape in job after job.
+Choose jobs, set up their boards and write intros, outros and captions by [design/teaching.md](../design/teaching.md), and check each job and scene against [its checklist](../design/teaching.md#checklist).
 
 ## Partial starts
 
