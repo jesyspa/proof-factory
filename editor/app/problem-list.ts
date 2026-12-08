@@ -32,8 +32,8 @@ export type Entry =
     kind: 'gap'; text: string; target: Target; sources: Source[];
     required: boolean; blueprint: boolean;
   }
-  // `beside` is the socket the board shows the text next to.
-  | { kind: 'error'; text: string; target?: Target; beside?: { node: NodeId; socket: Socket } };
+  // `beside` is the socket or block the board shows the text next to.
+  | { kind: 'error'; text: string; target?: Target; beside?: { node: NodeId; socket?: Socket } };
 
 export type Status = 'unfinished' | 'invalid' | 'layers' | 'unproved' | 'solved';
 export const STATUS_TEXT: Record<Status, string> = {
@@ -248,11 +248,12 @@ export function problemList(input: ProblemInput): ProblemList {
     const wire = p.code === 'wire-scope' && at.kind === 'wire' && machine.wires.find(w => w.id === at.wire);
     const beside = at.kind === 'wire' ? machine.wires.find(w => w.id === at.wire)?.to
       : at.kind === 'socket' ? { node: at.node, port: at.socket } : undefined;
+    const block = at.kind === 'node' ? { node: at.node } : undefined;
     let text = wire && root ? scopeMessage(input, nodes, root.id, wire) ?? p.message : p.message;
     const to = beside && nodes.get(beside.node);
     // The checker says `This socket`; a player needs to know which.
     if (to) text = text.replace(/^This socket/, () => capital(destination(input, to, beside.port)));
-    entries.push({ kind: 'error', text, target, ...(beside ? { beside: { node: beside.node, socket: beside.port } } : {}) });
+    entries.push({ kind: 'error', text, target, ...(beside ? { beside: { node: beside.node, socket: beside.port } } : block ? { beside: block } : {}) });
   }
 
   const status: Status = problems.some(p => !isGapError(p) && p.code !== 'layer') ? 'invalid' : problems.some(p => p.code === 'layer') ? 'layers' : missing.length ? 'unfinished' : input.solved ? 'solved' : 'unproved';

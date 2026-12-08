@@ -324,11 +324,15 @@ function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: bool
   return badge + (text ? label(text, room.x + (room.w + prefix) / 2, y, Infinity, { size: K.TAG_FONT, fill: P.text, anchor: 'middle' }) : '');
 }
 
+// A socket waiting for a wire is outlined orange like its dot; red is only for
+// what is wrong.
+const outlineOf = (q: Plug, P: Palette) => q.missing && q.wireable ? P.open : q.error ? P.bad : undefined;
+
 // A port tag; see `tagOutline` for its shape.
 function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
   const { P } = o;
   if (!q.pill || q.text === undefined) return '';
-  const stroke = q.error ? P.bad : kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt;
+  const stroke = outlineOf(q, P) ?? (kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt);
   const side = q.side === 'left' ? 'right' : q.side, boxed = !!q.boxed, box = tagBox(q.pill, 1, boxed);
   // A tag with nothing to say is only a stub from its wall to its plug.
   if (!q.text && !boxed && q.sort === undefined) {
@@ -407,7 +411,7 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
 // A Match's result type on its band; its square is where a type wire ends.
 function drawBadge(q: Plug, o: DrawOpts, level: number | undefined) {
   const { P } = o, { x, y, w, h } = q.pill!;
-  return rect(q.pill!, `data-plug-hit="" rx="3" fill="${P.pillFill}" stroke="${q.error ? P.bad : P.type}" stroke-width="1.5"`) +
+  return rect(q.pill!, `data-plug-hit="" rx="3" fill="${P.pillFill}" stroke="${outlineOf(q, P) ?? P.type}" stroke-width="1.5"`) +
     (level === undefined ? rect({ x: x + 3, y: y + 3, w: h - 6, h: h - 6 }, `rx="2" fill="none" stroke="${P.type}"`) : sortBadge(level, q.at.x, q.at.y, P)) +
     label(q.text ?? '?', x + (w + h) / 2 - 2, y + h / 2, w - h - 4, { size: K.TAG_FONT, fill: P.text, anchor: 'middle' });
 }
@@ -418,7 +422,7 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   const selected = o.selected?.kind === 'socket' && o.selected.id === v.id && portKey(o.selected.socket) === q.key
     || (o.selected?.kind === 'node' && o.selected.id === v.id && o.selected.outlet && portKey(o.selected.outlet) === q.key);
   const kind = plugKind(q);
-  const color = q.error ? P.bad : kind === 'type' ? P.type : P.edge;
+  const color = outlineOf(q, P) ?? (kind === 'type' ? P.type : P.edge);
   const fill = q.missing && q.wireable ? P.open : q.wired || q.outlet ? P.plugFill : P.page;
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
