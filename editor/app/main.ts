@@ -124,11 +124,13 @@ function main() {
       const { x, y, scale } = view.camera;
       const core = game.result.core;
       const values = examples.values();
-      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values];
+      // A player who has finished no job has yet to learn what an orange dot asks.
+      const labelOpen = !game.outline.some((shift, c) => shift.levels.some((_, i) => game.isSolved(c, i)));
+      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values, labelOpen];
       if (shown.some((v, i) => v !== drawn[i])) {
         drawn = shown;
         board.scene(renderScene(game.scene, scale, {
-          P, core, values, selected: view.selected, highlightInput: firstUse.inputPending,
+          P, core, values, labelOpen, selected: view.selected, highlightInput: firstUse.inputPending,
           canAddPort: (id) => !busy && game.canAddPort(id), addPortRefusal: (id) => game.addPortRefusal(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
         }));
         markTargets();

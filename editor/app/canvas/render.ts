@@ -48,6 +48,7 @@ export interface DrawOpts {
   canResize?: (id: string) => boolean;
   canDivide?: boolean;
   values?: ReadonlyMap<string, string>; // see `wireValues`
+  labelOpen?: boolean; // see `openLabel`
 }
 
 function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
@@ -432,6 +433,21 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   return `<g ${attr} class="plug">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
 }
 
+// Says what an orange dot means, beside the highest one on the board.
+function openLabel(scene: Scene, P: Palette) {
+  const open = (scene.full ?? scene).nodes.flatMap(v => v.plugs)
+    .filter(q => q.missing && q.wireable && !shadeOf(scene.range, q.layer));
+  if (!open.length) return '';
+  const q = open.reduce((a, b) => b.at.y < a.at.y ? b : a);
+  const text = 'Orange: needs a wire', w = textW(text, 15) + 20;
+  // Raised clear of the neighbouring sockets.
+  const box = { x: q.side === 'left' ? q.at.x - 16 - w : q.at.x + 16, y: q.at.y - 52, w, h: 26 };
+  return `<g class="open-label" pointer-events="none">` +
+    `<path d="M${n(q.at.x)} ${n(q.at.y)}L${n(q.side === 'left' ? box.x + box.w - 12 : box.x + 12)} ${n(box.y + box.h)}" stroke="${P.open}" stroke-width="3"/>` +
+    rect(box, `rx="6" fill="${P.open}"`) +
+    label(text, box.x + box.w / 2, box.y + box.h / 2, w - 8, { size: 15, fill: '#18211b', anchor: 'middle', weight: 750 }) + '</g>';
+}
+
 // Grips keep a readable size on screen, so they follow the scale between redraws.
 export const gripTransform = (scale: number) => `scale(${n(Math.max(12, 16 / scale))})`;
 
@@ -580,7 +596,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
   let far = '';
   const inArm = (v: Part): boolean => { const up = full.byId.get(v.holder!); return !!up && (up.kind === 'arm' || inArm(up)); };
   if (scale < FAR_END) for (const v of full.nodes) if (v.kind === 'arm' && !inArm(v) && !partShade(scene, v)) far += farArm(v, o.P);
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${values}${far}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${values}${far}${o.labelOpen ? openLabel(scene, o.P) : ''}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,
