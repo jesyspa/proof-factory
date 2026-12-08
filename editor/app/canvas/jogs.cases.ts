@@ -18,14 +18,13 @@ function jogs(path: Pt[]): number[] {
 // run straight or to turn fully. No count may grow; lower one that shrinks.
 const CROWDED: Record<string, number> = {
   'Predicate/specialize fresh': 1,
-  'Predicate/witness_both reference': 2,
+  'Predicate/match_exists_build reference': 2,
   'Predicate/transitive fresh': 1,
   'Predicate/congruence fresh': 1,
   'Lists/map reference': 1,
-  'Lists/map_append fresh': 1,
   'Lists/map_append reference': 2,
   'Lists/map_map fresh': 2,
-  'FunctorsAndMonads/bind_assoc fresh': 1,
+  'FunctorsAndMonads/map_then_bind fresh': 1,
 };
 
 nightlyTest('wires on campaign openings and reference solutions do not jog', () => {
