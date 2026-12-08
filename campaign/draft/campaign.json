@@ -17,10 +17,8 @@
         { "id": "sum", "title": "Add two numbers" },
         { "id": "double", "title": "Double a number" },
         { "id": "double_plus_one", "title": "Double, then add one" },
-        { "id": "double_next", "title": "Double the next number" },
-        { "id": "add_on", "title": "Bring a wire into a zone" },
-        { "id": "escape", "title": "Keep the work in the zone" },
-        { "id": "double_twice", "title": "Double twice" },
+        { "id": "plus_five", "title": "Add five" },
+        { "id": "triple_plus_one", "title": "Triple, then add one" },
         { "id": "double_plus_one_twice", "title": "Double and add one, twice" },
         { "id": "apply", "title": "Run a function from an input" },
         { "id": "twice", "title": "Run a function twice" },
@@ -29,9 +27,8 @@
       ],
       "scenes": [
         { "id": "opening", "before": "plus_one" },
-        { "id": "twice", "before": "plus_two", "title": "Two in a row" },
-        { "id": "zone", "before": "double_next", "title": "Zones" },
-        { "id": "blueprint", "before": "double_twice", "title": "Blueprints" },
+        { "id": "zone", "before": "triple_plus_one", "title": "Zones" },
+        { "id": "blueprint", "before": "double_plus_one_twice", "title": "Blueprints" },
         { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
         { "id": "closing", "before": "end", "title": "One at a time" }
       ]

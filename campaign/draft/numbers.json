@@ -71,67 +71,27 @@
       "values": [{ "n": "3" }, { "n": "0" }]
     },
     {
-      "id": "double_next",
-      "title": "Double the next number",
-      "intro": "The zone takes in one more than `n` and should double it. One wire inside the zone is missing.",
+      "id": "plus_five",
+      "title": "Add five",
+      "intro": "A Number block sends out the number written on it, which the Value box in the Blocks panel sets.",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
+      "highlights": ["number"],
+      "start": "n + _",
+      "solution": "n + 5",
+      "values": [{ "n": "3" }, { "n": "0" }],
+      "leanNote": "Lean calls a number written out like this a numeral."
+    },
+    {
+      "id": "triple_plus_one",
+      "title": "Triple, then add one",
+      "intro": "This zone triples the number that arrives at `x` and sends the result out of its outlet.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
-      "start": "(fun x => x + _) (Nat.succ n)",
-      "solution": "(fun x => x + x) (Nat.succ n)",
-      "values": [{ "n": "3" }, { "n": "0" }]
-    },
-    {
-      "id": "add_on",
-      "title": "Bring a wire into a zone",
-      "intro": "Take a zone from the palette and feed it `n`. You don't say what the zone takes in, because the wires have to line up and the game fills in what it can. Inside, add `m`, which can run in from outside.",
-      "kind": "def",
-      "statement": "(m n : Nat) : Nat",
-      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
-      "highlights": ["lambda"],
-      "solution": "(fun x => x + m) n",
-      "values": [{ "m": "10", "n": "3" }, { "m": "0", "n": "4" }]
-    },
-    {
-      "id": "escape",
-      "title": "Keep the work in the zone",
-      "intro": "The `+1` takes its wire from inside the zone, and nothing may leave a zone except through its bottom outlet. Rewire the board so the result leaves that way.",
-      "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
-      "startingBlocks": [
-        { "kind": "lambda", "id": "z", "ports": ["x"], "inputs": { "gap:0": "@n" }, "x": 0, "y": 0 },
-        {
-          "kind": "const",
-          "name": "Nat.add",
-          "id": "a",
-          "in": "z",
-          "inputs": { "arg:0": "z.0", "arg:1": "z.0" },
-          "x": 0,
-          "y": 0
-        },
-        {
-          "kind": "const",
-          "name": "Nat.succ",
-          "id": "s",
-          "inputs": { "arg:0": "a" },
-          "delivers": true,
-          "x": 0,
-          "y": 0
-        }
-      ],
-      "solution": "Nat.succ ((fun x => x + x) n)",
-      "values": [{ "n": "3" }, { "n": "0" }]
-    },
-    {
-      "id": "double_twice",
-      "title": "Double twice",
-      "intro": "This is the scene's board with a doubling zone in place of the one that adds ten. One wire is missing.",
-      "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "let d := fun x => x + x; d (d _)",
-      "solution": "let d := fun x => x + x; d (d n)",
+      "start": { "detached": "(fun x => x + x + x) _" },
+      "solution": "Nat.succ ((fun x => x + x + x) n)",
       "values": [{ "n": "3" }, { "n": "0" }]
     },
     {
@@ -208,64 +168,47 @@
       ]
     },
     {
-      "id": "twice",
-      "before": "plus_two",
-      "title": "Two in a row",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "Two `+1` blocks in a row add two, because the second starts from what the first hands on.",
-          "board": {
-            "statement": "(m : Nat) : Nat",
-            "term": "Nat.succ (Nat.succ m)",
-            "play": "run",
-            "values": { "m": "3" }
-          }
-        }
-      ]
-    },
-    {
       "id": "zone",
-      "before": "double_next",
+      "before": "triple_plus_one",
       "title": "Zones",
       "beats": [
         {
           "id": "b1",
           "text": "A zone is a walled part of the floor. The number on `m` comes in through the wall and arrives inside at `x`.",
-          "board": { "statement": "(m : Nat) : Nat", "term": "(fun x => x + 10) m", "focus": ["x"] }
+          "board": { "statement": "(m : Nat) : Nat", "term": "(fun x => x + 5) m", "focus": ["x"] }
         },
         {
           "id": "b2",
           "text": "The work inside happens on that number, and the result leaves through the outlet at the bottom of the zone.",
           "board": {
             "statement": "(m : Nat) : Nat",
-            "term": "(fun x => x + 10) m",
+            "term": "(fun x => x + 5) m",
             "play": "run",
             "values": { "m": "3" }
           }
         },
         {
           "id": "b3",
-          "text": "Wires may run into a zone from outside, but nothing leaves except through that bottom outlet. The rule matters soon, when one zone gets used in several places."
+          "text": "Wires may run into a zone from outside, but nothing leaves except through that bottom outlet."
         }
       ]
     },
     {
       "id": "blueprint",
-      "before": "double_twice",
+      "before": "double_plus_one_twice",
       "title": "Blueprints",
       "beats": [
         {
           "id": "b1",
           "text": "A blueprint is a zone turned into a set of instructions. What leaves it is a function on a pipe instead of a number, so the zone can run somewhere else.",
-          "board": { "statement": "(m : Nat) : Nat", "term": "let f := fun x => x + 10; f m" }
+          "board": { "statement": "(m : Nat) : Nat", "term": "let f := fun x => x + 5; f m" }
         },
         {
           "id": "b2",
-          "text": "A Build runs the function it gets on the number it gets. Two Builds on one pipe run the same zone twice, so 3 becomes 13 and then 23.",
+          "text": "A Build runs the function it gets on the number it gets. Two Builds on one pipe run the same zone twice, so 3 becomes 8 and then 13.",
           "board": {
             "statement": "(m : Nat) : Nat",
-            "term": "let f := fun x => x + 10; f (f m)",
+            "term": "let f := fun x => x + 5; f (f m)",
             "play": "run",
             "values": { "m": "3" }
           }
@@ -284,12 +227,12 @@
         },
         {
           "id": "b2",
-          "text": "So the same machine adds ten when `g` adds ten, and doubles when `g` doubles.",
+          "text": "So the same machine adds five when `g` adds five, and doubles when `g` doubles.",
           "board": {
             "statement": "(g : Nat → Nat) (m : Nat) : Nat",
             "term": "g m",
             "play": "run",
-            "values": { "g": "fun x => x + 10", "m": "3" }
+            "values": { "g": "fun x => x + 5", "m": "3" }
           }
         }
       ]
