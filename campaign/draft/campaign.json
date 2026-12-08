@@ -71,6 +71,7 @@
         { "id": "use_rule", "title": "Use an if" },
         { "id": "chain", "title": "Two ifs in a row" },
         { "id": "both", "title": "Pack two reasons" },
+        { "id": "second_reason", "title": "Take out the reason for q" },
         { "id": "twice", "title": "One reason, used twice" },
         { "id": "swap_and", "title": "Swap the reasons in a pair" },
         { "id": "either_left", "title": "Pack the left side of an or" },
@@ -79,7 +80,6 @@
         { "id": "identity", "title": "Make an if" },
         { "id": "keep", "title": "An if that ignores its input" },
         { "id": "compose", "title": "Join two ifs" },
-        { "id": "feed_twice", "title": "Feed one reason to both steps" },
         { "id": "to_curried", "title": "Turn a both-tool into a two-step tool" },
         { "id": "from_curried", "title": "Turn a two-step tool into a both-tool" },
         { "id": "flip", "title": "Swap the order of two steps" },
@@ -99,12 +99,12 @@
         { "id": "and", "before": "both", "title": "Two reasons in one item" },
         { "id": "or", "before": "either_left", "title": "One reason or another" },
         { "id": "make_if", "before": "identity", "title": "Make an if" },
-        { "id": "two_reasons", "before": "feed_twice", "title": "Two reasons, one at a time" },
+        { "id": "two_reasons", "before": "to_curried", "title": "Two reasons, one at a time" },
         { "id": "not", "before": "not_elim", "title": "Saying no" },
         { "id": "false", "before": "explosion", "title": "Nothing to open" },
         { "id": "both_ways", "before": "iff_make", "title": "There and back" },
         { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" },
-        { "id": "closing", "before": "end", "title": "Where types come from" }
+        { "id": "closing", "before": "end", "title": "Reasons are items" }
       ]
     },
     {
