@@ -296,6 +296,16 @@ nightlyTest('a tool socket faces the wire that would otherwise cross another', (
   assert.deepEqual(sides('double_negation'), ['right']);
 });
 
+nightlyTest('a right arm takes a tool from above on its right', () => {
+  const draft = deferredGame(shiftFixtures(...readManifest().chapters));
+  const c = draft.outline.findIndex(ch => ch.levels.some(level => level.id === 'split'));
+  const i = draft.outline[c].levels.findIndex(level => level.id === 'split');
+  draft.open(c, i, true);
+  draft.load(draft.shift.machine(i, { solution: true }));
+  assert.deepEqual(draft.scene.full!.nodes.filter(v => v.kind === 'build')
+    .map(v => v.plugs.find(q => q.socket?.kind === 'fn')!.side).sort(), ['left', 'right']);
+});
+
 nightlyTest('a type block names what it makes under it', () => {
   open('de_morgan');
   const made = game.scene.full!.nodes.flatMap(v => v.plugs.flatMap(q => q.makes ? [q.makes] : []));

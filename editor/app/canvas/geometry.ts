@@ -826,6 +826,25 @@ function alignZone(ctx: Ctx, zone: NodeId, wires: readonly Wire[], uses: Readonl
   }
 }
 
+// Blocks of one size in a row that take nothing, such as types, swap places so
+// that they stand in the order of the sockets they feed and no two wires cross.
+function orderLeaves(ctx: Ctx, wires: readonly Wire[], uses: ReadonlyMap<NodeId, number>) {
+  const fed = new Set([...ctx.links].map(w => w.to.node));
+  const rows = new Map<string, { id: NodeId; x: number; socket: number }[]>();
+  for (const { from, to } of wires) {
+    const box = ctx.p.boxes[from.node], next = ctx.p.boxes[to.node];
+    if (!box || !next || ctx.parts.byId.get(from.node)!.shape !== 'block' || fed.has(from.node) || uses.get(from.node) !== 1
+      || ctx.p.moved[from.node] || ctx.parts.byId.get(from.node)!.holder !== ctx.parts.byId.get(to.node)?.holder) continue;
+    const row = `${ctx.parts.byId.get(from.node)!.holder} ${box.y} ${box.w}`;
+    const socket = ctx.parts.byId.get(to.node)!.sockets.findIndex(q => q.key === portKey(to.port));
+    rows.set(row, [...rows.get(row) ?? [], { id: from.node, x: next.x, socket }]);
+  }
+  for (const row of rows.values()) {
+    const places = row.map(r => ctx.p.boxes[r.id].x).sort((a, b) => a - b);
+    row.sort((a, b) => a.x - b.x || a.socket - b.socket).forEach((r, i) => { ctx.p.boxes[r.id].x = places[i]; });
+  }
+}
+
 // A flat floor has no nested rails constraining its placement. Keep its
 // dependency rows together and share spare space between the two wire runs.
 function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: Reference) {
@@ -918,6 +937,7 @@ export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
     wires.get(zone)!.push(w);
   }
   for (const [zone, links] of wires) alignZone(ctx, zone, links, uses);
+  for (const links of wires.values()) orderLeaves(ctx, links, uses);
   const floorWires = wires.get(root);
   if (simple && floorWires) clearFunctionApproaches(ctx, root, floorWires);
   if (opening) flankHolders(ctx, root, opening === true ? { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] } : opening());

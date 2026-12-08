@@ -21,7 +21,6 @@ const CROWDED: Record<string, number> = {
   'Predicate/match_exists_build reference': 2,
   'Predicate/transitive fresh': 1,
   'Predicate/congruence fresh': 1,
-  'Lists/map reference': 1,
   'Lists/map_append reference': 2,
   'Lists/map_map fresh': 2,
   'FunctorsAndMonads/map_then_bind fresh': 1,

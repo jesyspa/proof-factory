@@ -6,7 +6,7 @@ import type { Pt, Rect } from '../board.ts';
 import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
-import { JOG, wireWidth } from './routing.ts';
+import { JOG, wireWidth, RIM } from './routing.ts';
 import type { Obstacle } from './routing.ts';
 import type { Range } from './visible.ts';
 import { Routes } from './routes.ts';
@@ -219,9 +219,14 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
 function faceTools(scene: Scene, wires: readonly Wire[]) {
   const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
   for (const { a, b, to } of ends) {
-    if (b.socket?.kind !== 'fn' || to.sheet || a.at.x < to.x) continue;
+    if (b.socket?.kind !== 'fn' || to.sheet) continue;
     const right = to.x + to.w + K.FN_STUB * to.unit;
-    if (a.at.x <= right && !ends.some(e => e.to === to && e.b !== b && e.a.at.x < to.x)) continue;
+    // A wire from above a Match goes round its nearer side to reach an arm.
+    let match = scene.byId.get(to.holder!);
+    while (match && match.shape !== 'match') match = scene.byId.get(match.holder!);
+    const middle = match && match.x + match.w / 2;
+    const round = middle !== undefined && a.at.y < match!.y && a.at.x > middle && to.x + to.w / 2 > middle;
+    if (!round && (a.at.x < to.x || a.at.x <= right && !ends.some(e => e.to === to && e.b !== b && e.a.at.x < to.x))) continue;
     b.at = { x: right, y: b.at.y };
     b.side = 'right';
   }
@@ -234,6 +239,9 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
   const slide = (plug: Plug, x: number, always = false) => {
     const { pill, badge, unit = 1 } = plug;
     if (!pill || badge) return false;
+    // An input standing in its zone's result column stays there unless that removes a jog.
+    if (always && plug.tag && !plug.tag.result && scene.nodes.some(v => v.plugs.includes(plug)
+      && v.plugs.some(q => q.tag?.result && Math.abs(q.at.x - plug.at.x) < 0.5))) return false;
     // Keep it on the tag's free edge.
     if (x < pill.x + K.PLUG_R * unit || x > pill.x + pill.w - K.SLANT / 2 * unit) return false;
     // Leave no other wire at this dot with a jog it did not have.
@@ -251,8 +259,9 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
     if (b.socket?.kind === 'fn' && b.side === 'left' && a.side === 'bottom' && b.at.y > a.at.y
       && a.at.x > b.at.x - JOG && a.at.x < b.at.x + JOG) slide(a, b.at.x - JOG, true);
     const off = Math.abs(b.at.x - a.at.x);
-    if (a.side !== 'bottom' || b.side !== 'top' || b.at.y <= a.at.y || off <= 0.5 || off >= JOG) continue;
-    if (!slide(a, b.at.x)) slide(b, a.at.x);
+    if (a.side !== 'bottom' || b.side !== 'top' || b.at.y <= a.at.y || off <= 0.5 || off >= 2 * JOG) continue;
+    // A step just too long to count as a jog still reads as one.
+    if (!slide(a, b.at.x, off >= JOG)) slide(b, a.at.x, off >= JOG);
   }
 }
 
@@ -349,7 +358,11 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
     const header = v.kind === 'arm' ? v.chip
       : v.shape === 'zone' && v.kind !== 'machine' || v.shape === 'match' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
     if (header && !inside(header, a.at) && !inside(header, b.at)) obstacles.push({ box: header });
-    if (v.shape === 'match') obstacles.push({ box: { x: v.x, y: v.y, w: v.w, h: (K.HEAD + 2) * v.unit }, rim: true });
+    if (v.shape === 'match') {
+      obstacles.push({ box: { x: v.x, y: v.y, w: v.w, h: (K.HEAD + 2) * v.unit }, rim: true });
+      // The bars that join the arms: crossed, but never run along.
+      for (let up = 0; up <= K.ARM_FOOT; up += 2 * RIM - 1) obstacles.push({ box: { x: v.x, y: v.y + v.h - up * v.unit, w: v.w, h: 0 }, rim: true });
+    }
     for (const r of [v, ...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
   }
   return { obstacles, room };
