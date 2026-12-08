@@ -7,7 +7,7 @@ import type { Chapter, ChapterOutline, Starter } from '../../campaign/schema.mjs
 import { numeral } from '../../core/notation.ts';
 import { spine } from '../../core/terms.ts';
 import type { Term } from '../../core/terms.ts';
-import { addBlock, addPort, addWire, canBlueprint, connectionFault, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap } from '../edit.ts';
+import { addBlock, addPort, addWire, canBlueprint, canCap, connectionFault, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import { isGapError } from '../elaborate.ts';
 import type { ElabError, SocketInfo } from '../elaborate.ts';
@@ -739,7 +739,9 @@ export class Game {
 
   canBlueprint(id: NodeId) {
     const n = this.machine.nodes.find((x) => x.id === id);
-    return !!this.job.allows.blueprint && !!n && !isLocked(n) && canBlueprint(n);
+    if (!this.job.allows.blueprint || !n || isLocked(n) || !canBlueprint(n)) return false;
+    // A value without inputs, such as a number, has nothing to take.
+    return n.kind !== 'const' || !!n.blueprint || !!this.analysis.sockets.get(id)?.some((s) => canCap(n, s.socket));
   }
   blueprint = (node: NodeId) => this.edit((m) => this.canBlueprint(node) ? toggleBlueprint(m, node, this.analysis) : 'Make blueprint is not available');
   cap = (node: NodeId, socket: Socket) => this.edit((m) => this.canBlueprint(node) ? toggleCap(m, node, socket) : 'Make blueprint is not available');

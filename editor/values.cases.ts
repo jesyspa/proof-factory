@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readChapter } from '../campaign/read.mjs';
 import { parseChapter } from '../campaign/schema.mjs';
 import { Shift } from './level.ts';
-import { exampleInputs, exampleLabel, valueExamples, wireValues } from './values.ts';
+import { exampleInputs, exampleLabel, toolInputs, valueExamples, wireValues } from './values.ts';
 
 const shift = new Shift(readChapter('fixtures/values.json'));
 function carried(statement: string, term: string, example: Record<string, string>) {
@@ -62,4 +62,12 @@ test('an example can hand an earlier job to an input', () => {
   const { core, machines } = later.check(1, later.machine(1, { solution: true }));
   assert.deepEqual(valueExamples(later, 1, core, machines.at(-1)!.verdict.definition!.name).map((e) => [e.input, e.expected]),
     [['f = add_one, n = 3', '4']]);
+});
+
+test('a fed tool shows what it makes, inside its zone and on the output', () => {
+  const statement = '(m : Nat) : Nat → Nat → Nat';
+  const { machine, result } = shift.sceneBoard(0, { statement, term: 'fun a b => Nat.add a (Nat.add b m)' });
+  const values = wireValues(machine, result.machines.at(-1)!, result.core,
+    exampleInputs(shift, 0, statement, { m: '3' }), toolInputs(shift, 0, statement, ['1', '4']));
+  assert.deepEqual([...values.values()].sort(), ['1', '1, 4 → 8', '3', '4', '7', '8']);
 });

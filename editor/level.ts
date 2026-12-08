@@ -13,7 +13,7 @@ import type { Term, Var } from '../core/terms.ts';
 import { rootOf } from './graph.ts';
 import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
-import { exampleInputs, valueExamples } from './values.ts';
+import { exampleInputs, toolInputs, valueExamples } from './values.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
@@ -41,7 +41,9 @@ export class Shift extends ChapterJobs {
       if (start && this.solved(i, this.check(i, this.machine(i))))
         throw new Error(`${this.chapter.id}/${name}: start already solves the job`);
     });
-    this.chapter.levels.forEach(({ id, statement, values }, i) => {
+    this.chapter.levels.forEach(({ id, statement, values, toolValues }, i) => {
+      try { toolInputs(this, i, statement, toolValues ?? []); }
+      catch (cause) { throw new Error(`${this.chapter.id}/${id}: toolValues: ${cause instanceof Error ? cause.message : cause}`, { cause }); }
       for (const [k, example] of (values ?? []).entries()) {
         try { exampleInputs(this, i, statement, example); }
         catch (cause) { throw new Error(`${this.chapter.id}/${id}: values[${k}]: ${cause instanceof Error ? cause.message : cause}`, { cause }); }

@@ -149,6 +149,7 @@
         { "f": "fun x => Nat.succ x", "g": "fun x => x + x" },
         { "f": "fun x => x + x", "g": "fun x => Nat.succ x" }
       ],
+      "toolValues": ["3"],
       "outro": "The order matters. With `+1` on `f` and doubling on `g`, a 3 becomes 7, and with the two swapped it becomes 8."
     }
   ],

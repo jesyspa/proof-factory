@@ -6,7 +6,7 @@ import { floorConstant, numeral } from '../core/notation.ts';
 import { show, coreHooks } from '../core/show.ts';
 import { app, constant, replaceSelf, spine, substitute } from '../core/terms.ts';
 import type { Term, Var } from '../core/terms.ts';
-import { parentZone, portKey, rootOf, socketScope } from './graph.ts';
+import { isAbstracted, parentZone, portKey, rootOf, socketScope } from './graph.ts';
 import type { Machine, Node, NodeId, Wire } from './graph.ts';
 import type { Shift } from './level.ts';
 import type { MachineResult } from './workspace.ts';
@@ -21,6 +21,10 @@ export function exampleInputs(shift: Shift, i: number, statement: string, exampl
     return [name, earlierJobs(body, (job) => { const j = shift.index.get(job); return j !== undefined && j < i; })];
   }));
 }
+
+// What a solved job feeds the tool it outputs.
+export const toolInputs = (shift: Shift, i: number, statement: string, expressions: string[]): Term[] =>
+  expressions.map((expression) => shift.boardTerms(i, statement, expression).body);
 
 // An example may name an earlier job, which the checker declares as a machine.
 function earlierJobs(term: Term, earlier: (name: string) => boolean): Term {
@@ -68,7 +72,7 @@ function isData(core: Core, term: Term): boolean {
   return entry.kind === 'constructor' && args.slice(entry.family.parameters).every((a) => isData(core, a));
 }
 
-export function wireValues(machine: Machine, { analysis, verdict }: MachineResult, core: Core, inputs: ReadonlyMap<string, Term>) {
+export function wireValues(machine: Machine, { analysis, verdict }: MachineResult, core: Core, inputs: ReadonlyMap<string, Term>, fed: readonly Term[] = []) {
   const nodes = new Map<NodeId, Node>(machine.nodes.map((n) => [n.id, n]));
   const outlet = ({ node, port }: Wire['from']) => analysis.outlets.get(node)?.find((o) => portKey(o.outlet) === portKey(port))?.value;
   const root = rootOf(machine)!;
@@ -76,6 +80,19 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
   for (const d of root.ports) {
     const v = outlet({ node: root.id, port: { kind: 'port', port: d.id } }), value = inputs.get(d.name);
     if (v?.tag === 'var' && value) given.set(v, value);
+  }
+  // The tool zones that deliver the job's output take the fed values in turn.
+  const delivered = machine.wires.find((w) => w.to.node === root.id && w.to.port.kind === 'result');
+  const supplied = new Map<Var, Term>();
+  for (let wire = delivered, taken = 0; wire && taken < fed.length;) {
+    const zone = nodes.get(wire.from.node);
+    if (zone?.kind !== 'lambda' || !zone.blueprint || wire.from.port.kind !== 'out') break;
+    for (const d of zone.ports) {
+      if (!isAbstracted(zone, { kind: 'gap', port: d.id })) continue;
+      const v = outlet({ node: zone.id, port: { kind: 'port', port: d.id } }), value = fed[taken++];
+      if (v?.tag === 'var' && value) supplied.set(v, value);
+    }
+    wire = machine.wires.find((w) => w.to.node === zone.id && w.to.port.kind === 'result');
   }
   // Recursive calls run the checked definition, so wait for one.
   const owner = verdict.definition?.name;
@@ -87,8 +104,13 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
   const within = (zone: NodeId | undefined): ReadonlyMap<Var, Term> | undefined => {
     const z = zone === undefined ? undefined : nodes.get(zone);
     if (!z || z.kind === 'machine') return given;
-    const outer = within(parentZone(nodes, z));
+    let outer = within(parentZone(nodes, z));
     if (!outer || (z.kind !== 'arm' && z.kind !== 'lambda')) return outer;
+    if (z.kind === 'lambda' && z.blueprint) outer = new Map([...outer, ...z.ports.flatMap((d) => {
+      const v = outlet({ node: z.id, port: { kind: 'port', port: d.id } });
+      const value = v?.tag === 'var' ? supplied.get(v) : undefined;
+      return v?.tag === 'var' && value ? [[v, value] as const] : [];
+    })]);
     // A λ used in place binds each input to what its wall takes in.
     if (z.kind === 'lambda') {
       const bound = new Map(outer);
@@ -141,6 +163,15 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
       if (machine.wires.some((w) => w.from.node === arm.id && portKey(w.from.port) === portKey(port))) continue;
       carry(`${arm.id}|${portKey(port)}`, outlet({ node: arm.id, port }), () => arm.id);
     }
+  }
+  // The output wire says what the fed tool makes.
+  const tool = delivered && fed.length ? outlet(delivered.from) : undefined;
+  if (delivered && tool) {
+    try {
+      const bound = within(root.id)!;
+      const made = run(app(tool, ...fed), bound);
+      if (isData(core, made)) values.set(delivered.id, `${fed.map((t) => show(t, hooks)).join(', ')} → ${show(made, hooks)}`);
+    } catch { /* An ill-typed tool makes nothing. */ }
   }
   return values;
 }

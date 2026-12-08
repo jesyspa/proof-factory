@@ -262,10 +262,23 @@ export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis)
   // An empty input of a known type becomes the function's, unless another
   // input's type refers to it: wiring or capping that one settles it.
   const referred = (s: Socket) => analysis.mentions.some((x) => x.node === id && x.on.some((p) => samePort(p, s)));
-  for (const { socket, wire, filled, inferable, missing, expected } of analysis.sockets.get(id) ?? []) {
+  const sockets = analysis.sockets.get(id) ?? [];
+  for (const { socket, wire, filled, inferable, missing, expected } of sockets) {
     const open = !inferable || (missing && !!expected && !analysis.metas.hasMeta(expected) && !referred(socket));
     if (!wire && !filled && open && socket.kind !== 'index' && (n.kind === 'lambda' || expected) && canCap(n, socket)) cap(m, n, socket);
   }
+  if (n.blueprint.abstract.length) return;
+  // A tool takes something. With every input fed, it takes over the wired
+  // values, or the wired types when there are no values.
+  const fed = sockets.filter((s) => s.wire && s.socket.kind !== 'fn' && canCap(n, s.socket));
+  const values = fed.filter((s) => !s.expected || analysis.metas.whnf(s.expected).tag !== 'sort');
+  const taken = (values.length ? values : fed).map((s) => s.socket);
+  const cut = (w: Wire) => w.to.node === id && taken.some((s) => samePort(w.to.port, s));
+  const refused = !taken.length ? 'This block has no input a tool could take'
+    : m.wires.some((w) => w.locked && cut(w)) ? 'This wire is part of the statement' : undefined;
+  if (refused) { delete n.blueprint; return refused; }
+  m.wires = m.wires.filter((w) => !cut(w));
+  for (const socket of taken) cap(m, n, socket);
 }
 
 // A blueprint stays on even when its last socket is uncapped.

@@ -1,6 +1,6 @@
 // The example whose values a def job's board writes on its wires, picked from
 // the ones the job gives.
-import { exampleInputs, exampleLabel, wireValues } from '../../values.ts';
+import { exampleInputs, exampleLabel, toolInputs, wireValues } from '../../values.ts';
 import type { Ctx } from '../view.ts';
 import { esc } from '../canvas/render.ts';
 
@@ -31,11 +31,12 @@ export function setupExamples({ game, draw }: Ctx, host: HTMLElement) {
         mark();
       }
       const { i, result, machine, shift } = game;
-      const next = [job, result, chosen];
+      const next = [job, result, chosen, game.solved];
       if (next.some((v, k) => v !== from[k])) {
         from = next;
-        const { statement, values: rows } = shift.level(i);
-        values = rows && wireValues(machine, result.machines.at(-1)!, result.core, exampleInputs(shift, i, statement, rows[chosen]));
+        const { statement, values: rows, toolValues = [] } = shift.level(i);
+        values = rows && wireValues(machine, result.machines.at(-1)!, result.core, exampleInputs(shift, i, statement, rows[chosen]),
+          game.solved ? toolInputs(shift, i, statement, toolValues) : []);
       }
       return values;
     },

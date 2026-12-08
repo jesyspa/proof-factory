@@ -116,6 +116,18 @@ test('blueprinting an unwired block makes a function of its empty input', () => 
   assert.equal(analysis.metas.show(analysis.outlets.get(id)![0].type!), 'Nat → Nat');
 });
 
+test('blueprinting a fed block takes its input over from the wire', () => {
+  const shift = new Shift(load('inductive.json'));
+  const m = shift.machine(0);
+  const [feed] = addBlock(m, { kind: 'const', name: 'Nat.zero' }, rootOf(m)!.id);
+  const [id] = addBlock(m, { kind: 'const', name: 'Nat.succ' }, rootOf(m)!.id);
+  addWire(m, { node: feed, port: { kind: 'out' } }, { node: id, port: { kind: 'arg', index: 0 } });
+  assert.equal(toggleBlueprint(m, id, shift.check(0, m).machines.at(-1)!.analysis), undefined);
+  const { analysis } = shift.check(0, m).machines.at(-1)!;
+  assert.equal(analysis.metas.show(analysis.outlets.get(id)![0].type!), 'Nat → Nat');
+  assert.equal(m.wires.filter((w) => w.to.node === id).length, 0);
+});
+
 test('a taken word is numbered, and a taken letter gives way to another', () => {
   const m = new Shift(load('naturals.json')).machine(0);
   assert.deepEqual([freshName(m, 'left'), freshName(m, 'left', ['left']), freshName(m, 'x', ['x'])], ['left', 'left2', 'y']);
