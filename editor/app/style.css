@@ -3,18 +3,10 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", sans-serif; }
-/* Each panel keeps its own strip of the window and the board stands between
-   them, so no part of a machine runs under one. A narrow window has no room for
-   strips: there the board fills it, and --frame-edge names the edge a job's
-   framing leaves to each panel. */
+/* The board fills the window; every control floats over it. Each panel keeps
+   its own strip, and --frame-edge names the edge a job's framing leaves to it. */
 body { overflow: hidden; }
-.board-surface {
-  position: fixed; top: 56px; bottom: 68px; left: calc(var(--shelf-w) + 16px); right: calc(var(--side-w) + 16px);
-  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); border-radius: 8px; overflow: hidden;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent);
-}
-body:has(#palette:empty) .board-surface { left: 8px; }
-body:has(#layer-range:not([hidden])) .board-surface { right: calc(var(--side-w) + var(--rail-w) + 28px); }
+.board-surface { position: fixed; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .float {
   position: relative; z-index: 2; background: var(--panel); border-radius: 8px;
   box-shadow: 0 1px 3px rgb(0 0 0 / .22), 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent);
@@ -138,7 +130,6 @@ nav#palette button[data-palette] { touch-action: none; }
   :root { --shelf-w: 150px; --side-w: 220px; --rail-w: 68px; }
 }
 @media (max-width: 700px) {
-  .board-surface, body:has(#palette:empty) .board-surface, body:has(#layer-range:not([hidden])) .board-surface { inset: 0; border-radius: 0; box-shadow: none; }
   .board-status { left: 8px; right: 76px; }
   .hotbar { left: 8px; right: 8px; max-width: calc(100vw - 16px); }
   /* Above the hotkey bar, over a modal too; a cutscene has no bar. */

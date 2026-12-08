@@ -54,9 +54,8 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
     const cue = width && height ? offscreenCue(game.scene, view.camera, width, height, clearOf()) : null;
     toBoard.hidden = !cue;
     if (!cue) return;
-    const board = svg.getBoundingClientRect();
-    toBoard.style.left = `${board.left + cue.x}px`;
-    toBoard.style.top = `${board.top + cue.y}px`;
+    toBoard.style.left = `${cue.x}px`;
+    toBoard.style.top = `${cue.y}px`;
     toBoard.querySelector<HTMLElement>('.arrow')!.style.rotate = `${cue.angle}rad`;
   };
   work.onclick = () => {
