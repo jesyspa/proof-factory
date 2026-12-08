@@ -107,7 +107,7 @@
       "id": "add_three_and_five",
       "title": "Add 3 and 5 in two steps",
       "kind": "def",
-      "intro": "Run `add_from` on 3 to get a machine that adds 3. That machine is on a wire, so a Build runs it on 5.",
+      "intro": "Run “make adder” on 3 to get a machine that adds 3. That machine is on a wire, so a Build runs it on 5.",
       "statement": ": Nat",
       "allows": { "constants": ["add_from"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "solution": "add_from 3 5",
@@ -304,7 +304,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Your last machine at work: `add_from` takes 3 and hands its machine to the Build. The Build feeds that machine 5 and gets 8.",
+          "text": "Your last machine at work: “make adder” takes 3 and hands its machine to the Build. The Build feeds that machine 5 and gets 8.",
           "board": {
             "statement": "(m n : Nat) : Nat",
             "term": "add_from m n",

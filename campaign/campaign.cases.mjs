@@ -223,7 +223,7 @@ test('player text uses the board word for a constant', () => {
 });
 
 test('every job with a board word exists', () => {
-  const jobs = new Set(chapters.flatMap((chapter) => chapter.levels.map((level) => level.id)));
+  const jobs = new Set(allChapters.flatMap((chapter) => chapter.levels.map((level) => level.id)));
   assert.deepEqual([...boardWords.keys()].filter((name) => !name.includes('.') && name !== 'congrArg' && !jobs.has(name)), []);
 });
 

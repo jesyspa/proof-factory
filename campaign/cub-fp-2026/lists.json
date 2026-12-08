@@ -117,18 +117,18 @@
       "allows": { "constants": ["List.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "self", "x": 340, "y": 225 }],
       "solution": "match xs with\n  | List.nil => acc\n  | List.cons x rest => revAcc α rest (List.cons x acc)",
-      "outro": "The recursive call takes the updated list in `revAcc α rest (List.cons x acc)`. The empty arm delivers `acc` without calling Self."
+      "outro": "The recursive call takes the updated list, `add front x acc`. The empty arm delivers `acc` without calling Self."
     },
     {
       "id": "revAcc_spec",
       "title": "Check the collected list",
-      "intro": "Prove that the collecting wire delivers `xs` reversed in front of `acc`. Self gives the induction hypothesis for the shorter list with an updated `acc`, just as in `revAcc`.",
+      "intro": "Prove that the collecting wire delivers `xs` reversed in front of `acc`. Self gives the induction hypothesis for the shorter list with an updated `acc`, just as in “reverse onto”.",
       "kind": "theorem",
       "statement": "(α : Type) (xs acc : List α) : revAcc α xs acc = append α (reverse α xs) acc",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "Eq.symm", "Eq.trans", "reverse", "append_assoc"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "startingBlocks": [{ "kind": "self", "x": 340, "y": 220 }],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons x rest =>\n    Eq.trans (revAcc_spec α rest (List.cons x acc))\n      (Eq.symm (append_assoc α (reverse α rest) (List.cons x List.nil) acc))",
-      "outro": "`revAcc_spec α rest (List.cons x acc)` checks the machine with one more item already collected. `Eq.symm` turns `append_assoc` around to match the output statement."
+      "outro": "Self checks the machine with one more item already collected. `Eq.symm` turns `append_assoc` around to match the output statement."
     },
     {
       "id": "fast_reverse",
@@ -139,7 +139,7 @@
       "statement": "(α : Type) (xs : List α) : revAcc α xs List.nil = reverse α xs",
       "allows": { "constants": ["List.nil", "Eq.trans", "reverse", "revAcc_spec", "append_nil"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.trans (revAcc_spec α xs List.nil) (append_nil α (reverse α xs))",
-      "outro": "`revAcc_spec α xs List.nil` identifies the result as a reversed list joined to an empty list. `append_nil α (reverse α xs)` drops that empty list, completing the shift."
+      "outro": "“check reverse onto” with an empty `acc` identifies the result as a reversed list joined to an empty list. `append_nil α (reverse α xs)` drops that empty list, completing the shift."
     }
   ]
 }
