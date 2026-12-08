@@ -118,9 +118,10 @@ const goals = {
     add_maybe: 'Add the numbers in a and b, or return none if either is empty.',
     for_each: 'Use f on each item of xs and join the resulting lists in order.',
     all_pairs: 'For each x in xs, pair it with every y in ys, in order.',
-    tick: 'Return the current counter reading and count up by one.',
+    tick: 'Return the current count and add one to it.',
+    run_tick: 'Run tick from the count n.',
     pass_count: 'Run first, then run what f makes from its value, counting on from where first stopped.',
-    count_twice: 'Read the counter twice, counting up each time, and return the two readings in order.',
+    count_twice: 'Read the count twice, adding one each time, and return the two readings in order.',
   },
   FunctorsAndMonads: {
     option_bind: optionBind,

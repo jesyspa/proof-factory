@@ -255,6 +255,7 @@ const suiteTable = {
     for_each: examples([[nat, nat, nil(nat), expand], [nat, nat, xs, expand], [nat, nat, ys, expand]]),
     all_pairs: examples([[nat, nat, nil(nat), ys], [nat, nat, xs, nil(nat)], [nat, nat, xs, ys], [nat, bool, xs, flags]]),
     tick: [zero, four].flatMap((s) => examples([[]], runAt(nat, s))),
+    run_tick: examples([[zero], [four]]),
     pass_count: [zero, three].flatMap((s) => examples([[nat, nat, stateFirst, stateStep]], runAt(nat, s))),
     count_twice: [zero, four].flatMap((s) => examples([[]], runAt(pairType(nat, nat), s))),
   },

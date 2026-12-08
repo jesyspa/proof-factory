@@ -63,18 +63,30 @@
     },
     {
       "id": "tick",
-      "title": "Read the counter and count up",
+      "title": "Read the count and add one",
       "kind": "def",
       "statement": ": State Nat",
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "State.mk (fun n => Prod.mk _ _)",
       "solution": "State.mk (fun n => Prod.mk n (Nat.succ n))",
-      "outro": "The pair holds the reading and also the new counter, which is where whatever runs next counts from."
+      "outro": "The pair holds the reading and also the new count, which is where whatever runs next counts from."
+    },
+    {
+      "id": "run_tick",
+      "title": "Run tick from n",
+      "intro": "“run” takes a `State` item and a count, and uses the item’s tool on that count.",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat × Nat",
+      "allows": { "constants": ["tick", "State.run"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["State.run"],
+      "start": { "detached": "tick" },
+      "solution": "State.run tick n",
+      "outro": "“tick” alone waits for a count. “run” gives it one, and the pair comes out."
     },
     {
       "id": "pass_count",
       "title": "Run one State after another",
-      "intro": "`first` hands back a value and a new counter. `f` makes the next `State` from that value.",
+      "intro": "`first` hands back a value and a new count. `f` makes the next `State` from that value.",
       "kind": "def",
       "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -86,13 +98,13 @@
     {
       "id": "count_twice",
       "title": "Two ticks",
-      "intro": "“pass the count” feeds its step only the value, and looks after the counter itself. “state” can make a `State` that hands back any value and leaves the counter as it was.",
+      "intro": "“pass the count” feeds its step only the value, and looks after the count itself. “state” can make a `State` that hands back any value and leaves the count as it was.",
       "kind": "def",
       "statement": ": State (Nat × Nat)",
       "allows": { "constants": ["tick", "pass_count", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "pass_count _ _ tick (fun before => pass_count _ _ tick (fun after => _))",
       "solution": "pass_count _ _ tick (fun before =>\n  pass_count _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
-      "outro": "Run from 0, your build hands back the readings 0 and 1 and leaves the counter at 2.",
+      "outro": "Run from 0, your build hands back the readings 0 and 1 and leaves the count at 2.",
       "leanNote": "Handing back a value and leaving the state alone is `pure` for the state monad."
     }
   ],
@@ -137,11 +149,11 @@
     {
       "id": "state",
       "before": "tick",
-      "title": "A counter passed along",
+      "title": "A count passed along",
       "beats": [
         {
           "id": "b1",
-          "text": "A `State Nat` item keeps a count. Its `run` compartment holds a tool that takes the counter and hands back a number together with the new counter.",
+          "text": "A `State Nat` item works with a count. Its `run` compartment holds a tool that takes the count and hands back a number together with the new count.",
           "board": { "statement": "(s : State Nat) (n : Nat) : Nat × Nat", "term": "State.run s n" }
         }
       ]
@@ -153,10 +165,23 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“and then”, “for each” and “pass the count” each take an item and a step for what is inside it. “and then” runs it only on something that is there, “for each” on every item, and “pass the count” with the counter handed along.",
+          "text": "“and then” takes an item and a step for what is inside it, and runs the step only on something that is there.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
             "term": "and_then _ _ box f"
+          }
+        },
+        {
+          "id": "b2",
+          "text": "“for each” runs its step on every item of a list.",
+          "board": { "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β", "term": "for_each _ _ xs f" }
+        },
+        {
+          "id": "b3",
+          "text": "“pass the count” runs its step on the value of a `State`, with the count handed along.",
+          "board": {
+            "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
+            "term": "pass_count _ _ first f"
           }
         }
       ]
