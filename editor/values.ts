@@ -22,6 +22,13 @@ export function exampleInputs(shift: Shift, i: number, statement: string, exampl
   }));
 }
 
+// An example as the board writes it, for picking it.
+export function exampleLabel(shift: Shift, i: number, statement: string, example: Example, core: Core): string {
+  const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
+  return [...exampleInputs(shift, i, statement, example)]
+    .map(([name, term]) => `${name} = ${show(term, hooks).replace(/^fun (.+?) => /, '$1 ↦ ')}`).join(', ');
+}
+
 // A value to print: a numeral, or a constructor of values. Types, functions
 // and what still waits on an input or a wire are not.
 function isData(core: Core, term: Term): boolean {

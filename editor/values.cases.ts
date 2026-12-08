@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readChapter } from '../campaign/read.mjs';
 import { parseChapter } from '../campaign/schema.mjs';
 import { Shift } from './level.ts';
-import { exampleInputs, wireValues } from './values.ts';
+import { exampleInputs, exampleLabel, wireValues } from './values.ts';
 
 const shift = new Shift(readChapter('fixtures/values.json'));
 function carried(statement: string, term: string, example: Record<string, string>) {
@@ -27,6 +27,11 @@ test('a zone used in place passes values inside', () => {
   assert.deepEqual(carried('(m : Nat) : Nat', '(fun x => Nat.succ x) (Nat.succ m)', { m: '3' }), ['3', '4', '4', '5', '5']);
   // A blueprint's input has no one value.
   assert.deepEqual(carried('(m : Nat) : Nat', 'let f := fun x => Nat.succ x; f m', { m: '3' }), ['3', '4']);
+});
+
+test('an example is named as the board writes it', () => {
+  const { result } = shift.sceneBoard(0, { statement: '(f : Nat → Nat) : Nat', term: '_' });
+  assert.equal(exampleLabel(shift, 0, '(f : Nat → Nat) : Nat', { f: 'fun x => Nat.succ x' }, result.core), 'f = x ↦ x + 1');
 });
 
 test('scene values name inputs of the statement', () => {
