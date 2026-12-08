@@ -1,0 +1,126 @@
+{
+  "id": "Records",
+  "title": "Items with compartments",
+  "intro": "Points and counters are items with named compartments.",
+  "types": [
+    { "name": "Point", "signature": ": Type", "fields": { "x": "Nat", "y": "Nat" } },
+    { "name": "Counter", "signature": ": Type", "fields": { "start": "Nat", "step": "Nat → Nat" } }
+  ],
+  "levels": [
+    {
+      "id": "coord_sum",
+      "title": "Add x and y",
+      "kind": "def",
+      "statement": "(p : Point) : Nat",
+      "allows": { "constants": ["Point.x", "Point.y", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "p": "Point.mk 3 5" }, { "p": "Point.mk 4 0" }],
+      "start": "Point.x p + _",
+      "solution": "Point.x p + Point.y p",
+      "leanNote": "Lean calls a type like `Point` a structure and its compartments fields. The blocks that read a field are projections, and `p.x` is short for `Point.x p`."
+    },
+    {
+      "id": "step_right",
+      "title": "One step right",
+      "kind": "def",
+      "statement": "(p : Point) : Point",
+      "allows": { "constants": ["Point.mk", "Point.x", "Point.y", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "p": "Point.mk 3 5" }, { "p": "Point.mk 0 2" }],
+      "start": "Point.mk _ (Point.y p)",
+      "solution": "Point.mk (Nat.succ (Point.x p)) (Point.y p)"
+    },
+    {
+      "id": "add_points",
+      "title": "Add two points",
+      "kind": "def",
+      "statement": "(p q : Point) : Point",
+      "allows": { "constants": ["Point.mk", "Point.x", "Point.y", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "p": "Point.mk 3 5", "q": "Point.mk 1 2" }, { "p": "Point.mk 0 4", "q": "Point.mk 6 0" }],
+      "solution": "Point.mk (Point.x p + Point.x q) (Point.y p + Point.y q)"
+    },
+    {
+      "id": "run_twice",
+      "title": "Take two steps",
+      "kind": "def",
+      "statement": "(c : Counter) : Nat",
+      "allows": { "constants": ["Counter.start", "Counter.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "c": "Counter.mk 3 (fun k => k + k)" }, { "c": "Counter.mk 0 (fun k => k + 5)" }],
+      "start": { "detached": "Counter.step c (Counter.start c)" },
+      "solution": "Counter.step c (Counter.step c (Counter.start c))"
+    },
+    {
+      "id": "count_up",
+      "title": "Make a counter",
+      "kind": "def",
+      "statement": "(n : Nat) : Counter",
+      "allows": { "constants": ["Counter.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "start": "Counter.mk n _",
+      "solution": "Counter.mk n (fun k => Nat.succ k)",
+      "outro": "This counter carries its own rule for moving on, and another counter can carry a different one."
+    },
+    {
+      "id": "advance",
+      "title": "Move a counter on",
+      "kind": "def",
+      "intro": "Make blueprint on a “step” block whose counter is wired turns it into that counter’s tool.",
+      "statement": "(c : Counter) : Counter",
+      "allows": { "constants": ["Counter.mk", "Counter.start", "Counter.step"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "solution": "Counter.mk (Counter.step c (Counter.start c)) (fun k => Counter.step c k)",
+      "outro": "A compartment gives back what was packed into it, whether that is a number or a tool."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening",
+      "before": "coord_sum",
+      "card": true,
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Some items are divided into compartments. Every item of one kind has the same compartments, each with a name."
+        },
+        {
+          "id": "b2",
+          "text": "A `Point` has two, `x` and `y`, and each holds a number. The “point” block packs them, `x` first.",
+          "board": {
+            "statement": "(a b : Nat) : Point",
+            "term": "Point.mk a b",
+            "play": "deliver",
+            "values": { "a": "3", "b": "5" }
+          }
+        },
+        {
+          "id": "b3",
+          "text": "The “x” block reads one compartment of a point. For a point `q` the number it hands on is written `q.x`.",
+          "board": {
+            "statement": "(q : Point) : Nat",
+            "term": "Point.x q",
+            "play": "deliver",
+            "values": { "q": "Point.mk 3 5" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "counters",
+      "before": "run_twice",
+      "title": "A tool in a compartment",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A compartment can hold a tool. A `Counter` keeps a number in `start` and, in `step`, a tool that moves a number on.",
+          "board": { "statement": "(m : Nat) (g : Nat → Nat) : Counter", "term": "Counter.mk m g" }
+        },
+        {
+          "id": "b2",
+          "text": "The “step” block takes a counter and a number, and uses the counter’s tool on that number. With a tool that adds 5, a 3 becomes 8.",
+          "board": {
+            "statement": "(d : Counter) (m : Nat) : Nat",
+            "term": "Counter.step d m",
+            "play": "deliver",
+            "values": { "d": "Counter.mk 0 (fun k => k + 5)", "m": "3" }
+          }
+        }
+      ]
+    }
+  ]
+}

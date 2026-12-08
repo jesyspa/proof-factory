@@ -10,7 +10,7 @@
     "draft/shift7.json",
     "lists.json",
     "inductive.json",
-    "records.json",
+    "draft/shift10.json",
     "functors-monads.json"
   ],
   "outline": [
@@ -263,19 +263,15 @@
       "id": "Records",
       "title": "Items with compartments",
       "levels": [
-        { "id": "origin", "title": "The origin" },
-        { "id": "swap", "title": "Swap the coordinates" },
+        { "id": "coord_sum", "title": "Add x and y" },
         { "id": "step_right", "title": "One step right" },
-        { "id": "swap_x", "title": "Read after a swap" },
-        { "id": "swap_swap", "title": "Swap twice" },
-        { "id": "run_twice", "title": "Step twice" },
-        { "id": "count_up", "title": "Count up" },
-        { "id": "run_count_up", "title": "Run the counter" }
+        { "id": "add_points", "title": "Add two points" },
+        { "id": "run_twice", "title": "Take two steps" },
+        { "id": "count_up", "title": "Make a counter" },
+        { "id": "advance", "title": "Move a counter on" }
       ],
       "scenes": [
-        { "id": "opening", "before": "origin" },
-        { "id": "reading", "before": "swap", "title": "Reading a compartment" },
-        { "id": "unpack", "before": "swap_swap", "title": "Unpack the whole item" },
+        { "id": "opening", "before": "coord_sum" },
         { "id": "counters", "before": "run_twice", "title": "A tool in a compartment" }
       ]
     },

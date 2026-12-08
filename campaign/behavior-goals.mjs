@@ -103,9 +103,12 @@ const goals = {
   Records: {
     origin: 'Return the point (0, 0).',
     swap: 'Swap the x and y coordinates of p.',
-    step_right: 'Increase the x coordinate of p by one and keep y unchanged.',
-    run_twice: 'Advance the counter from its starting value by two steps and return its reading.',
-    count_up: 'Return a counter that starts at n and adds one at each step.',
+    step_right: 'Make the point that is p with its x one bigger.',
+    coord_sum: 'Add the x and y of p.',
+    add_points: 'Make a point whose x is p.x + q.x and whose y is p.y + q.y.',
+    advance: 'Make a counter that starts one step after c.start and has the same step as c.',
+    run_twice: 'Send out the number c reaches in two steps from c.start.',
+    count_up: 'Make a counter that starts at n and goes up by one at each step.',
   },
   FunctorsAndMonads: {
     option_bind: optionBind,

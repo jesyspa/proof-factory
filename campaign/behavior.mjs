@@ -240,8 +240,12 @@ const suiteTable = {
   },
   Records: {
     origin: examples([[]]), swap: examples(points), step_right: examples(points),
+    coord_sum: examples(points),
+    add_points: examples([[point(one, four), point(three, zero)], [point(two, two), point(zero, one)]]),
     run_twice: examples([[counter(three, inc)], [counter(two, twice)]]),
     count_up: [...examples([[zero], [three]], counterAt(zero)), ...examples([[four]], counterAt(three))],
+    advance: [...examples([[counter(three, inc)]], counterAt(zero)),
+      ...examples([[counter(two, twice)]], counterAt(three))],
   },
   FunctorsAndMonads: {
     option_bind: examples(bindOptions),
