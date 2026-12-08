@@ -40,7 +40,6 @@
     {
       "id": "safe_pred",
       "title": "Step back only when possible",
-      "intro": "The output holds the number one less than `n`, and is empty when there is no such number.",
       "kind": "def",
       "statement": "(n : Nat) : Option Nat",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -53,7 +52,6 @@
     {
       "id": "option_map",
       "title": "Use a tool on what may be there",
-      "intro": "The output holds what `f` makes of the number in `o`, and is empty when `o` is.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (o : Option Nat) : Option Nat",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -63,7 +61,7 @@
     {
       "id": "step_twice",
       "title": "Use a step that can fail, twice",
-      "intro": "`step` turns a number into an `Option Nat`, which is empty when the step fails. The output holds the result of two steps from `n`, and is empty if either fails.",
+      "intro": "`step` turns a number into an `Option Nat`, which is empty when the step fails.",
       "kind": "def",
       "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -84,12 +82,12 @@
         {
           "id": "b1",
           "text": "An item of type `Option Nat` holds one number or nothing. A “some” block packs a number into it.",
-          "board": { "statement": ": Option Nat", "term": "Option.some 3", "play": "run", "values": {} }
+          "board": { "statement": ": Option Nat", "term": "Option.some 3", "values": {} }
         },
         {
           "id": "b2",
           "text": "A “none” block makes an empty item.",
-          "board": { "statement": ": Option Nat", "term": "Option.none", "play": "run", "values": {} }
+          "board": { "statement": ": Option Nat", "term": "Option.none", "values": {} }
         },
         {
           "id": "b3",
@@ -113,7 +111,6 @@
           "board": {
             "statement": "(n : Nat) : Option Nat",
             "term": "match safe_pred n with\n  | Option.none => Option.none\n  | Option.some k => safe_pred k",
-            "play": "run",
             "values": { "n": "1" }
           }
         }
