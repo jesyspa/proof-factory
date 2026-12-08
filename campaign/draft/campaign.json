@@ -30,7 +30,7 @@
         { "id": "zone", "before": "triple_plus_one", "title": "Zones" },
         { "id": "blueprint", "before": "double_plus_one_twice", "title": "Blueprints" },
         { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
-        { "id": "closing", "before": "end", "title": "One at a time" }
+        { "id": "closing", "before": "end", "title": "Two at once" }
       ]
     },
     {

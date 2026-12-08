@@ -7,20 +7,17 @@
     {
       "id": "plus_one",
       "title": "Add one",
-      "intro": "The `+1` block from the scene is already on the board. Wire `n` into it and its outlet to the output, so every number leaves one larger than it came.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": { "detached": "Nat.succ _" },
       "solution": "Nat.succ n",
       "values": [{ "n": "3" }, { "n": "0" }],
-      "outro": "The examples beside the board are numbers to try. Pick one, and each wire shows the number it carries for it.",
       "leanNote": "Lean calls the `+1` block `Nat.succ`, the successor."
     },
     {
       "id": "plus_two",
       "title": "Add two",
-      "intro": "This is the machine from the scene with one wire missing, so find the socket that still waits for a number.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -31,7 +28,7 @@
     {
       "id": "plus_three",
       "title": "Add three",
-      "intro": "This board starts empty, so take the `+1` blocks from the palette.",
+      "intro": "The Blocks panel holds the blocks a machine can use, as many of each as it needs.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -54,7 +51,7 @@
     {
       "id": "double",
       "title": "Double a number",
-      "intro": "An outlet can feed as many sockets as you like, because each wire from it carries the same number. So `n` can fill both sockets of a `+`.",
+      "intro": "An outlet can feed as many sockets as you like, because each wire from it carries the same number.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -97,7 +94,7 @@
     {
       "id": "double_plus_one_twice",
       "title": "Double and add one, twice",
-      "intro": "Build one blueprinted zone that doubles and adds one, then run it twice, so the board holds the work only once.",
+      "intro": "Both Builds run the same blueprinted zone, the second on what the first hands on.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -108,7 +105,6 @@
     {
       "id": "apply",
       "title": "Run a function from an input",
-      "intro": "Each example puts a different function on `f`, so pick another example and watch what the Build hands on change.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n : Nat) : Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -119,19 +115,18 @@
     {
       "id": "twice",
       "title": "Run a function twice",
-      "intro": "Run `f` on `n`, then run it again on what comes out. The one Build on the board is not enough, which the examples show if you try it alone.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n : Nat) : Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f (f n)",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "outro": "Your machine joins the palette as `twice`. Its first socket takes a function, so a blueprinted zone can go there.",
+      "outro": "Your machine joins the Blocks panel as `twice`. Its first socket takes a function, which a blueprinted zone can supply.",
       "startingBlocks": [{ "kind": "built", "x": 0, "y": 0 }, { "kind": "built", "x": 0, "y": 0 }]
     },
     {
       "id": "add_four",
       "title": "Add four with twice",
-      "intro": "Feed `twice` a blueprinted zone that adds two, so it adds two and then two more.",
+      "intro": "The λ zone in the Blocks panel places a new zone, already blueprinted.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["twice", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -143,7 +138,7 @@
     {
       "id": "compose",
       "title": "Join two functions",
-      "intro": "This machine sends out a function, so deliver a blueprinted zone. Inside, run `g` first and `f` on what it hands on.",
+      "intro": "The output takes a function, which is what a blueprinted zone sends out.",
       "kind": "def",
       "statement": "(f g : Nat → Nat) : Nat → Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -242,12 +237,9 @@
     {
       "id": "closing",
       "before": "end",
-      "title": "One at a time",
+      "title": "Two at once",
       "beats": [
-        {
-          "id": "b1",
-          "text": "Every machine so far takes its numbers one wire at a time. Next come crates that hold two things at once."
-        }
+        { "id": "b1", "text": "A crate can also hold two things at once, packed side by side." }
       ]
     }
   ]
