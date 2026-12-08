@@ -192,6 +192,14 @@ test('an excluded middle block names the proposition it is applied to', () => {
   shows('forall_em', '(∀ n, P n) or ¬(∀ n, P n)', 'holds or not');
 });
 
+test('the claim sockets of an Or block name the claims, once known', () => {
+  const i = open('de_morgan');
+  const labels = () => (game.scene.full ?? game.scene).nodes.filter(v => v.title === 'left' && v.kind === 'ctor')
+    .map(v => v.plugs.filter(q => q.socket?.kind === 'arg').slice(0, 2).map(q => q.label));
+  game.load(game.shift.machine(i, { solution: true }));
+  assert.deepEqual(labels(), [['¬p', '¬q']]);
+});
+
 test('a plug’s dot stands clear of its tag’s label', () => {
   const i = open('or_swap');
   game.load(game.shift.machine(i, { solution: true }));

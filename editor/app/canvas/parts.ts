@@ -92,14 +92,19 @@ function title(n: Node): string {
   }
 }
 
+// The propositions of a block's `Or` outlet, as far as they are printable.
+function disjuncts(elab: BoardAnalysis, n: Node): (Term | undefined)[] {
+  const type = elab.outlets.get(n.id)?.find(o => o.outlet.kind === 'out')?.type;
+  return type ? spine(elab.metas.whnf(type))[1].map(p => elab.metas.hasMeta(p) ? undefined : p) : [];
+}
+
 // `q or ¬q` for a `Classical.em` block whose input is `q`.
 function appliedLabel(elab: BoardAnalysis, n: Node): string | undefined {
   if (n.kind !== 'const' || n.name !== 'Classical.em') return;
   // An empty input has no proposition, even where the board implies one.
   if (elab.sockets.get(n.id)?.some(s => s.missing)) return;
-  const type = elab.outlets.get(n.id)?.find(o => o.outlet.kind === 'out')?.type;
-  const p = type && spine(elab.metas.whnf(type))[1][0];
-  if (!p || elab.metas.hasMeta(p)) return;
+  const [p] = disjuncts(elab, n);
+  if (!p) return;
   // Printing the negation brackets the proposition as both sides need.
   const not = elab.metas.show(app(constant('Not'), p));
   return `${not.slice(1)} or ${not}`;
@@ -278,6 +283,14 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
         t = t.body;
       }
       outs[0].typeSlot = true;
+    }
+    // The claim sockets of `∨ left` and `∨ right` name their claims, not the declaration's letters.
+    if (n.kind === 'const' && (n.name === 'Or.inl' || n.name === 'Or.inr')) {
+      const claims = disjuncts(elab, n);
+      for (const [i, q] of args.slice(0, 2).entries()) {
+        const p = q.missing ? undefined : claims[i];
+        q.label = p ? elab.metas.show(p) : 'claim';
+      }
     }
     byId.set(n.id, {
       id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : label,
