@@ -4,7 +4,7 @@ import { nightlyTest } from '../../../test-support/nightly.ts';
 import { readManifest } from '../../../campaign/read.mjs';
 import { campaignFixture, deferredGame, layered, shiftFixtures } from '../game-fixture.ts';
 import { K, tagBox } from './geometry.ts';
-import { hops, renderScene, valueRoom, valueTag } from './render.ts';
+import { hops, renderScene, valueRoom, portValueTags, valueTag } from './render.ts';
 import { dotCentre, plugOf } from './scene.ts';
 import { checkCampaignTags, checkJobTags } from './tags.check.ts';
 import { PALETTES } from './theme.ts';
@@ -77,6 +77,16 @@ test('a value tag stands clear of ports and blocks', () => {
   for (const tag of room.tags) for (const r of room.taken.filter(r => r.w > 0 && r.h > 0)) {
     assert.ok(tag.x >= r.x + r.w || r.x >= tag.x + tag.w || tag.y >= r.y + r.h || r.y >= tag.y + tag.h);
   }
+});
+
+test('an unwired input\'s value keeps off another input\'s wire', () => {
+  const plug = { key: 'x', outlet: { kind: 'port' }, at: { x: 100, y: 20 }, pill: { x: 70, y: 0, w: 60, h: 18 } };
+  const scene = { range: { lower: 0, upper: 0 }, nodes: [{ id: 'n', plugs: [{ ...plug, layer: 0 }] }] } as unknown as Parameters<typeof portValueTags>[0];
+  const run = { source: 'other', box: { x: 0, y: 26, w: 200, h: 4 } };
+  const room: ReturnType<typeof valueRoom> = { taken: [], runs: [run], tags: [], marks: [] };
+  portValueTags(scene, new Map([['n|x', '5']]), PALETTES.dark, room);
+  const [tag] = room.tags;
+  assert.ok(tag && (tag.y + tag.h <= run.box.y || tag.y >= run.box.y + run.box.h), JSON.stringify(tag));
 });
 
 test('or_swap centers arm inputs on the top walls and labels the unknown Match type', () => {

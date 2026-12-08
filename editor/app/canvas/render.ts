@@ -676,13 +676,17 @@ export function valueTag(w: WireView, scene: Scene, value: string, P: Palette, r
   return valueBox(w.wire.id, spot.box, value, wireColor(P, w), P);
 }
 
-// What an input holds while no wire leaves it, on a tag under its plug.
+// What an input holds while no wire leaves it, on a tag under its plug, or else
+// beside its name. Never on a wire, which would read as leaving this input.
 export function portValueTags(scene: Scene, values: ReadonlyMap<string, string>, P: Palette, room: ReturnType<typeof valueRoom>) {
   return scene.nodes.flatMap(v => v.plugs.map(q => {
     const key = `${v.id}|${q.key}`, value = q.outlet && values.get(key);
     if (value === undefined || shadeOf(scene.range, q.layer)) return '';
     const width = Math.min(180, textW(value, 13) + 12);
-    const spot = clearSpot(around({ x: q.at.x, y: q.at.y + 8 + VALUE_H / 2 }, width), room, key);
+    const places = around({ x: q.at.x, y: q.at.y + 8 + VALUE_H / 2 }, width);
+    if (q.pill) for (const x of [q.pill.x + q.pill.w + 6, q.pill.x - 6 - width])
+      places.push({ box: { x, y: q.pill.y + (q.pill.h - VALUE_H) / 2, w: width, h: VALUE_H }, at: q.at });
+    const spot = clearSpot(places.filter(({ box }) => !room.runs.some(r => covered(box, r.box) > 0)), room, key);
     if (!spot) return '';
     room.tags.push(spot.box);
     return valueBox(key, spot.box, value, P.edge, P);
