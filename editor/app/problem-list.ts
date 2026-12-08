@@ -237,7 +237,7 @@ export function problemList(input: ProblemInput): ProblemList {
       && o.socket.index !== s.index && o.socket.index >= hiddenArgs && typeLabel(analysis, o) === type);
     const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs an item to split'
       : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs \`${type}\``
-      : `Wire ${destination(input, n, s)}`;
+      : `${capital(destination(input, n, s))} needs a wire`;
     // Job inputs of the socket's type that enter on a higher layer, where
     // they are easy to miss, or on its own layer when the job requires a wire.
     const known = type !== undefined && !analysis.metas.hasMeta(info.expected!);

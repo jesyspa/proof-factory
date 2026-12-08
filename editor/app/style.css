@@ -149,7 +149,7 @@ body:has(#feedback-open) .side { bottom: 60px; }
 .hotbar[hidden] { display: none; }
 .hotbar [data-slot] { position: relative; flex: 0 1 84px; width: 84px; height: 44px; min-width: 0; display: grid; place-items: center; padding: 10px 4px 2px; border-radius: 6px; font-size: 13px; line-height: 1.15; }
 .hotbar button[data-slot] { touch-action: none; }
-.hotbar [data-slot] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hotbar [data-slot] span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; }
 .hotbar .empty { background: color-mix(in srgb, var(--btn) 45%, transparent); }
 .hotbar .empty kbd { opacity: .45; }
 .hotbar-label { align-self: center; padding: 0 6px; color: var(--quiet); font-size: 12px; }
@@ -231,6 +231,9 @@ body.booting::after { content: "Loading…"; position: fixed; inset: 50% auto au
 .layer-thumb:focus-visible { z-index: 2; outline: 2px solid var(--accent); outline-offset: -1px; border-radius: 3px; }
 #rename label:not([hidden]) { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
 #rename :is(input, select) { font: inherit; min-width: 0; max-width: 100%; }
+/* A drag from the controls must not select their text, which would then be
+   dragged in place of the next block. */
+.left, .hotbar, .corner { user-select: none; }
 svg#board { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; background: var(--bg); shape-rendering: geometricPrecision; }
 svg#board.placing { cursor: copy; }
 svg#board.placing.sizing { cursor: crosshair; }
@@ -274,6 +277,9 @@ svg#board.placing.sizing { cursor: crosshair; }
 #faults p { position: fixed; z-index: 1; width: max-content; max-width: min(18rem, 45vw); margin: 0; padding: 4px 8px; border: 1px solid var(--bad); border-radius: 4px; background: var(--panel); color: var(--bad); font-size: 13px; overflow-wrap: anywhere; pointer-events: none; }
 #formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 var(--mono); overflow-wrap: anywhere; pointer-events: none; }
 .prose code { font-family: var(--mono); }
+/* A monospace space is wide enough to read as a gap in a sentence. */
+.prose p code { word-spacing: -.25em; }
+.prose code.whole { white-space: nowrap; }
 .prose .lean-example { background: var(--bg); border: 1px solid var(--line); padding: 6px 8px; overflow: auto; margin: 6px 0; font-size: 14px; }
 .prose .lean-example code { background: none; padding: 0; }
 .lean-keyword, .lean-operator { color: var(--accent); }
@@ -308,7 +314,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 #dialog.screen > #privacy-notice { position: fixed; inset: auto 170px 8px; margin: 0; border: 0; background: none; color: var(--quiet); font-size: 12px; gap: 4px 12px; text-align: center; }
 #dialog.screen > #privacy-notice button { font-size: 12px; min-height: 22px; padding-block: 0; }
 /* Beside the board, which stays in sight. */
-#dialog.aside { width: var(--side-w); margin: 8px 8px auto auto; box-shadow: 0 4px 18px rgb(0 0 0 / .35); }
+#dialog.aside { width: var(--side-w); margin: calc(var(--brief-h, 0px) + 16px) 8px auto auto; max-height: calc(100dvh - var(--brief-h, 0px) - 24px); box-shadow: 0 4px 18px rgb(0 0 0 / .35); }
 #dialog.aside::backdrop { background: transparent; }
 dialog h2 { margin: 0 0 12px; font-size: 20px; }
 .shift { border-bottom: 1px solid var(--line); }
@@ -349,18 +355,17 @@ button.job-hint-control { outline: 2px solid var(--accent); outline-offset: -2px
 .job-hint-overlay rect, .job-hint-overlay path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 4; }
 .job-hint-overlay .job-hint-source { stroke: var(--good); stroke-dasharray: none; }
 .job-hint-overlay text { fill: var(--accent); stroke: var(--panel); stroke-width: 5; paint-order: stroke; font-weight: 600; }
-button.first-use { outline: 3px solid var(--accent); outline-offset: 3px; animation: first-use 1.1s ease-in-out infinite; position: relative; z-index: 1; }
-/* Inside the button, clear of headings and panel edges. */
-button.first-use::after { content: '◀'; color: var(--accent); position: absolute; right: 2px; top: calc(50% - 8px); line-height: 16px; font-size: 11px; animation: first-use-point 1.1s ease-in-out infinite; pointer-events: none; }
-@keyframes first-use { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 80%, transparent); transform: scale(1); } 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 0%, transparent), 0 0 18px 4px color-mix(in srgb, var(--accent) 70%, transparent); transform: scale(1.07); } }
-@keyframes first-use-point { 50% { transform: translateX(-3px); } }
+/* Drawn inside the button, clear of headings and captions. */
+button.first-use { outline: 3px solid var(--accent); outline-offset: -2px; animation: first-use 1.1s ease-in-out infinite; position: relative; }
+button.first-use::after { content: 'new'; position: absolute; top: 0; right: 0; padding: 0 3px; border-radius: 0 3px 0 4px; background: var(--accent); color: white; font: 700 9px/11px var(--sans, sans-serif); pointer-events: none; }
+@keyframes first-use { 50% { box-shadow: inset 0 0 12px color-mix(in srgb, var(--accent) 75%, transparent); } }
 svg .first-use { filter: drop-shadow(0 0 4px var(--accent)); animation: first-use-svg 1.1s ease-in-out infinite; }
 @keyframes first-use-svg { 50% { filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 0 4px var(--accent)); } }
 #board .open-label { animation: open-label 1.1s ease-in-out infinite; }
 @keyframes open-label { 50% { filter: drop-shadow(0 0 10px #e8a317); } }
 :is(#board, .scene-board) .flow { animation: flow 1.6s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: calc(var(--gap) * -1); } }
-@media (prefers-reduced-motion: reduce) { button.first-use, button.first-use::after, svg .first-use, #board .open-label { animation: none; } :is(#board, .scene-board) .flow { display: none; } }
+@media (prefers-reduced-motion: reduce) { button.first-use, svg .first-use, #board .open-label { animation: none; } :is(#board, .scene-board) .flow { display: none; } }
 dialog.scene { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); outline: none; cursor: pointer; }
 dialog.scene[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; }
 .scene-stage { min-height: 0; display: grid; place-items: center; padding: 16px; }
@@ -380,6 +385,8 @@ dialog.scene[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto
 @keyframes scene-vanish { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .scene-crate, .scene-arrived, .scene-seal, .scene-board .scene-fold { animation: none; } }
 .scene-card { text-align: center; }
+.scene-stage.titled:has(> svg) { grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.titled:has(> svg) h2 { margin-top: 2px; font-size: 28px; }
 .scene-card p { margin: 0; color: var(--quiet); text-transform: uppercase; letter-spacing: .2em; }
 .scene-card h2 { margin: 8px 0 0; font-size: clamp(28px, 6vw, 52px); }
 .scene-caption { background: var(--panel); border-top: 1px solid var(--line); padding: 16px 24px 4px; text-align: center; font-size: clamp(17px, 2.4vw, 22px); min-height: 5.5em; }
@@ -398,3 +405,7 @@ dialog.scene:has(> #feedback-open) .scene-controls { padding: 8px 160px 16px 16p
 :root { --scene: #c2387a; }
 :root[data-theme="dark"] { --scene: #f2a6cc; }
 body > #privacy-notice { position: fixed; z-index: 11; bottom: 8px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 16px); border: 0; border-radius: 8px; box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
+/* In a job the notice stands clear of the hotbar and the board: in the right
+   column where there is one, else above the bar. */
+body:has(.hotbar:not([hidden])) > #privacy-notice { bottom: 68px; }
+@media (min-width: 900px) { body:has(.hotbar:not([hidden])) > #privacy-notice { left: auto; right: 8px; bottom: 56px; transform: none; width: var(--side-w); } }

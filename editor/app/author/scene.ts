@@ -41,7 +41,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
     let shift: Shift;
     try { shift = new Shift(parseChapter(chapter, chapter.id)); } catch (error) { return scene.beats.map(() => error as Error); }
     return scene.beats.map((_, i) => {
-      const board = stageBoard(scene.beats, i);
+      const board = stageBoard(scene.beats, i, scene.card);
       if (!board) return null;
       try { return drawBoard(shift, shift.anchor(scene.before), board, PALETTES[scheme()]); } catch (error) { return error as Error; }
     });

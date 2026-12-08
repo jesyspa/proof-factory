@@ -631,7 +631,7 @@ export class Game {
       const refused = wired ? this.checkEdit((m, p) => {
         const made = this.addPlacement(m, p, t, zone, layer, feeds);
         if ('error' in made) return made.error;
-      }) : this.placementZone(this.machine, zone) ? undefined : 'Drop blocks inside your build';
+      }) : this.placementZone(this.machine, zone) ? undefined : 'Blocks go inside your build';
       return typeof refused !== 'string';
     });
   }
@@ -675,7 +675,7 @@ export class Game {
   private addPlacement(m: Machine, p: Presentation, t: Placement, zone: NodeId, layer?: number | null,
     feeds?: End<Socket>): PlacementEdit {
     const target = this.placementZone(m, zone);
-    if (!target) return { error: 'Drop blocks inside your build' };
+    if (!target) return { error: 'Blocks go inside your build' };
     if (t.kind === 'build-from') {
       const { from } = t;
       if (!this.canApplyFunction(from)) return { error: 'This outlet does not carry a tool' };

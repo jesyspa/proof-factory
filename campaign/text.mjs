@@ -1,6 +1,6 @@
 // @ts-check
-// Campaign prose to HTML: paragraphs, `inline Lean` and ```lean blocks, with
-// Lean highlighted. Each editor names the levels of its board in its own
+// Campaign prose to HTML: paragraphs, `inline Lean` and highlighted ```lean
+// blocks. Each editor names the levels of its board in its own
 // words, which replace the authored {canvasLevel}, {canvasLevels} and
 // {canvasLevel:n}.
 
@@ -23,9 +23,13 @@ export function leanHTML(source) {
   }).join('');
 }
 
+// Inline Lean reads as part of its sentence, so it is not coloured, and a short
+// expression stays on one line.
+const SHORT = 24;
+
 /** @param {string} text */
 const inline = (text) => text.split(/`([^`\n]+)`/g).map((part, i) => i % 2
-  ? `<code class="lean-code">${leanHTML(part)}</code>` : esc(part).replace(/\n/g, ' ')).join('');
+  ? `<code class="lean-code${part.length <= SHORT ? ' whole' : ''}">${esc(part)}</code>` : esc(part).replace(/\n/g, ' ')).join('');
 
 /** @param {string} source @param {BoardWords} words */
 export function campaignHTML(source, words) {

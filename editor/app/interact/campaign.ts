@@ -87,7 +87,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   }
 
   function welcome() {
-    dialog.show('Proving with Pipes', prose('Wire blocks together to prove statements and compute results. Learn one topic at a time in the Campaign.'),
+    dialog.show('Proving with Pipes', prose('Blocks wired together prove statements and compute results.'),
       [['Play', enter]], { primary: true, escape: false, screen: true });
   }
 
@@ -112,7 +112,8 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     });
   }
 
-  // Replays over the Jobs list, which stays open underneath.
+  // Replays over the Jobs list, then opens the job the scene introduces. A
+  // closing scene has none, and returns to the list.
   async function replay(c: number, id: string) {
     const mine = ++request;
     let shift: Shift;
@@ -120,7 +121,10 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     // The open job's shift stays the one held.
     if (game.opened && game.c !== c) files.load(game.c).catch(() => {});
     const scene = shift.chapter.scenes?.find((s) => s.id === id);
-    if (mine === request && scene) await play(shift, c, scene, 'Done');
+    if (mine !== request || !scene) return;
+    const job = shift.chapter.levels.findIndex((l) => l.id === scene.before);
+    await play(shift, c, scene, job < 0 ? 'Done' : 'Start job');
+    if (mine === request && job >= 0) await open(c, job);
   }
 
   const following = () => won ? next() : undefined;

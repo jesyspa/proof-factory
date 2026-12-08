@@ -1,8 +1,8 @@
 // The hotkey bar: ten slots on the keys 1–9 and 0, each holding a block from
 // the construction list. A slot keeps its block across jobs; a job without
-// that block shows the slot empty. A slot the player never set holds the tool
-// that has that digit by default, if the job offers it; one the player
-// cleared ('') stays empty.
+// that block shows the slot empty. The slots the player never set take the
+// job's other blocks from the left; one the player cleared stays empty, and
+// its block ('!' and its key) is not put elsewhere.
 export const SLOT_KEYS = '1234567890';
 export type Saved = (string | null)[];
 
@@ -16,16 +16,13 @@ export function readBar(text: string | null): Saved {
   return emptyBar();
 }
 
-// The item key each slot shows in a job offering `available`.
-export function shownSlots(saved: Saved, available: ReadonlySet<string>, defaults: Readonly<Record<string, string>>): (string | undefined)[] {
-  const byDigit = new Map(Object.entries(defaults).map(([key, digit]) => [digit, key]));
-  const placed = new Set(saved.filter((k): k is string => !!k && available.has(k)));
-  return saved.map((k, i) => {
-    if (k) return available.has(k) ? k : undefined;
-    if (k === '') return undefined;
-    const tool = byDigit.get(SLOT_KEYS[i]);
-    return tool && available.has(tool) && !placed.has(tool) ? tool : undefined;
-  });
+// The item key each slot shows in a job offering `available`, listed in the
+// order in which they fill free slots.
+export function shownSlots(saved: Saved, available: readonly string[]): (string | undefined)[] {
+  const offered = new Set(available);
+  const taken = new Set(saved.map((k) => k?.replace(/^!/, '')));
+  const free = available.filter((k) => !taken.has(k));
+  return saved.map((k) => k === null ? free.shift() : offered.has(k) ? k : undefined);
 }
 
 export type BarEdit = { put: string; at: number } | { swap: [number, number] } | { clear: number };
@@ -35,11 +32,11 @@ export type BarEdit = { put: string; at: number } | { swap: [number, number] } |
 export function editBar(saved: Saved, shown: (string | undefined)[], edit: BarEdit): Saved {
   const next = saved.map((k, i) => shown[i] ?? k);
   if ('put' in edit) {
-    next.forEach((k, i) => { if (k === edit.put) next[i] = ''; });
+    next.forEach((k, i) => { if (k === edit.put || k === `!${edit.put}`) next[i] = '!'; });
     next[edit.at] = edit.put;
   } else if ('swap' in edit) {
     const [a, b] = edit.swap;
     [next[a], next[b]] = [next[b], next[a]];
-  } else next[edit.clear] = '';
+  } else next[edit.clear] = `!${next[edit.clear] ?? ''}`;
   return next;
 }

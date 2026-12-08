@@ -277,7 +277,7 @@ export function toggleCap(m: Machine, id: NodeId, socket: Socket): string | unde
   const affected = (w: Wire) => w.to.node === id && (samePort(w.to.port, socket) ||
     (socket.kind === 'gap' && w.to.port.kind === 'type' && w.to.port.port === socket.port));
   if (m.wires.some((w) => w.locked && affected(w))) return 'This wire is part of the statement';
-  if (n.kind !== 'lambda' && at < 0 && m.wires.some(affected)) return 'Remove the wire before capping this input';
+  if (n.kind !== 'lambda' && at < 0 && m.wires.some(affected)) return 'A wired input cannot be capped';
   // A λ swaps a gap for a type socket.
   if (n.kind === 'lambda') m.wires = m.wires.filter((w) => !affected(w));
   if (at >= 0) n.blueprint.abstract.splice(at, 1);

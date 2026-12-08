@@ -77,6 +77,7 @@ test('seal closes the λ zone into a block at its output and takes the wires ins
 test('a beat without a board keeps the one before it on the stage, standing still', () => {
   const beats = [{}, { board: { statement: '(n : Nat) : Nat', term: 'n', play: 'run' as const } }, {}];
   assert.equal(stageBoard(beats, 0), undefined);
+  assert.ok(stageBoard(beats, 0, true));
   assert.equal(stageBoard(beats, 1), beats[1].board);
   assert.deepEqual(stageBoard(beats, 2), { statement: '(n : Nat) : Nat', term: 'n' });
 });

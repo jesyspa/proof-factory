@@ -340,7 +340,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     if (n.kind !== 'lambda' && isAbstracted(n, s)) {
       info.capped = true;
       const at: At = { kind: 'node', node: n.id };
-      if (!exp && expected !== 'sort') throw new Fault(at, 'Wire the inputs this input’s type depends on before abstracting it');
+      if (!exp && expected !== 'sort') throw new Fault(at, 'This input’s type depends on inputs with no wire yet');
       const type = exp ?? M.fresh(ctx, 'sort');
       const v = M.local(abstractedName(n, s) || 'x', type);
       caps.set(n.id, [...(caps.get(n.id) ?? []), v]);

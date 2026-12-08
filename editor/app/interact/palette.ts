@@ -24,9 +24,10 @@ import { parseSocket, pendingPlug } from './wire.ts';
 export interface Item { key: string; label: string; symbol?: string; lean?: string; job?: string; template: Template }
 export interface Section { title: string; family?: boolean; items: Item[] }
 
-export const TOOL_KEYS: Record<string, string> = { build: '1', lambda: '2', match: '3', self: '4', number: '5', pi: '6', map: '7', bind: '8' };
-export const PLACING_LINE = 'Click in your build to place (Shift keeps placing)';
-export const SIZING_LINE = 'Click to place, or drag to size (Shift keeps placing)';
+// Free hotkey slots take these first, then the job's other blocks.
+const TOOLS_FIRST = ['build', 'lambda', 'match', 'self', 'number', 'pi', 'map', 'bind'];
+export const PLACING_LINE = 'A click in your build places it (Shift keeps placing)';
+export const SIZING_LINE = 'A click places it, a drag sizes it (Shift keeps placing)';
 
 const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
 // A family is headed in plain words, not by its type's name.
@@ -44,7 +45,7 @@ function needsZone({ shift, i }: Game) {
 }
 
 // Blocks without a family and Number, each family of blocks, Structure, then
-// Tools. A palette entry's digit (TOOL_KEYS) is its slot on an unset hotkey bar.
+// Tools.
 export function paletteItems(game: Game): Section[] {
   const { allows } = game.job;
   const zones = game.shift.zones[game.i];
@@ -78,8 +79,8 @@ export function paletteItems(game: Game): Section[] {
   return sections;
 }
 
-export const FEEDING_LINE = 'Click in your build to place the block that feeds the socket';
-const SIZED_FEEDING_LINE = 'Click to place the block that feeds the socket, or drag to size it';
+export const FEEDING_LINE = 'A click in your build places the block that feeds the socket';
+const SIZED_FEEDING_LINE = 'A click places the block that feeds the socket, a drag sizes it';
 
 export interface BoardDrop {
   over(e: { clientX: number; clientY: number }): boolean;
@@ -217,7 +218,8 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
       : `${s.title === 'Blocks' ? '' : `<h3>${esc(s.title)}</h3>`}${s.items.map(button).join('')}`).join('');
   }
   function renderBar() {
-    slots = shownSlots(saved, new Set(items.keys()), TOOL_KEYS);
+    const rank = (key: string) => { const i = TOOLS_FIRST.indexOf(key); return i < 0 ? TOOLS_FIRST.length : i; };
+    slots = shownSlots(saved, [...items.keys()].sort((a, b) => rank(a) - rank(b)));
     bar.innerHTML = '<span class="hotbar-label">Hotkeys</span>' + slots.map((key, i) => {
       const item = key ? items.get(key) : undefined;
       return item
@@ -270,7 +272,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
       carry.hidden = !view.placing || !at || (layer === 0 && !ctx.game.hasLayerWork);
       carryLayer.textContent = `Layer ${Math.max(0, layer)}`;
       raise.hidden = lower.hidden = true;
-      line.textContent = view.placing?.kind === 'build-from' ? 'Click where the Build goes' : view.placing && view.feeding ? sized ? SIZED_FEEDING_LINE : FEEDING_LINE : view.placing ? sized ? SIZING_LINE : PLACING_LINE : '';
+      line.textContent = view.placing?.kind === 'build-from' ? 'A click places the Build' : view.placing && view.feeding ? sized ? SIZED_FEEDING_LINE : FEEDING_LINE : view.placing ? sized ? SIZING_LINE : PLACING_LINE : '';
     },
   };
 }
