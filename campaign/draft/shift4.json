@@ -6,7 +6,7 @@
     {
       "id": "same",
       "title": "Hand on an item of any type",
-      "intro": "The arrows of Layers set the lowest layer on show, blue, and the highest, black. With the black one raised to 1, {canvasLevel:1} shows around the board.",
+      "intro": "The arrows of Layers set the lowest layer on show, blue, and the highest, black. Until the black one is raised to 1, {canvasLevel:1} shows only faintly around the board.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -63,7 +63,7 @@
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "With `p` wired, one arm hands on the `p` that `hp` takes and the other the `¬p` that `hnp` takes.",
+      "outro": "With `p` wired, one arm gets the `p` that `hp` takes and the other the `¬p` that `hnp` takes.",
       "leanNote": "The “holds or not” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
     },
     {
@@ -93,7 +93,7 @@
     {
       "id": "not_not_elim",
       "title": "Use a ¬¬p as a p",
-      "intro": "A `¬¬p` is a tool that turns a `¬p` into `False`, so it holds no `p` to take out.",
+      "intro": "A `¬¬p` is a tool that turns a `¬p` into `False`, so it holds no `p` to take out. The tag in a Match’s corner shows the type its arms deliver, and reads `?` with a blank mark until the Match’s outlet is wired.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -105,7 +105,7 @@
     {
       "id": "pick_claim",
       "title": "Prove Q for 3",
-      "intro": "The `n` socket of the Build takes its number on {canvasLevel:1}, and the Number block makes the number set in its Value.",
+      "intro": "The `n` socket of the Build takes its number on {canvasLevel:1}, where the target’s claim `Q 3` gets its 3.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
@@ -187,7 +187,7 @@
         },
         {
           "id": "b3",
-          "text": "The claim wired there decides what the arms of a Match on the block hand on, a reason for `r` in one and a `¬r` in the other.",
+          "text": "The claim wired there decides what the arms of a Match on the block get: a reason for `r` in one and a `¬r` in the other.",
           "board": {
             "upper": true,
             "statement": "(r q : Prop) : q",
@@ -220,7 +220,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Whatever number `h` is fed, it hands back a reason for `Q` of that number, so one build covers every number.",
+          "text": "Fed 3 and then 5, the one input `h` hands back reasons for `Q 3` and `Q 5`, and “both” joins them into `Q 3 ∧ Q 5`.",
           "board": {
             "upper": true,
             "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3 ∧ Q 5",
