@@ -80,3 +80,13 @@ test('a proof wired where a claim goes leaves the claim unknown', () => {
   const types = analysis.sockets.get(left.id)!.flatMap((s) => (s.expected ? [analysis.metas.show(s.expected)] : []));
   assert.ok(types.every((t) => !t.includes('hnp')), types.join(', '));
 });
+
+test('a “same” with no value wired reads as the claim it proves', () => {
+  const shift = new Shift(readChapter('draft/shift6.json'));
+  const i = shift.index.get('two_plus_two')!;
+  const machine = shift.machine(i);
+  const same = machine.nodes.find((n) => n.kind === 'const' && n.name === 'Eq.refl')!.id;
+  const { analysis } = shift.check(i, machine).machines.at(-1)!;
+  assert.equal(analysis.metas.show(analysis.outlets.get(same)![0].type!), '2 + 2 = 4');
+});
+

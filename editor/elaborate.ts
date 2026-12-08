@@ -938,6 +938,15 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     if (o.type) o.type = takenType(node, o.outlet, M.instantiate(o.type, labels));
     if (o.value) o.value = M.instantiate(o.value, labels);
   }
+  // A “same” left to infer its value reads as the claim it proves, not as the
+  // side inference happened to take: `2 + 2 = 4`, not `2 + 2 = 2 + 2`.
+  for (const w of machine.wires) {
+    const from = nodes.get(w.from.node);
+    if (from?.kind !== 'const' || from.name !== 'Eq.refl' || faulty.has(w.id) || sockets.get(from.id)?.some((q) => q.wire)) continue;
+    const asked = sockets.get(w.to.node)?.find((q) => q.wire === w.id)?.expected;
+    const out = outletInfo.get(from.id)?.[0];
+    if (asked && out && !M.hasMeta(asked)) out.type = asked;
+  }
 
   const result: Elaboration = {
     name: machine.name, sockets, outlets: outletInfo, applications, errors, metas: M, refinements, impossibleArms,
