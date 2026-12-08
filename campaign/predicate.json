@@ -12,18 +12,18 @@
       "start": "h _",
       "noInfer": ["Build 0"],
       "solution": "h a",
-      "outro": "The argument `a` travels on {canvasLevel:1}; its proof `P a` travels on the {canvasLevel:0}."
+      "outro": "`P a` is a claim about `a`, so you gave the Build both. The value `a` travels on {canvasLevel:1} because later stamps mention it, and its proof travels on the {canvasLevel:0}."
     },
     {
       "id": "specialize_imp",
       "title": "Get Q from P at a",
-      "intro": "The rule needs both a value and a proof about that same value.",
+      "intro": "`h` is a rule about any value, so it needs to know which value you mean as well as a proof about it.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (a : α) (hp : P a) : Q a",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h a _",
       "solution": "h a hp",
-      "outro": "The factory can fill in the value socket: the type `P a` already tells it which value the proof is about."
+      "outro": "Stamps have to line up, and the game fills in what it can work out from that. Your proof is stamped `P a`, so the value socket can only take `a`, and you may leave it empty."
     },
     {
       "id": "generalize",
@@ -38,18 +38,18 @@
     {
       "id": "forall_and",
       "title": "Prove both for every value",
-      "intro": "Both proofs must be about the same value.",
+      "intro": "`P x ∧ Q x` makes both claims about one `x`, so both proofs must be about the same value.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (hp : ∀ x, P x) (hq : ∀ x, Q x) : ∀ x, P x ∧ Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun x => And.intro (hp x) _",
       "solution": "fun x => And.intro (hp x) (hq x)",
-      "outro": "Both Builds use the same value, even if the factory fills in both value sockets."
+      "outro": "Both Builds get the same value even if you leave their value sockets to the game, because the stamps only line up that way."
     },
     {
       "id": "forall_chain",
       "title": "Get R from P at a",
-      "intro": "The two rules lead through `Q a`.",
+      "intro": "Neither rule goes from `P a` to `R a` directly, so go by way of `Q a`.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q R : α → Prop) (hpq : ∀ x, P x → Q x) (hqr : ∀ x, Q x → R x) (a : α) (hp : P a) : R a",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -58,13 +58,13 @@
     {
       "id": "forall_split",
       "title": "Separate two universal proofs",
-      "intro": "Make two machines, and each must work for every value on its own.",
+      "intro": "The output asks for two claims about every value, so make two machines that each work for any value on their own.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : (∀ x, P x) ∧ (∀ x, Q x)",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "And.intro (fun x => And.left (h x)) _",
       "solution": "And.intro (fun x => And.left (h x)) (fun x => And.right (h x))",
-      "outro": "A λ zone's input can carry a value just as easily as a proof."
+      "outro": "Each blueprinted zone took in a value, so a zone's input can carry a value as well as a proof."
     },
     {
       "id": "witness",
@@ -105,17 +105,17 @@
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match he with\n  | Exists.intro w k => h w _",
       "solution": "match he with\n  | Exists.intro w k => h w k",
-      "outro": "The function on input `h` can run inside the Match arm, where the value and its proof are available."
+      "outro": "`h` needs a value and a proof about it, which only exist inside the Match arm. So you ran `h` there, which works because wires can run into an arm."
     },
     {
       "id": "not_exists",
       "title": "Show P holds nowhere",
-      "intro": "`¬∃ x, P x` is a machine that turns such a crate into `False`.",
+      "intro": "`¬∃ x, P x` means `∃ x, P x` leads to `False`. So you need a machine that takes a crate stamped `∃ x, P x` and makes `False`.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": ["Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
-      "outro": "Inside the function, an assumed `∃ x, P x` plays the role of the previous job's input `he`. The contradiction now gives `False` where the previous job gave `Q`."
+      "outro": "Inside your machine, the assumed `∃ x, P x` played the part of the previous job's input `he`. So the same steps worked, ending in `False` where they ended in `Q` before."
     },
     {
       "id": "reflexive",
@@ -124,7 +124,7 @@
       "statement": "(α : Type) (a : α) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl a",
-      "outro": "The factory can read the value from the output type."
+      "outro": "The output has to line up with what “same” makes, so the game can work out the value from the output alone."
     },
     {
       "id": "symmetric",
@@ -138,13 +138,13 @@
     {
       "id": "transitive",
       "title": "Join two equalities",
-      "intro": "Open one of the two equalities and see what the stamps turn into.",
+      "intro": "A Match on an equality changes the stamps inside its arm, so open one of the two and see what they turn into.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hbc : b = c) : a = c",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match hbc with\n  | Eq.refl _ => _",
       "solution": "match hbc with\n  | Eq.refl _ => hab",
-      "outro": "Once `c` becomes `b`, the arm asks for `a = b`, which `hab` already proves."
+      "outro": "Because `c` becomes `b` inside the arm, the arm asks for `a = b`, which `hab` already proves."
     },
     {
       "id": "substitute",
@@ -153,7 +153,7 @@
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match h with\n  | Eq.refl _ => ha",
-      "outro": "Replacing `b` with `a` turns `P b` into `P a`, so equal values share every property."
+      "outro": "Inside the arm `b` is replaced by `a`, so the arm asks for `P a`. That is why equal values share every property."
     },
     {
       "id": "substitute_back",
@@ -162,7 +162,7 @@
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (hb : P b) : P a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "match h with\n  | Eq.refl _ => hb",
-      "outro": "In the arm, `hb` proves `P a`, which is what the arm needs. The stamp on an input changes inside a Match too.",
+      "outro": "This time the arm asks for `P a`, and `hb` proves it because its stamp changed from `P b` too. A Match changes the stamps on inputs as well as the one on the output.",
       "leanNote": "This is dependent pattern matching: the types in an arm change to fit the case it handles."
     },
     {
@@ -178,18 +178,18 @@
     {
       "id": "equation_chain",
       "title": "Join equalities that face opposite ways",
-      "intro": "The two equalities share `b`, but both point toward it.",
+      "intro": "“chain” needs two equalities that meet in the middle, but these two both point toward `b`.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "Eq.trans hab _",
       "solution": "Eq.trans hab (Eq.symm hcb)",
-      "outro": "Turning the second equality around lets its left side meet the first one’s right side at `b`."
+      "outro": "Flipping the second equality puts `b` on its left, so it meets the first one at `b`."
     },
     {
       "id": "forall_em",
       "title": "Either every number satisfies P or not",
-      "intro": "You don’t have to decide which of the two sides holds.",
+      "intro": "“p or ¬p” works for any claim, so you don't have to decide which of the two sides holds.",
       "kind": "theorem",
       "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
       "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
@@ -197,7 +197,7 @@
       "noInfer": ["Classical.em 0", "Build 0"],
       "highlights": ["pi"],
       "solution": "Classical.em (∀ (n : Nat), P n)",
-      "outro": "The statement travels on {canvasLevel:1}, and the type `Nat` travels on {canvasLevel:2}."
+      "outro": "The claim you built is itself a thing on the board, so it travels on {canvasLevel:1}. It mentions the type `Nat`, which travels on {canvasLevel:2}."
     }
   ],
   "scenes": [
@@ -238,7 +238,7 @@
         },
         {
           "id": "b2",
-          "text": "In a λ zone, the value `x` comes in through the wall. Whatever you make about `x` goes out the bottom.",
+          "text": "A blueprinted zone makes such a machine. The value `x` comes in through its wall, so whatever you make about `x` inside works for any value, and it goes out the bottom.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) : ∀ x, P x ∧ P x",
             "term": "fun x => And.intro (f x) (f x)"
@@ -266,7 +266,7 @@
         },
         {
           "id": "b3",
-          "text": "A Match opens it again. Inside the arm you have a value and a proof about it, though you didn’t choose the value.",
+          "text": "A Match opens it again, so inside the arm you have a value and a proof about it. You didn’t choose the value, so you only know what the proof says about it.",
           "board": {
             "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x) : ∃ x, Q x",
             "term": "match h with | Exists.intro w k => _"
@@ -306,7 +306,7 @@
         },
         {
           "id": "b2",
-          "text": "Inside the arm, `b` is the same value as `a`. Stamps there that mentioned `b` now say `a`.",
+          "text": "Inside the arm, `b` is the same value as `a`. So stamps there that mentioned `b` now say `a`.",
           "board": {
             "statement": "(α : Type) (f : α → α) (a b : α) (h : a = b) : f a = f b",
             "term": "match h with | Eq.refl _ => _"
@@ -321,17 +321,17 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Three blocks save you a Match. “flip” turns `a = b` into `b = a`.",
+          "text": "Some steps with equalities come up often, so three blocks do them without a Match. “flip” turns `a = b` into `b = a`.",
           "board": { "statement": "(α : Type) (a b : α) (h : a = b) : b = a", "term": "Eq.symm h" }
         },
         {
           "id": "b2",
-          "text": "“chain” joins two equalities that meet in the middle.",
+          "text": "“chain” joins two equalities that meet in the middle, because values equal to the same thing are equal to each other.",
           "board": { "statement": "(α : Type) (a b c : α) (h : a = b) (k : b = c) : a = c", "term": "Eq.trans h k" }
         },
         {
           "id": "b3",
-          "text": "“both sides” runs one function on both sides of an equality. Here “chain” then carries on from `g b`.",
+          "text": "“both sides” runs one function on both sides of an equality, because equal inputs give equal results. Here “chain” then carries on from `g b`.",
           "board": {
             "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
             "term": "Eq.trans (congrArg g h) k"
@@ -346,7 +346,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "So far your zones have built proofs. A Π zone builds the statement itself, here `∀ n : Nat, n = n`.",
+          "text": "So far your blueprinted zones have built proofs. A Π zone builds the statement itself, such as `∀ n : Nat, n = n` here.",
           "board": { "statement": ": Prop", "term": "∀ (n : Nat), n = n" }
         }
       ]
@@ -358,7 +358,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Next, crates hold numbers. Your machines will compute with them, and you will prove equations about the results.",
+          "text": "Next, crates hold numbers. Your machines will compute with them, so you can also prove equations about the results.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
         }
       ]
