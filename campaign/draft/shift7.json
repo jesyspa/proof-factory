@@ -47,7 +47,7 @@
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Option.none\n  | Nat.succ k => Option.some k",
       "values": [{ "n": "3" }, { "n": "0" }],
-      "outro": "An empty item for `0` can’t be mistaken for the answer `0`, which a 1 gives."
+      "outro": "Stepping back from 1 gives the number `0`, but stepping back from `0` gives an empty item, so you can tell the two apart."
     },
     {
       "id": "option_map",
@@ -94,8 +94,7 @@
           "text": "A Match on such an item has two arms. The “some” arm hands you the number, and the “none” arm has nothing to hand you.",
           "board": {
             "statement": "(o : Option Nat) : Nat",
-            "term": "match o with\n  | Option.none => _\n  | Option.some a => _",
-            "focus": ["o"]
+            "term": "match o with\n  | Option.none => _\n  | Option.some a => _"
           }
         }
       ]
