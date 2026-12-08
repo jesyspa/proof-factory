@@ -13,14 +13,14 @@ const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', layers: 'bad', unprov
 // Text with `code` spans.
 const rich = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 
-function entryHTML(e: Entry, i: number) {
+function entryHTML(e: Entry, i: number, flat: boolean) {
   const button = (attrs: string, html: string) => `<button type="button" class="goto" ${attrs}>${html}</button>`;
   if (e.kind === 'error') return `<li>${e.target ? button(`data-entry="${i}"`, esc(e.text)) : esc(e.text)}</li>`;
   const links = e.sources.map((s, j) => {
     const link = button(`data-source="${i}:${j}"`, `<code>${esc(s.name)}</code>`);
-    return e.required ? `${link} on layer ${s.layer}` : link;
+    return e.required && !flat ? `${link} on layer ${s.layer}` : link;
   });
-  const from = links.length ? `, from ${links.join(' or ')}${e.required ? '' : ' on the layer above'}` : '';
+  const from = links.length ? `, from ${links.join(' or ')}${e.required || flat ? '' : ' on the layer above'}` : '';
   const alternative = e.blueprint ? ' or use To blueprint' : '';
   return `<li class="gap">${button(`data-entry="${i}"`, rich(e.text))}${from}${alternative}</li>`;
 }
@@ -128,7 +128,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       count.textContent = total ? String(total) : status === 'solved' ? '✓' : '';
       let html = '';
       if (status !== 'invalid' && !hasBehavior) html += `<div class="${STATUS_CLASS[status]}" role="status">${esc(STATUS_TEXT[status])}</div>`;
-      const rows = entries.map(entryHTML);
+      const rows = entries.map((e, i) => entryHTML(e, i, game.flat));
       if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more sockets to wire</li>`);
       if (rows.length) html += `<ul class="errors">${rows.join('')}</ul>`;
       if (game.message) html += `<p class="refused">${esc(game.message)}</p>`;
