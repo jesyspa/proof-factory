@@ -48,8 +48,8 @@ async function play(page, origin) {
   await scene.waitFor();
   await page.keyboard.press('Escape');
   assert.equal(await scene.count(), 0);
-  await button('Back').press('Enter');
-  await button('Close').press('Enter');
+  // A replayed scene leads into its job.
+  await page.locator('#dialog[open]').waitFor({ state: 'detached' });
 
   // A job that one wire solves.
   await openJob(page, 'same');
