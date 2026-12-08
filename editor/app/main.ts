@@ -21,7 +21,7 @@ import { setupProblems } from './interact/problems.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupHoverActions } from './interact/hover-actions.ts';
 import { setupToolbar } from './interact/toolbar.ts';
-import { currentDraft, noZone, placementAim, placementAreas } from './interact/placement.ts';
+import { currentDraft, placementOutcome, placementAreas } from './interact/placement.ts';
 import { detailKey, aimed, ghost, gripTransform, previewPath, renderCarried, renderPlacementAreas, renderScene, sizing } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
@@ -126,10 +126,8 @@ function main() {
       }
       const pointer = currentDraft(game, view)?.press ?? view.carry.at;
       if (view.placing && pointer) {
-        const { zone, at, options } = placementAim(game, view, pointer);
-        const aim = zone ? game.placementCheck(view.placing, zone, at, options) : { refusal: noZone(game, at) };
-        const unknown = { x: at.x - K.BW / 2, y: at.y - K.BH / 2, w: K.BW, h: K.BH };
-        preview += aimed(unknown, aim, P, view.camera.scale);
+        const { at, options, aim, held } = placementOutcome(game, view, pointer);
+        preview += aimed(held, aim, P, view.camera.scale);
         if (options.size) preview += sizing({ ...at, ...options.size }, aim, P, view.camera.scale);
       }
       const areasState = [view.placing, view.feeding, view.moving?.chain[0], game.presentation, game.range];

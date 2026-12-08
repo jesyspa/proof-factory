@@ -7,7 +7,7 @@ import type { End, Outlet } from '../../graph.ts';
 import { holderAt, local, plugOf, route } from '../canvas/scene.ts';
 import { layerAt } from '../canvas/geometry.ts';
 import type { Pt } from '../board.ts';
-import { currentDraft, noZone, placementAim, sizesOnPlacement } from './placement.ts';
+import { NO_ROOM, currentDraft, movedAside, noZone, placementOutcome, sizesOnPlacement } from './placement.ts';
 import { cancelAction } from './keyboard.ts';
 import { followGrowth } from './toolbar.ts';
 import type { Ctx } from '../view.ts';
@@ -48,10 +48,6 @@ export function dropTarget(ctx: Ctx, id: string, delta: Pt, pointer: Pt) {
   return { zone: zone.id, relLayer, at: { x: v.x + delta.x, y: v.y + delta.y } };
 }
 
-// A part lands under the pointer, give or take a snap or a small gap. Where it
-// would have to move further aside, it is refused.
-const GIVE = 20;
-
 export function moveAim(ctx: Ctx, id: string, delta: Pt, pointer: Pt) {
   const v = ctx.game.scene.byId.get(id)!;
   const held = { x: v.x + delta.x, y: v.y + delta.y, w: v.w, h: v.h };
@@ -59,7 +55,7 @@ export function moveAim(ctx: Ctx, id: string, delta: Pt, pointer: Pt) {
   let aim = target ? ctx.game.dropCheck(id, target.zone, target.at, target.relLayer)
     : { refusal: noZone(ctx.game, pointer) };
   const { box } = aim;
-  if (!aim.refusal && box && Math.hypot(box.x - held.x, box.y - held.y) > GIVE * v.unit) aim = { refusal: 'No room here' };
+  if (!aim.refusal && box && movedAside(box, held, v.unit)) aim = { refusal: NO_ROOM };
   return { target, held, aim };
 }
 
@@ -69,12 +65,12 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   const world = (e: { clientX: number; clientY: number }) => { const p = point(e); return toWorld(view.camera, p.x, p.y); };
 
   // Shift keeps the block chosen for another one.
-  const place = (e: { clientX: number; clientY: number; shiftKey: boolean }, aim = placementAim(game, view, world(e))) => {
+  const place = (e: { clientX: number; clientY: number; shiftKey: boolean }, outcome = placementOutcome(game, view, world(e))) => {
     if (!view.placing) return false;
     view.carry.at = world(e);
-    const { zone, at, options } = aim;
-    if (!zone) {
-      game.message = noZone(game, view.carry.at);
+    const { zone, at, options, aim } = outcome;
+    if (!zone || aim.refusal === NO_ROOM) {
+      game.message = aim.refusal!;
       ctx.refresh(); return true;
     }
     if (view.placing.kind === 'build-from') {
@@ -307,9 +303,9 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       if (!draft) { view.zoneDraft = undefined; ctx.draw(); return; }
       const p = point(e);
       if (d.moved || Math.hypot(p.x - d.x, p.y - d.y) > 3) draft.to = world(e);
-      const aim = placementAim(game, view, draft.press);
+      const outcome = placementOutcome(game, view, draft.press);
       view.zoneDraft = undefined;
-      followGrowth(ctx, () => place(e, aim));
+      followGrowth(ctx, () => place(e, outcome));
       return;
     }
     if (d.kind === 'resize') {

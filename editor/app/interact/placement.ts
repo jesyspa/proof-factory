@@ -1,12 +1,12 @@
 import type { Presentation, Pt, Rect } from '../board.ts';
 import type { Camera } from '../camera.ts';
-import { inside, landingRoom, layerAt, standingRoom, takenRoom } from '../canvas/geometry.ts';
+import { K, inside, landingRoom, layerAt, standingRoom, takenRoom } from '../canvas/geometry.ts';
 import type { NodeId } from '../../graph.ts';
 import { holderAt, local } from '../canvas/scene.ts';
 import { layerOf, portLayer } from '../layers.ts';
 import { shows } from '../canvas/visible.ts';
 import type { Range } from '../canvas/visible.ts';
-import type { Game, Placement } from '../state.ts';
+import type { Aim, Game, Placement } from '../state.ts';
 import type { View } from '../view.ts';
 
 const targetLayer = (game: Game, view: View, layer: number) => view.feeding
@@ -50,6 +50,24 @@ export function placementAim(game: Game, view: View, pointer: Pt) {
   const at = d?.to ? { x: Math.min(press.x, d.to.x), y: Math.min(press.y, d.to.y) } : press;
   const size = d?.to && { w: Math.abs(press.x - d.to.x), h: Math.abs(press.y - d.to.y) };
   return { zone: target.zone, at, options: { layer: target.layer, feeds: view.feeding ?? undefined, centred: !size, size } };
+}
+
+// A part lands under the pointer, give or take a snap or a small gap. Where it
+// would have to move further aside, it is refused.
+const GIVE = 20;
+export const movedAside = (box: Pt, held: Pt, unit: number) => Math.hypot(box.x - held.x, box.y - held.y) > GIVE * unit;
+export const NO_ROOM = 'No room here';
+
+// What placing at `pointer` would do, and the room it asks for there. A part
+// dragged out to a size, or made to feed a socket, is not held to the pointer.
+export function placementOutcome(game: Game, view: View, pointer: Pt) {
+  const aimedAt = placementAim(game, view, pointer), { zone, at, options } = aimedAt;
+  let aim = zone ? game.placementCheck(view.placing!, zone, at, options) : { refusal: noZone(game, at) };
+  const { box } = aim;
+  const size = box ?? { w: K.BW, h: K.BH };
+  let held = { x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h };
+  if (box && options.centred && !options.feeds && movedAside(box, held, game.scene.byId.get(zone!)!.unit)) aim = { refusal: NO_ROOM };
+  return { ...aimedAt, aim, held };
 }
 
 // A layer of a zone: its area, the room inside its margins, what stands there,
