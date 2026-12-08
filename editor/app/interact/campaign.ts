@@ -185,7 +185,8 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const outro = ((game.job.outro ?? '') + (said ? `\n\n${ending}` : '')).trim();
     owed = complete ? chapter.title : null;
     const job = following();
-    const onward = () => finish(() => { if (job) open(...job); });
+    // After the campaign's last job there is no board to go on to: the Jobs list.
+    const onward = () => finish(() => { if (job) open(...job); else levels(); });
     // With no job to move on to, leaving the outro is the end of the shift.
     const stay = scene ? job ? dialog.close : onward : () => finish(() => {});
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [
