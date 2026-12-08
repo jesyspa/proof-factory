@@ -184,7 +184,7 @@
       ],
       "scenes": [
         { "id": "running", "before": "two_plus_two" },
-        { "id": "self_proof", "before": "zero_add", "title": "A proof that uses itself" },
+        { "id": "self_proof", "before": "zero_add", "title": "One arm for each kind of number" },
         { "id": "closing", "before": "end", "title": "Every number" }
       ]
     },

@@ -18,17 +18,17 @@
     {
       "id": "add_succ",
       "title": "Add one more than n",
-      "intro": "`m` and `n` can be any numbers. The checker runs a block as far as it can see how the numbers going into it were made, and `+` takes a step whenever its second number comes out of a “+1”.",
+      "intro": "`m + +1 n` adds `m` to the number after `n`. With a “+1” on its second number, `+` can run even while `m` and `n` are unknown.",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + Nat.succ n = Nat.succ (m + n)",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
-      "outro": "One step of `+` turned the left side into the right side, so the two were the same without knowing either number."
+      "outro": "Running `+` once turns the left side into the right side. That works whatever `m` and `n` are."
     },
     {
       "id": "succ_congr",
       "title": "Add one to both sides",
-      "intro": "“both sides” takes a tool. The loose “+1” block makes a number, and Make blueprint turns a block into a tool whose input is the socket left empty.",
+      "intro": "“both sides” takes a tool. The loose “+1” block makes a number. Selecting it brings up Make blueprint, which turns it into a tool whose input is the empty socket.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -42,6 +42,7 @@
     {
       "id": "zero_add",
       "title": "Zero plus n is n",
+      "intro": "Self works in proofs too. Fed `k`, it hands you a proof of `0 + k = k`, the same claim about the smaller number.",
       "kind": "theorem",
       "statement": "(n : Nat) : 0 + n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -103,7 +104,8 @@
       "allows": { "constants": [], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
-      "outro": "Your build joins the Blocks panel as “repeat”. With 2 on `n` it does what `twice` does, and `n` can ask for any number of uses."
+      "outro": "Your build joins the Blocks panel as “repeat”. With 2 on `n` it does what `twice` does, and `n` can ask for any number of uses.",
+      "values": [{ "f": "fun x => Nat.succ x", "n": "3", "x": "5" }, { "f": "fun x => x + x", "n": "3", "x": "1" }]
     },
     {
       "id": "iterate_succ",
@@ -141,7 +143,7 @@
     {
       "id": "self_proof",
       "before": "zero_add",
-      "title": "A proof that uses itself",
+      "title": "One arm for each kind of number",
       "beats": [
         {
           "id": "b1",
@@ -150,10 +152,6 @@
             "statement": "(n : Nat) : 0 + n = n",
             "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _"
           }
-        },
-        {
-          "id": "b2",
-          "text": "Self works in proofs too. Fed `k`, it hands you the same claim about the smaller number, `0 + k = k`."
         }
       ]
     },
