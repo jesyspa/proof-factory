@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChapter as load } from '../campaign/read.mjs';
-import { addBlock, addPort, addWire, moveNode, removeNode, syncArms } from './edit.ts';
+import { addBlock, addPort, addWire, moveNode, removeNode, syncArms, toggleBlueprint } from './edit.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
 
@@ -105,4 +105,13 @@ test('removing a Match removes what is inside its arms', () => {
   assert.equal(removeNode(m, match.id), undefined);
   const ids = new Set(m.nodes.map((n) => n.id));
   assert.ok(m.nodes.every((n) => !('zone' in n) || ids.has(n.zone)));
+});
+
+test('blueprinting an unwired block makes a function of its empty input', () => {
+  const shift = new Shift(load('inductive.json'));
+  const m = shift.machine(0);
+  const [id] = addBlock(m, { kind: 'const', name: 'Nat.succ' }, rootOf(m)!.id);
+  assert.equal(toggleBlueprint(m, id, shift.check(0, m).machines.at(-1)!.analysis), undefined);
+  const { analysis } = shift.check(0, m).machines.at(-1)!;
+  assert.equal(analysis.metas.show(analysis.outlets.get(id)![0].type!), 'Nat → Nat');
 });

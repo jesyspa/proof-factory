@@ -253,8 +253,12 @@ export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis)
     return;
   }
   n.blueprint = { abstract: [] };
-  for (const { socket, wire, filled, inferable, expected } of analysis.sockets.get(id) ?? []) {
-    if (!wire && !filled && !inferable && socket.kind !== 'index' && (n.kind === 'lambda' || expected) && canCap(n, socket)) cap(m, n, socket);
+  // An empty input of a known type becomes the function's, unless another
+  // input's type refers to it: wiring or capping that one settles it.
+  const referred = (s: Socket) => analysis.mentions.some((x) => x.node === id && x.on.some((p) => samePort(p, s)));
+  for (const { socket, wire, filled, inferable, missing, expected } of analysis.sockets.get(id) ?? []) {
+    const open = !inferable || (missing && !!expected && !analysis.metas.hasMeta(expected) && !referred(socket));
+    if (!wire && !filled && open && socket.kind !== 'index' && (n.kind === 'lambda' || expected) && canCap(n, socket)) cap(m, n, socket);
   }
 }
 
