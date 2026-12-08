@@ -1118,6 +1118,45 @@ export function heldCorner(placed: Placed, { w, h }: Size): Pt | undefined {
   if ('centre' in placed) return snapped({ x: placed.centre.x - w / 2, y: placed.centre.y - h / 2 });
 }
 
+// How far a hand-placed part reaches to put a wire point over another.
+const ALIGN = 12;
+
+// Moves a hand-placed corner sideways so that a wire to or from the part runs
+// straight.
+function alignedX(ctx: Ctx, id: NodeId, up: NodeId, at: Pt, w: number): number {
+  const holder = ctx.parts.byId.get(up)!;
+  if (holder.shape !== 'zone') return at.x;
+  const tags = zonePortTags(ctx, holder);
+  const floor = ctx.p.floors[up], result = holder.sockets.find(s => s.key === 'result');
+  const goal = result && floor && tagAnchor(resultPill(holder, floor, result), 'top', isBoxed(result, resultTyped(holder))).x;
+  // A part's wire points, from its left edge, in its holder's coordinates.
+  const plugs = (node: NodeId, width: number) => {
+    const part = ctx.parts.byId.get(node)!, f = factor(ctx, node);
+    const out = outletPill(part, width, ctx.p.boxes[node]?.h ?? K.BH);
+    return [
+      ...topTagLayout(ctx, part, width).map(t => ({ key: t.s.key, x: t.at.x * f })),
+      ...(out?.side === 'bottom' ? [{ key: 'out', x: tagAnchor(out.rect, 'bottom', out.boxed).x * f }] : []),
+    ];
+  };
+  const own = plugs(id, w);
+  const siblings = (ctx.children.get(up) ?? []).filter(k => k !== id && ctx.p.boxes[k]);
+  const xOf = (node: NodeId, key: string) => {
+    if (node === up) return key === 'result' ? goal : tags.find(t => t.o.key === key)?.at.x;
+    if (!siblings.includes(node)) return;
+    const x = plugs(node, ctx.p.boxes[node].w).find(p => p.key === key)?.x;
+    return x === undefined ? undefined : ctx.p.boxes[node].x + x;
+  };
+  const wired = ctx.links.flatMap(({ from, to }) => {
+    const mine = from.node === id ? from : to.node === id ? to : undefined;
+    if (!mine) return [];
+    const other = mine === from ? to : from;
+    const a = own.find(p => p.key === portKey(mine.port))?.x, b = xOf(other.node, portKey(other.port));
+    return a === undefined || b === undefined ? [] : [b - a - at.x];
+  });
+  const [dx] = wired.filter(d => Math.abs(d) <= ALIGN).sort((a, b) => Math.abs(a) - Math.abs(b));
+  return at.x + (dx ?? 0);
+}
+
 export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true | Reference) {
   const { p, parts } = ctx;
   const ready = new Set<NodeId>();
@@ -1160,7 +1199,10 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
           const out = outletPill(part, w, h), e = extent(ctx, id, held(ctx, id, { x: 0, y: 0, w, h }));
           above = placed.above.y - e.y - e.h - 16;
           at = { x: placed.above.x - (out ? tagAnchor(out.rect, out.side, out.boxed).x : w / 2) * f, y: above - 8 };
-        } else at = heldCorner(placed, { w: w * f, h: h * f });
+        } else {
+          at = heldCorner(placed, { w: w * f, h: h * f });
+          if (at && part.shape === 'block') at.x = alignedX(ctx, id, up, at, w);
+        }
       }
       p.boxes[id] = { ...findSpot(ctx, up, r, { w, h }, id, at, above), w, h };
     } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, centre(held(ctx, id))) !== r) {
