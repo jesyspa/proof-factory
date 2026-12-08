@@ -14,6 +14,8 @@ const available = (width: number, rail: number) => Math.max(1, width - (rail ? r
 // A job opens with tag text at its own size or larger, except in a small window,
 // which shows the whole job down to this scale.
 export const SMALL_LEAST = 0.75;
+// Work that is only a little too large opens whole, down to this scale.
+const NEARLY = 0.85;
 // Frame the work, including any job tags that extend beyond the floor, and what
 // shows above the floor while a socket there waits for a wire. A job that makes
 // the player wire an input may need those sources before any socket waits, so
@@ -34,9 +36,12 @@ export function floorCamera(scene: Scene, w: number, h: number, rail = 0, least 
     b.w = right - b.x;
     b.h = bottom - b.y;
   }
+  // The machine's bottom edge can lie below its floor.
+  b.h = Math.max(b.h, root.y + root.h - b.y);
   const width = available(w, rail);
   if (choosing && !raised.length && b.h * least > h) return floorCamera(scene, w, h, rail, least);
-  const scale = Math.max(least, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
+  const whole = fit(b.w + 16, b.h + 16, width, h, CLOSED_END).scale;
+  const scale = whole < least && whole >= NEARLY ? whole : Math.max(least, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
   // Work that fits is centered, giving up margin first; larger work starts at
   // its inputs, or lower if a waiting socket above the floor would be cut off.
   const lowest = Math.max(...raised.map(q => q.at.y + 3 * m - h / scale));
