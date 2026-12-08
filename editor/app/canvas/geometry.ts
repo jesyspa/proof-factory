@@ -840,8 +840,9 @@ function region(ctx: Ctx, zone: NodeId, r: number, skip: NodeId): { area: Rect; 
 // tags and wires.
 export function standingRoom(ctx: Ctx, zone: NodeId, r: number, { area }: { area: Rect } = region(ctx, zone, r, zone)): Rect {
   const bottom = r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h;
-  return { x: area.x + 4, y: area.y, w: Math.max(0, area.w - 4 - K.PAD), h: Math.max(0, bottom - area.y) };
+  return { x: area.x + SIDE, y: area.y, w: Math.max(0, area.w - 2 * SIDE), h: Math.max(0, bottom - area.y) };
 }
+const SIDE = 22; // the same margin at either side
 
 // What already stands in the way on layer r: parts with their tags, and the
 // layers above.
@@ -884,7 +885,7 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   const room = standingRoom(ctx, zone, r, { area });
   const lo = { x: room.x - e.x, y: room.y - e.y };
   // Not `room.w` and `room.h`, which stop at zero: a region can be too small.
-  const hi = { x: area.x + area.w - K.PAD - e.x - e.w, y: (r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h) - e.y - e.h };
+  const hi = { x: area.x + area.w - SIDE - e.x - e.w, y: (r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h) - e.y - e.h };
   const aim = near ?? lo;
   const right = () => Math.max(lo.x, hi.x, ...obstacles.map(b => b.x + b.w));
   if (above !== undefined && above >= lo.y) {
