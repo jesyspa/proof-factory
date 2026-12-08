@@ -62,7 +62,9 @@ test('a wire hops over another outlet\'s wire, and not over its own fork', () =>
   const level = wire('level', 'a', [100, 50], [0, 50]);
   const crossing = wire('crossing', 'b', [60, 0], [60, 100]);
   const fork = wire('fork', 'a', [30, 0], [30, 100]);
-  assert.deepEqual(hops([level, crossing, fork]).get('level'), [[60]]);
+  assert.deepEqual(hops([level, crossing, fork]).get('level'), [[{ x: 60 }]]);
+  // Just under the dot that wire leaves, the hop goes below.
+  assert.deepEqual(hops([level, wire('under', 'b', [60, 40], [60, 100])]).get('level'), [[{ x: 60, under: true }]]);
 });
 
 test('a value tag stands clear of ports and blocks', () => {

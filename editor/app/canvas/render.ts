@@ -288,34 +288,41 @@ function wireColor(P: Palette, w: WireView) {
 
 const FLOW_LIMIT = 40;
 const HOP = 6;
+type Hop = { x: number; under?: boolean };
 
 // Where each wire's level runs cross another outlet's upright ones, by wire and
-// segment: it hops over them, so that no crossing reads as a junction.
-export function hops(wires: readonly WireView[]): Map<string, number[][]> {
+// segment: it hops over them, so that no crossing reads as a junction. Just under
+// a dot it hops downward, clear of the dot.
+export function hops(wires: readonly WireView[]): Map<string, Hop[][]> {
   const source = (w: WireView) => `${w.wire.from.node}|${portKey(w.wire.from.port)}`;
   const uprights = wires.flatMap(w => w.path.slice(1).flatMap((b, i) => {
     const a = w.path[i];
-    return a.x === b.x ? [{ source: source(w), x: a.x, lo: Math.min(a.y, b.y), hi: Math.max(a.y, b.y) }] : [];
+    if (a.x !== b.x) return [];
+    const lo = Math.min(a.y, b.y), hi = Math.max(a.y, b.y);
+    // Whether the upper end is a wire's end, where a dot stands.
+    const dot = a.y < b.y ? i === 0 : i === w.path.length - 2;
+    return [{ source: source(w), x: a.x, lo, hi, dot }];
   }));
   return new Map(wires.map(w => [w.wire.id, w.path.slice(1).map((b, i) => {
     const a = w.path[i];
     if (a.y !== b.y) return [];
     const lo = Math.min(a.x, b.x) + HOP, hi = Math.max(a.x, b.x) - HOP;
-    const xs = uprights.filter(u => u.source !== source(w) && u.x > lo && u.x < hi && a.y > u.lo + 1 && a.y < u.hi - 1).map(u => u.x);
+    const xs = uprights.filter(u => u.source !== source(w) && u.x > lo && u.x < hi && a.y > u.lo + 1 && a.y < u.hi - 1)
+      .map(u => u.dot && a.y - u.lo < HOP + 2 * K.PLUG_R ? { x: u.x, under: true } : { x: u.x });
     // Crossings too close for two hops share the first.
-    const spaced = [...xs].sort((p, q) => p - q).filter((x, k, all) => !k || x - all[k - 1] >= 2 * HOP);
+    const spaced = xs.sort((p, q) => p.x - q.x).filter((h, k, all) => !k || h.x - all[k - 1].x >= 2 * HOP);
     return b.x < a.x ? spaced.reverse() : spaced;
   })]));
 }
 
-function pathData(path: readonly Pt[], over: number[][] = []): string {
+function pathData(path: readonly Pt[], over: Hop[][] = []): string {
   return `M${n(path[0].x)} ${n(path[0].y)}` + path.slice(1).map((b, i) => {
     const dir = Math.sign(b.x - path[i].x);
-    return (over[i] ?? []).map(x => `L${n(x - dir * HOP)} ${n(b.y)}A${HOP} ${HOP} 0 0 ${dir > 0 ? 1 : 0} ${n(x + dir * HOP)} ${n(b.y)}`).join('') + `L${n(b.x)} ${n(b.y)}`;
+    return (over[i] ?? []).map(({ x, under }) => `L${n(x - dir * HOP)} ${n(b.y)}A${HOP} ${HOP} 0 0 ${(dir > 0) !== !!under ? 1 : 0} ${n(x + dir * HOP)} ${n(b.y)}`).join('') + `L${n(b.x)} ${n(b.y)}`;
   }).join('');
 }
 
-function drawWire(w: WireView, scene: Scene, o: DrawOpts, over?: number[][]): string {
+function drawWire(w: WireView, scene: Scene, o: DrawOpts, over?: Hop[][]): string {
   const { P } = o;
   const sel = o.selected?.kind === 'wire' && o.selected.id === w.wire.id;
   const color = w.info.error ? P.bad : wireColor(P, w);
