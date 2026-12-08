@@ -371,8 +371,7 @@
           "text": "The `+1` arm hands you a smaller number, and the machine you are building could handle that number too. A Self block is that machine, run again on whatever you feed it.",
           "board": {
             "statement": "(n : Nat) : Nat",
-            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
-            "focus": ["k"],
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self _",
             "values": { "n": "3" }
           }
         },

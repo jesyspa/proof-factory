@@ -310,9 +310,9 @@ export function chapterElaborator(chapter, core) {
       try { return elaborateLevel(level, lookups(i), true); }
       catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${message(cause)}`, { cause }); }
     },
-    // A scene board shown before job i. It is no job, so nothing in it recurses.
+    // A scene board shown before job i. It is no job, so `Self` names its recursive calls.
     /** @param {number} i @param {string} statement @param {string} term */
-    board: (i, statement, term) => elaborateLevel({ id: '', statement, solution: term }, lookups(i)),
+    board: (i, statement, term) => elaborateLevel({ id: 'Self', statement, solution: term }, lookups(i)),
   };
 }
 

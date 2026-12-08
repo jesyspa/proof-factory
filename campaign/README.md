@@ -67,7 +67,7 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 | field | meaning |
 | --- | --- |
 | `statement` | As in a job. It need not be the next job's. |
-| `term` | What the board shows, written as a [partial start](#partial-starts). It may solve the statement. It may use the prelude, the shift's types and the jobs before `before`. |
+| `term` | What the board shows, written as a [partial start](#partial-starts). It may solve the statement. It may use the prelude, the shift's types, the jobs before `before` and `Self`, the board's recursive call. |
 | `focus` | Optional. Names to spotlight while the rest dims: `output`, inputs, and the binders and constants of the term. |
 | `spelledOut` | Optional. `true` keeps parentheses around an arrow's arrow result, `p → (q → r)`, and shows `p → False` as written instead of `¬p`. A `¬p` written in the statement stays `¬p`. |
 | `play` | Optional animation. `deliver` and `run` send crates along the wires to the output, one step after another. `seal` folds each λ zone on the floor into a closed block where its output leaves. |
