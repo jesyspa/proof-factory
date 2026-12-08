@@ -7,6 +7,7 @@ import type { Ctx } from '../view.ts';
 import { CLOSED_START } from '../camera.ts';
 import { workCamera } from '../canvas/framing.ts';
 import { socketSelector } from './wire.ts';
+import { clearArea } from './toolbar.ts';
 
 const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', layers: 'bad', unproved: 'open', solved: 'solved' } as const;
 
@@ -98,11 +99,13 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
   };
 
   // Each wrong socket's error, while its tag is in view: beside the tag, clear of
-  // the block the socket is on.
+  // the block the socket is on and the floating panels.
   function moved() {
     const { scale, x, y } = view.camera;
     const frame = svg.getBoundingClientRect();
     const errors = list?.entries.flatMap((e) => e.kind === 'error' && e.beside ? [e] : []) ?? [];
+    if (!errors.length) return;
+    const clear = clearArea(svg);
     errors.forEach((e, i) => {
       const note = faults.children[i] as HTMLElement;
       const part = game.scene.byId.get(e.beside!.node);
@@ -116,7 +119,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const block = part!.shape === 'block' ? part! : undefined;
       const from = block ? Math.min(left, frame.left + (block.x - x) * scale) : left;
       const to = block ? Math.max(right, frame.left + (block.x + block.w - x) * scale) : right;
-      note.style.left = `${to + 10 + w <= frame.right ? to + 10 : from - 10 - w}px`;
+      note.style.left = `${to + 10 + w <= frame.right - clear.right ? to + 10 : Math.max(frame.left + clear.left, from - 10 - w)}px`;
       note.style.top = `${middle - h / 2}px`;
     });
   }
