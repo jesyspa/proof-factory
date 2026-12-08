@@ -23,6 +23,12 @@ test('only the arm an example takes has values', () => {
   assert.deepEqual(carried('(m : Nat) : Nat', term, { m: '3' }), ['2', '3', '3', '4', '4']);
 });
 
+test('a zone used in place passes values inside', () => {
+  assert.deepEqual(carried('(m : Nat) : Nat', '(fun x => Nat.succ x) (Nat.succ m)', { m: '3' }), ['3', '4', '4', '5', '5']);
+  // A blueprint's input has no one value.
+  assert.deepEqual(carried('(m : Nat) : Nat', 'let f := fun x => Nat.succ x; f m', { m: '3' }), ['3', '4']);
+});
+
 test('scene values name inputs of the statement', () => {
   const chapter = structuredClone(shift.chapter);
   chapter.scenes![0].beats[0].board!.values = { n: '3' };

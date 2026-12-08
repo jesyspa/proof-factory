@@ -52,7 +52,17 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
     const z = zone === undefined ? undefined : nodes.get(zone);
     if (!z || z.kind === 'machine') return given;
     const outer = within(parentZone(nodes, z));
-    if (!outer || z.kind !== 'arm') return outer;
+    if (!outer || (z.kind !== 'arm' && z.kind !== 'lambda')) return outer;
+    // A λ used in place binds each input to what its wall takes in.
+    if (z.kind === 'lambda') {
+      const bound = new Map(outer);
+      for (const d of z.ports) {
+        const feed = machine.wires.find((w) => w.to.node === z.id && w.to.port.kind === 'gap' && w.to.port.port === d.id);
+        const arg = feed && outlet(feed.from), v = outlet({ node: z.id, port: { kind: 'port', port: d.id } });
+        if (arg && v?.tag === 'var') bound.set(v, run(arg, outer));
+      }
+      return bound;
+    }
     const feed = machine.wires.find((w) => w.to.node === z.match && w.to.port.kind === 'scrutinee');
     const scrutinee = feed && outlet(feed.from);
     if (!scrutinee) return undefined;
