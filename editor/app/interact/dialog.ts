@@ -65,6 +65,8 @@ const CONTROLS: [action: string, mouse: string, key: string][] = [
   ['Delete', 'Hover or select, then Delete', 'Del'],
   ['Edit input', 'Double-click its outlet', 'F2'],
   ['Add input', '+ on the zone', 'I'],
+  ['Apply function', 'Hover or select an output, then Apply function', 'A'],
+  ['Change number or Build', 'Hover or select, then − or +', '[, ]'],
   ['Blueprint', 'Hover or select, then Make blueprint', 'B'],
   ['Raise or lower', 'Hover or select, then Raise or Lower', 'PgUp, PgDn'],
   ['Pan', 'Drag empty space', ''],

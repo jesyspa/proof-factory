@@ -4,7 +4,7 @@ import { isAbstracted, isZone, portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';
 import type { Ctx, Selection } from '../view.ts';
 
-export interface Action { id: 'edit' | 'add' | 'blueprint' | 'raise' | 'lower' | 'delete'; label: string; key: string; press: string; keyOnly?: true }
+export interface Action { id: 'edit' | 'apply' | 'less' | 'more' | 'add' | 'blueprint' | 'raise' | 'lower' | 'delete'; label: string; key: string; press: string; keyOnly?: true }
 import type { PlaytestCount } from './playtest.ts';
 import { socketSelector } from './wire.ts';
 
@@ -80,11 +80,12 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
   };
   function apply() {
     const from = selectedOutlet();
-    if (!from || !game.canApplyFunction(from)) return;
+    if (!from || !game.canApplyFunction(from)) return false;
     cancelWire();
     view.placing = { kind: 'build-from', from };
     ctx.draw();
     svg.focus({ preventScroll: true });
+    return true;
   }
   function addInput() {
     const n = selectedNode();
@@ -110,12 +111,23 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     if (document.activeElement === del) svg.focus({ preventScroll: true });
     ctx.refresh(); return true;
   }
-  function step(delta: -1 | 1) {
+  // The −/+ of a number or a Build, and which of the two can act.
+  function steps() {
     const n = selectedNode();
-    if (!n) return;
+    if (!n || isLocked(n)) return;
+    if (n.kind === 'const') return game.job.allows.numerals && numeral(n.name) ? { number: true, less: n.name !== '0', more: true } : undefined;
+    if (n.kind !== 'build' || !game.job.allows.build) return;
+    const less = !!game.buildStep(n.id, -1), more = !!game.buildStep(n.id, 1);
+    return more || (game.analysis.applications.get(n.id)?.count ?? 0) > 1 ? { number: false, less, more } : undefined;
+  }
+  const stepLabels = (number: boolean) => number ? ['Decrease number', 'Increase number'] : ['Apply one fewer input', 'Apply one more input'];
+  function step(delta: -1 | 1) {
+    const n = selectedNode(), s = steps();
+    if (!n || !s || !(delta < 0 ? s.less : s.more)) return false;
+    cancelWire();
     if (n.kind === 'build') game.stepBuild(n.id, delta);
-    else if (n.kind === 'const') game.stepNumber(n.id, delta);
-    ctx.refresh();
+    else game.stepNumber(n.id, delta);
+    ctx.refresh(); return true;
   }
   const canShift = () => { const n = selectedNode(); return !!n && game.canShiftLayer(n.id); };
   function shift(delta: -1 | 1) {
@@ -136,12 +148,21 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     view.selected = sel;
     try {
       const list: Action[] = [];
+      if (selectedOutlet() && game.canApplyFunction(selectedOutlet()!)) list.push({ id: 'apply', label: 'Apply function', key: 'A', press: 'a' });
+      // A block's output offers what the block does, too.
+      if (sel.kind === 'node' && sel.outlet?.kind === 'out') return [...list, ...actionsFor({ kind: 'node', id: sel.id })];
       const n = selectedNode(), from = selectedOutlet(), bp = blueprintNode();
       const owner = from && findNode(from.node);
       if (from && owner && isZone(owner) && owner.kind !== 'arm' && !isLocked(owner) && from.port.kind === 'port') list.push({ id: 'edit', label: 'Edit input', key: 'F2', press: 'f2' });
       // The zone's own + is the button for this; the list only gives it its key.
       if (n && game.canAddPort(n.id)) list.push({ id: 'add', label: 'Add input', key: 'I', press: 'i', keyOnly: true });
       if (bp && game.canBlueprint(bp.id)) list.push({ id: 'blueprint', label: 'blueprint' in bp && bp.blueprint ? 'Use in place' : 'Make blueprint', key: 'B', press: 'b' });
+      const s = steps();
+      if (s) {
+        const [fewer, more] = stepLabels(s.number);
+        if (s.less) list.push({ id: 'less', label: fewer, key: '[', press: '[' });
+        if (s.more) list.push({ id: 'more', label: more, key: ']', press: ']' });
+      }
       if (canShift() && game.hasLayerWork) list.push({ id: 'raise', label: 'Raise', key: 'PgUp', press: 'pageup' }, { id: 'lower', label: 'Lower', key: 'PgDn', press: 'pagedown' });
       if (canDelete()) list.push({ id: 'delete', label: 'Delete', key: 'Del', press: 'delete' });
       return list;
@@ -152,14 +173,18 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     renameInput, actionsFor,
     // Selects `sel` and runs one of its actions.
     run(sel: Selection, action: Action['id']) {
-      view.selected = sel;
+      view.selected = sel.kind === 'node' && sel.outlet?.kind === 'out' && action !== 'apply' ? { kind: 'node', id: sel.id } : sel;
       cancelWire();
-      const done = action === 'edit' ? !!selectedOutlet() && renameInput(selectedOutlet()!) : action === 'add' ? addInput() : action === 'blueprint' ? toggle()
+      const done = action === 'edit' ? !!selectedOutlet() && renameInput(selectedOutlet()!) : action === 'apply' ? apply()
+        : action === 'less' ? step(-1) : action === 'more' ? step(1) : action === 'add' ? addInput() : action === 'blueprint' ? toggle()
         : action === 'raise' ? shift(1) : action === 'lower' ? shift(-1) : remove();
       if (!done) ctx.draw();
     },
     key(k: string) {
       if (view.placing) return false;
+      if (k === 'a') return apply();
+      if (k === '[') return step(-1);
+      if (k === ']') return step(1);
       if (k === 'i') return addInput();
       if (k === 'b') return toggle();
       if (k === 'pageup') return shift(1);
@@ -184,15 +209,13 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       blueprint.textContent = blue ? 'Use in place' : 'Make blueprint';
       raise.hidden = lower.hidden = !(canShift() && game.hasLayerWork);
       del.hidden = !canDelete();
-      const number = n?.kind === 'const' && !isLocked(n) && !!game.job.allows.numerals && numeral(n.name);
-      const down = n?.kind === 'build' && game.buildStep(n.id, -1), up = n?.kind === 'build' && game.buildStep(n.id, 1);
-      const adjustable = n?.kind === 'build' && !isLocked(n) && !!game.job.allows.build &&
-        ((game.analysis.applications.get(n.id)?.count ?? 0) > 1 || up);
-      less.hidden = more.hidden = !(number || adjustable);
-      less.disabled = number ? n.name === '0' : !down;
-      more.disabled = !number && !up;
-      less.setAttribute('aria-label', number ? 'Decrease number' : 'Apply one fewer input');
-      more.setAttribute('aria-label', number ? 'Increase number' : 'Apply one more input');
+      const s = steps();
+      less.hidden = more.hidden = !s;
+      less.disabled = !s?.less;
+      more.disabled = !s?.more;
+      const [fewer, further] = stepLabels(!!s?.number);
+      less.setAttribute('aria-label', fewer);
+      more.setAttribute('aria-label', further);
       const carrier = sel.kind === 'wire' && game.scene.wires.find(w => w.wire.id === sel.id);
       const v = game.scene.byId.get(sel.id);
       // A selected outlet's or socket's type, a wire's cargo, or a part's value.

@@ -1,10 +1,10 @@
-// The actions of the block or wire under the pointer, beside it, each with
+// The actions of the block, outlet or wire under the pointer, beside it, each with
 // its key. While they show, their keys act on that item. A pointer on its way
 // to them may cross other items without losing them.
 import type { Ctx, Selection } from '../view.ts';
 import type { Action } from './selection.ts';
 import { esc } from '../canvas/render.ts';
-import { plugAt } from './wire.ts';
+import { parseOutlet, plugAt, plugSelector } from './wire.ts';
 
 type Point = { x: number; y: number };
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -60,17 +60,21 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
   svg.addEventListener('pointermove', (e) => {
     if (e.buttons || busy()) { if (subject) hide(); return; }
     const t = e.target as Element, pointer = { x: e.clientX, y: e.clientY };
-    // A block's ports and grips are drawn apart from it, and belong to it.
-    if (subject?.sel.kind === 'node' && (plugAt(t)?.node ?? t.closest('[data-resize], [data-addport]')?.getAttribute(
+    // An outlet with actions of its own is a subject; a block's other ports and
+    // its grips are drawn apart from it, and belong to it.
+    const plug = plugAt(t), outlet = plug?.kind === 'outlet' ? parseOutlet(plug.key) : undefined;
+    const own: Selection | undefined = outlet && actions.actionsFor({ kind: 'node', id: plug!.node, outlet })
+      .some((a) => a.id === 'edit' || a.id === 'apply') ? { kind: 'node', id: plug!.node, outlet } : undefined;
+    if (!own && subject?.sel.kind === 'node' && (plug?.node ?? t.closest('[data-resize], [data-addport]')?.getAttribute(
       t.closest('[data-resize]') ? 'data-resize' : 'data-addport')) === subject.sel.id) { stay(); from = pointer; return; }
-    const wire = t.closest('[data-wire]');
-    const node = wire ? null : t.closest('[data-node]');
+    const wire = own ? null : t.closest('[data-wire]');
+    const node = own || wire ? null : t.closest('[data-node]');
     const id = wire?.getAttribute('data-wire') ?? node?.getAttribute('data-node');
     const part = node && id ? ctx.game.scene.byId.get(id) : undefined;
-    const el = id && !(node && (!part || part.kind === 'machine')) ? (wire ?? node)! : null;
+    const el = own ? t.closest(plugSelector) : id && !(node && (!part || part.kind === 'machine')) ? (wire ?? node)! : null;
     const over = () => {
       if (!el) { if (subject) later(); return; }
-      show(wire ? { kind: 'wire', id: id! } : { kind: 'node', id: id! }, el, pointer);
+      show(own ?? (wire ? { kind: 'wire', id: id! } : { kind: 'node', id: id! }), el, pointer);
       from = pointer;
     };
     if (subject && el !== subject.el && headingFor(from, pointer, bar.getBoundingClientRect())) {
