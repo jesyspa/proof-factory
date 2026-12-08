@@ -11,7 +11,7 @@
       "id": "origin",
       "title": "The origin",
       "kind": "def",
-      "intro": "A Number block starts at `0`.",
+      "intro": "Both compartments of the origin hold `0`, which is what a Number block starts at, so you can use one as it comes.",
       "statement": ": Point",
       "allows": { "constants": ["Point.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "solution": "Point.mk 0 0",
@@ -35,13 +35,13 @@
       "allows": { "constants": ["Point.mk", "Point.x", "Point.y", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "start": "Point.mk _ (Point.y p)",
       "solution": "Point.mk (Point.x p + 1) (Point.y p)",
-      "outro": "A new point takes each compartment from somewhere. Here `y` is copied from `p` and `x` is computed from it. Next, prove what reading one gives."
+      "outro": "A new point needs something for every compartment, so even the unchanged `y` had to be read from `p` and packed again. Next, prove what reading a packed compartment gives."
     },
     {
       "id": "swap_x",
       "title": "Read after a swap",
       "kind": "theorem",
-      "intro": "Reading a compartment of a point you've just packed gives back what you put in.",
+      "intro": "Reading a compartment of a point you've just packed gives back what you put in, so look at what “swap” puts into `x`.",
       "statement": "(p : Point) : Point.x (swap p) = Point.y p",
       "allows": { "constants": ["swap", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
@@ -71,11 +71,11 @@
       "id": "count_up",
       "title": "Count up",
       "kind": "def",
-      "intro": "Make the counter that starts at `n` and adds one at each step. For the `step` compartment, use a blueprint of `+` with its second input fixed at `1`.",
+      "intro": "Make the counter that starts at `n` and adds one at each step. The `step` compartment wants a machine rather than a number, so use a blueprint of `+` with its second input fixed at `1`.",
       "statement": "(n : Nat) : Counter",
       "allows": { "constants": ["Counter.mk", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false, "numerals": true },
       "solution": "Counter.mk n (fun k => k + 1)",
-      "outro": "A compartment can hold a machine as easily as a number. Next, run this counter."
+      "outro": "A compartment can hold a machine as easily as a number, so this counter carries its own rule for moving on. Next, run it."
     },
     {
       "id": "run_count_up",
@@ -100,7 +100,7 @@
         },
         {
           "id": "b2",
-          "text": "A `Point` has two, `x` and `y`, and each holds a number. The block that packs a point takes them in that order.",
+          "text": "A `Point` has two, `x` and `y`, and each holds a number. The `point` block packs them, taking `x` first.",
           "board": { "statement": "(a b : Nat) : Point", "term": "Point.mk a b" }
         }
       ]
