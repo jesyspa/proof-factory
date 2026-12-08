@@ -1,0 +1,402 @@
+{
+  "id": "Choices",
+  "title": "Pairs, choices and counting",
+  "intro": "The crates in this shift hold two things at once, one thing out of two, or a number you can take apart.",
+  "layers": false,
+  "levels": [
+    {
+      "id": "pack",
+      "title": "Pack a number and a flag",
+      "kind": "def",
+      "intro": "The “pair” block is on the board with `n` wired in first, because a `Nat × Bool` holds its number first. Things on the board have to line up with their stamps, and the game fills in what it can from your wires, so the pair takes its stamp from what you feed it.",
+      "statement": "(n : Nat) (b : Bool) : Nat × Bool",
+      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "Prod.mk n _",
+      "solution": "Prod.mk n b",
+      "values": [{ "n": "3", "b": "Bool.true" }, { "n": "0", "b": "Bool.false" }],
+      "leanNote": "Lean writes a pair as `(n, b)`, and “pair” is the constant `Prod.mk`."
+    },
+    {
+      "id": "first_number",
+      "title": "Take the first number from a pair",
+      "kind": "def",
+      "intro": "The Match is already open on `x`, and its arm hands you both numbers. Deliver the one that was packed first, and check the numbers on the wires to see which is which.",
+      "statement": "(x : Nat × Nat) : Nat",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match x with\n  | Prod.mk a b => _",
+      "solution": "match x with\n  | Prod.mk a b => a",
+      "values": [{ "x": "Prod.mk 3 5" }],
+      "outro": "The other number stays in the arm unused, which is fine. A Match hands you everything in the crate, and you take what the order needs."
+    },
+    {
+      "id": "swap",
+      "title": "Swap the numbers in a pair",
+      "kind": "def",
+      "intro": "Open `x` with a Match, then pack its numbers again in the other order. Sending `x` straight to the order has the right stamp too, so watch the numbers on the wires to see that they changed places.",
+      "statement": "(x : Nat × Nat) : Nat × Nat",
+      "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["match"],
+      "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
+      "values": [{ "x": "Prod.mk 3 5" }]
+    },
+    {
+      "id": "sum_pair",
+      "title": "Add the numbers in a pair",
+      "kind": "def",
+      "statement": "(x : Nat × Nat) : Nat",
+      "allows": { "constants": ["Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Prod.mk a b => a + b",
+      "values": [{ "x": "Prod.mk 3 5" }]
+    },
+    {
+      "id": "copy",
+      "title": "Pack the same number twice",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat × Nat",
+      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Prod.mk n n",
+      "values": [{ "n": "4" }]
+    },
+    {
+      "id": "negate",
+      "title": "Flip a flag",
+      "kind": "def",
+      "intro": "The “false” arm already delivers `true`. Fill the other arm, so that every flag comes out flipped.",
+      "statement": "(b : Bool) : Bool",
+      "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match b with\n  | Bool.false => Bool.true\n  | Bool.true => _",
+      "solution": "match b with\n  | Bool.false => Bool.true\n  | Bool.true => Bool.false",
+      "values": [{ "b": "Bool.true" }, { "b": "Bool.false" }]
+    },
+    {
+      "id": "to_number",
+      "title": "Turn a number or a flag into a number",
+      "kind": "def",
+      "intro": "A number passes through as it is. A flag becomes 0 for `false` and 1 for `true`, so the flag's arm needs a Match of its own.",
+      "statement": "(x : Nat ⊕ Bool) : Nat",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
+      "highlights": ["number"],
+      "start": "match x with\n  | Sum.inl n => n\n  | Sum.inr b => _",
+      "solution": "match x with\n  | Sum.inl n => n\n  | Sum.inr b => match b with\n    | Bool.false => 0\n    | Bool.true => 1",
+      "values": [{ "x": "Sum.inr Bool.true" }, { "x": "Sum.inl 4" }, { "x": "Sum.inr Bool.false" }],
+      "outro": "A Match can sit inside an arm of another Match. Each one opens the crate wired to it, and only the arms that fit the crate run."
+    },
+    {
+      "id": "mirror",
+      "title": "Swap the sides of a choice",
+      "kind": "def",
+      "intro": "A number has to leave on the right side now, and a flag on the left. The “left” and “right” blocks take their stamp from the order, because what you feed them does not say what the other side holds.",
+      "statement": "(x : Nat ⊕ Bool) : Bool ⊕ Nat",
+      "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Sum.inl n => Sum.inr n\n  | Sum.inr b => Sum.inl b",
+      "values": [{ "x": "Sum.inl 4" }, { "x": "Sum.inr Bool.true" }]
+    },
+    {
+      "id": "add_from",
+      "title": "Make a machine that adds m",
+      "kind": "def",
+      "intro": "The blueprinted zone is in place and delivers a machine. Wire `m` into it, so that the machine it hands out adds `m` to whatever number it later gets.",
+      "statement": "(m : Nat) : Nat → Nat",
+      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "start": "fun n => _ + n",
+      "solution": "fun n => m + n",
+      "values": [{ "m": "3" }],
+      "outro": "Each number you feed this machine makes a different machine: 3 makes one that adds 3, and 0 makes one that changes nothing. The examples run that machine on a second number, because a machine has no number of its own to show."
+    },
+    {
+      "id": "add_three_and_five",
+      "title": "Add 3 and 5 in two steps",
+      "kind": "def",
+      "intro": "Run `add_from` on 3 to get a machine that adds 3. That machine is on a wire, so a Build runs it on 5.",
+      "statement": ": Nat",
+      "allows": { "constants": ["add_from"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
+      "solution": "add_from 3 5",
+      "values": [{}],
+      "outro": "Two machines ran one after the other, and between them they used both numbers to make 8."
+    },
+    {
+      "id": "sum_in_steps",
+      "title": "Add two numbers in two steps",
+      "kind": "def",
+      "intro": "Make the sum of `m` and `n` without a “+” block. The examples compare your machine with “+” on several pairs of numbers.",
+      "statement": "(m n : Nat) : Nat",
+      "allows": { "constants": ["add_from"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "add_from m n",
+      "values": [{ "m": "3", "n": "5" }, { "m": "0", "n": "2" }],
+      "outro": "Every example agrees with “+”, so a machine that hands back a machine does the same job as a block with two sockets. The only difference is that it takes the numbers one at a time."
+    },
+    {
+      "id": "curry",
+      "title": "Turn a pair machine into a two-step machine",
+      "kind": "def",
+      "intro": "The order is stamped `Nat → (Nat → Nat)`, so it wants a machine that takes one number and hands back a machine waiting for the second. The blueprinted zone already packs its input into a pair for `f`, which takes both numbers at once. Give the zone a second input with Add input, so that it takes the numbers one at a time, and pack that one too.",
+      "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
+      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "highlights": ["input"],
+      "start": "fun a => f (Prod.mk a _)",
+      "solution": "fun a b => f (Prod.mk a b)",
+      "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
+      "spelledOut": true
+    },
+    {
+      "id": "uncurry",
+      "title": "Turn a two-step machine into a pair machine",
+      "kind": "def",
+      "intro": "This is the last job the other way round: now `f` takes its numbers one at a time, and they arrive as a pair.",
+      "statement": "(f : Nat → Nat → Nat) (x : Nat × Nat) : Nat",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "match x with\n  | Prod.mk a b => f a b",
+      "values": [{ "x": "Prod.mk 3 5" }],
+      "outro": "The last two jobs turn each kind of machine into the other, so anything one kind can compute, the other can too. That is why a stamp like `Nat → Nat → Nat` counts as a machine with two inputs."
+    },
+    {
+      "id": "feed_both",
+      "title": "Feed one number to both steps",
+      "kind": "def",
+      "statement": "(f : Nat → Nat → Nat) (n : Nat) : Nat",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "f n n",
+      "values": [{ "n": "4" }]
+    },
+    {
+      "id": "pred",
+      "title": "Count one back, stopping at 0",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k",
+      "values": [{ "n": "3" }, { "n": "0" }],
+      "outro": "At 0 there is no smaller number, so the “0” arm delivers 0 itself."
+    },
+    {
+      "id": "is_zero",
+      "title": "Test whether a number is 0",
+      "kind": "def",
+      "statement": "(n : Nat) : Bool",
+      "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => Bool.false",
+      "values": [{ "n": "0" }, { "n": "3" }]
+    },
+    {
+      "id": "rebuild",
+      "title": "Rebuild the number",
+      "kind": "def",
+      "intro": "Self is already on the board. Give it the smaller number, so that the machine hands back the `n` it got.",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (rebuild _)",
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (rebuild k)",
+      "values": [{ "n": "3" }],
+      "outro": "For 3, Self rebuilds 2, which rebuilds 1, which rebuilds 0. On the way back out, each run puts its `+1` back on.",
+      "leanNote": "A machine that runs itself like this is recursive."
+    },
+    {
+      "id": "add",
+      "title": "Add by counting",
+      "kind": "def",
+      "intro": "Build addition out of `+1` alone, without the “+” block. Self is in place, and it needs both of its inputs: the number to add to, and a smaller number to count down.",
+      "statement": "(m n : Nat) : Nat",
+      "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 0", "Self 1"],
+      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Nat.succ (add _ k)",
+      "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
+      "values": [{ "m": "3", "n": "2" }],
+      "outro": "Self keeps `m` and counts `n` down to 0, and each `+1` on the way back adds one of the steps it took. That is all “+” does too.",
+      "leanNote": "This is how Lean defines `Nat.add`: by recursion on the second number."
+    },
+    {
+      "id": "double",
+      "title": "Double a number",
+      "kind": "def",
+      "intro": "Suppose Self has already doubled the smaller number. Since `n` is one more than that, its double is two more, so two `+1` blocks finish the job.",
+      "statement": "(n : Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 0"],
+      "highlights": ["self"],
+      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))",
+      "values": [{ "n": "3" }]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "pairs",
+      "before": "pack",
+      "card": true,
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Some crates on this floor hold two things at once, and some hold one thing out of a choice of two."
+        },
+        {
+          "id": "b2",
+          "text": "A flag is `true` or `false`, and its crate is stamped `Bool`. It is the smallest choice there is.",
+          "board": { "statement": ": Bool", "term": "Bool.true", "play": "run", "values": {} }
+        },
+        {
+          "id": "b3",
+          "text": "A “pair” block packs a number and a flag into one crate. The crate is stamped `Nat × Bool`, which says what each part holds.",
+          "board": { "statement": ": Nat × Bool", "term": "Prod.mk 3 Bool.false", "play": "run", "values": {} }
+        },
+        {
+          "id": "b4",
+          "text": "A Match opens a pair. Its arm hands you both parts on wires of their own, so you can use either one.",
+          "board": {
+            "statement": "(x : Nat × Bool) : Nat",
+            "term": "match x with\n  | Prod.mk a b => _",
+            "values": { "x": "Prod.mk 3 Bool.false" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "choices",
+      "before": "negate",
+      "title": "One thing or another",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A Match on a flag has two arms, one for `false` and one for `true`. Only the arm that fits the flag runs, so each arm has to fill the order by itself.",
+          "board": {
+            "statement": "(b : Bool) : Nat",
+            "term": "match b with\n  | Bool.false => _\n  | Bool.true => _",
+            "values": { "b": "Bool.true" }
+          }
+        },
+        {
+          "id": "b2",
+          "text": "A crate stamped `Nat ⊕ Bool` holds a number or a flag, never both. A “left” block packs a number into it, and a “right” block packs a flag.",
+          "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
+        },
+        {
+          "id": "b3",
+          "text": "Its Match has an arm for each side. You get the number in one arm and the flag in the other, and whichever arm runs has to fill the order.",
+          "board": {
+            "statement": "(x : Nat ⊕ Bool) : Nat",
+            "term": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _",
+            "values": { "x": "Sum.inr Bool.false" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "machine_out",
+      "before": "add_from",
+      "title": "A machine that makes machines",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A blueprinted zone hands a whole machine to the order, as in the last shift. This one adds 2 to whatever number it later gets.",
+          "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2", "focus": ["output"] }
+        },
+        {
+          "id": "b2",
+          "text": "Wires can run into a zone from outside, so the number it adds can come from an input instead. Then each `m` makes a different machine.",
+          "board": { "statement": "(m : Nat) : Nat → Nat", "term": { "detached": "fun n => _" }, "focus": ["m"] }
+        }
+      ]
+    },
+    {
+      "id": "two_inputs",
+      "before": "curry",
+      "title": "Two inputs, one at a time",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Your last machine at work: `add_from` takes 3 and hands its machine to the Build. The Build feeds that machine 5 and gets 8.",
+          "board": {
+            "statement": "(m n : Nat) : Nat",
+            "term": "add_from m n",
+            "play": "run",
+            "values": { "m": "3", "n": "5" }
+          }
+        },
+        {
+          "id": "b2",
+          "text": "A “+” block takes both numbers at once and also gets 8. Both boards give the same answer for any two numbers, so they are two ways to build one machine.",
+          "board": {
+            "statement": "(m n : Nat) : Nat",
+            "term": "m + n",
+            "play": "run",
+            "values": { "m": "3", "n": "5" }
+          }
+        },
+        {
+          "id": "b3",
+          "text": "A crate stamped `Nat → (Nat → Nat)` holds a machine that takes a number and hands back a machine. One Build with two sockets feeds it both numbers, which does the same as two Builds in a row.",
+          "board": {
+            "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat",
+            "term": "f m n",
+            "spelledOut": true,
+            "focus": ["f"]
+          }
+        },
+        {
+          "id": "b4",
+          "text": "The stamp is usually written without the parentheses, as `Nat → Nat → Nat`. Either way, it is a machine that takes two numbers one at a time.",
+          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "focus": ["f"] }
+        }
+      ]
+    },
+    {
+      "id": "counting",
+      "before": "pred",
+      "title": "What a number is made of",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Every number is 0 or one more than a smaller number. So each `Nat` crate came out of a “0” block or a `+1` block.",
+          "board": { "statement": ": Nat", "term": "Nat.succ (Nat.succ Nat.zero)", "play": "run", "values": {} }
+        },
+        {
+          "id": "b2",
+          "text": "A Match on a number has an arm for each. The `+1` arm hands you the number one smaller, so for 3 you get 2.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
+            "focus": ["k"],
+            "values": { "n": "3" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "self",
+      "before": "rebuild",
+      "title": "A machine that runs itself",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "The `+1` arm hands you a smaller number, and the machine you are building could handle that number too. A Self block is that machine, run again on whatever you feed it.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
+            "focus": ["k"],
+            "values": { "n": "3" }
+          }
+        },
+        {
+          "id": "b2",
+          "text": "Each run gets a smaller number than the one before, so the runs reach 0 and stop. Your board only has to say what one step does."
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "before": "end",
+      "title": "Crates that hold reasons",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "You have packed pairs, chosen between sides, and built machines that take one input after another or run themselves."
+        },
+        {
+          "id": "b2",
+          "text": "Next come crates whose stamps are claims, such as `p ∧ q`. A “both” block packs a reason for `p` and a reason for `q`, just as “pair” packs two values.",
+          "board": { "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq", "play": "run" }
+        }
+      ]
+    }
+  ]
+}

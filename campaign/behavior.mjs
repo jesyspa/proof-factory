@@ -159,8 +159,34 @@ const runAt = (a, s) => (st) => call('State.run', a, st, s);
 const stateFirst = state(nat, (s) => pair(nat, nat, app(twice, s), succ(s)));
 const stateStep = fn(nat, (x) => state(nat, (s) => pair(nat, nat, call('Nat.add', x, s), app(twice, s))));
 
+const five = num(5);
+const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]];
+const addNat = fn(nat, (a) => fn(nat, (b) => call('Nat.add', a, b), 'b'), 'a');
+const choices = {
+  pack: examples([[three, yes], [zero, no]]),
+  first_number: examples(choicePairs),
+  swap: examples(choicePairs),
+  sum_pair: examples(choicePairs),
+  copy: examples([[four], [zero]]),
+  negate: examples([[no], [yes]]),
+  to_number: examples([[left(nat, bool, four)], [right(nat, bool, yes)], [right(nat, bool, no)]]),
+  mirror: examples(sumsIn.map((x) => [x])),
+  add_from: [one, five].flatMap((n) => examples([[three], [zero]], (f) => app(f, n))),
+  add_three_and_five: examples([[]]),
+  sum_in_steps: sums,
+  curry: [[one, three], [four, zero]].flatMap((ns) => examples([[combinePair]], (f) => app(f, ...ns))),
+  uncurry: examples([[combine, pair(nat, nat, one, three)], [combine, pair(nat, nat, four, zero)]]),
+  feed_both: examples([[combine, three], [addNat, two]]),
+  pred: naturals.pred,
+  is_zero: examples([[zero], [one], [three]]),
+  rebuild: naturals.rebuild,
+  add: addition(false),
+  double: doubling,
+};
+
 /** @type {Record<string, Record<string, Case[]>>} */
 const suiteTable = {
+  Choices: choices,
   Naturals: naturals,
   Lists: lists,
   workshop_numbers: naturals,
