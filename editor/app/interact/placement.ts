@@ -59,6 +59,12 @@ export function placementAim(game: Game, view: View, pointer: Pt) {
 // but layer 1 stands its parts over the floor and takes none let go beside or
 // under.
 export const NO_ROOM = 'No room here';
+// A Match's own surface, between and around its arms, takes nothing: what is let
+// go there would land beside the whole Match.
+export const BETWEEN_ARMS = 'Blocks go inside an arm';
+export function overMatch(game: Game, zone: NodeId, pointer: Pt, moving?: NodeId) {
+  return game.scene.nodes.some(v => v.shape === 'match' && v.holder === zone && v.id !== moving && inside(v, pointer));
+}
 export function movedAside(game: Game, box: Rect, held: Rect, zone: NodeId, pointer: Pt, part: NodeId, shape = game.scene.ctx) {
   const holder = game.scene.byId.get(zone)!;
   if (Math.abs(box.x - held.x) <= box.w / 2 + K.PILL * holder.unit
@@ -76,7 +82,8 @@ export function placementOutcome(game: Game, view: View, pointer: Pt) {
   const { box } = aim;
   const size = box ?? { w: K.BW, h: K.BH };
   const held = { x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h };
-  if (box && options.centred && !options.feeds) {
+  if (zone && options.centred && !options.feeds && overMatch(game, zone, at)) aim = { refusal: BETWEEN_ARMS };
+  else if (box && options.centred && !options.feeds) {
     const made = game.placementShape(view.placing!, zone!, options);
     if (made && movedAside(game, box, held, zone!, at, made.id, made.ctx)) aim = { refusal: NO_ROOM };
   }

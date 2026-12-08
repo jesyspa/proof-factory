@@ -1201,16 +1201,18 @@ function growMatch(ctx: Ctx, id: NodeId) {
   fitContents(ctx, id);
 }
 
-// How far a part must move down for none of its input dots to cover the outlet
-// dot of a part above it, which could then not be wired from.
+// How far a part must move down for each of its input dots to stand a drag
+// apart from the outlet dot of a part above it, so that either can be wired.
 function uncover(ctx: Ctx, upper: NodeId, lower: NodeId) {
   const a = ctx.p.boxes[upper], b = ctx.p.boxes[lower], f = factor(ctx, upper), g = factor(ctx, lower);
   const out = outletPill(ctx.parts.byId.get(upper)!, a.w, a.h);
   if (out?.side !== 'bottom') return 0;
-  const from = tagAnchor(out.rect, out.side, out.boxed), reach = 2 * K.PLUG_R + K.DOT_OUT;
+  const from = tagAnchor(out.rect, out.side, out.boxed), beside = 2 * K.PLUG_R + K.DOT_OUT;
+  // Between the tags' edges: both dots standing out, and the space between parts.
+  const reach = SPACE + 2 * (K.PLUG_R + K.DOT_OUT);
   return Math.max(0, ...topTagLayout(ctx, ctx.parts.byId.get(lower)!, b.w).map(({ at }) => {
     const dy = a.y + from.y * f + reach - b.y - at.y * g;
-    return Math.abs(a.x + from.x * f - b.x - at.x * g) < reach && b.y > a.y ? dy : 0;
+    return Math.abs(a.x + from.x * f - b.x - at.x * g) < beside && b.y > a.y ? dy : 0;
   }));
 }
 

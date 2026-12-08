@@ -208,7 +208,7 @@
         },
         {
           "id": "b2",
-          "text": "The input `h` takes any number and hands back a reason for `Q` of that number; its type on {canvasLevel:1} is a Π zone that makes `Q n` from any number `n`. The 2 that `h` is fed goes in on {canvasLevel:1}, because the type of what comes out, `Q 2`, depends on it.",
+          "text": "The input `h` takes any number and hands back a reason for `Q` of that number; its type on {canvasLevel:1} is a Π zone that makes `Q n` from any number `n`. Of the two `P` tags on its bottom wall, the upper takes the claim made inside, and the lower marks the whole zone as a claim too. The 2 that `h` is fed goes in on {canvasLevel:1}, because the type of what comes out, `Q 2`, depends on it.",
           "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 2", "term": "h 2" }
         }
       ]

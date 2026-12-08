@@ -57,16 +57,25 @@ export function fit(w: number, h: number, vw: number, vh: number, most = 1): Cam
   return { scale, x: -(vw / scale - w) / 2, y: -(vh / scale - h) / 2 };
 }
 
-// A camera that brings `after` back into `view` (screen coordinates) when
-// growing from `before` pushed an edge out of it. What still fits at this scale
-// moves no further than it must; otherwise it zooms out.
-export function keepShown(c: Camera, before: Rect, after: Rect, view: Rect): Camera | undefined {
-  const edges = (r: Rect) => {
+// A board and its output tag, and the part of the screen open to them.
+export interface Framed { board: Rect; output?: Rect; view: Rect }
+
+// A camera that brings a board back into view when its growth, or a panel's,
+// pushed an edge or the output out. What still fits at this scale moves no
+// further than it must; otherwise it zooms out.
+export function keepShown(c: Camera, before: Framed, now: Framed): Camera | undefined {
+  const edges = (r: Rect, view: Rect) => {
     const a = toScreen(c, r.x, r.y), b = toScreen(c, r.x + r.w, r.y + r.h);
     return [view.x - a.x, view.y - a.y, b.x - view.x - view.w, b.y - view.y - view.h];
   };
-  const was = edges(before);
-  if (!edges(after).some((out, i) => out > 0.5 && was[i] <= 0.5)) return;
+  const left = (r: Rect, was: Rect) => {
+    const had = edges(was, before.view);
+    return edges(r, now.view).some((out, i) => out > 0.5 && had[i] <= 0.5);
+  };
+  const shown = (r: Rect, view: Rect) => edges(r, view).every(out => out <= 0.5);
+  const { board: after, view } = now;
+  const lost = before.output && now.output && shown(before.output, before.view) && !shown(now.output, view);
+  if (!lost && !left(after, before.board)) return;
   const a = toScreen(c, after.x, after.y), w = after.w * c.scale, h = after.h * c.scale;
   if (w <= view.w && h <= view.h) {
     const by = (start: number, size: number, from: number, room: number) => clamp(start, from, from + room - size) - start;

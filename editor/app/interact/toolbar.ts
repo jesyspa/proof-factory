@@ -1,6 +1,5 @@
 import { CLOSED_START, keepShown, toScreen } from '../camera.ts';
-import type { Camera } from '../camera.ts';
-import type { Rect } from '../board.ts';
+import type { Camera, Framed } from '../camera.ts';
 import type { Scene } from '../canvas/scene.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
@@ -31,16 +30,16 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
   };
   const fit = () => { count('fitFloorPresses'); frame(); ctx.draw(); };
   // The machine as last shown, to follow it when an edit grows it out of view.
-  let shown: { job: string; machine: Rect } | undefined;
+  let shown: (Framed & { job: string }) | undefined;
   const follow = () => {
-    const job = game.jobKey(), { x, y, w, h } = game.scene.nodes[0];
-    const was = shown;
-    shown = { job, machine: { x, y, w, h } };
-    if (was?.job !== job || !svg.clientWidth) return;
-    const clear = clearOf();
-    const camera = keepShown(view.camera, was.machine, shown.machine, {
-      x: clear.left, y: clear.top, w: svg.clientWidth - clear.left - clear.right, h: svg.clientHeight - clear.top - clear.bottom,
-    });
+    const root = game.scene.nodes[0], { x, y, w, h } = root;
+    const clear = clearOf(), was = shown;
+    shown = {
+      job: game.jobKey(), board: { x, y, w, h }, output: root.plugs.find(q => q.socket?.kind === 'result')?.pill,
+      view: { x: clear.left, y: clear.top, w: svg.clientWidth - clear.left - clear.right, h: svg.clientHeight - clear.top - clear.bottom },
+    };
+    if (was?.job !== shown.job || !svg.clientWidth) return;
+    const camera = keepShown(view.camera, was, shown);
     if (camera) { view.camera = camera; ctx.draw(); }
   };
   const work = button('work-area');

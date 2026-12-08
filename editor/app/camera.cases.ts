@@ -50,11 +50,21 @@ test('presets and fit', () => {
 test('growth reframes only when it pushes an edge out of view', () => {
   const camera = { x: 0, y: 0, scale: 1 }, view = { x: 0, y: 0, w: 800, h: 600 };
   const before = { x: 100, y: 100, w: 400, h: 400 };
-  assert.equal(keepShown(camera, before, { ...before, h: 450 }, view), undefined);
-  assert.equal(keepShown({ ...camera, x: 300 }, before, { ...before, h: 450 }, view), undefined, 'already out');
-  const panned = keepShown(camera, before, { ...before, h: 520 }, view)!;
+  const grown = (h: number, c = camera) => keepShown(c, { board: before, view }, { board: { ...before, h }, view });
+  assert.equal(grown(450), undefined);
+  assert.equal(grown(450, { ...camera, x: 300 }), undefined, 'already out');
+  const panned = grown(520)!;
   assert.equal(panned.scale, 1);
   const bottom = toScreen(panned, 0, 620).y;
   assert.ok(bottom <= 600 && toScreen(panned, 0, 100).y >= 0);
-  assert.ok(keepShown(camera, before, { ...before, h: 900 }, view)!.scale < 1);
+  assert.ok(grown(900)!.scale < 1);
+
+  // A bar wrapping over the board's top brings it down under the bar.
+  const under = keepShown(camera, { board: before, view }, { board: before, view: { ...view, y: 140, h: 460 } })!;
+  assert.ok(toScreen(under, 0, 100).y >= 140);
+
+  // The output pushed out is followed although the board's edge was out already.
+  const low = { x: 100, y: 300, w: 400, h: 320 }, tag = { x: 280, y: 560, w: 40, h: 20 };
+  assert.ok(keepShown(camera, { board: low, output: tag, view },
+    { board: { ...low, h: 370 }, output: { ...tag, y: 610 }, view }));
 });

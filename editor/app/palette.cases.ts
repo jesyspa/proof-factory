@@ -286,6 +286,15 @@ test('a block dropped anywhere on the floor of a new tool zone is taken', () => 
   }
 });
 
+test('a block let go on a Match, between its arms, is refused', () => {
+  const game = open('draft/shift4.json', 'by_contrapositive');
+  const match = game.scene.nodes.find((v) => v.kind === 'match')!;
+  const [left, right] = game.scene.nodes.filter((v) => v.holder === match.id);
+  const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null } as unknown as View;
+  const gap = { x: (left.x + left.w + right.x) / 2, y: left.y + left.h / 2 };
+  assert.equal(placementOutcome(game, view, gap).aim.refusal, 'Blocks go inside an arm');
+});
+
 test('two Builds that gain tags keep the upper outlet clear of the lower input', () => {
   for (const apart of [44, 50, 56, 62, 68]) {
     const game = open('implication.json', 'choose_chain');
@@ -301,7 +310,7 @@ test('two Builds that gain tags keep the upper outlet clear of the lower input',
     const [upper, lower] = builds.map((id) => game.scene.byId.get(id)!);
     const out = upper.plugs.find((q) => q.outlet)!.at;
     for (const q of lower.plugs.filter((q) => q.socket && q.missing && q.key !== 'fn')) {
-      assert.ok(Math.hypot(q.at.x - out.x, q.at.y - out.y) >= 11, `${apart}: ${q.at.y - out.y}`);
+      assert.ok(Math.hypot(q.at.x - out.x, q.at.y - out.y) >= 18, `${apart}: ${q.at.y - out.y}`);
     }
   }
 });

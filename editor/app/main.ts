@@ -191,8 +191,9 @@ function main() {
       leanPanel.invalidate();
       panelsStale = true;
       ctx.draw();
-      toolbar.follow();
       playtest.refresh(); campaign.refresh();
+      // Last, so that it measures the panels as they now are.
+      toolbar.follow();
     },
   };
 

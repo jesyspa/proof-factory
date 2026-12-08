@@ -7,7 +7,7 @@ import type { End, Outlet } from '../../graph.ts';
 import { holderAt, local, plugOf, route } from '../canvas/scene.ts';
 import { layerAt } from '../canvas/geometry.ts';
 import type { Pt } from '../board.ts';
-import { NO_ROOM, currentDraft, movedAside, noZone, placementOutcome, sizesOnPlacement } from './placement.ts';
+import { BETWEEN_ARMS, NO_ROOM, currentDraft, movedAside, noZone, overMatch, placementOutcome, sizesOnPlacement } from './placement.ts';
 import { cancelAction } from './keyboard.ts';
 import type { Ctx } from '../view.ts';
 
@@ -54,7 +54,8 @@ export function moveAim(ctx: Ctx, id: string, delta: Pt, pointer: Pt) {
   let aim = target ? ctx.game.dropCheck(id, target.zone, target.at, target.relLayer)
     : { refusal: noZone(ctx.game, pointer) };
   const { box } = aim;
-  if (!aim.refusal && box && movedAside(ctx.game, box, held, target!.zone, pointer, id)) aim = { refusal: NO_ROOM };
+  if (target && overMatch(ctx.game, target.zone, pointer, id)) aim = { refusal: BETWEEN_ARMS };
+  else if (!aim.refusal && box && movedAside(ctx.game, box, held, target!.zone, pointer, id)) aim = { refusal: NO_ROOM };
   return { target, held, aim };
 }
 
