@@ -25,6 +25,12 @@ export const PLACING_LINE = 'Click in the machine to place (Shift keeps placing)
 export const SIZING_LINE = 'Click to place, or drag to size (Shift keeps placing)';
 
 const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
+// A family is headed in plain words, not by its type's name.
+const HEADINGS: Record<string, string> = {
+  Nat: 'Numbers', Bool: 'Flags', Unit: 'Single value', Prod: 'Pairs', Sum: 'Choices', Option: 'Optional values', List: 'Lists',
+  True: 'True', And: 'And', Or: 'Or', Iff: 'If and only if', Exists: 'There exists', Eq: 'Equality', Classical: 'Classical logic',
+  Even: 'Even numbers', Light: 'Lights', Tree: 'Trees', Point: 'Points', Counter: 'Counters', State: 'State',
+};
 
 // Blocks without a family and Number, each family of blocks, Structure, then
 // Functions. A tool's digit (TOOL_KEYS) is its slot on an unset hotkey bar.
@@ -54,7 +60,7 @@ export function paletteItems(game: Game): Section[] {
   }
   const sections: Section[] = [
     { title: 'Blocks', items: blocks },
-    ...[...groups].filter(([name]) => name).map(([name, names]): Section => ({ title: name!, family: true, items: names.map(constant) })),
+    ...[...groups].filter(([name]) => name).map(([name, names]): Section => ({ title: HEADINGS[name!] ?? name!, family: true, items: names.map(constant) })),
     { title: 'Structure', items: structure },
     { title: 'Functions', items: functions },
   ].filter((s) => s.items.length);

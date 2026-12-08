@@ -29,7 +29,7 @@ const root = (game: Game) => game.machine.nodes.find((n) => n.kind === 'machine'
 
 test('the palette lists loose blocks and Number, then each family, Structure and Functions', () => {
   const sections = paletteItems(open('inductive.json', 'even_half'));
-  assert.deepEqual(sections.map((s) => [s.title, !!s.family]).slice(0, 3), [['Blocks', false], ['Nat', true], ['Even', true]]);
+  assert.deepEqual(sections.map((s) => [s.title, !!s.family]).slice(0, 3), [['Blocks', false], ['Numbers', true], ['Even numbers', true]]);
   assert.deepEqual(sections[0].items.map((i) => i.key), ['const:double', 'const:congrArg', 'number']);
 });
 
