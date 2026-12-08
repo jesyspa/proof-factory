@@ -72,7 +72,7 @@ nav#palette button[data-palette]::before {
 }
 [data-theme="dark"] nav#palette button[data-palette]::before { background: var(--block-plate); }
 nav#palette button[data-block="ctor"] { background: var(--block-ctor); border-color: var(--block-ctor-edge); }
-nav#palette button[data-block="build"] { background: var(--block-build); border: 1.5px dashed var(--block-blue); }
+nav#palette button[data-block="build"] { background: var(--block-build); border-color: var(--block-blue); }
 nav#palette button[data-block="self"] { background: var(--block-self); border-color: var(--block-self-edge); }
 /* A zone or a Match has a title band over its floor. */
 nav#palette button:is([data-block="lambda"], [data-block="pi"], [data-block="match"]) {
