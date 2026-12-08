@@ -18,7 +18,6 @@ function jogs(path: Pt[]): number[] {
 // run straight or to turn fully. No count may grow; lower one that shrinks.
 const CROWDED: Record<string, number> = {
   'Predicate/specialize fresh': 1,
-  'Predicate/specialize_imp fresh': 1,
   'Predicate/witness_both reference': 2,
   'Predicate/transitive fresh': 1,
   'Predicate/congruence fresh': 1,

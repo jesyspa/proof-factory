@@ -105,7 +105,7 @@ export const tagW = (text: string, compact = false, boxed = false) => endW(boxed
 export const sortBadgeWidth = (level: number) => level < 2 ? 15 : 15 + 6 * String(level - 1).length;
 export function tagCaption(q: PlugInfo, text: string) {
   const suffix = ` : ${q.type}`;
-  return q.sort === undefined ? text : text === q.type ? '' : text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
+  return q.sort === undefined ? text : text === q.type ? q.makes ?? '' : text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
 }
 function plugTagW(q: PlugInfo, text: string, compact: boolean, typeSocket = false) {
   const boxed = isBoxed(q, typeSocket);
@@ -174,13 +174,19 @@ export function fnPlug(part: PartInfo, h: number): Pt | undefined {
 // The tag of what a part gives, relative to its box: under a block, Match,
 // λ or Π, or under a blueprint's sheet. It shows its type, except a
 // λ's, which its result inside shows, and a blueprint's, whose function type
-// the selection panel shows.
-export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
-  const out = part.outlets.find(o => o.outlet?.kind === 'out');
-  if (!out) return undefined;
+// the selection panel shows. A type block's tag names what it makes only as
+// drawn (`named`): wires and layout keep to the width without the name, so
+// that naming it moves nothing.
+export function outletPill(part: PartInfo, w: number, h: number, named = false): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
+  const given = part.outlets.find(o => o.outlet?.kind === 'out');
+  if (!given) return undefined;
+  const out = named ? given : { ...given, makes: undefined };
   const text = tagText(out);
-  const pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   const boxed = isBoxed(out, !!out.typeSlot);
+  let pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
+  // A name stays within its block, clear of the neighbours' tags.
+  if (out.makes) pw = Math.max(plugTagW({ ...out, makes: undefined }, text, true, !!out.typeSlot),
+    Math.min(pw, w - 2 * Math.max(endW(boxed), K.SLANT) + endW(boxed) + K.SLANT));
   const center = w / 2 - (pw - K.SLANT + endW(boxed)) / 2;
   return { text, boxed, side: 'bottom', rect: { x: center, y: part.blueprint ? h + K.SHEET : h, w: pw, h: K.PILL } };
 }

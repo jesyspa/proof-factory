@@ -30,6 +30,7 @@ export interface PlugInfo {
   filled?: string; // an inferred value
   typeSlot?: boolean; // reserve room for the inset's terminal without moving the value plug
   error?: string;
+  makes?: string; // the type a block with inputs builds, which its tag names
   bare?: boolean; // drawn without text: the tag across the zone's wall says it
 }
 
@@ -265,7 +266,9 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       if (n.kind === 'pi') outs.push(outletPlug(n, { kind: 'out' }, title(n)));
     } else {
       for (const { socket, label } of blockSockets(machine, elab, core, n)) sockets.push(socketPlug(n, socket, label));
-      outs.push(outletPlug(n, { kind: 'out' }, label));
+      const out = outletPlug(n, { kind: 'out' }, label);
+      const value = out.sort === undefined ? undefined : elab.outlets.get(n.id)?.find(x => samePort(x.outlet, out.outlet!))?.value;
+      outs.push(value && sockets.length && !elab.metas.hasMeta(value) ? { ...out, makes: elab.metas.show(elab.metas.instantiate(value)) } : out);
     }
     let kind: string = n.kind;
     if (n.kind === 'const') {

@@ -18,6 +18,7 @@ export interface Plug extends PlugInfo {
   side: Side; // the edge it is on; a wire leaves or enters across it
   pill?: Rect; // the bounds of its tag; see `tagOutline`
   boxed?: boolean; // its tag ends in a type box
+  slim?: Rect; // the tag as wires route round it, without the name of what it makes
   badge?: true; // a Match's result type, drawn as its motive socket
   tag?: { result: boolean; typeSocket: boolean }; // a zone input's or result's tag
   text?: string;
@@ -98,9 +99,10 @@ function blockPlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
 
 function outletPlug(part: PartInfo, w: number, h: number): Plug | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
-  const pill = outletPill(part, w, h);
+  const pill = outletPill(part, w, h, true);
   if (!out || !pill) return undefined;
-  return { ...out, at: tagAnchor(pill.rect, pill.side, pill.boxed), side: pill.side, pill: pill.rect, boxed: pill.boxed, text: pill.text };
+  return { ...out, at: tagAnchor(pill.rect, pill.side, pill.boxed), side: pill.side, pill: pill.rect, boxed: pill.boxed, text: pill.text,
+    ...(out.makes ? { slim: outletPill(part, w, h)!.rect } : {}) };
 }
 
 function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
@@ -177,7 +179,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     const sheet = sheetOf(info, box.w, box.h);
     const part: Part = {
       ...info, x: o.x, y: o.y, w: box.w * unit, h: box.h * unit, depth: up ? up.depth + 1 : 0, unit,
-      plugs: rel.map(q => ({ ...q, at: at(q.at), ...(q.pill ? { pill: place(q.pill) } : {}), ...(q.unit || unit !== 1 ? { unit: (q.unit ?? 1) * unit } : {}) })),
+      plugs: rel.map(q => ({ ...q, at: at(q.at), ...(q.pill ? { pill: place(q.pill) } : {}), ...(q.slim ? { slim: place(q.slim) } : {}), ...(q.unit || unit !== 1 ? { unit: (q.unit ?? 1) * unit } : {}) })),
       ...(floor?.h ? { floor: place(floor) } : {}),
       ...(sheet ? { sheet: place({ ...sheet, x: sheet.x, y: sheet.y }) } : {}),
       islands: (p.islands[id] ?? []).map(place),
@@ -334,9 +336,10 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
       const r = 6 * (q.unit ?? 1);
       const plug = { x: q.at.x - r, y: q.at.y - r, w: r * 2, h: r * 2 };
       const hidden = (box: Rect) => !open.has(v) && v !== from && v !== to && inside(v, box) && inside(v, { x: box.x + box.w, y: box.y + box.h });
-      if (q.pill && !hidden(q.pill)) {
-        const terminal = v === from && inside(q.pill, a.at) ? a : v === to && inside(q.pill, b.at) ? b : undefined;
-        obstacles.push({ box: q.pill, terminal });
+      const pill = q.slim ?? q.pill;
+      if (pill && !hidden(pill)) {
+        const terminal = v === from && inside(pill, a.at) ? a : v === to && inside(pill, b.at) ? b : undefined;
+        obstacles.push({ box: pill, terminal });
       }
       if (!hidden(plug)) obstacles.push({ box: plug, terminal: q === a ? a : q === b ? b : undefined });
     }

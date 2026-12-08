@@ -359,7 +359,7 @@ function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: bool
   const available = room.w - K.TAG_PAD + 1e-6;
   let text = tagCaption(q, q.text ?? '');
   const prefix = q.sort !== undefined && typeSocket ? sortBadgeWidth(q.sort) + (text ? 4 : 0) : 0;
-  const needed = q.layer > 0 ? tagTextW(text) + prefix : tagTextW(q.text ?? '');
+  const needed = q.layer > 0 || q.makes ? tagTextW(text) + prefix : tagTextW(q.text ?? '');
   if (needed > available) text = compactTagText(text, Math.floor((available - prefix) / tagTextW('m')));
   const badge = q.sort === undefined ? '' : sortBadge(q.sort,
     prefix ? room.x + (room.w - prefix - tagTextW(text) + sortBadgeWidth(q.sort)) / 2 : box.x + box.w / 2, y, P);

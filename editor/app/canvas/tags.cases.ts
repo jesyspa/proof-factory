@@ -295,3 +295,9 @@ nightlyTest('a tool socket faces the wire that would otherwise cross another', (
   assert.deepEqual(sides('cases'), ['left', 'right']);
   assert.deepEqual(sides('double_negation'), ['right']);
 });
+
+nightlyTest('a type block names what it makes under it', () => {
+  open('de_morgan');
+  const made = game.scene.full!.nodes.flatMap(v => v.plugs.flatMap(q => q.makes ? [q.makes] : []));
+  for (const type of ['p ∧ q', '¬p', '¬q', '¬p ∨ ¬q']) assert.ok(made.includes(type), `${type} is not named: ${made.join(', ')}`);
+});
