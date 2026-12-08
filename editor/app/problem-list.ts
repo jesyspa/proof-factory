@@ -63,7 +63,7 @@ export interface ProblemInput {
 }
 
 // What a problem calls a block, as the palette lists it.
-const armName = (ctor: string) => `the ${armLabel(ctor)} case`;
+const armName = (ctor: string) => `the ${armLabel(ctor)} arm`;
 function blockName(n: Node, s: Socket, zones?: ReadonlyMap<string, string>): string {
   switch (n.kind) {
     case 'machine': return s.kind === 'result' ? 'the output' : 'the statement';
@@ -129,7 +129,7 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
   const destArm = dest.map(id => nodes.get(id)).findLast(n => n?.kind === 'arm');
   const location = destArm?.kind === 'arm' && destArm !== to ? ` in ${armName(destArm.ctor)}` : '';
   const feeds = `cannot feed ${destination(input, to, socket)}${location}`;
-  if (arm?.kind === 'arm') return `A wire from ${armName(arm.ctor)} ${feeds}: what it carries exists only inside its own case.`;
+  if (arm?.kind === 'arm') return `A wire from ${armName(arm.ctor)} ${feeds}: what it carries exists only inside its own arm.`;
   const word = zone.kind === 'lambda' ? lambdaWord(zone.blueprint) : 'zone';
   const name = zone.kind === 'lambda' ? word : `${blockName(zone, socket)} zone`;
   return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that ${word}. Only the ${word}’s own result leaves it.`;
@@ -238,7 +238,7 @@ export function problemList(input: ProblemInput): ProblemList {
     return { kind: 'gap', text, target: { kind: 'socket', node: n.id, socket: s, layer }, sources, required, blueprint };
   });
 
-  for (const id of input.cramped ?? []) entries.push({ kind: 'error', text: 'Match is too small to show its cases', target: { kind: 'node', node: id, layer: layerOf(layers, id) } });
+  for (const id of input.cramped ?? []) entries.push({ kind: 'error', text: 'Match is too small to show its arms', target: { kind: 'node', node: id, layer: layerOf(layers, id) } });
 
   for (const p of problems) {
     if (isGapError(p)) continue;

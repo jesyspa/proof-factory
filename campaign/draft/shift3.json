@@ -424,7 +424,7 @@
         },
         {
           "id": "b2",
-          "text": "The “holds or not” block works for any claim, and wired to `r`, as here, it reads “r or ¬r”. A Match on it gives you an arm for each case, and the game works out the claim from what your wires need.",
+          "text": "The “holds or not” block works for any claim, and wired to `r`, as here, it reads “r holds or not”. A Match on it gives you an arm for each case, and the game works out the claim from what your wires need.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         }
       ]

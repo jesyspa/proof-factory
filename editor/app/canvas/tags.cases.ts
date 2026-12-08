@@ -188,8 +188,8 @@ test('an excluded middle block names the proposition it is applied to', () => {
     game.load(game.shift.machine(i, { solution: true }));
     assert.ok(draw().includes(`>${solved}<`), `${id} shows ${solved}`);
   };
-  shows('by_contrapositive', 'q or ¬q', 'q or ¬q');
-  shows('forall_em', '(∀ n, P n) or ¬(∀ n, P n)', 'holds or not');
+  shows('by_contrapositive', 'q holds or not', 'q holds or not');
+  shows('forall_em', '(∀ n, P n) holds or not', 'holds or not');
 });
 
 test('the claim sockets of an Or block name the claims, once known', () => {

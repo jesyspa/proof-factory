@@ -330,7 +330,8 @@ export function renamePort(m: Machine, zone: NodeId, port: PortId, name: string)
 
 // Gives each Match an arm per possible constructor. Preserve work in an arm
 // if a wire change rules it out; it will be usable again if the indices change.
-export function syncArms(core: Core, m: Machine, elab: BoardAnalysis): boolean {
+// `names` gives an arm's input names by constructor, ahead of the declaration's.
+export function syncArms(core: Core, m: Machine, elab: BoardAnalysis, names?: ReadonlyMap<string, string[]>): boolean {
   let changed = false;
   for (const match of m.nodes.filter((n) => n.kind === 'match')) {
     const wire = m.wires.find((w) => endKey(w.to) === endKey({ node: match.id, port: { kind: 'scrutinee' } }));
@@ -365,7 +366,7 @@ export function syncArms(core: Core, m: Machine, elab: BoardAnalysis): boolean {
       const taken = usedNames(m);
       const base = Number(fresh(m, 'd').slice(1));
       for (let i = 0; i < ctor.fields && type.tag === 'pi'; i++, type = type.body) {
-        const name = freshName(m, type.v.hint, taken);
+        const name = freshName(m, names?.get(ctor.name)?.[i] ?? type.v.hint, taken);
         taken.add(name);
         ports.push({ id: `d${base + i}`, name });
       }

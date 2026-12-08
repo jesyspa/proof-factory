@@ -48,12 +48,12 @@
       "title": "Swap a pair that arrives the other way round",
       "intro": "The type sockets of “swap” take the types in the order in which the pair holds its parts.",
       "kind": "def",
-      "statement": "(α β : Type) (x : β × α) : α × β",
+      "statement": "(γ δ : Type) (x : δ × γ) : γ × δ",
       "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["swap 0", "swap 1"],
-      "solution": "swap β α x",
-      "values": [{ "α": "Nat", "β": "Bool", "x": "Prod.mk Bool.true 3" }],
-      "outro": "The type wires say what each block is handed, and the board checks them against the items that arrive. Here the wires come from the inputs `α` and `β`, so your build works whatever types they bring."
+      "solution": "swap δ γ x",
+      "values": [{ "γ": "Nat", "δ": "Bool", "x": "Prod.mk Bool.true 3" }],
+      "outro": "The type wires say what each block is handed, and the board checks them against the items that arrive. Here the wires come from the inputs `γ` and `δ`, so your build works whatever types they bring."
     },
     {
       "id": "split",
@@ -189,7 +189,7 @@
         },
         {
           "id": "b2",
-          "text": "The “holds or not” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r or ¬r”.",
+          "text": "The “holds or not” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r holds or not”.",
           "board": {
             "upper": true,
             "statement": "(r : Prop) : r ∨ ¬r",

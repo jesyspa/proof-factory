@@ -30,7 +30,7 @@ export const numeral = (name: string) => /^(0|[1-9][0-9]*)$/.test(name);
 
 // The board names these constants by what they do, with the symbol of the
 // connective they belong to. Match arms use their constructor's word. A
-// `Classical.em` block shows its proposition, as `q or ¬q`, once one is known.
+// `Classical.em` block shows its proposition, as `q holds or not`, once one is known.
 // Names without a dot, other than `congrArg`, are jobs, whose finished machines
 // are blocks of later jobs.
 const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<string, [string, string?]>([

@@ -70,6 +70,7 @@ nav#palette button[data-palette]::before {
   background: #fff; border: 1.5px solid var(--block-edge);
 }
 [data-theme="dark"] nav#palette button[data-palette]::before { background: var(--block-plate); }
+nav#palette .from-job { display: block; margin: -6px 0 10px; color: var(--quiet); font-size: 12px; text-align: center; }
 nav#palette button[data-block="ctor"] { background: var(--block-ctor); border-color: var(--block-ctor-edge); }
 nav#palette button[data-block="build"] { background: var(--block-build); border-color: var(--block-blue); }
 nav#palette button[data-block="self"] { background: var(--block-self); border-color: var(--block-self-edge); }

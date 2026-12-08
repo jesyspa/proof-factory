@@ -85,7 +85,7 @@ const armInputs = (v: Part) => v.plugs.filter(q => q.outlet?.kind === 'port' && 
 function armLabel(v: Part, o: DrawOpts, scale: number, index: number): string {
   const { P } = o, c = v.chip!, mid = c.x + c.w / 2;
   const ctor = v.node.kind === 'arm' ? v.node.ctor : v.title;
-  let s = rect(c, `rx="4" fill="${P.ctor}" stroke="${P.arm}" stroke-width="1.5"`);
+  let s = '';
   const name = (y: number, size: number) => label(v.title, mid, y, c.w, { fill: P.text, font: SANS, size, anchor: 'middle', weight: 700 });
   if (scale >= OPEN_START && v.scrutinee) {
     const [before, lit, after] = splitType(v.scrutinee, armInputs(v)[0] ?? '', index);

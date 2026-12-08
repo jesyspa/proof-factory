@@ -254,10 +254,18 @@ export class Game {
     this.history = new History(this.board);
   }
 
+  // What the job calls each arm's inputs, so a Match the player places reads
+  // like one the job starts with.
+  private armNames() {
+    return new Map(this.shift.machine(this.i, { solution: true }).nodes
+      .flatMap((n) => n.kind === 'arm' ? [[n.ctor, n.ports.map((d) => d.name)] as const] : []));
+  }
+
   private checkMachine(machine: Machine) {
+    const names = machine.nodes.some((n) => n.kind === 'match') ? this.armNames() : undefined;
     for (let round = 0; ; round++) {
       const result = this.shift.check(this.i, machine);
-      if (round >= 4 || !syncArms(result.core, machine, result.machines.at(-1)!.analysis)) return result;
+      if (round >= 4 || !syncArms(result.core, machine, result.machines.at(-1)!.analysis, names)) return result;
     }
   }
 

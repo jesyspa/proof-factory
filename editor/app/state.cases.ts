@@ -438,7 +438,7 @@ test('a Match that cannot grow names what is in the way and asks nothing of its 
   const shown = game.scene.byId.get(match.id)!;
   assert.deepEqual([shown.cramped, shown.blockers], [true, [first.id]]);
   const texts = gameProblems(game).entries.map(e => e.text);
-  assert.ok(texts.includes('Match is too small to show its cases'), texts.join('; '));
+  assert.ok(texts.includes('Match is too small to show its arms'), texts.join('; '));
   assert.ok(!texts.some(t => /case$/.test(t)), texts.join('; '));
 });
 
