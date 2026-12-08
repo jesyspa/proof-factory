@@ -111,14 +111,14 @@
       "id": "add_from",
       "title": "Make a tool that adds m",
       "kind": "def",
-      "intro": "Wires from outside can run into a tool zone. The tool it hands out uses what they carry every time it is used.",
+      "intro": "Wires from outside can run into a tool zone. The tool it hands out uses what they carry every time it is used. A dim + on a zone means its type has room for no more inputs.",
       "statement": "(m : Nat) : Nat → Nat",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "fun n => _ + n",
       "solution": "fun n => m + n",
       "values": [{ "m": "3" }],
       "toolValues": ["4"],
-      "outro": "Each `m` makes a different tool: 3 makes one that adds 3, and 0 makes one that changes nothing."
+      "outro": "The wire to the output shows the tool at work: “4 → 7” means it turns 4 into 7. Each `m` makes a different tool: 3 makes one that adds 3, and 0 makes one that changes nothing."
     },
     {
       "id": "feed_both",
@@ -136,20 +136,19 @@
       "statement": "(f : Nat → Nat → Nat) (x : Nat × Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match x with\n  | Prod.mk a b => f a b",
-      "values": [{ "f": "fun a b => a + b", "x": "Prod.mk 3 5" }]
+      "values": [{ "f": "add_from", "x": "Prod.mk 3 5" }]
     },
     {
       "id": "curry",
       "title": "Turn a tool on pairs into a two-step tool",
       "kind": "def",
-      "intro": "The + at the top of a zone gives it another input. A tool zone with two inputs hands out a tool that takes them one at a time. “add pair” is the job “Add the numbers in a pair”.",
+      "intro": "A tool zone with two inputs hands out a tool that takes them one at a time. “add pair” is the job “Add the numbers in a pair”.",
       "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["input"],
       "start": { "detached": "fun a => f (Prod.mk a _)" },
       "solution": "fun a b => f (Prod.mk a b)",
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
-      "spelledOut": true,
       "outro": "A tool on pairs and a two-step tool can each be built from the other, so either one can do the other's work.",
       "values": [{ "f": "sum_pair" }],
       "toolValues": ["1", "3"]
@@ -196,10 +195,10 @@
       "statement": "(n : Nat) : Bool",
       "allows": { "constants": ["Bool.true", "negate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
-      "highlights": ["self"],
       "start": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => negate (is_even k)",
-      "values": [{ "n": "3" }, { "n": "2" }]
+      "values": [{ "n": "3" }, { "n": "2" }],
+      "highlights": ["self"]
     },
     {
       "id": "mul",
@@ -219,10 +218,7 @@
       "before": "pack",
       "card": true,
       "beats": [
-        {
-          "id": "b1",
-          "text": "Some items in this shift hold two things at once, and some hold one thing out of a choice of two."
-        },
+        { "id": "b1", "text": "An item can hold two things at once, or one thing out of a choice of two." },
         {
           "id": "b2",
           "text": "A flag is `true` or `false`, and its type is `Bool`.",
