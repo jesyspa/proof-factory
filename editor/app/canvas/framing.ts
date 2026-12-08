@@ -15,14 +15,16 @@ const available = (width: number, rail: number) => Math.max(1, width - (rail ? r
 // which shows the whole job down to this scale.
 export const SMALL_LEAST = 0.75;
 // Frame the work, including any job tags that extend beyond the floor, and what
-// shows above the floor while a socket there waits for a wire.
-export function floorCamera(scene: Scene, w: number, h: number, rail = 0, least = 1): Camera {
+// shows above the floor while a socket there waits for a wire. A job that makes
+// the player wire an input may need those sources before any socket waits, so
+// `choosing` shows them too where they fit above the floor.
+export function floorCamera(scene: Scene, w: number, h: number, rail = 0, least = 1, choosing = false): Camera {
   const root = scene.nodes?.[0];
   if (!root?.floor) return wholeCamera(scene, w, h, rail);
   const raised = scene.nodes.flatMap(v => v.plugs).filter(q => q.layer > 0 && q.missing && q.wireable);
   const b = { ...root.floor }, m = least < 1 ? 8 : 24;
   const tags = root.plugs.flatMap(q => q.pill && q.tag && q.layer === 0 ? [q.pill] : []);
-  const above = raised.length ? [...root.plugs.flatMap(q => q.pill && q.tag && q.layer > 0 ? [q.pill] : []),
+  const above = raised.length || choosing ? [...root.plugs.flatMap(q => q.pill && q.tag && q.layer > 0 ? [q.pill] : []),
     ...scene.nodes.filter(v => v.holder !== undefined && v.layer > 0 && v.layer <= scene.range.upper)] : [];
   for (const part of [...tags, ...above]) {
     const right = Math.max(b.x + b.w, part.x + part.w);
@@ -33,6 +35,7 @@ export function floorCamera(scene: Scene, w: number, h: number, rail = 0, least 
     b.h = bottom - b.y;
   }
   const width = available(w, rail);
+  if (choosing && !raised.length && b.h * least > h) return floorCamera(scene, w, h, rail, least);
   const scale = Math.max(least, fit(b.w + 2 * m, b.h + 2 * m, width, h, CLOSED_END).scale);
   // Work that fits is centered, giving up margin first; larger work starts at
   // its inputs, or lower if a waiting socket above the floor would be cut off.

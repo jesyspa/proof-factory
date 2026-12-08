@@ -26,7 +26,8 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
     const clear = clearOf();
     const w = width - clear.left - clear.right, h = height - clear.top - clear.bottom;
     const small = globalThis.innerWidth < 1280 || globalThis.innerHeight < 720;
-    const camera = whole ? wholeCamera(game.scene, w, h) : floorCamera(game.scene, w, h, 0, small ? SMALL_LEAST : 1);
+    const camera = whole ? wholeCamera(game.scene, w, h) : floorCamera(game.scene, w, h, 0, small ? SMALL_LEAST : 1,
+      !!game.shift?.noInferRules[game.i]?.length);
     view.camera = { ...camera, x: camera.x - clear.left / camera.scale, y: camera.y - clear.top / camera.scale };
     pendingFit = width && height ? undefined : { camera: view.camera, whole };
   };
