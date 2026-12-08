@@ -41,18 +41,6 @@
       "outro": "If either item is empty, so is the result. The inner zone stands inside the outer one, so it can use `x` as well as `y`."
     },
     {
-      "id": "then_assoc",
-      "title": "Group the steps either way",
-      "intro": "The left side of the target runs `f` and then runs `g` on what comes out. The right side runs a single step on `box`, made of both.",
-      "kind": "theorem",
-      "statement": "(α β γ : Type) (box : Option α) (f : α → Option β) (g : β → Option γ) : and_then β γ (and_then α β box f) g = and_then α γ box (fun x => and_then β γ (f x) g)",
-      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match box with\n  | Option.none => _\n  | Option.some x => _",
-      "solution": "match box with\n  | Option.none => Eq.refl _\n  | Option.some x => Eq.refl _",
-      "outro": "A chain of steps gives the same result however its steps are grouped.",
-      "leanNote": "This is the associativity law of a monad. Lean writes “and then” as `>>=`, usually read “bind”."
-    },
-    {
       "id": "for_each",
       "title": "Gather a list from each item",
       "intro": "`f` makes a whole list from one item. “join” makes one list from two, with the items of the first in front.",

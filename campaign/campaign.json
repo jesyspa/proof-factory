@@ -274,7 +274,6 @@
         { "id": "and_then", "title": "Run a step on what may be there" },
         { "id": "three_steps", "title": "Three steps that can fail" },
         { "id": "add_maybe", "title": "Add two numbers that may be missing" },
-        { "id": "then_assoc", "title": "Group the steps either way" },
         { "id": "for_each", "title": "Gather a list from each item" },
         { "id": "all_pairs", "title": "Pair every x with every y" },
         { "id": "tick", "title": "Read the counter and count up" },
