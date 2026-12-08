@@ -1,24 +1,24 @@
 {
   "id": "Stamps",
-  "title": "What the stamps are",
-  "intro": "Every stamp on a crate is made on {canvasLevel:1}, the layer above the crates, and in this shift that layer is open.",
+  "title": "What the types are",
+  "intro": "Every item’s type is made on {canvasLevel:1}, the layer above the items, and in this shift that layer is open.",
   "levels": [
     {
       "id": "same",
-      "title": "Hand on a crate with any stamp",
-      "intro": "Raising the upper arrow of Layers shows {canvasLevel:1} around the board. Each example above the board picks a stamp for `α` first, and then a crate that fits it.",
+      "title": "Hand on an item of any type",
+      "intro": "Raising the upper arrow of Layers shows {canvasLevel:1} around the board. Each example above the board picks a type for `α` first, and then an item that fits it.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "x",
       "values": [{ "α": "Nat", "x": "3" }, { "α": "Bool", "x": "Bool.true" }],
-      "outro": "One machine handles numbers, flags and every other stamp, because it never looks inside `x`. The wire from `α` only tells the board what `x` holds.",
-      "leanNote": "Lean calls a stamp a type, and `α : Type` says that the input `α` is one. A definition with a type input like this is called polymorphic."
+      "outro": "One build handles numbers, flags and every other type, because it never looks inside `x`. The wire from `α` only tells the board what `x` holds.",
+      "leanNote": "In Lean, `α : Type` says that the input `α` is a type. A definition with a type input like this is called polymorphic."
     },
     {
       "id": "swap",
-      "title": "Swap a pair of any two stamps",
-      "intro": "Here `α` and `β` bring the stamps, so on {canvasLevel:1} one `Prod` block makes `α × β` for `x` and another makes `β × α` for the output.",
+      "title": "Swap a pair of any two types",
+      "intro": "Here `α` and `β` bring the types, so on {canvasLevel:1} one `Prod` block makes `α × β` for `x` and another makes `β × α` for the output.",
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -28,7 +28,7 @@
         { "α": "Nat", "β": "Bool", "x": "Prod.mk 3 Bool.true" },
         { "α": "Nat", "β": "Nat", "x": "Prod.mk 3 5" }
       ],
-      "outro": "Your machine joins the palette as “swap”. Its block has two sockets on {canvasLevel:1}, one for each stamp, because it has to know what the pair holds."
+      "outro": "Your build joins the palette as “swap”. Its block has two sockets on {canvasLevel:1}, one for each type, because it has to know what the pair holds."
     },
     {
       "id": "swap_numbers",
@@ -41,19 +41,19 @@
       "start": "swap Nat _ x",
       "solution": "swap Nat Bool x",
       "values": [{ "x": "Prod.mk 3 Bool.true" }],
-      "outro": "With `Bool` in the first socket, “swap” would expect a `Bool × Nat`, which is not the stamp on `x`, and the board would report a mismatch."
+      "outro": "With `Bool` in the first socket, “swap” would expect a `Bool × Nat`, which is not the type of `x`, and the board would report a mismatch."
     },
     {
       "id": "swap_back",
       "title": "Swap a pair that arrives the other way round",
-      "intro": "The stamp sockets of “swap” take the stamps in the order in which the pair holds its parts.",
+      "intro": "The type sockets of “swap” take the types in the order in which the pair holds its parts.",
       "kind": "def",
       "statement": "(α β : Type) (x : β × α) : α × β",
       "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["swap 0", "swap 1"],
       "solution": "swap β α x",
       "values": [{ "α": "Nat", "β": "Bool", "x": "Prod.mk Bool.true 3" }],
-      "outro": "The stamp wires say what each block is handed, and the board checks them against the crates that arrive. Here the wires come from the inputs `α` and `β`, so the machine works whatever stamps they bring."
+      "outro": "The type wires say what each block is handed, and the board checks them against the items that arrive. Here the wires come from the inputs `α` and `β`, so your build works whatever types they bring."
     },
     {
       "id": "split",
@@ -95,13 +95,13 @@
     {
       "id": "not_not_elim",
       "title": "Get past a double negation",
-      "intro": "A `¬¬p` is a machine that turns a `¬p` into `False`, so it holds no `p` to take out.",
+      "intro": "A `¬¬p` is a tool that turns a `¬p` into `False`, so it holds no `p` to take out.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "Where `p` fails, `h` turns the `¬p` into `False`, so only the arm with a `p` has work to do. A `¬¬p` from a `p` took only a blueprinted zone, while a `p` from a `¬¬p` takes “holds or not”.",
+      "outro": "Where `p` fails, `h` turns the `¬p` into `False`, so only the arm with a `p` has work to do. A `¬¬p` from a `p` took only a tool zone, while a `p` from a `¬¬p` takes “holds or not”.",
       "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
     },
     {
@@ -114,7 +114,7 @@
       "noInfer": ["Build 0"],
       "start": "h _",
       "solution": "h 3",
-      "outro": "Fed 4, the Build would hand back a reason for `P 4`, which the output does not take. The number goes on {canvasLevel:1} because it changes the claim, and so the stamp, of what the Build hands back."
+      "outro": "Fed 4, the Build would hand back a reason for `P 4`, which the output does not take. The number goes on {canvasLevel:1} because it changes the claim, and so the type, of what the Build hands back."
     }
   ],
   "scenes": [
@@ -123,15 +123,15 @@
       "before": "same",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "Every crate so far has carried a stamp, such as `Nat` or `p ∧ q`." },
+        { "id": "b1", "text": "Every item so far has had a type, such as `Nat` or `p ∧ q`." },
         {
           "id": "b2",
-          "text": "The stamps are made on {canvasLevel:1}, the layer above the crates, where a `Nat` block stamps the input `n` and another stamps the output. A `T` marks a place where a stamp comes out or goes in.",
+          "text": "Types are made on {canvasLevel:1}, the layer above the items, where one `Nat` block gives the input `n` its type and another gives the output its type. A `T` marks a place where a type comes out or goes in.",
           "board": { "upper": true, "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
         },
         {
           "id": "b3",
-          "text": "A bigger stamp is made from smaller ones. The `Prod` block takes `Nat` and `Bool` and makes `Nat × Bool`, the stamp on `x`.",
+          "text": "A bigger type is made from smaller ones. The `Prod` block takes `Nat` and `Bool` and makes `Nat × Bool`, the type of `x`.",
           "board": {
             "upper": true,
             "statement": "(x : Nat × Bool) : Nat",
@@ -140,7 +140,7 @@
         },
         {
           "id": "b4",
-          "text": "A stamp can also come in on an input. Here `α` brings one on {canvasLevel:1}, so `x` holds whatever `α` names: a number one time, a flag the next.",
+          "text": "A type can also come in on an input. Here `α` brings one on {canvasLevel:1}, so `x` holds whatever `α` names: a number one time, a flag the next.",
           "board": {
             "upper": true,
             "statement": "(α : Type) (x : α) : α",
@@ -153,11 +153,11 @@
     {
       "id": "stamp_sockets",
       "before": "swap_numbers",
-      "title": "Sockets for stamps",
+      "title": "Sockets for types",
       "beats": [
         {
           "id": "b1",
-          "text": "Your “swap” block takes two stamps on {canvasLevel:1} before it takes a pair. Here `Bool` and `Nat` tell it what the pair holds, in that order, so it knows it hands back a `Nat × Bool`.",
+          "text": "Your “swap” block takes two types on {canvasLevel:1} before it takes a pair. Here `Bool` and `Nat` tell it what the pair holds, in that order, so it knows it hands back a `Nat × Bool`.",
           "board": {
             "upper": true,
             "statement": "(x : Bool × Nat) : Nat × Bool",
@@ -180,11 +180,11 @@
     {
       "id": "claim_stamps",
       "before": "split",
-      "title": "Claims are stamps",
+      "title": "Claims are types",
       "beats": [
         {
           "id": "b1",
-          "text": "Claims are stamps too, marked `P`. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them.",
+          "text": "Claims are types too, marked `P`. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them.",
           "board": { "upper": true, "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq" }
         },
         {
@@ -215,7 +215,7 @@
         },
         {
           "id": "b2",
-          "text": "The input `h` takes any number and hands back a reason for `P` of that number. Fed 2, it gives a reason for `P 2`, and the 2 goes in on {canvasLevel:1} because the stamp of what comes out depends on it.",
+          "text": "The input `h` takes any number and hands back a reason for `P` of that number. Fed 2, it gives a reason for `P 2`, and the 2 goes in on {canvasLevel:1} because the type of what comes out depends on it.",
           "board": {
             "upper": true,
             "statement": "(P : Nat → Prop) (h : ∀ n, P n) : P 2",
@@ -232,7 +232,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Whatever number `h` is fed, it hands back a reason for `P` of that number, so one machine covers every number."
+          "text": "Whatever number `h` is fed, it hands back a reason for `P` of that number, so one build covers every number."
         }
       ]
     }

@@ -284,7 +284,7 @@ export function installFeedback({ snapshot, send, host = document.body }) {
           <textarea id="feedback-text" rows="3" maxlength="8192" required></textarea>
           <label for="feedback-contact">Contact (optional)</label>
           <input id="feedback-contact" type="text" autocomplete="email">
-          <p class="feedback-privacy">Sent privately to the developers with the current machine and any attached image. Contact details are only used to reply.</p>
+          <p class="feedback-privacy">Sent privately to the developers with your current build and any attached image. Contact details are only used to reply.</p>
         </div>
         <p id="feedback-status" role="status"></p>
         <div class="feedback-actions feedback-submit">

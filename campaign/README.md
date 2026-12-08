@@ -9,7 +9,7 @@ Campaigns teach logic and programming through factory machines. They are plain J
 - `schema.mjs` is the authoring format: the types of a manifest and a shift, and `parseManifest` and `parseChapter`, which validate campaign files. A parser returns the authored value unchanged or throws with the path of the bad field. `read.mjs` reads and validates a campaign from disk for Node scripts and tests (`readChapters(dir)`, `readChapter(file)`). `fixtures/zones.json` is a shift no campaign lists, for the map and bind zone tests.
 - `text.mjs` renders the prose fields of a job (the format is under [Jobs](#jobs)). `editor/app/interact/dialog.ts::prose` supplies the board's names for layers.
 - `solution.mjs` parses the Lean subset that solutions use and lists the editor features and constants a solution needs.
-- `elaborate.mjs` declares a shift's types in the core and turns a job's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as machines.
+- `elaborate.mjs` declares a shift's types in the core and turns a job's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as boards.
 - `jobs.mjs::ChapterJobs`, extended by `editor/level.ts::Shift`, builds terms, implementations and rules for a job and its prerequisites on demand. `validate()` builds every job and checks its starting blocks in tests. `completes` checks that the definition's type is convertible to the reference solution's and a `def` passes its behavioral cases.
 - `BOTS_RUN_SLOW=1 ./test.sh campaign/campaign.cases.mjs` checks every job against its allowed features and runs Lean 4.33 on each shift.
 
@@ -25,9 +25,9 @@ Campaigns teach logic and programming through factory machines. They are plain J
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. See [how statements appear on the board](../design/display.md#statements). |
 | `allows` | The editor features the job enables, listed below. |
 | `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. `campaign/no-infer.mjs` parses the entries once per chapter, and loading the chapter fails on an entry that names an unknown constant or an input past the block's arity. The rules come from the job, not the saved board. |
-| `startingBlocks` | Optional. An array of editable palette blocks for a fresh or restarted job. Each entry has a `kind` (e.g. `built` or `lambda`) and `x` and `y` in canvas units relative to the floor’s top-left corner, which the editor replaces with its own layout. An optional `level` puts the block on that floor (default 0); a block that the reference solution uses above the ground floor starts on the same floor. A λ zone starts with its usual single input. Three options set it up: `blueprint` starts it as a function, `delivers` wires its output to the job’s output, and `inputType` names the statement input wired as its input’s type. A saved floor takes precedence. An entry with an `id` is a wired block, written by the author tool for a board no term can say (format: `editor/wired-start.ts`). |
+| `startingBlocks` | Optional. An array of editable palette blocks for a fresh or restarted job. Each entry has a `kind` (e.g. `built` or `lambda`) and `x` and `y` in canvas units relative to the board’s top-left corner, which the editor replaces with its own layout. An optional `level` puts the block on that layer (default 0); a block that the reference solution uses above layer 0 starts on the same layer. A λ zone starts with its usual single input. Three options set it up: `blueprint` starts it as a tool zone, `delivers` wires its output to the job’s output, and `inputType` names the statement input wired as its input’s type. A saved board takes precedence. An entry with an `id` is a wired block, written by the author tool for a board no term can say (format: `editor/wired-start.ts`). |
 | `highlights` | Optional. Controls that pulse until the player uses them: `built`, `lambda`, `match`, `self`, `pi`, `map`, `bind` or `number` for a palette tool, a constant's name for its palette block and `input` or `blueprint` for a λ zone's Add input and Make blueprint. The main campaign highlights each tool in the first job whose player has to reach for it, and only the first named block, because highlighting a later one would give the job away. |
-| `values` | Optional, `def` jobs only. Examples, each an expression for the job's inputs by name, such as `[{ "n": "3" }, { "n": "0" }]`. The board writes on each wire, and on each unwired input of a `match` arm, the value it carries for the one the player picks, the first to begin with, as a [scene board](#scenes) with `values` does. A `match` has values only in the arm the example takes; recursive calls have them once the machine checks. |
+| `values` | Optional, `def` jobs only. Examples, each an expression for the job's inputs by name, such as `[{ "n": "3" }, { "n": "0" }]`. The board writes on each wire, and on each unwired input of a `match` arm, the value it carries for the one the player picks, the first to begin with, as a [scene board](#scenes) with `values` does. A `match` has values only in the arm the example takes; recursive calls have them once the build checks. |
 | `start` | Optional. A [partial term](#partial-starts) that supplies editable parts and wires on a fresh board or restart. A saved board takes precedence. |
 | `spelledOut` | Optional. `true` makes the job's board show `p → False` as written instead of `¬p`, as in a [scene board](#scenes). |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
@@ -41,14 +41,14 @@ Use blank lines (`\n\n` in JSON) between paragraphs and backticks for types, for
 - `constants`: the palette. Each entry is a `core/prelude.ts` constant or an earlier job of the same shift. Docks are always available. If the statement or reference solution uses conjunction, include `And.intro`, `And.left`, and `And.right`; otherwise omit all three. If it uses disjunction (including the output of `Classical.em`), include `Or.inl` and `Or.inr`; otherwise omit both. Match handles disjunction elimination.
 - `match`: Match, including a Match with no arms (`nomatch`).
 - `self`: Self, the recursive call.
-- `build`: Build, which applies a function-valued wire.
+- `build`: Build, which uses a tool.
 - `lambda`: the λ zone.
 - `pi` (optional, default false): the Π zone for building a dependent function type or universal proposition. In a reference solution, write it as `∀ (x : A), B x`.
 - `map`, `bind` (optional, default false): Map and Bind zones, configured by the shift's `zones`.
 - `blueprint`: the Blueprint button.
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
-The λ tool shows only with `lambda`. A newly placed campaign λ zone has one input. It starts as a blueprint in a job with `blueprint`, and in place otherwise. An in-place zone receives its inputs on wires and delivers its result. Blueprint on a block or a λ zone turns unwired inputs the player would supply into function parameters. Call the whole wired job a machine. Build and library operators are blocks; a callable value on a wire is a function. Titles and prose say input for a dock.
+The λ tool shows only with `lambda`. A newly placed campaign λ zone has one input. It starts as a blueprint in a job with `blueprint`, and in place otherwise. An in-place zone receives its inputs on wires and delivers its result. Make blueprint on a block or a λ zone turns it into a tool that takes the unwired inputs the player would supply. Titles and prose use the words in [Terms](../design/teaching.md#terms), and say input for a dock.
 
 ## Scenes
 
@@ -70,9 +70,9 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 | `term` | What the board shows, written as a [partial start](#partial-starts). It may solve the statement. It may use the prelude, the shift's types, the jobs before `before` and `Self`, the board's recursive call. |
 | `focus` | Optional. Names to spotlight while the rest dims: `output`, inputs, and the binders and constants of the term. |
 | `spelledOut` | Optional. `true` keeps parentheses around an arrow's arrow result, `p → (q → r)`, and shows `p → False` as written instead of `¬p`. A `¬p` written in the statement stays `¬p`. |
-| `upper` | Optional. `true` shows the layers above the floor, which a board otherwise cuts off, with their blocks at full size; set it when the caption is about them. |
-| `play` | Optional animation. `deliver` and `run` send crates along the wires to the output, one step after another. `seal` folds each λ zone on the floor into a closed block where its output leaves. |
-| `values` | Optional. An expression for each input of `statement`, by name, such as `{ "n": "3" }`, or `{}` for a statement without inputs. The board writes on each wire, and on each unwired input of a `match` arm, the value it then carries, and `deliver` and `run` bring the values with the crates. Types, proofs, functions and wires still waiting on something show none. |
+| `upper` | Optional. `true` shows the layers above layer 0, which a board otherwise cuts off, with their blocks at full size; set it when the caption is about them. |
+| `play` | Optional animation. `deliver` and `run` send items along the wires to the output, one step after another. `seal` folds each λ zone on layer 0 into a closed block where its output leaves. |
+| `values` | Optional. An expression for each input of `statement`, by name, such as `{ "n": "3" }`, or `{}` for a statement without inputs. The board writes on each wire, and on each unwired input of a `match` arm, the value it then carries, and `deliver` and `run` bring the values with the items. Types, proofs, tools and wires still waiting on something show none. |
 
 The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which closes the zone, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.
 
@@ -167,19 +167,19 @@ A structure gives `fields` instead of `constructors`: an object from each field'
 { "name": "Point", "signature": ": Type", "fields": { "x": "Nat", "y": "Nat" } }
 ```
 
-This is `structure Point : Type where x : Nat y : Nat`, one field per line. Its constructor is `Point.mk`, taking the fields in order, and each field has a projection, `Point.x` and `Point.y`, taking the parameters implicitly and the structure explicitly. A later field's type may name an earlier field, which the projection sees as that field of its input. On the machine the constructor and the projections are machines, and a Match on a structure has one arm. Solutions write `Point.x p`; the editor's labels and To Lean show it as `p.x`.
+This is `structure Point : Type where x : Nat y : Nat`, one field per line. Its constructor is `Point.mk`, taking the fields in order, and each field has a projection, `Point.x` and `Point.y`, taking the parameters implicitly and the structure explicitly. A later field's type may name an earlier field, which the projection sees as that field of its input. On the board the constructor and the projections are blocks, and a Match on a structure has one arm. Solutions write `Point.x p`; the editor's labels and To Lean show it as `p.x`.
 
 ## Solutions
 
-A solution uses only what a machine can express:
+A solution uses only what a board can express:
 
 - names of docks, of the binders of λ zones and Match arms, and of palette constants;
 - applications of constants, of Self and of local functions;
-- `let x := v; body`, which makes `v` once and wires it to every use of `x`: `let double := fun (x : Nat) => x + x; double (double n)` is one blueprinted zone feeding two Builds;
+- `let x := v; body`, which makes `v` once and wires it to every use of `x`: `let double := fun (x : Nat) => x + x; double (double n)` is one tool zone feeding two Builds;
 - `fun`, `match` on a single scrutinee with one arm per constructor (a constructor whose indices cannot match the scrutinee's may be left out), and `nomatch`;
 - `_` for an input the checker fills in, like the editor's forced connections;
 - numerals, which need `numerals`, and `+`, `*`, `≤` and `<` on `Nat`, which are the constants `Nat.add`, `Nat.mul`, `Nat.le` and `Nat.lt` and need them in the palette.
 
-A constant or Self gets at least its explicit arguments, because the editor cannot leave a machine unapplied. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A `fun` never adds docks to the machine. A `fun` applied to arguments, `(fun x => …) a`, is a λ zone used in place and needs `lambda`. Any other `fun`, including one that is the whole solution, is a function on a wire and needs `blueprint`: a blueprinted machine when its body is one constant or Self whose explicit arguments include each binder once, used nowhere else (`fun x => Nat.succ x`), and otherwise a blueprinted λ zone, which needs `lambda` too.
+A constant or Self gets at least its explicit arguments, because the editor cannot leave a block unapplied. Applying a local function, or applying a constant's result, is a Build. Lean infers implicit arguments as the editor does. A `fun` never adds docks to the job. A `fun` applied to arguments, `(fun x => …) a`, is a λ zone used in place and needs `lambda`. Any other `fun`, including one that is the whole solution, is a tool and needs `blueprint`: a blueprinted block when its body is one constant or Self whose explicit arguments include each binder once, used nowhere else (`fun x => Nat.succ x`), and otherwise a tool zone, which needs `lambda` too.
 
 The test wraps each shift, its types first, in a namespace named by its `id` and disables the unused-variable linter, because a job may offer docks its solution does not need.

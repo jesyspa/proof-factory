@@ -148,7 +148,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     view.selected = sel;
     try {
       const list: Action[] = [];
-      if (selectedOutlet() && game.canApplyFunction(selectedOutlet()!)) list.push({ id: 'apply', label: 'Apply function', key: 'A', press: 'a' });
+      if (selectedOutlet() && game.canApplyFunction(selectedOutlet()!)) list.push({ id: 'apply', label: 'Use tool', key: 'A', press: 'a' });
       // A block's output offers what the block does, too.
       if (sel.kind === 'node' && sel.outlet?.kind === 'out') return [...list, ...actionsFor({ kind: 'node', id: sel.id })];
       const n = selectedNode(), from = selectedOutlet(), bp = blueprintNode();
@@ -234,7 +234,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
         const start = from.port.kind === 'port' ? source.plugs.find(r => r.outlet && r.key === portKey(from.port))?.label ?? source.title : source.title;
         const end = sink.plugs.find(r => r.socket && r.key === portKey(to.port))?.label || portKey(to.port);
         title.textContent = `${start} → ${sink.kind === 'machine' ? 'Output' : sink.title} · ${end}`;
-      } else title.textContent = row?.label ?? (v?.blueprint ? `${v.title} blueprint` : v?.title ?? 'Selection');
+      } else title.textContent = row?.label ?? (v?.blueprint && v.kind !== 'lambda' ? `${v.title} tool` : v?.title ?? 'Selection');
       host.hidden = false;
       if (focused?.hidden || focused?.disabled) svg.focus({ preventScroll: true });
     },

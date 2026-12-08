@@ -87,7 +87,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   }
 
   function welcome() {
-    dialog.show('Welcome to Proving with Pipes', prose('Build machines that prove statements and compute results. Learn one topic at a time in the Campaign.'),
+    dialog.show('Welcome to Proving with Pipes', prose('Wire blocks together to prove statements and compute results. Learn one topic at a time in the Campaign.'),
       [['Play', enter]], { primary: true, escape: false });
   }
 

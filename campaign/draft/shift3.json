@@ -1,19 +1,19 @@
 {
   "id": "Reasons",
   "title": "Reasons",
-  "intro": "The crates in this shift hold reasons that claims hold, and the machines turn reasons into other reasons.",
+  "intro": "The items in this shift are reasons that claims hold, and your builds turn reasons into other reasons.",
   "layers": false,
   "levels": [
     {
       "id": "use_rule",
-      "title": "Run an if",
+      "title": "Use an if",
       "kind": "theorem",
       "intro": "`h` turns a reason for `p` into a reason for `q`.",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h _",
       "solution": "h hp",
-      "leanNote": "Logic books call this step modus ponens. Lean writes a Build as the machine followed by what it runs on, with a space between."
+      "leanNote": "Logic books call this step modus ponens. Lean writes a Build as the tool followed by what it takes, with a space between."
     },
     {
       "id": "chain",
@@ -49,7 +49,7 @@
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro a b => And.intro b a",
-      "outro": "Swapping the numbers in a pair takes the same wiring, with numbers in the crates instead of reasons."
+      "outro": "Swapping the numbers in a pair takes the same wiring, with numbers on the wires instead of reasons."
     },
     {
       "id": "either_left",
@@ -122,7 +122,7 @@
     },
     {
       "id": "to_curried",
-      "title": "Turn a both-machine into a two-step machine",
+      "title": "Turn a both-tool into a two-step tool",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ q → r) : p → q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -132,24 +132,24 @@
     },
     {
       "id": "from_curried",
-      "title": "Turn a two-step machine into a both-machine",
+      "title": "Turn a two-step tool into a both-tool",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → q → r) : p ∧ q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => match x with\n  | And.intro a b => h a b",
-      "outro": "So either kind of machine can be turned into the other, and `p ∧ q → r` and `p → q → r` say the same thing, as `Nat × Nat → Nat` and `Nat → Nat → Nat` did.",
-      "leanNote": "Turning a machine on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry."
+      "outro": "So either kind of tool can be turned into the other, and `p ∧ q → r` and `p → q → r` say the same thing, as `Nat × Nat → Nat` and `Nat → Nat → Nat` did.",
+      "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry."
     },
     {
       "id": "flip",
       "title": "Swap the order of two steps",
       "kind": "theorem",
-      "intro": "A blueprinted zone takes its inputs in the order its stamp lists them, here `h`, then a `q`, then a `p`.",
+      "intro": "A tool zone takes its inputs in the order its type lists them, here `h`, then a `q`, then a `p`.",
       "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun h b a => _",
       "solution": "fun h b a => h a b",
-      "outro": "Nothing in your wiring depended on which claim was called `p` and which `q`, so the same machine also turns `q → p → r` back into `p → q → r`."
+      "outro": "Nothing in your wiring depended on which claim was called `p` and which `q`, so the same build also turns `q → p → r` back into `p → q → r`."
     },
     {
       "id": "not_elim",
@@ -165,7 +165,7 @@
       "id": "modus_tollens",
       "title": "Rule out the premise",
       "kind": "theorem",
-      "intro": "An output stamped `¬p` wants a machine that turns a `p` into `False`.",
+      "intro": "An output of type `¬p` wants a tool that turns a `p` into `False`.",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun a => _",
@@ -176,7 +176,7 @@
       "id": "double_negation",
       "title": "Prove not not p",
       "kind": "theorem",
-      "intro": "`¬¬p` is “not” applied to `¬p`, so it is the stamp `¬p → False`.",
+      "intro": "`¬¬p` is “not” applied to `¬p`, so it is the type `¬p → False`.",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hnp => hnp hp"
@@ -189,7 +189,7 @@
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": { "detached": "nomatch h" },
       "solution": "nomatch h",
-      "outro": "So a `False` crate fills any output, and a `¬p` run on a `p` makes one.",
+      "outro": "So a `False` item fills any output, and a `¬p` used on a `p` makes one.",
       "leanNote": "Lean writes a Match with no arms with the word `nomatch`. Logic books call this ex falso: from a falsehood, anything follows."
     },
     {
@@ -246,7 +246,7 @@
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => _",
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "“holds or not” covers any claim without saying which side holds, so a machine for each side is enough to reach `q`.",
+      "outro": "“holds or not” covers any claim without saying which side holds, so a tool for each side is enough to reach `q`.",
       "leanNote": "“holds or not” is `Classical.em`, the law of excluded middle. It is an axiom: a statement taken as true without proof."
     }
   ],
@@ -258,16 +258,16 @@
       "beats": [
         {
           "id": "b1",
-          "text": "On this floor a crate stamped `p` holds a reason that the claim `p` holds. Only the stamp matters, so you never look inside."
+          "text": "In this shift an item of type `p` is a reason that the claim `p` holds. Only the type matters, so you never look inside."
         },
         {
           "id": "b2",
-          "text": "An output stamped `p` wants a reason for `p`, so any crate stamped `p` fills it.",
+          "text": "An output of type `p` wants a reason for `p`, so any item of type `p` fills it.",
           "board": { "statement": "(p : Prop) (a : p) : p", "term": "a", "play": "deliver" }
         },
         {
           "id": "b3",
-          "text": "A crate stamped `p → q` reads “if p, then q”. It holds a machine that turns a reason for `p` into a reason for `q`, as a `Nat → Nat` turns one number into another, so a Build runs it.",
+          "text": "An item of type `p → q` reads “if p, then q”. It is a tool that turns a reason for `p` into a reason for `q`, as a `Nat → Nat` turns one number into another, so a Build uses it.",
           "board": { "statement": "(p q : Prop) (a : p) (f : p → q) : q", "term": "f a", "play": "run" }
         }
       ]
@@ -275,16 +275,16 @@
     {
       "id": "and",
       "before": "both",
-      "title": "Two reasons in one crate",
+      "title": "Two reasons in one item",
       "beats": [
         {
           "id": "b1",
-          "text": "A crate stamped `p ∧ q` reads “p and q”. The “both” block packs a reason for each into it, as “pair” packed a number and a flag.",
+          "text": "An item of type `p ∧ q` reads “p and q”. The “both” block packs a reason for each into it, as “pair” packed a number and a flag.",
           "board": { "statement": "(p q : Prop) (a : p) (b : q) : p ∧ q", "term": "And.intro a b", "play": "run" }
         },
         {
           "id": "b2",
-          "text": "“first” and “second” take a reason back out. This is “second”, and a Match opens the crate as it opened a pair.",
+          "text": "“first” and “second” take a reason back out. This is “second”, and a Match opens the item as it opened a pair.",
           "board": { "statement": "(p q : Prop) (x : p ∧ q) : q", "term": "And.right x", "play": "run" }
         }
       ]
@@ -296,7 +296,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A crate stamped `p ∨ q` reads “p or q”. It holds a reason for one side, as a `Nat ⊕ Bool` holds one value, so “left” packs a `p` and “right” packs a `q`.",
+          "text": "An item of type `p ∨ q` reads “p or q”. It holds a reason for one side, as a `Nat ⊕ Bool` holds one value, so “left” packs a `p` and “right” packs a `q`.",
           "board": { "statement": "(p q : Prop) (b : q) : p ∨ q", "term": "Or.inr b", "play": "run" }
         },
         {
@@ -316,10 +316,10 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An output can ask for a machine. This one wants `p → q`, and a blueprinted zone fills it. Inside the zone, its input is a reason for `p`, and its bottom wants a reason for `q`.",
+          "text": "An output can ask for a tool. This one wants `p → q`, and a tool zone fills it. Inside the zone, its input is a reason for `p`, and its bottom wants a reason for `q`.",
           "board": { "statement": "(p q : Prop) : p → q", "term": "fun a => _" }
         },
-        { "id": "b2", "text": "The zone works for every `p`, so the machine it makes is a reason for “if p, then q”." }
+        { "id": "b2", "text": "The zone works for every `p`, so the tool it makes is a reason for “if p, then q”." }
       ]
     },
     {
@@ -329,7 +329,7 @@
       "beats": [
         {
           "id": "b2",
-          "text": "A crate stamped `p → q → r` reads “if p, then if q, then r”. Like a `Nat → Nat → Nat`, its machine takes a reason for `p` and then one for `q`, and one Build with two sockets feeds it both.",
+          "text": "An item of type `p → q → r` reads “if p, then if q, then r”. Like a `Nat → Nat → Nat`, it is a tool that takes a reason for `p` and then one for `q`, and one Build with two sockets feeds it both.",
           "board": {
             "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
             "term": "g a b",
@@ -338,7 +338,7 @@
         },
         {
           "id": "b1",
-          "text": "A machine stamped `p ∧ q → r` takes the same two reasons packed in one crate.",
+          "text": "A tool of type `p ∧ q → r` takes the same two reasons packed in one item.",
           "board": {
             "statement": "(p q r : Prop) (f : p ∧ q → r) (a : p) (b : q) : r",
             "term": "f (And.intro a b)",
@@ -354,12 +354,12 @@
       "beats": [
         {
           "id": "b0",
-          "text": "`False` is the claim that never holds, so no block packs a crate stamped `False`.",
+          "text": "`False` is the claim that never holds, so no block packs an item of type `False`.",
           "board": { "statement": "(x : False) : False", "term": "x", "focus": ["x"] }
         },
         {
           "id": "b1",
-          "text": "Machines that turn a reason into `False` come up so often that their stamp has a short form.",
+          "text": "Tools that turn a reason into `False` come up so often that their type has a short form.",
           "board": {
             "statement": "(p : Prop) (f : p → False) (a : p) : False",
             "term": "f a",
@@ -369,7 +369,7 @@
         },
         {
           "id": "b2",
-          "text": "`¬p` reads “not p”, and it is the same stamp as `p → False`. A reason that `p` fails is a machine that would turn any `p` into `False`, so a Build runs it as before.",
+          "text": "`¬p` reads “not p”, and it is the same type as `p → False`. A reason that `p` fails is a tool that would turn any `p` into `False`, so a Build uses it as before.",
           "board": { "statement": "(p : Prop) (f : ¬p) (a : p) : False", "term": "f a", "focus": ["f"] }
         }
       ]
@@ -381,12 +381,12 @@
       "beats": [
         {
           "id": "b2",
-          "text": "A Match has one arm for each way its crate could have been packed. A flag can be packed two ways, so its Match has two arms.",
+          "text": "A Match has one arm for each way its item could have been packed. A flag can be packed two ways, so its Match has two arms.",
           "board": { "statement": "(b : Bool) : Nat", "term": "match b with\n  | Bool.false => _\n  | Bool.true => _" }
         },
         {
           "id": "b3",
-          "text": "A `False` crate cannot be packed at all, so its Match has no arms, and nothing is left to fill.",
+          "text": "A `False` item cannot be packed at all, so its Match has no arms, and nothing is left to fill.",
           "board": { "statement": "(r : Prop) (x : False) : r", "term": "nomatch x", "play": "deliver" }
         }
       ]
@@ -398,12 +398,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two machines, one in each direction.",
+          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two tools, one in each direction.",
           "board": { "statement": "(p : Prop) (f : p → p) : p ↔ p", "term": "Iff.intro f f", "play": "run" }
         },
         {
           "id": "b2",
-          "text": "“forwards” runs the machine from `p` to `q`, as here, and “backwards” runs the one from `q` to `p`.",
+          "text": "“forwards” uses the tool from `p` to `q`, as here, and “backwards” uses the one from `q` to `p`.",
           "board": { "statement": "(p q : Prop) (x : p ↔ q) (a : p) : q", "term": "Iff.mp x a", "play": "run" }
         }
       ]
@@ -415,7 +415,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Here one machine works if `p` holds and another if it fails, and nothing on the floor says which is the case.",
+          "text": "Here one tool works if `p` holds and another if it fails, and nothing on the board says which is the case.",
           "board": {
             "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
             "term": { "detached": "_" },
@@ -432,7 +432,7 @@
     {
       "id": "closing",
       "before": "end",
-      "title": "Where stamps come from",
+      "title": "Where types come from",
       "beats": [
         { "id": "b1", "text": "Reasons are packed and opened with the same blocks as numbers, pairs and choices." }
       ]

@@ -60,7 +60,7 @@ test('locked statement blocks cannot be removed or rewired', () => {
   const shift = new Shift(load('naturals.json'));
   const m = shift.machine(1);
   const root = rootOf(m)!;
-  assert.equal(removeNode(m, root.id), 'The machine cannot be removed');
+  assert.equal(removeNode(m, root.id), 'The job cannot be removed');
   const locked = m.nodes.find((n) => n.locked && n.kind !== 'machine');
   if (locked) assert.match(removeNode(m, locked.id) ?? '', /fixed/);
   const w = m.wires.find((x) => x.locked);

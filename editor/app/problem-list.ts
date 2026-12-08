@@ -39,8 +39,8 @@ export type Status = 'unfinished' | 'invalid' | 'layers' | 'unproved' | 'solved'
 export const STATUS_TEXT: Record<Status, string> = {
   unfinished: 'Still to wire',
   invalid: 'Check the wiring',
-  layers: 'Machine has wires between layers',
-  unproved: '✓ Machine checks, but does not prove the statement',
+  layers: 'Your build has wires between layers',
+  unproved: '✓ Your build checks, but does not prove the statement',
   solved: '✓ Job solved',
 };
 
@@ -106,8 +106,8 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
     case 'index': return `index ${s.index + 1}`;
     case 'domain': return 'from';
     case 'codomain': return 'to';
-    case 'fn': return 'function';
-    case 'scrutinee': return 'value';
+    case 'fn': return 'tool';
+    case 'scrutinee': return 'item';
     case 'motive': return 'result type';
     case 'result': return 'result';
     case 'resultType': return 'result type';
@@ -230,7 +230,7 @@ export function problemList(input: ProblemInput): ProblemList {
     const type = typeLabel(analysis, info);
     // The type when it is known, which is what a player matches against;
     // otherwise which socket.
-    const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs a value to split'
+    const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs an item to split'
       : type !== undefined ? `${capital(destination(input, n, s, true))} needs \`${type}\``
       : `Wire ${destination(input, n, s)}`;
     // Job inputs of the socket's type that enter on a higher layer, where

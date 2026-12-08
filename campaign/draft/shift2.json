@@ -1,7 +1,7 @@
 {
   "id": "Choices",
   "title": "Pairs, choices and counting",
-  "intro": "Crates that hold two things at once, crates that hold one of two things, and numbers that can be taken apart.",
+  "intro": "Items that hold two things at once, items that hold one of two things, and numbers that can be taken apart.",
   "layers": false,
   "levels": [
     {
@@ -90,7 +90,7 @@
       "id": "mirror",
       "title": "Swap the sides of a choice",
       "kind": "def",
-      "intro": "The “left” and “right” blocks take their stamp from where their outlet goes, because what they are fed does not say what the other side holds.",
+      "intro": "The “left” and “right” blocks take their type from where their outlet goes, because what they are fed does not say what the other side holds.",
       "statement": "(x : Nat ⊕ Bool) : Bool ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Sum.inl n => Sum.inr n\n  | Sum.inr b => Sum.inl b",
@@ -99,15 +99,15 @@
     },
     {
       "id": "add_from",
-      "title": "Make a machine that adds m",
+      "title": "Make a tool that adds m",
       "kind": "def",
-      "intro": "Wires from outside can run into a blueprinted zone. The function it hands out uses what they carry every time it runs.",
+      "intro": "Wires from outside can run into a tool zone. The tool it hands out uses what they carry every time it is used.",
       "statement": "(m : Nat) : Nat → Nat",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "fun n => _ + n",
       "solution": "fun n => m + n",
       "values": [{ "m": "3" }],
-      "outro": "Each `m` makes a different function: 3 makes one that adds 3, and 0 makes one that changes nothing."
+      "outro": "Each `m` makes a different tool: 3 makes one that adds 3, and 0 makes one that changes nothing."
     },
     {
       "id": "feed_both",
@@ -120,7 +120,7 @@
     },
     {
       "id": "uncurry",
-      "title": "Run a two-step function on a pair",
+      "title": "Use a two-step tool on a pair",
       "kind": "def",
       "statement": "(f : Nat → Nat → Nat) (x : Nat × Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -129,9 +129,9 @@
     },
     {
       "id": "curry",
-      "title": "Turn a function on pairs into a two-step function",
+      "title": "Turn a tool on pairs into a two-step tool",
       "kind": "def",
-      "intro": "The + at the top of a zone gives it another input. A blueprinted zone with two inputs hands out a function that takes them one at a time.",
+      "intro": "The + at the top of a zone gives it another input. A tool zone with two inputs hands out a tool that takes them one at a time.",
       "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["input"],
@@ -139,7 +139,7 @@
       "solution": "fun a b => f (Prod.mk a b)",
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
       "spelledOut": true,
-      "outro": "A function on pairs and a two-step function can each be built from the other, so either one can do the other's work."
+      "outro": "A tool on pairs and a two-step tool can each be built from the other, so either one can do the other's work."
     },
     {
       "id": "pred",
@@ -165,7 +165,7 @@
       "id": "add",
       "title": "Add by counting",
       "kind": "def",
-      "intro": "Self takes the same inputs as the whole machine, in the same order: the number to add to, then the number to count down.",
+      "intro": "Self takes the same inputs as the whole job, in the same order: the number to add to, then the number to count down.",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0", "Self 1"],
@@ -208,16 +208,16 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Some crates on this floor hold two things at once, and some hold one thing out of a choice of two."
+          "text": "Some items in this shift hold two things at once, and some hold one thing out of a choice of two."
         },
         {
           "id": "b2",
-          "text": "A flag is `true` or `false`, and its crate is stamped `Bool`. It is the smallest choice there is.",
+          "text": "A flag is `true` or `false`, and its type is `Bool`. It is the smallest choice there is.",
           "board": { "statement": ": Bool", "term": "Bool.true", "play": "run", "values": {} }
         },
         {
           "id": "b3",
-          "text": "A “pair” block packs a number and a flag into one crate. The crate is stamped `Nat × Bool`, which says what each part holds.",
+          "text": "A “pair” block packs a number and a flag into one item. Its type is `Nat × Bool`, which says what each part holds.",
           "board": { "statement": ": Nat × Bool", "term": "Prod.mk 3 Bool.false", "play": "run", "values": {} }
         },
         {
@@ -247,7 +247,7 @@
         },
         {
           "id": "b2",
-          "text": "A crate stamped `Nat ⊕ Bool` holds a number or a flag, never both. A “left” block packs a number into it, and a “right” block packs a flag.",
+          "text": "An item of type `Nat ⊕ Bool` holds a number or a flag, never both. A “left” block packs a number into it, and a “right” block packs a flag.",
           "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
         },
         {
@@ -264,11 +264,11 @@
     {
       "id": "machine_out",
       "before": "add_from",
-      "title": "A machine that makes functions",
+      "title": "A job that makes tools",
       "beats": [
         {
           "id": "b1",
-          "text": "A blueprinted zone hands a whole function to the output. This one adds 2 to whatever number it later gets.",
+          "text": "A tool zone hands a whole tool to the output. This one adds 2 to whatever number it later gets.",
           "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2" }
         }
       ]
@@ -280,7 +280,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“make adder” takes 3 and hands its function to the Build. The Build feeds that function 5 and gets 8.",
+          "text": "“make adder” takes 3 and hands its tool to the Build. The Build feeds that tool 5 and gets 8.",
           "board": {
             "statement": "(m n : Nat) : Nat",
             "term": "add_from m n",
@@ -290,7 +290,7 @@
         },
         {
           "id": "b3",
-          "text": "A crate stamped `Nat → (Nat → Nat)` holds a function that takes a number and hands back a function. One Build with two sockets feeds it both numbers, which does the same as two Builds in a row.",
+          "text": "An item of type `Nat → (Nat → Nat)` is a tool that takes a number and hands back a tool. One Build with two sockets feeds it both numbers, which does the same as two Builds in a row.",
           "board": {
             "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat",
             "term": "f m n",
@@ -300,7 +300,7 @@
         },
         {
           "id": "b4",
-          "text": "The stamp is usually written without the parentheses, as `Nat → Nat → Nat`, and means a function that takes two numbers one at a time.",
+          "text": "The type is usually written without the parentheses, as `Nat → Nat → Nat`, and means a tool that takes two numbers one at a time.",
           "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "focus": ["f"] }
         }
       ]
@@ -312,7 +312,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Every number is 0 or one more than a smaller number. So each `Nat` crate came out of a “0” block or a `+1` block.",
+          "text": "Every number is 0 or one more than a smaller number. So each `Nat` item came out of a “0” block or a `+1` block.",
           "board": { "statement": ": Nat", "term": "Nat.succ (Nat.succ Nat.zero)", "play": "run", "values": {} }
         },
         {
@@ -330,11 +330,11 @@
     {
       "id": "self",
       "before": "add",
-      "title": "A machine that runs itself",
+      "title": "A job that runs itself",
       "beats": [
         {
           "id": "b1",
-          "text": "The `+1` arm hands you a smaller number, and the machine you are building could handle that number too. A Self block is that machine, run again on whatever you feed it.",
+          "text": "The `+1` arm hands you a smaller number, and your build could handle that number too. A Self block is your build, run again on whatever you feed it.",
           "board": {
             "statement": "(n : Nat) : Nat",
             "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self _",
@@ -347,11 +347,11 @@
     {
       "id": "closing",
       "before": "end",
-      "title": "Crates that hold reasons",
+      "title": "Items that hold reasons",
       "beats": [
         {
           "id": "b2",
-          "text": "A crate's stamp can be a claim, such as `p ∧ q`. A “both” block packs a reason for `p` and a reason for `q`, as a “pair” block packs two values.",
+          "text": "An item's type can be a claim, such as `p ∧ q`. A “both” block packs a reason for `p` and a reason for `q`, as a “pair” block packs two values.",
           "board": { "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq", "play": "run" }
         }
       ]

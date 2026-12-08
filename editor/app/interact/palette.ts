@@ -23,7 +23,7 @@ export interface Item { key: string; label: string; symbol?: string; lean?: stri
 export interface Section { title: string; family?: boolean; items: Item[] }
 
 export const TOOL_KEYS: Record<string, string> = { build: '1', lambda: '2', match: '3', self: '4', number: '5', pi: '6', map: '7', bind: '8' };
-export const PLACING_LINE = 'Click in the machine to place (Shift keeps placing)';
+export const PLACING_LINE = 'Click in your build to place (Shift keeps placing)';
 export const SIZING_LINE = 'Click to place, or drag to size (Shift keeps placing)';
 
 const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
@@ -35,7 +35,7 @@ const HEADINGS: Record<string, string> = {
 };
 
 // Blocks without a family and Number, each family of blocks, Structure, then
-// Functions. A tool's digit (TOOL_KEYS) is its slot on an unset hotkey bar.
+// Tools. A palette entry's digit (TOOL_KEYS) is its slot on an unset hotkey bar.
 export function paletteItems(game: Game): Section[] {
   const { allows } = game.job;
   const zones = game.shift.zones[game.i];
@@ -64,12 +64,12 @@ export function paletteItems(game: Game): Section[] {
     { title: 'Blocks', items: blocks },
     ...[...groups].filter(([name]) => name).map(([name, names]): Section => ({ title: HEADINGS[name!] ?? name!, family: true, items: names.map(constant) })),
     { title: 'Structure', items: structure },
-    { title: 'Functions', items: functions },
+    { title: 'Tools', items: functions },
   ].filter((s) => s.items.length);
   return sections;
 }
 
-export const FEEDING_LINE = 'Click in the machine to place the block that feeds the socket';
+export const FEEDING_LINE = 'Click in your build to place the block that feeds the socket';
 const SIZED_FEEDING_LINE = 'Click to place the block that feeds the socket, or drag to size it';
 
 export interface BoardDrop {

@@ -41,7 +41,7 @@ test('the status line follows the machine to a solved job', () => {
 test('an unwired Match is one unfinished socket', () => {
   const game = job('functors-monads.json', 'option_map');
   assert.equal(gameProblems(game).status, 'unfinished');
-  assert.deepEqual(texts(game).slice(1), ['Match needs a value to split']);
+  assert.deepEqual(texts(game).slice(1), ['Match needs an item to split']);
 });
 
 test('a Match on a predicate explains why it has no arms', () => {
@@ -59,7 +59,7 @@ test('a Match on a predicate explains why it has no arms', () => {
   game.load(m);
   const list = gameProblems(game);
   const error = list.entries.find((e) => e.text.startsWith('Match has no arms'));
-  assert.equal(error?.text, 'Match has no arms: “α → Prop” is a function type, with no constructors to split on.');
+  assert.equal(error?.text, 'Match has no arms: “α → Prop” is a tool’s type, with no constructors to split on.');
   assert.equal(error?.target?.kind, 'wire');
 });
 
@@ -125,7 +125,7 @@ test('an unfinished recursive definition is not accused of not terminating', () 
   game.load(unfinished);
   assert.equal(gameProblems(game).status, 'unfinished');
   assert.deepEqual(texts(game), ['The 0 case needs `Nat`']);
-  assert.deepEqual(game.lean(), { text: '-- Machine unfinished', ok: false }, 'recursive gaps do not produce a draft');
+  assert.deepEqual(game.lean(), { text: '-- Build unfinished', ok: false }, 'recursive gaps do not produce a draft');
 
   game.load(m);
   const list = gameProblems(game);

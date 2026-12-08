@@ -9,7 +9,7 @@
   "outline": [
     {
       "id": "Machines",
-      "title": "Machines on numbers",
+      "title": "Jobs on numbers",
       "levels": [
         { "id": "plus_one", "title": "Add one" },
         { "id": "plus_two", "title": "Add two" },
@@ -20,16 +20,16 @@
         { "id": "plus_five", "title": "Add five" },
         { "id": "triple_plus_one", "title": "Triple, then add one" },
         { "id": "double_plus_one_twice", "title": "Double and add one, twice" },
-        { "id": "apply", "title": "Run a function from an input" },
-        { "id": "twice", "title": "Run a function twice" },
+        { "id": "apply", "title": "Use a tool from an input" },
+        { "id": "twice", "title": "Use a tool twice" },
         { "id": "add_four", "title": "Add four with twice" },
-        { "id": "compose", "title": "Join two functions" }
+        { "id": "compose", "title": "Join two tools" }
       ],
       "scenes": [
         { "id": "opening", "before": "plus_one" },
         { "id": "zone", "before": "triple_plus_one", "title": "Zones" },
-        { "id": "blueprint", "before": "double_plus_one_twice", "title": "Blueprints" },
-        { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
+        { "id": "blueprint", "before": "double_plus_one_twice", "title": "Tool zones" },
+        { "id": "function_inputs", "before": "apply", "title": "Tools on inputs" },
         { "id": "closing", "before": "end", "title": "Two at once" }
       ]
     },
@@ -46,10 +46,10 @@
         { "id": "flag_to_number", "title": "Turn a flag into a number" },
         { "id": "to_number", "title": "Turn a number or a flag into a number" },
         { "id": "mirror", "title": "Swap the sides of a choice" },
-        { "id": "add_from", "title": "Make a machine that adds m" },
+        { "id": "add_from", "title": "Make a tool that adds m" },
         { "id": "feed_both", "title": "Feed one number to both steps" },
-        { "id": "uncurry", "title": "Run a two-step function on a pair" },
-        { "id": "curry", "title": "Turn a function on pairs into a two-step function" },
+        { "id": "uncurry", "title": "Use a two-step tool on a pair" },
+        { "id": "curry", "title": "Turn a tool on pairs into a two-step tool" },
         { "id": "pred", "title": "Count one back, stopping at 0" },
         { "id": "is_zero", "title": "Test whether a number is 0" },
         { "id": "add", "title": "Add by counting" },
@@ -59,18 +59,18 @@
       "scenes": [
         { "id": "pairs", "before": "pack" },
         { "id": "choices", "before": "negate", "title": "One thing or another" },
-        { "id": "machine_out", "before": "add_from", "title": "A machine that makes functions" },
+        { "id": "machine_out", "before": "add_from", "title": "A job that makes tools" },
         { "id": "two_inputs", "before": "feed_both", "title": "Two inputs, one at a time" },
         { "id": "counting", "before": "pred", "title": "What a number is made of" },
-        { "id": "self", "before": "add", "title": "A machine that runs itself" },
-        { "id": "closing", "before": "end", "title": "Crates that hold reasons" }
+        { "id": "self", "before": "add", "title": "A job that runs itself" },
+        { "id": "closing", "before": "end", "title": "Items that hold reasons" }
       ]
     },
     {
       "id": "Reasons",
       "title": "Reasons",
       "levels": [
-        { "id": "use_rule", "title": "Run an if" },
+        { "id": "use_rule", "title": "Use an if" },
         { "id": "chain", "title": "Two ifs in a row" },
         { "id": "both", "title": "Pack two reasons" },
         { "id": "twice", "title": "One reason, used twice" },
@@ -82,8 +82,8 @@
         { "id": "keep", "title": "An if that ignores its input" },
         { "id": "compose", "title": "Join two ifs" },
         { "id": "feed_twice", "title": "Feed one reason to both steps" },
-        { "id": "to_curried", "title": "Turn a both-machine into a two-step machine" },
-        { "id": "from_curried", "title": "Turn a two-step machine into a both-machine" },
+        { "id": "to_curried", "title": "Turn a both-tool into a two-step tool" },
+        { "id": "from_curried", "title": "Turn a two-step tool into a both-tool" },
         { "id": "flip", "title": "Swap the order of two steps" },
         { "id": "not_elim", "title": "Reach False from not p" },
         { "id": "modus_tollens", "title": "Rule out the premise" },
@@ -98,7 +98,7 @@
       ],
       "scenes": [
         { "id": "claims", "before": "use_rule" },
-        { "id": "and", "before": "both", "title": "Two reasons in one crate" },
+        { "id": "and", "before": "both", "title": "Two reasons in one item" },
         { "id": "or", "before": "either_left", "title": "One reason or another" },
         { "id": "make_if", "before": "identity", "title": "Make an if" },
         { "id": "two_reasons", "before": "feed_twice", "title": "Two reasons, one at a time" },
@@ -106,15 +106,15 @@
         { "id": "false", "before": "explosion", "title": "Nothing to open" },
         { "id": "both_ways", "before": "iff_make", "title": "There and back" },
         { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" },
-        { "id": "closing", "before": "end", "title": "Where stamps come from" }
+        { "id": "closing", "before": "end", "title": "Where types come from" }
       ]
     },
     {
       "id": "Stamps",
-      "title": "What the stamps are",
+      "title": "What the types are",
       "levels": [
-        { "id": "same", "title": "Hand on a crate with any stamp" },
-        { "id": "swap", "title": "Swap a pair of any two stamps" },
+        { "id": "same", "title": "Hand on an item of any type" },
+        { "id": "swap", "title": "Swap a pair of any two types" },
         { "id": "swap_numbers", "title": "Swap a number and a flag" },
         { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
         { "id": "split", "title": "Choose the claim to split on" },
@@ -125,8 +125,8 @@
       ],
       "scenes": [
         { "id": "stamps", "before": "same" },
-        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Sockets for stamps" },
-        { "id": "claim_stamps", "before": "split", "title": "Claims are stamps" },
+        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Sockets for types" },
+        { "id": "claim_stamps", "before": "split", "title": "Claims are types" },
         { "id": "claim_from_number", "before": "pick_claim", "title": "A claim about a number" },
         { "id": "closing", "before": "end", "title": "Claims about every number" }
       ]

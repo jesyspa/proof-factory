@@ -22,7 +22,7 @@ export function placementAt(game: Game, view: View, pointer: Pt) {
 // Why there is no zone to drop into at `pointer`.
 export function noZone(game: Game, pointer: Pt) {
   const root = (game.scene.full ?? game.scene).nodes[0];
-  return inside(root, pointer) ? 'That layer is hidden' : 'Drop blocks inside the machine';
+  return inside(root, pointer) ? 'That layer is hidden' : 'Drop blocks inside your build';
 }
 
 export function sizesOnPlacement(tool: Placement) {

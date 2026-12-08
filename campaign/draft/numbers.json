@@ -1,7 +1,7 @@
 {
   "id": "Machines",
-  "title": "Machines on numbers",
-  "intro": "Machines that take numbers in and send a number out.",
+  "title": "Jobs on numbers",
+  "intro": "Jobs that take numbers in and send a number out.",
   "layers": false,
   "levels": [
     {
@@ -28,7 +28,7 @@
     {
       "id": "plus_three",
       "title": "Add three",
-      "intro": "The Blocks panel holds the blocks a machine can use, as many of each as it needs.",
+      "intro": "The Blocks panel holds the blocks a job can use, as many of each as it needs.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -94,7 +94,7 @@
     {
       "id": "double_plus_one_twice",
       "title": "Double and add one, twice",
-      "intro": "Both Builds run the same blueprinted zone, the second on what the first hands on.",
+      "intro": "Both Builds use the same tool zone, the second on what the first hands on.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -104,7 +104,7 @@
     },
     {
       "id": "apply",
-      "title": "Run a function from an input",
+      "title": "Use a tool from an input",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n : Nat) : Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -114,19 +114,19 @@
     },
     {
       "id": "twice",
-      "title": "Run a function twice",
+      "title": "Use a tool twice",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n : Nat) : Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f (f n)",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "outro": "Your machine joins the Blocks panel as `twice`. Its first socket takes a function, which a blueprinted zone can supply.",
+      "outro": "Your build joins the Blocks panel as `twice`. Its first socket takes a tool, which a tool zone can supply.",
       "startingBlocks": [{ "kind": "built", "x": 0, "y": 0 }, { "kind": "built", "x": 0, "y": 0 }]
     },
     {
       "id": "add_four",
       "title": "Add four with twice",
-      "intro": "The λ zone in the Blocks panel places a new zone, already blueprinted.",
+      "intro": "“Tool zone” in the Blocks panel places a new zone that is already a tool.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["twice", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -137,8 +137,8 @@
     },
     {
       "id": "compose",
-      "title": "Join two functions",
-      "intro": "The output takes a function, which is what a blueprinted zone sends out.",
+      "title": "Join two tools",
+      "intro": "The output takes a tool, which is what a tool zone sends out.",
       "kind": "def",
       "statement": "(f g : Nat → Nat) : Nat → Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -156,7 +156,7 @@
       "before": "plus_one",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "Every crate on this floor carries a number." },
+        { "id": "b1", "text": "Every item in this shift is a number." },
         {
           "id": "b2",
           "text": "A `+1` block hands on one more than it gets, so the 3 that comes in at `m` leaves as a 4.",
@@ -171,7 +171,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A zone is a walled part of the floor. The number on `m` comes in through the wall and arrives inside at `x`.",
+          "text": "A zone is a walled area. Its inputs come in on wires, so the number on `m` arrives inside at `x`.",
           "board": { "statement": "(m : Nat) : Nat", "term": "(fun x => x + 5) m", "focus": ["x"] }
         },
         {
@@ -193,16 +193,16 @@
     {
       "id": "blueprint",
       "before": "double_plus_one_twice",
-      "title": "Blueprints",
+      "title": "Tool zones",
       "beats": [
         {
           "id": "b1",
-          "text": "A blueprint is a zone turned into a set of instructions. What leaves it is a function on a pipe instead of a number, so the zone can run somewhere else.",
+          "text": "Make blueprint turns a zone into a tool. What leaves a tool zone is that tool on a wire, so its work can be done somewhere else.",
           "board": { "statement": "(m : Nat) : Nat", "term": "let f := fun x => x + 5; f m" }
         },
         {
           "id": "b2",
-          "text": "A Build runs the function it gets on the number it gets. Two Builds on one pipe run the same zone twice, so 3 becomes 8 and then 13.",
+          "text": "A Build uses the tool it gets on the number it gets. Two Builds on one wire use the same tool zone twice, so 3 becomes 8 and then 13.",
           "board": {
             "statement": "(m : Nat) : Nat",
             "term": "let f := fun x => x + 5; f (f m)",
@@ -215,16 +215,16 @@
     {
       "id": "function_inputs",
       "before": "apply",
-      "title": "Functions on inputs",
+      "title": "Tools on inputs",
       "beats": [
         {
           "id": "b1",
-          "text": "An input can carry a function too, like the pipe from a blueprinted zone. A Build runs whatever function arrives on `g`.",
+          "text": "An input can carry a tool too, like the wire from a tool zone. A Build uses whatever tool arrives on `g`.",
           "board": { "statement": "(g : Nat → Nat) (m : Nat) : Nat", "term": "g m", "focus": ["g"] }
         },
         {
           "id": "b2",
-          "text": "So the same machine adds five when `g` adds five, and doubles when `g` doubles.",
+          "text": "So the same build adds five when `g` adds five, and doubles when `g` doubles.",
           "board": {
             "statement": "(g : Nat → Nat) (m : Nat) : Nat",
             "term": "g m",
@@ -239,7 +239,7 @@
       "before": "end",
       "title": "Two at once",
       "beats": [
-        { "id": "b1", "text": "A crate can also hold two things at once, packed side by side." }
+        { "id": "b1", "text": "An item can also hold two things at once, packed side by side." }
       ]
     }
   ]

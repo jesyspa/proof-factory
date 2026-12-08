@@ -96,7 +96,7 @@ export const isLocked = (n: Node | undefined) => !!n && 'locked' in n && !!n.loc
 export function nodeDeleteRefusal(m: Machine, id: NodeId): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
   if (!n) return 'No such block';
-  if (n.kind === 'machine') return 'The machine cannot be removed';
+  if (n.kind === 'machine') return 'The job cannot be removed';
   if (n.kind === 'arm') return 'Delete the Match to remove its arms';
   const gone = subtree(m, id);
   if (m.nodes.some((x) => gone.has(x.id) && isLocked(x)) ||
@@ -140,7 +140,7 @@ export function addWire(m: Machine, from: End<Outlet>, to: End<Socket>): Wire | 
   if (!target || !source) return 'No such block';
   if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This wire is part of the statement';
   if (isLocked(target) && !(target.kind === 'machine' && to.port.kind === 'result')) return 'The statement is fixed';
-  if (isAbstracted(target, to.port)) return 'The blueprint caps this input';
+  if (isAbstracted(target, to.port)) return 'This input belongs to the tool';
   const trial = { ...m, wires: m.wires.filter((w) => endKey(w.to) !== endKey(to)) };
   const wire: Wire = { id: fresh(trial, 'w'), from, to };
   trial.wires.push(wire);
@@ -165,7 +165,7 @@ function endpointFault(nodes: ReadonlyMap<NodeId, Node>, { from, to }: Wire): st
   const source = nodes.get(from.node), target = nodes.get(to.node);
   if (!source || !target) return 'No such block';
   if (!outlets(source).some(p => samePort(p, from.port))) return 'No such outlet';
-  if (isAbstracted(target, to.port)) return 'The blueprint caps this input';
+  if (isAbstracted(target, to.port)) return 'This input belongs to the tool';
   if (!hasSocket(target, to.port)) return 'No such socket';
   if (from.node === to.node && from.port.kind === 'out') return 'A block cannot feed itself';
 }
@@ -241,7 +241,7 @@ function cap(m: Machine, n: Extract<Node, { blueprint?: unknown }>, socket: Sock
 
 export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
-  if (!n || !canBlueprint(n)) return 'This block has no blueprint';
+  if (!n || !canBlueprint(n)) return 'This block cannot be made a tool';
   if (isLocked(n)) return 'The statement is fixed';
   if (n.blueprint) {
     if (n.kind === 'lambda') {

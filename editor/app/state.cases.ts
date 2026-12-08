@@ -108,13 +108,13 @@ test('a λ binder is a source, never a value socket, even for an imported wire',
   const from = { node: zone.id, port: { kind: 'port', port } } as const;
   const to = { node: zone.id, port: { kind: 'gap', port } } as const;
   const wire: Wire = { id: 'stale', from, to };
-  assert.match(game.wire(from, to) ?? '', /blueprint caps/);
-  assert.match(game.edit(m => { m.wires.push(wire); }) ?? '', /blueprint caps/);
+  assert.match(game.wire(from, to) ?? '', /belongs to the tool/);
+  assert.match(game.edit(m => { m.wires.push(wire); }) ?? '', /belongs to the tool/);
   assert.equal(game.history.canUndo, false);
   const malformed = structuredClone(game.machine);
   malformed.wires.push(wire);
   game.load(malformed);
-  assert.ok(game.problems.some(e => e.at.kind === 'wire' && e.at.wire === wire.id && /blueprint caps/.test(e.message)));
+  assert.ok(game.problems.some(e => e.at.kind === 'wire' && e.at.wire === wire.id && /belongs to the tool/.test(e.message)));
   assert.equal(game.scene.wires.some(w => w.wire.id === wire.id), false);
   game.restart();
   assert.equal(game.wire(from, { node: zone.id, port: { kind: 'result' } }), undefined);
@@ -177,7 +177,7 @@ test('Lean lists distinct faults once without printing gap diagnostics', () => {
   machine.wires.push({ ...out, id: 'duplicate1' }, { ...out, id: 'duplicate2' });
   game.load(machine);
   assert.equal(game.result.machines.at(-1)!.problems.filter(e => e.message === 'Socket already wired').length, 2);
-  assert.deepEqual(game.lean(), { text: '-- This machine has errors:\n-- Socket already wired', ok: false });
+  assert.deepEqual(game.lean(), { text: '-- This build has errors:\n-- Socket already wired', ok: false });
   assert.equal(game.solved, false);
 });
 

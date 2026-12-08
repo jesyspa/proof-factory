@@ -92,8 +92,8 @@ export interface Elaboration extends BoardAnalysis {
 
 // Why a Match cannot split a scrutinee whose type's head is `head`.
 function noArms(head: Term, scrutinee: string, type: string) {
-  if (head.tag === 'sort') return `“${scrutinee}” is ${head.level === 0 ? 'a proposition, not a proof' : 'a type, not a value of that type'}`;
-  if (head.tag === 'pi') return `“${type}” is a function type, with no constructors to split on`;
+  if (head.tag === 'sort') return `“${scrutinee}” is ${head.level === 0 ? 'a proposition, not a proof' : 'a type, not an item of that type'}`;
+  if (head.tag === 'pi') return `“${type}” is a tool’s type, with no constructors to split on`;
   return `“${type}” is not a known inductive type, so Match cannot determine its constructors`;
 }
 
@@ -168,7 +168,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const key = endKey(w.to);
     const target = nodes.get(w.to.node);
     if (target && isAbstracted(target, w.to.port)) {
-      fail({ kind: 'wire', wire: w.id }, 'The blueprint caps this input');
+      fail({ kind: 'wire', wire: w.id }, 'This input belongs to the tool');
     } else if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Socket already wired');
     else wiresTo.set(key, w);
   }
@@ -485,7 +485,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   let machineTypeMemo: Term | undefined;
   function machineType(): Term {
     if (machineTypeMemo) return machineTypeMemo;
-    if (!root) throw new Fault({ kind: 'machine' }, 'The machine zone is missing');
+    if (!root) throw new Fault({ kind: 'machine' }, 'The job’s frame is missing');
     // Through `value`, so every input's outlet has its type, wired or not.
     const vars = root.ports.map((d) => value({ node: root.id, port: { kind: 'port', port: d.id } }).term as Var);
     const resultType = socket(root, { kind: 'resultType' }, 'sort', 'plain').term;
@@ -518,7 +518,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       }
       return s.tag === 'sort' ? s.level : undefined;
     };
-    task(at, 'Waiting for the function type’s sort', () => {
+    task(at, 'Waiting for the tool type’s sort', () => {
       const result = level(codomain);
       if (result === undefined) return 'stuck';
       const levels = result === 0 ? [] : domains.map(level);
@@ -592,7 +592,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     // Set once nothing else can say whether the result takes more inputs.
     let closed = false;
     const at: At = { kind: 'node', node: n.id };
-    const apply = task(at, 'Waiting for the function’s type', () => {
+    const apply = task(at, 'Waiting for the tool’s type', () => {
       for (;;) {
         if (n.applyCount !== undefined && args.length >= n.applyCount) break;
         const b = M.whnf(type);
@@ -606,7 +606,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
           if (closed) break;
           return 'stuck';
         }
-        if (!args.length) throw new Fault(at, `Build takes a function, but the wire carries ${fmt(fn.type)}`);
+        if (!args.length) throw new Fault(at, `Build takes a tool, but the wire carries ${fmt(fn.type)}`);
         break;
       }
       if (args.length) applications.set(n.id, { count: args.length, more: M.whnf(type).tag === 'pi' });
@@ -802,7 +802,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       const applied = M.whnf(app(motive, ...ivars, x));
       if (M.hasMeta(applied)) return 'stuck';
       let t: Term;
-      try { t = M.whnf(core.infer(applied, M.scope(applied))); } catch { throw new Fault(at, `The result type does not fit Match’s value`); }
+      try { t = M.whnf(core.infer(applied, M.scope(applied))); } catch { throw new Fault(at, `The result type does not fit Match’s item`); }
       if (t.tag !== 'sort') throw new Fault(at, `Match’s result type must be a type`);
       if (propOnly && t.level !== 0) throw new Fault(at, `${propOnly} can only eliminate into Prop`);
       return 'done';
@@ -839,7 +839,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
 
   let body: Term | undefined;
   let type: Term | undefined;
-  if (!root) fail({ kind: 'machine' }, 'The machine zone is missing');
+  if (!root) fail({ kind: 'machine' }, 'The job’s frame is missing');
   else {
     try {
       type = machineType();

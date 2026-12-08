@@ -623,7 +623,7 @@ export class Game {
       const refused = wired ? this.checkEdit((m, p) => {
         const made = this.addPlacement(m, p, t, zone, layer, feeds);
         if ('error' in made) return made.error;
-      }) : this.placementZone(this.machine, zone) ? undefined : 'Drop blocks inside the machine';
+      }) : this.placementZone(this.machine, zone) ? undefined : 'Drop blocks inside your build';
       return typeof refused !== 'string';
     });
   }
@@ -667,10 +667,10 @@ export class Game {
   private addPlacement(m: Machine, p: Presentation, t: Placement, zone: NodeId, layer?: number | null,
     feeds?: End<Socket>): PlacementEdit {
     const target = this.placementZone(m, zone);
-    if (!target) return { error: 'Drop blocks inside the machine' };
+    if (!target) return { error: 'Drop blocks inside your build' };
     if (t.kind === 'build-from') {
       const { from } = t;
-      if (!this.canApplyFunction(from)) return { error: 'This outlet does not offer a function' };
+      if (!this.canApplyFunction(from)) return { error: 'This outlet does not carry a tool' };
       const nodes = new Map(m.nodes.map(n => [n.id, n]));
       if (target.kind !== 'machine' && isLocked(target)) return { error: 'The statement is fixed' };
       if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return { error: 'A wire cannot leave its zone: what it carries exists only inside it' };
@@ -733,8 +733,8 @@ export class Game {
     const n = this.machine.nodes.find((x) => x.id === id);
     return !!this.job.allows.blueprint && !!n && !isLocked(n) && canBlueprint(n);
   }
-  blueprint = (node: NodeId) => this.edit((m) => this.canBlueprint(node) ? toggleBlueprint(m, node, this.analysis) : 'Blueprint is not available');
-  cap = (node: NodeId, socket: Socket) => this.edit((m) => this.canBlueprint(node) ? toggleCap(m, node, socket) : 'Blueprint is not available');
+  blueprint = (node: NodeId) => this.edit((m) => this.canBlueprint(node) ? toggleBlueprint(m, node, this.analysis) : 'Make blueprint is not available');
+  cap = (node: NodeId, socket: Socket) => this.edit((m) => this.canBlueprint(node) ? toggleCap(m, node, socket) : 'Make blueprint is not available');
 
   canAddPort(id: NodeId) {
     const n = this.machine.nodes.find((x) => x.id === id);
@@ -810,9 +810,9 @@ export class Game {
     if (refused || bound === undefined) return refused;
     const n = m.nodes.find(n => n.id === zone)!;
     const gap = { kind: 'gap' as const, port };
-    if (n.kind !== 'lambda' || !n.blueprint || !this.canBlueprint(zone)) return 'This input is not a blueprint parameter';
+    if (n.kind !== 'lambda' || !n.blueprint || !this.canBlueprint(zone)) return 'This is not an input of a tool';
     if (bound === isAbstracted(n, gap)) return;
-    if (!bound && n.blueprint.abstract.length === 1) return 'This is the blueprint’s last parameter';
+    if (!bound && n.blueprint.abstract.length === 1) return 'This is the tool’s last input';
     return toggleCap(m, zone, gap);
   });
   // Applies a hint on the layers its wires need. Returns the block it placed.
@@ -866,7 +866,7 @@ export class Game {
     if (verdict.lean) return { text: this.result.lean, ok: true };
     if (this.result.draftLean) return { text: this.result.draftLean, ok: false };
     const faults = [...new Set(errors.filter(e => !isGapError(e)).map(e => e.message))];
-    const notes = faults.length ? ['-- This machine has errors:', ...faults.flatMap(text => text.split('\n').map(line => `-- ${line}`))] : ['-- Machine unfinished'];
+    const notes = faults.length ? ['-- This build has errors:', ...faults.flatMap(text => text.split('\n').map(line => `-- ${line}`))] : ['-- Build unfinished'];
     if (this.result.rejectedLean) notes.push('', this.result.rejectedLean);
     return { text: notes.join('\n'), ok: false };
   }

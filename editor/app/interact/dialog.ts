@@ -55,7 +55,7 @@ export const aboutText = `<p>Hi, I'm Komi Golova. I teach a functional programmi
 // Every control, with how the mouse and the keyboard reach it.
 const CONTROLS: [action: string, mouse: string, key: string][] = [
   ['Wire', 'Drag port to port, or click both', 'Enter on each port'],
-  ['Place block', 'Click it, then the machine; or drag it in', '1–9, 0 · P for list'],
+  ['Place block', 'Click it, then your build; or drag it in', '1–9, 0 · P for list'],
   ['Keep placing', 'Shift-click', ''],
   ['Size zone or Match', 'Drag while placing; drag an edge later', 'Arrows on corner'],
   ['Cancel', 'Right-click', 'Esc'],
@@ -65,13 +65,13 @@ const CONTROLS: [action: string, mouse: string, key: string][] = [
   ['Delete', 'Hover or select, then Delete', 'Del'],
   ['Edit input', 'Double-click its outlet', 'F2'],
   ['Add input', '+ on the zone', 'I'],
-  ['Apply function', 'Hover or select an output, then Apply function', 'A'],
+  ['Use tool', 'Hover or select an output, then Use tool', 'A'],
   ['Change number or Build', 'Hover or select, then − or +', '[, ]'],
-  ['Blueprint', 'Hover or select, then Make blueprint', 'B'],
+  ['Make a tool', 'Hover or select, then Make blueprint', 'B'],
   ['Raise or lower', 'Hover or select, then Raise or Lower', 'PgUp, PgDn'],
   ['Pan', 'Drag empty space', ''],
   ['Zoom', 'Wheel', '+, −'],
-  ['Fit machine', '', 'F'],
+  ['Fit your build', '', 'F'],
   ['Undo, redo', 'Undo, Redo', 'Ctrl+Z, Ctrl+Y'],
   ['Light or dark', 'Menu', 'T'],
 ];
