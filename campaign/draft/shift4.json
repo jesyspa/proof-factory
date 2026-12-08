@@ -95,6 +95,7 @@
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl h => _\n  | Or.inr h => _",
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
+      "outro": "The claim you wire decides what the two arms hand you. With `p`, one arm gets the `p` that `hp` takes and the other gets the `¬p` that `hnp` takes.",
       "leanNote": "The “holds or not” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
     },
     {
