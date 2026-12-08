@@ -24,11 +24,13 @@ import { numeral } from '../core/notation.ts';
 const symbols = ['=>', ':=', '(', ')', '|', ',', ':', '→', '∧', '∨', '×', '⊕', '¬', '↔', '=', '∀', '∃', '+', '*', '≤', '<', ';'];
 const keywords = new Set(['fun', 'let', 'match', 'with', 'nomatch']);
 
+/** @returns {{ tokens: string[], columns: number[] }} */
 function tokenize(source) {
-  const tokens = [];
+  const tokens = [], columns = [];
   let i = 0;
   while (i < source.length) {
     if (/\s/.test(source[i])) { i++; continue; }
+    columns.push([...source.slice(source.lastIndexOf('\n', i) + 1, i)].length);
     const symbol = symbols.find((s) => source.startsWith(s, i));
     if (symbol) { tokens.push(symbol); i += symbol.length; continue; }
     const word = /^([\p{L}_][\p{L}\p{N}_'.₀-₉]*|[0-9]+)/u.exec(source.slice(i));
@@ -36,7 +38,7 @@ function tokenize(source) {
     tokens.push(word[0]);
     i += word[0].length;
   }
-  return tokens;
+  return { tokens, columns };
 }
 
 const operators = {
@@ -61,7 +63,7 @@ const isName = (t) => t !== undefined && !keywords.has(t) && (/^[\p{L}_]/u.test(
 class Parser {
   constructor(source) {
     this.source = source;
-    this.tokens = tokenize(source);
+    ({ tokens: this.tokens, columns: this.columns } = tokenize(source));
     this.i = 0;
   }
   peek(offset = 0) { return this.tokens[this.i + offset]; }
@@ -99,7 +101,8 @@ class Parser {
   }
 
   // Lean's precedences: ↔ 20, → 25, ∨ and ⊕ 30, ∧ and × 35, ¬ 40, =, ≤ and < 50,
-  // + 65, * 70. Binders and match extend as far right as they can.
+  // + 65, * 70. Binders extend as far right as they can, and so
+  // does a match whose arms are on one line.
   term(min = 0) {
     let left = this.leading();
     for (;;) {
@@ -131,7 +134,9 @@ class Parser {
         const scrutinee = this.term();
         this.expect('with');
         const arms = [];
-        while (this.peek() === '|') {
+        // As in Lean, an arm left of the first one belongs to an outer match.
+        const column = this.columns[this.i];
+        while (this.peek() === '|' && this.columns[this.i] >= column) {
           this.next();
           const ctor = this.name();
           const fields = [];

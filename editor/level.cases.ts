@@ -156,3 +156,17 @@ test('curry opens with nothing but sockets to wire', () => {
   const i = shift.index.get('curry')!;
   assert.ok(shift.check(i, shift.machine(i)).machines.at(-1)!.problems.every(isGapError));
 });
+
+test('a match inside an arm leaves the outdented arms to the outer match', () => {
+  const chapter = load('implication.json');
+  chapter.levels = [{ ...chapter.levels[0], id: 'regroup', kind: 'theorem', start: undefined,
+    statement: '(p q r : Prop) (h : (p ∨ q) ∨ r) : p ∨ (q ∨ r)',
+    solution: `match h with
+  | Or.inl a =>
+    match a with
+    | Or.inl x => Or.inl x
+    | Or.inr y => Or.inr (Or.inl y)
+  | Or.inr c => Or.inr (Or.inr c)` }];
+  const shift = new Shift(chapter);
+  assert.ok(shift.solved(0, shift.check(0, shift.machine(0, { solution: true }))));
+});
