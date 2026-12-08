@@ -289,10 +289,17 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       }
       outs[0].typeSlot = true;
     }
-    // An empty type socket the board fills shows the type it read there, never
-    // the declaration's letter, which may name another of the job's types.
+    // A type socket shows the type wired to it or read there, never the
+    // declaration's letter, which may name another of the job's types.
     for (const q of args) {
-      if (q.sort === undefined || q.wired || q.capped) continue;
+      if (q.sort === undefined || q.capped) continue;
+      if (q.wired) {
+        const fed = elab.sockets.get(n.id)?.find(s => portKey(s.socket) === q.key)?.fed;
+        const text = fed && elab.metas.show(fed);
+        if (text && text !== '?') q.label = text;
+        q.showName = !!text && text !== '?';
+        continue;
+      }
       if (q.filled) q.label = q.filled;
       else if (elab.sockets.get(n.id)?.find(s => portKey(s.socket) === q.key)?.inferable) q.showName = false;
       // A solved implicit proposition is already named on its proof inlet.

@@ -100,14 +100,26 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
   };
 
   const NARROWEST = 150;
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const covered = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+    * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   // Each wrong socket's or block's error, while it is in view: beside the tag or
-  // block, clear of the block a socket is on and the floating panels.
+  // block, clear of the block a socket is on and the floating panels, and
+  // covering as little as it can of the other notes and blocks.
   function moved() {
     const { scale, x, y } = view.camera;
     const frame = svg.getBoundingClientRect();
     const errors = list?.entries.flatMap((e) => e.kind === 'error' && e.beside ? [e] : []) ?? [];
     if (!errors.length) return;
     const clear = clearArea(svg);
+    const screen = (r: { x: number; y: number; w: number; h: number }): Box => {
+      const left = frame.left + (r.x - x) * scale, top = frame.top + (r.y - y) * scale;
+      return { left, top, right: left + r.w * scale, bottom: top + r.h * scale };
+    };
+    // The blocks and every tag, a zone's among them.
+    const blocks = [...game.scene.byId.values()]
+      .flatMap((v) => [...v.shape === 'block' ? [v] : [], ...v.plugs.flatMap((q) => q.pill ?? [])]).map(screen);
+    const notes: Box[] = [];
     errors.forEach((e, i) => {
       const note = faults.children[i] as HTMLElement;
       const part = game.scene.byId.get(e.beside!.node);
@@ -115,27 +127,46 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const plug = socket && part?.plugs.find((q) => q.socket && samePort(q.socket, socket));
       // A Match too small to show its arms says so itself.
       const tag = part?.cramped ? undefined : plug ? plug.pill ?? { ...plug.at, w: 0, h: 0 } : part;
-      const left = tag ? frame.left + (tag.x - x) * scale : 0, right = tag ? left + tag.w * scale : 0;
-      const middle = tag ? frame.top + (tag.y + tag.h / 2 - y) * scale : 0;
-      note.hidden = !tag || right < frame.left || left > frame.right || middle < frame.top || middle > frame.bottom;
+      const at = tag && screen(tag);
+      const middle = at ? (at.top + at.bottom) / 2 : 0;
+      note.hidden = !at || at.right < frame.left || at.left > frame.right || middle < frame.top || middle > frame.bottom;
       if (note.hidden) return;
       note.style.maxWidth = '';
       const block = plug && part!.shape === 'block' ? part! : undefined;
       // Its other sockets' tags can stand past the block's own edges.
-      const taken = block ? [block, ...block.plugs.flatMap((q) => q.pill ?? [])] : [];
-      const from = Math.min(left, ...taken.map((r) => frame.left + (r.x - x) * scale));
-      const to = Math.max(right, ...taken.map((r) => frame.left + (r.x + r.w - x) * scale));
-      // The side with room for it, narrowed where it must be; over or under
-      // the block where neither has.
+      const taken = [at!, ...(block ? [block, ...block.plugs.flatMap((q) => q.pill ?? [])].map(screen) : [])];
+      const from = Math.min(...taken.map((r) => r.left)), to = Math.max(...taken.map((r) => r.right));
+      const over = Math.min(middle, ...taken.map((r) => r.top)), under = Math.max(middle, ...taken.map((r) => r.bottom));
+      // The sides with room for it, narrowed where they must be, then over and
+      // under the block.
       const least = frame.left + clear.left, most = frame.right - clear.right;
-      const after = most - to - 10, before = from - 10 - least;
-      const w = note.offsetWidth;
-      const side = after >= w ? 'after' : before >= w ? 'before' : Math.max(after, before) < NARROWEST ? undefined : after > before ? 'after' : 'before';
-      if (side && w > (side === 'after' ? after : before)) note.style.maxWidth = `${side === 'after' ? after : before}px`;
-      const top = Math.min(middle, ...taken.map((r) => frame.top + (r.y - y) * scale));
-      const bottom = Math.max(middle, ...taken.map((r) => frame.top + (r.y + r.h - y) * scale));
-      note.style.left = `${side === 'after' ? to + 10 : side === 'before' ? from - 10 - note.offsetWidth : Math.max(least, Math.min(left, most - w))}px`;
-      note.style.top = `${side ? middle - note.offsetHeight / 2 : top - note.offsetHeight - 8 >= frame.top + clear.top ? top - note.offsetHeight - 8 : bottom + 8}px`;
+      const size = (width: number) => {
+        note.style.maxWidth = width ? `${width}px` : '';
+        return { w: note.offsetWidth, h: note.offsetHeight, width };
+      };
+      const full = size(0);
+      const places = [most - to - 10, from - 10 - least].flatMap((room, before) => {
+        if (room < Math.min(full.w, NARROWEST)) return [];
+        const s = room < full.w ? size(room) : full;
+        const left = before ? from - 10 - s.w : to + 10;
+        return [middle - s.h / 2, over - s.h, under].map((top) => ({ ...s, left, top }));
+      });
+      const left = Math.max(least, Math.min(at!.left, most - full.w));
+      const above = { ...full, left, top: over - full.h - 8 }, below = { ...full, left, top: under + 8 };
+      places.push(...(above.top >= frame.top + clear.top ? [above, below] : [below, above]));
+      // Another arm of a Match is another case: a note there reads as its own.
+      const others = [...game.scene.byId.values()].filter((v) => v.kind === 'arm' && v.id !== part!.holder && v.id !== part!.id).map(screen);
+      const cost = (p: typeof above) => {
+        const r = { left: p.left, top: p.top, right: p.left + p.w, bottom: p.top + p.h };
+        const outside = p.w * p.h - covered(r, { left: least, top: frame.top + clear.top, right: most, bottom: frame.bottom });
+        return outside * 4 + notes.reduce((sum, n) => sum + covered(r, n) * 4, 0) + blocks.reduce((sum, b) => sum + covered(r, b), 0)
+          + others.reduce((sum, a) => sum + covered(r, a) / 4, 0);
+      };
+      const best = places.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+      note.style.maxWidth = best.width ? `${best.width}px` : '';
+      note.style.left = `${best.left}px`;
+      note.style.top = `${best.top}px`;
+      notes.push({ left: best.left, top: best.top, right: best.left + best.w, bottom: best.top + best.h });
     });
   }
 

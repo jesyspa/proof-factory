@@ -111,7 +111,11 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
           const name = field.family.projections[field.index].slice(field.family.name.length + 1);
           return [[`${sub(value, atom)}.${name}`, ...rest.map((a) => sub(a, atom))].join(' '), rest.length ? call : atom];
         }
-        const notation = logicNotation(head, args, sub);
+        // The board keeps the brackets of an `and` or `or` nested on the right,
+        // as it does on the left: the two groupings are different claims.
+        const nested = head.tag === 'const' && (head.name === 'And' || head.name === 'Or') && args.length === 2
+          && ((h) => h.tag === 'const' && h.name === head.name)(spine(args[1])[0]) ? args[1] : undefined;
+        const notation = logicNotation(head, args, (x, min) => sub(x, x === nested ? atom : min));
         if (notation) return notation;
         const visible = head.tag === 'const' ? args.slice(hiddenPrefix(head.name)) : args;
         return visible.length ? [[sub(head, call), ...visible.map((a) => sub(a, atom))].join(' '), call] : pp(head, scope);

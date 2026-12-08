@@ -5,7 +5,7 @@ import type { End, Outlet } from '../../graph.ts';
 import type { Ctx, Selection } from '../view.ts';
 
 export interface Action { id: 'edit' | 'apply' | 'less' | 'more' | 'add' | 'blueprint' | 'raise' | 'lower' | 'delete'; label: string; key: string; press: string; keyOnly?: true }
-import { sortWords } from '../problem-list.ts';
+import { sortWords } from '../../elaborate.ts';
 import type { PlaytestCount } from './playtest.ts';
 import { socketSelector } from './wire.ts';
 
@@ -227,7 +227,8 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       const type = known(carrier ? carrier.info.type : plug ? plug.type
         : sel.kind === 'node' ? v?.outlets.find(o => o.outlet?.kind === 'out')?.type ?? v?.result?.type : undefined);
       typeLine.hidden = !type;
-      typeLine.textContent = !type ? '' : sortWords(type) ? `This is ${sortWords(type)}` : `Type: ${type}`;
+      const prop = v?.node.kind === 'sort' && v.node.level === 0;
+      typeLine.textContent = !type ? '' : prop ? 'Prop is the type of claims' : sortWords(type) ? `This is ${sortWords(type)}` : `Type: ${type}`;
       if (!carrier && !type && [editInput, build, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
 
       const row = from && v?.plugs.find(r => r.outlet && r.key === portKey(from.port));

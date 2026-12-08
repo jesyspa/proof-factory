@@ -301,7 +301,9 @@ export function addPort(m: Machine, zone: NodeId): ZonePort | string {
   const z = m.nodes.find((x) => x.id === zone);
   if (!z || !isZone(z) || z.kind === 'arm') return 'Only a zone takes new inputs';
   if (isLocked(z)) return 'The statement is fixed';
-  const p = newPort(m);
+  // The new input takes the letter after the zone's last one.
+  const last = z.ports.at(-1)?.name ?? '';
+  const p = newPort(m, /^[a-y]$/.test(last) ? ({ n: 'm', m: 'k' }[last] ?? String.fromCharCode(last.charCodeAt(0) + 1)) : undefined);
   z.ports.push(p);
   if (z.kind === 'lambda' && z.blueprint) cap(m, z, { kind: 'gap', port: p.id });
   return p;

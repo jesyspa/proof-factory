@@ -8,7 +8,7 @@ import { armLabel, blockLabel, blockSymbol, shownName } from '../../core/notatio
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.ts';
 import type { Term } from '../../core/terms.ts';
-import { boardDeclaration } from '../elaborate.ts';
+import { boardDeclaration, sortWords } from '../elaborate.ts';
 import { named } from './canvas/parts.ts';
 import { askedNow, isGapError } from '../elaborate.ts';
 import type { BoardAnalysis, ElabError, SocketInfo } from '../elaborate.ts';
@@ -178,8 +178,6 @@ export function layerRefusal(input: Naming & Pick<ProblemInput, 'analysis'>, { f
   return `${needs}. ${stands}${fits && movable ? `; ${a < b ? 'raise' : 'lower'} it first` : ''}`;
 }
 
-// A bare sort in the game's words.
-export const sortWords = (label: string) => label === 'Type' ? 'a type' : label === 'Prop' ? 'a claim' : undefined;
 const wants = (type: string) => sortWords(type) ?? `\`${type}\``;
 
 // The socket a problem names: `Build's input 1`, `the output`. With `typed`, the

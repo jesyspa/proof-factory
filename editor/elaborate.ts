@@ -56,11 +56,15 @@ export function askedNow<T extends { node: NodeId; info: SocketInfo }>({ mention
   return missing.filter((m) => step(m) === first);
 }
 
+// A bare sort in the game's words.
+export const sortWords = (label: string) => label === 'Type' ? 'a type' : label === 'Prop' ? 'a claim' : undefined;
+
 export interface SocketInfo {
   socket: Socket;
   expected?: Term; // the type the socket expects
   wire?: WireId;
   filled?: Term; // an unwired inferable socket's inferred value
+  fed?: Term; // what a wired socket is given
   value?: Term; // what the rest of the board makes an unwired inferable socket's value, if it says anything
   inferable: boolean;
   sort?: true; // the socket takes some type
@@ -241,11 +245,8 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
 
   function mismatch(c: UnifyConstraint) {
     if (!c.at) return;
-    if (c.check) fail(c.at, `This socket takes ${fmt(c.check.meta)}, but the wire carries ${fmt(c.b)}`);
-    else {
-      const [expected, actual] = M.showDifference(c.b, c.a);
-      fail(c.at, `This socket takes ${expected}, but the wire carries ${actual}`);
-    }
+    const [expected, actual] = c.check ? [fmt(c.check.meta), fmt(c.b)] : M.showDifference(c.b, c.a);
+    fail(c.at, `This socket takes ${sortWords(expected) ?? expected}, but the wire carries ${sortWords(actual) ?? actual}`);
   }
 
   function attempt(c: Constraint): boolean {
@@ -359,6 +360,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     if (!w) return placeholder(!inferable);
     const value = wired(n, s, w);
     if (!value) return placeholder(false);
+    info.fed = value.term;
     if (expected === 'sort') sortCheck(value, { kind: 'wire', wire: w.id });
     if (exp) unify(value.type, exp, { kind: 'wire', wire: w.id });
     if (!inferable) return value;

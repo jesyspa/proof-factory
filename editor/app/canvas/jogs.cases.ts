@@ -29,7 +29,7 @@ const CROWDED: Record<string, number> = {
   'Naturals/iterate reference': 1,
   'Data/distribute reference': 1,
   'Lists/map_append fresh': 1,
-  'Lists/map_append reference': 5,
+  'Lists/map_append reference': 3,
   'Lists/map_map fresh': 3,
   'Lists/reverse_append reference': 2,
   'Lists/length_map fresh': 1,
