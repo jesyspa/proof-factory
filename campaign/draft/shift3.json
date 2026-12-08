@@ -86,6 +86,93 @@
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | Or.inl a => Or.inr a\n  | Or.inr b => Or.inl b",
       "outro": "Swap the sides of a choice took the same wiring. A `p ∨ q` is a choice like `Nat ⊕ Bool`, with reasons on each side."
+    },
+    {
+      "id": "identity",
+      "title": "Make an if",
+      "kind": "theorem",
+      "intro": "The output wants `p → p`, a machine from `p` to `p`. The blueprinted zone already takes a `p` in through its wall, so it only lacks the wire that hands that reason back.",
+      "statement": "(p : Prop) : p → p",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "start": "fun a => _",
+      "solution": "fun a => a",
+      "leanNote": "Read as logic, this says that every claim implies itself."
+    },
+    {
+      "id": "compose",
+      "title": "Join two ifs",
+      "kind": "theorem",
+      "intro": "None of your inputs goes from `p` to `r`, so make that machine in a blueprinted zone out of the two you have.",
+      "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun a => hqr (hpq a)",
+      "outro": "This is Two ifs in a row in a blueprinted zone. There the `p` was an input, and here the zone gets it through its wall.",
+      "leanNote": "This says that implication is transitive: if `p` implies `q` and `q` implies `r`, then `p` implies `r`."
+    },
+    {
+      "id": "keep",
+      "title": "An if that ignores its input",
+      "kind": "theorem",
+      "intro": "The blueprinted zone takes a `q`, which you won't need. Your `p` is outside the zone, but wires can run into a zone, so it can still reach the zone's bottom.",
+      "statement": "(p q : Prop) (hp : p) : q → p",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "start": { "detached": "fun (_ : q) => _" },
+      "solution": "fun (_ : q) => hp",
+      "leanNote": "Read as logic, this says that once `p` holds, every claim implies it."
+    },
+    {
+      "id": "two_steps",
+      "title": "Feed a two-step machine",
+      "kind": "theorem",
+      "intro": "This is the scene's board with two Builds in a row and one wire missing. The first Build hands on a machine that waits for a `q`, so the second Build has to feed it one.",
+      "statement": "(p q r : Prop) (h : p → q → r) (hp : p) (hq : q) : r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "start": "let k := h hp; k _",
+      "solution": "let k := h hp; k hq",
+      "spelledOut": true,
+      "outro": "One Build with two sockets does the same as these two, which is why the next boards use the shortcut."
+    },
+    {
+      "id": "feed_twice",
+      "title": "Feed one reason to both steps",
+      "kind": "theorem",
+      "intro": "`h` wants a `p`, then another `p`. You have only one, and one outlet can feed both sockets of a Build.",
+      "statement": "(p q : Prop) (h : p → p → q) (hp : p) : q",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "h hp hp"
+    },
+    {
+      "id": "to_curried",
+      "title": "Turn a both-machine into a two-step machine",
+      "kind": "theorem",
+      "intro": "The output wants `p → q → r`, a machine that takes a `p` and then a `q`. The blueprinted zone has an input for each, in that order, and feeds `h` through “both” because `h` wants them packed together. “both” still lacks its `q`, so wire that, then the zone to the output.",
+      "statement": "(p q r : Prop) (h : p ∧ q → r) : p → q → r",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "start": { "detached": "fun a b => h (And.intro a _)" },
+      "solution": "fun a b => h (And.intro a b)",
+      "spelledOut": true
+    },
+    {
+      "id": "from_curried",
+      "title": "Turn a two-step machine into a both-machine",
+      "kind": "theorem",
+      "intro": "This is the last job the other way round. Now the zone gets both reasons in one crate, and `h` wants them one at a time.",
+      "statement": "(p q r : Prop) (h : p → q → r) : p ∧ q → r",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun x => match x with\n  | And.intro a b => h a b",
+      "outro": "With this job and the last one you can turn either kind of machine into the other. So `p ∧ q → r` and `p → q → r` say the same thing, as `Nat × Nat → Nat` and `Nat → Nat → Nat` did.",
+      "leanNote": "Turning a machine on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry."
+    },
+    {
+      "id": "flip",
+      "title": "Swap the order of two steps",
+      "kind": "theorem",
+      "intro": "The zone's inputs come in the order the output lists them: `h`, then a `q`, then a `p`. `h` wants the two reasons the other way round, so your wires have to cross.",
+      "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "start": "fun h b a => _",
+      "solution": "fun h b a => h a b",
+      "outro": "Nothing in your wiring depended on which claim was called `p` and which `q`, so the same machine also turns `q → p → r` back into `p → q → r`."
     }
   ],
   "scenes": [
@@ -143,6 +230,54 @@
           "board": {
             "statement": "(p q r : Prop) (x : p ∨ q) : r",
             "term": "match x with\n  | Or.inl a => _\n  | Or.inr b => _"
+          }
+        }
+      ]
+    },
+    {
+      "id": "make_if",
+      "before": "identity",
+      "title": "Make an if",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "An output can ask for a machine. This one wants `p → q`, so a blueprinted zone fills it if it turns any `p` it gets into a `q`.",
+          "board": { "statement": "(p q : Prop) (f : p → q) : p → q", "term": "fun a => f a" }
+        },
+        { "id": "b2", "text": "The zone works for every `p`, so the machine it makes is a reason for “if p, then q”." }
+      ]
+    },
+    {
+      "id": "two_reasons",
+      "before": "two_steps",
+      "title": "Two reasons, one at a time",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Some machines need two reasons. One stamped `p ∧ q → r` takes them packed together in one crate.",
+          "board": {
+            "statement": "(p q r : Prop) (f : p ∧ q → r) (a : p) (b : q) : r",
+            "term": "f (And.intro a b)",
+            "play": "run"
+          }
+        },
+        {
+          "id": "b2",
+          "text": "One stamped `p → (q → r)` takes them one at a time. Fed a `p`, it hands on a machine that still waits for a `q`, and a second Build runs that.",
+          "board": {
+            "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
+            "term": "let k := g a; k b",
+            "spelledOut": true,
+            "play": "run"
+          }
+        },
+        {
+          "id": "b3",
+          "text": "The stamp is usually written without the parentheses, as `p → q → r`. One Build with two sockets feeds it both reasons, which does the same as two Builds in a row.",
+          "board": {
+            "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
+            "term": "g a b",
+            "focus": ["g"]
           }
         }
       ]

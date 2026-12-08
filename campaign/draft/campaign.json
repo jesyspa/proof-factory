@@ -81,12 +81,22 @@
         { "id": "swap_and", "title": "Swap the reasons in a pair" },
         { "id": "either_left", "title": "Pack the left side of an or" },
         { "id": "cases", "title": "Reach r either way" },
-        { "id": "or_swap", "title": "Swap the sides of an or" }
+        { "id": "or_swap", "title": "Swap the sides of an or" },
+        { "id": "identity", "title": "Make an if" },
+        { "id": "compose", "title": "Join two ifs" },
+        { "id": "keep", "title": "An if that ignores its input" },
+        { "id": "two_steps", "title": "Feed a two-step machine" },
+        { "id": "feed_twice", "title": "Feed one reason to both steps" },
+        { "id": "to_curried", "title": "Turn a both-machine into a two-step machine" },
+        { "id": "from_curried", "title": "Turn a two-step machine into a both-machine" },
+        { "id": "flip", "title": "Swap the order of two steps" }
       ],
       "scenes": [
         { "id": "claims", "before": "use_rule" },
         { "id": "and", "before": "both", "title": "Two reasons in one crate" },
         { "id": "or", "before": "either_left", "title": "One reason or another" },
+        { "id": "make_if", "before": "identity", "title": "Make an if" },
+        { "id": "two_reasons", "before": "two_steps", "title": "Two reasons, one at a time" },
         { "id": "closing", "before": "end", "title": "Where stamps come from" }
       ]
     }
