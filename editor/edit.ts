@@ -74,17 +74,17 @@ export function addBlock(m: Machine, t: Template, zone: NodeId): NodeId[] {
   return [id];
 }
 
-// The zones and arms inside node `id`, at any depth, and `id` itself.
+// The blocks and arms inside node `id`, at any depth, and `id` itself.
 export function subtree(m: Machine, id: NodeId): Set<NodeId> {
   const nodes = nodeMap(m);
+  const holder = (n: Node) => n.kind === 'arm' ? n.match : parentZone(nodes, n);
   const out = new Set<NodeId>();
   for (const n of m.nodes) {
     const seen = new Set<NodeId>();
-    for (let z: NodeId | undefined = n.id; z !== undefined && !seen.has(z); z = nodes.get(z) ? parentZone(nodes, nodes.get(z)!) : undefined) {
+    for (let z: NodeId | undefined = n.id; z !== undefined && !seen.has(z); z = nodes.get(z) ? holder(nodes.get(z)!) : undefined) {
       if (z === id) { out.add(n.id); break; }
       seen.add(z);
     }
-    if (n.kind === 'arm' && out.has(n.match)) out.add(n.id);
   }
   out.add(id);
   return out;

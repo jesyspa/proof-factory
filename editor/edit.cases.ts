@@ -97,3 +97,12 @@ test('a block moves into another zone with its wires, but not into itself', () =
   assert.equal(typeof moveNode(m, lam, lam), 'string');
   assert.equal(typeof moveNode(m, root.id, lam), 'string');
 });
+
+test('removing a Match removes what is inside its arms', () => {
+  const shift = new Shift(load('propositional.json'));
+  const m = shift.machine(shift.index.get('cases')!);
+  const match = m.nodes.find((n) => n.kind === 'match')!;
+  assert.equal(removeNode(m, match.id), undefined);
+  const ids = new Set(m.nodes.map((n) => n.id));
+  assert.ok(m.nodes.every((n) => !('zone' in n) || ids.has(n.zone)));
+});
