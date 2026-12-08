@@ -499,18 +499,26 @@ const SPOTS = [.5, .35, .65, .25, .75, .15, .85];
 
 // What the value tags of a board have to keep clear of: first its plugs' tags,
 // then each value tag as `valueTag` places it.
-export const valueRoom = (scene: Scene) => ({ pills: scene.nodes.flatMap(v => v.plugs.flatMap(q => q.pill ? [q.pill] : [])), tags: [] as Rect[] });
+export const valueRoom = (scene: Scene) => ({ pills: scene.nodes.flatMap(v => v.plugs.flatMap(q => q.pill ? [q.pill] : [])), tags: [] as Rect[], sources: [] as string[] });
+
+const onPath = (path: readonly Pt[], p: Pt) => path.slice(1).some((b, i) => {
+  const a = path[i];
+  return p.x >= Math.min(a.x, b.x) - 1 && p.x <= Math.max(a.x, b.x) + 1 && p.y >= Math.min(a.y, b.y) - 1 && p.y <= Math.max(a.y, b.y) + 1;
+});
 
 // What a wire carries, written on a tag over its middle, or beside it along the
 // wire where another tag stands there.
 export function valueTag(w: WireView, scene: Scene, value: string, P: Palette, room: ReturnType<typeof valueRoom>) {
   if (w.info.error || w.info.carries !== 'data' || wireShade(scene, w)) return '';
+  // Wires from one outlet that share a run are one value there, tagged once.
+  const source = `${w.wire.from.node}|${portKey(w.wire.from.port)}`;
+  if (room.sources.some((s, i) => s === source && onPath(w.path, { x: room.tags[i].x + room.tags[i].w / 2, y: room.tags[i].y + 10 }))) return '';
   const width = Math.min(180, textW(value, 13) + 12);
   const boxes = SPOTS.map(t => { const p = along(w.path, t); return { x: p.x - width / 2, y: p.y - 10, w: width, h: 20 }; });
   // Hiding another value costs more than covering a plug's tag.
   const cost = (box: Rect) => room.tags.reduce((sum, r) => sum + 10 * covered(box, r), 0) + room.pills.reduce((sum, r) => sum + covered(box, r), 0);
   const box = boxes.reduce((best, next) => cost(next) < cost(best) ? next : best);
-  room.tags.push(box);
+  room.sources[room.tags.push(box) - 1] = source;
   return valueBox(w.wire.id, box, value, wireColor(P, w), P);
 }
 
