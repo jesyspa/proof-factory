@@ -1,0 +1,166 @@
+{
+  "id": "Reasons",
+  "title": "Reasons",
+  "intro": "The crates in this shift hold reasons that claims hold, and the machines turn reasons into other reasons.",
+  "layers": false,
+  "levels": [
+    {
+      "id": "use_rule",
+      "title": "Run an if",
+      "kind": "theorem",
+      "intro": "This is the scene's last board with one wire missing. The Build runs `h`, but it can only hand on a `q` once it has a `p` to work on.",
+      "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "start": "h _",
+      "solution": "h hp",
+      "leanNote": "Logic books call this step modus ponens. Lean writes a Build as the machine followed by what it runs on, with a space between."
+    },
+    {
+      "id": "chain",
+      "title": "Two ifs in a row",
+      "kind": "theorem",
+      "intro": "None of your machines goes straight from `p` to `r`, so run two in a row, one Build for each.",
+      "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "hqr (hpq hp)",
+      "outro": "It helps to start at the output. Only `hqr` hands on an `r`, so it had to run last, and then it needed a `q`, which only `hpq` makes."
+    },
+    {
+      "id": "both",
+      "title": "Pack two reasons",
+      "kind": "theorem",
+      "intro": "This is the scene's “both” block with one wire missing, so give it the reason for `q`.",
+      "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "And.intro hp _",
+      "solution": "And.intro hp hq",
+      "leanNote": "Lean calls the “both” block `And.intro`, and “first” and “second” are `And.left` and `And.right`."
+    },
+    {
+      "id": "twice",
+      "title": "One reason, used twice",
+      "kind": "theorem",
+      "intro": "The output wants two reasons for `p` and you have one crate. That is enough, because one outlet can feed several sockets, as it did when you doubled a number.",
+      "statement": "(p : Prop) (hp : p) : p ∧ p",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "And.intro hp hp",
+      "outro": "A reason does not get used up, so you can wire it to as many sockets as the job needs."
+    },
+    {
+      "id": "swap_and",
+      "title": "Swap the reasons in a pair",
+      "kind": "theorem",
+      "intro": "Take both reasons out of `h` and pack them again in the other order. A Match will do it, and so will “first” and “second”.",
+      "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match h with\n  | And.intro a b => And.intro b a",
+      "outro": "This is the wiring of Swap the numbers in a pair from the last shift. Only the stamps changed, from numbers to reasons."
+    },
+    {
+      "id": "either_left",
+      "title": "Pack the left side of an or",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) : p ∨ q",
+      "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "Or.inl _",
+      "solution": "Or.inl hp",
+      "outro": "You never wired a `q`, yet the block knows its other side is `q`. It took that from the output, as “left” did with numbers and flags.",
+      "leanNote": "Lean calls “left” and “right” `Or.inl` and `Or.inr`, and writes `p ∨ q` for “p or q”."
+    },
+    {
+      "id": "cases",
+      "title": "Reach r either way",
+      "kind": "theorem",
+      "intro": "You don't know which side `h` holds, so each arm has to reach `r` by itself. The arm for `p` is already done.",
+      "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
+      "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "start": "match h with\n  | Or.inl a => hpr a\n  | Or.inr b => _",
+      "solution": "match h with\n  | Or.inl a => hpr a\n  | Or.inr b => hqr b",
+      "leanNote": "Logic books call this proof by cases."
+    },
+    {
+      "id": "or_swap",
+      "title": "Swap the sides of an or",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
+      "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match h with\n  | Or.inl a => Or.inr a\n  | Or.inr b => Or.inl b",
+      "outro": "Swap the sides of a choice took the same wiring. A `p ∨ q` is a choice like `Nat ⊕ Bool`, with reasons on each side."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "claims",
+      "before": "use_rule",
+      "card": true,
+      "beats": [
+        {
+          "id": "b1",
+          "text": "On this floor a crate stamped `p` holds a reason that the claim `p` holds. Only the stamp matters, so you never look inside."
+        },
+        {
+          "id": "b2",
+          "text": "An output stamped `p` wants a reason for `p`, so any crate stamped `p` fills it.",
+          "board": { "statement": "(p : Prop) (a : p) : p", "term": "a", "play": "deliver" }
+        },
+        {
+          "id": "b3",
+          "text": "A crate stamped `p → q` reads “if p, then q”. It holds a machine that turns a reason for `p` into a reason for `q`, as a `Nat → Nat` turns one number into another, so a Build runs it.",
+          "board": { "statement": "(p q : Prop) (a : p) (f : p → q) : q", "term": "f a", "play": "run" }
+        }
+      ]
+    },
+    {
+      "id": "and",
+      "before": "both",
+      "title": "Two reasons in one crate",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A crate stamped `p ∧ q` reads “p and q”. The “both” block packs a reason for each into it, as “pair” packed a number and a flag.",
+          "board": { "statement": "(p q : Prop) (a : p) (b : q) : p ∧ q", "term": "And.intro a b", "play": "run" }
+        },
+        {
+          "id": "b2",
+          "text": "“first” and “second” take a reason back out. This is “second”, and a Match opens the crate as it opened a pair.",
+          "board": { "statement": "(p q : Prop) (x : p ∧ q) : q", "term": "And.right x", "play": "run" }
+        }
+      ]
+    },
+    {
+      "id": "or",
+      "before": "either_left",
+      "title": "One reason or another",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A crate stamped `p ∨ q` reads “p or q”. It holds a reason for one side, as a `Nat ⊕ Bool` holds one value, so “left” packs a `p` and “right” packs a `q`.",
+          "board": { "statement": "(p q : Prop) (b : q) : p ∨ q", "term": "Or.inr b", "play": "run" }
+        },
+        {
+          "id": "b2",
+          "text": "Its Match has an arm for each side. You can't tell which arm will run, so each has to fill the output by itself.",
+          "board": {
+            "statement": "(p q r : Prop) (x : p ∨ q) : r",
+            "term": "match x with\n  | Or.inl a => _\n  | Or.inr b => _"
+          }
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "before": "end",
+      "title": "Where stamps come from",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "You have packed, opened and refused reasons with the same blocks you used on numbers, pairs and choices."
+        },
+        {
+          "id": "b2",
+          "text": "So far the game has worked out every stamp for you. Next you see where the stamps come from, and you choose the claim for “p or ¬p” yourself."
+        }
+      ]
+    }
+  ]
+}
