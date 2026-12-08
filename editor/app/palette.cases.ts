@@ -309,6 +309,21 @@ test('a block let go just over a full output stands there and the build grows do
   assert.ok(output().y > before);
 });
 
+test('a tool zone too big for the space over a block pushes the block down', () => {
+  const game = open('draft/shift4.json', 'de_morgan');
+  const arm = game.scene.nodes.find((v) => v.kind === 'arm')!.id;
+  const middle = () => game.scene.byId.get(arm)!.x + game.scene.byId.get(arm)!.w / 2;
+  const top = game.scene.byId.get(arm)!.y;
+  assert.equal(game.place({ kind: 'const', name: 'Or.inr' }, arm, { x: middle(), y: top + 120 }, { centred: true }), undefined);
+  const fed = game.machine.nodes.at(-1)!.id;
+  const view = { placing: { kind: 'lambda', blueprint: true }, feeding: null, zoneDraft: null } as unknown as View;
+  const { aim, at, options, blocked } = placementOutcome(game, view, { x: middle(), y: top + 60 });
+  assert.deepEqual([aim.refusal, blocked], [undefined, false]);
+  assert.equal(game.place(view.placing as Template, arm, at, options), undefined);
+  const zone = game.scene.byId.get(game.machine.nodes.find((n) => n.kind === 'lambda' && !n.locked)!.id)!;
+  assert.ok(zone.y + zone.h < game.scene.byId.get(fed)!.y);
+});
+
 test('two Builds that gain tags keep the upper outlet clear of the lower input', () => {
   for (const apart of [44, 50, 56, 62, 68]) {
     const game = open('implication.json', 'choose_chain');

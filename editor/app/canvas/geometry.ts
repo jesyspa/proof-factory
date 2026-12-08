@@ -1344,6 +1344,24 @@ function separate(ctx: Ctx, zone: NodeId) {
   });
 }
 
+// A part let go over a block, too big for the space above it, stands there all
+// the same and pushes the block down: its wire into the block then runs down.
+function makeRoomOver(ctx: Ctx, zone: NodeId, id: NodeId, at: Pt) {
+  if (ctx.parts.byId.get(zone)?.shape !== 'zone') return;
+  const b = ctx.p.boxes[id], aim = centre({ ...b, ...at });
+  const [under] = (ctx.children.get(zone) ?? []).filter(k => {
+    const o = k !== id && ctx.p.boxes[k] && layerOfPart(ctx, k) === 0 ? held(ctx, k) : undefined;
+    return !!o && aim.x >= o.x && aim.x <= o.x + o.w && aim.y < o.y;
+  }).sort((a, c) => ctx.p.boxes[a].y - ctx.p.boxes[c].y);
+  if (under === undefined) return;
+  const top = extent(ctx, under).y, e = extent(ctx, id);
+  if (e.y + e.h <= top) return; // it fits above
+  const { lo, hi } = spotsFor(ctx, zone, 0, b, id);
+  Object.assign(b, { x: Math.max(lo.x, Math.min(at.x, hi.x)), y: Math.max(lo.y, Math.min(at.y, b.y)) });
+  const placed = extent(ctx, id);
+  ctx.p.boxes[under].y += Math.max(0, placed.y + placed.h + SPACE - top);
+}
+
 export const centre = (b: Rect): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 // Brings the presentation up to date with the machine: new parts get a free
@@ -1451,6 +1469,7 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
       }
       const spot = findSpot(ctx, up, r, { w, h }, id, at, above);
       p.boxes[id] = { ...spot, w, h };
+      if (at && above === undefined && r === 0) makeRoomOver(ctx, up, id, at);
       // Only a spot off the machine's left edge lies this far out.
       const out = r === 0 && up === root ? ctx.p.floors[root].x + SIDE - extent(ctx, id).x : 0;
       if (out > 0.5) widenLeft(ctx, root, out);
