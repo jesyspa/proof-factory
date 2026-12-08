@@ -296,14 +296,19 @@ nightlyTest('a tool socket faces the wire that would otherwise cross another', (
   assert.deepEqual(sides('double_negation'), ['right']);
 });
 
-nightlyTest('a right arm takes a tool from above on its right', () => {
+nightlyTest('a tool from above a Match enters on the side of its arm', () => {
   const draft = deferredGame(shiftFixtures(...readManifest().chapters));
+  const sides = (c: number, i: number) => {
+    draft.open(c, i, true);
+    draft.load(draft.shift.machine(i, { solution: true }));
+    return [draft.outline[c].levels[i].id, draft.scene.full!.nodes.filter(v => v.kind === 'build').toSorted((u, v) => u.x - v.x)
+      .map(v => v.plugs.find(q => q.socket?.kind === 'fn')!.side)];
+  };
   const c = draft.outline.findIndex(ch => ch.levels.some(level => level.id === 'split'));
-  const i = draft.outline[c].levels.findIndex(level => level.id === 'split');
-  draft.open(c, i, true);
-  draft.load(draft.shift.machine(i, { solution: true }));
-  assert.deepEqual(draft.scene.full!.nodes.filter(v => v.kind === 'build')
-    .map(v => v.plugs.find(q => q.socket?.kind === 'fn')!.side).sort(), ['left', 'right']);
+  for (const [chapter, i] of [[c, draft.outline[c].levels.findIndex(level => level.id === 'split')], [2, 21], [3, 7]]) {
+    const [id, found] = sides(chapter, i);
+    assert.deepEqual(found, ['left', 'right'], `${id}`);
+  }
 });
 
 nightlyTest('a type block names what it makes under it', () => {

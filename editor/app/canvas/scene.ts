@@ -215,18 +215,22 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
 
 // A Build's tool socket moves to its right wall for a wire from past that wall,
 // or for one from overhead while another input arrives from past the left wall.
-// Neither wire then has to cross the other.
+// Neither wire then has to cross the other. A wire from above a Match to a Build
+// near one of its walls goes round that side, so there the wall decides.
 function faceTools(scene: Scene, wires: readonly Wire[]) {
   const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
   for (const { a, b, to } of ends) {
     if (b.socket?.kind !== 'fn' || to.sheet) continue;
     const right = to.x + to.w + K.FN_STUB * to.unit;
-    // A wire from above a Match goes round its nearer side to reach an arm.
-    let match = scene.byId.get(to.holder!);
-    while (match && match.shape !== 'match') match = scene.byId.get(match.holder!);
-    const middle = match && match.x + match.w / 2;
-    const round = middle !== undefined && a.at.y < match!.y && a.at.x > middle && to.x + to.w / 2 > middle;
-    if (!round && (a.at.x < to.x || a.at.x <= right && !ends.some(e => e.to === to && e.b !== b && e.a.at.x < to.x))) continue;
+    // The outermost Match the wire starts above, with this Build near one of its walls.
+    let round: boolean | undefined;
+    for (let v = scene.byId.get(to.holder!); v; v = scene.byId.get(v.holder!)) {
+      if (v.shape !== 'match' || a.at.y >= v.y) continue;
+      if (v.x + v.w - (to.x + to.w) < v.w / 4) round = true;
+      else if (to.x - v.x < v.w / 4) round = false;
+    }
+    if (!(round ?? (a.at.x >= to.x
+      && (a.at.x > right || ends.some(e => e.to === to && e.b !== b && e.a.at.x < to.x))))) continue;
     b.at = { x: right, y: b.at.y };
     b.side = 'right';
   }
