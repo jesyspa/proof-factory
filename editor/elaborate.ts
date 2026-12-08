@@ -259,7 +259,6 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const [expected, actual] = c.check ? [fmt(c.check.meta), fmt(c.b)] : M.showDifference(c.b, c.a);
     // Where a type itself is wanted, a wire of anything else says what it holds.
     const carried = sortWords(actual) ?? (sortWords(expected) ? `something of type ${actual}` : actual);
-    if (c.check) refuted.add(c.check.meta);
     fail(c.at, `This socket takes ${sortWords(expected) ?? expected}, but the wire carries ${carried}`);
   }
 
@@ -344,8 +343,6 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   // for the wired value.
   const wiredValues = new Map<Var, Term>();
   const brokenWires = new Set<WireId>();
-  // Of those, the ones whose wire does not fit.
-  const refuted = new Set<Var>();
   const socketMetas: { node: Node; info: SocketInfo; meta: Var }[] = [];
   const gaps: { info: SocketInfo; term: Var; type: Term }[] = [];
 
@@ -912,7 +909,11 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   // A tag writes what the wire brings, not the equal value inference found
   // first: `2 + 2 = 4` stays so once `same` proves it.
   const labels = new Map<Var, Term>();
-  for (const [m, w] of wiredValues) if (!refuted.has(m)) M.overridesFor(m, w, labels);
+  const faulty = new Set(errors.flatMap((e) => (e.at.kind === 'wire' ? [e.at.wire] : [])));
+  for (const { info, meta } of socketMetas) {
+    const w = info.wire && !faulty.has(info.wire) ? wiredValues.get(meta) : undefined;
+    if (w) M.overridesFor(meta, w, labels);
+  }
   for (const { info, meta } of socketMetas) {
     const v = M.instantiate(meta, labels);
     if (info.wire) continue;

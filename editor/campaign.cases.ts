@@ -66,3 +66,17 @@ test('a proof leaves the goal written as the job states it', () => {
     assert.equal(analysis.metas.show(output.expected!), shift.target(i).claim);
   }
 });
+
+test('a proof wired where a claim goes leaves the claim unknown', () => {
+  const shift = new Shift(readChapter('propositional.json'));
+  const i = shift.chapter.levels.findIndex((l) => l.id === 'de_morgan');
+  const m = shift.machine(i, { solution: true });
+  const left = m.nodes.find((n) => n.kind === 'const' && n.name === 'Or.inl')!;
+  const arm = m.nodes.find((n) => n.id === (left as { zone: string }).zone)!;
+  assert.ok(arm.kind === 'arm');
+  m.wires = m.wires.filter((w) => !(w.to.node === left.id && w.to.port.kind === 'arg'));
+  m.wires.push({ id: 'wrong', from: { node: arm.id, port: { kind: 'port', port: arm.ports[0].id } }, to: { node: left.id, port: { kind: 'arg', index: 0 } } });
+  const { analysis } = shift.check(i, m).machines.at(-1)!;
+  const types = analysis.sockets.get(left.id)!.flatMap((s) => (s.expected ? [analysis.metas.show(s.expected)] : []));
+  assert.ok(types.every((t) => !t.includes('hnp')), types.join(', '));
+});
