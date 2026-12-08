@@ -58,7 +58,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['add_from', ['make adder']], ['revAcc', ['reverse onto']], ['revAcc_spec', ['check reverse onto']],
   ['two', ['two']], ['plusTwo', ['+2']], ['pred', ['−1']], ['add', ['add']], ['double', ['double']], ['mul', ['multiply']],
   ['succ_congr', ['+1 both sides']], ['zero_add', ['0 + n = n']], ['succ_add', ['move +1 out']], ['add_comm', ['swap the sum']],
-  ['iterate', ['repeat']], ['negate', ['opposite']], ['swap', ['swap']], ['safe_pred', ['−1 if possible']],
+  ['iterate', ['repeat']], ['negate', ['opposite']], ['flag_to_number', ['flag as number']], ['swap', ['swap']], ['safe_pred', ['−1 if possible']],
   ['nums', ['0, 1']], ['length', ['length']], ['append', ['join']], ['map', ['change each']], ['plus', ['add by counting']],
   ['append_nil', ['join with empty']], ['append_assoc', ['regroup joins']], ['reverse', ['reverse']],
   ['reverse_append', ['reverse a join']], ['reverse_append_singleton', ['last to first']],

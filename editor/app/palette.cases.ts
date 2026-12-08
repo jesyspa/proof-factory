@@ -11,6 +11,8 @@ import type { View } from './view.ts';
 import { paletteItems } from './interact/palette.ts';
 import { campaignFixture, deferredGame, layered, shiftFixtures } from './game-fixture.ts';
 import type { Game } from './state.ts';
+import { readChapter } from '../../campaign/read.mjs';
+import { Shift } from '../level.ts';
 
 const files = ['inductive.json', 'implication.json', 'functors-monads.json'];
 const shifts = layered(shiftFixtures(...files));
@@ -203,9 +205,14 @@ test('wire labels and zone blocks use the palette’s names', () => {
 });
 
 test('a job block takes its statement\'s inputs and hands on a function its job returns', () => {
-  const shifts = shiftFixtures('draft/shift2.json');
-  const game = deferredGame(shifts);
-  game.open(0, shifts[0].index.get('sum_in_steps')!, true);
+  const chapter = readChapter('draft/shift2.json');
+  const shift = new Shift({ ...chapter, levels: [...chapter.levels, {
+    id: 'sum_in_steps', title: 'Add in two steps', kind: 'def', statement: '(m n : Nat) : Nat',
+    allows: { constants: ['add_from'], match: false, self: false, blueprint: false, build: true, lambda: false },
+    solution: 'add_from m n',
+  }] });
+  const game = deferredGame([shift]);
+  game.open(0, shift.index.get('sum_in_steps')!, true);
   const { template } = paletteItems(game).flatMap((s) => s.items).find((item) => item.key === 'const:add_from')!;
   game.place(template, root(game));
   assert.ok(template.kind === 'const');

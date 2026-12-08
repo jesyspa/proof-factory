@@ -164,24 +164,23 @@ const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]]
 const addNat = fn(nat, (a) => fn(nat, (b) => call('Nat.add', a, b), 'b'), 'a');
 const choices = {
   pack: examples([[three, yes], [zero, no]]),
-  first_number: examples(choicePairs),
-  swap: examples(choicePairs),
-  sum_pair: examples(choicePairs),
   copy: examples([[four], [zero]]),
+  first_number: examples(choicePairs),
+  sum_pair: examples(choicePairs),
+  swap: examples([[pair(nat, bool, three, yes)], [pair(nat, bool, zero, no)]]),
   negate: examples([[no], [yes]]),
+  flag_to_number: examples([[no], [yes]]),
   to_number: examples([[left(nat, bool, four)], [right(nat, bool, yes)], [right(nat, bool, no)]]),
   mirror: examples(sumsIn.map((x) => [x])),
   add_from: [one, five].flatMap((n) => examples([[three], [zero]], (f) => app(f, n))),
-  add_three_and_five: examples([[]]),
-  sum_in_steps: sums,
-  curry: [[one, three], [four, zero]].flatMap((ns) => examples([[combinePair]], (f) => app(f, ...ns))),
-  uncurry: examples([[combine, pair(nat, nat, one, three)], [combine, pair(nat, nat, four, zero)]]),
   feed_both: examples([[combine, three], [addNat, two]]),
+  uncurry: examples([[combine, pair(nat, nat, one, three)], [combine, pair(nat, nat, four, zero)]]),
+  curry: [[one, three], [four, zero]].flatMap((ns) => examples([[combinePair]], (f) => app(f, ...ns))),
   pred: naturals.pred,
   is_zero: examples([[zero], [one], [three]]),
-  rebuild: naturals.rebuild,
   add: addition(false),
-  double: doubling,
+  is_even: examples([[zero], [one], [two], [three], [four]]),
+  mul: naturals.mul,
 };
 
 const flip = fn(bool, (b) => match(b, [], fn(bool, () => bool), [arm('Bool.false', [], yes), arm('Bool.true', [], no)]), 'b');
