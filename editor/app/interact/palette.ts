@@ -29,7 +29,8 @@ const TOOLS_FIRST = ['build', 'lambda', 'match', 'self', 'number', 'pi', 'map', 
 export const PLACING_LINE = 'Click or Enter places it under the pointer (Shift keeps placing)';
 export const SIZING_LINE = 'A click places it, a drag sizes it (Shift keeps placing)';
 
-const family = (name: string) => name.includes('.') ? name.split('.')[0] : null;
+// `congrArg` is about equality though Lean names it outside `Eq`.
+const family = (name: string) => name === 'congrArg' ? 'Eq' : name.includes('.') ? name.split('.')[0] : null;
 // A family is headed in plain words, not by its type's name.
 const HEADINGS: Record<string, string> = {
   Nat: 'Numbers', Bool: 'Flags', Unit: 'Single value', Prod: 'Pairs', Sum: 'Choices', Option: 'Optional values', List: 'Lists',

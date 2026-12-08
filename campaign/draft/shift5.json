@@ -104,7 +104,7 @@
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | Eq.refl _ => ha",
-      "outro": "Inside the arm the types on inputs change along with the output’s, so whatever is proved about `a` serves for `b`.",
+      "outro": "Inside the arm the output asked for `P a` instead of `P b`. Whatever is proved about a value holds for anything equal to it.",
       "leanNote": "This is dependent pattern matching: the types in an arm change to fit the case it handles."
     },
     {
@@ -162,14 +162,16 @@
       "before": "generalize",
       "card": true,
       "beats": [
-        {
-          "id": "b1",
-          "text": "Claims can be about every value, about some value, or about two values being the same."
-        },
+        { "id": "b1", "text": "A claim can be about a value, such as a number, a flag or a value of any other type." },
         {
           "id": "b2",
-          "text": "A claim can be about a value of any type. Here `a` is a value of the type `α`, and `P a` is a claim about it.",
-          "board": { "upper": true, "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : P a", "term": "h" }
+          "text": "Here `a` is a value of the type `α`, and `P a` is a claim about it, which `h` proves.",
+          "board": {
+            "upper": true,
+            "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : P a",
+            "term": "h",
+            "focus": ["a", "h", "output"]
+          }
         },
         {
           "id": "b3",
@@ -211,7 +213,7 @@
         },
         {
           "id": "b3",
-          "text": "A Match opens it again, so inside the arm you have a value and a proof about it. You didn’t choose the value, so you only know what the proof says about it.",
+          "text": "A Match opens it again, so inside the arm you have a value and a proof about it. The proof is all you know about that value.",
           "board": {
             "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x) : ∃ x, Q x",
             "term": "match h with | Exists.intro w k => _"
