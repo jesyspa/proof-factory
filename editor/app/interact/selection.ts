@@ -4,14 +4,14 @@ import { isAbstracted, isZone, portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';
 import type { Ctx, Selection } from '../view.ts';
 
-export interface Action { id: 'edit' | 'add' | 'blueprint' | 'raise' | 'lower' | 'delete'; label: string; key: string; press: string }
+export interface Action { id: 'edit' | 'add' | 'blueprint' | 'raise' | 'lower' | 'delete'; label: string; key: string; press: string; keyOnly?: true }
 import type { PlaytestCount } from './playtest.ts';
 import { socketSelector } from './wire.ts';
 
 export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: PlaytestCount) => void) {
   const { svg, view, game } = ctx;
   const button = (id: string) => host.querySelector<HTMLButtonElement>(`#${id}`)!;
-  const build = button('build'), add = button('add-dock'), blueprint = button('blueprint');
+  const build = button('build'), blueprint = button('blueprint');
   const del = button('delete'), less = button('step-less'), more = button('step-more');
   const raise = button('raise'), lower = button('lower');
   const editInput = button('edit-input');
@@ -127,7 +127,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
   }
   raise.onclick = () => shift(1); lower.onclick = () => shift(-1);
   editInput.onclick = () => { const from = selectedOutlet(); if (from) renameInput(from); };
-  build.onclick = apply; add.onclick = addInput; blueprint.onclick = toggle; del.onclick = remove;
+  build.onclick = apply; blueprint.onclick = toggle; del.onclick = remove;
   less.onclick = () => step(-1); more.onclick = () => step(1);
 
   // The actions that apply to `sel`, each with the key that runs it.
@@ -139,7 +139,8 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       const n = selectedNode(), from = selectedOutlet(), bp = blueprintNode();
       const owner = from && findNode(from.node);
       if (from && owner && isZone(owner) && owner.kind !== 'arm' && !isLocked(owner) && from.port.kind === 'port') list.push({ id: 'edit', label: 'Edit input', key: 'F2', press: 'f2' });
-      if (n && game.canAddPort(n.id)) list.push({ id: 'add', label: 'Add input', key: 'I', press: 'i' });
+      // The zone's own + is the button for this; the list only gives it its key.
+      if (n && game.canAddPort(n.id)) list.push({ id: 'add', label: 'Add input', key: 'I', press: 'i', keyOnly: true });
       if (bp && game.canBlueprint(bp.id)) list.push({ id: 'blueprint', label: 'blueprint' in bp && bp.blueprint ? 'Use in place' : 'To blueprint', key: 'B', press: 'b' });
       if (canShift() && game.hasLayerWork) list.push({ id: 'raise', label: 'Raise', key: 'PgUp', press: 'pageup' }, { id: 'lower', label: 'Lower', key: 'PgDn', press: 'pagedown' });
       if (canDelete()) list.push({ id: 'delete', label: 'Delete', key: 'Del', press: 'delete' });
@@ -178,10 +179,6 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       const owner = from && findNode(from.node);
       editInput.hidden = !owner || !isZone(owner) || owner.kind === 'arm' || isLocked(owner) || from?.port.kind !== 'port';
       build.hidden = !from || !game.canApplyFunction(from);
-      add.hidden = !n || !game.canAddPort(n.id);
-      const noInput = add.hidden ? undefined : game.addPortRefusal(n!.id);
-      add.disabled = !!noInput;
-      add.title = noInput ?? '';
       blueprint.hidden = !bp || !game.canBlueprint(bp.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
       blueprint.textContent = blue ? 'Use in place' : 'To blueprint';
@@ -206,7 +203,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
         : sel.kind === 'node' ? v?.outlets.find(o => o.outlet?.kind === 'out')?.type ?? v?.result?.type : undefined);
       typeLine.hidden = !type;
       typeLine.textContent = type ? `: ${type}` : '';
-      if (!carrier && !type && [editInput, build, add, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
+      if (!carrier && !type && [editInput, build, blueprint, del, less, more, raise, lower].every(b => b.hidden)) return hide();
 
       const row = from && v?.plugs.find(r => r.outlet && r.key === portKey(from.port));
       if (carrier) {

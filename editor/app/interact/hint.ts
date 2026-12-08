@@ -71,9 +71,9 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
       const label = item ? item.label : r.kind === 'const' ? blockLabel(r.name) : r.kind === 'sort' ? (r.level === 0 ? 'Prop' : 'Type')
         : { lambda: 'λ zone', pi: 'Π zone', match: 'Match', self: 'Self', build: 'Build', arrow: '→' }[r.kind];
       if (dest) shape('text', { x: Math.max(12, dest.left - board.left + 12), y: Math.max(26, dest.top - board.top + 26) }).textContent = label;
-    } else if (step.kind === 'blueprint' || step.kind === 'dock') {
-      paletteMark = document.querySelector(step.kind === 'blueprint' ? '#blueprint:not([hidden])' : '#add-dock:not([hidden])');
-      if (a && !paletteMark) shape('text', { x: Math.max(12, a.left - board.left + 12), y: Math.max(26, a.top - board.top + 26) }).textContent = step.kind === 'blueprint' ? 'To blueprint' : 'Add input';
+    } else if (step.kind === 'blueprint') {
+      paletteMark = document.querySelector('#blueprint:not([hidden])');
+      if (a && !paletteMark) shape('text', { x: Math.max(12, a.left - board.left + 12), y: Math.max(26, a.top - board.top + 26) }).textContent = 'To blueprint';
     }
     paletteMark?.classList.add('job-hint-control');
     svg.append(overlay);

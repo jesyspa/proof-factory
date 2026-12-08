@@ -51,8 +51,8 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
     const list = actions.actionsFor(sel);
     if (!list.length) { hide(); return; }
     subject = { sel, el, list };
-    bar.innerHTML = list.map((a) => `<button type="button" data-action="${a.id}" aria-keyshortcuts="${a.press}"><span>${esc(a.label)}</span><kbd>${esc(a.key)}</kbd></button>`).join('');
-    bar.hidden = false;
+    bar.innerHTML = list.filter((a) => !a.keyOnly).map((a) => `<button type="button" data-action="${a.id}" aria-keyshortcuts="${a.press}"><span>${esc(a.label)}</span><kbd>${esc(a.key)}</kbd></button>`).join('');
+    bar.hidden = list.every((a) => a.keyOnly);
     place(el, pointer);
   }
   const later = () => { clearTimeout(leaving); leaving = window.setTimeout(hide, 500); };
