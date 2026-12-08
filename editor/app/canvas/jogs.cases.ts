@@ -17,10 +17,12 @@ function jogs(path: Pt[]): number[] {
 // Boards in the later shifts where blocks and tags leave a long wire no room to
 // run straight or to turn fully. No count may grow; lower one that shrinks.
 const CROWDED: Record<string, number> = {
-  'Predicate/specialize fresh': 1,
   'Predicate/match_exists_build reference': 2,
-  'Predicate/transitive fresh': 1,
+  'Predicate/flip_rule fresh': 1,
+  'Predicate/flip_rule reference': 1,
   'Predicate/congruence fresh': 1,
+  'Predicate/congr_chain fresh': 1,
+  'Predicate/congr_chain reference': 2,
   'Lists/map_append reference': 2,
   'Lists/map_map fresh': 2,
   'FunctorsAndMonads/map_then_bind fresh': 1,
