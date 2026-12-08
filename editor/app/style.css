@@ -192,7 +192,8 @@ body.booting::after { content: "Loading…"; position: fixed; inset: 50% auto au
 .behavior-failure dd { margin: 0; }
 .layer-heading { font-size: 11px; line-height: 1.15; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
 .layer-readout { display: block; }
-.layer-track { position: relative; height: 96px; margin: 23px 10px 0 0; }
+/* Far enough apart that a short drag opens one layer, not two. */
+.layer-track { position: relative; height: min(var(--layers) * 72px, 32dvh); margin: 23px 10px 0 0; }
 .layer-track::before, .layer-track::after {
   content: ''; position: absolute; inset: 0 25%; border-radius: 2px;
   background: var(--btn); border: 1px solid var(--line); pointer-events: none;

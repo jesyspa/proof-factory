@@ -25,6 +25,7 @@ export function setupLayerRange(ctx: Ctx, rail: HTMLElement) {
     if (rail.hidden) return;
     if (ticks !== top()) {
       ticks = top();
+      track.style.setProperty('--layers', String(ticks));
       track.querySelector('.layer-ticks')!.innerHTML = Array.from({ length: ticks + 1 }, (_, layer) =>
         `<span style="top:${position(layer)}">${layer}</span>`).join('');
     }
