@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readChapter } from '../../../campaign/read.mjs';
 import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
-import { drawBoard } from './draw.ts';
+import { drawBoard, stageBoard } from './draw.ts';
 
 test('fixture boards draw without a browser, and focus only adds classes', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
@@ -72,4 +72,11 @@ test('seal closes the λ zone into a block at its output and takes the wires ins
     .map(([, classes, d]) => ({ folded: classes.includes('scene-fold'), from: points(d)[0] }));
   assert.equal(starts.filter((s) => s.folded).length, 3);
   assert.ok(starts.some((s) => !s.folded && s.from[0] >= x + w && Math.abs(s.from[1] - y - h / 2) < 1));
+});
+
+test('a beat without a board keeps the one before it on the stage, standing still', () => {
+  const beats = [{}, { board: { statement: '(n : Nat) : Nat', term: 'n', play: 'run' as const } }, {}];
+  assert.equal(stageBoard(beats, 0), undefined);
+  assert.equal(stageBoard(beats, 1), beats[1].board);
+  assert.deepEqual(stageBoard(beats, 2), { statement: '(n : Nat) : Nat', term: 'n' });
 });

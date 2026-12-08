@@ -6,7 +6,7 @@ import type { Beat, Chapter, Scene, SceneBoard } from '../../../campaign/schema.
 import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import { prose } from '../interact/dialog.ts';
-import { drawBoard } from '../scenes/draw.ts';
+import { drawBoard, stageBoard } from '../scenes/draw.ts';
 import type { BoardDrawing } from '../scenes/draw.ts';
 import { edit, field, input, toggle, words } from './fields.ts';
 import { el, scheme } from './dom.ts';
@@ -40,7 +40,8 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
   function drawings(): (BoardDrawing | Error | null)[] {
     let shift: Shift;
     try { shift = new Shift(parseChapter(chapter, chapter.id)); } catch (error) { return scene.beats.map(() => error as Error); }
-    return scene.beats.map(({ board }) => {
+    return scene.beats.map((_, i) => {
+      const board = stageBoard(scene.beats, i);
       if (!board) return null;
       try { return drawBoard(shift, shift.anchor(scene.before), board, PALETTES[scheme()]); } catch (error) { return error as Error; }
     });
@@ -57,7 +58,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
     if (shown instanceof Error) stage.append(el('p', { className: 'bad' }, shown.message));
     else if (shown) {
       stage.innerHTML = svg(shown, 'preview-clip');
-      stage.onclick = (event) => {
+      if (beat().board) stage.onclick = (event) => {
         for (let at = event.target as Element | null; at && at !== stage; at = at.parentElement) {
           for (const kind of ['outlet', 'socket', 'node', 'wire']) {
             const name = shown.names.get(`${kind}:${at.getAttribute(`data-${kind}`)}`);
@@ -73,6 +74,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
     } else if (scene.card && current === 0) stage.append(el('h2', {}, chapter.title));
     const caption = el('div', { className: 'caption' });
     caption.innerHTML = prose(beat().text);
+    frame.classList.toggle('boardless', !shown && !(scene.card && current === 0));
     frame.replaceChildren(stage, caption);
 
     strip.replaceChildren(...scene.beats.map((b, i) => {

@@ -55,6 +55,9 @@ select { font: inherit; color: inherit; background: var(--panel); border: 1px so
 .scene-frame .stage { position: relative; overflow: hidden; min-height: 0; display: grid; place-items: center; text-align: center; padding: 8px; cursor: crosshair; }
 .scene-frame .caption { background: var(--panel); text-align: center; padding: 6px 16px; }
 .scene-frame .caption p { margin: 0; }
+.scene-frame.boardless { grid-template-rows: minmax(0, 1fr); }
+.scene-frame.boardless .stage { display: none; }
+.scene-frame.boardless .caption { display: grid; align-content: center; background: none; font-size: 1.25em; }
 .stage .scene-board { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); user-select: none; }
 .filmstrip { flex-shrink: 0; display: flex; gap: 8px; overflow-x: auto; margin: 8px 0 12px; }
 .filmstrip button { flex: 0 0 140px; display: flex; flex-direction: column; text-align: left; }

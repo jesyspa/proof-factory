@@ -4,7 +4,7 @@ import type { Shift } from '../../level.ts';
 import { esc } from '../canvas/render.ts';
 import type { Palette } from '../canvas/theme.ts';
 import { prose } from '../interact/dialog.ts';
-import { drawBoard } from './draw.ts';
+import { drawBoard, stageBoard } from './draw.ts';
 
 export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   dialog.innerHTML = `<div class="scene-stage" inert></div><div class="scene-caption prose" aria-live="polite"></div>
@@ -19,12 +19,15 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
 
   function show() {
     const { shift, number, scene, beat, last } = playing!;
-    const { text, board } = scene.beats[beat];
+    const { text } = scene.beats[beat];
+    const board = stageBoard(scene.beats, beat), card = scene.card && beat === 0;
+    // With nothing for the stage, the text takes it.
+    dialog.classList.toggle('boardless', !board && !card);
     if (board) {
       const { viewBox, markup, animation } = drawBoard(shift, shift.anchor(scene.before), board, palette());
       stage.innerHTML = `<svg class="scene-board" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${markup}${animation}</svg>`;
     } else {
-      stage.innerHTML = scene.card && beat === 0
+      stage.innerHTML = card
         ? `<div class="scene-card"><p>Shift ${number}</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
     }
     caption.innerHTML = prose(text);

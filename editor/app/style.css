@@ -322,6 +322,10 @@ dialog.scene[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto
 .scene-card h2 { margin: 8px 0 0; font-size: clamp(28px, 6vw, 52px); }
 .scene-caption { background: var(--panel); border-top: 1px solid var(--line); padding: 16px 24px 4px; text-align: center; font-size: clamp(17px, 2.4vw, 22px); min-height: 5.5em; }
 .scene-caption p { max-width: 36em; margin: 0 auto; }
+dialog.scene.boardless[open] { grid-template-rows: minmax(0, 1fr) auto; }
+.boardless > .scene-stage { display: none; }
+.boardless > .scene-caption { display: grid; align-content: center; min-height: 0; overflow: auto; border: 0; background: none; font-size: clamp(20px, 3.2vw, 30px); }
+.boardless > .scene-caption p { max-width: 26em; }
 .scene-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; background: var(--panel); padding: 8px 16px 12px; }
 /* Send feedback has the corner. */
 dialog.scene:has(> #feedback-open) .scene-controls { padding: 8px 160px 16px 16px; }

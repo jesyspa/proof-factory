@@ -23,6 +23,16 @@ const MARGIN = 12;
 // the board stands still as `markup` draws it.
 export interface BoardDrawing { viewBox: string; markup: string; animation: string; names: Map<string, string> }
 
+// The board on the stage at beat i: its own, or else the last one before it,
+// standing still. None before the scene's first board.
+export function stageBoard(beats: readonly { board?: SceneBoard }[], i: number): SceneBoard | undefined {
+  if (beats[i].board) return beats[i].board;
+  const board = beats.slice(0, i).findLast((b) => b.board)?.board;
+  if (!board) return;
+  const { play: _, ...still } = board;
+  return still;
+}
+
 // The board as shown before job i.
 export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette): BoardDrawing {
   const { machine, result } = shift.sceneBoard(i, board);
