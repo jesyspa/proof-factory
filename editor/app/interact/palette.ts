@@ -176,7 +176,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     const button = (i: Item) => {
       const key = slotOf(i.key);
       return `<button data-palette="${esc(i.key)}" title="${esc(key ? `${i.lean ?? i.label} (${key})` : i.lean ?? i.label)}"`
-        + `${key ? ` aria-keyshortcuts="${key}"` : ''}><span>${shown(i)}</span>${key ? `<kbd aria-hidden="true">${key}</kbd>` : ''}</button>`
+        + `${key ? ` aria-keyshortcuts="${key}"` : ''}><span>${shown(i)}</span></button>`
         + (i.key === 'number' ? `<label class="num"><span>Value</span><input id="number" type="number" min="0" value="${esc(el.querySelector<HTMLInputElement>('#number')?.value ?? '0')}" aria-label="Number value"></label>` : '');
     };
     el.innerHTML = sections.map((s) => s.family

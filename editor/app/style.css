@@ -63,8 +63,6 @@ nav#palette button { display: flex; justify-content: space-between; align-items:
 nav#palette button:not(.active) { background: transparent; border-color: transparent; }
 nav#palette button:hover:not(.active) { background: var(--btn); border-color: var(--line); }
 nav#palette details button { padding-inline-start: 16px; }
-nav#palette kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
-nav#palette button.active kbd { color: inherit; }
 nav#palette details { margin: 6px 0 4px; }
 nav#palette summary { color: var(--quiet); cursor: pointer; margin-bottom: 4px; }
 nav#palette .num { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
