@@ -22,7 +22,7 @@ node build-browser.mjs
 node playtest-server.mjs
 ```
 
-Open <http://localhost:8000/editor/>. `/` and `/next/app/` redirect there with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`.
+Open <http://localhost:8000/editor/>. `/` and `/next/app/` redirect there with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`. Add `?campaign=draft` to play the [draft campaign](campaign/README.md).
 
 On first load, the editor imports solved marks from the earlier editor's progress on the same origin. Imported jobs open on fresh boards.
 

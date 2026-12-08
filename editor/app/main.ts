@@ -45,8 +45,9 @@ function main() {
     ], { primary: true, escape: false });
     return;
   }
-  const campaignId = 'main';
-  const files = (authoring?.files ?? new CampaignFiles(campaignId, '/campaign/')) as CampaignFiles;
+  // `?campaign=draft` opens the draft campaign under review beside the main one.
+  const campaignId = new URLSearchParams(location.search).get('campaign') === 'draft' ? 'draft' : 'main';
+  const files = (authoring?.files ?? new CampaignFiles(campaignId, campaignId === 'draft' ? '/campaign/draft/' : '/campaign/')) as CampaignFiles;
   // Keep openings and edits responsive: route what fits in a frame, then finish the wires between frames.
   const game = new Game(files, authoring ? null : localStorage, campaignId, 12);
   let refining = 0;
@@ -182,7 +183,7 @@ function main() {
   };
   systemDark.addEventListener('change', () => { if (themeChoice() === 'system') applyTheme(); });
   const theme = () => setTheme(view.scheme === 'dark' ? 'light' : 'dark');
-  const behavior = campaignId === 'main' ? setupBehavior(game, $('job-target'), $('behavior-feedback')) : null;
+  const behavior = campaignId === 'main' || campaignId === 'draft' ? setupBehavior(game, $('job-target'), $('behavior-feedback')) : null;
   const problems = setupProblems(ctx, $('problems-box'), $('faults'), !!behavior);
   const playtest = setupPlaytest(ctx, campaignId, problems.current, $('corner'));
   const toolbar = setupToolbar(ctx, document, playtest.count);
@@ -199,7 +200,7 @@ function main() {
   const hint = setupHint(ctx, $('job-hint'), () => files.manifest?.hint !== false, playtest.hintPressed);
   const scenes = setupScenes($('scene'), () => PALETTES[view.scheme]);
   const campaign = setupCampaign(ctx, files, dialog, scenes, {
-    directStart: campaignId === 'main',
+    directStart: campaignId === 'main' || campaignId === 'draft',
     resetBoard: resetBoardPanel,
     theme: { choice: themeChoice, set: setTheme }, leave: playtest.leave, visit: playtest.visit,
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,

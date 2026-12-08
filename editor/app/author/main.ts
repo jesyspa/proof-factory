@@ -16,7 +16,7 @@ import type { Row } from './model.ts';
 interface Draft { file: string; dir: string; chapter: Chapter; version: string; saved: string; was: ReturnType<typeof identities> }
 interface Selection { draft: Draft; row: Row | null }
 
-const campaigns = [{ dir: '', title: 'Main campaign' }, { dir: 'cub-fp-2026/', title: 'cub-fp-2026' }];
+const campaigns = [{ dir: '', title: 'Main campaign' }, { dir: 'cub-fp-2026/', title: 'cub-fp-2026' }, { dir: 'draft/', title: 'Draft campaign' }];
 // A shift's file is fetched when it is first opened.
 interface Entry { file: string; dir: string; title: string; draft?: Draft }
 const lists: { title: string; entries: Entry[] }[] = [];
