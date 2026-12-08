@@ -55,10 +55,10 @@ function checkScene(scene: Scene, job: string) {
     }
     for (const q of v.plugs) {
       if (q.pill) continue;
-      // A Build's function is a bare plug off its left wall; any other port
+      // A Build's function is a bare plug off a side wall; any other port
       // without its own tag is a type socket, in another tag's type box.
       if (q.socket?.kind === 'fn') {
-        assert.ok(q.side === 'left' && close(q.at.x, v.x - K.FN_STUB * v.unit), `${where}: the function plug is not off the left wall`);
+        assert.ok(close(q.at.x, q.side === 'right' ? v.x + v.w + K.FN_STUB * v.unit : v.x - K.FN_STUB * v.unit), `${where}: the function plug is not off a side wall`);
       } else assert.ok(tags.some(t => t.boxed && inside(tagBox(t.pill!, t.unit), q.at)), `${where}: ${q.key} has no tag`);
     }
     for (const q of tags) {

@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { JOG, wireWidth } from './routing.ts';
@@ -121,7 +121,7 @@ export function route(a: Pt, aSide: Side, b: Pt, bSide: Side): Pt[] {
       const x = Math.max(a1.x, b1.x) + 16;
       mid = [a1, { x, y: a1.y }, { x, y: b1.y }, b1];
     }
-  } else if (bSide === 'left') {
+  } else if (bSide === 'left' || (bSide === 'right' && aSide === 'bottom')) {
     const y = b.y - K.BH / 2 - 12;
     if (aSide !== 'bottom' || y >= a.y + 4) {
       mid = aSide === 'bottom' ? [{ x: a.x, y }, { x: b1.x, y }, b1] : [a1, { x: a1.x, y }, { x: b1.x, y }, b1];
@@ -173,6 +173,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     bounds.h = Math.max(bounds.h, r.y + r.h - bounds.y);
   }
   const scene: Scene = { nodes, byId, wires: [], bounds, errors: parts.errors, ctx, range: { lower: 0, upper: Infinity } };
+  faceTools(scene, wires);
   alignDots(scene, wires);
   const requests: RouteRequest[] = [];
   for (const w of wires) {
@@ -186,6 +187,20 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
   }
   routes.update(requests, routeBudget);
   return { ...scene, wires: routedWires(scene, wires, routes) };
+}
+
+// A Build's tool socket moves to its right wall for a wire from past that wall,
+// or for one from overhead while another input arrives from past the left wall.
+// Neither wire then has to cross the other.
+function faceTools(scene: Scene, wires: readonly Wire[]) {
+  const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
+  for (const { a, b, to } of ends) {
+    if (b.socket?.kind !== 'fn' || to.sheet || a.at.x < to.x) continue;
+    const right = to.x + to.w + K.FN_STUB * to.unit;
+    if (a.at.x <= right && !ends.some(e => e.to === to && e.b !== b && e.a.at.x < to.x)) continue;
+    b.at = { x: right, y: b.at.y };
+    b.side = 'right';
+  }
 }
 
 // Where a wire drops between dots a few pixels out of line, one of them slides
@@ -233,7 +248,27 @@ export function routedWires(scene: Scene, wires: readonly Wire[], routes: Routes
     const ends = wireEnds(scene, wire);
     if (ends) views.push({ wire, info: ends.info, from: ends.a.at, to: ends.b.at, path });
   }
+  spreadCrossings(views);
   return views;
+}
+
+// Two wires that swap places between one part and another cross in a tight
+// bundle. Put their level runs a third of the way from either end.
+function spreadCrossings(views: WireView[]) {
+  // Down, across, down.
+  const dogleg = ({ path }: WireView) => path.length === 4 && path[0].x === path[1].x && path[1].y === path[2].y && path[2].x === path[3].x
+    && path[1].y > path[0].y && path[3].y > path[2].y;
+  const bent = views.filter(dogleg);
+  for (const [i, v] of bent.entries()) for (const u of bent.slice(i + 1)) {
+    if (v.wire.from.node !== u.wire.from.node || v.wire.to.node !== u.wire.to.node) continue;
+    if ((v.from.x - u.from.x) * (v.to.x - u.to.x) >= 0) continue;
+    const top = Math.max(v.from.y, u.from.y), third = (Math.min(v.to.y, u.to.y) - top) / 3;
+    if (third <= Math.abs(v.path[1].y - u.path[1].y)) continue;
+    const [high, low] = v.path[1].y < u.path[1].y ? [v, u] : [u, v];
+    for (const [w, y] of [[high, top + third], [low, top + 2 * third]] as const) {
+      w.path = [w.path[0], { ...w.path[1], y }, { ...w.path[2], y }, w.path[3]];
+    }
+  }
 }
 
 function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Plug, to: Part, b: Plug) {
@@ -270,11 +305,14 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
     }
   }
   for (const v of open) {
-    // Keep headers clear: a wire from the enclosing zone comes in by a side,
-    // such as over the unlabeled rail above Match arms.
+    // Keep headers clear: a wire from the enclosing zone comes in by a side. A
+    // Match's is only its title, so a wire may drop in beside it, but no wire runs
+    // along the header or the rail that forks to its arms.
     const header = v.kind === 'arm' ? v.chip
-      : v.shape === 'zone' && v.kind !== 'machine' || v.shape === 'match' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
+      : v.shape === 'match' ? { x: v.x, y: v.y, w: titleWidth(v) * v.unit, h: K.TITLE * v.unit }
+      : v.shape === 'zone' && v.kind !== 'machine' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
     if (header && !inside(header, a.at) && !inside(header, b.at)) obstacles.push({ box: header });
+    if (v.shape === 'match') obstacles.push({ box: { x: v.x, y: v.y, w: v.w, h: (K.HEAD - 6) * v.unit }, rim: true });
     for (const r of [v, ...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
   }
   return { obstacles, room };

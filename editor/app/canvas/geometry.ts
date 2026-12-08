@@ -157,7 +157,8 @@ export function sheetOf(part: PartInfo, w: number, h: number): Rect | undefined 
 export const topSockets = (part: PartInfo) => part.shape === 'zone' ? part.sockets.filter(s => s.socket?.kind === 'gap')
   : part.sockets.filter(s => s.socket?.kind !== 'fn' && s.socket?.kind !== 'motive');
 
-// A Build's function plug, relative to its box: off its left wall.
+// A Build's function plug, relative to its box: off its left wall, until the
+// scene turns it toward a wire from the right.
 export function fnPlug(part: PartInfo, h: number): Pt | undefined {
   return part.sockets.some(s => s.socket?.kind === 'fn') ? { x: -K.FN_STUB, y: h / 2 } : undefined;
 }

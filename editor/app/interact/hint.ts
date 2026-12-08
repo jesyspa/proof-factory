@@ -56,10 +56,11 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
     for (const from of pending.sources) ring(target(plug(from))?.getBoundingClientRect(), { class: 'job-hint-source' });
     const [a, b] = boxes;
     if (step.kind === 'wire' && a && b) {
+      // Dot to dot, leaving sideways, clear of the tag and the value under it.
+      const [a, b] = targets(step).map(el => (el!.querySelector('circle') ?? el!).getBoundingClientRect());
       const x = a.left + a.width / 2 - board.left, y = a.top + a.height / 2 - board.top;
       const tx = b.left + b.width / 2 - board.left, ty = b.top + b.height / 2 - board.top;
-      const mid = (y + ty) / 2;
-      shape('path', { d: `M${x} ${y} C${x} ${mid} ${tx} ${mid} ${tx} ${ty}` });
+      shape('path', { d: `M${x} ${y} C${x + 0.8 * (tx - x)} ${y} ${tx} ${(y + ty) / 2} ${tx} ${ty}` });
     }
     if (step.kind === 'block') {
       const r = step.ref;

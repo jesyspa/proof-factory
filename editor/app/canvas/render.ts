@@ -15,7 +15,7 @@ import { insetFits, signatureInset } from './signature.ts';
 import { compactTagText } from './tag-text.ts';
 type Inset = NonNullable<ReturnType<typeof signatureInset>>;
 import type { Palette } from './theme.ts';
-import { wireWidth } from './routing.ts';
+import { JOG, wireWidth } from './routing.ts';
 import { partShade, shadeOf, wireShade } from './visible.ts';
 import type { Range } from './visible.ts';
 
@@ -121,6 +121,8 @@ function matchFlow(v: Part, arms: Part[], P: Palette): string {
   const results = arms.flatMap(a => a.plugs.filter(q => q.socket?.kind === 'result').map(q => ({ x: q.at.x, y: a.y + a.h })));
   // Branches off one rail, which spans them and the trunk.
   const fork = (x: number, end: number, rail: number, branches: Pt[]) => {
+    // A lone branch a few pixels off the trunk runs straight, not with a jog.
+    if (branches.length === 1 && Math.abs(branches[0].x - x) < JOG) x = branches[0].x;
     const xs = [x, ...branches.map(p => p.x)];
     return `M${n(x)} ${n(end)}V${n(rail)}M${n(Math.min(...xs))} ${n(rail)}H${n(Math.max(...xs))}` +
       branches.map(p => `M${n(p.x)} ${n(rail)}V${n(p.y)}`).join('');
@@ -460,13 +462,13 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   if (q.badge) s += drawBadge(q, o, v.result?.level);
   else if (q.pill) s += drawPill(q, o, kind, typed);
   // The stub joining a Build's function plug to its wall.
-  if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;
+  if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${q.side === 'right' ? -K.FN_STUB : K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
   // The badge shows a dot only while a wire ends there or one is missing.
   const dot = dotCentre(q);
   if (!q.badge || q.wired || (q.missing && !q.later) || selected) s += `<circle cx="${n(dot.x)}" cy="${n(dot.y)}" r="${K.PLUG_R}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) {
-    const cap = q.side === 'left' ? { x: q.at.x - 9, y: q.at.y - 8, w: 5, h: 16 } : { x: q.at.x - 8, y: q.at.y - 9, w: 16, h: 5 };
+    const cap = q.side === 'left' || q.side === 'right' ? { x: q.at.x + (q.side === 'left' ? -9 : 4), y: q.at.y - 8, w: 5, h: 16 } : { x: q.at.x - 8, y: q.at.y - 9, w: 16, h: 5 };
     s += rect(cap, `rx="2" fill="${P.blue}" data-cap="${esc(`${v.id}|${q.key}`)}"`);
   }
   const layer = q.socket && q.layer !== v.layer ? `layer ${q.layer}` : '';
