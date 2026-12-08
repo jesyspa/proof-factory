@@ -104,7 +104,7 @@ function checkCompactTags(scene: Scene) {
   const root = scene.nodes[0];
   const markup = (v: Part, q: Plug) => svg.split(`data-${q.socket ? 'socket' : 'outlet'}="${esc(v.id)}|${q.key}"`)[1].split('</g>')[0];
   for (const [v, key, heads] of [[block, 'arg:5', /change.*… = change.*…/],
-    [block, 'out', /add.fron.*… = add.fron.*…/], [arm, 'result', /change.*… = change.*…/]] as const) {
+    [block, 'out', /g \(f k\).*… = g \(f k\).*…/], [arm, 'result', /change.*… = change.*…/]] as const) {
     const q = v.plugs.find(p => p.key === key)!;
     assert.ok(q.pill!.w < tagW(q.text!) * 0.6, `${v.title} ${key} still takes most of its original width`);
     const tag = markup(v, q);

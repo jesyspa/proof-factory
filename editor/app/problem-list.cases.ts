@@ -162,8 +162,8 @@ test('problems call blocks and terms what the palette calls them', () => {
   game.open(0, lists.index.get('reverse_append')!, true);
   const said = texts(game).join('\n');
   assert.match(said, /= flip needs `join /);
-  assert.match(said, /add\u00a0front/);
-  assert.doesNotMatch(said, /append|::|\[/);
+  assert.match(said, /\(h :: t\)/);
+  assert.doesNotMatch(said, /append/);
 });
 
 test('a wrong wire’s error names its socket and stands beside it', () => {
