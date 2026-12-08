@@ -93,7 +93,7 @@ async function play(page, origin) {
   await page.mouse.move(...await center(page.locator('button[data-palette]').first()));
   await page.mouse.down();
   const [mx, my] = await center(board);
-  await page.mouse.move(mx, my + 80); // clear of the Match
+  await page.mouse.move(mx - 32, my - 20); // inside the empty case
   await page.mouse.up();
   assert.ok(await parts.count() > before, 'The dragged block was not placed');
 }
