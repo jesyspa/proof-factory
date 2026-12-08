@@ -123,9 +123,12 @@ export class ChapterJobs {
   /** @type {Map<number, number>} */
   inputCounts = new Map();
 
+  // An example value may name an earlier job, such as a tool for an input.
   /** @param {number} i @returns {number[]} The earlier jobs job i needs, in order. */
   dependencies(i) {
-    return prerequisites(i, this.index, this.defs, this.chapter.levels[i].allows.constants, this.zones[i]);
+    const { allows, values = [] } = this.chapter.levels[i];
+    const named = values.flatMap((row) => Object.values(row).flatMap((v) => v.match(/[\w.']+/g) ?? []));
+    return prerequisites(i, this.index, this.defs, [...allows.constants, ...named], this.zones[i]);
   }
 
   // Whether a checked definition completes job i: its type is the reference

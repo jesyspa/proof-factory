@@ -2,7 +2,7 @@
 // No DOM here.
 import { evaluate } from '../campaign/behavior.mjs';
 import type { Core } from '../core/checker.ts';
-import { numeral } from '../core/notation.ts';
+import { floorConstant, numeral } from '../core/notation.ts';
 import { show, coreHooks } from '../core/show.ts';
 import { app, constant, replaceSelf, spine, substitute } from '../core/terms.ts';
 import type { Term, Var } from '../core/terms.ts';
@@ -18,8 +18,24 @@ export function exampleInputs(shift: Shift, i: number, statement: string, exampl
   return new Map(Object.entries(example).map(([name, expression]) => {
     const { docks, body } = shift.boardTerms(i, statement, expression);
     if (!docks.some((d) => d.name === name)) throw new Error(`no input ${name}`);
-    return [name, body];
+    return [name, earlierJobs(body, (job) => { const j = shift.index.get(job); return j !== undefined && j < i; })];
   }));
+}
+
+// An example may name an earlier job, which the checker declares as a machine.
+function earlierJobs(term: Term, earlier: (name: string) => boolean): Term {
+  const go = (t: Term): Term => {
+    switch (t.tag) {
+      case 'const': return earlier(t.name) ? constant(floorConstant(t.name)) : t;
+      case 'app': return { ...t, fn: go(t.fn), args: t.args.map(go) };
+      case 'lam': case 'pi': return { ...t, domain: go(t.domain), body: go(t.body) };
+      case 'match': return { ...t, scrutinee: go(t.scrutinee), indices: t.indices.map(go), motive: go(t.motive),
+        arms: t.arms.map((a) => ({ ...a, body: go(a.body) })) };
+      case 'self': return { ...t, args: t.args.map(go) };
+      default: return t;
+    }
+  };
+  return go(term);
 }
 
 // An example as the board writes it, for picking it.

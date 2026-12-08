@@ -55,7 +55,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['State.mk', ['state']], ['State.run', ['run']],
 
   ['match_and', ['swap', '∧']],
-  ['add_from', ['make adder']], ['revAcc', ['reverse onto']], ['revAcc_spec', ['check reverse onto']],
+  ['add_from', ['make adder']], ['sum_pair', ['add pair']], ['revAcc', ['reverse onto']], ['revAcc_spec', ['check reverse onto']],
   ['two', ['two']], ['plusTwo', ['+2']], ['pred', ['−1']], ['add', ['add']], ['double', ['double']], ['mul', ['multiply']],
   ['succ_congr', ['+1 both sides']], ['zero_add', ['0 + n = n']], ['succ_add', ['move +1 out']], ['add_comm', ['swap the sum']],
   ['iterate', ['repeat']], ['negate', ['opposite']], ['flag_to_number', ['flag as number']], ['swap', ['swap']], ['safe_pred', ['−1 if possible']],

@@ -117,7 +117,7 @@
       "statement": "(f : Nat → Nat → Nat) (n : Nat) : Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f n n",
-      "values": [{ "f": "fun a b => a + b", "n": "4" }]
+      "values": [{ "f": "add_from", "n": "4" }]
     },
     {
       "id": "uncurry",
@@ -132,7 +132,7 @@
       "id": "curry",
       "title": "Turn a tool on pairs into a two-step tool",
       "kind": "def",
-      "intro": "The + at the top of a zone gives it another input. A tool zone with two inputs hands out a tool that takes them one at a time.",
+      "intro": "The + at the top of a zone gives it another input. A tool zone with two inputs hands out a tool that takes them one at a time. “add pair” is the job “Add the numbers in a pair”.",
       "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["input"],
@@ -140,7 +140,8 @@
       "solution": "fun a b => f (Prod.mk a b)",
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
       "spelledOut": true,
-      "outro": "A tool on pairs and a two-step tool can each be built from the other, so either one can do the other's work."
+      "outro": "A tool on pairs and a two-step tool can each be built from the other, so either one can do the other's work.",
+      "values": [{ "f": "sum_pair" }]
     },
     {
       "id": "pred",

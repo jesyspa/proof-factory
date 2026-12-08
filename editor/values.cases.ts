@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readChapter } from '../campaign/read.mjs';
 import { parseChapter } from '../campaign/schema.mjs';
 import { Shift } from './level.ts';
-import { exampleInputs, exampleLabel, wireValues } from './values.ts';
+import { exampleInputs, exampleLabel, valueExamples, wireValues } from './values.ts';
 
 const shift = new Shift(readChapter('fixtures/values.json'));
 function carried(statement: string, term: string, example: Record<string, string>) {
@@ -53,3 +53,13 @@ test('only def jobs take examples, and of their own inputs', () => {
 });
 
 test('a shift with values is valid', () => { new Shift(readChapter('fixtures/values.json')).validate(); });
+
+test('an example can hand an earlier job to an input', () => {
+  const chapter = structuredClone(shift.chapter);
+  chapter.levels.push({ ...chapter.levels[0], id: 'apply', statement: '(f : Nat → Nat) (n : Nat) : Nat', start: '_', solution: 'f n',
+    allows: { ...chapter.levels[0].allows, constants: [], build: true }, values: [{ f: 'add_one', n: '3' }] });
+  const later = new Shift(parseChapter(chapter, 'values'));
+  const { core, machines } = later.check(1, later.machine(1, { solution: true }));
+  assert.deepEqual(valueExamples(later, 1, core, machines.at(-1)!.verdict.definition!.name).map((e) => [e.input, e.expected]),
+    [['f = add_one, n = 3', '4']]);
+});
