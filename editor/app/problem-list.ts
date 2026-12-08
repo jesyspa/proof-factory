@@ -59,6 +59,7 @@ export interface ProblemInput {
   // argument is the zone's container socket.
   containers?: ReadonlyMap<string, Implementation>;
   zoneNames?: ReadonlyMap<string, string>; // the palette's, by implementation
+  cramped?: ReadonlySet<NodeId>; // Matches too small to show their arms
 }
 
 // What a problem calls a block, as the palette lists it.
@@ -192,6 +193,12 @@ export function problemList(input: ProblemInput): ProblemList {
   // below it, which clear once it is wired. Only the first step is listed:
   // sockets inference cannot fill, then those other sockets' types depend
   // on, then plumbing.
+  // Nothing is asked of what the board does not show.
+  const hidden = (id: NodeId): boolean => {
+    const n = nodes.get(id);
+    if (!n || n.kind === 'machine') return false;
+    return n.kind === 'arm' ? !!input.cramped?.has(n.match) || hidden(n.match) : hidden(n.zone);
+  };
   const missing: { n: Node; info: SocketInfo }[] = [];
   const reported = new Set<string>();
   for (const p of problems) {
@@ -200,7 +207,7 @@ export function problemList(input: ProblemInput): ProblemList {
     const n = nodes.get(at.node);
     const info = analysis.sockets.get(at.node)?.find((s) => samePort(s.socket, at.socket));
     const key = `${at.node}/${portKey(at.socket)}`;
-    if (!n || !info?.missing || reported.has(key)) continue;
+    if (!n || !info?.missing || reported.has(key) || hidden(n.id)) continue;
     reported.add(key);
     missing.push({ n, info });
   }
@@ -237,6 +244,8 @@ export function problemList(input: ProblemInput): ProblemList {
     return { kind: 'gap', text, target: { kind: 'socket', node: n.id, socket: s, layer }, sources, required, blueprint };
   });
 
+  for (const id of input.cramped ?? []) entries.push({ kind: 'error', text: 'Match is too small to show its cases', target: { kind: 'node', node: id, layer: layerOf(layers, id) } });
+
   for (const p of problems) {
     if (isGapError(p)) continue;
     const at = p.at;
@@ -269,5 +278,6 @@ export function gameProblems(game: Game): ProblemList {
     solved: game.solved, blueprintAllowed: !!game.job.allows.blueprint,
     containers: new Map(Object.values(game.shift.zones[game.i]).flat().map((z) => [z.name, z])),
     zoneNames: zoneLabels(game.shift.zones[game.i]),
+    cramped: new Set((game.scene.full ?? game.scene).nodes.flatMap((v) => v.cramped ? [v.id] : [])),
   });
 }

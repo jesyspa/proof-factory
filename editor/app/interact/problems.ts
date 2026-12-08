@@ -111,7 +111,8 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const part = game.scene.byId.get(e.beside!.node);
       const { socket } = e.beside!;
       const plug = socket && part?.plugs.find((q) => q.socket && samePort(q.socket, socket));
-      const tag = plug ? plug.pill ?? { ...plug.at, w: 0, h: 0 } : part;
+      // A Match too small to show its arms says so itself.
+      const tag = part?.cramped ? undefined : plug ? plug.pill ?? { ...plug.at, w: 0, h: 0 } : part;
       const left = tag ? frame.left + (tag.x - x) * scale : 0, right = tag ? left + tag.w * scale : 0;
       const middle = tag ? frame.top + (tag.y + tag.h / 2 - y) * scale : 0;
       note.hidden = !tag || right < frame.left || left > frame.right || middle < frame.top || middle > frame.bottom;

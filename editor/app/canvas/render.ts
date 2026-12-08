@@ -140,7 +140,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale
     s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.TITLE - 1.5 }, `data-move-face="" fill="${P.floor[2]}"`);
     s += matchFlow(v, arms, P);
     s += label('Match', v.x + 10, v.y + K.TITLE / 2 + 1, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
-    if (v.armless || v.cramped) s += label(v.cramped ? 'Too small' : 'no arms', v.x + v.w / 2, v.y + (v.h + K.TITLE) / 2, v.w - 12, { fill: v.cramped ? P.bad : P.muted, font: SANS, size: 12, anchor: 'middle' });
+    if (v.armless || v.cramped) s += label(v.cramped ? 'Too small: resize it ◢' : 'no arms', v.x + v.w / 2, v.y + (v.h + K.TITLE) / 2, v.w - 12, { fill: v.cramped ? P.bad : P.muted, font: SANS, size: 12, anchor: 'middle' });
     return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
   }
   const c = zoneColors(P, v);
@@ -443,6 +443,19 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   return `<g ${attr} class="plug">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`;
 }
 
+// Marks what stands where a Match short of room would grow.
+function inTheWay(scene: Scene, P: Palette) {
+  const full = scene.full ?? scene;
+  return full.nodes.flatMap(v => v.blockers ?? []).map(id => {
+    const b = full.byId.get(id);
+    if (!b) return '';
+    const box = { x: b.x - 8, y: b.y - 22, w: b.w + 16, h: b.h + 44 };
+    return `<g class="blocker" data-blocker="${esc(id)}" pointer-events="none">` +
+      rect(box, `rx="6" fill="none" stroke="${P.bad}" stroke-width="3" stroke-dasharray="8 5"`) +
+      label('In the way', box.x + box.w / 2, box.y - 9, 90, { size: 13, fill: P.bad, font: SANS, anchor: 'middle', weight: 750 }) + '</g>';
+  }).join('');
+}
+
 // Says what an orange dot means, beside the highest one on the board.
 function openLabel(scene: Scene, P: Palette) {
   const open = (scene.full ?? scene).nodes.flatMap(v => v.plugs)
@@ -470,7 +483,7 @@ function grip(v: Part, o: DrawOpts, scale: number) {
   const r = v.x + v.w, b = v.y + v.h;
   return side('n', v.x, v.y, `h${n(v.w)}`) + side('s', v.x, b, `h${n(v.w)}`) + side('w', v.x, v.y, `v${n(v.h)}`) + side('e', r, v.y, `v${n(v.h)}`) +
     corner('nw', v.x, v.y) + corner('ne', r, v.y) + corner('sw', v.x, b) + corner('se', r, b) +
-    `<g data-resize="${esc(v.id)}" class="resize-grip" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${o.P.edge}"/></g>`;
+    `<g data-resize="${esc(v.id)}" class="resize-grip" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${v.cramped ? o.P.bad : o.P.edge}"/></g>`;
 }
 
 function addPort(v: Part, o: DrawOpts) {
@@ -614,7 +627,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
   let far = '';
   const inArm = (v: Part): boolean => { const up = full.byId.get(v.holder!); return !!up && (up.kind === 'arm' || inArm(up)); };
   if (scale < FAR_END) for (const v of full.nodes) if (v.kind === 'arm' && !inArm(v) && !partShade(scene, v)) far += farArm(v, o.P);
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${values}${far}${o.labelOpen ? openLabel(scene, o.P) : ''}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${values}${far}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,

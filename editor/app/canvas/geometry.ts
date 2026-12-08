@@ -1076,25 +1076,35 @@ export function cramped(ctx: Ctx, id: NodeId): boolean {
   return b.w < need.w - 0.5 || b.h < need.h - 0.5;
 }
 
-// Grows a standing Match about the middle of its top. With nothing in its arms
-// to hide, it stays small rather than grow over a neighbour.
-function growMatch(ctx: Ctx, id: NodeId) {
+// The box a Match short of room would take, about the middle of its top.
+function grownMatch(ctx: Ctx, id: NodeId): Rect | undefined {
   const b = ctx.p.boxes[id], up = ctx.parts.byId.get(id)!.holder!, arms = ctx.children.get(id) ?? [];
   const need = matchSize(arms.map(arm => ctx.p.boxes[arm])), own = naturalSize(ctx.parts.byId.get(id)!);
   const w = Math.max(b.w, need.w, own.w), h = Math.max(b.h, need.h, own.h);
-  if (w === b.w && h === b.h) return fitContents(ctx, id);
+  if (w === b.w && h === b.h) return;
   const { area } = region(ctx, up, layerOfPart(ctx, id), id);
   const wall = area.x + 4 + b.x - extent(ctx, id).x;
-  const x = Math.max(b.x - (w - b.w) * factor(ctx, id) / 2, Math.min(b.x, wall));
+  return { x: Math.max(b.x - (w - b.w) * factor(ctx, id) / 2, Math.min(b.x, wall)), y: b.y, w, h };
+}
+
+// The parts that keep a Match from growing to that box.
+export function blockersOf(ctx: Ctx, id: NodeId): NodeId[] {
+  const b = ctx.p.boxes[id], up = ctx.parts.byId.get(id)!.holder!, grown = grownMatch(ctx, id);
+  if (!grown) return [];
+  const now = placementShapes(ctx, id, b), next = placementShapes(ctx, id, grown);
+  return (ctx.children.get(up) ?? []).filter(k => k !== id && ctx.p.boxes[k]
+    && placementShapes(ctx, k, ctx.p.boxes[k]).some(s => next.some(r => overlaps(r, s)) && !now.some(r => overlaps(r, s))));
+}
+
+// Grows a standing Match about the middle of its top. With nothing in its arms
+// to hide, it stays small rather than grow over a neighbour.
+function growMatch(ctx: Ctx, id: NodeId) {
+  const b = ctx.p.boxes[id], arms = ctx.children.get(id) ?? [], grown = grownMatch(ctx, id);
+  if (!grown) return fitContents(ctx, id);
   const empty = !arms.some(arm => ctx.children.get(arm)?.length) && !ctx.links.some(l => arms.includes(l.from.node) || arms.includes(l.to.node));
-  if (empty) {
-    const now = placementShapes(ctx, id, b), next = placementShapes(ctx, id, { x, y: b.y, w, h });
-    const inTheWay = (ctx.children.get(up) ?? []).filter(k => k !== id && ctx.p.boxes[k])
-      .flatMap(k => placementShapes(ctx, k, ctx.p.boxes[k]))
-      .some(s => next.some(r => overlaps(r, s)) && !now.some(r => overlaps(r, s)));
-    if (inTheWay) return;
-  }
-  b.x = x;
+  if (empty && blockersOf(ctx, id).length) return;
+  // The size comes from fitting the contents.
+  b.x = grown.x;
   fitContents(ctx, id);
 }
 

@@ -5,6 +5,7 @@ import { addPort, addWire } from '../edit.ts';
 import type { Wire } from '../graph.ts';
 import { deferredGame, layered, shiftFixtures } from './game-fixture.ts';
 import { leanNoteHTML, selectionLean } from './lean-panel.ts';
+import { gameProblems } from './problem-list.ts';
 import { Game, loadShifts } from './state.ts';
 
 const implication = shiftFixtures('implication.json');
@@ -424,4 +425,19 @@ test('a hand-placed Build of a zone with nothing inside still takes the types it
   game.wire({ node: build.id, port: { kind: 'out' } }, { node: root().id, port: { kind: 'result' } });
   const types = game.scene.nodes.find(n => n.id === zone.id)!.plugs.map(p => p.type).filter(Boolean);
   assert.deepEqual(types, ['Nat', 'Nat', 'Nat → Nat']);
+});
+
+test('a Match that cannot grow names what is in the way and asks nothing of its arms', () => {
+  const game = deferredGame(shiftFixtures('propositional.json'));
+  game.open(0, game.outline[0].levels.findIndex(l => l.id === 'or_swap'), true);
+  const root = () => game.machine.nodes.find(n => n.kind === 'machine')!;
+  const first = game.machine.nodes.find(n => n.kind === 'match')!;
+  game.place({ kind: 'match' }, root().id);
+  const match = game.machine.nodes.find(n => n.kind === 'match' && n.id !== first.id)!;
+  game.wire({ node: root().id, port: { kind: 'port', port: root().ports.at(-1)!.id } }, { node: match.id, port: { kind: 'scrutinee' } });
+  const shown = game.scene.byId.get(match.id)!;
+  assert.deepEqual([shown.cramped, shown.blockers], [true, [first.id]]);
+  const texts = gameProblems(game).entries.map(e => e.text);
+  assert.ok(texts.includes('Match is too small to show its cases'), texts.join('; '));
+  assert.ok(!texts.some(t => /case$/.test(t)), texts.join('; '));
 });

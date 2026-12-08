@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags, cramped } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -25,6 +25,7 @@ export interface Plug extends PlugInfo {
 }
 export interface Part extends PartInfo, Rect {
   cramped?: boolean; // a Match whose arms are not shown
+  blockers?: NodeId[]; // what keeps such a Match from growing
   depth: number;
   plugs: Plug[];
   floor?: Rect; // a zone's layer 0
@@ -158,7 +159,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
       ...(sheet ? { sheet: place({ ...sheet, x: sheet.x, y: sheet.y }) } : {}),
       islands: (p.islands[id] ?? []).map(place),
       banded: !!floor && floor.x > 0,
-      ...(cramped(ctx, id) ? { cramped: true } : {}),
+      ...(cramped(ctx, id) ? { cramped: true, blockers: blockersOf(ctx, id) } : {}),
       ...(info.kind === 'arm' ? { chip: place(armChip(ctx, info, box.w, zonePortTags(ctx, info))) } : {}),
     };
     nodes.push(part);
