@@ -5,7 +5,7 @@ import type { setupScenes } from '../scenes/player.ts';
 import type { Job } from '../state.ts';
 import type { Ctx, ThemeChoice } from '../view.ts';
 import { esc } from '../canvas/render.ts';
-import { controlsTable, machineExample, prose, wiringExample } from './dialog.ts';
+import { aboutText, controlsTable, machineExample, prose, wiringExample } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
 
 // A new player sees the welcome screen before anything of the campaign loads;
@@ -169,7 +169,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
       ['Jobs', levels],
       ['Restart job…', () => dialog.show('Restart this job?', prose('The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
-      ['About', () => dialog.show('About Proving with Pipes', '<a href="https://jesyspa.dev">jesyspa.dev</a>', [
+      ['About', () => dialog.show('About Proving with Pipes', aboutText, [
         ...(hooks.showPrivacy ? [['Privacy', hooks.showPrivacy] as [string, () => void]] : []),
         ['Back', menu],
       ], { escape: menu })],
