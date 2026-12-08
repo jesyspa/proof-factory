@@ -68,7 +68,7 @@ nav#palette, nav#palette details[open]::details-content { display: grid; grid-te
 nav#palette > :not(button) { grid-column: 1 / -1; }
 nav#palette button[data-palette] {
   position: relative; display: flex; justify-content: center; align-items: center; width: 100%; min-height: 32px;
-  margin: 0 0 8px; padding: 4px 6px; text-align: center; border: 1.5px solid var(--block-edge); border-radius: 4px;
+  margin: 0 0 8px; padding: 4px 3px; text-align: center; border: 1.5px solid var(--block-edge); border-radius: 4px;
   background: var(--block-plate); color: var(--block-ink); font: bold 13px/1.3 var(--mono); cursor: grab;
 }
 nav#palette button[data-palette]::before {

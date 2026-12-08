@@ -23,8 +23,8 @@
       "kind": "theorem",
       "statement": "(b : Bool) : both_true b b = b",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match b with\n  | Bool.false => Eq.refl Bool.false\n  | Bool.true => _",
-      "solution": "match b with\n  | Bool.false => Eq.refl Bool.false\n  | Bool.true => Eq.refl Bool.true",
+      "start": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => _",
+      "solution": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => Eq.refl _",
       "outro": "Each arm knows which flag `b` is, so “both true” can run there. One proof for each arm covers every flag."
     },
     {

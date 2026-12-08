@@ -5,7 +5,7 @@ import { parseChapter, parseManifest } from '../campaign/schema.mjs';
 import { readChapter } from '../campaign/read.mjs';
 import { runSlow } from '../test-support/nightly.ts';
 import { campaignWorkspaces } from './campaign.ts';
-import { addBlock, addWire } from './edit.ts';
+import { addBlock, addWire, freshName } from './edit.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
 
@@ -115,6 +115,12 @@ test('+1 on a written number reads as a number', () => {
   addWire(machine, { node: step, port: { kind: 'out' } }, { node: root, port: { kind: 'result' } });
   const { analysis } = shift.check(i, machine).machines.at(-1)!;
   assert.equal(analysis.metas.show(analysis.sockets.get(step)![1].expected!).replaceAll('\u00a0', ' '), 'Even 2');
+});
+
+test('a new input does not take the name an ∃ binds', () => {
+  const shift = new Shift(readChapter('draft/shift5.json'));
+  assert.equal(freshName(shift.machine(shift.index.get('not_exists')!)), 'y');
+  assert.equal(freshName(shift.machine(shift.index.get('forall_trans')!)), 'x');
 });
 
 test('a “same” with no value wired reads as the claim it proves', () => {

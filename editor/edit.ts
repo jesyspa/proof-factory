@@ -28,10 +28,10 @@ export const fresh = (m: Machine, prefix: string): string => {
 
 const nodeMap = (m: Machine) => new Map(m.nodes.map((n) => [n.id, n]));
 
-// The statement's own binders are scoped to its blocks, which take no new work,
-// so a new input may repeat their names, as in a tool for `∀ x`.
+// A new input may repeat a name the statement's `∀` binds, as in a tool for it,
+// but not one an `∃` binds: a proof of `∃ x` named `x` would read as the value.
 export const usedNames = (m: Machine): Set<string> => new Set(m.nodes.flatMap((n) =>
-  (isZone(n) && (n.kind === 'machine' || !n.locked) ? n.ports.map((d) => d.name) : [])));
+  (isZone(n) && !(n.kind === 'pi' && n.locked) ? n.ports.map((d) => d.name) : [])));
 
 // A name not yet in use among the machine's inputs, from `hint` or the letters.
 export function freshName(m: Machine, hint?: string, extra: Iterable<string> = []): string {

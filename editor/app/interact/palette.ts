@@ -205,7 +205,9 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
   // No menu over the rest of the screen while a drag is held.
   addEventListener('contextmenu', (e) => { if (e.buttons & 1) e.preventDefault(); });
 
-  const shown = (i: Item) => esc(i.symbol ? `${i.symbol} ${i.label}` : i.label);
+  // An equation that must wrap breaks before its `=`.
+  const unbroken = (label: string) => label.includes(' = ') ? label.replace(/ (?!=)/g, '\u00a0') : label;
+  const shown = (i: Item) => esc(i.symbol ? `${i.symbol} ${i.label}` : unbroken(i.label));
   // The shape and colour the board gives the block an entry places.
   const drawnAs = ({ template: t }: Item) => {
     if (t.kind !== 'const') return t.kind === 'map' || t.kind === 'bind' ? 'lambda' : t.kind;
