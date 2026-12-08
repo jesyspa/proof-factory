@@ -822,7 +822,8 @@ export function extent(ctx: Ctx, id: NodeId, b: Rect = held(ctx, id)): Rect {
   const x0 = Math.min(sheet?.x ?? 0, ...pills.map(r => r.x)), x1 = Math.max(sheet ? sheet.x + sheet.w : w, ...pills.map(r => r.x + r.w));
   return { x: b.x + x0 * u, y: b.y + y0 * u, w: (x1 - x0) * u, h: (y1 - y0) * u };
 }
-// Keep the room beside tags available without allowing another block through them.
+// Keep the room beside tags available without allowing another block through
+// them.
 function placementShapes(ctx: Ctx, id: NodeId, b: Rect): Rect[] {
   const part = ctx.parts.byId.get(id)!;
   const f = factor(ctx, id), box = held(ctx, id, b), pill = K.PILL * f;
@@ -929,14 +930,25 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   // Widen upper layers first: growing them vertically displaces the floor below.
   if (r >= 1) return nearestFit(obstacles, lo, { x: right(), y: Math.max(lo.y, hi.y) }, aim)!;
   // The machine's floor and the last arm widen toward the pointer without
-  // moving anything: a window has more room beside the work than under it.
+  // moving anything: a window has more room beside the work than under it. The
+  // machine widens to either side, and a spot left of `lo` is for `widenLeft`.
   const holder = ctx.parts.byId.get(zone);
   if (near && (holder?.kind === 'machine' || holder?.kind === 'arm' && holder.holder !== undefined && ctx.children.get(holder.holder)?.at(-1) === zone)) {
-    const beside = nearestFit(obstacles, lo, { x: right(), y: hi.y }, aim);
+    const left = holder.kind === 'machine' ? Math.min(lo.x, ...obstacles.map(b => b.x)) : lo.x;
+    const beside = nearestFit(obstacles, { x: left, y: lo.y }, { x: right(), y: hi.y }, aim);
     if (beside) return beside;
   }
   const bottom = Math.max(lo.y, hi.y, ...obstacles.map(b => b.y + b.h));
   return nearestFit(obstacles, lo, { x: Math.max(lo.x, hi.x), y: bottom }, aim)!;
+}
+
+// Widens the machine `dx` to the left, leaving what stands on it where it is.
+function widenLeft(ctx: Ctx, root: NodeId, dx: number) {
+  const box = ctx.p.boxes[root];
+  box.x -= dx; box.w += dx;
+  ctx.p.floors[root].w += dx;
+  for (const r of ctx.p.islands[root] ?? []) r.x += dx;
+  for (const id of ctx.children.get(root) ?? []) if (ctx.p.boxes[id]) ctx.p.boxes[id].x += dx;
 }
 
 // Takes away the islands and band a zone no longer has anything on.
@@ -1132,6 +1144,19 @@ function growMatch(ctx: Ctx, id: NodeId) {
   fitContents(ctx, id);
 }
 
+// How far a part must move down for none of its input dots to cover the outlet
+// dot of a part above it, which could then not be wired from.
+function uncover(ctx: Ctx, upper: NodeId, lower: NodeId) {
+  const a = ctx.p.boxes[upper], b = ctx.p.boxes[lower], f = factor(ctx, upper), g = factor(ctx, lower);
+  const out = outletPill(ctx.parts.byId.get(upper)!, a.w, a.h);
+  if (out?.side !== 'bottom') return 0;
+  const from = tagAnchor(out.rect, out.side, out.boxed), reach = 2 * K.PLUG_R + K.DOT_OUT;
+  return Math.max(0, ...topTagLayout(ctx, ctx.parts.byId.get(lower)!, b.w).map(({ at }) => {
+    const dy = a.y + from.y * f + reach - b.y - at.y * g;
+    return Math.abs(a.x + from.x * f - b.x - at.x * g) < reach && b.y > a.y ? dy : 0;
+  }));
+}
+
 // Keeps a part inside its region, moving it in from the left and top.
 function clampIn(ctx: Ctx, id: NodeId) {
   const up = ctx.parts.byId.get(id)!.holder;
@@ -1152,7 +1177,8 @@ function separate(ctx: Ctx, zone: NodeId) {
     .sort((a, b) => ctx.p.boxes[a].y - ctx.p.boxes[b].y);
   const shapes = (id: NodeId) => placementShapes(ctx, id, ctx.p.boxes[id]);
   kids.forEach((id, i) => {
-    const above = kids.slice(0, i).filter(k => layerOfPart(ctx, k) === layerOfPart(ctx, id)).flatMap(k => {
+    const over = kids.slice(0, i).filter(k => layerOfPart(ctx, k) === layerOfPart(ctx, id));
+    const above = over.flatMap(k => {
       const room = ctx.links.some(w => w.from.node === k && w.to.node === id) ? SPACE : 0;
       return shapes(k).map(a => ({ ...a, h: a.h + room, room }));
     });
@@ -1161,6 +1187,7 @@ function separate(ctx: Ctx, zone: NodeId) {
       if (!dy) break;
       ctx.p.boxes[id].y += dy;
     }
+    ctx.p.boxes[id].y += Math.max(0, ...over.map(k => uncover(ctx, k, id)));
   });
 }
 
@@ -1269,7 +1296,11 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
           if (at && part.shape === 'block') at.x = alignedX(ctx, id, up, at, w);
         }
       }
-      p.boxes[id] = { ...findSpot(ctx, up, r, { w, h }, id, at, above), w, h };
+      const spot = findSpot(ctx, up, r, { w, h }, id, at, above);
+      p.boxes[id] = { ...spot, w, h };
+      // Only a spot off the machine's left edge lies this far out.
+      const out = r === 0 && up === root ? ctx.p.floors[root].x + SIDE - extent(ctx, id).x : 0;
+      if (out > 0.5) widenLeft(ctx, root, out);
     } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, centre(held(ctx, id))) !== r) {
       Object.assign(b, findSpot(ctx, up, r, b, id));
     }

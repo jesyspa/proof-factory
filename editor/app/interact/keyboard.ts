@@ -1,9 +1,11 @@
 import type { Ctx } from '../view.ts';
 
 // Drops what is being placed or wired, and the selection.
+import { NO_ROOM } from './placement.ts';
+
 export function cancelAction(ctx: Ctx) {
   const { view, game } = ctx;
-  if (view.placing?.kind === 'build-from') game.message = '';
+  if (view.placing?.kind === 'build-from' || game.message === NO_ROOM) game.message = '';
   view.placing = null; view.feeding = null; view.carry.raise = 0; view.wiring = null; view.preview = null; view.selected = null;
   ctx.refresh();
 }

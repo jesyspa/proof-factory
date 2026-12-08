@@ -4,7 +4,7 @@ import test from 'node:test';
 import { samePort } from '../graph.ts';
 import { inside } from './canvas/geometry.ts';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
-import { placementAim, placementAreas } from './interact/placement.ts';
+import { placementAim, placementAreas, placementOutcome } from './interact/placement.ts';
 import { GRID } from './canvas/geometry.ts';
 import type { Placement } from './state.ts';
 import type { Template } from '../edit.ts';
@@ -15,7 +15,7 @@ import type { Game } from './state.ts';
 import { readChapter } from '../../campaign/read.mjs';
 import { Shift } from '../level.ts';
 
-const files = ['inductive.json', 'implication.json', 'functors-monads.json', 'draft/numbers.json'];
+const files = ['inductive.json', 'implication.json', 'functors-monads.json', 'draft/numbers.json', 'draft/shift4.json'];
 const shifts = layered(shiftFixtures(...files));
 const game = deferredGame(shifts);
 function open(file: string, id: string) {
@@ -257,4 +257,51 @@ test('a part with no room on the machine floor widens it toward the pointer', ()
   const after = game.scene.nodes[0].floor!;
   assert.ok(after.w > before.w);
   assert.ok(after.h - before.h < 100, `grew ${after.h - before.h} deeper`);
+});
+
+test('a part with no room left of the work widens the machine that way, moving nothing', () => {
+  const game = open('implication.json', 'choose_chain');
+  const zone = root(game);
+  const middle = () => { const f = game.scene.nodes[0].floor!; return { x: f.x + f.w / 2, y: f.y + f.h / 2 }; };
+  assert.equal(game.place({ kind: 'lambda' }, zone, middle(), { centred: true }), undefined);
+  const first = game.machine.nodes.find((n) => n.kind === 'lambda' && !n.locked)!.id;
+  const stood = { ...game.scene.byId.get(first)! }, before = { ...game.scene.nodes[0] };
+  assert.equal(game.place({ kind: 'lambda' }, zone, { x: before.floor!.x + 40, y: middle().y }, { centred: true }), undefined);
+  const after = game.scene.nodes[0], now = game.scene.byId.get(first)!;
+  assert.ok(after.x < before.x, 'widened to the left');
+  assert.deepEqual([now.x, now.y], [stood.x, stood.y]);
+  const added = game.scene.byId.get(game.machine.nodes.filter((n) => n.kind === 'lambda' && !n.locked).at(-1)!.id)!;
+  assert.ok(added.x + added.w <= stood.x);
+});
+
+test('a block dropped anywhere on the floor of a new tool zone is taken', () => {
+  const game = open('draft/shift4.json', 'de_morgan');
+  assert.equal(game.place({ kind: 'lambda', blueprint: true }, root(game)), undefined);
+  const zone = game.scene.nodes.find((v) => v.kind === 'lambda' && !v.locked)!;
+  const view = { placing: { kind: 'const', name: 'And.intro' }, feeding: null, zoneDraft: null } as unknown as View;
+  const { x, y, w, h } = zone.floor!;
+  for (const u of [0.1, 0.5, 0.9]) for (const v of [0.1, 0.3, 0.6, 0.9]) {
+    const { aim } = placementOutcome(game, view, { x: x + w * u, y: y + h * v });
+    assert.equal(aim.refusal, undefined, `${u}, ${v}`);
+  }
+});
+
+test('two Builds that gain tags keep the upper outlet clear of the lower input', () => {
+  for (const apart of [44, 50, 56, 62, 68]) {
+    const game = open('implication.json', 'choose_chain');
+    const zone = root(game);
+    const floor = game.scene.nodes[0].floor!;
+    const add = (y: number) => {
+      assert.equal(game.place({ kind: 'build' }, zone, { x: floor.x + floor.w / 2, y }, { centred: true }), undefined);
+      return game.machine.nodes.at(-1)!.id;
+    };
+    const builds = [add(floor.y + 160), add(floor.y + 160 + apart)];
+    const fn = game.scene.nodes[0].plugs.find(q => q.outlet?.kind === 'port' && q.type?.includes('→'))!;
+    for (const node of builds) game.wire({ node: zone, port: fn.outlet! }, { node, port: { kind: 'fn' } });
+    const [upper, lower] = builds.map((id) => game.scene.byId.get(id)!);
+    const out = upper.plugs.find((q) => q.outlet)!.at;
+    for (const q of lower.plugs.filter((q) => q.socket && q.missing && q.key !== 'fn')) {
+      assert.ok(Math.hypot(q.at.x - out.x, q.at.y - out.y) >= 11, `${apart}: ${q.at.y - out.y}`);
+    }
+  }
 });

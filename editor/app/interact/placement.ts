@@ -52,15 +52,17 @@ export function placementAim(game: Game, view: View, pointer: Pt) {
   return { zone: target.zone, at, options: { layer: target.layer, feeds: view.feeding ?? undefined, centred: !size, size } };
 }
 
-// A part lands under the pointer, give or take a snap or a small gap. Where it
-// would have to move further aside although its layer has room for it, it is
-// refused. A layer that must grow for it takes it wherever it is let go, but
-// layer 1 stands its parts over the floor and takes none let go beside or under.
-const GIVE = 20;
+// A part lands near the pointer. It settles clear of margins, tags and
+// neighbours by up to half its width sideways and a tag row past half its
+// height. Where it would have to go further although its layer has room for it,
+// it is refused. A layer that must grow for it takes it wherever it is let go,
+// but layer 1 stands its parts over the floor and takes none let go beside or
+// under.
 export const NO_ROOM = 'No room here';
 export function movedAside(game: Game, box: Rect, held: Rect, zone: NodeId, pointer: Pt, part: NodeId, shape = game.scene.ctx) {
   const holder = game.scene.byId.get(zone)!;
-  if (Math.hypot(box.x - held.x, box.y - held.y) <= GIVE * holder.unit) return false;
+  if (Math.abs(box.x - held.x) <= box.w / 2 + K.PILL * holder.unit
+    && Math.abs(box.y - held.y) <= box.h / 2 + (K.PORTS + K.PILL) * holder.unit) return false;
   const at = local(holder, pointer), r = layerAt(game.scene.ctx, zone, at);
   if (r === 1 && at.y > game.scene.ctx.p.floors[zone].y) return true;
   return hasRoom(game.scene.ctx, zone, r, part, shape);
