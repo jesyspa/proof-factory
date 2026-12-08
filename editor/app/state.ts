@@ -141,6 +141,7 @@ export class Game {
   // Read from the board and its analysis on demand; recompute drops them.
   private nodes?: Map<NodeId, Node>;
   private uphill?: Set<string>;
+  private unwired?: { of: Game['analysis']; by: Map<string, Game['analysis']> };
   solved = false;
   // Milliseconds an opening or edit may spend routing wires; `refineRoutes` finishes the rest.
   routeBudget: number;
@@ -336,19 +337,33 @@ export class Game {
     }
   }
 
-  // Whether a wire from `from` to `to` would be accepted, judged from the
-  // board's analysis without checking the board again: the outlet must be
-  // visible from the socket, its type must unify with an open socket's, and
-  // the wire must keep to the layers. Committing the wire checks it in full.
+  // The analysis of the board with one wire taken off, for judging what else
+  // its socket takes: expectations may come from the socket's own wire.
+  private without(wire: string): Game['analysis'] {
+    if (this.unwired?.of !== this.analysis) this.unwired = { of: this.analysis, by: new Map() };
+    let analysis = this.unwired.by.get(wire);
+    if (!analysis) {
+      const trial = { ...this.machine, wires: this.machine.wires.filter(w => w.id !== wire) };
+      this.unwired.by.set(wire, analysis = this.shift.check(this.i, trial).machines.at(-1)!.analysis);
+    }
+    return analysis;
+  }
+
+  // Whether the wire from `from` to `to` would be accepted and typecheck: the
+  // outlet must be visible from the socket, its type must unify with the
+  // socket's, and the wire must keep to the layers. An open socket is judged from
+  // the board's analysis; committing the wire checks it in full.
   wireFits(from: End<Outlet>, to: End<Socket>): boolean {
     const nodes = this.nodes ??= new Map(this.machine.nodes.map(n => [n.id, n]));
     const source = nodes.get(from.node), target = nodes.get(to.node);
     if (!source || !target) return false;
     const path = zonesBetween(nodes, socketScope(target, to.port), outletScope(nodes, source, from.port));
     if (!path) return false;
-    const { analysis } = this;
+    const socketOf = (a: Game['analysis']) => a.sockets.get(to.node)?.find(s => samePort(s.socket, to.port));
+    const wired = socketOf(this.analysis)?.wire;
+    const analysis = wired === undefined ? this.analysis : this.without(wired);
     const outlet = analysis.outlets.get(from.node)?.find(o => samePort(o.outlet, from.port));
-    const socket = analysis.sockets.get(to.node)?.find(s => samePort(s.socket, to.port));
+    const socket = socketOf(analysis);
     if (!outlet?.type || !socket) return false;
     const { metas } = analysis;
     let { type, value } = outlet;
@@ -356,15 +371,11 @@ export class Game {
       const sigma = analysis.refinements.get(id);
       if (sigma?.size) [type, value] = [metas.substitute(type, sigma), value && metas.substitute(value, sigma)];
     }
-    // A wired socket's expectations may come from its own wire, so a rewire
-    // is left to the full check.
-    if (socket.wire === undefined) {
-      const pairs: [Term, Term][] = [];
-      if (socket.expected) pairs.push([type, socket.expected]);
-      else if (!shapeFits(metas, type, socket)) return false;
-      if (socket.value && value) pairs.push([socket.value, value]);
-      if (!metas.mayUnify(...pairs)) return false;
-    }
+    const pairs: [Term, Term][] = [];
+    if (socket.expected) pairs.push([type, socket.expected]);
+    else if (!shapeFits(metas, type, socket)) return false;
+    if (socket.value && value) pairs.push([socket.value, value]);
+    if (!metas.mayUnify(...pairs)) return false;
     const trial = { ...this.machine };
     const wire = addWire(trial, from, to);
     if (typeof wire === 'string') return false;

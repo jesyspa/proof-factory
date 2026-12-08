@@ -112,7 +112,7 @@ test('statement blocks cannot be moved or resized', () => {
   assert.equal(game.drop(free, root, { x: at.x + 40, y: at.y }, 0), undefined);
 });
 
-test('a rewire is not judged against the expectations of the wire it replaces', () => {
+test('an occupied socket is judged without the wire it would replace', () => {
   const shifts = shiftFixtures('propositional.json');
   const game = deferredGame(shifts);
   const i = shifts[0].index.get('both')!;
@@ -123,13 +123,14 @@ test('a rewire is not judged against the expectations of the wire it replaces', 
   const intro = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'And.intro')!;
   const hq = { node: root.id, port: { kind: 'port', port: root.ports.find(p => p.name === 'hq')!.id } } as const;
   const left = { node: intro.id, port: { kind: 'arg', index: 2 } } as const;
-  // The wired left socket expects p, partly through its own wire from hp.
-  assert.ok(game.machine.wires.some(w => w.to.node === intro.id && w.to.port.kind === 'arg' && w.to.port.index === 2));
+  const feedsLeft = (w: { to: { node: string; port: { kind: string; index?: number } } }) => w.to.node === intro.id && w.to.port.index === 2;
+  // The statement asks the left socket for a proof of p, so hq doesn't fit; a wrong wire is still accepted.
+  assert.ok(game.machine.wires.some(feedsLeft));
+  assert.equal(game.wireFits(hq, left), false);
+  // With the block's output unused, only the replaced wire made the socket ask for p.
+  game.load({ ...solution, wires: solution.wires.filter(w => w.from.node !== intro.id) });
   assert.equal(game.wireFits(hq, left), true);
   assert.equal(game.wire(hq, left), undefined);
-  // An open socket is still judged by its type: the statement asks for a proof of p.
-  game.load({ ...solution, wires: solution.wires.filter(w => !(w.to.node === intro.id && w.to.port.kind === 'arg' && w.to.port.index === 2)) });
-  assert.equal(game.wireFits(hq, left), false);
 });
 
 const rect = ({ x, y, w, h }: Rect): Rect => ({ x, y, w, h });

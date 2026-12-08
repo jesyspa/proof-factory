@@ -71,15 +71,20 @@ export function wireEnds(a: Plug, b: Plug): [End<Outlet>, End<Socket>] | undefin
   if (outlet && socket) return [{ node: out.node, port: outlet }, { node: into.node, port: socket }];
 }
 
+// Judging an occupied socket checks the board again, so a large board's marks
+// arrive over several frames.
+const SLICE_MS = 12;
+
 export function wireTargets({ game, view, svg }: Ctx) {
-  let machine: typeof game.machine | undefined, source = view.wiring;
+  let machine: typeof game.machine | undefined, source = view.wiring, later = 0;
   const checked = new Map<string, boolean>();
-  return () => {
+  const mark = () => {
     if (source !== view.wiring || machine !== game.machine) {
       source = view.wiring; machine = game.machine; checked.clear();
     }
     const start = pendingPlug(source);
     if (!start) return;
+    const started = performance.now();
     for (const el of svg.querySelectorAll(plugSelector)) {
       const plug = plugAt(el);
       if (!plug) continue;
@@ -87,6 +92,10 @@ export function wireTargets({ game, view, svg }: Ctx) {
       if (key === source) { el.classList.add('wire-source'); continue; }
       let fits = checked.get(key);
       if (fits === undefined) {
+        if (performance.now() - started > SLICE_MS) {
+          later ||= window.setTimeout(() => { later = 0; mark(); });
+          continue;
+        }
         const ends = wireEnds(start, plug);
         fits = !!ends && game.wireFits(...ends);
         checked.set(key, fits);
@@ -94,4 +103,5 @@ export function wireTargets({ game, view, svg }: Ctx) {
       el.classList.add(fits ? 'wire-fit' : 'wire-miss');
     }
   };
+  return mark;
 }
