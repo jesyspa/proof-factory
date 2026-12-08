@@ -602,6 +602,12 @@ export class Game {
       (m, p) => this.addPlacement(m, p, t, zone, layer, feeds), size);
   }
 
+  // The board as placing `t` in `zone` would leave it, and the part placed.
+  placementShape(t: Placement, zone: NodeId, options: PlacementOptions): { ctx: Ctx; id: NodeId } | undefined {
+    this.placementCheck(t, zone, { x: 0, y: 0 }, { ...options, size: undefined });
+    return this.placementProbe?.layout;
+  }
+
   // Whether `tool` is accepted at `target`, checked once until the board changes.
   private fitsCached(tool: string, target: string, check: () => boolean): boolean {
     if (this.placementFitsCache?.tool !== tool) this.placementFitsCache = { tool, targets: new Map() };

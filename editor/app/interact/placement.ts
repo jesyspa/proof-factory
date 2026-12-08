@@ -1,6 +1,6 @@
 import type { Presentation, Pt, Rect } from '../board.ts';
 import type { Camera } from '../camera.ts';
-import { inside, layerAt, standingRoom, takenRoom } from '../canvas/geometry.ts';
+import { inside, landingRoom, layerAt, standingRoom, takenRoom } from '../canvas/geometry.ts';
 import type { NodeId } from '../../graph.ts';
 import { holderAt, local } from '../canvas/scene.ts';
 import { layerOf, portLayer } from '../layers.ts';
@@ -55,7 +55,7 @@ export function placementAim(game: Game, view: View, pointer: Pt) {
 // A layer of a zone: its area, the room inside its margins, what stands there,
 // and whether the layer accepts what is dragged. It is accepted in the free
 // room of such a layer.
-export type Area = { box: Rect; room: Rect; taken: Rect[]; shown: boolean; fits: boolean };
+export type Area = { box: Rect; room: Rect; land: Rect; taken: Rect[]; shown: boolean; fits: boolean };
 
 // Paint in hit-test order: deeper holders win, and within each holder the
 // floor wins over islands, then higher islands win over lower ones.
@@ -71,11 +71,23 @@ export function placementAreas(game: Game, view: View): Area[] {
       const layer = v.layer + relative;
       const world = (r: Rect) => ({ x: v.x + r.x * v.unit, y: v.y + r.y * v.unit, w: r.w * v.unit, h: r.h * v.unit });
       const room = world(standingRoom(scene.ctx, v.id, relative));
-      const taken = takenRoom(scene.ctx, v.id, relative, moving).map(world);
       const shown = scene.byId.has(v.id) && shows(scene.range, layer);
       const fits = shown && (moving !== undefined ? game.dropFits(moving, v.id, relative)
         : game.placementFits(placing!, v.id, { layer: targetLayer(game, view, layer), feeds: feeding ?? undefined }));
-      return { box, room, taken, shown, fits };
+      // Light only the points where what is held would land. A layer that has
+      // to grow for it takes it anywhere in its room.
+      let landing: ReturnType<typeof landingRoom>;
+      if (fits && moving !== undefined) {
+        const part = full.byId.get(moving)!, { pointer, delta } = view.moving!;
+        landing = landingRoom(scene.ctx, v.id, relative, moving, scene.ctx,
+          { x: (pointer.x - delta.x - part.x) / v.unit, y: (pointer.y - delta.y - part.y) / v.unit });
+      } else if (fits) {
+        const made = game.placementShape(placing!, v.id, { layer: targetLayer(game, view, layer), feeds: feeding ?? undefined });
+        if (made) landing = landingRoom(scene.ctx, v.id, relative, made.id, made.ctx);
+      }
+      const land = landing ? world(landing.room) : room;
+      const taken = (landing?.taken ?? takenRoom(scene.ctx, v.id, relative, moving)).map(world);
+      return { box, room, land, taken, shown, fits };
     };
     const areas = [area(v, v.banded ? 1 : 0)];
     if (v.banded) {

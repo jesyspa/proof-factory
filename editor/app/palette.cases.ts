@@ -106,7 +106,7 @@ test('placement areas distinguish hidden layers from a visible zone that cannot 
   const view = { placing, feeding: null } as View;
   const fits = (p: { x: number; y: number }) => {
     const a = placementAreas(game, view).findLast(a => inside(a.box, p));
-    return !!a?.fits && inside(a.room, p) && !a.taken.some(r => inside(r, p));
+    return !!a?.fits && inside(a.land, p) && !a.taken.some(r => inside(r, p));
   };
   game.setRange({ lower: 0, upper: 0 });
   assert.equal(fits(nested), false);
@@ -134,9 +134,20 @@ test('only free room is highlighted, for a placement and for a move', () => {
   const floor = (view: View) => placementAreas(game, view).findLast(a => inside(a.box, centre) && a.box.w > part.w)!;
   const placing = floor({ placing: { kind: 'sort', level: 0 }, feeding: null } as View);
   assert.ok(placing.taken.some(r => inside(r, centre)));
-  const moving = floor({ placing: null, feeding: null, moving: { chain: [id] } } as unknown as View);
+  const moving = floor({ placing: null, feeding: null, moving: { chain: [id], pointer: centre, delta: { x: 0, y: 0 } } } as unknown as View);
   assert.ok(moving.fits);
   assert.ok(!moving.taken.some(r => inside(r, centre)), 'a moved part is not in its own way');
+  // A block lands under every highlighted point, give or take snapping.
+  const { land, taken } = placing;
+  let lit = 0;
+  for (let x = land.x; x <= land.x + land.w; x += 25) for (let y = land.y; y <= land.y + land.h; y += 25) {
+    if (taken.some(r => inside(r, { x, y }))) continue;
+    const box = game.landing({ kind: 'sort', level: 0 }, zone, { x, y }, {})!;
+    const off = Math.hypot(box.x + box.w / 2 - x, box.y + box.h / 2 - y);
+    assert.ok(off <= 13, `lit ${x},${y} lands ${off} away`);
+    lit++;
+  }
+  assert.ok(lit > 20);
 });
 
 test('a preview shows where a part will land and whether the machine grows, and a refusal says why', () => {

@@ -877,20 +877,42 @@ function nearestFit(blocked: Rect[], lo: Pt, hi: Pt, near: Pt): Pt | undefined {
 
 const SPACE = 16; // between a placed part and its neighbours
 
-// Keep a placement in the space already available before growing the zone.
-export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip: NodeId, near?: Pt, above?: number): Pt {
-  const { area, blocked } = region(ctx, zone, r, skip);
+// The corners at which a part of size `w` by `h` stands clear on layer r: those
+// between `lo` and `hi` outside the obstacles. `shape` is the board holding the
+// part, where it is not on this one yet.
+function spotsFor(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, id: NodeId, shape: Ctx = ctx) {
+  const { area, blocked } = region(ctx, zone, r, id);
   const box = { x: 0, y: 0, w, h };
-  const e = extent(ctx, skip, held(ctx, skip, box));
-  const shapes = placementShapes(ctx, skip, box);
+  const e = extent(shape, id, held(shape, id, box));
+  const shapes = placementShapes(shape, id, box);
   const obstaclesFor = (gap: number) => shapes.flatMap(s => blocked.map(b => ({
     x: b.x - s.x - s.w - gap, y: b.y - s.y - s.h - gap, w: b.w + s.w + 2 * gap, h: b.h + s.h + 2 * gap,
   })));
-  const obstacles = obstaclesFor(SPACE);
   const room = standingRoom(ctx, zone, r, { area });
   const lo = { x: room.x - e.x, y: room.y - e.y };
   // Not `room.w` and `room.h`, which stop at zero: a region can be too small.
   const hi = { x: area.x + area.w - SIDE - e.x - e.w, y: (r === 1 ? ctx.p.floors[zone].y - 12 : area.y + area.h) - e.y - e.h };
+  return { lo, hi, obstaclesFor };
+}
+
+// Where the pointer may be for a part to land under it, held `grab` from its
+// corner, or at its middle. Undefined when the layer has to grow to take it.
+export function landingRoom(ctx: Ctx, zone: NodeId, r: number, id: NodeId, shape: Ctx = ctx, grab?: Pt): { room: Rect; taken: Rect[] } | undefined {
+  const size = shape.p.boxes[id] ?? arrangePart({ ...shape, p: structuredClone(shape.p) }, id);
+  const f = factor(shape, id), at = grab ?? { x: size.w * f / 2, y: size.h * f / 2 };
+  const { lo, hi, obstaclesFor } = spotsFor(ctx, zone, r, size, id, shape);
+  for (const gap of [SPACE, 2]) {
+    const obstacles = obstaclesFor(gap);
+    if (!nearestFit(obstacles, lo, hi, lo)) continue;
+    const shifted = (b: Rect) => ({ ...b, x: b.x + at.x, y: b.y + at.y });
+    return { room: shifted({ ...lo, w: hi.x - lo.x, h: hi.y - lo.y }), taken: obstacles.map(shifted) };
+  }
+}
+
+// Keep a placement in the space already available before growing the zone.
+export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip: NodeId, near?: Pt, above?: number): Pt {
+  const { lo, hi, obstaclesFor } = spotsFor(ctx, zone, r, { w, h }, skip);
+  const obstacles = obstaclesFor(SPACE);
   const aim = near ?? lo;
   const right = () => Math.max(lo.x, hi.x, ...obstacles.map(b => b.x + b.w));
   if (above !== undefined && above >= lo.y) {

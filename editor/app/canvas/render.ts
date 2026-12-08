@@ -649,7 +649,7 @@ export function renderPlacementAreas(bounds: Rect, areas: readonly Area[]) {
   const masked = (id: string, paint: (a: Area) => string, extra = '') =>
     `<mask id="${id}" maskUnits="userSpaceOnUse" x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}">` +
     areas.map(paint).join('') + `</mask>${rect(bounds, `class="${id}" mask="url(#${id})"${extra}`)}`;
-  const free = (a: Area, on: boolean) => fill(a.box, !on) + (a.fits ? fill(a.room, on) + a.taken.map(r => fill(r, !on)).join('') : '');
+  const free = (a: Area, on: boolean) => fill(a.box, !on) + (a.fits ? fill(a.land, on) + a.taken.map(r => fill(r, !on)).join('') : '');
   const washes = masked('placement-dim', a => free(a, false)) + masked('placement-fit', a => free(a, true));
   return washes + `<pattern id="placement-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><line y2="8"/></pattern>` +
     masked('placement-margin', a => fill(a.box, a.shown) + fill(a.room, false), ' fill="url(#placement-hatch)"');
