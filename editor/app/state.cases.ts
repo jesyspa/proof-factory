@@ -226,7 +226,7 @@ test('a refused batch that would solve the job records neither a win nor a save'
   assert.match(game.edit(m => {
     assert.equal(typeof addWire(m, delivery.from, delivery.to), 'object');
     assert.equal(typeof addWire(m, { node: zero, port: { kind: 'out' } }, { node: succ, port: { kind: 'arg', index: 0 } }), 'object');
-  })!, /outlet is on layer 1, but its socket is on layer 0/);
+  })!, /needs Nat on layer 0\. 0 is on layer 1; lower it first/);
   assert.equal(game.machine, board);
   assert.equal(game.scene, scene);
   assert.equal(game.solved, false);

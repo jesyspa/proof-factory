@@ -17,6 +17,7 @@ import { endKey, isAbstracted, isZone, outletScope, portKey, rootOf, samePort, s
 import { makeBoard } from './board.ts';
 import type { Board, Presentation, Pt, Rect, Size } from './board.ts';
 import { assignLayers, choosesLayer, layerFaults, layerOf, portLayer, shiftLayers, uphillLoops, wireFault } from './layers.ts';
+import { layerRefusal } from './problem-list.ts';
 import type { ChosenLayers, Layers } from './layers.ts';
 import { Shift } from '../level.ts';
 import { placeWired } from '../wired-start.ts';
@@ -334,7 +335,11 @@ export class Game {
     }
     for (const w of added) {
       const fault = wireFault(layers, w);
-      if (fault) return fault;
+      if (!fault) continue;
+      // Said of the board as it stands, before the refused wire changes any type.
+      return layerRefusal({ core: this.result.core, machine: this.machine, analysis: this.analysis, zoneNames: this.zoneNames,
+        containers: new Map(Object.values(this.shift.zones[this.i]).flat().map(z => [z.name, z])) },
+        w, layers, this.canShiftLayer(w.from.node)) ?? fault;
     }
   }
 

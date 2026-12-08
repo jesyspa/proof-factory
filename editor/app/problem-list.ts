@@ -132,9 +132,35 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
   return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that zone. Only the zone’s own result leaves it.`;
 }
 
+type Naming = Pick<ProblemInput, 'core' | 'machine' | 'containers' | 'zoneNames'>;
+
+// Why a block cannot feed a socket on another layer: what the socket takes and
+// where, and where the block stands, with what it gives if that would not do
+// either. Nothing for a wire from an input, or between parts not on the board.
+export function layerRefusal(input: Naming & Pick<ProblemInput, 'analysis'>, { from, to }: Pick<Wire, 'from' | 'to'>,
+  layers: Layers, movable: boolean): string | undefined {
+  const { machine, analysis } = input, { metas } = analysis;
+  const source = machine.nodes.find((n) => n.id === from.node), target = machine.nodes.find((n) => n.id === to.node);
+  const socket = analysis.sockets.get(to.node)?.find((s) => samePort(s.socket, to.port));
+  if (from.port.kind !== 'out' || !source || !target) return;
+  const a = portLayer(layers, from.node, from.port), b = portLayer(layers, to.node, to.port);
+  const given = analysis.outlets.get(from.node)?.find((o) => samePort(o.outlet, from.port))?.type;
+  const show = (t: typeof given) => {
+    const label = t && metas.show(metas.instantiate(t));
+    return label === '?' ? undefined : label;
+  };
+  const wanted = show(socket?.expected);
+  const fits = !given || !socket?.expected || metas.mayUnify([given, socket.expected]);
+  const needs = wanted ? `${capital(destination(input, target, to.port, true))} needs ${wanted} on layer ${b}`
+    : `${capital(destination(input, target, to.port))} is on layer ${b}`;
+  const name = blockName(source, to.port, input.zoneNames);
+  const stands = !fits && show(given) ? `${capital(name)} gives ${show(given)}, on layer ${a}` : `${capital(name)} is on layer ${a}`;
+  return `${needs}. ${stands}${fits && movable ? `; ${a < b ? 'raise' : 'lower'} it first` : ''}`;
+}
+
 // The socket a problem names: `Build's input 1`, `the output`. With `typed`, the
 // type follows and tells an unnamed input apart, as on the board, which numbers no inputs.
-function destination(input: ProblemInput, n: Node, s: Socket, typed = false): string {
+function destination(input: Naming, n: Node, s: Socket, typed = false): string {
   if (n.kind === 'machine' && s.kind === 'result') return 'the output';
   const name = socketName(input.core, input.machine, input.containers ?? new Map(), n, s);
   const named = () => blockName(n, s, input.zoneNames);
