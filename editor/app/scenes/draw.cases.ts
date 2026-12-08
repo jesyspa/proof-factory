@@ -47,17 +47,19 @@ const statement = '(p q : Prop) (hp : p) (h : p → q) : q';
 const shift = new Shift(readChapter('fixtures/scenes.json'));
 const draw = (board: Parameters<typeof drawBoard>[2]) => drawBoard(shift, 0, board, PALETTES.dark);
 const points = (d: string) => [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [+x, +y]);
-const crates = (animation: string) => [...animation.matchAll(/class="scene-crate( passing)?" style="offset-path:path\('([^']*)'\);--delay:([\d.]+)s/g)]
-  .map(([, passing, d, delay]) => ({ passing: !!passing, d, delay: +delay }));
+const crates = (animation: string) => [...animation.matchAll(/class="scene-crate" style="offset-path:path\('([^']*)'\);--delay:([\d.]+)s/g)]
+  .map(([, d, delay]) => ({ d, delay: +delay }));
+// The crate that ends lowest is the one that reaches the output.
+const delivery = (run: ReturnType<typeof crates>) => run.reduce((a, b) => points(b.d).at(-1)![1] > points(a.d).at(-1)![1] ? b : a);
 
 test('deliver and run send crates along the wires, a block after what feeds it', () => {
   const delivered = draw({ statement, term: 'hp', play: 'deliver' });
-  assert.deepEqual(crates(delivered.animation).map((c) => c.passing), [false]);
+  assert.equal(crates(delivered.animation).length, 1);
   assert.ok(delivered.markup.includes(`<path d="${crates(delivered.animation)[0].d}"`), 'the crate follows a drawn wire');
   assert.match(delivered.animation, /class="scene-arrived"/);
 
   const run = crates(draw({ statement, term: 'h hp', play: 'run' }).animation);
-  const into = run.filter((c) => c.passing), [out] = run.filter((c) => !c.passing);
+  const out = delivery(run), into = run.filter((c) => c !== out);
   assert.equal(into.length, 2);
   assert.ok(into.every((c) => c.delay < out.delay));
   // What leaves the Build starts below what entered it.
@@ -72,7 +74,7 @@ test('a run through a Match goes by the arm the example takes, Self before the o
   assert.equal(crates(draw({ ...nats, play: 'run' }).animation).length, 5);
   const delays = run.map((c) => c.delay).sort((a, b) => a - b);
   assert.equal(new Set(delays).size, 4);
-  assert.equal(run.find((c) => !c.passing)!.delay, delays[3]);
+  assert.equal(delivery(run).delay, delays[3]);
 });
 
 test('seal closes the λ zone into a block at its output and takes the wires inside along', () => {

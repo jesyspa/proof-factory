@@ -36,7 +36,7 @@ function crates(scene: Scene, P: Palette, idle?: ReadonlySet<string>) {
   return crateRuns(scene, idle).map(({ wire, step, last }) => {
     const delay = START + step * RUN;
     const d = 'M' + wire.path.map((p) => `${n(p.x)} ${n(p.y)}`).join('L');
-    let s = `<g class="scene-crate${last ? '' : ' passing'}" style="offset-path:path('${d}');${timed(delay)}">${crate}</g>`;
+    let s = `<g class="scene-crate" style="offset-path:path('${d}');${timed(delay)}">${crate}</g>`;
     const order = last && scene.nodes[0].plugs.find((q) => q.tag?.result)?.pill;
     if (order) s = `<rect class="scene-arrived" style="${timed(delay + RUN, .4)}" x="${n(order.x - 4)}" y="${n(order.y - 4)}" width="${n(order.w + 8)}" height="${n(order.h + 8)}" rx="5" fill="none" stroke="${P.belt}" stroke-width="3"/>${s}`;
     return s;
