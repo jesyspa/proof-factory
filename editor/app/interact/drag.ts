@@ -208,7 +208,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     }
     const handle = t.closest('[data-resize]');
     const resizeId = handle?.getAttribute('data-resize');
-    const underGrip = resizeId ? document.elementsFromPoint(e.clientX, e.clientY).map(plugAt).find(Boolean) : undefined;
+    const underGrip = resizeId && !handle!.hasAttribute('data-over') ? document.elementsFromPoint(e.clientX, e.clientY).map(plugAt).find(Boolean) : undefined;
     if (resizeId && !underGrip && game.canResize(resizeId)) {
       drag = { kind: 'resize', x: p.x, y: p.y, moved: false, id: resizeId, edges: handle!.getAttribute('data-edges') ?? undefined };
       svg.setPointerCapture(e.pointerId);
@@ -301,6 +301,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.resizing = null;
       const r = d.moved && resizeAt(d, point(e));
       if (r) game.resize(r.id, r, r.sides);
+      // A click on a blueprint's margin selects it, as one on the rest of it does.
+      else if (d.id && game.scene.byId.get(d.id)?.blueprint) view.selected = { kind: 'node', id: d.id };
       ctx.refresh();
       return;
     }

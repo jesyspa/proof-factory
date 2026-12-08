@@ -474,15 +474,21 @@ function openLabel(scene: Scene, P: Palette) {
 // Grips keep a readable size on screen, so they follow the scale between redraws.
 export const gripTransform = (scale: number) => `scale(${n(Math.max(12, 16 / scale))})`;
 
-// Every side and corner resizes; the mark stands in the bottom right one.
+// Every side and corner resizes; the mark stands in the bottom right one. A
+// block's handles lie over the tags standing on it, which can fill its top.
 function grip(v: Part, o: DrawOpts, scale: number) {
-  const data = (edges: string) => `data-resize="${esc(v.id)}" data-edges="${edges}" class="resize-edge ${edges}"`;
-  const side = (edges: string, x: number, y: number, d: string) => `<path ${data(edges)} d="M${n(x)} ${n(y)}${d}"/>`;
-  const corner = (edges: string, x: number, y: number) =>
-    `<g ${data(edges)} transform="translate(${n(x)} ${n(y)})"><rect data-grip="" transform="${gripTransform(scale)}" x="-.5" y="-.5" width="1" height="1"/></g>`;
-  const r = v.x + v.w, b = v.y + v.h;
-  return side('n', v.x, v.y, `h${n(v.w)}`) + side('s', v.x, b, `h${n(v.w)}`) + side('w', v.x, v.y, `v${n(v.h)}`) + side('e', r, v.y, `v${n(v.h)}`) +
-    corner('nw', v.x, v.y) + corner('ne', r, v.y) + corner('sw', v.x, b) + corner('se', r, b) +
+  const data = (edges: string, kind = '') => `data-resize="${esc(v.id)}" data-edges="${edges}"${v.shape === 'block' ? ' data-over=""' : ''} class="resize-edge ${edges}${kind}"`;
+  const frame = ({ x, y, w, h }: Rect, kind = '', width = '') => {
+    const side = (edges: string, x: number, y: number, d: string) => `<path ${data(edges, kind)}${width} d="M${n(x)} ${n(y)}${d}"/>`;
+    const corner = (edges: string, x: number, y: number) =>
+      `<g ${data(edges, kind)} transform="translate(${n(x)} ${n(y)})"><rect data-grip="" transform="${gripTransform(scale)}" x="-.5" y="-.5" width="1" height="1"/></g>`;
+    return side('n', x, y, `h${n(w)}`) + side('s', x, y + h, `h${n(w)}`) + side('w', x, y, `v${n(h)}`) + side('e', x + w, y, `v${n(h)}`) +
+      corner('nw', x, y) + corner('ne', x + w, y) + corner('sw', x, y + h) + corner('se', x + w, y + h);
+  };
+  // The whole of a blueprint's margin resizes, not only the part inside it.
+  const s = v.sheet, half = K.SHEET / 2;
+  const sheet = s ? frame({ x: s.x + half, y: s.y + half, w: s.w - K.SHEET, h: s.h - K.SHEET }, ' resize-band', ` stroke-width="${K.SHEET + 6}"`) : '';
+  return sheet + frame(v) +
     `<g data-resize="${esc(v.id)}" class="resize-grip" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${v.cramped ? o.P.bad : o.P.edge}"/></g>`;
 }
 
@@ -563,7 +569,7 @@ const valueBox = (key: string, box: Rect, value: string, stroke: string, P: Pale
 
 // The scene in world coordinates. The scale picks the detail drawn; see `detailKey`.
 export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
-  let zones = '', blocks = '', wires = '', plugs = '', grips = '';
+  let zones = '', blocks = '', wires = '', plugs = '', grips = '', over = '';
   const insets = new Map<string, Inset>();
   const full = scene.full ?? scene, quiet = { ...o, selected: null, highlightInput: false };
   // Small parts are drawn at their own size and scaled down.
@@ -598,7 +604,10 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
       zones += obscured(at(drawZone(v, opts, hasAddPort, shade ? full.range : scene.range, seen, index)), shade);
       if (hasAddPort) plugs += at(addPort(v, o));
     }
-    if (!shade && v.kind !== 'arm' && !v.armless && (o.canResize?.(v.id) ?? true)) grips += at(grip(v, o, seen));
+    if (!shade && v.kind !== 'arm' && !v.armless && (o.canResize?.(v.id) ?? true)) {
+      if (v.shape === 'block') over += at(grip(v, o, seen));
+      else grips += at(grip(v, o, seen));
+    }
     if (!shade && v.shape === 'match' && o.canDivide) {
       const arms = scene.ctx.children.get(v.id) ?? [];
       for (let i = 0; i + 1 < arms.length; i++) {
@@ -627,7 +636,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
   let far = '';
   const inArm = (v: Part): boolean => { const up = full.byId.get(v.holder!); return !!up && (up.kind === 'arm' || inArm(up)); };
   if (scale < FAR_END) for (const v of full.nodes) if (v.kind === 'arm' && !inArm(v) && !partShade(scene, v)) far += farArm(v, o.P);
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${values}${far}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${far}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,

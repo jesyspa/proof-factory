@@ -68,7 +68,9 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
     if (!own && subject?.sel.kind === 'node' && (plug?.node ?? t.closest('[data-resize], [data-addport]')?.getAttribute(
       t.closest('[data-resize]') ? 'data-resize' : 'data-addport')) === subject.sel.id) { stay(); from = pointer; return; }
     const wire = own ? null : t.closest('[data-wire]');
-    const node = own || wire ? null : t.closest('[data-node]');
+    // A blueprint's margin is its resize handle; the bar stands by the whole sheet.
+    const band = t.closest('.resize-band')?.getAttribute('data-resize');
+    const node = own || wire ? null : band ? svg.querySelector(`.sheet[data-node="${CSS.escape(band)}"]`) : t.closest('[data-node]');
     const id = wire?.getAttribute('data-wire') ?? node?.getAttribute('data-node');
     const part = node && id ? ctx.game.scene.byId.get(id) : undefined;
     const el = own ? t.closest(plugSelector) : id && !(node && (!part || part.kind === 'machine')) ? (wire ?? node)! : null;

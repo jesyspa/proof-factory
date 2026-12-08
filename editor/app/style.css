@@ -232,7 +232,8 @@ svg#board.placing.sizing { cursor: crosshair; }
 #board .resize-grip { color: #141719; cursor: nwse-resize; }
 [data-theme="dark"] #board .resize-grip { color: var(--ink); }
 #board .resize-grip:not(:hover, :focus-visible) > path { opacity: .65; }
-#board path.resize-edge { fill: none; stroke: transparent; stroke-width: 7px; vector-effect: non-scaling-stroke; pointer-events: stroke; }
+#board path.resize-edge:not(.resize-band) { stroke-width: 7px; vector-effect: non-scaling-stroke; }
+#board path.resize-edge { fill: none; stroke: transparent; pointer-events: stroke; }
 #board g.resize-edge { fill: transparent; }
 #board .resize-edge:is(.n, .s) { cursor: ns-resize; }
 #board .resize-edge:is(.e, .w) { cursor: ew-resize; }
