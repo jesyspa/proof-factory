@@ -1,6 +1,5 @@
 {
   "title": "Draft campaign",
-  "intro": "To make a wire, drag from an outlet to a socket, or click one and then the other. An orange dot is a socket that still needs a wire. If you get stuck, one press of Hint shows a next step without changing your board.",
   "chapters": [
     "numbers.json",
     "shift2.json",

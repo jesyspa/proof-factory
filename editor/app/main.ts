@@ -200,7 +200,6 @@ function main() {
   const hint = setupHint(ctx, $('job-hint'), () => files.manifest?.hint !== false, playtest.hintPressed);
   const scenes = setupScenes($('scene'), () => PALETTES[view.scheme]);
   const campaign = setupCampaign(ctx, files, dialog, scenes, {
-    directStart: campaignId === 'main' || campaignId === 'draft',
     resetBoard: resetBoardPanel,
     theme: { choice: themeChoice, set: setTheme }, leave: playtest.leave, visit: playtest.visit,
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,

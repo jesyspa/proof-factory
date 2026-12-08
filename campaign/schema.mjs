@@ -63,7 +63,7 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
  * @typedef {{ id: string, title: string, star?: boolean }} JobOutline
  * @typedef {{ id: string, before: string, title?: string }} SceneOutline
  * @typedef {{ id: string, title: string, levels: JobOutline[], scenes?: SceneOutline[] }} ChapterOutline
- * @typedef {{ title: string, intro: string, chapters: string[], outline: ChapterOutline[], stars?: boolean, hint?: boolean }} CampaignManifest
+ * @typedef {{ title: string, chapters: string[], outline: ChapterOutline[], stars?: boolean, hint?: boolean }} CampaignManifest
  */
 
 /** @param {string} at @param {string} message @returns {never} */
@@ -131,7 +131,7 @@ export const outlineOf = ({ id, title, levels, scenes }) => ({
 
 /** @param {unknown} value @returns {CampaignManifest} */
 export function parseManifest(value, at = 'campaign.json') {
-  const { title, intro, chapters, outline, stars, hint } = object(value, at);
+  const { title, chapters, outline, stars, hint } = object(value, at);
   const files = list(chapters, `${at}.chapters`, (value, path) => {
     const file = text(value, path);
     if (!/^(?:[\w-]+\/)*[\w-]+\.json$/.test(file)) invalid(path, 'expected a relative chapter JSON path');
@@ -141,7 +141,7 @@ export function parseManifest(value, at = 'campaign.json') {
   const shifts = list(outline, `${at}.outline`, parseChapterOutline);
   if (shifts.length !== files.length) invalid(`${at}.outline`, 'expected one entry per chapter');
   return {
-    title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`), chapters: files, outline: shifts,
+    title: text(title, `${at}.title`), chapters: files, outline: shifts,
     ...(stars === undefined ? {} : { stars: bool(stars, `${at}.stars`) }),
     ...(hint === undefined ? {} : { hint: bool(hint, `${at}.hint`) }),
   };

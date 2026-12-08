@@ -266,14 +266,6 @@ dialog a { color: var(--accent); }
 .controls :is(th, td) { text-align: left; vertical-align: top; padding: 2px 12px 2px 0; border-bottom: 1px solid var(--line); }
 .controls thead th { color: var(--quiet); font-weight: 400; }
 .controls tbody th { font-weight: 600; }
-.machine-example { margin: 12px 0; }
-.machine-example figcaption { color: var(--quiet); }
-.dialog-diagram { display: block; width: min(100%, 400px); }
-.dialog-diagram .casing { fill: var(--bg); stroke: var(--line); }
-.dialog-diagram .block, .dialog-diagram .ports { fill: var(--btn); stroke: var(--quiet); }
-.dialog-diagram .pipe { fill: none; stroke: var(--quiet); stroke-width: 5; }
-.dialog-diagram .callouts { stroke: var(--quiet); }
-.dialog-diagram text { fill: var(--ink); font-size: 11px; }
 #privacy-notice, #privacy-dialog { --edge: var(--line); --text: var(--ink); }
 #dialog > #privacy-notice { margin-bottom: 12px; padding-inline: 0; }
 #feedback-dialog, #chapter-feedback {

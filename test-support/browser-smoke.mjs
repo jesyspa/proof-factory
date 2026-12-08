@@ -28,7 +28,6 @@ async function play(page, origin) {
   await button('Play the main campaign').press('Enter');
   assert.equal(page.url(), `${origin}/editor/`);
   await button('Play').press('Enter');
-  await button('Start job').press('Enter');
   // The opening scene plays over the first job; Esc skips to it, and the Jobs list replays it.
   const scene = page.locator('#scene[open]');
   await scene.waitFor();

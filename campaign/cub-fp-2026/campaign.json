@@ -1,6 +1,5 @@
 {
   "title": "From wires to lists",
-  "intro": "Build machines for proofs and programs in Lean, starting with a proof on a wire and working up to functions on lists.",
   "stars": true,
   "hint": false,
   "chapters": [

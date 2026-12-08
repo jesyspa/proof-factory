@@ -5,7 +5,7 @@ import type { setupScenes } from '../scenes/player.ts';
 import type { Job } from '../state.ts';
 import type { Ctx, ThemeChoice } from '../view.ts';
 import { esc } from '../canvas/render.ts';
-import { aboutText, controlsTable, machineExample, prose, wiringExample } from './dialog.ts';
+import { aboutText, controlsTable, prose } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
 
 // A new player sees the welcome screen before anything of the campaign loads;
@@ -13,7 +13,6 @@ import type { setupDialog } from './dialog.ts';
 // campaign fetches its manifest, which is all the menu reads; a job's shift
 // loads when the job opens, one shift at a time.
 export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType<typeof setupDialog>, playScene: ReturnType<typeof setupScenes>, hooks: {
-  directStart: boolean;
   resetBoard(opening?: boolean): void;
   theme: { choice(): ThemeChoice; set(choice: ThemeChoice): void };
   leave(): void;
@@ -77,39 +76,19 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     if (i + 1 < shift.length) idle(() => { if (game.shift === shift) shift.prepare(i + 1); });
   }
 
-  // The player chose the campaign: resume the saved job, or introduce the first.
+  // The player chose the campaign: resume the saved job, or open the first.
   async function enter() {
     const mine = ++request;
     loading('the campaign');
     try {
       await files.open();
-      const saved = game.saved;
-      if (saved) { if (mine === request) await open(...saved); return; }
-      await files.load(0);
-    } catch (cause) { if (mine === request) failed(cause); return; }
-    if (mine !== request) return;
-    if (hooks.directStart) startJob(); else intro();
+      if (mine === request) await open(...(game.saved ?? first));
+    } catch (cause) { if (mine === request) failed(cause); }
   }
 
   function welcome() {
     dialog.show('Welcome to Proving with Pipes', prose('Build machines that prove statements and compute results. Learn one topic at a time in the Campaign.'),
       [['Play', enter]], { primary: true, escape: false });
-  }
-
-  const firstShift = () => files.shift(0)!;
-  const firstGoal = () => prose(firstShift().level(0).intro ?? '');
-
-  // An opening scene states the goal in place of the first job's intro.
-  const opens = () => firstShift().chapter.scenes?.some((s) => s.before === firstShift().level(0).id);
-
-  function startJob() {
-    dialog.show(label(...first), (opens() ? '' : firstGoal()) + wiringExample + prose(files.manifest!.intro),
-      [['Start job', () => open(...first)], ['Back', welcome]], { primary: true, escape: welcome });
-  }
-
-  function intro() {
-    dialog.show(label(...first), prose(files.manifest!.intro || firstShift().chapter.intro) + machineExample + (opens() ? '' : firstGoal()),
-      [['Start job', () => open(...first)], ['Back', welcome]], { primary: true, escape: welcome });
   }
 
   function levels() {
