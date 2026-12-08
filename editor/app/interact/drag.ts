@@ -84,8 +84,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const ends = start && target && wireEnds(start, target);
     if (!ends) return false;
     cancelWire();
-    game.wire(...ends);
-    ctx.refresh();
+    // A wire into a Match can open its arms.
+    followGrowth(ctx, () => { game.wire(...ends); ctx.refresh(); });
     return true;
   };
 
