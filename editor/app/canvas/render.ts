@@ -230,8 +230,7 @@ function drawBlock(v: Part, o: DrawOpts, opened: boolean, scale: number): string
   let s = '';
   const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`;
   s += rect(v, `fill="${c.fill}" ${frame}`);
-  // A Build has no title: its function arrives at the plug on its left.
-  if (!opened && v.kind !== 'build') s += blockTitle(v, o, scale);
+  if (!opened) s += blockTitle(v, o, scale);
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.lean ?? v.title)}</title>` : ''}${s}</g>`;
 }
 

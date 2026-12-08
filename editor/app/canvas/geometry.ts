@@ -204,9 +204,7 @@ export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect 
 // A block's or Match's own size, from its name and input tags.
 export function naturalSize(part: PartInfo): Size {
   const tags = tagsWidth(topSockets(part), true);
-  // A Build has no title.
-  const title = part.kind === 'build' ? 0
-    : Math.max(textW(part.title, 13) + (part.symbol ? K.SYMBOL + 4 : 0) + 24, textW(part.lean ?? '', 9) + 12);
+  const title = Math.max(textW(part.title, 13) + (part.symbol ? K.SYMBOL + 4 : 0) + 24, textW(part.lean ?? '', 9) + 12);
   if (part.armless) return { w: Math.max(K.ARMLESS_W, tags, titleWidth(part) + badgeW(part) + 24), h: K.TITLE + K.ARMLESS_BODY };
   if (part.shape === 'match') return { w: Math.max(220, tags, titleWidth(part) + badgeW(part) + 24), h: K.HEAD + 70 };
   return { w: Math.max(K.BW, title, tags), h: K.BH };
