@@ -26,7 +26,7 @@ export function exampleInputs(shift: Shift, i: number, statement: string, exampl
 export function exampleLabel(shift: Shift, i: number, statement: string, example: Example, core: Core): string {
   const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
   return [...exampleInputs(shift, i, statement, example)]
-    .map(([name, term]) => `${name} = ${show(term, hooks).replace(/^fun (.+?) => /, '$1 ↦ ')}`).join(', ');
+    .map(([name, term]) => `${name} = ${show(term, hooks)}`).join(', ');
 }
 
 // A value to print: a numeral, or a constructor of values. Types, functions
