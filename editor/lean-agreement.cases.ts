@@ -464,7 +464,7 @@ test('Lean rejects the mismatched proof in the exported candidate', () => {
       | Nat.zero => Eq.refl (Nat.succ Nat.zero)
       | Nat.succ k => congrArg (fun (x : Nat) => Nat.succ x) (addZero k)`),
   ]);
-  rejected(a, /wire carries Nat.succ 0/);
+  rejected(a, /wire carries \+1 0/);
   assert.ok(a.rejectedLean);
   assert.match(a.rejectedLean, /def add /);
   const run = runLean(a.rejectedLean);
