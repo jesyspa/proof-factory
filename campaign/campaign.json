@@ -8,7 +8,7 @@
     "draft/shift5.json",
     "draft/shift6.json",
     "draft/shift7.json",
-    "lists.json",
+    "draft/shift8.json",
     "inductive.json",
     "draft/shift10.json",
     "functors-monads.json"
@@ -208,29 +208,21 @@
       "id": "Lists",
       "title": "Items in a row",
       "levels": [
-        { "id": "nums", "title": "Zero followed by one" },
+        { "id": "two_list", "title": "A list of two numbers" },
         { "id": "length", "title": "Count the items" },
-        { "id": "length_nums", "title": "Zero followed by one has length two" },
         { "id": "append", "title": "Join two lists" },
-        { "id": "nil_append", "title": "Joining an empty list on the left" },
-        { "id": "map", "title": "Transform every item" },
-        { "id": "length_map", "title": "Mapping preserves length" },
-        { "id": "append_nil", "title": "Joining an empty list on the right" },
-        { "id": "plus", "title": "Add by counting down the first number" },
-        { "id": "length_append", "title": "The length of a joined list" },
-        { "id": "append_assoc", "title": "Regrouping lists" },
-        { "id": "map_append", "title": "Map over a join" },
-        { "id": "map_map", "title": "Two passes, one pass" },
+        { "id": "map", "title": "Change every item" },
         { "id": "reverse", "title": "Reverse a list" },
-        { "id": "reverse_append", "title": "Reverse a join" },
-        { "id": "reverse_append_singleton", "title": "The last item becomes the first" },
+        { "id": "length_append", "title": "The length of a joined list" },
+        { "id": "append_nil", "title": "Joining an empty list on the right" },
+        { "id": "map_map", "title": "Two passes, one pass" },
+        { "id": "reverse_append_singleton", "title": "The last item comes out first" },
         { "id": "reverse_reverse", "title": "Reversing twice restores the list" }
       ],
       "scenes": [
-        { "id": "opening", "before": "nums" },
+        { "id": "opening", "before": "two_list" },
         { "id": "head_tail", "before": "length", "title": "Open a list" },
-        { "id": "every_item", "before": "map", "title": "One tool for every item" },
-        { "id": "closing", "before": "end", "title": "Your own kinds of items" }
+        { "id": "closing", "before": "end", "title": "Lists of any length" }
       ]
     },
     {

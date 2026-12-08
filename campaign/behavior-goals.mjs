@@ -11,10 +11,11 @@ const numbers = {
 };
 const lists = {
   nums: 'Return the list [0, 1].',
+  two_list: 'Return the list [m, n].',
   length: 'Count the items in xs.',
   append: 'Return the items of xs followed by the items of ys.',
   plus: 'Add m and n, recursing on m.',
-  map: 'Use f on each entry of xs, in the same order.',
+  map: 'Use f on each item of xs, in the same order.',
   reverse: 'Return the items of xs in reverse order.',
 };
 const optionMap = 'Use f on the value inside the option, leaving an empty option empty.';

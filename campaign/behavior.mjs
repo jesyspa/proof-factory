@@ -113,7 +113,7 @@ const naturals = {
   iterate: examples([[inc, zero, three], [inc, one, three], [twice, three, two]]),
 };
 const lists = {
-  nums: examples([[]]), length, append, plus: addition(true), map: listMap,
+  nums: examples([[]]), two_list: examples([[three, one], [zero, four]]), length, append, plus: addition(true), map: listMap,
   reverse: examples([[nat, nil(nat)], [nat, list(nat, three)], [nat, xs], [bool, flags]]),
 };
 

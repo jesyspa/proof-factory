@@ -1,0 +1,202 @@
+{
+  "id": "Lists",
+  "title": "Items in a row",
+  "intro": "The items in this shift are lists: any number of things of one type, in order.",
+  "levels": [
+    {
+      "id": "two_list",
+      "title": "A list of two numbers",
+      "kind": "def",
+      "statement": "(m n : Nat) : List Nat",
+      "allows": { "constants": ["List.nil", "List.cons"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["List.nil", "List.cons"],
+      "start": "List.cons m _",
+      "solution": "List.cons m (List.cons n List.nil)",
+      "values": [{ "m": "3", "n": "5" }, { "m": "5", "n": "3" }]
+    },
+    {
+      "id": "length",
+      "title": "Count the items",
+      "kind": "def",
+      "statement": "(α : Type) (xs : List α) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match xs with\n  | List.nil => _\n  | List.cons _ j => Nat.succ (length α _)",
+      "noInfer": ["Self 1"],
+      "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)",
+      "values": [
+        { "α": "Nat", "xs": "List.cons 4 (List.cons 7 (List.cons 2 List.nil))" },
+        { "α": "Nat", "xs": "List.nil" }
+      ],
+      "outro": "No item reaches the output, so the same build counts a list of any type."
+    },
+    {
+      "id": "append",
+      "title": "Join two lists",
+      "kind": "def",
+      "statement": "(α : Type) (xs ys : List α) : List α",
+      "allows": { "constants": ["List.nil", "List.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => List.cons h (append α _ _)",
+      "solution": "match xs with\n  | List.nil => ys\n  | List.cons h t => List.cons h (append α t ys)",
+      "values": [
+        { "α": "Nat", "xs": "List.cons 1 (List.cons 2 List.nil)", "ys": "List.cons 3 List.nil" },
+        { "α": "Nat", "xs": "List.nil", "ys": "List.cons 3 List.nil" }
+      ],
+      "outro": "Self joins the rest of `xs` to `ys`, and “add front” puts the first item back on. `ys` goes in whole."
+    },
+    {
+      "id": "map",
+      "title": "Change every item",
+      "kind": "def",
+      "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
+      "allows": { "constants": ["List.nil", "List.cons"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => List.cons _ _",
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons (f h) (map α β f t)",
+      "values": [
+        { "α": "Nat", "β": "Nat", "f": "fun x => x + x", "xs": "List.cons 3 (List.cons 1 (List.cons 2 List.nil))" },
+        { "α": "Nat", "β": "Nat", "f": "fun x => x + x", "xs": "List.nil" }
+      ],
+      "outro": "`f` turns each `α` into a `β`, so what comes out is a `List β`."
+    },
+    {
+      "id": "reverse",
+      "title": "Reverse a list",
+      "kind": "def",
+      "statement": "(α : Type) (xs : List α) : List α",
+      "intro": "“join” is your job “Join two lists”. It puts all the items of its first list in front of its second.",
+      "allows": { "constants": ["List.nil", "List.cons", "append"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match xs with\n  | List.nil => _\n  | List.cons k j => _",
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
+      "values": [
+        { "α": "Nat", "xs": "List.cons 1 (List.cons 2 (List.cons 3 List.nil))" },
+        { "α": "Nat", "xs": "List.nil" }
+      ],
+      "outro": "The first item goes last, joined on as a list of its own, `[k]`, behind the rest in reverse."
+    },
+    {
+      "id": "length_append",
+      "title": "The length of a joined list",
+      "kind": "theorem",
+      "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
+      "allows": { "constants": ["Nat.succ", "Nat.add", "Eq.refl", "congrArg", "length", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
+      "start": "match xs with\n  | List.nil => _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_append α _ ys)",
+      "noInfer": ["Self 1"],
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_append α t ys)",
+      "outro": "Each item of `xs` adds one to the length of the joined list and one to the sum, so joining loses no item and makes none."
+    },
+    {
+      "id": "append_nil",
+      "title": "Joining an empty list on the right",
+      "kind": "theorem",
+      "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
+      "intro": "Make blueprint turns a block into a tool whose inputs are its empty sockets. A socket that is already wired stays wired, and the tool uses what it carries every time.\n\n“both sides” takes its tool on {canvasLevel:1}, and only blocks on that layer can feed it.",
+      "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (append_nil α j)",
+      "noInfer": ["congrArg 4", "List.cons 1"],
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
+      "outro": "The tool puts `k` in front of whatever list it gets. Used on both sides of what Self proves about `j`, it gives the claim about `k :: j`."
+    },
+    {
+      "id": "map_map",
+      "title": "Two passes, one pass",
+      "kind": "theorem",
+      "intro": "A block placed while an empty socket is selected comes wired to it, on the same layer as the socket.",
+      "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
+      "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (map_map α β γ f g j)",
+      "noInfer": ["congrArg 4", "List.cons 1"],
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (g (f k)) r) (map_map α β γ f g j)",
+      "outro": "Changing every item with `f` and then every item with `g` gives the same list as one pass that does both to each item."
+    },
+    {
+      "id": "reverse_append_singleton",
+      "title": "The last item comes out first",
+      "kind": "theorem",
+      "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
+      "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append", "reverse"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (reverse_append_singleton α j h)",
+      "noInfer": ["congrArg 4", "append 1"],
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => append α r (List.cons k List.nil)) (reverse_append_singleton α j h)",
+      "outro": "Whatever is joined on at the end of a list is at the front once the list is reversed."
+    },
+    {
+      "id": "reverse_reverse",
+      "title": "Reversing twice restores the list",
+      "kind": "theorem",
+      "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
+      "intro": "“last to first” is your proof that reversing a list with `h` joined on at its end puts `h` in front.",
+      "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans (reverse_append_singleton α (reverse α t) h) (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
+      "outro": "Reversing sends the first item to the end, and reversing again brings it back to the front."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening",
+      "before": "two_list",
+      "card": true,
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A list holds any number of things of one type, in order. An item of type `List Nat` holds numbers."
+        },
+        {
+          "id": "b2",
+          "text": "An “add front” block puts an item at the front of a list. Here `rest` holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
+          "board": {
+            "statement": "(n : Nat) (rest : List Nat) : List Nat",
+            "term": "List.cons n rest",
+            "values": { "n": "3", "rest": "List.cons 5 List.nil" },
+            "play": "run"
+          }
+        },
+        {
+          "id": "b3",
+          "text": "An “empty” block makes the list with nothing in it, written `[]`. Any list can be made by adding items to the front of that one."
+        }
+      ]
+    },
+    {
+      "id": "head_tail",
+      "before": "length",
+      "title": "Open a list",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Every list is empty, or is an item added to the front of another list. So a Match on a list has an arm for each.",
+          "board": {
+            "statement": "(xs : List Nat) : List Nat",
+            "term": "match xs with\n  | List.nil => _\n  | List.cons h t => _"
+          }
+        },
+        {
+          "id": "b2",
+          "text": "The “add front” arm hands you the first item, `h`, and the list of the others, `t`. Such a list is written `h :: t`.",
+          "board": {
+            "statement": "(xs : List Nat) : List Nat",
+            "term": "match xs with\n  | List.nil => _\n  | List.cons h t => t",
+            "focus": ["h", "t"],
+            "values": { "xs": "List.cons 4 (List.cons 7 (List.cons 2 List.nil))" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "before": "end",
+      "title": "Lists of any length",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Reversed twice, these three numbers are back in order. Your proof says the same of every list, whatever its items and however many there are.",
+          "board": {
+            "statement": "(α : Type) (xs : List α) : List α",
+            "term": "reverse α (reverse α xs)",
+            "values": { "α": "Nat", "xs": "List.cons 1 (List.cons 2 (List.cons 3 List.nil))" },
+            "play": "run"
+          }
+        }
+      ]
+    }
+  ]
+}
