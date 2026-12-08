@@ -156,17 +156,17 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Your “swap” block takes two types on {canvasLevel:1} before it takes a pair. Here `α` and `β` tell it what the pair holds, in that order, so it knows it hands back a `β × α`.",
-          "board": { "upper": true, "statement": "(α β : Type) (x : α × β) : β × α", "term": "swap α β x" }
+          "text": "Your “swap” block takes two types on {canvasLevel:1} before it takes a pair. Here `Bool` and `Nat` tell it what the pair holds, in that order, so it knows it hands back a `Nat × Bool`.",
+          "board": { "upper": true, "statement": "(x : Bool × Nat) : Nat × Bool", "term": "swap Bool Nat x" }
         },
         {
           "id": "b2",
-          "text": "On the {canvasLevel:0}, the pair is swapped as before, here with `α` as `Bool` and `β` as `Nat`.",
+          "text": "On the {canvasLevel:0}, the pair is swapped as before.",
           "board": {
-            "statement": "(α β : Type) (x : α × β) : β × α",
-            "term": "swap α β x",
+            "statement": "(x : Bool × Nat) : Nat × Bool",
+            "term": "swap Bool Nat x",
             "play": "run",
-            "values": { "α": "Bool", "β": "Nat", "x": "Prod.mk Bool.true 3" }
+            "values": { "x": "Prod.mk Bool.true 3" }
           }
         }
       ]
