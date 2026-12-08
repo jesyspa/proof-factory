@@ -28,6 +28,17 @@ nightlyTest('a job in each shift accepts its reference solution but not its star
   }
 });
 
+// What the game checks when the player finishes a job: the parser, the floor's
+// rules and the comparison with the reference all have to agree on it.
+test('every main campaign job counts its own reference solution as solved', () => {
+  for (const chapter of readChapters()) {
+    const shift = new Shift(chapter);
+    chapter.levels.forEach((level, i) => {
+      assert.ok(shift.solved(i, shift.check(i, shift.machine(i, { solution: true }))), `${chapter.id}/${level.id}`);
+    });
+  }
+});
+
 nightlyTest('cached prerequisites give fresh results for successive edits, including loose blocks', () => {
   const shift = functors;
   const i = shift.index.get('all_pairs')!;
