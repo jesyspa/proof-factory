@@ -2,8 +2,7 @@
 // the construction list. A slot keeps its block across jobs; a job without
 // that block shows the slot empty. A slot the player never set holds the tool
 // that has that digit by default, if the job offers it; one the player
-// cleared ('') stays empty. Empty slots show only while a block is dragged
-// near the bar, so a filled slot's key need not match its place.
+// cleared ('') stays empty.
 export const SLOT_KEYS = '1234567890';
 export type Saved = (string | null)[];
 

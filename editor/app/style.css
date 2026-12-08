@@ -133,12 +133,11 @@ body:has(#feedback-open) .side { bottom: 60px; }
 .hover-actions button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 26px; padding: 2px 8px; background: transparent; border-color: transparent; text-align: left; }
 .hover-actions button:hover { background: var(--btn); }
 .hover-actions kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
-/* Filled slots stand together; a drag toward the bar opens all ten. */
 .hotbar {
   --frame-edge: bottom; position: fixed; bottom: 8px; left: calc(var(--shelf-w) + 16px); right: calc(var(--side-w) + 16px); margin-inline: auto;
   display: flex; width: max-content; max-width: calc(100vw - var(--shelf-w) - var(--side-w) - 32px); gap: 4px; padding: 4px;
 }
-.hotbar[hidden], .hotbar:not(.open, :has(button)), .hotbar:not(.open) .empty { display: none; }
+.hotbar[hidden] { display: none; }
 .hotbar [data-slot] { position: relative; flex: 0 1 84px; width: 84px; height: 44px; min-width: 0; display: grid; place-items: center; padding: 10px 4px 2px; border-radius: 6px; font-size: 13px; line-height: 1.15; }
 .hotbar button[data-slot] { touch-action: none; }
 .hotbar [data-slot] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

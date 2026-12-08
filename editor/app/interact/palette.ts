@@ -14,8 +14,6 @@ import { SLOT_KEYS, editBar, readBar, shownSlots } from '../hotbar.ts';
 import type { BarEdit } from '../hotbar.ts';
 
 const BAR_KEY = 'proving-with-pipes-next:hotbar';
-// A drag this near the window's bottom edge shows the bar's empty slots.
-const NEAR_BAR = 120;
 // Storage may be full or blocked; the bar then lasts for the visit.
 function storage<T>(use: () => T): T | undefined { try { return use(); } catch { return undefined; } }
 import { parseSocket, pendingPlug } from './wire.ts';
@@ -138,7 +136,6 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     suppressClick = !!press?.dragging;
     press = null;
     target(undefined);
-    bar.classList.remove('open');
     cancelAction(ctx);
   }
   function pressed(e: PointerEvent) {
@@ -159,7 +156,6 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
       press.dragging = true;
       if (!same(view.placing, template(press.item))) choose(press.item);
     }
-    if (e.clientY > innerHeight - NEAR_BAR) bar.classList.add('open');
     target(slotAt(e));
     board?.carryTo(e);
   }
@@ -172,7 +168,6 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     suppressClick = e.type === 'pointerup';
     const at = e.type === 'pointerup' ? e : { clientX: NaN, clientY: NaN, shiftKey: false };
     const slot = slotAt(at);
-    bar.classList.remove('open');
     if (slot !== undefined || (from !== undefined && !board?.over(at))) {
       view.placing = null; view.feeding = null; view.carry = { raise: 0, at: null };
       if (slot === undefined) editSlots({ clear: from! });
@@ -218,7 +213,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
         ? `<button type="button" data-slot="${i}" data-item="${esc(item.key)}" aria-keyshortcuts="${SLOT_KEYS[i]}" title="${esc(item.lean ?? item.label)} (${SLOT_KEYS[i]})"><kbd>${SLOT_KEYS[i]}</kbd><span>${shown(item)}</span></button>`
         : `<span data-slot="${i}" class="empty"><kbd>${SLOT_KEYS[i]}</kbd></span>`;
     }).join('');
-    bar.hidden = !items.size;
+    bar.hidden = false;
   }
   // A new value re-arms Number when it is chosen.
   el.oninput = () => { const n = items.get('number'); if (n && view.placing?.kind === 'const' && /^\d+$/.test(view.placing.name)) { view.placing = template(n); ctx.draw(); } };
