@@ -207,3 +207,17 @@ test('two sockets of one type on a block are told apart', () => {
   game.load(m);
   assert.deepEqual(texts(game), ['Self’s input `m` needs `Nat`', 'Self’s input `n` needs `Nat`']);
 });
+
+test('a proof wired where a claim is wanted fills nothing', () => {
+  const game = job('implication.json', 'modus_ponens');
+  const root = rootOf(game.machine)!;
+  game.place({ kind: 'const', name: 'Or.inl' }, root.id);
+  const left = game.machine.nodes.find((n) => n.kind === 'const' && n.name === 'Or.inl')!;
+  const hp = root.ports.find((d) => d.name === 'hp')!;
+  const m = structuredClone(game.machine);
+  assert.notEqual(typeof addWire(m, { node: root.id, port: { kind: 'port', port: hp.id } }, { node: left.id, port: { kind: 'arg', index: 0 } }), 'string');
+  game.load(m);
+  assert.deepEqual(texts(game).filter((t) => t.includes('claim')), ['∨ left’s first type input takes a claim, but the wire carries something of type p']);
+  const { analysis } = game.result.machines.at(-1)!;
+  assert.doesNotMatch(analysis.metas.show(analysis.metas.instantiate(analysis.outlets.get(left.id)![0].value!)), /hp/);
+});

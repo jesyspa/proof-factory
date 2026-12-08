@@ -245,7 +245,7 @@ function main() {
 
   function resetBoardPanel(opening = false) {
     if (opening) leanPanel.close();
-    toolbar.reset(); palette.reset(); palette.draw(); renderJob(game, $('job')); behavior.open();
+    toolbar.reset(); palette.reset(); palette.draw(); $('job-title').textContent = game.job.title; renderJob(game, $('job')); behavior.open();
     layerRange.draw();
     // Framing measures the panels, so they show this job first.
     ctx.refresh(); toolbar.frame(); ctx.draw();

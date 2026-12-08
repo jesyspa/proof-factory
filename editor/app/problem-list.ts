@@ -103,10 +103,15 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
         if (name) return `input \`${name}\``;
       }
       const skip = n.kind === 'const' ? implicitInfo(core, n.name)?.skip ?? 0 : 0;
-      if (s.index < skip) return `hidden input ${s.index + 1}`;
+      const all = n.kind === 'const' ? inputsOf(boardDeclaration(core, n.name).type).slice(0, n.applyCount) : [];
+      if (s.index < skip) {
+        const types = all.filter((b) => b.type), hidden = all[s.index];
+        if (!hidden?.type) return `hidden input ${s.index + 1}`;
+        return types.length > 1 ? `${ORDINALS[types.indexOf(hidden)]} type input` : 'type input';
+      }
       // Type inputs stand apart on the board: they go by name, and the others
       // are counted without them.
-      const binders = n.kind === 'const' ? inputsOf(boardDeclaration(core, n.name).type).slice(skip, n.applyCount) : [];
+      const binders = all.slice(skip);
       const own = binders[s.index - skip];
       // A type input named by one letter shows no name on the board.
       if (own?.type && binders.length > 1) {

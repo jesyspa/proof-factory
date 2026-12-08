@@ -123,6 +123,7 @@ body:has(#feedback-open) .side { bottom: 60px; }
 #selection-actions > #selection-type, #selection-actions > #build-note { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 #brief:not(:has(> :not([hidden]))), .side > #lean-box:not([open]) { display: none; }
 #job-target:not([hidden]) + #job:not([hidden]) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+#job-title { font-size: 1.05em; margin: 0 0 6px; }
 #job-target { overflow-wrap: anywhere; }
 #job-target h2, .behavior-failure h2 { font-size: .9em; margin: 0; }
 #job-target p { margin: 2px 0 0; }

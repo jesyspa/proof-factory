@@ -246,7 +246,9 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   function mismatch(c: UnifyConstraint) {
     if (!c.at) return;
     const [expected, actual] = c.check ? [fmt(c.check.meta), fmt(c.b)] : M.showDifference(c.b, c.a);
-    fail(c.at, `This socket takes ${sortWords(expected) ?? expected}, but the wire carries ${sortWords(actual) ?? actual}`);
+    // Where a type itself is wanted, a wire of anything else says what it holds.
+    const carried = sortWords(actual) ?? (sortWords(expected) ? `something of type ${actual}` : actual);
+    fail(c.at, `This socket takes ${sortWords(expected) ?? expected}, but the wire carries ${carried}`);
   }
 
   function attempt(c: Constraint): boolean {
@@ -295,7 +297,11 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       }
       const checks = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && !!c.check && open(c))
         .sort((a, b) => a.check!.rank - b.check!.rank);
-      if (checks.some((c) => attempt(c))) continue;
+      // A mistyped wire fills nothing: its value would spread to what follows.
+      for (const c of checks) {
+        if (errors.some((e) => e.at.kind === 'wire' && c.at?.kind === 'wire' && e.at.wire === c.at.wire)) c.done = true;
+      }
+      if (checks.some((c) => !c.done && attempt(c))) continue;
       const newer = constraints.filter((c) => wanted(c) && age(c) > joined).map(age);
       if (newer.length) { joined = Math.min(...newer); continue; }
       const stuck = constraints.filter((c): c is UnifyConstraint => c.kind === 'unify' && open(c) && !c.check);
