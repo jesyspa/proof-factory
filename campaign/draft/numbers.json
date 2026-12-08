@@ -102,7 +102,8 @@
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "let d := fun x => Nat.succ (x + x); d (d n)",
-      "values": [{ "n": "3" }, { "n": "0" }]
+      "values": [{ "n": "3" }, { "n": "0" }],
+      "start": "let d := fun x => _; d (d n)"
     },
     {
       "id": "apply",
@@ -122,10 +123,10 @@
       "kind": "def",
       "statement": "(f : Nat → Nat) (n : Nat) : Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "start": "f _",
       "solution": "f (f n)",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "outro": "Your machine joins the palette as `twice`. Its first socket takes a function, so a blueprinted zone can go there."
+      "outro": "Your machine joins the palette as `twice`. Its first socket takes a function, so a blueprinted zone can go there.",
+      "startingBlocks": [{ "kind": "built", "x": 0, "y": 0 }, { "kind": "built", "x": 0, "y": 0 }]
     },
     {
       "id": "add_four",
@@ -134,9 +135,10 @@
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["twice", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "highlights": ["twice"],
+      "highlights": ["lambda"],
       "solution": "twice (fun x => Nat.succ (Nat.succ x)) n",
-      "values": [{ "n": "3" }, { "n": "0" }]
+      "values": [{ "n": "3" }, { "n": "0" }],
+      "start": "twice _ n"
     },
     {
       "id": "compose",
