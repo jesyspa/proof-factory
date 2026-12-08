@@ -87,15 +87,24 @@
       "intro": "A solved job is a block from then on. “flag as number” is the job “Turn a flag into a number”."
     },
     {
+      "id": "wrap",
+      "title": "Pack a number as a choice",
+      "kind": "def",
+      "intro": "“left” and “right” take their type from the socket their output is wired to.",
+      "statement": "(n : Nat) : Nat ⊕ Bool",
+      "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Sum.inl"],
+      "solution": "Sum.inl n",
+      "values": [{ "n": "4" }, { "n": "0" }]
+    },
+    {
       "id": "mirror",
       "title": "Swap the sides of a choice",
       "kind": "def",
-      "intro": "“left” and “right” take their type from the socket their output is wired to.",
       "statement": "(x : Nat ⊕ Bool) : Bool ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Sum.inl n => Sum.inr n\n  | Sum.inr b => Sum.inl b",
       "values": [{ "x": "Sum.inl 4" }, { "x": "Sum.inr Bool.true" }],
-      "highlights": ["Sum.inl"],
       "start": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _"
     },
     {
@@ -174,7 +183,7 @@
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Nat.succ (add _ k)",
       "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
       "values": [{ "m": "3", "n": "2" }],
-      "outro": "Self keeps `m` and counts `n` down to 0, and each `+1` on the way back adds one of the steps it took.",
+      "outro": "Self keeps `m` and counts `n` down to 0, and each “+1” on the way back adds one of the steps it took.",
       "leanNote": "This is how Lean defines `Nat.add`: by recursion on the second number."
     },
     {
@@ -314,12 +323,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Every number is 0 or one more than a smaller number. Here 2 is a “0” block with two `+1` blocks after it.",
+          "text": "Every number is 0 or one more than a smaller number. Here 2 is a “0” block with two “+1” blocks after it.",
           "board": { "statement": ": Nat", "term": "Nat.succ (Nat.succ Nat.zero)", "play": "run", "values": {} }
         },
         {
           "id": "b2",
-          "text": "A Match on a number has an arm for each. The `+1` arm hands you the number one smaller, so for 3 you get 2.",
+          "text": "A Match on a number has an arm for each. The “+1” arm hands you the number one smaller, so for 3 you get 2.",
           "board": {
             "statement": "(n : Nat) : Nat",
             "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
@@ -335,7 +344,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "The `+1` arm hands you a smaller number, and your build could handle that number too. A Self block is your build, run again on whatever you feed it.",
+          "text": "The “+1” arm hands you a smaller number, and your build could handle that number too. A Self block is your build, run again on whatever you feed it.",
           "board": {
             "statement": "(n : Nat) : Nat",
             "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self _",

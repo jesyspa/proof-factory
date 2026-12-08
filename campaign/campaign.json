@@ -51,6 +51,7 @@
         { "id": "negate", "title": "Flip a flag" },
         { "id": "flag_to_number", "title": "Turn a flag into a number" },
         { "id": "to_number", "title": "Turn a number or a flag into a number" },
+        { "id": "wrap", "title": "Pack a number as a choice" },
         { "id": "mirror", "title": "Swap the sides of a choice" },
         { "id": "add_from", "title": "Make a tool that adds m" },
         { "id": "feed_both", "title": "Feed one number to both steps" },

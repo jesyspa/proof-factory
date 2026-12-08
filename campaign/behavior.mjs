@@ -171,6 +171,7 @@ const choices = {
   negate: examples([[no], [yes]]),
   flag_to_number: examples([[no], [yes]]),
   to_number: examples([[left(nat, bool, four)], [right(nat, bool, yes)], [right(nat, bool, no)]]),
+  wrap: examples([[four], [zero]]),
   mirror: examples(sumsIn.map((x) => [x])),
   add_from: [one, five].flatMap((n) => examples([[three], [zero]], (f) => app(f, n))),
   feed_both: examples([[combine, three], [addNat, two]]),
