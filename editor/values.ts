@@ -72,7 +72,7 @@ function isData(core: Core, term: Term): boolean {
   return entry.kind === 'constructor' && args.slice(entry.family.parameters).every((a) => isData(core, a));
 }
 
-export function wireValues(machine: Machine, { analysis, verdict, problems }: MachineResult, core: Core, inputs: ReadonlyMap<string, Term>, fed: readonly Term[] = []) {
+export function wireValues(machine: Machine, { analysis, verdict, problems }: MachineResult, core: Core, inputs: ReadonlyMap<string, Term>, fed: readonly Term[] = [], idle?: Set<string>) {
   const nodes = new Map<NodeId, Node>(machine.nodes.map((n) => [n.id, n]));
   const outlet = ({ node, port }: Wire['from']) => analysis.outlets.get(node)?.find((o) => portKey(o.outlet) === portKey(port))?.value;
   const root = rootOf(machine)!;
@@ -100,6 +100,7 @@ export function wireValues(machine: Machine, { analysis, verdict, problems }: Ma
     const own = owner === undefined ? term : replaceSelf(term, (args) => app(constant(owner), ...args));
     return evaluate(core, substitute(own, bound));
   };
+  const untaken = new Set<NodeId>(); // arms whose Match takes another
   // What is bound inside a zone; undefined in an arm the example does not take.
   const within = (zone: NodeId | undefined): ReadonlyMap<Var, Term> | undefined => {
     const z = zone === undefined ? undefined : nodes.get(zone);
@@ -130,9 +131,13 @@ export function wireValues(machine: Machine, { analysis, verdict, problems }: Ma
       const n = BigInt(head.name);
       [head, args] = n ? [constant('Nat.succ'), [constant(String(n - 1n))]] : [constant('Nat.zero'), []];
     }
-    if (head.tag !== 'const' || head.name !== z.ctor) return undefined;
+    if (head.tag !== 'const') return undefined;
     const entry = core.declaration(head.name);
     if (entry.kind !== 'constructor') return undefined;
+    if (head.name !== z.ctor) {
+      untaken.add(z.id);
+      return undefined;
+    }
     const fields = args.slice(entry.family.parameters);
     const bound = new Map(outer);
     z.ports.forEach((d, k) => {
@@ -188,6 +193,15 @@ export function wireValues(machine: Machine, { analysis, verdict, problems }: Ma
       if (machine.wires.some((w) => w.from.node === arm.id && portKey(w.from.port) === portKey(port))) continue;
       carry(`${arm.id}|${portKey(port)}`, outlet({ node: arm.id, port }), () => arm.id);
     }
+  }
+  // The wires in an arm the example does not take, for the caller that animates.
+  const skipped = (zone: NodeId | undefined): boolean => {
+    const z = zone === undefined ? undefined : nodes.get(zone);
+    return !!z && z.kind !== 'machine' && (untaken.has(z.id) || skipped(parentZone(nodes, z)));
+  };
+  for (const wire of idle ? machine.wires : []) {
+    const target = nodes.get(wire.to.node);
+    if (target && skipped(socketScope(target, wire.to.port))) idle!.add(wire.id);
   }
   // The output wire says what the fed tool makes.
   const tool = delivered && fed.length ? outlet(delivered.from) : undefined;

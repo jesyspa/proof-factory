@@ -13,19 +13,27 @@ const n = (v: number) => +v.toFixed(1);
 const timed = (delay: number, run = RUN) => `--delay:${n(delay)}s;--run:${run}s`;
 
 // The crates' journeys: one along each wire on the floor, leaving a block once
-// everything has reached it.
-export function crateRuns(scene: Scene): { wire: WireView; step: number; last: boolean }[] {
+// everything has reached it. None runs on an `idle` wire.
+export function crateRuns(scene: Scene, idle: ReadonlySet<string> = new Set()): { wire: WireView; step: number; last: boolean }[] {
   const root = scene.nodes[0].id;
-  const wires = scene.wires.filter((w) => w.info.layer === 0 && w.info.carries !== 'type');
-  const stepOf = (from: NodeId, seen: ReadonlySet<NodeId>): number => from === root || seen.has(from) ? 0
-    : Math.max(0, ...wires.filter((w) => w.wire.to.node === from).map((w) => 1 + stepOf(w.wire.from.node, new Set([...seen, from]))));
-  return wires.map((wire) => ({ wire, step: stepOf(wire.wire.from.node, new Set()), last: wire.wire.to.node === root && wire.wire.to.port.kind === 'result' }));
+  const wires = scene.wires.filter((w) => w.info.layer === 0 && w.info.carries !== 'type' && !idle.has(w.wire.id));
+  // What has to arrive before a wire's source hands anything out: an arm and a
+  // λ's inputs wait on what enters them, a Match on its arms too.
+  const awaited = ({ node, port }: WireView['wire']['from']) => {
+    const view = scene.byId.get(node);
+    if (view?.kind === 'arm') return wires.filter((w) => w.wire.to.node === view.holder && w.wire.to.port.kind === 'scrutinee');
+    return wires.filter(({ wire: { to } }) => to.node === node ? view?.kind !== 'lambda' || port.kind !== 'port' || to.port.kind === 'gap'
+      : view?.kind === 'match' && to.port.kind === 'result' && scene.byId.get(to.node)?.holder === node);
+  };
+  const stepOf = (from: WireView['wire']['from'], seen: ReadonlySet<NodeId>): number => from.node === root || seen.has(from.node) ? 0
+    : Math.max(0, ...awaited(from).map((w) => 1 + stepOf(w.wire.from, new Set([...seen, from.node]))));
+  return wires.map((wire) => ({ wire, step: stepOf(wire.wire.from, new Set()), last: wire.wire.to.node === root && wire.wire.to.port.kind === 'result' }));
 }
 
-function crates(scene: Scene, P: Palette) {
+function crates(scene: Scene, P: Palette, idle?: ReadonlySet<string>) {
   const crate = `<rect x="-11" y="-8" width="22" height="16" rx="2" fill="${P.ctor}" stroke="${P.ctorEdge}" stroke-width="1.8"/>` +
     `<path d="M-11 -3H11M-4 -8V8M4 -8V8" stroke="${P.ctorEdge}" opacity=".6"/>`;
-  return crateRuns(scene).map(({ wire, step, last }) => {
+  return crateRuns(scene, idle).map(({ wire, step, last }) => {
     const delay = START + step * RUN;
     const d = 'M' + wire.path.map((p) => `${n(p.x)} ${n(p.y)}`).join('L');
     let s = `<g class="scene-crate${last ? '' : ' passing'}" style="offset-path:path('${d}');${timed(delay)}">${crate}</g>`;
@@ -60,8 +68,8 @@ function seal(scene: Scene, P: Palette) {
 
 // Each value appears as its crate passes the middle of the wire; one on a wire
 // no crate runs along is there from the start.
-export function valueRuns(scene: Scene, values: ReadonlyMap<string, string>, P: Palette) {
-  const steps = new Map(crateRuns(scene).map(({ wire, step }) => [wire.wire.id, step]));
+export function valueRuns(scene: Scene, values: ReadonlyMap<string, string>, P: Palette, idle?: ReadonlySet<string>) {
+  const steps = new Map(crateRuns(scene, idle).map(({ wire, step }) => [wire.wire.id, step]));
   const room = valueRoom(scene), ports = portValueTags(scene, values, P, room);
   return ports + scene.wires.map((w) => {
     const value = values.get(w.wire.id), step = steps.get(w.wire.id);
@@ -71,5 +79,5 @@ export function valueRuns(scene: Scene, values: ReadonlyMap<string, string>, P: 
   }).join('');
 }
 
-export const overlay = (play: NonNullable<SceneBoard['play']>, scene: Scene, P: Palette) =>
-  play === 'seal' ? seal(scene, P) : { markup: crates(scene, P), folded: new Set<string>() };
+export const overlay = (play: NonNullable<SceneBoard['play']>, scene: Scene, P: Palette, idle?: ReadonlySet<string>) =>
+  play === 'seal' ? seal(scene, P) : { markup: crates(scene, P, idle), folded: new Set<string>() };

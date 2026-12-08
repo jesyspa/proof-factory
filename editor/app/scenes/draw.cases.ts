@@ -64,6 +64,17 @@ test('deliver and run send crates along the wires, a block after what feeds it',
   assert.ok(into.every((c) => points(c.d).at(-1)![1] < points(out.d)[0][1]));
 });
 
+test('a run through a Match goes by the arm the example takes, Self before the output', () => {
+  const nats = { statement: '(n : Nat) : Nat', term: 'match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ k' };
+  const run = crates(draw({ ...nats, play: 'run', values: { n: '3' } }).animation);
+  // Into the Match, into +1, out of it, out of the Match: nothing in the 0 arm.
+  assert.equal(run.length, 4);
+  assert.equal(crates(draw({ ...nats, play: 'run' }).animation).length, 5);
+  const delays = run.map((c) => c.delay).sort((a, b) => a - b);
+  assert.equal(new Set(delays).size, 4);
+  assert.equal(run.find((c) => !c.passing)!.delay, delays[3]);
+});
+
 test('seal closes the λ zone into a block at its output and takes the wires inside along', () => {
   const { markup, animation } = draw({ statement: '(p q r : Prop) (hpq : p → q) (h : (p → q) → r) : r', term: 'h (fun hp => hpq hp)', play: 'seal' });
   const [x, y, w, h] = animation.match(/data-sealed="([^"]*)"/)![1].split(' ').map(Number);

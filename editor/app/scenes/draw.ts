@@ -59,9 +59,10 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const framed = scene.wires.filter((wire) => wire.path.every((p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h));
   let markup = renderScene({ ...scene, wires: board.upper ? scene.wires : framed }, 1, { P, selected: null, core: result.core, canResize: () => false });
   if (board.focus) markup = classed(markup, 'scene-dim', spotlight(machine, board.focus, (name) => shift.blockName(i, name)));
-  const played = board.play ? overlay(board.play, scene, P) : undefined;
-  const values = board.values && wireValues(machine, report, result.core, exampleInputs(shift, i, board.statement, board.values));
-  const tags = values ? valueRuns(scene, values, P) : '';
+  const idle = new Set<string>();
+  const values = board.values && wireValues(machine, report, result.core, exampleInputs(shift, i, board.statement, board.values), [], idle);
+  const played = board.play ? overlay(board.play, scene, P, idle) : undefined;
+  const tags = values ? valueRuns(scene, values, P, idle) : '';
   if (played?.folded.size) markup = classed(markup, 'scene-fold', (kind, id) => !(kind === 'wire' && played.folded.has(id)));
   // A run brings the values with it; a still board has them all along.
   if (!played) markup += tags;
