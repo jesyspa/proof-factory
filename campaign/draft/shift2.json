@@ -149,7 +149,7 @@
       "start": { "detached": "fun a => f (Prod.mk a _)" },
       "solution": "fun a b => f (Prod.mk a b)",
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
-      "outro": "A tool on pairs and a two-step tool can each be built from the other, so either one can do the other's work.",
+      "outro": "The wire to the output reads “1, 3 → 4”: the tool takes 1, then 3, and gives 4. A tool on pairs and a two-step tool can each be built from the other, so either one can do the other's work.",
       "values": [{ "f": "sum_pair" }],
       "toolValues": ["1", "3"]
     },
@@ -218,10 +218,10 @@
       "before": "pack",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "An item can hold two things at once, or one thing out of a choice of two." },
+        { "id": "b1", "text": "A flag is `true` or `false`, and its type is `Bool`." },
         {
           "id": "b2",
-          "text": "A flag is `true` or `false`, and its type is `Bool`.",
+          "text": "A “true” block makes the flag `true`.",
           "board": { "statement": ": Bool", "term": "Bool.true", "play": "run", "values": {} }
         },
         {
@@ -351,12 +351,29 @@
         },
         {
           "id": "b2",
-          "text": "Each run gets a smaller number than the one before, so the runs reach 0 and stop.",
+          "text": "With 3, the “+1” arm feeds Self 2, so the build runs again on 2.",
           "board": {
             "statement": "(n : Nat) : Nat",
             "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self k",
-            "play": "run",
             "values": { "n": "3" }
+          }
+        },
+        {
+          "id": "b3",
+          "text": "The run on 2 feeds Self 1, and the run on 1 feeds Self 0.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self k",
+            "values": { "n": "2" }
+          }
+        },
+        {
+          "id": "b4",
+          "text": "With 0, the “0” arm runs and Self is not used, so the runs stop. Each run gets a smaller number than the one before, so they always reach 0.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self k",
+            "values": { "n": "0" }
           }
         }
       ]
