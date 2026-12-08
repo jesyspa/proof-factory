@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readChapter } from '../../../campaign/read.mjs';
+import { Shift } from '../../level.ts';
+import { assignLayers } from '../layers.ts';
 import { show } from '../../../core/show.ts';
 import { Prop, pi, variable } from '../../../core/terms.ts';
 import type { Term } from '../../../core/terms.ts';
 import { nightlyTest } from '../../../test-support/nightly.ts';
 import { campaignFixture, deferredGame, layered } from '../game-fixture.ts';
 import { K } from './geometry.ts';
-import { hasSignature } from './parts.ts';
+import { hasSignature, readParts } from './parts.ts';
 import { renderScene } from './render.ts';
 import { TOP } from './signature-layout.ts';
 import type { ChartWire } from './signature-layout.ts';
@@ -103,3 +106,16 @@ nightlyTest('zoom reveals dependencies without replacing tag labels or moving th
   }
   assert.ok(folded > 0);
 });
+
+test('a flat board keeps the input its claim mentions, and the Match on it', () => {
+  const shift = new Shift(readChapter('draft/shift7.json'));
+  const machine = shift.machine(shift.index.get('both_same')!);
+  const { core, machines } = shift.check(shift.index.get('both_same')!, machine);
+  const { analysis } = machines.at(-1)!;
+  const { byId, wires } = readParts(machine, analysis, core, [], assignLayers(machine, analysis), true);
+  const root = machine.nodes.find((n) => n.kind === 'machine')!, match = machine.nodes.find((n) => n.kind === 'match')!;
+  assert.equal(byId.get(root.id)!.outlets.length, 1);
+  assert.ok(byId.get(match.id)!.sockets.some((q) => q.key === 'scrutinee'));
+  assert.ok(machine.wires.some((w) => w.to.node === match.id && wires.has(w.id)));
+});
+

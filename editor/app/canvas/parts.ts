@@ -341,7 +341,17 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(signature ? { signature } : {}),
     });
   }
-  // A shift without layers shows the floor alone.
+  // A shift without layers shows the floor alone. A value the claim mentions
+  // counts as higher, so a floor zone's inputs and a floor Match's input come down.
+  const lowered = new Set<string>();
+  if (flat) for (const part of byId.values()) {
+    if (part.layer > 0) continue;
+    for (const q of [...part.outlets.filter(q => q.key.startsWith('port:') && q.sort === undefined),
+      ...part.sockets.filter(q => q.key === 'scrutinee')]) {
+      q.layer = 0;
+      lowered.add(`${part.id}|${q.key}`);
+    }
+  }
   if (flat) for (const part of byId.values()) {
     if (part.layer > 0) { byId.delete(part.id); continue; }
     // An unfed Match's motive has no layer yet; it is a type input all the same.
@@ -397,12 +407,13 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
 
   const wires = new Map<string, WireInfo>();
   for (const w of machine.wires) {
-    if (folded.has(w.id) || flat && portLayer(layers, w.to.node, w.to.port) > 0) continue;
+    const floor = lowered.has(`${w.to.node}|${portKey(w.to.port)}`);
+    if (folded.has(w.id) || flat && !floor && portLayer(layers, w.to.node, w.to.port) > 0) continue;
     const t = outletType(w.from.node, w.from.port);
     const error = errorAt.get(`wire:${w.id}`);
     const kind = carries(elab, core, w.to.port, t);
     wires.set(w.id, {
-      id: w.id, carries: kind, ...(kind !== 'type' && t && isTool(elab, core, t) ? { tool: true as const } : {}), layer: portLayer(layers, w.to.node, w.to.port),
+      id: w.id, carries: kind, ...(kind !== 'type' && t && isTool(elab, core, t) ? { tool: true as const } : {}), layer: floor ? 0 : portLayer(layers, w.to.node, w.to.port),
       ...(t ? { type: elab.metas.show(t) } : {}), ...(error ? { error } : {}), locked: !!w.locked,
     });
   }
