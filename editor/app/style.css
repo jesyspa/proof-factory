@@ -261,7 +261,7 @@ svg#board.placing.sizing { cursor: crosshair; }
 #board .resize-edge:is(.nw, .se) { cursor: nwse-resize; }
 #board .resize-edge:is(.ne, .sw) { cursor: nesw-resize; }
 #board .arm-divider { cursor: col-resize; }
-#board .arm-divider:not(:hover, :focus-visible) > rect:last-child { opacity: .65; }
+#board .arm-divider:not(:hover, :focus-visible) > rect:last-child { opacity: 0; }
 #board [data-board-focus]:focus-visible:not(.socket-selected),
 #board .socket-selected:focus-visible > rect[fill="transparent"] { outline: 2px solid var(--ink); outline-offset: 2px; }
 #board .socket-selected:focus-visible { outline: none; }

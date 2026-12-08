@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, titleWidth, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { wireWidth } from './routing.ts';
@@ -243,11 +243,10 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
     }
   }
   for (const v of open) {
-    // Keep titles clear, but leave the unlabeled rail above Match arms open
-    // to wires coming in from the enclosing zone.
+    // Keep headers clear: a wire from the enclosing zone comes in by a side,
+    // such as over the unlabeled rail above Match arms.
     const header = v.kind === 'arm' ? v.chip
-      : v.shape === 'match' ? { x: v.x, y: v.y, w: Math.min(v.w, titleWidth(v) * v.unit), h: K.TITLE * v.unit }
-      : v.shape === 'zone' && v.kind !== 'machine' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
+      : v.shape === 'zone' && v.kind !== 'machine' || v.shape === 'match' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
     if (header && !inside(header, a.at) && !inside(header, b.at)) obstacles.push({ box: header });
     for (const r of [v, ...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
   }

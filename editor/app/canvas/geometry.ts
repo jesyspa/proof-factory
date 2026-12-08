@@ -130,6 +130,9 @@ export function tagAnchor(pill: Rect, side: TagSide, boxed = false): Pt {
   return side === 'top' ? { x: label.x + label.w / 2, y: pill.y } : side === 'bottom' ? { x: label.x + label.w / 2, y: pill.y + pill.h }
     : { x: pill.x + pill.w - K.SLANT / 2, y: my };
 }
+// How far right of its place a tag moves to put its wire point, rather than its
+// outline, where its middle would be.
+const lean = (boxed: boolean) => (K.SLANT - endW(boxed)) / 2;
 // The outline of a tag beyond its end, clockwise from its top left. An
 // input's long side is its bottom, an output's its top.
 export function tagOutline(pill: Rect, side: TagSide, unit = 1, boxed = true): Pt[] {
@@ -193,8 +196,9 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
     // The wire point, not the tag's outline, is centred in the slot as far as
     // the tag stays inside it, so that a lone input stands over the output.
     const x = at(s), room = (slot - w) / 2;
-    const lean = s.sort === undefined ? Math.max(-room, Math.min(room, (K.SLANT - end) / 2)) : 0;
-    const pill = { x: x === undefined ? left + room + lean : x - end - (w - end - K.SLANT) / 2, y, w, h: K.PILL };
+    // Leaning stops at the edge's ends.
+    const leant = Math.max(edge.x, Math.min(left + room + (s.sort === undefined ? lean(boxed) : 0), Math.max(left + room, edge.x + edge.w - w)));
+    const pill = { x: x === undefined ? leant : x - end - (w - end - K.SLANT) / 2, y, w, h: K.PILL };
     left += slot;
     return { s, pill, boxed, at: s.sort === undefined ? tagAnchor(pill, 'top', boxed) : { x: pill.x + K.TYPEBOX / 2, y } };
   });
@@ -202,7 +206,7 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
 
 export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect {
   const w = resultW(part, result);
-  return { x: floor.x + (floor.w - w) / 2, y: floor.y + floor.h - K.PILL, w, h: K.PILL };
+  return { x: floor.x + (floor.w - w) / 2 + lean(isBoxed(result, resultTyped(part))), y: floor.y + floor.h - K.PILL, w, h: K.PILL };
 }
 
 // A block's or Match's own size, from its name and input tags.
@@ -435,10 +439,13 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
       gap = Math.max(0, spare) / (ports.length + 1);
     }
     const width = portsWidth(part, ports, u) - 12 * u;
-    const centered = (rail.w - width) / 2;
+    // The wire points are centred on the rail, as the result's is.
+    const first = ordered[0], type = portType(part, first);
+    const shift = lean(isBoxed(first, !!type && !type.folded)) * u;
+    const centered = (rail.w - width) / 2 + shift;
     const offset = (part.kind === 'arm' ? r === chipLayer(ctx, part) : topWall && part.kind !== 'machine')
       ? Math.max(titleWidth(part), Math.min(centered, rail.w - width - addPortSpace(part))) : centered;
-    let x = rail.x + (opening ? inset + gap : offset);
+    let x = rail.x + (opening ? inset + gap + shift : offset);
     const tags = ordered.map(o => {
       const text = portText(o), w = portW(part, o);
       const type = portType(part, o), boxed = isBoxed(o, !!type && !type.folded);
@@ -697,7 +704,8 @@ function alignZone(ctx: Ctx, zone: NodeId, wires: readonly Wire[], uses: Readonl
     if (settled.has(id) || ctx.p.moved[id]) return false;
     const old = bounds.get(id)!;
     const r = layerOfPart(ctx, id), area = layerRect(ctx, zone, r)!;
-    const pad = K.PAD * regionUnit(ctx, zone, r);
+    // A straight wire may take half the margin.
+    const pad = K.PAD / 2 * regionUnit(ctx, zone, r);
     if (next.x < area.x + pad || next.x + next.w > area.x + area.w - pad) return false;
     const spaced = grown(next, K.GAPX * regionUnit(ctx, zone, r) / 2, 0);
     // Don't pack or reorder neighbors to make an alignment fit.
@@ -1194,7 +1202,10 @@ function alignedX(ctx: Ctx, id: NodeId, up: NodeId, at: Pt, w: number): number {
     const a = own.find(p => p.key === portKey(mine.port))?.x, b = xOf(other.node, portKey(other.port));
     return a === undefined || b === undefined ? [] : [b - a - at.x];
   });
-  const [dx] = wired.filter(d => Math.abs(d) <= ALIGN).sort((a, b) => Math.abs(a) - Math.abs(b));
+  // Unwired, it takes the column of a dock it is within the grid of.
+  const docks = [goal, ...tags.map(t => t.at.x)].filter(x => x !== undefined);
+  const near = (offsets: number[], reach: number) => offsets.filter(d => Math.abs(d) <= reach).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+  const dx = near(wired, ALIGN) ?? near(own.flatMap(p => docks.map(x => x - p.x - at.x)), GRID);
   return at.x + (dx ?? 0);
 }
 

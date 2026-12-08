@@ -61,6 +61,7 @@ export interface PartInfo {
 export interface WireInfo {
   id: string;
   carries: 'proof' | 'data' | 'type'; // a proof is a pipe, data a belt, a type a thin line
+  tool?: true; // what it carries is a function
   layer: number; // its socket's
   type?: string;
   error?: string;
@@ -183,6 +184,10 @@ function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undef
     const s = core.whnf(core.infer(t, elab.metas.scope(t)));
     return s.tag === 'sort' && s.level === 0 ? 'proof' : 'data';
   } catch { return 'data'; }
+}
+
+function isTool(elab: BoardAnalysis, core: Core, type: Term): boolean {
+  try { return core.whnf(elab.metas.instantiate(type)).tag === 'pi'; } catch { return false; }
 }
 
 export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false, zones: ReadonlyMap<string, string> = new Map()): Parts {
@@ -364,8 +369,9 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     if (folded.has(w.id) || flat && portLayer(layers, w.to.node, w.to.port) > 0) continue;
     const t = outletType(w.from.node, w.from.port);
     const error = errorAt.get(`wire:${w.id}`);
+    const kind = carries(elab, core, w.to.port, t);
     wires.set(w.id, {
-      id: w.id, carries: carries(elab, core, w.to.port, t), layer: portLayer(layers, w.to.node, w.to.port),
+      id: w.id, carries: kind, ...(kind !== 'type' && t && isTool(elab, core, t) ? { tool: true as const } : {}), layer: portLayer(layers, w.to.node, w.to.port),
       ...(t ? { type: elab.metas.show(t) } : {}), ...(error ? { error } : {}), locked: !!w.locked,
     });
   }

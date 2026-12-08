@@ -8,7 +8,7 @@ import type { Selection } from '../view.ts';
 import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
 import type { Area } from '../interact/placement.ts';
 import type { Aim } from '../state.ts';
-import { dotCentre, headerWidth, plugOf, route, wireUnit } from './scene.ts';
+import { dotCentre, frameOf, headerWidth, plugOf, route, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
@@ -276,8 +276,35 @@ function wireColor(P: Palette, w: WireView) {
 }
 
 const FLOW_LIMIT = 40;
+const HOP = 6;
 
-function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
+// Where each wire's level runs cross another outlet's upright ones, by wire and
+// segment: it hops over them, so that no crossing reads as a junction.
+export function hops(wires: readonly WireView[]): Map<string, number[][]> {
+  const source = (w: WireView) => `${w.wire.from.node}|${portKey(w.wire.from.port)}`;
+  const uprights = wires.flatMap(w => w.path.slice(1).flatMap((b, i) => {
+    const a = w.path[i];
+    return a.x === b.x ? [{ source: source(w), x: a.x, lo: Math.min(a.y, b.y), hi: Math.max(a.y, b.y) }] : [];
+  }));
+  return new Map(wires.map(w => [w.wire.id, w.path.slice(1).map((b, i) => {
+    const a = w.path[i];
+    if (a.y !== b.y) return [];
+    const lo = Math.min(a.x, b.x) + HOP, hi = Math.max(a.x, b.x) - HOP;
+    const xs = uprights.filter(u => u.source !== source(w) && u.x > lo && u.x < hi && a.y > u.lo + 1 && a.y < u.hi - 1).map(u => u.x);
+    // Crossings too close for two hops share the first.
+    const spaced = [...xs].sort((p, q) => p - q).filter((x, k, all) => !k || x - all[k - 1] >= 2 * HOP);
+    return b.x < a.x ? spaced.reverse() : spaced;
+  })]));
+}
+
+function pathData(path: readonly Pt[], over: number[][] = []): string {
+  return `M${n(path[0].x)} ${n(path[0].y)}` + path.slice(1).map((b, i) => {
+    const dir = Math.sign(b.x - path[i].x);
+    return (over[i] ?? []).map(x => `L${n(x - dir * HOP)} ${n(b.y)}A${HOP} ${HOP} 0 0 ${dir > 0 ? 1 : 0} ${n(x + dir * HOP)} ${n(b.y)}`).join('') + `L${n(b.x)} ${n(b.y)}`;
+  }).join('');
+}
+
+function drawWire(w: WireView, scene: Scene, o: DrawOpts, over?: number[][]): string {
   const { P } = o;
   const sel = o.selected?.kind === 'wire' && o.selected.id === w.wire.id;
   const color = w.info.error ? P.bad : wireColor(P, w);
@@ -289,14 +316,17 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts): string {
   const dash = w.info.error ? `${n(3 * unit)} ${n(3 * unit)}` : '';
   const tip = [w.info.type, w.info.error].filter(Boolean).join(' · ');
   const shade = wireShade(scene, w);
-  const d = 'M' + w.path.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
+  const d = pathData(w.path, over);
+  // A tool runs in a hollow double line, a value in a solid one.
+  const outer = w.info.tool ? width + 3 * unit : width;
   let s = '';
-  if (sel && !shade) s += `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="${width + 5}" stroke-linejoin="round" opacity=".7"/>`;
-  s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  if (sel && !shade) s += `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="${outer + 5}" stroke-linejoin="round" opacity=".7"/>`;
+  s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${outer}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  if (w.info.tool) s += `<path d="${d}" fill="none" stroke="${P.page}" stroke-width="${n(outer - 3 * unit)}" stroke-linejoin="round" stroke-linecap="round"/>`;
   // Dots drift from outlet to socket. Large boards skip them to keep animation cheap.
   if (!shade && !w.info.error && full.wires.length <= FLOW_LIMIT) {
     const gap = n(16 * unit);
-    s += `<path class="flow" d="${d}" fill="none" stroke="${P.page}" stroke-opacity=".75" stroke-width="${n(width * .5)}" stroke-linecap="round" stroke-dasharray="0.1 ${gap}" style="--gap:${gap}px" pointer-events="none"/>`;
+    s += `<path class="flow" d="${d}" fill="none" stroke="${w.info.tool ? color : P.page}" stroke-opacity=".75" stroke-width="${n(width * .5)}" stroke-linecap="round" stroke-dasharray="0.1 ${gap}" style="--gap:${gap}px" pointer-events="none"/>`;
   }
   if (!shade) s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="12" stroke-linejoin="round"/>`;
   return obscured(`<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}${w.wire.locked && w.info.layer > 0 ? ' context' : ''}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`, shade);
@@ -550,30 +580,54 @@ const covered = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w)
   * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 // From the middle outwards.
 const SPOTS = [.5, .35, .65, .25, .75, .15, .85];
+const VALUE_H = 20;
 
-// What the value tags of a board have to keep clear of: first its plugs' tags,
-// then each value tag as `valueTag` places it.
-export const valueRoom = (scene: Scene) => ({ pills: scene.nodes.flatMap(v => v.plugs.flatMap(q => q.pill ? [q.pill] : [])), tags: [] as Rect[], sources: [] as string[] });
+// What the value tags of a board have to keep clear of: plugs and their tags,
+// blocks, headers and a tool zone's frame, then each value tag as it is placed.
+export function valueRoom(scene: Scene) {
+  const taken = scene.nodes.flatMap(v => [
+    ...v.plugs.flatMap(q => {
+      const at = dotCentre(q), r = K.PLUG_R * (q.unit ?? 1);
+      return [{ x: at.x - r, y: at.y - r, w: 2 * r, h: 2 * r }, ...(q.pill ? [q.pill] : [])];
+    }),
+    ...(v.shape === 'block' ? [v] : v.kind === 'machine' ? [] : v.chip ? [v.chip] : [{ x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit }]),
+    ...(v.sheet ? frameOf(v, v.sheet) : []),
+  ]);
+  return { taken, tags: [] as Rect[], marks: [] as { source: string; at: Pt }[] };
+}
 
 const onPath = (path: readonly Pt[], p: Pt) => path.slice(1).some((b, i) => {
   const a = path[i];
   return p.x >= Math.min(a.x, b.x) - 1 && p.x <= Math.max(a.x, b.x) + 1 && p.y >= Math.min(a.y, b.y) - 1 && p.y <= Math.max(a.y, b.y) + 1;
 });
 
-// What a wire carries, written on a tag over its middle, or beside it along the
-// wire where another tag stands there.
+// The first of some places for a value tag that is clear of the board, taking
+// the one that hides least of the other values.
+function clearSpot(boxes: readonly { box: Rect; at: Pt }[], room: ReturnType<typeof valueRoom>) {
+  const hidden = (box: Rect) => room.tags.reduce((sum, r) => sum + covered(box, r), 0);
+  const clear = boxes.filter(({ box }) => !room.taken.some(r => covered(box, r) > 0));
+  return clear.length ? clear.reduce((best, next) => hidden(next.box) < hidden(best.box) ? next : best) : undefined;
+}
+
+// A tag centred on `p`, then beside it to either side.
+const around = (p: Pt, w: number) => [[0, 0], [w / 2 + 6, 0], [-w / 2 - 6, 0], [0, VALUE_H / 2 + 6], [0, -VALUE_H / 2 - 6]]
+  .map(([dx, dy]) => ({ box: { x: p.x + dx - w / 2, y: p.y + dy - VALUE_H / 2, w, h: VALUE_H }, at: p }));
+
+// What a wire carries, written on a tag over its middle, or beside it where
+// something stands there. A wire with no clear place goes without.
 export function valueTag(w: WireView, scene: Scene, value: string, P: Palette, room: ReturnType<typeof valueRoom>) {
   if (w.info.error || w.info.carries !== 'data' || wireShade(scene, w)) return '';
   // Wires from one outlet that share a run are one value there, tagged once.
   const source = `${w.wire.from.node}|${portKey(w.wire.from.port)}`;
-  if (room.sources.some((s, i) => s === source && onPath(w.path, { x: room.tags[i].x + room.tags[i].w / 2, y: room.tags[i].y + 10 }))) return '';
+  if (room.marks.some(m => m.source === source && onPath(w.path, m.at))) return '';
   const width = Math.min(180, textW(value, 13) + 12);
-  const boxes = SPOTS.map(t => { const p = along(w.path, t); return { x: p.x - width / 2, y: p.y - 10, w: width, h: 20 }; });
-  // Hiding another value costs more than covering a plug's tag.
-  const cost = (box: Rect) => room.tags.reduce((sum, r) => sum + 10 * covered(box, r), 0) + room.pills.reduce((sum, r) => sum + covered(box, r), 0);
-  const box = boxes.reduce((best, next) => cost(next) < cost(best) ? next : best);
-  room.sources[room.tags.push(box) - 1] = source;
-  return valueBox(w.wire.id, box, value, wireColor(P, w), P);
+  const places = SPOTS.map(t => around(along(w.path, t), width));
+  // Anywhere over the wire is better than anywhere beside it.
+  const spot = clearSpot([...places.map(p => p[0]), ...places.flatMap(p => p.slice(1))], room);
+  if (!spot) return '';
+  room.tags.push(spot.box);
+  room.marks.push({ source, at: spot.at });
+  return valueBox(w.wire.id, spot.box, value, wireColor(P, w), P);
 }
 
 // What an input holds while no wire leaves it, on a tag under its plug.
@@ -582,9 +636,10 @@ export function portValueTags(scene: Scene, values: ReadonlyMap<string, string>,
     const key = `${v.id}|${q.key}`, value = q.outlet && values.get(key);
     if (value === undefined || shadeOf(scene.range, q.layer)) return '';
     const width = Math.min(180, textW(value, 13) + 12);
-    const box = { x: q.at.x - width / 2, y: q.at.y + 8, w: width, h: 20 };
-    room.tags.push(box);
-    return valueBox(key, box, value, P.edge, P);
+    const spot = clearSpot(around({ x: q.at.x, y: q.at.y + 8 + VALUE_H / 2 }, width), room);
+    if (!spot) return '';
+    room.tags.push(spot.box);
+    return valueBox(key, spot.box, value, P.edge, P);
   })).join('');
 }
 
@@ -651,7 +706,8 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     for (const q of v.plugs) if (q.pill) plugs += draw(q);
     for (const q of v.plugs) if (!q.pill) plugs += draw(q);
   }
-  for (const w of full.wires) wires += drawWire(w, scene, o);
+  const crossings = hops(full.wires);
+  for (const w of full.wires) wires += drawWire(w, scene, o, crossings.get(w.wire.id));
   const room = valueRoom(full);
   let values = o.values ? `<g pointer-events="none">${portValueTags(scene, o.values, o.P, room)}</g>` : '';
   for (const w of full.wires) {

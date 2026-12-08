@@ -4,7 +4,7 @@ import { nightlyTest } from '../../../test-support/nightly.ts';
 import { readManifest } from '../../../campaign/read.mjs';
 import { campaignFixture, deferredGame, layered, shiftFixtures } from '../game-fixture.ts';
 import { K, tagBox } from './geometry.ts';
-import { renderScene } from './render.ts';
+import { hops, renderScene, valueRoom, valueTag } from './render.ts';
 import { dotCentre, plugOf } from './scene.ts';
 import { checkCampaignTags, checkJobTags } from './tags.check.ts';
 import { PALETTES } from './theme.ts';
@@ -56,6 +56,27 @@ test('a Match draws its value going into every arm and their results coming out'
   }
 });
 
+test('a wire hops over another outlet\'s wire, and not over its own fork', () => {
+  const wire = (id: string, node: string, ...path: [number, number][]) =>
+    ({ wire: { id, from: { node, port: { kind: 'out' } } }, path: path.map(([x, y]) => ({ x, y })) }) as unknown as Parameters<typeof hops>[0][number];
+  const level = wire('level', 'a', [100, 50], [0, 50]);
+  const crossing = wire('crossing', 'b', [60, 0], [60, 100]);
+  const fork = wire('fork', 'a', [30, 0], [30, 100]);
+  assert.deepEqual(hops([level, crossing, fork]).get('level'), [[60]]);
+});
+
+test('a value tag stands clear of ports and blocks', () => {
+  const i = open('cases');
+  game.load(game.shift.machine(i, { solution: true }));
+  game.refineRoutes();
+  const scene = game.scene, room = valueRoom(scene);
+  for (const w of scene.wires) valueTag({ ...w, info: { ...w.info, carries: 'data' } }, scene, '8', PALETTES.dark, room);
+  assert.ok(room.tags.length);
+  for (const tag of room.tags) for (const r of room.taken.filter(r => r.w > 0 && r.h > 0)) {
+    assert.ok(tag.x >= r.x + r.w || r.x >= tag.x + tag.w || tag.y >= r.y + r.h || r.y >= tag.y + tag.h);
+  }
+});
+
 test('or_swap centers arm inputs on the top walls and labels the unknown Match type', () => {
   const i = open('or_swap');
   const solution = game.shift.machine(i, { solution: true });
@@ -69,7 +90,10 @@ test('or_swap centers arm inputs on the top walls and labels the unknown Match t
   const input = arm.plugs.find(q => q.outlet?.kind === 'port')!;
   assert.equal(input.text, 'k : p');
   assert.equal(input.pill!.y, arm.y);
-  assert.ok(close(input.pill!.x + input.pill!.w / 2, arm.x + arm.w / 2));
+  // Wire points, not outlines, share the column, so that a straight wire joins them.
+  const result = arm.plugs.find(q => q.socket?.kind === 'result')!;
+  assert.ok(close(input.at.x, arm.x + arm.w / 2));
+  assert.ok(close(result.at.x, input.at.x));
   assert.equal(plugOf(match, 'socket', 'motive')?.text, '?');
   assert.equal(plugOf(match, 'outlet', 'out')?.text, '?');
   const root = scene.nodes[0];
@@ -125,7 +149,7 @@ test('a Build shows the type of its output', () => {
   assert.match(draw(), /data-outlet="[^"]*\|out"[^]*?>[^]*?<text[^>]*>q<\/text>/);
 });
 
-nightlyTest('captured Match-arm inputs go through the header, and type wires enter their box', () => {
+nightlyTest('captured Match-arm inputs keep off the header, and type wires enter their box', () => {
   const i = open('tree_map');
   game.load(game.shift.machine(i, { solution: true }));
   game.refineRoutes();
@@ -134,7 +158,12 @@ nightlyTest('captured Match-arm inputs go through the header, and type wires ent
   const captured = scene.wires.filter(w => w.wire.from.node === scene.nodes[0].id && scene.byId.get(w.wire.to.node)?.kind === 'self');
   assert.equal(captured.length, 6);
   for (const w of captured) {
-    assert.ok(w.path.some((p, i) => i > 0 && w.path[i - 1].y <= match.y && p.y > match.y && p.x > match.x && p.x < match.x + match.w), w.wire.id);
+    const inHeader = w.path.slice(1).some((b, i) => {
+      const a = w.path[i];
+      return Math.max(a.x, b.x) > match.x && Math.min(a.x, b.x) < match.x + match.w &&
+        Math.max(a.y, b.y) > match.y && Math.min(a.y, b.y) < match.y + K.TITLE * match.unit;
+    });
+    assert.ok(!inHeader, w.wire.id);
     if (w.info.carries !== 'type') continue;
     const self = scene.byId.get(w.wire.to.node)!;
     const inlet = self.plugs.find(q => q.socket && q.at === w.to)!;
