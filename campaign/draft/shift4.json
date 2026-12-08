@@ -18,7 +18,7 @@
     {
       "id": "swap",
       "title": "Swap a pair of any two stamps",
-      "intro": "This is the swap from the pairs shift, now for any two stamps. On {canvasLevel:1}, one `Prod` block makes `α × β` for `x` and another makes `β × α` for the output, so the output wants the parts the other way round.",
+      "intro": "This is the swap from the pairs shift, now for any two stamps. Drag the upper arrow of Layers to 1 to see {canvasLevel:1}, where one `Prod` block makes `α × β` for `x` and another makes `β × α` for the output, so the output wants the parts the other way round.",
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -32,7 +32,7 @@
     {
       "id": "swap_numbers",
       "title": "Swap a number and a flag",
-      "intro": "This pair holds its number first, unlike the one in the scene, so the stamps change places too. `Nat` already feeds the first stamp socket of “swap”, so take a `Bool` block from the palette and wire it into the second.",
+      "intro": "This pair holds its number first, unlike the one in the scene, so the stamps change places too. `Nat` already feeds the first stamp socket of “swap”, so the second needs a `Bool` block. Click that empty socket, then `Bool` in the palette, then anywhere on the board, and the block lands on {canvasLevel:1} already wired.",
       "kind": "def",
       "statement": "(x : Nat × Bool) : Bool × Nat",
       "allows": { "constants": ["swap", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -138,7 +138,7 @@
     {
       "id": "pick_claim",
       "title": "Prove P for 3",
-      "intro": "This is the board from the scene with its number missing. The output wants `P 3`, so the number you feed the Build on {canvasLevel:1} has to be 3.",
+      "intro": "This is the board from the scene with its number missing. The output wants `P 3`, so the number you feed the Build on {canvasLevel:1} has to be 3. Set Value in the palette to 3, then click the empty socket, Number and the board, and the 3 lands up there already wired.",
       "kind": "theorem",
       "statement": "(P : Nat → Prop) (h : ∀ n, P n) : P 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
