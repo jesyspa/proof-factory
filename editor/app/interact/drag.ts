@@ -420,7 +420,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     },
     // Places it where it is let go; where it cannot go, it is dropped.
     drop(e: { clientX: number; clientY: number; shiftKey: boolean }) {
-      if (overBoard(e)) followGrowth(ctx, () => place({ ...e, shiftKey: false }));
+      if (overBoard(e)) followGrowth(ctx, () => place({ clientX: e.clientX, clientY: e.clientY, shiftKey: false }));
       view.placing = null; view.feeding = null; view.carry = { raise: 0, at: null };
       ctx.draw();
     },
