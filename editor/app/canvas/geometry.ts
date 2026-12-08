@@ -59,7 +59,7 @@ export const K = {
   FLOOR_H: 500,
 } as const;
 
-// The scale of the statement above the machine's floor.
+// The scale of the statement above the machine's floor, where it is context.
 export const CONTEXT = 0.6;
 
 export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
@@ -216,9 +216,10 @@ const rel = (parts: Parts, zone: NodeId, layer: number) => Math.max(0, layer - (
 // The job's solved machine, which orders an opening floor's inputs.
 type Reference = () => Pick<Machine, 'nodes' | 'wires'>;
 
-export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[] }
+export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number }
 
-export function context(parts: Parts, p: Presentation, wires: readonly Wire[]): Ctx {
+// `statement` is the scale of the statement above the floor; 1 where a board is about it.
+export function context(parts: Parts, p: Presentation, wires: readonly Wire[], statement = CONTEXT): Ctx {
   const children = new Map<NodeId, NodeId[]>();
   for (const id of parts.order) {
     const up = parts.byId.get(id)!.holder;
@@ -226,7 +227,7 @@ export function context(parts: Parts, p: Presentation, wires: readonly Wire[]): 
     if (!children.has(up)) children.set(up, []);
     children.get(up)!.push(id);
   }
-  return { parts, p, children, links: wires };
+  return { parts, p, children, links: wires, statement };
 }
 
 // The inputs of a zone by relative layer.
@@ -249,7 +250,7 @@ export const layerOfPart = (ctx: Ctx, id: NodeId) => {
 };
 
 // The scale of a region of a zone, and of the inputs on it.
-export const regionUnit = (ctx: Ctx, zone: NodeId, r: number) => r >= 1 && ctx.parts.byId.get(zone)?.kind === 'machine' ? CONTEXT : 1;
+export const regionUnit = (ctx: Ctx, zone: NodeId, r: number) => r >= 1 && ctx.parts.byId.get(zone)?.kind === 'machine' ? ctx.statement : 1;
 
 // A part's scale relative to its holder: the statement's parts above the
 // machine's floor stand small, and what they hold follows them.
