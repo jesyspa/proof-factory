@@ -27,7 +27,7 @@ export function setupExamples({ game, draw }: Ctx, host: HTMLElement) {
         const { statement, values: examples = [] } = game.shift.level(game.i);
         const rows = examples.map((row) => exampleLabel(game.shift, game.i, statement, row, game.result.core));
         host.hidden = !rows.some((row) => row);
-        host.innerHTML = rows.map((row, k) => `<button type="button" data-example="${k}">${esc(row)}</button>`).join('');
+        host.innerHTML = '<span class="examples-label">Example input on wires</span>' + rows.map((row, k) => `<button type="button" data-example="${k}">${esc(row)}</button>`).join('');
         mark();
       }
       const { i, result, machine, shift } = game;

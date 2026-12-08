@@ -90,7 +90,7 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
     });
     return bound;
   };
-  const values = new Map<string, string>(); // by wire id, or `node|port` for an arm's unwired input
+  const values = new Map<string, string>(); // by wire id, or `node|port` for an unwired input of the job or an arm
   const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
   const carry = (key: string, term: Term | undefined, zone: () => NodeId | undefined) => {
     if (!term) return;
@@ -105,7 +105,8 @@ export function wireValues(machine: Machine, { analysis, verdict }: MachineResul
     if (target) carry(wire.id, outlet(wire.from), () => socketScope(target, wire.to.port));
   }
   for (const arm of machine.nodes) {
-    if (arm.kind !== 'arm') continue;
+    // The job's own inputs too, so an example shows before any wire does.
+    if (arm.kind !== 'arm' && arm.kind !== 'machine') continue;
     for (const d of arm.ports) {
       const port = { kind: 'port', port: d.id } as const;
       if (machine.wires.some((w) => w.from.node === arm.id && portKey(w.from.port) === portKey(port))) continue;

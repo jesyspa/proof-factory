@@ -29,6 +29,7 @@ button.active { background: var(--accent); color: #fff; border-color: var(--acce
 .to-board[hidden] { display: none; }
 .to-board .arrow { display: inline-block; color: var(--accent); font-weight: 700; }
 .to-board kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
+.examples-label { padding: 0 6px; color: var(--quiet); white-space: nowrap; }
 /* A job opens below its examples. */
 #examples { --frame-edge: top; }
 #carry-layer { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }

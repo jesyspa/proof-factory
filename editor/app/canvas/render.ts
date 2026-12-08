@@ -498,7 +498,7 @@ export function valueTag(w: WireView, scene: Scene, value: string, P: Palette, r
   return valueBox(w.wire.id, box, value, wireColor(P, w), P);
 }
 
-// What an arm's input holds while no wire leaves it, on a tag under its plug.
+// What an input holds while no wire leaves it, on a tag under its plug.
 export function portValueTags(scene: Scene, values: ReadonlyMap<string, string>, P: Palette, room: ReturnType<typeof valueRoom>) {
   return scene.nodes.flatMap(v => v.plugs.map(q => {
     const key = `${v.id}|${q.key}`, value = q.outlet && values.get(key);
