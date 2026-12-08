@@ -62,8 +62,7 @@
         { "id": "machine_out", "before": "add_from", "title": "A job that makes tools" },
         { "id": "two_inputs", "before": "feed_both", "title": "Two inputs, one at a time" },
         { "id": "counting", "before": "pred", "title": "What a number is made of" },
-        { "id": "self", "before": "add", "title": "A job that runs itself" },
-        { "id": "closing", "before": "end", "title": "Items that hold reasons" }
+        { "id": "self", "before": "add", "title": "A job that runs itself" }
       ]
     },
     {

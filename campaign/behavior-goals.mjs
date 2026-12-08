@@ -27,7 +27,7 @@ const goals = {
     copy: 'Pair n with itself.',
     first_number: 'Return the first number of the pair.',
     sum_pair: 'Add the two numbers in the pair.',
-    swap: 'Return the flag and the number in the other order.',
+    swap: 'Return a pair with the flag first and the number second.',
     negate: 'Return the other flag: false for true, and true for false.',
     flag_to_number: 'Return 0 for false and 1 for true.',
     to_number: 'Return the number, or 1 for true and 0 for false.',

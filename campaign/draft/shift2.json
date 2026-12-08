@@ -34,7 +34,7 @@
       "start": "match x with\n  | Prod.mk a b => _",
       "solution": "match x with\n  | Prod.mk a b => a",
       "values": [{ "x": "Prod.mk 3 5" }],
-      "outro": "An arm's wires can stay unused. The output takes only what it needs."
+      "outro": "An arm's wires can stay unused."
     },
     {
       "id": "sum_pair",
@@ -44,7 +44,7 @@
       "allows": { "constants": ["Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Prod.mk a b => a + b",
       "values": [{ "x": "Prod.mk 3 5" }],
-      "start": "match x with\n  | Prod.mk a b => _"
+      "highlights": ["match"]
     },
     {
       "id": "swap",
@@ -52,7 +52,6 @@
       "kind": "def",
       "statement": "(x : Nat × Bool) : Bool × Nat",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["match"],
       "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
       "values": [{ "x": "Prod.mk 3 Bool.true" }]
     },
@@ -84,18 +83,20 @@
       "highlights": ["flag_to_number"],
       "start": "match x with\n  | Sum.inl n => n\n  | Sum.inr b => _",
       "solution": "match x with\n  | Sum.inl n => n\n  | Sum.inr b => flag_to_number b",
-      "values": [{ "x": "Sum.inr Bool.true" }, { "x": "Sum.inl 4" }, { "x": "Sum.inr Bool.false" }]
+      "values": [{ "x": "Sum.inr Bool.true" }, { "x": "Sum.inl 4" }, { "x": "Sum.inr Bool.false" }],
+      "intro": "A solved job is a block from then on. “flag as number” is the job “Turn a flag into a number”."
     },
     {
       "id": "mirror",
       "title": "Swap the sides of a choice",
       "kind": "def",
-      "intro": "The “left” and “right” blocks take their type from where their outlet goes, because what they are fed does not say what the other side holds.",
+      "intro": "“left” and “right” take their type from the socket their output is wired to.",
       "statement": "(x : Nat ⊕ Bool) : Bool ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Sum.inl n => Sum.inr n\n  | Sum.inr b => Sum.inl b",
       "values": [{ "x": "Sum.inl 4" }, { "x": "Sum.inr Bool.true" }],
-      "highlights": ["Sum.inl"]
+      "highlights": ["Sum.inl"],
+      "start": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _"
     },
     {
       "id": "add_from",
@@ -179,7 +180,7 @@
       "id": "is_even",
       "title": "Test whether a number is even",
       "kind": "def",
-      "intro": "0 is even, and a larger number is even exactly when the number one smaller is not.",
+      "intro": "“opposite” is the job “Flip a flag”. Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even.",
       "statement": "(n : Nat) : Bool",
       "allows": { "constants": ["Bool.true", "negate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
@@ -212,7 +213,7 @@
         },
         {
           "id": "b2",
-          "text": "A flag is `true` or `false`, and its type is `Bool`. It is the smallest choice there is.",
+          "text": "A flag is `true` or `false`, and its type is `Bool`.",
           "board": { "statement": ": Bool", "term": "Bool.true", "play": "run", "values": {} }
         },
         {
@@ -247,8 +248,13 @@
         },
         {
           "id": "b2",
-          "text": "An item of type `Nat ⊕ Bool` holds a number or a flag, never both. A “left” block packs a number into it, and a “right” block packs a flag.",
+          "text": "An item of type `Nat ⊕ Bool` holds a number or a flag, never both. A “left” block packs a number into it.",
           "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
+        },
+        {
+          "id": "b2r",
+          "text": "A “right” block packs a flag into it.",
+          "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inr Bool.true", "play": "run", "values": {} }
         },
         {
           "id": "b3",
@@ -280,7 +286,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“make adder” takes 3 and hands its tool to the Build. The Build feeds that tool 5 and gets 8.",
+          "text": "“make adder” is the job “Make a tool that adds m”. It takes 3 and hands its tool to the Build, which feeds that tool 5 and gets 8.",
           "board": {
             "statement": "(m n : Nat) : Nat",
             "term": "add_from m n",
@@ -290,18 +296,13 @@
         },
         {
           "id": "b3",
-          "text": "An item of type `Nat → (Nat → Nat)` is a tool that takes a number and hands back a tool. One Build with two sockets feeds it both numbers, which does the same as two Builds in a row.",
-          "board": {
-            "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat",
-            "term": "f m n",
-            "spelledOut": true,
-            "focus": ["f"]
-          }
+          "text": "An item of type `Nat → (Nat → Nat)` is a tool that takes a number and hands back a tool. One Build with two sockets feeds it both numbers.",
+          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "spelledOut": true }
         },
         {
           "id": "b4",
           "text": "The type is usually written without the parentheses, as `Nat → Nat → Nat`, and means a tool that takes two numbers one at a time.",
-          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "focus": ["f"] }
+          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n" }
         }
       ]
     },
@@ -312,7 +313,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Every number is 0 or one more than a smaller number. So each `Nat` item came out of a “0” block or a `+1` block.",
+          "text": "Every number is 0 or one more than a smaller number. Here 2 is a “0” block with two `+1` blocks after it.",
           "board": { "statement": ": Nat", "term": "Nat.succ (Nat.succ Nat.zero)", "play": "run", "values": {} }
         },
         {
@@ -321,7 +322,6 @@
           "board": {
             "statement": "(n : Nat) : Nat",
             "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
-            "focus": ["k"],
             "values": { "n": "3" }
           }
         }
@@ -341,18 +341,15 @@
             "values": { "n": "3" }
           }
         },
-        { "id": "b2", "text": "Each run gets a smaller number than the one before, so the runs reach 0 and stop." }
-      ]
-    },
-    {
-      "id": "closing",
-      "before": "end",
-      "title": "Items that hold reasons",
-      "beats": [
         {
           "id": "b2",
-          "text": "An item's type can be a claim, such as `p ∧ q`. A “both” block packs a reason for `p` and a reason for `q`, as a “pair” block packs two values.",
-          "board": { "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq", "play": "run" }
+          "text": "Each run gets a smaller number than the one before, so the runs reach 0 and stop.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self k",
+            "play": "run",
+            "values": { "n": "3" }
+          }
         }
       ]
     }
