@@ -58,6 +58,16 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
   // A wire that would run out of the frame is left out whole.
   const framed = scene.wires.filter((wire) => wire.path.every((p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h));
+  // A tag's type socket whose wire is left out would be a mark with nothing on it.
+  if (!board.upper) {
+    for (const part of scene.nodes) {
+      const unfed = part.plugs.filter((q) => (q.socket?.kind === 'type' || q.socket?.kind === 'resultType') && !q.badge
+        && !framed.some((wire) => { const end = wire.path.at(-1)!; return Math.abs(end.x - q.at.x) + Math.abs(end.y - q.at.y) < 20; }));
+      if (!unfed.length) continue;
+      part.plugs = part.plugs.filter((q) => !unfed.includes(q)).map((q) =>
+        q.tag?.typeSocket ? { ...q, boxed: q.sort !== undefined, tag: { ...q.tag, typeSocket: false } } : q);
+    }
+  }
   // A statement block goes whole, or its outlet would peek in at the top.
   const nodes = board.upper ? scene.nodes : scene.nodes.filter((v) => v === root || v.y + v.h > floor.y);
   let markup = renderScene({ ...scene, nodes, wires: board.upper ? scene.wires : framed }, 1, { P, selected: null, core: result.core, canResize: () => false });
