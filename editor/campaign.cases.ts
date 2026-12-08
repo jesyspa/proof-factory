@@ -94,6 +94,29 @@ test('a type inferred by peeling a sum carries no leftover + 0', () => {
   assert.equal(analysis.metas.show(analysis.sockets.get(self)![3].expected!).replaceAll('\u00a0', ' '), 'Even k');
 });
 
+test('a block keeps the types its output tells while a Build feeding it has no tool', () => {
+  const shift = new Shift(readChapter('draft/shift8.json'));
+  const i = shift.index.get('map')!;
+  const machine = shift.machine(i);
+  const front = machine.nodes.find((n) => n.kind === 'const' && n.name === 'List.cons' && !n.locked)!;
+  assert.ok(front.kind === 'const');
+  const [build] = addBlock(machine, { kind: 'build' }, front.zone);
+  addWire(machine, { node: build, port: { kind: 'out' } }, { node: front.id, port: { kind: 'arg', index: 1 } });
+  const { analysis } = shift.check(i, machine).machines.at(-1)!;
+  assert.equal(analysis.metas.show(analysis.outlets.get(front.id)![0].type!).replaceAll('\u00a0', ' '), 'List β');
+});
+
+test('+1 on a written number reads as a number', () => {
+  const shift = new Shift(readChapter('draft/shift9.json'));
+  const i = shift.index.get('even_four')!;
+  const machine = shift.machine(i);
+  const root = machine.nodes.find((n) => n.kind === 'machine')!.id;
+  const [step] = addBlock(machine, { kind: 'const', name: 'Even.step' }, root);
+  addWire(machine, { node: step, port: { kind: 'out' } }, { node: root, port: { kind: 'result' } });
+  const { analysis } = shift.check(i, machine).machines.at(-1)!;
+  assert.equal(analysis.metas.show(analysis.sockets.get(step)![1].expected!).replaceAll('\u00a0', ' '), 'Even 2');
+});
+
 test('a “same” with no value wired reads as the claim it proves', () => {
   const shift = new Shift(readChapter('draft/shift6.json'));
   const i = shift.index.get('two_plus_two')!;

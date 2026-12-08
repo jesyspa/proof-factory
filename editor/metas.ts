@@ -401,6 +401,10 @@ export class Metas {
     if (a === b) return OK;
     const [ha, xa]: [Term, Term[]] = spine(a);
     const [hb, xb]: [Term, Term[]] = spine(b);
+    // A type still being worked out (a Build's, say) must not become another
+    // hole's value: that hole would lose what else is known about it.
+    if (this.isUnsolved(ha as Term) && this.isUnsolved(hb) &&
+      (this.#metas.get(ha as Var)!.opaque || this.#metas.get(hb as Var)!.opaque)) return STUCK;
     if (this.isUnsolved(ha as Term)) {
       // Flex-flex: when ?a cannot see what ?b's side mentions, solve ?b instead.
       const mark = this.#trail.length;

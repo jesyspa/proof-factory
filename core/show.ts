@@ -131,12 +131,14 @@ export function show(term: Term, hooks: ShowHooks = {}): string {
 
 function dataLiteral(head: Term, args: readonly Term[], sub: (t: Term, min?: number) => string, numerals: boolean): [string, number] | undefined {
   if (head.tag !== 'const') return;
-  if (numerals && head.name === 'Nat.succ' && args.length === 1) {
+  if (head.name === 'Nat.succ' && args.length === 1) {
     let n = 1n, [h, a] = spine(args[0]);
     while (h.tag === 'const' && h.name === 'Nat.succ' && a.length === 1) {
       n++;
       [h, a] = spine(a[0]);
     }
+    // Where numerals are not written out, `+1`s on one already written are.
+    if (!numerals && !(h.tag === 'const' && numeral(h.name))) return;
     if (h.tag === 'const' && h.name === 'Nat.zero') return [String(n), atom];
     if (h.tag === 'const' && numeral(h.name)) return [String(n + BigInt(h.name)), atom];
     return [`${sub(app(h, ...a), 65)} + ${n}`, 65];
