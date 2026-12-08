@@ -84,6 +84,68 @@
       "start": "twice _ _ n",
       "solution": "twice Nat (fun k => Nat.succ k) n",
       "values": [{ "n": "3" }, { "n": "0" }]
+    },
+    {
+      "id": "split",
+      "title": "Choose the claim to split on",
+      "intro": "This is the split on `p` from the last shift, with the claim socket of “p or ¬p” left empty. Wire `p` into it, because the arms use a `p` in one case and a `¬p` in the other.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
+      "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
+      "leanNote": "The “p or ¬p” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
+    },
+    {
+      "id": "by_contrapositive",
+      "title": "Prove q from the contrapositive",
+      "intro": "You want a `q`, and nothing makes one directly. Splitting on `q` helps, because one of the two cases hands you a `q`, so wire `q` as the claim and work on the case that is left.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl hq => hq\n  | Or.inr hnq => _",
+      "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
+      "outro": "In the case where `q` fails, the rule `¬q → ¬p` gives a `¬p`, which clashes with your `p`. So that case reaches `False` and can deliver anything, including the `q`. Splitting on `p` instead would have handed you nothing new, since you already have a `p`.",
+      "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
+    },
+    {
+      "id": "not_not_elim",
+      "title": "Recover a claim from its double negation",
+      "intro": "A `¬¬p` is a machine that turns a `¬p` into `False`, so it holds no `p` you could take out. Split on `p` instead, and use `h` in the case where `p` fails.",
+      "kind": "theorem",
+      "statement": "(p : Prop) (h : ¬¬p) : p",
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl hp => hp\n  | Or.inr hnp => _",
+      "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
+      "outro": "This direction needed “p or ¬p”. In the last shift, the other direction, from `p` to `¬¬p`, needed only a blueprinted zone.",
+      "leanNote": "`¬¬p → p` is double negation elimination, which relies on the law of excluded middle."
+    },
+    {
+      "id": "de_morgan",
+      "title": "At least one claim is false",
+      "intro": "You can't tell which of `p` and `q` fails without knowing something about one of them, so the board is set up to split on `p`. Wire that claim, then finish the case where `p` holds, in which `h` rules out `q`.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl hp => Or.inr (fun hq => _)\n  | Or.inr hnp => Or.inl hnp",
+      "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
+      "leanNote": "This is one of De Morgan's laws. The other three hold without `Classical.em`."
+    },
+    {
+      "id": "pick_claim",
+      "title": "Prove P for 3",
+      "intro": "This is the board from the scene with its number missing. The output wants `P 3`, so the number you feed the Build on {canvasLevel:1} has to be 3.",
+      "kind": "theorem",
+      "statement": "(P : Nat → Prop) (h : ∀ n, P n) : P 3",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
+      "noInfer": ["Build 0"],
+      "start": "h _",
+      "solution": "h 3",
+      "outro": "Feed the Build 4 instead and it hands back a reason for `P 4`, which the output does not take. The number is on {canvasLevel:1} because it changes the claim, and so the stamp, of what the Build hands back."
     }
   ],
   "scenes": [
@@ -132,6 +194,55 @@
             "play": "run",
             "values": { "x": "Prod.mk Bool.true 3" }
           }
+        }
+      ]
+    },
+    {
+      "id": "claim_stamps",
+      "before": "split",
+      "title": "Claims are stamps",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Claims are stamps too. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them.",
+          "board": { "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq" }
+        },
+        {
+          "id": "b2",
+          "text": "The “p or ¬p” block has a socket on {canvasLevel:1} for its claim. In the last shift the game wired it for you, because the rest of the board showed which claim you needed.",
+          "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r", "focus": ["Classical.em"] }
+        },
+        {
+          "id": "b3",
+          "text": "Often nothing on the board says which claim to split on, and then only you can choose it. So from now on you wire the claim yourself."
+        }
+      ]
+    },
+    {
+      "id": "claim_from_number",
+      "before": "pick_claim",
+      "title": "A claim about a number",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A claim can mention a number. The input `P` takes a number and hands back a claim about it, so a Build feeding it 2 makes the claim `P 2`.",
+          "board": { "statement": "(P : Nat → Prop) : Prop", "term": "P 2" }
+        },
+        {
+          "id": "b2",
+          "text": "The input `h` takes any number and hands back a reason for `P` of that number. Fed 2, it gives a reason for `P 2`, and the 2 goes in on {canvasLevel:1} because the stamp of what comes out depends on it.",
+          "board": { "statement": "(P : Nat → Prop) (h : ∀ n, P n) : P 2", "term": "h 2", "focus": ["h"] }
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "before": "end",
+      "title": "Claims about every number",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "You have wired stamps and claims on {canvasLevel:1}. Next come more machines like `h`, whose claims change with the value they get, and you build some of them yourself."
         }
       ]
     }

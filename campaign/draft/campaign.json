@@ -127,11 +127,19 @@
         { "id": "swap_numbers", "title": "Swap a number and a flag" },
         { "id": "swap_twice", "title": "Swap a pair back" },
         { "id": "twice", "title": "Run a function twice, on any stamp" },
-        { "id": "add_two", "title": "Add two with twice" }
+        { "id": "add_two", "title": "Add two with twice" },
+        { "id": "split", "title": "Choose the claim to split on" },
+        { "id": "by_contrapositive", "title": "Prove q from the contrapositive" },
+        { "id": "not_not_elim", "title": "Recover a claim from its double negation" },
+        { "id": "de_morgan", "title": "At least one claim is false" },
+        { "id": "pick_claim", "title": "Prove P for 3" }
       ],
       "scenes": [
         { "id": "stamps", "before": "same" },
-        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Sockets for stamps" }
+        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Sockets for stamps" },
+        { "id": "claim_stamps", "before": "split", "title": "Claims are stamps" },
+        { "id": "claim_from_number", "before": "pick_claim", "title": "A claim about a number" },
+        { "id": "closing", "before": "end", "title": "Claims about every number" }
       ]
     }
   ]
