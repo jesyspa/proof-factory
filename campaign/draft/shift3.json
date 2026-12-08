@@ -152,17 +152,6 @@
       "outro": "Nothing in your wiring depended on which claim was called `p` and which `q`, so the same machine also turns `q → p → r` back into `p → q → r`."
     },
     {
-      "id": "explosion",
-      "title": "Anything from False",
-      "kind": "theorem",
-      "statement": "(p : Prop) (h : False) : p",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": { "detached": "nomatch h" },
-      "solution": "nomatch h",
-      "outro": "So a `False` crate fills any output. No block packs one, but inputs that clash can still make one.",
-      "leanNote": "Lean writes a Match with no arms with the word `nomatch`. Logic books call this ex falso: from a falsehood, anything follows."
-    },
-    {
       "id": "not_elim",
       "title": "Reach False from not p",
       "kind": "theorem",
@@ -191,6 +180,17 @@
       "statement": "(p : Prop) (hp : p) : ¬¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hnp => hnp hp"
+    },
+    {
+      "id": "explosion",
+      "title": "Anything from False",
+      "kind": "theorem",
+      "statement": "(p : Prop) (h : False) : p",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": { "detached": "nomatch h" },
+      "solution": "nomatch h",
+      "outro": "So a `False` crate fills any output, and a `¬p` run on a `p` makes one.",
+      "leanNote": "Lean writes a Match with no arms with the word `nomatch`. Logic books call this ex falso: from a falsehood, anything follows."
     },
     {
       "id": "contradiction",
@@ -348,32 +348,15 @@
       ]
     },
     {
-      "id": "false",
-      "before": "explosion",
-      "title": "The claim that never holds",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "`False` is the claim that never holds, so no block packs a crate stamped `False`.",
-          "board": { "statement": "(x : False) : False", "term": "x", "focus": ["x"] }
-        },
-        {
-          "id": "b2",
-          "text": "A Match has one arm for each way its crate could have been packed. A flag can be packed two ways, so its Match has two arms.",
-          "board": { "statement": "(b : Bool) : Nat", "term": "match b with\n  | Bool.false => _\n  | Bool.true => _" }
-        },
-        {
-          "id": "b3",
-          "text": "A `False` crate cannot be packed at all, so its Match has no arms, and nothing is left to fill.",
-          "board": { "statement": "(r : Prop) (x : False) : r", "term": "nomatch x", "play": "deliver" }
-        }
-      ]
-    },
-    {
       "id": "not",
       "before": "not_elim",
       "title": "Saying no",
       "beats": [
+        {
+          "id": "b0",
+          "text": "`False` is the claim that never holds, so no block packs a crate stamped `False`.",
+          "board": { "statement": "(x : False) : False", "term": "x", "focus": ["x"] }
+        },
         {
           "id": "b1",
           "text": "Machines that turn a reason into `False` come up so often that their stamp has a short form.",
@@ -388,6 +371,23 @@
           "id": "b2",
           "text": "`¬p` reads “not p”, and it is the same stamp as `p → False`. A reason that `p` fails is a machine that would turn any `p` into `False`, so a Build runs it as before.",
           "board": { "statement": "(p : Prop) (f : ¬p) (a : p) : False", "term": "f a", "focus": ["f"] }
+        }
+      ]
+    },
+    {
+      "id": "false",
+      "before": "explosion",
+      "title": "Nothing to open",
+      "beats": [
+        {
+          "id": "b2",
+          "text": "A Match has one arm for each way its crate could have been packed. A flag can be packed two ways, so its Match has two arms.",
+          "board": { "statement": "(b : Bool) : Nat", "term": "match b with\n  | Bool.false => _\n  | Bool.true => _" }
+        },
+        {
+          "id": "b3",
+          "text": "A `False` crate cannot be packed at all, so its Match has no arms, and nothing is left to fill.",
+          "board": { "statement": "(r : Prop) (x : False) : r", "term": "nomatch x", "play": "deliver" }
         }
       ]
     },
