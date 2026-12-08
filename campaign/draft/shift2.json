@@ -129,11 +129,11 @@
       "id": "curry",
       "title": "Turn a pair machine into a two-step machine",
       "kind": "def",
-      "intro": "The order is stamped `Nat → (Nat → Nat)`, so it wants a machine that takes one number and hands back a machine waiting for the second. The blueprinted zone already packs its input into a pair for `f`, which takes both numbers at once. Give the zone a second input with Add input, so that it takes the numbers one at a time, and pack that one too.",
+      "intro": "The order is stamped `Nat → (Nat → Nat)`, so it wants a machine that takes one number and hands back a machine waiting for the second. The blueprinted zone already packs its input into a pair for `f`, which takes both numbers at once. Give the zone a second input with Add input, so that it takes the numbers one at a time, pack that one too, and wire the zone to the output.",
       "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["input"],
-      "start": "fun a => f (Prod.mk a _)",
+      "start": { "detached": "fun a => f (Prod.mk a _)" },
       "solution": "fun a b => f (Prod.mk a b)",
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
       "spelledOut": true

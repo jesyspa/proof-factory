@@ -5,6 +5,7 @@ import { floorConstant } from '../core/notation.ts';
 import { nightlyTest } from '../test-support/nightly.ts';
 import { shiftFixtures } from './app/game-fixture.ts';
 import { addBlock, addWire } from './edit.ts';
+import { isGapError } from './elaborate.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
@@ -145,7 +146,13 @@ test('an unnamed parameter does not repeat an input name', () => {
 
 test('a mismatch names an unknown type without what it may depend on', () => {
   const shift = new Shift(load('draft/shift2.json'));
-  const { statement, start } = shift.chapter.levels[shift.index.get('curry')!];
-  const { result } = shift.sceneBoard(shift.index.get('curry')!, { statement, term: start! });
+  const { statement } = shift.level(shift.index.get('curry')!);
+  const { result } = shift.sceneBoard(shift.index.get('curry')!, { statement, term: 'fun a => f (Prod.mk a _)' });
   assert.ok(result.machines.at(-1)!.problems.some((p) => p.message.endsWith('the wire carries ? → Nat')));
+});
+
+test('curry opens with nothing but sockets to wire', () => {
+  const shift = new Shift(load('draft/shift2.json'));
+  const i = shift.index.get('curry')!;
+  assert.ok(shift.check(i, shift.machine(i)).machines.at(-1)!.problems.every(isGapError));
 });
