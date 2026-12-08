@@ -5,13 +5,26 @@ import { parseNoInfer } from '../campaign/no-infer.mjs';
 import type { Chapter } from '../campaign/schema.mjs';
 import type { Core } from '../core/checker.ts';
 import { floorConstant } from '../core/notation.ts';
-import { occurs, spine } from '../core/terms.ts';
+import { anyTerm, occurs, spine } from '../core/terms.ts';
 import type { Lam, Pi, Term, Var } from '../core/terms.ts';
 import type { Blueprint, ConstNode, ZonePort, LambdaZone, Machine, Node, NodeId, Outlet, Socket, Wire, Workspace, Zone } from './graph.ts';
 
 type Source = { node: NodeId; port: Outlet } | null;
 
-const portName = (hint: string) => (!hint || hint === '_' || hint === 'unused' ? 'h' : hint);
+const unnamed = (hint: string) => !hint || hint === '_' || hint === 'unused';
+
+// The names the term gives its parameters.
+function writtenNames({ docks, resultType, body }: LevelTerms) {
+  const names = new Set(docks.map((d) => d.name));
+  for (const term of [...docks.map((d) => d.type), resultType, body]) {
+    anyTerm(term, (t) => {
+      if (t.tag === 'lam' || t.tag === 'pi') names.add(t.v.hint);
+      if (t.tag === 'match') for (const arm of t.arms) for (const v of arm.fields) names.add(v.hint);
+      return false;
+    });
+  }
+  return names;
+}
 
 // arity(name) is a constant's number of Π binders, or undefined if unknown.
 // With `locked`, the statement's nodes and wires are locked, as a job's are.
@@ -34,6 +47,15 @@ export function importMachine(def: LevelTerms, { arity, constantName = (name) =>
     wires.push(w);
   };
   const scope = new Map<Var, Source>();
+  // An unnamed parameter is `h`, numbered where that name is already taken.
+  const taken = writtenNames(def);
+  const portName = (hint: string) => {
+    if (!unnamed(hint)) return hint;
+    let name = 'h';
+    for (let i = 1; taken.has(name); i++) name = `h${i}`;
+    taken.add(name);
+    return name;
+  };
   const out = (node: NodeId): Source => ({ node, port: { kind: 'out' } });
 
   function emit(term: Term, zone: NodeId): Source {

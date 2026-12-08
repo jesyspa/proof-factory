@@ -135,3 +135,10 @@ test('a shift builds only the jobs it opens and what they use', () => {
   assert.throws(() => shift.machine(last), /not_a_name|Unknown name/);
   assert.throws(() => new Shift(data).validate(), /Unknown name/);
 });
+
+test('an unnamed parameter does not repeat an input name', () => {
+  const shift = new Shift(load('implication.json'));
+  const m = shift.machine(shift.index.get('feed')!);
+  const names = m.nodes.flatMap((n) => ('ports' in n ? n.ports.map((p) => p.name) : []));
+  assert.equal(new Set(names).size, names.length);
+});
