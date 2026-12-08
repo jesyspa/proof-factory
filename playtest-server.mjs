@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const defaultDataDir = join(homedir(), '.proving-with-pipes-playtest');
 const editorPage = '/editor/app/index.html';
 export const editorAliases = new Set(['/', '/editor', '/next', '/next/', '/next/app', '/next/app/', '/next/app/index.html']);
-const editorAsset = /^\/editor\/(style\.css|dist\/(?:[\w-]+\/)*[\w.-]+\.(?:js|css))$/;
+const editorAsset = /^\/editor\/(style\.css|fonts\/(?:fonts\.css|[\w-]+\.(?:woff2|txt))|dist\/(?:[\w-]+\/)*[\w.-]+\.(?:js|css))$/;
 const campaignAsset = /^\/campaign\/(?:[\w-]+\/)*[\w-]+\.json$/;
 export function assetFor(path) {
   if (path === '/editor/' || path === '/editor/index.html') return editorPage;
@@ -25,7 +25,7 @@ export function assetFor(path) {
 }
 export const media = {
   '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript',
-  '.json': 'application/json',
+  '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain',
 };
 const MiB = 1024 * 1024;
 const maxBody = 4 * MiB;

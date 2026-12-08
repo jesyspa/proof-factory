@@ -246,6 +246,7 @@ test('serves the editor and campaign at their public paths', async (t) => {
     assert.match(html, /src="dist\/app\/main\.js"/);
   }
   assert.match((await fetch(`${url}/editor/style.css`)).headers.get('content-type'), /^text\/css/);
+  assert.equal((await fetch(`${url}/editor/fonts/inter.woff2`)).status, 200);
   const query = '?campaign=cub-fp-2026&example=a%2Bb';
   for (const path of ['/', '/editor', '/next', '/next/', '/next/app', '/next/app/', '/next/app/index.html']) {
     const redirect = await fetch(`${url}${path}${query}`, { redirect: 'manual' });

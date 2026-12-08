@@ -1,0 +1,12 @@
+/* The game ships its fonts so that every player sees the same glyphs, under the
+   SIL Open Font License beside each: Inter (OFL-Inter.txt), JetBrains Mono
+   (OFL-JetBrainsMono.txt), and a subset of Noto Sans Math (OFL-NotoSansMath.txt)
+   for the symbols the other two lack. */
+@font-face { font-family: "Inter"; src: url("inter.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
+@font-face { font-family: "PF Symbols"; src: url("symbols.woff2") format("woff2"); font-display: block; }
+:root { --sans: "Inter", "PF Symbols", system-ui, sans-serif; --mono: "JetBrains Mono", "PF Symbols", monospace; }
+/* Ligatures would join `->` and `::` into other glyphs. */
+* { font-variant-ligatures: none; }
+button, input, select, textarea { font-family: inherit; }
+code, kbd, pre { font-family: var(--mono); }

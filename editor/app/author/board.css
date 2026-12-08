@@ -6,4 +6,4 @@
 #authoring button[aria-pressed=true] { font-weight: bold; text-decoration: underline; }
 #start-as { margin: 0; max-height: 3.2em; overflow: auto; white-space: pre-wrap; font-size: 12px; }
 .pins circle { fill: var(--scene); stroke: var(--bg); }
-.pins text { font: bold 11px system-ui, sans-serif; text-anchor: middle; fill: var(--bg); }
+.pins text { font: bold 11px var(--sans); text-anchor: middle; fill: var(--bg); }

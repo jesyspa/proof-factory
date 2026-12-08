@@ -2,7 +2,7 @@
 :root[data-theme="dark"] { --bg: #1b1e21; --panel: #25292c; --ink: #ebe8df; --quiet: #a2a6a9; --line: #3a3f43; --accent: #6aa6ff; --good: #62c27a; --bad: #ff6a58; --open: #f2cb91; --btn: #343a3e; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", sans-serif; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--sans); }
 /* The board fills the window; every control floats over it. Each panel keeps
    its own strip, and --frame-edge names the edge a job's framing leaves to it. */
 body { overflow: hidden; }
@@ -28,7 +28,7 @@ button.active { background: var(--accent); color: #fff; border-color: var(--acce
 .to-board { position: fixed; z-index: 3; translate: -50% -50%; display: flex; align-items: center; gap: 8px; white-space: nowrap; background: var(--panel); border-color: var(--accent); border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
 .to-board[hidden] { display: none; }
 .to-board .arrow { display: inline-block; color: var(--accent); font-weight: 700; }
-.to-board kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
+.to-board kbd { font: 12px var(--mono); color: var(--quiet); }
 .examples-label { width: 12ch; color: var(--quiet); font-size: 12px; line-height: 13px; text-align: right; }
 #examples button { white-space: nowrap; }
 #carry-layer { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }
@@ -66,7 +66,7 @@ nav#palette > :not(button) { grid-column: 1 / -1; }
 nav#palette button[data-palette] {
   position: relative; display: flex; justify-content: center; align-items: center; width: 100%; min-height: 32px;
   margin: 0 0 8px; padding: 4px 6px; text-align: center; border: 1.5px solid var(--block-edge); border-radius: 4px;
-  background: var(--block-plate); color: var(--block-ink); font: bold 13px/1.3 ui-monospace, "DejaVu Sans Mono", monospace; cursor: grab;
+  background: var(--block-plate); color: var(--block-ink); font: bold 13px/1.3 var(--mono); cursor: grab;
 }
 nav#palette button[data-palette]::before {
   content: ''; position: absolute; left: calc(50% - 4.5px); bottom: -6px; width: 9px; height: 9px; border-radius: 50%;
@@ -141,7 +141,7 @@ body:has(#feedback-open) .side { bottom: 60px; }
 .hover-actions[hidden] { display: none; }
 .hover-actions button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 26px; padding: 2px 8px; background: transparent; border-color: transparent; text-align: left; }
 .hover-actions button:hover { background: var(--btn); }
-.hover-actions kbd { font: 12px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
+.hover-actions kbd { font: 12px var(--mono); color: var(--quiet); }
 .hotbar {
   --frame-edge: bottom; position: fixed; bottom: 8px; left: calc(var(--shelf-w) + 16px); right: calc(var(--side-w) + 16px); margin-inline: auto;
   display: flex; width: max-content; max-width: calc(100vw - var(--shelf-w) - var(--side-w) - 32px); gap: 4px; padding: 4px;
@@ -153,7 +153,7 @@ body:has(#feedback-open) .side { bottom: 60px; }
 .hotbar .empty { background: color-mix(in srgb, var(--btn) 45%, transparent); }
 .hotbar .empty kbd { opacity: .45; }
 .hotbar-label { align-self: center; padding: 0 6px; color: var(--quiet); font-size: 12px; }
-.hotbar kbd { position: absolute; top: 1px; left: 5px; font: 11px ui-monospace, "DejaVu Sans Mono", monospace; color: var(--quiet); }
+.hotbar kbd { position: absolute; top: 1px; left: 5px; font: 11px var(--mono); color: var(--quiet); }
 .hotbar button.active kbd { color: inherit; }
 .hotbar .drop { outline: 2px solid var(--accent); outline-offset: 1px; }
 nav#palette button[data-palette] { touch-action: none; }
@@ -272,14 +272,14 @@ svg#board.placing.sizing { cursor: crosshair; }
 #board :is(.wire-fit, .wire-source) > rect[fill="transparent"] { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 #board .socket-selected > rect[fill="transparent"] { stroke: var(--accent); stroke-width: 3px; vector-effect: non-scaling-stroke; rx: 4px; }
 #faults p { position: fixed; z-index: 1; width: max-content; max-width: min(18rem, 45vw); margin: 0; padding: 4px 8px; border: 1px solid var(--bad); border-radius: 4px; background: var(--panel); color: var(--bad); font-size: 13px; overflow-wrap: anywhere; pointer-events: none; }
-#formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; pointer-events: none; }
-.prose code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; }
+#formula-tooltip { position: fixed; z-index: 5; max-width: min(36rem, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: .85rem/1.4 var(--mono); overflow-wrap: anywhere; pointer-events: none; }
+.prose code { font-family: var(--mono); }
 .prose .lean-example { background: var(--bg); border: 1px solid var(--line); padding: 6px 8px; overflow: auto; margin: 6px 0; font-size: 14px; }
 .prose .lean-example code { background: none; padding: 0; }
 .lean-keyword, .lean-operator { color: var(--accent); }
 .lean-sort, .lean-number, .lean-name { color: var(--good); }
 .lean-comment { color: var(--quiet); }
-.lean-block { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, monospace; margin: 0; }
+.lean-block { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); margin: 0; }
 #copy-lean { margin-top: 6px; }
 .solved { color: var(--good); font-weight: 700; font-size: 17px; }
 .bad { color: var(--bad); font-weight: 600; }
@@ -287,7 +287,7 @@ svg#board.placing.sizing { cursor: crosshair; }
 .errors, #check [role="status"] { font-size: 13px; }
 #check [role="status"] + .errors { margin-top: 4px; }
 .errors { padding-left: 18px; margin: 0; color: var(--bad); }
-.errors code { font: .95em ui-monospace, monospace; padding: 0; background: none; }
+.errors code { font: .95em var(--mono); padding: 0; background: none; }
 .errors li.gap { color: var(--quiet); }
 /* The dot of a socket still to wire, as the board draws it. */
 .errors li.gap::marker { color: var(--open); font-size: 1.4em; }

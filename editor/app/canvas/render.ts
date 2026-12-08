@@ -20,8 +20,8 @@ import { partShade, shadeOf, wireShade } from './visible.ts';
 import type { Range } from './visible.ts';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-export const MONO = "ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace";
-export const SANS = "system-ui, 'Segoe UI', 'Noto Sans', 'DejaVu Sans', sans-serif";
+export const MONO = "'JetBrains Mono', 'PF Symbols', monospace";
+export const SANS = "Inter, 'PF Symbols', system-ui, sans-serif";
 
 const n = (v: number) => +v.toFixed(1);
 const rect = (r: Rect, a: string) => `<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(Math.max(0, r.w))}" height="${n(Math.max(0, r.h))}" ${a}/>`;
