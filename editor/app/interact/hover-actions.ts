@@ -1,8 +1,23 @@
 // The actions of the block or wire under the pointer, beside it, each with
-// its key. While they show, their keys act on that item.
+// its key. While they show, their keys act on that item. A pointer on its way
+// to them may cross other items without losing them.
 import type { Ctx, Selection } from '../view.ts';
 import type { Action } from './selection.ts';
 import { esc } from '../canvas/render.ts';
+import { plugAt } from './wire.ts';
+
+type Point = { x: number; y: number };
+type Box = { left: number; right: number; top: number; bottom: number };
+
+// Whether `p` lies in the wedge from `from` to the near side of `box`.
+export function headingFor(from: Point, p: Point, box: Box, slack = 12) {
+  const near = from.x <= box.left ? box.left : from.x >= box.right ? box.right : undefined;
+  if (near === undefined) return false;
+  const along = (p.x - from.x) / (near - from.x || 1);
+  if (along < 0 || along > 1) return false;
+  const edge = (to: number) => from.y + along * (to - from.y);
+  return p.y >= edge(box.top) - slack && p.y <= edge(box.bottom) + slack;
+}
 
 export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
   actionsFor(sel: Selection): Action[];
@@ -10,11 +25,14 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
 }) {
   const { svg, view } = ctx;
   let subject: { sel: Selection; el: Element; list: Action[] } | null = null;
-  let leaving = 0;
+  let leaving = 0, resting = 0;
+  // Where the pointer last was on the subject.
+  let from: Point = { x: 0, y: 0 };
 
   const busy = () => !!(view.placing || view.wiring || view.moving || view.resizing || view.dividing || view.preview?.dragging);
+  const stay = () => { clearTimeout(leaving); clearTimeout(resting); };
   function hide() {
-    clearTimeout(leaving);
+    stay();
     subject = null;
     bar.hidden = true;
   }
@@ -22,13 +40,13 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
     const r = el.getBoundingClientRect(), b = bar.getBoundingClientRect();
     // Beside a small item; inside the top corner of one that fills the view.
     const wide = r.width > innerWidth / 2;
-    let x = wide ? pointer.x + 16 : r.right + 6, y = wide ? pointer.y + 16 : r.top;
-    if (x + b.width > innerWidth - 8) x = Math.max(8, r.left - b.width - 6);
+    let x = wide ? pointer.x + 16 : r.right + 2, y = wide ? pointer.y + 16 : r.top;
+    if (x + b.width > innerWidth - 8) x = Math.max(8, r.left - b.width - 2);
     y = Math.max(8, Math.min(innerHeight - b.height - 8, y));
     bar.style.left = `${x}px`; bar.style.top = `${y}px`;
   }
   function show(sel: Selection, el: Element, pointer: { x: number; y: number }) {
-    clearTimeout(leaving);
+    stay();
     if (subject?.el === el) return;
     const list = actions.actionsFor(sel);
     if (!list.length) { hide(); return; }
@@ -37,20 +55,32 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
     bar.hidden = false;
     place(el, pointer);
   }
-  const later = () => { clearTimeout(leaving); leaving = window.setTimeout(hide, 250); };
+  const later = () => { clearTimeout(leaving); leaving = window.setTimeout(hide, 500); };
 
   svg.addEventListener('pointermove', (e) => {
     if (e.buttons || busy()) { if (subject) hide(); return; }
-    const t = e.target as Element;
+    const t = e.target as Element, pointer = { x: e.clientX, y: e.clientY };
+    // A block's ports and grips are drawn apart from it, and belong to it.
+    if (subject?.sel.kind === 'node' && (plugAt(t)?.node ?? t.closest('[data-resize], [data-addport]')?.getAttribute(
+      t.closest('[data-resize]') ? 'data-resize' : 'data-addport')) === subject.sel.id) { stay(); from = pointer; return; }
     const wire = t.closest('[data-wire]');
     const node = wire ? null : t.closest('[data-node]');
     const id = wire?.getAttribute('data-wire') ?? node?.getAttribute('data-node');
     const part = node && id ? ctx.game.scene.byId.get(id) : undefined;
-    if (!id || (node && (!part || part.kind === 'machine'))) { if (subject) later(); return; }
-    show(wire ? { kind: 'wire', id } : { kind: 'node', id }, (wire ?? node)!, { x: e.clientX, y: e.clientY });
+    const el = id && !(node && (!part || part.kind === 'machine')) ? (wire ?? node)! : null;
+    const over = () => {
+      if (!el) { if (subject) later(); return; }
+      show(wire ? { kind: 'wire', id: id! } : { kind: 'node', id: id! }, el, pointer);
+      from = pointer;
+    };
+    if (subject && el !== subject.el && headingFor(from, pointer, bar.getBoundingClientRect())) {
+      // On the way: what lies here takes over only if the pointer rests on it.
+      stay();
+      resting = window.setTimeout(() => { if (el) over(); else hide(); }, 400);
+    } else { clearTimeout(resting); over(); }
   });
-  svg.addEventListener('pointerleave', () => { if (subject) later(); });
-  bar.addEventListener('pointerenter', () => clearTimeout(leaving));
+  svg.addEventListener('pointerleave', () => { clearTimeout(resting); if (subject) later(); });
+  bar.addEventListener('pointerenter', stay);
   bar.addEventListener('pointerleave', later);
   bar.addEventListener('click', (e) => {
     const id = (e.target as Element).closest<HTMLElement>('[data-action]')?.dataset.action as Action['id'] | undefined;
