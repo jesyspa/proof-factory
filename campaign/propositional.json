@@ -274,7 +274,7 @@
         { "id": "b1", "text": "New items arrive in this shift, and many of them are packed from other items." },
         {
           "id": "b2",
-          "text": "Start with an easy one. This output wants `True`, the claim that always holds.",
+          "text": "This output wants `True`, the claim that always holds.",
           "board": { "statement": ": True", "term": { "detached": "_" }, "focus": ["output"] }
         },
         {

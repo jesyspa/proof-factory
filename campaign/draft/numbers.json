@@ -13,7 +13,8 @@
       "start": { "detached": "Nat.succ _" },
       "solution": "Nat.succ n",
       "values": [{ "n": "3" }, { "n": "0" }],
-      "leanNote": "Lean calls the `+1` block `Nat.succ`, the successor."
+      "leanNote": "Lean calls the `+1` block `Nat.succ`, the successor.",
+      "intro": "A tag shows the type of what a port carries, and `Nat` is the type of numbers."
     },
     {
       "id": "plus_two",
@@ -110,7 +111,7 @@
       "start": "f _",
       "solution": "f n",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "intro": "A tag shows the type of what a port carries: `Nat` for a number, `Nat → Nat` for a tool that turns a number into a number. `x ↦ x + 1` is written for the tool that turns any number `x` into `x + 1`."
+      "intro": "`Nat → Nat` is the type of a tool that turns a number into a number, and `x ↦ x + 1` is the tool that turns any number `x` into `x + 1`. “Use tool”, offered on an outlet that carries a tool, places a Build fed by that tool."
     },
     {
       "id": "twice",
