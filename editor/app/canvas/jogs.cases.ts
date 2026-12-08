@@ -25,6 +25,8 @@ const CROWDED: Record<string, number> = {
   'Predicate/congr_chain reference': 2,
   'Lists/map_append reference': 2,
   'Lists/map_map fresh': 2,
+  'Lists/length_append reference': 1,
+  'Lists/reverse_append_singleton reference': 1,
   'FunctorsAndMonads/map_then_bind fresh': 1,
 };
 
