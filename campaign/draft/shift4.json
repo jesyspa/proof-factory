@@ -1,12 +1,12 @@
 {
   "id": "Stamps",
   "title": "What the stamps are",
-  "intro": "The stamps on your crates are made one layer up, and in this shift you wire some of them yourself.",
+  "intro": "Every stamp on a crate is made on {canvasLevel:1}, the layer above the crates, and in this shift that layer is open.",
   "levels": [
     {
       "id": "same",
       "title": "Hand on a crate with any stamp",
-      "intro": "The output is stamped `α` as well, so it takes the crate on `x` as it is. Each example first picks a stamp for `α`, and then a crate that fits it.",
+      "intro": "Raising the upper arrow of Layers shows {canvasLevel:1} around the board. Each example above the board picks a stamp for `α` first, and then a crate that fits it.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -18,7 +18,7 @@
     {
       "id": "swap",
       "title": "Swap a pair of any two stamps",
-      "intro": "This is the swap from the pairs shift, now for any two stamps. Drag the upper arrow of Layers to 1 to see {canvasLevel:1}, where one `Prod` block makes `α × β` for `x` and another makes `β × α` for the output, so the output wants the parts the other way round.",
+      "intro": "Here `α` and `β` bring the stamps, so on {canvasLevel:1} one `Prod` block makes `α × β` for `x` and another makes `β × α` for the output.",
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -33,7 +33,7 @@
     {
       "id": "swap_numbers",
       "title": "Swap a number and a flag",
-      "intro": "This pair holds its number first, unlike the one in the scene, so the stamps change places too. `Nat` already feeds the first stamp socket of “swap”, so the second needs a `Bool` block. Click that empty socket, then `Bool` in the palette, then anywhere on the board, and the block lands on {canvasLevel:1} already wired.",
+      "intro": "Clicking an empty socket on {canvasLevel:1}, then a block in the palette, then the board places that block already wired to the socket.",
       "kind": "def",
       "statement": "(x : Nat × Bool) : Bool × Nat",
       "allows": { "constants": ["swap", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -41,12 +41,12 @@
       "start": "swap Nat _ x",
       "solution": "swap Nat Bool x",
       "values": [{ "x": "Prod.mk 3 Bool.true" }],
-      "outro": "Try wiring `Bool` into the first socket instead. The block then expects a `Bool × Nat`, which is not the stamp on `x`, so the board reports a mismatch."
+      "outro": "With `Bool` in the first socket, “swap” would expect a `Bool × Nat`, which is not the stamp on `x`, and the board would report a mismatch."
     },
     {
       "id": "swap_back",
       "title": "Swap a pair that arrives the other way round",
-      "intro": "Here the pair arrives as a `β × α`, with a `β` first. The stamp sockets of “swap” follow the order in which the pair holds its parts, so wire them to match.",
+      "intro": "The stamp sockets of “swap” take the stamps in the order in which the pair holds its parts.",
       "kind": "def",
       "statement": "(α β : Type) (x : β × α) : α × β",
       "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -64,7 +64,7 @@
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "The claim you wire decides what the two arms hand you. With `p`, one arm gets the `p` that `hp` takes and the other gets the `¬p` that `hnp` takes.",
+      "outro": "With `p` wired, one arm hands on the `p` that `hp` takes and the other the `¬p` that `hnp` takes.",
       "leanNote": "The “holds or not” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
     },
     {
@@ -76,13 +76,13 @@
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl hq => _\n  | Or.inr hnq => _",
       "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "In the case where `q` fails, the rule `¬q → ¬p` gives a `¬p`, which clashes with your `p`. So that case reaches `False` and can deliver anything, including the `q`. Splitting on `p` instead would have handed you nothing new, since you already have a `p`.",
+      "outro": "Where `q` fails, `h` turns the `¬q` into a `¬p`, which clashes with your `p`, so that arm reaches `False` and can deliver anything. With `p` as the claim, the arm where `p` holds would still need a `q`.",
       "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
     },
     {
       "id": "de_morgan",
       "title": "At least one claim is false",
-      "intro": "You can't tell which of `p` and `q` fails without knowing something about one of them, so split on a claim. In the case where it holds, `h` rules out the other one.",
+      "intro": "With a `p` in hand, `h` turns any `q` into `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -95,26 +95,26 @@
     {
       "id": "not_not_elim",
       "title": "Get past a double negation",
-      "intro": "A `¬¬p` is a machine that turns a `¬p` into `False`, so it holds no `p` you could take out. Split on a claim, and choose one that gives `h` something to work on.",
+      "intro": "A `¬¬p` is a machine that turns a `¬p` into `False`, so it holds no `p` to take out.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "In the case where `p` fails, `h` turns the `¬p` into `False`, so only the case with a `p` is left. Getting a `p` out of `¬¬p` needed “holds or not”, while in the last shift going from `p` to `¬¬p` needed only a blueprinted zone.",
+      "outro": "Where `p` fails, `h` turns the `¬p` into `False`, so only the arm with a `p` has work to do. A `¬¬p` from a `p` took only a blueprinted zone, while a `p` from a `¬¬p` takes “holds or not”.",
       "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
     },
     {
       "id": "pick_claim",
       "title": "Prove P for 3",
-      "intro": "This is the board from the scene with its number missing. The output wants `P 3`, so the number you feed the Build on {canvasLevel:1} has to be 3. Set Value in the palette to 3, then click the empty socket, Number and the board, and the 3 lands up there already wired.",
+      "intro": "The Number block makes the number set in its Value, and placed from an empty socket on {canvasLevel:1}, it lands wired to that socket.",
       "kind": "theorem",
       "statement": "(P : Nat → Prop) (h : ∀ n, P n) : P 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "noInfer": ["Build 0"],
       "start": "h _",
       "solution": "h 3",
-      "outro": "Feed the Build 4 instead and it hands back a reason for `P 4`, which the output does not take. The number is on {canvasLevel:1} because it changes the claim, and so the stamp, of what the Build hands back."
+      "outro": "Fed 4, the Build would hand back a reason for `P 4`, which the output does not take. The number goes on {canvasLevel:1} because it changes the claim, and so the stamp, of what the Build hands back."
     }
   ],
   "scenes": [
@@ -123,13 +123,10 @@
       "before": "same",
       "card": true,
       "beats": [
-        {
-          "id": "b1",
-          "text": "Every crate so far has carried a stamp, such as `Nat` or `p ∧ q`. This shift shows where the stamps come from, because from now on you sometimes wire them yourself."
-        },
+        { "id": "b1", "text": "Every crate so far has carried a stamp, such as `Nat` or `p ∧ q`." },
         {
           "id": "b2",
-          "text": "The stamps are made on {canvasLevel:1}, the layer above the one you have been wiring. Here a `Nat` block up there stamps the input `n`, and another stamps the output.",
+          "text": "The stamps are made on {canvasLevel:1}, the layer above the crates, where a `Nat` block stamps the input `n` and another stamps the output. A `T` marks a place where a stamp comes out or goes in.",
           "board": { "upper": true, "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
         },
         {
@@ -170,7 +167,7 @@
         },
         {
           "id": "b2",
-          "text": "On the {canvasLevel:0}, the pair is swapped as before. The game can often work out such stamps from the wires, but in this shift you wire them, so that you see what they do.",
+          "text": "On the {canvasLevel:0}, the pair is swapped as before.",
           "board": {
             "statement": "(x : Bool × Nat) : Nat × Bool",
             "term": "swap Bool Nat x",
@@ -187,12 +184,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Claims are stamps too. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them.",
+          "text": "Claims are stamps too, marked `P`. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them.",
           "board": { "upper": true, "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq" }
         },
         {
           "id": "b2",
-          "text": "The “holds or not” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r or ¬r”. In the last shift the game wired it for you, because the rest of the board showed which claim you needed.",
+          "text": "The “holds or not” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r or ¬r”.",
           "board": {
             "upper": true,
             "statement": "(r : Prop) : r ∨ ¬r",
@@ -202,7 +199,7 @@
         },
         {
           "id": "b3",
-          "text": "Often nothing on the board says which claim to split on, and then only you can choose it. So from now on you wire the claim yourself."
+          "text": "The claim wired there decides what the arms of a Match on the block hand on, a reason for `r` in one and a `¬r` in the other."
         }
       ]
     },
@@ -235,7 +232,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "You have wired stamps and claims on {canvasLevel:1}. Next come more machines like `h`, whose claims change with the value they get, and you build some of them yourself."
+          "text": "Whatever number `h` is fed, it hands back a reason for `P` of that number, so one machine covers every number."
         }
       ]
     }
