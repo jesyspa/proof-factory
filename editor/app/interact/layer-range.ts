@@ -54,6 +54,15 @@ export function setupLayerRange(ctx: Ctx, rail: HTMLElement) {
     ctx.draw();
   }
 
+  // A click on the track or a number brings the top handle there, or the
+  // bottom one if it is below it.
+  track.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || (event.target as Element).closest('.layer-thumb')) return;
+    const { bottom, height } = track.getBoundingClientRect();
+    const layer = Math.max(0, Math.min(top(), Math.round(top() * (bottom - event.clientY) / height)));
+    set(layer < Math.min(game.range.lower, top()) ? 'lower' : 'upper', layer);
+  });
+
   for (const bound of ['lower', 'upper'] as const) {
     const thumb = thumbs[bound];
     let drag: { id: number; offset: number } | undefined;

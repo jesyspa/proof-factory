@@ -157,8 +157,8 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
 
   return {
     refresh() {
-      button.hidden = !enabled();
-      button.disabled = game.solved;
+      // A solved job needs the room for Next job.
+      button.hidden = !enabled() || game.solved;
       if (pending && (pending.board !== game.machine || pending.job !== game.jobKey() || game.solved)) pending = undefined;
     },
     draw,

@@ -48,6 +48,12 @@ test("congrArg's function is on layer 1, and raising a block makes its wires Pro
   const before = game.machine;
   assert.equal(game.wire(out(low), { node: congr, port: fn }), '= both sides needs ? → ? on layer 1. +1 gives Nat, on layer 0');
   assert.equal(game.machine, before, 'a refused wire leaves the board as it was');
+  game.place({ kind: 'const', name: 'Nat' }, zone);
+  const type = game.machine.nodes.at(-1)!.id;
+  const typed = game.analysis.sockets.get(congr)!.map(s => s.socket).find(s => s.kind === 'arg' && s.index === 0)!;
+  assert.equal(game.wire(out(type), { node: congr, port: typed }), undefined);
+  assert.equal(game.presentation.layers[type], portLayer(game.layers, congr, typed), 'a first wire takes a loose block up to its socket');
+  game.undo(); game.undo();
   assert.equal(game.wire(out(succ), { node: congr, port: fn }), undefined);
   assert.deepEqual([game.presentation.layers[succ], game.presentation.layers[congr]], [1, 0], 'wiring moves nothing');
 

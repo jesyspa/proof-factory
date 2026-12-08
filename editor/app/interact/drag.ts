@@ -68,8 +68,8 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   const place = (e: { clientX: number; clientY: number; shiftKey: boolean }, outcome = placementOutcome(game, view, world(e))) => {
     if (!view.placing) return false;
     view.carry.at = world(e);
-    const { zone, at, options, aim } = outcome;
-    if (!zone || aim.refusal === NO_ROOM) {
+    const { zone, at, options, aim, blocked } = outcome;
+    if (blocked || !zone) {
       game.message = aim.refusal!;
       ctx.refresh(); return true;
     }

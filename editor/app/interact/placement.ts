@@ -87,7 +87,9 @@ export function placementOutcome(game: Game, view: View, pointer: Pt) {
     const made = game.placementShape(view.placing!, zone!, options);
     if (made && movedAside(game, box, held, zone!, at, made.id, made.ctx)) aim = { refusal: NO_ROOM };
   }
-  return { ...aimedAt, aim, held };
+  // Refusals that stop the click; the edit itself gives any other.
+  const blocked = !zone || aim.refusal === NO_ROOM || aim.refusal === BETWEEN_ARMS;
+  return { ...aimedAt, aim, held, blocked };
 }
 
 // A layer of a zone: its area, the part of it a drop is taken in, and whether

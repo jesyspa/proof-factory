@@ -292,7 +292,21 @@ test('a block let go on a Match, between its arms, is refused', () => {
   const [left, right] = game.scene.nodes.filter((v) => v.holder === match.id);
   const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null } as unknown as View;
   const gap = { x: (left.x + left.w + right.x) / 2, y: left.y + left.h / 2 };
-  assert.equal(placementOutcome(game, view, gap).aim.refusal, 'Blocks go inside an arm');
+  const { aim, blocked } = placementOutcome(game, view, gap);
+  assert.deepEqual([aim.refusal, blocked], ['Blocks go inside an arm', true]);
+});
+
+test('a block let go just over a full output stands there and the build grows down', () => {
+  const game = open('draft/numbers.json', 'triple_plus_one');
+  const output = () => game.scene.nodes[0].plugs.find((q) => q.socket?.kind === 'result')!.at;
+  const zone = game.scene.nodes.find((v) => v.holder === root(game) && v.shape === 'zone')!;
+  const before = output().y;
+  const view = { placing: { kind: 'const', name: 'Nat.succ' }, feeding: null, zoneDraft: null } as unknown as View;
+  const pointer = { x: zone.x + zone.w / 2, y: (zone.y + zone.h + before) / 2 };
+  const { aim, at, options, blocked } = placementOutcome(game, view, pointer);
+  assert.deepEqual([aim.refusal, blocked], [undefined, false]);
+  assert.equal(game.place(view.placing as Template, root(game), at, options), undefined);
+  assert.ok(output().y > before);
 });
 
 test('two Builds that gain tags keep the upper outlet clear of the lower input', () => {

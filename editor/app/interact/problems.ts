@@ -192,7 +192,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const rows = entries.map((e, i) => entryHTML(e, i, game.flat));
       if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more sockets to wire</li>`);
       if (rows.length) html += `<ul class="errors">${rows.join('')}</ul>`;
-      if (game.message) html += `<p class="refused">${esc(game.message)}</p>`;
+      if (game.message) html += `<p class="refused">${rich(game.message)}</p>`;
       el.innerHTML = html;
       faults.innerHTML = entries.map((e) => e.kind === 'error' && e.beside ? `<p hidden>${esc(joined(e.text))}</p>` : '').join('');
     },

@@ -393,7 +393,9 @@ export class Game {
     const trial = { ...this.machine };
     const wire = addWire(trial, from, to);
     if (typeof wire === 'string') return false;
-    const layers = this.assign(trial, analysis, this.presentation.layers);
+    const chosen = { ...this.presentation.layers };
+    this.lift(chosen, from, to);
+    const layers = this.assign(trial, analysis, chosen);
     return !this.wireLayerRefusal(trial, analysis, layers, [wire]);
   }
 
@@ -729,7 +731,18 @@ export class Game {
     const delta = layerOf(this.layers, zone) + relative - layerOf(this.layers, id);
     if (delta) return shiftLayers(m, this.layers, p.layers, [id], delta);
   }
-  wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m) => {
+  // A block with nothing wired stands where it was let go, so a first wire to a
+  // higher layer takes it up there.
+  private lift(chosen: ChosenLayers, from: End<Outlet>, to: End<Socket>) {
+    if (from.port.kind !== 'out' || !this.canShiftLayer(from.node)
+      || this.machine.wires.some(w => w.from.node === from.node || w.to.node === from.node)) return;
+    const delta = portLayer(this.layers, to.node, to.port) - portLayer(this.layers, from.node, from.port);
+    const given = this.analysis.outlets.get(from.node)?.find(o => samePort(o.outlet, from.port))?.type;
+    const wanted = this.analysis.sockets.get(to.node)?.find(s => samePort(s.socket, to.port))?.expected;
+    if (delta > 0 && given && wanted && this.analysis.metas.mayUnify([given, wanted])) shiftLayers(this.machine, this.layers, chosen, [from.node], delta);
+  }
+  wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m, p) => {
+    this.lift(p.layers, from, to);
     const w = this.connect(m, from, to);
     return typeof w === 'string' ? w : undefined;
   });

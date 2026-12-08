@@ -979,6 +979,14 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   }
   // Use smaller clearance in a tight workspace before growing it.
   const spot = nearestFit(obstacles, lo, hi, aim) ?? nearestFit(obstaclesFor(2), lo, hi, aim);
+  // Let go just over a zone's output with no room left there, a part stands
+  // there all the same and the zone grows down.
+  const close = (p: Pt) => Math.abs(p.x - aim.x) <= w / 2 + K.PILL && Math.abs(p.y - aim.y) <= h / 2 + K.PORTS + K.PILL;
+  if (near && r === 0 && ctx.parts.byId.get(zone)?.shape === 'zone' && !(spot && close(spot))) {
+    const x = Math.max(lo.x, Math.min(aim.x, hi.x));
+    const under = nearestFit(obstaclesFor(2), { x, y: Math.max(lo.y, aim.y) }, { x, y: aim.y + h + K.PORTS }, aim);
+    if (under && under.y > hi.y && close(under)) return under;
+  }
   if (spot) return spot;
   // Widen upper layers first: growing them vertically displaces the floor below.
   if (r >= 1) return nearestFit(obstacles, lo, { x: right(), y: Math.max(lo.y, hi.y) }, aim)!;
