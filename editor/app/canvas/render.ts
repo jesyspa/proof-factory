@@ -582,6 +582,8 @@ const covered = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w)
 const SPOTS = [.5, .35, .65, .25, .75, .15, .85];
 const VALUE_H = 20;
 
+const sourceOf = (w: WireView) => `${w.wire.from.node}|${portKey(w.wire.from.port)}`;
+
 // What the value tags of a board have to keep clear of: plugs and their tags,
 // blocks, headers and a tool zone's frame, then each value tag as it is placed.
 export function valueRoom(scene: Scene) {
@@ -593,7 +595,11 @@ export function valueRoom(scene: Scene) {
     ...(v.shape === 'block' ? [v] : v.kind === 'machine' ? [] : v.chip ? [v.chip] : [{ x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit }]),
     ...(v.sheet ? frameOf(v, v.sheet) : []),
   ]);
-  return { taken, tags: [] as Rect[], marks: [] as { source: string; at: Pt }[] };
+  const runs = scene.wires.flatMap(w => w.path.slice(1).map((b, i) => {
+    const a = w.path[i];
+    return { source: sourceOf(w), box: { x: Math.min(a.x, b.x) - 2, y: Math.min(a.y, b.y) - 2, w: Math.abs(b.x - a.x) + 4, h: Math.abs(b.y - a.y) + 4 } };
+  }));
+  return { taken, runs, tags: [] as Rect[], marks: [] as { source: string; at: Pt }[] };
 }
 
 const onPath = (path: readonly Pt[], p: Pt) => path.slice(1).some((b, i) => {
@@ -602,9 +608,10 @@ const onPath = (path: readonly Pt[], p: Pt) => path.slice(1).some((b, i) => {
 });
 
 // The first of some places for a value tag that is clear of the board, taking
-// the one that hides least of the other values.
-function clearSpot(boxes: readonly { box: Rect; at: Pt }[], room: ReturnType<typeof valueRoom>) {
-  const hidden = (box: Rect) => room.tags.reduce((sum, r) => sum + covered(box, r), 0);
+// the one that hides least of the other values and of other wires.
+function clearSpot(boxes: readonly { box: Rect; at: Pt }[], room: ReturnType<typeof valueRoom>, source: string) {
+  const hidden = (box: Rect) => room.tags.reduce((sum, r) => sum + covered(box, r), 0)
+    + room.runs.reduce((sum, r) => sum + (r.source === source ? 0 : covered(box, r.box)), 0);
   const clear = boxes.filter(({ box }) => !room.taken.some(r => covered(box, r) > 0));
   return clear.length ? clear.reduce((best, next) => hidden(next.box) < hidden(best.box) ? next : best) : undefined;
 }
@@ -618,12 +625,12 @@ const around = (p: Pt, w: number) => [[0, 0], [w / 2 + 6, 0], [-w / 2 - 6, 0], [
 export function valueTag(w: WireView, scene: Scene, value: string, P: Palette, room: ReturnType<typeof valueRoom>) {
   if (w.info.error || w.info.carries !== 'data' || wireShade(scene, w)) return '';
   // Wires from one outlet that share a run are one value there, tagged once.
-  const source = `${w.wire.from.node}|${portKey(w.wire.from.port)}`;
+  const source = sourceOf(w);
   if (room.marks.some(m => m.source === source && onPath(w.path, m.at))) return '';
   const width = Math.min(180, textW(value, 13) + 12);
   const places = SPOTS.map(t => around(along(w.path, t), width));
   // Anywhere over the wire is better than anywhere beside it.
-  const spot = clearSpot([...places.map(p => p[0]), ...places.flatMap(p => p.slice(1))], room);
+  const spot = clearSpot([...places.map(p => p[0]), ...places.flatMap(p => p.slice(1))], room, source);
   if (!spot) return '';
   room.tags.push(spot.box);
   room.marks.push({ source, at: spot.at });
@@ -636,7 +643,7 @@ export function portValueTags(scene: Scene, values: ReadonlyMap<string, string>,
     const key = `${v.id}|${q.key}`, value = q.outlet && values.get(key);
     if (value === undefined || shadeOf(scene.range, q.layer)) return '';
     const width = Math.min(180, textW(value, 13) + 12);
-    const spot = clearSpot(around({ x: q.at.x, y: q.at.y + 8 + VALUE_H / 2 }, width), room);
+    const spot = clearSpot(around({ x: q.at.x, y: q.at.y + 8 + VALUE_H / 2 }, width), room, key);
     if (!spot) return '';
     room.tags.push(spot.box);
     return valueBox(key, spot.box, value, P.edge, P);

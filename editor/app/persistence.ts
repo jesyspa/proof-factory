@@ -95,10 +95,12 @@ export function decodeBoard(saved: unknown, level: string): Board | undefined {
   Object.assign(presentation, { boxes: b, floors, islands: i, moved });
   if (record(floorInputs) && Array.isArray(floorInputs.order) && floorInputs.order.every(text) &&
     typeof floorInputs.width === 'number' && Number.isFinite(floorInputs.width) && floorInputs.width > 0) {
-    const { approaches } = floorInputs;
     presentation.floorInputs = { order: floorInputs.order, width: floorInputs.width };
-    if (record(approaches) && Object.values(approaches).every(x => typeof x === 'number' && Number.isFinite(x))) {
-      presentation.floorInputs.approaches = approaches as Record<string, number>;
+    for (const key of ['approaches', 'beyond'] as const) {
+      const limits = floorInputs[key];
+      if (record(limits) && Object.values(limits).every(x => typeof x === 'number' && Number.isFinite(x))) {
+        presentation.floorInputs[key] = limits as Record<string, number>;
+      }
     }
   }
   return { machine, presentation };

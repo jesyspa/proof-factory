@@ -13,7 +13,7 @@ export interface Presentation {
   islands: Record<NodeId, Rect[]>; // a zone's layers 2 and up, relative to the zone
   moved: Record<NodeId, true>; // parts the player has placed or moved
   layers: ChosenLayers; // the layer each block the player owns stands on
-  floorInputs?: { order: string[]; width: number; approaches?: Record<string, number> }; // opening rail and its socket approach limits
+  floorInputs?: { order: string[]; width: number; approaches?: Record<string, number>; beyond?: Record<string, number> }; // opening rail and its socket approach limits
 }
 
 // One undo and save unit. Only the machine reaches the proof checker.

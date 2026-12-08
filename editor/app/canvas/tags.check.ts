@@ -11,7 +11,7 @@ const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 // The side a port's wire crosses, and the edge its tag lies on, in world
 // coordinates: a horizontal edge's y or a vertical edge's x.
 function placement(v: Part, q: Plug): { side: TagSide; at: number } {
-  if (q.outlet?.kind === 'out') return v.sheet ? { side: 'right', at: v.sheet.x + v.sheet.w } : { side: 'bottom', at: v.y + v.h };
+  if (q.outlet?.kind === 'out') return { side: 'bottom', at: v.sheet ? v.sheet.y + v.sheet.h : v.y + v.h };
   if (v.shape !== 'zone' || q.socket?.kind === 'gap') return { side: 'top', at: v.y };
   if (q.socket?.kind === 'result') return { side: 'top', at: v.banded ? v.floor!.y + v.floor!.h : v.y + v.h };
   const r = Math.max(0, q.layer - v.layer);

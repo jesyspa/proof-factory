@@ -241,3 +241,32 @@ test('a plug’s dot stands clear of its tag’s label', () => {
     assert.ok(into <= u + 1e-6, `${q.key} reaches ${into} into its tag`);
   }
 });
+
+test('inputs used only inside a standing zone or Match stand beside it', () => {
+  for (const id of ['cases', 'modus_tollens']) {
+    open(id);
+    const scene = game.scene.full!;
+    const holder = scene.nodes.find(v => v.depth === 1 && v.shape !== 'block');
+    assert.ok(holder, id);
+    const outer = holder.sheet ?? holder;
+    const beside = scene.nodes[0].plugs.filter(q => q.outlet && (q.at.x < outer.x || q.at.x > outer.x + outer.w));
+    assert.equal(beside.length, 2, id);
+  }
+});
+
+test('a block widened by its types keeps its column', () => {
+  const draft = deferredGame(shiftFixtures('draft/numbers.json', 'draft/shift2.json'));
+  draft.open(1, draft.outline[1].levels.findIndex(level => level.id === 'copy'), true);
+  const solution = draft.shift.machine(draft.i, { solution: true });
+  const nodes = [...draft.machine.nodes, ...solution.nodes.filter(n => !draft.machine.nodes.some(m => m.id === n.id))];
+  const column = () => {
+    const floor = draft.scene.full!.nodes[0], block = draft.scene.full!.nodes.find(v => v.kind === 'ctor')!;
+    return { off: block.x + block.w / 2 - floor.w / 2, w: block.w };
+  };
+  draft.load({ ...draft.machine, nodes });
+  const before = column();
+  assert.equal(draft.edit(m => { m.wires.splice(0, m.wires.length, ...solution.wires); }), undefined);
+  const after = column();
+  assert.ok(after.w > before.w);
+  assert.ok(close(before.off, after.off));
+});

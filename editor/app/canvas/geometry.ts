@@ -163,7 +163,7 @@ export function fnPlug(part: PartInfo, h: number): Pt | undefined {
 }
 
 // The tag of what a part gives, relative to its box: under a block, Match,
-// λ or Π, or outside a blueprint's right side. It shows its type, except a
+// λ or Π, or under a blueprint's sheet. It shows its type, except a
 // λ's, which its result inside shows, and a blueprint's, whose function type
 // the selection panel shows.
 export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
@@ -172,9 +172,8 @@ export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; 
   const text = tagText(out);
   const pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   const boxed = isBoxed(out, !!out.typeSlot);
-  if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + K.SHEET, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
   const center = w / 2 - (pw - K.SLANT + endW(boxed)) / 2;
-  return { text, boxed, side: 'bottom', rect: { x: center, y: h, w: pw, h: K.PILL } };
+  return { text, boxed, side: 'bottom', rect: { x: center, y: part.blueprint ? h + K.SHEET : h, w: pw, h: K.PILL } };
 }
 
 const clone = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
@@ -330,6 +329,7 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u
   };
   const sources = new Map<NodeId, Set<NodeId>>(ids.map(id => [id, new Set()]));
   const exit = new Map<NodeId, { to: NodeId; slot: number } | null>();
+  const typesResult = new Set(ctx.links.filter(w => w.to.node === zone && w.to.port.kind === 'resultType').map(w => w.from.node));
   for (const w of ctx.links) {
     const a = top(w.from.node), b = top(w.to.node);
     if (a && b && a !== b) sources.get(b)!.add(a);
@@ -354,8 +354,10 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u
   const widths: number[] = [];
   const center = new Map<NodeId, number>();
   for (const r of rows.filter(Boolean)) {
-    // Order by where the sources stand, to keep wires short.
+    // Order by where the sources stand, to keep wires short. What types the
+    // result stands first: that wire runs down the left, past the others'.
     const bary = (id: NodeId) => {
+      if (typesResult.has(id)) return -Number.MAX_VALUE;
       const xs = [...sources.get(id)!].flatMap(s => center.has(s) ? [center.get(s)!] : []);
       return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : Infinity;
     };
@@ -462,18 +464,18 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
       x += (w + 12) * u + gap;
       return { o, pill, at, text, u, boxed };
     });
-    if (opening?.approaches) {
+    if (opening?.approaches || opening?.beyond) {
       // Make room to the left without reordering or overlapping the tags.
       const shift = (tag: typeof tags[number], dx: number) => { tag.pill.x += dx; tag.at.x += dx; };
       let right = rail.x + rail.w;
       for (const tag of tags.toReversed()) {
-        const limit = opening.approaches[tag.o.key] ?? Infinity;
+        const limit = opening.approaches?.[tag.o.key] ?? Infinity;
         shift(tag, Math.min(0, rail.x + limit - tag.at.x, right - tag.pill.x - tag.pill.w));
         right = tag.pill.x - 12;
       }
       let left = rail.x;
       for (const tag of tags) {
-        shift(tag, Math.max(0, left - tag.pill.x));
+        shift(tag, Math.max(0, left - tag.pill.x, rail.x + (opening.beyond?.[tag.o.key] ?? -Infinity) - tag.at.x));
         left = tag.pill.x + tag.pill.w + 12;
       }
     }
@@ -787,6 +789,34 @@ function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[])
   if (Object.keys(approaches).length) opening.approaches = approaches;
 }
 
+// A floor input used only inside a zone or Match standing on the floor takes a
+// place beside it, so that its wire drops past the header and turns in once.
+function flankHolders(ctx: Ctx, root: NodeId, board: Pick<Machine, 'nodes' | 'wires'>) {
+  const holders = (ctx.children.get(root) ?? []).filter(id => ctx.parts.byId.get(id)!.shape !== 'block' && layerOfPart(ctx, id) === 0);
+  if (holders.length !== 1) return;
+  const span = extent(ctx, holders[0]), floor = ctx.p.floors[root];
+  const nodes = new Map(board.nodes.map(n => [n.id, n]));
+  const direct = new Set<string>(), nested = new Set<string>();
+  for (const { from, to } of board.wires) {
+    if (from.node !== root || from.port.kind !== 'port' || to.port.kind === 'type' || to.port.kind === 'resultType') continue;
+    const n = nodes.get(to.node);
+    const inner = to.node !== root && (to.port.kind === 'result' || !!n && 'zone' in n && n.zone !== root);
+    (inner ? nested : direct).add(portKey(from.port));
+  }
+  for (const { o, at, pill } of zonePortTags(ctx, ctx.parts.byId.get(root)!)) {
+    if (o.layer !== 0 || !nested.has(o.key) || direct.has(o.key)) continue;
+    const left = at.x < span.x + span.w / 2 + 1;
+    const x = left ? span.x - FLANK : span.x + span.w + FLANK;
+    // A tag with no room beside the holder stays where it is.
+    const edge = x + pill.x - at.x;
+    if (edge < floor.x || edge + pill.w > floor.x + floor.w) continue;
+    const opening = ctx.p.floorInputs ??= { order: (portLayers(ctx, root).get(0) ?? []).map(p => p.key), width: floor.w };
+    const limits = left ? opening.approaches ??= {} : opening.beyond ??= {};
+    limits[o.key] = x - floor.x;
+  }
+}
+const FLANK = 18;
+
 export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
   ctx.p.boxes = {}; ctx.p.floors = {}; ctx.p.islands = {};
   const s = arrangePart(ctx, root);
@@ -807,6 +837,7 @@ export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
   for (const [zone, links] of wires) alignZone(ctx, zone, links, uses);
   const floorWires = wires.get(root);
   if (simple && floorWires) clearFunctionApproaches(ctx, root, floorWires);
+  if (opening) flankHolders(ctx, root, opening === true ? { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] } : opening());
 }
 
 // What a part occupies, relative to its holder: its box and its tags outside it.
@@ -1033,7 +1064,11 @@ function fitContents(ctx: Ctx, id: NodeId) {
   if (part.shape === 'match') { fillMatch(ctx, id, box); return; }
   if (part.shape !== 'zone') {
     const size = naturalSize(part);
-    box.w = Math.max(box.w, size.w);
+    // Wider type tags grow a block to both sides, keeping its wire points'
+    // column.
+    const grow = Math.max(0, size.w - box.w);
+    box.x -= grow / 2;
+    box.w += grow;
     box.h = Math.max(box.h, size.h);
     return;
   }
@@ -1412,8 +1447,8 @@ function stretch(ctx: Ctx, id: NodeId, dx: number, dy: number, into?: NodeId) {
   }
   for (const k of kids) { ctx.p.boxes[k].x += dx; ctx.p.boxes[k].y += dy; }
   for (const isl of ctx.p.islands[id] ?? []) { isl.x += dx; isl.h += dy; }
-  const approaches = ctx.parts.byId.get(id)!.kind === 'machine' ? ctx.p.floorInputs?.approaches : undefined;
-  for (const key in approaches) approaches[key] += dx;
+  const rail = ctx.parts.byId.get(id)!.kind === 'machine' ? ctx.p.floorInputs : undefined;
+  for (const limits of [rail?.approaches, rail?.beyond]) for (const key in limits) limits[key] += dx;
   sizeZone(ctx, id, b.w + dx, b.h + dy);
 }
 
