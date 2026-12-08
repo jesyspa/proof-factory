@@ -740,7 +740,8 @@ function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: Reference) {
   if (ports.length) {
     const keys = ports.map(p => p.key);
     const loose = kids.toSorted((a, b) => ctx.p.boxes[a].x - ctx.p.boxes[b].x);
-    const order = floorInputOrder(root, keys, { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] }, loose, keys.length > 1 ? reference?.() : undefined);
+    const order = floorInputOrder(root, keys, { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] }, loose, keys.length > 1 ? reference?.() : undefined,
+      key => ports.find(p => p.key === key)!.type ?? key);
     ctx.p.floorInputs = { order, width: floor.w };
   }
   // A Match only takes the order: its arms hold their own rows.

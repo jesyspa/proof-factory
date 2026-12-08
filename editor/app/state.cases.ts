@@ -82,7 +82,7 @@ test('an inlet aligns with its rail on a fresh board if the shift fits', () => {
   assert.equal(game.place({ kind: 'const', name: 'Nat.succ' }, root.id, { x: 300, y: 240 }), undefined);
   const id = game.machine.nodes.at(-1)!.id;
   const placed = { ...game.presentation.boxes[id] };
-  assert.equal(game.wire({ node: root.id, port: { kind: 'port', port: root.ports[1].id } },
+  assert.equal(game.wire({ node: root.id, port: { kind: 'port', port: root.ports[0].id } },
     { node: id, port: { kind: 'arg', index: 0 } }), undefined);
   const input = () => game.scene.wires.find(w => w.wire.to.node === id)!;
   assert.deepEqual(game.presentation.boxes[id], placed, 'wiring never snaps a player placement into line');
@@ -440,4 +440,12 @@ test('a Match that cannot grow names what is in the way and asks nothing of its 
   const texts = gameProblems(game).entries.map(e => e.text);
   assert.ok(texts.includes('Match is too small to show its cases'), texts.join('; '));
   assert.ok(!texts.some(t => /case$/.test(t)), texts.join('; '));
+});
+
+test('inputs of one type open in the order the statement gives them', () => {
+  const game = new Game(naturals);
+  game.open(0, naturals[0].index.get('mul')!);
+  const root = game.scene.nodes[0];
+  const names = root.plugs.filter(q => q.outlet?.kind === 'port').sort((a, b) => a.at.x - b.at.x).map(q => q.label);
+  assert.deepEqual(names, ['m', 'n']);
 });

@@ -41,15 +41,22 @@ function usedInputs(root: NodeId, inputs: Set<string>, wires: readonly Wire[], l
   return [...order];
 }
 
-export function floorInputOrder(root: NodeId, keys: string[], board: Pick<Machine, 'nodes' | 'wires'>, loose: readonly NodeId[], reference?: Pick<Machine, 'nodes' | 'wires'>) {
+// Inputs of one type are told apart by name alone, so they keep the order the
+// statement gives them, whatever slots the wiring picks for that type.
+function asDeclared(order: string[], keys: string[], type: (key: string) => string) {
+  const declared = Map.groupBy(keys, type);
+  return order.map(key => declared.get(type(key))!.shift()!);
+}
+
+export function floorInputOrder(root: NodeId, keys: string[], board: Pick<Machine, 'nodes' | 'wires'>, loose: readonly NodeId[], reference?: Pick<Machine, 'nodes' | 'wires'>, type: (key: string) => string = key => key) {
   if (keys.length < 2) return keys;
   const inputs = new Set(keys);
   const starting = usedInputs(root, inputs, board.wires, loose, board.nodes);
-  if (!reference) return [...new Set([...starting, ...keys])];
+  if (!reference) return asDeclared([...new Set([...starting, ...keys])], keys, type);
   const order = [...new Set([...usedInputs(root, inputs, reference.wires, [], reference.nodes), ...keys])];
   // The reference fills holes in the plan, but cannot override the work
   // already on the floor. Keep the reference slots for the remaining inputs.
   const wired = new Set(starting);
   let i = 0;
-  return order.map(key => wired.has(key) ? starting[i++] : key);
+  return asDeclared(order.map(key => wired.has(key) ? starting[i++] : key), keys, type);
 }
