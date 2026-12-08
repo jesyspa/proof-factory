@@ -95,9 +95,10 @@ test('a beat without a board keeps the one before it on the stage, standing stil
   assert.deepEqual(stageBoard(beats, 2), { statement: '(n : Nat) : Nat', term: 'n' });
 });
 
-test('a board that shows every layer draws the blocks above the floor at full size', () => {
+test('only a board that shows every layer draws the blocks above the floor, at full size', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
   const draw = (upper?: boolean) => drawBoard(shift, 0, { statement: '(n : Nat) : Nat', term: 'n', upper }, PALETTES.light).markup;
-  assert.match(draw(), /class="context"/);
+  const blocks = (markup: string) => markup.match(/data-node=/g)?.length ?? 0;
+  assert.ok(blocks(draw()) < blocks(draw(true)));
   assert.doesNotMatch(draw(true), /class="context"/);
 });

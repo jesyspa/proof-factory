@@ -51,13 +51,16 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   // Show the floor and its tags, as a job's first view does; the statement
   // blocks above them are cut off unless the board is about them. A machine
   // with nothing above its floor has one outline, around all of it.
+  const floor = (root.banded && root.floor) || root;
   const shown = board.upper ? [scene.bounds]
-    : [(root.banded && root.floor) || root, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
+    : [floor, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
   const x = Math.min(...shown.map((r) => r.x)) - MARGIN, y = Math.min(...shown.map((r) => r.y)) - MARGIN;
   const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
   // A wire that would run out of the frame is left out whole.
   const framed = scene.wires.filter((wire) => wire.path.every((p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h));
-  let markup = renderScene({ ...scene, wires: board.upper ? scene.wires : framed }, 1, { P, selected: null, core: result.core, canResize: () => false });
+  // A statement block goes whole, or its outlet would peek in at the top.
+  const nodes = board.upper ? scene.nodes : scene.nodes.filter((v) => v === root || v.y + v.h > floor.y);
+  let markup = renderScene({ ...scene, nodes, wires: board.upper ? scene.wires : framed }, 1, { P, selected: null, core: result.core, canResize: () => false });
   if (board.focus) markup = classed(markup, 'scene-dim', spotlight(machine, board.focus, (name) => shift.blockName(i, name)));
   const idle = new Set<string>();
   const values = board.values && wireValues(machine, report, result.core, exampleInputs(shift, i, board.statement, board.values), [], idle);

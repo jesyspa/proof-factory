@@ -14,14 +14,14 @@ const targetLayer = (game: Game, feeds: End<Socket> | undefined, layer: number) 
   ? portLayer(game.layers, feeds.node, feeds.port) : layer;
 
 // The socket a chosen block is to feed: the one picked before it, else an empty
-// one the pointer is on that can take it.
+// one the pointer is on, port or tag, that can take it.
 const SOCKET_REACH = 12; // on screen
 function fedAt(game: Game, view: View, pointer: Pt): End<Socket> | undefined {
   const { placing } = view;
   if (view.feeding || !placing || placing.kind === 'build-from') return view.feeding ?? undefined;
   let nearest: End<Socket> | undefined, distance = SOCKET_REACH / view.camera.scale;
-  for (const v of game.scene.nodes) for (const { socket, at, wireable } of v.plugs) {
-    const d = Math.hypot(at.x - pointer.x, at.y - pointer.y);
+  for (const v of game.scene.nodes) for (const { socket, at, pill, wireable } of v.plugs) {
+    const d = pill && inside(pill, pointer) ? 0 : Math.hypot(at.x - pointer.x, at.y - pointer.y);
     if (socket && wireable !== false && d <= distance && shows(game.scene.range, portLayer(game.layers, v.id, socket))) {
       nearest = { node: v.id, port: socket }; distance = d;
     }

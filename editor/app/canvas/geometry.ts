@@ -487,8 +487,9 @@ const titleRailExtra = (part: PartInfo) => part.kind === 'machine' ? 0
   : part.kind === 'arm' ? 2 * titleWidth(part) + addPortSpace(part)
   : part.outlets.filter(o => o.outlet?.kind === 'port').length === 1 ? 2 * Math.max(titleWidth(part), addPortSpace(part))
   : titleWidth(part) + addPortSpace(part);
-// The layer whose first input an arm's label stands beside.
-const chipLayer = (ctx: Ctx, part: PartInfo) => part.kind !== 'arm' ? undefined : portLayers(ctx, part.id).has(0) ? 0 : [...portLayers(ctx, part.id).keys()][0];
+// The layer whose first input an arm's label stands beside: the highest, whose
+// wall is the arm's outer one.
+const chipLayer = (ctx: Ctx, part: PartInfo) => part.kind !== 'arm' ? undefined : [...portLayers(ctx, part.id).keys()].sort((a, b) => b - a)[0];
 export function armChip(ctx: Ctx, part: PartInfo, w: number, ports: ReturnType<typeof zonePortTags>): Rect {
   const first = ports.find(t => t.o.layer - part.layer === chipLayer(ctx, part));
   const cw = chipW(part);
@@ -1100,6 +1101,32 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   return nearestFit(obstacles, lo, { x: Math.max(lo.x, hi.x), y: bottom }, aim)!;
 }
 
+// Moves a part on layer 1 to the top of column `x`, moving the floor down for it.
+function standOverFloor(ctx: Ctx, zone: NodeId, id: NodeId, x: number) {
+  const b = ctx.p.boxes[id], clear = ctx.p.boxes[zone].h;
+  // The floor and what stands on it are about to move, and do not bound the column.
+  shiftFloor(ctx, zone, clear);
+  const { lo, hi, obstaclesFor } = spotsFor(ctx, zone, 1, b, id);
+  const at = Math.max(lo.x, Math.min(x, hi.x));
+  const spot = nearestFit(obstaclesFor(2), { x: at, y: lo.y }, { x: at, y: Math.max(lo.y, hi.y) }, { x: at, y: lo.y });
+  shiftFloor(ctx, zone, -clear);
+  if (!spot) return;
+  Object.assign(b, spot);
+  lowerFloor(ctx, zone, id);
+}
+
+function shiftFloor(ctx: Ctx, zone: NodeId, dy: number) {
+  ctx.p.floors[zone].y += dy;
+  ctx.p.boxes[zone].h += dy;
+  for (const k of ctx.children.get(zone) ?? []) if (ctx.p.boxes[k] && layerOfPart(ctx, k) === 0) ctx.p.boxes[k].y += dy;
+}
+
+// Moves a zone's floor down from under a part on layer 1.
+function lowerFloor(ctx: Ctx, zone: NodeId, id: NodeId) {
+  const e = extent(ctx, id), down = e.y + e.h + 12 - ctx.p.floors[zone].y;
+  if (down > 0) shiftFloor(ctx, zone, down);
+}
+
 // Moves a part wired up to layer 1 of the machine below the statement's blocks
 // there, so that it does not read as one of them. The floor moves down for it.
 function standUnderStatement(ctx: Ctx, root: NodeId, id: NodeId) {
@@ -1119,11 +1146,7 @@ function standUnderStatement(ctx: Ctx, root: NodeId, id: NodeId) {
   floor.y = from;
   if (!spot) return;
   Object.assign(b, spot);
-  const e = extent(ctx, id), down = e.y + e.h + 12 - floor.y;
-  if (down <= 0) return;
-  floor.y += down;
-  ctx.p.boxes[root].h += down;
-  for (const k of ctx.children.get(root) ?? []) if (ctx.p.boxes[k] && layerOfPart(ctx, k) === 0) ctx.p.boxes[k].y += down;
+  lowerFloor(ctx, root, id);
 }
 
 // Widens the machine `dx` to the left, leaving what stands on it where it is.
@@ -1512,6 +1535,9 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
       const spot = findSpot(ctx, up, r, { w, h }, id, at, above);
       p.boxes[id] = { ...spot, w, h };
       if (at && above === undefined && r === 0) makeRoomOver(ctx, up, id, at);
+      // Rather than end up far along a wide layer 1, a part stands where it was
+      // aimed.
+      if (at && r === 1 && parts.byId.get(up)!.shape === 'zone' && Math.abs(spot.x - at.x) > w) standOverFloor(ctx, up, id, at.x);
       // Only a spot off the machine's left edge lies this far out.
       const out = r === 0 && up === root ? ctx.p.floors[root].x + SIDE - extent(ctx, id).x : 0;
       if (out > 0.5) widenLeft(ctx, root, out);

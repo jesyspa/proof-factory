@@ -89,10 +89,24 @@ test('a chosen block clicked onto an empty socket comes wired to it, on its laye
   page(t, () => null);
   const board = setupBoard({ game, view, svg, draw() {}, refresh() {} } as unknown as Ctx, () => false);
   const [part, empty] = game.scene.nodes.flatMap(v => v.plugs.map(p => [v, p] as const)).find(([v, p]) => p.socket && p.wireable
-    && v.holder !== undefined && !game.machine.wires.some(w => w.to.node === v.id && endKey(w.to) === `${v.id}/${p.key}`))!;
+    && v.holder !== undefined && p.pill && p.at.x - p.pill.x > 13 && !game.machine.wires.some(w => w.to.node === v.id && endKey(w.to) === `${v.id}/${p.key}`))!;
   const before = new Set(game.machine.nodes.map(n => n.id));
-  board.drop(new Release(empty.at.x, empty.at.y));
+  // The end of the socket's tag, further from its port than the port reaches.
+  const x = empty.pill!.x + 1, y = empty.pill!.y + empty.pill!.h / 2;
+  board.drop(new Release(x, y));
   const made = game.machine.nodes.find(n => !before.has(n.id))!;
   assert.ok(game.machine.wires.some(w => w.from.node === made.id && w.to.node === part.id));
   assert.equal(game.layers.node.get(made.id), empty.layer);
+});
+
+test('a block fed to a layer 1 socket of a wide arm stands over it, without widening the arm', () => {
+  const shifts = shiftFixtures('draft/shift8.json');
+  const game = deferredGame(shifts);
+  game.open(0, shifts[0].chapter.levels.findIndex(l => l.id === 'append_nil'), true);
+  const [part, tool] = game.scene.nodes.flatMap(v => v.plugs.map(p => [v, p] as const)).find(([, p]) => p.text?.startsWith('f :'))!;
+  const arm = game.scene.byId.get(part.holder!)!, before = new Set(game.machine.nodes.map(n => n.id));
+  game.place({ kind: 'const', name: 'List.cons' }, arm.id, tool.at, { feeds: { node: part.id, port: tool.socket! }, centred: true });
+  const made = game.scene.nodes.find(v => !before.has(v.id) && v.holder === arm.id)!;
+  assert.equal(game.scene.byId.get(arm.id)!.w, arm.w);
+  assert.ok(made.x <= tool.at.x && tool.at.x <= made.x + made.w);
 });
