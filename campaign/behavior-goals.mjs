@@ -22,6 +22,27 @@ const optionBind = 'Return f applied to the item inside the option, or none if i
 
 /** @type {Record<string, Record<string, string>>} */
 const goals = {
+  Choices: {
+    pack: 'Pair n with b.',
+    first_number: 'Return the first number of the pair.',
+    swap: 'Swap the two numbers in the pair.',
+    sum_pair: 'Add the two numbers in the pair.',
+    copy: 'Pair n with itself.',
+    negate: 'Return the opposite Boolean value.',
+    to_number: 'Return the number, or 1 for true and 0 for false.',
+    mirror: 'Keep the value and switch its tag from left to right or right to left.',
+    add_from: 'Return the function that adds m to its input.',
+    add_three_and_five: 'Return 3 plus 5.',
+    sum_in_steps: 'Add m and n.',
+    curry: 'Return the function that applies f to the pair of its two inputs.',
+    uncurry: 'Apply f to the two numbers in the pair, as separate arguments.',
+    feed_both: 'Apply f to n and n.',
+    pred: numbers.pred,
+    is_zero: 'Return true exactly when n is zero.',
+    rebuild: 'Return n unchanged.',
+    add: 'Add m and n, recursing on n.',
+    double: numbers.double,
+  },
   Machines: {
     plus_one: 'Return n plus one.',
     plus_two: 'Return n plus two.',
