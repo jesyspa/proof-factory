@@ -431,14 +431,16 @@ export function installFeedback({ snapshot, send, host = document.body }) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(frame, 0, 0);
     const scale = Math.max(canvas.width, canvas.height);
-    const r = Math.min(Math.max(10, Math.round(scale * 0.022)), canvas.width / 2, canvas.height / 2);
+    // The numbers keep one small size on screen, however large the image is.
+    const shown = canvas.getBoundingClientRect().width;
+    const r = Math.min(Math.max(8, Math.round(9 * (shown ? canvas.width / shown : 1))), canvas.width / 2, canvas.height / 2);
     const draft = active && rectangle(active.from, active.to);
     const marks = draft?.width && draft.height ? [...boxes, draft] : boxes;
     ctx.lineWidth = Math.max(2, scale * 0.003);
     ctx.lineJoin = 'round';
     ctx.strokeStyle = boxColor;
     for (const { x, y, width, height } of marks) ctx.strokeRect(x, y, width, height);
-    ctx.lineWidth = Math.max(2, r / 6);
+    ctx.lineWidth = Math.max(1.5, r / 6);
     ctx.strokeStyle = '#fff';
     ctx.font = `bold ${Math.max(1, Math.round(r * 1.1))}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
