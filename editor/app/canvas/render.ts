@@ -186,7 +186,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale
 function blockColors(P: Palette, v: Part) {
   switch (v.kind) {
     case 'ctor': return { fill: P.ctor, stroke: P.ctorEdge };
-    case 'build': return { fill: P.build, stroke: P.blue, dash: '7 3' };
+    case 'build': return { fill: P.build, stroke: P.blue };
     case 'self': return { fill: P.self, stroke: P.selfEdge };
     case 'sort': case 'arrow': return { fill: P.typePlate, stroke: P.edge };
     default: return { fill: P.plate, stroke: P.edge };
@@ -229,7 +229,7 @@ function drawBlock(v: Part, o: DrawOpts, opened: boolean, scale: number): string
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   const c = blockColors(P, v);
   let s = '';
-  const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''}${v.unused ? ' opacity=".6"' : ''}`;
+  const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"${v.unused ? ' opacity=".6"' : ''}`;
   s += rect(v, `fill="${c.fill}" ${frame}`);
   if (!opened) s += blockTitle(v, o, scale);
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.lean ?? v.title)}</title>` : ''}${s}</g>`;
