@@ -165,7 +165,7 @@ export function fnPlug(part: PartInfo, h: number): Pt | undefined {
 export function outletPill(part: PartInfo, w: number, h: number): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!out) return undefined;
-  const text = part.blueprint ? '' : tagText(out);
+  const text = tagText(out);
   const pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   const boxed = isBoxed(out, !!out.typeSlot);
   if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + K.SHEET, y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };

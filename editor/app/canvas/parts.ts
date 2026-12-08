@@ -252,7 +252,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       }
       if (n.kind === 'machine') sockets.push(socketPlug(n, { kind: 'resultType' }, NAMES.resultType));
       sockets.push(socketPlug(n, { kind: 'result' }, NAMES.result));
-      if (n.kind === 'lambda') outs.push({ ...outletPlug(n, { kind: 'out' }, title(n)), bare: true });
+      if (n.kind === 'lambda') outs.push({ ...outletPlug(n, { kind: 'out' }, title(n)), bare: !n.blueprint });
       if (n.kind === 'pi') outs.push(outletPlug(n, { kind: 'out' }, title(n)));
     } else {
       for (const { socket, label } of blockSockets(machine, elab, core, n)) sockets.push(socketPlug(n, socket, label));
