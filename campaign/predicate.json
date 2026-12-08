@@ -31,9 +31,9 @@
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "fun x => And.right (h _)",
+      "start": "fun y => And.right (h _)",
       "noInfer": ["Build 0"],
-      "solution": "fun x => And.right (h x)"
+      "solution": "fun y => And.right (h y)"
     },
     {
       "id": "forall_and",

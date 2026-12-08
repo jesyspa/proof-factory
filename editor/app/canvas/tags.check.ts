@@ -28,6 +28,7 @@ function checkTags(jobs: string[] | undefined, game: Game) {
     const check = (phase: string) => {
       game.setRange({ lower: 0, upper: game.layers.max });
       checkScene(game.scene, `${level.id} (${phase})`);
+      if (!jobs && game.shift.chapter.layers !== false) checkNames(game.scene, `${level.id} (${phase})`);
     };
     if (!jobs) check('fresh');
     const machine = game.shift.machine(i, { solution: true });
@@ -36,6 +37,13 @@ function checkTags(jobs: string[] | undefined, game: Game) {
     game.load(machine);
     check('solution');
   }));
+}
+
+// Where layer 1 shows, a name on the floor's layer means nothing else above it.
+function checkNames(scene: Scene, job: string) {
+  const named = scene.nodes.flatMap(v => v.plugs.filter(q => q.pill && q.showName && q.label));
+  const floor = new Set(named.filter(q => q.layer === 0).map(q => q.label));
+  for (const q of named) assert.ok(q.layer === 0 || !floor.has(q.label), `${job}: ${q.label} names items on layers 0 and ${q.layer}`);
 }
 
 function checkScene(scene: Scene, job: string) {
