@@ -8,7 +8,7 @@
     {
       "id": "pick_claim",
       "title": "Prove Q for 3",
-      "intro": "The `n` input of the Build takes its number on {canvasLevel:1}, where the target’s proposition `Q 3` gets its 3.",
+      "intro": "The output wants a proof of `Q 3`. The Build takes its number at `n`, on {canvasLevel:1}, where a Number machine can supply it.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
@@ -21,7 +21,7 @@
       "id": "specialize_imp",
       "title": "Prove Q for 3 from P for 3",
       "kind": "theorem",
-      "intro": "After the number, the Build's next input wants a proof of the proposition that number makes.",
+      "intro": "The Build’s next input already has a proof of `P 3`, and the number at `n` has to match it.",
       "statement": "(P Q : Nat → Prop) (h : ∀ n, P n → Q n) (hp : P 3) : Q 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "noInfer": ["Build 0"],
@@ -31,6 +31,7 @@
     {
       "id": "generalize",
       "title": "Prove Q for every value",
+      "intro": "The Build’s empty input on {canvasLevel:1} asks which value it works on. Inside a blueprint, that is the value that comes in through its wall.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -70,7 +71,7 @@
     {
       "id": "some_number",
       "title": "Find a number with Q",
-      "intro": "“witness” takes whichever value you give it, as long as the proof is about that same value.",
+      "intro": "“witness” takes whichever value you give it, as long as the proof is about that same value. Any number will do here, because the `∀ n, Q n` proves `Q` of every one.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : ∃ n, Q n",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
@@ -86,7 +87,7 @@
       "noInfer": ["Exists.intro 2"],
       "start": "Exists.intro _ (And.intro hp hq)",
       "solution": "Exists.intro a (And.intro hp hq)",
-      "outro": "The one value `a` is made once, and both proofs are about it."
+      "outro": "One value serves both propositions: `a` goes into “witness” once, and both proofs are about it."
     },
     {
       "id": "match_exists",
@@ -113,7 +114,7 @@
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
-      "outro": "Whichever value an `∃ x, P x` holds, the rule turns its proof into `False`. So there can be no such value."
+      "outro": "Whichever value an `∃ x, P x` holds, the `∀ x, ¬P x` turns its proof into `False`. So there can be no such value."
     }
   ],
   "scenes": [
@@ -124,7 +125,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A proposition can mention a number. The input `Q` takes a number and hands back a proposition about it, so on {canvasLevel:1} a Build feeding it 2 makes `Q 2`, the type of `h` and of the output.",
+          "text": "A proposition can mention a number. The input `Q` takes a number and hands back a proposition about it, so on {canvasLevel:1} a Build feeding it 2 makes `Q 2`, the type of the other input and of the output.",
           "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : Q 2) : Q 2", "term": "h" }
         },
         {
@@ -133,16 +134,16 @@
         },
         {
           "id": "b2",
-          "text": "The input `h` takes any number `n` and hands back a proof of `Q n`. Its label writes this `∀ n, Q n`: for every number `n`, `Q n`.",
+          "text": "Now the other input takes any number `n` and hands back a proof of `Q n`. Its label, `∀ n, Q n`, reads “for every number n, Q n”.",
           "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 2", "term": "h 2" }
         },
         {
           "id": "b3",
-          "text": "The type of `h` is made on {canvasLevel:1} in a zone marked `Π`, which makes the type of a function whose result type depends on its input. A number arrives inside at `n`, and the proposition made from it, `Q n`, leaves through the upper `P` label on the zone’s bottom wall; the lower `P` label marks the whole zone as a proposition."
+          "text": "A zone marked `Π` makes the type `∀ n, Q n` on {canvasLevel:1}: a number arrives inside at `n`, and `Q n` leaves through the upper `P` label on the bottom wall. The lower `P` label marks the whole zone as a proposition."
         },
         {
           "id": "b4",
-          "text": "The 2 that `h` is fed goes in on {canvasLevel:1}, because the type of what comes out, `Q 2`, depends on it."
+          "text": "The 2 fed to `∀ n, Q n` goes in on {canvasLevel:1}, because the type of what comes out, `Q 2`, depends on it."
         }
       ]
     },
@@ -152,7 +153,7 @@
       "beats": [
         {
           "id": "every_number",
-          "text": "Fed 3 and then 5, the one input `h` hands back proofs of `Q 3` and `Q 5`, and “both” joins them into `Q 3 ∧ Q 5`.",
+          "text": "Fed 3 and then 5, the one `∀ n, Q n` input hands back proofs of `Q 3` and `Q 5`, and “both” joins them into `Q 3 ∧ Q 5`.",
           "board": {
             "upper": true,
             "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3 ∧ Q 5",
@@ -165,7 +166,7 @@
         },
         {
           "id": "b2",
-          "text": "Here `a` is a value of the type `α`, and `P a` is a proposition about it, which `h` proves.",
+          "text": "Here `a` is a value of the type `α`, and `P a` is a proposition about it, which the other input proves.",
           "board": {
             "upper": true,
             "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : P a",
@@ -200,7 +201,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`∃ x, P x` reads “there is an x with P x”. A proof of it holds one value and a proof about that value.",
+          "text": "Sometimes you only know that `P` holds for some value, not for every one. `∃ x, P x` reads “there is an x with P x”, and a proof of it holds one value and a proof about that value.",
           "board": { "statement": "(α : Type) (P : α → Prop) (h : ∃ x, P x) : ∃ x, P x", "term": "h", "focus": ["h"] }
         },
         {

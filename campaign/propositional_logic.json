@@ -10,7 +10,7 @@
       "id": "use_rule",
       "title": "Use an if",
       "kind": "theorem",
-      "intro": "The rule turns a proof of `p` into a proof of `q`.",
+      "intro": "The output wants a proof of `q`. The `p → q` input is a rule that turns a proof of `p` into one.",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h _",
@@ -21,7 +21,7 @@
       "id": "use_true",
       "title": "Use a rule that asks for True",
       "kind": "theorem",
-      "intro": "`True`, written `⊤`, is the proposition that always holds, and the “trivial” machine makes a proof of it from nothing.",
+      "intro": "`True`, written `⊤`, is the proposition that always holds, and the “trivial” machine makes a proof of it from nothing. The `True → p` input asks for such a proof before it gives a `p`.",
       "statement": "(p : Prop) (h : True → p) : p",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "highlights": ["True.intro"],
@@ -40,11 +40,12 @@
     {
       "id": "swap_and",
       "title": "Swap the proofs in a pair",
+      "highlights": ["And.intro"],
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro a b => And.intro b a",
-      "outro": "“swap” on a pair takes the same wiring, with values on the wires instead of proofs.",
+      "outro": "This is the wiring of “Swap the two values in a pair”, with proofs on the wires.",
       "start": "match h with\n  | And.intro a b => _"
     },
     {
@@ -55,7 +56,7 @@
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Or.inl _",
       "solution": "Or.inl hp",
-      "outro": "The `q` on the other side of “left” comes from the output, since nothing wired to the machine names it.",
+      "outro": "Nothing wired into “left” says what `q` is, so the machine takes it from the output it feeds.",
       "leanNote": "Lean calls “left” and “right” `Or.inl` and `Or.inr`, and writes `p ∨ q` for “p or q”."
     },
     {
@@ -71,11 +72,12 @@
     {
       "id": "or_swap",
       "title": "Swap the sides of an or",
+      "highlights": ["Or.inl", "Or.inr"],
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | Or.inl a => Or.inr a\n  | Or.inr b => Or.inl b",
-      "outro": "Swapping the sides of a sum takes the same wiring. A `p ∨ q` is a sum with a proof on each side."
+      "outro": "This is the wiring of “Swap the sides of a sum”, because a `p ∨ q` works like a sum with a proof on each side."
     },
     {
       "id": "compose",
@@ -135,7 +137,7 @@
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "nomatch h",
-      "outro": "No machine makes a value of type `False`, so a case that would open one never runs, and an output of any type is filled.",
+      "outro": "No machine makes a value of type `False`, so a Match on one never has to run. That is why a Match with no cases fills an output of any type.",
       "leanNote": "Logic books call this the principle of explosion, or ex falso quodlibet."
     },
     {
@@ -146,7 +148,7 @@
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "nomatch hnp hp",
-      "outro": "So a Match on a `False` value fills any output, and using a `¬p` on a proof of `p` hands on such a value."
+      "outro": "Using a `¬p` on a proof of `p` hands on a `False`, and a Match on that fills any output, even `q`."
     },
     {
       "id": "not_or_to_and_not",
@@ -175,11 +177,12 @@
       "start": "fun hpq => match h with\n  | Or.inl hnp => _\n  | Or.inr hnq => _",
       "solution": "fun hpq => match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
       "outro": "Whichever side of the or holds, the `p ∧ q` hands over the proof that side rules out.",
-      "leanNote": "This is the third of the four directions of De Morgan's laws that need no extra axiom; the fourth, `¬(p ∧ q) → ¬p ∨ ¬q`, needs the law of excluded middle."
+      "leanNote": "This is the third direction of De Morgan's laws that needs no extra axiom. The fourth, `¬(p ∧ q) → ¬p ∨ ¬q`, needs the law of excluded middle."
     },
     {
       "id": "iff_make",
       "title": "Put both directions together",
+      "intro": "Each direction wants a function. You already hold both `p` and `q`, so a function can leave its input unused.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ↔ q",
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -205,7 +208,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "In this topic a value of type `p` is a proof that the proposition `p` holds. Only the type matters, so you never look inside. A wire that carries a proof is purple."
+          "text": "A proposition, such as `p`, is something that may be true, and a value of type `p` is a proof that `p` holds, which means it is true. Any proof of `p` serves as well as another, and a wire that carries one is purple."
         },
         {
           "id": "b2",
@@ -226,12 +229,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A value of type `p ∧ q` reads “p and q”. The “both” machine puts a proof of each into it, as “pair” put a number and a Bool together.",
+          "text": "A value of type `p ∧ q` reads “p and q”. The “both” machine puts a proof of each into it, as “pair” put a color and a shape together.",
           "board": { "statement": "(p q : Prop) (a : p) (b : q) : p ∧ q", "term": "And.intro a b", "play": "run" }
         },
         {
           "id": "b2",
-          "text": "“first” and “second” take a proof back out. This is “first”.",
+          "text": "“first” and “second” take a proof back out. “first”, shown here, gives the proof of `p`, and “second” gives the proof of `q`.",
           "board": { "statement": "(p q : Prop) (x : p ∧ q) : p", "term": "And.left x", "play": "run" }
         }
       ]
@@ -255,7 +258,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A value of type `p ∨ q` reads “p or q”. It holds a proof of one side, as a `Nat ⊕ Bool` holds one value, so “left” puts in a `p` and “right” a `q`.",
+          "text": "A value of type `p ∨ q` reads “p or q”. It holds a proof of one side, as a `Shape ⊕ Color` holds one value, so “left” puts in a `p` and “right” a `q`.",
           "board": { "statement": "(p q : Prop) (b : q) : p ∨ q", "term": "Or.inr b", "play": "run" }
         }
       ]
@@ -282,7 +285,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An output can ask for a function. This one wants `p → q`, and a blueprint fills it. Inside the zone, its input is a proof of `p`, and the input at its bottom wants a proof of `q`.",
+          "text": "An output can ask for a function. This one wants `p → q`, and a blueprint fills it. Inside the zone, its input is a proof of `p`, and what leaves at the bottom has to be a proof of `q`.",
           "board": { "statement": "(p q : Prop) : p → q", "term": "fun a => _" }
         },
         {
@@ -299,7 +302,7 @@
       "beats": [
         {
           "id": "b3",
-          "text": "A function of type `p → (q → r)` takes a proof of `p` and hands on a function of type `q → r`. A second Build uses that one on a proof of `q`.",
+          "text": "A Build gives a function of type `p → (q → r)` a proof of `p` and gets back a function of type `q → r`. A second Build uses that one on a proof of `q`.",
           "board": {
             "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
             "term": "let k := g a; k b",
@@ -336,7 +339,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`False` is the proposition that never holds, so no machine makes a value of type `False`. A function of type `p → False` would still make one from a proof of `p`.",
+          "text": "`False` is the proposition that never holds, so there is no proof of it. A function of type `p → False` would turn a proof of `p` into one, so having such a function shows that `p` cannot hold.",
           "board": {
             "statement": "(p : Prop) (f : p → False) (a : p) : False",
             "term": "f a",
@@ -396,7 +399,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Proofs are made and opened as pairs and sums are: with machines of their own, and the same Match. This machine swaps two proofs as an earlier one swapped the parts of a pair.",
+          "text": "Proofs are made and opened as pairs and sums are: with machines of their own, and the same Match. This machine swaps two proofs as an earlier one swapped the two values in a pair.",
           "board": {
             "statement": "(p q : Prop) (x : p ∧ q) : q ∧ p",
             "term": "match x with\n  | And.intro a b => And.intro b a"
