@@ -36,7 +36,7 @@
       "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Your machine joins the Machines panel as “a + 1 = b + 1”. Given a proof that two numbers are equal, it proves that the numbers one higher are equal too."
+      "outro": "Your machine joins the Machines panel as “∀ a b, a = b → a + 1 = b + 1”. Given a proof that two numbers are equal, it proves that the numbers one higher are equal too."
     },
     {
       "id": "zero_add",
@@ -48,7 +48,7 @@
       "noInfer": ["Self 0"],
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add _)",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)",
-      "outro": "Self proves the proposition for `k`, and “a + 1 = b + 1” turns that into the proposition for the number after `k`. So it holds at 0, then at 1, and at every number after.",
+      "outro": "Self proves the proposition for `k`, and “∀ a b, a = b → a + 1 = b + 1” turns that into the proposition for the number after `k`. So it holds at 0, then at 1, and at every number after.",
       "leanNote": "This is proof by induction. The proposition Self proves for the smaller number is called the induction hypothesis."
     },
     {
@@ -87,7 +87,7 @@
     {
       "id": "add_comm",
       "title": "Swap the two numbers in a sum",
-      "intro": "“m + 1 + n = m + n + 1” is your proof that `+1 m + n` and `+1 (m + n)` are equal, for any two numbers.",
+      "intro": "“∀ m n, m + 1 + n = m + n + 1” is your proof that `+1 m + n` and `+1 (m + n)` are equal, for any two numbers.",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + n = n + m",
       "allows": { "constants": ["Eq.refl", "succ_congr", "zero_add", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -130,7 +130,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“m + n = n + m” is a proof for any two numbers, because Self carries it from each number to the next.",
+          "text": "“∀ m n, m + n = n + m” is a proof for any two numbers, because Self carries it from each number to the next.",
           "board": {
             "statement": "(m n : Nat) : m + n = n + m",
             "term": "add_comm m n",

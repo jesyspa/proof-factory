@@ -105,7 +105,7 @@
       "title": "Reversing twice restores the list",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
-      "intro": "“reverse (join xs [x]) = cons x (reverse xs)” is your proof that reversing a list with `x` joined on at its end puts `x` in front.",
+      "intro": "“∀ xs x, reverse (join xs [x]) = cons x (reverse xs)” is your proof that reversing a list with `x` joined on at its end puts `x` in front.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "noInfer": ["reverse_append_singleton 1", "reverse_append_singleton 2"],
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
