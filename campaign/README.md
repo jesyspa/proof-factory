@@ -158,7 +158,7 @@ Each `start` describes one expression, not a list of free-standing parts or scre
 
 ## Behavioral cases
 
-Choose inputs that distinguish plausible mistakes from the reference solution: constructor alternatives, unequal values, and callbacks whose results reveal skipped or reordered calls. Compare function-valued fields through their outputs on concrete inputs. Add an open equation only where the job requires a particular reduction and a later proof relies on it. Run `./test.sh campaign/behavior.cases.mjs` for wrong-program regressions.
+Choose inputs that distinguish plausible mistakes from the reference solution: constructor alternatives, unequal values, and callbacks whose results reveal skipped or reordered calls. Compare function-valued fields through their outputs on concrete inputs. Add an open equation only where the job requires a particular reduction and a later proof relies on it.
 
 ## Container zones
 

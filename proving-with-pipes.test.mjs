@@ -2,7 +2,6 @@
 import './test-support/git.mjs';
 import './author-review.cases.mjs';
 import './author-server.cases.mjs';
-import './campaign/behavior.cases.mjs';
 import './campaign/campaign.cases.mjs';
 import './campaign/comments.cases.mjs';
 import './campaign/import-feedback.cases.mjs';

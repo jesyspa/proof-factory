@@ -1,8 +1,5 @@
 # Settled design decisions belong in design/; working material stays out of git.
-/concept-art/
-/notes/
 /design-notes.md
 /shared/
-/prototypes/
 editor/app/dist/
 editor/app/author/dist/
