@@ -6,7 +6,7 @@ import type { Pt, Rect } from '../board.ts';
 import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
-import { JOG, wireWidth, RIM } from './routing.ts';
+import { JOG, wireWidth, RIM, clearPath } from './routing.ts';
 import type { Obstacle } from './routing.ts';
 import type { Range } from './visible.ts';
 import { Routes } from './routes.ts';
@@ -15,6 +15,7 @@ import type { RouteRequest } from './routes.ts';
 export type Side = 'top' | 'bottom' | 'left' | 'right';
 export interface Plug extends PlugInfo {
   at: Pt;
+  nudge?: number; // how far its dot stands to the side of `at`; see `alignDots`
   side: Side; // the edge it is on; a wire leaves or enters across it
   spread?: number; // see `merging`
   pill?: Rect; // the bounds of its tag; see `tagOutline`
@@ -39,9 +40,9 @@ export interface Part extends PartInfo, Rect {
 }
 // Where a plug's dot is drawn: mostly outside its tag's edge, clear of the
 // label. Wires still end on the edge, at `at`.
-export function dotCenter({ at, side, pill, badge, unit = 1 }: Plug): Pt {
+export function dotCenter({ at, side, pill, badge, nudge = 0, unit = 1 }: Plug): Pt {
   if (!pill || badge || side === 'left' || side === 'right') return at;
-  return { x: at.x, y: at.y + (side === 'top' ? -1 : 1) * K.DOT_OUT * unit };
+  return { x: at.x + nudge, y: at.y + (side === 'top' ? -1 : 1) * K.DOT_OUT * unit };
 }
 export interface WireView { wire: Wire; info: WireInfo; from: Pt; to: Pt; path: Pt[] }
 export interface Scene {
@@ -215,9 +216,14 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
   return { ...scene, wires: routedWires(scene, wires, routes) };
 }
 
-// Where a wire drops between dots a few pixels out of line, one of them slides
-// along its tag to meet the other.
+// How far a dot may slide along its tag, and how far off its center a wire may
+// then meet it.
+const SLIDE = 4, MEET = 3;
+
+// Where a wire drops between dots a few pixels out of line, one of them gives a
+// little to meet the other.
 function alignDots(scene: Scene, wires: readonly Wire[]) {
+  const homes = new Map<Plug, number>();
   const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
   const slide = (plug: Plug, x: number, always = false, anyway = false) => {
     const { pill, badge, unit = 1 } = plug;
@@ -225,6 +231,8 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
     // An input standing in its zone's result column stays there unless that removes a jog.
     if (always && plug.tag && !plug.tag.result && scene.nodes.some(v => v.plugs.includes(plug)
       && v.plugs.some(q => q.tag?.result && Math.abs(q.at.x - plug.at.x) < 0.5))) return false;
+    const home = homes.get(plug) ?? plug.at.x;
+    if (Math.abs(x - home) > (SLIDE + MEET) * unit + 0.5) return false;
     // Keep it on the tag's free edge.
     if (x < pill.x + K.PLUG_R * unit || x > pill.x + pill.w - K.SLANT / 2 * unit) return false;
     // Leave no other wire at this dot with a jog it did not have.
@@ -234,7 +242,9 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
       return off > 0.5 && off < JOG;
     }).length;
     if (!anyway && (always ? jogs(x) > jogs(plug.at.x) : jogs(x) >= jogs(plug.at.x))) return false;
+    homes.set(plug, home);
     plug.at = { x, y: plug.at.y };
+    plug.nudge = home + Math.max(-SLIDE * unit, Math.min(SLIDE * unit, x - home)) - x;
     return true;
   };
   for (const { a, b } of ends) {
@@ -279,17 +289,46 @@ export function routedWires(scene: Scene, wires: readonly Wire[], routes: Routes
   }
   // Above a block's inputs there is room to move a run; around a zone, not.
   tidyBundles(views.filter(v => scene.byId.get(v.wire.to.node)?.shape === 'block'));
+  splitOnce(scene, views);
   return views;
+}
+
+// Down, across, down.
+const dogleg = ({ path }: WireView) => path.length === 4 && path[0].x === path[1].x && path[1].y === path[2].y && path[2].x === path[3].x
+  && path[1].y > path[0].y && path[3].y > path[2].y;
+const level = (w: WireView, y: number) => { w.path = [w.path[0], { ...w.path[1], y }, { ...w.path[2], y }, w.path[3]]; };
+
+// Whether an upright and a level run cross; touching counts.
+function crosses(a: Pt, b: Pt, c: Pt, d: Pt) {
+  if (a.x === b.x) return c.y === d.y && (a.x - c.x) * (a.x - d.x) <= 0 && (c.y - a.y) * (c.y - b.y) <= 0;
+  return c.x === d.x && (c.x - a.x) * (c.x - b.x) <= 0 && (a.y - c.y) * (a.y - d.y) <= 0;
+}
+
+// The branches of one output leave their shared run at one height, where each
+// stays clear there.
+function splitOnce(scene: Scene, views: WireView[]) {
+  // How many other outlets' wires a path crosses.
+  const crossed = (path: Pt[], from: Pt) => path.slice(1).reduce((sum, q, i) => sum + views.filter(u => u.from !== from).reduce((n, u) =>
+    n + u.path.slice(1).filter((d, k) => crosses(path[i], q, u.path[k], d)).length, 0), 0);
+  for (const branches of Map.groupBy(views.filter(dogleg), v => v.from).values()) {
+    if (new Set(branches.map(v => v.path[1].y)).size < 2) continue;
+    const clearAt = (v: WireView, y: number) => {
+      const { from, to, a, b } = wireEnds(scene, v.wire)!;
+      const path = [v.path[0], { ...v.path[1], y }, { ...v.path[2], y }, v.path[3]];
+      return y > v.path[0].y && y < v.path[3].y && crossed(path, v.from) <= crossed(v.path, v.from)
+        && clearPath(path, a, b, wireObstacles(scene.nodes, scene.byId, from, a, to, b).obstacles);
+    };
+    // The height most branches can take; of those, the lowest.
+    const [best] = branches.map(v => v.path[1].y).map(y => ({ y, takers: branches.filter(v => v.path[1].y === y || clearAt(v, y)) }))
+      .sort((p, q) => q.takers.length - p.takers.length || q.y - p.y);
+    for (const v of best.takers) level(v, best.y);
+  }
 }
 
 // Two wires into one part whose level runs lie close read as one, or cross in a
 // tight bundle. Branches of one outlet share a run; other pairs stand a third of
 // the way from either end.
 function tidyBundles(views: WireView[]) {
-  // Down, across, down.
-  const dogleg = ({ path }: WireView) => path.length === 4 && path[0].x === path[1].x && path[1].y === path[2].y && path[2].x === path[3].x
-    && path[1].y > path[0].y && path[3].y > path[2].y;
-  const level = (w: WireView, y: number) => { w.path = [w.path[0], { ...w.path[1], y }, { ...w.path[2], y }, w.path[3]]; };
   const span = ({ path }: WireView) => [Math.min(path[1].x, path[2].x), Math.max(path[1].x, path[2].x)];
   const bent = views.filter(dogleg);
   for (const [i, v] of bent.entries()) for (const u of bent.slice(i + 1)) {
@@ -334,7 +373,9 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
       box: w ? { x, y: y - RIM, w, h: 2 * RIM } : { x: x - RIM, y, w: 2 * RIM, h }, rim: true as const,
     })));
     // A sheet's frame is drawn, whether the wire is inside or outside it.
-    if (v.sheet) obstacles.push(...frameOf(v, v.sheet).map(box => ({ box, rim: true as const })));
+    if (v.sheet) obstacles.push(...frameOf(v, v.sheet).map(({ x, y, w, h }) => ({
+      box: { x: x - RIM, y: y - RIM, w: w + 2 * RIM, h: h + 2 * RIM }, rim: true as const,
+    })));
     if (!open.has(v)) obstacles.push(...stepsOf(v).map(({ box }) => ({ box })));
     for (const q of v.plugs) {
       // Inside an unrelated container its own outline already protects these.

@@ -178,6 +178,8 @@ const SHARED_DISCOUNT = 0.08;
 const BEND_COST = 22;
 const CROSSING_COST = 128;
 const FINAL_RUN = 24;
+// How far a crossing keeps from a bend.
+const BEND_GAP = 5;
 // A function's double line crossing another wire this near a port reads as a tangle at the port; far away, as a plain crossing.
 const PORT_ZONE = 240;
 // The cost of the last turn, this far before the socket.
@@ -229,6 +231,18 @@ export function jogged(path: Pt[]): boolean {
 export const straighten = (path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], room?: Rect, tracks: Track[] = []) =>
   dejog(path, a, b, width, boxes, tracks, room);
 
+// Whether a path stays off blocks and does not run along a rim; its two ends
+// leave their own part.
+export function clearPath(points: Pt[], a: Lead, b: Lead, boxes: Obstacle[], room?: Rect): boolean {
+  return points.slice(1).every((q, i) => {
+    const r = run(points[i], q), last = i === points.length - 2;
+    if (room && !(inBox(points[i], room) || !i) && !(inBox(q, room) || last)) return false;
+    return !boxes.some(o => o.rim
+      ? onRim(r.axis, r.lane, o.box) && (r.axis ? overlap(r.lo, r.hi, o.box.y, o.box.y + o.box.h) : overlap(r.lo, r.hi, o.box.x, o.box.x + o.box.w)) > epsilon
+      : !(i === 0 && o.terminal === a) && !(last && o.terminal === b) && !!o.box.w && !!o.box.h && intersects(r, o.box));
+  });
+}
+
 function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], tracks: Track[], room?: Rect): Pt[] {
   const clashes = (points: Pt[]) => {
     let n = 0;
@@ -239,13 +253,7 @@ function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], t
     }
     return n;
   };
-  const clear = (points: Pt[]) => points.slice(1).every((q, i) => {
-    const r = run(points[i], q), last = i === points.length - 2;
-    if (room && !(inBox(points[i], room) || !i) && !(inBox(q, room) || last)) return false;
-    return !boxes.some(o => o.rim
-      ? onRim(r.axis, r.lane, o.box) && (r.axis ? overlap(r.lo, r.hi, o.box.y, o.box.y + o.box.h) : overlap(r.lo, r.hi, o.box.x, o.box.x + o.box.w)) > epsilon
-      : !(i === 0 && o.terminal === a) && !(last && o.terminal === b) && !!o.box.w && !!o.box.h && intersects(r, o.box));
-  });
+  const clear = (points: Pt[]) => clearPath(points, a, b, boxes, room);
   // An end keeps its direction and enough of its run to be seen.
   const leads = (points: Pt[]) => [[path[0], path[1], points[0], points[1]], [path.at(-1)!, path.at(-2)!, points.at(-1)!, points.at(-2)!]]
     .every(([p, q, r, s]) => Math.sign(q.x - p.x) === Math.sign(s.x - r.x) && Math.sign(q.y - p.y) === Math.sign(s.y - r.y)
@@ -373,12 +381,19 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       if (t.lane > lo + epsilon && t.lane < hi - epsilon) {
         const at = axis ? { x: lane, y: t.lane } : { x: t.lane, y: lane };
         const near = (a.spread || t.source.spread) && [a.at, b.at, t.source.at].some(p => Math.abs(p.x - at.x) + Math.abs(p.y - at.y) < PORT_ZONE);
-        c += crossingCost * (near ? 2 : 1);
+        // Nor close to where the other wire bends.
+        const atBend = lane - t.lo < BEND_GAP || t.hi - lane < BEND_GAP;
+        c += crossingCost * ((near ? 2 : 1) + (atBend ? 1 : 0));
       }
       else if (Math.abs(t.lane - lo) <= epsilon || Math.abs(t.lane - hi) <= epsilon) c += crossingCost / 2;
     }
     return edges[axis][k] = c - SHARED_DISCOUNT * shared;
   }
+  // The other wires a bend on each line could stand too close to.
+  const foreign = tracks.filter(t => t.source !== a);
+  const beside = [y, x].map((lines, axis) => lines.map(line => foreign.filter(t => t.axis === axis && Math.abs(t.lane - line) < BEND_GAP)));
+  const crowdsBend = (i: number, j: number) => beside[1][i].some(t => y[j] >= t.lo && y[j] <= t.hi)
+    || beside[0][j].some(t => x[i] >= t.lo && x[i] <= t.hi);
   const source = y.indexOf(start.y) * nx + x.indexOf(start.x), target = y.indexOf(end.y) * nx + x.indexOf(end.x);
   // Direction is part of the state so we can charge for bends.
   const dxs = [-1, 1, 0, 0], dys = [0, 0, -1, 1];
@@ -416,7 +431,7 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       // make that turn far enough out that the wire enters the socket straight.
       const backtrack = Math.max(0, hx + hy - remaining);
       const approach = next === into && (next < 2 ? hy : hx) <= epsilon ? finalTurn(remaining + inlet) : 0;
-      const turn = next === entered ? 0 : BEND_COST + approach;
+      const turn = next === entered ? 0 : BEND_COST + approach + (crowdsBend(i, j) ? crossingCost : 0);
       const c = cost + edgeCost(next >> 1, Math.min(i, u), Math.min(j, v)) + backtrack + turn;
       const k = dest * 4 + next;
       if (c >= best[k]) continue;

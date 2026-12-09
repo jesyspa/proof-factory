@@ -444,7 +444,7 @@ function drawPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   if (u === 1) return drawOwnPlug(v, q, o, inset);
   // A small tag is drawn at its own size about its corner.
   const anchor = q.pill ?? q.at;
-  const own: Plug = { ...q, unit: 1, at: { x: anchor.x + (q.at.x - anchor.x) / u, y: anchor.y + (q.at.y - anchor.y) / u },
+  const own: Plug = { ...q, unit: 1, at: { x: anchor.x + (q.at.x - anchor.x) / u, y: anchor.y + (q.at.y - anchor.y) / u }, nudge: (q.nudge ?? 0) / u,
     ...(q.pill ? { pill: { x: q.pill.x, y: q.pill.y, w: q.pill.w / u, h: q.pill.h / u } } : {}) };
   return scaledAbout(anchor, u, drawOwnPlug(v, own, o, inset));
 }
