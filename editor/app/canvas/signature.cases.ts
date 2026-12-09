@@ -44,6 +44,24 @@ test('an inset never crosses a hidden layer, and inferred claims keep their name
   assert.match(draw(), /class="signature-inset"/);
 });
 
+test('a type input’s own source feeds the value typed by it, whatever the screen order of the tags', () => {
+  const game = deferredGame([new Shift(readChapter('draft/shift4.json'))]);
+  const i = game.outline[0].levels.findIndex(l => l.id === 'swap');
+  game.open(0, i, true);
+  game.load(game.shift.machine(i, { solution: true }));
+  game.setRange({ lower: 0, upper: game.layers.max });
+  const pair = game.scene.full!.nodes.find(v => v.title === 'pair' && v.plugs.filter(q => q.socket?.kind === 'arg').length === 4)!;
+  const inset = signatureInset(pair, 12, game.shift.core)!;
+  const arg = (n: number) => pair.plugs.find(q => q.socket?.kind === 'arg' && q.socket.index === n)!;
+  const sourceX = (q: ReturnType<typeof arg>) => (q.at.x - pair.x) / inset.unit;
+  const tagX = (q: ReturnType<typeof arg>) => (q.pill!.x + K.TYPEBOX * (q.unit ?? 1) / 2 - pair.x) / inset.unit;
+  for (const [value, type] of [[2, 0], [3, 1]]) {
+    const w = inset.wires.find(w => w.kind === 'type' && Math.abs(w.path.at(-1)!.x - tagX(arg(value))) < 1e-6 && w.path.at(-1)!.y === 0);
+    assert.ok(w, `value ${value} has a type wire`);
+    assert.ok(Math.abs(w.path[0].x - sourceX(arg(type))) < 1e-6, `value ${value} takes its type from input ${type}`);
+  }
+});
+
 test('inset sources and turns stay below the tags’ feet', () => {
   const game = deferredGame(layered(campaignFixture()));
   const c = game.outline.findIndex(topic => topic.id === 'Propositional');

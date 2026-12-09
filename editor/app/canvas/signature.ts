@@ -37,7 +37,9 @@ export function signatureTypes(type: Term, count: number, print: (term: Term) =>
 const charts = new WeakMap<Part, ReturnType<typeof makeChart>>();
 function makeChart(v: Part, core: Core) {
   if (!v.signature) return;
-  const ports = v.plugs.filter(q => q.socket?.kind === 'arg' && q.pill && q.typeSlot);
+  // In argument order, as the declaration reads; plugs come in screen order.
+  const ports = v.plugs.filter(q => q.socket?.kind === 'arg' && q.pill && q.typeSlot)
+    .toSorted((a, b) => (a.socket as { index: number }).index - (b.socket as { index: number }).index);
   const result = v.plugs.find(q => q.outlet?.kind === 'out' && q.pill && q.typeSlot);
   if (!result) return;
   const boundary = [...ports, result];
