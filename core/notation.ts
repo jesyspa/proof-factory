@@ -71,7 +71,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['reverse_append_singleton', ['∀ xs x, reverse (join xs [x]) = cons x (reverse xs)']],
   ['next', ['next light']], ['single', ['single']], ['mirror', ['mirror']],
   ['count_up', ['count up']], ['run_twice', ['step twice']], ['tick', ['tick']],
-  ['and_then', ['and then']], ['for_each', ['for each']], ['pass_count', ['state and then']], ['run_tick', ['run tick']],
+  ['and_then', ['and then']], ['for_each', ['for each']], ['pass_count', ['state and then']],
   ['option_map', ['option map']], ['option_bind', ['option bind']], ['list_bind', ['list bind']], ['state_bind', ['state bind']],
 ]);
 export const boardWords: ReadonlyMap<string, string> = new Map([...words].map(([name, [word]]) => [name, word]));

@@ -412,8 +412,9 @@ test('every level names the parts of a list case h and t, as the scenes do', () 
     for (const level of chapter.levels) {
       for (const source of [level.start, level.solution].filter((s) => typeof s === 'string')) {
         for (const [, front, rest] of source.matchAll(/\| List\.cons (\S+) (\S+) =>/g)) {
-          assert.ok(front === 'h' || front === '_', `${level.id}: front is ${front}`);
-          assert.ok(rest === 't' || rest === '_', `${level.id}: rest is ${rest}`);
+          // A case inside another list case primes its names, to keep both in reach.
+          assert.ok(/^(h'?|_)$/.test(front), `${level.id}: front is ${front}`);
+          assert.ok(/^(t'?|_)$/.test(rest), `${level.id}: rest is ${rest}`);
         }
       }
     }

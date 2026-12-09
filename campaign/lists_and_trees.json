@@ -25,6 +25,20 @@
       "values": [{ "m": "3", "n": "5" }, { "m": "5", "n": "3" }]
     },
     {
+      "id": "first_or",
+      "title": "First value",
+      "intro": "Give back the first number of the list. An empty list has none, so give back the other input then.",
+      "kind": "def",
+      "statement": "(d : Nat) (xs : List Nat) : Nat",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => _",
+      "solution": "match xs with\n  | List.nil => d\n  | List.cons h t => h",
+      "values": [
+        { "d": "0", "xs": "List.cons 4 (List.cons 7 (List.cons 2 List.nil))" },
+        { "d": "9", "xs": "List.nil" }
+      ]
+    },
+    {
       "id": "length",
       "title": "Count the values",
       "intro": "Self still needs a list to count, and the “empty” case needs a number.",
@@ -96,9 +110,23 @@
       "leanNote": "Lean calls a type defined by the ways to make it an inductive type, and each of those ways a constructor."
     },
     {
+      "id": "top_or",
+      "title": "Top value",
+      "intro": "A Match on a tree has a case for “leaf” and a case for “branch”. The “branch” case hands you the left tree `l`, the value `x` and the right tree `r`.\n\nGive back the top value of the tree, or the other input for a “leaf”.",
+      "kind": "def",
+      "statement": "(d : Nat) (t : Tree Nat) : Nat",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match t with\n  | Tree.leaf => _\n  | Tree.node l x r => _",
+      "solution": "match t with\n  | Tree.leaf => d\n  | Tree.node l x r => x",
+      "values": [
+        { "d": "0", "t": "Tree.node (Tree.node Tree.leaf 2 Tree.leaf) 5 Tree.leaf" },
+        { "d": "9", "t": "Tree.leaf" }
+      ]
+    },
+    {
       "id": "mirror",
       "title": "Mirror",
-      "intro": "A Match on a tree has a case for “leaf” and a case for “branch”. The “branch” case hands you the left tree `l`, the value `x` and the right tree `r`.",
+      "intro": "Swap left and right at every branch, all the way down.",
       "kind": "def",
       "statement": "(α : Type) (t : Tree α) : Tree α",
       "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -115,6 +143,38 @@
       "allows": { "constants": ["Nat.zero", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "solution": "match t with\n  | Tree.leaf => Nat.zero\n  | Tree.node l x r => total l + x + total r",
       "outro": "Each “branch” adds its value to what Self finds in its two inner trees, and each “leaf” adds nothing."
+    },
+    {
+      "id": "flatten",
+      "title": "Flatten a tree",
+      "intro": "Make a list of the values in the tree, reading from left to right: the left tree’s values, then the branch’s own value, then the right tree’s.",
+      "kind": "def",
+      "statement": "(α : Type) (t : Tree α) : List α",
+      "allows": { "constants": ["List.nil", "List.cons", "append"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match t with\n  | Tree.leaf => List.nil\n  | Tree.node l x r => append α (flatten α l) (List.cons x (flatten α r))",
+      "values": [
+        { "α": "Nat", "t": "Tree.node (Tree.node Tree.leaf 2 Tree.leaf) 5 (Tree.node Tree.leaf 8 Tree.leaf)" },
+        { "α": "Nat", "t": "Tree.leaf" }
+      ]
+    },
+    {
+      "id": "zip",
+      "title": "Zip two lists",
+      "intro": "Pair the first values of the two lists, then the second values, and so on. Stop as soon as either list runs out.",
+      "kind": "def",
+      "statement": "(α β : Type) (xs : List α) (ys : List β) : List (α × β)",
+      "allows": { "constants": ["List.nil", "List.cons", "Prod.mk"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "showNames": ["xs", "ys"],
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => match ys with\n    | List.nil => List.nil\n    | List.cons h' t' => List.cons (Prod.mk h h') (zip α β t t')",
+      "values": [
+        {
+          "α": "Nat",
+          "β": "Nat",
+          "xs": "List.cons 1 (List.cons 2 (List.cons 3 List.nil))",
+          "ys": "List.cons 6 (List.cons 4 List.nil)"
+        },
+        { "α": "Nat", "β": "Nat", "xs": "List.cons 1 List.nil", "ys": "List.nil" }
+      ]
     }
   ],
   "scenes": [
@@ -146,7 +206,7 @@
     },
     {
       "id": "head_tail",
-      "before": "length",
+      "before": "first_or",
       "title": "Open a list",
       "beats": [
         {

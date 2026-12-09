@@ -93,7 +93,7 @@ test('examples use only forms the player has met, and a type input leaves none',
   for (const chapter of campaignChapters(['Products', 'NaturalNumbersAndRecursion', 'Polymorphism', 'FunctorsAndMonads', 'ListsAndTrees', 'TypeOperators'])) {
     const shift = new Shift(chapter);
     for (const [i, level] of chapter.levels.entries()) {
-      if (level.kind !== 'def' || !['step_twice', 'three_steps', 'tick', 'pass_count', 'no_items', 'same', 'for_each', 'with_default', 'add'].includes(level.id)) continue;
+      if (level.kind !== 'def' || !['three_steps', 'tick', 'pass_count', 'no_items', 'same', 'for_each', 'with_default', 'add'].includes(level.id)) continue;
       const examples = shift.target(i).examples;
       shown.set(level.id, examples.length);
       for (const e of examples) assert.ok(readable(e.input) && readable(e.expected), `${level.id}: ${e.input}`);
@@ -102,17 +102,19 @@ test('examples use only forms the player has met, and a type input leaves none',
   }
   // Examples that need Lean's match or field syntax drop out; the rest stay.
   assert.equal(shown.get('tick'), 0);
-  assert.equal(shown.get('step_twice'), 0);
   assert.equal(shown.get('three_steps'), 1);
   assert.ok(shown.get('with_default')! > 0);
 });
 
 test('a level whose examples all need Lean syntax offers none to pick', () => {
-  const [chapter] = campaignChapters(['FunctorsAndMonads']);
-  const shift = new Shift(chapter);
-  const i = chapter.levels.findIndex((l) => l.id === 'step_twice');
-  const { statement, values = [] } = shift.level(i);
-  const rows = readableRows(shift, i, statement, shift.check(i, shift.machine(i, { solution: true })).core);
+  const chapter = structuredClone(shift.chapter);
+  const step = 'fun x => match x with | Nat.zero => Nat.zero | Nat.succ k => k';
+  chapter.levels = [{ ...chapter.levels[0], id: 'use', statement: '(f : Nat → Nat) : Nat', start: '_', solution: 'f 3',
+    allows: { ...chapter.levels[0].allows, constants: [], build: true, numerals: true }, values: [{ f: step }] }];
+  const later = new Shift(parseChapter(chapter, 'values'));
+  const i = 0;
+  const { statement, values = [] } = later.level(i);
+  const rows = readableRows(later, i, statement, later.check(i, later.machine(i, { solution: true })).core);
   assert.ok(values.length > 0);
   assert.deepEqual(rows, []);
 });

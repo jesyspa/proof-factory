@@ -17,21 +17,8 @@
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match o with\n  | Option.none => Option.none\n  | Option.some a => Option.some (f a)",
       "values": [{ "f": "fun x => x + x", "o": "Option.some 3" }, { "f": "fun x => x + x", "o": "Option.none" }],
-      "leanNote": "Lean calls this `Option.map`. A type with a `map` like this is called a functor."
-    },
-    {
-      "id": "step_twice",
-      "title": "Use a step that can fail, twice",
-      "intro": "The step turns a number into an `Option Nat`, which is empty when the step fails.",
-      "kind": "def",
-      "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
-      "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "match step n with\n  | Option.none => Option.none\n  | Option.some k => step k",
-      "values": [
-        { "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k", "n": "3" },
-        { "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k", "n": "1" },
-        { "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k", "n": "0" }
-      ]
+      "leanNote": "Lean calls this `Option.map`. A type with a `map` like this is called a functor.",
+      "start": "match o with\n  | Option.none => Option.none\n  | Option.some a => _"
     },
     {
       "id": "and_then",
@@ -71,7 +58,7 @@
     {
       "id": "for_each",
       "title": "Gather a list from each value",
-      "intro": "A step can also give a whole list of results for one value. “join” makes one list from two, with the values of the first in front.",
+      "intro": "“join” makes one list from two, with the values of the first in front.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "List.append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
@@ -103,17 +90,16 @@
       "outro": "The pair keeps the reading apart from the new count, and whatever runs next counts from the new one."
     },
     {
-      "id": "run_tick",
-      "title": "Run tick from n",
-      "intro": "“run” takes a `State` value and a count, and uses the value’s function on that count.",
+      "id": "two_readings",
+      "title": "Two readings",
+      "intro": "“run” takes a `State` value and a count, and uses the value’s function on that count. Run “tick” from the count you are given, run it again from the new count, and pair the two readings.",
       "kind": "def",
       "statement": "(n : Nat) : Nat × Nat",
-      "allows": { "constants": ["tick", "State.run"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "allows": { "constants": ["tick", "State.run", "Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["State.run"],
-      "start": { "detached": "tick" },
-      "solution": "State.run tick n",
-      "values": [{ "n": "4" }, { "n": "0" }],
-      "outro": "“tick” alone waits for a count. “run” gives it one, and the pair comes out."
+      "start": "match State.run tick n with\n  | Prod.mk a m => _",
+      "solution": "match State.run tick n with\n  | Prod.mk a m => match State.run tick m with\n    | Prod.mk b _ => Prod.mk a b",
+      "values": [{ "n": "4" }, { "n": "0" }]
     },
     {
       "id": "pass_count",
@@ -139,6 +125,25 @@
       "solution": "pass_count _ _ tick (fun before =>\n  pass_count _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
       "outro": "Run from 0, your function hands back the readings 0 and 1 and leaves the count at 2.",
       "leanNote": "Handing back a value and leaving the state alone is `pure` for the state monad."
+    },
+    {
+      "id": "all_or_nothing",
+      "title": "All or nothing",
+      "intro": "Run the step on every value of the list. Give back the list of results only if every step succeeds, and an empty option if any one fails.",
+      "kind": "def",
+      "statement": "(α β : Type) (step : α → Option β) (xs : List α) : Option (List β)",
+      "allows": { "constants": ["and_then", "Option.some", "List.nil", "List.cons"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
+      "solution": "match xs with\n  | List.nil => Option.some List.nil\n  | List.cons h t =>\n    and_then _ _ (step h) (fun y => and_then _ _ (all_or_nothing α β step t) (fun ys => Option.some (List.cons y ys)))"
+    },
+    {
+      "id": "number_all",
+      "title": "Number every value",
+      "intro": "Pair each value of the list with a number of its own, counting up from the front of the list.",
+      "kind": "def",
+      "statement": "(α : Type) (xs : List α) : State (List (Nat × α))",
+      "allows": { "constants": ["tick", "pass_count", "State.mk", "Prod.mk", "List.nil", "List.cons"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": true },
+      "start": "match xs with\n  | List.nil => State.mk (fun s => Prod.mk List.nil s)\n  | List.cons h t => pass_count _ _ tick (fun n => _)",
+      "solution": "match xs with\n  | List.nil => State.mk (fun s => Prod.mk List.nil s)\n  | List.cons h t =>\n    pass_count _ _ tick (fun n =>\n      pass_count _ _ (number_all α t) (fun rest => State.mk (fun s => Prod.mk (List.cons (Prod.mk n h) rest) s)))"
     }
   ],
   "scenes": [
@@ -173,6 +178,32 @@
         }
       ],
       "title": "A step that can fail"
+    },
+    {
+      "id": "several",
+      "before": "for_each",
+      "title": "Several results",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A step can also give a whole list of results. Here it gives each number twice, so from 7 it makes `[7, 7]`.",
+          "board": {
+            "statement": ": List Nat",
+            "term": "let copies := fun x => List.cons x (List.cons x List.nil); copies 7",
+            "values": {},
+            "play": "run"
+          }
+        },
+        {
+          "id": "b2",
+          "text": "The step takes one value, not a list. To use it on a whole list, run it on every value and join the lists that come out.",
+          "board": {
+            "statement": "(xs : List Nat) (f : Nat → List Nat) : List Nat",
+            "term": { "detached": "_" },
+            "focus": ["xs", "f"]
+          }
+        }
+      ]
     },
     {
       "id": "many",

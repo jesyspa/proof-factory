@@ -179,17 +179,21 @@
       ],
       "levels": [
         { "id": "two_list", "title": "A list of two numbers" },
+        { "id": "first_or", "title": "First value" },
         { "id": "length", "title": "Count the values" },
         { "id": "append", "title": "Join two lists" },
         { "id": "map", "title": "Change every value" },
         { "id": "reverse", "title": "Reverse a list" },
         { "id": "single", "title": "A one-value tree" },
+        { "id": "top_or", "title": "Top value" },
         { "id": "mirror", "title": "Mirror" },
-        { "id": "total", "title": "Add up a tree" }
+        { "id": "total", "title": "Add up a tree" },
+        { "id": "flatten", "title": "Flatten a tree" },
+        { "id": "zip", "title": "Zip two lists" }
       ],
       "scenes": [
         { "id": "opening", "before": "two_list" },
-        { "id": "head_tail", "before": "length", "title": "Open a list" },
+        { "id": "head_tail", "before": "first_or", "title": "Open a list" },
         { "id": "trees", "before": "single", "title": "Values that branch" }
       ]
     },
@@ -203,19 +207,21 @@
       ],
       "levels": [
         { "id": "option_map", "title": "Use a function on what may be there" },
-        { "id": "step_twice", "title": "Use a step that can fail, twice" },
         { "id": "and_then", "title": "Run a step on what may be there" },
         { "id": "three_steps", "title": "Three steps that can fail" },
         { "id": "add_maybe", "title": "Add two numbers that may be missing" },
         { "id": "for_each", "title": "Gather a list from each value" },
         { "id": "all_pairs", "title": "Make every pair from two lists" },
         { "id": "tick", "title": "Read the count and add one" },
-        { "id": "run_tick", "title": "Run tick from n" },
+        { "id": "two_readings", "title": "Two readings" },
         { "id": "pass_count", "title": "Run one State after another" },
-        { "id": "count_twice", "title": "Two ticks" }
+        { "id": "count_twice", "title": "Two ticks" },
+        { "id": "all_or_nothing", "title": "All or nothing" },
+        { "id": "number_all", "title": "Number every value" }
       ],
       "scenes": [
         { "id": "opening", "before": "and_then", "title": "A step that can fail" },
+        { "id": "several", "before": "for_each", "title": "Several results" },
         { "id": "many", "before": "all_pairs", "title": "Once for each value" },
         { "id": "state", "before": "tick", "title": "A count passed along" },
         { "id": "closing", "before": "end", "title": "One step after another" }

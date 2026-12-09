@@ -304,6 +304,10 @@ const suiteTable = {
     single: examples([[nat, three], [bool, yes]]),
     mirror: examples([[nat, leaf(nat)], [nat, single(nat, two)], [nat, tree]]),
     total: examples([[leaf(nat)], [single(nat, two)], [tree]]),
+    first_or: examples([[four, nil(nat)], [four, xs], [zero, ys]]),
+    top_or: examples([[one, leaf(nat)], [one, single(nat, two)], [one, tree]]),
+    flatten: examples([[nat, leaf(nat)], [nat, single(nat, two)], [nat, tree]]),
+    zip: examples([[nat, nat, nil(nat), ys], [nat, nat, xs, nil(nat)], [nat, nat, xs, ys], [nat, nat, ys, xs], [nat, bool, xs, flags]]),
   },
   IndexedData: vecs,
   Data: {
@@ -346,16 +350,19 @@ const suiteTable = {
   },
   FunctorsAndMonads: {
     option_map: examples(optionMaps.filter(([a, b]) => a === nat && b === nat).map(([, , f, o]) => [f, o])),
-    step_twice: examples([[wrap, two], [tryPred, zero], [tryPred, one], [tryPred, three]]),
     and_then: examples(bindOptions),
     three_steps: examples([[wrap, two], [tryPred, one], [tryPred, two], [tryPred, three], [tryPred, four]]),
     add_maybe: examples([[none(nat), some(nat, two)], [some(nat, two), none(nat)], [some(nat, one), some(nat, three)]]),
     for_each: examples([[nat, nat, nil(nat), expand], [nat, nat, xs, expand], [nat, nat, ys, expand]]),
     all_pairs: examples([[nat, nat, nil(nat), ys], [nat, nat, xs, nil(nat)], [nat, nat, xs, ys], [nat, bool, xs, flags]]),
     tick: [zero, four].flatMap((s) => examples([[]], runAt(nat, s))),
-    run_tick: examples([[zero], [four]]),
+    two_readings: examples([[zero], [four]]),
     pass_count: [zero, three].flatMap((s) => examples([[nat, nat, stateFirst, stateStep]], runAt(nat, s))),
     count_twice: [zero, four].flatMap((s) => examples([[]], runAt(pairType(nat, nat), s))),
+    all_or_nothing: examples([[nat, nat, tryPred, nil(nat)], [nat, nat, wrap, xs], [nat, nat, tryPred, ys],
+      [nat, nat, tryPred, xs], [nat, nat, tryPred, list(nat, zero, two)]]),
+    number_all: [zero, three].flatMap((s) => [nil(nat), xs].flatMap((list_) =>
+      examples([[nat, list_]], runAt(call('List', pairType(nat, nat)), s)))),
   },
   ContainerZones: {
     crate_map: examples([[nat, nat, inc, call('Crate.mk', nat, three)]]),
