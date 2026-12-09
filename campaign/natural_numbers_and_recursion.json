@@ -44,19 +44,19 @@
       "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k",
-      "values": [{ "n": "3" }, { "n": "0" }],
+      "values": [{ "n": "4" }, { "n": "0" }],
       "outro": "At 0 there is no smaller number, so the “0” case sends out 0 itself."
     },
     {
       "id": "try_pred",
       "title": "Count one back, or say there is none",
-      "intro": "As in “Supply a fallback for a missing number”, the left side says there is none.",
+      "intro": "Counting back and stopping at 0 cannot tell whether 0 came from 1 or from 0. For 0, say there is no number before it, with the left side as in “Supply a fallback for a missing number”.",
       "kind": "def",
       "statement": "(n : Nat) : Unit ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "n": "3" }, { "n": "0" }],
+      "values": [{ "n": "1" }, { "n": "0" }],
       "solution": "match n with\n  | Nat.zero => Sum.inl Unit.unit\n  | Nat.succ k => Sum.inr k",
-      "outro": "Counting one back and stopping at 0 gives 0 for both 1 and 0. This level tells the 0 that comes from 1 apart from no number at all."
+      "outro": "For 1 you get the number 0 on the right, and for 0 you get no number on the left."
     },
     {
       "id": "try_pred_twice",
@@ -65,6 +65,7 @@
       "kind": "def",
       "statement": "(n : Nat) : Unit ⊕ Nat",
       "allows": { "constants": ["try_pred", "Sum.inl", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["try_pred"],
       "values": [{ "n": "3" }, { "n": "1" }],
       "solution": "match try_pred n with\n  | Sum.inl u => Sum.inl u\n  | Sum.inr k => try_pred k",
       "outro": "Once a step finds no number, the next step has nothing to work on, so the left side is handed on as it is."
@@ -73,6 +74,7 @@
       "id": "double",
       "title": "Double a number",
       "kind": "def",
+      "intro": "Doubling 3 is doubling 2 and then adding two. In the “+1” case, have Self double the smaller number.",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["self"],
@@ -86,22 +88,22 @@
       "id": "add",
       "title": "Add by counting",
       "kind": "def",
-      "intro": "Here those are the number to add to, then the number to count down.",
+      "intro": "Add `n` to `m` without a “+” machine, by counting `n` down to 0. Self takes `m` and then `n`, as your machine does.",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0", "Self 1"],
       "showNames": ["m", "n"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Nat.succ _",
       "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
-      "values": [{ "m": "3", "n": "2" }],
-      "outro": "Self keeps `m` and counts `n` down to 0, and each “+1” on the way back adds one of the steps it took.",
+      "values": [{ "m": "3", "n": "2" }, { "m": "5", "n": "0" }],
+      "outro": "Each run of Self gets the same `m` and an `n` one smaller. On the way back, a “+1” adds one for every step down.",
       "leanNote": "This is how Lean defines `Nat.add`: by recursion on the second number."
     },
     {
       "id": "is_even",
       "title": "Test whether a number is even",
       "kind": "def",
-      "intro": "“not” is the level “Flip a Bool”. Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even.",
+      "intro": "Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even. “not” is your machine from “Flip a Bool”.",
       "statement": "(n : Nat) : Bool",
       "allows": { "constants": ["Bool.true", "negate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
@@ -114,24 +116,26 @@
       "id": "mul",
       "title": "Multiply by counting",
       "kind": "def",
+      "intro": "Multiply `m` by `n`, which means adding up `n` copies of `m`.",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0", "Self 1"],
       "showNames": ["m", "n"],
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => mul m k + m",
-      "values": [{ "m": "3", "n": "2" }],
+      "values": [{ "m": "4", "n": "3" }],
       "outro": "Each step down to 0 adds one more `m`, so `n` steps add up to `m` times `n`."
     },
     {
       "id": "iterate",
       "title": "Use a function n times",
       "kind": "def",
+      "intro": "Use the function on `x`, then on its result, `n` times in all.",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
       "showNames": ["n", "x"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
-      "outro": "With 2 on `n` it uses the function twice, as the level “Turn twice” used a turn, and any number on `n` asks for that many uses."
+      "outro": "With 2 on `n` your machine uses the function twice, as you did in “Turn twice”. Any other number on `n` gives that many uses."
     }
   ],
   "scenes": [
@@ -142,17 +146,17 @@
       "beats": [
         {
           "id": "b0",
-          "text": "An input labeled `Nat` carries a number, as before.",
+          "text": "A `Bool` has two values, so a Match on it has a case for each. Numbers go on without end, so to take one apart you need to know what it is made of.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "values": { "n": "3" }, "focus": ["n"] }
         },
         {
           "id": "b1",
-          "text": "The “+1” machine from before makes 3 into 4.",
+          "text": "The “+1” machine makes 3 into 4.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "play": "run", "values": { "n": "3" } }
         },
         {
           "id": "b2",
-          "text": "The “0” machine takes nothing and sends out 0. Every other number is some “+1” machines after it.",
+          "text": "The “0” machine takes nothing and sends out 0. Every other number is 0 followed by some “+1” machines.",
           "board": { "statement": ": Nat", "term": "Nat.zero", "play": "run", "values": {} }
         }
       ]
@@ -173,7 +177,7 @@
         },
         {
           "id": "b2",
-          "text": "The “+1” case hands on the number one smaller, the one the “+1” was put after: for 3 it hands on 2.",
+          "text": "The “+1” case hands on the number one smaller, the one the last “+1” was given: for 3 it hands on 2.",
           "board": {
             "statement": "(n : Nat) : Nat",
             "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",

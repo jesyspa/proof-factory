@@ -1,19 +1,19 @@
 {
   "id": "Polymorphism",
   "title": "Polymorphism",
-  "intro": "Every value’s type is made on {canvasLevel:1}, the layer above the values, and in this topic that layer is open.",
+  "intro": "Swapping a pair is the same work whatever the pair holds. Here a machine takes types as inputs, so you make it once and use it on many types, wiring them on {canvasLevel:1}, the layer above the values.",
   "needs": ["Functions", "Products", "Sums"],
   "levels": [
     {
       "id": "same",
       "title": "Hand on a value of any type",
-      "intro": "The arrows of Layers set the lowest layer on show, blue, and the highest, black. Until the black one is raised to 1, {canvasLevel:1} shows only faintly around the board.",
+      "intro": "Send out the value you get, whatever its type. The arrows of Layers set the lowest layer on show, blue, and the highest, black. Until the black one is raised to 1, {canvasLevel:1} shows only faintly around the board.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "x",
       "values": [{ "α": "Nat", "x": "3" }, { "α": "Bool", "x": "Bool.true" }],
-      "outro": "One machine handles numbers, Bools and every other type, because it never looks inside the value. The wire from `α` only tells the board what the option holds.",
+      "outro": "One machine handles numbers, Bools and every other type, because it never looks inside the value. The wire from `α` only tells the board what type the value has.",
       "leanNote": "In Lean, `α : Type` says that the input `α` is a type. A definition with a type input like this is called polymorphic."
     },
     {
@@ -34,8 +34,9 @@
     {
       "id": "swap_numbers",
       "title": "Swap a number and a Bool",
-      "intro": "A machine placed from the Machines panel while an empty input on {canvasLevel:1} is selected comes already wired to that input.",
+      "intro": "Use “swap” on this pair by wiring both of its types. A machine placed from the Machines panel while an empty input on {canvasLevel:1} is selected comes already wired to that input.",
       "kind": "def",
+      "highlights": ["Bool"],
       "statement": "(x : Nat × Bool) : Bool × Nat",
       "allows": { "constants": ["swap", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["swap 0", "swap 1"],
@@ -48,6 +49,7 @@
       "id": "swap_back",
       "title": "Swap a pair that arrives the other way round",
       "kind": "def",
+      "intro": "Use “swap” again, where the types come in on inputs. Wire them to its type inputs on {canvasLevel:1}.",
       "statement": "(γ δ : Type) (x : δ × γ) : γ × δ",
       "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["swap 0", "swap 1"],
@@ -58,18 +60,18 @@
     {
       "id": "mirror",
       "title": "Swap the sides of a sum of any two types",
-      "intro": "On {canvasLevel:1} a `Sum` machine makes `α ⊕ β` from two types, as `Prod` makes `α × β`.",
+      "intro": "Move what the sum holds to the other side. On {canvasLevel:1} a `Sum` machine makes `α ⊕ β` from two types, as `Prod` makes `α × β`.",
       "kind": "def",
       "statement": "(α β : Type) (x : α ⊕ β) : β ⊕ α",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Sum.inl a => Sum.inr a\n  | Sum.inr b => Sum.inl b",
-      "values": [{ "α": "Nat", "β": "Bool", "x": "Sum.inl 3" }, { "α": "Nat", "β": "Bool", "x": "Sum.inr Bool.true" }],
+      "values": [{ "α": "Bool", "β": "Nat", "x": "Sum.inl Bool.true" }, { "α": "Bool", "β": "Nat", "x": "Sum.inr 5" }],
       "outro": "As with pairs, your machine never looks inside the values it moves, so it works for any two types."
     },
     {
       "id": "twice",
       "title": "Use a function twice, on any type",
-      "intro": "`f` turns a value of type `α` into another value of type `α`, whatever `α` is.",
+      "intro": "`f` takes a value of type `α` and sends out a value of type `α`, whatever `α` is. Use it twice on `x`.",
       "kind": "def",
       "statement": "(α : Type) (f : α → α) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -81,12 +83,13 @@
     {
       "id": "twice_both",
       "title": "Use “twice” on a number and on a Bool",
-      "intro": "The type wired to a “twice” machine on {canvasLevel:1} says what it works on, so one can work on numbers and another on Bools.",
+      "intro": "Pair `f` used twice on `n` with `g` used twice on `b`. The type wired to a “twice” machine on {canvasLevel:1} says what it works on, so one can work on numbers and another on Bools.",
       "kind": "def",
+      "highlights": ["twice"],
       "statement": "(f : Nat → Nat) (g : Bool → Bool) (n : Nat) (b : Bool) : Nat × Bool",
       "allows": { "constants": ["twice", "Prod.mk", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["twice 0"],
-      "values": [{ "f": "fun k => k + 1", "g": "fun c => c", "n": "3", "b": "Bool.true" }],
+      "values": [{ "f": "fun k => k + 1", "g": "fun c => Bool.false", "n": "3", "b": "Bool.true" }],
       "outro": "“twice” was built once, without knowing any type, and here it works on two.",
       "showNames": ["f", "g", "n", "b"],
       "solution": "Prod.mk (twice Nat f n) (twice Bool g b)"
@@ -105,7 +108,7 @@
     {
       "id": "flip",
       "title": "Swap the order of a function’s inputs",
-      "intro": "A blueprint takes its inputs in the order its type lists them: here a `β` first, then an `α`.",
+      "intro": "The function on the input takes an `α` and then a `β`; make one that takes them the other way round. A blueprint takes its inputs in the order its type lists them: here a `β` first, then an `α`.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → β → γ) : β → α → γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -115,10 +118,12 @@
       "id": "uncurry",
       "title": "Use a two-step function on a pair of any types",
       "kind": "def",
+      "intro": "You did this with a color and a shape in “Use a two-input function on a pair”. Now do it for any three types.",
       "statement": "(α β γ : Type) (f : α → β → γ) (x : α × β) : γ",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match x with\n  | Prod.mk a b => f a b",
-      "values": [{ "α": "Nat", "β": "Nat", "γ": "Nat", "f": "fun a b => a + b", "x": "Prod.mk 1 3" }]
+      "values": [{ "α": "Nat", "β": "Nat", "γ": "Nat", "f": "fun a b => a + b", "x": "Prod.mk 1 3" }],
+      "outro": "One machine now does this for every function of two inputs and every pair that fits it."
     }
   ],
   "scenes": [
@@ -127,7 +132,10 @@
       "before": "same",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "Every value so far has had a type, such as `Nat`, `Bool` or `Unit ⊕ Nat`." },
+        {
+          "id": "b1",
+          "text": "Every value so far has had a type, such as `Nat` or `Bool`, and each machine you made worked on fixed types. One that swaps a number and a Bool cannot swap two numbers, though the work is the same."
+        },
         {
           "id": "b2",
           "text": "Types are made on {canvasLevel:1}, the layer above the values, where one `Nat` machine gives the input `n` its type and another gives the output its type. A pink `Type` label marks a place where a type comes out or goes in.",
@@ -161,7 +169,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Your “swap” machine takes two types on {canvasLevel:1} before it takes a pair. Here `Bool` and `Nat` tell it what the pair holds, in that order, so it knows it hands back a `Nat × Bool`.",
+          "text": "Your “swap” machine was made without knowing any type, so each use has to say what the pair holds. Here `Bool` and `Nat` on {canvasLevel:1} say it, in that order, so it hands back a `Nat × Bool`.",
           "board": { "upper": true, "statement": "(x : Bool × Nat) : Nat × Bool", "term": "swap Bool Nat x" }
         },
         {
