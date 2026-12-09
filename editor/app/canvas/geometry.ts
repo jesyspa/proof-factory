@@ -308,7 +308,7 @@ const rel = (parts: Parts, zone: NodeId, layer: number) => Math.max(0, layer - (
 // The job's solved machine, which orders an opening floor's inputs.
 type Reference = () => Pick<Machine, 'nodes' | 'wires'>;
 
-export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number }
+export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number; floor?: { w: number; h: number } }
 
 // `statement` is the scale of the statement above the floor; 1 where a board is about it.
 export function context(parts: Parts, p: Presentation, wires: readonly Wire[], statement = CONTEXT): Ctx {
@@ -641,13 +641,13 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const flowH = flows.get(0)!.h;
   const emptyLambda = part.kind === 'lambda' && flowH === 0 && !result?.wired;
   const machine = part.kind === 'machine';
-  const least = machine ? K.FLOOR_W : emptyLambda ? 300 : part.kind === 'arm' && flowH === 0 ? typedRoom(ctx) ? K.ARM_ROOM_TYPED_W : 210 : 170;
+  const least = machine ? ctx.floor?.w ?? K.FLOOR_W : emptyLambda ? 300 : part.kind === 'arm' && flowH === 0 ? typedRoom(ctx) ? K.ARM_ROOM_TYPED_W : 210 : 170;
   const floorW = Math.max(least, contentW(0) + 2 * K.PAD, (top === 0 || part.kind === 'arm') && ports.has(0) ? portsWidth(part, ports.get(0)) + titleRailExtra(part) : 0,
     result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
   const workSpace = flowH === 0 ? part.kind === 'arm' ? 10 : 30 : result?.wired ? 0 : 16;
   // An arm still to be built opens with room for a couple of blocks in a row.
   const emptyArm = part.kind === 'arm' && flowH === 0 && !result?.wired;
-  const floorH = Math.max(emptyLambda ? 264 : emptyArm ? 240 : machine ? top ? K.FLOOR_H_UNDER : K.FLOOR_H : 0, head(0) + flowH + K.RESULT + workSpace);
+  const floorH = Math.max(emptyLambda ? 264 : emptyArm ? 240 : machine ? ctx.floor?.h ?? (top ? K.FLOOR_H_UNDER : K.FLOOR_H) : 0, head(0) + flowH + K.RESULT + workSpace);
   const foot = floorFoot(top > 0);
   const titleW = titleWidth(part);
   const place = (r: number, x: number, y: number, w: number) => {

@@ -35,6 +35,8 @@ export function setupDialog(dialog: HTMLDialogElement) {
 
   function show(title: string, html: string, choices: Choice[], options: {
     primary?: boolean; stacked?: boolean; screen?: boolean; aside?: boolean; below?: boolean; escape?: typeof onEscape; focus?: string;
+    split?: boolean; // a picture on the left, beside the title, text and buttons
+    note?: string; // small print beside the buttons
   } = {}) {
     if (!dialog.open) opener = document.activeElement as HTMLElement | null;
     onEscape = options.escape;
@@ -48,6 +50,12 @@ export function setupDialog(dialog: HTMLDialogElement) {
       button.onclick = action ?? close;
       return button;
     }));
+    if (options.note) {
+      const note = document.createElement('small');
+      note.textContent = options.note;
+      actions.append(note);
+    }
+    dialog.classList.toggle('split', !!options.split);
     dialog.classList.toggle('stacked', !!options.stacked);
     dialog.classList.toggle('screen', !!options.screen);
     dialog.classList.toggle('aside', !!options.aside);

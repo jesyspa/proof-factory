@@ -5,10 +5,12 @@ import type { setupScenes } from '../scenes/player.ts';
 import type { Job } from '../state.ts';
 import type { Ctx, ThemeChoice } from '../view.ts';
 import { esc } from '../canvas/render.ts';
+import { PALETTES } from '../canvas/theme.ts';
 import { setupMap } from './campaign-map.ts';
 import type { MapView } from './campaign-map.ts';
 import { aboutText, controlsTable, prose } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
+import { welcomeHTML } from './welcome.ts';
 
 // A new player sees the main menu before anything of the campaign loads;
 // a returning player goes straight back to the saved job, and reaches the
@@ -122,8 +124,8 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   // Before the first job, a word on what the player is doing.
   function intro() {
-    dialog.show('Welcome to the factory', prose('You run a factory whose machines are wired together from smaller machines.\n\nThe work comes in topics: a topic is a set of related levels.'),
-      [['Start', enter], ['Back', welcome]], { primary: true, escape: welcome, screen: true });
+    dialog.show('Build pipelines that compute', welcomeHTML(PALETTES[view.scheme]),
+      [['Start', enter], ['Back', welcome]], { primary: true, escape: welcome, screen: true, split: true, note: 'This game is in early development. I\'d love to hear your feedback!' });
   }
 
   function about() {

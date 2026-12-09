@@ -40,11 +40,13 @@ export function stageBoard(beats: readonly { board?: SceneBoard }[], i: number, 
 }
 
 // The board as shown before job i.
-export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette): BoardDrawing {
+export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette, small?: { w: number; h: number }): BoardDrawing {
   const { machine, result } = shift.sceneBoard(i, board);
   const report = result.machines.at(-1)!, { analysis } = report;
   const layers = assignLayers(machine, analysis);
   const ctx = context(readParts(machine, analysis, result.core, [], layers, shift.chapter.layers === false, zoneLabels(shift.zones[i] ?? {}), shift.declaredNames(i)), blankPresentation(), machine.wires, board.upper ? 1 : undefined);
+  // A `small` board is a picture: its floor and its frame are no larger than asked.
+  ctx.floor = small;
   settle(ctx, rootOf(machine)!.id, undefined, true);
   const scene = buildScene(ctx, machine.wires);
   const root = scene.nodes[0];
@@ -81,7 +83,7 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   // A run brings the values with it; a still board has them all along.
   if (!played) markup += tags;
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
-  const width = Math.max(LEAST.w, w), height = Math.max(LEAST.h, h);
+  const width = Math.max(small ? 0 : LEAST.w, w), height = Math.max(small ? 0 : LEAST.h, h);
   return { animation: played ? played.markup + tags : '', viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
     names: elementNames(machine, shift.chapter.levels.slice(0, i).map((job) => job.id), (name) => shift.blockName(i, name)) };
 }

@@ -309,6 +309,19 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 #dialog.screen > h2 { font-size: 40px; }
 #dialog.screen #dialog-buttons { justify-content: center; }
 #dialog.screen button.primary { min-width: 10em; padding-block: 8px; }
+#dialog.screen.split { max-width: 54em; text-align: left; }
+#dialog.split[open] { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-areas: 'picture title' 'picture text' 'picture buttons'; align-content: safe center; column-gap: 32px; }
+#dialog.split #dialog-text { display: contents; }
+#dialog.split .scene-board { grid-area: picture; align-self: center; height: auto; max-height: 60vh; }
+#dialog.split > h2 { grid-area: title; align-self: end; text-align: left; font-size: var(--fs-xl); }
+#dialog.split .welcome-text { grid-area: text; font-size: var(--fs-l); line-height: 1.5; }
+#dialog.split .welcome-text > :first-child { margin-top: 0; }
+#dialog.split #dialog-buttons { grid-area: buttons; align-self: start; align-items: center; justify-content: flex-start; }
+#dialog-buttons small { flex: 1 1 14em; color: var(--quiet); font-size: var(--fs-s); }
+@media (max-width: 640px) {
+  #dialog.split[open] { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'title' 'picture' 'text' 'buttons'; }
+  #dialog.split .scene-board { max-height: 32vh; }
+}
 #dialog.screen > #privacy-notice { position: fixed; inset: auto 170px 8px; margin: 0; border: 0; background: none; color: var(--quiet); font-size: 12px; gap: 4px 12px; text-align: center; }
 #dialog.screen > #privacy-notice button { font-size: 12px; min-height: 22px; padding-block: 0; }
 /* Beside the board, which stays in sight. */
