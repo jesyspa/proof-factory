@@ -7,3 +7,4 @@
 - Use [campaign/README.md](campaign/README.md) to write campaign jobs.
 - Keep playtest data, material from individual player sessions, and working material (explorations, mockups, concept art, review feedback, notes) out of git.
 - State decisions directly in commits, comments and docs, without quoting or attributing remarks.
+- The repo is public. Never commit the operator's words: no quotes and no "the operator said", in commit messages too. Restate agreed decisions as plain design rules.
