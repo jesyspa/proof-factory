@@ -1,0 +1,98 @@
+{
+  "id": "Rules",
+  "title": "Claims made from rules",
+  "intro": "A claim can be built from rules. One rule makes `0` even from nothing, and another makes a number even from a smaller even number.",
+  "types": [
+    {
+      "name": "Even",
+      "signature": ": Nat → Prop",
+      "constructors": { "zero": ": Even 0", "step": "(n : Nat) (h : Even n) : Even (n + 2)" }
+    }
+  ],
+  "levels": [
+    {
+      "id": "even_four",
+      "title": "Four is even",
+      "kind": "theorem",
+      "statement": ": Even 4",
+      "allows": { "constants": ["Even.zero", "Even.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Even.zero", "Even.step"],
+      "solution": "Even.step _ (Even.step _ Even.zero)",
+      "leanNote": "`Even` is an inductive predicate, indexed by the number it is about."
+    },
+    {
+      "id": "even_double",
+      "title": "Doubles are even",
+      "kind": "theorem",
+      "intro": "`2 * n` is 0 when `n` is 0, and each “+1” on `n` adds 2 to it.",
+      "statement": "(n : Nat) : Even (2 * n)",
+      "allows": { "constants": ["Even.zero", "Even.step"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match n with\n  | Nat.zero => Even.zero\n  | Nat.succ k => _",
+      "solution": "match n with\n  | Nat.zero => Even.zero\n  | Nat.succ k => Even.step _ (even_double k)",
+      "outro": "Self proves that `2 * k` is even, and “two more” turns that into a proof about the next double."
+    },
+    {
+      "id": "even_add",
+      "title": "Add two even numbers",
+      "kind": "theorem",
+      "intro": "Self can run on a smaller proof, as it does on a smaller number.",
+      "statement": "(m n : Nat) (hm : Even m) (hn : Even n) : Even (m + n)",
+      "allows": { "constants": ["Even.zero", "Even.step"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 3"],
+      "start": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => _",
+      "solution": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => Even.step _ (even_add m k hm h')",
+      "outro": "Every “two more” inside the second proof ends up on top of the first.",
+      "leanNote": "Running Self on the smaller proof is induction on how `n` was shown even."
+    },
+    {
+      "id": "even_half",
+      "title": "Evens are doubles",
+      "kind": "theorem",
+      "intro": "In the “two more” arm `n` is `m + 2`, while the `k` from Self doubles only to `m`.",
+      "statement": "(n : Nat) (h : Even n) : ∃ k, 2 * k = n",
+      "allows": { "constants": ["Nat.succ", "Nat.add", "Exists.intro", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true, "numerals": true },
+      "noInfer": ["Exists.intro 2"],
+      "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) hk)",
+      "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (Nat.succ k) (congrArg (fun x => x + 2) hk)",
+      "outro": "Your proof finds the half of any even number by counting the “two more” blocks that made it even."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "even",
+      "before": "even_four",
+      "title": "Proofs that a number is even",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "An item of type `Even 0` is a proof that `0` is even. The “0 is even” block makes one from nothing.",
+          "board": { "statement": ": Even 0", "term": "Even.zero" }
+        },
+        {
+          "id": "b2",
+          "text": "The “two more” block takes a proof that a number is even and makes one for the number two higher.",
+          "board": { "statement": "(n : Nat) (h : Even n) : Even (n + 2)", "term": "Even.step _ h" }
+        }
+      ]
+    },
+    {
+      "id": "which_way",
+      "before": "even_add",
+      "title": "How was it made?",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A Match on an `Even n` proof has an arm for each block that can make one.",
+          "board": {
+            "statement": "(n : Nat) (h : Even n) : Even (n + 2)",
+            "term": "match h with | Even.zero => _ | Even.step k h' => _"
+          }
+        },
+        {
+          "id": "b2",
+          "text": "In the first arm `n` is `0`. In the second it is two more than some `k`, and the arm hands you `h'`, the smaller proof that `k` is even."
+        }
+      ]
+    }
+  ]
+}

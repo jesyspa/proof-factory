@@ -70,7 +70,7 @@ const goals = {
   },
   Records: records,
   Choices: only(choices, 'negate', 'both_true', 'flag_to_number', 'to_number', 'wrap', 'mirror', 'nothing', 'or_default'),
-  Recursion: only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'),
+  Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(numbers, 'iterate') },
 
   Stamps: {
     same: 'Return the item unchanged.',

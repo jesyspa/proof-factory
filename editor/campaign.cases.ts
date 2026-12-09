@@ -83,7 +83,7 @@ test('a proof wired where a claim goes leaves the claim unknown', () => {
 });
 
 test('a type inferred by peeling a sum carries no leftover + 0', () => {
-  const shift = new Shift(readChapter('draft/shift9.json'));
+  const shift = new Shift(readChapter('draft/rules.json'));
   const i = shift.index.get('even_add')!;
   const machine = shift.machine(i);
   const arm = machine.nodes.find((n) => n.kind === 'arm' && n.ctor === 'Even.step')!.id;
@@ -107,7 +107,7 @@ test('a block keeps the types its output tells while a Build feeding it has no f
 });
 
 test('+1 on a written number reads as a number', () => {
-  const shift = new Shift(readChapter('draft/shift9.json'));
+  const shift = new Shift(readChapter('draft/rules.json'));
   const i = shift.index.get('even_four')!;
   const machine = shift.machine(i);
   const root = machine.nodes.find((n) => n.kind === 'machine')!.id;
@@ -124,7 +124,7 @@ test('a new input does not take the name an ∃ binds', () => {
 });
 
 test('a “same” with no value wired reads as the claim it proves', () => {
-  const shift = new Shift(readChapter('draft/shift6.json'));
+  const shift = new Shift(readChapter('draft/cases.json'));
   const i = shift.index.get('two_plus_two')!;
   const machine = shift.machine(i);
   const same = machine.nodes.find((n) => n.kind === 'const' && n.name === 'Eq.refl')!.id;

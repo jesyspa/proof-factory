@@ -96,6 +96,18 @@
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => mul m k + m",
       "values": [{ "m": "3", "n": "2" }],
       "outro": "Each step down to 0 adds one more `m`, so `n` steps add up to `m` times `n`."
+    },
+    {
+      "id": "iterate",
+      "title": "Use a function n times",
+      "kind": "def",
+      "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
+      "allows": { "constants": [], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
+      "showNames": ["n", "x"],
+      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
+      "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
+      "outro": "Your build joins the Blocks panel as “repeat”. With 2 on `n` it does what `twice` does, and `n` can ask for any number of uses.",
+      "values": [{ "f": "fun x => Nat.succ x", "n": "3", "x": "5" }, { "f": "fun x => x + x", "n": "3", "x": "1" }]
     }
   ],
   "scenes": [

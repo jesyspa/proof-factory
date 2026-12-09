@@ -4,38 +4,15 @@
   "intro": "The claims in this shift are equations between numbers.",
   "library": [
     {
-      "from": "Choices",
-      "id": "both_true",
-      "title": "Test whether both flags are true",
+      "from": "Recursion",
+      "id": "iterate",
+      "title": "Use a function n times",
       "kind": "def",
-      "statement": "(a b : Bool) : Bool",
-      "solution": "match a with\n  | Bool.false => Bool.false\n  | Bool.true => b"
+      "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
+      "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)"
     }
   ],
   "levels": [
-    {
-      "id": "two_plus_two",
-      "title": "Two plus two is four",
-      "kind": "theorem",
-      "statement": ": 2 + 2 = 4",
-      "intro": "“same” proves that the number on its `a` socket equals itself.",
-      "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
-      "noInfer": ["Eq.refl 1"],
-      "start": "Eq.refl _",
-      "solution": "Eq.refl 4",
-      "outro": "`2 + 2` runs to 4, so a proof of `4 = 4` is a proof of `2 + 2 = 4`."
-    },
-    {
-      "id": "both_same",
-      "title": "Test one flag against itself",
-      "intro": "“both true” is your job “Test whether both flags are true”, ready to use.",
-      "kind": "theorem",
-      "statement": "(b : Bool) : both_true b b = b",
-      "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => _",
-      "solution": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => Eq.refl _",
-      "outro": "Each arm knows which flag `b` is, so “both true” can run there. One proof for each arm covers every flag."
-    },
     {
       "id": "add_succ",
       "title": "Add one more than n",
@@ -118,18 +95,6 @@
       "outro": "The first step swaps the sum under the “+1”, and the second moves that “+1” back into the sum, onto `k`."
     },
     {
-      "id": "iterate",
-      "title": "Use a function n times",
-      "kind": "def",
-      "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
-      "allows": { "constants": [], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
-      "showNames": ["n", "x"],
-      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
-      "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
-      "outro": "Your build joins the Blocks panel as “repeat”. With 2 on `n` it does what `twice` does, and `n` can ask for any number of uses.",
-      "values": [{ "f": "fun x => Nat.succ x", "n": "3", "x": "5" }, { "f": "fun x => x + x", "n": "3", "x": "1" }]
-    },
-    {
       "id": "iterate_succ",
       "title": "Using “+1” n times adds n",
       "kind": "theorem",
@@ -141,27 +106,6 @@
     }
   ],
   "scenes": [
-    {
-      "id": "running",
-      "before": "two_plus_two",
-      "card": true,
-      "beats": [
-        {
-          "id": "b1",
-          "text": "A claim can say that two numbers are equal, even when blocks still have to work one of them out."
-        },
-        {
-          "id": "b2",
-          "text": "This output wants a proof that `1 + 2` and `3` are equal.",
-          "board": { "statement": ": 1 + 2 = 3", "term": { "detached": "_" }, "focus": ["output"] }
-        },
-        {
-          "id": "b3",
-          "text": "A “same” block proves that a value equals itself. Both sides are run before they are compared, so “same” proves this too.",
-          "board": { "statement": ": 1 + 2 = 3", "term": "Eq.refl 3" }
-        }
-      ]
-    },
     {
       "id": "self_proof",
       "before": "zero_add",

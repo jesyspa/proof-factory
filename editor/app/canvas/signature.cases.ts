@@ -108,7 +108,7 @@ nightlyTest('zoom reveals dependencies without replacing tag labels or moving th
 });
 
 test('a flat board keeps the input its claim mentions, and the Match on it', () => {
-  const shift = new Shift(readChapter('draft/shift6.json'));
+  const shift = new Shift(readChapter('draft/cases.json'));
   const machine = shift.machine(shift.index.get('both_same')!);
   const { core, machines } = shift.check(shift.index.get('both_same')!, machine);
   const { analysis } = machines.at(-1)!;

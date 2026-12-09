@@ -13,8 +13,10 @@
     "draft/shift5.json",
     "draft/classical.json",
     "draft/equality.json",
+    "draft/cases.json",
     "draft/shift6.json",
-    "draft/shift9.json"
+    "draft/shift9.json",
+    "draft/rules.json"
   ],
   "outline": [
     {
@@ -97,7 +99,8 @@
         { "id": "is_zero", "title": "Test whether a number is 0" },
         { "id": "add", "title": "Add by counting" },
         { "id": "is_even", "title": "Test whether a number is even" },
-        { "id": "mul", "title": "Multiply by counting" }
+        { "id": "mul", "title": "Multiply by counting" },
+        { "id": "iterate", "title": "Use a function n times" }
       ],
       "scenes": [
         { "id": "counting", "before": "pred", "title": "What a number is made of" },
@@ -272,11 +275,20 @@
       ]
     },
     {
+      "id": "Cases",
+      "title": "Working things out",
+      "levels": [
+        { "id": "two_plus_two", "title": "Two plus two is four" },
+        { "id": "both_same", "title": "Test one flag against itself" }
+      ],
+      "scenes": [
+        { "id": "running", "before": "two_plus_two" }
+      ]
+    },
+    {
       "id": "Naturals",
       "title": "Equal numbers",
       "levels": [
-        { "id": "two_plus_two", "title": "Two plus two is four" },
-        { "id": "both_same", "title": "Test one flag against itself" },
         { "id": "add_succ", "title": "Add one more than n" },
         { "id": "succ_congr", "title": "Add one to both sides" },
         { "id": "zero_add", "title": "Zero plus n is n" },
@@ -284,32 +296,38 @@
         { "id": "add_assoc", "title": "Regroup a sum" },
         { "id": "mul_one", "title": "Multiply by one" },
         { "id": "add_comm", "title": "Swap the two numbers in a sum" },
-        { "id": "iterate", "title": "Use a function n times" },
         { "id": "iterate_succ", "title": "Using “+1” n times adds n" }
       ],
       "scenes": [
-        { "id": "running", "before": "two_plus_two" },
         { "id": "self_proof", "before": "zero_add", "title": "One arm for each kind of number" },
         { "id": "closing", "before": "end", "title": "Every number" }
       ]
     },
     {
       "id": "Inductive",
-      "title": "Proofs about lists, trees and even numbers",
+      "title": "Proofs about lists and trees",
       "levels": [
         { "id": "length_append", "title": "The length of a joined list" },
         { "id": "append_nil", "title": "Joining an empty list on the right" },
         { "id": "map_map", "title": "Two passes, one pass" },
         { "id": "reverse_append_singleton", "title": "The last item comes out first" },
         { "id": "reverse_reverse", "title": "Reversing twice restores the list" },
-        { "id": "mirror_mirror", "title": "Mirror twice" },
+        { "id": "mirror_mirror", "title": "Mirror twice" }
+      ],
+      "scenes": [
+        { "id": "lists", "before": "mirror_mirror", "title": "Lists of any length" }
+      ]
+    },
+    {
+      "id": "Rules",
+      "title": "Claims made from rules",
+      "levels": [
         { "id": "even_four", "title": "Four is even" },
         { "id": "even_double", "title": "Doubles are even" },
         { "id": "even_add", "title": "Add two even numbers" },
         { "id": "even_half", "title": "Evens are doubles" }
       ],
       "scenes": [
-        { "id": "lists", "before": "mirror_mirror", "title": "Lists of any length" },
         { "id": "even", "before": "even_four", "title": "Proofs that a number is even" },
         { "id": "which_way", "before": "even_add", "title": "How was it made?" }
       ]

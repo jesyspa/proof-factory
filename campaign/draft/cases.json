@@ -1,0 +1,63 @@
+{
+  "id": "Cases",
+  "title": "Working things out",
+  "intro": "A claim about values can hold because both sides give the same result once the blocks have run, or because it holds for each flag.",
+  "library": [
+    {
+      "from": "Choices",
+      "id": "both_true",
+      "title": "Test whether both flags are true",
+      "kind": "def",
+      "statement": "(a b : Bool) : Bool",
+      "solution": "match a with\n  | Bool.false => Bool.false\n  | Bool.true => b"
+    }
+  ],
+  "levels": [
+    {
+      "id": "two_plus_two",
+      "title": "Two plus two is four",
+      "kind": "theorem",
+      "statement": ": 2 + 2 = 4",
+      "intro": "“same” proves that the number on its `a` socket equals itself.",
+      "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
+      "noInfer": ["Eq.refl 1"],
+      "start": "Eq.refl _",
+      "solution": "Eq.refl 4",
+      "outro": "`2 + 2` runs to 4, so a proof of `4 = 4` is a proof of `2 + 2 = 4`."
+    },
+    {
+      "id": "both_same",
+      "title": "Test one flag against itself",
+      "intro": "“both true” is your job “Test whether both flags are true”, ready to use.",
+      "kind": "theorem",
+      "statement": "(b : Bool) : both_true b b = b",
+      "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => _",
+      "solution": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => Eq.refl _",
+      "outro": "Each arm knows which flag `b` is, so “both true” can run there. One proof for each arm covers every flag."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "running",
+      "before": "two_plus_two",
+      "card": true,
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A claim can say that two numbers are equal, even when blocks still have to work one of them out."
+        },
+        {
+          "id": "b2",
+          "text": "This output wants a proof that `1 + 2` and `3` are equal.",
+          "board": { "statement": ": 1 + 2 = 3", "term": { "detached": "_" }, "focus": ["output"] }
+        },
+        {
+          "id": "b3",
+          "text": "A “same” block proves that a value equals itself. Both sides are run before they are compared, so “same” proves this too.",
+          "board": { "statement": ": 1 + 2 = 3", "term": "Eq.refl 3" }
+        }
+      ]
+    }
+  ]
+}

@@ -71,5 +71,29 @@
       "same": "draft/equality.json",
       "opening_equality": "draft/equality.json"
     }
+  },
+  "draft/shift6.json": {
+    "shift": "Naturals",
+    "jobs": {
+      "two_plus_two": "draft/cases.json",
+      "both_same": "draft/cases.json",
+      "iterate": "draft/recursion.json"
+    },
+    "scenes": {
+      "running": "draft/cases.json"
+    }
+  },
+  "draft/shift9.json": {
+    "shift": "Inductive",
+    "jobs": {
+      "even_four": "draft/rules.json",
+      "even_double": "draft/rules.json",
+      "even_add": "draft/rules.json",
+      "even_half": "draft/rules.json"
+    },
+    "scenes": {
+      "even": "draft/rules.json",
+      "which_way": "draft/rules.json"
+    }
   }
 }
