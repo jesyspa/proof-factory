@@ -161,7 +161,7 @@ async function play(page, origin) {
 // Review shows a made-up playtest record's screenshot and board under the page's policy.
 async function review(page) {
   await page.getByRole('button', { name: /^Review/ }).click();
-  await page.getByRole('button', { name: 'draft/numbers.json · plus_one' }).click();
+  await page.getByRole('button', { name: 'numbers.json · plus_one' }).click();
   for (const name of ['playtest screenshot', 'playtest board']) {
     await page.getByRole('img', { name }).evaluate(image => image.decode());
   }
@@ -185,7 +185,7 @@ async function author(page, origin) {
 const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));
 const server = createPlaytestServer({ dataDir });
 // A scratch comment log, never the machine's own, holding one made-up record.
-const shift = new Shift(readChapter('draft/numbers.json'));
+const shift = new Shift(readChapter('numbers.json'));
 await writeFile(join(dataDir, 'made-up.png'), Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
 await writeFile(join(dataDir, 'made-up.jsonl'), JSON.stringify({ type: 'feedback', timestamp: new Date().toISOString(),

@@ -1,50 +1,53 @@
 {
   "draft/shift10.json": {
     "shift": "Records",
-    "to": "draft/products.json"
+    "to": "products.json"
   },
   "draft/shift2.json": {
     "shift": "Choices",
+    "to": "choices.json",
     "jobs": {
-      "pack": "draft/products.json",
-      "copy": "draft/products.json",
-      "first_number": "draft/products.json",
-      "sum_pair": "draft/products.json",
-      "swap": "draft/products.json",
-      "add_from": "draft/numbers.json",
-      "feed_both": "draft/numbers.json",
-      "uncurry": "draft/products.json",
-      "curry": "draft/products.json",
-      "pred": "draft/recursion.json",
-      "try_pred": "draft/recursion.json",
-      "try_pred_twice": "draft/recursion.json",
-      "is_zero": "draft/recursion.json",
-      "add": "draft/recursion.json",
-      "is_even": "draft/recursion.json",
-      "mul": "draft/recursion.json"
+      "pack": "products.json",
+      "copy": "products.json",
+      "first_number": "products.json",
+      "sum_pair": "products.json",
+      "swap": "products.json",
+      "add_from": "numbers.json",
+      "feed_both": "numbers.json",
+      "uncurry": "products.json",
+      "curry": "products.json",
+      "pred": "recursion.json",
+      "try_pred": "recursion.json",
+      "try_pred_twice": "recursion.json",
+      "is_zero": "recursion.json",
+      "add": "recursion.json",
+      "is_even": "recursion.json",
+      "mul": "recursion.json"
     },
     "scenes": {
-      "pairs": "draft/products.json",
-      "machine_out": "draft/numbers.json",
-      "two_inputs": "draft/numbers.json",
-      "counting": "draft/recursion.json",
-      "self": "draft/recursion.json"
+      "pairs": "products.json",
+      "machine_out": "numbers.json",
+      "two_inputs": "numbers.json",
+      "counting": "recursion.json",
+      "self": "recursion.json"
     }
   },
   "draft/shift11.json": {
     "shift": "Chains",
+    "to": "chains.json",
     "jobs": {
-      "with_default": "draft/operators.json",
-      "safe_pred": "draft/operators.json"
+      "with_default": "operators.json",
+      "safe_pred": "operators.json"
     },
     "scenes": {
-      "maybe": "draft/operators.json"
+      "maybe": "operators.json"
     }
   },
   "draft/shift3.json": {
     "shift": "Reasons",
+    "to": "reasons.json",
     "jobs": {
-      "excluded_middle": "draft/classical.json",
+      "excluded_middle": "classical.json",
       "chain": null,
       "inner_reason": null,
       "or_regroup": null,
@@ -54,53 +57,100 @@
       "flip": null
     },
     "scenes": {
-      "either_way": "draft/classical.json"
+      "either_way": "classical.json"
     }
   },
   "draft/shift5.json": {
     "shift": "Predicate",
+    "to": "predicate.json",
     "jobs": {
       "split": null,
-      "by_contrapositive": "draft/classical.json",
-      "de_morgan": "draft/classical.json",
-      "not_not_elim": "draft/classical.json",
-      "reflexive": "draft/equality.json",
-      "symmetric": "draft/equality.json",
-      "substitute": "draft/equality.json",
-      "flip_rule": "draft/equality.json",
-      "chain_two": "draft/equality.json",
-      "equation_chain": "draft/equality.json",
-      "congruence": "draft/equality.json",
-      "congr_chain": "draft/equality.json"
+      "by_contrapositive": "classical.json",
+      "de_morgan": "classical.json",
+      "not_not_elim": "classical.json",
+      "reflexive": "equality.json",
+      "symmetric": "equality.json",
+      "substitute": "equality.json",
+      "flip_rule": "equality.json",
+      "chain_two": "equality.json",
+      "equation_chain": "equality.json",
+      "congruence": "equality.json",
+      "congr_chain": "equality.json"
     },
     "scenes": {
       "claim_stamps": null,
-      "same": "draft/equality.json",
-      "opening_equality": "draft/equality.json"
+      "same": "equality.json",
+      "opening_equality": "equality.json"
     }
   },
   "draft/shift6.json": {
     "shift": "Naturals",
+    "to": "naturals.json",
     "jobs": {
-      "two_plus_two": "draft/cases.json",
-      "both_same": "draft/cases.json",
-      "iterate": "draft/recursion.json"
+      "two_plus_two": "cases.json",
+      "both_same": "cases.json",
+      "iterate": "recursion.json"
     },
     "scenes": {
-      "running": "draft/cases.json"
+      "running": "cases.json"
     }
   },
   "draft/shift9.json": {
     "shift": "Inductive",
+    "to": "inductive.json",
     "jobs": {
-      "even_four": "draft/rules.json",
-      "even_double": "draft/rules.json",
-      "even_add": "draft/rules.json",
-      "even_half": "draft/rules.json"
+      "even_four": "rules.json",
+      "even_double": "rules.json",
+      "even_add": "rules.json",
+      "even_half": "rules.json"
     },
     "scenes": {
-      "even": "draft/rules.json",
-      "which_way": "draft/rules.json"
+      "even": "rules.json",
+      "which_way": "rules.json"
     }
+  },
+  "draft/cases.json": {
+    "shift": "Cases",
+    "to": "cases.json"
+  },
+  "draft/classical.json": {
+    "shift": "ClassicalLogic",
+    "to": "classical.json"
+  },
+  "draft/equality.json": {
+    "shift": "Equality",
+    "to": "equality.json"
+  },
+  "draft/indexed.json": {
+    "shift": "Indexed",
+    "to": "indexed.json"
+  },
+  "draft/numbers.json": {
+    "shift": "Machines",
+    "to": "numbers.json"
+  },
+  "draft/operators.json": {
+    "shift": "Operators",
+    "to": "operators.json"
+  },
+  "draft/products.json": {
+    "shift": "Products",
+    "to": "products.json"
+  },
+  "draft/recursion.json": {
+    "shift": "Recursion",
+    "to": "recursion.json"
+  },
+  "draft/rules.json": {
+    "shift": "Rules",
+    "to": "rules.json"
+  },
+  "draft/shift4.json": {
+    "shift": "Stamps",
+    "to": "stamps.json"
+  },
+  "draft/shift8.json": {
+    "shift": "Lists",
+    "to": "lists.json"
   }
 }

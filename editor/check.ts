@@ -26,7 +26,7 @@ export function checkShift(value: unknown, name: string, { vocabulary = true, jo
     return message === null ? [] : [{ job: id, field: 'solution', code: 'solution', message }];
   });
   return [
-    ...solutions, ...writingProblems(chapter, { vocabulary, names: vocabulary && name.startsWith('draft/') }),
+    ...solutions, ...writingProblems(chapter, { vocabulary, names: vocabulary }),
     ...chapter.levels.flatMap(paletteShapeProblems), ...paletteUseProblems(chapter, chapter.zones && shift.zones),
   ];
 }

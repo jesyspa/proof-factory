@@ -13,7 +13,7 @@ const out = (node: string): End<Outlet> => ({ node, port: { kind: 'out' } });
 const into = (node: string, index: number): End<Socket> => ({ node, port: { kind: 'arg', index } });
 
 test('a value wired into a type socket gives no new layer', () => {
-  const game = deferredGame(layered(shiftFixtures('draft/shift4.json')));
+  const game = deferredGame(layered(shiftFixtures('stamps.json')));
   game.open(0, 7, true);
   const root = game.machine.nodes.find(n => n.kind === 'machine')!;
   const h = { node: root.id, port: { kind: 'port', port: root.ports.at(-1)!.id } } as const;
@@ -26,7 +26,7 @@ test('a value wired into a type socket gives no new layer', () => {
 });
 
 test('an input above its block\'s layer stands right before the input it types', () => {
-  const shifts = shiftFixtures('draft/shift4.json');
+  const shifts = shiftFixtures('stamps.json');
   const game = deferredGame(shifts);
   game.open(0, shifts[0].index.get('swap')!, true);
   const template = paletteItems(game).flatMap(s => s.items).find(i => i.key === 'const:Prod.mk')!.template!;
@@ -52,9 +52,9 @@ test("the player's blocks on layer 1 stand between the statement and the floor",
     assert.ok(mine.y + mine.h < scene.nodes[0].y + game.presentation.floors[root].y, `${job}: above the floor`);
   };
   // A block the job starts with.
-  under('draft/shift6.json', 'succ_congr', game => game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ' && !n.locked)!.id);
+  under('naturals.json', 'succ_congr', game => game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ' && !n.locked)!.id);
   // One that a wire takes up from the floor.
-  under('draft/shift5.json', 'some_number', (game, root) => {
+  under('predicate.json', 'some_number', (game, root) => {
     const items = () => paletteItems(game).flatMap(s => s.items);
     assert.equal(game.place(items().find(i => i.key === 'const:Exists.intro')!.template!, root), undefined);
     const example = game.machine.nodes.at(-1)!.id;

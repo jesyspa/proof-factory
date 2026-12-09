@@ -259,7 +259,7 @@ test('player text follows the writing rules', () => {
 });
 
 test('the main campaign’s text avoids the words the game replaced', () => {
-  const chapter = load('draft/numbers.json');
+  const chapter = load('numbers.json');
   const said = (text) => {
     chapter.levels[0].intro = text;
     return writingProblems(chapter, { names: true }).map(({ code, term }) => `${code} ${term}`);
@@ -272,7 +272,7 @@ test('the main campaign’s text avoids the words the game replaced', () => {
 });
 
 test('player text names an input only where the board shows it', () => {
-  const chapter = load('draft/numbers.json');
+  const chapter = load('numbers.json');
   const job = chapter.levels.find(({ id }) => id === 'compose');
   chapter.levels[0].intro = 'Add one to `n`, or `x`.';
   assert.deepEqual(writingProblems(chapter, { names: true }).map(({ job, code, term }) => [job, code, term]),

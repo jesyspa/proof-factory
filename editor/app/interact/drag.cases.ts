@@ -26,7 +26,7 @@ function page(t: TestContext, elementFromPoint: () => object | null) {
 }
 
 test('a chosen block clicked onto an empty socket comes wired to it, on its layer', t => {
-  const shifts = shiftFixtures('draft/shift9.json');
+  const shifts = shiftFixtures('inductive.json');
   const game = deferredGame(shifts);
   game.open(0, shifts[0].chapter.levels.findIndex(l => l.id === 'mirror_mirror'), true);
   const svg = { clientWidth: 1280, clientHeight: 800, addEventListener() {}, contains: () => true, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
@@ -45,7 +45,7 @@ test('a chosen block clicked onto an empty socket comes wired to it, on its laye
 });
 
 test('a block fed to a layer 1 socket of a wide arm stands over it, without widening the arm', () => {
-  const shifts = shiftFixtures('draft/shift9.json');
+  const shifts = shiftFixtures('inductive.json');
   const game = deferredGame(shifts);
   game.open(0, shifts[0].chapter.levels.findIndex(l => l.id === 'append_nil'), true);
   const [part, tool] = game.scene.nodes.flatMap(v => v.plugs.map(p => [v, p] as const)).find(([, p]) => p.text?.startsWith('f :'))!;

@@ -28,7 +28,7 @@ test('only exposed binders count as dependencies; variable names alone do not', 
 });
 
 test('a type input’s own source feeds the value typed by it, whatever the screen order of the tags', () => {
-  const game = deferredGame([new Shift(readChapter('draft/shift4.json'))]);
+  const game = deferredGame([new Shift(readChapter('stamps.json'))]);
   const i = game.outline[0].levels.findIndex(l => l.id === 'swap');
   game.open(0, i, true);
   game.load(game.shift.machine(i, { solution: true }));
@@ -46,7 +46,7 @@ test('a type input’s own source feeds the value typed by it, whatever the scre
 });
 
 test('a flat board keeps the input its claim mentions, and the Match on it', () => {
-  const shift = new Shift(readChapter('draft/cases.json'));
+  const shift = new Shift(readChapter('cases.json'));
   const machine = shift.machine(shift.index.get('both_same')!);
   const { core, machines } = shift.check(shift.index.get('both_same')!, machine);
   const { analysis } = machines.at(-1)!;

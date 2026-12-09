@@ -26,7 +26,7 @@ nightlyTest('every main campaign job counts its own reference solution as solved
 });
 
 test('curry opens with nothing but sockets to wire', () => {
-  const shift = new Shift(load('draft/products.json'));
+  const shift = new Shift(load('products.json'));
   const i = shift.index.get('curry')!;
   assert.ok(shift.check(i, shift.machine(i)).machines.at(-1)!.problems.every(isGapError));
 });
