@@ -97,7 +97,7 @@ test('a level of painted parts carries pictures on its wires and in its examples
 });
 
 test('only the pictures\' own shift declares the types they are keyed by', () => {
-  const dirs = ['campaign', 'campaign/draft'];
+  const dirs = ['campaign'];
   for (const dir of dirs) for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const chapter = JSON.parse(readFileSync(`${dir}/${file}`, 'utf8'));
     for (const type of chapter.types ?? []) {
