@@ -37,7 +37,7 @@ interface Authoring { files: ShiftSource; start(app: { ctx: Ctx; reset(): void }
 
 function main() {
   const authoring = (window as unknown as { authoring?: Authoring }).authoring;
-  // `?sandbox` opens an empty board with every block; `?menu` shows the main menu to a returning player.
+  // `?sandbox` opens an empty board with every block.
   const params = new URLSearchParams(location.search);
   const sandbox = !authoring && params.has('sandbox');
   const campaignId = sandbox ? 'sandbox' : 'main';
@@ -235,9 +235,9 @@ function main() {
   const campaign = setupCampaign(ctx, files, dialog, scenes, {
     resetBoard: resetBoardPanel,
     theme: { choice: themeChoice, set: setTheme }, leave: playtest.leave, visit: sandbox ? () => {} : playtest.visit,
-    sandbox, menuFirst: params.has('menu'),
+    sandbox,
     openSandbox: () => location.assign(`${location.pathname}?sandbox`),
-    openMainMenu: () => location.assign(`${location.pathname}?menu`),
+    openMainMenu: () => location.assign(location.pathname),
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
   }, $('menu-btn'), $('help-btn'), $('next-level'), $('intro-btn'));
 

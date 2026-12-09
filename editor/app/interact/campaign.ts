@@ -12,9 +12,8 @@ import { aboutText, controlsTable, prose } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
 import { welcomeHTML } from './welcome.ts';
 
-// A new player sees the main menu before anything of the campaign loads;
-// a returning player goes straight back to the saved job, and reaches the
-// main menu from the Menu. The sandbox page opens its board at once. Entering the
+// Every visit opens on the main menu, before anything of the campaign loads;
+// a returning player continues the saved job from it. The sandbox page opens its board at once. Entering the
 // campaign fetches its manifest, which is all the menu reads; a job's shift
 // loads when the job opens, one shift at a time.
 export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType<typeof setupDialog>, playScene: ReturnType<typeof setupScenes>, hooks: {
@@ -23,7 +22,6 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   leave(): void;
   visit(): void;
   sandbox: boolean;
-  menuFirst: boolean;
   openSandbox(): void;
   openMainMenu(): void;
   showPrivacy?: () => void;
@@ -137,7 +135,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   function welcome() {
     dialog.show('Proving with Pipes', themeChoice(), [
-      ['Campaign (suggested)', () => started ? dialog.close() : game.returning ? enter() : intro()],
+      [started || game.returning ? 'Continue' : 'Campaign (suggested)', () => started ? dialog.close() : game.returning ? enter() : intro()],
       ['Sandbox', hooks.openSandbox],
       ['About', about],
     ], { primary: true, stacked: true, below: true, escape: started ? undefined : false, screen: !started });
@@ -242,7 +240,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   helpButton.onclick = () => dialog.show('Controls', controlsTable(game.opened && (game.layers?.max ?? 0) > 0), [['Close']]);
   return {
     open, refresh,
-    start: () => hooks.sandbox || (game.returning && !hooks.menuFirst) ? enter() : welcome(),
+    start: () => hooks.sandbox ? enter() : welcome(),
     // Reference loads inspect the finished machine without the outro covering it.
     skipOutro() { won = game.solved; },
   };

@@ -157,8 +157,9 @@ async function play(page, origin) {
   assert.ok(await page.locator('button[data-palette]').count() > 30, 'The sandbox palette is not full');
   await button('Menu').press('Enter');
   await button('Main menu').press('Enter');
-  await page.waitForURL(`${origin}/editor/?menu`);
-  await page.getByRole('dialog').getByRole('heading').waitFor();
+  await page.waitForURL(`${origin}/editor/`);
+  // A returning player starts on the main menu and continues from it.
+  await button('Continue').waitFor();
 }
 
 // Review shows a made-up playtest record's screenshot and board under the page's policy.
