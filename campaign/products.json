@@ -191,10 +191,10 @@
           "id": "b2",
           "text": "The “step” machine takes a counter and a number, and uses the counter’s function on that number. With a function that adds 5, a 3 becomes 8.",
           "board": {
-            "statement": "(d : Counter) (m : Nat) : Nat",
-            "term": "Counter.step d m",
+            "statement": "(m : Nat) : Nat",
+            "term": "Counter.step (Counter.mk 0 (fun k => k + 5)) m",
             "play": "deliver",
-            "values": { "d": "Counter.mk 0 (fun k => k + 5)", "m": "3" }
+            "values": { "m": "3" }
           }
         }
       ]
