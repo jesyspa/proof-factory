@@ -24,7 +24,7 @@
       "highlights": ["Nat.zero"],
       "solution": "Nat.succ (Nat.succ Nat.zero)",
       "values": [{}],
-      "outro": "Each “+1” machine adds one to what it gets, so two of them after “0” make 2. Every number is made this way, with as many “+1” machines as the number says."
+      "outro": "Two “+1” machines after “0” make 2. Every number is made this way, with as many “+1” machines as the number says."
     },
     {
       "id": "is_zero",
@@ -34,7 +34,7 @@
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => Bool.false",
       "values": [{ "n": "0" }, { "n": "3" }],
-      "intro": "A Match on a number has a “0” case and a “+1” case, and only the case that fits the number runs."
+      "intro": "The “+1” case’s input can stay unused."
     },
     {
       "id": "pred",
@@ -50,7 +50,7 @@
     {
       "id": "try_pred",
       "title": "Count one back, or say there is none",
-      "intro": "A `Unit ⊕ Nat` holds a number on the right, or the only value of `Unit` on the left to say there is none.",
+      "intro": "As in “Supply a fallback for a missing number”, the left side says there is none.",
       "kind": "def",
       "statement": "(n : Nat) : Unit ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -86,7 +86,7 @@
       "id": "add",
       "title": "Add by counting",
       "kind": "def",
-      "intro": "Self takes the same inputs as the whole level, in the same order: the number to add to, then the number to count down.",
+      "intro": "Here those are the number to add to, then the number to count down.",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0", "Self 1"],
@@ -131,8 +131,7 @@
       "showNames": ["n", "x"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
-      "outro": "With 2 on `n` it uses the function twice, as the level “Turn twice” used a turn, and any number on `n` asks for that many uses.",
-      "values": [{ "f": "fun y => Nat.succ y", "n": "3", "x": "5" }, { "f": "fun y => y + y", "n": "3", "x": "1" }]
+      "outro": "With 2 on `n` it uses the function twice, as the level “Turn twice” used a turn, and any number on `n` asks for that many uses."
     }
   ],
   "scenes": [
@@ -143,12 +142,12 @@
       "beats": [
         {
           "id": "b0",
-          "text": "A port labelled `Nat` carries a number: 0, 1, 2, 3, and on without end. `Nat` is the type, and each number on the wire is a value of that type.",
+          "text": "An input labelled `Nat` carries a number, as before.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "values": { "n": "3" }, "focus": ["n"] }
         },
         {
           "id": "b1",
-          "text": "The “+1” machine sends out one more than the number it gets, so 3 becomes 4.",
+          "text": "The “+1” machine from before makes 3 into 4.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "play": "run", "values": { "n": "3" } }
         },
         {

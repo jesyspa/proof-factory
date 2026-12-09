@@ -1,7 +1,7 @@
 {
   "id": "Products",
   "title": "Products",
-  "intro": "An order is a value with named fields, and a pair is a value with two parts. A function can take a pair, or take its two inputs one at a time.",
+  "intro": "An order is a value with named fields, and a pair is a value with two values in it. A function can take a pair, or take its two inputs one at a time.",
   "needs": ["Machines"],
   "layers": false,
   "types": [
@@ -80,10 +80,9 @@
       "kind": "def",
       "statement": "(x : Nat × Shape) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["match"],
       "values": [{ "x": "Prod.mk 3 Shape.arrow" }, { "x": "Prod.mk 0 Shape.square" }],
-      "start": "match x with\n  | Prod.mk a b => _",
-      "solution": "match x with\n  | Prod.mk a b => a",
+      "start": "match x with\n  | Prod.mk n s => _",
+      "solution": "match x with\n  | Prod.mk n s => n",
       "outro": "A case’s wires can stay unused."
     },
     {
@@ -93,8 +92,8 @@
       "statement": "(x : Nat × Nat) : Nat",
       "allows": { "constants": ["Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "values": [{ "x": "Prod.mk 3 5" }, { "x": "Prod.mk 0 4" }],
-      "start": "match x with\n  | Prod.mk a b => a + _",
-      "solution": "match x with\n  | Prod.mk a b => a + b"
+      "start": "match x with\n  | Prod.mk m n => m + _",
+      "solution": "match x with\n  | Prod.mk m n => m + n"
     },
     {
       "id": "paint_pair",
@@ -102,12 +101,13 @@
       "kind": "def",
       "statement": "(x : Colour × Shape) : Part",
       "allows": { "constants": ["Part.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["match"],
       "values": [{ "x": "Prod.mk Colour.red Shape.arrow" }, { "x": "Prod.mk Colour.blue Shape.triangle" }],
       "solution": "match x with\n  | Prod.mk c s => Part.paint c s"
     },
     {
       "id": "swap",
-      "title": "Swap the parts of a pair",
+      "title": "Swap the two values in a pair",
       "kind": "def",
       "statement": "(x : Colour × Shape) : Shape × Colour",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -152,7 +152,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Some values are made of fields. An `Order` has three, each with a name and a type: a `colour`, a `shape` and a `count`."
+          "text": "Some values are made of fields. An `Order` has three, each with a name and a type: “colour” holds a `Colour`, “shape” a `Shape` and “count” a `Nat`."
         },
         {
           "id": "b2",
@@ -183,7 +183,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A “pair” machine puts two values together into one, a first part and a second. `Colour × Shape` is the type of a pair of a colour and a shape.",
+          "text": "A “pair” machine puts two values together into one, a first value and a second. `Colour × Shape` is a product type: the type of a pair of a colour and a shape.",
           "board": {
             "statement": ": Colour × Shape",
             "term": "Prod.mk Colour.red Shape.arrow",
@@ -193,7 +193,7 @@
         },
         {
           "id": "b2",
-          "text": "The two parts can have any types. This pair holds a number and a shape.",
+          "text": "The two values can have any types. This pair holds a number and a shape.",
           "board": { "statement": ": Nat × Shape", "term": "Prod.mk 3 Shape.square", "play": "run", "values": {} }
         }
       ]
@@ -206,7 +206,7 @@
       "short": [
         {
           "id": "s1",
-          "text": "A Match on a pair has one case, which hands on the first and the second part on wires of their own.",
+          "text": "A Match on a pair has one case, which hands on the first and the second value on wires of their own.",
           "board": {
             "statement": "(x : Colour × Shape) : Shape",
             "term": "match x with\n  | Prod.mk c s => Shape.turn s",
@@ -218,7 +218,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Match opens a value into its parts. A pair has one case, which hands on the first and the second part on wires of their own.",
+          "text": "A Match opens a value into the values it holds. A pair has one case, which hands on the first and the second value on wires of their own.",
           "board": {
             "statement": "(x : Colour × Shape) : Shape",
             "term": "match x with\n  | Prod.mk c s => Shape.turn s",

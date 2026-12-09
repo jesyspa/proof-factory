@@ -26,9 +26,19 @@ test('only whole values of the three types are pictures', () => {
     'Part.stack Shape.arrow Shape.arrow', 'Shape.turn Colour.red', 'Shape.arrow Shape.arrow', 'Shape.cube', 'Shape.turn (Shape.arrow']) {
     assert.equal(parsePicture(text), undefined, text);
   }
-  // A function keeps its constants as words, and a pair holding a part stays text.
+  // A function keeps its constants as words.
   assert.equal(inlinePictures('x ↦ Part.paint Colour.red x'), 'x ↦ Part.paint Colour.red x');
-  assert.equal(pieces('(Colour.red, 3)'), undefined);
+  assert.equal(pieces('x ↦ paint red x'), undefined);
+  assert.equal(pieces('(3, 4)'), undefined);
+});
+
+test('pictures inside a pair, an order and a sum are drawn in place', () => {
+  const shape = (value: string) => (pieces(value) ?? []).map((o) => 'picture' in o ? pictureWords(o.picture) : `"${o.text}"`);
+  assert.deepEqual(shape('(red, arrow)'), ['"("', 'red', '", "', 'arrow', '")"']);
+  assert.deepEqual(shape('left arrow'), ['"left "', 'arrow']);
+  assert.deepEqual(shape('right (paint red (turn arrow))'), ['"right ("', 'paint red (turn arrow)', '")"']);
+  assert.deepEqual(shape('order red arrow 3'), ['"order "', 'red', '" "', 'arrow', '" 3"']);
+  assert.deepEqual(shape('(paint red arrow, 3)'), ['"("', 'paint red arrow', '", 3)"']);
 });
 
 test('values that look alike are told apart, and values that differ draw differently', () => {

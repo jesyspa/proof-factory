@@ -84,7 +84,7 @@
       "statement": "(n : Nat) : Nat",
       "start": "Nat.succ _",
       "values": [{ "n": "3" }, { "n": "0" }],
-      "intro": "A “+1” machine sends out one more than the number it gets. The Machines panel gives as many of each machine as a level needs.",
+      "intro": "A `Nat` is a number, and each number on a wire is a value of that type. A “+1” machine sends out one more than the number it gets. The Machines panel gives as many of each machine as a level needs.",
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Nat.succ (Nat.succ n)"
     },
@@ -95,7 +95,7 @@
       "statement": "(n : Nat) : Nat",
       "start": "n + 0",
       "values": [{ "n": "3" }, { "n": "0" }],
-      "intro": "The “+” machine sends out the sum of the two numbers on its inputs. A Number machine sends out the number written on it, and its − and + buttons change that number.",
+      "intro": "The “+” machine adds the two numbers on its inputs. A Number machine sends out the number written on it, and its − and + buttons change that number.",
       "leanNote": "Lean calls a number written out like this a numeral.",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "solution": "n + 5"
@@ -132,7 +132,7 @@
       "statement": "(s : Shape) : Part",
       "start": { "detached": "(fun x => Part.stack (Part.paint Colour.red x) (Part.paint Colour.blue x)) _" },
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "intro": "This zone makes a badge, red over blue, from the shape that arrives at `x`, and sends it out of its output. The `+` in a zone’s corner gives the zone another input.",
+      "intro": "This zone makes a badge, red over blue, from the shape that arrives at the zone’s input, and sends it out of its output. The `+` in a zone’s corner gives the zone another input.",
       "allows": { "constants": ["Colour.red", "Colour.blue", "Shape.turn", "Part.paint", "Part.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
       "solution": "(fun x => Part.stack (Part.paint Colour.red x) (Part.paint Colour.blue x)) (Shape.turn s)"
     },
@@ -148,7 +148,7 @@
     },
     {
       "id": "apply",
-      "title": "Use the machine on the input",
+      "title": "Use the function on the input",
       "kind": "def",
       "statement": "(f : Shape → Part) (s : Shape) : Part",
       "start": "f _",
@@ -156,7 +156,7 @@
         { "f": "fun x => Part.paint Colour.red x", "s": "Shape.arrow" },
         { "f": "fun x => Part.paint Colour.blue (Shape.turn x)", "s": "Shape.arrow" }
       ],
-      "intro": "`Shape → Part` is the type of a function that turns a shape into a part, and `x ↦ paint red x` paints any shape `x` red. “Use function”, offered on an output that carries a function, places a Build machine fed by that function.",
+      "intro": "`Shape → Part` is the type of a function that turns a shape into a part, such as one that paints any shape red. “Use function”, offered on an output that carries a function, places a Build machine fed by that function.",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f s"
     },
@@ -200,13 +200,13 @@
       "values": [{ "c": "Colour.red" }, { "c": "Colour.blue" }],
       "toolValues": ["Shape.arrow"],
       "intro": "Wires from outside can run into a blueprint. The function it hands out uses what they carry every time it is used.",
-      "outro": "The wire to the output shows the function at work: “↑ → red ↑” means it paints an arrow red. Each colour makes a different machine, so this level takes a colour and sends out a machine.",
+      "outro": "The wire to the output shows the function at work: it paints an arrow red. Each colour makes a different machine, so your machine takes a colour and sends out a machine.",
       "allows": { "constants": ["Part.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
       "solution": "fun s => Part.paint c s"
     },
     {
       "id": "paint_any",
-      "title": "Make a machine with two inputs",
+      "title": "Make a function with two inputs",
       "kind": "def",
       "statement": ": Colour → Shape → Part",
       "values": [{}],
@@ -230,12 +230,11 @@
     },
     {
       "id": "use_both",
-      "title": "Feed a machine both its inputs",
+      "title": "Feed a function both its inputs",
       "kind": "def",
       "statement": "(f : Colour → Shape → Part) (c : Colour) (s : Shape) : Part",
       "values": [
         { "f": "paint_any", "c": "Colour.red", "s": "Shape.arrow" },
-        { "f": "paint_maker", "c": "Colour.red", "s": "Shape.arrow" },
         {
           "f": "fun c s => Part.stack (Part.paint c s) (Part.paint c (Shape.turn s))",
           "c": "Colour.blue",
@@ -247,7 +246,7 @@
     },
     {
       "id": "pick_colour",
-      "title": "Feed a machine only its colour",
+      "title": "Feed a function only its colour",
       "kind": "def",
       "statement": "(f : Colour → Shape → Part) (c : Colour) : Shape → Part",
       "values": [
@@ -282,7 +281,7 @@
         { "id": "b1", "text": "The foundry makes painted parts: shapes, colours, and parts made from them." },
         {
           "id": "b2",
-          "text": "Every port has a label that names its type. The picture on a wire shows the value it carries: a red drop on the `Colour` wire, an arrow on the `Shape` wire.",
+          "text": "Every input and output has a label that names its type. The picture on a wire shows the value it carries: a red drop on the `Colour` wire, an arrow on the `Shape` wire.",
           "board": {
             "statement": "(c : Colour) (s : Shape) : Part",
             "term": "Part.paint c s",
@@ -291,7 +290,7 @@
         },
         {
           "id": "b3",
-          "text": "Another example sends other values through the same ports. The labels stay the same, because an arrow and a triangle are both a `Shape`.",
+          "text": "Another example sends other values through the same inputs and outputs. The labels stay the same, because an arrow and a triangle are both a `Shape`.",
           "board": {
             "statement": "(c : Colour) (s : Shape) : Part",
             "term": "Part.paint c s",
@@ -317,7 +316,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A zone is a walled area that keeps one piece of work together. The shape on the input arrives inside at `x`.",
+          "text": "A zone is a walled area that keeps one piece of work together. The shape on the input arrives inside the zone, at its input.",
           "board": {
             "statement": "(s : Shape) : Part",
             "term": "(fun x => Part.stack (Part.paint Colour.yellow x) (Part.paint Colour.yellow x)) s"
@@ -357,7 +356,7 @@
         },
         {
           "id": "b2",
-          "text": "A Build uses the function it gets on the shape it gets. Two Builds on one function paint ↑ and → the same way.",
+          "text": "A Build uses the function it gets on the shape it gets. Two Builds on one function paint an arrow and a turned arrow the same way.",
           "board": {
             "statement": "(s : Shape) : Part",
             "term": "let f := fun x => Part.paint Colour.blue x; Part.stack (f s) (f (Shape.turn s))",
@@ -374,12 +373,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An input can carry a function too, like the wire from a blueprint. A Build uses whatever function arrives on `g`.",
+          "text": "An input can carry a function too, like the wire from a blueprint. A Build uses whatever function arrives on the `Shape → Part` input.",
           "board": { "statement": "(g : Shape → Part) (s : Shape) : Part", "term": "g s", "focus": ["g"] }
         },
         {
           "id": "b2",
-          "text": "So the same Build paints the triangle yellow when `g` paints yellow.",
+          "text": "So the same Build paints the triangle yellow when that function paints yellow.",
           "board": {
             "statement": "(g : Shape → Part) (s : Shape) : Part",
             "term": "g s",
@@ -389,7 +388,7 @@
         },
         {
           "id": "b3",
-          "text": "And it turns the triangle and paints it red when `g` does.",
+          "text": "And it turns the triangle and paints it red when the function does.",
           "board": {
             "statement": "(g : Shape → Part) (s : Shape) : Part",
             "term": "g s",
@@ -433,7 +432,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A blueprint wired to the output makes the level send out a function. This one makes a yellow-over-blue part from any shape it is given.",
+          "text": "A blueprint wired to the output makes your machine send out a function. This one makes a yellow-over-blue part from any shape it is given.",
           "board": {
             "statement": ": Shape → Part",
             "term": "fun x => Part.stack (Part.paint Colour.yellow x) (Part.paint Colour.blue x)"

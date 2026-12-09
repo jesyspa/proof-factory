@@ -135,11 +135,24 @@ export function drawPicture(p: Picture, ink: Ink, framed = false): Drawn {
 export type Piece = { text: string } | { picture: Picture };
 
 export function pieces(value: string): Piece[] | undefined {
-  const parts = value.split(/(, | → )/);
-  const out: Piece[] = parts.map((part) => {
-    const picture = parsePicture(part);
-    return picture ? { picture } : { text: part };
-  });
+  // A function keeps its constants as words.
+  if (value.includes('↦')) return undefined;
+  const tokens = value.match(/[()]|,|→|[^\s(),→]+|\s+/g) ?? [];
+  const out: Piece[] = [];
+  const text = (s: string) => {
+    const last = out[out.length - 1];
+    if (last && 'text' in last) last.text += s; else out.push({ text: s });
+  };
+  for (let at = 0; at < tokens.length;) {
+    let found: { end: number; picture: Picture } | undefined;
+    if (/^[^\s(),→]/.test(tokens[at])) {
+      for (let end = tokens.length; end > at && !found; end--) {
+        const picture = /^[^\s(),→]/.test(tokens[end - 1]) || tokens[end - 1] === ')' ? parsePicture(tokens.slice(at, end).join('')) : undefined;
+        if (picture) found = { end, picture };
+      }
+    }
+    if (found) { out.push({ picture: found.picture }); at = found.end; } else text(tokens[at++]);
+  }
   return out.some((o) => 'picture' in o) ? out : undefined;
 }
 
