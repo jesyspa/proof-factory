@@ -63,6 +63,8 @@ function main() {
   const cameraLayer = svg.firstElementChild as SVGGElement;
   const [sceneLayer, placementLayer, previewLayer] = cameraLayer.children as unknown as [SVGGElement, SVGGElement, SVGGElement];
   let drawn: unknown[] = [], areasShown: unknown[] = [];
+  // The levels whose note on the board the player has closed.
+  const notesClosed = new Set<string>();
   let gripScale = NaN, previewShown = '';
   // What the side panels show besides the camera: a frame that changes only
   // the camera updates only the controls that follow it.
@@ -149,11 +151,12 @@ function main() {
       const values = examples.values();
       // A player who has finished no job has yet to learn what an orange dot asks.
       const labelOpen = !game.outline.some((shift, c) => shift.levels.some((_, i) => game.isSolved(c, i)));
-      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values, labelOpen, game.job.nameNote];
+      const nameNote = game.job.nameNote && !notesClosed.has(game.jobKey());
+      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values, labelOpen, nameNote];
       if (shown.some((v, i) => v !== drawn[i])) {
         drawn = shown;
         board.scene(renderScene(game.scene, scale, {
-          P, core, values, labelOpen, nameNote: game.job.nameNote, selected: view.selected, highlightInput: firstUse.inputPending,
+          P, core, values, labelOpen, nameNote, selected: view.selected, highlightInput: firstUse.inputPending,
           canAddPort: (id) => !busy && game.canAddPort(id), canStepNumber: (id) => busy ? undefined : game.numberSteps(id), addPortRefusal: (id) => game.addPortRefusal(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
         }));
         markTargets();
@@ -236,6 +239,13 @@ function main() {
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
   }, $('menu-btn'), $('help-btn'), $('next-level'));
 
+  // Closing a note is all a press on it does.
+  svg.addEventListener('pointerdown', (e) => {
+    if (!(e.target as Element).closest('[data-dismiss-note]')) return;
+    e.stopPropagation();
+    notesClosed.add(game.jobKey());
+    ctx.draw();
+  }, true);
   palette.connect(setupBoard(ctx, selection.renameInput));
   const examples = setupExamples(ctx, $('examples'));
   const board = setupBoardFocus(ctx, sceneLayer, $('formula-tooltip'));
@@ -257,7 +267,7 @@ function main() {
     introTimer = window.setTimeout(hideIntro, 6000);
   }
   function resetBoardPanel(opening = false) {
-    if (opening) leanPanel.close();
+    if (opening) { leanPanel.close(); hover.reset(); }
     toolbar.reset(); palette.reset(); palette.draw(); $('job-title').textContent = game.job.title; renderJob(game, $('job')); behavior.open();
     layerRange.draw();
     // Framing measures the panels, so they show this job first.

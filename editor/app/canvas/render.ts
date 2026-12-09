@@ -567,20 +567,21 @@ function openLabel(scene: Scene, P: Palette) {
     label(OPEN_NOTE, box.x + box.w / 2, box.y + box.h / 2, w - 8, { size: 15, fill: '#18211b', anchor: 'middle', weight: 750 }) + '</g>';
 }
 
-// Says what a name on an input is for, beside the first named input of the
-// board's root zone.
+// Says what a name on an input is for, below the first named input of the
+// board's root zone and its example value, until the player closes it.
 const NAME_NOTE = 'A name tells inputs of one type apart';
 function nameLabel(scene: Scene, P: Palette) {
   const root = (scene.full ?? scene).nodes[0];
   const q = root.plugs.find(q => q.outlet?.kind === 'port' && q.showName && q.label && q.pill && !shadeOf(scene.range, q.layer));
   if (!q) return '';
-  const pill = q.pill!, w = textW(NAME_NOTE, 15) + 20, h = 26;
-  const box = { x: pill.x, y: pill.y + pill.h + 22, w, h };
+  const pill = q.pill!, w = textW(NAME_NOTE, 15) + 44, h = 26;
+  const box = { x: pill.x, y: pill.y + pill.h + 56, w, h };
   const from = { x: pill.x + 14, y: pill.y + pill.h };
-  return `<g class="name-label" pointer-events="none">` +
+  return `<g class="name-label" data-dismiss-note="">` +
     `<path d="M${n(from.x)} ${n(from.y)}L${n(box.x + 14)} ${n(box.y)}" stroke="${P.edge}" stroke-width="3"/>` +
     rect(box, `rx="6" fill="${P.pillFill}" stroke="${P.edge}" stroke-width="2"`) +
-    label(NAME_NOTE, box.x + w / 2, box.y + h / 2, w - 8, { size: 15, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
+    label(NAME_NOTE, box.x + (w - 24) / 2, box.y + h / 2, w - 32, { size: 15, fill: P.text, anchor: 'middle', weight: 750 }) +
+    label('×', box.x + w - 14, box.y + h / 2, 16, { size: 18, fill: P.muted, anchor: 'middle', weight: 750 }) + '</g>';
 }
 
 // Grips keep a readable size on screen, so they follow the scale between redraws.

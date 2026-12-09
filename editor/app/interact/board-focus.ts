@@ -1,5 +1,6 @@
 import { CLOSED_START, pan } from '../camera.ts';
 import type { Ctx } from '../view.ts';
+import { REST_MS } from './hover-actions.ts';
 import { plugAt, plugBounds, plugKey, plugSelector } from './wire.ts';
 
 const targets = `[data-node], [data-cap], ${plugSelector}`;
@@ -8,12 +9,13 @@ const labelOf = (title: string, label: string) => `${label}, ${title}`;
 // Returns the scene's redraw, which labels its targets and keeps focus on the
 // same target, and the tooltip's update for when only the camera moved.
 export function setupBoardFocus({ game, view, svg, draw }: Ctx, layer: SVGGElement, tooltip: HTMLElement) {
-  let restoring = false;
+  let restoring = false, resting = 0;
   let job = game.jobKey();
   const bounds = (el: Element) => el.matches(plugSelector) ? plugBounds(el) : el.getBoundingClientRect();
   const outside = (r: DOMRect, b: DOMRect) => r.bottom <= b.top || r.top >= b.bottom || r.right <= b.left || r.left >= b.right;
 
   function showFormula(el: Element | null = document.activeElement) {
+    clearTimeout(resting);
     tooltip.hidden = true;
     if (!el || !svg.contains(el)) return;
     const formula = el.getAttribute('aria-description');
@@ -41,13 +43,14 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, layer: SVGGEleme
     }
     showFormula();
   });
-  svg.addEventListener('focusout', () => { tooltip.hidden = true; });
+  svg.addEventListener('focusout', () => { clearTimeout(resting); tooltip.hidden = true; });
   svg.addEventListener('pointermove', (event) => {
     if (view.camera.scale >= CLOSED_START || event.pointerType !== 'mouse') return;
     // A wire preview can redraw the board before this event reaches us.
     const port = !event.buttons && !view.placing ? document.elementFromPoint(event.clientX, event.clientY)?.closest(plugSelector) : null;
-    if (port) showFormula(port);
-    else showFormula();
+    showFormula();
+    // A hovered port waits for the pointer to rest on it.
+    if (port) resting = window.setTimeout(() => { if (port.isConnected) showFormula(port); }, REST_MS);
   });
   svg.addEventListener('pointerleave', () => showFormula());
 
