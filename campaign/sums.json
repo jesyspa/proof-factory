@@ -114,15 +114,6 @@
       "values": [{ "x": "Sum.inl Shape.arrow" }, { "x": "Sum.inr Color.blue" }]
     },
     {
-      "id": "shape_or_square",
-      "title": "Take the shape, or a square when there is none",
-      "kind": "def",
-      "statement": "(x : Shape ⊕ Color) : Shape",
-      "allows": { "constants": ["Shape.triangle", "Shape.square", "Shape.arrow"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match x with\n  | Sum.inl s => s\n  | Sum.inr c => Shape.square",
-      "values": [{ "x": "Sum.inl Shape.arrow" }, { "x": "Sum.inr Color.red" }]
-    },
-    {
       "id": "nothing",
       "title": "Make a value that holds no shape",
       "kind": "def",
@@ -133,23 +124,34 @@
       "solution": "Sum.inl Unit.unit"
     },
     {
-      "id": "take_shape",
-      "title": "Take the shape, or say there is none",
+      "id": "regroup",
+      "title": "Move the brackets of a sum inside a sum",
       "kind": "def",
-      "statement": "(x : Shape ⊕ Color) : Unit ⊕ Shape",
-      "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match x with\n  | Sum.inl s => Sum.inr s\n  | Sum.inr c => Sum.inl Unit.unit",
-      "values": [{ "x": "Sum.inl Shape.arrow" }, { "x": "Sum.inr Color.red" }]
+      "statement": "(x : Shape ⊕ (Color ⊕ Nat)) : (Shape ⊕ Color) ⊕ Nat",
+      "intro": "The right side holds a sum of its own: a color or a number. Place a Match inside the “right” case to take it apart, and send shapes and colors out on the left, numbers on the right.",
+      "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match x with\n  | Sum.inl s => Sum.inl (Sum.inl s)\n  | Sum.inr y => _",
+      "solution": "match x with\n  | Sum.inl s => Sum.inl (Sum.inl s)\n  | Sum.inr y =>\n    match y with\n    | Sum.inl c => Sum.inl (Sum.inr c)\n    | Sum.inr n => Sum.inr n",
+      "values": [
+        { "x": "Sum.inr (Sum.inl Color.yellow)" },
+        { "x": "Sum.inr (Sum.inr 3)" },
+        { "x": "Sum.inl Shape.triangle" }
+      ]
     },
     {
-      "id": "or_default",
-      "title": "Supply a fallback for a missing number",
+      "id": "same_side",
+      "title": "Test whether two sums hold the same side",
       "kind": "def",
-      "statement": "(x : Unit ⊕ Nat) (d : Nat) : Nat",
-      "intro": "A `Unit ⊕ Nat` holds a number, or the only value of `Unit` to say there is none.",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "x": "Sum.inr 2", "d": "5" }, { "x": "Sum.inl Unit.unit", "d": "5" }],
-      "solution": "match x with\n  | Sum.inl u => d\n  | Sum.inr n => n"
+      "statement": "(x y : Shape ⊕ Color) : Bool",
+      "intro": "Send out `true` when both sums hold a shape or both hold a color, and `false` when they differ.",
+      "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Sum.inl s =>\n    match y with\n    | Sum.inl t => Bool.true\n    | Sum.inr d => Bool.false\n  | Sum.inr c =>\n    match y with\n    | Sum.inl t => Bool.false\n    | Sum.inr d => Bool.true",
+      "values": [
+        { "x": "Sum.inl Shape.arrow", "y": "Sum.inl Shape.square" },
+        { "x": "Sum.inr Color.blue", "y": "Sum.inl Shape.triangle" },
+        { "x": "Sum.inr Color.red", "y": "Sum.inr Color.yellow" },
+        { "x": "Sum.inl Shape.square", "y": "Sum.inr Color.blue" }
+      ]
     }
   ],
   "scenes": [

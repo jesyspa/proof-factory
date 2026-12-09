@@ -29,7 +29,6 @@ const nat = constant('Nat'), bool = constant('Bool');
 const num = (n) => constant(String(n));
 const [zero, one, two, three, four] = [0, 1, 2, 3, 4].map(num);
 const [no, yes] = ['Bool.false', 'Bool.true'].map(constant);
-const [unit, tt] = ['Unit', 'Unit.unit'].map(constant);
 /** @param {Term} x */
 const succ = (x) => call('Nat.succ', x);
 const inc = fn(nat, succ);
@@ -42,6 +41,8 @@ const pairType = (a, b) => call('Prod', a, b);
 const left = (a, b, x) => call('Sum.inl', a, b, x);
 /** @param {Term} a @param {Term} b @param {Term} x */
 const right = (a, b, x) => call('Sum.inr', a, b, x);
+/** @param {Term} a @param {Term} b */
+const sumType = (a, b) => call('Sum', a, b);
 /** @param {Term} a */
 const nil = (a) => call('List.nil', a);
 /** @param {Term} a @param {Term} h @param {Term} t */
@@ -196,6 +197,10 @@ const turnFn = fn(shapeType, turn);
 const shapeLeft = (s) => left(shapeType, colorType, s);
 /** @param {Term} c */
 const colorRight = (c) => right(shapeType, colorType, c);
+/** @param {Term} s */
+const regroupLeft = (s) => left(shapeType, sumType(colorType, nat), s);
+/** @param {Term} y */
+const regroupRight = (y) => right(shapeType, sumType(colorType, nat), y);
 const stackBoth = fn(colorType, (c) => fn(shapeType, (s) => call('Part.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
 const paintAnyFn = fn(colorType, (c) => fn(shapeType, (s) => paint(c, s), 's'), 'c');
 const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]];
@@ -218,7 +223,6 @@ const choices = {
   pred: naturals.pred,
   both_true: examples([[no, no], [no, yes], [yes, no], [yes, yes]]),
   try_pred: examples([[zero], [one], [three]]),
-  or_default: examples([[left(unit, nat, tt), three], [right(unit, nat, two), three], [right(unit, nat, zero), three]]),
   try_pred_twice: examples([[zero], [one], [two], [four]]),
   is_zero: examples([[zero], [one], [three]]),
   add: addition(false),
@@ -280,16 +284,17 @@ const suiteTable = {
     one_color_two_shapes: examples([[paintAnyFn, blue, arrow, triangle], [stackBoth, yellow, square, arrow], [paintAnyFn, red, triangle, turn(triangle)]]),
   },
   Sums: {
-    ...only(choices, 'negate', 'both_true', 'or_default'),
+    ...only(choices, 'negate', 'both_true'),
     turn_if: examples([[yes, arrow], [no, arrow], [yes, triangle]]),
     is_red: examples([[red], [blue], [yellow]]),
     swap_red_blue: examples([[red], [blue], [yellow]]),
     wrap: examples([[arrow], [turn(triangle)]]),
     fill_part: examples([[shapeLeft(arrow), red, triangle], [colorRight(yellow), red, triangle], [colorRight(blue), blue, arrow]]),
     mirror: examples([[shapeLeft(arrow)], [colorRight(blue)]]),
-    shape_or_square: examples([[shapeLeft(arrow)], [colorRight(red)], [shapeLeft(triangle)]]),
     nothing: examples([[]]),
-    take_shape: examples([[shapeLeft(arrow)], [colorRight(red)], [shapeLeft(triangle)]]),
+    regroup: examples([[regroupLeft(arrow)], [regroupRight(left(colorType, nat, blue))], [regroupRight(right(colorType, nat, three))]]),
+    same_side: examples([[shapeLeft(arrow), shapeLeft(square)], [shapeLeft(arrow), colorRight(red)],
+      [colorRight(blue), shapeLeft(triangle)], [colorRight(red), colorRight(yellow)]]),
   },
   NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'two', 'double', 'iterate') },
   Polymorphism: polymorphism,

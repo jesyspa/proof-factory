@@ -96,10 +96,9 @@
         { "id": "wrap", "title": "Put a shape into a sum" },
         { "id": "fill_part", "title": "Paint with what the sum holds" },
         { "id": "mirror", "title": "Swap the sides of a sum" },
-        { "id": "shape_or_square", "title": "Take the shape, or a square when there is none" },
         { "id": "nothing", "title": "Make a value that holds no shape" },
-        { "id": "take_shape", "title": "Take the shape, or say there is none" },
-        { "id": "or_default", "title": "Supply a fallback for a missing number" }
+        { "id": "regroup", "title": "Move the brackets of a sum inside a sum" },
+        { "id": "same_side", "title": "Test whether two sums hold the same side" }
       ],
       "scenes": [
         { "id": "choices", "before": "negate", "title": "One thing or another" },
