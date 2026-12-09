@@ -23,7 +23,7 @@ export function checkShift(value: unknown, name: string, { vocabulary = true, jo
     if (job !== undefined && id !== job) return [];
     let message: string | null;
     try { message = solutionError(shift, i); } catch (error) { message = (error as Error).message; }
-    return message === null ? [] : [{ job: id, field: 'solution', message }];
+    return message === null ? [] : [{ job: id, field: 'solution', code: 'solution', message }];
   });
   return [
     ...solutions, ...writingProblems(chapter, { vocabulary, names: vocabulary && name.startsWith('draft/') }),

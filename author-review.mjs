@@ -66,17 +66,17 @@ export async function playtest(root, dir, id, scheme) {
   expirePlaytest(dir);
   const comment = existing(dir, id);
   const record = attachment(dir, comment, '.board.json');
-  let board = null, problem = null;
-  if (record?.length > maxBoardBytes) problem = 'The recorded board is too large to draw.';
-  else if (record && retired(record)) problem = 'This board came from the retired editor and can’t be shown.';
+  let board = null, problem = null, code = null;
+  if (record?.length > maxBoardBytes) { problem = 'The recorded board is too large to draw.'; code = 'too-large'; }
+  else if (record && retired(record)) { problem = 'This board came from the retired editor and can’t be shown.'; code = 'retired'; }
   else if (record) {
     try {
       const shift = readShift(comment.anchor, pathToFileURL(join(root, 'campaign/')));
       board = await drawRecorded({ anchor: comment.anchor, shift, record: record.toString(), scheme });
     } catch { /* A shift that can't be read is reported below. */ }
-    if (!board) problem = 'The recorded board can’t be drawn on this topic.';
+    if (!board) { problem = 'The recorded board can’t be drawn on this topic.'; code = 'undrawable'; }
   }
-  return { screenshot: !!attachment(dir, comment, '.png')?.subarray(0, 8).equals(pngSignature), board, problem };
+  return { screenshot: !!attachment(dir, comment, '.png')?.subarray(0, 8).equals(pngSignature), board, problem, code };
 }
 
 // The comment, its resolving commit's full sha, and where that commit left main.

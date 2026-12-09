@@ -170,11 +170,11 @@ async function review(page) {
 // The job screen loads both campaigns, checks the first job and opens its board.
 async function author(page, origin) {
   await page.goto(`${origin}/author/`, { waitUntil: 'domcontentloaded' });
-  await page.getByText('solution completes the level').waitFor();
+  await page.locator('#checks [data-check="solution"].ok').waitFor();
   await page.getByRole('textbox', { name: 'title' }).waitFor();
   // The starting board is the game's page in a frame.
   await page.getByRole('button', { name: 'Edit starting board' }).click();
-  await page.frameLocator('iframe').getByText(/^Start as /).waitFor();
+  await page.frameLocator('iframe').locator('#start-as:not(:empty)').waitFor();
   // The page and the framed board follow the system's colours.
   for (const root of [page.locator('html'), page.frameLocator('iframe').locator('html')]) {
     assert.equal(await root.getAttribute('data-theme'), 'light');

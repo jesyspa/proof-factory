@@ -16,17 +16,21 @@ export function rows({ levels, scenes = [] }: Chapter): Row[] {
   ];
 }
 
+// Why an edit to the shift's structure was refused: a code for tests, and the text the author reads.
+export type Refusal = { code: string; text: string };
+const refuse = (code: string, text: string): Refusal => ({ code, text });
+
 // Moves a job or scene onto another row of its shift, in place. A job takes the
 // target job's position and keeps the scene before it; a scene moves to before
 // the target job. Returns why not, or null.
-export function move(chapter: Chapter, from: Row, to: Row): string | null {
-  if (from.kind === 'end') return 'Nothing to move';
+export function move(chapter: Chapter, from: Row, to: Row): Refusal | null {
+  if (from.kind === 'end') return refuse('nothing-to-move', 'Nothing to move');
   const anchorOf = (row: Row) => row.kind === 'end' ? 'end'
     : row.kind === 'job' ? row.id : chapter.scenes!.find((s) => s.id === row.id)!.before;
   const target = anchorOf(to);
   if (from.kind === 'scene') {
     const scene = chapter.scenes!.find((s) => s.id === from.id)!;
-    if (scene.before !== target && chapter.scenes!.some((s: Scene) => s.before === target)) return 'That level already has a scene before it';
+    if (scene.before !== target && chapter.scenes!.some((s: Scene) => s.before === target)) return refuse('scene-taken', 'That level already has a scene before it');
     scene.before = target;
     return null;
   }
@@ -77,9 +81,9 @@ export function addJob(chapter: Chapter, after?: string): Level {
   return job;
 }
 
-export function addScene(chapter: Chapter, before: string): Scene | string {
+export function addScene(chapter: Chapter, before: string): Scene | Refusal {
   const scenes = chapter.scenes ??= [];
-  if (scenes.some((s) => s.before === before)) return 'That level already has a scene before it';
+  if (scenes.some((s) => s.before === before)) return refuse('scene-taken', 'That level already has a scene before it');
   const scene: Scene = { id: unused(scenes, 'new_scene'), before, title: 'New scene', beats: [{ id: 'b1', text: 'New beat.' }] };
   const position = (anchor: string) => anchor === 'end' ? chapter.levels.length : chapter.levels.findIndex((l) => l.id === anchor);
   const i = scenes.findIndex((s) => position(s.before) > position(before));
@@ -87,17 +91,17 @@ export function addScene(chapter: Chapter, before: string): Scene | string {
   return scene;
 }
 
-const coded = (chapter: Chapter, id: string) => namedInCode(chapter.id, id) ? 'campaign/behavior.mjs names this level; change the code first' : null;
+const coded = (chapter: Chapter, id: string) => namedInCode(chapter.id, id) ? refuse('named-in-code', 'campaign/behavior.mjs names this level; change the code first') : null;
 
 // The scene before a deleted job moves to the next one. Jobs that use the
 // deleted one are left for the checks to report. Returns why not, or null.
-export function deleteJob(chapter: Chapter, id: string): string | null {
+export function deleteJob(chapter: Chapter, id: string): Refusal | null {
   const { levels, scenes = [] } = chapter;
-  if (levels.length === 1) return 'A topic needs a level';
+  if (levels.length === 1) return refuse('last-level', 'A topic needs a level');
   const i = levels.findIndex((l) => l.id === id);
   const scene = scenes.find((s) => s.before === id);
   const next = levels[i + 1]?.id ?? 'end';
-  if (scene && scenes.some((s) => s.before === next)) return 'Move or delete the scene before it first';
+  if (scene && scenes.some((s) => s.before === next)) return refuse('scene-in-the-way', 'Move or delete the scene before it first');
   const refusal = coded(chapter, id);
   if (refusal) return refusal;
   if (scene) scene.before = next;
@@ -111,9 +115,9 @@ export function deleteScene(chapter: Chapter, id: string) {
   else delete chapter.scenes;
 }
 
-export function renameScene(chapter: Chapter, from: string, to: string): string | null {
-  if (!/^[\w-]+$/.test(to)) return 'An id has letters, digits, _ and -';
-  if (chapter.scenes!.some((s) => s.id === to)) return `There is already a scene ${to}`;
+export function renameScene(chapter: Chapter, from: string, to: string): Refusal | null {
+  if (!/^[\w-]+$/.test(to)) return refuse('bad-id', 'An id has letters, digits, _ and -');
+  if (chapter.scenes!.some((s) => s.id === to)) return refuse('id-taken', `There is already a scene ${to}`);
   chapter.scenes!.find((s) => s.id === from)!.id = to;
   return null;
 }
@@ -129,10 +133,10 @@ const boardTexts = (board: SceneBoard): Texts => [
 // Renames a job and what refers to it: scene anchors, container zones, and in
 // the job itself and everything after it, palettes, terms and `quoted` names in
 // prose. Returns why not, or null.
-export function renameJob(chapter: Chapter, from: string, to: string): string | null {
-  if (!/^[A-Za-z_][\w']*$/.test(to)) return 'A level id is a name: letters, digits and _';
+export function renameJob(chapter: Chapter, from: string, to: string): Refusal | null {
+  if (!/^[A-Za-z_][\w']*$/.test(to)) return refuse('bad-id', 'A level id is a name: letters, digits and _');
   const { levels, scenes = [] } = chapter;
-  if (levels.some((l) => l.id === to)) return `There is already a level ${to}`;
+  if (levels.some((l) => l.id === to)) return refuse('id-taken', `There is already a level ${to}`);
   const refusal = coded(chapter, from);
   if (refusal) return refusal;
   const i = levels.findIndex((l) => l.id === from);
@@ -143,7 +147,7 @@ export function renameJob(chapter: Chapter, from: string, to: string): string | 
   const word = (name: string) => new RegExp(String.raw`(?<![\p{L}\p{N}_'.])${name}(?![\p{L}\p{N}_'])`, 'gu');
   const read = ([target, key]: Texts[number]) => (target as Record<string, string | undefined>)[key];
   // Rewriting into a name the terms already use would capture it.
-  if (terms.some((t) => word(to).test(read(t) ?? ''))) return `The topic's terms already use the name ${to}`;
+  if (terms.some((t) => word(to).test(read(t) ?? ''))) return refuse('name-in-use', `The topic's terms already use the name ${to}`);
   const rewrite = (list: Texts, change: (text: string) => string) => {
     for (const [target, key] of list) {
       const text = read([target, key]);

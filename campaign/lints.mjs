@@ -12,7 +12,7 @@ import { floorOf, parseSolution, parseStatement, requirements } from './solution
 
 /** @typedef {import('./schema.mjs').Chapter} Chapter */
 /** @typedef {import('./schema.mjs').Level} Level */
-/** @typedef {{ job?: string, scene?: string, beat?: number, field: string, message: string }} Problem */
+/** @typedef {{ job?: string, scene?: string, beat?: number, field: string, message: string, code?: string, term?: string }} Problem */
 
 const features = /** @type {const} */ (['match', 'self', 'blueprint', 'build', 'lambda']);
 const optional = /** @type {const} */ (['numerals', 'map', 'bind', 'pi']);
@@ -48,26 +48,26 @@ const contains = (text, term) => squash(text).split(squash(term)).some((before, 
 export function writingProblems(chapter, { vocabulary = true, names = false } = {}) {
   /** @type {Problem[]} */
   const found = [];
-  /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
+  /** @param {Omit<Problem, 'message' | 'code' | 'term'>} at @param {string | undefined} text */
   const avoided = (at, text) => {
     const quoted = new Set(boardWords.values());
     const shown = names ? text?.replace(/“([^”]*)”/g, (all, name) => quoted.has(name) ? '' : all) : undefined;
     for (const [word, instead] of banned) {
       const hit = shown?.match(word);
-      if (hit) found.push({ ...at, message: `“${hit[0]}” is not a word for the player: say “${instead}”` });
+      if (hit) found.push({ ...at, code: 'banned-word', term: hit[0], message: `“${hit[0]}” is not a word for the player: say “${instead}”` });
     }
   };
-  /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
+  /** @param {Omit<Problem, 'message' | 'code' | 'term'>} at @param {string | undefined} text */
   const named = (at, text) => {
     const name = vocabulary && text?.replace(/`[^`]*\s[^`]*`/g, '…').match(leanConstant)?.[0];
-    if (name) found.push({ ...at, message: `the board calls ${name} “${boardWords.get(name)}”` });
+    if (name) found.push({ ...at, code: 'board-word', term: name, message: `the board calls ${name} “${boardWords.get(name)}”` });
     avoided(at, text);
   };
-  /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
+  /** @param {Omit<Problem, 'message' | 'code' | 'term'>} at @param {string | undefined} text */
   const plain = (at, text) => {
     named(at, text);
     const word = vocabulary && text?.match(leanVocabulary);
-    if (word) found.push({ ...at, message: `“${word[0]}” belongs in the Lean note` });
+    if (word) found.push({ ...at, code: 'lean-vocabulary', term: word[0], message: `“${word[0]}” belongs in the Lean note` });
   };
   named({ field: 'title' }, chapter.title);
   plain({ field: 'intro' }, chapter.intro);
@@ -77,7 +77,7 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
       const text = job[field];
       if (text === undefined) continue;
       const sentences = text.match(/[.!?](\s|$)/g)?.length ?? 0;
-      if (sentences < 1 || sentences > most) found.push({ job: job.id, field, message: `has ${sentences} sentences, not 1 to ${most}` });
+      if (sentences < 1 || sentences > most) found.push({ job: job.id, field, code: 'sentence-count', message: `has ${sentences} sentences, not 1 to ${most}` });
       plain({ job: job.id, field }, text);
     }
     // Text names an input only where the board shows the name.
@@ -85,13 +85,13 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
       const goal = behaviorGoal(chapter.id, job.id);
       for (const [field, text] of /** @type {const} */ ([['goal', goal], ['intro', job.intro?.match(/`[^`]*`/g)?.join(' ')], ['outro', job.outro?.match(/`[^`]*`/g)?.join(' ')]])) {
         for (const name of text ? hiddenMentions(job.statement, job.showNames, text) : []) {
-          found.push({ job: job.id, field, message: `names the input ${name}, which the board does not show` });
+          found.push({ job: job.id, field, code: 'hidden-name', term: name, message: `names the input ${name}, which the board does not show` });
         }
       }
     }
     // The note is readable before the job is solved.
     avoided({ job: job.id, field: 'leanNote' }, job.leanNote);
-    if (job.leanNote && contains(job.leanNote, job.solution)) found.push({ job: job.id, field: 'leanNote', message: 'contains the solution' });
+    if (job.leanNote && contains(job.leanNote, job.solution)) found.push({ job: job.id, field: 'leanNote', code: 'contains-solution', message: 'contains the solution' });
   }
   for (const scene of chapter.scenes ?? []) {
     named({ scene: scene.id, field: 'title' }, scene.title);

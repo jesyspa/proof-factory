@@ -92,12 +92,12 @@ test('stores only screenshot box fields and rejects invalid boxes before writing
   ]) {
     const response = await post(body);
     assert.equal(response.status, 400);
-    assert.match((await response.json()).error, /annotation|attachments/);
+    assert.match((await response.json()).code, /^invalid-(annotation|chapter-feedback-attachments)/);
   }
   for (const annotations of [undefined, [{ ...box, comment: '  ' }]]) {
     const response = await post({ ...feedback, text: undefined, annotations });
     assert.equal(response.status, 400);
-    assert.deepEqual(await response.json(), { error: 'Invalid text' });
+    assert.equal((await response.json()).code, 'invalid-text');
   }
   assert.deepEqual(await readdir(dataDir), []);
   const response = await post({ ...feedback, text: undefined, annotations: [{ ...box, privateField: 'discard' }] });
@@ -369,5 +369,5 @@ test('listens on a Unix socket with group access, replacing a stale socket but n
   assert.equal(status, 200);
   const file = join(dir, 'plain');
   await writeFile(file, '');
-  await assert.rejects(listenOnSocket(createPlaytestServer({ dataDir: dir }), file), /not a socket/);
+  await assert.rejects(listenOnSocket(createPlaytestServer({ dataDir: dir }), file), { code: 'ENOTSOCKET' });
 });

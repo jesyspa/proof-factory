@@ -86,14 +86,15 @@ function storageUsed(dataDir) {
 }
 
 class RequestError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
 function requireField(ok, field) {
-  if (!ok) throw new RequestError(400, `Invalid ${field}`);
+  if (!ok) throw new RequestError(400, `Invalid ${field}`, `invalid-${field.replaceAll(' ', '-')}`);
 }
 
 function screenshot(value) {
@@ -387,7 +388,7 @@ export function createPlaytestServer({
     } catch (error) {
       if (res.destroyed) return;
       if (!req.complete) res.setHeader('Connection', 'close');
-      if (error instanceof RequestError) return json(res, error.status, { error: error.message });
+      if (error instanceof RequestError) return json(res, error.status, { error: error.message, code: error.code });
       if (path !== '/__playtest' && error.code === 'ENOENT') return json(res, 404, { error: 'Not found' });
       json(res, 500, { error: 'Internal server error' });
     }
@@ -411,7 +412,7 @@ export async function listenOnSocket(server, path) {
     throw error;
   });
   if (existing) {
-    if (!existing.isSocket()) throw new Error(`${path} exists and is not a socket`);
+    if (!existing.isSocket()) throw Object.assign(new Error(`${path} exists and is not a socket`), { code: 'ENOTSOCKET' });
     await unlink(path);
   }
   server.listen(path);

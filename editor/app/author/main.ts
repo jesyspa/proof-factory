@@ -11,7 +11,7 @@ import { field, input, onEdit, toggle, words } from './fields.ts';
 import { initReview, renderReview } from './review.ts';
 import { sceneEditor } from './scene.ts';
 import { addJob, addScene, deleteJob, deleteScene, identities, move, renameJob, renameScene, rows, setField, toggled } from './model.ts';
-import type { Row } from './model.ts';
+import type { Refusal, Row } from './model.ts';
 
 // A shift file as loaded, with the page's edits.
 interface Draft { file: string; dir: string; chapter: Chapter; version: string; saved: string; was: ReturnType<typeof identities> }
@@ -85,9 +85,9 @@ function treeRow(draft: Draft, row: Row, current: string) {
   button.ondrop = (event) => {
     event.preventDefault();
     if (!dragged) return;
-    const refusal = dragged.draft !== draft ? 'Levels and scenes stay in their topic' : move(draft.chapter, dragged.row, row);
+    const refusal = dragged.draft !== draft ? { code: 'other-topic', text: 'Levels and scenes stay in their topic' } : move(draft.chapter, dragged.row, row);
     dragged = null;
-    say(refusal ?? '');
+    say(refusal?.text ?? '');
     if (!refusal) changed(draft);
   };
   return button;
@@ -113,11 +113,11 @@ function changed(draft: Draft) {
 onEdit(() => changed(selection!.draft));
 
 // After adding, deleting or renaming: why it was refused, or the row to show.
-function restructured(refusal: string | null, kind?: 'job' | 'scene', id?: string) {
+function restructured(refusal: Refusal | null, kind?: 'job' | 'scene', id?: string) {
   const { draft } = selection!;
   if (refusal !== null) {
     renderForm();
-    say(refusal);
+    say(refusal.text);
     return;
   }
   open.add(draft);
@@ -134,7 +134,7 @@ function idField(id: string, rename: (to: string) => void) {
 }
 function newScene(chapter: Chapter, before: string) {
   const scene = addScene(chapter, before);
-  if (typeof scene === 'string') restructured(scene);
+  if ('text' in scene) restructured(scene);
   else restructured(null, 'scene', scene.id);
 }
 
@@ -253,14 +253,18 @@ function renderChecks() {
   if (!out || !selection) return;
   const { draft, row } = selection;
   const job = row?.kind === 'job' ? row.id : undefined;
-  const line = (ok: boolean, text: string) => el('p', { className: ok ? 'ok' : 'bad' }, `${ok ? '✓' : '✗'} ${text}`);
+  const line = (ok: boolean, text: string, check?: string) => {
+    const node = el('p', { className: ok ? 'ok' : 'bad' }, `${ok ? '✓' : '✗'} ${text}`);
+    if (check) node.dataset.check = check;
+    return node;
+  };
   try {
     // Type-checking one job keeps typing responsive; Save checks them all.
     const problems = checkShift(draft.chapter, draft.file, { vocabulary: draft.dir === '', job: job ?? '' });
     const scene = row?.kind === 'scene' ? row.id : undefined;
     const mine = problems.filter((p) => job ? p.job === job : scene === undefined || p.scene === scene);
     out.replaceChildren(line(true, 'elaborates'),
-      ...(job && !mine.some((p) => p.field === 'solution') ? [line(true, 'solution completes the level')] : []),
+      ...(job && !mine.some((p) => p.field === 'solution') ? [line(true, 'solution completes the level', 'solution')] : []),
       ...mine.map((p) => line(false, `${job ? '' : `${p.job ?? p.scene ?? 'shift'} `}${p.field}: ${p.message}`)));
   } catch (error) {
     out.replaceChildren(line(false, (error as Error).message));

@@ -290,26 +290,23 @@ test('the main campaign’s text avoids the words the game replaced', () => {
   const chapter = load('draft/numbers.json');
   const said = (text) => {
     chapter.levels[0].intro = text;
-    return writingProblems(chapter, { names: true }).map(({ job, message }) => `${job} ${message}`);
+    return writingProblems(chapter, { names: true }).map(({ code, term }) => `${code} ${term}`);
   };
-  const id = chapter.levels[0].id;
-  assert.deepEqual(said('Add one to each item.'), [`${id} “item” is not a word for the player: say “value or connection”`]);
-  assert.deepEqual(said('A solved job is a block on its socket.'),
-    [`${id} “job” is not a word for the player: say “level”`, `${id} “block” is not a word for the player: say “machine”`, `${id} “socket” is not a word for the player: say “input”`]);
-  assert.deepEqual(said('Your build uses a Build, “flag as number” and a function zone.'),
-    [`${id} “build” is not a word for the player: say “your machine”`, `${id} “function zone” is not a word for the player: say “blueprint”`]);
-  assert.deepEqual(said('Use in place on an arm of a Π zone.'),
-    [`${id} “arm” is not a word for the player: say “case”`, `${id} “Π zone” is not a word for the player: say “a plain description”`, `${id} “Use in place” is not a word for the player: say “Turn back into a zone”`]);
+  const banned = (...terms) => terms.map((term) => `banned-word ${term}`);
+  assert.deepEqual(said('Add one to each item.'), banned('item'));
+  assert.deepEqual(said('A solved job is a block on its socket.'), banned('job', 'block', 'socket'));
+  assert.deepEqual(said('Your build uses a Build, “flag as number” and a function zone.'), banned('build', 'function zone'));
+  assert.deepEqual(said('Use in place on an arm of a Π zone.'), banned('arm', 'Π zone', 'Use in place'));
 });
 
 test('player text names an input only where the board shows it', () => {
   const chapter = load('draft/numbers.json');
   const job = chapter.levels.find(({ id }) => id === 'compose');
   chapter.levels[0].intro = 'Add one to `n`, or `x`.';
-  assert.deepEqual(writingProblems(chapter, { names: true }).map(({ job, message }) => `${job} ${message}`),
-    ['plus_one names the input n, which the board does not show']);
+  assert.deepEqual(writingProblems(chapter, { names: true }).map(({ job, code, term }) => [job, code, term]),
+    [['plus_one', 'hidden-name', 'n']]);
   assert.deepEqual(job.showNames, ['f', 'g']);
-  assert.deepEqual(writingProblems(chapter).filter((p) => p.message.includes('input')), []);
+  assert.deepEqual(writingProblems(chapter).filter((p) => p.code === 'hidden-name'), []);
 });
 
 test('player text uses the board word for a constant', () => {
@@ -317,8 +314,8 @@ test('player text uses the board word for a constant', () => {
   chapter.title = 'Using `Eq.refl`';
   chapter.levels[0].outro = 'Apply Nat.succ. Nat.add and succ_add stay, as does `add Nat.zero n`.';
   chapter.levels[1].outro = 'Reuse `succ_add`.';
-  assert.deepEqual(writingProblems(chapter).map((p) => p.message), [
-    'the board calls Eq.refl “same”', 'the board calls Nat.succ “+1”', 'the board calls succ_add “move +1 out”',
+  assert.deepEqual(writingProblems(chapter).map((p) => [p.code, p.term]), [
+    ['board-word', 'Eq.refl'], ['board-word', 'Nat.succ'], ['board-word', 'succ_add'],
   ]);
 });
 
@@ -485,10 +482,10 @@ test('a shift is open once the shifts it needs are complete, and stars are not r
 test('needs must name shifts, avoid cycles and follow the order of chapters', () => {
   assert.deepEqual(needsProblems(tree), []);
   const problems = (...needs) => needsProblems(tree.slice(0, 3).map((shift, i) => ({ ...shift, needs: needs[i] })));
-  assert.match(problems(undefined, ['zzz'])[0].message, /not a shift/);
-  assert.match(problems(['b'], ['a'])[0].message, /needs it back/);
-  assert.match(problems(['a'])[0].message, /itself/);
-  assert.match(problems(['c'], undefined, [])[0].message, /listed before c/);
+  assert.equal(problems(undefined, ['zzz'])[0].code, 'unknown');
+  assert.equal(problems(['b'], ['a'])[0].code, 'cycle');
+  assert.equal(problems(['a'])[0].code, 'itself');
+  assert.equal(problems(['c'], undefined, [])[0].code, 'order');
 });
 
 test('a highlight is new only to the shifts that build on its shift', () => {

@@ -64,18 +64,18 @@ export function openShifts(shifts, solved) {
 /**
  * What is wrong with the shifts' `needs`, given in the order of `chapters`:
  * a name that is no shift, a cycle, and a shift listed before one it needs.
- * @param {readonly Shifted[]} shifts @returns {{ shift: string, message: string }[]}
+ * @param {readonly Shifted[]} shifts @returns {{ shift: string, code: string, message: string }[]}
  */
 export function needsProblems(shifts) {
-  /** @type {{ shift: string, message: string }[]} */
+  /** @type {{ shift: string, code: string, message: string }[]} */
   const found = [];
   const position = new Map(shifts.map(({ id }, c) => [id, c]));
   shifts.forEach(({ id, needs }, c) => {
     for (const need of needs ?? []) {
-      if (!position.has(need)) found.push({ shift: id, message: `needs ${need}, which is not a shift of the campaign` });
-      else if (need === id) found.push({ shift: id, message: 'needs itself' });
-      else if (needsClosure(shifts, /** @type {number} */ (position.get(need))).has(id)) found.push({ shift: id, message: `needs ${need}, which needs it back` });
-      else if (/** @type {number} */ (position.get(need)) > c) found.push({ shift: id, message: `is listed before ${need}, which it needs` });
+      if (!position.has(need)) found.push({ shift: id, code: 'unknown', message: `needs ${need}, which is not a shift of the campaign` });
+      else if (need === id) found.push({ shift: id, code: 'itself', message: 'needs itself' });
+      else if (needsClosure(shifts, /** @type {number} */ (position.get(need))).has(id)) found.push({ shift: id, code: 'cycle', message: `needs ${need}, which needs it back` });
+      else if (/** @type {number} */ (position.get(need)) > c) found.push({ shift: id, code: 'order', message: `is listed before ${need}, which it needs` });
     }
   });
   return found;

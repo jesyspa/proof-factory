@@ -77,7 +77,7 @@ function commentChanges(before, after, anchor, { was = {}, discard = [] }, dir) 
   for (const { id } of before.levels) {
     const to = Object.hasOwn(was.job ?? {}, id) ? was.job[id] : id;
     if ((to !== id || !after.levels.some((job) => job.id === id)) && namedInCode(before.id, id)) {
-      throw new RequestError(422, `${before.id}/${id}: campaign/behavior.mjs names this level; change the code first`);
+      throw new RequestError(422, `${before.id}/${id}: campaign/behavior.mjs names this level; change the code first`, { code: 'named-in-code' });
     }
   }
   const mine = readComments(dir).filter((c) => c.anchor.campaign === anchor.campaign && c.anchor.file === anchor.file);
@@ -115,17 +115,17 @@ function saveShift(root, name, body, version, commentsDir) {
     if (twin) throw new Error(`${name}.id: ${twin.file} already has the id ${value.id}`);
     const siblings = listed.filter(({ manifest }) => manifest === entry.manifest).map(({ file }) => file === name ? value : load(file));
     if (entry.dir === '') problems.push(...highlightProblems(siblings).filter((p) => p.chapter === value.id));
-    problems.push(...needsProblems(siblings).filter((p) => p.shift === value.id).map(({ message }) => ({ field: 'needs', message })));
+    problems.push(...needsProblems(siblings).filter((p) => p.shift === value.id).map(({ code, message }) => ({ field: 'needs', code, message })));
     const first = value.levels[0];
     if (siblings[0] === value && !first.intro && !value.scenes?.some((scene) => scene.before === first.id)) {
-      problems.push({ job: first.id, field: 'intro', message: 'the welcome dialog needs it, or an opening scene' });
+      problems.push({ job: first.id, field: 'intro', code: 'welcome', message: 'the welcome dialog needs it, or an opening scene' });
     }
     if (problems.length) {
-      const [{ job, scene, field, message }] = problems;
-      throw new Error(`${value.id}/${job ?? (scene === undefined ? '' : `scene ${scene}`)}: ${field}: ${message}`);
+      const [{ job, scene, field, message, code }] = problems;
+      throw Object.assign(new Error(`${value.id}/${job ?? (scene === undefined ? '' : `scene ${scene}`)}: ${field}: ${message}`), { at: { code: code ?? field, job, scene, field } });
     }
   } catch (error) {
-    throw new RequestError(422, error.message);
+    throw new RequestError(422, error.message, error.at ?? { code: 'invalid' });
   }
   const anchor = anchorPlace(name);
   const events = commentChanges(load(name), value, anchor, wrapped ? body : {}, commentsDir);

@@ -88,23 +88,24 @@ test('an invalid save names the field and changes nothing', async (t) => {
   await cutImplication(files);
   const before = await read('implication.json');
   const manifest = await read('classic.json');
-  const rejects = async (change, pattern) => {
+  const rejects = async (change, expected) => {
     const shift = JSON.parse(before);
     shift.title = 'Changed';
     change(shift);
     const response = await put('implication.json', shift);
     assert.equal(response.status, 422);
-    assert.match((await response.json()).error, pattern);
+    const { code, job, field } = await response.json();
+    assert.deepEqual({ code, job, field }, { job: undefined, field: undefined, ...expected });
   };
-  await rejects((s) => { s.levels[0].kind = 'lemma'; }, /levels\[0\] \(first_delivery\)\.kind/);
-  await rejects((s) => { s.levels[0].solution = 'nothing'; }, /Implication\/first_delivery: solution: /);
+  await rejects((s) => { s.levels[0].kind = 'lemma'; }, { code: 'invalid' });
+  await rejects((s) => { s.levels[0].solution = 'nothing'; }, { code: 'invalid' });
   // The names elaborate, but the proof is of the wrong proposition.
-  await rejects((s) => { s.levels[1].solution = 'hq'; }, /Implication\/deliver: solution: /);
-  await rejects((s) => { s.levels[1].outro = 'Lean calls this modus ponens.'; }, /Implication\/deliver: outro: “Lean”/);
-  await rejects((s) => { delete s.levels[0].intro; delete s.scenes; }, /Implication\/first_delivery: intro: the welcome dialog needs/);
-  await rejects((s) => { s.id = 'Propositional'; }, /implication\.json\.id: propositional\.json/);
+  await rejects((s) => { s.levels[1].solution = 'hq'; }, { code: 'solution', job: 'deliver', field: 'solution' });
+  await rejects((s) => { s.levels[1].outro = 'Lean calls this modus ponens.'; }, { code: 'lean-vocabulary', job: 'deliver', field: 'outro' });
+  await rejects((s) => { delete s.levels[0].intro; delete s.scenes; }, { code: 'welcome', job: 'first_delivery', field: 'intro' });
+  await rejects((s) => { s.id = 'Propositional'; }, { code: 'invalid' });
   await rejects((s) => { s.scenes = [{ id: 'a', before: 'deliver', title: 'A', beats: [{ id: 'b', text: 'B.', board: { statement: '(p q : Prop) (hq : q) : p', term: 'hq' } }] }]; },
-    /scenes\[0\] \(a\)\.beats\[0\]\.board\.term: /);
+    { code: 'invalid' });
   assert.equal(await read('implication.json'), before);
   assert.equal(await read('classic.json'), manifest);
 });
@@ -155,7 +156,7 @@ test('the tree orders jobs with their scenes and moves them', async () => {
   assert.equal(move(chapter, second, first), null);
   assert.deepEqual(chapter.levels.slice(0, 2).map((l) => l.id), [second.id, first.id]);
   assert.equal(ids().indexOf(scene.id) + 1, ids().indexOf(first.id));
-  assert.match(move(chapter, scene, rows(chapter).findLast((row) => row.kind !== 'job')), /already has a scene/);
+  assert.equal(move(chapter, scene, rows(chapter).findLast((row) => row.kind !== 'job')).code, 'scene-taken');
   chapter.scenes = chapter.scenes.filter((s) => s.before !== 'end');
   assert.equal(move(chapter, scene, rows(chapter).at(-1)), null);
   assert.equal(chapter.scenes.find((s) => s.id === scene.id).before, 'end');
@@ -167,14 +168,14 @@ test('jobs and scenes are added, deleted and renamed in place', async () => {
   const added = addJob(chapter, first.id);
   assert.deepEqual([chapter.levels[1], added.id, addJob(chapter).id], [added, 'new_job', 'new_job_2']);
   assert.equal(addScene(chapter, added.id).id, 'new_scene');
-  assert.match(addScene(chapter, added.id), /already has a scene/);
+  assert.equal(addScene(chapter, added.id).code, 'scene-taken');
   assert.equal(deleteJob(chapter, added.id), null);
   assert.equal(chapter.scenes.find((s) => s.id === 'new_scene').before, second.id);
-  assert.match(renameJob(chapter, first.id, second.id), /already a level/);
-  assert.match(renameJob(chapter, first.id, 'hp'), /already use the name/);
+  assert.equal(renameJob(chapter, first.id, second.id).code, 'id-taken');
+  assert.equal(renameJob(chapter, first.id, 'hp').code, 'name-in-use');
   const lists = JSON.parse(await readFile(new URL('lists.json', source), 'utf8'));
-  assert.match(renameJob(lists, 'append', 'joined'), /behavior\.mjs/);
-  assert.match(deleteJob(lists, 'append'), /behavior\.mjs/);
+  assert.equal(renameJob(lists, 'append', 'joined').code, 'named-in-code');
+  assert.equal(deleteJob(lists, 'append').code, 'named-in-code');
 });
 
 test('a comment is recorded and sent, and follows what it is about through edits', async (t) => {
@@ -295,11 +296,11 @@ nightlyTest('review is given a playtest record as a PNG and a freshly drawn boar
   const refused = await (await get(bad, 'playtest')).json();
   assert.deepEqual([refused.screenshot, refused.board], [false, null]);
   assert.ok(refused.problem);
-  assert.match((await (await get(retired, 'playtest')).json()).problem, /retired editor/);
+  assert.equal((await (await get(retired, 'playtest')).json()).code, 'retired');
   // An oversized board is dropped at import, and refused if one is on disk anyway.
-  assert.deepEqual(await (await get(large, 'playtest')).json(), { screenshot: true, board: null, problem: null });
+  assert.deepEqual(await (await get(large, 'playtest')).json(), { screenshot: true, board: null, problem: null, code: null });
   await writeFile(join(commentsDir, 'playtest', `${bad}.board.json`), ' '.repeat(maxBoardBytes + 1));
-  assert.match((await (await get(bad, 'playtest')).json()).problem, /too large/);
+  assert.equal((await (await get(bad, 'playtest')).json()).code, 'too-large');
   // Drawing is abandoned at its time limit.
   assert.equal(await drawRecorded({}, 1), null);
   // Reading routes are not ways to write.
