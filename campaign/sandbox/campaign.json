@@ -1,0 +1,15 @@
+{
+  "title": "Sandbox",
+  "chapters": [
+    "sandbox.json"
+  ],
+  "outline": [
+    {
+      "id": "Sandbox",
+      "title": "Sandbox",
+      "levels": [
+        { "id": "sandbox", "title": "Sandbox" }
+      ]
+    }
+  ]
+}

@@ -8,8 +8,9 @@ import { esc } from '../canvas/render.ts';
 import { aboutText, controlsTable, prose } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
 
-// A new player sees the welcome screen before anything of the campaign loads;
-// a returning player goes straight back to the saved job. Entering the
+// A new player sees the main menu before anything of the campaign loads;
+// a returning player goes straight back to the saved job, and reaches the
+// main menu from the Menu. The sandbox page opens its board at once. Entering the
 // campaign fetches its manifest, which is all the menu reads; a job's shift
 // loads when the job opens, one shift at a time.
 export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType<typeof setupDialog>, playScene: ReturnType<typeof setupScenes>, hooks: {
@@ -17,6 +18,10 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   theme: { choice(): ThemeChoice; set(choice: ThemeChoice): void };
   leave(): void;
   visit(): void;
+  sandbox: boolean;
+  menuFirst: boolean;
+  openSandbox(): void;
+  openMainMenu(): void;
   showPrivacy?: () => void;
   afterOutro(shift: string | null, action: () => void): void;
 }, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement, nextButton: HTMLButtonElement) {
@@ -86,9 +91,30 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     } catch (cause) { if (mine === request) failed(cause); }
   }
 
+  const themes: [ThemeChoice, string][] = [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']];
+  // The theme buttons of the main menu and the Menu; `where` is the dialog's own text above them.
+  function themeButtons() {
+    const boxes = document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-theme-choice]');
+    for (const box of boxes) box.onclick = () => {
+      hooks.theme.set(box.dataset.themeChoice as ThemeChoice);
+      for (const b of boxes) b.setAttribute('aria-pressed', String(b === box));
+    };
+  }
+  const themeChoice = () => `<div class="theme-choice" role="group" aria-label="Theme">${themes.map(([value, name]) =>
+    `<button type="button" data-theme-choice="${value}" aria-pressed="${hooks.theme.choice() === value}">${name}</button>`).join('')}</div>`;
+
+  // Before the first job, a word on what the player is doing.
+  function intro() {
+    dialog.show('Welcome to the factory', prose('You run a factory whose machines are wired together from blocks.\n\nThe work comes in shifts: a shift is a set of related jobs.'),
+      [['Start', enter], ['Back', welcome]], { primary: true, escape: welcome, screen: true });
+  }
+
   function welcome() {
-    dialog.show('Proving with Pipes', prose('Blocks wired together prove statements and compute results.'),
-      [['Play', enter]], { primary: true, escape: false, screen: true });
+    dialog.show('Proving with Pipes', themeChoice(), [
+      ['Campaign (suggested)', () => started ? dialog.close() : game.returning ? enter() : intro()],
+      ['Sandbox', hooks.openSandbox],
+    ], { primary: true, stacked: true, escape: started ? undefined : false, screen: !started });
+    themeButtons();
   }
 
   function levels() {
@@ -146,32 +172,27 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   }
   const advance = (job: Job) => finish(() => { open(...job); });
 
-  const themes: [ThemeChoice, string][] = [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']];
   function menu() {
     const job = following();
     const where = `<p class="menu-where"><span>${esc(shiftLabel(game.c))}</span><strong>${esc(label(game.c, game.i))}${game.solved ? ' ✓' : ''}</strong></p>`;
-    const theme = `<div class="theme-choice" role="group" aria-label="Theme">${themes.map(([value, name]) =>
-      `<button type="button" data-theme-choice="${value}" aria-pressed="${hooks.theme.choice() === value}">${name}</button>`).join('')}</div>`;
-    dialog.show('Menu', (started ? where : '') + theme, [
+    dialog.show('Menu', (started && !hooks.sandbox ? where : '') + themeChoice(), [
       ...(job ? [['Next job', () => advance(job)] as [string, () => void]] : []),
-      ['Jobs', levels],
-      ['Restart job…', () => dialog.show('Restart this job?', prose('The wires and blocks on this board will be reset.'),
+      ...(hooks.sandbox ? [] : [['Jobs', levels] as [string, () => void]]),
+      [hooks.sandbox ? 'Clear board…' : 'Restart job…', () => dialog.show(hooks.sandbox ? 'Clear the board?' : 'Restart this job?', prose(hooks.sandbox ? 'Every block and wire on this board will be removed.' : 'The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
       ['About', () => dialog.show('About Proving with Pipes', aboutText, [
         ...(hooks.showPrivacy ? [['Privacy', hooks.showPrivacy] as [string, () => void]] : []),
         ['Back', menu],
       ], { escape: menu })],
+      ['Main menu', hooks.sandbox ? hooks.openMainMenu : welcome],
       ['Close'],
     ], { stacked: true });
-    const boxes = document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-theme-choice]');
-    for (const box of boxes) box.onclick = () => {
-      hooks.theme.set(box.dataset.themeChoice as ThemeChoice);
-      for (const b of boxes) b.setAttribute('aria-pressed', String(b === box));
-    };
+    themeButtons();
   }
 
   function refresh() {
-    const justSolved = started && !won && game.solved;
+    // The sandbox's one job is never finished.
+    const justSolved = started && !won && game.solved && !hooks.sandbox;
     won ||= justSolved;
     nextButton.hidden = !started || !following();
     if (!justSolved) return;
@@ -200,7 +221,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   helpButton.onclick = () => dialog.show('Controls', controlsTable(game.opened && (game.layers?.max ?? 0) > 0), [['Close']]);
   return {
     open, refresh,
-    start: () => game.returning ? enter() : welcome(),
+    start: () => hooks.sandbox || (game.returning && !hooks.menuFirst) ? enter() : welcome(),
     // Reference loads inspect the finished machine without the outro covering it.
     skipOutro() { won = game.solved; },
   };

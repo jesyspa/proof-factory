@@ -1,0 +1,15 @@
+{
+  "id": "Sandbox",
+  "title": "Sandbox",
+  "intro": "An empty board with every block.",
+  "levels": [
+    {
+      "id": "sandbox",
+      "title": "Sandbox",
+      "kind": "theorem",
+      "statement": ": True",
+      "allows": { "constants": ["Nat", "Nat.zero", "Nat.succ", "List", "List.nil", "List.cons", "Eq", "Eq.refl", "Exists", "Exists.intro", "And", "And.intro", "Or", "Or.inl", "Or.inr", "True", "True.intro", "False", "Iff", "Iff.intro", "Unit", "Unit.unit", "Bool", "Bool.false", "Bool.true", "Prod", "Prod.mk", "Sum", "Sum.inl", "Sum.inr", "Option", "Option.none", "Option.some", "Nat.add", "Nat.mul", "Nat.le", "Nat.le.refl", "Nat.le.step", "Nat.lt", "List.append", "Not", "And.left", "And.right", "Prod.fst", "Prod.snd", "Classical.em", "Iff.mp", "Iff.mpr", "Or.elim", "Exists.elim", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true, "pi": true, "numerals": true },
+      "solution": "True.intro"
+    }
+  ]
+}

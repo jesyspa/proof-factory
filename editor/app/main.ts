@@ -46,8 +46,12 @@ function main() {
     return;
   }
   // `?campaign=classic` opens the earlier campaign, kept for reference.
-  const campaignId = new URLSearchParams(location.search).get('campaign') === 'classic' ? 'classic' : 'main';
-  const files = (authoring?.files ?? new CampaignFiles(campaignId, '/campaign/', campaignId === 'classic' ? 'classic.json' : 'campaign.json')) as CampaignFiles;
+  // `?sandbox` opens an empty board with every block; `?menu` shows the main menu to a returning player.
+  const params = new URLSearchParams(location.search);
+  const sandbox = !authoring && params.has('sandbox');
+  const campaignId = sandbox ? 'sandbox' : params.get('campaign') === 'classic' ? 'classic' : 'main';
+  const files = (authoring?.files ?? (sandbox ? new CampaignFiles('sandbox', '/campaign/sandbox/')
+    : new CampaignFiles(campaignId, '/campaign/', campaignId === 'classic' ? 'classic.json' : 'campaign.json'))) as CampaignFiles;
   // Keep openings and edits responsive: route what fits in a frame, then finish the wires between frames.
   const game = new Game(files, authoring ? null : localStorage, campaignId, 12);
   let refining = 0;
@@ -233,7 +237,10 @@ function main() {
   const scenes = setupScenes($('scene'), () => PALETTES[view.scheme]);
   const campaign = setupCampaign(ctx, files, dialog, scenes, {
     resetBoard: resetBoardPanel,
-    theme: { choice: themeChoice, set: setTheme }, leave: playtest.leave, visit: playtest.visit,
+    theme: { choice: themeChoice, set: setTheme }, leave: playtest.leave, visit: sandbox ? () => {} : playtest.visit,
+    sandbox, menuFirst: params.has('menu'),
+    openSandbox: () => location.assign(`${location.pathname}?sandbox`),
+    openMainMenu: () => location.assign(`${location.pathname}?menu`),
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
   }, $('menu-btn'), $('help-btn'), $('next-level'));
 

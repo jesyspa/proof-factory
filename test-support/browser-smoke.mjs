@@ -27,7 +27,8 @@ async function play(page, origin) {
   assert.equal(await page.getByRole('dialog').getByRole('heading').textContent(), 'The student campaign has ended');
   await button('Play the main campaign').press('Enter');
   assert.equal(page.url(), `${origin}/editor/`);
-  await button('Play').press('Enter');
+  await button('Campaign (suggested)').press('Enter');
+  await button('Start').press('Enter');
   // The opening scene plays over the first job; Esc skips to it, and the Jobs list replays it.
   const scene = page.locator('#scene[open]');
   await scene.waitFor();
@@ -98,6 +99,20 @@ async function play(page, origin) {
   await page.mouse.move(...await center(board.locator('.part.zone.arm').first()));
   await page.mouse.up();
   assert.ok(await parts.count() > before, 'The dragged block was not placed');
+
+  // The Menu leads back to the main menu, and the sandbox opens an empty board with every block.
+  await button('Menu').press('Enter');
+  await button('Main menu').press('Enter');
+  assert.equal(await page.getByRole('dialog').getByRole('heading').textContent(), 'Proving with Pipes');
+  await button('Sandbox').press('Enter');
+  await page.waitForURL(`${origin}/editor/?sandbox`);
+  await page.locator('button[data-palette]').first().waitFor();
+  assert.ok(await page.locator('button[data-palette]').count() > 30, 'The sandbox palette is not full');
+  assert.equal(await page.locator('#job-title').textContent(), 'Sandbox');
+  await button('Menu').press('Enter');
+  await button('Main menu').press('Enter');
+  await page.waitForURL(`${origin}/editor/?menu`);
+  assert.equal(await page.getByRole('dialog').getByRole('heading').textContent(), 'Proving with Pipes');
 }
 
 // Review shows a made-up playtest record's screenshot and board under the page's policy.
