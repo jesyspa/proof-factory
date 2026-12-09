@@ -11,6 +11,8 @@
     "draft/shift11.json",
     "draft/shift3.json",
     "draft/shift5.json",
+    "draft/classical.json",
+    "draft/equality.json",
     "draft/shift6.json",
     "draft/shift9.json"
   ],
@@ -202,8 +204,7 @@
         { "id": "not_or_to_and_not", "title": "Rule out each side of an or" },
         { "id": "and_not_to_not_or", "title": "Neither claim can hold" },
         { "id": "iff_make", "title": "Pack both ways" },
-        { "id": "iff_use", "title": "Go back from q to p" },
-        { "id": "excluded_middle", "title": "Reach q whether p holds or not" }
+        { "id": "iff_use", "title": "Go back from q to p" }
       ],
       "scenes": [
         { "id": "claims", "before": "use_rule" },
@@ -216,7 +217,6 @@
         { "id": "not", "before": "not_elim", "title": "Saying no" },
         { "id": "false", "before": "contradiction", "title": "Nothing to open" },
         { "id": "both_ways", "before": "iff_make", "title": "There and back" },
-        { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" },
         { "id": "closing", "before": "end", "title": "Reasons are items" }
       ]
     },
@@ -224,10 +224,6 @@
       "id": "Predicate",
       "title": "Claims about values",
       "levels": [
-        { "id": "split", "title": "Choose the claim to split on" },
-        { "id": "by_contrapositive", "title": "Prove q when ¬q gives ¬p" },
-        { "id": "de_morgan", "title": "At least one claim is false" },
-        { "id": "not_not_elim", "title": "Use a ¬¬p as a p" },
         { "id": "pick_claim", "title": "Prove Q for 3" },
         { "id": "generalize", "title": "Prove Q for every value" },
         { "id": "forall_and", "title": "Prove both for every value" },
@@ -236,7 +232,31 @@
         { "id": "some_number", "title": "Find a number with Q" },
         { "id": "match_exists", "title": "Keep the value for P" },
         { "id": "match_exists_build", "title": "Get Q from some value" },
-        { "id": "not_exists", "title": "Show P holds nowhere" },
+        { "id": "not_exists", "title": "Show P holds nowhere" }
+      ],
+      "scenes": [
+        { "id": "claim_from_number", "before": "pick_claim", "title": "A claim about a number" },
+        { "id": "values", "before": "generalize", "title": "Claims about values" },
+        { "id": "some_value", "before": "witness", "title": "At least one" }
+      ]
+    },
+    {
+      "id": "ClassicalLogic",
+      "title": "Holds or not",
+      "levels": [
+        { "id": "excluded_middle", "title": "Reach q whether p holds or not" },
+        { "id": "by_contrapositive", "title": "Prove q when ¬q gives ¬p" },
+        { "id": "de_morgan", "title": "At least one claim is false" },
+        { "id": "not_not_elim", "title": "Use a ¬¬p as a p" }
+      ],
+      "scenes": [
+        { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" }
+      ]
+    },
+    {
+      "id": "Equality",
+      "title": "Equal values",
+      "levels": [
         { "id": "reflexive", "title": "Prove a equals itself" },
         { "id": "symmetric", "title": "Reverse an equality" },
         { "id": "substitute", "title": "Transfer P from a to b" },
@@ -247,10 +267,6 @@
         { "id": "congr_chain", "title": "Carry an equality through a function" }
       ],
       "scenes": [
-        { "id": "claim_stamps", "before": "split" },
-        { "id": "claim_from_number", "before": "pick_claim", "title": "A claim about a number" },
-        { "id": "values", "before": "generalize", "title": "Claims about values" },
-        { "id": "some_value", "before": "witness", "title": "At least one" },
         { "id": "same", "before": "reflexive", "title": "Equal values" },
         { "id": "opening_equality", "before": "symmetric", "title": "Open an equality" }
       ]

@@ -15,7 +15,7 @@ import type { Game } from './state.ts';
 import { readChapter } from '../../campaign/read.mjs';
 import { Shift } from '../level.ts';
 
-const files = ['inductive.json', 'implication.json', 'functors-monads.json', 'draft/numbers.json', 'draft/shift4.json', 'draft/shift5.json'];
+const files = ['inductive.json', 'implication.json', 'functors-monads.json', 'draft/numbers.json', 'draft/shift4.json', 'draft/shift5.json', 'draft/classical.json'];
 const shifts = layered(shiftFixtures(...files));
 const game = deferredGame(shifts);
 function open(file: string, id: string) {
@@ -272,7 +272,7 @@ test('a part with no room left of the work widens the machine that way, moving n
 });
 
 test('a block dropped anywhere on the floor of a new function zone is taken', () => {
-  const game = open('draft/shift5.json', 'de_morgan');
+  const game = open('draft/classical.json', 'de_morgan');
   assert.equal(game.place({ kind: 'lambda', blueprint: true }, root(game)), undefined);
   const zone = game.scene.nodes.find((v) => v.kind === 'lambda' && !v.locked)!;
   const view = { placing: { kind: 'const', name: 'And.intro' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
@@ -284,7 +284,7 @@ test('a block dropped anywhere on the floor of a new function zone is taken', ()
 });
 
 test('a Match let go just under a block lands below it, close by', () => {
-  const game = open('draft/shift5.json', 'not_not_elim');
+  const game = open('draft/classical.json', 'not_not_elim');
   const f = game.scene.nodes[0].floor!;
   assert.equal(game.place({ kind: 'const', name: 'Classical.em' }, root(game), { x: f.x + f.w / 2, y: f.y + 100 }, { centred: true }), undefined);
   const above = game.scene.nodes.find((v) => v.title === 'holds or not')!;
@@ -297,7 +297,7 @@ test('a Match let go just under a block lands below it, close by', () => {
 });
 
 test('a block let go on a Match, between its arms, is refused', () => {
-  const game = open('draft/shift5.json', 'by_contrapositive');
+  const game = open('draft/classical.json', 'by_contrapositive');
   const match = game.scene.nodes.find((v) => v.kind === 'match')!;
   const [left, right] = game.scene.nodes.filter((v) => v.holder === match.id);
   const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
@@ -320,7 +320,7 @@ test('a block let go just over a full output stands there and the build grows do
 });
 
 test('a function zone too big for the space over a block pushes the block down', () => {
-  const game = open('draft/shift5.json', 'de_morgan');
+  const game = open('draft/classical.json', 'de_morgan');
   const arm = game.scene.nodes.find((v) => v.kind === 'arm')!.id;
   const middle = () => game.scene.byId.get(arm)!.x + game.scene.byId.get(arm)!.w / 2;
   const top = game.scene.byId.get(arm)!.y;

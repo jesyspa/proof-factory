@@ -1,0 +1,120 @@
+{
+  "id": "Equality",
+  "title": "Equal values",
+  "intro": "An item of type `a = b` is a reason that `a` and `b` are the same value. Equal values can stand in for each other, and a function turns equal inputs into equal outputs.",
+  "levels": [
+    {
+      "id": "reflexive",
+      "title": "Prove a equals itself",
+      "kind": "theorem",
+      "statement": "(α : Type) (a : α) : a = a",
+      "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Eq.refl"],
+      "solution": "Eq.refl a"
+    },
+    {
+      "id": "symmetric",
+      "title": "Reverse an equality",
+      "kind": "theorem",
+      "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match h with\n  | Eq.refl _ => _",
+      "solution": "match h with\n  | Eq.refl _ => Eq.refl a"
+    },
+    {
+      "id": "substitute",
+      "title": "Transfer P from a to b",
+      "kind": "theorem",
+      "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match h with\n  | Eq.refl _ => ha",
+      "outro": "Whatever is proved about a value holds for anything equal to it.",
+      "leanNote": "This is dependent pattern matching: the types in an arm change to fit the case it handles."
+    },
+    {
+      "id": "flip_rule",
+      "title": "Turn a rule's equation round",
+      "intro": "The “flip” block turns a proof of `a = b` into a proof of `b = a`.",
+      "kind": "theorem",
+      "statement": "(α : Type) (f : α → α) (h : ∀ x, f x = x) (a : α) : a = f a",
+      "allows": { "constants": ["Eq.symm"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "highlights": ["Eq.symm"],
+      "solution": "Eq.symm (h a)"
+    },
+    {
+      "id": "chain_two",
+      "title": "Join two equalities",
+      "intro": "The “chain” block joins two equalities that meet in the middle: the first ends at the value the second starts from.",
+      "kind": "theorem",
+      "statement": "(α : Type) (a b c : α) (hab : a = b) (hbc : b = c) : a = c",
+      "allows": { "constants": ["Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Eq.trans"],
+      "solution": "Eq.trans hab hbc"
+    },
+    {
+      "id": "equation_chain",
+      "title": "Join equalities that face opposite ways",
+      "kind": "theorem",
+      "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
+      "allows": { "constants": ["Eq.refl", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.trans hab (Eq.symm hcb)"
+    },
+    {
+      "id": "congruence",
+      "title": "Prove equal outputs",
+      "intro": "The “both sides” block uses one function on both sides of an equality, because equal inputs give equal results. The function goes in on {canvasLevel:1}, since it shows up in the type the block makes.",
+      "kind": "theorem",
+      "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
+      "allows": { "constants": ["congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "congrArg _ h",
+      "noInfer": ["congrArg 4"],
+      "solution": "congrArg f h"
+    },
+    {
+      "id": "congr_chain",
+      "title": "Carry an equality through a function",
+      "kind": "theorem",
+      "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
+      "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Eq.trans (congrArg g h) k"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "same",
+      "before": "reflexive",
+      "title": "Equal values",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "An item of type `a = b` proves that `a` and `b` are the same value.",
+          "board": { "statement": "(α : Type) (a b : α) (h : a = b) : a = b", "term": "h", "focus": ["h"] }
+        },
+        {
+          "id": "b2",
+          "text": "The “same” block proves that any value equals itself.",
+          "board": {
+            "statement": "(α : Type) (f : α → α) (b : α) : f b = f b",
+            "term": "Eq.refl (f b)",
+            "focus": ["Eq.refl"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "opening_equality",
+      "before": "symmetric",
+      "title": "Open an equality",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A Match opens an equality too, with one arm, because “same” is the only way to make one from scratch. Inside the arm `b` is the same value as `a`, so types there that mentioned `b` say `a`.",
+          "board": {
+            "statement": "(α : Type) (f : α → α) (a b : α) (h : a = b) : f a = f b",
+            "term": "match h with | Eq.refl _ => _"
+          }
+        }
+      ]
+    }
+  ]
+}

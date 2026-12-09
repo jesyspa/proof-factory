@@ -1,56 +1,8 @@
 {
   "id": "Predicate",
   "title": "Claims about values",
-  "intro": "Claims are types: claims about every value, about some value, and about two values being equal.",
+  "intro": "Claims can be about every value, or about some value.",
   "levels": [
-    {
-      "id": "split",
-      "title": "Choose the claim to split on",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
-      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "noInfer": ["Classical.em 0"],
-      "start": "match Classical.em _ with\n  | Or.inl h => _\n  | Or.inr h => _",
-      "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "With `p` wired, one arm gets the `p` that the first rule takes and the other the `¬p` that the second takes.",
-      "leanNote": "The “holds or not” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
-    },
-    {
-      "id": "by_contrapositive",
-      "title": "Prove q when ¬q gives ¬p",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
-      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "noInfer": ["Classical.em 0"],
-      "start": "match Classical.em _ with\n  | Or.inl hq => _\n  | Or.inr hnq => _",
-      "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "Where `q` fails, the rule turns the `¬q` into a `¬p`, which clashes with your `p`, so that arm reaches `False` and can deliver anything.",
-      "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
-    },
-    {
-      "id": "de_morgan",
-      "title": "At least one claim is false",
-      "intro": "`¬p ∨ ¬q` holds where `p` fails or `q` fails, and with a `p` in hand, the `¬(p ∧ q)` turns any `q` into `False`.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "noInfer": ["Classical.em 0"],
-      "start": "match Classical.em _ with\n  | Or.inl hp => _\n  | Or.inr hnp => _",
-      "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
-      "leanNote": "This is one of De Morgan's laws. The other three hold without `Classical.em`."
-    },
-    {
-      "id": "not_not_elim",
-      "title": "Use a ¬¬p as a p",
-      "intro": "A `¬¬p` is a function that turns a `¬p` into `False`, so it holds no `p` to take out.",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
-      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "noInfer": ["Classical.em 0"],
-      "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "Where `p` fails, the `¬¬p` turns the `¬p` into `False`, so only the arm with a `p` has work to do.",
-      "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
-    },
     {
       "id": "pick_claim",
       "title": "Prove Q for 3",
@@ -138,114 +90,9 @@
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
       "outro": "Whichever value an `∃ x, P x` holds, the rule turns its proof into `False`. So there can be no such value."
-    },
-    {
-      "id": "reflexive",
-      "title": "Prove a equals itself",
-      "kind": "theorem",
-      "statement": "(α : Type) (a : α) : a = a",
-      "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["Eq.refl"],
-      "solution": "Eq.refl a"
-    },
-    {
-      "id": "symmetric",
-      "title": "Reverse an equality",
-      "kind": "theorem",
-      "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
-      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match h with\n  | Eq.refl _ => _",
-      "solution": "match h with\n  | Eq.refl _ => Eq.refl a"
-    },
-    {
-      "id": "substitute",
-      "title": "Transfer P from a to b",
-      "kind": "theorem",
-      "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
-      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match h with\n  | Eq.refl _ => ha",
-      "outro": "Whatever is proved about a value holds for anything equal to it.",
-      "leanNote": "This is dependent pattern matching: the types in an arm change to fit the case it handles."
-    },
-    {
-      "id": "flip_rule",
-      "title": "Turn a rule's equation round",
-      "intro": "The “flip” block turns a proof of `a = b` into a proof of `b = a`.",
-      "kind": "theorem",
-      "statement": "(α : Type) (f : α → α) (h : ∀ x, f x = x) (a : α) : a = f a",
-      "allows": { "constants": ["Eq.symm"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "highlights": ["Eq.symm"],
-      "solution": "Eq.symm (h a)"
-    },
-    {
-      "id": "chain_two",
-      "title": "Join two equalities",
-      "intro": "The “chain” block joins two equalities that meet in the middle: the first ends at the value the second starts from.",
-      "kind": "theorem",
-      "statement": "(α : Type) (a b c : α) (hab : a = b) (hbc : b = c) : a = c",
-      "allows": { "constants": ["Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["Eq.trans"],
-      "solution": "Eq.trans hab hbc"
-    },
-    {
-      "id": "equation_chain",
-      "title": "Join equalities that face opposite ways",
-      "kind": "theorem",
-      "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
-      "allows": { "constants": ["Eq.refl", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Eq.trans hab (Eq.symm hcb)"
-    },
-    {
-      "id": "congruence",
-      "title": "Prove equal outputs",
-      "intro": "The “both sides” block uses one function on both sides of an equality, because equal inputs give equal results. The function goes in on {canvasLevel:1}, since it shows up in the type the block makes.",
-      "kind": "theorem",
-      "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
-      "allows": { "constants": ["congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "congrArg _ h",
-      "noInfer": ["congrArg 4"],
-      "solution": "congrArg f h"
-    },
-    {
-      "id": "congr_chain",
-      "title": "Carry an equality through a function",
-      "kind": "theorem",
-      "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
-      "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Eq.trans (congrArg g h) k"
     }
   ],
   "scenes": [
-    {
-      "id": "claim_stamps",
-      "before": "split",
-      "card": true,
-      "beats": [
-        {
-          "id": "layer",
-          "text": "Reasons were items too, and their claims were their types. In this shift {canvasLevel:1}, where types are made, is open again."
-        },
-        {
-          "id": "b1",
-          "text": "Claims are types too, marked `P`. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them. The `P` sockets of “both” can stay empty, because the board reads their claims off `hp` and `hq`.",
-          "board": { "upper": true, "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq" }
-        },
-        {
-          "id": "b2",
-          "text": "The “holds or not” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r holds or not”.",
-          "board": { "upper": true, "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
-        },
-        {
-          "id": "b3",
-          "text": "The claim wired there decides what the arms of a Match on the block get: a reason for `r` in one and a `¬r` in the other.",
-          "board": {
-            "upper": true,
-            "statement": "(r q : Prop) : q",
-            "term": "match Classical.em r with\n  | Or.inl h => _\n  | Or.inr h => _"
-          }
-        }
-      ]
-    },
     {
       "id": "claim_from_number",
       "before": "pick_claim",
@@ -345,42 +192,6 @@
           "board": {
             "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x) : ∃ x, Q x",
             "term": "match h with | Exists.intro w k => _"
-          }
-        }
-      ]
-    },
-    {
-      "id": "same",
-      "before": "reflexive",
-      "title": "Equal values",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "An item of type `a = b` proves that `a` and `b` are the same value.",
-          "board": { "statement": "(α : Type) (a b : α) (h : a = b) : a = b", "term": "h", "focus": ["h"] }
-        },
-        {
-          "id": "b2",
-          "text": "The “same” block proves that any value equals itself.",
-          "board": {
-            "statement": "(α : Type) (f : α → α) (b : α) : f b = f b",
-            "term": "Eq.refl (f b)",
-            "focus": ["Eq.refl"]
-          }
-        }
-      ]
-    },
-    {
-      "id": "opening_equality",
-      "before": "symmetric",
-      "title": "Open an equality",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "A Match opens an equality too, with one arm, because “same” is the only way to make one from scratch. Inside the arm `b` is the same value as `a`, so types there that mentioned `b` say `a`.",
-          "board": {
-            "statement": "(α : Type) (f : α → α) (a b : α) (h : a = b) : f a = f b",
-            "term": "match h with | Eq.refl _ => _"
           }
         }
       ]

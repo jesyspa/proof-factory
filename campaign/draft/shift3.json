@@ -237,17 +237,6 @@
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Iff.mpr h hq",
       "start": "Iff.mpr _ _"
-    },
-    {
-      "id": "excluded_middle",
-      "title": "Reach q whether p holds or not",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (hpq : p → q) (hnpq : ¬p → q) : q",
-      "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "start": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => _",
-      "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => hnpq hnp",
-      "outro": "“holds or not” covers any claim without saying which side holds, so a function for each side is enough to reach `q`.",
-      "leanNote": "“holds or not” is `Classical.em`, the law of excluded middle. It is an axiom: a statement taken as true without proof."
     }
   ],
   "scenes": [
@@ -439,26 +428,6 @@
           "id": "b2",
           "text": "“forwards” uses the function from `p` to `q`, as here, and “backwards” uses the one from `q` to `p`.",
           "board": { "statement": "(p q : Prop) (x : p ↔ q) (a : p) : q", "term": "Iff.mp x a", "play": "run" }
-        }
-      ]
-    },
-    {
-      "id": "either_way",
-      "before": "excluded_middle",
-      "title": "Split on a claim",
-      "beats": [
-        {
-          "id": "b2",
-          "text": "The “holds or not” block hands on an item of type `r ∨ ¬r` for any claim `r`, without saying which side holds.",
-          "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
-        },
-        {
-          "id": "b3",
-          "text": "A Match on it has an arm where `r` holds and an arm where it fails, and only one of them runs.",
-          "board": {
-            "statement": "(r s : Prop) : s",
-            "term": "match Classical.em r with\n  | Or.inl a => _\n  | Or.inr b => _"
-          }
         }
       ]
     },

@@ -1,0 +1,76 @@
+{
+  "id": "ClassicalLogic",
+  "title": "Holds or not",
+  "intro": "A claim holds or it fails. The “holds or not” block hands on one of the two without saying which, and a Match on it has an arm for each.",
+  "levels": [
+    {
+      "id": "excluded_middle",
+      "title": "Reach q whether p holds or not",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hpq : p → q) (hnpq : ¬p → q) : q",
+      "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "start": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => _",
+      "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => hnpq hnp",
+      "outro": "“holds or not” covers any claim without saying which side holds, so a function for each side is enough to reach `q`.",
+      "leanNote": "“holds or not” is `Classical.em`, the law of excluded middle. It is an axiom: a statement taken as true without proof."
+    },
+    {
+      "id": "by_contrapositive",
+      "title": "Prove q when ¬q gives ¬p",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl hq => _\n  | Or.inr hnq => _",
+      "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
+      "outro": "Where `q` fails, the rule turns the `¬q` into a `¬p`, which clashes with your `p`, so that arm reaches `False` and can deliver anything.",
+      "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
+    },
+    {
+      "id": "de_morgan",
+      "title": "At least one claim is false",
+      "intro": "`¬p ∨ ¬q` holds where `p` fails or `q` fails, and with a `p` in hand, the `¬(p ∧ q)` turns any `q` into `False`.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl hp => _\n  | Or.inr hnp => _",
+      "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
+      "leanNote": "This is one of De Morgan's laws. The other three hold without `Classical.em`."
+    },
+    {
+      "id": "not_not_elim",
+      "title": "Use a ¬¬p as a p",
+      "intro": "A `¬¬p` is a function that turns a `¬p` into `False`, so it holds no `p` to take out.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Classical.em 0"],
+      "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
+      "outro": "Where `p` fails, the `¬¬p` turns the `¬p` into `False`, so only the arm with a `p` has work to do.",
+      "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "either_way",
+      "before": "excluded_middle",
+      "title": "Split on a claim",
+      "beats": [
+        {
+          "id": "b2",
+          "text": "The “holds or not” block hands on an item of type `r ∨ ¬r` for any claim `r`, without saying which side holds.",
+          "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
+        },
+        {
+          "id": "b3",
+          "text": "A Match on it has an arm where `r` holds and an arm where it fails, and only one of them runs.",
+          "board": {
+            "statement": "(r s : Prop) : s",
+            "term": "match Classical.em r with\n  | Or.inl a => _\n  | Or.inr b => _"
+          }
+        }
+      ]
+    }
+  ]
+}

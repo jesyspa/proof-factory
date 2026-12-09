@@ -40,5 +40,36 @@
     "scenes": {
       "maybe": "draft/operators.json"
     }
+  },
+  "draft/shift3.json": {
+    "shift": "Reasons",
+    "jobs": {
+      "excluded_middle": "draft/classical.json"
+    },
+    "scenes": {
+      "either_way": "draft/classical.json"
+    }
+  },
+  "draft/shift5.json": {
+    "shift": "Predicate",
+    "jobs": {
+      "split": null,
+      "by_contrapositive": "draft/classical.json",
+      "de_morgan": "draft/classical.json",
+      "not_not_elim": "draft/classical.json",
+      "reflexive": "draft/equality.json",
+      "symmetric": "draft/equality.json",
+      "substitute": "draft/equality.json",
+      "flip_rule": "draft/equality.json",
+      "chain_two": "draft/equality.json",
+      "equation_chain": "draft/equality.json",
+      "congruence": "draft/equality.json",
+      "congr_chain": "draft/equality.json"
+    },
+    "scenes": {
+      "claim_stamps": null,
+      "same": "draft/equality.json",
+      "opening_equality": "draft/equality.json"
+    }
   }
 }

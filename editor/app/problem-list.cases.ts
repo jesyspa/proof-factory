@@ -237,8 +237,9 @@ test('an input whose type a neighbor’s wire will tell waits for it', () => {
 });
 
 test('an input with no known type goes by its name or block, and a hidden one by name', () => {
-  const shift = new Shift(readChapter('draft/shift5.json'));
+  const predicate = new Shift(readChapter('draft/shift5.json')), equality = new Shift(readChapter('draft/equality.json'));
   const listed = (id: string, change: (machine: Machine) => void, solution = false) => {
+    const shift = predicate.index.has(id) ? predicate : equality;
     const i = shift.index.get(id)!, machine = shift.machine(i, { solution });
     change(machine);
     const result = shift.check(i, machine), { analysis } = result.machines.at(-1)!;
