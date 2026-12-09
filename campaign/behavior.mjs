@@ -289,7 +289,7 @@ const suiteTable = {
     nothing: examples([[]]),
     take_shape: examples([[shapeLeft(arrow)], [colourRight(red)], [shapeLeft(triangle)]]),
   },
-  Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'iterate') },
+  Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'two', 'double', 'iterate') },
   Stamps: stamps,
   Naturals: naturals,
   Lists: {

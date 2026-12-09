@@ -112,18 +112,21 @@
         "Choices"
       ],
       "levels": [
+        { "id": "two", "title": "Make 2 from 0 and +1" },
+        { "id": "is_zero", "title": "Test whether a number is 0" },
         { "id": "pred", "title": "Count one back, stopping at 0" },
         { "id": "try_pred", "title": "Count one back, or say there is none" },
         { "id": "try_pred_twice", "title": "Count two back, or say there is none" },
-        { "id": "is_zero", "title": "Test whether a number is 0" },
+        { "id": "double", "title": "Double a number" },
         { "id": "add", "title": "Add by counting" },
         { "id": "is_even", "title": "Test whether a number is even" },
         { "id": "mul", "title": "Multiply by counting" },
         { "id": "iterate", "title": "Use a function n times" }
       ],
       "scenes": [
-        { "id": "counting", "before": "pred", "title": "What a number is made of" },
-        { "id": "self", "before": "add", "title": "A level that runs itself" }
+        { "id": "counting", "before": "two", "title": "What a number is made of" },
+        { "id": "opening", "before": "is_zero", "title": "Opening a number" },
+        { "id": "self", "before": "double", "title": "A level that runs itself" }
       ]
     },
     {

@@ -94,7 +94,7 @@ const goals = {
     nothing: 'Return the value that holds no shape.',
     take_shape: 'Return the shape in the sum on the right side, or the only value of Unit on the left if it holds a colour.',
   },
-  Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(numbers, 'iterate') },
+  Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(numbers, 'two', 'double', 'iterate') },
 
   Stamps: {
     same: 'Return the value unchanged.',
