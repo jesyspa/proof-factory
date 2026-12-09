@@ -2,8 +2,9 @@
   "title": "First Shifts",
   "chapters": [
     "draft/numbers.json",
-    "draft/shift10.json",
+    "draft/products.json",
     "draft/shift2.json",
+    "draft/recursion.json",
     "draft/shift4.json",
     "draft/shift8.json",
     "draft/shift11.json",
@@ -29,17 +30,21 @@
         { "id": "apply", "title": "Use a function from an input" },
         { "id": "twice", "title": "Use a function twice" },
         { "id": "add_four", "title": "Add four with twice" },
-        { "id": "compose", "title": "Join two functions" }
+        { "id": "compose", "title": "Join two functions" },
+        { "id": "add_from", "title": "Make a function that adds m" },
+        { "id": "feed_both", "title": "Feed one number to both steps" }
       ],
       "scenes": [
         { "id": "opening", "before": "plus_one" },
         { "id": "zone", "before": "triple_plus_one", "title": "Zones" },
         { "id": "blueprint", "before": "double_plus_one_twice", "title": "Function zones" },
-        { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" }
+        { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
+        { "id": "machine_out", "before": "add_from", "title": "A job that makes functions" },
+        { "id": "two_inputs", "before": "feed_both", "title": "Two inputs, one at a time" }
       ]
     },
     {
-      "id": "Records",
+      "id": "Products",
       "title": "Items with compartments",
       "levels": [
         { "id": "coord_sum", "title": "Add x and y" },
@@ -47,36 +52,44 @@
         { "id": "add_points", "title": "Add two points" },
         { "id": "run_twice", "title": "Take two steps" },
         { "id": "count_up", "title": "Make a counter" },
-        { "id": "advance", "title": "Move a counter on" }
-      ],
-      "scenes": [
-        { "id": "opening", "before": "coord_sum" },
-        { "id": "counters", "before": "run_twice", "title": "A function in a compartment" }
-      ]
-    },
-    {
-      "id": "Choices",
-      "title": "Pairs, choices and counting",
-      "levels": [
+        { "id": "advance", "title": "Move a counter on" },
         { "id": "pack", "title": "Pack a number and a flag" },
         { "id": "copy", "title": "Pack the same number twice" },
         { "id": "first_number", "title": "Take the first number from a pair" },
         { "id": "sum_pair", "title": "Add the numbers in a pair" },
         { "id": "swap", "title": "Swap the parts of a pair" },
+        { "id": "uncurry", "title": "Use a two-step function on a pair" },
+        { "id": "curry", "title": "Turn a function on pairs into a two-step function" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "coord_sum" },
+        { "id": "counters", "before": "run_twice", "title": "A function in a compartment" },
+        { "id": "pairs", "before": "pack", "title": "Pairs" }
+      ]
+    },
+    {
+      "id": "Choices",
+      "title": "Flags and choices",
+      "levels": [
         { "id": "negate", "title": "Flip a flag" },
         { "id": "both_true", "title": "Test whether both flags are true" },
         { "id": "flag_to_number", "title": "Turn a flag into a number" },
         { "id": "to_number", "title": "Turn a number or a flag into a number" },
         { "id": "wrap", "title": "Pack a number as a choice" },
         { "id": "mirror", "title": "Swap the sides of a choice" },
-        { "id": "add_from", "title": "Make a function that adds m" },
-        { "id": "feed_both", "title": "Feed one number to both steps" },
-        { "id": "uncurry", "title": "Use a two-step function on a pair" },
-        { "id": "curry", "title": "Turn a function on pairs into a two-step function" },
-        { "id": "pred", "title": "Count one back, stopping at 0" },
         { "id": "nothing", "title": "Make an item that holds no number" },
+        { "id": "or_default", "title": "Supply a fallback for a missing number" }
+      ],
+      "scenes": [
+        { "id": "choices", "before": "negate", "title": "One thing or another" }
+      ]
+    },
+    {
+      "id": "Recursion",
+      "title": "Counting and repeating",
+      "levels": [
+        { "id": "pred", "title": "Count one back, stopping at 0" },
         { "id": "try_pred", "title": "Count one back, or say there is none" },
-        { "id": "or_default", "title": "Supply a fallback for a missing number" },
         { "id": "try_pred_twice", "title": "Count two back, or say there is none" },
         { "id": "is_zero", "title": "Test whether a number is 0" },
         { "id": "add", "title": "Add by counting" },
@@ -84,10 +97,6 @@
         { "id": "mul", "title": "Multiply by counting" }
       ],
       "scenes": [
-        { "id": "pairs", "before": "pack" },
-        { "id": "choices", "before": "negate", "title": "One thing or another" },
-        { "id": "machine_out", "before": "add_from", "title": "A job that makes functions" },
-        { "id": "two_inputs", "before": "feed_both", "title": "Two inputs, one at a time" },
         { "id": "counting", "before": "pred", "title": "What a number is made of" },
         { "id": "self", "before": "add", "title": "A job that runs itself" }
       ]

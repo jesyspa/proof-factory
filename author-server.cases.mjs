@@ -38,7 +38,7 @@ async function fixture(t, options) {
 }
 
 test('every shift file is in house style', async () => {
-  const names = (await readdir(source, { recursive: true })).filter((name) => name.endsWith('.json') && !name.endsWith('campaign.json') && name !== 'classic.json');
+  const names = (await readdir(source, { recursive: true })).filter((name) => name.endsWith('.json') && !name.endsWith('campaign.json') && name !== 'classic.json' && name !== 'moves.json');
   assert.ok(names.length > 10);
   for (const name of names) {
     const text = await readFile(new URL(name, source), 'utf8');

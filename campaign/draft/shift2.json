@@ -1,60 +1,9 @@
 {
   "id": "Choices",
-  "title": "Pairs, choices and counting",
-  "intro": "Items that hold two things at once, items that hold one of two things, and numbers that can be taken apart.",
+  "title": "Flags and choices",
+  "intro": "A flag is an item that is `true` or `false`, and a choice holds one of two things. A choice can also hold a number or nothing.",
   "layers": false,
   "levels": [
-    {
-      "id": "pack",
-      "title": "Pack a number and a flag",
-      "kind": "def",
-      "statement": "(n : Nat) (b : Bool) : Nat × Bool",
-      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "Prod.mk n _",
-      "solution": "Prod.mk n b",
-      "values": [{ "n": "3", "b": "Bool.true" }, { "n": "0", "b": "Bool.false" }],
-      "leanNote": "Lean writes a pair as `(n, b)`, and “pair” is the constant `Prod.mk`."
-    },
-    {
-      "id": "copy",
-      "title": "Pack the same number twice",
-      "kind": "def",
-      "statement": "(n : Nat) : Nat × Nat",
-      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Prod.mk n n",
-      "values": [{ "n": "4" }],
-      "highlights": ["Prod.mk"]
-    },
-    {
-      "id": "first_number",
-      "title": "Take the first number from a pair",
-      "kind": "def",
-      "statement": "(x : Nat × Nat) : Nat",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["match"],
-      "start": "match x with\n  | Prod.mk a b => _",
-      "solution": "match x with\n  | Prod.mk a b => a",
-      "values": [{ "x": "Prod.mk 3 5" }],
-      "outro": "An arm's wires can stay unused."
-    },
-    {
-      "id": "sum_pair",
-      "title": "Add the numbers in a pair",
-      "kind": "def",
-      "statement": "(x : Nat × Nat) : Nat",
-      "allows": { "constants": ["Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match x with\n  | Prod.mk a b => a + b",
-      "values": [{ "x": "Prod.mk 3 5" }]
-    },
-    {
-      "id": "swap",
-      "title": "Swap the parts of a pair",
-      "kind": "def",
-      "statement": "(x : Nat × Bool) : Bool × Nat",
-      "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
-      "values": [{ "x": "Prod.mk 3 Bool.true" }]
-    },
     {
       "id": "negate",
       "title": "Flip a flag",
@@ -121,63 +70,6 @@
       "start": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _"
     },
     {
-      "id": "add_from",
-      "title": "Make a function that adds m",
-      "kind": "def",
-      "intro": "Wires from outside can run into a function zone. The function it hands out uses what they carry every time it is used. A dim + on a zone means its type has room for no more inputs.",
-      "statement": "(m : Nat) : Nat → Nat",
-      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "start": "fun n => _ + n",
-      "solution": "fun n => m + n",
-      "values": [{ "m": "3" }],
-      "toolValues": ["4"],
-      "outro": "The wire to the output shows the function at work: “4 → 7” means it turns 4 into 7. Each number makes a different function: 3 makes one that adds 3, and 0 makes one that changes nothing."
-    },
-    {
-      "id": "feed_both",
-      "title": "Feed one number to both steps",
-      "kind": "def",
-      "statement": "(f : Nat → Nat → Nat) (n : Nat) : Nat",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "f n n",
-      "values": [{ "f": "add_from", "n": "4" }]
-    },
-    {
-      "id": "uncurry",
-      "title": "Use a two-step function on a pair",
-      "kind": "def",
-      "statement": "(f : Nat → Nat → Nat) (x : Nat × Nat) : Nat",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "match x with\n  | Prod.mk a b => f a b",
-      "values": [{ "f": "add_from", "x": "Prod.mk 3 5" }]
-    },
-    {
-      "id": "curry",
-      "title": "Turn a function on pairs into a two-step function",
-      "kind": "def",
-      "intro": "A function zone with two inputs hands out a function that takes them one at a time. “add pair” is the job “Add the numbers in a pair”.",
-      "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
-      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "highlights": ["input"],
-      "start": { "detached": "fun a => f (Prod.mk a _)" },
-      "solution": "fun a b => f (Prod.mk a b)",
-      "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
-      "outro": "The wire to the output reads “1, 3 → 4”: the function takes 1, then 3, and gives 4. A function on pairs and a two-step function can each be built from the other, so either one can do the other's work.",
-      "values": [{ "f": "sum_pair" }],
-      "toolValues": ["1", "3"]
-    },
-    {
-      "id": "pred",
-      "title": "Count one back, stopping at 0",
-      "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
-      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k",
-      "values": [{ "n": "3" }, { "n": "0" }],
-      "outro": "At 0 there is no smaller number, so the “0” arm delivers 0 itself."
-    },
-    {
       "id": "nothing",
       "title": "Make an item that holds no number",
       "intro": "`Unit` is a type with a single value, which the “only value” block makes. An item of type `Unit ⊕ Nat` holds a number on the right, or that value on the left to say there is no number.",
@@ -188,17 +80,6 @@
       "solution": "Sum.inl Unit.unit"
     },
     {
-      "id": "try_pred",
-      "title": "Count one back, or say there is none",
-      "intro": "At 0 there is no smaller number, and the left side can say so.",
-      "kind": "def",
-      "statement": "(n : Nat) : Unit ⊕ Nat",
-      "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "n": "3" }, { "n": "0" }],
-      "solution": "match n with\n  | Nat.zero => Sum.inl Unit.unit\n  | Nat.succ k => Sum.inr k",
-      "outro": "“−1” gives 0 for both 1 and 0, but this tells the 0 that comes from 1 apart from no number at all."
-    },
-    {
       "id": "or_default",
       "title": "Supply a fallback for a missing number",
       "kind": "def",
@@ -206,97 +87,9 @@
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "values": [{ "x": "Sum.inr 2", "d": "5" }, { "x": "Sum.inl Unit.unit", "d": "5" }],
       "solution": "match x with\n  | Sum.inl u => d\n  | Sum.inr n => n"
-    },
-    {
-      "id": "try_pred_twice",
-      "title": "Count two back, or say there is none",
-      "intro": "A Match can open the item that a block hands on, as well as an input.",
-      "kind": "def",
-      "statement": "(n : Nat) : Unit ⊕ Nat",
-      "allows": { "constants": ["try_pred", "Sum.inl", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "n": "3" }, { "n": "1" }],
-      "solution": "match try_pred n with\n  | Sum.inl u => Sum.inl u\n  | Sum.inr k => try_pred k",
-      "outro": "Once a step finds no number, the next step has nothing to work on, so the left side is handed on as it is."
-    },
-    {
-      "id": "is_zero",
-      "title": "Test whether a number is 0",
-      "kind": "def",
-      "statement": "(n : Nat) : Bool",
-      "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => Bool.false",
-      "values": [{ "n": "0" }, { "n": "3" }]
-    },
-    {
-      "id": "add",
-      "title": "Add by counting",
-      "kind": "def",
-      "intro": "Self takes the same inputs as the whole job, in the same order: the number to add to, then the number to count down.",
-      "statement": "(m n : Nat) : Nat",
-      "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["self"],
-      "noInfer": ["Self 0", "Self 1"],
-      "showNames": ["m", "n"],
-      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Nat.succ (add _ k)",
-      "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
-      "values": [{ "m": "3", "n": "2" }],
-      "outro": "Self keeps `m` and counts `n` down to 0, and each “+1” on the way back adds one of the steps it took.",
-      "leanNote": "This is how Lean defines `Nat.add`: by recursion on the second number."
-    },
-    {
-      "id": "is_even",
-      "title": "Test whether a number is even",
-      "kind": "def",
-      "intro": "“opposite” is the job “Flip a flag”. Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even.",
-      "statement": "(n : Nat) : Bool",
-      "allows": { "constants": ["Bool.true", "negate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "noInfer": ["Self 0"],
-      "start": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => _",
-      "solution": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => negate (is_even k)",
-      "values": [{ "n": "3" }, { "n": "2" }],
-      "highlights": ["negate"]
-    },
-    {
-      "id": "mul",
-      "title": "Multiply by counting",
-      "kind": "def",
-      "statement": "(m n : Nat) : Nat",
-      "allows": { "constants": ["Nat.zero", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "noInfer": ["Self 0", "Self 1"],
-      "showNames": ["m", "n"],
-      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => mul m k + m",
-      "values": [{ "m": "3", "n": "2" }],
-      "outro": "Each step down to 0 adds one more `m`, so `n` steps add up to `m` times `n`."
     }
   ],
   "scenes": [
-    {
-      "id": "pairs",
-      "before": "pack",
-      "card": true,
-      "beats": [
-        { "id": "b1", "text": "A flag is `true` or `false`, and its type is `Bool`." },
-        {
-          "id": "b2",
-          "text": "A “true” block makes the flag `true`.",
-          "board": { "statement": ": Bool", "term": "Bool.true", "play": "run", "values": {} }
-        },
-        {
-          "id": "b3",
-          "text": "A “pair” block packs a number and a flag into one item. Its type is `Nat × Bool`, which says what each part holds.",
-          "board": { "statement": ": Nat × Bool", "term": "Prod.mk 3 Bool.false", "play": "run", "values": {} }
-        },
-        {
-          "id": "b4",
-          "text": "A Match opens a pair. Its arm hands you both parts on wires of their own, so you can use either one.",
-          "board": {
-            "statement": "(x : Nat × Bool) : Nat",
-            "term": "match x with\n  | Prod.mk a b => _",
-            "values": { "x": "Prod.mk 3 Bool.false" }
-          }
-        }
-      ]
-    },
     {
       "id": "choices",
       "before": "negate",
@@ -328,109 +121,6 @@
             "statement": "(x : Nat ⊕ Bool) : Nat",
             "term": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _",
             "values": { "x": "Sum.inr Bool.false" }
-          }
-        }
-      ]
-    },
-    {
-      "id": "machine_out",
-      "before": "add_from",
-      "title": "A job that makes functions",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "A function zone hands a whole function to the output. This one adds 2 to whatever number it later gets.",
-          "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2" }
-        }
-      ]
-    },
-    {
-      "id": "two_inputs",
-      "before": "feed_both",
-      "title": "Two inputs, one at a time",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "“make adder” is the job “Make a function that adds m”. It takes 3 and hands its function to the Build, which feeds that function 5 and gets 8.",
-          "board": {
-            "statement": "(m n : Nat) : Nat",
-            "term": "add_from m n",
-            "play": "run",
-            "values": { "m": "3", "n": "5" }
-          }
-        },
-        {
-          "id": "b3",
-          "text": "An item of type `Nat → (Nat → Nat)` is a function that takes a number and hands back a function. One Build with two sockets feeds it both numbers.",
-          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "spelledOut": true }
-        },
-        {
-          "id": "b4",
-          "text": "The type is usually written without the parentheses, as `Nat → Nat → Nat`, and means a function that takes two numbers one at a time.",
-          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n" }
-        }
-      ]
-    },
-    {
-      "id": "counting",
-      "before": "pred",
-      "title": "What a number is made of",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "Every number is 0 or one more than a smaller number. Here 2 is a “0” block with two “+1” blocks after it.",
-          "board": { "statement": ": Nat", "term": "Nat.succ (Nat.succ Nat.zero)", "play": "run", "values": {} }
-        },
-        {
-          "id": "b2",
-          "text": "A Match on a number has an arm for each. The “+1” arm hands you the number one smaller, so for 3 you get 2.",
-          "board": {
-            "statement": "(n : Nat) : Nat",
-            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
-            "values": { "n": "3" }
-          }
-        }
-      ]
-    },
-    {
-      "id": "self",
-      "before": "add",
-      "title": "A job that runs itself",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "The “+1” arm hands you a smaller number, and your build could handle that number too. A Self block is your build, run again on whatever you feed it.",
-          "board": {
-            "statement": "(n : Nat) : Nat",
-            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self _",
-            "values": { "n": "3" }
-          }
-        },
-        {
-          "id": "b2",
-          "text": "With 3, the “+1” arm feeds Self 2, so the build runs again on 2.",
-          "board": {
-            "statement": "(n : Nat) : Nat",
-            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self k",
-            "values": { "n": "3" }
-          }
-        },
-        {
-          "id": "b3",
-          "text": "The run on 2 feeds Self 1, and the run on 1 feeds Self 0.",
-          "board": {
-            "statement": "(n : Nat) : Nat",
-            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self k",
-            "values": { "n": "2" }
-          }
-        },
-        {
-          "id": "b4",
-          "text": "With 0, the “0” arm runs and Self is not used, so the runs stop. Each run gets a smaller number than the one before, so they always reach 0.",
-          "board": {
-            "statement": "(n : Nat) : Nat",
-            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Self k",
-            "values": { "n": "0" }
           }
         }
       ]

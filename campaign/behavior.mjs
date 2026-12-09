@@ -191,6 +191,9 @@ const choices = {
   mul: naturals.mul,
 };
 
+/** The entries of a table for the named jobs. @template T @param {Record<string, T>} table @param {string[]} ids @returns {Record<string, T>} */
+const only = (table, ...ids) => Object.fromEntries(ids.map((id) => [id, table[id]]));
+
 const flip = fn(bool, (b) => match(b, [], fn(bool, () => bool), [arm('Bool.false', [], yes), arm('Bool.true', [], no)]), 'b');
 const stamps = {
   same: examples([[nat, three], [bool, yes]]),
@@ -208,6 +211,16 @@ const stamps = {
   uncurry: examples([[nat, nat, nat, combine, pair(nat, nat, one, three)], [nat, nat, nat, combine, pair(nat, nat, four, zero)]]),
 };
 
+const records = {
+  origin: examples([[]]), swap: examples(points), step_right: examples(points),
+  coord_sum: examples(points),
+  add_points: examples([[point(one, four), point(three, zero)], [point(two, two), point(zero, one)]]),
+  run_twice: examples([[counter(three, inc)], [counter(two, twice)]]),
+  count_up: [...examples([[zero], [three]], counterAt(zero)), ...examples([[four]], counterAt(three))],
+  advance: [...examples([[counter(three, inc)]], counterAt(zero)),
+    ...examples([[counter(two, twice)]], counterAt(three))],
+};
+
 /** @type {Record<string, Record<string, Case[]>>} */
 const suiteTable = {
   Machines: {
@@ -219,8 +232,10 @@ const suiteTable = {
     twice: examples([[inc, three], [twice, three], [inc, zero]]),
     add_four: doubling,
     compose: examples([[inc, twice], [twice, inc]], (value) => app(value, three)),
+    ...only(choices, 'add_from', 'feed_both'),
   },
-  Choices: choices,
+  Choices: only(choices, 'negate', 'both_true', 'flag_to_number', 'to_number', 'wrap', 'mirror', 'nothing', 'or_default'),
+  Recursion: only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'),
   Stamps: stamps,
   Naturals: naturals,
   Lists: {
@@ -253,15 +268,12 @@ const suiteTable = {
     total: examples([[leaf(nat)], [single(nat, two)], [tree]]),
     double: doubling,
   },
-  Records: {
-    origin: examples([[]]), swap: examples(points), step_right: examples(points),
-    coord_sum: examples(points),
-    add_points: examples([[point(one, four), point(three, zero)], [point(two, two), point(zero, one)]]),
-    run_twice: examples([[counter(three, inc)], [counter(two, twice)]]),
-    count_up: [...examples([[zero], [three]], counterAt(zero)), ...examples([[four]], counterAt(three))],
-    advance: [...examples([[counter(three, inc)]], counterAt(zero)),
-      ...examples([[counter(two, twice)]], counterAt(three))],
+  Products: {
+    ...only(records, 'coord_sum', 'step_right', 'add_points', 'run_twice', 'count_up', 'advance'),
+    ...only(choices, 'pack', 'copy', 'first_number', 'sum_pair', 'swap', 'uncurry', 'curry'),
   },
+  Records: records,
+
   Chains: {
     with_default: examples([[none(nat), three], [some(nat, two), three]]),
     safe_pred: examples([[zero], [one], [four]]),

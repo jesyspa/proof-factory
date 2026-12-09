@@ -21,34 +21,57 @@ const lists = {
 const optionMap = 'Use f on the value inside the option, leaving an empty option empty.';
 const optionBind = 'Return f applied to the item inside the option, or none if it is empty.';
 
+const choices = {
+  pack: 'Pair the number with the flag.',
+  copy: 'Pair the number with itself.',
+  first_number: 'Return the first number of the pair.',
+  sum_pair: 'Add the two numbers in the pair.',
+  swap: 'Return a pair with the flag first and the number second.',
+  negate: 'Return the other flag: false for true, and true for false.',
+  flag_to_number: 'Return 0 for false and 1 for true.',
+  to_number: 'Return the number, or 1 for true and 0 for false.',
+  wrap: 'Put the number on the number side.',
+  mirror: 'Move a number to the right side and a flag to the left side.',
+  add_from: 'Return a function that adds the number to whatever number it gets.',
+  feed_both: 'Run the function with the number as both of its numbers.',
+  uncurry: 'Run the function on the two numbers in the pair, one at a time.',
+  curry: 'Return a function that takes two numbers one at a time and runs the given function on them as a pair.',
+  pred: 'Return the number one smaller, or 0 if it is 0.',
+  both_true: 'Return true exactly when both inputs are true.',
+  nothing: 'Return the item that holds no number.',
+  try_pred: 'Return the number one smaller, or no number if it is 0.',
+  or_default: 'Return the number in the item, or the fallback if it holds none.',
+  try_pred_twice: 'Return the number two smaller, or no number if there is none.',
+  is_zero: 'Return true exactly when the number is zero.',
+  add: 'Add m and n by counting n down to 0.',
+  is_even: 'Return true exactly when the number is even.',
+  mul: numbers.mul,
+};
+
+const records = {
+  origin: 'Return the point (0, 0).',
+  swap: 'Swap the x and y coordinates of p.',
+  step_right: 'Make the point with its x one bigger.',
+  coord_sum: 'Add the x and y of the point.',
+  add_points: 'Make a point whose x and y are the sums of the two points’ x and y.',
+  advance: 'Make a counter that starts one step after the counter’s start and has the same step.',
+  run_twice: 'Send out the number the counter reaches in two steps from its start.',
+  count_up: 'Make a counter that starts at the number and goes up by one at each step.',
+};
+
+/** The entries of a table for the named jobs. @param {Record<string, string>} table @param {string[]} ids */
+const only = (table, ...ids) => Object.fromEntries(ids.map((id) => [id, table[id]]));
+
 /** @type {Record<string, Record<string, string>>} */
 const goals = {
-  Choices: {
-    pack: 'Pair the number with the flag.',
-    copy: 'Pair the number with itself.',
-    first_number: 'Return the first number of the pair.',
-    sum_pair: 'Add the two numbers in the pair.',
-    swap: 'Return a pair with the flag first and the number second.',
-    negate: 'Return the other flag: false for true, and true for false.',
-    flag_to_number: 'Return 0 for false and 1 for true.',
-    to_number: 'Return the number, or 1 for true and 0 for false.',
-    wrap: 'Put the number on the number side.',
-    mirror: 'Move a number to the right side and a flag to the left side.',
-    add_from: 'Return a function that adds the number to whatever number it gets.',
-    feed_both: 'Run the function with the number as both of its numbers.',
-    uncurry: 'Run the function on the two numbers in the pair, one at a time.',
-    curry: 'Return a function that takes two numbers one at a time and runs the given function on them as a pair.',
-    pred: 'Return the number one smaller, or 0 if it is 0.',
-    both_true: 'Return true exactly when both inputs are true.',
-    nothing: 'Return the item that holds no number.',
-    try_pred: 'Return the number one smaller, or no number if it is 0.',
-    or_default: 'Return the number in the item, or the fallback if it holds none.',
-    try_pred_twice: 'Return the number two smaller, or no number if there is none.',
-    is_zero: 'Return true exactly when the number is zero.',
-    add: 'Add m and n by counting n down to 0.',
-    is_even: 'Return true exactly when the number is even.',
-    mul: numbers.mul,
+  Products: {
+    ...only(records, 'coord_sum', 'step_right', 'add_points', 'run_twice', 'count_up', 'advance'),
+    ...only(choices, 'pack', 'copy', 'first_number', 'sum_pair', 'swap', 'uncurry', 'curry'),
   },
+  Records: records,
+  Choices: only(choices, 'negate', 'both_true', 'flag_to_number', 'to_number', 'wrap', 'mirror', 'nothing', 'or_default'),
+  Recursion: only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'),
+
   Stamps: {
     same: 'Return the item unchanged.',
     swap: 'Swap the two parts of the pair.',
@@ -75,6 +98,7 @@ const goals = {
     twice: 'Use the function on the number, then use it on the result.',
     add_four: 'Return the number plus four.',
     compose: 'Return the function that uses g, then f.',
+    ...only(choices, 'add_from', 'feed_both'),
   },
   Naturals: {
     ...numbers,
@@ -111,16 +135,7 @@ const goals = {
     tree_map: 'Use f on every value in the tree without changing its shape.',
     double: numbers.double,
   },
-  Records: {
-    origin: 'Return the point (0, 0).',
-    swap: 'Swap the x and y coordinates of p.',
-    step_right: 'Make the point with its x one bigger.',
-    coord_sum: 'Add the x and y of the point.',
-    add_points: 'Make a point whose x and y are the sums of the two points’ x and y.',
-    advance: 'Make a counter that starts one step after the counter’s start and has the same step.',
-    run_twice: 'Send out the number the counter reaches in two steps from its start.',
-    count_up: 'Make a counter that starts at the number and goes up by one at each step.',
-  },
+
   Chains: {
     with_default: 'Return the number inside the option, or the default if it is empty.',
     safe_pred: 'Return the number one less, or an empty item at zero.',

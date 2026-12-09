@@ -269,7 +269,7 @@ test('inputs used only inside a standing zone or Match stand beside it', () => {
 });
 
 test('a block widened by its types keeps its column', () => {
-  const draft = deferredGame(shiftFixtures('draft/numbers.json', 'draft/shift2.json'));
+  const draft = deferredGame(shiftFixtures('draft/numbers.json', 'draft/products.json'));
   draft.open(1, draft.outline[1].levels.findIndex(level => level.id === 'copy'), true);
   const solution = draft.shift.machine(draft.i, { solution: true });
   const nodes = [...draft.machine.nodes, ...solution.nodes.filter(n => !draft.machine.nodes.some(m => m.id === n.id))];
@@ -286,7 +286,7 @@ test('a block widened by its types keeps its column', () => {
 });
 
 test('a zone input a few pixels off the inlet it feeds stands over it', () => {
-  const draft = deferredGame(shiftFixtures('draft/numbers.json', 'draft/shift2.json', 'draft/shift3.json'));
+  const draft = deferredGame(shiftFixtures('draft/numbers.json', 'draft/products.json', 'draft/shift3.json'));
   draft.open(2, draft.outline[2].levels.findIndex(level => level.id === 'to_curried'), true);
   draft.load(draft.shift.machine(draft.i, { solution: true }));
   draft.refineRoutes();

@@ -1,1 +1,34 @@
-{}
+{
+  "draft/shift10.json": {
+    "shift": "Records",
+    "to": "draft/products.json"
+  },
+  "draft/shift2.json": {
+    "shift": "Choices",
+    "jobs": {
+      "pack": "draft/products.json",
+      "copy": "draft/products.json",
+      "first_number": "draft/products.json",
+      "sum_pair": "draft/products.json",
+      "swap": "draft/products.json",
+      "add_from": "draft/numbers.json",
+      "feed_both": "draft/numbers.json",
+      "uncurry": "draft/products.json",
+      "curry": "draft/products.json",
+      "pred": "draft/recursion.json",
+      "try_pred": "draft/recursion.json",
+      "try_pred_twice": "draft/recursion.json",
+      "is_zero": "draft/recursion.json",
+      "add": "draft/recursion.json",
+      "is_even": "draft/recursion.json",
+      "mul": "draft/recursion.json"
+    },
+    "scenes": {
+      "pairs": "draft/products.json",
+      "machine_out": "draft/numbers.json",
+      "two_inputs": "draft/numbers.json",
+      "counting": "draft/recursion.json",
+      "self": "draft/recursion.json"
+    }
+  }
+}

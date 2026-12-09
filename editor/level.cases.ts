@@ -157,14 +157,14 @@ test('an unnamed parameter does not repeat an input name', () => {
 });
 
 test('a mismatch names an unknown type without what it may depend on', () => {
-  const shift = new Shift(load('draft/shift2.json'));
+  const shift = new Shift(load('draft/products.json'));
   const { statement } = shift.level(shift.index.get('curry')!);
   const { result } = shift.sceneBoard(shift.index.get('curry')!, { statement, term: 'fun a => f (Prod.mk a _)' });
   assert.ok(result.machines.at(-1)!.problems.some((p) => p.message.endsWith('the wire carries ? → Nat')));
 });
 
 test('curry opens with nothing but sockets to wire', () => {
-  const shift = new Shift(load('draft/shift2.json'));
+  const shift = new Shift(load('draft/products.json'));
   const i = shift.index.get('curry')!;
   assert.ok(shift.check(i, shift.machine(i)).machines.at(-1)!.problems.every(isGapError));
 });

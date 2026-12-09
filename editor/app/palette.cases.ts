@@ -186,7 +186,7 @@ test('wire labels and zone blocks use the palette’s names', () => {
 });
 
 test('a job block takes its statement\'s inputs and hands on a function its job returns', () => {
-  const chapter = readChapter('draft/shift2.json');
+  const chapter = readChapter('draft/numbers.json');
   const shift = new Shift({ ...chapter, levels: [...chapter.levels, {
     id: 'sum_in_steps', title: 'Add in two steps', kind: 'def', statement: '(m n : Nat) : Nat',
     allows: { constants: ['add_from'], match: false, self: false, blueprint: false, build: true, lambda: false },

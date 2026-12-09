@@ -1,7 +1,7 @@
 {
   "id": "Machines",
   "title": "Jobs on numbers",
-  "intro": "Jobs that take numbers in and send a number out.",
+  "intro": "Jobs that take numbers in and send out a number or a function.",
   "layers": false,
   "levels": [
     {
@@ -155,6 +155,28 @@
       ],
       "toolValues": ["3"],
       "outro": "The order matters. With `+1` on `f` and doubling on `g`, a 3 becomes 7, and with the two swapped it becomes 8."
+    },
+    {
+      "id": "add_from",
+      "title": "Make a function that adds m",
+      "kind": "def",
+      "intro": "Wires from outside can run into a function zone. The function it hands out uses what they carry every time it is used. A dim + on a zone means its type has room for no more inputs.",
+      "statement": "(m : Nat) : Nat → Nat",
+      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "start": "fun n => _ + n",
+      "solution": "fun n => m + n",
+      "values": [{ "m": "3" }],
+      "toolValues": ["4"],
+      "outro": "The wire to the output shows the function at work: “4 → 7” means it turns 4 into 7. Each number makes a different function: 3 makes one that adds 3, and 0 makes one that changes nothing."
+    },
+    {
+      "id": "feed_both",
+      "title": "Feed one number to both steps",
+      "kind": "def",
+      "statement": "(f : Nat → Nat → Nat) (n : Nat) : Nat",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "f n n",
+      "values": [{ "f": "add_from", "n": "4" }]
     }
   ],
   "scenes": [
@@ -254,6 +276,45 @@
             "play": "run",
             "values": { "g": "fun x => x + x", "m": "3" }
           }
+        }
+      ]
+    },
+    {
+      "id": "machine_out",
+      "before": "add_from",
+      "title": "A job that makes functions",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A function zone hands a whole function to the output. This one adds 2 to whatever number it later gets.",
+          "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2" }
+        }
+      ]
+    },
+    {
+      "id": "two_inputs",
+      "before": "feed_both",
+      "title": "Two inputs, one at a time",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "“make adder” is the job “Make a function that adds m”. It takes 3 and hands its function to the Build, which feeds that function 5 and gets 8.",
+          "board": {
+            "statement": "(m n : Nat) : Nat",
+            "term": "add_from m n",
+            "play": "run",
+            "values": { "m": "3", "n": "5" }
+          }
+        },
+        {
+          "id": "b3",
+          "text": "An item of type `Nat → (Nat → Nat)` is a function that takes a number and hands back a function. One Build with two sockets feeds it both numbers.",
+          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "spelledOut": true }
+        },
+        {
+          "id": "b4",
+          "text": "The type is usually written without the parentheses, as `Nat → Nat → Nat`, and means a function that takes two numbers one at a time.",
+          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n" }
         }
       ]
     }

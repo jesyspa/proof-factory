@@ -1,7 +1,7 @@
 {
-  "id": "Records",
+  "id": "Products",
   "title": "Items with compartments",
-  "intro": "Points and counters are items with named compartments.",
+  "intro": "Points and counters are items with named compartments, and a pair is an item with two. A function can take a pair, or take its two inputs one at a time.",
   "layers": false,
   "types": [
     { "name": "Point", "signature": ": Type", "fields": { "x": "Nat", "y": "Nat" } },
@@ -67,6 +67,81 @@
       "start": "Counter.mk (Counter.step c (Counter.start c)) _",
       "solution": "Counter.mk (Counter.step c (Counter.start c)) (fun k => Counter.step c k)",
       "outro": "A compartment gives back what was packed into it, whether that is a number or a function."
+    },
+    {
+      "id": "pack",
+      "title": "Pack a number and a flag",
+      "kind": "def",
+      "statement": "(n : Nat) (b : Bool) : Nat × Bool",
+      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "Prod.mk n _",
+      "solution": "Prod.mk n b",
+      "values": [{ "n": "3", "b": "Bool.true" }, { "n": "0", "b": "Bool.false" }],
+      "leanNote": "Lean writes a pair as `(n, b)`, and “pair” is the constant `Prod.mk`."
+    },
+    {
+      "id": "copy",
+      "title": "Pack the same number twice",
+      "kind": "def",
+      "statement": "(n : Nat) : Nat × Nat",
+      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Prod.mk n n",
+      "values": [{ "n": "4" }],
+      "highlights": ["Prod.mk"]
+    },
+    {
+      "id": "first_number",
+      "title": "Take the first number from a pair",
+      "kind": "def",
+      "statement": "(x : Nat × Nat) : Nat",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["match"],
+      "start": "match x with\n  | Prod.mk a b => _",
+      "solution": "match x with\n  | Prod.mk a b => a",
+      "values": [{ "x": "Prod.mk 3 5" }],
+      "outro": "An arm's wires can stay unused."
+    },
+    {
+      "id": "sum_pair",
+      "title": "Add the numbers in a pair",
+      "kind": "def",
+      "statement": "(x : Nat × Nat) : Nat",
+      "allows": { "constants": ["Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Prod.mk a b => a + b",
+      "values": [{ "x": "Prod.mk 3 5" }]
+    },
+    {
+      "id": "swap",
+      "title": "Swap the parts of a pair",
+      "kind": "def",
+      "statement": "(x : Nat × Bool) : Bool × Nat",
+      "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
+      "values": [{ "x": "Prod.mk 3 Bool.true" }]
+    },
+    {
+      "id": "uncurry",
+      "title": "Use a two-step function on a pair",
+      "kind": "def",
+      "statement": "(f : Nat → Nat → Nat) (x : Nat × Nat) : Nat",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "match x with\n  | Prod.mk a b => f a b",
+      "values": [{ "f": "add_from", "x": "Prod.mk 3 5" }]
+    },
+    {
+      "id": "curry",
+      "title": "Turn a function on pairs into a two-step function",
+      "kind": "def",
+      "intro": "A function zone with two inputs hands out a function that takes them one at a time. “add pair” is the job “Add the numbers in a pair”.",
+      "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
+      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "highlights": ["input"],
+      "start": { "detached": "fun a => f (Prod.mk a _)" },
+      "solution": "fun a b => f (Prod.mk a b)",
+      "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
+      "outro": "The wire to the output reads “1, 3 → 4”: the function takes 1, then 3, and gives 4. A function on pairs and a two-step function can each be built from the other, so either one can do the other's work.",
+      "values": [{ "f": "sum_pair" }],
+      "toolValues": ["1", "3"]
     }
   ],
   "scenes": [
@@ -119,6 +194,33 @@
             "term": "Counter.step d m",
             "play": "deliver",
             "values": { "d": "Counter.mk 0 (fun k => k + 5)", "m": "3" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "pairs",
+      "before": "pack",
+      "title": "Pairs",
+      "beats": [
+        { "id": "b1", "text": "A flag is `true` or `false`, and its type is `Bool`." },
+        {
+          "id": "b2",
+          "text": "A “true” block makes the flag `true`.",
+          "board": { "statement": ": Bool", "term": "Bool.true", "play": "run", "values": {} }
+        },
+        {
+          "id": "b3",
+          "text": "A “pair” block packs a number and a flag into one item. Its type is `Nat × Bool`, which says what each part holds.",
+          "board": { "statement": ": Nat × Bool", "term": "Prod.mk 3 Bool.false", "play": "run", "values": {} }
+        },
+        {
+          "id": "b4",
+          "text": "A Match opens a pair. Its arm hands you both parts on wires of their own, so you can use either one.",
+          "board": {
+            "statement": "(x : Nat × Bool) : Nat",
+            "term": "match x with\n  | Prod.mk a b => _",
+            "values": { "x": "Prod.mk 3 Bool.false" }
           }
         }
       ]
