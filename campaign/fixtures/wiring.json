@@ -1,0 +1,40 @@
+{
+  "id": "Wiring",
+  "title": "Wiring",
+  "intro": "A test fixture of three wiring jobs; no campaign lists it.",
+  "levels": [
+    {
+      "id": "deliver",
+      "title": "Delivery",
+      "intro": "The input marked `p` carries a proof of `p`, exactly what the output needs. Dragging from an input to a socket makes a wire.",
+      "kind": "theorem",
+      "statement": "(p : Prop) (hp : p) : p",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "hp",
+      "outro": "In Lean, the proof you delivered is just `hp`."
+    },
+    {
+      "id": "build",
+      "title": "Build",
+      "intro": "You have a proof of `p` and a function `p → q`; the output needs a proof of `q`. Build runs a function on its argument: when it receives `p → q`, its argument socket asks for a proof of `p`.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "startingBlocks": [{ "kind": "built", "x": 470, "y": 300 }],
+      "solution": "h hp",
+      "outro": "Lean writes `h hp` to apply `h` to `hp`. A proof of `p → q` is a function that turns proofs of `p` into proofs of `q`."
+    },
+    {
+      "id": "chain",
+      "title": "Chain",
+      "star": true,
+      "intro": "The output needs `r`, and the proof you start with is `p`. The `p → q` function makes exactly the proof the `q → r` function needs. One Build is already placed; take the other from the palette.",
+      "kind": "theorem",
+      "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "startingBlocks": [{ "kind": "built", "x": 470, "y": 300 }],
+      "solution": "hqr (hpq hp)",
+      "outro": "In Lean, `hqr (hpq hp)` feeds the result of `hpq hp` into `hqr`."
+    }
+  ]
+}
