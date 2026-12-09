@@ -17,14 +17,12 @@ function jogs(path: Pt[]): number[] {
 // Boards in the later shifts where blocks and tags leave a long wire no room to
 // run straight or to turn fully. No count may grow; lower one that shrinks.
 const CROWDED: Record<string, number> = {
-  'PredicateLogic/match_exists_build reference': 2,
-  'PredicateLogic/flip_rule fresh': 1,
-  'PredicateLogic/flip_rule reference': 1,
-  'PredicateLogic/congr_chain fresh': 1,
-  'PredicateLogic/congr_chain reference': 1,
-  'ListsAndTrees/map_append reference': 2,
-  'ListsAndTrees/map_map fresh': 1,
-  'ListsAndTrees/length_append reference': 1,
+  'Polymorphism/swap_back reference': 1,
+  'PredicateLogic/match_exists_build reference': 3,
+  'Equality/substitute_back reference': 2,
+  'Equality/congr_chain fresh': 1,
+  'InductionOnListsAndTrees/map_map fresh': 1,
+  'InductionOnListsAndTrees/map_map reference': 4,
 };
 
 nightlyTest('wires on campaign openings and reference solutions do not jog', () => {

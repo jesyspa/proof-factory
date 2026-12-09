@@ -215,6 +215,20 @@ const length = (a: Pt, b: Pt) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 // a step out by sliding the run on one side of it into line with the other, or
 // else widen it into a plain turn, where the wire stays clear and meets no more
 // of the other wires. Failing that, a slide may cost one more crossing.
+// Whether a run between two inner turns is shorter than a jog. The first and
+// last runs belong to the ports.
+export function jogged(path: Pt[]): boolean {
+  const turns = simplify(path);
+  return turns.slice(1, -2).some((p, i) => {
+    const d = length(p, turns[i + 2]);
+    return d > 0.5 && d < JOG - 0.5;
+  });
+}
+
+// The path with its jogs slid out, whatever other wires that crowds.
+export const straighten = (path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], room?: Rect, tracks: Track[] = []) =>
+  dejog(path, a, b, width, boxes, tracks, room);
+
 function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], tracks: Track[], room?: Rect): Pt[] {
   const clashes = (points: Pt[]) => {
     let n = 0;
@@ -235,14 +249,15 @@ function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], t
   // An end keeps its direction and enough of its run to be seen.
   const leads = (points: Pt[]) => [[path[0], path[1], points[0], points[1]], [path.at(-1)!, path.at(-2)!, points.at(-1)!, points.at(-2)!]]
     .every(([p, q, r, s]) => Math.sign(q.x - p.x) === Math.sign(s.x - r.x) && Math.sign(q.y - p.y) === Math.sign(s.y - r.y)
-      && length(r, s) >= Math.min(length(p, q), JOG / 2) - epsilon);
+      && length(r, s) >= Math.min(length(p, q), JOG / 4) - epsilon);
   for (let k = 1; k < path.length - 2; k++) {
     const p = path[k], q = path[k + 1];
     if (length(p, q) >= JOG - epsilon) continue;
     const axis = p.x === q.x ? 'y' : 'x';
     const wide = Math.sign(q[axis] - p[axis]) * JOG;
     const moved = [[k + 1, k + 2, p[axis]], [k - 1, k, q[axis]], [k + 1, k + 2, p[axis] + wide], [k - 1, k, q[axis] - wide],
-      [k + 1, k + 2, p[axis], 1], [k - 1, k, q[axis], 1]].flatMap(([i, j, to, extra = 0]) => {
+      [k + 1, k + 2, p[axis], 1], [k - 1, k, q[axis], 1],
+      [k + 1, k + 2, p[axis] + 1.3 * wide, 1], [k - 1, k, q[axis] - 1.3 * wide, 1]].flatMap(([i, j, to, extra = 0]) => {
       if (i === 0 || j === path.length - 1) return [];
       const next = simplify(path.map((v, n) => n === i || n === j ? { ...v, [axis]: to } : v));
       return next.length > 1 && leads(next) && clear(next) && clashes(next) <= clashes(path) + extra ? [next] : [];

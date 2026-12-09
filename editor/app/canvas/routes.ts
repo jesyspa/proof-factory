@@ -1,6 +1,6 @@
 // An edit reserves every path it can keep before routing a new or blocked wire.
 import type { Pt, Rect } from '../board.ts';
-import { merging, onRim, remember, routeSteps } from './routing.ts';
+import { jogged, merging, onRim, remember, routeSteps, straighten } from './routing.ts';
 import type { Obstacle, Routed, Track } from './routing.ts';
 import type { Plug } from './scene.ts';
 
@@ -138,6 +138,46 @@ function* repairCrossings(batch: { req: RouteRequest; routed?: Routed }[], entri
   }
 }
 
+// A wire that still jogs takes its straightened path, and any wire that
+// crowds it looks for another lane. Nothing changes unless every wire ends up
+// without a jog or a shared lane.
+function* repairJogs(batch: { req: RouteRequest }[], entries: Map<string, Entry>, tracks: Map<string, Track[]>) {
+  for (const { req } of batch) {
+    const old = entries.get(req.id)!.path;
+    if (!jogged(old)) continue;
+    const ideal = straighten(old, req.a, req.b, req.width, req.obstacles, req.room);
+    if (jogged(ideal)) continue;
+    const saved = new Map(tracks), savedPaths = new Map<string, Pt[]>();
+    const set = (r: RouteRequest, path: Pt[]) => {
+      if (!savedPaths.has(r.id)) savedPaths.set(r.id, entries.get(r.id)!.path);
+      entries.set(r.id, { ...entries.get(r.id)!, path });
+      tracks.set(r.id, remember(path, r.width, r.a));
+    };
+    const others = (id: string) => [...tracks].filter(([k]) => k !== id).flatMap(([, g]) => g);
+    set(req, ideal);
+    let ok = true;
+    for (const other of batch) {
+      if (!ok) break;
+      if (other.req === req) continue;
+      const mine = tracks.get(other.req.id)!;
+      if (intersections(mine, tracks.get(req.id)!).strokeOverlap <= epsilon) continue;
+      const routed = yield* routeSteps(other.req.a, other.req.b, other.req.width, other.req.obstacles, nearbyTracks(others(other.req.id), other.req.room), other.req.room);
+      if (!routed) { ok = false; break; }
+      let path = routed.path;
+      if (jogged(path)) path = straighten(path, other.req.a, other.req.b, other.req.width, other.req.obstacles, other.req.room, nearbyTracks(others(other.req.id), other.req.room));
+      if (jogged(path) && !jogged(entries.get(other.req.id)!.path)) { ok = false; break; }
+      set(other.req, path);
+      if (intersections(tracks.get(other.req.id)!, others(other.req.id)).strokeOverlap > epsilon) ok = false;
+    }
+    if (!ok) {
+      for (const [id, path] of savedPaths) entries.set(id, { ...entries.get(id)!, path });
+      tracks.clear();
+      for (const [k, v] of saved) tracks.set(k, v);
+    }
+    yield;
+  }
+}
+
 export class Routes {
   private entries = new Map<string, Entry>();
   private work?: Generator<void>;
@@ -188,6 +228,7 @@ export class Routes {
         yield;
       }
       yield* repairCrossings(batch, entries, tracks);
+      yield* repairJogs(batch, entries, tracks);
     })() : undefined;
     this.runUntil(deadline);
   }
