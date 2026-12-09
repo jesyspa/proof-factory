@@ -112,8 +112,8 @@ function armLabel(v: Part, o: DrawOpts, scale: number, index: number): string {
     const [before, lit, after] = splitType(v.scrutinee, armInputs(v)[0] ?? '', index);
     const dim = (t: string) => t && `<tspan fill="${P.muted}" font-weight="400">${esc(t)}</tspan>`;
     const long = textW(v.scrutinee) > c.w - 8;
-    s += name(c.y + 6, K.NAME_FONT) + (long ? label(v.scrutinee, mid, c.y + 18, c.w - 8, { fill: P.muted, anchor: 'middle' })
-      : `<text x="${n(mid)}" y="${n(c.y + 18)}" font-size="${K.TAG_FONT}" font-family="${MONO}" font-weight="700" fill="${P.text}" text-anchor="middle" dominant-baseline="central" xml:space="preserve">${dim(before)}${esc(lit)}${dim(after)}</text>`);
+    s += name(c.y + 8, K.NAME_FONT) + (long ? label(v.scrutinee, mid, c.y + 20, c.w - 8, { fill: P.muted, anchor: 'middle' })
+      : `<text x="${n(mid)}" y="${n(c.y + 20)}" font-size="${K.TAG_FONT}" font-family="${MONO}" font-weight="700" fill="${P.text}" text-anchor="middle" dominant-baseline="central" xml:space="preserve">${dim(before)}${esc(lit)}${dim(after)}</text>`);
   } else s += name(c.y + c.h / 2, K.NAME_FONT);
   return `<g class="arm-label"><title>${esc(v.title)}</title>${s}</g>`;
 }
@@ -215,14 +215,14 @@ function blockTitle(v: Part, o: DrawOpts, scale: number): string {
   const text = (s: string, x: number, y: number, size: number, fill: string, w: number) => label(s, x, y, w, { fill, size, anchor: 'middle' });
   if (v.symbol && scale < FAR_END) return text(v.symbol, mid, y, 26, P.text, v.w);
   const sub = v.lean && scale >= OPEN_START;
-  const line = sub ? y - 7 : y;
-  if (!v.symbol) return text(v.title, mid, line, K.NAME_FONT, P.text, v.w - 12) + (sub ? text(v.lean!, mid, y + 7, K.TAG_FONT, P.muted, v.w - 6) : '');
+  const line = sub ? y - 6.5 : y;
+  if (!v.symbol) return text(v.title, mid, line, K.NAME_FONT, P.text, v.w - 12) + (sub ? text(v.lean!, mid, y + 6.5, K.TAG_FONT, P.muted, v.w - 6) : '');
   const wide = Math.min(textW(v.title, K.NAME_FONT), v.w - K.SYMBOL - 16), left = mid - (K.SYMBOL + 4 + wide) / 2;
   const size = sub ? K.SYMBOL - 3 : K.SYMBOL;
   return rect({ x: left, y: line - size / 2, w: K.SYMBOL, h: size }, `rx="3" fill="${v.kind === 'ctor' ? P.ctorEdge : P.edge}"`) +
     text(v.symbol, left + K.SYMBOL / 2, line, K.NAME_FONT, P.page, K.SYMBOL) +
     text(v.title, left + K.SYMBOL + 4 + wide / 2, line, K.NAME_FONT, P.text, wide + 1) +
-    (sub ? text(v.lean!, mid, y + 7, K.TAG_FONT, P.muted, v.w - 6) : '');
+    (sub ? text(v.lean!, mid, y + 6.5, K.TAG_FONT, P.muted, v.w - 6) : '');
 }
 
 const GRID = 'blueprint-grid';
@@ -570,7 +570,7 @@ function nameLabel(scene: Scene, P: Palette) {
 }
 
 // Grips keep a readable size on screen, so they follow the scale between redraws.
-export const gripTransform = (scale: number) => `scale(${n(Math.max(12, 16 / scale))})`;
+export const gripTransform = (scale: number) => `scale(${n(Math.max(8, 16 / scale))})`;
 
 // Every side and corner resizes; the mark stands in the bottom right one. A
 // block's handles lie over the tags standing on it, which can fill its top.
