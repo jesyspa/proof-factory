@@ -2,7 +2,7 @@
 
 Campaigns teach logic and programming through factory machines. They are plain JSON and do not depend on the editor.
 
-- `campaign.json` names the main campaign and lists its shift files in order. Its `outline` gives, per shift, the shift's `id` and `title` each job's `id`, `title` and `star`, and each scene's `id`, `before` and `title`: what the menus show without loading a shift. Run `node campaign/outline.mjs` after changing any of these; `campaign.cases.mjs` fails while an outline is stale. An optional `"stars": true` shows the jobs' ★ marks; the main campaign leaves it off. An optional `"hint": false` hides the job Hint button, for a campaign played with a person present who gives the hints; Hint is on by default. The main campaign's shifts are in `draft/`. `sandbox/` is the one-job campaign behind the main menu's Sandbox, opened at `/editor/?sandbox`: an empty board with every prelude block, whose job is never reported solved.
+- `campaign.json` names the main campaign and lists its shift files in order. Its `outline` gives, per shift, the shift's `id` and `title` each job's `id`, `title` and `star`, and each scene's `id`, `before` and `title`: what the menus show without loading a shift. Run `node campaign/outline.mjs` after changing any of these; `campaign.cases.mjs` fails while an outline is stale. An optional `"stars": true` shows the jobs' ★ marks; the main campaign leaves it off. An optional `"hint": false` hides the job Hint button, for a campaign played with a person present who gives the hints; Hint is on by default. The main campaign's shift files sit in this directory, named after their topic ids. `sandbox/` is the one-job campaign behind the main menu's Sandbox, opened at `/editor/?sandbox`: an empty board with every prelude block, whose job is never reported solved.
 - Each shift file has an `id`, a `title`, an `intro`, optionally [`needs`](#shift-dependencies) and [`track`](#the-campaign-map), its own `types`, `zones` and [`scenes`](#scenes), and its `levels`.
 - An optional `library` on a shift lists jobs of earlier shifts that its jobs may use as constants, already built and never played. Each entry copies its job's `id`, `title`, `kind`, `statement` and `solution` and names the shift it comes from in `from`; the shift declares any of that shift's types the entry names, in the same words. `campaign.cases.mjs` checks the copies against the originals. Entries are listed in dependency order, before the shift's own jobs.
 - An optional `"layers": false` on a shift hides layer 1 and up: no layer control, and no type inputs or type blocks on the board. The checker alone fills what is hidden, so a job's `start` must supply any hidden wire it cannot infer.
@@ -13,6 +13,18 @@ Campaigns teach logic and programming through factory machines. They are plain J
 - `elaborate.mjs` declares a shift's types in the core and turns a job's statement and solution into core terms, with holes where Lean would infer a term (implicit arguments, unannotated binder types, match motives). The editor imports these as boards.
 - `jobs.mjs::ChapterJobs`, extended by `editor/level.ts::Shift`, builds terms, implementations and rules for a job and its prerequisites on demand. `validate()` builds every job and checks its starting blocks in tests. `completes` checks that the definition's type is convertible to the reference solution's and a `def` passes its behavioral cases.
 - `BOTS_RUN_SLOW=1 ./test.sh campaign/campaign.cases.mjs` checks every job against its allowed features and runs Lean 4.33 on each shift.
+
+## Rules for levels and scenes
+
+Every level and scene follows these rules.
+
+1. Show a value on the board only where the player can read it: introductory levels with plain values such as numbers, true and false, and pairs. Never show a type as the value of a type input, and never print Lean syntax the board does not use.
+2. Every name on the board has a source the player can see. Text never refers to an input by a name the board does not show.
+3. Use the game's own words: topic, level, machine, value, connection, input, output, case, proof, proposition. Never invent a word for the player.
+4. Introduce an idea only after the player has met a problem it solves. Do not teach in a level what the topic does not yet need.
+5. A level's starting board is ready for its solution: pre-placed blocks are placed and sized so that the player's pieces fit.
+6. Do not build a topic around one convenient type. Use several types, and make a type and a value of that type look clearly different.
+7. Topic and level titles say plainly what they are about.
 
 ## Shift dependencies
 
