@@ -178,6 +178,8 @@ const SHARED_DISCOUNT = 0.08;
 const BEND_COST = 22;
 const CROSSING_COST = 128;
 const FINAL_RUN = 24;
+// A function's double line crossing another wire this near a port reads as a tangle at the port; far away, as a plain crossing.
+const PORT_ZONE = 240;
 // The cost of the last turn, this far before the socket.
 const finalTurn = (remaining: number) => remaining > FINAL_RUN ? (remaining - FINAL_RUN) / 2 : 2 * (FINAL_RUN - remaining);
 const SIDE_RATE = 0.02;
@@ -353,7 +355,11 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       }
     }
     for (const t of across) {
-      if (t.lane > lo + epsilon && t.lane < hi - epsilon) c += crossingCost;
+      if (t.lane > lo + epsilon && t.lane < hi - epsilon) {
+        const at = axis ? { x: lane, y: t.lane } : { x: t.lane, y: lane };
+        const near = (a.spread || t.source.spread) && [a.at, b.at, t.source.at].some(p => Math.abs(p.x - at.x) + Math.abs(p.y - at.y) < PORT_ZONE);
+        c += crossingCost * (near ? 2 : 1);
+      }
       else if (Math.abs(t.lane - lo) <= epsilon || Math.abs(t.lane - hi) <= epsilon) c += crossingCost / 2;
     }
     return edges[axis][k] = c - SHARED_DISCOUNT * shared;

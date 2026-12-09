@@ -81,7 +81,7 @@ function checkScene(scene: Scene, job: string) {
       // inputs are long at the bottom, hanging outputs at the top.
       const box = tagBox(pill, u, q.boxed);
       assert.ok(box.w === endW(!!q.boxed) * u && box.h === pill.h && close(box.x, pill.x), `${where}: ${q.key} has no end`);
-      assert.equal(!!q.boxed, q.sort !== undefined || !!q.typeSlot || !!q.tag?.typeSocket, `${where}: ${q.key} has the wrong end`);
+      assert.equal(!!q.boxed, !!q.typeSlot || !!q.tag?.typeSocket, `${where}: ${q.key} has the wrong end`);
       const [tl, tr, br, bl] = tagOutline(pill, side, u, q.boxed);
       const top = tr.x - tl.x, bottom = br.x - bl.x;
       assert.ok(close(Math.abs(top - bottom), K.SLANT * u), `${where}: ${q.key} has no slanted end`);

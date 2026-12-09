@@ -101,22 +101,18 @@ export function portType(part: PartInfo, o: PlugInfo): PlugInfo | undefined {
 // the left wall.
 // A tag's `side` is the side its wire crosses.
 export type TagSide = 'top' | 'bottom' | 'right';
-export const isBoxed = (q: PlugInfo, typeSocket = false) => typeSocket || !!q.typeSlot || q.sort !== undefined;
+export const isBoxed = (q: PlugInfo, typeSocket = false) => typeSocket || !!q.typeSlot;
 export const endW = (boxed: boolean) => boxed ? K.TYPEBOX : K.STEM;
 export const tagW = (text: string, compact = false, boxed = false) => endW(boxed) + K.SLANT + Math.min(pillW(text), compact ? K.TAG_PAD + K.TAG_LABEL_CHARS * tagTextW('m') : Infinity);
 
 export const sortBadgeWidth = (level: number) => level < 2 ? 15 : 15 + 6 * String(level - 1).length;
-export function tagCaption(q: PlugInfo, text: string) {
-  const suffix = ` : ${q.type}`;
-  return q.sort === undefined ? text : text === q.type ? q.makes ?? '' : text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
-}
+export const tagCaption = (_q: PlugInfo, text: string) => text;
 function plugTagW(q: PlugInfo, text: string, compact: boolean, typeSocket = false) {
   const boxed = isBoxed(q, typeSocket);
   if (q.layer === 0) return tagW(text, compact, boxed);
   const caption = tagCaption(q, text);
-  const badge = typeSocket && q.sort !== undefined ? sortBadgeWidth(q.sort) + (caption ? 4 : 0) : 0;
   // Only reserve a label lane for the caption and any badge drawn there.
-  return endW(boxed) + K.SLANT + K.TAG_PAD + badge + tagTextW(compact ? [...caption].slice(0, K.TAG_LABEL_CHARS).join('') : caption);
+  return endW(boxed) + K.SLANT + K.TAG_PAD + tagTextW(compact ? [...caption].slice(0, K.TAG_LABEL_CHARS).join('') : caption);
 }
 // An arm's local goal shouldn't make a column wider than its work. Keep the
 // actual job goal (and the goals of user-built zones) at full width.
@@ -283,10 +279,10 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
     // the tag stays inside it, so that a lone input stands over the output.
     const x = at(s), room = (slot - w) / 2;
     // Leaning stops at the edge's ends.
-    const leant = Math.max(edge.x, Math.min(left + room + (s.sort === undefined ? lean(boxed) : 0), Math.max(left + room, edge.x + edge.w - w)));
+    const leant = Math.max(edge.x, Math.min(left + room + lean(boxed), Math.max(left + room, edge.x + edge.w - w)));
     const pill = { x: x === undefined ? leant : x - end - (w - end - K.SLANT) / 2, y, w, h: K.PILL };
     left += slot;
-    return { s, pill, boxed, at: s.sort === undefined ? tagAnchor(pill, 'top', boxed) : { x: pill.x + K.TYPEBOX / 2, y } };
+    return { s, pill, boxed, at: tagAnchor(pill, 'top', boxed) };
   });
 }
 

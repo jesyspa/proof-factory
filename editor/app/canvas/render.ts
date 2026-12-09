@@ -192,14 +192,14 @@ function blockTitle(v: Part, o: DrawOpts, scale: number): string {
   const text = (s: string, x: number, y: number, size: number, fill: string, w: number) => label(s, x, y, w, { fill, size, anchor: 'middle' });
   if (v.symbol && scale < FAR_END) return text(v.symbol, mid, y, 26, P.text, v.w);
   const sub = v.lean && scale >= OPEN_START;
-  const line = sub ? y - 5 : y;
-  if (!v.symbol) return text(v.title, mid, line, 13, P.text, v.w - 12) + (sub ? text(v.lean!, mid, y + 8, 9, P.muted, v.w - 6) : '');
+  const line = sub ? y - 6.5 : y;
+  if (!v.symbol) return text(v.title, mid, line, 13, P.text, v.w - 12) + (sub ? text(v.lean!, mid, y + 6.5, 9, P.muted, v.w - 6) : '');
   const wide = Math.min(textW(v.title, 13), v.w - K.SYMBOL - 16), left = mid - (K.SYMBOL + 4 + wide) / 2;
   const size = sub ? K.SYMBOL - 3 : K.SYMBOL;
   return rect({ x: left, y: line - size / 2, w: K.SYMBOL, h: size }, `rx="3" fill="${v.kind === 'ctor' ? P.ctorEdge : P.edge}"`) +
     text(v.symbol, left + K.SYMBOL / 2, line, 13, P.page, K.SYMBOL) +
     text(v.title, left + K.SYMBOL + 4 + wide / 2, line, 13, P.text, wide + 1) +
-    (sub ? text(v.lean!, mid, y + 8, 9, P.muted, v.w - 6) : '');
+    (sub ? text(v.lean!, mid, y + 6.5, 9, P.muted, v.w - 6) : '');
 }
 
 const GRID = 'blueprint-grid';
@@ -355,12 +355,9 @@ function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: bool
   const y = room.y + room.h / 2 + (q.pill && (q.side === 'top' || q.side === 'bottom') ? q.side === 'top' ? 1 : -1 : 0);
   const available = room.w - K.TAG_PAD + 1e-6;
   let text = tagCaption(q, q.text ?? '');
-  const prefix = q.sort !== undefined && typeSocket ? sortBadgeWidth(q.sort) + (text ? 4 : 0) : 0;
-  const needed = q.layer > 0 || q.makes ? tagTextW(text) + prefix : tagTextW(q.text ?? '');
-  if (needed > available) text = compactTagText(text, Math.floor((available - prefix) / tagTextW('m')));
-  const badge = q.sort === undefined ? '' : sortBadge(q.sort,
-    prefix ? room.x + (room.w - prefix - tagTextW(text) + sortBadgeWidth(q.sort)) / 2 : box.x + box.w / 2, y, P);
-  return badge + (text ? label(text, room.x + (room.w + prefix) / 2, y, Infinity, { size: K.TAG_FONT, fill: P.text, anchor: 'middle' }) : '');
+  const needed = q.layer > 0 || q.makes ? tagTextW(text) : tagTextW(q.text ?? '');
+  if (needed > available) text = compactTagText(text, Math.floor(available / tagTextW('m')));
+  return (text ? label(text, room.x + room.w / 2, y, Infinity, { size: K.TAG_FONT, fill: P.text, anchor: 'middle' }) : '');
 }
 
 // A socket waiting for a wire is outlined orange like its dot; red is only for
@@ -375,14 +372,14 @@ function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
   const stroke = outlineOf(q, P) ?? (kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt);
   const side = q.side === 'left' ? 'right' : q.side, boxed = !!q.boxed, box = tagBox(q.pill, 1, boxed);
   // A tag with nothing to say is only a stub from its wall to its plug.
-  if (!q.text && !boxed && q.sort === undefined) {
+  if (!q.text && !boxed) {
     const wall = side === 'right' ? { x: q.pill.x, y: q.at.y } : { x: q.at.x, y: side === 'top' ? q.pill.y + q.pill.h : q.pill.y };
     return rect(q.pill, 'data-plug-hit="" fill="transparent"') +
       `<path d="M${n(wall.x)} ${n(wall.y)}L${n(q.at.x)} ${n(q.at.y)}" stroke="${stroke}" stroke-width="3"/>`;
   }
   const outline = `<path data-plug-hit="" d="M${tagOutline(q.pill, side, 1, boxed).map(p => `${n(p.x)} ${n(p.y)}`).join('L')}Z" fill="${P.pillFill}" stroke="${stroke}" stroke-width="1.8"/>`;
   // A stem, or a type socket reserved for the open zoom's inset, draws no box.
-  const compartment = q.sort === undefined && !q.tag?.typeSocket && !typed ? ''
+  const compartment = !q.tag?.typeSocket && !typed ? ''
     : rect(box, `data-plug-hit="" fill="transparent" stroke="${stroke}" stroke-width="1.8"`);
   return outline + compartment + tagContent(q, tagLabel(q.pill, boxed), box, P, typed || !!q.tag?.typeSocket);
 }

@@ -187,7 +187,7 @@ nightlyTest('captured Match-arm inputs keep off the header, and type wires enter
   }
 });
 
-test('given sort annotations fold into badges without altering the machine', () => {
+test('given sort annotations fold into type ports without altering the machine', () => {
   open('machine_socket');
   const given = game.machine.nodes.filter(n => n.kind === 'sort');
   const wires = game.machine.wires.filter(w => given.some(n => n.id === w.from.node));
@@ -203,7 +203,7 @@ test('given sort annotations fold into badges without altering the machine', () 
     assert.ok(!scene.byId.has(w.from.node));
     assert.ok(!scene.wires.some(v => v.wire.id === w.id));
   }
-  assert.match(draw(), /data-sort-badge="Prop"/);
+  assert.doesNotMatch(draw(), /data-sort-badge/);
 
   const editable = structuredClone(game.machine);
   editable.wires.find(w => w.id === wires[0].id)!.locked = false;
@@ -212,16 +212,16 @@ test('given sort annotations fold into badges without altering the machine', () 
   const visible = game.scene.full ?? game.scene;
   assert.ok(visible.byId.has(wires[0].from.node));
   assert.ok(visible.wires.some(v => v.wire.id === wires[0].id));
-  assert.match(draw(), /data-sort-badge="Type"/); // Prop itself has type Type.
+  assert.doesNotMatch(draw(), /data-sort-badge/);
 });
 
-test('Type badges distinguish types from values of those types', () => {
+test('a type port is labelled Type, like a value port, without a badge', () => {
   open('map_map');
   const scene = game.scene.full ?? game.scene;
   assert.equal(scene.nodes[0].plugs.filter(q => q.outlet?.kind === 'port' && q.tag?.typeSocket === false && q.sort === 1).length, 3);
   assert.ok(scene.nodes.some(v => v.kind === 'const' && v.plugs.some(q => q.socket?.kind === 'arg' && q.sort === 1)));
   assert.ok(scene.nodes.some(v => v.plugs.some(q => q.type === 'α' && q.sort === undefined)));
-  assert.match(draw(), /data-sort-badge="Type"/);
+  assert.deepEqual(scene.nodes.flatMap(v => v.plugs.filter(q => q.sort === 1 && !q.badge && q.text && !/^(.+ : )?Type$/.test(q.text)).map(q => q.text)), []);
 });
 
 test('an excluded middle block names the proposition it is applied to', () => {

@@ -88,3 +88,17 @@ test('a batch can detour a later wire that took a shortcut across an earlier wir
     'first',
   );
 });
+
+test("a function's wire and a value wire into one block do not cross beside its ports", () => {
+  const spot = (x: number, y: number, side: 'top' | 'bottom' | 'left', spread = 0) => ({ at: { x, y }, side, spread }) as Plug;
+  const box = { box: { x: 713, y: 580, w: 164, h: 56 } };
+  const common = { obstacles: [box, { box: { x: 765, y: 553, w: 80, h: 27 } }], room: { x: 400, y: 0, w: 600, h: 800 }, fallback: () => { throw new Error('test route should fit'); } };
+  const value: RouteRequest = { id: 'v', connection: 'v', a: spot(467, 60, 'bottom'), b: spot(795, 540, 'top'), width: wireWidth('data'), ...common };
+  const fn: RouteRequest = { id: 'f', connection: 'f', a: spot(827, 430, 'bottom', 3), b: spot(698, 607, 'left', 3), width: wireWidth('data') + 3, ...common };
+  const routes = new Routes();
+  routes.update([value, fn]);
+  routes.refine(Infinity);
+  const crosses = remember(routes.path('v')!, value.width, value.a).some(a => remember(routes.path('f')!, fn.width, fn.a).some(b =>
+    a.axis !== b.axis && a.lo < b.lane && b.lane < a.hi && b.lo < a.lane && a.lane < b.hi));
+  assert.ok(!crosses);
+});
