@@ -112,7 +112,7 @@ export function paletteUseProblems(chapter, zones) {
     return count - (implicitInfo(core, name)?.skip ?? 0);
   };
   /** @type {Map<string, number>} */
-  const docks = new Map();
+  const docks = new Map((chapter.library ?? []).map(({ id, statement, solution }) => [id, floorOf(statement, solution).docks.length]));
   return chapter.levels.flatMap((level, i) => {
     const floor = floorOf(level.statement, level.solution);
     const arity = (/** @type {string} */ name) => docks.get(name) ?? constantArity(name);

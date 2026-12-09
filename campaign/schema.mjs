@@ -56,8 +56,13 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
 /**
  * @typedef {{
  *   id: string, title: string, intro: string, levels: Level[], types?: DeclaredType[],
- *   zones?: ZoneConfigurations, scenes?: Scene[], layers?: boolean,
+ *   zones?: ZoneConfigurations, scenes?: Scene[], layers?: boolean, library?: LibraryEntry[],
  * }} Chapter
+ */
+/**
+ * A job of the earlier shift `from` that this shift's jobs may use, already
+ * built and never played. It is a copy, which the tests compare with the original.
+ * @typedef {{ from: string, id: string, title: string, kind: 'theorem' | 'def', statement: string, solution: string }} LibraryEntry
  */
 /**
  * @typedef {{ id: string, title: string, star?: boolean }} JobOutline
@@ -296,6 +301,18 @@ function parseLevel(value, at) {
   };
 }
 
+/** @param {unknown} value @param {string} at @returns {LibraryEntry} */
+function parseLibraryEntry(value, at) {
+  const { from, id, title, kind, statement, solution, ...rest } = object(value, at);
+  if (typeof id === 'string') at = `${at} (${id})`;
+  for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown library field');
+  if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
+  return {
+    from: text(from, `${at}.from`), id: text(id, `${at}.id`), title: text(title, `${at}.title`), kind,
+    statement: text(statement, `${at}.statement`), solution: text(solution, `${at}.solution`),
+  };
+}
+
 /** @param {unknown} value @param {string} at @returns {SceneBoard} */
 function parseSceneBoard(value, at) {
   const { statement, term, focus, play, spelledOut, values, upper, ...rest } = object(value, at);
@@ -353,12 +370,13 @@ function parseScenes(value, at, jobs) {
 
 /** @param {unknown} value @param {string} at @returns {Chapter} */
 export function parseChapter(value, at) {
-  const { id, title, intro, levels, types, zones, scenes, layers } = object(value, at);
+  const { id, title, intro, levels, types, zones, scenes, layers, library } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   const jobs = list(levels, `${at}.levels`, parseLevel);
   if (!jobs.length) invalid(`${at}.levels`, 'expected at least one level');
+  const entries = library === undefined ? undefined : list(library, `${at}.library`, parseLibraryEntry);
   const ids = new Set();
-  for (const job of jobs) {
+  for (const job of [...entries ?? [], ...jobs]) {
     if (ids.has(job.id)) invalid(`${at}.levels`, `duplicate level ${job.id}`);
     ids.add(job.id);
   }
@@ -372,6 +390,7 @@ export function parseChapter(value, at) {
     id: text(id, `${at}.id`), title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`), levels: jobs,
     ...(layers === undefined ? {} : { layers: bool(layers, `${at}.layers`) }),
     ...(types === undefined ? {} : { types: list(types, `${at}.types`, parseType) }),
+    ...(entries === undefined ? {} : { library: entries }),
     ...(containerZones === undefined ? {} : { zones: containerZones }),
     ...(scenes === undefined ? {} : { scenes: parseScenes(scenes, `${at}.scenes`, jobs) }),
   };

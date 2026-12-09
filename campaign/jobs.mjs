@@ -27,9 +27,9 @@ const piArity = (t) => {
 
 // A list whose entries are computed on first read and kept. Indexing,
 // `length` and iteration work as on an array; computing one entry may read
-// others.
-/** @template T @param {number} length @param {(i: number) => T} entry @returns {readonly T[]} */
-export function lazyList(length, entry) {
+// others. Entries before 0 are read by index alone.
+/** @template T @param {number} length @param {(i: number) => T} entry @param {number} [before] Entries at -before to -1. @returns {readonly T[]} */
+export function lazyList(length, entry, before = 0) {
   /** @type {Map<number, T>} */
   const done = new Map();
   /** @param {number} i */
@@ -39,7 +39,7 @@ export function lazyList(length, entry) {
   };
   return new Proxy(/** @type {T[]} */ (Array.from({ length })), {
     get(target, key, receiver) {
-      if (typeof key === 'string' && /^(?:0|[1-9]\d*)$/.test(key) && Number(key) < length) return at(Number(key));
+      if (typeof key === 'string' && /^(?:0|-?[1-9]\d*)$/.test(key) && Number(key) < length && Number(key) >= -before) return at(Number(key));
       return Reflect.get(target, key, receiver);
     },
   });
@@ -55,17 +55,21 @@ export class ChapterJobs {
     /** @type {Core} */
     this.core = leanCore();
     const levels = chapter.levels.length;
-    /** @type {Map<string, number>} */
-    this.index = new Map(chapter.levels.map((l, i) => [l.id, i]));
+    /** The library entries, which come before job 0 at negative indices. */
+    this.library = chapter.library ?? [];
+    const before = this.library.length;
+    /** @type {Map<string, number>} Jobs and library entries. */
+    this.index = new Map([...this.library, ...chapter.levels].map((l, i) => [l.id, i - before]));
     const elaborator = chapterElaborator(chapter, this.core);
     /** A scene board's terms, with the names visible before job i. */
     this.boardTerms = elaborator.board;
     /** @type {readonly LevelTerms[]} */
-    this.defs = lazyList(levels, elaborator.level);
+    this.defs = lazyList(levels, elaborator.level, before);
     /** @type {readonly ContainerImplementations[]} Per job. */
     this.zones = lazyList(levels, (i) => resolveContainerImplementations(chapter, this.core, this.defs, this.index, i));
     /** @type {readonly NoInferRule[][]} Per job: the inputs the checker leaves for the player to wire. */
     this.noInferRules = lazyList(levels, (i) => {
+      if (i < 0) return [];
       const { id, noInfer } = chapter.levels[i];
       const at = `${chapter.id}/${id}`;
       const rules = parseNoInfer(noInfer);
@@ -78,8 +82,12 @@ export class ChapterJobs {
         if (index >= arity) throw new Error(`${entry} is past the block's ${arity} inputs`);
       }
       return rules;
-    });
+    }, before);
   }
+
+  // Job i, or library entry i before job 0.
+  /** @param {number} i */
+  entry(i) { return i < 0 ? this.library[this.library.length + i] : this.chapter.levels[i]; }
 
   // Builds every job and checks what its authoring promises: each starting
   // block is available. Tests call this; play builds jobs on demand.
@@ -117,7 +125,7 @@ export class ChapterJobs {
   /** @param {number} i */
   statementInputs(i) {
     let n = this.inputCounts.get(i);
-    if (n === undefined) this.inputCounts.set(i, n = parseStatement(this.chapter.levels[i].statement).binders.length);
+    if (n === undefined) this.inputCounts.set(i, n = parseStatement(this.entry(i).statement).binders.length);
     return n;
   }
   /** @type {Map<number, number>} */

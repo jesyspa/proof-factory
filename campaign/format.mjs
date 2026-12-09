@@ -6,7 +6,7 @@
 
 const WIDTH = 120;
 // The containers that are always broken over lines, and those that never are.
-const open = /^(|levels(\.#)?|scenes(\.#(\.beats)?)?|types)$/;
+const open = /^(|levels(\.#)?|library(\.#)?|scenes(\.#(\.beats)?)?|types)$/;
 const closed = /^levels\.#\.allows$/;
 
 /** @param {unknown} value @returns {string} */

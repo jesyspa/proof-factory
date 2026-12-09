@@ -40,7 +40,7 @@ const preludeArity = (name) => {
 };
 
 function leanSource(chapter) {
-  const levels = chapter.levels.map(({ kind, id, statement, solution }) =>
+  const levels = [...chapter.library ?? [], ...chapter.levels].map(({ kind, id, statement, solution }) =>
     `${kind} ${id} ${statement} :=\n${solution.split('\n').map((line) => `  ${line}`).join('\n')}\n`);
   const types = (chapter.types ?? []).map(({ name, signature, constructors, fields }) => fields
     ? `structure ${name} ${signature} where\n${Object.entries(fields).map(([field, type]) => `  ${field} : ${type}\n`).join('')}`
@@ -345,4 +345,43 @@ test('a chapter type states its types in full and uses its own parameters', () =
   assert.throws(() => declare({ mk: '(x : _) : Box α' }), /state every type/);
   assert.throws(() => declare({ mk: '(x : α) : Box Nat' }), /own parameters/);
   declare({ mk: '(x : α) : Box α' });
+});
+
+test('a library entry copies an earlier job of its campaign, with the types it names', () => {
+  for (const list of [chapters, classicChapters]) {
+    for (const [c, chapter] of list.entries()) {
+      for (const { from, id, title, kind, statement, solution } of chapter.library ?? []) {
+        const at = `${chapter.id}.library ${id}`;
+        const source = list.slice(0, c).find((earlier) => earlier.id === from);
+        assert.ok(source, `${at}: ${from} is not an earlier shift`);
+        const job = source.levels.find((level) => level.id === id);
+        assert.ok(job, `${at}: ${from} has no job ${id}`);
+        assert.deepEqual({ title, kind, statement, solution }, { title: job.title, kind: job.kind, statement: job.statement, solution: job.solution }, at);
+        for (const type of source.types ?? []) {
+          if (!new RegExp(`\\b${type.name}\\b`).test(`${statement} ${solution}`)) continue;
+          assert.deepEqual(chapter.types?.find(({ name }) => name === type.name), type, `${at}: declare ${type.name} as ${from} does`);
+        }
+      }
+    }
+  }
+});
+
+test('a job uses a library entry as a built earlier job', () => {
+  const shift = new Shift(parseChapter({
+    id: 'Library', title: 'Library', intro: 'A shift with a library.',
+    library: [
+      { from: 'Earlier', id: 'double', title: 'Double', kind: 'def', statement: '(n : Nat) : Nat', solution: 'n + n' },
+      { from: 'Earlier', id: 'quadruple', title: 'Quadruple', kind: 'def', statement: '(n : Nat) : Nat', solution: 'double (double n)' },
+    ],
+    levels: [{
+      id: 'four', title: 'Four', kind: 'theorem', statement: ': quadruple 1 = 4',
+      allows: { constants: ['Eq.refl', 'quadruple'], match: false, self: false, build: false, lambda: false, blueprint: false, numerals: true },
+      solution: 'Eq.refl 4',
+    }],
+  }, 'library')).validate();
+  assert.deepEqual(shift.dependencies(0), [-2, -1]);
+  assert.equal(shift.length, 1);
+  assert.ok(shift.solved(0, shift.check(0, shift.machine(0, { solution: true }))));
+  assert.ok(!shift.solved(0, shift.check(0, shift.machine(0))));
+  assert.deepEqual(paletteUseProblems(shift.chapter), []);
 });

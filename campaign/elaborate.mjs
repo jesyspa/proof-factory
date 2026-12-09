@@ -270,9 +270,10 @@ const message = (cause) => (cause instanceof Error ? cause.message : String(caus
 // A chapter's levels, each elaborated when first asked for. A level sees the
 // levels before it as constants whose arguments are all explicit; it needs
 // only their statements' binder names, so it elaborates no other level.
-// The chapter's own types are declared in the core first.
+// The chapter's own types are declared in the core first, and its library
+// entries are levels before the first.
 /**
- * @param {Pick<Chapter, 'id' | 'types'> & { levels: Pick<Level, 'id' | 'statement' | 'solution' | 'start'>[] }} chapter
+ * @param {Pick<Chapter, 'id' | 'types' | 'library'> & { levels: Pick<Level, 'id' | 'statement' | 'solution' | 'start'>[] }} chapter
  * @param {Core} core
  */
 export function chapterElaborator(chapter, core) {
@@ -280,14 +281,18 @@ export function chapterElaborator(chapter, core) {
   catch (cause) { throw new Error(`${chapter.id}: ${message(cause)}`, { cause }); }
   const prelude = preludeSignature(core);
   const constructors = constructorLookups(core);
-  const index = new Map(chapter.levels.map((l, i) => [l.id, i]));
+  // Library entries come before the jobs, at negative positions.
+  const library = chapter.library ?? [];
+  /** @param {number} j */
+  const entry = (j) => j < 0 ? library[library.length + j] : chapter.levels[j];
+  const index = new Map([...library, ...chapter.levels].map((l, i) => [l.id, i - library.length]));
   /** @type {Map<number, NameSignature>} */
   const signatures = new Map();
   /** @param {number} j */
   const signatureOf = (j) => {
     let s = signatures.get(j);
     if (!s) {
-      const { id, statement } = chapter.levels[j];
+      const { id, statement } = entry(j);
       try { s = { hints: parseStatement(statement).binders.map((b) => b.name), skip: 0 }; }
       catch (cause) { throw new Error(`${chapter.id}/${id}: ${message(cause)}`, { cause }); }
       signatures.set(j, s);
@@ -306,7 +311,7 @@ export function chapterElaborator(chapter, core) {
   return {
     /** @param {number} i */
     level: (i) => {
-      const level = chapter.levels[i];
+      const level = entry(i);
       try { return elaborateLevel(level, lookups(i), true); }
       catch (cause) { throw new Error(`${chapter.id}/${level.id}: ${message(cause)}`, { cause }); }
     },
