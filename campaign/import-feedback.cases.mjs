@@ -15,7 +15,7 @@ test('retired draft feedback is anchored in its shift and its board is drawn for
   const scratch = mkdtempSync(join(tmpdir(), 'feedback-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
   const events = join(scratch, 'events.jsonl'), dir = join(scratch, 'authoring');
-  const chapter = readChapter('numbers.json');
+  const chapter = readChapter('functions.json');
   const { machine, presentation: { layers, ...presentation } } = makeBoard(new Shift(chapter).machine(0, { solution: true }));
   writeFileSync(events, `${JSON.stringify({
     timestamp: new Date().toISOString(), campaign: 'draft', type: 'feedback', text: 'About the draft',
@@ -23,7 +23,7 @@ test('retired draft feedback is anchored in its shift and its board is drawn for
   })}\n`);
   assert.equal(importFeedback(events, { dir }).imported, 1);
   const [comment] = readComments(dir);
-  assert.deepEqual(comment.anchor, { campaign: 'main', file: 'numbers.json', job: chapter.levels[0].id });
+  assert.deepEqual(comment.anchor, { campaign: 'main', file: 'functions.json', job: chapter.levels[0].id });
   const shown = await playtest(fileURLToPath(new URL('..', import.meta.url)), dir, comment.id, 'light');
   assert.equal(shown.problem, null);
   assert.match(shown.board, /^<svg/);

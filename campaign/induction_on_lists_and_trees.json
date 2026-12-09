@@ -1,8 +1,8 @@
 {
-  "id": "Inductive",
+  "id": "InductionOnListsAndTrees",
   "title": "Induction on lists and trees",
   "intro": "Proofs about the lists and trees you made.",
-  "needs": ["Lists", "Naturals"],
+  "needs": ["ListsAndTrees", "InductionOnNumbers"],
   "track": "proofs",
   "types": [
     {
@@ -13,7 +13,7 @@
   ],
   "library": [
     {
-      "from": "Lists",
+      "from": "ListsAndTrees",
       "id": "length",
       "title": "Count the values",
       "kind": "def",
@@ -21,7 +21,7 @@
       "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ t => Nat.succ (length α t)"
     },
     {
-      "from": "Lists",
+      "from": "ListsAndTrees",
       "id": "append",
       "title": "Join two lists",
       "kind": "def",
@@ -29,7 +29,7 @@
       "solution": "match xs with\n  | List.nil => ys\n  | List.cons h t => List.cons h (append α t ys)"
     },
     {
-      "from": "Lists",
+      "from": "ListsAndTrees",
       "id": "map",
       "title": "Change every value",
       "kind": "def",
@@ -37,7 +37,7 @@
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons (f h) (map α β f t)"
     },
     {
-      "from": "Lists",
+      "from": "ListsAndTrees",
       "id": "reverse",
       "title": "Reverse a list",
       "kind": "def",
@@ -45,7 +45,7 @@
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => append α (reverse α t) (List.cons h List.nil)"
     },
     {
-      "from": "Lists",
+      "from": "ListsAndTrees",
       "id": "mirror",
       "title": "Mirror",
       "kind": "def",

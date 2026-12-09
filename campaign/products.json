@@ -2,7 +2,7 @@
   "id": "Products",
   "title": "Products",
   "intro": "An order is a value with named fields, and a pair is a value with two values in it. A function can take a pair, or take its two inputs one at a time.",
-  "needs": ["Machines"],
+  "needs": ["Functions"],
   "layers": false,
   "types": [
     {

@@ -42,7 +42,7 @@ const librarySource = (chapter) => (chapter.library ?? []).map(leanDeclaration);
 
 // Lean needs the scrutinee's index as a discriminant for these, which a solution cannot write.
 // The export test below covers them.
-const exportOnly = new Map([['Indexed', new Set(['first_item', 'rest_items', 'pair_up'])]]);
+const exportOnly = new Map([['IndexedData', new Set(['first_item', 'rest_items', 'pair_up'])]]);
 
 function leanSource(chapter) {
   const skipped = exportOnly.get(chapter.id);
@@ -126,8 +126,8 @@ for (const chapter of [...chapters, load('fixtures/zones.json')]) {
 }
 
 // The export prints the discriminants that Lean needs, so each job's board export must compile.
-nightlyTest('Indexed: Lean 4.33 accepts the board exports of the reference solutions', () => {
-  const chapter = chapters.find(({ id }) => id === 'Indexed');
+nightlyTest('IndexedData: Lean 4.33 accepts the board exports of the reference solutions', () => {
+  const chapter = chapters.find(({ id }) => id === 'IndexedData');
   const shift = shiftFor(chapter);
   const source = (chapter.types ?? []).map(({ name }) => printInductive(shift.core, name));
   for (const [i, level] of chapter.levels.entries()) {
@@ -227,7 +227,7 @@ test('player text follows the writing rules', () => {
 });
 
 test('the main campaign’s text avoids the words the game replaced', () => {
-  const chapter = load('numbers.json');
+  const chapter = load('functions.json');
   const said = (text) => {
     chapter.levels[0].intro = text;
     return writingProblems(chapter, { names: true }).map(({ code, term }) => `${code} ${term}`);
@@ -240,7 +240,7 @@ test('the main campaign’s text avoids the words the game replaced', () => {
 });
 
 test('player text names an input only where the board shows it', () => {
-  const chapter = load('numbers.json');
+  const chapter = load('functions.json');
   const job = chapter.levels.find(({ id }) => id === 'two_colours');
   chapter.levels[0].intro = 'Add one to `n`, or `x`.';
   assert.deepEqual(writingProblems(chapter, { names: true }).map(({ job, code, term }) => [job, code, term]),

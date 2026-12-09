@@ -2,7 +2,7 @@
   "id": "ClassicalLogic",
   "title": "Classical logic",
   "intro": "A proposition holds or it fails. The “excluded middle” machine hands on one of the two without saying which, and a Match on it has a case for each.",
-  "needs": ["Reasons", "Predicate"],
+  "needs": ["PropositionalLogic", "PredicateLogic"],
   "track": "proofs",
   "levels": [
     {

@@ -1,8 +1,8 @@
 {
-  "id": "Indexed",
+  "id": "IndexedData",
   "title": "Indexed data",
   "intro": "The type of a row says how many values it holds. A `Vec α 3` holds three values of type `α`, and no other length fits it.",
-  "needs": ["Lists", "Naturals", "Rules"],
+  "needs": ["ListsAndTrees", "InductionOnNumbers", "InductivePredicates"],
   "types": [
     {
       "name": "Vec",

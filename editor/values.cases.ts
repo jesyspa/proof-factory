@@ -80,7 +80,7 @@ const campaignChapters = (ids: string[]) => (JSON.parse(readFileSync(new URL('..
   .map((file) => readChapter(file)).filter((chapter) => ids.includes(chapter.id));
 
 test('an example function never reuses the name of an input', () => {
-  for (const chapter of campaignChapters(['Machines', 'Products', 'Recursion', 'Polymorphism', 'Chains', 'Lists'])) {
+  for (const chapter of campaignChapters(['Functions', 'Products', 'NaturalNumbersAndRecursion', 'Polymorphism', 'FunctorsAndMonads', 'ListsAndTrees'])) {
     for (const { id, statement, values = [] } of chapter.levels) {
       for (const row of values) for (const [, binder] of Object.values(row).join(' ').matchAll(/\bfun (\w+) =>/g))
         assert.ok(!inputNames(statement).includes(binder), `${chapter.id}/${id}`);
@@ -90,7 +90,7 @@ test('an example function never reuses the name of an input', () => {
 
 test('examples use only forms the player has met, and a type input leaves none', () => {
   const shown = new Map<string, number>();
-  for (const chapter of campaignChapters(['Products', 'Recursion', 'Polymorphism', 'Chains', 'Lists', 'Operators'])) {
+  for (const chapter of campaignChapters(['Products', 'NaturalNumbersAndRecursion', 'Polymorphism', 'FunctorsAndMonads', 'ListsAndTrees', 'TypeOperators'])) {
     const shift = new Shift(chapter);
     for (const [i, level] of chapter.levels.entries()) {
       if (level.kind !== 'def' || !['step_twice', 'three_steps', 'tick', 'pass_count', 'no_items', 'same', 'for_each', 'with_default', 'add'].includes(level.id)) continue;
@@ -108,7 +108,7 @@ test('examples use only forms the player has met, and a type input leaves none',
 });
 
 test('a level whose examples all need Lean syntax offers none to pick', () => {
-  const [chapter] = campaignChapters(['Chains']);
+  const [chapter] = campaignChapters(['FunctorsAndMonads']);
   const shift = new Shift(chapter);
   const i = chapter.levels.findIndex((l) => l.id === 'step_twice');
   const { statement, values = [] } = shift.level(i);

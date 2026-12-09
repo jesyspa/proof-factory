@@ -82,7 +82,7 @@ const goals = {
     curry: 'Return a function that takes a colour and a shape one at a time and uses the given function on them as a pair.',
   },
   Records: records,
-  Choices: {
+  Sums: {
     ...only(choices, 'negate', 'both_true', 'or_default'),
     turn_if: 'Turn the shape a quarter turn when the Bool is true, and leave it as it is when it is false.',
     is_red: 'Return true for red, and false for blue and yellow.',
@@ -94,7 +94,7 @@ const goals = {
     nothing: 'Return the value that holds no shape.',
     take_shape: 'Return the shape in the sum on the right side, or the only value of Unit on the left if it holds a colour.',
   },
-  Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(numbers, 'two', 'double', 'iterate') },
+  NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(numbers, 'two', 'double', 'iterate') },
 
   Polymorphism: {
     same: 'Return the value unchanged.',
@@ -108,7 +108,7 @@ const goals = {
     flip: 'Return the function that takes its two inputs in the other order and hands them to the function it was given.',
     uncurry: 'Use the function on the two parts of the pair, one at a time.',
   },
-  Machines: {
+  Functions: {
     pick_shape: 'Return the shape.',
     turn_shape: 'Turn the shape a quarter turn clockwise.',
     first_floor: 'Turn the shape, then paint it in the colour.',
@@ -129,13 +129,13 @@ const goals = {
     pick_colour: 'Use the function on the colour only, leaving the shape to be given later.',
     one_colour_two_shapes: 'Paint both shapes in the colour, with the part for the first shape above the part for the second.',
   },
-  Naturals: {
+  InductionOnNumbers: {
     ...numbers,
     pred_or: 'Return the predecessor of n, or m if n is zero.',
     replace_zero: 'Return n if it is positive, or m if it is zero.',
     rebuild: 'Return n unchanged.',
   },
-  Lists: {
+  ListsAndTrees: {
     ...lists,
     single: 'Return a tree with one branch holding the value.',
     mirror: 'Mirror the tree by swapping the two subtrees at every branch.',
@@ -154,7 +154,7 @@ const goals = {
     option_map: optionMap,
     distribute: 'Pair the first value with the tagged value and put the same tag on the whole pair.',
   },
-  Inductive: {
+  InductionOnListsAndTrees: {
     next: 'Advance the light: red to green, green to amber, amber to red.',
     single: 'Return a tree with one branch holding the value.',
     mirror: 'Mirror the tree by swapping the two subtrees at every branch.',
@@ -163,12 +163,12 @@ const goals = {
     double: numbers.double,
   },
 
-  Operators: {
+  TypeOperators: {
     with_default: 'Return the number inside the option, or the default if it is empty.',
     safe_pred: 'Return the number one less, or an empty option at zero.',
   },
-  Indexed: vecs,
-  Chains: {
+  IndexedData: vecs,
+  FunctorsAndMonads: {
     option_map: 'Use the function on the number inside the option, leaving an empty option empty.',
     step_twice: 'Use the function on the number and then on its result. An empty option stops it there.',
     and_then: 'Use the function on the value inside, or return none if it is empty.',
@@ -180,19 +180,6 @@ const goals = {
     run_tick: 'Run tick from the given count.',
     pass_count: 'Run the earlier computation, then run what the function makes from its value, counting on from where it stopped.',
     count_twice: 'Read the count twice, adding one each time, and return the two readings in order.',
-  },
-  FunctorsAndMonads: {
-    option_bind: optionBind,
-    chain_option: 'Use f and then g on the value in box. Stop at the first missing value.',
-    chain_again: 'Use step twice on the value in box. Stop at the first missing value.',
-    option_map: optionMap,
-    map_then_bind: 'Use change and then step on the value in box, or return none if box is empty.',
-    append: lists.append,
-    list_bind: 'Use f on each entry of xs and join the resulting lists in order.',
-    all_pairs: 'For each value of the first list, pair it with every value of the second, in order.',
-    tick: 'Return the current counter reading and advance the counter by one.',
-    state_bind: 'Run the earlier computation, then use its value and updated counter to run the next.',
-    count_twice: 'Advance the counter twice and return both readings in order, before their advances.',
   },
   ContainerZones: {
     crate_map: 'Apply the function to the value in the crate.',

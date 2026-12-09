@@ -1,8 +1,8 @@
 {
-  "id": "Choices",
+  "id": "Sums",
   "title": "Sums",
   "intro": "A `Bool` is `true` or `false`, a `Colour` is one of three, and a value of a sum type holds one of two things, such as a shape or a colour. One of the two can be nothing.",
-  "needs": ["Machines"],
+  "needs": ["Functions"],
   "layers": false,
   "types": [
     {

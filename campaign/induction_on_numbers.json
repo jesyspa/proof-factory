@@ -1,12 +1,12 @@
 {
-  "id": "Naturals",
+  "id": "InductionOnNumbers",
   "title": "Induction on numbers",
   "intro": "The propositions in this topic are equations between numbers.",
-  "needs": ["Recursion", "Cases"],
+  "needs": ["NaturalNumbersAndRecursion", "ComputationAndCases"],
   "track": "proofs",
   "library": [
     {
-      "from": "Recursion",
+      "from": "NaturalNumbersAndRecursion",
       "id": "iterate",
       "title": "Use a function n times",
       "kind": "def",

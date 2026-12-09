@@ -46,7 +46,7 @@ test('a type input’s own source feeds the value typed by it, whatever the scre
 });
 
 test('a flat board keeps the input its claim mentions, and the Match on it', () => {
-  const shift = new Shift(readChapter('cases.json'));
+  const shift = new Shift(readChapter('computation_and_cases.json'));
   const machine = shift.machine(shift.index.get('both_same')!);
   const { core, machines } = shift.check(shift.index.get('both_same')!, machine);
   const { analysis } = machines.at(-1)!;

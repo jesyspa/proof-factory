@@ -2,7 +2,7 @@
   "id": "Equality",
   "title": "Equality",
   "intro": "A value of type `a = b` is a proof that `a` and `b` are the same value. Equal values can stand in for each other, and a function turns equal inputs into equal outputs.",
-  "needs": ["Predicate"],
+  "needs": ["PredicateLogic"],
   "track": "proofs",
   "levels": [
     {

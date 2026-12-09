@@ -52,9 +52,9 @@ test("the player's blocks on layer 1 stand between the statement and the floor",
     assert.ok(mine.y + mine.h < scene.nodes[0].y + game.presentation.floors[root].y, `${job}: above the floor`);
   };
   // A block the job starts with.
-  under('naturals.json', 'succ_congr', game => game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ' && !n.locked)!.id);
+  under('induction_on_numbers.json', 'succ_congr', game => game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Nat.succ' && !n.locked)!.id);
   // One that a wire takes up from the floor.
-  under('predicate.json', 'some_number', (game, root) => {
+  under('predicate_logic.json', 'some_number', (game, root) => {
     const items = () => paletteItems(game).flatMap(s => s.items);
     assert.equal(game.place(items().find(i => i.key === 'const:Exists.intro')!.template!, root), undefined);
     const example = game.machine.nodes.at(-1)!.id;

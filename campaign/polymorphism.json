@@ -2,7 +2,7 @@
   "id": "Polymorphism",
   "title": "Polymorphism",
   "intro": "Every value’s type is made on {canvasLevel:1}, the layer above the values, and in this topic that layer is open.",
-  "needs": ["Machines", "Products", "Choices"],
+  "needs": ["Functions", "Products", "Sums"],
   "levels": [
     {
       "id": "same",

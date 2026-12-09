@@ -1,8 +1,8 @@
 {
-  "id": "Rules",
+  "id": "InductivePredicates",
   "title": "Inductive predicates",
   "intro": "A proposition can come from rules. One rule makes `0` even from nothing, and another makes a number even from a smaller even number.",
-  "needs": ["Predicate", "Naturals"],
+  "needs": ["PredicateLogic", "InductionOnNumbers"],
   "track": "proofs",
   "types": [
     {

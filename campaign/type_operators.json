@@ -1,8 +1,8 @@
 {
-  "id": "Operators",
+  "id": "TypeOperators",
   "title": "Type operators",
   "intro": "A value of type `Option α` holds one value of type `α`, or nothing.",
-  "needs": ["Choices", "Polymorphism"],
+  "needs": ["Sums", "Polymorphism"],
   "layers": false,
   "levels": [
     {

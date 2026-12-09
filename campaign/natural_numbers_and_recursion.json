@@ -1,12 +1,12 @@
 {
-  "id": "Recursion",
+  "id": "NaturalNumbersAndRecursion",
   "title": "Natural numbers and recursion",
   "intro": "Every number is 0 or one more than a smaller number. A Match opens a number into those two cases, and a Self machine runs your machine again on the smaller one.",
-  "needs": ["Choices"],
+  "needs": ["Sums"],
   "layers": false,
   "library": [
     {
-      "from": "Choices",
+      "from": "Sums",
       "id": "negate",
       "title": "Flip a Bool",
       "kind": "def",

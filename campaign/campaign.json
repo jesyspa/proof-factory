@@ -1,27 +1,27 @@
 {
   "title": "First Topics",
   "chapters": [
-    "numbers.json",
+    "functions.json",
     "products.json",
-    "choices.json",
-    "recursion.json",
+    "sums.json",
+    "natural_numbers_and_recursion.json",
     "polymorphism.json",
-    "operators.json",
-    "lists.json",
-    "chains.json",
-    "reasons.json",
-    "predicate.json",
-    "classical.json",
+    "type_operators.json",
+    "lists_and_trees.json",
+    "functors_and_monads.json",
+    "propositional_logic.json",
+    "predicate_logic.json",
+    "classical_logic.json",
     "equality.json",
-    "cases.json",
-    "naturals.json",
-    "inductive.json",
-    "rules.json",
-    "indexed.json"
+    "computation_and_cases.json",
+    "induction_on_numbers.json",
+    "induction_on_lists_and_trees.json",
+    "inductive_predicates.json",
+    "indexed_data.json"
   ],
   "outline": [
     {
-      "id": "Machines",
+      "id": "Functions",
       "title": "Functions",
       "needs": [],
       "levels": [
@@ -59,7 +59,7 @@
       "id": "Products",
       "title": "Products",
       "needs": [
-        "Machines"
+        "Functions"
       ],
       "levels": [
         { "id": "order_part", "title": "Paint the part an order asks for" },
@@ -81,10 +81,10 @@
       ]
     },
     {
-      "id": "Choices",
+      "id": "Sums",
       "title": "Sums",
       "needs": [
-        "Machines"
+        "Functions"
       ],
       "levels": [
         { "id": "negate", "title": "Flip a Bool" },
@@ -106,10 +106,10 @@
       ]
     },
     {
-      "id": "Recursion",
+      "id": "NaturalNumbersAndRecursion",
       "title": "Natural numbers and recursion",
       "needs": [
-        "Choices"
+        "Sums"
       ],
       "levels": [
         { "id": "two", "title": "Make 2 from 0 and +1" },
@@ -133,9 +133,9 @@
       "id": "Polymorphism",
       "title": "Polymorphism",
       "needs": [
-        "Machines",
+        "Functions",
         "Products",
-        "Choices"
+        "Sums"
       ],
       "levels": [
         { "id": "same", "title": "Hand on a value of any type" },
@@ -155,10 +155,10 @@
       ]
     },
     {
-      "id": "Operators",
+      "id": "TypeOperators",
       "title": "Type operators",
       "needs": [
-        "Choices",
+        "Sums",
         "Polymorphism"
       ],
       "levels": [
@@ -170,11 +170,11 @@
       ]
     },
     {
-      "id": "Lists",
+      "id": "ListsAndTrees",
       "title": "Lists and trees",
       "needs": [
-        "Recursion",
-        "Operators"
+        "NaturalNumbersAndRecursion",
+        "TypeOperators"
       ],
       "levels": [
         { "id": "two_list", "title": "A list of two numbers" },
@@ -193,12 +193,12 @@
       ]
     },
     {
-      "id": "Chains",
+      "id": "FunctorsAndMonads",
       "title": "Functors and monads",
       "needs": [
         "Products",
-        "Operators",
-        "Lists"
+        "TypeOperators",
+        "ListsAndTrees"
       ],
       "levels": [
         { "id": "option_map", "title": "Use a function on what may be there" },
@@ -221,12 +221,12 @@
       ]
     },
     {
-      "id": "Reasons",
+      "id": "PropositionalLogic",
       "title": "Propositional logic",
       "needs": [
-        "Machines",
+        "Functions",
         "Products",
-        "Choices"
+        "Sums"
       ],
       "track": "proofs",
       "levels": [
@@ -265,11 +265,11 @@
       ]
     },
     {
-      "id": "Predicate",
+      "id": "PredicateLogic",
       "title": "Predicate logic",
       "needs": [
         "Polymorphism",
-        "Reasons"
+        "PropositionalLogic"
       ],
       "track": "proofs",
       "levels": [
@@ -295,8 +295,8 @@
       "id": "ClassicalLogic",
       "title": "Classical logic",
       "needs": [
-        "Reasons",
-        "Predicate"
+        "PropositionalLogic",
+        "PredicateLogic"
       ],
       "track": "proofs",
       "levels": [
@@ -315,7 +315,7 @@
       "id": "Equality",
       "title": "Equality",
       "needs": [
-        "Predicate"
+        "PredicateLogic"
       ],
       "track": "proofs",
       "levels": [
@@ -335,13 +335,13 @@
       ]
     },
     {
-      "id": "Cases",
+      "id": "ComputationAndCases",
       "title": "Computation and cases",
       "needs": [
-        "Machines",
+        "Functions",
         "Products",
-        "Choices",
-        "Recursion",
+        "Sums",
+        "NaturalNumbersAndRecursion",
         "Equality"
       ],
       "track": "proofs",
@@ -354,11 +354,11 @@
       ]
     },
     {
-      "id": "Naturals",
+      "id": "InductionOnNumbers",
       "title": "Induction on numbers",
       "needs": [
-        "Recursion",
-        "Cases"
+        "NaturalNumbersAndRecursion",
+        "ComputationAndCases"
       ],
       "track": "proofs",
       "levels": [
@@ -377,11 +377,11 @@
       ]
     },
     {
-      "id": "Inductive",
+      "id": "InductionOnListsAndTrees",
       "title": "Induction on lists and trees",
       "needs": [
-        "Lists",
-        "Naturals"
+        "ListsAndTrees",
+        "InductionOnNumbers"
       ],
       "track": "proofs",
       "levels": [
@@ -397,11 +397,11 @@
       ]
     },
     {
-      "id": "Rules",
+      "id": "InductivePredicates",
       "title": "Inductive predicates",
       "needs": [
-        "Predicate",
-        "Naturals"
+        "PredicateLogic",
+        "InductionOnNumbers"
       ],
       "track": "proofs",
       "levels": [
@@ -416,12 +416,12 @@
       ]
     },
     {
-      "id": "Indexed",
+      "id": "IndexedData",
       "title": "Indexed data",
       "needs": [
-        "Lists",
-        "Naturals",
-        "Rules"
+        "ListsAndTrees",
+        "InductionOnNumbers",
+        "InductivePredicates"
       ],
       "levels": [
         { "id": "no_items", "title": "A row with no values" },

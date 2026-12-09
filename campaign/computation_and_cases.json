@@ -1,12 +1,12 @@
 {
-  "id": "Cases",
+  "id": "ComputationAndCases",
   "title": "Computation and cases",
   "intro": "A proposition about values can hold because both sides give the same result once the machines have run, or because it holds for each Bool.",
-  "needs": ["Machines", "Products", "Choices", "Recursion", "Equality"],
+  "needs": ["Functions", "Products", "Sums", "NaturalNumbersAndRecursion", "Equality"],
   "track": "proofs",
   "library": [
     {
-      "from": "Choices",
+      "from": "Sums",
       "id": "both_true",
       "title": "Test whether both Bools are true",
       "kind": "def",

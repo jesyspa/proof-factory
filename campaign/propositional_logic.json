@@ -1,8 +1,8 @@
 {
-  "id": "Reasons",
+  "id": "PropositionalLogic",
   "title": "Propositional logic",
   "intro": "The values in this topic are proofs that propositions hold, and your machines turn proofs into other proofs.",
-  "needs": ["Machines", "Products", "Choices"],
+  "needs": ["Functions", "Products", "Sums"],
   "track": "proofs",
   "layers": false,
   "levels": [

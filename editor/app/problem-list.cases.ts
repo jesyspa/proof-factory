@@ -12,7 +12,7 @@ import { deferredGame, shiftFixtures } from './game-fixture.ts';
 import type { Game } from './state.ts';
 
 test('a block on a function socket is the only mistake reported, and an input a Match split is not offered', () => {
-  const shift = new Shift(readChapter('inductive.json'));
+  const shift = new Shift(readChapter('induction_on_lists_and_trees.json'));
   const i = shift.index.get('append_nil')!, machine = shift.machine(i);
   const both = machine.nodes.find((n) => n.kind === 'const' && n.name === 'congrArg')!;
   assert.ok(both.kind === 'const');

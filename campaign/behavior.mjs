@@ -258,7 +258,7 @@ const records = {
 
 /** @type {Record<string, Record<string, Case[]>>} */
 const suiteTable = {
-  Machines: {
+  Functions: {
     pick_shape: examples([[three, red, triangle], [zero, blue, arrow]]),
     turn_shape: examples([[arrow], [triangle], [turn(arrow)]]),
     first_floor: examples([[two, blue, arrow], [four, yellow, triangle], [zero, red, turn(arrow)]]),
@@ -278,7 +278,7 @@ const suiteTable = {
     pick_colour: examples([[paintAnyFn, red], [stackBoth, blue]], (f) => app(f, arrow)),
     one_colour_two_shapes: examples([[blue, arrow, triangle], [yellow, square, arrow], [red, triangle, triangle]]),
   },
-  Choices: {
+  Sums: {
     ...only(choices, 'negate', 'both_true', 'or_default'),
     turn_if: examples([[yes, arrow], [no, arrow], [yes, triangle]]),
     is_red: examples([[red], [blue], [yellow]]),
@@ -290,16 +290,16 @@ const suiteTable = {
     nothing: examples([[]]),
     take_shape: examples([[shapeLeft(arrow)], [colourRight(red)], [shapeLeft(triangle)]]),
   },
-  Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'two', 'double', 'iterate') },
+  NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'two', 'double', 'iterate') },
   Polymorphism: polymorphism,
-  Naturals: naturals,
-  Lists: {
+  InductionOnNumbers: naturals,
+  ListsAndTrees: {
     ...lists,
     single: examples([[nat, three], [bool, yes]]),
     mirror: examples([[nat, leaf(nat)], [nat, single(nat, two)], [nat, tree]]),
     total: examples([[leaf(nat)], [single(nat, two)], [tree]]),
   },
-  Indexed: vecs,
+  IndexedData: vecs,
   Data: {
     negate: examples([[no], [yes]]),
     both: examples([[no, no], [no, yes], [yes, no], [yes, yes]]),
@@ -314,7 +314,7 @@ const suiteTable = {
     option_map: examples(optionMaps),
     distribute: examples(sumsIn.map((x) => [nat, nat, bool, pair(nat, call('Sum', nat, bool), three, x)])),
   },
-  Inductive: {
+  InductionOnListsAndTrees: {
     next: examples(['red', 'amber', 'green'].map((color) => [constant(`Light.${color}`)])),
     single: examples([[nat, three], [bool, yes]]),
     mirror: examples([[nat, leaf(nat)], [nat, single(nat, two)], [nat, tree]]),
@@ -334,11 +334,11 @@ const suiteTable = {
   },
   Records: records,
 
-  Operators: {
+  TypeOperators: {
     with_default: examples([[three, none(nat)], [three, some(nat, two)]]),
     safe_pred: examples([[zero], [one], [four]]),
   },
-  Chains: {
+  FunctorsAndMonads: {
     option_map: examples(optionMaps.filter(([a, b]) => a === nat && b === nat).map(([, , f, o]) => [f, o])),
     step_twice: examples([[wrap, two], [tryPred, zero], [tryPred, one], [tryPred, three]]),
     and_then: examples(bindOptions),
@@ -349,21 +349,6 @@ const suiteTable = {
     tick: [zero, four].flatMap((s) => examples([[]], runAt(nat, s))),
     run_tick: examples([[zero], [four]]),
     pass_count: [zero, three].flatMap((s) => examples([[nat, nat, stateFirst, stateStep]], runAt(nat, s))),
-    count_twice: [zero, four].flatMap((s) => examples([[]], runAt(pairType(nat, nat), s))),
-  },
-  FunctorsAndMonads: {
-    option_bind: examples(bindOptions),
-    chain_option: examples(chainOptions.map((args) => [nat, nat, nat, ...args])),
-    chain_again: examples([[none(nat), wrap], [some(nat, two), wrap],
-      [some(nat, zero), tryPred], [some(nat, one), tryPred], [some(nat, three), tryPred]]),
-    option_map: examples(optionMaps.map(([a, b, f, o]) => [a, b, o, f])),
-    map_then_bind: examples([[nat, nat, nat, none(nat), inc, wrap], [nat, nat, nat, some(nat, three), twice, tryPred],
-      [nat, nat, nat, some(nat, zero), twice, tryPred]]),
-    append,
-    list_bind: examples([[nat, nat, nil(nat), expand], [nat, nat, xs, expand], [nat, nat, ys, expand]]),
-    all_pairs: examples([[nat, nat, nil(nat), ys], [nat, nat, xs, nil(nat)], [nat, nat, xs, ys], [nat, bool, xs, flags]]),
-    tick: [zero, four].flatMap((s) => examples([[]], runAt(nat, s))),
-    state_bind: [zero, three].flatMap((s) => examples([[nat, nat, stateFirst, stateStep]], runAt(nat, s))),
     count_twice: [zero, four].flatMap((s) => examples([[]], runAt(pairType(nat, nat), s))),
   },
   ContainerZones: {
@@ -494,7 +479,7 @@ export const readable = (text) => !/\bmatch\b|=>|[\w)]\.\w|“|\bresult\b/u.test
 /** @param {string} chapter @param {string} job @param {Core} core @param {Definition} reference @param {number} [inputs]
  *  @param {ReadonlySet<string>} [named] the inputs whose names the board shows; the others go by position */
 export function behaviorExamples(chapter, job, core, reference, inputs, named) {
-  const cases = (chapter === 'Lists' && job === 'map' ? mapExamples : casesOf(chapter, job, reference, inputs))
+  const cases = (chapter === 'ListsAndTrees' && job === 'map' ? mapExamples : casesOf(chapter, job, reference, inputs))
     .filter((c) => 'args' in c);
   const ref = constant(reference.name);
   const hooks = displayHooks(core);

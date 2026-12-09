@@ -266,10 +266,10 @@ test('serves the editor and campaign at their public paths', async (t) => {
     '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/app.mjs', '/editor/specimen.html',
     '/editor/main.ts', '/editor/app/dist/app/main.js', '/editor/app/style.css', '/editor/app/main.ts',
     '/editor/package.json', '/test-support/browser-smoke.mjs', '/playtest/playtest-schema.mjs',
-    '/author', '/author/', '/author/api/file/campaign/numbers.json', '/editor/author/index.html', '/editor/app/author/index.html']) {
+    '/author', '/author/', '/author/api/file/campaign/functions.json', '/editor/author/index.html', '/editor/app/author/index.html']) {
     assert.equal((await fetch(`${url}${path}`)).status, 404, path);
   }
-  assert.equal((await fetch(`${url}/author/api/file/campaign/numbers.json`, { method: 'PUT' })).status, 405);
+  assert.equal((await fetch(`${url}/author/api/file/campaign/functions.json`, { method: 'PUT' })).status, 405);
 });
 
 test('sends security headers and a script-blocking policy for pages', async (t) => {
