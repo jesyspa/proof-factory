@@ -6,3 +6,5 @@ cd "$(dirname "$0")/editor"
 if [[ ! -x node_modules/.bin/tsc ]]; then
     npm ci
 fi
+# Tracked hooks (.githooks/pre-push runs the fast suite).
+git -C .. config core.hooksPath .githooks
