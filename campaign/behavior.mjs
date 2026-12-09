@@ -261,6 +261,7 @@ const suiteTable = {
   Functions: {
     pick_shape: examples([[three, red, triangle], [zero, blue, arrow]]),
     turn_shape: examples([[arrow], [triangle], [turn(arrow)]]),
+    turn_twice: examples([[arrow], [triangle], [turn(arrow)]]),
     first_floor: examples([[two, blue, arrow], [four, yellow, triangle], [zero, red, turn(arrow)]]),
     blue_arrow: examples([[]]),
     plus_two: doubling, plus_five: doubling,
@@ -276,7 +277,7 @@ const suiteTable = {
     paint_maker: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
     use_both: examples([[paintAnyFn, red, arrow], [paintAnyFn, blue, triangle], [stackBoth, red, turn(arrow)]]),
     pick_color: examples([[paintAnyFn, red], [stackBoth, blue]], (f) => app(f, arrow)),
-    one_color_two_shapes: examples([[blue, arrow, triangle], [yellow, square, arrow], [red, triangle, triangle]]),
+    one_color_two_shapes: examples([[paintAnyFn, blue, arrow, triangle], [stackBoth, yellow, square, arrow], [paintAnyFn, red, triangle, turn(triangle)]]),
   },
   Sums: {
     ...only(choices, 'negate', 'both_true', 'or_default'),
