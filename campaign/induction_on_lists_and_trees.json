@@ -1,7 +1,7 @@
 {
   "id": "InductionOnListsAndTrees",
   "title": "Induction on lists and trees",
-  "intro": "Proofs about the lists and trees you made.",
+  "intro": "A few examples can’t show what your list and tree machines do every time. Here you prove it, for every list and every tree.",
   "needs": ["ListsAndTrees", "InductionOnNumbers"],
   "track": "proofs",
   "types": [
@@ -57,7 +57,7 @@
     {
       "id": "length_append",
       "title": "The length of a joined list",
-      "intro": "“length” and “join” are your levels “Count the values” and “Join two lists”, ready to use.",
+      "intro": "“length” and “join” are your levels “Count the values” and “Join two lists”, ready to use. Prove that a joined list is as long as its two lists together; in the “cons” case, Self can prove this for the shorter list `t`.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Eq.refl", "congrArg", "length", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -71,16 +71,17 @@
       "title": "Joining an empty list on the right",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "intro": "Make blueprint turns a machine into a function whose inputs are its empty inputs; a wired input stays wired, and the function uses what it carries every time.\n\n“congrArg” takes its function on {canvasLevel:1}, and only machines on that layer can feed it. A machine you pick and click onto an empty input is wired to it, on the input’s layer.",
+      "intro": "Self proves the proposition about `t`, and “congrArg” needs a function on {canvasLevel:1} that puts `h` in front of both sides. Pick a “cons” machine, click it onto that empty input to wire it there on the input’s layer, and wire `h` to its first input. Make blueprint turns it into a function of its empty input, while `h` stays wired in.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (append_nil α t)",
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_nil α t)",
-      "outro": "The function puts `k` in front of whatever list it gets. Used on both sides of what Self proves about `j`, it gives the proposition about `k :: j`."
+      "outro": "The function puts `h` in front of whatever list it gets. Used on both sides of what Self proves about `t`, it gives the proposition about `h :: t`."
     },
     {
       "id": "map_map",
       "title": "Two passes, one pass",
+      "intro": "In the “cons” case, both sides start with the same new value, `g (f h)`, so the function for “congrArg” puts that value in front. Make it with two Builds on {canvasLevel:1}.",
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
@@ -92,6 +93,7 @@
     {
       "id": "reverse_append_singleton",
       "title": "The last value comes out first",
+      "intro": "To reverse `h :: t`, “reverse” reverses `t` and then joins `[h]` on the end. Give “congrArg” a function that does that last step to both sides of what Self proves.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) (x : α) : reverse α (append α xs (List.cons x List.nil)) = List.cons x (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append", "reverse"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -105,18 +107,19 @@
       "title": "Reversing twice restores the list",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
-      "intro": "“∀ xs x, reverse (join xs [x]) = cons x (reverse xs)” is your proof that reversing a list with `x` joined on at its end puts `x` in front.",
+      "intro": "“∀ xs x, reverse (join xs [x]) = cons x (reverse xs)” is your proof that reversing a list with `x` joined on at its end puts `x` in front. Use it for the first step into “trans”, with the list and the value that bring `h` to the front.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "noInfer": ["reverse_append_singleton 1", "reverse_append_singleton 2"],
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans (reverse_append_singleton α (reverse α t) h) (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
-      "outro": "Reversing sends the first value to the end, and reversing again brings it back to the front."
+      "outro": "Reversing sends the first value to the end, and reversing again brings it back to the front.",
+      "highlights": ["reverse_append_singleton"]
     },
     {
       "id": "mirror_mirror",
       "title": "Mirror twice",
       "kind": "theorem",
-      "intro": "Self proves the proposition for any smaller tree.",
+      "intro": "Self proves the proposition for any smaller tree, so use it on both `l` and `r`. The first “congrArg” restores the left subtree and the second restores the right one, so each needs the proof about its own subtree.",
       "statement": "(α : Type) (t : Tree α) : mirror α (mirror α t) = t",
       "allows": { "constants": ["Tree.leaf", "Tree.node", "mirror", "Eq.refl", "congrArg", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Self 1"],

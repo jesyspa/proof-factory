@@ -1,7 +1,7 @@
 {
   "id": "InductivePredicates",
   "title": "Inductive predicates",
-  "intro": "A proposition can come from rules. One rule makes `0` even from nothing, and another makes a number even from a smaller even number.",
+  "intro": "What does it take to prove that a number is even? Two rules answer it: `0` is even, and the number two higher than an even number is even.",
   "needs": ["PredicateLogic", "InductionOnNumbers"],
   "track": "proofs",
   "types": [
@@ -15,18 +15,20 @@
     {
       "id": "even_four",
       "title": "Four is even",
+      "intro": "Start from a proof that `0` is even, and go up two at a time until the proof is about `4`.",
       "kind": "theorem",
       "statement": ": Even 4",
       "allows": { "constants": ["Even.zero", "Even.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Even.zero", "Even.step"],
       "solution": "Even.step _ (Even.step _ Even.zero)",
-      "leanNote": "`Even` is an inductive predicate, indexed by the number it is about."
+      "leanNote": "`Even` is an inductive predicate, indexed by the number it is about.",
+      "outro": "Two “n + 2 is even” machines take `0` to `4`. No number of them gives `Even 3`, because counting up by two from 0 never reaches 3."
     },
     {
       "id": "even_double",
       "title": "Doubles are even",
       "kind": "theorem",
-      "intro": "`2 * n` is 0 when `n` is 0, and each “+1” on `n` adds 2 to it.",
+      "intro": "Four took two steps up from 0, but how many `2 * n` needs depends on `n`. `2 * n` is 0 when `n` is 0, and each “+1” on `n` adds 2 to it.",
       "statement": "(n : Nat) : Even (2 * n)",
       "allows": { "constants": ["Even.zero", "Even.step"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Even.zero\n  | Nat.succ k => _",
@@ -37,7 +39,7 @@
       "id": "even_add",
       "title": "Add two even numbers",
       "kind": "theorem",
-      "intro": "Self can run on a smaller proof, as it does on a smaller number.",
+      "intro": "Self can run on a smaller proof, as it does on a smaller number. In the “n + 2 is even” case, `h'` is that smaller proof.",
       "statement": "(m n : Nat) (hm : Even m) (hn : Even n) : Even (m + n)",
       "allows": { "constants": ["Even.zero", "Even.step"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 3"],
@@ -50,7 +52,7 @@
       "id": "even_half",
       "title": "Evens are doubles",
       "kind": "theorem",
-      "intro": "In the “n + 2 is even” case `n` is `m + 2`, while the `k` from Self doubles only to `m`.",
+      "intro": "Every even number is twice some number, and your proof has to say which. In the “n + 2 is even” case `n` is `m + 2`, while the `k` from Self doubles only to `m`.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, 2 * k = n",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Exists.intro", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true, "numerals": true },
       "noInfer": ["Exists.intro 2"],
@@ -92,7 +94,12 @@
         },
         {
           "id": "b2",
-          "text": "In the first case `n` is `0`. In the second it is two more than some `k`, and the case hands you `h'`, the smaller proof that `k` is even."
+          "text": "In the first case `n` is `0`. In the second it is two more than some `k`, and the case hands you `h'`, the smaller proof that `k` is even.",
+          "board": {
+            "statement": "(n : Nat) (h : Even n) : Even (n + 2)",
+            "term": "match h with | Even.zero => _ | Even.step k h' => _",
+            "focus": ["k", "h'"]
+          }
         }
       ]
     }
