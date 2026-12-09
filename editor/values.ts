@@ -23,6 +23,12 @@ export function exampleInputs(shift: Shift, i: number, statement: string, exampl
   }));
 }
 
+// A job with a type input has no clear example: its values show none.
+export function hasTypeInput(shift: Shift, i: number, statement: string): boolean {
+  const ends = (t: Term): boolean => t.tag === 'sort' || (t.tag === 'pi' && ends(t.body));
+  return shift.boardTerms(i, statement, '_').docks.some((d) => ends(d.type));
+}
+
 // What a solved job feeds the function it outputs.
 export const toolInputs = (shift: Shift, i: number, statement: string, expressions: string[]): Term[] =>
   expressions.map((expression) => shift.boardTerms(i, statement, expression).body);

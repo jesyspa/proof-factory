@@ -1,6 +1,6 @@
 // The example whose values a def job's board writes on its wires, picked from
 // the ones the job gives.
-import { exampleInputs, exampleLabel, toolInputs, wireValues } from '../../values.ts';
+import { exampleInputs, exampleLabel, hasTypeInput, toolInputs, wireValues } from '../../values.ts';
 import type { Ctx } from '../view.ts';
 import { esc } from '../canvas/render.ts';
 
@@ -24,7 +24,8 @@ export function setupExamples({ game, draw }: Ctx, host: HTMLElement) {
       if (job !== game.jobKey()) {
         job = game.jobKey();
         chosen = 0;
-        const { statement, values: examples = [] } = game.shift.level(game.i);
+        const { statement, values } = game.shift.level(game.i);
+        const examples = hasTypeInput(game.shift, game.i, statement) ? [] : values ?? [];
         const rows = examples.map((row) => exampleLabel(game.shift, game.i, statement, row, game.result.core));
         host.hidden = !rows.some((row) => row);
         host.innerHTML = '<span class="examples-label">Example input on wires</span>' + rows.map((row, k) => `<button type="button" data-example="${k}">${esc(row)}</button>`).join('');
@@ -35,8 +36,8 @@ export function setupExamples({ game, draw }: Ctx, host: HTMLElement) {
       if (next.some((v, k) => v !== from[k])) {
         from = next;
         const { statement, values: rows, toolValues = [] } = shift.level(i);
-        values = rows && wireValues(machine, result.machines.at(-1)!, result.core, exampleInputs(shift, i, statement, rows[chosen]),
-          game.solved ? toolInputs(shift, i, statement, toolValues) : []);
+        values = rows && !hasTypeInput(shift, i, statement) ? wireValues(machine, result.machines.at(-1)!, result.core, exampleInputs(shift, i, statement, rows[chosen]),
+          game.solved ? toolInputs(shift, i, statement, toolValues) : []) : undefined;
       }
       return values;
     },

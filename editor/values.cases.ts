@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readChapter } from '../campaign/read.mjs';
 import { parseChapter } from '../campaign/schema.mjs';
 import { Shift } from './level.ts';
-import { exampleInputs, exampleLabel, toolInputs, valueExamples, wireValues } from './values.ts';
+import { exampleInputs, exampleLabel, hasTypeInput, toolInputs, valueExamples, wireValues } from './values.ts';
 
 const shift = new Shift(readChapter('fixtures/values.json'));
 function carried(statement: string, term: string, example: Record<string, string>) {
@@ -75,4 +75,10 @@ test('a fed function shows what it makes, inside its zone and on the output', ()
   const values = wireValues(machine, result.machines.at(-1)!, result.core,
     exampleInputs(shift, 0, statement, { m: '3' }), toolInputs(shift, 0, statement, ['1', '4']));
   assert.deepEqual([...values.values()].sort(), ['1', '1, 4 → 8', '3', '4', '7', '8']);
+});
+
+test('a job with a type input has no examples', () => {
+  assert.equal(hasTypeInput(shift, 0, '(α : Type) (a : α) : α'), true);
+  assert.equal(hasTypeInput(shift, 0, '(F : Type → Type) (a : Nat) : Nat'), true);
+  assert.equal(hasTypeInput(shift, 0, '(m : Nat) : Nat'), false);
 });
