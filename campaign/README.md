@@ -23,9 +23,19 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - Motivate each idea: the level that introduces it sets a task in which the idea is what the player needs.
 - Show a concrete case first, then let the player complete a half-built one, then let them build their own.
 - Start gently. An early level's board is partly built and partly connected, so the player fills in what is missing. An idea that is hard to grasp waits until the player is at ease with what it builds on, and gets extra care.
-- Tell the player why. Text connects each statement to the task, and the first level that relies on a sign, a control or a mechanic explains it.
+- A level relies only on what the player has met: every idea, type, word, control and move it uses is introduced earlier or in that level.
+- Each level keeps the expectations earlier levels set: it uses the construction the player was just shown and adds one thing to it.
+- Tell the player why: text connects each statement to the task.
 - A zone or blueprint appears where the player can see what it does for them.
-- Scenes introduce ideas that need more than a pointer: they state the rules, and they show things as they look in the game.
+- Example values make the lesson visible: they differ where the difference matters, and they vary from level to level.
+- A level points out each new control when it first appears, a hint shows while it is still new to the player, and a highlight marks what the text is talking about.
+
+### Scenes
+
+- A scene introduces an idea that needs more than a pointer, and shows things as they look in the game.
+- A scene shows the problem before the solution: first what goes wrong without the idea, then the idea fixing it.
+- The game states each rule of the board as a rule where the player first meets it, such as that a value can feed any number of inputs and a wire carries one value at a time.
+- Consecutive slides keep the board's scale and position, so only what changes moves, and each step shows its result.
 
 ### The board
 
@@ -42,7 +52,9 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - Each word the game uses has one plain meaning, and the game defines the words it needs. "Machine" is used narrowly.
 - The campaign is made of topics, and a topic of levels.
 - Level text says what the player can do and what to achieve, and every sentence helps the player.
-- Text reads as written by a person for a person: plain, specific and connected.
+- Text reads as written by a person for a person: plain, specific and connected, with every phrase meaning something in plain English.
+- Text names things concretely: "red, green, or blue" rather than "one of three colors".
+- Text refers to inputs by their names, and to controls by their labels, styled as controls.
 - The game uses US English, as Lean and Mathlib do: in player text, level and scene ids, identifiers, comments and docs.
 
 ### Levels

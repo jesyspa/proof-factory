@@ -66,16 +66,31 @@ See the [repository test instructions](../README.md#tests) to run the unit tests
 
 Follow these when changing how the board looks or responds to the player.
 
+### The screen
+
 - Keep the screen spacious and calm: decoration stays muted, what the player works on stands out, and each control sits beside what it affects.
+- Everything on screen follows one style: text and pictures are smooth, readable and consistent in size, and inactive parts are drawn in that style too.
+- Use color sparingly: red marks errors, and build and blueprint each pair a color with a second cue.
+- The screen shows where the player is: the topic, the level, and how far through the topic.
 - Improve the current style step by step, and get a mechanic working before polishing its look.
+
+### The board
+
 - Values flow from top to bottom: a block's inputs are on top and its output below. A blueprint's output is on its right, and a build takes its function from the left. A wire enters its block through a port and runs around other blocks and wires.
 - Ports are the most important part of the board. Draw every port the same way, as an industrial opening in a wall seen from a clear angle.
 - The player sees several layers at once, within a range they choose. Layers above the range fade, layers below darken, and the board stays in place when the range changes.
 - Zooming out removes detail smoothly: at a middle zoom a machine shows its input and output types, and further out only its output.
 - A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards.
-- Use color sparingly: red marks errors, and build and blueprint each pair a color with a second cue. Text is smooth, readable and consistent in size.
-- A dragged part follows the pointer and shows any conflict while it moves. When a dialog blocks the board, the screen shows that it does.
 - Keep type information whole: inference fills in only what was unknown, and a block usually shows its output type.
+
+### Interaction
+
+- Feedback appears where the player is looking: test results, example values and the expected output sit on the board, by the wires and ports they belong to.
+- A dragged part follows the pointer and shows any conflict while it moves. When a dialog blocks the board, the screen shows that it does.
+- The player draws a Match, blueprint or zone at the size they want while placing it.
+
+### Code
+
 - Keep geometry (`canvas/geometry.ts`, `canvas/scene.ts`) apart from the art style (`canvas/render.ts`, `canvas/theme.ts`), so that a restyle leaves positions and routes alone.
 
 ## Elaboration
