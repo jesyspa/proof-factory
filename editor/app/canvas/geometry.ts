@@ -52,6 +52,8 @@ export const K = {
   CHIP_GAP: 6, // between an arm's label and its input
   BADGE: 18, // the result type badge's height
   TAG_PAD: 10, // horizontal padding around a tag's label
+  // The board's two text sizes: names and values, and what stands beside them.
+  NAME_FONT: 13,
   TAG_FONT: 12,
   TAG_LABEL_CHARS: 22, // the most monospace characters a compact label holds
   TYPEBOX: 16, // a port tag's type socket compartment
@@ -73,8 +75,8 @@ export const portText = (p: PlugInfo) => p.showName && p.label ? `${p.label} : $
 export const tagText = (p: PlugInfo) => p.bare ? '' : portText(p);
 // An arm's label has room for its constructor and, zoomed in, the split type.
 const SPLIT_CHARS = 22;
-export const chipW = (part: PartInfo) => Math.max(textW(part.title), textW([...part.scrutinee ?? ''].slice(0, SPLIT_CHARS).join(''), 10)) + 12;
-export const titleWidth = (part: PartInfo) => part.kind === 'arm' ? chipW(part) + K.CHIP_GAP : textW(part.title, 13) + 2 * K.TITLE_INSET;
+export const chipW = (part: PartInfo) => Math.max(textW(part.title, K.NAME_FONT), textW([...part.scrutinee ?? ''].slice(0, SPLIT_CHARS).join(''))) + 12;
+export const titleWidth = (part: PartInfo) => part.kind === 'arm' ? chipW(part) + K.CHIP_GAP : textW(part.title, K.NAME_FONT) + 2 * K.TITLE_INSET;
 export const badgeText = (part: PartInfo) => part.result?.type ?? '?';
 export const badgeW = (part: PartInfo) => 30 + Math.min(tagTextW(badgeText(part)), tagTextW('m') * K.TAG_LABEL_CHARS);
 // The result type badge, at the right of a Match's band.
@@ -255,7 +257,7 @@ export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect 
 // A block's or Match's own size, from its name and input tags.
 export function naturalSize(part: PartInfo): Size {
   const tags = blockTagsWidth(part);
-  const title = Math.max(textW(part.title, 13) + (part.symbol ? K.SYMBOL + 4 : 0) + 24, textW(part.lean ?? '', 9) + 12);
+  const title = Math.max(textW(part.title, K.NAME_FONT) + (part.symbol ? K.SYMBOL + 4 : 0) + 24, textW(part.lean ?? '') + 12);
   if (part.armless) return { w: Math.max(K.ARMLESS_W, tags, titleWidth(part) + badgeW(part) + 24), h: K.TITLE + K.ARMLESS_BODY };
   if (part.shape === 'match') return { w: Math.max(220, tags, titleWidth(part) + badgeW(part) + 24), h: K.HEAD + 70 };
   return { w: Math.max(K.BW, title, tags), h: K.BH };

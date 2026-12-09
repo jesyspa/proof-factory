@@ -258,7 +258,10 @@ svg#board.placing.sizing { cursor: crosshair; }
 #board .plug { cursor: crosshair; }
 #board .resize-grip { color: #141719; cursor: nwse-resize; }
 [data-theme="dark"] #board .resize-grip { color: var(--ink); }
-#board .resize-grip:not(:hover, :focus-visible) > path { opacity: .65; }
+#board .resize-grip > path { opacity: 0; }
+#board .resize-grip:is(.shown, .hovered) > path { opacity: .65; }
+#board .resize-grip:is(:hover, :focus-visible) > path { opacity: 1; }
+#board .zoom-detail { opacity: var(--zoom-detail, 1); }
 #board path.resize-edge:not(.resize-band) { stroke-width: 7px; vector-effect: non-scaling-stroke; }
 #board path.resize-edge { fill: none; stroke: transparent; pointer-events: stroke; }
 #board g.resize-edge { fill: transparent; }
@@ -395,6 +398,9 @@ dialog.scene[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto
 .scene-stage { min-height: 0; display: grid; place-items: center; padding: 16px; }
 .scene-board { width: 100%; height: 100%; user-select: none; }
 .scene-board .scene-dim { opacity: .2; }
+/* A wire's halo is its hit path; anything else glows. */
+.scene-board .wire.scene-halo > path[stroke="transparent"] { stroke: var(--accent); opacity: .35; }
+.scene-board .scene-halo:not(.wire) { filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 3px var(--accent)); }
 /* Each rule rests at the end of its animation, which is all reduced motion shows. */
 /* A wire lights only in its step, then goes back to rest. */
 .scene-lit { opacity: 0; animation: scene-flash var(--run) ease-in-out var(--delay); pointer-events: none; }

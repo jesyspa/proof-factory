@@ -77,7 +77,11 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   // A statement block goes whole, or its outlet would peek in at the top.
   const nodes = board.upper ? scene.nodes : scene.nodes.filter((v) => v === root || v.y + v.h > floor.y);
   let markup = renderScene({ ...scene, nodes, wires: board.upper ? scene.wires : framed }, 1, { P, selected: null, core: result.core, canResize: () => false });
-  if (board.focus) markup = classed(markup, 'scene-dim', spotlight(machine, board.focus, (name) => shift.blockName(i, name)));
+  if (board.focus) {
+    const { dims, halo, onMatch } = spotlight(machine, board.focus, (name) => shift.blockName(i, name));
+    // Fading would grey a Match's contents under its solid frame.
+    markup = onMatch ? classed(markup, 'scene-halo', (kind, id) => !halo(kind, id)) : classed(markup, 'scene-dim', (kind, id) => !dims(kind, id));
+  }
   const idle = new Set<string>();
   const values = board.values && wireValues(machine, report, result.core, exampleInputs(shift, i, board.statement, board.values), [], idle);
   const played = board.play ? overlay(board.play, scene, P, idle) : undefined;
@@ -121,7 +125,7 @@ function elementNames(machine: Machine, jobs: string[], blockName: (name: string
   return names;
 }
 
-// What stays lit, keyed as the renderer's data attributes: `output`, or an
+// What a spotlight picks out, keyed as the renderer's data attributes: `output`, or an
 // input or binder with its wires and what they reach, or a constant's blocks.
 function spotlight(machine: Machine, names: readonly string[], blockName: (name: string) => string) {
   const root = rootOf(machine)!;
@@ -144,13 +148,19 @@ function spotlight(machine: Machine, names: readonly string[], blockName: (name:
         for (const w of machine.wires) {
           if (w.from.node !== n.id || portKey(w.from.port) !== key) continue;
           lit.add(`wire:${w.id}`);
-          if (w.to.node === root.id) lit.add(`socket:${root.id}|${portKey(w.to.port)}`);
-          else whole.add(w.to.node);
+          lit.add(`socket:${w.to.node}|${portKey(w.to.port)}`);
+          if (w.to.node !== root.id) whole.add(w.to.node);
         }
       }
     }
   }
-  return (kind: string, id: string) => lit.has(`${kind}:${id}`) || whole.has(kind === 'node' ? id : id.split('|')[0]);
+  const matches = new Set(machine.nodes.flatMap((n) => n.kind === 'match' ? [n.id] : []));
+  return {
+    dims: (kind: string, id: string) => !lit.has(`${kind}:${id}`) && !whole.has(kind === 'node' ? id : id.split('|')[0]),
+    // The halo marks the subject and what it reaches, but not a whole Match or the machine.
+    halo: (kind: string, id: string) => kind === 'node' ? whole.has(id) && !matches.has(id) : lit.has(`${kind}:${id}`),
+    onMatch: [...whole].some((id) => matches.has(id)),
+  };
 }
 
 // Adds a class to what the renderer drew, so nothing moves.

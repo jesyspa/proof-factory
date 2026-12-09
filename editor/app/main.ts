@@ -22,6 +22,7 @@ import { setupSelection } from './interact/selection.ts';
 import { setupHoverActions } from './interact/hover-actions.ts';
 import { setupToolbar } from './interact/toolbar.ts';
 import { currentDraft, placementOutcome, placementAreas } from './interact/placement.ts';
+import { tierWeights } from './camera.ts';
 import { detailKey, aimed, ghost, gripTransform, previewPath, renderCarried, renderPlacementAreas, renderScene, sizing } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
@@ -102,6 +103,27 @@ function main() {
     }
   };
 
+  // The resize mark of the innermost resizable part under the pointer.
+  let pointed: string | undefined;
+  const markGrip = () => {
+    for (const el of sceneLayer.querySelectorAll('.resize-grip.hovered')) el.classList.remove('hovered');
+    for (let id = pointed; id !== undefined; id = game.scene.byId.get(id)?.holder) {
+      const grip = sceneLayer.querySelector(`.resize-grip[data-resize="${CSS.escape(id)}"]`);
+      if (grip) return grip.classList.add('hovered');
+    }
+  };
+  const OWNED = ['data-node', 'data-resize', 'data-addport', 'data-stepnumber', 'data-divider', 'data-socket', 'data-outlet'];
+  const pointAt = (target: EventTarget | null) => {
+    const el = (target as Element | null)?.closest(OWNED.map((a) => `[${a}]`).join());
+    const id = el && OWNED.map((a) => el.getAttribute(a)).find((v) => v !== null)?.split('|')[0];
+    if ((id ?? undefined) === pointed) return;
+    pointed = id ?? undefined;
+    markGrip();
+  };
+  svg.addEventListener('pointerover', (e) => pointAt(e.target));
+  svg.addEventListener('pointerleave', () => pointAt(null));
+
+  let detailSet = '';
   const ctx: Ctx = {
     game, view, svg,
     draw(countZoom) {
@@ -162,6 +184,7 @@ function main() {
         }));
         if (sceneLayer.querySelector('.unknown-label')) game.markUnknownNote();
         markTargets();
+        markGrip();
         gripScale = scale;
         panelsStale = true; // First-use and hint marks live on scene elements.
       } else if (scale !== gripScale) {
@@ -170,6 +193,8 @@ function main() {
         for (const el of sceneLayer.querySelectorAll('[data-grip]')) el.setAttribute('transform', t);
       }
       markCarried();
+      const detail = (1 - tierWeights(scale).far).toFixed(2);
+      if (detail !== detailSet) svg.style.setProperty('--zoom-detail', detailSet = detail);
       cameraLayer.setAttribute('transform', `translate(${+(-x * scale).toFixed(1)} ${+(-y * scale).toFixed(1)}) scale(${scale})`);
       if (preview !== previewShown) previewLayer.innerHTML = previewShown = preview;
       board.moved();

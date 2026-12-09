@@ -44,6 +44,16 @@ test('focus spotlights an input with what it feeds, or the output', () => {
   assert.equal(lit(['h']).filter((kind) => kind === 'node').length, 2);
 });
 
+test('a spotlight that reaches a Match adds a halo and fades nothing', () => {
+  const shift = new Shift(readChapter('fixtures/scenes.json'));
+  const board = { statement: '(n : Nat) : Nat', term: 'match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ k' };
+  const { markup } = drawBoard(shift, 0, { ...board, focus: ['n'] }, PALETTES.light);
+  assert.doesNotMatch(markup, /scene-dim/);
+  assert.match(markup, /data-wire="[^"]*" class="[^"]*scene-halo/);
+  assert.doesNotMatch(markup, /class="part (match|zone)[^"]*scene-halo/);
+  assert.equal(markup.replaceAll(' scene-halo"', '"'), drawBoard(shift, 0, board, PALETTES.light).markup);
+});
+
 const statement = '(p q : Prop) (hp : p) (h : p → q) : q';
 const shift = new Shift(readChapter('fixtures/scenes.json'));
 const draw = (board: Parameters<typeof drawBoard>[2]) => drawBoard(shift, 0, board, PALETTES.dark);

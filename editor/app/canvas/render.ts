@@ -111,14 +111,16 @@ function armLabel(v: Part, o: DrawOpts, scale: number, index: number): string {
   if (scale >= OPEN_START && v.scrutinee) {
     const [before, lit, after] = splitType(v.scrutinee, armInputs(v)[0] ?? '', index);
     const dim = (t: string) => t && `<tspan fill="${P.muted}" font-weight="400">${esc(t)}</tspan>`;
-    const long = textW(v.scrutinee, 10) > c.w - 8;
-    s += name(c.y + 8, 11) + (long ? label(v.scrutinee, mid, c.y + 18, c.w - 8, { fill: P.muted, size: 10, anchor: 'middle' })
-      : `<text x="${n(mid)}" y="${n(c.y + 18)}" font-size="10" font-family="${MONO}" font-weight="700" fill="${P.text}" text-anchor="middle" dominant-baseline="central" xml:space="preserve">${dim(before)}${esc(lit)}${dim(after)}</text>`);
-  } else s += name(c.y + c.h / 2, 13);
+    const long = textW(v.scrutinee) > c.w - 8;
+    s += name(c.y + 6, K.NAME_FONT) + (long ? label(v.scrutinee, mid, c.y + 18, c.w - 8, { fill: P.muted, anchor: 'middle' })
+      : `<text x="${n(mid)}" y="${n(c.y + 18)}" font-size="${K.TAG_FONT}" font-family="${MONO}" font-weight="700" fill="${P.text}" text-anchor="middle" dominant-baseline="central" xml:space="preserve">${dim(before)}${esc(lit)}${dim(after)}</text>`);
+  } else s += name(c.y + c.h / 2, K.NAME_FONT);
   return `<g class="arm-label"><title>${esc(v.title)}</title>${s}</g>`;
 }
 
-// How a Match passes values on, drawn as broad bands unlike any wire: the
+const BEND = 5;
+
+// How a Match passes values on, drawn as thin bands in the Match's color: the
 // matched value goes to the inputs of every arm (to the label of an arm without
 // any), and each arm's result becomes what the Match gives.
 function matchFlow(v: Part, arms: Part[], P: Palette): string {
@@ -129,19 +131,20 @@ function matchFlow(v: Part, arms: Part[], P: Palette): string {
     return (ports.length ? ports : [a.chip!.x + a.chip!.w / 2]).map(x => ({ x, y: a.y }));
   });
   const results = arms.flatMap(a => a.plugs.filter(q => q.socket?.kind === 'result').map(q => ({ x: q.at.x, y: a.y + a.h })));
-  // Branches off one rail, which spans them and the trunk.
+  // Branches off one rail, each one stroke with rounded turns.
   const fork = (x: number, end: number, rail: number, branches: Pt[]) => {
     // A lone branch a few pixels off the trunk runs straight, not with a jog.
     if (branches.length === 1 && Math.abs(branches[0].x - x) < JOG) x = branches[0].x;
-    const xs = [x, ...branches.map(p => p.x)];
-    return `M${n(x)} ${n(end)}V${n(rail)}M${n(Math.min(...xs))} ${n(rail)}H${n(Math.max(...xs))}` +
-      branches.map(p => `M${n(p.x)} ${n(rail)}V${n(p.y)}`).join('');
+    return branches.map(p => {
+      const across = Math.sign(p.x - x), into = Math.sign(rail - end), out = Math.sign(p.y - rail);
+      const r = Math.min(BEND, Math.abs(p.x - x) / 2, Math.abs(rail - end), Math.abs(p.y - rail));
+      return `M${n(x)} ${n(end)}V${n(rail - into * r)}Q${n(x)} ${n(rail)} ${n(x + across * r)} ${n(rail)}` +
+        `H${n(p.x - across * r)}Q${n(p.x)} ${n(rail)} ${n(p.x)} ${n(rail + out * r)}V${n(p.y)}`;
+    }).join('');
   };
   const bottom = v.y + v.h;
-  const d = fork(from.at.x, v.y, v.y + K.HEAD - 10, inputs.map(p => ({ x: p.x, y: p.y - 4 }))) +
-    fork(to.at.x, bottom - 4, bottom - K.ARM_FOOT / 2 - 2, results);
-  const heads = [...inputs, { x: to.at.x, y: bottom }].map(p => `M${n(p.x)} ${n(p.y)}l-6 -7h12Z`).join('');
-  return `<g class="match-flow" opacity=".6" pointer-events="none"><path d="${d}" fill="none" stroke="${P.match}" stroke-width="6" stroke-linejoin="round"/><path d="${heads}" fill="${P.match}"/></g>`;
+  const d = fork(from.at.x, v.y, v.y + K.TITLE + 7, inputs) + fork(to.at.x, bottom, bottom - K.ARM_FOOT / 2 - 2, results);
+  return `<g class="match-flow" pointer-events="none"><path d="${d}" fill="none" stroke="${P.match}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 }
 
 function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale: number, index: number, arms: Part[] = []): string {
@@ -151,7 +154,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale
     let s = body(v, P.floor[1], `stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}"`);
     s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.TITLE - 1.5 }, `data-move-face="" fill="${P.floor[2]}"`);
     s += matchFlow(v, arms, P);
-    s += label('Match', v.x + 10, v.y + K.TITLE / 2 + 1, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
+    s += label('Match', v.x + 10, v.y + K.TITLE / 2 + 1, v.w - 20, { fill: P.text, font: SANS, size: K.NAME_FONT, weight: 750 });
     if (v.armless || v.cramped) s += label(v.cramped ? 'Too small: resize it ◢' : 'no cases', v.x + v.w / 2, v.y + (v.h + K.TITLE) / 2, v.w - 12, { fill: v.cramped ? P.bad : P.muted, font: SANS, size: 12, anchor: 'middle' });
     return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
   }
@@ -169,7 +172,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale
   const titleW = headerWidth(v);
   const titleSpace = titleW - K.TITLE_INSET - (hasAddPort ? ADD_PORT_SIZE + 2 * ADD_PORT_INSET : K.TITLE_INSET);
   if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `${v.kind === 'arm' ? '' : 'data-move-face="" '}fill="${c.fill}"`);
-  if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, titleSpace, { fill: P.text, font: SANS, size: 13, weight: 750 });
+  if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, titleSpace, { fill: P.text, font: SANS, size: K.NAME_FONT, weight: 750 });
   if (v.banded) {
     v.islands.forEach((r, i) => {
       const above = v.islands[i + 1];
@@ -212,14 +215,14 @@ function blockTitle(v: Part, o: DrawOpts, scale: number): string {
   const text = (s: string, x: number, y: number, size: number, fill: string, w: number) => label(s, x, y, w, { fill, size, anchor: 'middle' });
   if (v.symbol && scale < FAR_END) return text(v.symbol, mid, y, 26, P.text, v.w);
   const sub = v.lean && scale >= OPEN_START;
-  const line = sub ? y - 6.5 : y;
-  if (!v.symbol) return text(v.title, mid, line, 13, P.text, v.w - 12) + (sub ? text(v.lean!, mid, y + 6.5, 9, P.muted, v.w - 6) : '');
-  const wide = Math.min(textW(v.title, 13), v.w - K.SYMBOL - 16), left = mid - (K.SYMBOL + 4 + wide) / 2;
+  const line = sub ? y - 7 : y;
+  if (!v.symbol) return text(v.title, mid, line, K.NAME_FONT, P.text, v.w - 12) + (sub ? text(v.lean!, mid, y + 7, K.TAG_FONT, P.muted, v.w - 6) : '');
+  const wide = Math.min(textW(v.title, K.NAME_FONT), v.w - K.SYMBOL - 16), left = mid - (K.SYMBOL + 4 + wide) / 2;
   const size = sub ? K.SYMBOL - 3 : K.SYMBOL;
   return rect({ x: left, y: line - size / 2, w: K.SYMBOL, h: size }, `rx="3" fill="${v.kind === 'ctor' ? P.ctorEdge : P.edge}"`) +
-    text(v.symbol, left + K.SYMBOL / 2, line, 13, P.page, K.SYMBOL) +
-    text(v.title, left + K.SYMBOL + 4 + wide / 2, line, 13, P.text, wide + 1) +
-    (sub ? text(v.lean!, mid, y + 6.5, 9, P.muted, v.w - 6) : '');
+    text(v.symbol, left + K.SYMBOL / 2, line, K.NAME_FONT, P.page, K.SYMBOL) +
+    text(v.title, left + K.SYMBOL + 4 + wide / 2, line, K.NAME_FONT, P.text, wide + 1) +
+    (sub ? text(v.lean!, mid, y + 7, K.TAG_FONT, P.muted, v.w - 6) : '');
 }
 
 const GRID = 'blueprint-grid';
@@ -339,8 +342,11 @@ function tagContent(q: Plug, room: Rect, box: Rect, P: Palette, typeSocket: bool
 const needsWire = (q: Plug) => q.missing && q.wireable && !q.later;
 const outlineOf = (q: Plug, P: Palette) => needsWire(q) ? P.open : q.error && !q.missing ? P.bad : undefined;
 
+// What fades from the board when it is zoomed far out; see `detailShown`.
+const zoomDetail = (markup: string) => `<g class="zoom-detail">${markup}</g>`;
+
 // A port tag; see `tagOutline` for its shape.
-function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
+function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean, inner: boolean) {
   const { P } = o;
   if (!q.pill || q.text === undefined) return '';
   const stroke = outlineOf(q, P) ?? (kind === 'proof' ? P.pipe : kind === 'type' ? P.type : P.belt);
@@ -355,7 +361,8 @@ function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
   // A stem, or a type socket reserved for the open zoom's inset, draws no box.
   const compartment = !q.tag?.typeSocket && !typed ? ''
     : rect(box, `data-plug-hit="" fill="transparent" stroke="${stroke}" stroke-width="1.8"`);
-  return outline + compartment + tagContent(q, tagLabel(q.pill, boxed), box, P, typed || !!q.tag?.typeSocket);
+  const content = tagContent(q, tagLabel(q.pill, boxed), box, P, typed || !!q.tag?.typeSocket);
+  return outline + compartment + (inner ? zoomDetail(content) : content);
 }
 
 // What a plug carries, for its color: types are the type sockets and the outlets of types.
@@ -444,7 +451,8 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
   if (q.badge) s += drawBadge(q, o, v.result?.level);
-  else if (q.pill) s += drawPill(q, o, kind, typed);
+  // Far out, a part inside the machine says only what it gives.
+  else if (q.pill) s += drawPill(q, o, kind, typed, v.kind !== 'machine' && q.outlet?.kind !== 'out');
   // The stub joining a Build's function plug to its wall.
   if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${q.side === 'right' ? -K.FN_STUB : K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
@@ -469,7 +477,7 @@ function inTheWay(scene: Scene, P: Palette) {
     const box = { x: b.x - 8, y: b.y - 22, w: b.w + 16, h: b.h + 44 };
     return `<g class="blocker" data-blocker="${esc(id)}" pointer-events="none">` +
       rect(box, `rx="6" fill="none" stroke="${P.bad}" stroke-width="3" stroke-dasharray="8 5"`) +
-      label('In the way', box.x + box.w / 2, box.y - 9, 90, { size: 13, fill: P.bad, font: SANS, anchor: 'middle', weight: 750 }) + '</g>';
+      label('In the way', box.x + box.w / 2, box.y - 9, 90, { size: K.NAME_FONT, fill: P.bad, font: SANS, anchor: 'middle', weight: 750 }) + '</g>';
   }).join('');
 }
 
@@ -484,7 +492,7 @@ function unknownLabel(scene: Scene, P: Palette, others: readonly Rect[]) {
     .toSorted((a, b) => b.at.y - a.at.y || b.at.x - a.at.x);
   if (!unknown.length) return '';
   // Two lines, narrow enough for the free floor of an arm.
-  const lines = ['? : type set by', 'what you pipe'], w = Math.max(...lines.map(t => textW(t, 13))) + 16, h = 38;
+  const lines = ['? : type set by', 'what you pipe'], w = Math.max(...lines.map(t => textW(t, K.NAME_FONT))) + 16, h = 38;
   // A zone, Match or arm is open floor inside its walls.
   const walls = ({ x, y, w, h }: Rect): Rect[] => [{ x, y, w, h: 4 }, { x, y: y + h - 4, w, h: 4 }, { x, y, w: 4, h }, { x: x + w - 4, y, w: 4, h }];
   const note = toolNoteSpot(scene);
@@ -500,7 +508,7 @@ function unknownLabel(scene: Scene, P: Palette, others: readonly Rect[]) {
       .concat([8, 38].flatMap(gap => [{ x: centerd, y: pill!.y + pill!.h + gap }, { x: centerd, y: pill!.y - h - gap }]));
   }).map(p => ({ ...p, w, h })).reduce((a, b) => (covered(b) < covered(a) ? b : a));
   return `<g class="unknown-label" pointer-events="none">` + rect(box, `rx="5" fill="${P.pillFill}" stroke="${P.muted}"`) +
-    lines.map((t, i) => label(t, box.x + w / 2, box.y + 11 + 16 * i, w - 8, { size: 13, fill: P.text, font: SANS, anchor: 'middle' })).join('') + '</g>';
+    lines.map((t, i) => label(t, box.x + w / 2, box.y + 11 + 16 * i, w - 8, { size: K.NAME_FONT, fill: P.text, font: SANS, anchor: 'middle' })).join('') + '</g>';
 }
 
 // A Build's inputs come from its function, so the newest one without a function says so
@@ -510,7 +518,7 @@ function toolNoteSpot(scene: Scene): Rect | undefined {
   const v = (scene.full ?? scene).nodes.findLast(v => v.kind === 'build' && !shadeOf(scene.range, v.layer) &&
     !v.plugs.some(q => q.socket?.kind === 'arg') && v.plugs.some(q => q.socket?.kind === 'fn' && !q.wired));
   if (!v) return;
-  const w = textW(FUNCTION_NOTE, 11) + 12;
+  const w = textW(FUNCTION_NOTE) + 12;
   return { x: v.x + v.w / 2 - w / 2, y: v.y - 22, w, h: 18 };
 }
 
@@ -519,7 +527,7 @@ function toolNote(scene: Scene, P: Palette) {
   if (!box) return '';
   const { w } = box;
   return `<g class="tool-note" pointer-events="none">` + rect(box, `rx="3" fill="none" stroke="${P.muted}" stroke-dasharray="4 3"`) +
-    label(FUNCTION_NOTE, box.x + w / 2, box.y + box.h / 2, w - 6, { size: 11, fill: P.muted, font: SANS, anchor: 'middle' }) + '</g>';
+    label(FUNCTION_NOTE, box.x + w / 2, box.y + box.h / 2, w - 6, { size: K.TAG_FONT, fill: P.muted, font: SANS, anchor: 'middle' }) + '</g>';
 }
 
 const OPEN_NOTE = 'Orange: needs a pipe';
@@ -528,7 +536,7 @@ function openLabelSpot(scene: Scene) {
     .filter(q => needsWire(q) && !shadeOf(scene.range, q.layer));
   if (!open.length) return;
   const q = open.reduce((a, b) => b.at.y < a.at.y ? b : a);
-  const w = textW(OPEN_NOTE, 15) + 20;
+  const w = textW(OPEN_NOTE, K.NAME_FONT) + 20;
   // Raised clear of the neighboring sockets.
   return { q, box: { x: q.side === 'left' ? q.at.x - 16 - w : q.at.x + 16, y: q.at.y - 52, w, h: 26 } };
 }
@@ -541,7 +549,7 @@ function openLabel(scene: Scene, P: Palette) {
   return `<g class="open-label" pointer-events="none">` +
     `<path d="M${n(q.at.x)} ${n(q.at.y)}L${n(q.side === 'left' ? box.x + box.w - 12 : box.x + 12)} ${n(box.y + box.h)}" stroke="${P.open}" stroke-width="3"/>` +
     rect(box, `rx="6" fill="${P.open}"`) +
-    label(OPEN_NOTE, box.x + box.w / 2, box.y + box.h / 2, w - 8, { size: 15, fill: '#18211b', anchor: 'middle', weight: 750 }) + '</g>';
+    label(OPEN_NOTE, box.x + box.w / 2, box.y + box.h / 2, w - 8, { size: K.NAME_FONT, fill: '#18211b', anchor: 'middle', weight: 750 }) + '</g>';
 }
 
 // Says what a name on an input is for, below the first named input of the
@@ -551,13 +559,13 @@ function nameLabel(scene: Scene, P: Palette) {
   const root = (scene.full ?? scene).nodes[0];
   const q = root.plugs.find(q => q.outlet?.kind === 'port' && q.showName && q.label && q.pill && !shadeOf(scene.range, q.layer));
   if (!q) return '';
-  const pill = q.pill!, w = textW(NAME_NOTE, 15) + 44, h = 26;
+  const pill = q.pill!, w = textW(NAME_NOTE, K.NAME_FONT) + 44, h = 26;
   const box = { x: pill.x, y: pill.y + pill.h + 56, w, h };
   const from = { x: pill.x + 14, y: pill.y + pill.h };
   return `<g class="name-label" data-dismiss-note="">` +
     `<path d="M${n(from.x)} ${n(from.y)}L${n(box.x + 14)} ${n(box.y)}" stroke="${P.edge}" stroke-width="3"/>` +
     rect(box, `rx="6" fill="${P.pillFill}" stroke="${P.edge}" stroke-width="2"`) +
-    label(NAME_NOTE, box.x + (w - 24) / 2, box.y + h / 2, w - 32, { size: 15, fill: P.text, anchor: 'middle', weight: 750 }) +
+    label(NAME_NOTE, box.x + (w - 24) / 2, box.y + h / 2, w - 32, { size: K.NAME_FONT, fill: P.text, anchor: 'middle', weight: 750 }) +
     label('×', box.x + w - 14, box.y + h / 2, 16, { size: 18, fill: P.muted, anchor: 'middle', weight: 750 }) + '</g>';
 }
 
@@ -575,11 +583,13 @@ function grip(v: Part, o: DrawOpts, scale: number) {
     return side('n', x, y, `h${n(w)}`) + side('s', x, y + h, `h${n(w)}`) + side('w', x, y, `v${n(h)}`) + side('e', x + w, y, `v${n(h)}`) +
       corner('nw', x, y) + corner('ne', x + w, y) + corner('sw', x, y + h) + corner('se', x + w, y + h);
   };
+  // The mark shows on hover; also on the selection, and where a Match asks for room.
+  const shown = v.cramped || (o.selected?.kind === 'node' && o.selected.id === v.id);
   // The whole of a blueprint's margin resizes, not only the part inside it.
   const s = v.sheet, half = K.SHEET / 2;
   const sheet = s ? frame({ x: s.x + half, y: s.y + half, w: s.w - K.SHEET, h: s.h - K.SHEET }, ' resize-band', ` stroke-width="${K.SHEET + 6}"`) : '';
   return sheet + frame(v) +
-    `<g data-resize="${esc(v.id)}" class="resize-grip" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><title>Drag to resize</title><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${v.cramped ? o.P.bad : o.P.edge}"/></g>`;
+    `<g data-resize="${esc(v.id)}" class="resize-grip${shown ? ' shown' : ''}" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><title>Drag to resize</title><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${v.cramped ? o.P.bad : o.P.edge}"/></g>`;
 }
 
 function addPort(v: Part, o: DrawOpts) {
@@ -670,10 +680,10 @@ const inkOf = (P: Palette): Ink => ({ ...(P.page === PALETTES.light.page ? INKS.
 interface ValueLook { w: number; h: number; value: string; parts?: { piece: Piece; w: number; h: number; svg: string }[] }
 function lookOf(value: string, P: Palette): ValueLook {
   const found = pieces(value);
-  if (!found) return { w: Math.min(180, textW(value, 13) + 12), h: VALUE_H, value };
+  if (!found) return { w: Math.min(180, textW(value, K.NAME_FONT) + 12), h: VALUE_H, value };
   const ink = inkOf(P);
   const parts = found.map((piece) => {
-    if ('text' in piece) return { piece, w: textW(piece.text, 13), h: 0, svg: '' };
+    if ('text' in piece) return { piece, w: textW(piece.text, K.NAME_FONT), h: 0, svg: '' };
     return { piece, ...drawPicture(piece.picture, ink) };
   });
   return { w: Math.max(28, 12 + parts.reduce((sum, p) => sum + p.w, 0)), h: Math.max(VALUE_H, 2 + Math.max(...parts.map((p) => p.h))), value, parts };
@@ -720,12 +730,12 @@ function valueBox(key: string, box: Rect, look: ValueLook, stroke: string, P: Pa
 }
 
 function valueContent(box: Rect, look: ValueLook, P: Palette) {
-  if (!look.parts) return label(look.value, box.x + box.w / 2, box.y + box.h / 2, box.w - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 });
+  if (!look.parts) return label(look.value, box.x + box.w / 2, box.y + box.h / 2, box.w - 6, { size: K.NAME_FONT, fill: P.text, anchor: 'middle', weight: 750 });
   let x = box.x + (box.w - look.parts.reduce((sum, p) => sum + p.w, 0)) / 2;
   const row = look.parts.map(({ piece, w, h, svg }) => {
     const at = x;
     x += w;
-    return 'text' in piece ? label(piece.text, at + w / 2, box.y + box.h / 2, w, { size: 13, fill: P.text, anchor: 'middle', weight: 750 })
+    return 'text' in piece ? label(piece.text, at + w / 2, box.y + box.h / 2, w, { size: K.NAME_FONT, fill: P.text, anchor: 'middle', weight: 750 })
       : `<g transform="translate(${at} ${box.y + (box.h - h) / 2})">${svg}</g>`;
   }).join('');
   return `<title>${esc(valueWords(look.parts.map((p) => p.piece)))}</title>${row}`;
@@ -740,7 +750,7 @@ function outcomeTag(scene: Scene, { ok, lines }: Outcome, P: Palette) {
   const color = ok ? P.good : P.bad;
   const looks = lines.map(line => {
     const look = lookOf(line, P);
-    return look.parts ? look : { ...look, w: textW(line, 13) + 12 };
+    return look.parts ? look : { ...look, w: textW(line, K.NAME_FONT) + 12 };
   });
   const w = MARK + Math.max(4, ...looks.map(l => l.w)), h = Math.max(24, looks.reduce((sum, l) => sum + l.h, 4));
   const x = pill.x + pill.w + 10, y = pill.y + (pill.h - h) / 2;
@@ -817,10 +827,10 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
   const crossings = hops(full.wires);
   for (const w of full.wires) wires += drawWire(w, scene, o, crossings.get(w.wire.id));
   const room = valueRoom(full);
-  let values = o.values ? `<g pointer-events="none">${portValueTags(scene, o.values, o.P, room)}</g>` : '';
+  let values = o.values ? `<g class="zoom-detail" pointer-events="none">${portValueTags(scene, o.values, o.P, room)}</g>` : '';
   for (const w of full.wires) {
     const value = o.values?.get(w.wire.id);
-    if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;
+    if (value !== undefined) values += `<g class="zoom-detail" pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;
   }
   return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${o.outcome ? outcomeTag(scene, o.outcome, o.P) : ''}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.nameNote ? nameLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + (o.unknownNote === false ? '' : unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []]))}`;
 }
@@ -875,7 +885,7 @@ export function ghost(r: Rect, P: Palette, ok = true) {
 // grows to take it, and where a placed one will land. Red, under the pointer, when refused.
 export function aimed(held: Rect, { box, grown, refusal }: Aim, P: Palette, scale: number, outline = true) {
   if (refusal) return ghost(held, P, false) +
-    `<text x="${n(held.x)}" y="${n(held.y - 6 / scale)}" font-family="${SANS}" font-size="${n(13 / scale)}" font-weight="650" fill="${P.bad}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">${esc(refusal)}</text>`;
+    `<text x="${n(held.x)}" y="${n(held.y - 6 / scale)}" font-family="${SANS}" font-size="${n(K.NAME_FONT / scale)}" font-weight="650" fill="${P.bad}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">${esc(refusal)}</text>`;
   const edges = (grown ?? []).slice(0, 1).map(r => rect(r, `fill="none" stroke="${P.accent}" stroke-width="2" stroke-dasharray="10 6" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`));
   return edges.join('') + (outline ? ghost(box ?? held, P) : '');
 }
@@ -884,7 +894,7 @@ export function aimed(held: Rect, { box, grown, refusal }: Aim, P: Palette, scal
 export function sizing(drawn: Rect, { box, refusal }: Aim, P: Palette, scale: number) {
   const outline = rect(drawn, `fill="none" stroke="${refusal ? P.bad : P.accent}" stroke-width="1.5" vector-effect="non-scaling-stroke" pointer-events="none"`);
   if (!box || refusal || (box.w <= drawn.w + 0.5 && box.h <= drawn.h + 0.5)) return outline;
-  return outline + `<text x="${n(box.x)}" y="${n(box.y - 6 / scale)}" font-family="${SANS}" font-size="${n(13 / scale)}" font-weight="650" fill="${P.accent}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">Minimum size</text>`;
+  return outline + `<text x="${n(box.x)}" y="${n(box.y - 6 / scale)}" font-family="${SANS}" font-size="${n(K.NAME_FONT / scale)}" font-weight="650" fill="${P.accent}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">Minimum size</text>`;
 }
 export function previewPath(points: { x: number; y: number }[], P: Palette) {
   const d = 'M' + points.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
