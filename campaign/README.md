@@ -143,7 +143,7 @@ Each record's text, screenshot (with its numbered boxes) and board go to their o
 
 ## Writing job text
 
-Choose jobs, set up their boards and write intros, outros and captions by [design/teaching.md](../design/teaching.md), and check each job and scene against [its checklist](../design/teaching.md#checklist).
+Choose jobs, set up their boards and write intros, outros and captions by [design/teaching.md](../design/teaching.md), and check each job and scene against [its checklist](../design/teaching.md#checklist). The rules there and in [design/display.md](../design/display.md#what-the-board-shows) bind every level and scene: what the board shows, names, the game's words, when to teach an idea, starting boards, types, and titles.
 
 ## Partial starts
 
