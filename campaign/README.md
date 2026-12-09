@@ -18,13 +18,11 @@ Campaigns teach logic and programming through factory machines. They are plain J
 
 Every level and scene follows these rules.
 
-1. Show a value on the board only where the player can read it: introductory levels with plain values such as numbers, true and false, and pairs. Never show a type as the value of a type input, and never print Lean syntax the board does not use.
-2. Every name on the board has a source the player can see. Text never refers to an input by a name the board does not show.
-3. Use the game's own words: topic, level, machine, value, connection, input, output, case, proof, proposition. Never invent a word for the player.
-4. Introduce an idea only after the player has met a problem it solves. Do not teach in a level what the topic does not yet need.
-5. A level's starting board is ready for its solution: pre-placed blocks are placed and sized so that the player's pieces fit.
-6. Do not build a topic around one convenient type. Use several types, and make a type and a value of that type look clearly different.
-7. Topic and level titles say plainly what they are about.
+1. Show example values only in introductory levels, where they can be expressed clearly. Never show a type as the value of a type input, and never print Lean syntax the board does not use.
+2. Every name on the board has a source the player can see.
+3. Never invent a word for the player. Say "value" or "connection", never "item".
+4. A level's starting board is ready for its solution: pre-placed blocks are placed and sized so that the player's pieces fit.
+5. Make a type and a value of that type clearly different to the player.
 
 ## Shift dependencies
 
