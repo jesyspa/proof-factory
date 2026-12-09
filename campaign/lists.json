@@ -15,11 +15,11 @@
     {
       "id": "length",
       "title": "Count the items",
-      "start": "match xs with\n  | List.nil => _\n  | List.cons _ j => Nat.succ (length α j)",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons _ t => Nat.succ (length α t)",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)",
+      "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ t => Nat.succ (length α t)",
       "outro": "Counting only needs to know how many entries there are, so you never used an entry itself. That is why one build works for lists of any type."
     },
     {
@@ -75,13 +75,13 @@
       "id": "append_nil",
       "title": "Joining an empty list on the right",
       "intro": "“join” matches on its first list, so it cannot run until you know whether `xs` is empty.",
-      "start": "match xs with\n  | List.nil => _\n  | List.cons k j => congrArg (fun r => List.cons k r) _",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => congrArg (fun r => List.cons h r) _",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "Making a blueprint kept the wired first item and turned the empty socket into the function’s input. So “both sides” could use it to put `k` in front of both lists."
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_nil α t)",
+      "outro": "Making a blueprint kept the wired first item and turned the empty socket into the function’s input. So “both sides” could use it to put `h` in front of both lists."
     },
     {
       "id": "plus",
@@ -116,11 +116,11 @@
     {
       "id": "map_append",
       "title": "Map over a join",
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (f k) r) _",
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons (f h) r) _",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (xs ys : List α) : map α β f (append α xs ys) = append β (map α β f xs) (map α β f ys)",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (f k) r) (map_append α β f j ys)",
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons (f h) r) (map_append α β f t ys)",
       "outro": "Both sides start with `f k`, so it is enough to know the rest are equal, which Self proves. “both sides” then puts `f k` in front of each."
     },
     {
@@ -130,20 +130,20 @@
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (List.cons _) (map_map α β γ f g j)",
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (List.cons _) (map_map α β γ f g t)",
       "noInfer": ["List.cons 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (g (f k)) r) (map_map α β γ f g j)",
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons (g (f h)) r) (map_map α β γ f g t)",
       "outro": "One side runs `f` and then `g` in two passes, the other in a single pass. Either way the first item becomes the same thing, which is why you could put it in front of both."
     },
     {
       "id": "reverse",
       "title": "Reverse a list",
-      "start": "match xs with\n  | List.nil => _\n  | List.cons k j => _",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => _",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
-      "outro": "The first item has to end up last. So Self reverses the rest, and “join” puts a one-item list holding `k` after it."
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => append α (reverse α t) (List.cons h List.nil)",
+      "outro": "The first item has to end up last. So Self reverses the rest, and “join” puts a one-item list holding `h` after it."
     },
     {
       "id": "reverse_append",

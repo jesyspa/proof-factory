@@ -29,9 +29,9 @@
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "start": "match xs with\n  | List.nil => _\n  | List.cons _ j => Nat.succ (length α _)",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons _ t => Nat.succ (length α _)",
       "noInfer": ["Self 1"],
-      "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)",
+      "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ t => Nat.succ (length α t)",
       "values": [
         { "α": "Nat", "xs": "List.cons 4 (List.cons 7 (List.cons 2 List.nil))" },
         { "α": "Nat", "xs": "List.nil" }
@@ -74,8 +74,8 @@
       "statement": "(α : Type) (xs : List α) : List α",
       "intro": "“join” is your level “Join two lists”. It puts all the values of its first list in front of its second.",
       "allows": { "constants": ["List.nil", "List.cons", "append"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "start": "match xs with\n  | List.nil => _\n  | List.cons k j => _",
-      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => _",
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => append α (reverse α t) (List.cons h List.nil)",
       "values": [
         { "α": "Nat", "xs": "List.cons 1 (List.cons 2 (List.cons 3 List.nil))" },
         { "α": "Nat", "xs": "List.nil" }

@@ -17,6 +17,7 @@ import './editor/app/canvas/routes.cases.ts';
 import './editor/app/canvas/routing.cases.ts';
 import './editor/app/canvas/signature.cases.ts';
 import './editor/app/canvas/tags.cases.ts';
+import './editor/app/canvas/tag-text.cases.ts';
 import './editor/app/canvas/picture.cases.ts';
 import './editor/app/history.cases.ts';
 import './editor/app/hotbar.cases.ts';

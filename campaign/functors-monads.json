@@ -73,8 +73,8 @@
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "start": "match xs with\n  | List.nil => _\n  | List.cons x rest => List.cons x (append α rest ys)",
-      "solution": "match xs with\n  | List.nil => ys\n  | List.cons x rest => List.cons x (append α rest ys)",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => List.cons h (append α t ys)",
+      "solution": "match xs with\n  | List.nil => ys\n  | List.cons h t => List.cons h (append α t ys)",
       "outro": "Self works through the first list one item at a time. The second list stays intact."
     },
     {
@@ -84,8 +84,8 @@
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
-      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => append β _ (list_bind α β rest f)",
-      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => append β (f x) (list_bind α β rest f)"
+      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => append β _ (list_bind α β t f)",
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => append β (f h) (list_bind α β t f)"
     },
     {
       "id": "all_pairs",

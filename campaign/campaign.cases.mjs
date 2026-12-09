@@ -535,3 +535,16 @@ test('a shift may name its track, programs or proofs, and the outline copies it'
   assert.equal(parseManifest(manifest('proofs')).outline[0].track, 'proofs');
   assert.throws(() => parseManifest(manifest('x')), /track/);
 });
+
+test('every level names the parts of a list case h and t, as the scenes do', () => {
+  for (const chapter of chapters) {
+    for (const level of chapter.levels) {
+      for (const source of [level.start, level.solution].filter((s) => typeof s === 'string')) {
+        for (const [, front, rest] of source.matchAll(/\| List\.cons (\S+) (\S+) =>/g)) {
+          assert.ok(front === 'h' || front === '_', `${level.id}: front is ${front}`);
+          assert.ok(rest === 't' || rest === '_', `${level.id}: rest is ${rest}`);
+        }
+      }
+    }
+  }
+});

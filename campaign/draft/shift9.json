@@ -18,7 +18,7 @@
       "title": "Count the values",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
-      "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)"
+      "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ t => Nat.succ (length α t)"
     },
     {
       "from": "Lists",
@@ -42,7 +42,7 @@
       "title": "Reverse a list",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
-      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)"
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => append α (reverse α t) (List.cons h List.nil)"
     },
     {
       "from": "Lists",
@@ -73,9 +73,9 @@
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "intro": "Make blueprint turns a machine into a function whose inputs are its empty inputs; a wired input stays wired, and the function uses what it carries every time.\n\n“both sides” takes its function on {canvasLevel:1}, and only machines on that layer can feed it. A machine you pick and click onto an empty input is wired to it, on the input’s layer.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (append_nil α j)",
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (append_nil α t)",
       "noInfer": ["congrArg 4", "List.cons 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_nil α t)",
       "outro": "The function puts `k` in front of whatever list it gets. Used on both sides of what Self proves about `j`, it gives the proposition about `k :: j`."
     },
     {
@@ -84,20 +84,20 @@
       "kind": "theorem",
       "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (map_map α β γ f g j)",
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (map_map α β γ f g t)",
       "noInfer": ["congrArg 4", "List.cons 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (g (f k)) r) (map_map α β γ f g j)",
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons (g (f h)) r) (map_map α β γ f g t)",
       "outro": "Changing every value with `f` and then every value with `g` gives the same list as one pass that does both to each value."
     },
     {
       "id": "reverse_append_singleton",
       "title": "The last value comes out first",
       "kind": "theorem",
-      "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
+      "statement": "(α : Type) (xs : List α) (x : α) : reverse α (append α xs (List.cons x List.nil)) = List.cons x (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append", "reverse"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (reverse_append_singleton α j h)",
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (reverse_append_singleton α t x)",
       "noInfer": ["congrArg 4", "append 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => append α r (List.cons k List.nil)) (reverse_append_singleton α j h)",
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => append α r (List.cons h List.nil)) (reverse_append_singleton α t x)",
       "outro": "Whatever is joined on at the end of a list is at the front once the list is reversed."
     },
     {
@@ -105,7 +105,7 @@
       "title": "Reversing twice restores the list",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
-      "intro": "“last to first” is your proof that reversing a list with `h` joined on at its end puts `h` in front.",
+      "intro": "“last to first” is your proof that reversing a list with `x` joined on at its end puts `x` in front.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "noInfer": ["reverse_append_singleton 1", "reverse_append_singleton 2"],
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",

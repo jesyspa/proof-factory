@@ -71,8 +71,8 @@
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "List.append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
-      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.append _ (for_each α β rest f)",
-      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.append (f x) (for_each α β rest f)",
+      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.append _ (for_each α β t f)",
+      "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.append (f h) (for_each α β t f)",
       "outro": "Your machine joins the Machines panel as “for each”. Its step can give several values for one, or none.",
       "leanNote": "This is `bind` for lists, which Lean calls `List.flatMap`."
     },
