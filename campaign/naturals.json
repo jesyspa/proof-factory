@@ -34,7 +34,6 @@
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
       "noInfer": ["congrArg 4"],
       "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }],
-      "highlights": ["blueprint"],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",
       "outro": "Your machine joins the Machines panel as “+1 both sides”. Given a proof that two numbers are equal, it proves that the numbers one higher are equal too."

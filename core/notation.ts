@@ -41,6 +41,8 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Exists.intro', ['example', '∃']],
   ['Eq.refl', ['same', '=']], ['Eq.symm', ['flip', '=']], ['Eq.trans', ['chain', '=']], ['congrArg', ['both sides', '=']],
   ['Nat.succ', ['+1']],
+  ['Shape.triangle', ['triangle']], ['Shape.square', ['square']], ['Shape.arrow', ['arrow']], ['Shape.turn', ['turn']],
+  ['Colour.red', ['red']], ['Colour.blue', ['blue']], ['Colour.yellow', ['yellow']], ['Part.paint', ['paint']], ['Part.stack', ['stack']],
   ['Prod.mk', ['pair', '×']], ['Prod.fst', ['first', '×']], ['Prod.snd', ['second', '×']],
   ['Sum.inl', ['left', '⊕']], ['Sum.inr', ['right', '⊕']],
   ['Option.some', ['some']], ['Option.none', ['none']],
@@ -56,7 +58,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['State.mk', ['state']], ['State.run', ['run']],
 
   ['match_and', ['swap', '∧']],
-  ['add_from', ['make adder']], ['sum_pair', ['add pair']], ['revAcc', ['reverse onto']], ['revAcc_spec', ['check reverse onto']],
+  ['paint_with', ['paint with']], ['paint_any', ['paint any']], ['paint_maker', ['paint maker']], ['sum_pair', ['add pair']], ['revAcc', ['reverse onto']], ['revAcc_spec', ['check reverse onto']],
   ['two', ['two']], ['plusTwo', ['+2']], ['pred', ['−1']], ['add', ['add']], ['double', ['double']], ['mul', ['multiply']],
   ['succ_congr', ['+1 both sides']], ['zero_add', ['0 + n = n']], ['succ_add', ['move +1 out']], ['add_comm', ['swap the sum']],
   ['iterate', ['repeat']], ['negate', ['opposite']], ['flag_to_number', ['flag as number']], ['swap', ['swap']], ['safe_pred', ['−1 if possible']], ['try_pred', ['−1 if possible']], ['both_true', ['both true']],

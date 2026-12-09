@@ -40,13 +40,13 @@ test('each highlight names its page control', () => {
 test('a job block takes its statement\'s inputs and hands on a function its job returns', () => {
   const chapter = readChapter('numbers.json');
   const shift = new Shift({ ...chapter, levels: [...chapter.levels, {
-    id: 'sum_in_steps', title: 'Add in two steps', kind: 'def', statement: '(m n : Nat) : Nat',
-    allows: { constants: ['add_from'], match: false, self: false, blueprint: false, build: true, lambda: false },
-    solution: 'add_from m n',
+    id: 'paint_in_steps', title: 'Paint in two steps', kind: 'def', statement: '(c : Colour) (s : Shape) : Part',
+    allows: { constants: ['paint_with'], match: false, self: false, blueprint: false, build: true, lambda: false },
+    solution: 'paint_with c s',
   }] });
   const game = deferredGame([shift]);
-  game.open(0, shift.index.get('sum_in_steps')!, true);
-  const { template } = paletteItems(game).flatMap((s) => s.items).find((item) => item.key === 'const:add_from')!;
+  game.open(0, shift.index.get('paint_in_steps')!, true);
+  const { template } = paletteItems(game).flatMap((s) => s.items).find((item) => item.key === 'const:paint_with')!;
   game.place(template, root(game));
   assert.ok(template.kind === 'const');
   const block = game.machine.nodes.find((n) => n.kind === 'const' && n.name === template.name);
@@ -90,11 +90,11 @@ test('a block let go on a Match, between its arms, is refused', () => {
 });
 
 test('a block let go just over a full output stands there and the build grows down', () => {
-  const game = open('numbers.json', 'triple_plus_one');
+  const game = open('numbers.json', 'badge_zone');
   const output = () => game.scene.nodes[0].plugs.find((q) => q.socket?.kind === 'result')!.at;
   const zone = game.scene.nodes.find((v) => v.holder === root(game) && v.shape === 'zone')!;
   const before = output().y;
-  const view = { placing: { kind: 'const', name: 'Nat.succ' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
+  const view = { placing: { kind: 'const', name: 'Shape.turn' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   const pointer = { x: zone.x + zone.w / 2, y: (zone.y + zone.h + before) / 2 };
   const { aim, at, options, blocked } = placementOutcome(game, view, pointer);
   assert.deepEqual([aim.refusal, blocked], [undefined, false]);

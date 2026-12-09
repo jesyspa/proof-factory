@@ -87,7 +87,7 @@ test('a level of painted parts carries pictures on its wires and in its examples
   const { machine, result } = shift.sceneBoard(0, { statement, term: 'Part.paint c (Shape.turn s)' });
   const [example] = shift.level(0).values!;
   const values = [...wireValues(machine, result.machines.at(-1)!, result.core, exampleInputs(shift, 0, statement, example)).values()];
-  assert.deepEqual(values.sort(), ['Colour.blue', 'Part.paint Colour.blue (Shape.turn Shape.arrow)', 'Shape.arrow', 'Shape.turn Shape.arrow']);
+  assert.deepEqual(values.sort(), ['arrow', 'blue', 'paint blue (turn arrow)', 'turn arrow']);
   assert.ok(values.every((v) => parsePicture(v)));
   const scene = shift.sceneBoard(0, { statement, term: 'Part.paint c (Shape.turn s)', values: { c: 'Colour.red', s: 'Shape.arrow' } });
   assert.ok(scene.machine);

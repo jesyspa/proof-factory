@@ -1,249 +1,368 @@
 {
   "id": "Machines",
   "title": "Functions",
-  "intro": "Levels that take numbers in and send out a number or a function.",
+  "intro": "Levels that make parts from shapes and colours, and machines that make machines.",
   "needs": [],
   "layers": false,
+  "types": [
+    {
+      "name": "Shape",
+      "signature": ": Type",
+      "constructors": { "triangle": ": Shape", "square": ": Shape", "arrow": ": Shape", "turn": "(s : Shape) : Shape" }
+    },
+    {
+      "name": "Colour",
+      "signature": ": Type",
+      "constructors": { "red": ": Colour", "blue": ": Colour", "yellow": ": Colour" }
+    },
+    {
+      "name": "Part",
+      "signature": ": Type",
+      "constructors": { "paint": "(c : Colour) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
+    }
+  ],
   "levels": [
     {
-      "id": "plus_one",
-      "title": "Add one",
+      "id": "pick_shape",
+      "title": "Send the shape out",
       "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "statement": "(n : Nat) (c : Colour) (s : Shape) : Shape",
       "hideBlocks": true,
-      "start": { "detached": "Nat.succ _" },
-      "solution": "Nat.succ n",
-      "values": [{ "n": "3" }, { "n": "0" }],
-      "leanNote": "Lean calls the `+1` machine `Nat.succ`, the successor.",
-      "intro": "A label shows the type of what a port carries, and `Nat` is the type of numbers."
+      "values": [
+        { "n": "3", "c": "Colour.red", "s": "Shape.triangle" },
+        { "n": "0", "c": "Colour.blue", "s": "Shape.square" }
+      ],
+      "intro": "A wire joins an output to an input of the same type.",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "s"
+    },
+    {
+      "id": "turn_shape",
+      "title": "Turn a shape",
+      "kind": "def",
+      "statement": "(s : Shape) : Shape",
+      "hideBlocks": true,
+      "start": { "detached": "Shape.turn _" },
+      "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
+      "intro": "A “turn” machine gives its shape a quarter turn clockwise.",
+      "allows": { "constants": ["Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Shape.turn s"
+    },
+    {
+      "id": "first_floor",
+      "title": "Find the way to a part",
+      "kind": "def",
+      "statement": "(n : Nat) (c : Colour) (s : Shape) : Part",
+      "hideBlocks": true,
+      "startingBlocks": [
+        { "kind": "const", "name": "Nat.succ", "x": 0, "y": 0 },
+        { "kind": "const", "name": "Shape.turn", "x": 0, "y": 0 },
+        { "kind": "const", "name": "Part.paint", "x": 0, "y": 0 }
+      ],
+      "values": [
+        { "n": "2", "c": "Colour.blue", "s": "Shape.arrow" },
+        { "n": "5", "c": "Colour.yellow", "s": "Shape.triangle" }
+      ],
+      "allows": { "constants": ["Nat.succ", "Shape.turn", "Part.paint"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Part.paint c (Shape.turn s)"
+    },
+    {
+      "id": "blue_arrow",
+      "title": "Make a blue arrow pointing right",
+      "kind": "def",
+      "statement": ": Part",
+      "start": "Part.paint _ _",
+      "values": [{}],
+      "intro": "The Machines panel holds the machines a level can use. A machine without inputs, such as “blue”, sends out the same value every time.",
+      "allows": { "constants": ["Colour.red", "Colour.blue", "Colour.yellow", "Shape.triangle", "Shape.square", "Shape.arrow", "Shape.turn", "Part.paint"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Part.paint Colour.blue (Shape.turn Shape.arrow)"
     },
     {
       "id": "plus_two",
       "title": "Add two",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
+      "start": "Nat.succ _",
+      "values": [{ "n": "3" }, { "n": "0" }],
+      "intro": "A “+1” machine sends out one more than the number it gets. The Machines panel gives as many of each machine as a level needs.",
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "Nat.succ (Nat.succ _)",
-      "solution": "Nat.succ (Nat.succ n)",
-      "values": [{ "n": "3" }, { "n": "0" }]
-    },
-    {
-      "id": "plus_three",
-      "title": "Add three",
-      "intro": "The Machines panel holds the machines a level can use, as many of each as it needs.",
-      "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Nat.succ (Nat.succ (Nat.succ n))",
-      "values": [{ "n": "3" }, { "n": "0" }]
-    },
-    {
-      "id": "sum",
-      "title": "Add two numbers",
-      "intro": "The `+` machine sends out the sum of the two numbers on its inputs.",
-      "kind": "def",
-      "statement": "(m n : Nat) : Nat",
-      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": { "detached": "_ + _" },
-      "solution": "m + n",
-      "values": [{ "m": "2", "n": "3" }, { "m": "0", "n": "4" }],
-      "leanNote": "Lean writes `+` between the numbers it adds, so `2 + 3` stands for `Nat.add 2 3`."
-    },
-    {
-      "id": "double",
-      "title": "Double a number",
-      "intro": "An output can feed as many inputs as you like, because each wire from it carries the same number.",
-      "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "n + n",
-      "values": [{ "n": "3" }, { "n": "0" }]
-    },
-    {
-      "id": "double_plus_one",
-      "title": "Double, then add one",
-      "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Nat.succ (n + n)",
-      "values": [{ "n": "3" }, { "n": "0" }]
+      "solution": "Nat.succ (Nat.succ n)"
     },
     {
       "id": "plus_five",
       "title": "Add five",
-      "intro": "A Number machine sends out the number written on it. Its − and + buttons change the number.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "start": "n + 0",
-      "solution": "n + 5",
       "values": [{ "n": "3" }, { "n": "0" }],
-      "leanNote": "Lean calls a number written out like this a numeral."
+      "intro": "The “+” machine sends out the sum of the two numbers on its inputs. A Number machine sends out the number written on it, and its − and + buttons change that number.",
+      "leanNote": "Lean calls a number written out like this a numeral.",
+      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
+      "solution": "n + 5"
     },
     {
-      "id": "triple_plus_one",
-      "title": "Triple, then add one",
-      "intro": "This zone triples the number that arrives at its input and sends the result out of its output. The `+` in a zone’s corner gives the zone another input.",
+      "id": "shape_and_turn",
+      "title": "A shape over its turn",
       "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
-      "start": { "detached": "(fun x => x + x + x) _" },
-      "solution": "Nat.succ ((fun x => x + x + x) n)",
-      "values": [{ "n": "3" }, { "n": "0" }]
+      "statement": "(c : Colour) (s : Shape) : Part",
+      "start": "Part.stack (Part.paint c s) (Part.paint _ (Shape.turn _))",
+      "values": [{ "c": "Colour.red", "s": "Shape.arrow" }, { "c": "Colour.yellow", "s": "Shape.triangle" }],
+      "intro": "An output can feed as many inputs as you like, because each wire from it carries the same value. A “stack” machine puts the part on its first input above the part on its second.",
+      "allows": { "constants": ["Part.paint", "Shape.turn", "Part.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Part.stack (Part.paint c s) (Part.paint c (Shape.turn s))"
     },
     {
-      "id": "double_plus_one_twice",
-      "title": "Double and add one, twice",
+      "id": "two_colours",
+      "title": "Two colours, one turned shape",
       "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "let d := fun x => Nat.succ (x + x); d (d n)",
-      "values": [{ "n": "3" }, { "n": "0" }],
-      "start": "let d := fun x => _; d (d n)"
+      "statement": "(c d : Colour) (s : Shape) : Part",
+      "showNames": ["c", "d"],
+      "nameNote": true,
+      "values": [
+        { "c": "Colour.red", "d": "Colour.blue", "s": "Shape.arrow" },
+        { "c": "Colour.yellow", "d": "Colour.red", "s": "Shape.triangle" }
+      ],
+      "allows": { "constants": ["Part.paint", "Shape.turn", "Part.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "Part.stack (Part.paint c (Shape.turn s)) (Part.paint d (Shape.turn s))"
+    },
+    {
+      "id": "badge_zone",
+      "title": "Use the badge zone",
+      "kind": "def",
+      "statement": "(s : Shape) : Part",
+      "start": { "detached": "(fun x => Part.stack (Part.paint Colour.red x) (Part.paint Colour.blue x)) _" },
+      "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
+      "intro": "This zone makes a badge, red over blue, from the shape that arrives at `x`, and sends it out of its output. The `+` in a zone’s corner gives the zone another input.",
+      "allows": { "constants": ["Colour.red", "Colour.blue", "Shape.turn", "Part.paint", "Part.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
+      "solution": "(fun x => Part.stack (Part.paint Colour.red x) (Part.paint Colour.blue x)) (Shape.turn s)"
+    },
+    {
+      "id": "two_badges",
+      "title": "Two badges alike",
+      "kind": "def",
+      "statement": "(s t : Shape) : Part",
+      "start": "let badge := fun x => _; Part.stack (badge s) (badge t)",
+      "values": [{ "s": "Shape.arrow", "t": "Shape.triangle" }, { "s": "Shape.triangle", "t": "Shape.arrow" }],
+      "allows": { "constants": ["Colour.red", "Colour.blue", "Colour.yellow", "Shape.turn", "Part.paint", "Part.stack"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "let badge := fun x => Part.paint Colour.yellow (Shape.turn x); Part.stack (badge s) (badge t)"
     },
     {
       "id": "apply",
-      "title": "Use a function from an input",
+      "title": "Use the machine on the input",
       "kind": "def",
-      "statement": "(f : Nat → Nat) (n : Nat) : Nat",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "statement": "(f : Shape → Part) (s : Shape) : Part",
       "start": "f _",
-      "solution": "f n",
-      "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "intro": "`Nat → Nat` is the type of a function that turns a number into a number, and `x ↦ x + 1` is the function that turns any number `x` into `x + 1`. “Use function”, offered on an output that carries a function, places a Build machine fed by that function."
+      "values": [
+        { "f": "fun x => Part.paint Colour.red x", "s": "Shape.arrow" },
+        { "f": "fun x => Part.paint Colour.blue (Shape.turn x)", "s": "Shape.arrow" }
+      ],
+      "intro": "`Shape → Part` is the type of a function that turns a shape into a part, and `x ↦ paint red x` paints any shape `x` red. “Use function”, offered on an output that carries a function, places a Build machine fed by that function.",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "f s"
     },
     {
       "id": "twice",
-      "title": "Use a function twice",
+      "title": "Turn twice",
       "kind": "def",
-      "statement": "(f : Nat → Nat) (n : Nat) : Nat",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "f (f n)",
-      "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "outro": "Your machine joins the Machines panel as `twice`. Its first input takes a function, which a blueprint can supply.",
+      "statement": "(f : Shape → Shape) (s : Shape) : Shape",
       "startingBlocks": [
         { "id": "first", "kind": "built", "apply": 1, "x": 0, "y": 0 },
         { "id": "second", "kind": "built", "apply": 1, "inputs": { "arg:0": "first" }, "x": 0, "y": 0 }
       ],
-      "intro": "A `?` is a type the game has not worked out yet. The wire between the Builds says only that its two ends have the same type, and the function a Build gets says which type that is."
-    },
-    {
-      "id": "add_four",
-      "title": "Add four with twice",
-      "intro": "“Blueprint” in the Machines panel places a new blueprint, a zone that is already a function.",
-      "kind": "def",
-      "statement": "(n : Nat) : Nat",
-      "allows": { "constants": ["twice", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "highlights": ["lambda"],
-      "solution": "twice (fun x => Nat.succ (Nat.succ x)) n",
-      "values": [{ "n": "3" }, { "n": "0" }],
-      "start": "twice _ n"
-    },
-    {
-      "id": "compose",
-      "title": "Join two functions",
-      "intro": "The output takes a function, which is what a blueprint sends out. The `?` types on a new blueprint fill in once its output is wired.",
-      "kind": "def",
-      "statement": "(f g : Nat → Nat) : Nat → Nat",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "showNames": ["f", "g"],
-      "nameNote": true,
-      "solution": "fun x => f (g x)",
       "values": [
-        { "f": "fun x => Nat.succ x", "g": "fun x => x + x" },
-        { "f": "fun x => x + x", "g": "fun x => Nat.succ x" }
+        { "f": "fun x => Shape.turn x", "s": "Shape.arrow" },
+        { "f": "fun x => Shape.turn x", "s": "Shape.triangle" }
       ],
-      "toolValues": ["3"],
-      "outro": "The order matters. With `+1` on `f` and doubling on `g`, a 3 becomes 7, and with the two swapped it becomes 8."
-    },
-    {
-      "id": "add_from",
-      "title": "Make a function that adds m",
-      "kind": "def",
-      "intro": "Wires from outside can run into a blueprint. The function it hands out uses what they carry every time it is used. A dim + on a zone means its type has room for no more inputs.",
-      "statement": "(m : Nat) : Nat → Nat",
-      "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "start": "fun n => _ + n",
-      "solution": "fun n => m + n",
-      "values": [{ "m": "3" }],
-      "toolValues": ["4"],
-      "outro": "The wire to the output shows the function at work: “4 → 7” means it turns 4 into 7. Each number makes a different function: 3 makes one that adds 3, and 0 makes one that changes nothing."
-    },
-    {
-      "id": "feed_both",
-      "title": "Feed one number to both steps",
-      "kind": "def",
-      "statement": "(f : Nat → Nat → Nat) (n : Nat) : Nat",
+      "intro": "A `?` is a type the game has not worked out yet. The wire between the Builds says only that its two ends have the same type, and the function a Build gets says which type that is.",
+      "outro": "One turn points the arrow right and a second points it down, so using a function twice gives a different value from using it once.",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "f n n",
-      "values": [{ "f": "add_from", "n": "4" }]
+      "solution": "f (f s)"
+    },
+    {
+      "id": "paint_red",
+      "title": "Make a machine that paints red",
+      "kind": "def",
+      "statement": ": Shape → Part",
+      "start": { "detached": "Part.paint Colour.red _" },
+      "highlights": ["blueprint"],
+      "values": [{}],
+      "toolValues": ["Shape.arrow"],
+      "intro": "Make blueprint turns a machine into a function. Its empty inputs become the function’s inputs.",
+      "allows": { "constants": ["Part.paint", "Colour.red"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "solution": "fun s => Part.paint Colour.red s"
+    },
+    {
+      "id": "paint_with",
+      "title": "Make a machine that paints in the given colour",
+      "kind": "def",
+      "statement": "(c : Colour) : Shape → Part",
+      "start": "fun s => Part.paint _ s",
+      "values": [{ "c": "Colour.red" }, { "c": "Colour.blue" }],
+      "toolValues": ["Shape.arrow"],
+      "intro": "Wires from outside can run into a blueprint. The function it hands out uses what they carry every time it is used.",
+      "outro": "The wire to the output shows the function at work: “↑ → red ↑” means it paints an arrow red. Each colour makes a different machine, so this level takes a colour and sends out a machine.",
+      "allows": { "constants": ["Part.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "solution": "fun s => Part.paint c s"
+    },
+    {
+      "id": "paint_any",
+      "title": "Make a machine with two inputs",
+      "kind": "def",
+      "statement": ": Colour → Shape → Part",
+      "values": [{}],
+      "toolValues": ["Colour.blue", "Shape.arrow"],
+      "allows": { "constants": ["Part.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "solution": "fun c s => Part.paint c s"
+    },
+    {
+      "id": "paint_maker",
+      "title": "Make a machine that makes painting machines",
+      "kind": "def",
+      "statement": ": Colour → Shape → Part",
+      "spelledOut": true,
+      "start": "fun c => _",
+      "values": [{}],
+      "toolValues": ["Colour.yellow", "Shape.triangle"],
+      "intro": "“Blueprint” in the Machines panel places a new blueprint, a zone that is already a function.",
+      "outro": "This machine takes a colour and sends out a machine that takes a shape. It does what “paint any” does, and its type is the same.",
+      "allows": { "constants": ["Part.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "solution": "fun c => fun s => Part.paint c s"
+    },
+    {
+      "id": "use_both",
+      "title": "Feed a machine both its inputs",
+      "kind": "def",
+      "statement": "(f : Colour → Shape → Part) (c : Colour) (s : Shape) : Part",
+      "values": [
+        { "f": "paint_any", "c": "Colour.red", "s": "Shape.arrow" },
+        { "f": "paint_maker", "c": "Colour.red", "s": "Shape.arrow" },
+        {
+          "f": "fun c s => Part.stack (Part.paint c s) (Part.paint c (Shape.turn s))",
+          "c": "Colour.blue",
+          "s": "Shape.triangle"
+        }
+      ],
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "f c s"
+    },
+    {
+      "id": "pick_colour",
+      "title": "Feed a machine only its colour",
+      "kind": "def",
+      "statement": "(f : Colour → Shape → Part) (c : Colour) : Shape → Part",
+      "values": [
+        { "f": "paint_any", "c": "Colour.red" },
+        { "f": "fun c s => Part.stack (Part.paint c s) (Part.paint c (Shape.turn s))", "c": "Colour.blue" }
+      ],
+      "toolValues": ["Shape.arrow"],
+      "intro": "“Use one fewer input” ([) takes a Build’s last input away. A Build fed only some inputs sends out a function that takes the rest.",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "f c"
+    },
+    {
+      "id": "one_colour_two_shapes",
+      "title": "Two shapes in one colour",
+      "kind": "def",
+      "statement": "(c : Colour) (s t : Shape) : Part",
+      "showNames": ["s", "t"],
+      "values": [
+        { "c": "Colour.blue", "s": "Shape.arrow", "t": "Shape.triangle" },
+        { "c": "Colour.yellow", "s": "Shape.square", "t": "Shape.arrow" }
+      ],
+      "allows": { "constants": ["paint_with", "Part.stack"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "let g := paint_with c; Part.stack (g s) (g t)"
     }
   ],
   "scenes": [
     {
       "id": "opening",
-      "before": "plus_one",
+      "before": "pick_shape",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "Every value in this topic is a number." },
+        { "id": "b1", "text": "The foundry makes painted parts: shapes, colours, and parts made from them." },
         {
           "id": "b2",
-          "text": "A `+1` machine hands on one more than it gets, so the 3 that comes in at `m` leaves as a 4.",
-          "board": { "statement": "(m : Nat) : Nat", "term": "Nat.succ m", "play": "run", "values": { "m": "3" } }
-        }
-      ]
-    },
-    {
-      "id": "zone",
-      "before": "triple_plus_one",
-      "title": "Zones",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "A zone is a walled area. Its inputs come in on wires, so the number on `m` arrives inside the zone as its input.",
-          "board": { "statement": "(m : Nat) : Nat", "term": "(fun x => x + 5) m" }
-        },
-        {
-          "id": "b2",
-          "text": "The work inside happens on that number, and the result leaves through the output at the bottom of the zone.",
+          "text": "Every port has a label that names its type. The picture on a wire shows the value it carries: a red drop on the `Colour` wire, an arrow on the `Shape` wire.",
           "board": {
-            "statement": "(m : Nat) : Nat",
-            "term": "(fun x => x + 5) m",
-            "play": "run",
-            "values": { "m": "3" }
+            "statement": "(c : Colour) (s : Shape) : Part",
+            "term": "Part.paint c s",
+            "values": { "c": "Colour.red", "s": "Shape.arrow" }
           }
         },
         {
           "id": "b3",
-          "text": "Wires may run into a zone from outside, but nothing leaves except through that bottom output.",
+          "text": "Another example sends other values through the same ports. The labels stay the same, because an arrow and a triangle are both a `Shape`.",
           "board": {
-            "statement": "(m k : Nat) : Nat",
-            "term": "(fun x => x + Nat.succ k) m",
+            "statement": "(c : Colour) (s : Shape) : Part",
+            "term": "Part.paint c s",
+            "values": { "c": "Colour.blue", "s": "Shape.triangle" }
+          }
+        },
+        {
+          "id": "b4",
+          "text": "“paint” fills the shape it gets with the colour it gets and sends out a `Part`.",
+          "board": {
+            "statement": "(c : Colour) (s : Shape) : Part",
+            "term": "Part.paint c s",
             "play": "run",
-            "values": { "m": "3", "k": "4" }
+            "values": { "c": "Colour.blue", "s": "Shape.triangle" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "zones",
+      "before": "badge_zone",
+      "title": "Zones",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A zone is a walled area that keeps one piece of work together. The shape on the input arrives inside at `x`.",
+          "board": {
+            "statement": "(s : Shape) : Part",
+            "term": "(fun x => Part.stack (Part.paint Colour.yellow x) (Part.paint Colour.yellow x)) s"
+          }
+        },
+        {
+          "id": "b2",
+          "text": "The work happens inside, and the part leaves through the output at the bottom.",
+          "board": {
+            "statement": "(s : Shape) : Part",
+            "term": "(fun x => Part.stack (Part.paint Colour.yellow x) (Part.paint Colour.yellow x)) s",
+            "play": "run",
+            "values": { "s": "Shape.arrow" }
+          }
+        },
+        {
+          "id": "b3",
+          "text": "Wires may run into a zone from outside, but nothing leaves except through that output.",
+          "board": {
+            "statement": "(c : Colour) (s : Shape) : Part",
+            "term": "(fun x => Part.paint c x) s",
+            "play": "run",
+            "values": { "c": "Colour.red", "s": "Shape.arrow" }
           }
         }
       ]
     },
     {
       "id": "blueprint",
-      "before": "double_plus_one_twice",
+      "before": "two_badges",
       "title": "Blueprints",
       "beats": [
         {
           "id": "b1",
-          "text": "Make blueprint turns a zone into a function. What leaves a blueprint is that function on a wire, so its work can be done somewhere else.",
-          "board": { "statement": "(m : Nat) : Nat", "term": "let f := fun x => x + 5; f m" }
+          "text": "Make blueprint turns a zone into a function. What leaves a blueprint is that function, on a wire, so its work can be done somewhere else.",
+          "board": { "statement": ": Shape → Part", "term": "fun x => Part.paint Colour.blue x" }
         },
         {
           "id": "b2",
-          "text": "A Build uses the function it gets on the number it gets. Two Builds on one wire use the same blueprint twice, so 3 becomes 8 and then 13.",
+          "text": "A Build uses the function it gets on the shape it gets. Two Builds on one function paint ↑ and → the same way.",
           "board": {
-            "statement": "(m : Nat) : Nat",
-            "term": "let f := fun x => x + 5; f (f m)",
-            "play": "run",
-            "values": { "m": "3" }
+            "statement": "(s : Shape) : Part",
+            "term": "let f := fun x => Part.paint Colour.blue x; Part.stack (f s) (f (Shape.turn s))",
+            "play": "seal",
+            "values": { "s": "Shape.arrow" }
           }
         }
       ]
@@ -256,66 +375,90 @@
         {
           "id": "b1",
           "text": "An input can carry a function too, like the wire from a blueprint. A Build uses whatever function arrives on `g`.",
-          "board": { "statement": "(g : Nat → Nat) (m : Nat) : Nat", "term": "g m", "focus": ["g"] }
+          "board": { "statement": "(g : Shape → Part) (s : Shape) : Part", "term": "g s", "focus": ["g"] }
         },
         {
           "id": "b2",
-          "text": "So the same machine adds five when `g` adds five.",
+          "text": "So the same Build paints the triangle yellow when `g` paints yellow.",
           "board": {
-            "statement": "(g : Nat → Nat) (m : Nat) : Nat",
-            "term": "g m",
+            "statement": "(g : Shape → Part) (s : Shape) : Part",
+            "term": "g s",
             "play": "run",
-            "values": { "g": "fun x => x + 5", "m": "3" }
+            "values": { "g": "fun x => Part.paint Colour.yellow x", "s": "Shape.triangle" }
           }
         },
         {
           "id": "b3",
-          "text": "And it doubles when `g` doubles.",
+          "text": "And it turns the triangle and paints it red when `g` does.",
           "board": {
-            "statement": "(g : Nat → Nat) (m : Nat) : Nat",
-            "term": "g m",
+            "statement": "(g : Shape → Part) (s : Shape) : Part",
+            "term": "g s",
             "play": "run",
-            "values": { "g": "fun x => x + x", "m": "3" }
+            "values": { "g": "fun x => Part.paint Colour.red (Shape.turn x)", "s": "Shape.triangle" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "once_twice",
+      "before": "twice",
+      "title": "Once and twice",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "One turn points the arrow right.",
+          "board": {
+            "statement": "(s : Shape) : Shape",
+            "term": "Shape.turn s",
+            "play": "run",
+            "values": { "s": "Shape.arrow" }
+          }
+        },
+        {
+          "id": "b2",
+          "text": "A second turn points it down. Turning twice gives a different shape from turning once.",
+          "board": {
+            "statement": "(s : Shape) : Shape",
+            "term": "Shape.turn (Shape.turn s)",
+            "play": "run",
+            "values": { "s": "Shape.arrow" }
           }
         }
       ]
     },
     {
       "id": "machine_out",
-      "before": "add_from",
-      "title": "A level that makes functions",
+      "before": "paint_red",
+      "title": "Machines that make machines",
       "beats": [
         {
           "id": "b1",
-          "text": "A blueprint hands a whole function to the output. This one adds 2 to whatever number it later gets.",
-          "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2" }
+          "text": "A blueprint wired to the output makes the level send out a function. This one makes a yellow-over-blue part from any shape it is given.",
+          "board": {
+            "statement": ": Shape → Part",
+            "term": "fun x => Part.stack (Part.paint Colour.yellow x) (Part.paint Colour.blue x)"
+          }
         }
       ]
     },
     {
-      "id": "two_inputs",
-      "before": "feed_both",
-      "title": "Two inputs, one at a time",
+      "id": "two_ways",
+      "before": "paint_maker",
+      "title": "Two inputs, two ways",
       "beats": [
         {
           "id": "b1",
-          "text": "“make adder” is the level “Make a function that adds m”. It takes 3 and hands its function to the Build, which feeds that function 5 and gets 8.",
+          "text": "A zone with two inputs takes a colour and a shape at once. Its type is written `Colour → Shape → Part`.",
+          "board": { "statement": ": Colour → Shape → Part", "term": "fun c s => Part.paint c (Shape.turn s)" }
+        },
+        {
+          "id": "b2",
+          "text": "A zone inside a zone takes a colour and sends out a function that takes a shape. Its type, `Colour → (Shape → Part)`, is the same type, usually written without the brackets.",
           "board": {
-            "statement": "(m n : Nat) : Nat",
-            "term": "add_from m n",
-            "play": "run",
-            "values": { "m": "3", "n": "5" }
+            "statement": ": Colour → Shape → Part",
+            "term": "fun c => fun s => Part.paint c (Shape.turn s)",
+            "spelledOut": true
           }
-        },
-        {
-          "id": "b3",
-          "text": "A value of type `Nat → (Nat → Nat)` is a function that takes a number and hands back a function. One Build with two inputs feeds it both numbers.",
-          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "spelledOut": true }
-        },
-        {
-          "id": "b4",
-          "text": "The type is usually written without the parentheses, as `Nat → Nat → Nat`, and means a function that takes two numbers one at a time.",
-          "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n" }
         }
       ]
     }

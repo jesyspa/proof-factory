@@ -180,6 +180,19 @@ const stateFirst = state(nat, (s) => pair(nat, nat, app(twice, s), succ(s)));
 const stateStep = fn(nat, (x) => state(nat, (s) => pair(nat, nat, call('Nat.add', x, s), app(twice, s))));
 
 const five = num(5);
+const [shapeType, colourType] = ['Shape', 'Colour'].map(constant);
+const [triangle, square, arrow] = ['triangle', 'square', 'arrow'].map((n) => constant(`Shape.${n}`));
+const [red, blue, yellow] = ['red', 'blue', 'yellow'].map((n) => constant(`Colour.${n}`));
+/** @param {Term} s */
+const turn = (s) => call('Shape.turn', s);
+/** @param {Term} c @param {Term} s */
+const paint = (c, s) => call('Part.paint', c, s);
+/** @param {Term} c */
+const paintWith = (c) => fn(shapeType, (s) => paint(c, s));
+/** @param {Term} c */
+const paintTurned = (c) => fn(shapeType, (s) => paint(c, turn(s)));
+const turnFn = fn(shapeType, turn);
+const stackBoth = fn(colourType, (c) => fn(shapeType, (s) => call('Part.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
 const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]];
 const addNat = fn(nat, (a) => fn(nat, (b) => call('Nat.add', a, b), 'b'), 'a');
 const choices = {
@@ -193,8 +206,6 @@ const choices = {
   to_number: examples([[left(nat, bool, four)], [right(nat, bool, yes)], [right(nat, bool, no)]]),
   wrap: examples([[four], [zero]]),
   mirror: examples(sumsIn.map((x) => [x])),
-  add_from: [one, five].flatMap((n) => examples([[three], [zero]], (f) => app(f, n))),
-  feed_both: examples([[combine, three], [addNat, two]]),
   uncurry: examples([[combine, pair(nat, nat, one, three)], [combine, pair(nat, nat, four, zero)]]),
   curry: [[one, three], [four, zero]].flatMap((ns) => examples([[combinePair]], (f) => app(f, ...ns))),
   pred: naturals.pred,
@@ -242,15 +253,24 @@ const records = {
 /** @type {Record<string, Record<string, Case[]>>} */
 const suiteTable = {
   Machines: {
-    plus_one: doubling, plus_two: doubling, plus_three: doubling,
-    sum: examples([[two, three], [zero, four], [four, zero]]),
-    double: doubling, double_plus_one: doubling, plus_five: doubling, triple_plus_one: doubling,
-    double_plus_one_twice: doubling,
-    apply: examples([[inc, three], [twice, three], [twice, zero]]),
-    twice: examples([[inc, three], [twice, three], [inc, zero]]),
-    add_four: doubling,
-    compose: examples([[inc, twice], [twice, inc]], (value) => app(value, three)),
-    ...only(choices, 'add_from', 'feed_both'),
+    pick_shape: examples([[three, red, triangle], [zero, blue, arrow]]),
+    turn_shape: examples([[arrow], [triangle], [turn(arrow)]]),
+    first_floor: examples([[two, blue, arrow], [four, yellow, triangle], [zero, red, turn(arrow)]]),
+    blue_arrow: examples([[]]),
+    plus_two: doubling, plus_five: doubling,
+    shape_and_turn: examples([[red, arrow], [yellow, triangle], [blue, turn(arrow)]]),
+    two_colours: examples([[red, blue, arrow], [yellow, red, triangle], [blue, blue, turn(arrow)]]),
+    badge_zone: examples([[arrow], [triangle], [turn(arrow)]]),
+    two_badges: examples([[arrow, triangle], [triangle, arrow], [turn(arrow), arrow]]),
+    apply: examples([[paintWith(red), arrow], [paintTurned(blue), arrow], [paintTurned(blue), triangle]]),
+    twice: examples([[turnFn, arrow], [turnFn, triangle], [turnFn, turn(arrow)]]),
+    paint_red: [arrow, triangle].flatMap((s) => examples([[]], (f) => app(f, s))),
+    paint_with: [red, blue].flatMap((c) => examples([[c]], (f) => app(f, arrow))),
+    paint_any: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
+    paint_maker: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
+    use_both: examples([[constant('paint_any'), red, arrow], [constant('paint_maker'), blue, triangle], [stackBoth, red, turn(arrow)]]),
+    pick_colour: examples([[constant('paint_any'), red], [stackBoth, blue]], (f) => app(f, arrow)),
+    one_colour_two_shapes: examples([[blue, arrow, triangle], [yellow, square, arrow], [red, triangle, triangle]]),
   },
   Choices: only(choices, 'negate', 'both_true', 'flag_to_number', 'to_number', 'wrap', 'mirror', 'nothing', 'or_default'),
   Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'iterate') },

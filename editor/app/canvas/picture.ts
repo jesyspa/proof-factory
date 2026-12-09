@@ -19,9 +19,12 @@ export const RESERVED_TYPES: Record<string, string[]> = {
 
 const BASES = ['triangle', 'square', 'arrow'], PAINTS = ['red', 'blue', 'yellow'];
 
+// The board writes a value with its machines' words (`paint red arrow`); the words stand for the constructors.
+const WORDS: Record<string, string> = Object.fromEntries(Object.entries(RESERVED_TYPES).flatMap(([type, names]) => names.map((n) => [n, `${type}.${n}`])));
+
 // The picture a piece of board text stands for; undefined when the whole text is anything else.
 export function parsePicture(text: string): Picture | undefined {
-  const tokens = text.match(/[()]|[^\s()]+/g);
+  const tokens = text.match(/[()]|[^\s()]+/g)?.map((token) => WORDS[token] ?? token);
   if (!tokens || !/^(Shape|Colour|Part)\./.test(tokens[0])) return undefined;
   let at = 0;
   const bad = Symbol();
